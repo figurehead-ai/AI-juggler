@@ -205,11 +205,11 @@ fn a_part_is_fresh_until_one_of_its_own_sources_moves() {
     };
     assert!(!own.fresh(PartKind::Own, &built, &written));
     assert!(!outside.fresh(PartKind::Outside, &built, &written));
-    // A session moved to another pool (AJ-E3104): only AI Juggler's
-    // sessions are in pools.
+    // A session moved to another pool (AJ-E3104): every session is in
+    // pools, however it started (0.5.7, D-TBD).
     let moved = StoredStamps { pools: 4, ..stored };
     assert!(!own.fresh(PartKind::Own, &built, &moved));
-    assert!(outside.fresh(PartKind::Outside, &built, &moved));
+    assert!(!outside.fresh(PartKind::Outside, &built, &moved));
     // An event alone.
     stamps.bump(Change::ConversationsLive);
     let now = stamps.snapshot();
@@ -263,4 +263,50 @@ fn a_related_id_carries_how_many_sessions_it_shares() {
     assert_eq!(apps.ids, ["cli:home", "cli:work"]);
     assert_eq!(apps.sessions, [1, 3]);
     assert!(!apps.more);
+}
+
+/// 0.5.7 (D-TBD): every session is in the pools the one resolver puts it
+/// in, however it started. Sessions in the user's own apps (a terminal and
+/// a Claude app profile) in a project are in that project's own pool, as a
+/// session AI Juggler launched there is; one named in a pool of the
+/// user's is in that pool, and gives way there as any session named in
+/// one does (the project's own pool skips what another pool names).
+#[test]
+fn every_session_in_a_project_is_in_its_pool_however_it_started() {
+    let (dir, state) = crate::test_support::temp_state();
+    let (docs, project) = crate::test_support::launched_in_docs(&state, dir.path());
+    crate::test_support::own_app_sessions(&state, dir.path(), &docs, crate::commands::now_millis());
+    let own_pool = juggler_core::storage::default_pool_id(Some(&project));
+    let all_in = |pool: &str| {
+        counts(&state, &entity(EntityKind::Pool, pool))
+            .unwrap()
+            .sessions
+            .all
+    };
+    assert_eq!(
+        all_in(&own_pool),
+        3,
+        "launched, terminal and Claude app alike"
+    );
+    let team = {
+        let storage = state.storage.lock().unwrap();
+        let team = storage.pools().create("Team", None).unwrap().id;
+        let [(folder, id), _] = crate::test_support::OWN_APP_SESSIONS;
+        storage
+            .pools()
+            .join(
+                &team,
+                &juggler_core::storage::MemberRef::Conversation {
+                    folder: folder.into(),
+                    id: id.into(),
+                },
+                &[],
+                juggler_core::storage::PoolRole::Member,
+                None,
+            )
+            .unwrap();
+        team
+    };
+    assert_eq!(all_in(&team), 1, "the one named there");
+    assert_eq!(all_in(&own_pool), 2, "the named one gives way to Team");
 }

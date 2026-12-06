@@ -50,6 +50,6 @@ machines: number,
  */
 launch_settings: number, 
 /**
- * The pools its sessions are in (AI Juggler's only, AJ-E3104).
+ * The pools its sessions are in (AJ-E3104; 0.5.7: every session's).
  */
 pools: number, };

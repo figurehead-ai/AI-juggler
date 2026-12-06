@@ -110,7 +110,7 @@ pub struct RelationCountsInfo {
     /// The launch settings its sessions started with (AI Juggler's only).
     #[ts(type = "number")]
     pub launch_settings: u64,
-    /// The pools its sessions are in (AI Juggler's only, AJ-E3104).
+    /// The pools its sessions are in (AJ-E3104; 0.5.7: every session's).
     #[ts(type = "number")]
     pub pools: u64,
 }

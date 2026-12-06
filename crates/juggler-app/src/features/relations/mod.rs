@@ -111,13 +111,14 @@ impl PartKind {
                 Source::Places,
             ],
             // Which conversations are AI Juggler's (the sessions' links),
-            // their projects, Accounts and desktop Apps.
+            // their projects, Accounts, desktop Apps and (0.5.7) pools.
             Self::Outside => &[
                 Source::Sessions,
                 Source::Folders,
                 Source::Projects,
                 Source::Conversations,
                 Source::Places,
+                Source::Pools,
             ],
         }
     }

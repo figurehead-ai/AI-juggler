@@ -32,7 +32,7 @@ import { drawnRules, drawsPlanned, everyoneOf, leadOnceSetUp, usePoolSetup } fro
 import { desktopRecipients } from "../lib/connector";
 import { useDesktopOnCanvas } from "./pool/useDesktopOnCanvas";
 import { PoolSetupSections } from "./pool/PoolSetupSections";
-import { liveOutside, useConversations } from "../lib/conversations";
+import { useRelationCounts } from "../lib/relation-counts";
 import { sessionState } from "../lib/rail-items";
 import { globalId } from "../lib/nav";
 import { useActionHost } from "../components/ItemMenu";
@@ -56,7 +56,7 @@ import { PoolPanel } from "./pool/PoolPanel";
 import { useSetupPhase, useSetupProgress } from "./pool/setup-progress";
 
 export { poolCountWords } from "./pool/pool-count";
-import { canvasHintWords, heldByWords, heldCountWords, heldOf, heldOnly, poolCountWords } from "./pool/pool-count";
+import { canvasHintWords, heldByWords, heldCountWords, heldOf, heldOnly, poolCount, poolCountWords } from "./pool/pool-count";
 import { sessionNames } from "../lib/session-titles";
 
 /** Where a link in asked the page to open (read once, on arrival). */
@@ -110,7 +110,7 @@ function PoolCanvasPage({ poolId, sessions, projects, accounts, now, rules }: Pa
   const pools = usePools();
   const pool = poolById(pools, poolId)!;
   const host = useActionHost();
-  const { all } = useConversations();
+  const counted = useRelationCounts("pool", poolId); // 0.5.7: every session in it, however it started
   const messageNeeds = useMessageNeeds();
   const taskNeeds = useTaskNeeds();
   // Round 7 #7: the desktop sessions' lines are read with the canvas.
@@ -205,12 +205,11 @@ function PoolCanvasPage({ poolId, sessions, projects, accounts, now, rules }: Pa
   const openHere = openInPool(pools, sessions, pool.id);
   const needs = poolNeedCount(pool.id, messageNeeds, taskNeeds, openHere);
   const [sideRef, side] = usePoolSide(panel !== null); // AJ-E2114 (pool/PoolSide)
-  const elsewhere = project ? liveOutside(all).filter((c) => c.project_id === project.id).length : 0;
   const scopeWords = scopeChipWords(pool, projects);
   // Round 5: a project's own pool says its scope here, not as a card.
   // Item 9: what a sealed pool holds out of this one is counted, and said.
   const held = heldOf(data.list.items, sessionNames(sessions));
-  const facts = [pool.kind === "default" && project ? `Every session in ${project.name} is part of this team` : null, poolCountWords(pool.members, openHere.length, elsewhere), heldCountWords(held)].filter(Boolean).join(" · ");
+  const facts = [pool.kind === "default" && project ? `Every session in ${project.name} is part of this team` : null, poolCountWords(...poolCount(counted, pool.members, openHere.length)), heldCountWords(held)].filter(Boolean).join(" · ");
   const unplaced = (data.canvas?.asks ?? []).filter((ask) => ask.session_id === null);
   // AJ-E3013: a desktop session through the connector is a recipient too.
   const members = [...data.members.map((member) => ({ session_id: member.id, name: names.get(member.id) ?? member.card.name, live: isActiveStatus(member.session.status) })), ...desktopRecipients(desktop.sessions)];

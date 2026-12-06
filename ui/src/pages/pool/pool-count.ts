@@ -1,27 +1,28 @@
 import type { PoolMemberRow } from "../../lib/ipc/pools";
+import type { RelationCountsInfo } from "../../lib/ipc/relations";
 import { shortName } from "../../lib/session-titles";
 import { GROUP_PAST } from "./useCanvas";
 
-/** What a pool page counts, said precisely: its members, how many of
- * them are open, and, beside them, its project's other sessions running
- * now (the 0.2 walk: "0 sessions" while three were open in the Claude
- * app; the rc26 P3 walk: "6 sessions" with 3 open and 3 ended). SK-12:
- * "64 sessions, 4 running", never "4 open … · 64 in all". */
-export function poolCountWords(members: number, open: number, openElsewhere: number): string {
-  // Empty, with nothing open elsewhere: its canvas says so, once (design
-  // review #85).
-  if (members === 0 && openElsewhere === 0) return "";
+/** What a pool page counts, said precisely: its members and how many of
+ * them are open (the rc26 P3 walk: 6 with 3 open and 3 ended). 0.5.7: one
+ * count of every session in it, however it started, in the user's own
+ * apps too (the 0.2 walk: "0 sessions" while three were open in the
+ * Claude app). SK-12: "64 sessions, 4 running", never "4 open … · 64 in
+ * all". */
+export function poolCountWords(members: number, open: number): string {
+  // Empty: its canvas says so, once (design review #85).
+  if (members === 0) return "";
   const shown = Math.min(open, members);
   const noun = members === 1 ? "session" : "sessions";
-  const own =
-    members === 0
-      ? "0 sessions"
-      : shown === members
-        ? `${members} ${noun} running`
-        : shown === 0
-          ? `${members} ${noun}, none running`
-          : `${members} sessions, ${shown} running`;
-  return openElsewhere > 0 ? `${own} · ${openElsewhere} more running in its project` : own;
+  if (shown === members) return `${members} ${noun} running`;
+  return shown === 0 ? `${members} ${noun}, none running` : `${members} sessions, ${shown} running`;
+}
+
+/** 0.5.7: a pool's members and open ones from the relation counts (every
+ * session in it, however it started; archived ones are history), else,
+ * until they're read and in the design preview, what its card counts. */
+export function poolCount(counted: RelationCountsInfo | undefined, members: number, open: number): [number, number] {
+  return counted ? [counted.sessions.all - counted.sessions.archived, counted.sessions.open] : [members, open];
 }
 
 /** Under a canvas that draws no member while its pool has some (walk K1):
