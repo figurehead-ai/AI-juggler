@@ -394,6 +394,30 @@ impl HeuristicEngine {
             states.remove(session);
         }
     }
+
+    /// The heuristic state confirmed for `session` now (its candidate
+    /// passed the debounce, and no healthy evaluation or recovery has
+    /// cleared it since): what a session whose state is kept nowhere else
+    /// reads as.
+    #[must_use]
+    pub fn confirmed(&self, session: &SessionId) -> Option<SessionStatus> {
+        let states = self.states.lock().ok()?;
+        let state = states.get(session)?;
+        state.confirmed_at?;
+        state
+            .candidate
+            .as_ref()
+            .map(|(transition, _)| transition.status)
+    }
+
+    /// The sessions it holds debounce state for.
+    #[must_use]
+    pub fn tracked(&self) -> Vec<SessionId> {
+        self.states
+            .lock()
+            .map(|states| states.keys().cloned().collect())
+            .unwrap_or_default()
+    }
 }
 
 #[cfg(test)]
@@ -424,6 +448,38 @@ mod tests {
             turn_ended: false,
             now_ms: T0,
         }
+    }
+
+    /// 0.5.7: a session whose state is kept nowhere else (a conversation
+    /// in the user's own terminal) reads its confirmed state here, and a
+    /// healthy evaluation clears it.
+    #[test]
+    fn the_confirmed_state_is_read_back_until_cleared() {
+        let engine = engine();
+        let session = SessionId::new("c-stuck");
+        let inputs = stuck_inputs(400, None, 400);
+        assert!(engine.evaluate(&session, &inputs).is_none());
+        assert_eq!(engine.confirmed(&session), None, "a candidate only");
+        assert_eq!(engine.tracked(), vec![session.clone()]);
+        let later = HeuristicInputs {
+            now_ms: T0 + 31_000,
+            ..inputs
+        };
+        assert!(engine.evaluate(&session, &later).is_some());
+        assert_eq!(engine.confirmed(&session), Some(SessionStatus::Stuck));
+        // Still stuck: told once, still read as stuck.
+        assert!(engine.evaluate(&session, &later).is_none());
+        assert_eq!(engine.confirmed(&session), Some(SessionStatus::Stuck));
+        // It wrote again: healthy.
+        let moved = HeuristicInputs {
+            last_output_ms: Some(T0 + 30_000),
+            transcript_mtime_ms: Some(T0 + 30_000),
+            ..later
+        };
+        assert!(engine.evaluate(&session, &moved).is_none());
+        assert_eq!(engine.confirmed(&session), None);
+        engine.forget(&session);
+        assert!(engine.tracked().is_empty());
     }
 
     #[test]
