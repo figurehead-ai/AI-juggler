@@ -6,7 +6,7 @@
 )]
 
 use super::budget::{Budget, Reached, RunKind};
-use super::{Goal, NoSink, Outcome, RunCx, RunEnd, RunSink, StepKind, StepRecord, run};
+use super::{Goal, NoSink, Outcome, Place, RunCx, RunEnd, RunSink, StepKind, StepRecord, run};
 use crate::features::ai::broker::Lane;
 use crate::features::ai::engine::{Decoding, Stop, ToolCallDraft};
 use crate::features::ai::run::AiFailure;
@@ -302,8 +302,9 @@ fn a_repeated_call_is_answered_from_before_then_ends_the_run() {
     let end = ask(&goal("what does web need"), &fake, RunKind::Turn);
     let outcomes = tool_outcomes(&end);
     // 0.5.6: two steps with nothing new (web was given with the question,
-    // then asked again) end the run.
-    assert_eq!(outcomes, ["ok", "repeated"]);
+    // what needs the user seeded by "need", then asked again) end the run.
+    assert_eq!(outcomes, ["ok", "ok", "repeated"]);
+    assert_eq!(end.steps[0].tool.as_deref(), Some("smart_context"));
     assert_answered(&end);
     // The forced step offered only the answer.
     let last = fake.requests.borrow().last().unwrap().clone();
@@ -337,6 +338,62 @@ fn a_read_of_what_the_context_holds_says_so() {
     let _ = ask(&goal("what does web need"), &fresh, RunKind::Turn);
     let told = &fresh.requests.borrow()[1].prompt;
     assert!(!told.contains("Already in your context"), "{told}");
+}
+
+/// The coordinator's ruling: what needs the user is a smart context
+/// section seeded like every other: by its label's words, or first when
+/// asked from Home, each record with its handle and why it came in (a
+/// step What Bot looked at shows); a question it doesn't touch gets none
+/// and its records stay context, never records checked.
+#[test]
+fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
+    let needs_line = "What needs you now (read by code, complete): The web session [r1] is waiting on you. The account \u{201c}work\u{201d} [r2] runs low.";
+    let fake = Fake::steps(vec![ScriptStep::Text("3+5 equals 8.".to_owned())]);
+    let end = ask(&goal("what is 3+5"), &fake, RunKind::Turn);
+    assert!(
+        !fake.requests.borrow()[0]
+            .prompt
+            .contains("What needs you now (read by code")
+    );
+    assert_eq!(end.records_checked, 0);
+    let fake = Fake::steps(vec![web_asks()]);
+    let end = ask(&goal("what needs me"), &fake, RunKind::Turn);
+    let told = &fake.requests.borrow()[0].prompt;
+    assert!(
+        told.contains(&format!(
+            "{needs_line} (why: the question says \u{201c}needs\u{201d})"
+        )),
+        "{told}"
+    );
+    assert_eq!(tool_outcomes(&end).first().copied(), Some("ok"));
+    assert_eq!(end.steps[0].tool.as_deref(), Some("smart_context"));
+    assert_eq!(
+        end.steps[0].line.args,
+        ["the question says \u{201c}needs\u{201d}"]
+    );
+    // From Home, whatever the words; missed elsewhere, the model reads it.
+    let fake = Fake::steps(vec![web_asks()]);
+    let home = Goal {
+        place: Place {
+            screen: Some("Home".to_owned()),
+            ..Place::default()
+        },
+        ..goal("anything for me to look at?")
+    };
+    let _ = ask(&home, &fake, RunKind::Turn);
+    assert!(
+        fake.requests.borrow()[0]
+            .prompt
+            .contains("(why: asked from Home)")
+    );
+    let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "web"})),
+        web_asks(),
+    ]);
+    let _ = ask(&goal("anything for me to look at?"), &fake, RunKind::Turn);
+    let told = &fake.requests.borrow()[1].prompt;
+    assert!(!told.contains("What needs you now (read by code"), "{told}");
+    assert!(told.contains(", in What needs you now"), "{told}");
 }
 
 /// Runs 42 to 46: a read that finds nothing after one that answered

@@ -551,6 +551,7 @@ pub fn slice(state: &Arc<AppState>, job_id: &str, model: &dyn BotModel, now: i64
         chips: carried.refs.chips().to_vec(),
         conversation: Vec::new(),
         here: Vec::new(),
+        place: super::agent::Place::default(),
     };
     {
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;

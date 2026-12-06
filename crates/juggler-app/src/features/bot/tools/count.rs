@@ -202,23 +202,15 @@ pub fn card(
     (lines, counts)
 }
 
-/// Whether `question` asks what waits on the user ("what needs me",
-/// "anything waiting on me?", "what needs my attention"): the needs line
-/// joins its goal (retrieval: the tools offered stay the same).
-#[must_use]
-pub fn asks_what_needs(question: &str) -> bool {
-    const ASKS: [&str; 7] = [
-        "need",
-        "waiting on me",
-        "waiting for me",
-        "waits on me",
-        "attention",
-        "stuck",
-        "blocked",
-    ];
-    let lower = question.to_lowercase();
-    ASKS.iter().any(|word| lower.contains(word))
-}
+/// What needs the user, as a smart context section (the coordinator's
+/// ruling: seeded like every section, never by a word list of its own):
+/// its label's words, and Home, where Needs you is, ranking it first.
+pub const NEEDS_SECTION: crate::features::bot::seed::Section =
+    crate::features::bot::seed::Section {
+        key: "needs",
+        label: "What needs you: asking, waiting, blocked, stuck, failed, running low, attention",
+        screens: &["Home"],
+    };
 
 /// The most records the needs line names.
 const NEEDS_NAMED: usize = 4;
@@ -232,25 +224,36 @@ type NeedsGroup<'a> = ((&'a str, &'a str, &'a str), Vec<String>);
 /// a state that waits on them: asks, stuck, at its limit, failed,
 /// blocked), the first few named; "nothing" when none. A session that is
 /// only working is never in it. In the goal of a question that asks it
-/// ([`asks_what_needs`]), so the model answers from it instead of reading
+/// (0.5.6, the coordinator's ruling: in every question's smart context,
+/// never gated on the question's words), so the model answers from it instead of reading
 /// every kind.
 #[must_use]
 pub fn needs_line(
     reads: &dyn crate::features::ai::tools::reads::Reads,
     last_messages: bool,
 ) -> Option<String> {
-    use crate::features::bot::dto::BotState;
     reads.world().ok()?;
-    let needs = needing(reads, last_messages);
+    Some(needs_line_of(&needing(reads, last_messages), &[]))
+}
+
+/// The needs line of `needs`, each named record with its handle from
+/// `handles` (in the same order) so an answer cites it without a read.
+#[must_use]
+pub fn needs_line_of(
+    needs: &[crate::features::bot::dto::BotRowInfo],
+    handles: &[String],
+) -> String {
+    use crate::features::bot::dto::BotState;
     if needs.is_empty() {
-        return Some("What needs you now (read by code, complete): nothing.".to_owned());
+        return "What needs you now (read by code, complete): nothing.".to_owned();
     }
     // 0.5.6 (the gate): sentences in Bot's words, an asking session named
     // with what it asks, alike states grouped ("2 tasks are blocked: …"),
     // no record field (no time, no pool) to paste.
     let mut said: Vec<String> = Vec::new();
     let mut groups: Vec<NeedsGroup<'_>> = Vec::new();
-    for row in needs.iter().take(NEEDS_NAMED) {
+    for (at, row) in needs.iter().take(NEEDS_NAMED).enumerate() {
+        let cite = handles.get(at).map_or(String::new(), |h| format!(" [{h}]"));
         // The name alone: a row's title carries its detail after " · "
         // ("api · started 10:21 PM"), which the model then pasted.
         let name = row.title.split(" \u{b7} ").next().unwrap_or(&row.title);
@@ -258,8 +261,8 @@ pub fn needs_line(
         let noun = kind_noun(row.kind);
         if row.state == Some(BotState::AsksYou) {
             said.push(row.quote.as_deref().map_or_else(
-                || format!("The {title} {noun} is waiting on you."),
-                |quote| format!("The {title} {noun} asks: \u{201c}{quote}\u{201d}"),
+                || format!("The {title} {noun}{cite} is waiting on you."),
+                |quote| format!("The {title} {noun}{cite} asks: \u{201c}{quote}\u{201d}"),
             ));
             continue;
         }
@@ -274,15 +277,12 @@ pub fn needs_line(
         };
         let key = (noun, one, many);
         match groups.iter_mut().find(|(k, _)| *k == key) {
-            Some((_, titles)) => titles.push(title),
-            None => groups.push((key, vec![title])),
+            Some((_, titles)) => titles.push(format!("{title}\u{201d}{cite}")),
+            None => groups.push((key, vec![format!("{title}\u{201d}{cite}")])),
         }
     }
     for ((noun, one, many), titles) in groups {
-        let quoted: Vec<String> = titles
-            .iter()
-            .map(|t| format!("\u{201c}{t}\u{201d}"))
-            .collect();
+        let quoted: Vec<String> = titles.iter().map(|t| format!("\u{201c}{t}")).collect();
         said.push(match quoted.as_slice() {
             [only] => format!("The {noun} {only} {one}."),
             [head @ .., last] => format!(
@@ -297,10 +297,10 @@ pub fn needs_line(
     if more > 0 {
         said.push(format!("And {more} more."));
     }
-    Some(format!(
+    format!(
         "What needs you now (read by code, complete): {}",
         said.join(" ")
-    ))
+    )
 }
 
 /// What needs the user now (the needs line's records, at most 8): the
@@ -317,7 +317,7 @@ pub fn needs_rows(
 
 /// Every record whose state waits on the user, sessions first, an asking
 /// session with what it asks ([`waiting_on`]).
-fn needing(
+pub(crate) fn needing(
     reads: &dyn crate::features::ai::tools::reads::Reads,
     last_messages: bool,
 ) -> Vec<crate::features::bot::dto::BotRowInfo> {

@@ -60,6 +60,12 @@ pub const MEMORY: [(&str, Option<&str>, bool); 6] = [
     ("What's in your memory?", None, false),
 ];
 
+/// The coordinator's 19th (what needs the user, seeded like every smart
+/// context section): asked from Home, where it comes in whatever the
+/// words; its words alone don't bring it in, and the model may read it.
+pub const FROM_HOME: [(&str, Option<&str>, bool); 1] =
+    [("anything for me to look at?", Some("Home"), false)];
+
 /// The gate's first five and the counts it asks, each a new conversation.
 pub const QUESTIONS: [&str; 8] = [
     "what is 3+5",
@@ -144,6 +150,7 @@ fn bot_answers_through_the_loop_on_the_real_model() {
             }
             if wants("questions") {
                 all.extend(QUESTIONS.into_iter().map(|q| (q, None, false)));
+                all.extend(FROM_HOME);
             }
             if wants("memory") {
                 all.extend(MEMORY);

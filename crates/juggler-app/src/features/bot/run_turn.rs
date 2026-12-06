@@ -229,6 +229,7 @@ pub fn answer(
             &super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default(),
         ),
         here,
+        place: super::agent::Place::of(ask.here.as_ref()),
     };
     let reads_now = super::tools::app_reads::AppReads::new(state, now);
     let registry = crate::features::ai::tools::registry::shared();

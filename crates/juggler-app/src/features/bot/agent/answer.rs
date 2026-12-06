@@ -89,9 +89,6 @@ pub enum Refusal {
     Zero,
     /// 0.5.6: it said more after asking the user what they mean.
     AfterAsk,
-    /// 0.5.6: a "what needs me" answer left out a session that asks the
-    /// user something (the gate, run 41: the question became advice).
-    Unnamed,
     /// 0.5.6: Bot spoke of itself as "Bot" (runs 43 to 46).
     ThirdPerson,
 }
@@ -114,7 +111,6 @@ impl Refusal {
             Self::Miscount => "miscount",
             Self::Zero => "zero",
             Self::AfterAsk => "after_ask",
-            Self::Unnamed => "unnamed",
             Self::ThirdPerson => "third_person",
         }
     }
@@ -161,9 +157,6 @@ impl Refusal {
             Self::ThirdPerson => {
                 "You are Bot: speak as \u{201c}I\u{201d} (such as: I post a report at 9:00 AM.), never as \u{201c}Bot\u{201d}."
             }
-            Self::Unnamed => {
-                "Your answer left out the session that asks the user something. Name it and say what it asks, as What needs you now says."
-            }
         }
     }
 }
@@ -185,9 +178,6 @@ pub struct CheckCx<'a> {
     /// 0.5.5 J16: the counts the `count` tool made in this run: a number
     /// is said only as one of them holds it (the count route, `by_count`).
     pub counts: &'a [crate::features::bot::count::Count],
-    /// 0.5.5 J22 §3.2: the kinds the question asks about, read by code
-    /// before step 1 (empty: none named).
-    pub asked: &'a [crate::features::ai::kinds::Kind],
     /// The facts tools that answered in this run (`clock_env`,
     /// `machine_status`): a sentence citing one by name cites no record,
     /// and its fact is held to what that tool read by
@@ -207,18 +197,9 @@ pub struct CheckCx<'a> {
     /// it names none (the latest `records` or `count` result's, or what
     /// needs the user).
     pub listed: &'a [String],
-    /// 0.5.6: whether a tool offered on this turn acts in the user's apps
-    /// ([`crate::features::ai::tools::Access::acts`]); while none does, a
-    /// sentence that only disclaims acting is left out.
-    pub can_act: bool,
-    /// 0.5.6: the sessions that ask the user something, by name, on a
-    /// "what needs me" question (read by code): its answer names each.
-    pub asking: &'a [String],
-    /// 0.5.6: whether the tone checks run (lead-in, hedge, advice, a
-    /// repeated zero, words after a question back). Off on the forced
-    /// last step and for the first draft kept as the fallback; the
-    /// accuracy checks always run.
-    pub tone: bool,
+    /// 0.5.6: how the words are judged: whether a tool on this turn acts,
+    /// whether the tone checks run, whether this is the fallback draft.
+    pub judge: Judge,
 }
 
 fn cleaned(text: &str) -> String {
@@ -342,10 +323,7 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
 pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusal> {
     let args: AnswerArgs = serde_json::from_value(args.clone()).map_err(|_| Refusal::Shape)?;
     let (sentences, named) = drafted(&args, cx)?;
-    let judge = Judge {
-        can_act: cx.can_act,
-        tone: cx.tone,
-    };
+    let judge = cx.judge;
     let mut sentences = tidied(sentences, cx.refs, args.plain, judge)?;
     let most = if args.plain {
         super::given::PLAIN_MAX
@@ -368,15 +346,6 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     }
     // Completeness is a tone check: sent back, never blocking the first
     // draft shown after a failed retry.
-    // Only when the question is about what needs the user, not one kind
-    // of it ("How many tasks are blocked?": run 44).
-    let about_needs = cx.asked.is_empty()
-        || cx
-            .asked
-            .contains(&crate::features::ai::kinds::Kind::Session);
-    if cx.tone && about_needs && unnamed(&all, cx.asking) {
-        return Err(Refusal::Unnamed);
-    }
     if !cx.memory_drafted && claims_memory_change(&all) {
         return Err(Refusal::Unkept);
     }
@@ -443,7 +412,6 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             general,
         });
     }
-    kinds_checked(&parts, &rows, cx)?;
     // 0.5.5 J16: an answer saying a count `count` made is checked against
     // that count (its number code's, never one the model added up).
     if let Some(shown) = by_count(&parts, &rows, cx) {
@@ -596,28 +564,6 @@ fn by_count(
             count::check(moved, counted, cx.question, cx.removed).ok()
         })
     })
-}
-
-/// 0.5.5 J21 (J22 §3.2): every row cited is of an asked kind or linked to
-/// one, and a sentence resting on none speaks of no other kind (an
-/// absence of tasks is no answer to a question about pools).
-fn kinds_checked(parts: &[BotWrittenPart], rows: &[Row], cx: &CheckCx<'_>) -> Result<(), Refusal> {
-    use crate::features::ai::kinds;
-    if rows.iter().any(|r| !kinds::may_cite(r.kind, cx.asked)) {
-        return Err(Refusal::Check("kind"));
-    }
-    for part in parts {
-        let said = crate::features::bot::check::words(&part.text);
-        let within = if part.cites.is_empty() {
-            kinds::speaks_only_of(&said, cx.asked)
-        } else {
-            kinds::speaks_within(&said, cx.asked)
-        };
-        if !within {
-            return Err(Refusal::Check("kind"));
-        }
-    }
-    Ok(())
 }
 
 /// Bot's own words saying it kept or forgot something ("I kept …", "I'll
@@ -800,14 +746,6 @@ fn without_fields(text: &str) -> String {
     out.trim().to_owned()
 }
 
-/// Whether `all` leaves out one of the `asking` sessions' names.
-fn unnamed(all: &str, asking: &[String]) -> bool {
-    let lower = all.to_lowercase();
-    asking
-        .iter()
-        .any(|name| !lower.contains(&name.to_lowercase()))
-}
-
 /// A row's detailed label pasted into the words (run 42: "You have 2
 /// sessions: “api · started 12:34 AM” — asks you."), taken out with the
 /// state after it: the row shows under the answer. Only a label with its
@@ -902,33 +840,80 @@ fn disclaims_acting(lower: &str) -> bool {
     .is_some_and(|verb| ACTS.contains(&verb))
 }
 
-/// A lead-in that announces what follows ("I have the following
-/// information: …"):
-/// the words after it are the answer.
-fn without_lead_in(text: &str) -> String {
-    let Some((lead, rest)) = text.split_once(':') else {
-        return text.to_owned();
-    };
+/// A narrated opener ("I read the records: …", "Here's what needs you:
+/// …"): "I" or "Here", at most six words to the colon, no number and no
+/// quote. Left out of a first draft shown after its send-back failed (the
+/// coordinator's ruling); never touched otherwise.
+fn without_opener(text: &str) -> String {
+    after_opener(text, 6, false).unwrap_or_else(|| text.to_owned())
+}
+
+/// What follows an opener of at most `most` words before the first colon
+/// ("I …:", "Here …:" with no number or quote, or with `following` any
+/// lead holding "the following"), capitalised; none when there is none.
+fn after_opener(text: &str, most: usize, following: bool) -> Option<String> {
+    let (lead, rest) = text.split_once(':')?;
     let lead = lead.trim().to_lowercase().replace('\u{2019}', "'");
     let rest = rest.trim();
-    // "I have the following information:", "I read the records:",
-    // "Here's what needs you:" announce; "I found 2 blocked tasks:" and
-    // "You have 2 sessions:" are a list's lead, never a lead-in.
-    let announces = lead.contains("the following")
+    let announces = (following && lead.contains("the following"))
         || ((lead.starts_with("i ") || lead.starts_with("here"))
             && !lead.chars().any(|c| c.is_ascii_digit())
             && !lead
                 .split_whitespace()
                 .any(|w| crate::features::bot::check::number_word(w).is_some())
             && !lead.contains(['\'', '"', '\u{201c}']));
-    // Eight words: "I read the records and the question:" (run 45).
-    if !announces || lead.split_whitespace().count() > 8 || rest.is_empty() {
-        return text.to_owned();
+    if !announces || lead.split_whitespace().count() > most || rest.is_empty() {
+        return None;
     }
     let mut chars = rest.chars();
-    chars.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(chars).collect()
-    })
+    let first = chars.next()?;
+    Some(first.to_uppercase().chain(chars).collect())
+}
+
+/// Whether every item of a list (the words after its lead's colon) is a
+/// record the rows under the answer show: only then may the list go
+/// (the coordinator's guard, run 38: a sentence not wholly rows stays).
+fn covered(list: &str, refs: &RefTable) -> bool {
+    let named = super::given::attributed(&[list.to_owned()], refs);
+    // What the rows show: each one's label (its detail too: "api ·
+    // started 12:26 AM") and fields.
+    let mut shown = String::new();
+    for row in named
+        .iter()
+        .flat_map(|(_, cites)| cites)
+        .filter_map(|h| refs.row(h))
+    {
+        for part in [
+            Some(&row.title),
+            row.project.as_ref(),
+            row.app_label.as_ref(),
+            row.pool.as_ref(),
+            row.branch.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            shown.push(' ');
+            shown.push_str(&part.to_lowercase());
+        }
+    }
+    let words_of = crate::features::review::lines::plain_words;
+    let shown = words_of(&shown);
+    !named.iter().all(|(_, cites)| cites.is_empty())
+        && words_of(list)
+            .iter()
+            .all(|w| matches!(w.as_str(), "and" | "or") || shown.contains(w))
+}
+
+/// A lead-in that announces what follows ("I have the following
+/// information: …"):
+/// the words after it are the answer.
+fn without_lead_in(text: &str) -> String {
+    // "I have the following information:", "I read the records:",
+    // "Here's what needs you:" announce; "I found 2 blocked tasks:" and
+    // "You have 2 sessions:" are a list's lead, never a lead-in. Eight
+    // words: "I read the records and the question:" (run 45).
+    after_opener(text, 8, true).unwrap_or_else(|| text.to_owned())
 }
 
 /// A sentence listing records: a record's field, three records named, or
@@ -949,9 +934,16 @@ fn lists(text: &str, refs: &RefTable) -> bool {
 /// What the Check step judges a reply's words by: whether Bot can act on
 /// this turn, and whether the tone checks run.
 #[derive(Clone, Copy, Debug)]
-struct Judge {
-    can_act: bool,
-    tone: bool,
+pub struct Judge {
+    /// Whether a tool offered on this turn acts in the user's apps
+    /// ([`crate::features::ai::tools::Access::acts`]); while none does, a
+    /// sentence that only disclaims acting is left out.
+    pub can_act: bool,
+    /// Whether the tone checks run (off on the forced last step).
+    pub tone: bool,
+    /// The first draft shown after a failed send-back: a narrated opener
+    /// is left out (the coordinator's ruling, runs 39 and 40).
+    pub fallback: bool,
 }
 
 /// What one sentence is, to the Check step.
@@ -994,8 +986,11 @@ fn tidied(
 ) -> Result<Vec<(String, Vec<String>)>, Refusal> {
     let mut seen = Seen::default();
     let (mut kept, mut dropped) = (Vec::new(), false);
-    for (text, cites) in sentences {
-        let text = without_fields(&text);
+    for (at, (text, cites)) in sentences.into_iter().enumerate() {
+        let mut text = without_fields(&text);
+        if judge.fallback && at == 0 {
+            text = without_opener(&text);
+        }
         if text.is_empty() {
             continue;
         }
@@ -1023,8 +1018,9 @@ fn tidied(
 /// The first sentence a draft is sent back for, with its reason.
 fn tone_item(sentences: &[(String, Vec<String>)], cx: &CheckCx<'_>) -> Option<(Refusal, String)> {
     let judge = Judge {
-        can_act: cx.can_act,
         tone: true,
+        fallback: false,
+        ..cx.judge
     };
     let mut seen = Seen::default();
     let mut only_dropped = None;
@@ -1078,6 +1074,7 @@ fn judged(text: &str, refs: &RefTable, judge: Judge, seen: &mut Seen) -> Said {
         // A colon in a time ("12:18 AM") is no list's colon.
         let lead = text
             .rfind(": ")
+            .filter(|at| covered(&text[at + 2..], refs))
             .map(|at| text[..at].trim())
             .filter(|l| l.split_whitespace().count() >= 3 && !lists(l, refs));
         return match lead {
@@ -1208,23 +1205,8 @@ mod tests {
     const TODAY: Judge = Judge {
         can_act: false,
         tone: true,
+        fallback: false,
     };
-
-    /// A "what needs me" answer names each session that asks.
-    #[test]
-    fn a_needs_answer_names_each_session_that_asks() {
-        let asking = ["api".to_owned()];
-        // Run 41: the question turned into advice, the session unnamed.
-        assert!(unnamed(
-            "The migration for the users table should be run on staging first. Two tasks are blocked.",
-            &asking
-        ));
-        assert!(!unnamed(
-            "The API session asks whether to migrate on staging or production.",
-            &asking
-        ));
-        assert!(!unnamed("Two tasks are blocked.", &[]));
-    }
 
     /// Run 42: a row's label pasted with its state comes out; the lead
     /// stays, a sentence that was only the row goes. A bare name stays.
@@ -1258,6 +1240,62 @@ mod tests {
             without_rows("You have 2 sessions.", &refs),
             "You have 2 sessions."
         );
+    }
+
+    /// The coordinator's opener ruling (runs 39 and 40) and list guard
+    /// (run 38): the first draft shown after a failed send-back leaves out
+    /// a narrated opener; a list goes only where every item is a row shown
+    /// under the answer, and the needs answer stays whole otherwise.
+    #[test]
+    fn a_fallback_drops_the_opener_and_keeps_what_rows_dont_cover() {
+        let mut refs = RefTable::default();
+        named(
+            &mut refs,
+            &["api", "Sign the build", "Write the release notes", "team-a"],
+        );
+        let draft = "I read the records: the API session asks whether to migrate the users table to staging or production. Two tasks are blocked: \u{201c}Sign the build\u{201d} and \u{201c}Write the release notes.\u{201d} The account \u{201c}team-a\u{201d} runs low.";
+        let split = super::super::given::sentences(&super::super::given::tidy(draft));
+        let fallback = Judge {
+            can_act: false,
+            tone: false,
+            fallback: true,
+        };
+        let shown: Vec<String> = tidied(
+            said(&split.iter().map(String::as_str).collect::<Vec<_>>()),
+            &refs,
+            true,
+            fallback,
+        )
+        .unwrap()
+        .into_iter()
+        .map(|(text, _)| text)
+        .collect();
+        assert_eq!(
+            shown,
+            [
+                "The API session asks whether to migrate the users table to staging or production.",
+                "Two tasks are blocked.",
+                "The account \u{201c}team-a\u{201d} runs low.",
+            ]
+        );
+        // Outside the fallback the opener is the model's to fix.
+        assert_eq!(
+            without_opener("Two tasks are blocked."),
+            "Two tasks are blocked."
+        );
+        assert_eq!(
+            without_opener("I remember two things: \u{201c}A\u{201d} and \u{201c}B\u{201d}."),
+            "I remember two things: \u{201c}A\u{201d} and \u{201c}B\u{201d}."
+        );
+        // A list item the rows don't show keeps the sentence whole.
+        assert!(covered(
+            " \u{201c}Sign the build\u{201d} and \u{201c}Write the release notes\u{201d}.",
+            &refs
+        ));
+        assert!(!covered(
+            " \u{201c}Sign the build\u{201d} and the deploy script.",
+            &refs
+        ));
     }
 
     /// A record's pasted fields and the protocol's words are taken out;
@@ -1401,6 +1439,7 @@ mod tests {
         let acting = Judge {
             can_act: true,
             tone: true,
+            fallback: false,
         };
         assert_eq!(
             tidied(
@@ -1432,7 +1471,10 @@ mod tests {
         assert!(third_person("Bot keeps this conversation short term."));
         // Run 39: a time's colon is no list's.
         let mut named_refs = RefTable::default();
-        named(&mut named_refs, &["api", "web"]);
+        named(
+            &mut named_refs,
+            &["api \u{b7} started 12:26 AM", "web \u{b7} started 12:18 AM"],
+        );
         assert_eq!(
             tidied(
                 said(&["You have 2 sessions: api, started 12:26 AM, and web, started 12:18 AM."]),
@@ -1477,6 +1519,7 @@ mod tests {
         let off = Judge {
             can_act: false,
             tone: false,
+            fallback: false,
         };
         let words = said(&[
             "I have the following: The api session asks you.",

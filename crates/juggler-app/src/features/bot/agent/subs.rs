@@ -165,6 +165,7 @@ impl Run<'_, '_> {
             chips,
             conversation: Vec::new(),
             here: Vec::new(),
+            place: super::Place::default(),
         })
     }
 

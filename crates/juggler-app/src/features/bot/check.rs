@@ -929,27 +929,6 @@ fn check_inner(
     if !own && let Some(word) = parts.iter().find_map(|p| fragment(&p.text)) {
         return Err(Refused::Fragment(word));
     }
-    // 0.5.5 J21 (J22 §3.2): every row cited is of a kind the question asked
-    // about, or linked to one (a pool's tasks), and no sentence speaks of
-    // another kind.
-    let asked = crate::features::ai::kinds::asked(&question_words);
-    for part in parts {
-        let cited = part
-            .cites
-            .iter()
-            .filter_map(|&c| rows.get((c as usize).wrapping_sub(1)));
-        if let Some(row) = cited
-            .clone()
-            .find(|r| !crate::features::ai::kinds::may_cite(r.kind, &asked))
-        {
-            return Err(Refused::Kind(format!("{:?}", row.kind).to_lowercase()));
-        }
-        // The kinds a sentence names outside its quoted names.
-        let said = words(&split_quotes(&part.text).1);
-        if !crate::features::ai::kinds::speaks_within(&said, &asked) {
-            return Err(Refused::Kind("unasked".to_owned()));
-        }
-    }
     for part in parts {
         // A sentence saying nothing is in a state no record holds is true
         // of every record, so of any it cites too (each cite still real).
@@ -991,10 +970,6 @@ pub fn says_none_in(text: &str, absent: &Absent, question_words: &[String]) -> b
         return false;
     }
     let sentence = words(&rest);
-    // 0.5.5 J21: no absence of a kind the question didn't ask about.
-    if !kinds_asked(&sentence, question_words) {
-        return false;
-    }
     let negations = sentence
         .iter()
         .filter(|w| NEGATION.contains(&w.as_str()))
@@ -1112,17 +1087,6 @@ impl Said {
         }
         said
     }
-}
-
-/// 0.5.5 J21: whether every kind a sentence speaks of is one the question
-/// asked about, by the one kind registry
-/// ([`crate::features::ai::kinds::speaks_only_of`]). "How many pools are
-/// there?" was answered "You have no tasks.": true of the store, and about
-/// something else.
-#[must_use]
-pub fn kinds_asked(sentence: &[String], question_words: &[String]) -> bool {
-    use crate::features::ai::kinds;
-    kinds::speaks_only_of(sentence, &kinds::asked(question_words))
 }
 
 /// One sentence against the rows it cites.

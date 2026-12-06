@@ -146,6 +146,11 @@ pub fn row_line(handle: &str, row: &Row, now_ms: i64, offset_hours: i64) -> Stri
     if let Some(state) = row.state {
         let _ = write!(line, ", {}", state_words(state));
     }
+    // 0.5.6 (the coordinator's latency step): a record in What needs you
+    // now says so, so the model cites it from there without reading again.
+    if crate::features::bot::tools::StateArg::NeedsYou.holds(row) {
+        line.push_str(", in What needs you now");
+    }
     // 0.5.6: what an asking session asks, its agent's words as data.
     if row.state == Some(crate::features::bot::dto::BotState::AsksYou)
         && let Some(quote) = &row.quote

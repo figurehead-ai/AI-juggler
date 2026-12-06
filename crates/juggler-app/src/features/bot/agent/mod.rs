@@ -26,7 +26,9 @@ pub mod budget;
 pub mod given;
 pub mod prompt;
 pub mod protocol;
+mod seeded;
 mod subs;
+pub use seeded::Place;
 
 #[cfg(test)]
 mod tests;
@@ -67,6 +69,9 @@ pub struct Goal {
     /// at most [`given::HERE_MAX`] visible records); none for a report or
     /// a sub-agent.
     pub here: Vec<String>,
+    /// 0.5.6: the screen asked from, its filter, and the record it is
+    /// about, as the smart context's seeding reads them ([`crate::features::bot::seed`]).
+    pub place: Place,
 }
 
 /// The most characters a goal keeps.
@@ -335,12 +340,14 @@ struct Run<'a, 'm> {
     usage: Option<Verdict>,
     counts: Vec<crate::features::bot::count::Count>,
     card: Vec<String>,
-    /// 0.5.6: what needs the user, read by code, in the goal when the
-    /// question is about what waits on them (retrieval, never routing).
+    /// 0.5.6: what needs the user, read by code, first in the smart
+    /// context of every question (retrieval, never routing).
     needs: Option<String>,
-    /// 0.5.6: the sessions in it that ask the user something, by name:
-    /// the answer names each (the gate, run 41).
-    asking: Vec<String>,
+    /// The handles the needs line was given before any step: context,
+    /// not records checked, until a tool returns them.
+    pre_issued: Vec<String>,
+    /// Every handle a tool returned in this run.
+    read: std::collections::HashSet<String>,
     /// 0.5.6 finding 4b: the handles a plain answer's linked rows are, when
     /// it names none: the latest `records` result's, or what needs the
     /// user (its line's records).
@@ -436,7 +443,8 @@ pub fn run_from(
         counts: Vec::new(),
         card: Vec::new(),
         needs: None,
-        asking: Vec::new(),
+        pre_issued: Vec::new(),
+        read: std::collections::HashSet::new(),
         listed: Vec::new(),
         world: Vec::new(),
         shown: String::new(),
@@ -484,20 +492,7 @@ pub fn run_from(
         .reads
         .smart_context(&goal.question, cx.on_device)
         .unwrap_or_default();
-    // What needs the user, read by code, beside the question that asks
-    // it ("what needs me" answered in one step); never on other questions
-    // (the gate: named sessions drew "what time is it" to records).
-    if crate::features::bot::tools::count::asks_what_needs(&goal.question) {
-        let rows = crate::features::bot::tools::count::needs_rows(cx.reads, cx.last_messages);
-        run.listed = rows.iter().map(|row| run.refs.issue(row)).collect();
-        run.asking = rows
-            .iter()
-            .filter(|row| row.state == Some(crate::features::bot::dto::BotState::AsksYou))
-            .filter_map(|row| row.title.split(" \u{b7} ").next())
-            .map(str::to_owned)
-            .collect();
-        run.needs = crate::features::bot::tools::count::needs_line(cx.reads, cx.last_messages);
-    }
+    run.give_needs(sink);
     let outcome = run.go(sink);
     RunEnd {
         records_checked: run.records_checked(),
@@ -658,7 +653,6 @@ impl Run<'_, '_> {
         let sub = self.cx.kind == RunKind::Sub;
         let mut goal = prompt::goal(&self.goal.question, &self.refs, sub);
         goal.extend(asked::line(&self.goal.question));
-        goal.extend(self.needs.clone());
         // Now beside every question (the coordinator's call: a word list
         // misses "is it Friday?", "how long until my 6pm reset" and every
         // other language; about 15 tokens).
@@ -1102,6 +1096,7 @@ impl Run<'_, '_> {
             }
         }
         let handles: Vec<String> = out.rows.iter().map(|row| self.refs.issue(row)).collect();
+        self.read.extend(handles.iter().cloned());
         // A read that brings back only what the context already holds
         // says so, so the model answers (the gate: "what needs me" read
         // the same sessions four times with the needs line given).
@@ -1125,13 +1120,8 @@ impl Run<'_, '_> {
                 |needs| format!("Already in your context: {needs} Answer from it."),
             ));
         }
-        // The needs rows, read by code, are complete: a records read on a
-        // needs question never narrows them (the gate: a blocked-tasks
-        // read dropped the asking session from under the answer).
-        if matches!(call.name.as_str(), "records" | "count")
-            && !handles.is_empty()
-            && self.needs.is_none()
-        {
+        // The rows a list answer shows: the latest result the model read.
+        if matches!(call.name.as_str(), "records" | "count") && !handles.is_empty() {
             self.listed.clone_from(&handles);
         }
         self.removed.extend(out.removed.iter().cloned());
@@ -1188,10 +1178,16 @@ impl Run<'_, '_> {
 
     /// Distinct records the run's tools and its sub-agents' returned.
     fn records_checked(&self) -> u32 {
+        // The needs line's records are context, not checked, until read.
         let mut ids: Vec<(crate::features::ai::tools::RefKind, &str)> = self
             .refs
             .rows()
-            .map(|r| {
+            .enumerate()
+            .filter(|(at, _)| {
+                let handle = format!("r{}", at + 1);
+                !self.pre_issued.contains(&handle) || self.read.contains(&handle)
+            })
+            .map(|(_, r)| {
                 (
                     crate::features::ai::tools::RefKind::of_row(r.kind),
                     r.id.as_str(),
@@ -1292,7 +1288,7 @@ impl Run<'_, '_> {
                 }
                 self.answer_failed = true;
                 self.retry = Some(self.told(args, refusal));
-                self.fallback = self.check_with(args, false).ok();
+                self.fallback = self.with_cx(false, true, |cx| answer::check(args, cx)).ok();
                 Next::Again
             }
         }
@@ -1350,7 +1346,7 @@ impl Run<'_, '_> {
                 | Refusal::ThirdPerson
         );
         let flagged = tone
-            .then(|| self.with_cx(true, |cx| answer::flagged(args, cx)))
+            .then(|| self.with_cx(true, false, |cx| answer::flagged(args, cx)))
             .flatten();
         match flagged {
             Some(item) => format!(
@@ -1368,10 +1364,12 @@ impl Run<'_, '_> {
     /// The check, its tone checks on or off (off: the forced last step,
     /// the first draft kept as the fallback).
     fn check_with(&self, args: &serde_json::Value, tone: bool) -> Result<Checked, Refusal> {
-        self.with_cx(tone, |cx| answer::check(args, cx))
+        self.with_cx(tone, false, |cx| answer::check(args, cx))
     }
 
-    fn with_cx<T>(&self, tone: bool, f: impl FnOnce(&CheckCx<'_>) -> T) -> T {
+    /// The check's context: tone checks on or off, and whether this is the
+    /// first draft kept as the fallback after a send-back.
+    fn with_cx<T>(&self, tone: bool, fallback: bool, f: impl FnOnce(&CheckCx<'_>) -> T) -> T {
         let names = self
             .cx
             .reads
@@ -1387,7 +1385,6 @@ impl Run<'_, '_> {
             removed: &self.removed,
             usage: self.usage.as_ref(),
             counts: &self.counts,
-            asked: &asked::kinds_of(&self.goal.question),
             facts_read: &self.facts_read,
             given: &self.given_text(),
             read: &self.shown.replace(&self.now_line(), ""),
@@ -1396,9 +1393,11 @@ impl Run<'_, '_> {
                 self.draft,
                 Some(ConfirmDraft::Remember { .. } | ConfirmDraft::Forget { .. })
             ),
-            can_act: self.cx.registry.specs().any(|spec| spec.access.acts()),
-            tone,
-            asking: &self.asking,
+            judge: answer::Judge {
+                can_act: self.cx.registry.specs().any(|spec| spec.access.acts()),
+                tone,
+                fallback,
+            },
         })
     }
 

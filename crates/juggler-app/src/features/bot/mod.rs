@@ -45,6 +45,7 @@ pub mod report_card;
 pub mod run_turn;
 pub mod running;
 pub mod search;
+pub mod seed;
 pub mod status;
 pub mod tools;
 pub mod usage;
@@ -62,5 +63,7 @@ mod real_model_guard_tests;
 mod real_model_loop_tests;
 #[cfg(test)]
 pub(crate) mod real_model_tests;
+#[cfg(test)]
+mod router_boundary_tests;
 #[cfg(test)]
 pub(crate) mod tests;

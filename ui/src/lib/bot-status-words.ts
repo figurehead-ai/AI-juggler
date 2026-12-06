@@ -126,6 +126,8 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   read_machine: () => `Read how ${THIS_MACHINE_IN_TEXT} is doing`,
   read_usage: () => "Read the accounts’ usage",
   read_world: ([query]) => `Looked up what connects to ${quoted(query)}`,
+  // 0.5.6: a smart context section seeded, and why (the coordinator's (d)).
+  seeded_needs: ([why]) => (why ? `Brought in what needs you (${why})` : "Brought in what needs you"),
   read_memory: ([query]) => `Read what Bot remembers about ${quoted(query)}`,
   counted: ([of]) => `Counted the ${(of ?? "records").replaceAll("_", " ")}`,
   drafted_watch: ([name]) => `Drafted a watch for ${quoted(name)}`,

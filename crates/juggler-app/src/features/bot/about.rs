@@ -201,53 +201,38 @@ fn model_lines(state: &Arc<AppState>, out: &mut Vec<String>) {
     }
 }
 
-/// What each topic is, as words a question is matched against (0.5.6:
-/// retrieval, never routing: a matched topic's lines join the step's
-/// context; the tools offered stay the same).
-const TOPIC_LABELS: [(&str, &str); 3] = [
-    (
-        "memory",
-        "Bot's memory: what Bot remembers, knows and learned about the user, short-term and long-term, notes, preferences, memories",
-    ),
-    (
-        "reports",
-        "Bot's reports: report schedule, times, triggers, quiet hours, how a report is built or written",
-    ),
-    ("model", "Bot's model: the AI engine or model Bot runs on"),
+/// Bot's own topics as smart context sections (0.5.6: retrieval, never
+/// routing: a matched topic's lines join the step's context; the tools
+/// offered stay the same), seeded like every section ([`super::seed`]).
+const TOPICS: [super::seed::Section; 3] = [
+    super::seed::Section {
+        key: "memory",
+        label: "Bot's memory: what Bot remembers, knows and learned about the user, short-term and long-term, notes, preferences, memories",
+        screens: &[],
+    },
+    super::seed::Section {
+        key: "reports",
+        // "schedule", never "times": "what time is it" is no question
+        // about reports (gate runs 51 and 52).
+        label: "Bot's reports: report schedule, triggers, quiet hours, how a report is built or written",
+        screens: &[],
+    },
+    super::seed::Section {
+        key: "model",
+        label: "Bot's model: the AI engine or model Bot runs on",
+        screens: &[],
+    },
 ];
-
-/// Words too common to match a topic by.
-const COMMON: [&str; 24] = [
-    "what", "whats", "your", "yours", "with", "that", "this", "have", "about", "there", "their",
-    "which", "does", "tell", "show", "from", "into", "when", "where", "much", "many", "will",
-    "would", "could",
-];
-
-fn content_words(text: &str) -> Vec<String> {
-    text.split(|c: char| !c.is_alphanumeric() && c != '\'')
-        .map(|w| w.replace('\'', "").to_lowercase())
-        .filter(|w| w.chars().count() >= 4 && !COMMON.contains(&w.as_str()))
-        .collect()
-}
-
-/// Two words match when one starts the other's first five letters
-/// ("report" and "reports", "remember" and "remembers").
-fn same_word(a: &str, b: &str) -> bool {
-    let stem = |w: &str| w.chars().take(5).collect::<String>();
-    stem(a) == stem(b)
-}
 
 /// The topics `question` matches by its words.
 #[must_use]
 pub fn topics_matched(question: &str) -> Vec<&'static str> {
-    let asked = content_words(question);
-    TOPIC_LABELS
+    TOPICS
         .iter()
-        .filter(|(_, label)| {
-            let label = content_words(label);
-            asked.iter().any(|a| label.iter().any(|l| same_word(a, l)))
+        .filter(|topic| {
+            super::seed::seeded(topic, question, super::seed::Here::default()).is_some()
         })
-        .map(|(topic, _)| *topic)
+        .map(|topic| topic.key)
         .collect()
 }
 
@@ -287,5 +272,6 @@ mod tests {
         assert_eq!(topics_matched("Which model do you run on?"), ["model"]);
         assert!(topics_matched("How many pools are there?").is_empty());
         assert!(topics_matched("what is 3+5").is_empty());
+        assert!(topics_matched("what time is it").is_empty());
     }
 }

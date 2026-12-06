@@ -89,6 +89,11 @@ ALLOWED = (
     "crate::features::bot::memory::forgettable",
     # 0.5.6: the fact a "keep in mind …" keeps, in Bot's words (pure).
     "crate::features::bot::memory::fact_of",
+    # 0.5.6: the smart context's seeding: a section's label against the
+    # question's words and where the user is (pure, no read).
+    "crate::features::bot::seed",
+    # 0.5.6: a text's plain words (pure), shared with the review lines.
+    "crate::features::review::lines::plain_words",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
