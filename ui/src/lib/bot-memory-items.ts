@@ -7,5 +7,5 @@ import type { BotMemoryInfo } from "../types/generated/BotMemoryInfo";
 import type { BotMemoryItemInfo } from "../types/generated/BotMemoryItemInfo";
 
 export function toldItem(memory: BotMemoryInfo): BotMemoryItemInfo {
-  return { key: memory.key, source: "told", kind: "memory", text: memory.text, tier: "long", away_ms: null, at_ms: memory.at_ms, used_ms: null, uses: memory.used, memory, noticed_key: null, why: null };
+  return { key: memory.key, source: "told", kind: "memory", text: memory.text, tier: "long", away_ms: null, at_ms: memory.at_ms, used_ms: null, uses: memory.used, memory, noticed_key: null, why: null, permanent: true };
 }

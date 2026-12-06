@@ -4132,3 +4132,15 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   - acts on 3 different days promote it to long;
   - one not reinforced is lowered and archived by dreaming, under the existing `memory` node tier rules (lowered after 30 idle days, archived after 60). No new mechanism.
 - **Where:** `learning::derive` (`SIGNALS_MIN` 3, `DAYS_MIN` 3, `RECENT_CONFIDENCE_MAX`, `SCORE_MIN` 2.5) and `learning::record_of` (the tier). ADR-0042's amendment of 2026-12-06, item 4.
+
+### D-174 — What the user told Bot is permanent; only the user changes or removes it (2026-12-06)
+
+- **Ruling** (the maintainer, through the coordinating session, 2026-12-06): what the user told Bot is permanent, and only the user can change or remove it. It goes into 0.5.6, which isn't pushed yet.
+- **What it decides:**
+  - dreaming never merges, folds, archives, demotes or lowers the priority of a User-authority node;
+  - its salience is floored at its kind's highest other node;
+  - near-duplicates are proposed as `same_as` for the user, never merged;
+  - gyrus's store refuses those ops on a User node;
+  - no model or app write supersedes it, and no forget but the user's removes it;
+  - the Memory screen marks it **Permanent**.
+- **Where:** ADR-0038's and ADR-0037's amendments of 2026-12-06.

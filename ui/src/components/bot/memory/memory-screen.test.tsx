@@ -19,9 +19,9 @@ function items(): BotMemoryItemInfo[] {
   const first = told[0]!;
   return [
     ...told,
-    { ...first, key: "memory:n1", source: "noticed", text: "You open the shop project first on Mondays", tier: "short", memory: null, noticed_key: "observed:n1", why: "Seen 4 times this month" },
-    { ...first, key: "turn:t1", source: "asked", kind: "turn_summary", text: "Which session is over its limit?", tier: "mid", memory: null },
-    { ...first, key: "memory:away", text: "an old note", tier: "short", away_ms: BOT_NOW - HOUR, memory: null },
+    { ...first, key: "memory:n1", source: "noticed", text: "You open the shop project first on Mondays", tier: "short", memory: null, noticed_key: "observed:n1", why: "Seen 4 times this month", permanent: false },
+    { ...first, key: "turn:t1", source: "asked", kind: "turn_summary", text: "Which session is over its limit?", tier: "mid", memory: null, permanent: false },
+    { ...first, key: "memory:away", text: "an old note", tier: "short", away_ms: BOT_NOW - HOUR, memory: null, permanent: false },
   ];
 }
 
@@ -81,6 +81,19 @@ describe("the memory screen", () => {
     expect(rows()[0]!.textContent).toContain("Seen 4 times this month");
     // A page or less: nothing to search through.
     expect(screen.queryByTestId("bot-memory-find")).toBeNull();
+  });
+
+  it("marks what the user told Bot as Permanent, with why; what Bot made shows its tier", async () => {
+    render(<BotMemories />);
+    const told = STATES.full!.bot.memories!.items.length;
+    await waitFor(() => expect(rows()).toHaveLength(told + 2));
+    const marks = rows().map((r) => within(r).getByTestId("bot-memory-tier"));
+    const permanent = marks.filter((m) => m.textContent === "Permanent");
+    expect(permanent).toHaveLength(told);
+    expect(permanent[0]!.getAttribute("title")).toBe("You told Bot this. It stays until you change or forget it.");
+    const noticed = rows().find((r) => r.textContent?.includes("Seen 4 times this month"))!;
+    expect(within(noticed).getByTestId("bot-memory-tier").textContent).toBe("Short-term");
+    expect(within(noticed).getByTestId("bot-memory-tier").getAttribute("title")).toBeNull();
   });
 
   it("past a page, finds by words; a row opens in place with where it came from and what it's connected to", async () => {

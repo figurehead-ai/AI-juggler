@@ -22,6 +22,8 @@ export const MEMORY = {
   long: "Long-term",
   longHelp: "Kept until you forget it",
   away: "Put away",
+  permanent: "Permanent",
+  permanentHelp: "You told Bot this. It stays until you change or forget it.",
   awayHelp: "Unused for a while: kept, left out of answers",
   allTiers: "Show every tier",
   sources: "Where it came from",
@@ -106,7 +108,7 @@ export const KIND_WORDS: Record<string, string> = {
 /** The upkeep log's words. */
 export const DREAMS = {
   title: "Upkeep",
-  lede: "About once an hour Bot tidies its memory: what you keep using moves up a tier, what you don’t steps down or is put away, and duplicates are merged. Nothing you told Bot is deleted.",
+  lede: "About once an hour Bot tidies its memory: what you keep using moves up a tier, what you don’t steps down or is put away, and duplicates are merged. What you told Bot is never changed, merged or put away.",
   changesOnly: "Only passes that changed something",
   allPasses: "Every pass",
   filter: "Which passes",

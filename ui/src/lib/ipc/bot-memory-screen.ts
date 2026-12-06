@@ -85,7 +85,7 @@ export async function memoryDetail(key: string): Promise<BotMemoryDetailInfo | n
     const item = previewItems().find((i) => i.key === key || i.memory?.key === key);
     if (!item) return null;
     const why = item.source === "told" ? "You asked Bot to remember it. Kept until you forget it." : "Bot keeps it while it's useful.";
-    return { item, from: null, from_words: "Your words in the conversation", why_kept: why, moves: "In long-term. You stated it, so it stays long-term while you keep it.", uses: [], uses_more: 0, versions: [], map: window.__AIJ_BOT__?.memoryMap ?? { ...EMPTY_MAP, focus: item.key } };
+    return { item, from: null, from_words: "Your words in the conversation", why_kept: why, moves: "In long-term. Permanent: you told Bot this, so it stays as it is until you change or forget it.", uses: [], uses_more: 0, versions: [], map: window.__AIJ_BOT__?.memoryMap ?? { ...EMPTY_MAP, focus: item.key } };
   }
   return call("bot_memory_detail", { key });
 }

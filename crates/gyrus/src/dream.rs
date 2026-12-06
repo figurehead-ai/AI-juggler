@@ -4,6 +4,15 @@
 //! It never deletes what the user stated: an archived node is kept, out of
 //! every walk, and a later use brings it back.
 //!
+//! **What the user stated is permanent** (the maintainer's rule,
+//! 2026-12-06): a node with [`Authority::User`] is never merged, folded,
+//! archived, demoted or lowered in priority, whatever its idle time or
+//! use. Only the user changes or removes it. Its salience is still
+//! recomputed, floored at the highest of its kind's other nodes, so it
+//! never ranks below what Bot made for an equal match. Two near-duplicates
+//! involving one are proposed as `same_as`, for the user to resolve; they
+//! are never merged. The store refuses those ops on a User node too.
+//!
 //! Per node, in id order from a cursor, until the batch holds `max_ops`:
 //! - **Promote** by use: short → mid after the kind's
 //!   `promote_short_after` uses; mid → long after `promote_mid_after`
@@ -122,6 +131,22 @@ fn salience(pack: &Pack, entry: &NodeEntry, now: i64) -> f32 {
     (0.5 * recency + 0.5 * uses).clamp(0.0, 1.0) as f32
 }
 
+/// Per kind, the highest salience of a node the user didn't state (its
+/// stored or its fresh one): a permanent node's salience never falls
+/// below it.
+fn floors(pack: &Pack, snap: &Snapshot, now: i64) -> HashMap<u16, f32> {
+    let mut out: HashMap<u16, f32> = HashMap::new();
+    for entry in snap.ids().filter_map(|id| snap.node(id)) {
+        if entry.authority == Authority::User || entry.archived {
+            continue;
+        }
+        let high = entry.salience.max(salience(pack, entry, now));
+        let floor = out.entry(entry.kind).or_insert(0.0);
+        *floor = floor.max(high);
+    }
+    out
+}
+
 fn mergeable(pack: &Pack, entry: &NodeEntry) -> bool {
     !entry.untrusted
         && entry.authority != Authority::Agent
@@ -181,6 +206,7 @@ pub fn plan(conn: &Connection, snap: &Snapshot, pack: &Pack, opts: &DreamOpts) -
     let same_as = pack.same_as_link();
     let mut merging: BTreeSet<NodeId> = BTreeSet::new();
     let mut proposed: HashMap<NodeId, usize> = HashMap::new();
+    let floors = floors(pack, snap, opts.now);
     // The node before: where its writes began, and the counts before it,
     // so one that overflows the batch is left whole for the next pass.
     let mut last: Option<(NodeId, usize, DreamCounts)> = None;
@@ -210,6 +236,7 @@ pub fn plan(conn: &Connection, snap: &Snapshot, pack: &Pack, opts: &DreamOpts) -
             let rules = spec.tiers;
             let uses = u32::try_from(entry.use_count.max(0)).unwrap_or(u32::MAX);
             let (mut tier, mut priority) = (entry.tier, entry.priority);
+            let permanent = entry.authority == Authority::User;
             let mut moved = false;
             if (tier == Tier::Short && uses >= rules.promote_short_after)
                 || (tier == Tier::Mid && uses >= rules.promote_mid_after)
@@ -220,12 +247,12 @@ pub fn plan(conn: &Connection, snap: &Snapshot, pack: &Pack, opts: &DreamOpts) -
                 }
                 out.counts.promoted += 1;
                 moved = true;
-            } else if idle >= rules.demote_after_days {
+            } else if idle >= rules.demote_after_days && !permanent {
                 if (1..=2).contains(&priority) {
                     priority -= 1;
                     moved = true;
                 }
-                if tier == Tier::Long && entry.authority != Authority::User {
+                if tier == Tier::Long {
                     tier = Tier::Mid;
                     moved = true;
                 }
@@ -233,7 +260,10 @@ pub fn plan(conn: &Connection, snap: &Snapshot, pack: &Pack, opts: &DreamOpts) -
                     out.counts.decayed += 1;
                 }
             }
-            let fresh = salience(pack, entry, opts.now);
+            let mut fresh = salience(pack, entry, opts.now);
+            if permanent {
+                fresh = fresh.max(floors.get(&entry.kind).copied().unwrap_or(0.0));
+            }
             if moved || (fresh - entry.salience).abs() >= 0.05 {
                 if !moved {
                     out.counts.salience += 1;
@@ -245,14 +275,15 @@ pub fn plan(conn: &Connection, snap: &Snapshot, pack: &Pack, opts: &DreamOpts) -
                     salience: fresh,
                 });
             }
-            let stated = tier == Tier::Long && entry.authority == Authority::User;
-            if priority == 0 && !stated && rules.archive_after_days.is_some_and(|days| idle >= days)
+            if priority == 0
+                && !permanent
+                && rules.archive_after_days.is_some_and(|days| idle >= days)
             {
                 out.batch.op(Op::Archive { key: key.clone() });
                 out.counts.archived += 1;
             } else {
                 for (child, link, parent, after) in pack.folds() {
-                    if entry.kind != *child || idle < *after {
+                    if entry.kind != *child || idle < *after || permanent {
                         continue;
                     }
                     if let Some(edge) = snap.out(id, *link).iter().find(|e| {
@@ -281,6 +312,10 @@ pub fn plan(conn: &Connection, snap: &Snapshot, pack: &Pack, opts: &DreamOpts) -
                 if !mergeable(pack, other)
                     || other.kind != entry.kind
                     || merging.contains(&edge.other)
+                    // What the user stated is never merged away: the
+                    // `same_as` stays for the user to resolve.
+                    || entry.authority == Authority::User
+                    || other.authority == Authority::User
                 {
                     continue;
                 }

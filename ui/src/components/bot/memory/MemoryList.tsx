@@ -38,7 +38,8 @@ function iconOf(item: BotMemoryItemInfo): typeof IconBookmark {
 }
 
 function Meta({ item, now }: { item: BotMemoryItemInfo; now: number }): JSX.Element {
-  const tier = item.away_ms !== null ? MEMORY.away : tierWords(item.tier);
+  // What the user told Bot is permanent: its own mark, never a tier that moves.
+  const tier = item.permanent ? MEMORY.permanent : item.away_ms !== null ? MEMORY.away : tierWords(item.tier);
   const parts = [`${sourceWords(item.source)} · ${agoWords(item.at_ms, now)}`, usesWords(item.uses), item.used_ms !== null ? `last used ${agoWords(item.used_ms, now)}` : null].filter((p): p is string => p !== null);
   return (
     <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-meta text-muted">
@@ -48,7 +49,11 @@ function Meta({ item, now }: { item: BotMemoryItemInfo; now: number }): JSX.Elem
           {m}
         </span>
       ))}
-      {tier && <span className="inline-flex items-center rounded-full bg-surface-2 px-2 text-label text-ink-2" data-testid="bot-memory-tier">{tier}</span>}
+      {tier && (
+        <span className="inline-flex items-center rounded-full bg-surface-2 px-2 text-label text-ink-2" title={item.permanent ? MEMORY.permanentHelp : undefined} aria-label={item.permanent ? `${MEMORY.permanent}: ${MEMORY.permanentHelp}` : undefined} data-testid="bot-memory-tier">
+          {tier}
+        </span>
+      )}
     </div>
   );
 }

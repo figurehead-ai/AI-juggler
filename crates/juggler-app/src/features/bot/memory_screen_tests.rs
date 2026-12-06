@@ -93,7 +93,7 @@ fn a_told_memory_is_listed_counted_and_opened() {
         .unwrap()
         .unwrap();
     assert!(opened.why_kept.starts_with("You asked Bot to remember it"));
-    assert!(opened.moves.contains("stays long-term"), "{}", opened.moves);
+    assert!(opened.moves.contains("Permanent"), "{}", opened.moves);
     assert!(opened.versions.is_empty());
     // A filter this screen doesn't have is refused, not read as "all".
     assert!(filter_of(Some("forever"), None, None).is_err());
@@ -148,8 +148,28 @@ fn the_map_is_bounded_and_counts_what_it_leaves_out() {
 fn the_upkeep_log_links_what_a_pass_put_away() {
     let (_dir, state) = state();
     remember(&state, "the release goes out on fridays");
-    let key = first_page(&state, None).items[0].key.clone();
+    let told = first_page(&state, None).items[0].key.clone();
     let storage = state.storage.lock().unwrap();
+    // What the user told Bot is never put away (D-174); something Bot
+    // noticed is.
+    let mut refused = gyrus::Batch::new();
+    refused.op(gyrus::Op::Archive { key: told });
+    assert!(state.world.write(&state, &storage, &refused, NOW).is_err());
+    let key = "behaviour:b-1".to_owned();
+    let mut noticed = gyrus::Batch::new();
+    noticed.node(gyrus::NewNode {
+        authority: gyrus::Authority::App,
+        ..gyrus::NewNode::new(
+            "behaviour",
+            &key,
+            gyrus::Label::Trusted("You open shop first".into()),
+            NOW - 10,
+        )
+    });
+    state
+        .world
+        .write(&state, &storage, &noticed, NOW - 10)
+        .unwrap();
     let log = storage.ai_log();
     let pass = |at: i64, archived: u32| {
         let mut event = NewEvent::new(at, Stream::Memory, "maintained", Actor::App);
@@ -171,7 +191,7 @@ fn the_upkeep_log_links_what_a_pass_put_away() {
     assert_eq!(changed.items.len(), 1);
     // Put away: out of the tiers' counts, in its own.
     let counts = summary(&storage).unwrap();
-    assert_eq!((counts.long, counts.away), (0, 1));
+    assert_eq!((counts.long, counts.away), (1, 1));
 }
 
 /// Forget everything forgets what the user told Bot and what it noticed,

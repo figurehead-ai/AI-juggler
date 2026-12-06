@@ -54,4 +54,9 @@ noticed_key: string | null,
 /**
  * Why Bot noticed it.
  */
-why: string | null, };
+why: string | null, 
+/**
+ * The user told Bot this: permanent, only the user changes or forgets
+ * it (the maintainer's rule, 2026-12-06; dreaming never moves it).
+ */
+permanent: boolean, };

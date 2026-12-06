@@ -97,6 +97,9 @@ pub struct BotMemoryItemInfo {
     pub noticed_key: Option<String>,
     /// Why Bot noticed it.
     pub why: Option<String>,
+    /// The user told Bot this: permanent, only the user changes or forgets
+    /// it (the maintainer's rule, 2026-12-06; dreaming never moves it).
+    pub permanent: bool,
 }
 
 /// A turn a memory came from or was used in.
@@ -235,6 +238,7 @@ pub fn item_of(storage: &Storage, row: &ItemRow) -> Option<BotMemoryItemInfo> {
         memory: None,
         noticed_key: None,
         why: None,
+        permanent: row.authority == "user",
     };
     let (prefix, id) = row.key.split_once(':')?;
     match (row.kind.as_str(), prefix) {
@@ -349,6 +353,12 @@ fn days(n: f64) -> String {
 /// `TierRules`): where it is, what moves it up, what moves it down.
 #[must_use]
 pub fn moves_words(pack: Option<&gyrus::Pack>, row: &ItemRow) -> String {
+    if row.authority == "user" {
+        return format!(
+            "In {}. Permanent: you told Bot this, so it stays as it is until you change or forget it.",
+            tier_word(&row.tier)
+        );
+    }
     let rules = pack
         .and_then(|p| p.kind_index(&row.kind).and_then(|k| p.kind(k)))
         .map(|spec| spec.tiers);
@@ -367,10 +377,7 @@ pub fn moves_words(pack: Option<&gyrus::Pack>, row: &ItemRow) -> String {
         ),
         _ => String::new(),
     };
-    let stated = row.tier == "long" && row.authority == "user";
-    let down = if stated {
-        " You stated it, so it stays long-term while you keep it.".to_owned()
-    } else {
+    let down = {
         let mut words = format!(
             " Unused for {}, it steps down",
             days(rules.demote_after_days)

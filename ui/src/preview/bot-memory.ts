@@ -14,11 +14,11 @@ const DAY = 24 * HOUR;
 export function memoryWorld(memories: BotMemoryInfo[], now: number): Pick<BotSeam, "memoryItems" | "memoryMap" | "dreams"> {
   const told = memories.map(toldItem);
   const base = told[0]!;
-  const away = { ...base, key: "memory:away-1", source: "noticed", text: "You check the docs session after lunch", tier: "short", away_ms: now - 5 * HOUR, at_ms: now - 40 * DAY, uses: 0, memory: null, noticed_key: "observed:away-1", why: "Seen 3 times in October" };
+  const away = { ...base, key: "memory:away-1", source: "noticed", text: "You check the docs session after lunch", tier: "short", away_ms: now - 5 * HOUR, at_ms: now - 40 * DAY, uses: 0, memory: null, noticed_key: "observed:away-1", why: "Seen 3 times in October", permanent: false };
   const memoryItems = [
     ...told,
-    { ...base, key: "memory:noticed-1", source: "noticed", text: "You open the shop project first on Mondays", tier: "short", at_ms: now - 2 * DAY, uses: 2, used_ms: now - DAY, memory: null, noticed_key: "observed:noticed-1", why: "Seen 4 times this month" },
-    { ...base, key: "turn:t-limit", source: "asked", kind: "turn_summary", text: "Which session is over its limit?", tier: "mid", at_ms: now - 6 * DAY, uses: 3, used_ms: now - 2 * HOUR, memory: null },
+    { ...base, key: "memory:noticed-1", source: "noticed", text: "You open the shop project first on Mondays", tier: "short", at_ms: now - 2 * DAY, uses: 2, used_ms: now - DAY, memory: null, noticed_key: "observed:noticed-1", why: "Seen 4 times this month", permanent: false },
+    { ...base, key: "turn:t-limit", source: "asked", kind: "turn_summary", text: "Which session is over its limit?", tier: "mid", at_ms: now - 6 * DAY, uses: 3, used_ms: now - 2 * HOUR, memory: null, permanent: false },
     away,
   ];
   const focus = base.key;
