@@ -292,16 +292,22 @@ fn words_from_the_user(text: &str, cx: &ToolCx<'_>) -> bool {
     !wanted.is_empty() && wanted.iter().all(|w| said.contains(w))
 }
 
-/// Whether `text` holds the user's whole latest message, every word of
-/// it, in any language (the real-install check: "what needs me" was kept
-/// as a memory). A memory is the fact ("You like short answers"), never
-/// the message that asked for it, so no word list of asking words
-/// decides (the coordinator's refinement); the refusal tells the model
-/// to keep the fact alone, or to answer.
+/// Whether `text` is the user's whole latest message and that message
+/// asks nothing kept (the real-install check: "what needs me" was kept as
+/// a memory). The model passes the whole message ("keep in mind that I
+/// like short answers", the tool asks for their exact words), so the
+/// message's own keeping words decide; checked in English only, the
+/// language the keeping words are known in (gate runs 55 and 56: a rule
+/// on the whole message alone refused every real request).
 fn is_the_whole_message(text: &str, cx: &ToolCx<'_>) -> bool {
     let Some(latest) = cx.user_words.last() else {
         return false;
     };
+    if crate::features::bot::question::language(latest) != crate::features::bot::dto::BotLang::En
+        || crate::features::bot::memory::asks_to_keep(latest)
+    {
+        return false;
+    }
     let kept: std::collections::HashSet<String> = words_of(text).into_iter().collect();
     let said: Vec<String> = words_of(latest)
         .into_iter()
@@ -494,12 +500,16 @@ pub struct Remember;
 
 const REMEMBER: ToolSpec = ToolSpec::draft(
     "remember",
-    "The user asks you to keep something in mind: remember, note that, keep in mind, don't forget, please know. Call this first with the fact, in their words, then say what you kept.",
+    "The user asks you to keep something in mind: remember, note that, keep in mind, don't forget, please know. Call this first with their exact words, then say what you kept.",
     || {
         shape::object(
             "Remember",
             &[
-                ("text", "The fact, in the user's words.", shape::text()),
+                (
+                    "text",
+                    "The user's words, exactly as they said them.",
+                    shape::text(),
+                ),
                 ("about", "A record's handle, or blank.", handle_shape()),
             ],
         )
@@ -527,7 +537,7 @@ impl TypedTool for Remember {
             // What the model is told to do instead (it narrated "I forgot
             // the words you gave me" after a bare refusal).
             return Err(ToolError::Refused(
-                "that is the user's whole message, not a fact: if they asked you to keep something, call remember again with the fact alone, in their words (such as: I like short answers); if they asked nothing to keep, answer from what you were given and say nothing about remembering",
+                "not a request to keep anything: answer the question from what you were given, and say nothing about remembering",
             ));
         }
         let about = given(&args.about).and_then(|h| cx.resolve(h).ok().cloned());

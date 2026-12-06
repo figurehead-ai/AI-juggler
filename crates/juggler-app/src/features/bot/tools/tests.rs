@@ -697,28 +697,8 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
             Err(ToolError::Refused(_))
         ));
     }
-    // The coordinator's refinement: no word list of asking words, in any
-    // language. A whole message is never kept; the fact in it is.
-    for message in [
-        "keep in mind that I like short answers",
-        "merk dir, dass ich kurze Antworten mag",
-    ] {
-        let keep = vec![message.to_owned()];
-        let keep_cx = ToolCx {
-            user_words: &keep,
-            ..cx(&fixture, &refs, &stop, true)
-        };
-        assert!(
-            matches!(
-                registry
-                    .get("remember")
-                    .unwrap()
-                    .call(&serde_json::json!({"text": message, "about": ""}), &keep_cx),
-                Err(ToolError::Refused(_))
-            ),
-            "{message}"
-        );
-    }
+    // Gate runs 55 and 56: the model passes the whole message, and a
+    // request to keep something is kept, its keeping words anywhere.
     for (message, text) in [
         (
             "keep in mind that I like short answers",
@@ -726,19 +706,19 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
         ),
         (
             "keep in mind that I like short answers",
-            "You like short answers",
+            "keep in mind that I like short answers",
         ),
         (
             "note that the staging pool is only for experiments",
-            "the staging pool is only for experiments",
+            "note that the staging pool is only for experiments",
         ),
         (
             "I review pull requests on Fridays, remember that",
-            "I review pull requests on Fridays",
+            "I review pull requests on Fridays, remember that",
         ),
         (
             "merk dir, dass ich kurze Antworten mag",
-            "ich mag kurze Antworten",
+            "merk dir, dass ich kurze Antworten mag",
         ),
     ] {
         let keep = vec![message.to_owned()];
