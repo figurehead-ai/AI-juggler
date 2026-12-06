@@ -9,8 +9,10 @@
 import { useCallback, useState, type JSX } from "react";
 import { WindowedRows } from "../../WindowedRows";
 import { ListSkeleton } from "../../ListSkeleton";
+import { LoadingState } from "../../LoadingState";
 import { Segmented } from "../../controls";
 import { useWindowedPages, type PageRequest } from "../../../lib/paged";
+import { usePagedState } from "../../../lib/paged-state";
 import { dreamLogPage, type BotDreamInfo } from "../../../lib/ipc/bot-memory-screen";
 import { MemoryDetail, whenAt } from "./MemoryDetail";
 import { DREAMS, MEMORY } from "./memory-words";
@@ -66,6 +68,7 @@ export default function DreamLog({ now, onMap }: { now: number; onMap: (key: str
   const [only, setOnly] = useState<"changes" | "all">("changes");
   const fetchPage = useCallback((request: PageRequest) => dreamLogPage(only === "changes", request), [only]);
   const list = useWindowedPages<BotDreamInfo>(`bot-dreams:${only}`, fetchPage, { pageSize: 20, keyOf: (d) => String(d.id) });
+  const shown = usePagedState(list, "the upkeep log");
   return (
     <section className="flex flex-col gap-3" aria-label={DREAMS.title} data-testid="bot-dream-log">
       <p className="max-w-[90ch] text-meta text-muted">{DREAMS.lede}</p>
@@ -73,20 +76,23 @@ export default function DreamLog({ now, onMap }: { now: number; onMap: (key: str
         <Segmented label={DREAMS.filter} value={only} onChange={setOnly} segments={[{ value: "changes", label: DREAMS.changesOnly }, { value: "all", label: DREAMS.allPasses }]} />
         <span className="text-meta text-muted">{DREAMS.notRecorded}</span>
       </div>
-      {list.loading ? (
-        <ListSkeleton label={DREAMS.title} rows={3} />
-      ) : list.items.length === 0 ? (
-        <p className="rounded-[14px] bg-surface px-4 py-5 text-meta text-muted">{only === "changes" ? DREAMS.none : DREAMS.noneAtAll}</p>
-      ) : (
-        <>
+      <LoadingState
+        state={shown.state}
+        slow={shown.slow}
+        what="the upkeep log"
+        skeleton={<ListSkeleton label={DREAMS.title} rows={3} />}
+        empty={
+          <p className="rounded-[14px] bg-surface px-4 py-5 text-meta text-muted">{only === "changes" ? DREAMS.none : DREAMS.noneAtAll}</p>
+        }
+        onRetry={list.refresh}
+      >
           <WindowedRows list={list} keyOf={(d) => String(d.id)} rowHeight={56} className="overflow-hidden rounded-[14px] bg-surface inset-ring-1 inset-ring-hairline/75" label={DREAMS.title} auto={false} render={(d, rowKey) => <Pass key={rowKey} rowKey={rowKey} dream={d} now={now} onMap={onMap} />} />
           {list.hasMore && (
             <button type="button" className="self-center rounded-lg px-3 py-1.5 text-meta font-medium text-accent-hi outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/60" onClick={list.loadMore} disabled={list.loadingMore}>
               {MEMORY.more(Math.max(0, (list.total ?? 0) - list.items.length - (list.skipped ?? 0)))}
             </button>
           )}
-        </>
-      )}
+      </LoadingState>
     </section>
   );
 }

@@ -9,12 +9,14 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { WindowedRows } from "../../WindowedRows";
 import { ListSkeleton } from "../../ListSkeleton";
+import { LoadingState } from "../../LoadingState";
 import { Segmented } from "../../controls";
 import { LogoTile } from "../../ToolLogo";
 import { IconPool } from "../../icons-actions";
 import { IconBookmark, IconEdit, IconFolder, IconLines, IconQuestion, IconSearch, IconSparkle } from "../bot-icons";
 import { memoryWords } from "../BotMemoryParts";
 import { useWindowedPages, type PageRequest } from "../../../lib/paged";
+import { usePagedState } from "../../../lib/paged-state";
 import { askForget, editMemory, MEMORY_LIST } from "../../../lib/bot-memory";
 import { learningForget } from "../../../lib/ipc/learning";
 import { agoWords } from "../../../lib/time-words";
@@ -127,6 +129,7 @@ export function MemoryList({ filter, setFilter, summary, now, door, onMap, onCha
   const key = `${MEMORY_LIST}${filter.tier ?? "-"}:${filter.source ?? "-"}:${filter.words.trim()}`;
   const fetchPage = useCallback((request: PageRequest) => memoryPage(filter, request), [filter]);
   const list = useWindowedPages<BotMemoryItemInfo>(key, fetchPage, { pageSize: MEMORY_PAGE, keyOf: (m) => m.key });
+  const shown = usePagedState(list, "what Bot remembers");
   // `onChanged` says the memory changed: the counts and this list read again.
   const changed = onChanged;
   const left = list.total === null ? 0 : list.total - list.items.length - (list.skipped ?? 0);
@@ -145,14 +148,18 @@ export function MemoryList({ filter, setFilter, summary, now, door, onMap, onCha
         )}
       </div>
       {door && <DoorRow door={door} now={now} onMap={onMap} onChanged={changed} />}
-      {list.loading ? (
-        <ListSkeleton label={MEMORY.sources} rows={4} />
-      ) : list.items.length === 0 ? (
-        <p className="rounded-[14px] bg-surface px-4 py-5 text-meta text-muted" data-testid="bot-memory-none">
-          {filter.words.trim() ? MEMORY.noneFound(filter.words.trim()) : filter.tier || filter.source ? MEMORY.noneHere : MEMORY.empty}
-        </p>
-      ) : (
-        <>
+      <LoadingState
+        state={shown.state}
+        slow={shown.slow}
+        what="what Bot remembers"
+        skeleton={<ListSkeleton label={MEMORY.sources} rows={4} />}
+        empty={
+          <p className="rounded-[14px] bg-surface px-4 py-5 text-meta text-muted" data-testid="bot-memory-none">
+            {filter.words.trim() ? MEMORY.noneFound(filter.words.trim()) : filter.tier || filter.source ? MEMORY.noneHere : MEMORY.empty}
+          </p>
+        }
+        onRetry={list.refresh}
+      >
           <WindowedRows
             list={list}
             keyOf={(m) => m.key}
@@ -167,8 +174,7 @@ export function MemoryList({ filter, setFilter, summary, now, door, onMap, onCha
               {MEMORY.more(left)}
             </button>
           )}
-        </>
-      )}
+      </LoadingState>
     </section>
   );
 }

@@ -4,6 +4,8 @@
  * older versions, and what it's connected to (one step out, the closest
  * six, drawn small; each opens on the map). Read only when opened.
  */
+import { LoadingState } from "../../LoadingState";
+import type { LoadState } from "../../../lib/loading";
 import { useEffect, useState, type JSX } from "react";
 import { memoryDetail, type BotMemoryDetailInfo, type BotMemoryMapInfo } from "../../../lib/ipc/bot-memory-screen";
 import { agoWords, clock, dayWords } from "../../../lib/time-words";
@@ -148,24 +150,35 @@ export function DetailBody({ detail, now, onMap, narrow = false }: { detail: Bot
 export function MemoryDetail({ itemKey, now, onMap, narrow = false }: { itemKey: string; now: number; onMap?: (key: string) => void; narrow?: boolean }): JSX.Element {
   // What was read, with the key it was read for (another key: opening).
   const [read, setRead] = useState<{ key: string; detail: BotMemoryDetailInfo | null } | null>(null);
+  // Retry reads again: each round is its own read, keyed with the item.
+  const [round, setRound] = useState(0);
+  const want = `${itemKey}#${round}`;
   useEffect(() => {
     let live = true;
     void memoryDetail(itemKey)
-      .then((detail) => live && setRead({ key: itemKey, detail }))
-      .catch(() => live && setRead({ key: itemKey, detail: null }));
+      .then((detail) => live && setRead({ key: want, detail }))
+      .catch(() => live && setRead({ key: want, detail: null }));
     return () => {
       live = false;
     };
-  }, [itemKey]);
-  const detail = read?.key === itemKey ? read.detail : undefined;
-  if (detail === undefined) {
-    return (
-      <output className={"grid gap-5 " + (narrow ? "grid-cols-1" : "grid-cols-2")} aria-label="Opening">
-        <span className="h-28 rounded-lg bg-skeleton motion-safe:animate-pulse" />
-        <span className="h-28 rounded-lg bg-skeleton motion-safe:animate-pulse" />
-      </output>
-    );
-  }
-  if (detail === null) return <p className="text-meta text-muted">{MEMORY.noneHere}</p>;
-  return <DetailBody detail={detail} now={now} onMap={onMap} narrow={narrow} />;
+  }, [itemKey, want]);
+  const detail = read?.key === want ? read.detail : undefined;
+  // Unread: loading; read and failed (null): the error with Retry.
+  const state: LoadState = detail === undefined ? "loading" : detail === null ? "error" : "ready";
+  return (
+    <LoadingState
+      state={state}
+      what="this memory"
+      skeleton={
+        <output className={"grid gap-5 " + (narrow ? "grid-cols-1" : "grid-cols-2")} aria-label="Opening">
+          <span className="h-28 rounded-lg bg-skeleton motion-safe:animate-pulse" />
+          <span className="h-28 rounded-lg bg-skeleton motion-safe:animate-pulse" />
+        </output>
+      }
+      empty={null}
+      onRetry={() => setRound((was) => was + 1)}
+    >
+      {detail && <DetailBody detail={detail} now={now} onMap={onMap} narrow={narrow} />}
+    </LoadingState>
+  );
 }

@@ -73,6 +73,11 @@ export function useMemorySummary(): BotMemorySummaryInfo | null {
   return useSharedReadState(SUMMARY).data ?? null;
 }
 
+/** The counts with their read's state and Retry (the tier tiles). */
+export function useMemorySummaryRead(): ReturnType<typeof useSharedReadState<BotMemorySummaryInfo>> {
+  return useSharedReadState(SUMMARY);
+}
+
 /** What the memory screen's list shows with no filter: every tier, not
  * what was put away (the tab's count, so it never disagrees with it). */
 export function keptCount(summary: BotMemorySummaryInfo | null): number | null {

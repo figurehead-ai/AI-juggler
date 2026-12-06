@@ -16,7 +16,7 @@ import { Segmented } from "../controls";
 import { ListSkeleton } from "../ListSkeleton";
 import { IconLock } from "./bot-icons";
 import { BotNoticed } from "./BotNoticed";
-import { MEMORY_CHANGED, useMemorySummary } from "../../lib/bot-memory";
+import { MEMORY_CHANGED, useMemorySummaryRead } from "../../lib/bot-memory";
 import { lazyNamed } from "../../lib/lazy";
 import type { MemoryFilter } from "../../lib/ipc/bot-memory-screen";
 import { MemoryTiles } from "./memory/MemoryTiles";
@@ -32,7 +32,8 @@ type View = "list" | "map" | "dreams";
 const changed = () => window.dispatchEvent(new Event(MEMORY_CHANGED));
 
 export function BotMemories(): JSX.Element {
-  const summary = useMemorySummary();
+  const counts = useMemorySummaryRead();
+  const summary = counts.data ?? null;
   const [now] = useState(() => Date.now());
   const [door] = useState(takeMemoryFocus);
   const [view, setView] = useState<View>("list");
@@ -55,7 +56,7 @@ export function BotMemories(): JSX.Element {
           </span>
         )}
       </div>
-      <MemoryTiles summary={summary} tier={filter.tier} onTier={(tier) => setFilter({ ...filter, tier })} />
+      <MemoryTiles summary={summary} state={counts.state} onRetry={counts.retry} tier={filter.tier} onTier={(tier) => setFilter({ ...filter, tier })} />
       <div className="mb-3 flex items-center">
         <Segmented
           label={MEMORY.views}
