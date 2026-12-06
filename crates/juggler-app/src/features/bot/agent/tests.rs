@@ -339,6 +339,29 @@ fn a_read_of_what_the_context_holds_says_so() {
     assert!(!told.contains("Already in your context"), "{told}");
 }
 
+/// Runs 42 to 46: a read that finds nothing after one that answered
+/// points back to it, so the model answers instead of pasting "Nothing
+/// found." beside what it read.
+#[test]
+fn an_empty_read_after_an_answering_one_points_back() {
+    let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "count", "kind": "sessions"})),
+        records(serde_json::json!({"action": "find", "kind": "sessions", "words": "zzqx"})),
+        ScriptStep::Text("You have 3 sessions.".to_owned()),
+    ]);
+    let _ = ask(&goal("how many sessions are there"), &fake, RunKind::Turn);
+    let told = &fake.requests.borrow()[2].prompt;
+    assert!(
+        told.contains("what you read earlier in this question"),
+        "{told}"
+    );
+    let first = &fake.requests.borrow()[1].prompt;
+    assert!(
+        !first.contains("what you read earlier in this question"),
+        "{first}"
+    );
+}
+
 /// §2.3.3: long work that reaches its budget offers the background job on
 /// a question (the card's plain line), and ends as a budget elsewhere.
 #[test]
@@ -618,6 +641,59 @@ fn an_unverified_sub_agent_returns_its_refs_only() {
             .contains("the sub-agent gave no checked answer")
     );
     assert!(!parent_next.prompt.contains("deleted everything"));
+}
+
+/// A sum answered with unasked advice, then `second`: the run's fake (its
+/// requests) and the words shown.
+const ADVISED: &str = "3+5 equals 8. You may need to check it again.";
+
+fn advised_then(second: ScriptStep) -> (Fake, String) {
+    let fake = Fake::steps(vec![ScriptStep::Text(ADVISED.to_owned()), second]);
+    let end = ask(&goal("what is 3+5"), &fake, RunKind::Turn);
+    let Outcome::Answered(checked) = &end.outcome else {
+        panic!("{:?} {:#?}", end.outcome, end.steps);
+    };
+    let said: Vec<&str> = checked.parts.iter().map(|p| p.text.as_str()).collect();
+    (fake, said.join(" "))
+}
+
+/// 0.5.6 (the coordinator's ruling): a tone send-back quotes the model's
+/// own draft and names the one thing to change, so the retry gives the
+/// same answer without it instead of starting over.
+#[test]
+fn a_tone_send_back_quotes_the_draft_and_names_what_to_change() {
+    let (fake, said) = advised_then(ScriptStep::Text("3+5 equals 8.".to_owned()));
+    assert_eq!(said, "3+5 equals 8.");
+    let told = &fake.requests.borrow()[1].prompt;
+    assert!(
+        told.contains("Your draft: \u{201c}3+5 equals 8. You may need to check it again.\u{201d}")
+            && told.contains("Change only this: \u{201c}You may need to check it again.\u{201d}")
+            && told.contains("Write the same answer without it."),
+        "{told}"
+    );
+}
+
+/// 0.5.6 (the coordinator's rule: never no words when a checked answer
+/// exists): a retry that fails shows the first draft, checked with the
+/// tone checks off.
+#[test]
+fn a_failed_retry_shows_the_checked_first_draft() {
+    let (_, said) = advised_then(ScriptStep::Text("I can't confirm it.".to_owned()));
+    assert_eq!(said, ADVISED);
+    // A retry the engine fails shows it too (run 43).
+    let (_, said) = advised_then(ScriptStep::Fail(AiFailure::TimedOut));
+    assert_eq!(said, ADVISED);
+    // A first draft that fails an accuracy check is never the fallback.
+    let wrong = Fake::steps(vec![
+        ScriptStep::Text("You have 4321 pools. You may need to check them.".to_owned()),
+        ScriptStep::Text("I can't confirm it.".to_owned()),
+    ]);
+    let end = ask(&goal("how many pools are there"), &wrong, RunKind::Turn);
+    assert!(
+        !matches!(end.outcome, Outcome::Answered(_)),
+        "{:?}",
+        end.outcome
+    );
 }
 
 /// §4.2 (step 14): Apple's framework lets a native step reply in words

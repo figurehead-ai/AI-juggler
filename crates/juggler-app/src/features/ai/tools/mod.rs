@@ -54,6 +54,22 @@ pub enum Access {
     Draft,
 }
 
+impl Access {
+    /// Whether a tool of this access acts in the user's apps (runs,
+    /// changes, stops something) on its own. None does in 0.5.6: Bot
+    /// reads, and a draft only fills a card the user confirms. While no
+    /// offered tool acts, "I can't run X" in an answer is a disclaimer
+    /// the Check step leaves out; once one does (0.6), the same sentence
+    /// may be true and goes back to the model instead. An access added
+    /// later must say here whether it acts.
+    #[must_use]
+    pub const fn acts(self) -> bool {
+        match self {
+            Self::Read | Self::Draft => false,
+        }
+    }
+}
+
 /// What a call costs against the run's tool budget.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cost {

@@ -243,10 +243,17 @@ pub fn sentences(text: &str) -> Vec<String> {
     let chars: Vec<char> = text.chars().collect();
     for (i, c) in chars.iter().enumerate() {
         current.push(*c);
-        let ends = matches!(c, '.' | '!' | '?')
-            && chars.get(i + 1).is_none_or(|n| n.is_whitespace())
+        let next_free = chars.get(i + 1).is_none_or(|n| n.is_whitespace());
+        let ends = (matches!(c, '.' | '!' | '?')
+            && next_free
             // "3.5", "e.g." stay whole: a digit before and after isn't an end.
-            && !(i > 0 && chars[i - 1].is_ascii_digit() && chars.get(i + 1).is_some_and(char::is_ascii_digit));
+            && !(i > 0 && chars[i - 1].is_ascii_digit() && chars.get(i + 1).is_some_and(char::is_ascii_digit)))
+            // A quote that closes a sentence ends it ("… release notes.”
+            // The account …", the gate's run 38).
+            || (matches!(c, '\u{201d}' | '"' | '\u{2019}' | '\'')
+                && next_free
+                && i > 0
+                && matches!(chars[i - 1], '.' | '!' | '?'));
         if ends || *c == '\n' {
             let s = current.trim().to_owned();
             if !s.is_empty() {
@@ -387,6 +394,16 @@ mod tests {
         assert_eq!(
             sentences("You have 3 pools. Version 3.5 is out! Ok"),
             ["You have 3 pools.", "Version 3.5 is out!", "Ok"]
+        );
+        // Run 38: a quote that closes a sentence ends it.
+        assert_eq!(
+            sentences(
+                "Two are blocked: \u{201c}A\u{201d} and \u{201c}B.\u{201d} The account runs low."
+            ),
+            [
+                "Two are blocked: \u{201c}A\u{201d} and \u{201c}B.\u{201d}",
+                "The account runs low."
+            ]
         );
     }
 

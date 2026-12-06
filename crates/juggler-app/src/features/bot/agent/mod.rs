@@ -338,6 +338,9 @@ struct Run<'a, 'm> {
     /// 0.5.6: what needs the user, read by code, in the goal when the
     /// question is about what waits on them (retrieval, never routing).
     needs: Option<String>,
+    /// 0.5.6: the sessions in it that ask the user something, by name:
+    /// the answer names each (the gate, run 41).
+    asking: Vec<String>,
     /// 0.5.6 finding 4b: the handles a plain answer's linked rows are, when
     /// it names none: the latest `records` result's, or what needs the
     /// user (its line's records).
@@ -354,7 +357,12 @@ struct Run<'a, 'm> {
     /// can come without a new record).
     facts_seen: std::collections::HashSet<String>,
     new_facts: bool,
-    retry: Option<&'static str>,
+    /// What the model is told before its one retry (a tone send-back
+    /// quotes its draft and names what to change).
+    retry: Option<String>,
+    /// The first draft, checked with the tone checks off: shown when the
+    /// retry fails, so a checked answer is never lost to "no words".
+    fallback: Option<Checked>,
     answer_failed: bool,
     called_tools: bool,
     model_name: Option<String>,
@@ -428,6 +436,7 @@ pub fn run_from(
         counts: Vec::new(),
         card: Vec::new(),
         needs: None,
+        asking: Vec::new(),
         listed: Vec::new(),
         world: Vec::new(),
         shown: String::new(),
@@ -439,6 +448,7 @@ pub fn run_from(
         facts_seen: std::collections::HashSet::new(),
         new_facts: false,
         retry: None,
+        fallback: None,
         answer_failed: false,
         called_tools: false,
         model_name: None,
@@ -480,6 +490,12 @@ pub fn run_from(
     if crate::features::bot::tools::count::asks_what_needs(&goal.question) {
         let rows = crate::features::bot::tools::count::needs_rows(cx.reads, cx.last_messages);
         run.listed = rows.iter().map(|row| run.refs.issue(row)).collect();
+        run.asking = rows
+            .iter()
+            .filter(|row| row.state == Some(crate::features::bot::dto::BotState::AsksYou))
+            .filter_map(|row| row.title.split(" \u{b7} ").next())
+            .map(str::to_owned)
+            .collect();
         run.needs = crate::features::bot::tools::count::needs_line(cx.reads, cx.last_messages);
     }
     let outcome = run.go(sink);
@@ -540,6 +556,13 @@ impl Run<'_, '_> {
             let offered = protocol::offer(self.cx.registry, holds, &self.out);
             let calls = match self.generate(&offered, sink) {
                 Ok(calls) => calls,
+                // A retry the model failed shows the checked first draft.
+                Err(Outcome::Failed(failure)) => {
+                    return self
+                        .fallback
+                        .take()
+                        .map_or(Outcome::Failed(failure), Outcome::Answered);
+                }
                 Err(done) => return done,
             };
             match self.calls(&calls, &offered, sink) {
@@ -640,7 +663,7 @@ impl Run<'_, '_> {
         // misses "is it Friday?", "how long until my 6pm reset" and every
         // other language; about 15 tokens).
         goal.push(self.now_line());
-        if let Some(told) = self.retry {
+        if let Some(told) = &self.retry {
             goal.push(format!("Note from AI Juggler: {told}"));
         }
         let mut notes: Vec<String> = self
@@ -1085,6 +1108,17 @@ impl Run<'_, '_> {
         let already = !handles.is_empty()
             && self.refs.issued() == known_before
             && self.facts_seen.len() == facts_before;
+        // A read that finds nothing after one that answered points back
+        // to it (runs 42 to 46: "what's in your memory?" read about_bot,
+        // then world twice, and pasted world's "Nothing found." beside
+        // about_bot's own "nothing yet").
+        let empty = handles.is_empty() && out.facts.is_empty() && out.quoted.is_empty();
+        if empty && facts_before > 0 {
+            self.last.push(
+                "Already in your context: what you read earlier in this question answers it. Answer from that."
+                    .to_owned(),
+            );
+        }
         if already {
             self.last.push(self.needs.as_ref().map_or_else(
                 || "Already in your context: these records were read earlier in this question. Answer from what you have.".to_owned(),
@@ -1248,10 +1282,17 @@ impl Run<'_, '_> {
             Err(refusal) => {
                 self.record_answer(sink, args, refusal.code(), &[]);
                 if self.answer_failed {
+                    // Never no words when a checked draft exists.
+                    if let Some(first) = self.fallback.take() {
+                        let refs = self.checked_refs(&first);
+                        self.record_answer(sink, args, "answer_first_draft", &refs);
+                        return Next::Done(Outcome::Answered(first));
+                    }
                     return Next::Done(Outcome::Unchecked(refusal.code()));
                 }
                 self.answer_failed = true;
-                self.retry = Some(refusal.told());
+                self.retry = Some(self.told(args, refusal));
+                self.fallback = self.check_with(args, false).ok();
                 Next::Again
             }
         }
@@ -1295,7 +1336,42 @@ impl Run<'_, '_> {
             .collect()
     }
 
+    /// The send-back: the check's reason and, for a tone item, the
+    /// model's own draft quoted with what to change, so the retry gives
+    /// the same answer without it instead of starting over.
+    fn told(&self, args: &serde_json::Value, refusal: Refusal) -> String {
+        let reason = refusal.told();
+        let tone = matches!(
+            refusal,
+            Refusal::Hedge
+                | Refusal::Zero
+                | Refusal::AfterAsk
+                | Refusal::Dump
+                | Refusal::ThirdPerson
+        );
+        let flagged = tone
+            .then(|| self.with_cx(true, |cx| answer::flagged(args, cx)))
+            .flatten();
+        match flagged {
+            Some(item) => format!(
+                "{reason} Your draft: \u{201c}{}\u{201d} Change only this: \u{201c}{item}\u{201d}. Write the same answer without it.",
+                answer::draft_words(args)
+            ),
+            None => reason.to_owned(),
+        }
+    }
+
     fn check(&self, args: &serde_json::Value) -> Result<Checked, Refusal> {
+        self.check_with(args, true)
+    }
+
+    /// The check, its tone checks on or off (off: the forced last step,
+    /// the first draft kept as the fallback).
+    fn check_with(&self, args: &serde_json::Value, tone: bool) -> Result<Checked, Refusal> {
+        self.with_cx(tone, |cx| answer::check(args, cx))
+    }
+
+    fn with_cx<T>(&self, tone: bool, f: impl FnOnce(&CheckCx<'_>) -> T) -> T {
         let names = self
             .cx
             .reads
@@ -1303,27 +1379,27 @@ impl Run<'_, '_> {
             .map(|w| crate::features::bot::general::record_names(&w, &self.goal.question))
             .unwrap_or_default();
         let env = self.environment();
-        answer::check(
-            args,
-            &CheckCx {
-                refs: &self.refs,
-                question: &self.goal.question,
-                names: &names,
-                env: &env,
-                removed: &self.removed,
-                usage: self.usage.as_ref(),
-                counts: &self.counts,
-                asked: &asked::kinds_of(&self.goal.question),
-                facts_read: &self.facts_read,
-                given: &self.given_text(),
-                read: &self.shown.replace(&self.now_line(), ""),
-                listed: &self.listed,
-                memory_drafted: matches!(
-                    self.draft,
-                    Some(ConfirmDraft::Remember { .. } | ConfirmDraft::Forget { .. })
-                ),
-            },
-        )
+        f(&CheckCx {
+            refs: &self.refs,
+            question: &self.goal.question,
+            names: &names,
+            env: &env,
+            removed: &self.removed,
+            usage: self.usage.as_ref(),
+            counts: &self.counts,
+            asked: &asked::kinds_of(&self.goal.question),
+            facts_read: &self.facts_read,
+            given: &self.given_text(),
+            read: &self.shown.replace(&self.now_line(), ""),
+            listed: &self.listed,
+            memory_drafted: matches!(
+                self.draft,
+                Some(ConfirmDraft::Remember { .. } | ConfirmDraft::Forget { .. })
+            ),
+            can_act: self.cx.registry.specs().any(|spec| spec.access.acts()),
+            tone,
+            asking: &self.asking,
+        })
     }
 
     /// 0.5.6: everything the last step was shown that a plain reply may
@@ -1358,13 +1434,20 @@ impl Run<'_, '_> {
         };
         let offered = protocol::offer(self.cx.registry, holds, &self.out);
         let why = reached.unwrap_or(Reached::Steps);
-        let Ok(calls) = self.generate(&offered, sink) else {
-            return Outcome::Budget(why);
+        // Never nothing when a checked answer exists (the coordinator's
+        // ruling; run 43: the wall ran out on the forced step after a
+        // sent-back draft, and the checked first draft was lost).
+        let calls = match self.generate(&offered, sink) {
+            Ok(calls) => calls,
+            Err(Outcome::Stopped) => return Outcome::Stopped,
+            Err(_) => return self.first_draft_or(why),
         };
         let Some(call) = calls.iter().find(|c| c.name == ANSWER) else {
-            return Outcome::Budget(why);
+            return self.first_draft_or(why);
         };
-        match self.check(&call.arguments) {
+        // The forced last step has no retry: its tone checks don't run;
+        // names, numbers and counts are still held (the coordinator's C).
+        match self.check_with(&call.arguments, false) {
             Ok(checked) => {
                 let refs = self.checked_refs(&checked);
                 self.record_answer(sink, &call.arguments, "answer", &refs);
@@ -1372,9 +1455,16 @@ impl Run<'_, '_> {
             }
             Err(refusal) => {
                 self.record_answer(sink, &call.arguments, refusal.code(), &[]);
-                Outcome::Budget(why)
+                self.first_draft_or(why)
             }
         }
+    }
+
+    /// The checked first draft of a sent-back answer, else the ladder.
+    fn first_draft_or(&mut self, why: Reached) -> Outcome {
+        self.fallback
+            .take()
+            .map_or(Outcome::Budget(why), Outcome::Answered)
     }
 }
 
