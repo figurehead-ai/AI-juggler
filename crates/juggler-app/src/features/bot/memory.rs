@@ -137,6 +137,80 @@ pub fn names_alias(world: &World, text: &str) -> bool {
     alias_in(&named_records(world), text).is_some()
 }
 
+/// The asking words a fact comes wrapped in ("keep in mind that …").
+const ASKING: [&str; 19] = [
+    "please ",
+    "can you ",
+    "could you ",
+    "bot, ",
+    "remember that ",
+    "remember: ",
+    "remember ",
+    "keep in mind that ",
+    "keep in mind ",
+    "note that ",
+    "note: ",
+    "don't forget that ",
+    "don't forget ",
+    "do not forget that ",
+    "do not forget ",
+    "never forget ",
+    "just so you know, ",
+    "fyi ",
+    "know that ",
+];
+
+/// First person turned to Bot's "you" ("I like" → "you like").
+fn to_you(word: &str) -> Option<&'static str> {
+    Some(match word {
+        "i" | "me" => "you",
+        "i'm" | "i\u{2019}m" => "you're",
+        "i've" | "i\u{2019}ve" => "you've",
+        "i'll" | "i\u{2019}ll" => "you'll",
+        "i'd" | "i\u{2019}d" => "you'd",
+        "my" => "your",
+        "mine" => "yours",
+        "myself" => "yourself",
+        "am" => "are",
+        _ => return None,
+    })
+}
+
+/// 0.5.6 (the coordinator's bar): what "keep in mind that I like short
+/// answers" keeps: the fact, in Bot's words to the user ("You like short
+/// answers"), the asking words dropped. A name the user gives a record or
+/// their focus is kept as said (its own rule reads it). Idempotent: a
+/// fact gives itself back.
+#[must_use]
+pub fn fact_of(world: &World, words: &str) -> String {
+    let mut said = words.trim();
+    while let Some(rest) = ASKING.iter().find_map(|ask| strip_prefix_ci(said, ask)) {
+        said = rest.trim_start_matches([' ', ',', ':', '-']).trim_start();
+    }
+    let said = said.trim_end_matches(['.', '!', ' ']);
+    if record_for(world, said, "", world.now_ms).kind != Kind::Note {
+        return said.to_owned();
+    }
+    let mut out: Vec<String> = Vec::new();
+    let mut after_i = false;
+    for word in said.split(' ') {
+        let lower = word.to_lowercase();
+        let bare = lower.trim_end_matches([',', ';', ':']);
+        let tail = &lower[bare.len()..];
+        let turned = match (bare, after_i) {
+            ("was", true) => Some("were"),
+            (bare, _) => to_you(bare),
+        };
+        after_i = bare == "i";
+        out.push(turned.map_or_else(|| word.to_owned(), |t| format!("{t}{tail}")));
+    }
+    let fact = out.join(" ");
+    let mut chars = fact.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
+
 /// What "Remember …" keeps, before it is written.
 /// The key `words` would be kept under (an alias's, the focus, or a
 /// note's), before anything is written: a turn names its memory when it is

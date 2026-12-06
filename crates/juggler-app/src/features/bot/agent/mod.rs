@@ -265,9 +265,10 @@ pub const NOTE_MAX: usize = 200;
 /// dropped, the tool taken out of the offer).
 const TIMEOUT_GRACE: u32 = 5;
 
-/// Three steps in a row with no new record and no note end the run as a
-/// budget does.
-const NO_PROGRESS: u32 = 3;
+/// Two steps in a row with no new record, fact or note end the run as a
+/// budget does (0.5.6, the gate: a small model re-reading one record five
+/// times took 17 s to its answer).
+const NO_PROGRESS: u32 = 2;
 
 /// A background job's slice (§6.3): steps run until this much work, then
 /// the job re-arms its schedule and goes on in the next slice, so no
@@ -334,6 +335,13 @@ struct Run<'a, 'm> {
     usage: Option<Verdict>,
     counts: Vec<crate::features::bot::count::Count>,
     card: Vec<String>,
+    /// 0.5.6: what needs the user, read by code, in the goal when the
+    /// question is about what waits on them (retrieval, never routing).
+    needs: Option<String>,
+    /// 0.5.6 finding 4b: the handles a plain answer's linked rows are, when
+    /// it names none: the latest `records` result's, or what needs the
+    /// user (its line's records).
+    listed: Vec<String>,
     world: Vec<String>,
     shown: String,
     engine_name: Option<String>,
@@ -419,6 +427,8 @@ pub fn run_from(
         usage: None,
         counts: Vec::new(),
         card: Vec::new(),
+        needs: None,
+        listed: Vec::new(),
         world: Vec::new(),
         shown: String::new(),
         engine_name: None,
@@ -464,6 +474,14 @@ pub fn run_from(
         .reads
         .smart_context(&goal.question, cx.on_device)
         .unwrap_or_default();
+    // What needs the user, read by code, beside the question that asks
+    // it ("what needs me" answered in one step); never on other questions
+    // (the gate: named sessions drew "what time is it" to records).
+    if crate::features::bot::tools::count::asks_what_needs(&goal.question) {
+        let rows = crate::features::bot::tools::count::needs_rows(cx.reads, cx.last_messages);
+        run.listed = rows.iter().map(|row| run.refs.issue(row)).collect();
+        run.needs = crate::features::bot::tools::count::needs_line(cx.reads, cx.last_messages);
+    }
     let outcome = run.go(sink);
     RunEnd {
         records_checked: run.records_checked(),
@@ -617,6 +635,11 @@ impl Run<'_, '_> {
         let sub = self.cx.kind == RunKind::Sub;
         let mut goal = prompt::goal(&self.goal.question, &self.refs, sub);
         goal.extend(asked::line(&self.goal.question));
+        goal.extend(self.needs.clone());
+        // Now beside every question (the coordinator's call: a word list
+        // misses "is it Friday?", "how long until my 6pm reset" and every
+        // other language; about 15 tokens).
+        goal.push(self.now_line());
         if let Some(told) = self.retry {
             goal.push(format!("Note from AI Juggler: {told}"));
         }
@@ -777,6 +800,12 @@ impl Run<'_, '_> {
             .saturating_add(tokens_out);
         self.used.ms = self.used.ms.saturating_add(generated.ms);
         let parsed = protocol::parse(&generated.draft, offered);
+        // A native engine's answer retyped as JSON is its plain reply.
+        let parsed = if self.protocol == ToolProtocol::Native {
+            parsed.map(protocol::as_reply)
+        } else {
+            parsed
+        };
         self.record(
             sink,
             StepRecord {
@@ -1049,6 +1078,15 @@ impl Run<'_, '_> {
             }
         }
         let handles: Vec<String> = out.rows.iter().map(|row| self.refs.issue(row)).collect();
+        // The needs rows, read by code, are complete: a records read on a
+        // needs question never narrows them (the gate: a blocked-tasks
+        // read dropped the asking session from under the answer).
+        if matches!(call.name.as_str(), "records" | "count")
+            && !handles.is_empty()
+            && self.needs.is_none()
+        {
+            self.listed.clone_from(&handles);
+        }
         self.removed.extend(out.removed.iter().cloned());
         let world = self.cx.reads.world().ok();
         let offset = self.offset_with(world.as_deref());
@@ -1266,6 +1304,11 @@ impl Run<'_, '_> {
                 facts_read: &self.facts_read,
                 given: &self.given_text(),
                 read: &self.shown.replace(&self.now_line(), ""),
+                listed: &self.listed,
+                memory_drafted: matches!(
+                    self.draft,
+                    Some(ConfirmDraft::Remember { .. } | ConfirmDraft::Forget { .. })
+                ),
             },
         )
     }

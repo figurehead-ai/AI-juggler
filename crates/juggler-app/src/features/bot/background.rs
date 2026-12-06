@@ -707,6 +707,8 @@ pub(super) fn post(
     event.payload =
         serde_json::json!({ "outcome": outcome.code(), "run": code, "rows": rows.len() });
     let _ = storage.ai_log().append(&event, None);
+    // ADR-0042 §7.1: a background answer's question is observed too.
+    crate::features::learning::asked(&storage, meta.scope.as_ref(), rows, now);
     drop(storage);
     tell(&BotRunChanged {
         run_id: job.id.clone(),

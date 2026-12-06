@@ -23,7 +23,8 @@ import { BotReportCard } from "./BotReportCard";
 import { useHarness } from "../../lib/bot-harness";
 import { Marked } from "./Marked";
 import { useBotNav } from "./bot-nav";
-import { IconArrowRight, IconBot, IconCheckCircle, IconGauge, IconMessage } from "./bot-icons";
+import { IconArrowRight, IconBookmark, IconBot, IconCheckCircle, IconGauge, IconMessage } from "./bot-icons";
+import { IconCalendar } from "../icons-controls";
 import { IconTerminal } from "../icons";
 import { LogoTile } from "../ToolLogo";
 import { HELP, OUT_OF_SCOPE, SHORTCUTS, WORDS, lead, nearestWords, unknownWords, type Piece } from "../../lib/bot-words";
@@ -41,7 +42,13 @@ const SHORTCUT_ICON: Record<BotShortcut, (p: SVGProps<SVGSVGElement>) => JSX.Ele
   runway: IconGauge,
   running: IconTerminal,
   usage: IconGauge,
+  memory: IconBookmark,
+  how_reports: IconCalendar,
 };
+
+/** 0.5.6: the screens an answer about Bot itself links to under its
+ * words (the words never say "see Memory"; the link does). */
+const ABOUT_BOT: readonly BotShortcut[] = ["memory", "how_reports"];
 
 function Lead({ pieces }: { pieces: readonly Piece[] }): JSX.Element {
   return (
@@ -240,6 +247,7 @@ function ThreeRows({ turn, now, latest, find, onWatch }: { turn: BotTurnInfo; no
       ) : (
         <Response turn={turn} now={now} latest={latest} find={find} onWatch={onWatch} said={wrong.said} onUndo={() => void wrong.mark(false)} />
       )}
+      {!turn.unknown && turn.shortcut && ABOUT_BOT.includes(turn.shortcut) && <Shortcut shortcut={turn.shortcut} />}
       <BotMemoryKept turn={turn} />
       <BotStatusLine turn={turn} now={now} latest={latest} wrong={wrong} />
       {offersJob ? <BotJobRow turn={turn} latest={latest} /> : <CardOrActions turn={turn} latest={latest} said={wrong.said} onWatch={onWatch} />}

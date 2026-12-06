@@ -209,7 +209,14 @@ impl Records {
         if let Some(state) = row_state(&args.state) {
             search["state"] = json!(state);
         }
-        super::records::SearchRecords.call(&search, cx)
+        let mut out = super::records::SearchRecords.call(&search, cx)?;
+        // An asking session found comes with what it asks.
+        for row in &mut out.rows {
+            if row.quote.is_none() {
+                row.quote = super::count::waiting_on(cx.reads, row, cx.last_messages);
+            }
+        }
+        Ok(out)
     }
 
     fn count(args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
@@ -332,16 +339,21 @@ impl AgentTool for World {
             serde_json::from_value(args.clone())
                 .map_err(|e| crate::features::ai::tools::bad_args(&e))?
         };
-        let mut out = super::more::WorldTool.call(
-            &json!({ "query": args.words.trim(), "about": args.handle.trim() }),
-            cx,
-        )?;
+        // A handle no result gave (the 0.5.6 gate: a tool's name, "pools")
+        // is set aside and the words searched, rather than a step lost.
+        let handle = args.handle.trim();
+        let about = if handle.is_empty() || cx.resolve(handle).is_ok() {
+            handle
+        } else {
+            ""
+        };
+        let mut out = super::more::WorldTool
+            .call(&json!({ "query": args.words.trim(), "about": about }), cx)?;
         // Stated and observed memories by relevance, beside the graph's
         // nodes (north star §3: memories reach answers).
-        if let Ok(memories) = super::more::MemoryRecall.call(
-            &json!({ "query": args.words.trim(), "about": args.handle.trim() }),
-            cx,
-        ) {
+        if let Ok(memories) = super::more::MemoryRecall
+            .call(&json!({ "query": args.words.trim(), "about": about }), cx)
+        {
             out.rows.extend(memories.rows);
             out.total = out.total.saturating_add(memories.total);
             if out.verdict.is_none() {

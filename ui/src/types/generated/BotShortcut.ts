@@ -3,4 +3,4 @@
 /**
  * The nearest screen that answers it (no AI needed).
  */
-export type BotShortcut = "needs_me" | "finished_today" | "runway" | "running" | "usage";
+export type BotShortcut = "needs_me" | "finished_today" | "runway" | "running" | "usage" | "memory" | "how_reports";

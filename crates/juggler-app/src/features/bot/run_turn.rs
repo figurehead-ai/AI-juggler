@@ -179,6 +179,24 @@ pub(super) fn card_of(end: &RunEnd) -> Option<super::dto::BotCard> {
     }
 }
 
+/// 0.5.6 (the coordinator's ruling: the link, never the words): an answer
+/// that read what Bot keeps or how it reports links that screen under it.
+fn about_bot_link(end: &RunEnd) -> Option<super::dto::BotShortcut> {
+    let topic = end
+        .steps
+        .iter()
+        .filter(|s| s.tool.as_deref() == Some("about_bot") && s.outcome == "ok")
+        .filter_map(|s| s.args.as_deref())
+        .filter_map(|args| serde_json::from_str::<serde_json::Value>(args).ok())
+        .filter_map(|args| args["topic"].as_str().map(str::to_owned))
+        .next_back()?;
+    match topic.as_str() {
+        "memory" => Some(super::dto::BotShortcut::Memory),
+        "reports" => Some(super::dto::BotShortcut::HowReports),
+        _ => None,
+    }
+}
+
 /// Answers `ask` through the loop (0.5.6: Bot's only path): the turn as
 /// the window shows it. An engine whose window holds no `BotStep` row
 /// can't run Bot's steps: the turn says so (too long), nothing else
@@ -278,6 +296,9 @@ pub fn answer(
     };
     meta.answered_by(shown.written.as_ref(), shown.general.as_ref());
     meta.card = card_of(&end);
+    if shown.unknown.is_none() {
+        meta.shortcut = about_bot_link(&end);
+    }
     // 0.5.6: the memory the user asked to keep is named by the turn as it
     // is kept (one write), then written from it.
     if let Some(crate::features::ai::tools::ConfirmDraft::Remember { text, .. }) = &end.draft {
@@ -361,6 +382,10 @@ fn keep_turn(
         "failure": shown.failure.map(AiFailure::code),
     });
     let _ = storage.ai_log().append(&event, None);
+    // ADR-0042 §7.1: what the question was about is observed (its scope
+    // and the projects of the records shown), never its words (0.5.6: the
+    // loop's turn records it, as the single-shot path did).
+    crate::features::learning::asked(&storage, meta.scope.as_ref(), &shown.rows, now);
     for subject in linked {
         storage
             .memory()

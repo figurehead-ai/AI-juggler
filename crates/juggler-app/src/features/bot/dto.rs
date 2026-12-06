@@ -445,6 +445,11 @@ pub enum BotShortcut {
     Running,
     /// Usage.
     Usage,
+    /// 0.5.6: Bot's memory screen, under an answer about what Bot keeps.
+    Memory,
+    /// 0.5.6: how Bot reports (its settings, on the memory screen), under
+    /// an answer about Bot's reports.
+    HowReports,
 }
 
 /// What a turn looked at (the "Looked at" line), from the scope's kind

@@ -46,7 +46,7 @@ fn ok(text: &str) -> bool {
 fn the_block_carries_now_and_this_computer() {
     let block = sunday().block(BotLang::En);
     for part in [
-        "Sunday, 29 November 2026, 3:45 PM (15:45)",
+        "Sunday, 29 November 2026, 3:45 PM",
         "Europe/Berlin, UTC+01:00",
         "Region: Germany (DE)",
         "Mac16,7",

@@ -333,6 +333,13 @@ impl StateArg {
     #[must_use]
     pub fn holds(self, row: &BotRowInfo) -> bool {
         if self == Self::NeedsYou {
+            // An Account has no state: one running low on its window
+            // needs the user too (usage's "near", 80 %).
+            if row.kind == crate::features::bot::dto::BotRowKind::Account {
+                return row
+                    .used_percent
+                    .is_some_and(|used| used >= crate::features::bot::usage::NEAR);
+            }
             return matches!(
                 row.state,
                 Some(

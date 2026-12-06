@@ -235,13 +235,11 @@ impl Environment {
             let (hour12, ampm) = twelve(local.hour());
             let _ = writeln!(
                 out,
-                "- Now: {}, {} {} {}, {hour12}:{:02} {ampm} ({:02}:{:02})",
+                "- Now: {}, {} {} {}, {hour12}:{:02} {ampm}",
                 weekday_name(local.weekday(), lang),
                 local.day(),
                 month_name(local.month(), lang),
                 local.year(),
-                local.minute(),
-                local.hour(),
                 local.minute(),
             );
             let offset = local.offset().seconds();

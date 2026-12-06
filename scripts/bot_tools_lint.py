@@ -87,6 +87,8 @@ ALLOWED = (
     "crate::features::bot::status::AREAS",
     # 0.5.6: `forget`'s rule of which memories are the user's (a key test).
     "crate::features::bot::memory::forgettable",
+    # 0.5.6: the fact a "keep in mind …" keeps, in Bot's words (pure).
+    "crate::features::bot::memory::fact_of",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",

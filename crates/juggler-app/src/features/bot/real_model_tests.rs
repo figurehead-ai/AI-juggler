@@ -104,6 +104,31 @@ pub(super) fn fixture_state() -> (tempfile::TempDir, Arc<crate::state::AppState>
         api.project = Some(storage.projects().ensure(&cwd).unwrap().id);
         api.started_at = juggler_core::model::Timestamp::from_millis(now - 12 * 60_000);
         api.last_activity = Some(juggler_core::model::Timestamp::from_millis(now - 60_000));
+        // 0.5.6: what it asks, its agent's last turn (a Claude Code
+        // transcript in the temporary folder), so "what needs me" can say it.
+        let transcript = dir.path().join("transcripts/api.jsonl");
+        let line = crate::features::feed::turns::tests::line;
+        crate::features::feed::turns::tests::write_lines(
+            &transcript,
+            &[
+                line(
+                    "user",
+                    "2026-12-05T20:00:00Z",
+                    &serde_json::json!("Migrate the users table to the new schema"),
+                    &cwd,
+                ),
+                line(
+                    "assistant",
+                    "2026-12-05T20:01:00Z",
+                    &serde_json::json!([{"type": "text", "text": "I drafted the migration for the users table. Should I run it on staging first, or straight on production?"}]),
+                    &cwd,
+                ),
+            ],
+        );
+        api.transcript_ref = Some(juggler_core::model::TranscriptRef {
+            path: transcript,
+            native_id: None,
+        });
         storage.sessions().insert(&api).unwrap();
         beta_on(&storage);
     }

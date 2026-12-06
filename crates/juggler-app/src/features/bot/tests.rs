@@ -764,6 +764,73 @@ fn remember_and_forget_are_the_models_calls() {
     );
 }
 
+/// The 0.5.6 Apple gate's three: a stray sentence in a link the model
+/// adds doesn't cost what the user asked to keep; `forget` finds the
+/// memory from the user's words (no handle); and an answer saying it
+/// kept something nothing kept is refused, never shown.
+#[test]
+fn remember_ignores_a_stray_link_forget_takes_words_and_unkept_claims_are_refused() {
+    use super::fake::{Fake, ScriptStep};
+    let (_dir, state) = state();
+    let ask = |question: &str, steps: Vec<ScriptStep>| {
+        super::commands::bot_ask_with(
+            &state,
+            &BotAskInput {
+                question: question.into(),
+                scope: None,
+                again: None,
+                refs: Vec::new(),
+                here: None,
+            },
+            &Fake::steps(steps),
+        )
+        .unwrap()
+    };
+    let kept = ask(
+        "keep in mind that I like short answers",
+        vec![
+            ScriptStep::call(
+                "remember",
+                serde_json::json!({"text": "I like short answers", "about": "About Bot (memory): 0 notes"}),
+            ),
+            ScriptStep::answer(
+                &[("I kept \u{201c}I like short answers\u{201d}.", &[])],
+                true,
+            ),
+        ],
+    );
+    assert!(kept.memory.is_some(), "kept: {kept:?}");
+    let gone = ask(
+        "forget that I like short answers",
+        vec![
+            ScriptStep::call(
+                "forget",
+                serde_json::json!({"words": "short answers", "ref": "about_bot"}),
+            ),
+            ScriptStep::answer(
+                &[("I forgot \u{201c}I like short answers\u{201d}.", &[])],
+                true,
+            ),
+        ],
+    );
+    assert!(
+        super::memory::list(&state).unwrap().items.is_empty(),
+        "forgotten: {gone:?}"
+    );
+    // Nothing called: "I kept …" is refused at each try, never shown.
+    let claimed = ask(
+        "note that the staging pool is only for experiments",
+        vec![
+            ScriptStep::answer(&[("I kept that in mind.", &[])], true),
+            ScriptStep::answer(&[("I kept that in mind.", &[])], true),
+            ScriptStep::answer(&[("I kept that in mind.", &[])], true),
+        ],
+    );
+    let words = super::real_model_tests::words_of(&claimed);
+    assert!(!words.contains("kept"), "shown: {words}");
+    assert!(super::memory::list(&state).unwrap().items.is_empty());
+}
+
 /// L1: a key in "Remember …" is masked before the model reads it, and a
 /// masked span is never kept (0.5.6: the `remember` tool refuses it).
 #[test]

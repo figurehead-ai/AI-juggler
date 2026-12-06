@@ -104,7 +104,7 @@ fn ask(goal: &Goal, fake: &Fake, kind: RunKind) -> RunEnd {
     end
 }
 
-/// The local time the fixture's clock says, `HH:MM` (this computer's
+/// The local time the fixture's clock says, `h:MM AM` (this computer's
 /// zone, as `clock_env` reads it).
 fn clock_now() -> String {
     let lines = crate::features::bot::environment::Environment {
@@ -113,8 +113,8 @@ fn clock_now() -> String {
     }
     .clock_lines(BotLang::En);
     let now = lines.lines().find(|l| l.starts_with("- Now")).unwrap();
-    let open = now.rfind('(').unwrap();
-    now[open + 1..open + 6].to_owned()
+    // 0.5.6: one time format, 12-hour ("3:45 PM"), the line's last part.
+    now.rsplit(", ").next().unwrap().to_owned()
 }
 
 /// "What time is it now?" (the maintainer's first question): now is
@@ -138,7 +138,13 @@ fn the_time_is_given_and_checked() {
     assert!(
         fake.requests.borrow()[0]
             .instructions
-            .contains(&format!("({time})"))
+            .contains(&format!(", {time}"))
+    );
+    // The time example says the time now, never a fixed one (run 27).
+    assert!(
+        fake.requests.borrow()[0]
+            .instructions
+            .contains(&format!("\u{201c}It's {time}.\u{201d}"))
     );
     assert_eq!(fake.lanes.borrow().as_slice(), [None]);
     // A facts tool that didn't run is unknown.
@@ -291,12 +297,13 @@ fn a_repeated_call_is_answered_from_before_then_ends_the_run() {
     let fake = Fake::steps(vec![
         records(serde_json::json!({"action": "find", "words": "web"})),
         records(serde_json::json!({"action": "find", "words": "web"})),
-        records(serde_json::json!({"action": "find", "words": "web"})),
         web_asks(),
     ]);
     let end = ask(&goal("what does web need"), &fake, RunKind::Turn);
     let outcomes = tool_outcomes(&end);
-    assert_eq!(outcomes, ["ok", "repeated", "repeated"]);
+    // 0.5.6: two steps with nothing new (web was given with the question,
+    // then asked again) end the run.
+    assert_eq!(outcomes, ["ok", "repeated"]);
     assert_answered(&end);
     // The forced step offered only the answer.
     let last = fake.requests.borrow().last().unwrap().clone();

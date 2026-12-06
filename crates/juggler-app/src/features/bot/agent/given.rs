@@ -129,7 +129,7 @@ pub fn world_piece(lines: &[String]) -> Piece {
 
 /// The most sentences a plain reply keeps (the rest are dropped, never
 /// refused: a refusal costs a whole step).
-pub const PLAIN_MAX: usize = 6;
+pub const PLAIN_MAX: usize = 4;
 
 /// A list line's text without its marker (`- `, `* `, `• `, `1. `, `2) `),
 /// or `None` for a line that isn't a list item.

@@ -75,7 +75,16 @@ impl TypedTool for AboutBot {
                 }
             ));
         }
-        facts.extend(cx.reads.about_bot(&args.topic, cx.on_device)?);
+        // The reports' model said once: not again when it is this answer's.
+        let same = cx
+            .model
+            .map(|model| format!("- I write my reports on {model}."));
+        facts.extend(
+            cx.reads
+                .about_bot(&args.topic, cx.on_device)?
+                .into_iter()
+                .filter(|line| Some(line) != same.as_ref()),
+        );
         Ok(ToolOutput {
             total: u32::try_from(facts.len()).unwrap_or(u32::MAX),
             facts,

@@ -4,6 +4,7 @@
 //! its reports (times, triggers, quiet hours, preferences, how one is
 //! built) and the model each Bot job runs on. Reads only.
 
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 use crate::state::AppState;
@@ -50,7 +51,7 @@ pub fn lines(state: &Arc<AppState>, topic: &str, on_device: bool) -> Vec<String>
 fn memory_lines(state: &Arc<AppState>, on_device: bool, out: &mut Vec<String>) {
     use juggler_core::storage::memory::Kind;
     let Ok(storage) = state.storage.lock() else {
-        out.push("- Bot's memory couldn't be read just now.".to_owned());
+        out.push("- My memory couldn't be read just now.".to_owned());
         return;
     };
     let store = storage.memory();
@@ -59,26 +60,10 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, out: &mut Vec<String>) {
             .current_of_kind(kind, None, 10_000)
             .map_or(0, |r| r.len())
     };
-    let turns = storage.chat().count().map_or(0, |c| c.turns);
-    out.push(format!(
-        "- Short-term: the last turns of this conversation go with every question; Bot's history keeps {turns} questions in all."
-    ));
-    let notes = count(Kind::Note);
-    let prefs = count(Kind::Preference);
-    let standing = count(Kind::StandingRequest);
-    out.push(format!(
-        "- Long-term, what the user told Bot: {notes} notes, {prefs} preferences, {standing} standing requests (watches and report wishes)."
-    ));
-    let learning = crate::features::learning::enabled(&storage);
-    let observed = count(Kind::Observed);
-    out.push(format!(
-        "- Long-term, what Bot noticed from what the user does: {observed} (Learn from what I do is {}).",
-        if learning { "on" } else { "off" }
-    ));
-    let world_nodes = storage.world().nodes().unwrap_or(0);
-    out.push(format!(
-        "- The world model: {world_nodes} nodes linking the user's records, memories and what Bot learned; each question brings in the most related ones."
-    ));
+    // 0.5.6 (the coordinator's bar): Bot's own words, "I" to "you", no
+    // zero recited, the things kept named.
+    out.push("- Short term, I keep this conversation.".to_owned());
+    let told = count(Kind::Note) + count(Kind::Preference);
     let mut newest: Vec<(i64, String)> = Vec::new();
     for kind in [Kind::Note, Kind::Preference] {
         if let Ok(records) = store.current_of_kind(kind, None, NEWEST) {
@@ -86,22 +71,47 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, out: &mut Vec<String>) {
         }
     }
     newest.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
-    for (_, text) in newest.into_iter().take(NEWEST as usize) {
-        out.push(format!("  Told: \u{201c}{text}\u{201d}"));
+    if told == 0 {
+        out.push(
+            "- Long term, nothing yet. Tell me something to keep in mind and I'll remember it."
+                .to_owned(),
+        );
+    } else {
+        let things = if told == 1 { "thing" } else { "things" };
+        let said: Vec<String> = newest
+            .into_iter()
+            .take(NEWEST as usize)
+            .map(|(_, text)| format!("\u{201c}{text}\u{201d}"))
+            .collect();
+        out.push(format!(
+            "- Long term, you've asked me to remember {told} {things}: {}.",
+            joined(&said)
+        ));
     }
-    if on_device && let Ok(records) = store.current_of_kind(Kind::Observed, None, 3) {
-        for record in records {
-            out.push(format!("  Noticed: \u{201c}{}\u{201d}", record.text));
+    let standing = count(Kind::StandingRequest);
+    if standing > 0 {
+        out.push(format!(
+            "- I also keep {standing} standing requests of yours (watches and report wishes)."
+        ));
+    }
+    let observed = count(Kind::Observed);
+    if !crate::features::learning::enabled(&storage) {
+        out.push("- Learning from how you work is off.".to_owned());
+    } else if observed > 0 {
+        let mut line = format!("- From how you work I've learned {observed} things");
+        if on_device && let Ok(records) = store.current_of_kind(Kind::Observed, None, 3) {
+            let noticed: Vec<String> = records
+                .into_iter()
+                .map(|r| format!("\u{201c}{}\u{201d}", r.text))
+                .collect();
+            let _ = write!(line, ", such as {}", joined(&noticed));
         }
+        line.push('.');
+        out.push(line);
     }
-    out.push(
-        "- The user sees, edits and forgets each memory in Bot's memory list; a forgotten one leaves the world model too."
-            .to_owned(),
-    );
 }
 
 fn report_lines(state: &Arc<AppState>, out: &mut Vec<String>) {
-    use crate::features::digest::scheduler as sched;
     let prefs = state
         .storage
         .lock()
@@ -117,59 +127,58 @@ fn report_lines(state: &Arc<AppState>, out: &mut Vec<String>) {
     .map(|t| clock(t.hour, t.minute))
     .collect();
     let t = prefs.triggers;
-    out.push(format!(
-        "- Times of day: {}{}{}.",
-        joined(&times),
-        if prefs.weekdays {
-            ", weekdays only"
-        } else {
-            ", every day"
-        },
-        if t.scheduled {
-            ""
-        } else {
-            " (time-of-day reports are off)"
-        }
-    ));
-    out.push(format!(
-        "- Also when something important happens ({}) and when enough progress adds up ({}: {} points; a finished turn 1, a closed task or a done session 3, a merged pull request 5).",
-        if t.important { "on" } else { "off" },
-        if t.progress { "on" } else { "off" },
-        t.progress_points,
-    ));
-    out.push(format!(
-        "- At most {} reports a day, never two within {} minutes; a time of day within {} minutes of a report folds into it; nothing new posts nothing.",
-        t.daily_cap,
-        sched::MIN_GAP_MS / 60_000,
-        sched::SLOT_FOLD_MS / 60_000,
-    ));
-    if let Ok(n) = crate::settings_policy::notification_prefs_get_impl(state) {
-        out.push(if n.quiet_start == n.quiet_end {
-            "- Quiet hours: none.".to_owned()
-        } else {
+    // 0.5.6 (the gate's bar): three short lines in Bot's own words, what
+    // is off or unset left out.
+    let mut when: Vec<String> = Vec::new();
+    if t.scheduled {
+        when.push(format!(
+            "at {}{}",
+            joined(&times),
+            if prefs.weekdays {
+                " on weekdays"
+            } else {
+                " every day"
+            }
+        ));
+    }
+    if t.important {
+        when.push("when something important happens".to_owned());
+    }
+    if t.progress {
+        when.push("when enough progress adds up".to_owned());
+    }
+    let quiet = crate::settings_policy::notification_prefs_get_impl(state)
+        .ok()
+        .filter(|n| n.quiet_start != n.quiet_end)
+        .map(|n| {
             format!(
-                "- No reports in quiet hours, {} to {}.",
+                ", never between {} and {} (quiet hours)",
                 clock(u8::try_from(n.quiet_start).unwrap_or(0), 0),
                 clock(u8::try_from(n.quiet_end).unwrap_or(0), 0)
             )
-        });
-    }
-    if let Some((from, to)) = prefs.active {
-        out.push(format!(
-            "- Active hours: {} to {}.",
-            clock(from.hour, from.minute),
-            clock(to.hour, to.minute)
-        ));
-    }
+        })
+        .unwrap_or_default();
+    let active = prefs
+        .active
+        .map(|(from, to)| {
+            format!(
+                ", only between {} and {} (active hours)",
+                clock(from.hour, from.minute),
+                clock(to.hour, to.minute)
+            )
+        })
+        .unwrap_or_default();
+    out.push(if when.is_empty() {
+        "- My reports are off.".to_owned()
+    } else {
+        format!("- I post a report {}{quiet}{active}.", joined(&when))
+    });
     out.push(
-        "- How one is built: code reads what changed since the last report (sessions, tasks, Accounts) and writes one line of facts per project and a runway line when an Account is low; the model words each line; each sentence is checked against its records before it posts."
+        "- To build one, I read what changed since my last report and write a short line per project, each checked against its records before it posts."
             .to_owned(),
     );
     for (_, label) in &prefs.rows {
-        out.push(format!("  The user asked: {label}"));
-    }
-    if prefs.rows.is_empty() {
-        out.push("- No report preferences stated: the defaults apply.".to_owned());
+        out.push(format!("- You asked: {label}"));
     }
 }
 
@@ -179,18 +188,16 @@ fn model_lines(state: &Arc<AppState>, out: &mut Vec<String>) {
         out.push("- The models couldn't be read just now.".to_owned());
         return;
     };
-    for info in jobs {
-        let job = match info.job {
-            AiJob::Bot => "Bot's answers",
-            AiJob::Report => "Bot reports",
-            _ => continue,
-        };
-        let line = match (info.state, info.model_name) {
-            (AiJobState::Ready | AiJobState::Waiting, Some(model)) => format!("- {job}: {model}."),
-            (AiJobState::NoEngine, _) => format!("- {job}: no AI set up."),
-            _ => format!("- {job}: off."),
-        };
-        out.push(line);
+    // The model this answer runs on is the step's given line; the
+    // reports' own model is said apart, in Bot's words.
+    for info in jobs.into_iter().filter(|info| info.job == AiJob::Report) {
+        out.push(match (info.state, info.model_name) {
+            (AiJobState::Ready | AiJobState::Waiting, Some(model)) => {
+                format!("- I write my reports on {model}.")
+            }
+            (AiJobState::NoEngine, _) => "- My reports have no AI set up.".to_owned(),
+            _ => "- My reports are off.".to_owned(),
+        });
     }
 }
 
@@ -253,7 +260,7 @@ pub fn retrieved(state: &Arc<AppState>, question: &str, on_device: bool) -> Vec<
         for line in lines(state, topic, on_device) {
             let line = line.trim_start_matches("- ").trim();
             out.push(format!(
-                "About Bot ({topic}): {line} (why: about Bot, matches your words)"
+                "About you, Bot ({topic}), in your own words: {line}"
             ));
         }
     }

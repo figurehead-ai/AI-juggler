@@ -302,6 +302,50 @@ fn replied(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, Mal
     }])
 }
 
+/// 0.5.6 (the gate's runs 7 to 10): under the native protocol `answer` is
+/// never shown, so an answer object a model writes as text is its reply
+/// retyped: its words are read as a plain reply (cites by code,
+/// [`super::given`]), the small model's own handles set aside.
+#[must_use]
+pub fn as_reply(calls: Vec<ToolCallDraft>) -> Vec<ToolCallDraft> {
+    calls
+        .into_iter()
+        .map(|call| {
+            if call.name != ANSWER || call.arguments["plain"].as_bool() == Some(true) {
+                return call;
+            }
+            let said: Vec<String> = call.arguments["sentences"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|s| s["text"].as_str())
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .map(|t| {
+                    // A quote that ends the sentence ends it ("…production?'").
+                    let closed = t.trim_end_matches(['\'', '"', '\u{201d}', '\u{2019}', ')']);
+                    if closed.ends_with(['.', '!', '?']) {
+                        t.to_owned()
+                    } else {
+                        format!("{t}.")
+                    }
+                })
+                .collect();
+            if said.is_empty() {
+                return call;
+            }
+            ToolCallDraft {
+                name: ANSWER.to_owned(),
+                arguments: json!({
+                    "sentences": [{ "text": said.join(" "), "refs": [] }],
+                    "about_their_work": false,
+                    "plain": true,
+                }),
+            }
+        })
+        .collect()
+}
+
 /// A step's calls: native ones from [`Draft::calls`], else the JSON
 /// protocol's object; at most [`PARALLEL_CALLS`] (the rest dropped, in
 /// the offer's order).
@@ -391,6 +435,24 @@ mod parse_tests {
                 args: json!({}),
             })
             .collect()
+    }
+
+    /// 0.5.6 (run 21): a native answer becomes plain words, each sentence
+    /// ended once: a quote that ends one gets no extra period.
+    #[test]
+    fn a_native_answer_reads_as_plain_words_ended_once() {
+        let calls = as_reply(vec![ToolCallDraft {
+            name: ANSWER.to_owned(),
+            arguments: json!({"sentences": [
+                {"text": "The api session asks: 'Should I run it on staging?'", "refs": ["@1"]},
+                {"text": "2 tasks are blocked", "refs": []},
+            ]}),
+        }]);
+        assert_eq!(
+            calls[0].arguments["sentences"][0]["text"],
+            "The api session asks: 'Should I run it on staging?' 2 tasks are blocked."
+        );
+        assert_eq!(calls[0].arguments["plain"], true);
     }
 
     /// The gate's loop run (2026-12-03): Apple's model wrote one call as an
