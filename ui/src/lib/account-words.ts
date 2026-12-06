@@ -6,7 +6,7 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 const LIVE = ["running", "starting", "waiting_user", "stuck"];
 
 /** What runs on an account, in a few words ("2 running · 1 needs you").
- * `elsewhere`: its sessions started outside AI Juggler running now
+ * `elsewhere`: its conversation-index sessions running now
  * (AJ-E1529), which count as running too. */
 export function activityWords(sessions: InstanceInfo[], elsewhere = 0): string {
   const running = sessions.filter((s) => LIVE.includes(s.status)).length + elsewhere;

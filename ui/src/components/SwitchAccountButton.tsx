@@ -20,7 +20,7 @@ import { IconStateHandover } from "./icons";
 import { WhyButton } from "./WhyTip";
 
 /** Whether the switch takes the page's one primary (BTN-1): its account is
- * out of room or low. The page's own primary (Continue in AI Juggler,
+ * out of room or low. The page's own primary (Continue as CLI,
  * Resume) is secondary then. */
 export function ownRoomWantsSwitch(room: OwnRoom): boolean {
   return room === "out" || room === "low";

@@ -82,7 +82,7 @@ export function RulesPanel({ policy: seeded }: { policy?: CleanupPolicyInfo | nu
         <h3 id="rules-title" className="type-section">
           Automatic cleanup
         </h3>
-        <p className="type-help min-w-0">Off unless you turn it on, per app. Only dev servers and watchers AI Juggler started, after their session ended.</p>
+        <p className="type-help min-w-0">Off unless you turn it on, per app. Only dev servers and watchers AI Juggler can verify, after their session ended.</p>
         {policy && (
           <Button size="sm" variant="ghost" className="ml-auto self-center" onClick={() => void pause()} data-testid="rules-pause">
             {policy.paused ? "Resume" : "Pause all"}

@@ -2,8 +2,8 @@
  * AJ-E3013 (D-116, D-119): a pool's desktop members on the canvas and in
  * the inspector — connected ("Wakes on new messages", "Reads messages on
  * its next turn"), added and waiting for its next start, Watched with why
- * and Add, a Codex app thread that can't be woken — and Continue in AI
- * Juggler gone from the card, Continue as CLI kept in its menu.
+ * and Add, a Codex app thread that can't be woken — and no Continue
+ * button on the card, Continue as CLI kept in its menu.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -77,11 +77,11 @@ describe("AJ-E3013: a session another app runs, on the canvas", () => {
     expect(wakeLine("cant_wake")).toBe("Can't be woken: it reads messages when you next use it");
   });
 
-  it("Continue in AI Juggler is gone from the card; Continue as CLI is in its menu, saying what it does, greyed with why while open elsewhere", async () => {
+  it("the card has no Continue button; Continue as CLI is in its menu, saying what it does, greyed with why while open elsewhere", async () => {
     seed([member("conversation:claude-work/c1", {})]);
     vi.spyOn(conversations, "useConversations").mockReturnValue({ all: [conversation("c1", true)], refresh: () => {}, loaded: true, build: null, buildAgain: () => {} });
     nodes([watched("c1", "Fix sign-in copy")]);
-    expect(screen.queryByText("Continue in AI Juggler")).toBeNull();
+    expect(screen.queryByText("Continue as CLI")).toBeNull();
     fireEvent.click(screen.getByTestId("canvas-watched-more"));
     const item = await screen.findByTestId("canvas-watched-continue");
     expect(item.textContent).toContain(CONTINUE_AS_CLI);

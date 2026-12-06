@@ -17,8 +17,8 @@ import type { FeedItemInfo } from "./ipc/feed";
 import type { WatchTarget } from "../types/generated/WatchTarget";
 
 /** What following a post watches: its session, else its pool, its
- * project, its Account, its App. 0.5.2 G57 (RW1 F-RW2-1): a conversation
- * AI Juggler didn't start (a Codex thread) is a session too, by its key
+ * project, its Account, its App. 0.5.2 G57 (RW1 F-RW2-1): a
+ * conversation-index session (a Codex thread) is a session too, by its key
  * where a session id goes (0.5.2 G45): a Remind me on its post was about
  * its project ("About web"), the toast about the thread. */
 export function followTarget(item: FeedItemInfo): Exclude<WatchTarget, { kind: "any" }> | null {

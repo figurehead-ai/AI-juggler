@@ -42,7 +42,7 @@ export async function machineHealth(): Promise<MachineHealthInfo> {
 interface ThisMacSeams {
   /** A full payload (tests), or nothing for the derived mock. */
   __AIJ_THIS_MAC__?: ThisMacInfo;
-  /** The AI tools AI Juggler did not start, for the derived mock
+  /** The observed AI tools, for the derived mock
    * (default: one Claude app window). */
   __AIJ_OBSERVED__?: ToolTreeInfo[];
   /** Leftover processes/ports for the derived mock (default 0/0). */

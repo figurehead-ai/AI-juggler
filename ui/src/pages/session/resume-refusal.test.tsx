@@ -134,7 +134,7 @@ describe("rc21 — no resume command its tool won't open", () => {
     );
   }
 
-  it("Copy the resume command copies nothing and says why; Continue in AI Juggler starts nothing", async () => {
+  it("Copy the resume command copies nothing and says why; Continue as CLI starts nothing", async () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const sessionCommand = vi.spyOn(sessions, "sessionsResumeCommand");

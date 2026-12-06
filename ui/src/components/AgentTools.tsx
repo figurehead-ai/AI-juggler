@@ -52,7 +52,7 @@ export function AgentToolsSettings(): JSX.Element {
     <Card className="flex flex-col gap-3 p-5" data-testid="settings-agent-tools">
       <SettingSwitch icon={IconTools}
         id="agent-tools"
-        label="Agent tools in the sessions AI Juggler starts"
+        label="Agent tools in sessions you start here"
         hint="Who's in their pool, what each is doing, and their own status line. Sessions get them, or lose them, when they next start or continue in AI Juggler."
         checked={info.on}
         // Never a way to turn on what can't run (AJ-E3013).

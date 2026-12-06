@@ -26,7 +26,8 @@ export function WhereItRuns({
   accountWords: string | null;
   /** D-62 (A3): its Account, a link to its page. */
   accountId?: string | null;
-  /** Started outside AI Juggler: said once, quietly, at the end. */
+  /** A conversation-index session: while live, where to stop it is said
+   * once, quietly, at the end. */
   outside: boolean;
   /** Its project, a link to its page. */
   project?: { name: string; onOpen: () => void } | null;
@@ -34,6 +35,7 @@ export function WhereItRuns({
 }): JSX.Element {
   const place = model.places[0];
   const host = sessionHost(model);
+  const stopIn = stopWhere(outside, model, host);
   const desktop = host === null && ((place !== undefined && place.app !== "") || model.desktop === true);
   // 0.3.3: an ended session of another app names where it was last open
   // (its header's Open in starts that app).
@@ -96,13 +98,20 @@ export function WhereItRuns({
         </p>
       )}
       {children}
-      {outside && (
+      {stopIn && (
         <p className="border-t border-hairline pt-3 text-label leading-[1.5] text-muted" data-testid="where-outside">
-          Started <span data-testid="outside-chip">outside AI Juggler</span>: shown here to read and follow. AI Juggler never stops or changes it.
+          Stop or close it in <span data-testid="outside-chip">{stopIn}</span>.
         </p>
       )}
     </Card>
   );
+}
+
+/** Where a live conversation-index session is stopped: the App it runs
+ * in, else its terminal; `null` once it has ended. */
+function stopWhere(outside: boolean, model: SessionModel, host: string | null): string | null {
+  if (!outside || !model.live) return null;
+  return model.places[0]?.app || host || "its app";
 }
 
 /** AJ-E2326 R6: a session AI Juggler continued says where it came from

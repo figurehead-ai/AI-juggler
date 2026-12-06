@@ -177,18 +177,18 @@ export const THIS_MAC: ActionSpec<"this-mac">[] = [
     icon: "page",
     group: "go",
     rank: 10,
-    // A tool AI Juggler didn't start has no actions (D-08).
+    // An observed tool has no actions (D-08).
     applies: (tree, h) => has(h.openSessionById) && tree.session_id !== null,
     run: (tree, h) => h.openSessionById!(tree.session_id!),
   },
   {
     id: "not-ours",
-    label: "Not started by AI Juggler",
+    label: "Can't be stopped from here",
     icon: "info",
     group: "go",
     rank: 20,
     applies: (tree) => tree.session_id === null,
-    blocked: () => "AI Juggler only acts on sessions it started",
+    blocked: () => "Close it in its app",
     run: () => {},
   },
 ];

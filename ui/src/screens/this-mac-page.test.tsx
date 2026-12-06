@@ -1,7 +1,7 @@
 /**
  * AJ-E1528 vitest — the This Mac page: the Mac's state in words and
  * meters, what's using it by tool and then by session or window (tools AI
- * Juggler didn't start marked, with no controls), what's working it hard
+ * observed, with no controls), what's working it hard
  * with links, alerts in the one subject's words, advice and leftovers.
  */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -109,9 +109,9 @@ describe("the This Mac page", () => {
     expect(groups).toHaveLength(2);
     expect(groups[0]!.textContent).toContain("2 sessions");
     expect(foldOf(groups[0]!).getAttribute("aria-expanded")).toBe("true");
-    expect(groups[1]!.textContent).toContain("2 windows · not started by AI Juggler");
+    expect(groups[1]!.textContent).toContain("2 windows");
     expect(foldOf(groups[1]!).getAttribute("aria-expanded")).toBe("false");
-    // D-08: a window AI Juggler didn't start is shown, never offered.
+    // D-08: an observed window is shown, never offered.
     const theirs = within(groups[1]!).getAllByTestId("this-mac-tree");
     for (const row of theirs) expect(within(row).queryByRole("button")).toBeNull();
   });
@@ -155,7 +155,7 @@ describe("the This Mac page", () => {
     renderPage(value);
     const groups = screen.getAllByTestId("this-mac-group");
     expect(groups[1]!.textContent).toContain("ChatGPT");
-    expect(groups[1]!.textContent).toContain("1 session · not started by AI Juggler");
+    expect(groups[1]!.textContent).toContain("1 session");
     expect(within(groups[1]!).getByTestId("this-mac-tree").textContent).toContain("Landing page");
     cleanup();
     const alert = {

@@ -1,9 +1,9 @@
 /**
  * AJ-E2326 R3: a refused move never leads to a terminal here. The Move
- * choice has its own icon (never Continue in AI Juggler's carry-in arrow);
- * a conversation a move holds offers no Continue in AI Juggler; and a
- * conversation last open in a desktop app opens there first, Continue in
- * AI Juggler second, saying it starts a terminal.
+ * choice has its own icon (never Continue as CLI's carry-in arrow);
+ * a conversation a move holds offers no Continue as CLI; and a
+ * conversation last open in a desktop app opens there first, Continue as
+ * CLI second, saying it starts a terminal.
  */
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -87,11 +87,11 @@ function page(row: ConversationInfo, host: ActionHost) {
 }
 
 describe("AJ-E2326 R3: the move never offers the terminal", () => {
-  it("the Move choice's icon is its own, never Continue in AI Juggler's", () => {
+  it("the Move choice's icon is its own, never Continue as CLI's", () => {
     expect(renderToStaticMarkup(<IconMove />)).not.toBe(renderToStaticMarkup(<IconCarryIn />));
   });
 
-  it("a conversation a move holds offers no Continue in AI Juggler, and says why", () => {
+  it("a conversation a move holds offers no Continue as CLI, and says why", () => {
     const held = conversation({ resume_refusal: { why: "this conversation's move just stopped and it is opening again where it was; continue it there", moving: true } });
     expect(heldByMove(held)).toBe(true);
     expect(continueWhy(held)).toContain("opening again where it was");
@@ -99,7 +99,7 @@ describe("AJ-E2326 R3: the move never offers the terminal", () => {
     expect(heldByMove(conversation({ resume_refusal: { why: "a copy" } }))).toBe(false);
   });
 
-  it("last open in a desktop app: Open in Claude leads, Continue in AI Juggler follows and says it starts a terminal", async () => {
+  it("last open in a desktop app: Open in Claude leads, Continue as CLI follows and says it starts a terminal", async () => {
     seam("__AIJ_PLACES__", { places: [PLACE], sessions: { "claude-code/c": PLACE.id } });
     page(conversation(), { continueConversation: vi.fn() });
     const open = await screen.findByTestId("conversation-open-in");
@@ -111,7 +111,7 @@ describe("AJ-E2326 R3: the move never offers the terminal", () => {
     expect(open.className).not.toBe(carry.className);
   });
 
-  it("never open in a desktop app: Continue in AI Juggler stays the primary", async () => {
+  it("never open in a desktop app: Continue as CLI stays the primary", async () => {
     seam("__AIJ_PLACES__", { places: [] });
     page(conversation(), { continueConversation: vi.fn() });
     await waitFor(() => expect(screen.getByTestId("conversation-continue")).toBeTruthy());

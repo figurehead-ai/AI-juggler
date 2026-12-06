@@ -2,12 +2,11 @@ import type { PoolMemberRow } from "../../lib/ipc/pools";
 import { shortName } from "../../lib/session-titles";
 import { GROUP_PAST } from "./useCanvas";
 
-/** What a pool page counts, said precisely: its members (the sessions AI
- * Juggler runs or carried in), how many of them are open, and, beside
- * them, its project's sessions open in other apps now (the 0.2 walk: "0
- * sessions" while three were open in the Claude app; the rc26 P3 walk:
- * "6 sessions in AI Juggler" with 3 open and 3 ended). SK-12: "64 sessions
- * in AI Juggler, 4 open", never "4 open … · 64 in all". */
+/** What a pool page counts, said precisely: its members, how many of
+ * them are open, and, beside them, its project's other sessions running
+ * now (the 0.2 walk: "0 sessions" while three were open in the Claude
+ * app; the rc26 P3 walk: "6 sessions" with 3 open and 3 ended). SK-12:
+ * "64 sessions, 4 running", never "4 open … · 64 in all". */
 export function poolCountWords(members: number, open: number, openElsewhere: number): string {
   // Empty, with nothing open elsewhere: its canvas says so, once (design
   // review #85).
@@ -16,13 +15,13 @@ export function poolCountWords(members: number, open: number, openElsewhere: num
   const noun = members === 1 ? "session" : "sessions";
   const own =
     members === 0
-      ? "0 sessions in AI Juggler"
+      ? "0 sessions"
       : shown === members
-        ? `${members} ${noun} running in AI Juggler`
+        ? `${members} ${noun} running`
         : shown === 0
-          ? `${members} ${noun} in AI Juggler, none running`
-          : `${members} sessions in AI Juggler, ${shown} running`;
-  return openElsewhere > 0 ? `${own} · ${openElsewhere} running in other apps` : own;
+          ? `${members} ${noun}, none running`
+          : `${members} sessions, ${shown} running`;
+  return openElsewhere > 0 ? `${own} · ${openElsewhere} more running in its project` : own;
 }
 
 /** Under a canvas that draws no member while its pool has some (walk K1):

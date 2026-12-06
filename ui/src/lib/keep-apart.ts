@@ -27,7 +27,7 @@ export function apartPool(pools: readonly PoolInfo[] | undefined, projectId: str
 }
 
 /** What a sealed pool also does to Claude Code (the wizard's switch says it). */
-export const SEAL_CLAUDE = "Claude Code sessions AI Juggler starts here also leave Claude's own messages between sessions, from their next start.";
+export const SEAL_CLAUDE = "Claude Code sessions you start here also leave Claude's own messages between sessions, from their next start.";
 const SEAL_SWITCH = "A switch into or out of a sealed pool asks first.";
 const SEAL_UNDO = "You can unseal it later from its diagram; its sessions go back into the pools they were in.";
 

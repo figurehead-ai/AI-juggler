@@ -96,8 +96,8 @@ const NOT_SAID = new Set(["It waits for your answer", "It waits in its terminal:
  *   summary or the question's first part, from the protocol.
  * - **A terminal session without hooks or a driver**: the supervisor's
  *   `waiting_prompt` rule sees a prompt, never its words: none.
- * - **A session another app runs** (the Claude app, Codex's app, a CLI
- *   outside AI Juggler): its reader says it asks, never what: none.
+ * - **A session in a desktop app or another terminal** (the Claude app,
+ *   Codex's app, a CLI): its reader says it asks, never what: none.
  */
 export function askExcerpt(session: { attention?: { rule: string; inputs: readonly string[] } | null; runtime?: { asks: readonly { summary: string }[] } | null } | null | undefined): string | null {
   const said = session?.runtime?.asks[0]?.summary ?? (session?.attention?.rule === "tool_asks" ? session.attention.inputs[0] : undefined);

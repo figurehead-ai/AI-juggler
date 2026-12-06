@@ -2,7 +2,7 @@
  * AJ-E1529, AJ-E2108 — the page of a session another app runs (or one
  * AI Juggler's index found in the tools' files): where it runs, its
  * conversation, and Go to it. D-08: AI Juggler never stops or tidies what
- * isn't its own; "Continue in AI Juggler" resumes it as a session of its
+ * isn't its own; "Continue as CLI" resumes it as a session of its
  * own on the same profile, on the user's click, and Continue on another
  * account opens the switch screen from it (AJ-E2108: it stays as it is,
  * and continues as a new session here). AJ-E1533: the same page as every
@@ -167,7 +167,7 @@ function ConversationView({
   }, [conversation]);
   const goTo = useCallback(() => void host.goToConversation?.(latest.current), [host]);
   // The rc3h walk: a conversation a session of AI Juggler's runs (its
-  // "Show them") read "Started outside AI Juggler" with no way to send.
+  // "Show them") read as read-only, with no way to send.
   // It is AI Juggler's: its session's page is where you write to it.
   const own = conversation.session_id;
   const openOwn = useCallback(() => {
@@ -238,10 +238,10 @@ function ConversationView({
                 ) : (
                   <>
                     {/* AJ-E2326 R3: last open in a desktop app, it opens there
-                        first; Continue in AI Juggler says it starts a terminal. */}
+                        first; Continue as CLI says it starts a terminal. */}
                     {lastPlace && <OpenInPlace place={lastPlace} variant={switchFirst ? "secondary" : "primary"} accountId={conversation.account_id} conversationId={conversation.id} testId="conversation-open-in" />}
                     <WhyButton size="md" variant={switchFirst || lastPlace ? "secondary" : "primary"} why={refused} onClick={carryIn} title={lastPlace ? CONTINUE_IN_TERMINAL : undefined} data-testid="conversation-continue">
-                      Continue in AI Juggler
+                      Continue as CLI
                     </WhyButton>
                     {openSession("secondary")}
                     <OpenOriginal refusal={conversation.resume_refusal} onOpen={host.openConversationById} size="md" />

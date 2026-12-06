@@ -216,6 +216,6 @@ function titleOf(t: {
   if (t.selectedLogin) return t.selectedLogin.title;
   if (selection.kind === "none") return "Home";
   if (selection.kind === "pool") return poolTitle(t.pools.find((pool) => pool.id === selection.id));
-  // AJ-E1534: a session outside AI Juggler, like one of its own, by its project.
+  // AJ-E1534: a conversation-index session, like any other, by its project.
   return projects.find((p) => selection.kind === "conversation" && p.id === selection.projectId)?.name ?? "Session";
 }

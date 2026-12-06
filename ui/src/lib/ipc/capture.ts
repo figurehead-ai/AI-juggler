@@ -1,6 +1,6 @@
 /**
  * AJ-E1530 Req.1 (ADR-0018 amendment, opt-in): measuring limits for an
- * account's sessions started outside AI Juggler. The preview and the
+ * account's sessions in each app. The preview and the
  * tests read the seam `__AIJ_CAPTURE__` (per account) instead.
  */
 import { hasLiveBackend } from "../bridge";

@@ -1,6 +1,6 @@
 /**
- * AJ-E1533 — a project's or an account's sessions on its page: the ones
- * AI Juggler started and the ones it didn't (AJ-E1529), across accounts
+ * AJ-E1533 — a project's or an account's sessions on its page: the
+ * session-table ones and the conversation-index ones (AJ-E1529), across accounts
  * and tools, live first, then by last activity. Built like Home's rows
  * (what and where, the account, when) and opening their page.
  *
@@ -39,7 +39,7 @@ import type { ActionHost } from "../lib/actions";
 export const LIST_SHOWN = 30;
 
 /** What a row is, for its ⋯ menu: an AI Juggler session (running, or
- * ended: its history entry) or a conversation AI Juggler didn't start. */
+ * ended: its history entry) or a conversation-index session. */
 export type RowItem =
   | { kind: "session" | "history"; session: InstanceInfo }
   | { kind: "conversation"; conversation: ConversationInfo };
@@ -100,7 +100,7 @@ export function sessionRow(session: InstanceInfo, now: number, onOpenSession: (i
   };
 }
 
-/** A conversation started outside AI Juggler as a row. */
+/** A conversation-index session as a row. */
 export function conversationRow(conversation: ConversationInfo, now: number, host: ActionHost): Row {
   const rail = conversationItem(conversation, () => null, null);
   const said = rowState(rail);

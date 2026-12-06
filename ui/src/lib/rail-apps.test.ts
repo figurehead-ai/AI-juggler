@@ -205,7 +205,7 @@ describe("D-64 the rail grouped by App", () => {
   });
 });
 
-describe("AJ-E3206 a desktop session AI Juggler started", () => {
+describe("AJ-E3206 a desktop session with a session id", () => {
   it("belongs to the profile it was launched in, else the one profile on its folder, else its folder's CLI App (rc22, A3)", () => {
     const row = { id: "s1", status: "running", needs_attention: null, provider: "claude-code", kind: "desktop", account_id: "a1", account_label: "Work", project_id: null, started_at_ms: NOW, last_activity_ms: NOW } as unknown as InstanceInfo;
     const item = sessionItem(row, none, false);

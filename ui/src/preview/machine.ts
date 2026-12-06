@@ -1,5 +1,5 @@
 /**
- * The preview's This Mac: a tool AI Juggler didn't start, observed (the
+ * The preview's This Mac: an observed tool (the
  * catalog's primary tool's app, in its adapter's words); the other apps;
  * and the 0.1.4 review's state, where other apps hold most of the memory.
  */

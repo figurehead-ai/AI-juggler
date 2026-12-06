@@ -5,8 +5,8 @@
  * - Candidates come from what exists, by kind (sessions, Apps, Accounts,
  *   Tools, Macs, everyone), Open now first, then Recent, then All. One
  *   that can't join says why and the step that would let it in.
- * - Each member says what it can do in the pool: full (a session AI
- *   Juggler started with its agent tools), shell only (its tool has no
+ * - Each member says what it can do in the pool: full (a session
+ *   launched with AI Juggler's agent tools), shell only (its tool has no
  *   per-launch tools yet, its App can't take them, or the user switched
  *   them off for every session, its project or its App), watched (another app runs it), or later (a
  *   broad member: its sessions join by themselves).

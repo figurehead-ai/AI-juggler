@@ -20,7 +20,7 @@ const CLASS_LABELS: Record<string, string> = {
   "managed-orphan": "Left running",
   "managed-running": "Running in a session",
   "re-adopted": "Picked up after restart",
-  "not-managed": "Not from AI Juggler",
+  "not-managed": "Not in a session",
 };
 
 function ageText(ms: number | null): string {
@@ -68,7 +68,7 @@ function PortRow({ row, rowKey }: { row: PortRowInfo; rowKey: string }) {
             {row.project !== null ? ` · ${row.project}` : ""}
           </span>
         ) : (
-          <span>Not started by AI Juggler, so it is only shown</span>
+          <span>Shown only: not verified safe to stop</span>
         )}
         <span className="ml-auto whitespace-nowrap">
           {ageText(row.listener_age_ms)}

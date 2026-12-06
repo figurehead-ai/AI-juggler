@@ -318,10 +318,10 @@ function ended(now: number): ProcessGraphRowInfo[] {
     session_key: null,
   });
   return [
-    row(7710, "node (vite)", "dev_server", "ours", 25 * MIN, 3 * H, "Started by AI Juggler"),
-    row(7702, "node (nodemon)", "watcher", "ours", 3 * H, 5 * H, "Started by AI Juggler"),
-    row(7650, "python3 (http.server)", "dev_server", "theirs", 26 * H, 2 * H, "In a session Claude runs"),
-    row(7600, "claude", "tool", "ours", 2 * 24 * H, 9 * H, "Started by AI Juggler"),
+    row(7710, "node (vite)", "dev_server", "ours", 25 * MIN, 3 * H, "In a CLI app session"),
+    row(7702, "node (nodemon)", "watcher", "ours", 3 * H, 5 * H, "In a CLI app session"),
+    row(7650, "python3 (http.server)", "dev_server", "theirs", 26 * H, 2 * H, "In a session in Claude"),
+    row(7600, "claude", "tool", "ours", 2 * 24 * H, 9 * H, "In a CLI app session"),
   ];
 }
 

@@ -1,6 +1,6 @@
 /**
  * The preview's This Mac (no backend): derived from the sessions on
- * screen, the AI tools AI Juggler didn't start and the seams tests set,
+ * screen, the observed AI tools and the seams tests set,
  * grouped by tool as the backend groups them (#120). Moved from
  * lib/machine.ts (the size budget).
  */

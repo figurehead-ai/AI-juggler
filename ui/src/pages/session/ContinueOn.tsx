@@ -117,7 +117,7 @@ export function byAccount(targets: Target[], accounts: SubscriptionInfo[], sourc
 }
 
 /** The backend's rows as the page's targets: never the App it is in (F94: `sourceApp`, by its id; its own folder in a terminal is
- * Continue in AI Juggler), but its own folder's other desktop App is one. Ranked rows (`rankTargets`) keep their order,
+ * Continue as CLI), but its own folder's other desktop App is one. Ranked rows (`rankTargets`) keep their order,
  * room and suggestion. */
 export function targetsOf(rows: Array<SwitchTargetData | RoomTarget>, ownProfile: string, appOf: (target: FolderTarget) => TargetApp = (target) => targetApp(target, { stored: [], places: [], listed: false }), sourceApp: string | null = null): Target[] {
   return rows
@@ -342,7 +342,7 @@ function OutsideNote({ model, app, onCarryIn, carryInWhy }: { model: SessionMode
       ) : (
         onCarryIn && (
           <WhyButton size="md" variant="secondary" why={carryInWhy} onClick={onCarryIn} data-testid="continue-carry-in" className="w-fit">
-            Continue in AI Juggler
+            Continue as CLI
           </WhyButton>
         )
       )}

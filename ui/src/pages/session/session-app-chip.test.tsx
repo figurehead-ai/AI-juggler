@@ -1,5 +1,5 @@
 /**
- * rc22 (AJ-E3306, walk A3): a session AI Juggler started in a Claude app
+ * rc22 (AJ-E3306, walk A3): a session with a session id in a Claude app
  * profile is that profile's. Its header's App chip names "Claude app ·
  * Work Max" and opens that profile's page in one click, never the CLI App
  * on the profile's folder ("Claude Code · Work Max"); the chip shows in a

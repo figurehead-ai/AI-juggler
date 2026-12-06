@@ -1,6 +1,6 @@
 /**
  * AJ-E2018 — the shell's registry of item pages: what the work area shows
- * for the selection (Home, a session outside AI Juggler, an App or an
+ * for the selection (Home, a conversation-index session, an App or an
  * Account, a pool, and the inspector for the rest), under the
  * notification band. A sign-in's terminal and a paired Mac's machine have
  * their own pages, without the band.

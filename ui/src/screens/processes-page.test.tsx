@@ -213,7 +213,7 @@ describe("AJ-E2404 the Processes page", () => {
     fireEvent.click(getByTestId("process-view-ports"));
     await waitFor(() => expect(container.querySelector('[data-testid="port-row-5173"]')).not.toBeNull());
     expect(container.querySelector('[data-testid="port-row-5173"]')!.textContent).toContain("Left running");
-    expect(container.querySelector('[data-testid="port-row-4321"]')!.textContent).toContain("Not from AI Juggler");
+    expect(container.querySelector('[data-testid="port-row-4321"]')!.textContent).toContain("Not in a session");
   });
 
   it("Ended reads how long each ran; Cleanup history names the session", async () => {

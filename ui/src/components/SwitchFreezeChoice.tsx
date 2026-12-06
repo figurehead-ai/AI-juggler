@@ -147,7 +147,7 @@ export function SwitchFreezeChoice({
           "Let it finish: if it's writing a test, the test is finished first.",
           "Stop it now: an unfinished reply is marked as cut off, so the new session knows to pick it up again.",
           "Either way the original stays: you can switch back to it any time.",
-          "AI Juggler can stop only sessions it started; others keep going in their app.",
+          "A session in a desktop app or another terminal keeps going there: stop it in that app.",
         ]}
       />
     </Section>

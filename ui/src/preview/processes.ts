@@ -59,10 +59,10 @@ function rollup(nodes: PreviewNode[], now: number): RollupInfo {
 }
 
 function owner(origin: string, app: string): string {
-  return origin === "ours" ? "Started by AI Juggler" : `In a session ${app} runs`;
+  return origin === "ours" ? "In a CLI app session" : `In a session in ${app}`;
 }
 
-/** A live session's own process AI Juggler started: stopped from its page
+/** A live session's own ledger process: stopped from its page
  * (the backend's `never::OUR_SESSION`). */
 const OUR_SESSION = "The session itself: stop it from its page";
 
@@ -219,7 +219,7 @@ export function previewRows(source: PreviewMac, input: ProcessQueryInput): Proce
       has_children: true,
       state: total.worst ?? "idle",
       origin: app.ours ? "ours" : "theirs",
-      owner_words: app.ours ? "Started by AI Juggler" : `Sessions ${app.name} runs`,
+      owner_words: app.ours ? "CLI app sessions" : `Sessions in ${app.name}`,
       cpu_pct: total.cpu_pct,
       rss_bytes: total.rss_bytes,
       ports: total.ports,

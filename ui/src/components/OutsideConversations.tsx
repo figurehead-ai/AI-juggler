@@ -1,7 +1,7 @@
 /**
- * AJ-E1529 — conversations AI Juggler didn't start, in the rail under
+ * AJ-E1529 — conversation-index sessions, in the rail under
  * their project: built like a session row (RailRow), with a quiet
- * "outside AI Juggler" mark, and read-only (D-08). AJ-E2103: only the
+ * App's icon, and read-only (D-08). AJ-E2103: only the
  * open ones show under their project (Open now); one that asks you leads
  * the rail (Needs you), and ended, inactive and background ones wait
  * behind the rail's "Also:" line. The Ended filter still lists the newest
@@ -98,8 +98,8 @@ export function railSlice(all: ConversationInfo[], projectId: string, scope: Out
   return { shown: ended.slice(0, RECENT_SHOWN), more: ended.length - Math.min(ended.length, RECENT_SHOWN) };
 }
 
-/** The rail's project groups, plus one for each project where a session
- * started outside AI Juggler is running now (and none of AI Juggler's):
+/** The rail's project groups, plus one for each project where a
+ * conversation-index session is running now (and no session-table one):
  * a live session always shows under its project. */
 export function withOutsideGroups(groups: RowGroup[], all: ConversationInfo[], projects: ProjectInfo[], scope: OutsideScope = "all"): RowGroup[] {
   if (scope === "none" || scope === "ended") return groups;
@@ -168,9 +168,6 @@ export function ConversationRow({
           {density === "comfortable" && (
             <span className="flex min-w-0 items-center gap-1 overflow-hidden text-label text-muted">
               <span className={"shrink-0 whitespace-nowrap " + (look.level >= 2 ? "font-medium text-ink-2" : "text-muted")} data-testid="rail-state-word">{state}</span>
-              <span className="shrink-0 whitespace-nowrap" data-testid="outside-mark">
-                · outside AI Juggler
-              </span>
               {places.length > 1 && (
                 <span className="shrink-0 whitespace-nowrap" data-testid="outside-places" title={`Open in ${where}`}>
                   · open in {places.length} places
@@ -180,7 +177,7 @@ export function ConversationRow({
             </span>
           )}
           <span className="sr-only">
-            , {state}, outside AI Juggler, {providerDisplayName(conversation.tool)} on {conversation.account_label}
+            , {state}, in {appOfConversation(conversation).name}, {providerDisplayName(conversation.tool)} on {conversation.account_label}
             {where && `, open in ${where}`}
           </span>
         </span>
@@ -235,14 +232,14 @@ export function OutsideRows({
           data-testid="rail-outside-more"
           className="self-start rounded-md py-1 pl-7 pr-2 text-label text-accent-hi outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60"
         >
-          {more} more outside AI Juggler
+          {more} more {more === 1 ? "session" : "sessions"}
         </button>
       )}
     </>
   );
 }
 
-/** Home's Running list, the rows of sessions started outside AI Juggler:
+/** Home's Running list, the rows of conversation-index sessions:
  * built like Home's own (the live dot, what and where, the account, how
  * long), opening their page. */
 export function HomeOutsideRows({ rows, now }: { rows: ConversationInfo[]; now: number }): JSX.Element {
@@ -262,7 +259,6 @@ export function HomeOutsideRows({ rows, now }: { rows: ConversationInfo[]; now: 
             <ProjectMark projectId={conversation.project_id} size={16} />
             <span className="min-w-0 flex-1 truncate text-sm text-ink">
               {conversationTitle(conversation)}
-              <span className="text-muted"> · outside AI Juggler</span>
             </span>
             <span className="flex items-center gap-1.5 text-xs text-muted">
               <AppIcon {...appOfConversation(conversation)} size={16} />

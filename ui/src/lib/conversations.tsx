@@ -115,7 +115,7 @@ export function useConversations(): ConversationsState {
   return useContext(Context);
 }
 
-/** Conversations AI Juggler didn't start (its own show as its sessions). */
+/** Conversation-index sessions (the session-table ones show as sessions). */
 export function outside(all: ConversationInfo[]): ConversationInfo[] {
   return all.filter((conversation) => conversation.session_id === null);
 }

@@ -1,8 +1,8 @@
 /**
  * AJ-E1528 — the This Mac page: what Home's panel summarises, in full.
  * The Mac's state in words and meters; what's using it, grouped by tool
- * and then by session or window, with the tools AI Juggler didn't start
- * marked; what's working it hard, with links; and recent alerts and
+ * and then by session or window, an observed tool's windows under its
+ * App; what's working it hard, with links; and recent alerts and
  * advice. From the read model Home already has (`ThisMacContext`):
  * nothing new is measured. Controls only for what AI Juggler owns (D-08);
  * the same rows, meters and type as Home's panel, detail behind each
@@ -28,8 +28,8 @@ import { thisMac } from "../lib/ipc/this-mac";
 import { alertNextStep, alertSubject, bytesWords, reasonLevel, ThisMacContext, type ThisMacInfo, type ToolTreeInfo } from "../lib/machine";
 import type { ToolGroupInfo } from "../types/generated/ToolGroupInfo";
 
-/** A group's trees, as the backend grouped them: our sessions of that
- * tool, or the windows of a tool AI Juggler didn't start. */
+/** A group's trees, as the backend grouped them: the sessions of that
+ * tool with a session id, or the windows of an observed tool. */
 export function treesOf(group: ToolGroupInfo, info: ThisMacInfo): ToolTreeInfo[] {
   return [...info.top, ...info.others].filter((tree) => (tree.session_id !== null) === group.ours && tree.group === group.tool);
 }
@@ -124,7 +124,6 @@ function ToolGroup({
               <span className="shrink-0">{group.label}</span>
               <span className="min-w-0 truncate text-meta font-normal text-muted">
                 {trees.length === 1 ? "1" : trees.length} {sessions ? (trees.length === 1 ? "session" : "sessions") : trees.length === 1 ? "window" : "windows"}
-                {group.ours ? "" : " · not started by AI Juggler"}
               </span>
             </span>
             <span className="ml-auto flex shrink-0 flex-col items-end gap-0.5 tabular-nums">

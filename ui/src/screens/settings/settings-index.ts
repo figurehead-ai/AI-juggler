@@ -38,7 +38,7 @@ export const SETTINGS_INDEX: readonly IndexEntry[] = [
   { pane: "accounts", anchor: "accounts-page", title: "Accounts and apps", words: "subscription account app profile sign in plan" },
   { pane: "accounts", anchor: "renewal", title: "Renewal dates", words: "renewal billing date renews subscription reminder" },
   { pane: "accounts", anchor: "tools", title: "Tools on this computer", words: "claude code codex cli installed version update tool" },
-  { pane: "sessions", anchor: "sessions", title: "Sessions AI Juggler starts", words: "launch settings terminal driven model permissions start restart crashed keep awake" },
+  { pane: "sessions", anchor: "sessions", title: "Sessions you start here", words: "launch settings terminal driven model permissions start restart crashed keep awake" },
   { pane: "switching", anchor: "packs", title: "Handovers and keys", words: "switch continue in another app handover keys secrets passwords hide strip notes" },
   { pane: "switching", anchor: "beta", title: "Beta", words: "beta switches not ready show more switches experimental" },
   { pane: "ai-models", anchor: "ai-recommended", title: `Recommended for ${THIS_MACHINE_IN_TEXT}`, words: "ai model recommended apple intelligence on-device download use it turn reviews chat written answers beta jobs each job uses feed digest watches pick automatic" },

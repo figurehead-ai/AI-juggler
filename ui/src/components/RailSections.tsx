@@ -72,8 +72,8 @@ function startOfDay(now: number): number {
   return day.getTime();
 }
 
-/** What each part of the "Also:" line holds, of the sessions AI Juggler
- * didn't start: ended today; in an app's sidebar with no process on it;
+/** What each part of the "Also:" line holds, of the conversation-index
+ * sessions: ended today; in an app's sidebar with no process on it;
  * open but headless. */
 export function alsoParts(all: ConversationInfo[], now: number): Record<AlsoView, ConversationInfo[]> {
   const mine = outside(all);

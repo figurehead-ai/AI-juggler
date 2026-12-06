@@ -28,7 +28,7 @@ export interface RowHandlers {
   onSessionPage?: boolean;
 }
 
-/** A live session's own process AI Juggler started: stopping it is its
+/** A live session's own ledger process: stopping it is its
  * page's Stop, with its own rules (0.1.5 took it out of Cleanup), so the
  * row offers Go to session instead. */
 export function isSessionItself(row: ProcessGraphRowInfo): boolean {

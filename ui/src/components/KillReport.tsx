@@ -125,7 +125,7 @@ function LeftAlone({ members, target }: { members: KillMemberOutcomeInfo[]; targ
   const count = (n: number) => (n === 1 ? "1 process" : `${n} processes`);
   const said = [
     ended > 0 ? `${count(ended)} had already ended.` : null,
-    left > 0 ? `${count(left)} left running: not confirmed as ${left === 1 ? "one" : "ones"} AI Juggler started.` : null,
+    left > 0 ? `${count(left)} left running: not verified safe to stop.` : null,
   ];
   return (
     <p className="mt-1" data-testid="kill-left-alone">

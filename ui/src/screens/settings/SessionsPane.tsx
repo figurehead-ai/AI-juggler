@@ -12,8 +12,8 @@ export function SessionsPane({ anchor }: { anchor?: string }): JSX.Element {
     <Pane id="sessions" title="Sessions" anchor={anchor}>
       <PaneSection
         id="sessions"
-        title="Sessions AI Juggler starts"
-        footer="These apply to the sessions AI Juggler runs; sessions other apps run keep their own settings."
+        title="Sessions you start here"
+        footer="Applied when you start a session from AI Juggler; an app's own settings apply to sessions you start in it."
         card
       >
         <SessionsSettingsCard />

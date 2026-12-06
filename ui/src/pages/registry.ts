@@ -12,8 +12,8 @@ import { PRIMARY_NAV } from "../lib/nav";
 
 export type PageKind = "session" | "conversation" | "project" | "app" | "subscription" | "tool" | "machine" | "remote-session" | "pool";
 
-/** The type, in words, on every page's header. A conversation started
- * outside AI Juggler is a session too (it says "outside AI Juggler"). */
+/** The type, in words, on every page's header. A conversation-index
+ * session is a session too. */
 export const PAGE_LABELS: Record<PageKind, string> = {
   session: "Session",
   conversation: "Session",

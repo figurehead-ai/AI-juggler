@@ -2,7 +2,7 @@
  * E14 vitest — Home's Needs you for a heavy session (AJ-E1404), the rail's heavy note and the
  * session header's resources (AJ-E1405). Calm until it matters: nothing
  * before the first sample, colour and Needs-you entries only when heavy
- * or under pressure, and a tool AI Juggler didn't start offers nothing to
+ * or under pressure, and an observed tool offers nothing to
  * click (D-08).
  */
 import { needsFor } from "../test/needs-kit";
@@ -246,7 +246,7 @@ describe("overload alerts and recommendations (AJ-E1408, AJ-E1409)", () => {
     expect(item.textContent).toContain("▲");
   });
 
-  it("says a tool we didn't start uses about its memory, since that sum is an estimate", async () => {
+  it("says an observed tool uses about its memory, since that sum is an estimate", async () => {
     const { alertSubject } = await import("../lib/machine");
     const theirs = alert({ session_id: null, place: "claude-app", subject_name: "The Claude app", subject_bytes: 2_000_000_000, subject_estimate: true });
     expect(alertSubject(theirs, () => null)).toBe("The Claude app is using about 1.9 GB of memory");

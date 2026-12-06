@@ -181,7 +181,7 @@ export function NameCell({
       ? [`Shared by its ${session.shared_by} sessions`, rollupWords(row)].join(" · ")
       : itself
         ? // An AI app's own tree no session holds (D1 on rc29).
-          ["Not started by AI Juggler", rollupWords(row)].join(" · ")
+          ["Not in any session", rollupWords(row)].join(" · ")
         : // 0.5.6 finding 6: a group outside every session says how sure its tie is.
           [session.likely ?? null, why ? `Left behind: ${why}` : null, session.title ? session.folder_name : null, own].filter(Boolean).join(" · ");
     return (

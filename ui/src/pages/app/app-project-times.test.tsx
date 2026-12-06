@@ -1,7 +1,7 @@
 /**
  * The 0.4.6 rc2 walk: a Claude app profile's page listed "AIJuggler · 11
  * sessions · 20773 d ago" — 1970, a missing time read as 0. The project
- * was only ever worked in outside AI Juggler, so its own sessions' time is
+ * was only ever worked in by conversation-index sessions, so its session-table time is
  * empty; when it was last worked in is its history's. And a time that
  * isn't known says nothing, never days since 1970.
  */
@@ -18,7 +18,7 @@ const SIX_MIN_AGO = NOW - 6 * 60_000;
 afterEach(cleanup);
 
 describe("a project's last use on an App's page", () => {
-  it("is when it was last worked in, outside AI Juggler too", () => {
+  it("is when it was last worked in, by any session", () => {
     const outside = project({ id: "p-aij", name: "AIJuggler", last_activity_ms: null, history_last_used_ms: SIX_MIN_AGO, history_sessions: 27 });
     const rows = withProjectCounts([], new Map([["p-aij", 11]]), [outside]);
     expect(rows).toEqual([{ id: "p-aij", name: "AIJuggler", sessions: 11, lastMs: SIX_MIN_AGO }]);

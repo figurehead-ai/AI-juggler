@@ -232,12 +232,12 @@ describe("AJ-E1537 the registry: each type's menu", () => {
     expect(ended).not.toContain("Go to it");
   });
 
-  it("D-08: a session another app started has no Stop at all", () => {
+  it("D-08: a conversation-index session has no Stop at all", () => {
     expect(labels("conversation", conversation, everyHost())).toEqual([
-      "Open its page", "Show its project", "Continue in AI Juggler", "Copy the resume command",
+      "Open its page", "Show its project", "Continue as CLI", "Copy the resume command",
     ]);
     expect(labels("conversation", { ...conversation, live: true }, everyHost())).toContain(
-      "Continue in AI Juggler (It's open in another session now: close it there first, then continue here)",
+      "Continue as CLI (It's open in another session now: close it there first, then continue here)",
     );
   });
 
@@ -263,8 +263,8 @@ describe("AJ-E1537 the registry: each type's menu", () => {
       "Open its page", "Switch account…", "Replay", "Archive", "Delete…",
     ]);
     expect(labels("this-mac", { ...tree, session_id: "s1" })).toEqual(["Open the session's page"]);
-    // D-08: a tool AI Juggler didn't start says so, and offers nothing.
-    expect(labels("this-mac", tree)).toEqual(["Not started by AI Juggler (AI Juggler only acts on sessions it started)"]);
+    // D-08: an observed tool says it can't be stopped here, and offers nothing.
+    expect(labels("this-mac", tree)).toEqual(["Can't be stopped from here (Close it in its app)"]);
   });
 
   it("destructive actions come last, in their own group, for every type", () => {

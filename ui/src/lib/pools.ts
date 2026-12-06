@@ -392,9 +392,9 @@ export { doneNewPoolRequest, onNewPoolRequest, requestNewPool, takeNewPoolReques
  * changes it (refused). */
 export const CLAUDE_CHANNEL_NOTE = "Claude's own messages between sessions aren't held by this.";
 
-/** AJ-E3006 R2: what Continue in AI Juggler does to a Watched member, said
+/** AJ-E3006 R2: what Continue as CLI does to a Watched member, said
  * beside the button: a new process, the pool's tools, the same pool. */
 export const CONTINUE_WATCHED = "Starts a new process here that resumes it, with the pool's tools. It stays in this pool.";
 
-/** Said once Continue in AI Juggler has started its session. */
+/** Said once Continue as CLI has started its session. */
 export const CONTINUED_HERE = "Continued in AI Juggler: a new process resumes it here.";

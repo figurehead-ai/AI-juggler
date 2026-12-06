@@ -159,7 +159,7 @@ export const SESSION: ActionSpec<"session">[] = [
     blocked: (row) => (row.conversation_id ? null : "It has no conversation yet"),
     run: (row, h) => h.copyConversationId!(row),
   },
-  // Stopping. D-08: only a live session AI Juggler started has Stop.
+  // Stopping. D-08: only a live session with a session id has Stop.
   {
     id: "stop",
     label: "Stop this session",
@@ -174,8 +174,8 @@ export const SESSION: ActionSpec<"session">[] = [
 
 
 
-// D-08: one AI Juggler didn't start is read-only; it can be carried in
-// ("Continue in AI Juggler"), never stopped or tidied from here.
+// D-08: a conversation-index session is read-only; it can be carried in
+// ("Continue as CLI"), never stopped or tidied from here.
 export const CONVERSATION: ActionSpec<"conversation">[] = [
   // AJ-E2102: getting there first, while it's open somewhere.
   { id: "go-to", label: "Go to it", icon: "go-to", group: "go", rank: 10, shortcut: "row-go-to", applies: (c, h) => has(h.goToConversation) && c.live, run: (c, h) => h.goToConversation!(c) },
@@ -204,7 +204,7 @@ export const CONVERSATION: ActionSpec<"conversation">[] = [
   },
   {
     id: "continue",
-    label: "Continue in AI Juggler",
+    label: "Continue as CLI",
     icon: "carry-in",
     group: "work",
     rank: 15,

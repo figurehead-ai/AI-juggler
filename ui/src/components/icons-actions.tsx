@@ -36,8 +36,8 @@ export function IconCarryIn(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-/** AJ-E2326 R3: Move, out of one account into another: never Continue in
- * AI Juggler's carry-in arrow. */
+/** AJ-E2326 R3: Move, out of one account into another: never Continue as
+ * CLI's carry-in arrow. */
 export function IconMove(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base(props)}>

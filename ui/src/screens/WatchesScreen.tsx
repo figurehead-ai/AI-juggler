@@ -1,6 +1,6 @@
 /**
  * AJ-E3816 — the Watches screen in the shell: the page given this Mac's
- * targets (sessions, the ones AI Juggler didn't start too (0.5.2 G45),
+ * targets (sessions, conversation-index ones too (0.5.2 G45),
  * Apps, projects, pools, accounts), where Go to leads
  * for each kind, Bot's panel as the second way in (only when Bot has a
  * route, D-127), and Settings › Notifications for quiet hours. Its own chunk,
@@ -47,7 +47,7 @@ export function WatchesScreen({
   const bot = useAiJob("chat");
   // 0.5.6: Bot is told this is the Watches page.
   useBotHere({ screen: "Watches", filter: null, about: null, visible: [] });
-  // 0.5.2 G45: the sessions AI Juggler didn't start, as the rail has them.
+  // 0.5.2 G45: the conversation-index sessions, as the rail has them.
   const conversations = useConversations().all;
   // A project's own pool is the project itself: watch the project.
   const own = useMemo(() => (pools?.pools ?? []).filter((pool) => pool.kind !== "default"), [pools]);

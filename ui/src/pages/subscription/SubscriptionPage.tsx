@@ -227,7 +227,7 @@ function AccountBody({ sub, onChanged, sessions, projects, accounts, now, onOpen
               return (
                 <RelatedPools
                   pools={pools}
-                  teach={{ title: `No pools hold ${name}'s sessions yet`, body: "A session AI Juggler starts in one of its Apps joins its project's own pool and shows here; ones an app started itself aren't in pools." }}
+                  teach={{ title: `No pools hold ${name}'s sessions yet`, body: "A session you start from AI Juggler in one of its Apps joins its project's own pool and shows here." }}
                 />
               );
             case "usage":

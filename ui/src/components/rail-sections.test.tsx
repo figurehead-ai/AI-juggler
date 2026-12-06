@@ -197,7 +197,7 @@ it("a filter keeps the old list: no sections", async () => {
   expect(view.queryByTestId("rail-also")).toBeNull();
 });
 
-it("counts only what AI Juggler didn't start, ended today by the local day", () => {
+it("counts only conversation-index sessions, ended today by the local day", () => {
   const parts = alsoParts([...FIXTURE, conversation("mine", { session_id: "s-1", last_activity_ms: NOW - 60_000 })], NOW);
   expect(parts.ended.map((c) => c.id)).toEqual(["ended-today"]);
   expect(parts.inactive.map((c) => c.id)).toEqual(["sidebar"]);

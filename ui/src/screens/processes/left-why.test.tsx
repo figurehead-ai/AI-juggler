@@ -33,7 +33,7 @@ function row(session: Partial<NonNullable<ProcessGraphRowInfo["session"]>>): Pro
     has_children: true,
     state: "ended",
     origin: "theirs",
-    owner_words: "In a session Desk App runs",
+    owner_words: "In a session in Desk App",
     cpu_pct: 0,
     rss_bytes: 800_000_000,
     ports: [47300],

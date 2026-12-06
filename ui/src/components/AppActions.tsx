@@ -142,7 +142,7 @@ export function AppActions({
       continueSession: carry,
       continueHistory: carry,
       copyResumeCommand: (row) => copyResume(row.resume_refusal, () => sessionsResumeCommand(row.id)),
-      // AJ-E1529: conversations started outside AI Juggler.
+      // AJ-E1529: conversation-index sessions.
       // AJ-E2107: opening or going to it is looking at it (the seen mark).
       openConversation: (c) => {
         markSeen(c.account_id, c.id);

@@ -217,7 +217,7 @@ function AppBody({
                   pools={pools}
                   teach={{
                     title: `No pools hold ${app.name}'s sessions yet`,
-                    body: "A session AI Juggler starts here joins its project's own pool and shows here; ones the app started itself aren't in pools.",
+                    body: "A session you start from AI Juggler joins its project's own pool and shows here.",
                   }}
                 />
               );

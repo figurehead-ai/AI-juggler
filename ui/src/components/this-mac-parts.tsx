@@ -9,7 +9,7 @@ import { useItemMenu } from "./ItemMenu";
 import { Disclosure } from "./controls";
 import { bytesWords, machineStatus, reasonSentence, type ThisMacInfo, type ToolTreeInfo } from "../lib/machine";
 
-/** Why a tool AI Juggler didn't start shows "about": its helpers share
+/** Why an observed tool shows "about": its helpers share
  * memory, and the sum counts that once per helper. */
 const ESTIMATE_WORDS =
   "An estimate: the sum of each helper's memory, so memory they share is counted more than once";
@@ -23,7 +23,7 @@ export function memoryBasisWords(basis: string | null): string {
       : "not measured";
 }
 
-/** A tool AI Juggler didn't start, in words: the backend's, from its
+/** An observed tool, in words: the backend's, from its
  * adapter ("Claude app", "ChatGPT (Codex)", "codex in a terminal"). */
 export function observedWords(tree: ToolTreeInfo): string {
   return tree.label ?? "An AI tool";
@@ -51,7 +51,7 @@ export function TreeRow({
   const ours = tree.session_id !== null;
   // Another app's session (AJ-E2407) carries its own title.
   const title = ours ? nameOf(tree.session_id!) : (tree.title ?? observedWords(tree));
-  const detail = [tree.account_label, ours ? null : "not started by AI Juggler"].filter(Boolean).join(" · ");
+  const detail = tree.account_label ?? "";
   const numbers = (
     <span className="ml-auto flex shrink-0 flex-col items-end gap-0.5 tabular-nums">
       <span
@@ -91,7 +91,7 @@ export function TreeRow({
       ) : (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">{body}</div>
       )}
-      {/* D-08: a tool AI Juggler didn't start has no controls at all. */}
+      {/* D-08: an observed tool has no controls at all. */}
       {ours && menu.button({ label: `Actions for ${title}`, className: "absolute -left-6 top-1/2 -translate-y-1/2" })}
       {menu.element}
     </li>
