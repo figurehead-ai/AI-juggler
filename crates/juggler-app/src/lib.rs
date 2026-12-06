@@ -18,6 +18,8 @@ pub mod app_relaunch;
 pub mod app_ticks;
 pub mod backup;
 pub mod cloud_backup;
+mod command_access;
+pub use command_access::CommandAccess;
 // AJ-E2019: writes ui/src/types/generated/commands.ts when the tests run.
 #[cfg(test)]
 mod command_types;
@@ -124,30 +126,6 @@ pub const EVENT_PREVIEW_FRAME: &str = AppEvent::PreviewFrame.name();
 
 /// Name of the live-preview phase event (AJ-E415): payload `PreviewStateInfo`.
 pub const EVENT_PREVIEW_STATE: &str = AppEvent::PreviewState.name();
-
-/// How a command treats the app, the Mac and the user's accounts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CommandAccess {
-    /// Answers a question. It changes nothing the user or a later answer
-    /// would see: nothing written to their files, vendor folders or
-    /// AI Juggler's settings, no vendor CLI started, no process
-    /// signalled, no network call, no secret returned, no one-time token
-    /// issued, no permission prompt.
-    ///
-    /// On the way, some reads do the bookkeeping the app's own timers do
-    /// anyway: the spawn-ledger reconcile, a stale cached `git status`, the
-    /// search index's incremental pass, a usage-statistics count. The
-    /// login-state probe opens a sign-in file only for its expiry, and
-    /// asks the Keychain whether an item exists — never for its secret.
-    ///
-    /// Only reads may be served without the app's window: by the Dev-only
-    /// read-only test bridge (`docs/qa/DEV-BRIDGE.md`).
-    Read,
-    /// Everything else, including reads that touch a secret (the vault
-    /// key), return one (a pairing code), or create something on first
-    /// use (the Fleet identity).
-    Write,
-}
 
 /// Every IPC command, registered once, each with its [`CommandAccess`]:
 /// the one table both the invoke handler and the read-only test bridge's
@@ -292,6 +270,12 @@ macro_rules! app_commands {
             Write features::bot::commands::bot_wrong,
             Read  features::bot::commands::bot_memories,
             Write features::bot::commands::bot_forget,
+            Read  features::bot::memory_commands::bot_memory_summary,
+            Read  features::bot::memory_commands::bot_memory_page,
+            Read  features::bot::memory_commands::bot_memory_detail,
+            Read  features::bot::memory_commands::bot_world_neighbourhood,
+            Read  features::bot::memory_commands::bot_dream_log_page,
+            Write features::bot::memory_commands::bot_memory_forget_all,
             Read  features::bot::search::bot_search,
             Read  features::watches::commands::watches_list,
             Read  features::watches::commands::watches_catalogue,

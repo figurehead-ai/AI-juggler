@@ -9,6 +9,7 @@
  * shown read their positions and tasks.
  */
 import { useEffect, useMemo, useState, type JSX } from "react";
+import { HERE_MAX, hereRef, useBotHere } from "../../lib/bot-here";
 
 import { Page, PageGrid } from "../../components/Page";
 import { Button } from "../../components/primitives";
@@ -56,7 +57,7 @@ export function newPoolName(taken: string[]): string {
 /** The cards and their order (AJ-E2807 R2): the pools that ask you
  * first, then by their latest activity; then your pools, the projects'
  * pools with open sessions, the rest that hold any. A project's pool with
- * no one in it waits until it has someone. */
+ * no one in it waits until it has someone: the list's `listed` flag. */
 export function cardOrder(
   pools: PoolInfo[],
   open: ReadonlyMap<string, number>,
@@ -67,7 +68,9 @@ export function cardOrder(
   const asking = (pool: PoolInfo) => ((asks.get(pool.id) ?? 0) > 0 ? 0 : 1);
   return pools
     .map((pool, index) => ({ pool, index }))
-    .filter(({ pool }) => pool.kind === "user" || pool.members > 0 || (open.get(pool.id) ?? 0) > 0)
+    // 0.5.6: the app's one rule (`pools::is_listed`), shared with Bot; a
+    // session opened since the list was read shows its pool at once.
+    .filter(({ pool }) => pool.listed || (open.get(pool.id) ?? 0) > 0)
     .sort((a, b) => asking(a.pool) - asking(b.pool) || (recent.get(b.pool.id) ?? 0) - (recent.get(a.pool.id) ?? 0) || rank(a.pool) - rank(b.pool) || a.index - b.index)
     .map(({ pool }) => pool);
 }
@@ -185,6 +188,8 @@ export function PoolsScreen({ sessions, projects, accounts }: { sessions: Instan
   const [deleting, setDeleting] = useState<PoolInfo | null>(null);
   const cardHost = { renamePool: setRenaming, deletePool: setDeleting };
   const visible = ordered.slice(0, shown);
+  // 0.5.6: Bot is told this screen and the pools it lists, in its order.
+  useBotHere({ screen: "Pools", filter: null, about: null, visible: ordered.slice(0, HERE_MAX).map((pool) => hereRef("pool", pool.id, pool.name)) });
   const visibleKey = visible.map((pool) => pool.id).join("|");
   // Positions and tasks moving, for the cards shown; again when tasks move.
   useEffect(() => {

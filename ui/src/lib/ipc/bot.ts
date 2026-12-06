@@ -13,6 +13,9 @@ import type { BotAskInput } from "../../types/generated/BotAskInput";
 import type { BotCountInfo } from "../../types/generated/BotCountInfo";
 import type { BotFoundInfo } from "../../types/generated/BotFoundInfo";
 import type { BotMemoriesInfo } from "../../types/generated/BotMemoriesInfo";
+import type { BotDreamInfo } from "../../types/generated/BotDreamInfo";
+import type { BotMemoryItemInfo } from "../../types/generated/BotMemoryItemInfo";
+import type { BotMemoryMapInfo } from "../../types/generated/BotMemoryMapInfo";
 import { FORGET_AND_BACKUPS as FORGET_AND_BACKUPS_PREVIEW } from "../bot-words";
 import type { BotPageInfo } from "../../types/generated/BotPageInfo";
 import type { BotScope } from "../../types/generated/BotScope";
@@ -36,6 +39,11 @@ export interface BotSeam {
   /** The topic's totals (AJ-E3825). */
   usage?: BotTopicUsageInfo;
   memories?: BotMemoriesInfo;
+  /** 0.5.6, the memory screen: every item (else `memories` as told
+   * items), the map, the upkeep log. */
+  memoryItems?: BotMemoryItemInfo[];
+  memoryMap?: BotMemoryMapInfo;
+  dreams?: BotDreamInfo[];
   /** The chip the panel opens with (the preview's door). */
   scope?: BotScope;
   /** Calls made, for tests: `[command, args]`. */

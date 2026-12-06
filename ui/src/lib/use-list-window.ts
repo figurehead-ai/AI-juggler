@@ -254,9 +254,17 @@ export function useListWindow(options: ListWindowOptions): ListWindow {
       resized.current?.unobserve(row);
       watched.current.delete(row);
     }
+    // 0.5.6 finding 6: two rows with one key (a caller's duplicate) are
+    // measured once a pass; their heights told apart would loop forever.
+    const pass = new Set<string>();
     for (const row of element.querySelectorAll<HTMLElement>(`[${attr}]`)) {
       const key = row.getAttribute(attr);
       if (row.parentElement !== element || key === null) continue;
+      if (pass.has(key)) {
+        if (import.meta.env.DEV) console.warn(`list window: two rows share the key ${key}`);
+        continue;
+      }
+      pass.add(key);
       if (resized.current && !watched.current.has(row)) {
         resized.current.observe(row);
         watched.current.add(row);

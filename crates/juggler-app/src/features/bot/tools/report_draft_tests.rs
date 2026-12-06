@@ -20,6 +20,7 @@ fn drafted(
     let registry = register_all().unwrap();
     let cx = ToolCx {
         user_words: said,
+        model: None,
         ..cx(&fixture, refs, &stop, true)
     };
     registry

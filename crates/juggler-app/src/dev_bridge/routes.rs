@@ -464,6 +464,26 @@ pub const NOT_SERVED: &[(&str, &str)] = &[
         "What Bot remembers is the user's own words (ADR-0037 §9: never off this Mac's own process); the real window walks it",
     ),
     (
+        "features::bot::memory_commands::bot_memory_summary",
+        "the memory screen's counts, part of Bot's memory, which stays in the app's window (ADR-0037 §9, as bot_memories); the real window walks it",
+    ),
+    (
+        "features::bot::memory_commands::bot_memory_page",
+        "the memory screen's list is the user's own words (ADR-0037 §9: never off this Mac's own process, as bot_memories); the real window walks it",
+    ),
+    (
+        "features::bot::memory_commands::bot_memory_detail",
+        "one memory opened: the user's own words and questions (ADR-0037 §9, as bot_memories); the real window walks it",
+    ),
+    (
+        "features::bot::memory_commands::bot_world_neighbourhood",
+        "the map of Bot's world model names the user's memories and records (ADR-0037 §9, as bot_memories); the real window walks it",
+    ),
+    (
+        "features::bot::memory_commands::bot_dream_log_page",
+        "the memory upkeep log lists the memories it put away (ADR-0037 §9, as bot_memories); the real window walks it",
+    ),
+    (
         "features::bot::commands::bot_count",
         "counts Bot's conversation and memory for the clear sheet (ADR-0037 §9); the real window walks it",
     ),

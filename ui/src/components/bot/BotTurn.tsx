@@ -12,10 +12,10 @@
  */
 import { BotWatchDraft } from "./BotWatchDraft";
 import { useEffect, useState, type JSX, type SVGProps } from "react";
-import { BotRows } from "./BotRows";
+import { BotRows, BotRowsPaged } from "./BotRows";
 import { BotWrittenText, useWrong } from "./BotWritten";
 import { BotFailedAnswer, BotGeneralAnswer } from "./BotAnswerParts";
-import { BotMemoryEcho } from "./BotMemoryParts";
+import { BotMemoryEcho, BotMemoryKept } from "./BotMemoryParts";
 import { BotActions, BotStatusLine, BotWorkingLine } from "./BotStatus";
 import { RefChipsSent } from "./BotRefChip";
 import { BotJobRow, JOB } from "./BotJob";
@@ -23,7 +23,8 @@ import { BotReportCard } from "./BotReportCard";
 import { useHarness } from "../../lib/bot-harness";
 import { Marked } from "./Marked";
 import { useBotNav } from "./bot-nav";
-import { IconArrowRight, IconBot, IconCheckCircle, IconGauge, IconMessage } from "./bot-icons";
+import { IconArrowRight, IconBookmark, IconBot, IconCheckCircle, IconGauge, IconMessage } from "./bot-icons";
+import { IconCalendar } from "../icons-controls";
 import { IconTerminal } from "../icons";
 import { LogoTile } from "../ToolLogo";
 import { HELP, OUT_OF_SCOPE, SHORTCUTS, WORDS, lead, nearestWords, unknownWords, type Piece } from "../../lib/bot-words";
@@ -41,7 +42,13 @@ const SHORTCUT_ICON: Record<BotShortcut, (p: SVGProps<SVGSVGElement>) => JSX.Ele
   runway: IconGauge,
   running: IconTerminal,
   usage: IconGauge,
+  memory: IconBookmark,
+  how_reports: IconCalendar,
 };
+
+/** 0.5.6: the screens an answer about Bot itself links to under its
+ * words (the words never say "see Memory"; the link does). */
+const ABOUT_BOT: readonly BotShortcut[] = ["memory", "how_reports"];
 
 function Lead({ pieces }: { pieces: readonly Piece[] }): JSX.Element {
   return (
@@ -188,9 +195,16 @@ function aliasesOf(turn: BotTurnInfo): Map<string, string> {
 /** Row 1, the response, of an answer with records or written words. */
 function Response({ turn, now, latest, find, onWatch, said, onUndo }: { turn: BotTurnInfo; now: number; latest: boolean; find?: string; onWatch?: (row: BotRowInfo) => void; said: boolean; onUndo: () => void }): JSX.Element {
   const before = dayWords(turn.at_ms, now) !== "Today";
-  // J23: a written answer's records are its citations, listed in the
-  // status line; an answer of records alone shows them here.
-  if (turn.written) return <BotWrittenText written={turn.written} turn={turn} said={said} onUndo={onUndo} />;
+  // 0.5.6: a written answer's records are linked rows under its words
+  // (the first five, then Show all); never numbered citations.
+  if (turn.written) {
+    return (
+      <div className="flex flex-col gap-2">
+        <BotWrittenText written={turn.written} turn={turn} said={said} onUndo={onUndo} />
+        {!said && <BotRowsPaged rows={turn.rows} now={now} find={find} onWatch={onWatch} label="What the answer rests on" aliases={aliasesOf(turn)} />}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2">
       {before && turn.rows.length > 0 && !latest ? (
@@ -198,7 +212,7 @@ function Response({ turn, now, latest, find, onWatch, said, onUndo }: { turn: Bo
       ) : (
         <Lead pieces={lead(turn.rows, turn.lang, turn.scope, turn.tallies)} />
       )}
-      {turn.rows.length > 0 && <BotRows rows={turn.rows} now={now} find={find} onWatch={onWatch} label="What Bot found" aliases={aliasesOf(turn)} />}
+      <BotRowsPaged rows={turn.rows} now={now} find={find} onWatch={onWatch} label="What Bot found" aliases={aliasesOf(turn)} />
       {turn.total > turn.rows.length && <span className="pl-1 text-meta text-muted">{WORDS.more(turn.total - turn.rows.length)}</span>}
     </div>
   );
@@ -233,6 +247,8 @@ function ThreeRows({ turn, now, latest, find, onWatch }: { turn: BotTurnInfo; no
       ) : (
         <Response turn={turn} now={now} latest={latest} find={find} onWatch={onWatch} said={wrong.said} onUndo={() => void wrong.mark(false)} />
       )}
+      {!turn.unknown && turn.shortcut && ABOUT_BOT.includes(turn.shortcut) && <Shortcut shortcut={turn.shortcut} />}
+      <BotMemoryKept turn={turn} />
       <BotStatusLine turn={turn} now={now} latest={latest} wrong={wrong} />
       {offersJob ? <BotJobRow turn={turn} latest={latest} /> : <CardOrActions turn={turn} latest={latest} said={wrong.said} onWatch={onWatch} />}
     </div>

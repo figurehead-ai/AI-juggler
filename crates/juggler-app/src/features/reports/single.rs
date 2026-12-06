@@ -20,9 +20,9 @@
 //!
 //! Why single-shot (the coordinator's call, 2026-12-03): on Apple's model
 //! the agent loop ran out of its budget on both gate reports, while Bot's
-//! single-turn answers pass the real-model gate. The agent-loop route
-//! ([`super::runtime::AgentDrafter`]) stays for when `bot_agent` passes its
-//! own gate.
+//! single-turn answers pass the real-model gate. 0.5.6: reports are
+//! drafted through the agent loop ([`super::runtime::AgentDrafter`]) on
+//! every engine; this writer is no longer chosen.
 
 use std::fmt::Write as _;
 use std::time::Instant;

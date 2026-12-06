@@ -1,25 +1,23 @@
 //! AJ-E3830 (D-149; 0.5.2's ruling): Bot pre-fills the Watches form; the
-//! user saves. Every request Bot reads as a watch request opens the form
-//! with what code verified, from code's reading and the model's labels as
-//! code checks them ([`crate::features::watches::draft::prefill`]); a
-//! field nothing verified stays empty for the user, and only the user's
-//! click adds the watch. With every field verified and the user's
-//! Watches Beta on (Settings › AI › Models), Bot shows its confirm card
-//! instead. The labels ride Bot's own model; with no model served, code
-//! alone fills what it reads.
+//! user saves. 0.5.6 (`docs/design/bot-north-star.md` §4: no code route
+//! ahead of the loop): a watch or a reminder is the loop's `draft` call
+//! ([`of_loop`]); the form opens with what code verified from the user's
+//! words, the record the model chose pinned as its target
+//! ([`crate::features::watches::draft::prefill`]); a field nothing
+//! verified stays empty for the user, and only the user's click adds the
+//! watch. With every field verified and the user's Watches Beta on
+//! (Settings › AI › Models), Bot shows its confirm card instead.
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::dto::{BotRowKind, BotScope, BotScopeKind, BotTurnInfo};
+use super::dto::{BotRowKind, BotTurnInfo};
 use super::world::World;
-use crate::features::ai::dto::AiJob;
 use crate::features::ai::engine::Stop;
 use crate::features::ai::jobs;
-use crate::features::ai::run::LiveJob;
 use crate::features::schedule::remind_draft;
 use crate::features::watches::commands::{watches_catalogue_impl, watches_preview_impl};
 use crate::features::watches::draft::prefill::{self, PrefillField, PrefillWhy, WatchPrefill};
-use crate::features::watches::draft::{self, Ask, Candidate, WatchDrafted};
+use crate::features::watches::draft::{Ask, Candidate, WatchDrafted};
 use crate::features::watches::model::WatchTarget;
 use crate::features::watches::words::Lang;
 use crate::state::AppState;
@@ -109,78 +107,47 @@ fn candidates(state: &Arc<AppState>, world: &World) -> Vec<Candidate> {
     out
 }
 
-/// The one record a chip names, by its key (a session or an Account), and
-/// its name; none for a chip on a group (an App, a project, a pool).
+/// The form the loop's draft opens (0.5.6): a watch on the record the model
+/// chose, a reminder about it; the rest read by code from the user's
+/// `question` (never the model's words). None when the draft is another
+/// kind's, or the Watches job (a watch) or the schedules (a reminder)
+/// aren't on.
 #[must_use]
-pub fn chip_record(scope: Option<&BotScope>) -> Option<(WatchTarget, String)> {
-    let scope = scope?;
-    let target = match scope.kind {
-        BotScopeKind::Session => WatchTarget::Session(scope.id.clone()),
-        BotScopeKind::Account => WatchTarget::Account(scope.id.clone()),
-        BotScopeKind::App | BotScopeKind::Project | BotScopeKind::Pool => return None,
-    };
-    (!scope.id.is_empty()).then(|| (target, scope.name.clone()))
-}
-
-/// The form to open for `question`, or `None` when Bot answers as usual
-/// (not a watch request, a question about when something happened, or the
-/// Watches job switched off by an update). 0.5.2 G65: asked from a post,
-/// only the user's own words are read (never the post's sentence, whose
-/// names would be read as targets), and the chip's one record (a session,
-/// an Account), by its key, is what the request is about.
-pub fn drafted(
+pub fn of_loop(
     state: &Arc<AppState>,
     world: &World,
     question: &str,
-    scope: Option<&BotScope>,
+    draft: &crate::features::ai::tools::ConfirmDraft,
 ) -> Option<WatchDrafted> {
-    drafted_until(
-        state,
-        world,
-        question,
-        scope,
-        &Stop::at(Instant::now() + WAIT),
-    )
-}
-
-/// [`drafted`], its model's generations ended by `stop` too (AJ-E3804
-/// R3: the ask's Stop).
-pub fn drafted_until(
-    state: &Arc<AppState>,
-    world: &World,
-    question: &str,
-    scope: Option<&BotScope>,
-    stop: &Stop,
-) -> Option<WatchDrafted> {
-    let asked = super::question::after_post(question);
-    let chip = chip_record(scope);
-    // AJ-E2027: a reminder is code's alone (no model call): its time and
-    // words from the request, what it is about from the user's names, or
-    // the chip's record.
-    if remind_draft::is_reminder_request(asked) && state.schedules.registry().is_some() {
-        return Some(reminder_about(state, world, asked, chip));
-    }
-    if !draft::is_watch_request(asked)
-        || asks_when_it_happened(asked)
-        || !crate::features::flags::is_on(&jobs::WATCHES_ON)
-    {
-        return None;
-    }
-    let live = LiveJob {
-        service: crate::features::ai::service::shared(),
-        state,
-        job: AiJob::Bot,
+    use crate::features::ai::tools::{ConfirmDraft, RefKind};
+    let target_of = |kind: RefKind, id: &str| match kind {
+        RefKind::Session => Some(WatchTarget::Session(id.to_owned())),
+        RefKind::Account => Some(WatchTarget::Account(id.to_owned())),
+        _ => None,
     };
-    let card = card_on(state);
-    let chip = chip.map(|(target, _)| target);
-    if live.served() {
-        let stoppable = super::running::Stoppable {
-            inner: &live as &dyn crate::features::ai::run::JobModel,
-            stop,
-        };
-        drafted_with(&stoppable, state, world, asked, card, chip.as_ref())
-    } else {
-        drafted_with(&NoModel, state, world, asked, card, chip.as_ref())
+    match draft {
+        ConfirmDraft::Watch { target, .. } => {
+            if !crate::features::flags::is_on(&jobs::WATCHES_ON) {
+                return None;
+            }
+            let chip = target_of(target.kind, &target.id);
+            drafted_with(
+                &NoModel,
+                state,
+                world,
+                question,
+                card_on(state),
+                chip.as_ref(),
+            )
+        }
+        ConfirmDraft::Reminder { about, .. } => {
+            state.schedules.registry()?;
+            let chip = about
+                .as_ref()
+                .and_then(|a| target_of(a.kind, &a.id).map(|target| (target, a.name.clone())));
+            Some(reminder_about(state, world, question, chip))
+        }
+        _ => None,
     }
 }
 
@@ -212,31 +179,8 @@ fn card_on(state: &AppState) -> bool {
     })
 }
 
-/// "When did api finish?", "tell me when it was started": a question about
-/// the past, answered as a question, never a watch.
-#[must_use]
-pub fn asks_when_it_happened(question: &str) -> bool {
-    let w = draft::words(question);
-    let pair = |a: &str, b: &[&str]| {
-        w.windows(2)
-            .any(|p| p[0] == a && b.contains(&p[1].as_str()))
-    };
-    pair("when", &["did", "was", "were", "had", "has", "have"])
-        || pair(
-            "wann",
-            &["hat", "war", "waren", "wurde", "wurden", "ist", "hatte"],
-        )
-        || pair("what", &["time"]) && w.iter().any(|x| x == "did")
-}
-
-/// The reminder draft for `question`: what it is about when the request
-/// names one target the resolver settles.
-pub fn reminder(state: &Arc<AppState>, world: &World, question: &str) -> WatchDrafted {
-    reminder_about(state, world, question, None)
-}
-
-/// [`reminder`], about the chip's record when one rides on the ask (0.5.2
-/// G65: a post's Ask Bot), else the one target the words settle.
+/// The reminder draft for `question`, about `chip`'s record when the loop
+/// named one, else the one target the words settle.
 fn reminder_about(
     state: &Arc<AppState>,
     world: &World,
@@ -263,8 +207,9 @@ fn reminder_about(
     }
 }
 
-/// [`drafted`] through `model` (a test's fake); `card`: the user's
-/// Watches Beta; `chip`: the chip's one record, by its key.
+/// The pre-filled form for `question` through `model` (code alone with
+/// no model); `card`: the user's Watches Beta; `chip`: the record it
+/// is about, by its key.
 pub fn drafted_with(
     model: &dyn crate::features::ai::run::JobModel,
     state: &Arc<AppState>,

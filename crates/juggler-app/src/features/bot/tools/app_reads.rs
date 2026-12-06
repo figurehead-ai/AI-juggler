@@ -32,6 +32,27 @@ pub struct AppReads {
 }
 
 impl AppReads {
+    /// The world model's context for `question` about `rows`.
+    fn assembled(
+        &self,
+        question: &str,
+        rows: &[crate::features::ai::tools::Row],
+        observed: bool,
+    ) -> Result<crate::features::ai::world::assemble::WorldContext, ToolError> {
+        let world = self.world()?;
+        Ok(crate::features::ai::world::assemble::assemble(
+            &self.state,
+            &crate::features::ai::world::assemble::Ask {
+                question,
+                world: &world,
+                rows,
+                topic: None,
+                recent: &[],
+                observed,
+            },
+        ))
+    }
+
     /// The reads for one run at `now_ms`.
     #[must_use]
     pub fn new(state: &Arc<AppState>, now_ms: i64) -> Self {
@@ -401,23 +422,37 @@ impl Reads for AppReads {
         Ok((stated, noticed))
     }
 
+    fn smart_context(&self, question: &str, on_device: bool) -> Result<Vec<String>, ToolError> {
+        let context = self.assembled(question, &[], on_device)?;
+        let mut out: Vec<String> = context
+            .lines
+            .iter()
+            .zip(&context.items)
+            .map(|(line, item)| format!("{line} (why: {})", item.why))
+            .collect();
+        out.extend(crate::features::bot::about::retrieved(
+            &self.state,
+            question,
+            on_device,
+        ));
+        Ok(out)
+    }
+
+    fn about_bot(&self, topic: &str, on_device: bool) -> Result<Vec<String>, ToolError> {
+        Ok(crate::features::bot::about::lines(
+            &self.state,
+            topic,
+            on_device,
+        ))
+    }
+
     fn world_model(
         &self,
         query: &str,
         about: &[crate::features::ai::tools::Row],
     ) -> Result<Vec<String>, ToolError> {
-        let world = self.world()?;
-        let context = crate::features::ai::world::assemble::assemble(
-            &self.state,
-            &crate::features::ai::world::assemble::Ask {
-                question: query,
-                world: &world,
-                rows: about,
-                topic: None,
-                recent: &[],
-            },
-        );
-        Ok(context
+        Ok(self
+            .assembled(query, about, false)?
             .items
             .into_iter()
             .map(|item| format!("{} \u{201c}{}\u{201d}: {}", item.kind, item.name, item.why))

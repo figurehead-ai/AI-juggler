@@ -167,9 +167,11 @@ What Bot remembers, where you can edit or forget them.
 <!-- 0.5.5: lands with ADR-0042 -->
 
 Like an assistant who watches and adjusts, Bot notices what you open, pin,
-skip and mark wrong, and which reports you find useful. Over a few days it
-learns what you follow, for example "You read failure reports closely" or
-"You follow web-app", and puts that first in its reports and answers.
+skip and mark wrong, and which reports you find useful. It learns what you
+follow, for example "You read failure reports closely" or "You follow
+web-app", and puts that first in its reports and answers. Do the same thing
+three times in a day and Bot notices it as an early sign; seen again on
+three different days, it lasts. One that doesn't come up again fades.
 
 - **On by default.** Turn it off in Settings › AI › Bot, **Learn from what
   I do**. Off stops it at once; the sheet offers **Also forget what Bot

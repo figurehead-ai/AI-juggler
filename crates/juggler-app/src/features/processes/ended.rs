@@ -66,6 +66,7 @@ fn process(
         heavy: false,
         failed: None,
         internal: role.ours_internal(),
+        outsized: None,
     }
 }
 

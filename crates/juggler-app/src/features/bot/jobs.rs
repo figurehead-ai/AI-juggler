@@ -259,7 +259,10 @@ mod tests {
             ..Goal::default()
         };
         let fake = Fake::steps(vec![
-            ScriptStep::call("search_records", serde_json::json!({"query": "api"})),
+            ScriptStep::call(
+                "records",
+                serde_json::json!({"action": "find", "words": "api"}),
+            ),
             ScriptStep::answer(&[("\u{201c}api\u{201d} is working.", &["r1"])], true),
         ]);
         let cx = RunCx {

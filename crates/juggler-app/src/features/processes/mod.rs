@@ -19,6 +19,7 @@
 //!   user's own click through the identity check against its sighting
 //!   ([`stop`], D-41b).
 
+pub mod adopt;
 pub mod commands;
 pub mod dto;
 pub mod ended;
@@ -28,6 +29,10 @@ pub mod left_why;
 pub mod model;
 pub mod observe;
 mod order;
+mod outside;
+pub mod outsized;
+#[cfg(test)]
+mod outsized_tests;
 pub mod query;
 pub mod roles;
 pub mod rules;
@@ -93,6 +98,16 @@ struct Inner {
     /// 0.5.5 J25: other apps' sessions paused at a usage limit, by
     /// `(tool, id)` (their transcripts' own record, read every 10 s).
     pauses: HashMap<(String, String), crate::features::sessions::paused::PausedInfo>,
+    /// 0.5.6 finding 6: each process's CPU over time (the outsized tier).
+    cpu: outsized::CpuWatch,
+    /// 0.5.6 finding 6: each process outside a session's folder and owner,
+    /// read once.
+    probes: adopt::Probes,
+    /// 0.5.6 finding 6: the known projects (read every 10 s).
+    projects: Vec<adopt::ProjectPlace>,
+    /// 0.5.6 finding 6: the processes the graph lists outside every
+    /// session, for the stop sheet's check.
+    outside: HashMap<(u32, i64), adopt::OutsideIdentity>,
 }
 
 /// The Processes view's state, held by [`AppState`].
@@ -169,10 +184,52 @@ impl Processes {
                     && !node.ports.is_empty()
             })
             .count();
+        // 0.5.6 finding 6: the outsized ones are counted to clean up but
+        // listed on their own ([`Processes::outsized`]), not as left behind.
         Some((
-            graph.counts.to_clean,
+            graph.counts.to_clean.saturating_sub(graph.counts.outsized),
             u32::try_from(ports).unwrap_or(u32::MAX),
         ))
+    }
+
+    /// 0.5.6 finding 6: the outsized processes, biggest first, at most
+    /// `limit` of them, and how many there are in all.
+    #[must_use]
+    pub fn outsized(&self, limit: usize) -> (Vec<dto::OutsizedInfo>, u32) {
+        let graph = self.graph();
+        let now = graph.built_ms;
+        let mut rows: Vec<dto::OutsizedInfo> = Vec::new();
+        for app in &graph.apps {
+            for session in &app.sessions {
+                for node in &session.processes {
+                    let Some(why) = graph.outsized.get(&node.key) else {
+                        continue;
+                    };
+                    rows.push(dto::OutsizedInfo {
+                        key: node.key.clone(),
+                        pid: node.pid,
+                        start_time: node.start_time,
+                        name: node.name.clone(),
+                        rss_bytes: node.rss_bytes,
+                        cpu_pct: node.cpu_pct,
+                        why: why.words(now),
+                        place: outsized_place(app, session),
+                        project_id: session.project_id.clone(),
+                        counted: model::counts_outsized(node)
+                            && node.unmarked(now)
+                            && !node.role.ours_internal(),
+                        stop_reason: match &node.stop {
+                            model::StopPath::Never(why) => Some((*why).to_owned()),
+                            _ => None,
+                        },
+                    });
+                }
+            }
+        }
+        rows.sort_by(|a, b| b.rss_bytes.cmp(&a.rss_bytes).then(a.pid.cmp(&b.pid)));
+        let total = u32::try_from(rows.len()).unwrap_or(u32::MAX);
+        rows.truncate(limit);
+        (rows, total)
     }
 
     /// 0.5.5 J25: what was left behind, once the graph has been built:
@@ -211,6 +268,16 @@ impl Processes {
             .lock()
             .ok()
             .and_then(|inner| inner.sightings.get(pid, start).cloned())
+    }
+
+    /// 0.5.6 finding 6: a process the graph lists outside every session,
+    /// when it does (the stop sheet's identity of it).
+    #[must_use]
+    pub fn outside(&self, pid: u32, start: i64) -> Option<adopt::OutsideIdentity> {
+        self.inner
+            .lock()
+            .ok()
+            .and_then(|inner| inner.outside.get(&(pid, start)).cloned())
     }
 
     /// A conversation's title, when one was read (by `(tool, id)`).
@@ -313,6 +380,28 @@ impl Processes {
     }
 }
 
+/// 0.5.6 finding 6: where an outsized process runs, in words: its
+/// session's title and app ("Fix the login · Claude"), the app's own
+/// ("The app itself · Claude"), or, outside every session, the session or
+/// project it is tied to and how sure that is.
+fn outsized_place(app: &model::AppNode, session: &model::SessionNode) -> String {
+    if let Some(likely) = query::likely_words(session) {
+        return if session.title.trim().is_empty() {
+            likely.to_owned()
+        } else {
+            format!("{} · {likely}", session.title)
+        };
+    }
+    let title = if session.is_shared() {
+        "The app itself"
+    } else if session.title.trim().is_empty() {
+        "A session with no title yet"
+    } else {
+        session.title.as_str()
+    };
+    format!("{title} · {}", app.name)
+}
+
 /// Keeps the last [`SPARK_SAMPLES`] of a series.
 fn push_sample(series: &mut VecDeque<f32>, value: f32) {
     series.push_back(value);
@@ -348,6 +437,10 @@ fn fingerprint(graph: &Graph) -> u64 {
             }
         }
     }
+    // 0.5.6 finding 6: a process turning outsized (its CPU, ten minutes
+    // on) moves the count with no other change.
+    graph.counts.to_clean.hash(&mut hasher);
+    graph.counts.outsized.hash(&mut hasher);
     for program in &graph.others {
         program.name.hash(&mut hasher);
         program.processes.hash(&mut hasher);
@@ -415,29 +508,54 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
         ids.sort();
         ids.dedup();
         let meta = observe::ours_meta(state, &ids);
+        let projects: Vec<adopt::ProjectPlace> = state
+            .storage
+            .lock()
+            .ok()
+            .and_then(|storage| storage.projects().list().ok())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|project| adopt::ProjectPlace {
+                id: project.id.as_str().to_owned(),
+                name: project.name,
+                root: project.root,
+            })
+            .collect();
         let heavy: HashSet<u32> = crate::features::port::hog_facts(state, now)
             .into_iter()
             .filter(|hog| hog.pid != 0)
             .map(|hog| hog.pid)
             .collect();
-        (meta, heavy, failed_stops(state, now))
+        (meta, heavy, failed_stops(state, now), projects)
     });
     // Leftover pids of other apps' sessions are read from the table too.
     let leftover_pids: Vec<(u32, i64)> = state
         .processes
         .inner
         .lock()
-        .map(|inner| inner.sightings_pids())
+        .map(|inner| {
+            let mut pids = inner.sightings_pids();
+            pids.extend(inner.outside.keys().copied());
+            pids
+        })
         .unwrap_or_default();
     let mut wanted: HashSet<u32> = ledger_pids.clone();
     wanted.extend(leftover_pids.iter().map(|(pid, _)| *pid));
     let view = observe::collector_view(state, &sessions, &wanted);
     // This Mac's AI tools, read on their own (before the view's lock).
-    let tools = state
-        .machine
-        .lock()
-        .map(|watch| watch.tools().to_vec())
-        .unwrap_or_default();
+    let (tools, limits) = state.machine.lock().map_or_else(
+        |_| (Vec::new(), outsized::Limits::of(0, 0)),
+        |watch| {
+            let snapshot = watch.sampler.snapshot();
+            (
+                watch.tools().to_vec(),
+                outsized::Limits::of(
+                    snapshot.latest.map_or(0, |latest| latest.memory_total),
+                    snapshot.cores,
+                ),
+            )
+        },
+    );
     let tool_trees = observe::tool_trees(&tools, &view);
     let mut ours_pids: HashSet<u32> = ledger_pids;
     for (tree, _) in view.trees.values() {
@@ -484,7 +602,7 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
         })
         .map(|entry| (entry.tool.clone(), entry.session_id.clone()))
         .collect();
-    if let Some((meta, _, _)) = slow_reads.as_ref() {
+    if let Some((meta, _, _, _)) = slow_reads.as_ref() {
         for row in &rows {
             if let Some(conversation) = meta
                 .get(&row.session_id)
@@ -551,10 +669,11 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
             inner.marks_loaded = true;
             inner.salt = salt;
         }
-        if let Some((meta, heavy, failed)) = slow_reads {
+        if let Some((meta, heavy, failed, projects)) = slow_reads {
             inner.meta = meta;
             inner.heavy = heavy;
             inner.failed = failed;
+            inner.projects = projects;
         }
         if let Some(titles) = fresh_titles {
             for (key, (title, folder)) in titles {
@@ -648,6 +767,8 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
             subagents: HashMap::new(),
             tools: tool_trees,
             ends: HashMap::new(),
+            outsized: HashMap::new(),
+            strays: Vec::new(),
         };
         inputs.ends = session_ends(&inner.meta, &inner.pauses);
         // AJ-E1520 (0.3): what each session's subagents ran, for "started
@@ -676,6 +797,24 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
             }
         }
         inputs.subagents = subagents;
+        // 0.5.6 finding 6: the outsized processes and the ones outside
+        // every session's tree (picked up again after a restart too).
+        let found = outside::find(
+            &mut inner,
+            &outside::Tick {
+                table: table.as_deref(),
+                inputs: &inputs,
+                commands: &view.commands,
+                limits,
+                salt: salt.as_deref(),
+                boot_id: &boot_id,
+                now_ms: now,
+            },
+        );
+        inputs.outsized = found.outsized;
+        inputs.strays = found.strays;
+        let mut writes = noted.writes;
+        writes.extend(found.writes);
         // Each process's CPU now joins its sparkline before the build.
         let mut seen: HashSet<(u32, i64)> = HashSet::new();
         let mut note = |pid: u32, start: i64, cpu: Option<f64>, rss: u64, zombie: bool| {
@@ -725,6 +864,15 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
                     live.zombie,
                 );
             }
+        }
+        for live in inputs.strays.iter().map(|stray| &stray.live) {
+            note(
+                live.pid,
+                live.start_time,
+                live.cpu_pct,
+                live.rss_bytes,
+                live.zombie,
+            );
         }
         for leftover in &inputs.leftovers {
             let live = &leftover.live;
@@ -793,7 +941,7 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
         for (session, _) in &due {
             inner.orphaned.remove(session);
         }
-        (graph, noted.writes, extra, prune, due)
+        (graph, writes, extra, prune, due)
     };
     if (!writes.is_empty() || prune)
         && let Ok(storage) = state.storage.lock()

@@ -23,7 +23,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const pool: PoolInfo = { id: "scouts", name: "Scouts", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 1, scope_all: true, scope: [], sealed: false, skip_held: false };
+const pool: PoolInfo = { id: "scouts", name: "Scouts", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 1, listed: true, scope_all: true, scope: [], sealed: false, skip_held: false };
 const KIMI = instance({ id: "s-kimi", provider: "kimi-code", account_id: "kimi", account_label: "default", project_id: "research", cwd: "/Users/you/lab/research" });
 const CLAUDE = instance({ id: "s-claude", provider: "claude-code", account_id: "work", project_id: "research", cwd: "/Users/you/lab/research" });
 const placed = (sessionId: string) =>

@@ -79,7 +79,7 @@ describe("AJ-E3011 round 5", () => {
   });
 
   it("D-55: a section opened from the checklist or a Change has its control focused", () => {
-    const pool: PoolInfo = { id: "pool-web", name: "web team", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, ...scopeOf("user", null) };
+    const pool: PoolInfo = { id: "pool-web", name: "web team", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, listed: true, ...scopeOf("user", null) };
     const rules = { rules: { pool_id: pool.id, members: [{ member: "all", kind: "everyone", role: "member", level: null, joined_at: 1, sessions: 0, session_ids: [] }], talk: [], lead_next: null }, watched: [], reload: () => undefined };
     render(
       <div data-canvas-scroll>

@@ -9,9 +9,16 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use juggler_core::storage::{LedgerRow, MarkKind, Sighting};
 
+use super::adopt::{Likely, Stray};
 pub use super::left_why::{LeftWhy, SessionEnd, left_why};
 use super::order::tree_order;
+pub use super::outsized::Outsized;
 use super::roles::{Role, role_of, short_name};
+
+#[path = "model_left.rs"]
+mod left;
+pub use left::{OUTSIDE_KEY, OUTSIDE_NAME};
+use left::{held_pids, leftover_sessions, outside_app};
 
 /// A process's state, in the one vocabulary every surface uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -128,6 +135,11 @@ pub mod never {
     pub const OUR_SESSION: &str = "The session itself: stop it from its page";
     /// Ended.
     pub const ENDED: &str = "It has ended";
+    /// 0.5.6 finding 6: another user's process (or one whose owner can't be
+    /// told).
+    pub const NOT_MINE: &str = "Another user's process: AI Juggler won't touch it";
+    /// 0.5.6 finding 6: a program of the system itself.
+    pub const SYSTEM: &str = "Part of the system: AI Juggler won't stop it";
 }
 
 /// One process's live facts, from the collector's table or a tree's row.
@@ -317,6 +329,11 @@ pub struct Inputs {
     /// 0.5.5 J25: how each session stopped, by its node's key
     /// (`s:ours:<id>`, `s:theirs:<tool>:<id>`), when known.
     pub ends: HashMap<String, SessionEnd>,
+    /// 0.5.6 finding 6: the outsized processes, by `(pid, start)`.
+    pub outsized: HashMap<(u32, i64), Outsized>,
+    /// 0.5.6 finding 6: the processes no session's tree holds that are
+    /// listed anyway (outsized ones, port holders picked up again).
+    pub strays: Vec<Stray>,
 }
 
 /// One process in the graph.
@@ -398,6 +415,13 @@ impl ProcNode {
     }
 }
 
+/// 0.5.6 finding 6: an outsized process counts as something to clean up
+/// unless AI Juggler can't act on it at all (macOS's own, another user's).
+#[must_use]
+pub fn counts_outsized(node: &ProcNode) -> bool {
+    !matches!(node.stop, StopPath::Never(never::SYSTEM | never::NOT_MINE))
+}
+
 /// A zombie needs the user once it has waited this long.
 pub const ZOMBIE_LINGER_MS: i64 = 60_000;
 
@@ -423,37 +447,46 @@ pub struct Rollup {
     /// 0.5.5 J25: of those, the ones a session paused at its usage limit
     /// left (kept for its work: never counted as to clean up above it).
     pub paused: u32,
+    /// 0.5.6 finding 6: of those, the ones counted only for being outsized
+    /// (not left behind or failed to stop).
+    pub outsized: u32,
     /// The most urgent state among them.
     pub worst: Option<ProcState>,
 }
 
 impl Rollup {
-    fn add(&mut self, node: &ProcNode, attention: bool, now_ms: i64, paused: bool) {
+    fn add(&mut self, node: &ProcNode, attention: bool, now_ms: i64, paused: bool, outsized: bool) {
         if node.role.ours_internal() {
             return;
         }
         self.processes += 1;
-        self.rss_bytes += node.rss_bytes;
+        self.rss_bytes = self.rss_bytes.saturating_add(node.rss_bytes);
         self.cpu_pct += node.cpu_pct.unwrap_or(0.0);
         self.ports.extend(node.ports.iter().copied());
         if attention {
             self.attention += 1;
         }
-        if node.state.to_clean() && node.unmarked(now_ms) {
+        // 0.5.6 finding 6: an outsized one is to clean up whoever started
+        // it (never one AI Juggler can't act on: macOS's, another user's),
+        // and a paused session doesn't keep it.
+        let outsized = outsized && counts_outsized(node);
+        if (node.state.to_clean() || outsized) && node.unmarked(now_ms) {
             self.to_clean += 1;
-            self.paused += u32::from(paused);
+            self.paused += u32::from(paused && !outsized);
+            self.outsized += u32::from(!node.state.to_clean());
         }
         self.worst = Some(self.worst.map_or(node.state, |worst| worst.min(node.state)));
     }
 
     fn merge(&mut self, other: &Self) {
         self.processes += other.processes;
-        self.rss_bytes += other.rss_bytes;
+        self.rss_bytes = self.rss_bytes.saturating_add(other.rss_bytes);
         self.cpu_pct += other.cpu_pct;
         self.ports.extend(other.ports.iter().copied());
         self.attention += other.attention;
         self.to_clean += other.to_clean;
         self.paused += other.paused;
+        self.outsized += other.outsized;
         self.worst = match (self.worst, other.worst) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
@@ -510,9 +543,41 @@ pub struct SessionNode {
     /// 0.5.5 J25: why what it left behind is still running, when it left
     /// any.
     pub left: Option<LeftWhy>,
+    /// 0.5.6 finding 6: not a session's tree: processes outside every
+    /// session, grouped by the session (or project) they are tied to, and
+    /// how sure that is.
+    pub likely: Option<Likely>,
 }
 
 impl SessionNode {
+    /// An ended session of `origin` with nothing read yet: what a
+    /// leftover's or an outside group's row starts from.
+    fn blank(origin: Origin) -> Self {
+        Self {
+            key: String::new(),
+            origin,
+            session_id: String::new(),
+            tool: String::new(),
+            account_id: None,
+            project_id: None,
+            title: String::new(),
+            folder: None,
+            alive: false,
+            state: "ended",
+            processes: Vec::new(),
+            rollup: Rollup::default(),
+            spark: Vec::new(),
+            root_pid: None,
+            busy: None,
+            shared_by: 0,
+            sharers: Vec::new(),
+            app_itself: false,
+            paused: None,
+            left: None,
+            likely: None,
+        }
+    }
+
     /// The app's own processes, not a session.
     #[must_use]
     pub const fn is_shared(&self) -> bool {
@@ -558,6 +623,9 @@ pub struct Counts {
     pub paused: u32,
     /// 0.5.5 J25: the sessions paused at a usage limit that left them.
     pub paused_sessions: u32,
+    /// 0.5.6 finding 6: of `to_clean`, the ones counted only for being
+    /// outsized (This Mac lists them on their own, not as left behind).
+    pub outsized: u32,
     /// Left behind (ours and theirs).
     pub left_behind: u32,
     /// Zombies.
@@ -580,6 +648,8 @@ pub struct Graph {
     pub counts: Counts,
     /// Built at, epoch ms.
     pub built_ms: i64,
+    /// 0.5.6 finding 6: why each outsized process is, by its node's key.
+    pub outsized: HashMap<String, Outsized>,
 }
 
 /// A CPU figure as a sparkline sample (percent of a core: far inside
@@ -631,6 +701,44 @@ struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
+    /// A top-level node for `live` (a leftover's or a process outside
+    /// every session): the fields every such node reads the same way.
+    fn node(
+        &self,
+        live: &Live,
+        cmd: &str,
+        role: Role,
+        (state, origin, stop): (ProcState, Origin, StopPath),
+    ) -> ProcNode {
+        let inputs = self.inputs;
+        ProcNode {
+            key: key_of(live.pid, live.start_time),
+            pid: live.pid,
+            start_time: live.start_time,
+            parent_pid: live.parent_pid,
+            depth: 0,
+            name: short_name(&live.name, Some(cmd)),
+            role,
+            label: None,
+            subagent: None,
+            state,
+            cpu_pct: live.cpu_pct,
+            spark: self.spark(live.pid, live.start_time),
+            rss_bytes: live.rss_bytes,
+            peak_rss: self.peak(live.pid, live.start_time, live.rss_bytes),
+            ports: self.ports(live.pid),
+            age_ms: self.age(live.start_time),
+            cpu_time_ms: live.cpu_time_ms,
+            origin,
+            waits_for: self.waits_for(live, &[]),
+            stop,
+            mark: inputs.marks.get(&(live.pid, live.start_time)).copied(),
+            heavy: self.heavy(live.pid, live.start_time),
+            failed: inputs.failed_stops.get(&live.pid).cloned(),
+            attention: false,
+        }
+    }
+
     fn spark(&self, pid: u32, start: i64) -> Vec<f32> {
         self.inputs
             .sparks
@@ -671,6 +779,11 @@ impl Ctx<'_> {
                 |p| short_name(&p.name, None),
             );
         Some((parent, name))
+    }
+
+    /// Heavy (the hog rules), or outsized: the higher tier.
+    fn heavy(&self, pid: u32, start: i64) -> bool {
+        self.inputs.heavy.contains(&pid) || self.inputs.outsized.contains_key(&(pid, start))
     }
 
     fn age(&self, start: i64) -> i64 {
@@ -800,7 +913,7 @@ fn ours_session(ctx: &Ctx<'_>, session: &OursInput) -> SessionNode {
             waits_for: live.and_then(|live| ctx.waits_for(live, &session.tree)),
             stop,
             mark: inputs.marks.get(&(pid, start)).copied(),
-            heavy: inputs.heavy.contains(&pid),
+            heavy: ctx.heavy(pid, live.map_or(start, |live| live.start_time)),
             failed: inputs.failed_stops.get(&pid).cloned(),
             attention: false,
         });
@@ -857,7 +970,7 @@ fn ours_session(ctx: &Ctx<'_>, session: &OursInput) -> SessionNode {
                     StopPath::Ours
                 },
                 mark: inputs.marks.get(&(live.pid, live.start_time)).copied(),
-                heavy: inputs.heavy.contains(&live.pid),
+                heavy: ctx.heavy(live.pid, live.start_time),
                 failed: None,
                 attention: false,
             });
@@ -902,6 +1015,7 @@ fn ours_session(ctx: &Ctx<'_>, session: &OursInput) -> SessionNode {
             app_itself: false,
             paused: None,
             left: None,
+            likely: None,
         },
         inputs,
     )
@@ -959,7 +1073,7 @@ fn theirs_session(ctx: &Ctx<'_>, session: &TheirsInput) -> SessionNode {
             waits_for: ctx.waits_for(live, &session.tree),
             stop,
             mark: inputs.marks.get(&(live.pid, live.start_time)).copied(),
-            heavy: inputs.heavy.contains(&live.pid),
+            heavy: ctx.heavy(live.pid, live.start_time),
             failed: None,
             attention: false,
         });
@@ -988,6 +1102,7 @@ fn theirs_session(ctx: &Ctx<'_>, session: &TheirsInput) -> SessionNode {
             app_itself: false,
             paused: None,
             left: None,
+            likely: None,
         },
         inputs,
     )
@@ -1081,6 +1196,7 @@ fn share_app_processes(app: &mut AppNode, inputs: &Inputs) {
             app_itself: true,
             paused: None,
             left: None,
+            likely: None,
         },
         inputs,
     ));
@@ -1091,12 +1207,7 @@ fn share_app_processes(app: &mut AppNode, inputs: &Inputs) {
 /// tool's as one "app itself" node under its app: Everything running lists
 /// what This Mac counts. Never stoppable here (D-41: never the app).
 fn add_tool_trees(ctx: &Ctx<'_>, ours: &[AppNode], theirs: &mut HashMap<String, AppNode>) {
-    let mut held: HashSet<u32> = ours
-        .iter()
-        .chain(theirs.values())
-        .flat_map(|app| app.sessions.iter())
-        .flat_map(|session| session.processes.iter().map(|node| node.pid))
-        .collect();
+    let mut held = held_pids(ours, theirs);
     for input in &ctx.inputs.tools {
         let tree: Vec<Live> = input
             .tree
@@ -1160,124 +1271,6 @@ fn add_tool_trees(ctx: &Ctx<'_>, ours: &[AppNode], theirs: &mut HashMap<String, 
     }
 }
 
-/// Other apps' ended sessions, from their leftovers: one session node per
-/// `(tool, session)`, with the app the sighting names.
-#[allow(clippy::too_many_lines)] // one node per leftover, then one session each
-fn leftover_sessions(ctx: &Ctx<'_>) -> Vec<(AppRef, SessionNode)> {
-    let inputs = ctx.inputs;
-    let mut by_session: HashMap<(String, String), (AppRef, Vec<ProcNode>)> = HashMap::new();
-    for leftover in &inputs.leftovers {
-        let sighting = &leftover.sighting;
-        let live = &leftover.live;
-        if live.pid == inputs.own_pid {
-            continue;
-        }
-        let (exe, cmd) = inputs
-            .commands
-            .get(&live.pid)
-            .cloned()
-            .unwrap_or_else(|| (sighting.exe_name.clone(), String::new()));
-        let role = role_of(&exe, &cmd, sighting.session_root);
-        let state = if live.zombie {
-            ProcState::Zombie
-        } else if sighting.session_root {
-            // Its own process still runs: the session hasn't ended.
-            busy_or_quiet(live.cpu_pct)
-        } else {
-            ProcState::LeftBehind
-        };
-        let stop = if role.ours_internal() {
-            StopPath::Never(never::OWN)
-        } else if live.zombie {
-            StopPath::Never(never::ZOMBIE)
-        } else if sighting.session_root {
-            StopPath::Never(never::THEIR_TOOL)
-        } else {
-            StopPath::Observed
-        };
-        let node = ProcNode {
-            key: key_of(live.pid, live.start_time),
-            pid: live.pid,
-            start_time: live.start_time,
-            parent_pid: live.parent_pid,
-            depth: 0,
-            name: short_name(&live.name, Some(&cmd)),
-            role,
-            label: None,
-            subagent: None,
-            state,
-            cpu_pct: live.cpu_pct,
-            spark: ctx.spark(live.pid, live.start_time),
-            rss_bytes: live.rss_bytes,
-            peak_rss: ctx.peak(live.pid, live.start_time, live.rss_bytes),
-            ports: ctx.ports(live.pid),
-            age_ms: ctx.age(live.start_time),
-            cpu_time_ms: live.cpu_time_ms,
-            origin: Origin::Theirs,
-            waits_for: ctx.waits_for(live, &[]),
-            stop,
-            mark: inputs.marks.get(&(live.pid, live.start_time)).copied(),
-            heavy: inputs.heavy.contains(&live.pid),
-            failed: inputs.failed_stops.get(&live.pid).cloned(),
-            attention: false,
-        };
-        let app = AppRef {
-            app_id: None,
-            name: sighting
-                .app
-                .clone()
-                .unwrap_or_else(|| "Terminal".to_owned()),
-            pid: None,
-            kind: None,
-        };
-        by_session
-            .entry((sighting.tool.clone(), sighting.session_id.clone()))
-            .or_insert_with(|| (app, Vec::new()))
-            .1
-            .push(node);
-    }
-    let mut out = Vec::new();
-    for ((tool, session_id), (app, nodes)) in by_session {
-        let processes = tree_order(nodes, None);
-        out.push((
-            app,
-            finish_session(
-                SessionNode {
-                    key: format!("s:theirs:{tool}:{session_id}"),
-                    origin: Origin::Theirs,
-                    session_id: session_id.clone(),
-                    tool: tool.clone(),
-                    account_id: None,
-                    project_id: None,
-                    title: inputs
-                        .titles
-                        .get(&(tool.clone(), session_id.clone()))
-                        .cloned()
-                        .unwrap_or_default(),
-                    folder: inputs
-                        .folders
-                        .get(&(tool.clone(), session_id.clone()))
-                        .cloned(),
-                    alive: false,
-                    state: "ended",
-                    processes,
-                    rollup: Rollup::default(),
-                    spark: Vec::new(),
-                    root_pid: None,
-                    busy: None,
-                    shared_by: 0,
-                    sharers: Vec::new(),
-                    app_itself: false,
-                    paused: None,
-                    left: None,
-                },
-                inputs,
-            ),
-        ));
-    }
-    out
-}
-
 fn finish_session(mut session: SessionNode, inputs: &Inputs) -> SessionNode {
     let end = (!session.is_shared())
         .then(|| inputs.ends.get(&session.key))
@@ -1296,7 +1289,8 @@ fn finish_session(mut session: SessionNode, inputs: &Inputs) -> SessionNode {
                 .get(&(node.pid, node.start_time))
                 .copied(),
         ) && !(kept && node.state.to_clean() && !node.heavy);
-        rollup.add(node, node.attention, inputs.now_ms, kept);
+        let outsized = inputs.outsized.contains_key(&(node.pid, node.start_time));
+        rollup.add(node, node.attention, inputs.now_ms, kept, outsized);
     }
     session.rollup = rollup;
     session
@@ -1397,13 +1391,26 @@ pub fn build(inputs: &Inputs) -> Graph {
             .push(node);
     }
     add_tool_trees(&ctx, &apps, &mut theirs);
+    let outside = outside_app(&ctx, &apps, &theirs);
     let mut theirs: Vec<AppNode> = theirs.into_values().collect();
     for app in &mut theirs {
         share_app_processes(app, inputs);
     }
     theirs.sort_by_key(|app| app.name.to_lowercase());
     apps.extend(theirs);
+    apps.extend(outside);
     let counts = tally(&mut apps);
+    let outsized = apps
+        .iter()
+        .flat_map(|app| app.sessions.iter())
+        .flat_map(|session| session.processes.iter())
+        .filter_map(|node| {
+            inputs
+                .outsized
+                .get(&(node.pid, node.start_time))
+                .map(|why| (node.key.clone(), *why))
+        })
+        .collect();
     let mut others = inputs.others.clone();
     others.sort_by(|a, b| {
         b.rss_bytes
@@ -1415,6 +1422,7 @@ pub fn build(inputs: &Inputs) -> Graph {
         others,
         counts,
         built_ms: inputs.now_ms,
+        outsized,
     }
 }
 
@@ -1431,7 +1439,8 @@ pub fn scoped(mut graph: Graph, keep: &dyn Fn(u32) -> bool) -> Graph {
             let kept = session.left == Some(LeftWhy::Paused);
             let mut rollup = Rollup::default();
             for node in &session.processes {
-                rollup.add(node, node.attention, now, kept);
+                let outsized = graph.outsized.contains_key(&node.key);
+                rollup.add(node, node.attention, now, kept, outsized);
             }
             session.rollup = rollup;
         }
@@ -1454,7 +1463,7 @@ fn tally(apps: &mut [AppNode]) -> Counts {
         let mut rollup = Rollup::default();
         for session in &app.sessions {
             rollup.merge(&session.rollup);
-            counts.sessions += u32::from(!session.is_shared());
+            counts.sessions += u32::from(!session.is_shared() && session.likely.is_none());
             counts.paused_sessions += u32::from(session.rollup.paused > 0);
             for node in &session.processes {
                 if node.role.ours_internal() {
@@ -1473,6 +1482,7 @@ fn tally(apps: &mut [AppNode]) -> Counts {
         counts.attention += rollup.attention;
         counts.to_clean += rollup.to_clean - rollup.paused;
         counts.paused += rollup.paused;
+        counts.outsized += rollup.outsized;
         app.rollup = rollup;
     }
     counts
@@ -1508,6 +1518,7 @@ pub mod tests_support {
             app_itself: false,
             paused: None,
             left: None,
+            likely: None,
         }
     }
 }

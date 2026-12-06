@@ -11,12 +11,16 @@
 //! | [`count`] | 0.5.5 J16's `count`: how many, counted by code |
 //! | [`guide`] | 0.5.5 J22's `guide`: the user guide's sections |
 //! | [`settings`], [`pool_messages`], [`status`] | J22's `settings_read`, `pool_messages` and `status_read` |
+//! | [`fixed`] | 0.5.6's fixed set: `records`, `world`, `draft` |
+//! | [`about`] | 0.5.6's `about_bot`: Bot's memory, reports and model |
 //! | [`app_reads`] | the app's `Reads`, over its read models |
 
+pub mod about;
 pub mod app_reads;
 pub mod count;
 pub mod facts;
 pub mod feed;
+pub mod fixed;
 pub mod guide;
 pub mod more;
 pub mod pool_messages;
@@ -56,11 +60,11 @@ pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
     registry.add(facts::MachineStatusTool)?;
     registry.add(facts::ClockEnvTool)?;
     registry.add(more::SessionTurns)?;
-    registry.add(more::WorldTool)?;
     registry.add(more::MemoryRecall)?;
     registry.add(more::DraftWatch)?;
     registry.add(more::DraftReminder)?;
     registry.add(more::Remember)?;
+    registry.add(more::Forget)?;
     // ADR-0042 §4.2: the report writer's reads.
     registry.add(reports::WindowFacts)?;
     registry.add(reports::ReportPrefsTool)?;
@@ -71,6 +75,13 @@ pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
     registry.add(pool_messages::PoolMessages)?;
     // 0.5.5 J22's follow-up: the figures by area.
     registry.add(status::StatusRead)?;
+    // 0.5.6: the fixed set every step offers (north star §4).
+    registry.add(fixed::Records)?;
+    // `world` is the fixed set's (it reads `more::WorldTool` and the
+    // memories together).
+    registry.add(fixed::World)?;
+    registry.add(fixed::Draft)?;
+    registry.add(about::AboutBot)?;
     Ok(())
 }
 
@@ -270,11 +281,15 @@ pub enum StateArg {
     Todo,
     /// Cancelled.
     Cancelled,
+    /// 0.5.6: needs the user (asks, stuck, at its limit, failed or
+    /// blocked): "what needs me" in one read.
+    NeedsYou,
 }
 
 /// Every state's word, `any` first.
-pub const STATE_WORDS: [&str; 15] = [
+pub const STATE_WORDS: [&str; 16] = [
     "any",
+    "needs_you",
     "asks_you",
     "stuck",
     "limit",
@@ -296,7 +311,7 @@ impl StateArg {
     #[must_use]
     pub const fn state(self) -> Option<BotState> {
         Some(match self {
-            Self::Any => return None,
+            Self::Any | Self::NeedsYou => return None,
             Self::AsksYou => BotState::AsksYou,
             Self::Stuck => BotState::Stuck,
             Self::Limit => BotState::Limit,
@@ -317,6 +332,25 @@ impl StateArg {
     /// Whether `row` is in it.
     #[must_use]
     pub fn holds(self, row: &BotRowInfo) -> bool {
+        if self == Self::NeedsYou {
+            // An Account has no state: one running low on its window
+            // needs the user too (usage's "near", 80 %).
+            if row.kind == crate::features::bot::dto::BotRowKind::Account {
+                return row
+                    .used_percent
+                    .is_some_and(|used| used >= crate::features::bot::usage::NEAR);
+            }
+            return matches!(
+                row.state,
+                Some(
+                    BotState::AsksYou
+                        | BotState::Stuck
+                        | BotState::Limit
+                        | BotState::Failed
+                        | BotState::Blocked
+                )
+            );
+        }
         self.state().is_none_or(|state| row.state == Some(state))
     }
 }

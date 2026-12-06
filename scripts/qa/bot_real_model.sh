@@ -18,10 +18,9 @@
 # maintainer reports about Bot joins this gate verbatim, with its expected
 # answer from the fixture, from now on.
 #
-# 0.5.5 (AJ-E3836, J22): the gate's three sets asked again with bot_agent
-# on, so on Apple's model through the code-planned path (ADR-0040's
-# 2026-12-03 amendment; it turns on by default only when they all pass;
-# the count is reported either way) and the capability-coverage matrix
+# 0.5.5 (AJ-E3836, J22): the gate's three sets asked again through the
+# agent loop (ADR-0040; 0.5.6: the loop is Bot's only path; the count is
+# reported either way) and the capability-coverage matrix
 # (features::bot::matrix, about a hundred and twenty cells), each cell
 # one JSON line and a count; and every question 0.5.5's accuracy round
 # failed, verbatim, on both shipped paths (real_model_tests::quality).
@@ -100,8 +99,7 @@ set -e
   grep -oE '^agent-fail: .*' "$log" || true
   grep -oE '\{"cell":.*' "$log" || true
   grep -oE '^case (agent|matrix): .*' "$log" || true
-  # The amendment's bar for bot_agent (ADR-0040, 2026-12-03): every one
-  # of the 26 with bot_agent on, the matrix at 95 %, no kind and no
+  # The loop's bar (ADR-0040): every one of the 26 through the loop, the matrix at 95 %, no kind and no
   # question type under 90 % (the research's bar), the five questions the
   # coordinator named passing, and no wrong-kind answer or failed
   # maintainer question in it (each fails outright). Its per-kind and
@@ -133,7 +131,7 @@ for label, t in (("kind", kinds), ("type", types)):
         print(f"matrix-{label} {k}: {p} of {n} ({p * 100 // n} %)")
 PY
 )"
-  # bot_agent's default for planned models follows this line.
+  # The loop's gate follows this line.
   echo "agent-path: $(head -1 <<<"$agent")"
   tail -n +2 <<<"$agent"
   if [[ $status -eq 0 ]] && grep -q 'test result: ok. 7 passed' "$log" && [[ "$agent" == ok* ]]; then

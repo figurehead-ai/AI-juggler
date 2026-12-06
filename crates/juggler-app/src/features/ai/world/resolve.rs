@@ -187,7 +187,7 @@ pub fn resolve(
         "pool" => world
             .pool_name(id)
             .map(|name| named(Plain::Pool, &name, format!("pool {}", quoted(&name)))),
-        "memory" => memory_line(storage, world.now_ms, id),
+        "memory" => memory_line(storage, world, id),
         "turn" => {
             let turn = storage.chat().turn(id).ok().flatten()?;
             // A forgotten turn, or one whose answer the user marked wrong
@@ -218,7 +218,8 @@ pub fn resolve(
     }
 }
 
-fn memory_line(storage: &Storage, now_ms: i64, subject_id: &str) -> Option<Resolved> {
+fn memory_line(storage: &Storage, world: &World, subject_id: &str) -> Option<Resolved> {
+    let now_ms = world.now_ms;
     let record = storage
         .memory()
         .current_by_subject(subject_id)
@@ -246,6 +247,21 @@ fn memory_line(storage: &Storage, now_ms: i64, subject_id: &str) -> Option<Resol
         Kind::Note => format!("you said: {} ({age})", quoted(&record.text)),
         Kind::Asked => format!("you asked {} ({age})", quoted(&record.text)),
         Kind::StandingRequest => format!("you asked to be told: {} ({age})", quoted(&record.text)),
+        // 0.5.6 (the coordinator's proof): what Bot noticed from what the
+        // user does, its project by name (the record keeps ids only). Only
+        // an on-device engine is given it (`assemble`, §7.5).
+        Kind::Observed => {
+            let derived: crate::features::learning::derive::Derived =
+                serde_json::from_value(record.payload.clone()).ok()?;
+            let name = (derived.subject_kind == "project")
+                .then(|| world.project_name(&derived.subject_id))
+                .flatten()
+                .unwrap_or_else(|| derived.subject_id.clone());
+            format!(
+                "noticed from what you do: {} ({age})",
+                quoted(&crate::features::learning::derive::label(&derived, &name))
+            )
+        }
         _ => return None,
     };
     Some(Resolved {

@@ -455,133 +455,12 @@ pub fn tick(state: &Arc<AppState>, now_ms: i64) {
 
 // --- AJ-E1407: the machine launch advisor --------------------------------
 
-/// Before 3 footprints exist, a launch is assumed to take this much.
-const UNMEASURED_PROJECTION: u64 = 1_000_000_000;
-/// Projections need this many footprints of the launch setting.
-pub(crate) const MIN_FOOTPRINTS: u32 = 3;
-
-/// "Can this Mac take another session?" for one launch setting (AJ-E1407).
-#[derive(Clone, PartialEq, Debug, serde::Serialize, ts_rs::TS)]
-#[ts(export, export_to = "../../../ui/src/types/generated/")]
-pub struct MachineAdviceInfo {
-    /// The launch setting.
-    pub recipe_id: String,
-    /// `ok` | `tight` | `no`.
-    pub verdict: String,
-    /// The verdict in words ("This Mac can take another session").
-    pub words: String,
-    /// Why, in words; empty for a plain OK.
-    pub reasons: Vec<String>,
-    /// What a session of this setting is expected to take, bytes.
-    #[ts(type = "number")]
-    pub projected_bytes: u64,
-    /// How many of this setting's sessions the projection learned from;
-    /// 0 = not measured yet (the default is used).
-    pub based_on: u32,
-    /// The heaviest running session, when closing it would help.
-    pub relief_session_id: Option<String>,
-    /// Memory that closing it would free, bytes.
-    #[ts(type = "number | null")]
-    pub relief_bytes: Option<u64>,
-}
-
-/// Pure (AJ-E1407 Req.1–2): the verdict for one setting on this Mac.
-#[must_use]
-#[allow(clippy::cast_precision_loss)] // shares for display
-pub fn advise(
-    machine: &MachineHealthInfo,
-    recipe_id: &str,
-    footprint: Option<&juggler_core::storage::FootprintStats>,
-    heaviest: Option<(&str, u64)>,
-) -> MachineAdviceInfo {
-    let measured = footprint.filter(|stats| stats.count >= MIN_FOOTPRINTS);
-    let projected = measured.map_or(UNMEASURED_PROJECTION, |stats| stats.median_peak_rss);
-    let based_on = measured.map_or(0, |stats| stats.count);
-    let total = machine.memory_total.max(1) as f64;
-    let after = machine.memory_available.saturating_sub(projected);
-    let after_share = after as f64 / total;
-    let mut no = Vec::new();
-    let mut tight = Vec::new();
-    match machine.pressure.as_deref() {
-        Some("critical") => no.push("macOS reports critical memory pressure".to_string()),
-        Some("warning") => tight.push("macOS reports memory pressure".to_string()),
-        _ => {}
-    }
-    if machine.sampled && machine.memory_total > 0 {
-        let left = format!(
-            "it would leave about {} of memory free",
-            memory_words(after)
-        );
-        if after_share < 0.05 {
-            no.push(left);
-        } else if after_share < 0.15 {
-            tight.push(left);
-        }
-    }
-    for reason in &machine.summary.reasons {
-        if matches!(reason.kind.as_str(), "cpu" | "thermal" | "swap") {
-            if reason.level == "pressure" {
-                no.push(reason.words.clone());
-            } else {
-                tight.push(reason.words.clone());
-            }
-        }
-    }
-    let (verdict, words, reasons) = if !no.is_empty() {
-        ("no", "Not now — this Mac is short of room", no)
-    } else if !tight.is_empty() {
-        ("tight", "Tight — this Mac can just take it", tight)
-    } else {
-        ("ok", "This Mac can take another session", Vec::new())
-    };
-    let relief = (verdict != "ok")
-        .then_some(heaviest)
-        .flatten()
-        .filter(|(_, bytes)| *bytes >= 500_000_000);
-    MachineAdviceInfo {
-        recipe_id: recipe_id.to_string(),
-        verdict: verdict.to_string(),
-        words: words.to_string(),
-        reasons,
-        projected_bytes: projected,
-        based_on,
-        relief_session_id: relief.map(|(id, _)| id.to_string()),
-        relief_bytes: relief.map(|(_, bytes)| bytes),
-    }
-}
-
-/// The advice for every launch setting (AJ-E1407).
-///
-/// # Errors
-///
-/// [`AppError::StatePoisoned`] when a lock is poisoned; storage errors.
-pub fn machine_advice_impl(state: &Arc<AppState>) -> AppResult<Vec<MachineAdviceInfo>> {
-    let mac = this_mac_impl(state, crate::commands::now_millis())?;
-    let (recipes, footprints) = {
-        let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
-        let mut recipes = Vec::new();
-        for account in storage.accounts().list()? {
-            recipes.extend(storage.profiles().list_by_account(&account.id)?);
-        }
-        (recipes, storage.footprints().stats()?)
-    };
-    let heaviest = mac
-        .top
-        .iter()
-        .find_map(|tree| tree.session_id.as_deref().map(|id| (id, tree.rss_bytes)));
-    Ok(recipes
-        .iter()
-        .map(|recipe| {
-            let key = format!("recipe:{}", recipe.id);
-            advise(
-                &mac.machine,
-                recipe.id.as_str(),
-                footprints.iter().find(|stats| stats.key == key),
-                heaviest,
-            )
-        })
-        .collect())
-}
+#[path = "machine_advice.rs"]
+mod advice;
+pub(crate) use advice::MIN_FOOTPRINTS;
+#[cfg(test)]
+use advice::UNMEASURED_PROJECTION;
+pub use advice::{MachineAdviceInfo, advise, machine_advice_impl};
 
 /// "Can this Mac take another session?" per launch setting (AJ-E1407).
 /// Warns; never blocks a launch.
@@ -700,12 +579,7 @@ fn peaks_for_new_sessions(
     if unknown.is_empty() {
         return Vec::new();
     }
-    let contexts: std::collections::HashMap<String, juggler_supervisor::tree::SpawnContext> = state
-        .supervisor
-        .spawn_contexts_snapshot()
-        .into_iter()
-        .map(|(session, ctx)| (session.as_str().to_string(), ctx))
-        .collect();
+    let contexts = spawn_contexts(state);
     let Ok(storage) = state.storage.lock() else {
         return Vec::new();
     };
@@ -970,6 +844,12 @@ pub struct ThisMacInfo {
     pub leftover_processes: u32,
     /// Ports those leftovers hold.
     pub leftover_ports: u32,
+    /// 0.5.6 finding 6: the outsized processes, biggest first (at most
+    /// [`OUTSIZED_SHOWN`]): over 10 GB or 15 % of this Mac's memory, or
+    /// several cores busy for ten minutes, whoever started them.
+    pub outsized: Vec<crate::features::processes::dto::OutsizedInfo>,
+    /// How many outsized processes there are in all.
+    pub outsized_total: u32,
     /// Overload alerts active now (AJ-E1408; Home's Needs you).
     pub alerts: Vec<crate::machine_alerts::OverloadAlertInfo>,
     /// Advice from this Mac's own history (AJ-E1409); empty until there
@@ -983,6 +863,33 @@ pub struct ThisMacInfo {
     /// (`MachineWatch::tools_known`): until then "No AI tools are running"
     /// can't be said (0.4.7 walk V2 saw it beside two running sessions).
     pub scanned: bool,
+}
+
+impl ThisMacInfo {
+    /// `machine` with no tool, tree, app, alert or finding read yet: what
+    /// every reading of This Mac fills in from.
+    pub(crate) fn of(machine: MachineHealthInfo) -> Self {
+        Self {
+            machine,
+            tools: ToolTotalsInfo::default(),
+            ours: ToolTotalsInfo::default(),
+            theirs: ToolTotalsInfo::default(),
+            by_tool: Vec::new(),
+            top: Vec::new(),
+            others: Vec::new(),
+            heavy: Vec::new(),
+            other_apps: Vec::new(),
+            leftover_processes: 0,
+            leftover_ports: 0,
+            outsized: Vec::new(),
+            outsized_total: 0,
+            alerts: Vec::new(),
+            recommendations: Vec::new(),
+            awake: crate::features::app::awake::AwakeInfo::default(),
+            own: crate::features::app::own::OwnInfo::default(),
+            scanned: false,
+        }
+    }
 }
 
 /// One tree, as the pure assembly sees it.
@@ -1171,16 +1078,22 @@ pub fn assemble(
             .map(|tree| tree_info(tree))
             .filter(|info| info.heavy_note.is_some())
             .collect(),
-        other_apps: Vec::new(),
         leftover_processes: leftovers.0,
         leftover_ports: leftovers.1,
-        alerts: Vec::new(),
-        recommendations: Vec::new(),
-        awake: crate::features::app::awake::AwakeInfo::default(),
-        own: crate::features::app::own::OwnInfo::default(),
-        scanned: false,
-        machine,
+        ..ThisMacInfo::of(machine)
     }
+}
+
+/// What each of our sessions was started with, by session id.
+fn spawn_contexts(
+    state: &AppState,
+) -> std::collections::HashMap<String, juggler_supervisor::tree::SpawnContext> {
+    state
+        .supervisor
+        .spawn_contexts_snapshot()
+        .into_iter()
+        .map(|(session, ctx)| (session.as_str().to_string(), ctx))
+        .collect()
 }
 
 /// Every tree This Mac shows: our live sessions' and the observed tools'.
@@ -1196,12 +1109,7 @@ fn tree_inputs(
     for hog in crate::features::port::hog_facts(state, now_ms) {
         hogs.entry(hog.session).or_default().push(hog.rule);
     }
-    let contexts: std::collections::HashMap<String, juggler_supervisor::tree::SpawnContext> = state
-        .supervisor
-        .spawn_contexts_snapshot()
-        .into_iter()
-        .map(|(session, ctx)| (session.as_str().to_string(), ctx))
-        .collect();
+    let contexts = spawn_contexts(state);
     let home = juggler_platform::user::home().unwrap_or_default();
     // Each Account's folders normalised once, only when a tool runs.
     let folders = if tools.is_empty() {
@@ -1339,6 +1247,7 @@ pub fn this_mac_impl(state: &Arc<AppState>, now_ms: i64) -> AppResult<ThisMacInf
         .unwrap_or_default();
     info.other_apps =
         crate::machine_memory::other_apps(&processes, crate::machine_memory::OTHER_APPS_SHOWN);
+    (info.outsized, info.outsized_total) = state.processes.outsized(OUTSIZED_SHOWN);
     info.recommendations =
         crate::machine_recommendations::recommendations_for(state, &info, now_ms);
     info.awake = crate::features::app::awake::current(&state.awake);
@@ -1353,6 +1262,10 @@ pub fn this_mac_impl(state: &Arc<AppState>, now_ms: i64) -> AppResult<ThisMacInf
     align_with_alerts(&mut info.machine.summary, &info.alerts);
     Ok(info)
 }
+
+/// 0.5.6 finding 6: the outsized processes This Mac lists (the rest are in
+/// Clean up).
+pub const OUTSIZED_SHOWN: usize = 20;
 
 /// The words This Mac uses while the memory-pressure alert is on.
 pub const UNDER_MEMORY_PRESSURE: &str = "Under memory pressure";

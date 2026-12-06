@@ -16,7 +16,8 @@ import { cliAppId } from "./lib/app-name";
 import { ConversationsProvider } from "./lib/conversations";
 import { prefetchLazy } from "./lib/lazy";
 import { ThisMacProvider } from "./lib/machine";
-import { PRIMARY_NAV } from "./lib/nav";
+import { GLOBAL_NAV, PRIMARY_NAV } from "./lib/nav";
+import { useBotScreen } from "./lib/bot-here";
 import { useModalsInert } from "./lib/inert";
 import { useScrollMemory } from "./lib/scroll-memory";
 import { ShellOverlays } from "./shell/Overlays";
@@ -49,6 +50,8 @@ export default function App() {
   // 0.3.4: Home opens where it was left.
   const homeScroll = useScrollMemory("home");
   const screen = global !== null ? SCREENS[global] : undefined;
+  // 0.5.6: Bot is told which header screen is open, from every one.
+  useBotScreen(GLOBAL_NAV.find((entry) => entry.id === global)?.label ?? null);
 
   return (
     <ThisMacProvider refreshKey={sessions}>

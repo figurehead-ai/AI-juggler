@@ -109,6 +109,17 @@ then_state: BotState | null,
  */
 gone: boolean, 
 /**
+ * 0.5.6: AI Juggler made it, not the user (a project's "· all
+ * sessions" pool).
+ */
+made_by_app?: boolean, 
+/**
+ * 0.5.6: why its own screen doesn't list it, in words Bot can say
+ * (an empty project pool, an archived session); `None` when listed.
+ * Bot still knows and answers about it.
+ */
+unlisted?: string | null, 
+/**
  * A memory: the record it names (a name the user gave to "api").
  */
 about?: string | null, 

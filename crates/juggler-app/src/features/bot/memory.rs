@@ -137,7 +137,102 @@ pub fn names_alias(world: &World, text: &str) -> bool {
     alias_in(&named_records(world), text).is_some()
 }
 
+/// The asking words a fact comes wrapped in ("keep in mind that …").
+const ASKING: [&str; 19] = [
+    "please ",
+    "can you ",
+    "could you ",
+    "bot, ",
+    "remember that ",
+    "remember: ",
+    "remember ",
+    "keep in mind that ",
+    "keep in mind ",
+    "note that ",
+    "note: ",
+    "don't forget that ",
+    "don't forget ",
+    "do not forget that ",
+    "do not forget ",
+    "never forget ",
+    "just so you know, ",
+    "fyi ",
+    "know that ",
+];
+
+/// Whether `message` says, anywhere, to keep something ("note that",
+/// "…, remember that"): `ASKING`'s keeping words, the politeness ones
+/// aside. English only, as `ASKING` is.
+#[must_use]
+pub fn asks_to_keep(message: &str) -> bool {
+    let lower = format!(" {} ", message.to_lowercase().replace('\u{2019}', "'"));
+    ASKING
+        .iter()
+        .filter(|ask| !matches!(**ask, "please " | "can you " | "could you " | "bot, "))
+        .any(|ask| lower.contains(&format!(" {}", ask.trim_end())))
+}
+
+/// First person turned to Bot's "you" ("I like" → "you like").
+fn to_you(word: &str) -> Option<&'static str> {
+    Some(match word {
+        "i" | "me" => "you",
+        "i'm" | "i\u{2019}m" => "you're",
+        "i've" | "i\u{2019}ve" => "you've",
+        "i'll" | "i\u{2019}ll" => "you'll",
+        "i'd" | "i\u{2019}d" => "you'd",
+        "my" => "your",
+        "mine" => "yours",
+        "myself" => "yourself",
+        "am" => "are",
+        _ => return None,
+    })
+}
+
+/// 0.5.6 (the coordinator's bar): what "keep in mind that I like short
+/// answers" keeps: the fact, in Bot's words to the user ("You like short
+/// answers"), the asking words dropped. A name the user gives a record or
+/// their focus is kept as said (its own rule reads it). Idempotent: a
+/// fact gives itself back.
+#[must_use]
+pub fn fact_of(world: &World, words: &str) -> String {
+    let mut said = words.trim();
+    while let Some(rest) = ASKING.iter().find_map(|ask| strip_prefix_ci(said, ask)) {
+        said = rest.trim_start_matches([' ', ',', ':', '-']).trim_start();
+    }
+    let said = said.trim_end_matches(['.', '!', ' ']);
+    if record_for(world, said, "", world.now_ms).kind != Kind::Note {
+        return said.to_owned();
+    }
+    let mut out: Vec<String> = Vec::new();
+    let mut after_i = false;
+    for word in said.split(' ') {
+        let lower = word.to_lowercase();
+        let bare = lower.trim_end_matches([',', ';', ':']);
+        let tail = &lower[bare.len()..];
+        let turned = match (bare, after_i) {
+            ("was", true) => Some("were"),
+            (bare, _) => to_you(bare),
+        };
+        after_i = bare == "i";
+        out.push(turned.map_or_else(|| word.to_owned(), |t| format!("{t}{tail}")));
+    }
+    let fact = out.join(" ");
+    let mut chars = fact.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
+
 /// What "Remember …" keeps, before it is written.
+/// The key `words` would be kept under (an alias's, the focus, or a
+/// note's), before anything is written: a turn names its memory when it is
+/// kept, never by rewriting it after (a rewritten row's old bytes would
+/// outlive a forget in the file's free space).
+#[must_use]
+pub fn key_for(world: &World, words: &str) -> String {
+    record_for(world, words, "", world.now_ms).subject_key
+}
+
 fn record_for(world: &World, words: &str, turn: &str, now_ms: i64) -> NewRecord {
     let base = |kind: Kind,
                 key: String,
@@ -402,44 +497,6 @@ pub fn with_aliases(
     (text, used)
 }
 
-/// The words that ask what Bot was told to remember (AJ-E3832 G9).
-const RECALL_CUES: &[&str] = &[
-    "remember",
-    "told you",
-    "asked you",
-    "what do i call",
-    "what did i call",
-    "my name for",
-    "merken",
-    "gemerkt",
-    "gesagt",
-    "wie nenne ich",
-    // 0.5.5 (the round: "which session matters most to me?" found nothing):
-    // what the user said matters most.
-    "matters most",
-    "matter most",
-    "most to me",
-    "am wichtigsten",
-];
-
-/// The words of "what matters most to me".
-const FOCUS_CUES: &[&str] = &[
-    "matters most",
-    "matter most",
-    "most to me",
-    "am wichtigsten",
-];
-
-/// The question asks what the user told Bot (not a "Remember …" itself).
-#[must_use]
-pub fn asks_about_memory(question: &str) -> bool {
-    let lower = question.to_lowercase();
-    RECALL_CUES.iter().any(|cue| lower.contains(cue))
-}
-
-/// The most memories offered as records for one question.
-const MEMORY_ROWS: usize = 5;
-
 /// A memory as a citable record (AJ-E3832 G9): its id the subject's
 /// random id, its words the user's own.
 #[must_use]
@@ -451,178 +508,6 @@ pub fn row_of(record: &Record) -> BotRowInfo {
         memory_key: Some(record.subject_key.clone()),
         ..super::world::empty_row(BotRowKind::Memory, record.subject_id.clone(), info.text)
     }
-}
-
-/// The memories a question about memory rests on, through ADR-0037's read
-/// path: the ones the world model linked to it (`keys`), else the newest
-/// the user stated; the user's own words only (never agent text), at most
-/// a handful.
-#[must_use]
-pub fn rows_for(storage: &juggler_core::storage::Storage, keys: &[String]) -> Vec<BotRowInfo> {
-    let store = storage.memory();
-    let mut records: Vec<Record> = keys
-        .iter()
-        .filter_map(|key| store.current(key).ok().flatten())
-        .collect();
-    if records.is_empty() {
-        for kind in [Kind::Preference, Kind::Note] {
-            records.extend(
-                store
-                    .current_of_kind(kind, None, LISTED)
-                    .unwrap_or_default(),
-            );
-        }
-        records.sort_by_key(|r| std::cmp::Reverse(r.as_of_ms));
-    }
-    let mut seen = std::collections::BTreeSet::new();
-    records
-        .into_iter()
-        .filter(|r| !r.untrusted && matches!(r.kind, Kind::Preference | Kind::Note))
-        .filter(|r| seen.insert(r.subject_id.clone()))
-        .take(MEMORY_ROWS)
-        .map(|r| row_of(&r))
-        .collect()
-}
-
-/// The words that ask for the user's own name for a record.
-const NAME_CUES: &[&str] = &[
-    "what do i call",
-    "what did i call",
-    "my name for",
-    "wie nenne ich",
-];
-
-/// AJ-E3819 R8 (0.5.5's accuracy round: "what do I call web?" was
-/// answered "You call web the payments agent", the user's name for api):
-/// a question naming the record it asks about gets only the memories
-/// about that record. A question asking for the user's name for a record
-/// they gave none gets no memory at all, so no other record's name can be
-/// said as this one's.
-#[must_use]
-pub fn about_named(rows: Vec<BotRowInfo>, question: &str) -> Vec<BotRowInfo> {
-    let lower = question.to_lowercase();
-    // "Which session matters most to me?": what the user said matters.
-    if FOCUS_CUES.iter().any(|cue| lower.contains(cue)) {
-        let focus: Vec<BotRowInfo> = rows
-            .iter()
-            .filter(|r| {
-                r.memory_key
-                    .as_deref()
-                    .is_some_and(|k| k.starts_with("focus:"))
-            })
-            .cloned()
-            .collect();
-        if !focus.is_empty() {
-            return focus;
-        }
-    }
-    let said = super::check::words(&lower);
-    let named = |about: &str| {
-        let about = about.to_lowercase();
-        let words = super::check::words(&about);
-        !words.is_empty() && said.windows(words.len()).any(|w| w == words.as_slice())
-    };
-    // A name question takes only the user's names for records (the
-    // round's "what do I call web?" was answered with web's focus).
-    let asks_name = NAME_CUES.iter().any(|cue| lower.contains(cue));
-    let about_this: Vec<&BotRowInfo> = rows
-        .iter()
-        .filter(|r| r.about.as_deref().is_some_and(named))
-        .filter(|r| {
-            !asks_name
-                || r.memory_key
-                    .as_deref()
-                    .is_none_or(|k| k.starts_with("alias:"))
-        })
-        .collect();
-    if !about_this.is_empty() {
-        let keep: Vec<String> = about_this.iter().map(|r| r.id.clone()).collect();
-        return rows.into_iter().filter(|r| keep.contains(&r.id)).collect();
-    }
-    if asks_name {
-        return Vec::new();
-    }
-    rows
-}
-
-/// 0.5.5 (the round: "which session matters most to me?" found nothing,
-/// then the model couldn't word it): what the user said matters most, in
-/// code's sentence citing that memory.
-#[must_use]
-pub fn focus_told(question: &str, memories: &[BotRowInfo]) -> Option<super::direct::Direct> {
-    let lower = question.to_lowercase();
-    if !FOCUS_CUES.iter().any(|cue| lower.contains(cue)) {
-        return None;
-    }
-    let focus = memories.iter().find(|r| {
-        r.memory_key
-            .as_deref()
-            .is_some_and(|k| k.starts_with("focus:"))
-    })?;
-    let what = focus.about.as_deref().unwrap_or(focus.title.as_str());
-    Some(super::direct::Direct {
-        rows: vec![focus.clone()],
-        sentence: format!("You told me \u{201c}{what}\u{201d} matters most."),
-    })
-}
-
-/// 0.5.5 (the round: "what did I ask you to remember?" with nothing kept
-/// was answered "“api …” is waiting on you in “api”."): a question about
-/// what the user told Bot, with nothing told that answers it, is code's
-/// plain sentence: no record stands in for a memory.
-#[must_use]
-pub fn nothing_told(question: &str, memories: &[BotRowInfo]) -> Option<super::direct::Direct> {
-    if !memories.is_empty() || !asks_about_memory(question) {
-        return None;
-    }
-    let lower = question.to_lowercase();
-    let sentence = if NAME_CUES.iter().any(|cue| lower.contains(cue)) {
-        "You haven't told me a name for that."
-    } else {
-        "You haven't asked me to remember anything about that."
-    };
-    Some(super::direct::Direct {
-        rows: Vec::new(),
-        sentence: sentence.to_owned(),
-    })
-}
-
-/// Words too common to tie a question to a note.
-const COMMON: &[&str] = &[
-    "what", "when", "where", "which", "does", "have", "about", "with", "that", "this", "your",
-    "from", "they", "there", "their", "will", "would", "should", "could", "were", "been",
-];
-
-/// 0.5.5 (the round: "when do I review pull requests?" found nothing,
-/// though the user had said "Remember: I review pull requests on
-/// Fridays"): the user's own notes that share two of the question's words
-/// (four letters or more, none of the commonest), as citable records. Only
-/// notes: a name for a record is found by its record's name.
-#[must_use]
-pub fn notes_matching(storage: &juggler_core::storage::Storage, question: &str) -> Vec<BotRowInfo> {
-    let content = |text: &str| -> Vec<String> {
-        super::check::words(text)
-            .into_iter()
-            .filter(|w| w.chars().count() >= 4 && !COMMON.contains(&w.as_str()))
-            .collect()
-    };
-    let asked = content(question);
-    if asked.len() < 2 {
-        return Vec::new();
-    }
-    storage
-        .memory()
-        .current_of_kind(Kind::Note, None, LISTED)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|r| !r.untrusted)
-        .filter(|r| {
-            let said = content(&r.text);
-            asked.iter().filter(|w| said.contains(w)).count() >= 2
-        })
-        .take(MEMORY_ROWS)
-        .map(|r| row_of(&r))
-        .collect()
 }
 
 /// A memory as it stands now, by its subject key, or by its random subject
@@ -675,6 +560,12 @@ pub fn list(state: &Arc<AppState>) -> AppResult<BotMemoriesInfo> {
 /// (`feed:`, AJ-E3713: the user's own preference, kept from Home's feed).
 const FORGETTABLE: &[&str] = &["alias:", "focus:", "note:", "feed:"];
 
+/// Whether `key` is a memory the user stated (Forget's own rule).
+#[must_use]
+pub fn forgettable(key: &str) -> bool {
+    FORGETTABLE.iter().any(|prefix| key.starts_with(prefix))
+}
+
 /// Forgets one memory, every version of it (ADR-0037 §1.5), through the
 /// store's one forget.
 ///
@@ -682,7 +573,7 @@ const FORGETTABLE: &[&str] = &["alias:", "focus:", "note:", "feed:"];
 ///
 /// Not a memory the user stated; the store's refusal; storage.
 pub fn forget(state: &Arc<AppState>, key: &str) -> AppResult<()> {
-    if !FORGETTABLE.iter().any(|prefix| key.starts_with(prefix)) {
+    if !forgettable(key) {
         return Err(AppError::Validation {
             subject: "memory",
             message: "not_a_memory".to_owned(),
@@ -691,7 +582,3 @@ pub fn forget(state: &Arc<AppState>, key: &str) -> AppResult<()> {
     crate::features::ai::memory::forget(state, key, &Actor::User)?;
     Ok(())
 }
-
-#[cfg(test)]
-#[path = "memory_tests.rs"]
-mod tests;

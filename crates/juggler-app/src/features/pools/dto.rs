@@ -48,6 +48,9 @@ pub struct PoolInfo {
     /// How many sessions are in it, archived ones aside: its member
     /// list's length (`pools_members`).
     pub members: u32,
+    /// The Pools screen lists it (`pools::is_listed`): the user's own
+    /// pools, and a project's pool while it holds a session.
+    pub listed: bool,
     /// D-62 decision 8: it takes every project's sessions (those with no
     /// project too).
     pub scope_all: bool,

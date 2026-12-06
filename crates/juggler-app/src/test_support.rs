@@ -42,6 +42,14 @@ pub(crate) fn bare_state(data: std::path::PathBuf) -> std::sync::Arc<crate::stat
     )
 }
 
+/// A bare app state over a fresh temporary folder (kept while the
+/// returned folder lives).
+pub(crate) fn temp_state() -> (tempfile::TempDir, std::sync::Arc<crate::state::AppState>) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let data = dir.path().to_path_buf();
+    (dir, bare_state(data))
+}
+
 /// The Claude Code setup at `config` brought in where it is, as Account
 /// `label` (the conversations tests' own setup).
 pub(crate) fn claude_in_place(

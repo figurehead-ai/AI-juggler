@@ -6,6 +6,8 @@
  */
 import { sharedRead, useSharedReadState } from "./shared-read";
 import { botForget, botMemories, type BotMemoriesInfo } from "./ipc/bot";
+import { memorySummary, type BotMemorySummaryInfo } from "./ipc/bot-memory-screen";
+import { refreshPaged } from "./paged";
 import { MEMORY_CHANGED, botState, openBot, setDraft } from "./bot-store";
 import { errorText } from "./bridge";
 import type { BotMemoryInfo } from "../types/generated/BotMemoryInfo";
@@ -54,7 +56,33 @@ export async function forgetMemory(key: string): Promise<void> {
  * count, the side card, the list), read again once when it changes
  * (Remember, Forget, Undo), so a count never disagrees with its list. */
 const MEMORIES = sharedRead(botMemories, "Bot's memory");
-if (typeof window !== "undefined") window.addEventListener(MEMORY_CHANGED, () => void MEMORIES.refresh());
+/** 0.5.6: the memory screen's counts (its tiers, sources and the tab's
+ * count), one read for all, read again with the list when it changes. */
+const SUMMARY = sharedRead(memorySummary, "Bot's memory");
+/** The memory screen's list keys start with this (read again on a change). */
+export const MEMORY_LIST = "bot-memory:";
+if (typeof window !== "undefined")
+  window.addEventListener(MEMORY_CHANGED, () => {
+    void MEMORIES.refresh();
+    void SUMMARY.refresh();
+    refreshPaged(MEMORY_LIST);
+  });
+
+/** The memory screen's counts. */
+export function useMemorySummary(): BotMemorySummaryInfo | null {
+  return useSharedReadState(SUMMARY).data ?? null;
+}
+
+/** The counts with their read's state and Retry (the tier tiles). */
+export function useMemorySummaryRead(): ReturnType<typeof useSharedReadState<BotMemorySummaryInfo>> {
+  return useSharedReadState(SUMMARY);
+}
+
+/** What the memory screen's list shows with no filter: every tier, not
+ * what was put away (the tab's count, so it never disagrees with it). */
+export function keptCount(summary: BotMemorySummaryInfo | null): number | null {
+  return summary === null ? null : summary.short + summary.mid + summary.long;
+}
 
 /** The list, read when a view wants it, again when it changes. */
 export function useMemories(): { info: BotMemoriesInfo | null; error: string | null } {

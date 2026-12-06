@@ -199,7 +199,7 @@ describe("the Pools screen's words", () => {
     expect(newPoolName(["new pool", "New pool 2"])).toBe("New pool 3");
   });
   it("puts yours first, then projects' pools with open sessions; an empty project pool waits", () => {
-    const pool = (id: string, kind: string, members: number) => ({ id, name: id, kind, project_id: kind === "default" ? id : null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members, ...scopeOf(kind, kind === "default" ? id : null) });
+    const pool = (id: string, kind: string, members: number) => ({ id, listed: kind === "user" || members > 0, name: id, kind, project_id: kind === "default" ? id : null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members, ...scopeOf(kind, kind === "default" ? id : null) });
     const order = cardOrder([pool("quiet", "default", 3), pool("busy", "default", 1), pool("empty", "default", 0), pool("mine", "user", 0)], new Map([["busy", 1]]));
     expect(order.map((row) => row.id)).toEqual(["mine", "busy", "quiet"]);
   });
@@ -485,7 +485,7 @@ describe("a pool's page: its canvas", () => {
   });
 
   it("says how a message gets into a session", () => {
-    const pool = { id: "p", name: "p", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, ...scopeOf("user", null) };
+    const pool = { id: "p", name: "p", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, listed: true, ...scopeOf("user", null) };
     // AJ-E3011 round 3 (#2): in plain words, not "When you click Deliver".
     expect(deliveryWords(pool)).toBe("Each one waits for your OK in Needs you, then goes into the session.");
     expect(deliveryWords({ ...pool, access: { ...pool.access, level: "full" } })).toBe("They go into the session by themselves, between its turns.");

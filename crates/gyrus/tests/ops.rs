@@ -22,6 +22,46 @@ fn keys(snap: &gyrus::Snapshot, ids: impl IntoIterator<Item = gyrus::NodeId>) ->
         .collect()
 }
 
+/// 0.5.6: a run of the question's words found together in a label is a
+/// phrase match, said apart from a single word's ("matches a phrase of
+/// yours"); a run with a common word at its edge ("the api") isn't one.
+#[test]
+fn a_run_of_words_in_a_label_seeds_as_a_phrase() {
+    let db = db();
+    let graph = small_graph(&db);
+    let snap = graph.snapshot().unwrap();
+    let seeds = ops::seed(
+        &db.conn,
+        &snap,
+        graph.pack(),
+        &SeedQuery {
+            text: "do I still like short answers?",
+            k: 5,
+            ..SeedQuery::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        (
+            snap.node(seeds[0].node).unwrap().key.to_string(),
+            seeds[0].via
+        ),
+        ("pref:short".to_owned(), Via::Phrase)
+    );
+    let seeds = ops::seed(
+        &db.conn,
+        &snap,
+        graph.pack(),
+        &SeedQuery {
+            text: "is the api up",
+            k: 5,
+            ..SeedQuery::default()
+        },
+    )
+    .unwrap();
+    assert!(seeds.iter().all(|s| s.via != Via::Phrase), "{seeds:?}");
+}
+
 #[test]
 fn seeds_come_from_the_hosts_matches_aliases_then_words() {
     let db = db();

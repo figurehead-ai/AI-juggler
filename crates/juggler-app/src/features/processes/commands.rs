@@ -90,10 +90,7 @@ fn ended_page(
         .unwrap_or_default();
     let graph = state.processes.graph();
     let running: HashSet<(u32, i64)> = graph
-        .apps
-        .iter()
-        .flat_map(|app| app.sessions.iter())
-        .flat_map(|session| session.processes.iter())
+        .session_processes()
         .map(|node| (node.pid, node.start_time))
         .collect();
     let theirs = state

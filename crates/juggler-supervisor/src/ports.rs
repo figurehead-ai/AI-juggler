@@ -91,8 +91,20 @@ impl PortProbe for NetstatProbe {
                 });
             }
         }
-        Ok(out)
+        Ok(one_per_port_and_pid(out))
     }
+}
+
+/// One row per {port, pid}, first seen kept: a dual-stack listener is two
+/// sockets (IPv4 and IPv6) but one port held by one process (0.5.6
+/// finding 6: the two rows shared one key on This Mac's Ports view).
+#[must_use]
+pub fn one_per_port_and_pid(listeners: Vec<Listener>) -> Vec<Listener> {
+    let mut seen = HashSet::new();
+    listeners
+        .into_iter()
+        .filter(|listener| seen.insert((listener.port, listener.pid)))
+        .collect()
 }
 
 /// The non-unix seam: honest unsupported, never a faked table and
@@ -272,10 +284,30 @@ mod tests {
 
     use super::{
         Listener, ListenerClass, PORTS_UNKNOWN_ON_THIS_PLATFORM, classify_listeners,
-        well_known_hint,
+        one_per_port_and_pid, well_known_hint,
     };
     use juggler_core::storage::LedgerRow;
     use std::collections::HashSet;
+
+    #[test]
+    fn a_dual_stack_listener_is_one_row() {
+        let v4 = Listener {
+            pid: 797,
+            port: 5000,
+        };
+        let other = Listener {
+            pid: 797,
+            port: 7000,
+        };
+        let shared = Listener {
+            pid: 801,
+            port: 5000,
+        };
+        assert_eq!(
+            one_per_port_and_pid(vec![v4, other, v4, shared, other]),
+            vec![v4, other, shared]
+        );
+    }
 
     fn row(pid: u32, session: &str, state: &str, role: &str) -> LedgerRow {
         LedgerRow {

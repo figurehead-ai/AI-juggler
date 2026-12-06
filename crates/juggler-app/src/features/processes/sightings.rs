@@ -71,13 +71,7 @@ fn salt_with(
     Some(bytes.to_vec())
 }
 
-fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-    bytes.iter().fold(String::new(), |mut out, byte| {
-        let _ = write!(out, "{byte:02x}");
-        out
-    })
-}
+use crate::history::hex;
 
 fn unhex(text: &str) -> Option<Vec<u8>> {
     (0..text.len())
@@ -148,6 +142,24 @@ impl Memory {
     #[must_use]
     pub fn get(&self, pid: u32, start: i64) -> Option<&Sighting> {
         self.known.get(&(pid, start)).map(|(sighting, _)| sighting)
+    }
+
+    /// Every held sighting.
+    pub fn all(&self) -> impl Iterator<Item = &Sighting> {
+        self.known.values().map(|(sighting, _)| sighting)
+    }
+
+    /// 0.5.6 finding 6: a process picked up again by its parent chain (its
+    /// chain reaches a sighted process of `sighting`'s session) is sighted
+    /// under that session, so the leftover rules and every later restart
+    /// know it. `true` when it is new (the caller writes it).
+    pub fn adopt(&mut self, sighting: Sighting, now_ms: i64) -> bool {
+        let identity = (sighting.pid, sighting.start_time);
+        if self.known.contains_key(&identity) {
+            return false;
+        }
+        self.known.insert(identity, (sighting, now_ms));
+        true
     }
 
     /// Notes this tick's sessions. `commands` names each process's program
@@ -278,7 +290,7 @@ impl Memory {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::features::processes::model::AppRef;
 
@@ -298,7 +310,8 @@ mod tests {
         }
     }
 
-    fn session(tree: Vec<Live>) -> TheirsInput {
+    /// Another app's session `conv-1` rooted at 10 (started at 100).
+    pub(in crate::features::processes) fn session(tree: Vec<Live>) -> TheirsInput {
         TheirsInput {
             tool: "tool-a".into(),
             session_id: "conv-1".into(),

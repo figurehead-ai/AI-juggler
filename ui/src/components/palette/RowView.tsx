@@ -20,7 +20,7 @@ import { AppIcon } from "../AppIcon";
 import { ProjectMark } from "../ProjectMark";
 import { PlaceMark } from "../PlaceMarks";
 import { AppKindBadge } from "../AppKindBadge";
-import { appKindWords } from "../../lib/app-kind";
+import { appKindWords, shownAppKind } from "../../lib/app-kind";
 import { ToolMark } from "../ToolMark";
 import { sessionTitle } from "../ManageWork";
 import { ActionOption, CommandIcon, CommandOption } from "../PaletteActions";
@@ -176,7 +176,7 @@ export function RowView({ entry }: { entry: PaletteRow }): JSX.Element {
           <span className="min-w-0 shrink truncate">
             <Highlighted text={app.name} ranges={entry.ranges} />
           </span>
-          <Muted testId="goto-app-state">{`${appKindWords(app.kind).word} · ${entry.open ? "open now" : "not running"}`}</Muted>
+          <Muted testId="goto-app-state">{`${appKindWords(shownAppKind(app.kind, app.tool)).word} · ${entry.open ? "open now" : "not running"}`}</Muted>
           <End>Open</End>
         </>
       );

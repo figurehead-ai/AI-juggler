@@ -148,7 +148,7 @@ fn snapshot(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
 fn each_desktop_app_is_found_by_its_bundle_or_its_bundle_id() {
     let root = tempfile::tempdir().unwrap();
     let fixtures = fixtures(root.path());
-    assert_eq!(fixtures.len(), 8, "every app but the Claude app");
+    assert_eq!(fixtures.len(), 9, "every app but the Claude app");
     let hosts = HostRegistry::new(Vec::new());
     let found = running_apps(&table(&fixtures), &hosts, root.path());
     let mut ids: Vec<&str> = found.iter().map(|app| app.app_id.as_str()).collect();

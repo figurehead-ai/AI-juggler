@@ -461,31 +461,6 @@ pub fn speaks_only_of(sentence: &[String], asked: &[Kind]) -> bool {
     })
 }
 
-/// §3.2's rule for a sentence resting on rows: every kind with rows of
-/// its own it names (an Account, a session, a task, a pool) is asked, or
-/// linked to an asked kind ("the pool “Team” holds 2 tasks"); the places
-/// a row is in (its project, its App, a Mac) describe it and are free.
-#[must_use]
-pub fn speaks_within(sentence: &[String], asked: &[Kind]) -> bool {
-    named(sentence)
-        .iter()
-        .filter_map(|kind| spec(*kind).row)
-        .all(|row| may_cite(row, asked))
-}
-
-/// §3.2's rule for cites: a row an answer cites is of an asked kind, or
-/// linked to one (a pool's tasks, a project's sessions); a memory always.
-/// With none asked, every row.
-#[must_use]
-pub fn may_cite(row: BotRowKind, asked: &[Kind]) -> bool {
-    asked.is_empty()
-        || row == BotRowKind::Memory
-        || asked.iter().any(|kind| {
-            let s = spec(*kind);
-            s.row == Some(row) || s.linked.contains(&row)
-        })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -520,8 +495,6 @@ mod tests {
         assert_eq!(asked(&words("How many pools are there?")), [Kind::Pool]);
         assert!(!speaks_only_of(&words("You have no tasks."), &[Kind::Pool]));
         assert!(speaks_only_of(&words("You have 2 pools."), &[Kind::Pool]));
-        assert!(may_cite(BotRowKind::Task, &[Kind::Pool]), "a pool's tasks");
-        assert!(!may_cite(BotRowKind::Account, &[Kind::Pool]));
         assert_eq!(
             asked(&words("what's running on my Mac in sessions")),
             [Kind::Session]

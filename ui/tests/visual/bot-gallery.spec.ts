@@ -51,7 +51,15 @@ async function open(page: Page, state: BotPreviewState, theme: "dark" | "light",
   if (state.open === "page") {
     await page.getByTestId("bot-expand").click();
     await expect(page.getByTestId("bot-page")).toBeVisible();
-    if (state.tab === "memory") await page.getByRole("radio", { name: /What Bot remembers/ }).click();
+    if (state.tab === "memory") {
+      await page.getByRole("radio", { name: /What Bot remembers/ }).click();
+      await expect(page.getByTestId("bot-memory-row").first()).toBeVisible();
+    }
+    // 0.5.6: the memory screen's Map or Upkeep, each read when chosen.
+    if (state.view) {
+      await page.getByTestId("bot-memory-view").getByRole("radio", { name: state.view }).click();
+      await expect(page.getByTestId(state.view === "Map" ? "bot-memory-map" : "bot-dream-log").getByRole("button").first()).toBeVisible();
+    }
   }
 }
 

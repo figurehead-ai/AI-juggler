@@ -25,7 +25,7 @@ const pool = (level: string): PoolInfo => ({
   rules: [{ id: 1, pool_id: "pool-web", action: "read_cards", created_at: NOW - 3_600_000, made_by: "you" }],
   spans_macs: false,
   scopes: 1,
-  members: 0,
+  members: 0, listed: true,
   ...scopeOf("user", null),
 });
 

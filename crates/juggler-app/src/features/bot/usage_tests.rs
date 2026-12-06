@@ -349,15 +349,6 @@ fn the_account_rows_carry_every_window() {
         .map(|w| (w.window, w.used_percent))
         .collect();
     assert_eq!(windows, [("five_hour", 20), ("weekly", 100)]);
-    let env = sunday();
-    let out = verdict(Usage::Out, BotLang::En, &world, &env);
-    assert_eq!(
-        out.rows
-            .iter()
-            .map(|r| r.title.as_str())
-            .collect::<Vec<_>>(),
-        ["work"]
-    );
 }
 
 /// D-160: a key pasted into a prompt that became a session's title never

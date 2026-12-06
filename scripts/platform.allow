@@ -48,7 +48,8 @@ crates/juggler-app/src/link.rs mac-words 1
 crates/juggler-app/src/link/here.rs mac-words 1
 crates/juggler-app/src/link/pairing.rs mac-words 1
 crates/juggler-app/src/machine_alerts.rs mac-words 8
-crates/juggler-app/src/machine_health.rs mac-words 7
+crates/juggler-app/src/machine_advice.rs mac-words 5
+crates/juggler-app/src/machine_health.rs mac-words 2
 crates/juggler-app/src/machine_memory.rs app-bundle 1
 crates/juggler-app/src/machine_memory.rs slash-split 1
 crates/juggler-app/src/machine_recommendations.rs mac-words 2

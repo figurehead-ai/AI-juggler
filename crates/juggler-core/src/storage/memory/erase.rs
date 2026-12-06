@@ -84,6 +84,9 @@ pub(super) fn erase_subject(conn: &Connection, subject_id: &str) -> rusqlite::Re
            AND id IN (SELECT turn_id FROM chat_turn_memory WHERE subject_id = ?1)",
         [subject_id],
     )?;
+    // The runs kept with those turns go with their words (0.5.6: every
+    // question is a run).
+    super::bot_jobs::forget_turns_in(conn, subject_id)?;
     conn.execute(
         "DELETE FROM chat_turn_memory WHERE subject_id = ?1",
         [subject_id],

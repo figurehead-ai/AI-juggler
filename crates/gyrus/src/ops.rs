@@ -48,6 +48,8 @@ pub enum Via {
     Alias,
     /// Keyword search.
     Keyword,
+    /// A run of the text's words found together in a label (a phrase).
+    Phrase,
     /// Vector search.
     Vector,
 }
@@ -60,6 +62,7 @@ impl Via {
             Self::Given => "given",
             Self::Alias => "alias",
             Self::Keyword => "keyword",
+            Self::Phrase => "phrase",
             Self::Vector => "vector",
         }
     }
@@ -266,6 +269,56 @@ fn keyword(conn: &Connection, query: &str, k: usize) -> Result<Vec<(NodeId, f64)
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+/// The longest word runs to look for as phrases.
+const PHRASE_WORDS: usize = 3;
+
+/// Words a phrase never starts or ends with ("the api" is not a phrase;
+/// "api agent" is).
+const PHRASE_EDGE_STOP: [&str; 16] = [
+    "the", "and", "for", "you", "your", "are", "was", "what", "how", "with", "about", "is", "of",
+    "to", "in", "on",
+];
+
+/// The nodes whose label holds a run of two or three of `words` in their
+/// order (an FTS phrase query), longest runs first, at most `k`. A run
+/// starts and ends with a word of three letters or more that isn't a
+/// common one, so "of the" or "the api" finds nothing.
+fn phrases(conn: &Connection, words: &[String], k: usize) -> Result<Vec<NodeId>> {
+    let edge = |w: &String| w.chars().count() >= 3 && !PHRASE_EDGE_STOP.contains(&w.as_str());
+    let mut found: Vec<NodeId> = Vec::new();
+    for len in (2..=PHRASE_WORDS.min(words.len())).rev() {
+        for window in words.windows(len) {
+            if !(window.first().is_some_and(edge) && window.last().is_some_and(edge)) {
+                continue;
+            }
+            let phrase: Vec<String> = window
+                .iter()
+                .map(|w| {
+                    w.chars()
+                        .filter(|c| c.is_alphanumeric())
+                        .collect::<String>()
+                        .to_lowercase()
+                })
+                .filter(|w| !w.is_empty())
+                .collect();
+            if phrase.len() < 2 {
+                continue;
+            }
+            let query = format!("\"{}\"", phrase.join(" "));
+            for (id, _) in keyword(conn, &query, k)? {
+                if !found.contains(&id) {
+                    found.push(id);
+                }
+            }
+            if found.len() >= k {
+                found.truncate(k);
+                return Ok(found);
+            }
+        }
+    }
+    Ok(found)
+}
+
 /// Finds the starting nodes for a question (see the module).
 ///
 /// # Errors
@@ -328,6 +381,20 @@ pub fn seed(
                     },
                 );
             }
+        }
+    }
+    // A run of two or three of the words found together in a label
+    // ("short term memory", "release notes"): closer than any one word.
+    for id in phrases(conn, &words, q.k.max(1))? {
+        if fits(id) {
+            add(
+                &mut out,
+                Seed {
+                    node: id,
+                    relevance: 0.9,
+                    via: Via::Phrase,
+                },
+            );
         }
     }
     let k = q.k.max(1);

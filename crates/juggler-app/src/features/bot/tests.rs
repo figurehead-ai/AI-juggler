@@ -199,16 +199,6 @@ fn the_bound_keeps_each_tool() {
             "Add a retry helper"
         ]
     );
-    let near = super::lookup::nearest(&read("what are my sessions"), &world(false), None).unwrap();
-    assert_eq!(
-        titles(&near.rows),
-        [
-            "Rewrite the date parser",
-            "Add retries",
-            "Add a retry helper"
-        ],
-        "the failure first, then each tool"
-    );
 }
 
 /// The chip on session `id`, named as its id.
@@ -405,6 +395,27 @@ pub(super) fn newest_turns(state: &Arc<AppState>, n: usize) -> Vec<super::dto::B
         .items
 }
 
+/// 0.5.6: `question` asked, the model keeping `words` with its
+/// `remember` tool (the user asked to), then saying so.
+pub(crate) fn told(state: &Arc<AppState>, question: &str, words: &str) -> super::dto::BotTurnInfo {
+    use super::fake::{Fake, ScriptStep};
+    super::commands::bot_ask_with(
+        state,
+        &BotAskInput {
+            question: question.into(),
+            scope: None,
+            again: None,
+            refs: Vec::new(),
+            here: None,
+        },
+        &Fake::steps(vec![
+            ScriptStep::call("remember", serde_json::json!({"text": words, "about": ""})),
+            ScriptStep::answer(&[("I\u{2019}ll keep that in mind.", &[])], true),
+        ]),
+    )
+    .unwrap()
+}
+
 pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnInfo {
     super::commands::bot_ask_with(
         state,
@@ -413,6 +424,7 @@ pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnI
             scope: None,
             again: None,
             refs: Vec::new(),
+            here: None,
         },
         &super::fake::Fake::new(),
     )
@@ -421,16 +433,12 @@ pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnI
 
 /// AJ-E3808: the turns stay on this Mac, are paged, found and cleared
 /// whole. AJ-E3825: each is the model's (a greeting, code work and a
-/// question no record matched get its general answer).
+/// question no record matched get its general answer, through the loop).
 #[test]
 fn asking_keeps_turns_that_page_find_and_clear() {
     let (_dir, state) = state();
     let hi = ask(&state, "hello");
     assert_eq!(hi.outcome, BotOutcome::General);
-    assert!(
-        !hi.general.as_ref().unwrap().off_topic,
-        "a greeting is Bot's own"
-    );
     let none = ask(&state, "Did the deploy to staging work?");
     assert_eq!(
         none.outcome,
@@ -440,10 +448,6 @@ fn asking_keeps_turns_that_page_find_and_clear() {
     assert!(none.rows.is_empty(), "nothing found: no record stands in");
     let code = ask(&state, "Write me a function that sorts dates");
     assert_eq!(code.outcome, BotOutcome::General);
-    assert!(
-        code.general.as_ref().unwrap().off_topic,
-        "D-148's scope line"
-    );
     bot_new_topic_impl(&state).unwrap();
     ask(&state, "What needs me?");
     let page = bot_page_impl(&state, &crate::paging::PageRequest::first(2)).unwrap();
@@ -665,10 +669,17 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
     let data = dir.path().join("data");
     let state = crate::test_support::bare_state(data.clone());
     seed_session(&state, dir.path(), "s-web", "web", "main");
-    let kept = ask(&state, &format!("Remember: call web the {NAME}"));
-    assert_eq!(kept.outcome, BotOutcome::Remembered);
+    let kept = told(
+        &state,
+        &format!("Remember: call web the {NAME}"),
+        &format!("call web the {NAME}"),
+    );
     let key = kept.memory.as_ref().unwrap().key.clone();
-    let note = ask(&state, &format!("Remember: {NOTE} matters to me"));
+    let note = told(
+        &state,
+        &format!("Please keep in mind {NOTE} matters to me"),
+        &format!("{NOTE} matters to me"),
+    );
     let note_key = note.memory.as_ref().unwrap().key.clone();
     let used = ask(&state, &format!("Is the {NAME} working?"));
     assert_eq!(used.used.len(), 1, "the alias was used");
@@ -715,8 +726,113 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
     );
 }
 
-/// L1: a key in "Remember …" is refused on the user's own words, never
-/// kept masked.
+/// 0.5.6 (the coordinator's ruling): "note that …" and "forget …" are
+/// the model's `remember` and `forget` calls, not words code looks for;
+/// the memory found with `world` is forgotten when the turn is kept, and
+/// the step says which.
+#[test]
+fn remember_and_forget_are_the_models_calls() {
+    use super::fake::{Fake, ScriptStep};
+    let (_dir, state) = state();
+    let kept = told(
+        &state,
+        "Note that the release goes out on fridays",
+        "the release goes out on fridays",
+    );
+    assert!(kept.memory.is_some(), "kept: {kept:?}");
+    assert_eq!(super::memory::list(&state).unwrap().items.len(), 1);
+    let fake = Fake::steps(vec![
+        ScriptStep::call("world", serde_json::json!({"words": "release"})),
+        ScriptStep::call("forget", serde_json::json!({"ref": "r1"})),
+        ScriptStep::answer(&[("I\u{2019}ve forgotten it.", &[])], true),
+    ]);
+    let gone = super::commands::bot_ask_with(
+        &state,
+        &BotAskInput {
+            question: "Forget what I said about the release".into(),
+            scope: None,
+            again: None,
+            refs: Vec::new(),
+            here: None,
+        },
+        &fake,
+    )
+    .unwrap();
+    assert!(
+        super::memory::list(&state).unwrap().items.is_empty(),
+        "forgotten: {gone:?}"
+    );
+}
+
+/// The 0.5.6 Apple gate's three: a stray sentence in a link the model
+/// adds doesn't cost what the user asked to keep; `forget` finds the
+/// memory from the user's words (no handle); and an answer saying it
+/// kept something nothing kept is refused, never shown.
+#[test]
+fn remember_ignores_a_stray_link_forget_takes_words_and_unkept_claims_are_refused() {
+    use super::fake::{Fake, ScriptStep};
+    let (_dir, state) = state();
+    let ask = |question: &str, steps: Vec<ScriptStep>| {
+        super::commands::bot_ask_with(
+            &state,
+            &BotAskInput {
+                question: question.into(),
+                scope: None,
+                again: None,
+                refs: Vec::new(),
+                here: None,
+            },
+            &Fake::steps(steps),
+        )
+        .unwrap()
+    };
+    let kept = ask(
+        "keep in mind that I like short answers",
+        vec![
+            ScriptStep::call(
+                "remember",
+                serde_json::json!({"text": "I like short answers", "about": "About Bot (memory): 0 notes"}),
+            ),
+            ScriptStep::answer(
+                &[("I kept \u{201c}I like short answers\u{201d}.", &[])],
+                true,
+            ),
+        ],
+    );
+    assert!(kept.memory.is_some(), "kept: {kept:?}");
+    let gone = ask(
+        "forget that I like short answers",
+        vec![
+            ScriptStep::call(
+                "forget",
+                serde_json::json!({"words": "short answers", "ref": "about_bot"}),
+            ),
+            ScriptStep::answer(
+                &[("I forgot \u{201c}I like short answers\u{201d}.", &[])],
+                true,
+            ),
+        ],
+    );
+    assert!(
+        super::memory::list(&state).unwrap().items.is_empty(),
+        "forgotten: {gone:?}"
+    );
+    // Nothing called: "I kept …" is refused at each try, never shown.
+    let claimed = ask(
+        "note that the staging pool is only for experiments",
+        vec![
+            ScriptStep::answer(&[("I kept that in mind.", &[])], true),
+            ScriptStep::answer(&[("I kept that in mind.", &[])], true),
+            ScriptStep::answer(&[("I kept that in mind.", &[])], true),
+        ],
+    );
+    let words = super::real_model_tests::words_of(&claimed);
+    assert!(!words.contains("kept"), "shown: {words}");
+    assert!(super::memory::list(&state).unwrap().items.is_empty());
+}
+
+/// L1: a key in "Remember …" is masked before the model reads it, and a
+/// masked span is never kept (0.5.6: the `remember` tool refuses it).
 #[test]
 fn a_key_after_remember_is_refused_not_kept_masked() {
     let (_dir, state) = state();
@@ -729,9 +845,12 @@ fn a_key_after_remember_is_refused_not_kept_masked() {
     .into_iter()
     .enumerate()
     {
-        let turn = ask(&state, &format!("Remember: my key is {secret}"));
-        assert_eq!(turn.outcome, BotOutcome::Refused, "key {case}");
-        assert!(turn.memory.is_none());
+        let turn = told(
+            &state,
+            &format!("Remember: my key is {secret}"),
+            "my key is \u{2022}\u{2022}\u{2022}",
+        );
+        assert!(turn.memory.is_none(), "key {case}");
     }
     let listed = super::memory::list(&state).unwrap();
     assert!(listed.items.is_empty(), "kept: {:?}", listed.items);
@@ -754,14 +873,12 @@ fn a_branch_that_is_an_order_never_reaches_a_row() {
     let api = world.sessions.iter().find(|r| r.id == "s-api").unwrap();
     assert_eq!(api.branch, None, "{:?}", api.branch);
     assert!(!world.removed.is_empty());
-    assert!(!super::written::frame(&world.sessions).contains("ignore"));
 }
 
 /// AJ-E1548 #2 (F9): "This is wrong" marks the turn's answer wrong in
 /// Bot's history and Undo clears it, each kept on the turn; Ask again
-/// takes the same question again, naming the turn marked wrong (its note
-/// is `written::request`'s, tested there); a turn that isn't there is
-/// refused.
+/// takes the same question again, naming the turn marked wrong; a turn
+/// that isn't there is refused.
 #[test]
 fn this_is_wrong_marks_the_answer_undo_clears_it_and_ask_again_asks_once_more() {
     let (_dir, state) = state();
@@ -786,6 +903,7 @@ fn this_is_wrong_marks_the_answer_undo_clears_it_and_ask_again_asks_once_more() 
             scope: None,
             again: Some(asked.id.clone()),
             refs: Vec::new(),
+            here: None,
         },
         &super::fake::Fake::new(),
     )
@@ -853,10 +971,10 @@ fn question_words_are_never_taken_for_a_records_name() {
 
 /// 0.5.2 G31 (RW1 F-RW1-12): the chip's scope stuck across asks (a
 /// reminder drafted about the chip's post long after). It is the ask's
-/// own: a question that refers back keeps the topic's last scope, any
-/// other asks about everything, and a New topic none.
+/// own: the next ask without it asks about everything, and a New topic
+/// none.
 #[test]
-fn a_scope_goes_with_its_ask_and_a_follow_up_that_refers_back() {
+fn a_scope_goes_with_its_ask_only() {
     use super::dto::{BotScope, BotScopeKind};
     let (_dir, state) = state();
     let scope = BotScope {
@@ -872,13 +990,16 @@ fn a_scope_goes_with_its_ask_and_a_follow_up_that_refers_back() {
             scope: Some(scope.clone()),
             again: None,
             refs: Vec::new(),
+            here: None,
         },
         &super::fake::Fake::new(),
     )
     .unwrap();
     assert_eq!(scoped.scope.as_ref(), Some(&scope));
+    // 0.5.6: no words route a scope; a later ask without the chip asks
+    // about everything (the loop reads the topic's turns for "it").
     let follow = ask(&state, "And why did it stop?");
-    assert_eq!(follow.scope.as_ref(), Some(&scope), "refers back: kept");
+    assert_eq!(follow.scope, None, "the chip was the earlier ask's");
     let other = ask(&state, "What needs me?");
     assert_eq!(other.scope, None, "its own words: everything");
     let _ = super::commands::bot_ask_with(
@@ -888,6 +1009,7 @@ fn a_scope_goes_with_its_ask_and_a_follow_up_that_refers_back() {
             scope: Some(scope),
             again: None,
             refs: Vec::new(),
+            here: None,
         },
         &super::fake::Fake::new(),
     )
@@ -964,9 +1086,6 @@ fn what_are_my_sessions_names_the_open_ones_first_then_the_recent_ones() {
             .rows
             .is_empty()
     );
-    // "Nothing is running or waiting" is never true beside an open one.
-    let absent = super::answer::absent(&world);
-    assert!(!absent.states.contains(&BotState::Idle));
 }
 
 /// 0.5.2 G45 (RW1 W3): Bot's records hold the sessions AI Juggler didn't

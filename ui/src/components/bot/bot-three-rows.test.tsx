@@ -121,7 +121,7 @@ describe("an answer's three rows (J23)", () => {
     expect(screen.getByTestId("bot-model").textContent).toBe("Apple's on-device model · 3.2k in · 142 out · 1.8 s");
     expect(inside.textContent).not.toContain("Written by AI");
     expect(screen.getByTestId("bot-checked").textContent).toContain("Checked against 16 records every name and number; it cites 2");
-    expect(within(screen.getByRole("list", { name: "Records it cites" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["1Fix the login redirect", "2Draft the settings page"]);
+    expect(within(screen.getByRole("list", { name: "Records it cites" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Fix the login redirect", "Draft the settings page"]);
     // The run's finished steps, read when opened: what read or delegated.
     expect(runSteps).toHaveBeenCalledWith("run-1");
     const steps = await screen.findByRole("list", { name: "What Bot did" });

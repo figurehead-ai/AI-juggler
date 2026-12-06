@@ -105,7 +105,7 @@
 1 crates/juggler-app/src/features/pools/dto.rs
 1 crates/juggler-app/src/features/processes/dto.rs
 1 crates/juggler-app/src/features/processes/mod.rs
-4 crates/juggler-app/src/features/processes/model.rs
+3 crates/juggler-app/src/features/processes/model.rs
 1 crates/juggler-app/src/features/processes/query.rs
 1 crates/juggler-app/src/features/processes/sightings.rs
 1 crates/juggler-app/src/features/processes/stop.rs
@@ -139,7 +139,7 @@
 1 crates/juggler-app/src/link.rs
 1 crates/juggler-app/src/link/pairing.rs
 4 crates/juggler-app/src/machine_alerts.rs
-5 crates/juggler-app/src/machine_health.rs
+4 crates/juggler-app/src/machine_health.rs
 1 crates/juggler-app/src/machine_memory.rs
 1 crates/juggler-app/src/machine_recommendations.rs
 2 crates/juggler-app/src/machine_tools.rs

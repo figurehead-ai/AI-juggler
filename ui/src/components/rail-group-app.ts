@@ -10,6 +10,7 @@ import { openOnTab } from "../pages/registry";
 import { showGoTo } from "../lib/go-to";
 import { placesOpen } from "../lib/ipc/places";
 import { placeFor } from "../lib/places";
+import { accountOfProfile, cachedSubscriptions } from "../lib/subscriptions";
 import { knownKey } from "../lib/rail-apps";
 import type { RailGroup } from "../lib/rail-places";
 import type { KnownPlaceInfo } from "../types/generated/KnownPlaceInfo";
@@ -37,6 +38,19 @@ export function openGroupApp(known: KnownPlaceInfo): void {
  * folder (an App with nothing open has no row to ask). */
 export function appPageOfGroup(lens: string, group: RailGroup, places: readonly KnownPlaceInfo[] | null): string | null {
   return lens === "place" && group.place ? appIdOfRailKey(group.place.key, group.accountId ?? group.items[0]?.accountId ?? null, places) : null;
+}
+
+/** 0.5.6: the page a rail group's header opens, by its kind and id: an
+ * App's (grouped by App), an Account's (by Account), a pool's (by pool).
+ * The header is the current one while that page is shown. `null`: none
+ * of those. */
+export function groupPage(lens: string, group: RailGroup, places: readonly KnownPlaceInfo[] | null): { kind: "app" | "subscription" | "pool"; id: string } | null {
+  if (lens === "pool") return group.poolId !== null ? { kind: "pool", id: group.poolId } : null;
+  const app = appPageOfGroup(lens, group, places);
+  if (app !== null) return { kind: "app", id: app };
+  const folder = group.accountId ?? group.items[0]?.accountId ?? null;
+  const account = lens === "account" && folder !== null ? accountOfProfile(cachedSubscriptions() ?? [], folder)?.account_id : null;
+  return account ? { kind: "subscription", id: account } : null;
 }
 
 /** App `app`'s page on its Sessions tab. */

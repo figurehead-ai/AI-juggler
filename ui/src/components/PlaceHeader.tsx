@@ -24,6 +24,7 @@ import { IconFolderOpen, IconPage, IconPlus, IconReplay, IconStop } from "./icon
 import { IconShield } from "./icons";
 import { IconChevronDown } from "./icons-controls";
 import { appTone, type AttentionLevel } from "../lib/attention";
+import { SELECTED } from "./controls/selected";
 import { DROP, Grip, type Arrangeable } from "./RowTools";
 import type { RailPlace } from "../lib/rail-items";
 import { NOT_SHOWN, toneTip, unlinked } from "../lib/app-folder";
@@ -32,8 +33,10 @@ import type { PlaceFolderInfo } from "../types/generated/PlaceFolderInfo";
 /** A place's header: the fold chevron; app, profile, count (its page);
  * Open. Folded, it reads "Work · 4 idle". */
 
-/** AJ-E1554 R1: the App's icon gives way to the grip on hover and focus. */
-const GIVES_WAY = " transition-opacity group-focus-within/head:opacity-0 group-hover/head:opacity-0 motion-reduce:transition-none";
+/** AJ-E1554 R1: the App's icon gives way to the grip on hover and keyboard
+ * focus. 0.5.6: never on a click's focus, so the grip, a grab affordance,
+ * never stands in for the header being current (SELECTED is that cue). */
+const GIVES_WAY = " transition-opacity group-has-[:focus-visible]/head:opacity-0 group-hover/head:opacity-0 motion-reduce:transition-none";
 
 export function PlaceHeader({
   place,
@@ -61,6 +64,7 @@ export function PlaceHeader({
   level = 0,
   probably = false,
   lit = false,
+  current = false,
   broken = [],
   folder = null,
   onChooseFolder,
@@ -83,6 +87,10 @@ export function PlaceHeader({
   level?: AttentionLevel;
   probably?: boolean;
   lit?: boolean;
+  /** 0.5.6: its page (its App's, Account's or pool's) is the one shown:
+   * the shared SELECTED look and `aria-current`, as the rail's current
+   * session and project rows. */
+  current?: boolean;
   /** 0.4.3: unfolding it shows a row; when it wouldn't, no fold (a
    * chevron that opened nothing was the 0.4.2 rail's dead end). */
   foldable?: boolean;
@@ -158,9 +166,10 @@ export function PlaceHeader({
       }}
       onPointerEnter={onWarm}
       onFocus={onWarm}
-      className={"tone-host group/head relative flex h-[30px] min-w-0 items-center gap-0.5 rounded-md pr-1" + (arrange?.dragging ? " opacity-50" : "") + (arrange?.drop ? DROP[arrange.drop] : "")}
+      className={"tone-host group/head relative flex h-[30px] min-w-0 items-center gap-0.5 rounded-md pr-1" + (current ? " " + SELECTED : "") + (arrange?.dragging ? " opacity-50" : "") + (arrange?.drop ? DROP[arrange.drop] : "")}
       data-testid="place-header"
-      data-lit={level >= 2 || lit ? "true" : undefined}
+      data-lit={level >= 2 || lit || current ? "true" : undefined}
+      data-rail-selected={current ? "true" : undefined}
       data-level={needs > 0 ? level : undefined}
       data-place={place?.key}
       data-order-head={arrange?.group}
@@ -171,9 +180,10 @@ export function PlaceHeader({
         onClick={onPage ?? onToggle}
         data-rail-nav
         data-testid="place-page"
+        aria-current={current ? "true" : undefined}
         aria-keyshortcuts={[shortcut ? placeKey(shortcut).aria : null, arrange?.enabled ? ariaOf("rail-move") : null].filter(Boolean).join(" ") || undefined}
         title={onPage ? `Open ${name}'s page` : undefined}
-        className="relative flex min-h-6 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1 text-left outline-none hover:bg-surface/60 focus-visible:ring-1 focus-visible:ring-accent/60"
+        className={"relative flex min-h-6 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1 text-left outline-none focus-visible:ring-1 focus-visible:ring-accent/60" + (current ? "" : " hover:bg-surface/60")}
       >
         {/* 0.4.3: its Out or low mark in its name too (the mark itself is drawn aria-hidden). */}
         <span className="sr-only">{[folded ?? `${name}, ${notShown ? `${NOT_SHOWN}: ${notShown}` : empty ? "no sessions" : `${count} ${count === 1 ? "session" : "sessions"}`}${needs > 0 ? `, ${headNeedsWords(needs, broken)}` : ""}`, mark?.title].filter(Boolean).join(", ")}</span>
@@ -181,11 +191,11 @@ export function PlaceHeader({
           {/* D-100: its kind beside its icon (a window, or >_), never over it. */}
           {children ?? (place && (
             <>
-              <AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={16} className={appTone(level >= 2 || lit) + (arrange?.enabled ? GIVES_WAY : "")} tip={tip} />
+              <AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={16} className={appTone(level >= 2 || lit || current) + (arrange?.enabled ? GIVES_WAY : "")} tip={tip} />
               <AppKindBadge kind={appKindOfKey(place.key)} tool={toolOfKey(place.key)} />
             </>
           ))}
-          {place?.profile && <ProfileBadge app={place.key} name={place.profile} size={6} className={appTone(level >= 2 || lit)} />}
+          {place?.profile && <ProfileBadge app={place.key} name={place.profile} size={6} className={appTone(level >= 2 || lit || current)} />}
           {/* D-118's mock (round 3): the account, then the app, always
               ("Work Max Claude app", "Work Max Claude Code CLI"): two Apps
               on one Account read "Work Max" twice when the app word gave
@@ -233,7 +243,7 @@ export function PlaceHeader({
           icon gives way), so it takes no room and moves nothing. Still
           ⌥⌘↑ and ⌥⌘↓ from the keyboard. */}
       {arrange?.enabled && (
-        <span className={"absolute left-[30px] top-1/2 flex -translate-y-1/2 " + (arrange.dragging ? "" : "opacity-0 transition-opacity group-focus-within/head:opacity-100 group-hover/head:opacity-100 motion-reduce:transition-none")} data-testid="place-grip">
+        <span className={"absolute left-[30px] top-1/2 flex -translate-y-1/2 " + (arrange.dragging ? "" : "opacity-0 transition-opacity group-has-[:focus-visible]/head:opacity-100 group-hover/head:opacity-100 motion-reduce:transition-none")} data-testid="place-grip">
           <Grip arrange={arrange} label={name} />
         </span>
       )}

@@ -29,8 +29,11 @@ pub struct World {
     /// sessions AI Juggler didn't start that the window's working set
     /// holds (`sessions::seen::outside`).
     pub sessions: Vec<BotRowInfo>,
-    /// The tasks, newest first.
+    /// The tasks, newest first (the newest [`TASKS_READ`]).
     pub tasks: Vec<BotRowInfo>,
+    /// 0.5.6: how many tasks there are beyond those read (a count of every
+    /// task adds them; the Tasks screen's own column counts are its source).
+    pub tasks_beyond: u32,
     /// Every Account, with its room.
     pub accounts: Vec<BotRowInfo>,
     /// What the guard removed from the records' names (for the echo check).
@@ -89,7 +92,7 @@ pub struct Named {
 pub const NAME_MAX: usize = 300;
 
 /// The most tasks read for one question.
-const TASKS_READ: u32 = 400;
+pub const TASKS_READ: u32 = 400;
 
 impl World {
     /// A project's name, from any row in it.
@@ -185,6 +188,8 @@ pub(crate) fn empty_row(kind: BotRowKind, id: String, title: String) -> BotRowIn
         quote: None,
         then_state: None,
         gone: false,
+        made_by_app: false,
+        unlisted: None,
         about: None,
         memory_key: None,
         need: None,
@@ -474,6 +479,21 @@ fn task_needs(state: &Arc<AppState>) -> HashMap<String, &'static str> {
         .collect()
 }
 
+/// Why the rail doesn't list a session (`ui/src/shell/use-app-data.ts`'s
+/// rule): it's archived, or its project is forgotten; History keeps both.
+fn session_unlisted(
+    row: &crate::features::sessions::dto::InstanceInfo,
+    kept: &std::collections::HashSet<&str>,
+) -> Option<String> {
+    if row.lifecycle.as_deref() == Some("archived") {
+        return Some("archived; History keeps it".to_owned());
+    }
+    row.project_id
+        .as_deref()
+        .filter(|id| !kept.contains(id))
+        .map(|_| "its project is forgotten; History keeps it".to_owned())
+}
+
 /// 0.5.5 J16: every project's name by id (through the guard), and the
 /// ones the user hasn't forgotten, for a count.
 fn projects_named(
@@ -499,9 +519,18 @@ fn projects_named(
     (named, listed)
 }
 
+/// Why an empty project pool isn't on the Pools screen, as Bot says it.
+pub const EMPTY_PROJECT_POOL: &str =
+    "empty; AI Juggler keeps it for its project, and Pools lists it once a session joins";
+
 /// 0.5.5 J21: each pool as a row of its own (its link opens its board).
+///
+/// 0.5.6: every pool, each saying what it is: the user's, a project's
+/// pool in use, or an empty one AI Juggler keeps for its project, which
+/// the Pools screen lists only once a session joins (`listed`).
 fn pool_rows<S: BuildHasher>(
     pools: &[(juggler_core::storage::Pool, String)],
+    listed: &std::collections::HashSet<String>,
     projects: &HashMap<String, String, S>,
     removed: &mut Vec<String>,
 ) -> Vec<BotRowInfo> {
@@ -512,6 +541,8 @@ fn pool_rows<S: BuildHasher>(
             let project_id = p.project.as_ref().map(ToString::to_string);
             BotRowInfo {
                 name_hidden,
+                made_by_app: p.kind == juggler_core::storage::PoolKind::Default,
+                unlisted: (!listed.contains(&p.id)).then(|| EMPTY_PROJECT_POOL.to_owned()),
                 at_ms: Some(p.created_at),
                 project: project_id.as_ref().and_then(|id| projects.get(id).cloned()),
                 project_id,
@@ -547,33 +578,54 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
     // user), never Bot's own waiting states.
     let task_needs = task_needs(state);
     // Read under the lock, guarded after it (I3).
-    let (projects, pools, tasks, accounts) = {
+    let (projects, pools, listed_pools, tasks, accounts) = {
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
         (
             storage.projects().list().unwrap_or_default(),
             // 0.5.5 J22: each pool by its name on screen (a default pool is
             // "api · all sessions", never its bare group label).
             crate::features::pools::shown_pools(&storage).unwrap_or_default(),
-            storage
-                .tasks()
-                .list(&TaskQuery::default(), TASKS_READ)
-                .unwrap_or_default(),
+            // 0.5.6: which of them the Pools screen lists (a fact Bot
+            // says, never a filter on what it knows).
+            crate::features::pools::listed_pools(&storage)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(pool, _)| pool.id)
+                .collect::<std::collections::HashSet<String>>(),
+            (
+                storage
+                    .tasks()
+                    .list(&TaskQuery::default(), TASKS_READ)
+                    .unwrap_or_default(),
+                storage
+                    .tasks()
+                    .counts_where(&TaskQuery::default())
+                    .map_or(0, |counts| counts.iter().map(|(_, n)| *n).sum::<u32>()),
+            ),
             accounts(state, &storage, now_ms),
         )
     };
     let mut removed = Vec::new();
     let (projects, listed) = projects_named(projects, &mut removed);
-    let pool_rows = pool_rows(&pools, &projects, &mut removed);
+    let pool_rows = pool_rows(&pools, &listed_pools, &projects, &mut removed);
     let pools = pool_names(pools, &mut removed);
+    // 0.5.6: what the rail leaves out (an archived session, a forgotten
+    // project's) is still known, and says so (AJ-E1007/E1502's rule).
+    let kept: std::collections::HashSet<&str> = listed.iter().map(|p| p.id.as_str()).collect();
     let mut sessions: Vec<BotRowInfo> = rows
         .iter()
-        .map(|row| session_row(row, &projects, now_ms, &mut removed))
+        .map(|row| BotRowInfo {
+            unlisted: session_unlisted(row, &kept),
+            ..session_row(row, &projects, now_ms, &mut removed)
+        })
         .collect();
     sessions.extend(
         outside
             .iter()
             .map(|row| outside_row(row, &projects, now_ms, &mut removed)),
     );
+    let (tasks, tasks_total) = tasks;
+    let tasks_beyond = tasks_total.saturating_sub(u32::try_from(tasks.len()).unwrap_or(u32::MAX));
     let tasks = tasks
         .into_iter()
         .map(|task| task_row(&task, (&pools, &projects), &task_needs, &mut removed))
@@ -590,6 +642,7 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
         offset_hours: clock.utc_offset_hours.unwrap_or(0),
         sessions,
         tasks,
+        tasks_beyond,
         accounts,
         removed,
         projects: listed,

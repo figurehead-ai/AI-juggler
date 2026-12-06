@@ -58,6 +58,8 @@ function info(trees: ToolTreeInfo[], extra: Partial<ThisMacInfo> = {}): ThisMacI
     other_apps: [],
     leftover_processes: 0,
     leftover_ports: 0,
+    outsized: [],
+    outsized_total: 0,
     scanned: true,
     alerts: [],
     recommendations: [],

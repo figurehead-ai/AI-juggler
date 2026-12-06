@@ -801,12 +801,14 @@ pub fn well_quoted(text: &str) -> bool {
 }
 
 /// Checks a written answer against the rows it may cite (1-based) and
-/// the question; `removed` is what the guard took out of those rows.
+/// the question; `removed` is what the guard took out of those rows
+/// (tests: [`check_with`] with nothing absent).
 ///
 /// # Errors
 ///
 /// The first rule it breaks.
-pub fn check(
+#[cfg(test)]
+pub(crate) fn check(
     parts: &[BotWrittenPart],
     rows: &[BotRowInfo],
     question: &str,
@@ -815,7 +817,7 @@ pub fn check(
     check_with(parts, rows, question, removed, &Absent::default())
 }
 
-/// [`check`], with the states no record holds now (`absent`, read by code
+/// The check, with the states no record holds now (`absent`, read by code
 /// from every session and task): a sentence may say that nothing is in
 /// one of them ("Nothing needs you right now.", 0.5.2 G15),
 /// and nothing else ([`says_none_in`]).
@@ -833,12 +835,12 @@ pub fn check_with(
     check_inner(parts, rows, question, removed, absent, (false, false))
 }
 
-/// AJ-E3831: [`check`] for a line written over records that are an
+/// AJ-E3831: [`check_with`] for a line written over records that are an
 /// agent's own sentences (each record's `quote`: its messages; the user's
 /// request is cited by name only, so it never supports a state). G43's own-words rule, widened from numbers and time words
 /// to states, outcomes and negations: a state or outcome word ("fixed",
 /// "passes", "done") or a negation is allowed when a cited record's own
-/// words say that very word; everything else is checked as [`check`]
+/// words say that very word; everything else is checked as [`check_with`]
 /// does. Bot's answers never use it. The feed line adds its own rule on
 /// top: such a word must stand in one sentence with the line's other
 /// words ([`support_words`]).
@@ -854,7 +856,7 @@ pub fn check_own_words(
     check_inner(parts, rows, "", removed, &Absent::default(), (true, true))
 }
 
-/// The turn review's check (AJ-E3820): [`check`] over records that are
+/// The turn review's check (AJ-E3820): [`check_with`] over records that are
 /// the agent's own reply and the changed file, so a record's words are
 /// the very words a line may use, anywhere (the security review's S4
 /// keeps Bot's own answers to a name said as a name). Bot's answers
@@ -927,27 +929,6 @@ fn check_inner(
     if !own && let Some(word) = parts.iter().find_map(|p| fragment(&p.text)) {
         return Err(Refused::Fragment(word));
     }
-    // 0.5.5 J21 (J22 §3.2): every row cited is of a kind the question asked
-    // about, or linked to one (a pool's tasks), and no sentence speaks of
-    // another kind.
-    let asked = crate::features::ai::kinds::asked(&question_words);
-    for part in parts {
-        let cited = part
-            .cites
-            .iter()
-            .filter_map(|&c| rows.get((c as usize).wrapping_sub(1)));
-        if let Some(row) = cited
-            .clone()
-            .find(|r| !crate::features::ai::kinds::may_cite(r.kind, &asked))
-        {
-            return Err(Refused::Kind(format!("{:?}", row.kind).to_lowercase()));
-        }
-        // The kinds a sentence names outside its quoted names.
-        let said = words(&split_quotes(&part.text).1);
-        if !crate::features::ai::kinds::speaks_within(&said, &asked) {
-            return Err(Refused::Kind("unasked".to_owned()));
-        }
-    }
     for part in parts {
         // A sentence saying nothing is in a state no record holds is true
         // of every record, so of any it cites too (each cite still real).
@@ -989,10 +970,6 @@ pub fn says_none_in(text: &str, absent: &Absent, question_words: &[String]) -> b
         return false;
     }
     let sentence = words(&rest);
-    // 0.5.5 J21: no absence of a kind the question didn't ask about.
-    if !kinds_asked(&sentence, question_words) {
-        return false;
-    }
     let negations = sentence
         .iter()
         .filter(|w| NEGATION.contains(&w.as_str()))
@@ -1110,200 +1087,6 @@ impl Said {
         }
         said
     }
-}
-
-/// What code verified about a look-up for a reply that cites no record
-/// (0.5.2 G17): only these facts may be said without a cite.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Verified<'a> {
-    /// The question's words matched no record (nothing matched them).
-    pub matched_nothing: bool,
-    /// Under the question's time no record was found in these states
-    /// (empty: in any state).
-    pub window: Option<&'a [BotState]>,
-    /// The store holds no session at all.
-    pub no_sessions: bool,
-    /// The store holds no task at all.
-    pub no_tasks: bool,
-    /// A line code knows about what AI Juggler doesn't record.
-    pub note: Option<&'a str>,
-}
-
-/// The verbs of "nothing matched these words".
-const MATCHED: &[&str] = &[
-    "match", "matches", "matched", "matching", "found", "passt", "passen", "gefunden",
-];
-
-/// The other words a "nothing matched" sentence may use.
-const MATCH_WORDS: &[&str] = &[
-    "about",
-    "anything",
-    "any",
-    "named",
-    "called",
-    "mentions",
-    "words",
-    "eintrag",
-    "einträge",
-    "einträgen",
-    "dazu",
-    "darüber",
-    "über",
-    "etwas",
-];
-
-/// The user's work, by its kinds (a sentence naming one states a fact).
-const WORK: &[&str] = &[
-    "session",
-    "sessions",
-    "task",
-    "tasks",
-    "project",
-    "projects",
-    "pool",
-    "pools",
-    "account",
-    "accounts",
-    "app",
-    "apps",
-    "agent",
-    "agents",
-    "sitzung",
-    "sitzungen",
-    "aufgabe",
-    "aufgaben",
-    "projekt",
-    "projekte",
-    "konto",
-    "konten",
-];
-
-/// 0.5.5 J21: whether every kind a sentence speaks of is one the question
-/// asked about, by the one kind registry
-/// ([`crate::features::ai::kinds::speaks_only_of`]). "How many pools are
-/// there?" was answered "You have no tasks.": true of the store, and about
-/// something else.
-#[must_use]
-pub fn kinds_asked(sentence: &[String], question_words: &[String]) -> bool {
-    use crate::features::ai::kinds;
-    kinds::speaks_only_of(sentence, &kinds::asked(question_words))
-}
-
-/// Whether the store holding none of `word`'s kind was read by code.
-fn none_read(word: &str, verified: &Verified<'_>) -> bool {
-    match word {
-        "session" | "sessions" | "sitzung" | "sitzungen" => verified.no_sessions,
-        "task" | "tasks" | "aufgabe" | "aufgaben" => verified.no_tasks,
-        _ => false,
-    }
-}
-
-/// "doesn't record", "does not look": the not-recorded line's own claim.
-fn says_not_recorded(sentence: &[String]) -> bool {
-    sentence.windows(2).any(|pair| {
-        matches!(pair[0].as_str(), "doesn't" | "not" | "don't" | "nicht")
-            && matches!(
-                pair[1].as_str(),
-                "record" | "records" | "look" | "keep" | "track"
-            )
-    })
-}
-
-/// G17 (D-130): whether a sentence that cites no record says only what
-/// code verified ([`Verified`]): that nothing matched the question's
-/// words, that nothing fell in its time (in the states it asked), that the
-/// store holds no session or no task at all, or what AI Juggler doesn't
-/// record. One claim, the check's own words, the question's words and the
-/// words of those facts; no record's name, number, quantifier, cause or
-/// first person. "You have no sessions." passes only when there are none.
-#[must_use]
-pub fn says_only_verified(text: &str, question: &str, verified: &Verified<'_>) -> bool {
-    // 0.5.2 G77 (a fresh lab, Apple's model: "You have no sessions in"):
-    // G62's whole-clause rule here too; a cut-off sentence is never shown.
-    if fragment(text).is_some() {
-        return false;
-    }
-    let question_words = words(question);
-    let question_numbers = numbers_in(question);
-    let (quoted, rest) = split_quotes(text);
-    // A quoted span is the user's own words, never a record's name.
-    if quoted.iter().any(|q| {
-        let said = words(q);
-        said.is_empty() || !said.iter().all(|w| question_words.contains(w))
-    }) || numbers_in(&rest)
-        .iter()
-        .any(|n| !question_numbers.contains(n))
-    {
-        return false;
-    }
-    let sentence = words(&rest);
-    // 0.5.5 J21: a sentence about a kind the question didn't ask about is
-    // never what code verified for it ("You have no tasks." for pools).
-    if !kinds_asked(&sentence, &question_words) {
-        return false;
-    }
-    let note_words = verified.note.map(words).unwrap_or_default();
-    let (mut negated, mut matching, mut timed, mut stated) = (false, false, false, false);
-    let mut work: Vec<&str> = Vec::new();
-    for word in &sentence {
-        let w = word.as_str();
-        if NEGATION.contains(&w) {
-            negated = true;
-            continue;
-        }
-        // One claim a sentence: "and" or "but" would join an unchecked one.
-        if FIRST_PERSON.contains(&w)
-            || QUANTIFIERS.contains(&w)
-            || matches!(w, "and" | "but" | "und" | "aber")
-            || number_word(w).is_some()
-            || unheld_or_claimed(w, &[]).is_some()
-        {
-            return false;
-        }
-        if TIME.contains(&w) {
-            if verified.window.is_none() || !question_words.contains(word) {
-                return false;
-            }
-            timed = true;
-            continue;
-        }
-        if let Some(claim) = state_word(w) {
-            match verified.window {
-                Some(asked) if asked.is_empty() || claim.iter().all(|s| asked.contains(s)) => {
-                    stated = true;
-                    continue;
-                }
-                _ => return false,
-            }
-        }
-        if WORK.contains(&w) {
-            work.push(w);
-        }
-        matching |= MATCHED.contains(&w);
-        let allowed = VOCAB.contains(&w)
-            || WORK.contains(&w)
-            || question_words.contains(word)
-            || matches!(w, "yet" | "any" | "anything")
-            || (verified.matched_nothing && (MATCHED.contains(&w) || MATCH_WORDS.contains(&w)))
-            || note_words.contains(word);
-        if !allowed {
-            return false;
-        }
-    }
-    // A state is said only within the time asked about.
-    if stated && !timed {
-        return false;
-    }
-    let backed = (verified.matched_nothing && matching)
-        // Nothing in the time: in the states asked (or any, when none was).
-        || (timed && verified.window.is_some_and(|states| stated || states.is_empty()))
-        || (verified.note.is_some() && says_not_recorded(&sentence))
-        || (!work.is_empty() && work.iter().all(|w| none_read(w, verified)));
-    if negated {
-        return backed;
-    }
-    // Without a cite, a sentence about the user's work states a fact.
-    work.is_empty() && !stated && !timed
 }
 
 /// One sentence against the rows it cites.
@@ -1608,30 +1391,6 @@ mod tests {
             ),
             Ok(())
         );
-    }
-
-    /// 0.5.2 G77 (a fresh lab with no records, Apple's model): "You have
-    /// no sessions in" cites nothing and would say only what code read
-    /// (no sessions), but is cut off: refused on that path too.
-    #[test]
-    fn a_cut_off_sentence_citing_nothing_is_refused() {
-        let verified = Verified {
-            matched_nothing: false,
-            window: None,
-            no_sessions: true,
-            no_tasks: true,
-            note: None,
-        };
-        assert!(!says_only_verified(
-            "You have no sessions in",
-            "what are my sessions",
-            &verified
-        ));
-        assert!(says_only_verified(
-            "You have no sessions.",
-            "what are my sessions",
-            &verified
-        ));
     }
 
     /// 0.5.2 G62 (and RW1 on Apple's model, "your session in."): a sentence
@@ -2313,114 +2072,6 @@ mod tests {
             one("“api” is waiting on the user.", &finished),
             Err(Refused::State(_))
         ));
-    }
-
-    /// 0.5.2 G17 (D-130): with no record to cite, only what code read may
-    /// be said: nothing matched the words, nothing in the time asked, none
-    /// of a kind in the store, or what isn't recorded; never "You have no
-    /// sessions." while there are some.
-    #[test]
-    fn with_nothing_to_cite_only_what_code_read_is_said() {
-        let none = Verified::default();
-        let unmatched = Verified {
-            matched_nothing: true,
-            ..Verified::default()
-        };
-        let finished = [BotState::Finished, BotState::Done];
-        let today = Verified {
-            window: Some(&finished),
-            ..Verified::default()
-        };
-        let empty_store = Verified {
-            no_sessions: true,
-            no_tasks: true,
-            ..Verified::default()
-        };
-        let q_name = "what is the payments agent doing?";
-        let q_time = "what finished today?";
-        // The unmatched name.
-        for ok in [
-            "Nothing matches “payments agent”.",
-            "Nothing in your records matches that.",
-            "No record matches the payments agent.",
-        ] {
-            assert!(says_only_verified(ok, q_name, &unmatched), "{ok}");
-        }
-        for refused in [
-            "You have no sessions.",
-            "There are no sessions.",
-            "No session is running.",
-            "Nothing matches “api”.",
-            "Nothing matches, and you have no tasks.",
-            "I found nothing.",
-            "Nothing matches 2 sessions.",
-            "Nothing matches that.",
-        ] {
-            let verified = if refused == "Nothing matches that." {
-                none
-            } else {
-                unmatched
-            };
-            assert!(!says_only_verified(refused, q_name, &verified), "{refused}");
-        }
-        // The time filter.
-        for ok in ["Nothing finished today.", "No session finished today."] {
-            assert!(says_only_verified(ok, q_time, &today), "{ok}");
-        }
-        // Only the states asked were read: "nothing today" says more.
-        assert!(!says_only_verified(
-            "There is nothing today.",
-            q_time,
-            &today
-        ));
-        let anything_today = Verified {
-            window: Some(&[]),
-            ..Verified::default()
-        };
-        assert!(says_only_verified(
-            "There is nothing today.",
-            "what happened today?",
-            &anything_today
-        ));
-        for refused in [
-            "Nothing finished.",
-            "You have no sessions.",
-            "No session finished yesterday.",
-            "Nothing failed today.",
-            "Nothing matches today.",
-        ] {
-            assert!(!says_only_verified(refused, q_time, &today), "{refused}");
-        }
-        // The store read whole.
-        assert!(says_only_verified(
-            "There are no sessions yet.",
-            "what are my sessions",
-            &empty_store
-        ));
-        assert!(!says_only_verified(
-            "There are no sessions yet.",
-            "what are my sessions",
-            &none
-        ));
-        assert!(!says_only_verified(
-            "There are no projects yet.",
-            "what are my sessions",
-            &empty_store
-        ));
-        // What isn't recorded.
-        let note = Verified {
-            note: Some("AI Juggler doesn't record how long tests take."),
-            ..Verified::default()
-        };
-        let q_tests = "How long did the tests take in api?";
-        assert!(says_only_verified(
-            "AI Juggler doesn't record how long tests take.",
-            q_tests,
-            &note
-        ));
-        assert!(!says_only_verified("You have no sessions.", q_tests, &note));
-        // Without a negation, a work noun states a fact and needs a cite.
-        assert!(!says_only_verified("You have sessions.", "hi", &none));
     }
 
     /// 0.5.2 G18: "needs" is Home's Needs you: a failed session needs you,
