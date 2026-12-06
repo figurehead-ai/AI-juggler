@@ -15,6 +15,11 @@ use super::order::tree_order;
 pub use super::outsized::Outsized;
 use super::roles::{Role, role_of, short_name};
 
+#[path = "model_left.rs"]
+mod left;
+pub use left::{OUTSIDE_KEY, OUTSIDE_NAME};
+use left::{held_pids, leftover_sessions, outside_app};
+
 /// A process's state, in the one vocabulary every surface uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ProcState {
@@ -133,8 +138,8 @@ pub mod never {
     /// 0.5.6 finding 6: another user's process (or one whose owner can't be
     /// told).
     pub const NOT_MINE: &str = "Another user's process: AI Juggler won't touch it";
-    /// 0.5.6 finding 6: a program of macOS itself.
-    pub const SYSTEM: &str = "Part of macOS: AI Juggler won't stop it";
+    /// 0.5.6 finding 6: a program of the system itself.
+    pub const SYSTEM: &str = "Part of the system: AI Juggler won't stop it";
 }
 
 /// One process's live facts, from the collector's table or a tree's row.
@@ -545,6 +550,34 @@ pub struct SessionNode {
 }
 
 impl SessionNode {
+    /// An ended session of `origin` with nothing read yet: what a
+    /// leftover's or an outside group's row starts from.
+    fn blank(origin: Origin) -> Self {
+        Self {
+            key: String::new(),
+            origin,
+            session_id: String::new(),
+            tool: String::new(),
+            account_id: None,
+            project_id: None,
+            title: String::new(),
+            folder: None,
+            alive: false,
+            state: "ended",
+            processes: Vec::new(),
+            rollup: Rollup::default(),
+            spark: Vec::new(),
+            root_pid: None,
+            busy: None,
+            shared_by: 0,
+            sharers: Vec::new(),
+            app_itself: false,
+            paused: None,
+            left: None,
+            likely: None,
+        }
+    }
+
     /// The app's own processes, not a session.
     #[must_use]
     pub const fn is_shared(&self) -> bool {
@@ -668,6 +701,44 @@ struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
+    /// A top-level node for `live` (a leftover's or a process outside
+    /// every session): the fields every such node reads the same way.
+    fn node(
+        &self,
+        live: &Live,
+        cmd: &str,
+        role: Role,
+        (state, origin, stop): (ProcState, Origin, StopPath),
+    ) -> ProcNode {
+        let inputs = self.inputs;
+        ProcNode {
+            key: key_of(live.pid, live.start_time),
+            pid: live.pid,
+            start_time: live.start_time,
+            parent_pid: live.parent_pid,
+            depth: 0,
+            name: short_name(&live.name, Some(cmd)),
+            role,
+            label: None,
+            subagent: None,
+            state,
+            cpu_pct: live.cpu_pct,
+            spark: self.spark(live.pid, live.start_time),
+            rss_bytes: live.rss_bytes,
+            peak_rss: self.peak(live.pid, live.start_time, live.rss_bytes),
+            ports: self.ports(live.pid),
+            age_ms: self.age(live.start_time),
+            cpu_time_ms: live.cpu_time_ms,
+            origin,
+            waits_for: self.waits_for(live, &[]),
+            stop,
+            mark: inputs.marks.get(&(live.pid, live.start_time)).copied(),
+            heavy: self.heavy(live.pid, live.start_time),
+            failed: inputs.failed_stops.get(&live.pid).cloned(),
+            attention: false,
+        }
+    }
+
     fn spark(&self, pid: u32, start: i64) -> Vec<f32> {
         self.inputs
             .sparks
@@ -1136,12 +1207,7 @@ fn share_app_processes(app: &mut AppNode, inputs: &Inputs) {
 /// tool's as one "app itself" node under its app: Everything running lists
 /// what This Mac counts. Never stoppable here (D-41: never the app).
 fn add_tool_trees(ctx: &Ctx<'_>, ours: &[AppNode], theirs: &mut HashMap<String, AppNode>) {
-    let mut held: HashSet<u32> = ours
-        .iter()
-        .chain(theirs.values())
-        .flat_map(|app| app.sessions.iter())
-        .flat_map(|session| session.processes.iter().map(|node| node.pid))
-        .collect();
+    let mut held = held_pids(ours, theirs);
     for input in &ctx.inputs.tools {
         let tree: Vec<Live> = input
             .tree
@@ -1203,319 +1269,6 @@ fn add_tool_trees(ctx: &Ctx<'_>, ours: &[AppNode], theirs: &mut HashMap<String, 
             .sessions
             .push(node);
     }
-}
-
-/// 0.5.6 finding 6: the app row the processes outside every session are
-/// listed under.
-pub const OUTSIDE_NAME: &str = "Outside a session";
-/// Its key.
-pub const OUTSIDE_KEY: &str = "a:outside";
-
-/// One process outside every session's tree ([`super::adopt`]).
-fn stray_node(ctx: &Ctx<'_>, stray: &Stray) -> ProcNode {
-    let inputs = ctx.inputs;
-    let live = &stray.live;
-    let role = role_of(&stray.exe, &stray.cmd, false);
-    let alive = stray.session.as_ref().is_some_and(|session| session.alive);
-    let state = if live.zombie {
-        ProcState::Zombie
-    } else if alive || stray.likely == Likely::Unknown {
-        busy_or_quiet(live.cpu_pct)
-    } else {
-        // Its session (or the project's) ended without it.
-        ProcState::LeftBehind
-    };
-    let their_runs = alive && matches!(stray.owner, Some(super::adopt::Owner::Theirs { .. }));
-    let stop = if role.ours_internal() {
-        StopPath::Never(never::OWN)
-    } else {
-        super::adopt::blocked(
-            live.pid,
-            &stray.exe,
-            stray.owned,
-            live.zombie,
-            their_runs,
-            inputs.own_pid,
-        )
-        .map_or(StopPath::Observed, |blocked| {
-            StopPath::Never(blocked.never())
-        })
-    };
-    let mut node = ProcNode {
-        key: key_of(live.pid, live.start_time),
-        pid: live.pid,
-        start_time: live.start_time,
-        parent_pid: live.parent_pid,
-        depth: 0,
-        name: short_name(&live.name, Some(&stray.cmd)),
-        role,
-        label: None,
-        subagent: None,
-        state,
-        cpu_pct: live.cpu_pct,
-        spark: ctx.spark(live.pid, live.start_time),
-        rss_bytes: live.rss_bytes,
-        peak_rss: ctx.peak(live.pid, live.start_time, live.rss_bytes),
-        ports: ctx.ports(live.pid),
-        age_ms: ctx.age(live.start_time),
-        cpu_time_ms: live.cpu_time_ms,
-        origin: if stray.session.as_ref().is_some_and(|session| session.ours) {
-            Origin::Ours
-        } else {
-            Origin::Theirs
-        },
-        waits_for: ctx.waits_for(live, &[]),
-        stop,
-        mark: inputs.marks.get(&(live.pid, live.start_time)).copied(),
-        heavy: ctx.heavy(live.pid, live.start_time),
-        failed: inputs.failed_stops.get(&live.pid).cloned(),
-        attention: false,
-    };
-    // Nothing AI Juggler can act on needs the user (macOS's, another
-    // user's): listed, never counted.
-    node.heavy &= counts_outsized(&node);
-    node
-}
-
-/// How sure a group of processes outside a session is of its session.
-const fn certainty(likely: Likely) -> u8 {
-    match likely {
-        Likely::Ancestry => 0,
-        Likely::Folder => 1,
-        Likely::Unknown => 2,
-    }
-}
-
-/// The row a process outside a session is grouped under: its session's,
-/// else its project's, else none.
-fn stray_group(stray: &Stray) -> String {
-    match (&stray.session, &stray.project) {
-        (Some(session), _) => session.key.trim_start_matches("s:").to_owned(),
-        (None, Some(project)) => format!("project:{}", project.id),
-        (None, None) => "none".to_owned(),
-    }
-}
-
-/// One group's row: the session (or project) its processes are tied to.
-fn stray_session(ctx: &Ctx<'_>, group: &str, strays: &[&Stray]) -> SessionNode {
-    let first = strays[0];
-    let likely = strays
-        .iter()
-        .map(|stray| stray.likely)
-        .min_by_key(|likely| certainty(*likely))
-        .unwrap_or(Likely::Unknown);
-    let nodes: Vec<ProcNode> = strays.iter().map(|stray| stray_node(ctx, stray)).collect();
-    let processes = tree_order(nodes, None);
-    let session = first.session.as_ref();
-    let project = first.project.as_ref();
-    let alive = session.is_some_and(|session| session.alive);
-    finish_session(
-        SessionNode {
-            key: format!("s:outside:{group}"),
-            origin: if session.is_some_and(|session| session.ours) {
-                Origin::Ours
-            } else {
-                Origin::Theirs
-            },
-            session_id: session
-                .map(|session| session.session_id.clone())
-                .unwrap_or_default(),
-            tool: session
-                .map(|session| session.tool.clone())
-                .unwrap_or_default(),
-            account_id: None,
-            project_id: project
-                .map(|project| project.id.clone())
-                .or_else(|| session.and_then(|session| session.project_id.clone())),
-            title: session
-                .map(|session| session.title.clone())
-                .filter(|title| !title.trim().is_empty())
-                .or_else(|| project.map(|project| project.name.clone()))
-                .unwrap_or_default(),
-            folder: session
-                .and_then(|session| session.folder.clone())
-                .or_else(|| project.map(|project| project.root.clone())),
-            alive: false,
-            state: if alive || session.is_none() {
-                live_state(None, &processes)
-            } else {
-                "ended"
-            },
-            processes,
-            rollup: Rollup::default(),
-            spark: Vec::new(),
-            root_pid: None,
-            busy: None,
-            shared_by: 0,
-            sharers: Vec::new(),
-            app_itself: false,
-            paused: None,
-            left: None,
-            likely: Some(likely),
-        },
-        ctx.inputs,
-    )
-}
-
-/// The processes outside every session's tree, one row per session (or
-/// project) they are tied to, under [`OUTSIDE_NAME`]; `None` when there are
-/// none. A process a session's tree already lists is never listed twice.
-fn outside_app(
-    ctx: &Ctx<'_>,
-    ours: &[AppNode],
-    theirs: &HashMap<String, AppNode>,
-) -> Option<AppNode> {
-    let inputs = ctx.inputs;
-    if inputs.strays.is_empty() {
-        return None;
-    }
-    let held: HashSet<u32> = ours
-        .iter()
-        .chain(theirs.values())
-        .flat_map(|app| app.sessions.iter())
-        .flat_map(|session| session.processes.iter().map(|node| node.pid))
-        .collect();
-    let mut groups: std::collections::BTreeMap<String, Vec<&Stray>> =
-        std::collections::BTreeMap::new();
-    for stray in &inputs.strays {
-        if held.contains(&stray.live.pid) || stray.live.pid == inputs.own_pid {
-            continue;
-        }
-        groups.entry(stray_group(stray)).or_default().push(stray);
-    }
-    let sessions: Vec<SessionNode> = groups
-        .iter()
-        .map(|(group, strays)| stray_session(ctx, group, strays))
-        .collect();
-    (!sessions.is_empty()).then(|| AppNode {
-        key: OUTSIDE_KEY.to_owned(),
-        app_id: None,
-        name: OUTSIDE_NAME.to_owned(),
-        pid: None,
-        ours: false,
-        kind: Some("outside".to_owned()),
-        sessions,
-        rollup: Rollup::default(),
-    })
-}
-
-/// Other apps' ended sessions, from their leftovers: one session node per
-/// `(tool, session)`, with the app the sighting names.
-#[allow(clippy::too_many_lines)] // one node per leftover, then one session each
-fn leftover_sessions(ctx: &Ctx<'_>) -> Vec<(AppRef, SessionNode)> {
-    let inputs = ctx.inputs;
-    let mut by_session: HashMap<(String, String), (AppRef, Vec<ProcNode>)> = HashMap::new();
-    for leftover in &inputs.leftovers {
-        let sighting = &leftover.sighting;
-        let live = &leftover.live;
-        if live.pid == inputs.own_pid {
-            continue;
-        }
-        let (exe, cmd) = inputs
-            .commands
-            .get(&live.pid)
-            .cloned()
-            .unwrap_or_else(|| (sighting.exe_name.clone(), String::new()));
-        let role = role_of(&exe, &cmd, sighting.session_root);
-        let state = if live.zombie {
-            ProcState::Zombie
-        } else if sighting.session_root {
-            // Its own process still runs: the session hasn't ended.
-            busy_or_quiet(live.cpu_pct)
-        } else {
-            ProcState::LeftBehind
-        };
-        let stop = if role.ours_internal() {
-            StopPath::Never(never::OWN)
-        } else if live.zombie {
-            StopPath::Never(never::ZOMBIE)
-        } else if sighting.session_root {
-            StopPath::Never(never::THEIR_TOOL)
-        } else {
-            StopPath::Observed
-        };
-        let node = ProcNode {
-            key: key_of(live.pid, live.start_time),
-            pid: live.pid,
-            start_time: live.start_time,
-            parent_pid: live.parent_pid,
-            depth: 0,
-            name: short_name(&live.name, Some(&cmd)),
-            role,
-            label: None,
-            subagent: None,
-            state,
-            cpu_pct: live.cpu_pct,
-            spark: ctx.spark(live.pid, live.start_time),
-            rss_bytes: live.rss_bytes,
-            peak_rss: ctx.peak(live.pid, live.start_time, live.rss_bytes),
-            ports: ctx.ports(live.pid),
-            age_ms: ctx.age(live.start_time),
-            cpu_time_ms: live.cpu_time_ms,
-            origin: Origin::Theirs,
-            waits_for: ctx.waits_for(live, &[]),
-            stop,
-            mark: inputs.marks.get(&(live.pid, live.start_time)).copied(),
-            heavy: ctx.heavy(live.pid, live.start_time),
-            failed: inputs.failed_stops.get(&live.pid).cloned(),
-            attention: false,
-        };
-        let app = AppRef {
-            app_id: None,
-            name: sighting
-                .app
-                .clone()
-                .unwrap_or_else(|| "Terminal".to_owned()),
-            pid: None,
-            kind: None,
-        };
-        by_session
-            .entry((sighting.tool.clone(), sighting.session_id.clone()))
-            .or_insert_with(|| (app, Vec::new()))
-            .1
-            .push(node);
-    }
-    let mut out = Vec::new();
-    for ((tool, session_id), (app, nodes)) in by_session {
-        let processes = tree_order(nodes, None);
-        out.push((
-            app,
-            finish_session(
-                SessionNode {
-                    key: format!("s:theirs:{tool}:{session_id}"),
-                    origin: Origin::Theirs,
-                    session_id: session_id.clone(),
-                    tool: tool.clone(),
-                    account_id: None,
-                    project_id: None,
-                    title: inputs
-                        .titles
-                        .get(&(tool.clone(), session_id.clone()))
-                        .cloned()
-                        .unwrap_or_default(),
-                    folder: inputs
-                        .folders
-                        .get(&(tool.clone(), session_id.clone()))
-                        .cloned(),
-                    alive: false,
-                    state: "ended",
-                    processes,
-                    rollup: Rollup::default(),
-                    spark: Vec::new(),
-                    root_pid: None,
-                    busy: None,
-                    shared_by: 0,
-                    sharers: Vec::new(),
-                    app_itself: false,
-                    paused: None,
-                    left: None,
-                    likely: None,
-                },
-                inputs,
-            ),
-        ));
-    }
-    out
 }
 
 fn finish_session(mut session: SessionNode, inputs: &Inputs) -> SessionNode {

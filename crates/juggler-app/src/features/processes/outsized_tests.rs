@@ -10,7 +10,7 @@ use juggler_core::storage::MarkKind;
 use super::adopt::{Likely, Owner, ProjectPlace, SessionPlace, Stray};
 use super::dto::ProcessQueryInput;
 use super::model::{
-    AppRef, Inputs, Live, OUTSIDE_KEY, Outsized, ProcState, StopPath, TheirsInput, build, never,
+    Inputs, Live, OUTSIDE_KEY, Outsized, ProcState, StopPath, TheirsInput, build, never,
 };
 
 const NOW: i64 = 1_800_000_000_000;
@@ -48,20 +48,12 @@ fn outsized(rss: u64) -> Outsized {
 fn live_session() -> Inputs {
     let mut inputs = base();
     inputs.theirs.push(TheirsInput {
-        tool: "tool-a".into(),
-        session_id: "conv-1".into(),
-        title: "Fix the login".into(),
-        app: AppRef {
-            name: "An app".into(),
-            ..AppRef::default()
-        },
         root_pid: 100,
         root_start: 1_000,
-        tree: vec![
+        ..super::sightings::tests::session(vec![
             live(100, 1, "tool", GIB / 4),
             live(101, 100, "next-server", 27 * GIB),
-        ],
-        ..TheirsInput::default()
+        ])
     });
     inputs.outsized.insert((101, 1_010), outsized(27 * GIB));
     inputs
@@ -87,10 +79,7 @@ fn an_outsized_process_in_a_running_session_counts_to_clean_up() {
     assert_eq!(graph.counts.to_clean, 1, "whoever started it");
     assert_eq!(graph.counts.outsized, 1);
     let node = graph
-        .apps
-        .iter()
-        .flat_map(|app| app.sessions.iter())
-        .flat_map(|session| session.processes.iter())
+        .session_processes()
         .find(|node| node.pid == 101)
         .expect("listed in its session");
     assert!(node.heavy && node.attention, "under Needs attention too");
@@ -174,10 +163,7 @@ fn what_ai_juggler_cant_act_on_is_listed_but_never_counted() {
     let graph = build(&inputs);
     assert_eq!(graph.counts.to_clean, 0);
     let stops: HashMap<u32, StopPath> = graph
-        .apps
-        .iter()
-        .flat_map(|app| app.sessions.iter())
-        .flat_map(|session| session.processes.iter())
+        .session_processes()
         .map(|node| (node.pid, node.stop.clone()))
         .collect();
     assert_eq!(stops[&600], StopPath::Never(never::SYSTEM));
@@ -245,10 +231,7 @@ fn a_process_whose_chain_reaches_a_running_session_of_another_app_waits_for_it()
     inputs.strays.push(child);
     let graph = build(&inputs);
     let node = graph
-        .apps
-        .iter()
-        .flat_map(|app| app.sessions.iter())
-        .flat_map(|session| session.processes.iter())
+        .session_processes()
         .find(|node| node.pid == 800)
         .unwrap();
     assert_eq!(node.stop, StopPath::Never(never::SESSION_RUNS), "D-41b");

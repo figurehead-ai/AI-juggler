@@ -241,20 +241,13 @@ impl Blocked {
     }
 }
 
-/// A program of macOS itself (never stopped, never counted).
+/// A program of the operating system itself (never stopped, never
+/// counted).
 #[must_use]
 pub fn system_program(exe: &str) -> bool {
-    [
-        "/System/",
-        "/usr/libexec/",
-        "/usr/sbin/",
-        "/usr/bin/",
-        "/sbin/",
-        "/bin/",
-        "/Library/Apple/",
-    ]
-    .iter()
-    .any(|prefix| exe.starts_with(prefix))
+    juggler_adapter::system_tools::SYSTEM_PROGRAM_DIRS
+        .iter()
+        .any(|prefix| exe.starts_with(prefix))
 }
 
 /// Inside an app's bundle (a framework's interpreter isn't one).

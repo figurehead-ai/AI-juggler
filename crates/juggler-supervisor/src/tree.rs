@@ -1061,18 +1061,14 @@ pub fn group_is_sessions(
 /// shows the recorded values with that caveat instead of guessing.
 #[must_use]
 pub fn live_details(pid: u32) -> Option<(String, String)> {
-    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, UpdateKind};
-    let mut system = crate::new_system();
-    let target = sysinfo::Pid::from_u32(pid);
-    system.refresh_processes_specifics(
-        ProcessesToUpdate::Some(&[target]),
-        true,
+    use sysinfo::{ProcessRefreshKind, UpdateKind};
+    let system = one_process(
+        pid,
         ProcessRefreshKind::nothing()
-            .without_tasks()
             .with_cmd(UpdateKind::Always)
             .with_cwd(UpdateKind::Always),
     );
-    let process = system.process(target)?;
+    let process = system.process(sysinfo::Pid::from_u32(pid))?;
     let cmdline = process
         .cmd()
         .iter()
@@ -1085,23 +1081,30 @@ pub fn live_details(pid: u32) -> Option<(String, String)> {
     Some((cmdline, cwd))
 }
 
+/// One process read with `kind` (its threads never): a targeted refresh,
+/// never a scan.
+fn one_process(pid: u32, kind: sysinfo::ProcessRefreshKind) -> sysinfo::System {
+    let mut system = crate::new_system();
+    system.refresh_processes_specifics(
+        sysinfo::ProcessesToUpdate::Some(&[sysinfo::Pid::from_u32(pid)]),
+        true,
+        kind.without_tasks(),
+    );
+    system
+}
+
 /// 0.5.6 finding 6: one process's working folder and start time (its
 /// identity with the pid), from one targeted read: never its command line
 /// or environment (D-37), never a scan. `None` when it's gone or the folder
 /// can't be read (another user's process).
 #[must_use]
 pub fn live_cwd(pid: u32) -> Option<(i64, std::path::PathBuf)> {
-    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, UpdateKind};
-    let mut system = crate::new_system();
-    let target = sysinfo::Pid::from_u32(pid);
-    system.refresh_processes_specifics(
-        ProcessesToUpdate::Some(&[target]),
-        true,
-        ProcessRefreshKind::nothing()
-            .without_tasks()
-            .with_cwd(UpdateKind::Always),
+    use sysinfo::{ProcessRefreshKind, UpdateKind};
+    let system = one_process(
+        pid,
+        ProcessRefreshKind::nothing().with_cwd(UpdateKind::Always),
     );
-    let process = system.process(target)?;
+    let process = system.process(sysinfo::Pid::from_u32(pid))?;
     let cwd = process.cwd()?.to_path_buf();
     Some((i64::try_from(process.start_time()).unwrap_or_default(), cwd))
 }

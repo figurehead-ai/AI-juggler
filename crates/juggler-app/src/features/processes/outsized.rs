@@ -167,7 +167,10 @@ impl CpuWatch {
                 };
             }
         } else if span >= MIN_SPAN_MS {
-            #[allow(clippy::cast_precision_loss)] // ms counts, far inside f64
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "ms counts, far inside f64's exact range"
+            )]
             let pct = cpu_ms.saturating_sub(last.cpu_ms) as f64 / span as f64 * 100.0;
             let busy_since = (pct >= limit_pct).then(|| last.busy_since.unwrap_or(last.at_ms));
             *last = Reading {
@@ -227,7 +230,11 @@ pub(crate) fn find(
             Outsized {
                 rss_bytes: if memory { fact.rss_bytes } else { 0 },
                 cpu_since_ms: cpu.map(|(since, _)| since),
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "clamped to 0..=1e6 first"
+                )]
                 cpu_pct: cpu.map_or(0, |(_, pct)| pct.clamp(0.0, 1.0e6) as u32),
             },
         );

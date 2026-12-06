@@ -592,44 +592,44 @@ mod tests {
     const G: u64 = 1_000_000_000;
 
     fn calm() -> ThisMacInfo {
-        ThisMacInfo {
-            machine: MachineHealthInfo {
-                sampled: true,
-                cores: 10,
-                cpu_pct: Some(20.0),
-                memory_total: 32 * G,
-                memory_used: Some(20 * G),
-                memory_compressed: Some(2 * G),
-                memory_basis: Some("app_wired_compressed".into()),
-                memory_available: 12 * G,
-                pressure: Some("normal".into()),
-                swap_total: 4 * G,
-                swap_used: 3 * G,
-                swap_growth_mb_per_min: Some(0.0),
-                swap_note: None,
-                volumes: vec![VolumeInfo {
-                    name: "Macintosh HD".into(),
-                    total_bytes: 1_000 * G,
-                    available_bytes: 300 * G,
-                }],
-                power: None,
-                thermal: Some("nominal".into()),
-                summary: RoomSummaryInfo {
-                    level: "plenty".into(),
-                    words: "Plenty of room".into(),
-                    reasons: Vec::new(),
-                    cause: None,
-                    counts: juggler_supervisor::machine::RoomThresholds::default().counts(),
-                    measures: juggler_supervisor::machine::RoomThresholds::default().measures(),
-                },
-                series: (0..150)
-                    .map(|i| MachinePointInfo {
-                        at_ms: i * 2_000,
-                        cpu_pct: Some(20.0),
-                        memory_used: Some(20 * G),
-                    })
-                    .collect(),
+        let machine = MachineHealthInfo {
+            sampled: true,
+            cores: 10,
+            cpu_pct: Some(20.0),
+            memory_total: 32 * G,
+            memory_used: Some(20 * G),
+            memory_compressed: Some(2 * G),
+            memory_basis: Some("app_wired_compressed".into()),
+            memory_available: 12 * G,
+            pressure: Some("normal".into()),
+            swap_total: 4 * G,
+            swap_used: 3 * G,
+            swap_growth_mb_per_min: Some(0.0),
+            swap_note: None,
+            volumes: vec![VolumeInfo {
+                name: "Macintosh HD".into(),
+                total_bytes: 1_000 * G,
+                available_bytes: 300 * G,
+            }],
+            power: None,
+            thermal: Some("nominal".into()),
+            summary: RoomSummaryInfo {
+                level: "plenty".into(),
+                words: "Plenty of room".into(),
+                reasons: Vec::new(),
+                cause: None,
+                counts: juggler_supervisor::machine::RoomThresholds::default().counts(),
+                measures: juggler_supervisor::machine::RoomThresholds::default().measures(),
             },
+            series: (0..150)
+                .map(|i| MachinePointInfo {
+                    at_ms: i * 2_000,
+                    cpu_pct: Some(20.0),
+                    memory_used: Some(20 * G),
+                })
+                .collect(),
+        };
+        ThisMacInfo {
             // The AI tools hold most of what's in use (8 of 20 GB, over a
             // third): an alert may name one of them.
             tools: ToolTotalsInfo {
@@ -645,21 +645,12 @@ mod tests {
                 tree(Some("s-big"), None, 4 * G, 30.0, None),
                 tree(None, Some("desktop"), 2 * G, 140.0, None),
             ],
-            others: Vec::new(),
-            heavy: Vec::new(),
             other_apps: vec![
                 other("next-server", 6_400_000_000, 1),
                 other("Docker", 4 * G, 3),
             ],
-            leftover_processes: 0,
-            leftover_ports: 0,
-            outsized: Vec::new(),
-            outsized_total: 0,
-            alerts: Vec::new(),
-            recommendations: Vec::new(),
-            awake: crate::features::app::awake::AwakeInfo::default(),
-            own: crate::features::app::own::OwnInfo::default(),
             scanned: true,
+            ..ThisMacInfo::of(machine)
         }
     }
 

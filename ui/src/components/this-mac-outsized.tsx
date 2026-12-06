@@ -47,7 +47,7 @@ export function OutsizedList({ rows, total, onOpenCleanup }: { rows: OutsizedInf
   const counted = rows.some((row) => row.counted);
   return (
     <div className="flex flex-col gap-2" data-level={counted ? 2 : 1}>
-      <p className="text-meta text-ink-2">Over 10 GB, or more than 15% of this Mac's memory, or several cores busy for ten minutes, whoever started it.</p>
+      <p className="text-meta text-ink-2">Over 10 GB, or more than 15% of this computer's memory, or several cores busy for ten minutes, whoever started it.</p>
       <ul className="flex flex-col divide-y divide-frame" aria-label="Too big">
         {rows.map((row) => (
           <OutsizedRow key={row.key} row={row} />

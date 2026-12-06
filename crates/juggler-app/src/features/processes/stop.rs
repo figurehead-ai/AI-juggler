@@ -58,7 +58,7 @@ pub mod refusal {
     /// be told).
     pub const NOT_MINE: &str = "This process isn't yours, so AI Juggler won't touch it.";
     /// 0.5.6 finding 6: a program of macOS itself.
-    pub const SYSTEM: &str = "This is part of macOS, so AI Juggler won't stop it.";
+    pub const SYSTEM: &str = "This is part of the system, so AI Juggler won't stop it.";
     /// R11: a lab's AI Juggler, a process of the Mac it runs on.
     pub const OUTSIDE_LAB: &str =
         "This process isn't part of this lab, so this lab's AI Juggler won't touch it.";
@@ -373,7 +373,7 @@ fn record(
         machine_id: crate::commands::local_machine_id(state).as_str().to_owned(),
         identity: if outside {
             format!(
-                "outside a session: pid {} start {} program {} boot {} — matched; yours, not macOS's or an app's",
+                "outside a session: pid {} start {} program {} boot {} — matched; yours, not the system's or an app's",
                 sighting.pid, sighting.start_time, sighting.exe_name, sighting.boot_id
             )
         } else {

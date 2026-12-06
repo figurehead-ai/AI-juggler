@@ -71,13 +71,7 @@ fn salt_with(
     Some(bytes.to_vec())
 }
 
-fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-    bytes.iter().fold(String::new(), |mut out, byte| {
-        let _ = write!(out, "{byte:02x}");
-        out
-    })
-}
+use crate::history::hex;
 
 fn unhex(text: &str) -> Option<Vec<u8>> {
     (0..text.len())
@@ -296,7 +290,7 @@ impl Memory {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::features::processes::model::AppRef;
 
@@ -316,7 +310,8 @@ mod tests {
         }
     }
 
-    fn session(tree: Vec<Live>) -> TheirsInput {
+    /// Another app's session `conv-1` rooted at 10 (started at 100).
+    pub(in crate::features::processes) fn session(tree: Vec<Live>) -> TheirsInput {
         TheirsInput {
             tool: "tool-a".into(),
             session_id: "conv-1".into(),
