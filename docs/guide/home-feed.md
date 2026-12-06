@@ -37,6 +37,15 @@ read.
 - **Switches, limits and this Mac:** a switch, an account out of room or
   with room again, a crash AI Juggler restarted, an update.
 
+**What's new:** a quiet line, **↑ New since 2:41 PM**, sits under the
+posts that came after the last ones you saw. It stays put while you read.
+Once Home has been in front for 10 seconds, those posts count as seen: the
+next time you open Home, or come back to its window, the line sits under
+what came after them.
+**Mark all read** in ⋯ moves it to now. When nothing is new there is no
+line. After a long time away, the **While you were away** line and its
+summary mark where you left off instead.
+
 ## A post's actions
 
 Hover a post, or move to it with **J** and **K**:
@@ -69,7 +78,8 @@ The row above the feed chooses what it shows. Your choice is remembered.
 - **Showing:** one app, account, project or pool. The ones in your feed
   most come first; **Every app** shows them all again.
 - **⋯:** **Include my actions** (what you did yourself), **Mark all read**
-  (clears the new dots), and under Sessions **Mark all reviewed**.
+  (moves the **New since** line to now), and under Sessions **Mark all
+  reviewed**.
 
 Without AI on this Mac, Bot doesn't write reports: there is no Bot reports
 filter, and the feed opens on All.

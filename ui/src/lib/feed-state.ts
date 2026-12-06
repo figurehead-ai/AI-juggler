@@ -8,7 +8,9 @@
  * Seen and read are apart (R9): *seen* is the away boundary, the
  * backend's `summary_seen_at_ms`, moved by "Mark all seen" or after Home
  * has been in front 10 s with the digest on screen; *read* is per item,
- * set when it is opened or acted on, and clears its unread dot.
+ * set when it is opened or acted on. What's new is the posts after the
+ * feed's horizon, the newest post seen (0.5.7: one "New since" line marks
+ * it, `feed-new-since`; there is no dot on each post any more).
  */
 import { useCallback, useEffect, useState } from "react";
 import { keep, readKept } from "./local-store";
@@ -95,13 +97,22 @@ export function useFold(id: string, initial = true): [boolean, () => void] {
   return [open, toggle];
 }
 
-/** Items before this time are read (set on the feed's first open, so a
- * first look doesn't dot 30 days of history; "Mark all read" moves it). */
+/** Items up to this time are seen (set on the feed's first open, so a
+ * first look doesn't call 30 days of history new; the feed seen moves it
+ * to its newest post, `keepSeen`; "Mark all read" to now). */
 export function readHorizon(now: number): number {
   const kept = Number(readKept(HORIZON));
   if (Number.isFinite(kept) && kept > 0) return kept;
   keep(HORIZON, String(now));
   return now;
+}
+
+/** The feed was seen up to `at` (its newest post shown): the horizon
+ * moves there, never back. */
+export function keepSeen(at: number): void {
+  const kept = Number(readKept(HORIZON));
+  if (Number.isFinite(kept) && kept >= at) return;
+  keep(HORIZON, String(at));
 }
 
 /** Everything up to `now` is read. */
@@ -123,7 +134,8 @@ export function markRead(ids: readonly string[]): void {
   keep(READ, JSON.stringify(now.slice(-READ_KEPT)));
 }
 
-/** Whether an item shows its unread dot. */
+/** Whether an item is new and not opened yet (its post says ", unread"
+ * to a screen reader). */
 export function unread(item: Pick<FeedItemInfo, "id" | "at_ms">, read: ReadonlySet<string>, horizon: number): boolean {
   return item.at_ms > horizon && !read.has(item.id);
 }

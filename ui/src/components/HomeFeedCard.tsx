@@ -22,8 +22,10 @@
  * mark for its own posts. The story is `lib/feed-story`'s, its things
  * chips that open them. Follow-ups of the same session or task thread
  * under the post instead of new rows. A rollup tells its count and lists
- * its things in place. The unread dot (6 px, ink-2, never the accent)
- * clears once it's read.
+ * its things in place. 0.5.7: no unread dot (the maintainer: ugly and
+ * unexplained); what's new is one "New since" line in the feed
+ * (`HomeFeedList`), and a new post not opened yet says ", unread" to a
+ * screen reader.
  */
 import { memo, useState, type JSX } from "react";
 import { ownPost } from "./HomeFeedOwnPost";
@@ -56,7 +58,7 @@ export interface CardActions {
    * lines name each as the rail does, in its state now: 0.5.2 G21). */
   sessionOf?: (sessionId: string) => RailItem | null;
   /** 0.5.5 J18: the reader chose to wait for a limit's reset: the post
-   * is read (its dot clears). */
+   * is read (it no longer says ", unread"). */
   waited?: (item: FeedItemInfo) => void;
   /** ADR-0042 §5.3: the feed shows All (a report's gap line). */
   showAll?: () => void;
@@ -294,7 +296,7 @@ interface HomeFeedCardProps {
 
 /** AJ-E805 R3 (idle CPU): a post draws again only when what it shows can
  * have changed: its card (kept as it was while equal, `keepCards`), its
- * place, the clock its times are said by, its unread and fresh marks. Its
+ * place, the clock its times are said by, its unread word and fresh mark. Its
  * handlers are the feed's, which always call Home's latest. An agent
  * digest draws with every feed draw: its lines name each session as the
  * rail does now (`actions.sessionOf`). */
@@ -345,7 +347,6 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
       data-rolled={card.rolled || undefined}
       className={POST + (fresh ? " feed-fresh" : "")}
     >
-      {unread && <span aria-hidden="true" className="absolute left-1.5 top-5 size-1.5 rounded-full bg-ink-2" data-testid="feed-unread" />}
       <PostAvatar item={post} author={author} />
       <div className="min-w-0">
         <Who id={id} author={author} name={head.name} onOpen={open} at={post.at_ms} when={when} unread={unread} where={whereOf(post)} />

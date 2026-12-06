@@ -28,7 +28,8 @@ import { cardsOf, keepCards, splitAway, type FeedCard } from "../lib/feed-rollup
 import { dayLabel, EMPTY_FEED } from "../lib/feed-words";
 import { inState, STATES, TABS, type StateChip } from "../lib/feed-chips";
 import { rank, useFeedLeans, type Section } from "../lib/feed-leans";
-import { filtered, markAllRead, markRead, readHorizon, readIds, useFeedFilters } from "../lib/feed-state";
+import { filtered, markAllRead, markRead, readIds, useFeedFilters } from "../lib/feed-state";
+import { newRun, useNewSince } from "../lib/feed-new-since";
 import { clock } from "../lib/time-words";
 import { usePagedState } from "../lib/paged-state";
 import { LoadingState } from "./LoadingState";
@@ -268,7 +269,8 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   const [moreFor, setMoreFor] = useState<FeedFiltersKey | null>(null);
   const more = moreFor === filters;
   const [read, setRead] = useState(readIds);
-  const [horizon, setHorizon] = useState(() => readHorizon(now));
+  // 0.5.7: the "New since" line's place for this visit (no dot a post).
+  const [horizon, setHorizon] = useNewSince(now, stream.shown);
   // R3: a post just leaned stays in place (its why and Undo at hand);
   // a section's folded posts, once shown.
   const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set());
@@ -285,11 +287,12 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   const { stream: cards, away } = useMemo(() => splitAway(all, lastLook, stream.list.hasMore), [all, lastLook, stream.list.hasMore]);
   useLookedAt(away === null);
   // AJ-E3713 R3: ranked by the leans within each section (the part since
-  // the return apart from the part before the last look, so nothing
-  // crosses the away divider).
+  // the return apart from the part before the last look, and 0.5.7's new
+  // posts ("n") apart from the seen, so nothing crosses either line).
+  const above = useMemo(() => (away ? new Set<string>() : newRun(cards, horizon)), [away, cards, horizon]);
   const sections: Section[] = useMemo(
-    () => rank(cards, leans, pinned, (card) => `${away && lastLook && card.head.at_ms <= lastLook.backMs ? "b" : "a"}|${sectionOf(card.head.at_ms, now)}`),
-    [cards, leans, pinned, away, lastLook, now],
+    () => rank(cards, leans, pinned, (card) => `${above.has(card.key) ? "n" : away && lastLook && card.head.at_ms <= lastLook.backMs ? "b" : "a"}|${sectionOf(card.head.at_ms, now)}`),
+    [cards, leans, pinned, away, lastLook, now, above],
   );
   const empty = feedIsEmpty(stream, view, away !== null);
   const counts = countsOf(all, now, stream.list.hasMore, chipOf(filters), running, stream.list.skipped ?? 0);

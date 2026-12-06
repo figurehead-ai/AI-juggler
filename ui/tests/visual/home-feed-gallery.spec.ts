@@ -755,3 +755,30 @@ test.describe("what agents shipped", () => {
     });
   }
 });
+
+/**
+ * 0.5.7 (D-TBD): what's new is one quiet line, not a dot on each post:
+ * the busy feed seen up to 20 min ago, "↑ New since 5:53 AM" (the day
+ * label's look) under its new posts, before the first seen one. Capture
+ * only this:
+ *   playwright test home-feed-gallery -g "the new-since line"
+ */
+test.describe("the new-since line", () => {
+  test.use({ locale: "en-US", timezoneId: "UTC" });
+  for (const theme of ["dark", "light"] as const) {
+    test(`home feed — 0.5.7 the new-since line — 1280 — ${theme}`, async ({ page }) => {
+      await seed(page, allStatuses, theme, { width: 1280, height: 900 }, { feed: busyFeed(T0), storage: { "aij.home.feed.horizon": String(T0 - 20 * 60_000) } });
+      const line = page.getByTestId("feed-new-since");
+      await expect(line).toHaveCount(1);
+      await expect(line).toHaveText(/^↑New since 5:53\sAM$/u);
+      await expect(page.getByTestId("feed-unread")).toHaveCount(0);
+      await line.scrollIntoViewIfNeeded();
+      await page.mouse.move(0, 0);
+      const feed = (await page.getByTestId("feed").boundingBox())!;
+      const at = (await line.boundingBox())!;
+      const top = Math.max(0, at.y - 360);
+      await page.screenshot({ path: resolve(OUT, `new-since-1280-${theme}.png`), clip: { x: feed.x - 16, y: top, width: feed.width + 32, height: Math.min(640, 900 - top) } });
+      await axeClean(page, `the new-since line ${theme}`);
+    });
+  }
+});

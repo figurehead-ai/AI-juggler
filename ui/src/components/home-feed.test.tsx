@@ -177,16 +177,17 @@ describe("D-118 — the feed", () => {
     expect((await screen.findByTestId("feed-empty")).textContent).toContain("Quiet so far.");
   });
 
-  it("opening an item marks it read (its dot clears); seen is the away boundary, apart", async () => {
+  it("opening an item marks it read (it no longer says unread); seen is the away boundary, apart", async () => {
     const horizon = readHorizon(NOW - HOUR);
     expect(horizon).toBe(NOW - HOUR);
     seed(many(2));
     const open = vi.fn(() => true);
     feed({ open });
-    await waitFor(() => expect(screen.getAllByTestId("feed-unread")).toHaveLength(2));
+    const saidUnread = () => screen.queryAllByTestId("feed-card").filter((card) => /, unread/.test(card.textContent ?? "")).length;
+    await waitFor(() => expect(saidUnread()).toBe(2));
     fireEvent.click(screen.getAllByTestId("feed-subject")[0]!);
     expect(open).toHaveBeenCalledOnce();
-    await waitFor(() => expect(screen.getAllByTestId("feed-unread")).toHaveLength(1));
+    await waitFor(() => expect(saidUnread()).toBe(1));
     expect(readIds().has("l:0")).toBe(true);
     markRead(["l:1"]);
     expect(unread({ id: "l:1", at_ms: NOW }, readIds(), horizon)).toBe(false);

@@ -79,7 +79,7 @@ describe("every kind of post has the X-style shape", () => {
     expect(classes.some((one) => one.startsWith("bg-surface") || one.startsWith("rounded"))).toBe(false);
     expect(classes).toEqual(expect.arrayContaining(["border-b", "border-hairline", "hover:bg-hover"]));
     // The App's logo, or AI Juggler's mark, leads it.
-    expect(card.firstElementChild?.matches("[data-testid='post-mark'], [data-testid='feed-unread'], span, img")).toBe(true);
+    expect(card.firstElementChild?.matches("[data-testid='post-mark'], span, img")).toBe(true);
     // The head: a name in bold and the time, faint.
     const time = card.querySelector("time")!;
     expect(time.textContent).toMatch(/^· /u);
