@@ -383,7 +383,14 @@ function previewCard(session: InstanceInfo, role: string): ContextCard {
 /** The preview's pools as the backend answers them, and one pool to
  * change in place (for `pool-model.ts`). */
 export const previewPoolsInfo = (): PoolsInfo => preview();
-export const previewPoolToChange = (poolId: string): PoolInfo => preview().pools.find((pool) => pool.id === poolId) ?? { ...livePool(poolId), listed: false };
+// The live pool itself, so `pool-model.ts`'s changes stick (a copy from
+// `preview()` dropped them: Keep apart's sealed pool came back unsealed);
+// `listed` is set on it as `preview()` says it, and `preview()` sets it again.
+export const previewPoolToChange = (poolId: string): PoolInfo => {
+  const live = livePool(poolId) as PoolInfo;
+  live.listed = preview().pools.find((pool) => pool.id === poolId)?.listed ?? false;
+  return live;
+};
 /** D-62: a session named in a pool in the preview (its other pools stay). */
 export function previewPlaceSession(sessionId: string, poolId: string, role: string): void {
   preview();
