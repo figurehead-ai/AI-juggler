@@ -195,7 +195,10 @@ describe("AJ-E3401 R2: pictures", () => {
     const thumb = screen.getByTestId("conversation-image");
     expect(thumb.dataset.state).toBe("waiting");
     expect(thumb.style.height).toBe(`${THUMB_HEIGHT}px`);
-    expect(thumb.style.width).toBe("min(100%, 256px)");
+    // 0.5.7 (item 1e): a definite width, capped by the column (WebKit sized
+    // `min(100%, W)` inside your turn from nothing).
+    expect(thumb.style.width).toBe("256px");
+    expect(thumb.style.maxWidth).toBe("100%");
     expect(calls.image).toEqual([]);
     act(() => Seen.showAll());
     await waitFor(() => expect(screen.getByTestId("conversation-image").dataset.state).toBe("shown"));
