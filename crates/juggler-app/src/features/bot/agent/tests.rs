@@ -317,6 +317,28 @@ fn a_repeated_call_is_answered_from_before_then_ends_the_run() {
     assert_eq!(offered, ["answer"]);
 }
 
+/// 0.5.6 (the coordinator's (d)): a read that brings back only what the
+/// context already holds says so in its result, so the model answers.
+#[test]
+fn a_read_of_what_the_context_holds_says_so() {
+    let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "web"})),
+        web_asks(),
+    ]);
+    let end = ask(&goal("what does web need"), &fake, RunKind::Turn);
+    assert_answered(&end);
+    let told = &fake.requests.borrow()[1].prompt;
+    assert!(told.contains("Already in your context"), "{told}");
+    // A read that brings something new says nothing of the kind.
+    let fresh = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "api"})),
+        web_asks(),
+    ]);
+    let _ = ask(&goal("what does web need"), &fresh, RunKind::Turn);
+    let told = &fresh.requests.borrow()[1].prompt;
+    assert!(!told.contains("Already in your context"), "{told}");
+}
+
 /// §2.3.3: long work that reaches its budget offers the background job on
 /// a question (the card's plain line), and ends as a budget elsewhere.
 #[test]

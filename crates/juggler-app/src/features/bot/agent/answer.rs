@@ -85,6 +85,10 @@ pub enum Refusal {
     /// 0.5.6: it said a count of a kind the rows shown under it don't
     /// hold ("2 blocked tasks" over 3 rows).
     Miscount,
+    /// 0.5.6: it said there is none more than once.
+    Zero,
+    /// 0.5.6: it said more after asking the user what they mean.
+    AfterAsk,
 }
 
 impl Refusal {
@@ -103,6 +107,8 @@ impl Refusal {
             Self::Dump => "dump",
             Self::Hedge => "hedge",
             Self::Miscount => "miscount",
+            Self::Zero => "zero",
+            Self::AfterAsk => "after_ask",
         }
     }
 
@@ -139,7 +145,11 @@ impl Refusal {
                 "Your answer's count doesn't match the records the result holds. Say the number the result gives, of the kind it gives."
             }
             Self::Hedge => {
-                "Your answer hedged. Lead with the answer and state what the results say as fact (such as: You have 4 accounts.); never doubt a tool's result or open with a disclaimer."
+                "Start with the answer, as fact (such as: You have 4 accounts.). Leave out doubts about a result, what you can't do, and advice the user didn't ask for. Write sentences, not a markdown list."
+            }
+            Self::Zero => "Your answer said there is none more than once. Say it once.",
+            Self::AfterAsk => {
+                "You asked the user what they mean. End with that question; say nothing after it."
             }
         }
     }
@@ -759,58 +769,55 @@ fn lists(text: &str, refs: &RefTable) -> bool {
             .is_some_and(|(_, after)| named(after) >= 2)
 }
 
-/// 0.5.6 (the gate's words): the answer as a colleague says it. A hedge
-/// or a disclaimer is left out; a sentence listing records keeps only its
-/// lead ("You have 4 accounts: …" says "You have 4 accounts.") and the
-/// records show as linked rows. Nothing left refuses.
+/// The Check step's reading of the reply's words (north star §2.6).
+///
+/// What changes the answer's tone or meaning is sent back to the model
+/// with its reason and the model rewrites: an announcing lead-in, a hedge
+/// or a disclaimer, unasked advice, the same zero said twice, words after
+/// a question back. What only moves the model's words into the rows under
+/// the answer is presentation, done here (the gate, runs 33 and 34: sent
+/// back, Apple's model listed again on its one retry, 8 of 8): a list
+/// after its lead shows as that lead with the records as linked rows, and
+/// a record's pasted fields (shown on its row) come out. The narrow
+/// record-count pronoun normaliser ([`yours`]) is the one other edit.
 fn tidied(
     sentences: Vec<(String, Vec<String>)>,
     refs: &RefTable,
     plain: bool,
 ) -> Result<Vec<(String, Vec<String>)>, Refusal> {
-    let (mut hedged, mut dumped, mut said_nothing) = (false, false, false);
+    let (mut said_nothing, mut asked_back) = (false, false);
     let mut kept = Vec::new();
     for (text, cites) in sentences {
-        let text = without_lead_in(&without_fields(&text));
+        let text = without_fields(&text);
         if text.is_empty() {
             continue;
         }
-        // "Nothing" said once is the answer; again, a recited zero (the
-        // gate: "I have nothing in my memory yet. … Long term, I have
-        // nothing to remember.").
-        let nothing = says_nothing(&text);
-        if nothing && std::mem::replace(&mut said_nothing, true) {
+        if asked_back {
+            return Err(Refusal::AfterAsk);
+        }
+        if without_lead_in(&text) != text || hedges(&text) {
+            return Err(Refusal::Hedge);
+        }
+        if says_nothing(&text) && std::mem::replace(&mut said_nothing, true) {
+            return Err(Refusal::Zero);
+        }
+        asked_back = text.to_lowercase().ends_with(CLARIFY);
+        if lists(&text, refs) {
+            let lead = text
+                .split_once(':')
+                .map(|(lead, _)| lead.trim())
+                .filter(|l| l.split_whitespace().count() >= 3 && !lists(l, refs));
+            let Some(lead) = lead else {
+                return Err(Refusal::Dump);
+            };
+            // A plain lead's rows are the list's, shown under it.
+            kept.push((
+                yours(format!("{lead}.")),
+                if plain { Vec::new() } else { cites },
+            ));
             continue;
         }
-        if hedges(&text) {
-            hedged = true;
-        } else if lists(&text, refs) {
-            dumped = true;
-            let lead = text.split_once(':').map(|(lead, _)| lead.trim());
-            if let Some(lead) =
-                lead.filter(|l| l.split_whitespace().count() >= 3 && !lists(l, refs))
-            {
-                // A plain lead's rows are the list's, shown under it.
-                kept.push((
-                    yours(format!("{lead}.")),
-                    if plain { Vec::new() } else { cites },
-                ));
-            }
-        } else {
-            // A question back to the user ends the answer (the gate: "…can
-            // you say more? The phrase doesn't match any data I know.").
-            let asks_back = text.to_lowercase().ends_with(CLARIFY);
-            kept.push((yours(text), cites));
-            if asks_back {
-                break;
-            }
-        }
-    }
-    if kept.is_empty() && dumped {
-        return Err(Refusal::Dump);
-    }
-    if kept.is_empty() && hedged {
-        return Err(Refusal::Hedge);
+        kept.push((yours(text), cites));
     }
     Ok(kept)
 }
@@ -1023,41 +1030,30 @@ mod tests {
             .collect()
     }
 
-    /// 0.5.6 (run 24): an announcing lead-in and a disclaimer of acting
-    /// are left out; "I can't find …" stays an answer.
+    /// 0.5.6 (the coordinator's ruling, runs 24, 25): the Check step sends
+    /// an announcing lead-in, a disclaimer of acting, unasked advice and a
+    /// hedge back to the model with its reason; code cuts nothing.
+    /// "I can't find …" is an answer.
     #[test]
-    fn a_lead_in_and_a_disclaimer_of_acting_are_left_out() {
+    fn a_lead_in_a_disclaimer_advice_and_a_hedge_are_sent_back() {
         let refs = RefTable::default();
-        assert_eq!(
-            tidied(
-                said(&[
-                    "I have the following: The api session asks whether to run it on staging.",
-                    "I cannot decide the migration path or resolve the blocked tasks.",
-                ]),
-                &refs,
-                true
-            )
-            .unwrap(),
-            said(&["The api session asks whether to run it on staging."])
-        );
+        for words in [
+            "I have the following information: The API session asks whether to migrate.",
+            "I cannot decide the migration path or resolve the blocked tasks.",
+            "You may need to address these separately.",
+            "Bot doesn't directly explain how reports are built.",
+            "The records show 4 accounts, but the data doesn't confirm it.",
+        ] {
+            assert_eq!(
+                tidied(said(&["Two tasks are blocked.", words]), &refs, true),
+                Err(Refusal::Hedge),
+                "{words}"
+            );
+        }
         assert!(!hedges("I can't find a session named billing."));
-        // Run 25's words.
         assert_eq!(
-            tidied(
-                said(&[
-                    "I have the following information: The API session is asking whether to migrate the users table.",
-                    "Two tasks are blocked.",
-                    "I cannot answer the migration question or resolve the blocked tasks directly.",
-                    "You may need to address these separately.",
-                ]),
-                &refs,
-                true
-            )
-            .unwrap(),
-            said(&[
-                "The API session is asking whether to migrate the users table.",
-                "Two tasks are blocked.",
-            ])
+            tidied(said(&["Two tasks are blocked."]), &refs, true).unwrap(),
+            said(&["Two tasks are blocked."])
         );
     }
 
@@ -1074,99 +1070,61 @@ mod tests {
         ));
     }
 
-    /// 0.5.6 (run 20): "nothing" is said once; a second sentence of
-    /// nothing is left out.
+    /// 0.5.6 (runs 20, 22): the same zero said twice, in any words, is
+    /// sent back; said once it is the answer.
     #[test]
-    fn nothing_is_said_once() {
+    fn a_zero_said_twice_is_sent_back() {
         let refs = RefTable::default();
+        for second in [
+            "Long term, I have nothing to remember.",
+            "Long term, I haven't stored anything.",
+        ] {
+            assert_eq!(
+                tidied(
+                    said(&["I have nothing in my memory yet.", second]),
+                    &refs,
+                    true
+                ),
+                Err(Refusal::Zero)
+            );
+        }
         assert_eq!(
             tidied(
                 said(&[
                     "I have nothing in my memory yet.",
-                    "I only keep this conversation short term.",
-                    "Long term, I have nothing to remember.",
+                    "Tell me something to remember, and I will."
                 ]),
                 &refs,
                 true
             )
-            .unwrap(),
-            said(&[
-                "I have nothing in my memory yet.",
-                "I only keep this conversation short term.",
-            ])
+            .unwrap()
+            .len(),
+            2
         );
-        // Run 22: the zero said again in other words.
-        assert_eq!(
-            tidied(
-                said(&[
-                    "I have nothing in my memory yet, only this conversation.",
-                    "Long term, I haven't stored anything.",
-                    "Tell me something to remember, and I will.",
-                ]),
-                &refs,
-                true
-            )
-            .unwrap(),
-            said(&[
-                "I have nothing in my memory yet, only this conversation.",
-                "Tell me something to remember, and I will.",
-            ])
-        );
-        // A question with "anything" is no zero.
         assert!(!says_nothing("Is there anything else?"));
     }
 
-    /// 0.5.6 (runs 17, 18): a question back to the user ends the answer;
-    /// nothing after it is said.
+    /// 0.5.6 (runs 17, 18): words after a question back are sent back.
     #[test]
-    fn a_question_back_ends_the_answer() {
+    fn words_after_a_question_back_are_sent_back() {
         let refs = RefTable::default();
+        let ask = "I'm not sure what you mean \u{2014} can you say more?";
         assert_eq!(
             tidied(
-                said(&[
-                    "I'm not sure what you mean \u{2014} can you say more?",
-                    "The phrase doesn't match any data I know.",
-                ]),
-                &refs,
-                true
-            )
-            .unwrap(),
-            said(&["I'm not sure what you mean \u{2014} can you say more?"])
-        );
-    }
-
-    /// 0.5.6 (the gate's words): a hedge or an opening disclaimer is left
-    /// out; an answer of nothing else is refused.
-    #[test]
-    fn a_hedge_is_left_out_and_an_answer_of_only_hedges_refused() {
-        let refs = RefTable::default();
-        let kept = tidied(
-            said(&[
-                "Bot doesn't directly explain how reports are built.",
-                "I post a report at 9:00 AM and 6:00 PM every day.",
-            ]),
-            &refs,
-            true,
-        )
-        .unwrap();
-        assert_eq!(
-            kept,
-            said(&["I post a report at 9:00 AM and 6:00 PM every day."])
-        );
-        assert_eq!(
-            tidied(
-                said(&["The records show 4 accounts, but the data doesn't confirm it."]),
+                said(&[ask, "The phrase doesn't match any data I know."]),
                 &refs,
                 true
             ),
-            Err(Refusal::Hedge)
+            Err(Refusal::AfterAsk)
         );
+        assert_eq!(tidied(said(&[ask]), &refs, true).unwrap(), said(&[ask]));
     }
 
-    /// A sentence listing records keeps its lead; the records show as
-    /// linked rows. A list with no lead is refused.
+    /// Presentation (runs 33, 34): a list after its lead shows as the lead,
+    /// the records as linked rows; a record's pasted fields come out; a
+    /// bare list with no lead is sent back.
     #[test]
-    fn a_listing_keeps_its_lead_and_a_bare_list_is_refused() {
+    fn a_listing_shows_as_its_lead_and_a_bare_list_is_sent_back() {
         let mut refs = RefTable::default();
         named(&mut refs, &["work", "home", "lab", "spare"]);
         assert_eq!(
@@ -1185,19 +1143,22 @@ mod tests {
         assert_eq!(
             tidied(
                 said(&[
-                    "The api session, project \u{201c}shop\u{201d}, app \u{201c}Claude\u{201d}."
+                    "The task to sign the build is blocked since 10:26 PM today, in pool 'Release'."
                 ]),
                 &refs,
                 true
             )
             .unwrap(),
-            // The pasted fields are taken out, the words kept.
-            said(&["The api session."])
+            said(&["The task to sign the build is blocked."])
         );
-        // Two named is an answer, not a list.
+        // Two named is an answer, not a list; "You have" stays the user's.
         assert_eq!(
             tidied(said(&["work and home are low."]), &refs, true).unwrap(),
             said(&["work and home are low."])
+        );
+        assert_eq!(
+            tidied(said(&["I have 4 accounts."]), &refs, true).unwrap(),
+            said(&["You have 4 accounts."])
         );
     }
 }

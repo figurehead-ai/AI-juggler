@@ -1072,12 +1072,25 @@ impl Run<'_, '_> {
         }
         // A count's or a usage reading's verdict is a fact too.
         let verdict = out.verdict.as_ref().map(ToString::to_string);
+        let (facts_before, known_before) = (self.facts_seen.len(), self.refs.issued());
         for fact in out.facts.iter().chain(verdict.iter()) {
             if self.facts_seen.insert(fact.clone()) {
                 self.new_facts = true;
             }
         }
         let handles: Vec<String> = out.rows.iter().map(|row| self.refs.issue(row)).collect();
+        // A read that brings back only what the context already holds
+        // says so, so the model answers (the gate: "what needs me" read
+        // the same sessions four times with the needs line given).
+        let already = !handles.is_empty()
+            && self.refs.issued() == known_before
+            && self.facts_seen.len() == facts_before;
+        if already {
+            self.last.push(self.needs.as_ref().map_or_else(
+                || "Already in your context: these records were read earlier in this question. Answer from what you have.".to_owned(),
+                |needs| format!("Already in your context: {needs} Answer from it."),
+            ));
+        }
         // The needs rows, read by code, are complete: a records read on a
         // needs question never narrows them (the gate: a blocked-tasks
         // read dropped the asking session from under the answer).

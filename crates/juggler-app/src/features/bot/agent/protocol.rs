@@ -189,7 +189,7 @@ pub fn offer(registry: &ToolRegistry, holds: Holds, out: &[String]) -> Vec<Offer
         if holds.delegate {
             offered.push(Offered {
                 name: DELEGATE,
-                summary: "Ask a sub-agent to read and answer one sub-question in its own context (one per session when many).",
+                summary: "Ask a sub-agent to answer one part of a question with several parts, or long background work, in its own context. Never to read a record already in your context.",
                 args: delegate_shape(),
             });
         }

@@ -32,7 +32,10 @@ impl Run<'_, '_> {
             stop: self.cx.stop,
             user_words: &[],
             drafts: false,
-            budget: None,
+            // A sub-agent's steps and time are its row's (`SUB`), never
+            // more than what this run has left: budget, not choice (the
+            // gate: two sub-agents ran 20 s each inside a 45 s turn).
+            budget: Some(self.sub_budget()),
         };
         let started = Instant::now();
         let end = run(&child, &goal, self.model, &mut NoSink);
@@ -43,6 +46,16 @@ impl Run<'_, '_> {
             .ms
             .saturating_add(elapsed_ms(started).min(end.used.ms.max(1)));
         let (outcome, lines, handles) = self.sub_result(&end);
+        // A sub-agent's answer is a fact when it says something new; one
+        // that brings no new fact or handle is an empty step toward the
+        // no-progress stop.
+        if outcome == "answered" {
+            for line in lines.iter().skip(1) {
+                if self.facts_seen.insert(line.clone()) {
+                    self.new_facts = true;
+                }
+            }
+        }
         self.last.extend(lines);
         let line = StepLine {
             key: "asked_helper",
@@ -76,6 +89,23 @@ impl Run<'_, '_> {
                 ..StepRecord::default()
             },
         );
+    }
+
+    /// The budget a sub-agent runs on: [`budget::SUB`], its steps and wall
+    /// time capped at what this run has left.
+    fn sub_budget(&self) -> Budget {
+        let sub = Budget::of(RunKind::Sub);
+        Budget {
+            steps: sub
+                .steps
+                .min(self.budget.steps.saturating_sub(self.used.steps))
+                .max(1),
+            wall_ms: sub
+                .wall_ms
+                .min(self.budget.wall_ms.saturating_sub(self.used.ms))
+                .max(1),
+            ..sub
+        }
     }
 
     /// A `delegate` call's goal: the task guarded and cut, the refs passed
