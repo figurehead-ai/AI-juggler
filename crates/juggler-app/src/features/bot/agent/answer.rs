@@ -797,6 +797,13 @@ fn without_rows(text: &str, refs: &RefTable) -> String {
                     break;
                 }
             }
+            // "The 5th pool, “No project · all sessions”, is empty":
+            // set off by commas, the commas go with it (gate run 60
+            // left "The 5th pool, , is empty").
+            if out[..start].ends_with(", ") && out[end..].starts_with(',') {
+                start -= 2;
+                end += 1;
+            }
             out.replace_range(start..end, "");
         }
     }
@@ -1478,6 +1485,13 @@ mod tests {
         assert_eq!(
             without_rows("You have 2 sessions.", &refs),
             "You have 2 sessions."
+        );
+        assert_eq!(
+            without_rows(
+                "The other one, \u{201c}web \u{b7} started 12:26 AM\u{201d}, is working.",
+                &refs
+            ),
+            "The other one is working."
         );
     }
 

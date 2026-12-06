@@ -161,8 +161,8 @@ const ASKING: [&str; 19] = [
 ];
 
 /// Whether `message` says, anywhere, to keep something ("note that",
-/// "…, remember that"): [`ASKING`]'s keeping words, the politeness ones
-/// aside. English only, as [`ASKING`] is.
+/// "…, remember that"): `ASKING`'s keeping words, the politeness ones
+/// aside. English only, as `ASKING` is.
 #[must_use]
 pub fn asks_to_keep(message: &str) -> bool {
     let lower = format!(" {} ", message.to_lowercase().replace('\u{2019}', "'"));

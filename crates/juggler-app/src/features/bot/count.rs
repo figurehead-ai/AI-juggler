@@ -323,7 +323,7 @@ pub struct Count {
     /// 0.5.6 (north star §6, the real-install check): for every kind
     /// whose records say why their screen leaves them out (an empty
     /// project pool, an archived session), how many of `total` its screen
-    /// lists: an answer saying `total` alone is sent back ([`split_of`]).
+    /// lists: an answer saying `total` alone is sent back (`split_of`).
     pub split: Option<Split>,
     /// The sentence code wrote.
     pub sentence: String,
