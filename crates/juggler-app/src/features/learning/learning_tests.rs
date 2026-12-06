@@ -369,21 +369,31 @@ fn acts_become_an_observed_item_on_the_memory_screen_and_in_the_next_answer() {
             [3, 6, 3, 3]
         );
     }
+    // D-173: three acts on three days each make one: the project followed,
+    // report posts read closely, and quota notices skipped.
     let passed = pass(&state);
-    assert_eq!(passed.written, 1, "{passed:?}");
+    assert_eq!(passed.written, 3, "{passed:?}");
     let text = {
         let storage = state.storage.lock().unwrap();
         let observed = storage
             .memory()
             .current_of_kind(Kind::Observed, None, 10)
             .unwrap();
-        assert_eq!(observed.len(), 1);
-        observed[0].text.clone()
+        assert_eq!(observed.len(), 3);
+        assert!(
+            observed.iter().all(|r| r.tier == Tier::Long),
+            "seen on 3 days"
+        );
+        observed
+            .iter()
+            .map(|r| r.text.clone())
+            .find(|t| t.contains(project))
+            .unwrap()
     };
     assert_eq!(text, format!("You follow {project}"));
     assert_eq!(
         noticed(&state),
-        1,
+        3,
         "the Memory screen's Noticed count moved"
     );
     let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, now);
@@ -402,4 +412,98 @@ fn acts_become_an_observed_item_on_the_memory_screen_and_in_the_next_answer() {
         !context.iter().any(|line| line.contains(&text)),
         "{context:#?}"
     );
+}
+
+/// D-173 (the maintainer's "sooner, then firm up", 2026-12-06): three
+/// questions about a project on one day are noticed at once, short tier
+/// and an Early sign. Not reinforced, dreaming lowers it after 30 idle
+/// days and archives it after 60 (the `memory` node kind's own rules).
+/// Seen on two more days, it is promoted to long and comes back.
+#[test]
+fn a_busy_day_is_noticed_at_once_then_firmed_up_or_let_go() {
+    use crate::features::bot::dto::BotRowKind;
+    use gyrus::dream::DreamOpts;
+    use juggler_core::storage::memory::world::memory_key;
+    // The world model's graph, as the app runs it (`temp_state` has none).
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+    let now = crate::commands::now_millis();
+    let project = "p-canary-api";
+    let mut cited =
+        crate::features::bot::world::tests_support::row(BotRowKind::Session, "api", None);
+    cited.project_id = Some(project.into());
+    let ask = |at: i64| {
+        let storage = state.storage.lock().unwrap();
+        assert_eq!(asked(&storage, None, std::slice::from_ref(&cited), at), 1);
+    };
+    for n in 0..3 {
+        ask(now - HOUR + n);
+    }
+    assert_eq!(pass(&state).written, 1);
+    let record = {
+        let storage = state.storage.lock().unwrap();
+        assert_eq!(storage.memory_screen().counts().unwrap().noticed, 1);
+        storage
+            .memory()
+            .current_of_kind(Kind::Observed, None, 10)
+            .unwrap()
+            .remove(0)
+    };
+    assert_eq!(record.text, format!("You follow {project}"));
+    assert_eq!(record.tier, Tier::Short, "recent");
+    assert!(record.confidence <= derive::RECENT_CONFIDENCE_MAX);
+    assert_eq!(record.payload["band"], "early");
+
+    let graph = state.world.graph().unwrap();
+    let key = memory_key(&record.subject_id);
+    let node = || {
+        let storage = state.storage.lock().unwrap();
+        let snap = state.world.ready(&state, &storage).unwrap();
+        snap.id_of(&key)
+            .and_then(|id| snap.node(id))
+            .cloned()
+            .unwrap()
+    };
+    let dream = |at: i64| {
+        let storage = state.storage.lock().unwrap();
+        let snap = state.world.ready(&state, &storage).unwrap();
+        let planned = storage
+            .world()
+            .dream(&snap, graph.pack(), &DreamOpts::new(at, 500))
+            .unwrap();
+        drop(snap);
+        state
+            .world
+            .write(&state, &storage, &planned.batch, at)
+            .unwrap();
+        planned
+    };
+    assert_eq!((node().tier, node().priority), (gyrus::Tier::Short, 1));
+    // Not reinforced: lowered after 30 idle days, archived after 60.
+    dream(now + 31 * DAY);
+    assert_eq!(node().priority, 0, "lowered");
+    let archived = dream(now + 61 * DAY);
+    assert!(
+        archived
+            .batch
+            .ops
+            .iter()
+            .any(|op| matches!(op, gyrus::Op::Archive { key: k } if *k == key)),
+        "archived"
+    );
+    assert!(node().archived);
+    // Seen again on two more days: promoted to long, and back.
+    ask(now - 2 * DAY);
+    ask(now - DAY);
+    assert_eq!(pass(&state).written, 1, "promoted");
+    let promoted = {
+        let storage = state.storage.lock().unwrap();
+        storage
+            .memory()
+            .current(&record.subject_key)
+            .unwrap()
+            .unwrap()
+    };
+    assert_eq!(promoted.tier, Tier::Long);
+    assert_eq!((node().tier, node().archived), (gyrus::Tier::Long, false));
 }

@@ -4,8 +4,12 @@
 //!
 //! - **Engagement per (subject, group):** each signal's compiled weight
 //!   ([`weight`]), decayed with a 21-day half-life.
-//! - **A preference** when the evidence is clear: |score| ≥ 6 from at least
-//!   5 signals on at least 3 different days. Its stance: **likes** or
+//! - **A preference, sooner, then firmed up** (D-173): 3 acts about the
+//!   same thing on one day make it, **short** tier and low confidence (at
+//!   most Early sign); acts on 3 different days make it **long**. One not
+//!   reinforced is lowered and then archived by dreaming, under its node
+//!   kind's tier rules (ADR-0038 §4); nothing here times it out. Its
+//!   |score| is at least 2.5 (three acts of weight 1). Its stance: **likes** or
 //!   **dislikes** a feed group (its sign), **cares about** an entity (a
 //!   positive score with `asked` among its signals), or a timing **rule**
 //!   (70 % of `opened` in one part of the day over at least 10 days).
@@ -22,12 +26,16 @@ use serde::{Deserialize, Serialize};
 
 /// The decay's half-life.
 pub const HALF_LIFE_DAYS: f64 = 21.0;
-/// The least |score| for a preference.
-pub const SCORE_MIN: f64 = 6.0;
-/// The fewest signals.
-pub const SIGNALS_MIN: usize = 5;
-/// The fewest different days.
+/// The least |score| for a preference: three acts of weight 1, a few
+/// days' decay allowed.
+pub const SCORE_MIN: f64 = 2.5;
+/// D-173: the fewest acts about one thing on one day for a short-tier
+/// preference (and the fewest in all for any).
+pub const SIGNALS_MIN: usize = 3;
+/// D-173: the different days that make it long (promoted from short).
 pub const DAYS_MIN: usize = 3;
+/// D-173: the most confidence a short-tier preference has (Early sign).
+pub const RECENT_CONFIDENCE_MAX: f64 = 0.65;
 /// The most confidence an observed preference has (a stated one is 1).
 pub const CONFIDENCE_MAX: f64 = 0.9;
 /// Clear pattern from here.
@@ -123,13 +131,21 @@ impl Derived {
             "early"
         }
     }
+
+    /// D-173: firmed up, the long tier: seen on [`DAYS_MIN`] different
+    /// days (a timing rule always is). Short until then.
+    #[must_use]
+    pub fn long(&self) -> bool {
+        self.days as usize >= DAYS_MIN
+    }
 }
 
 #[derive(Default)]
 struct Aggregate {
     score: f64,
     counts: BTreeMap<String, u32>,
-    days: BTreeSet<i64>,
+    /// Acts per local day.
+    days: BTreeMap<i64, u32>,
     first: i64,
     last: i64,
     agreeing: f64,
@@ -177,7 +193,7 @@ fn aggregates(
         agg.signals += 1;
         agg.agreeing += w.signum();
         *agg.counts.entry(obs.signal.clone()).or_default() += 1;
-        agg.days.insert(day_of(obs.at_ms, offset_ms));
+        *agg.days.entry(day_of(obs.at_ms, offset_ms)).or_default() += 1;
         agg.first = agg.first.min(obs.at_ms);
         agg.last = agg.last.max(obs.at_ms);
     }
@@ -223,12 +239,15 @@ pub fn derive(observations: &[Observation], now_ms: i64, offset_ms: i64) -> Vec<
         if forgotten.contains(&(kind.clone(), id.clone(), grp.clone())) {
             continue;
         }
-        if agg.score.abs() < SCORE_MIN
-            || (agg.signals as usize) < SIGNALS_MIN
-            || agg.days.len() < DAYS_MIN
-        {
+        // D-173: a busy day makes it (short); acts on enough days, however
+        // few a day, make it too (long).
+        let busiest = agg.days.values().copied().max().unwrap_or(0) as usize;
+        let enough = (agg.signals as usize) >= SIGNALS_MIN
+            && (busiest >= SIGNALS_MIN || agg.days.len() >= DAYS_MIN);
+        if agg.score.abs() < SCORE_MIN || !enough {
             continue;
         }
+        let long = agg.days.len() >= DAYS_MIN;
         let stance = if kind == "group" {
             if agg.score > 0.0 {
                 Stance::Likes
@@ -241,9 +260,12 @@ pub fn derive(observations: &[Observation], now_ms: i64, offset_ms: i64) -> Vec<
             continue;
         };
         let consistency = (agg.agreeing * agg.score.signum()).max(0.0) / f64::from(agg.signals);
-        let confidence = confidence(agg.signals, consistency);
+        let mut confidence = confidence(agg.signals, consistency);
         if confidence < EARLY {
             continue;
+        }
+        if !long {
+            confidence = confidence.min(RECENT_CONFIDENCE_MAX);
         }
         out.push(Derived {
             stance,

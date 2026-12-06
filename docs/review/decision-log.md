@@ -4123,3 +4123,12 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **Ruling** (the maintainer, through the coordinating session, 2026-12-04): "Yes AI write, but there is no reason to say written by AI. I mean it is a BOT, and our app manages other AI agents, so it is assumed it is all AI messages."
 - **What it decides:** Bot reports' opening line and per-project lines are written by the model in its own words; every name, number and state is still checked against the records, and a sentence that fails falls back to code's sentence. No "Written by AI" or "AI" label anywhere (Bot's answers, Bot reports, feed summaries, the digest): row 2's status line reads e.g. "✓ checked · 6 records · 1.8 s"; the expansion has no "Written by AI" header and no "Summed up by AI Juggler" variant. Kept: This is wrong and the reactions, "checked against N records", the model and engine line inside the expansion as plain information ("Apple's on-device model, on this Mac"), and the on-device / nothing-was-sent privacy line where it exists. Amends D-157's tagging and the 0.5.5 label rule (93b306cb6).
 - **Enforced by** a check failing on "Written by AI" or "AI-written" in UI word files; DESIGN-SYSTEM, the J23 mock notes and the guide follow.
+
+### D-173 — Bot notices sooner, then firms up: a busy day makes a recent item; three days make it lasting (2026-12-06)
+
+- **Ruling** (the maintainer, through the coordinating session, 2026-12-06): "sooner, then firm up", chosen over keeping ADR-0042 §7.2's 5 acts on 3 days. Under the old rule a new user saw nothing Noticed for days.
+- **What it decides:**
+  - three acts about the same thing on one day make an Observed item in the short tier, marked recent, at low confidence (Early sign, at most 0.65);
+  - acts on 3 different days promote it to long;
+  - one not reinforced is lowered and archived by dreaming, under the existing `memory` node tier rules (lowered after 30 idle days, archived after 60). No new mechanism.
+- **Where:** `learning::derive` (`SIGNALS_MIN` 3, `DAYS_MIN` 3, `RECENT_CONFIDENCE_MAX`, `SCORE_MIN` 2.5) and `learning::record_of` (the tier). ADR-0042's amendment of 2026-12-06, item 4.

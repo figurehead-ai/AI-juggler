@@ -7,9 +7,12 @@
 //! - **Derivation** ([`mod@derive`], run by [`pass`] in the idle maintenance):
 //!   code, not a model; each preference an `observed` memory record with
 //!   its why, written by this module's own writer, authority app.
+//! - **Tiers** (D-173): a preference is written short-tier and low
+//!   confidence from a busy day, and again as long once it is seen on 3
+//!   different days; dreaming lowers and archives one not reinforced.
 //! - **Decay:** a written preference whose confidence falls below 0.45 is
-//!   forgotten; a new version only when its stance flips or its band
-//!   changes.
+//!   forgotten; a new version only when its stance flips, its band changes
+//!   or it is promoted.
 //! - **Forget** ([`forget_one`]: one item, never learned again for 90 days;
 //!   [`forget_learned`]: everything, with `secure_delete`, the FTS index
 //!   rebuilt and the WAL truncated).
@@ -272,6 +275,7 @@ fn pass_keys(
                     .get("band")
                     .and_then(serde_json::Value::as_str)
                     == Some(one.band())
+                && record.tier == tier_of(one)
         });
         if same {
             continue;
@@ -342,7 +346,7 @@ pub fn record_of(one: &derive::Derived, now_ms: i64) -> NewRecord {
         subject_key: one.key(),
         kind: Kind::Observed,
         scope: Scope::Global,
-        tier: Tier::Long,
+        tier: tier_of(one),
         priority: Priority::Normal,
         authority: Authority::App,
         source: SourceKind::Observation,
@@ -356,6 +360,11 @@ pub fn record_of(one: &derive::Derived, now_ms: i64) -> NewRecord {
         expires_ms: None,
         entities: Vec::new(),
     }
+}
+
+/// D-173: short until seen on enough days, then long.
+fn tier_of(one: &derive::Derived) -> Tier {
+    if one.long() { Tier::Long } else { Tier::Short }
 }
 
 /// [`pass_in`] on the app's store, with the learning writer.
