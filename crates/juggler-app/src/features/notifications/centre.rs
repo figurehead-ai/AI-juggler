@@ -699,11 +699,16 @@ pub fn may_interrupt_in(
 /// Whether the open need about this session is snoozed now.
 #[must_use]
 pub fn session_snoozed(storage: &Storage, session_id: &str, now: i64) -> bool {
-    let subject = format!("s:{session_id}");
+    subject_snoozed(storage, &format!("s:{session_id}"), now)
+}
+
+/// Whether the open need held by `subject` is snoozed now.
+#[must_use]
+pub fn subject_snoozed(storage: &Storage, subject: &str, now: i64) -> bool {
     storage
         .notices()
         .snoozes(now)
-        .is_ok_and(|on| on.iter().any(|(snoozed, _)| *snoozed == subject))
+        .is_ok_and(|on| on.iter().any(|(snoozed, _)| snoozed == subject))
 }
 
 fn banner_due(row: &NoticeInfo) -> bool {

@@ -117,12 +117,14 @@ pub fn tell(state: &Arc<AppState>, changes: Vec<(Live, Vec<Observed>)>, at_ms: i
         if super::commands::stands_for(run, live.as_ref()).is_some() {
             continue;
         }
-        crate::features::observe::publish_for_session(
-            state,
-            &super::switch_source::source_key(&account, &id),
-            events,
-            at_ms,
-        );
+        let key = super::switch_source::source_key(&account, &id);
+        // 0.5.7 (D-TBD): its system notifications, as every session's.
+        let row = super::commands::rows_by_key(state, &[(account.clone(), id.clone())])
+            .unwrap_or_default()
+            .into_iter()
+            .next();
+        crate::features::notifications::conversation_moved(state, &key, row.as_ref(), &events);
+        crate::features::observe::publish_for_session(state, &key, events, at_ms);
     }
 }
 

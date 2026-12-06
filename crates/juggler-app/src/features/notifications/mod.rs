@@ -125,6 +125,9 @@ pub struct Notifier {
     mac_critical: AtomicBool,
     /// AJ-E2405: how many processes each session left running, as told.
     left: Mutex<HashMap<String, u32>>,
+    /// 0.5.7 (D-TBD): what a session in the user's own apps is to the
+    /// switches, by its key ([`conversation_moved`]).
+    keyed: Mutex<HashMap<String, Keyed>>,
     /// AJ-E2501: the model's own words for what it tells (an account
     /// almost out of room, a crash restarted, a reset), and (AJ-E3615)
     /// the notice's attention level from its own facts.
@@ -167,6 +170,7 @@ impl Default for Notifier {
             mac_words: Mutex::new(None),
             mac_critical: AtomicBool::new(false),
             left: Mutex::new(HashMap::new()),
+            keyed: Mutex::new(HashMap::new()),
             told: Mutex::new(HashMap::new()),
             on_change: OnceLock::new(),
             open_now: Mutex::new(views::OpenNowInput::default()),
@@ -404,6 +408,85 @@ pub fn session_status(state: &Arc<AppState>, session_id: &str, status: &str) {
     );
 }
 
+/// 0.5.7 (D-TBD): a session in the user's own apps (Desktop or CLI), by
+/// its key, as the switches read it: what a stored session's own record
+/// gives for one AI Juggler runs (its Account, its project), its Needs-you
+/// subject (snoozing it there holds its notification too) and whether a
+/// turn is under way (working, then idle, is the turn's end).
+#[derive(Clone, Debug, Default)]
+struct Keyed {
+    account: String,
+    project: Option<String>,
+    subject: String,
+    working: bool,
+}
+
+/// 0.5.7 (D-TBD): what the live look saw a session in the user's own
+/// apps do (`row`, its index row; `None` once nothing lists it), told as
+/// [`session_status`] tells every other session: the same kinds, under
+/// the same switches (the kind on, its Account not left out, its project
+/// not muted, its need not snoozed, quiet hours, AI Juggler not in
+/// front). It asks: "Waiting for your reply"; its turn ended (working,
+/// then idle): "Finished". Needs you lists both already; this is the
+/// system notification only, one per event (a conversation an AI
+/// Juggler session runs is told by that session, never here).
+pub fn conversation_moved(
+    state: &Arc<AppState>,
+    key: &str,
+    row: Option<&crate::features::conversations::dto::ConversationInfo>,
+    events: &[crate::features::observe::Observed],
+) {
+    use crate::features::observe::{Observed, SessionState};
+    let row = row.filter(|row| crate::features::sessions::seen::listed(row));
+    let mut told: Option<Option<Kind>> = None;
+    if let Ok(mut keyed) = state.notifier.keyed.lock() {
+        let Some(row) = row else {
+            keyed.remove(key);
+            drop(keyed);
+            observe(state, Target::Session(key.to_owned()), None);
+            return;
+        };
+        let mine = keyed.entry(key.to_owned()).or_default();
+        mine.account.clone_from(&row.account_id);
+        mine.project.clone_from(&row.project_id);
+        mine.subject = format!("c:{}/{}", row.account_id, row.id);
+        let mut ended = false;
+        for event in events {
+            match event {
+                Observed::StateEntered {
+                    state: SessionState::Working,
+                } => {
+                    mine.working = true;
+                    told = Some(None);
+                }
+                Observed::StateEntered {
+                    state: SessionState::AsksYou,
+                } => {
+                    mine.working = false;
+                    told = Some(Some(Kind::Waiting));
+                }
+                Observed::StateEntered {
+                    state: SessionState::Idle,
+                } => {
+                    told = Some(mine.working.then_some(Kind::Finished));
+                    mine.working = false;
+                }
+                Observed::Ended { .. } => {
+                    ended = true;
+                    told = Some(None);
+                }
+                _ => {}
+            }
+        }
+        if ended {
+            keyed.remove(key);
+        }
+    }
+    if let Some(kind) = told {
+        observe(state, Target::Session(key.to_owned()), kind);
+    }
+}
+
 /// This Mac's room now (its summary: `plenty` | `tight` | `pressure`).
 pub fn this_mac_room(state: &Arc<AppState>, room: &crate::machine_health::RoomSummaryInfo) {
     let tight = matches!(room.level.as_str(), "tight" | "pressure");
@@ -603,11 +686,27 @@ pub(crate) fn show_due_at(state: &Arc<AppState>, now: i64) -> Option<i64> {
         };
         // AJ-E2501: nor does a snoozed need or a muted project (the
         // model's marks; the count still holds them).
+        // 0.5.7 (D-TBD): a session in the user's own apps by what its row
+        // says, as a stored session by its record.
+        let keyed = notifier
+            .keyed
+            .lock()
+            .map(|keyed| keyed.clone())
+            .unwrap_or_default();
         let muted = |target: &Target| match target {
             Target::Session(id) => {
-                account_of(&storage, id).is_some_and(|account| left_out.contains(&account))
+                let mine = keyed.get(id);
+                let account = mine.map_or_else(
+                    || account_of(&storage, id),
+                    |mine| Some(mine.account.clone()),
+                );
+                let project =
+                    mine.map_or_else(|| project_of(&storage, id), |mine| mine.project.clone());
+                account.is_some_and(|account| left_out.contains(&account))
                     || centre::session_snoozed(&storage, id, now)
-                    || !centre::may_interrupt(&storage, "", project_of(&storage, id).as_deref())
+                    || mine
+                        .is_some_and(|mine| centre::subject_snoozed(&storage, &mine.subject, now))
+                    || !centre::may_interrupt(&storage, "", project.as_deref())
             }
             Target::ThisMac | Target::Centre | Target::Feed => false,
             Target::Account(id) => left_out.contains(id),
@@ -1019,7 +1118,7 @@ pub(crate) fn renamed(state: &Arc<AppState>, rows: &mut [centre::NoticeInfo]) {
             continue;
         }
         let rest = rest.to_owned();
-        if row.kind == "finished" && row.target.session_id.is_some() {
+        if row.kind == "finished" {
             let about = describe(state, &id);
             row.title = format!("“{}” {rest}", about.name);
             row.detail = [about.place, about.account]
@@ -1050,12 +1149,27 @@ pub fn clicked<R: tauri::Runtime>(app: &tauri::AppHandle<R>, state: &Arc<AppStat
         // AJ-E3405: `reply`, a notification's own click: the UI opens the
         // quick-reply sheet while the session still waits on the user with
         // no open ask (its page otherwise, as before).
-        Some(batch::Opens::Target(Target::Session(session_id))) => Some(OpenRequest {
-            session_id: Some(session_id),
-            page: Some("reply".to_owned()),
-            machine_id: None,
-            id: None,
-        }),
+        // 0.5.7 (D-TBD): one in the user's own apps, by its key, opens its
+        // page as the centre's notices about it do.
+        Some(batch::Opens::Target(Target::Session(session_id))) => Some(
+            crate::features::sessions::seen::outside_of(state, [session_id.as_str()])
+                .into_values()
+                .next()
+                .map_or_else(
+                    || OpenRequest {
+                        session_id: Some(session_id.clone()),
+                        page: Some("reply".to_owned()),
+                        machine_id: None,
+                        id: None,
+                    },
+                    |row| OpenRequest {
+                        session_id: None,
+                        page: Some("conversation".to_owned()),
+                        machine_id: None,
+                        id: Some(format!("c:{}/{}", row.account_id, row.id)),
+                    },
+                ),
+        ),
         Some(batch::Opens::Target(Target::ThisMac)) => Some(page("this_mac")),
         // AJ-E2501: an account's notice opens the notification centre,
         // where its banner and its actions are; so does a consolidated
