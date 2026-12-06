@@ -520,7 +520,7 @@ pub trait ToolLaunch: ToolIdentity {
     /// session AI Juggler runs on the account and ended after its last
     /// ([`SessionHost`]). `Ok(None)`: the tool has none (the default), the
     /// account is the user's own folder (their helper is never started or
-    /// stopped), or one AI Juggler didn't start already serves it (never
+    /// stopped), or one AI Juggler didn't spawn already serves it (never
     /// touched).
     ///
     /// # Errors
@@ -536,7 +536,7 @@ pub trait ToolLaunch: ToolIdentity {
     }
 }
 
-/// AJ-E1607: a helper process AI Juggler started for one account's
+/// AJ-E1607: a helper process AI Juggler spawned for one account's
 /// sessions ([`ToolLaunch::session_host`]), and owns: ending it (or
 /// dropping it) ends it and everything it started.
 pub trait SessionHost: Send {
@@ -1067,8 +1067,8 @@ pub trait ToolTranscripts: ToolIdentity {
 /// AJ-E2016: Usage and limits: what the tool spent, its limits and when one was hit.
 pub trait ToolQuota: ToolIdentity {
     /// AJ-E1530 Req.1 (ADR-0018 amendment, opt-in): the one change this
-    /// tool's own settings take so that its sessions started outside AI
-    /// Juggler report their limits too: a top-level key of a settings
+    /// tool's own settings take so that its terminal sessions
+    /// report their limits too: a top-level key of a settings
     /// file under the account's folder. `None` when the tool reports its
     /// limits some other way (Codex: in its rollouts), or not at all.
     #[must_use]

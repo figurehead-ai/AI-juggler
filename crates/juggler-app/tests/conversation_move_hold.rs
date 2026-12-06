@@ -1,5 +1,5 @@
 //! AJ-E2326 R1: every start path honours a move's hold on a conversation:
-//! Continue in AI Juggler (the sessions' one start, which Resume, a
+//! Continue as CLI (the sessions' one start, which Resume, a
 //! pickup and an epoch's Resume share) is refused while a move holds it,
 //! and for a short while after a refused or undone move (it is opening
 //! again where it was), never a second writer on it.

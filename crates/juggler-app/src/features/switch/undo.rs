@@ -85,10 +85,10 @@ fn undo_edge_context(state: &Arc<AppState>, edge_id: &str) -> AppResult<UndoCont
         .clone();
     let target_session = find(&to_epoch_id).and_then(|epoch| epoch.session_ref.clone());
     if from_epoch.session_ref.is_none() {
-        // AJ-E2108: a switch from a session another app runs left that
+        // AJ-E2108: a switch from a conversation-index session left that
         // session as it was: there is nothing here to go back to.
         let message = if from_epoch.native_id.is_some() {
-            "The original is a session another app runs, and it's still there, untouched: \
+            "The original is still there, untouched: \
              stop the new session from its page if you don't want it"
         } else {
             "The switch's source session is missing — resume it from Sessions"

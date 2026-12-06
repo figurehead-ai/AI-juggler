@@ -614,7 +614,7 @@ mod tests {
 
     /// 0.5.6: the `ZCode` app on This Mac is its main process, never the
     /// same program run on its engine (`zcode.cjs app-server`: the app's
-    /// own child, or one AI Juggler started).
+    /// own child, or one AI Juggler spawned).
     #[test]
     fn the_zcode_app_is_its_main_process_never_its_engine_run() {
         let home = Path::new("/Users/you");

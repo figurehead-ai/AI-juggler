@@ -107,7 +107,7 @@ fn app_group_label(tree: &TreeInput) -> String {
 pub struct ToolTotalsInfo {
     /// How many trees.
     pub count: u32,
-    /// The memory includes estimates (a tool AI Juggler didn't start).
+    /// The memory includes estimates (an observed tool).
     pub memory_estimate: bool,
     /// Share of the whole Mac's CPU (all cores), percent; `null` until
     /// measured.
@@ -121,17 +121,17 @@ pub struct ToolTotalsInfo {
 #[derive(Clone, PartialEq, Debug, serde::Serialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct ToolGroupInfo {
-    /// The tool's id (its adapter's) for sessions AI Juggler started; for
-    /// the tools it didn't, the group's key: an app's id (`claude-app`,
+    /// The tool's id (its adapter's) for sessions with a session id; for
+    /// observed tools, the group's key: an app's id (`claude-app`,
     /// `codex-app`) or `terminal:<tool>`.
     pub tool: String,
     /// The tool in words ("Claude Code", "Claude app", `ChatGPT (Codex)`,
     /// "claude in a terminal").
     pub label: String,
-    /// How an alert names a tool AI Juggler didn't start ("The Claude
+    /// How an alert names an observed tool ("The Claude
     /// app"); `null` for our sessions (each is named by its own name).
     pub who: Option<String>,
-    /// Whether these are sessions AI Juggler started.
+    /// Whether these are sessions with a session id.
     pub ours: bool,
     /// The tool's figures, as [`ToolTotalsInfo`].
     pub totals: ToolTotalsInfo,
@@ -164,8 +164,8 @@ pub(crate) fn one_core(trees: &[&TreeInput]) -> Option<f64> {
 }
 
 /// The group a tree is listed under: its [`ToolGroupInfo::tool`] — the
-/// tool of a session AI Juggler started (the observed tool when its tool
-/// isn't known yet), or the group of one it didn't: its app, its tool in
+/// tool of a session with a session id (the observed tool when its tool
+/// isn't known yet), or an observed tool's group: its app, its tool in
 /// a terminal (both from the adapters' shapes), or `app:<app>:<tool>` for
 /// another app's sessions the Processes view found.
 pub(crate) fn group_of(tree: &TreeInput) -> String {

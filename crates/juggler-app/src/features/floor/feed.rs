@@ -574,7 +574,7 @@ fn accounts(inputs: &Inputs, now: i64) -> Vec<FloorAccount> {
         .collect()
 }
 
-/// Other apps' sessions (the ones AI Juggler didn't start), each with its
+/// The conversation-index sessions, each with its
 /// running subagents as the rail's count last read them (FL1 step 4,
 /// rc32: the index's rows carry none, so a terminal session's helpers
 /// were never drawn while its page said "Subagents running · 2").

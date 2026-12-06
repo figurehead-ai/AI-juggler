@@ -1,7 +1,7 @@
 //! The live stats collector (AJ-E410, AJ-E2011): samples every
 //! supervised process tree — CPU, memory, children, listening ports —
 //! on the 2 s tick, keeps each tree's short history ring, and observes
-//! the trees the app didn't start. Moved out of `supervisor.rs`
+//! the trees it doesn't supervise. Moved out of `supervisor.rs`
 //! (AJ-E1544) so that file fits its size budget; behaviour unchanged.
 
 use std::collections::HashMap;
@@ -257,7 +257,7 @@ pub struct LiveStatsCollector {
     cached_listeners: Vec<crate::ports::Listener>,
     /// Tick index of the last enumeration.
     last_port_probe_tick: u32,
-    /// Roots of AI tools AI Juggler did NOT start (AJ-E1402): the Claude
+    /// Roots of observed AI tools, not supervised (AJ-E1402): the Claude
     /// desktop app, `claude` in a terminal. Measured read-only; never
     /// written to the ledger, never reconciled, never signalled (D-08).
     observed_roots: Vec<ObservedRoot>,
@@ -356,7 +356,7 @@ pub struct ProcessMemory {
     pub rss_bytes: u64,
 }
 
-/// One AI tool AI Juggler did not start, measured over its whole process
+/// One observed AI tool (not supervised), measured over its whole process
 /// tree (AJ-E1402). Read-only by construction: it has no session, no
 /// ledger row and no stop path.
 #[derive(Debug, Clone, Default)]
@@ -1137,7 +1137,7 @@ impl LiveStatsCollector {
         }
     }
 
-    /// Sets the roots of AI tools AI Juggler did not start (AJ-E1402).
+    /// Sets the roots of observed AI tools (AJ-E1402).
     /// A root inside a supervised tree is ignored at the next tick (no
     /// double count); trees for roots no longer listed are dropped.
     pub fn set_observed_roots(&mut self, roots: Vec<ObservedRoot>) {

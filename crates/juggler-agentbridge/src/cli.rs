@@ -134,7 +134,7 @@ pub const USAGE: &str = "juggler-agent: AI Juggler's pool tools for the agent in
   juggler-agent hook <event> --connector
                                 (AI Juggler's connector in a desktop app) unread pool messages
 
-Works in sessions AI Juggler started with its agent tools on, and in a
+Works in sessions launched with AI Juggler's agent tools on, and in a
 desktop app's sessions once AI Juggler's connector is added there. What the
 pool lets agents do is set by the user, in AI Juggler.";
 
@@ -159,7 +159,7 @@ pub enum Command {
     Hook(String, Option<String>),
     /// AJ-E3013: AI Juggler's connector's hook in a desktop app's session
     /// (`hook <event> --connector`): the inbox note, attested, and nothing
-    /// in a session AI Juggler started (its launch's own hooks report).
+    /// in a session launched with a key (its launch's own hooks report).
     ConnectorHook(String),
     /// AJ-E3013 (lab proof C2): `--mcp --probe <out-file>`, the probe's
     /// MCP server. Debug builds only: a release build refuses it.

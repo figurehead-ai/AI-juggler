@@ -242,7 +242,7 @@ fn indexed_line(row: &rusqlite::Row<'_>) -> rusqlite::Result<IndexedLine> {
 }
 
 /// AJ-E1538: a search index in a file of its own: the opt-in index of
-/// the sessions started outside AI Juggler. It has the main store's
+/// the conversation-index sessions. It has the main store's
 /// index tables (schema v27, applied as it was), so
 /// [`TranscriptIndexRepo`] reads and writes it; removing the file
 /// ([`SearchIndexFile::remove`]) removes every trace, deleted pages

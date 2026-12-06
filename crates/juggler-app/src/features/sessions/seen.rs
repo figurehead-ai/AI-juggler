@@ -3,10 +3,10 @@
 //! watches (the picker's targets, a group target's open sessions, the
 //! observations about one) and Bot's look-up. The window's own read is the
 //! same two lists (`lib/rail-items`' `itemsOf`): AI Juggler's sessions
-//! (the sessions read model) and the sessions it didn't start (the
-//! conversation index's rows with no AI Juggler session on them).
+//! (the sessions read model) and the conversation-index sessions (the
+//! conversation index's rows with no session id on them).
 //!
-//! A session AI Juggler didn't start (a `claude` in the user's own
+//! A conversation-index session (a `claude` in the user's own
 //! terminal, a Codex thread, a Claude app's Code session) is a Session of
 //! its App (the entity model): seeing it run adds nothing to the user's
 //! Apps (D-84, "No automatic adding"), and its App is the one presence
@@ -24,11 +24,11 @@ pub use crate::features::conversations::switch_source::{parse_source_key, source
 use crate::features::conversations::dto::ConversationInfo;
 use crate::state::AppState;
 
-/// The most sessions AI Juggler didn't start that one read gives (the
+/// The most conversation-index sessions that one read gives (the
 /// open ones always, then the newest).
 pub const MOST: usize = 200;
 
-/// The key a session AI Juggler didn't start stands by where a session id
+/// The key a conversation-index session stands by where a session id
 /// goes.
 #[must_use]
 pub fn key_of(row: &ConversationInfo) -> String {
@@ -67,7 +67,7 @@ pub const fn open(row: &ConversationInfo) -> bool {
     row.live && !row.background
 }
 
-/// The sessions AI Juggler didn't start that the window's working set
+/// The conversation-index sessions that the window's working set
 /// holds (open, idle in an app, or active this week), the open ones
 /// first, then the newest, at most [`MOST`]. Takes the storage lock for a
 /// moment; the caller holds none.
@@ -89,7 +89,7 @@ pub fn outside(state: &Arc<AppState>, now_ms: i64) -> Vec<ConversationInfo> {
     rows
 }
 
-/// The sessions AI Juggler didn't start that are open now (the live ones
+/// The conversation-index sessions that are open now (the live ones
 /// only: a few, never the working set). Takes the storage lock for a
 /// moment; the caller holds none.
 #[must_use]
@@ -101,8 +101,8 @@ pub fn outside_open(state: &Arc<AppState>) -> Vec<ConversationInfo> {
         .collect()
 }
 
-/// The sessions AI Juggler didn't start among `ids` (each a key; any
-/// other id is AI Juggler's own and left out), by key, open or not. Takes
+/// The conversation-index sessions among `ids` (each a key; any
+/// other id is a session id and left out), by key, open or not. Takes
 /// the storage lock for a moment; the caller holds none.
 #[must_use]
 pub fn outside_of<'a>(

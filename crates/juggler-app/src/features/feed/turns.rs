@@ -219,7 +219,7 @@ pub(crate) fn kept_of(path: &Path) -> bool {
 
 /// AJ-E3708: the turn-end hook's words came for the transcript at
 /// `path`: what was kept of it is let go, so its next read quotes them
-/// (once per turn end of a session AI Juggler started; read from the
+/// (once per turn end of a session launched with reports; read from the
 /// file's end, within the page's budget).
 pub fn reread(path: &Path) {
     if let Ok(mut kept) = KEPT.lock() {

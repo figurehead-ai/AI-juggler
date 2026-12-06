@@ -1,5 +1,5 @@
-//! D-175: the report's facts for a session in the user's own apps (one AI
-//! Juggler didn't start, by its source key). Reports cover every session:
+//! D-175: the report's facts for a conversation-index session (by its
+//! source key). Reports cover every session:
 //! "one report across your accounts" left out every session of a user who
 //! works in their own apps, so no report was ever due (0.5.6 G45 had kept
 //! them to the feed's conversation items, which stay as they are).

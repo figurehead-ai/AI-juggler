@@ -1,9 +1,9 @@
 //! AJ-E3013 (D-116, ADR-0020's D-116 addendum): the desktop sessions the
 //! agent bridge attested, kept in memory so every pool decision sees them
-//! as it sees a session AI Juggler started.
+//! as it sees a session with a row in `instances`.
 //!
 //! - A desktop app's session (the Claude app's Code tab) has no row in
-//!   `instances`: AI Juggler didn't start it. When its bridge's call is
+//!   `instances`. When its bridge's call is
 //!   fully attested (its process chain, the tool's session registry and
 //!   the app's own record; `juggler-app`'s `features/agent_bridge/attest`),
 //!   its facts are kept here under a minted id, [`DESKTOP_PREFIX`], its

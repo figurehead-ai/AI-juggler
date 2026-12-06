@@ -6,8 +6,8 @@ import type { ToolTotalsInfo } from "./ToolTotalsInfo";
  */
 export type ToolGroupInfo = { 
 /**
- * The tool's id (its adapter's) for sessions AI Juggler started; for
- * the tools it didn't, the group's key: an app's id (`claude-app`,
+ * The tool's id (its adapter's) for sessions with a session id; for
+ * observed tools, the group's key: an app's id (`claude-app`,
  * `codex-app`) or `terminal:<tool>`.
  */
 tool: string, 
@@ -17,12 +17,12 @@ tool: string,
  */
 label: string, 
 /**
- * How an alert names a tool AI Juggler didn't start ("The Claude
+ * How an alert names an observed tool ("The Claude
  * app"); `null` for our sessions (each is named by its own name).
  */
 who: string | null, 
 /**
- * Whether these are sessions AI Juggler started.
+ * Whether these are sessions with a session id.
  */
 ours: boolean, 
 /**

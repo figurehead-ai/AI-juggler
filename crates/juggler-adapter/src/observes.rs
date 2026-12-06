@@ -77,8 +77,8 @@ impl Observes {
     /// the account's room, though not each turn's end.
     pub const TERMINAL_LIMITS: Self = Self::TERMINAL.union(Self::LIMIT_HITS).union(Self::RUNWAY);
 
-    /// 0.5.2 G45: what AI Juggler sees of a session it didn't start (one
-    /// the user started in their own terminal, or another app runs), from
+    /// 0.5.2 G45: what AI Juggler sees of a conversation-index session (one
+    /// in a terminal of the user's, or in a desktop app), from
     /// the conversation index's live look ([`ToolObserves::seen_by`]): its
     /// state (working, idle, asking), so a turn's end (working, then idle),
     /// and its process starting and ending. Never the processes it leaves
@@ -188,7 +188,7 @@ impl ToolObserves {
         }
     }
 
-    /// 0.5.2 G45: what a tool's sessions AI Juggler didn't start report,
+    /// 0.5.2 G45: what a tool's conversation-index sessions report,
     /// desktop or command line alike ([`Observes::SEEN`]): only a tool
     /// whose records say which process holds a session open
     /// ([`Capabilities::SESSION_PROCESS_RECORDED`]) is seen open, and so

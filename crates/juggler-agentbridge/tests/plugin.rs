@@ -191,7 +191,7 @@ fn installed_in_a_fixture_home_it_runs_the_bridge_and_says_why_not() {
     );
     assert_eq!(replies[2]["result"]["isError"], true);
     let why = replies[2]["result"]["content"][0]["text"].as_str().unwrap();
-    assert!(why.contains("wasn't started by AI Juggler"), "{why}");
+    assert!(why.contains("has no AI Juggler key"), "{why}");
     // In a session AI Juggler started: its launch gave it the tools.
     let (replies, _, _) = run(
         &root,

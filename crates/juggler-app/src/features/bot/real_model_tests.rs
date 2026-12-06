@@ -1141,8 +1141,8 @@ fn bot_batch_b_on_the_real_model() {
 
 /// 0.5.2 G45 (RW1 W3): RW1's quick pass as Bot reads it: one session
 /// started in the user's own terminal, open and idle in docs (not AI
-/// Juggler's, so no row of its own), two Codex CLI threads AI Juggler
-/// didn't start (closed), and one of AI Juggler's own that finished.
+/// Juggler's, so no row of its own), two Codex CLI threads in the
+/// conversation index (closed), and one with a session id that finished.
 fn outside_fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
     use crate::features::conversations::scan::State;
     let dir = tempfile::tempdir().unwrap();
@@ -1226,7 +1226,7 @@ fn outside_fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service
     (dir, state, service())
 }
 
-/// 0.5.2 G45 (RW1 W3): with a session started outside AI Juggler open
+/// 0.5.2 G45 (RW1 W3): with a conversation-index session open
 /// and idle, "what are my sessions" names it first (never "Nothing is
 /// running or waiting on you right now." citing only the finished one),
 /// then the recent ones (the Codex threads among them); "what needs me"
@@ -1263,8 +1263,8 @@ fn bot_names_a_session_started_outside_and_other_apps_threads_on_the_real_model(
 }
 
 /// 0.5.2 G53 (RW1 W4): RW1's lab as Dev reads it at the re-walk's quick
-/// pass: no session of AI Juggler's, the two Codex CLI threads it didn't
-/// start, and the outside session as the lab's stand-in makes it
+/// pass: no session of AI Juggler's, the two Codex CLI threads in the
+/// conversation index, and the outside session as the lab's stand-in makes it
 /// (`scripts/qa/lab_standin.sh --lab-turn=notebook`): its transcript
 /// written line for line as the stand-in writes it, on the Work App's
 /// folder, in docs, read by the real Claude Code adapter's pass, open and

@@ -370,8 +370,9 @@ fn switching_it_continues_the_conversation_and_leaves_the_original_alone() {
     let undo = juggler_app::features::switch::undo::switch_undo_impl(&w.state, &to_codex.edge_id)
         .unwrap_err();
     assert!(
-        undo.to_string().contains("another app runs"),
-        "undo explains the original is another app's"
+        undo.to_string()
+            .contains("The original is still there, untouched"),
+        "undo says the original is still there"
     );
 }
 

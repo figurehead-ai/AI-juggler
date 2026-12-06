@@ -58,7 +58,7 @@ pub const FORWARDED_EVENTS: &[&str] = &[
     AppEvent::SessionsQuota.name(),
     AppEvent::ThisMac.name(),
     AppEvent::UpdateStatus.name(),
-    // AJ-E1529: the rail reads sessions started outside AI Juggler again.
+    // AJ-E1529: the rail reads the conversation-index sessions again.
     AppEvent::ConversationsChanged.name(),
     // The 0.2 walk (F4, F19): Needs you, the bell and Home read again
     // when the backend's count changes; without it a bridged page's

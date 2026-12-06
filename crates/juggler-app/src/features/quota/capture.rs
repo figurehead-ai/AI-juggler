@@ -1,6 +1,6 @@
 //! AJ-E1530 Req.1 (ADR-0018 amendment, the maintainer's "Offer it,
-//! opt-in", 2026-10-22): measuring limits for sessions started outside AI
-//! Juggler, on an account used where it is.
+//! opt-in", 2026-10-22): measuring limits for terminal sessions,
+//! on an account used where it is.
 //!
 //! - Off unless the user turns it on, after a preview of the exact change.
 //! - Only the tool's one key changes (Claude: `statusLine` in

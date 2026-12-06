@@ -9,7 +9,7 @@ export type ToolTotalsInfo = {
  */
 count: number, 
 /**
- * The memory includes estimates (a tool AI Juggler didn't start).
+ * The memory includes estimates (an observed tool).
  */
 memory_estimate: boolean, 
 /**

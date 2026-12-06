@@ -112,7 +112,7 @@ fn capture_row(
             pass: value.as_deref() == Some(record.ours.as_str()) || !calls_us,
             detail: if value.as_deref() == Some(record.ours.as_str()) {
                 format!(
-                    "{} in {} measures limits for sessions started elsewhere",
+                    "{} in {} measures limits for terminal sessions",
                     capture.key, capture.file
                 )
             } else {

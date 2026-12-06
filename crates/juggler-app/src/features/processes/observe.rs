@@ -182,8 +182,8 @@ pub(crate) fn subtree(rows: &[ProcessRow], root: u32, other_roots: &HashSet<u32>
     out
 }
 
-/// The sessions other apps run, from the live view's model: one per place
-/// (a session open in two apps is two), never one AI Juggler started (its
+/// The sessions in desktop apps and other terminals, from the live view's
+/// model: one per place (a session open in two apps is two), never a ledger one (its
 /// pid is in the ledger or a supervised tree).
 #[must_use]
 pub(crate) fn theirs_sessions(
@@ -286,7 +286,7 @@ pub(crate) fn theirs_sessions(
     (sessions, extra)
 }
 
-/// The AI tools AI Juggler didn't start (This Mac's scan), each with its
+/// The observed AI tools (This Mac's scan), each with its
 /// whole measured tree (the collector's observed trees, by root): the
 /// graph lists what no session holds as the app itself.
 #[must_use]
@@ -320,7 +320,7 @@ pub(crate) fn tool_trees(
         .collect()
 }
 
-/// What the graph knows of one session AI Juggler started (cached; read
+/// What the graph knows of one ledger session (cached; read
 /// from storage every few ticks).
 #[derive(Clone, Debug, Default)]
 pub struct OursMeta {
@@ -382,7 +382,7 @@ pub fn ours_meta(state: &Arc<AppState>, sessions: &[String]) -> HashMap<String, 
     out
 }
 
-/// The sessions AI Juggler started, from the ledger's live rows and the
+/// The ledger sessions, from the ledger's live rows and the
 /// supervisor's roots.
 #[must_use]
 pub(crate) fn ours_sessions(

@@ -1,7 +1,7 @@
 //! E19 (AJ-E1905): the bridge as the Claude Code plugin's MCP server
 //! (`juggler-agent --mcp --plugin`).
 //!
-//! - In a session AI Juggler started with its agent tools, the launch
+//! - In a session launched with AI Juggler's agent tools, the launch
 //!   already added the `juggler` server (D-30). The plugin's copy then
 //!   offers nothing (no tools, no resources) and says why, so the model
 //!   never sees the tools twice.
@@ -9,8 +9,8 @@
 //!   connector in a desktop app's session (the socket named, no key), each
 //!   call goes to the app with no key, which attests the caller from the
 //!   system or refuses it (ADR-0020's D-116 addendum). With no socket
-//!   either, each call answers in words: this session wasn't started by
-//!   AI Juggler with its agent tools, or AI Juggler isn't running.
+//!   either, each call answers in words: this session has no AI
+//!   Juggler key, or AI Juggler isn't running.
 
 use serde_json::{Value, json};
 
@@ -116,7 +116,7 @@ mod tests {
             call["result"]["content"][0]["text"]
                 .as_str()
                 .unwrap()
-                .contains("wasn't started by AI Juggler")
+                .contains("has no AI Juggler key")
         );
     }
 }

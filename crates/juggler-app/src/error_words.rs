@@ -89,7 +89,7 @@ fn supervisor_words(error: &SupervisorError) -> String {
             "That runs on another computer, so AI Juggler won't touch it from here.".to_owned()
         }
         SupervisorError::Unverifiable { .. } => "Nothing was stopped: that process may not be the \
-                                                 one AI Juggler started any more."
+                                                 same one any more."
             .to_owned(),
         SupervisorError::LedgerDegraded => "AI Juggler can't keep track of processes right now, so \
                                             it won't stop any. Quit and reopen AI Juggler to fix it."

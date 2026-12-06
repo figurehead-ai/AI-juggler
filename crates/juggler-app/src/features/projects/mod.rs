@@ -85,7 +85,7 @@ pub struct ProjectInfo {
     /// Sessions discovered in imported transcripts (pre-AI-Juggler work).
     #[ts(type = "number")]
     pub history_sessions: u64,
-    /// When the user last worked here outside AI Juggler (the newest
+    /// When the user last worked here in any session (the newest
     /// imported transcript's write time), epoch ms.
     #[ts(type = "number | null")]
     pub history_last_used_ms: Option<i64>,

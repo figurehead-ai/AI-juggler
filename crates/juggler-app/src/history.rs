@@ -328,7 +328,7 @@ pub fn instance_delete_impl(state: &Arc<AppState>, session_id: &str, token: &str
 pub struct TranscriptHitInfo {
     /// The Instance, for a hit in one of AI Juggler's sessions.
     pub session_id: Option<String>,
-    /// AJ-E1538: the account of a session started outside AI Juggler (the
+    /// AJ-E1538: the account of a conversation-index session (the
     /// opt-in index), with the tool's id for it.
     pub account_id: Option<String>,
     /// That session's conversation id.
@@ -469,7 +469,7 @@ pub fn transcript_search_impl(
             })
         })
         .collect();
-    // AJ-E1538: the sessions started outside AI Juggler, when the user
+    // AJ-E1538: the conversation-index sessions, when the user
     // turned their search on (nothing otherwise).
     out.extend(
         crate::features::outside_search::search(state, query, 100)?

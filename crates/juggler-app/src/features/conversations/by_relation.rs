@@ -1,8 +1,8 @@
 //! AJ-E3102: the conversations other apps started, indexed by project,
 //! App, tool and folder, so a page's list or count of them narrows by a
 //! lookup instead of walking every conversation. Made from the rows the
-//! lists show ([`super::commands::list_indexed`], only those AI Juggler
-//! didn't start), with the rail's rule for a row's App
+//! lists show ([`super::commands::list_indexed`], only the
+//! conversation-index ones), with the rail's rule for a row's App
 //! ([`crate::features::places::app_of`]), so a count and its list never
 //! disagree. The relation-count cache keeps it, rebuilt when the index,
 //! the places or the projects change (`features::relations`).

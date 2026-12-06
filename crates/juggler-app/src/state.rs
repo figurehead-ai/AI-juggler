@@ -32,7 +32,7 @@ pub struct AppState {
     pub resources: Mutex<LiveStatsCollector>,
     /// The machine's own signals (AJ-E1401): CPU, memory and pressure,
     /// swap, disks in use, power, thermal — sampled on the same 2 s tick —
-    /// and the AI tools AI Juggler did not start (AJ-E1402).
+    /// and the observed AI tools (AJ-E1402).
     /// Lock ordering: never held together with `resources` or `storage`;
     /// held only for the cheap part of a tick (the disk work, the storage
     /// read and the running-tools scan run outside it).
@@ -65,7 +65,7 @@ pub struct AppState {
     /// AJ-E1704: the agent bridge — the sessions' keys (as hashes), the
     /// agents' status lines, and its socket once served.
     pub agent_bridge: crate::features::agent_bridge::Bridge,
-    /// AJ-E2302 (D-40): the runtimes of the sessions AI Juggler started —
+    /// AJ-E2302 (D-40): the runtimes of the hosted sessions —
     /// the drivers of driven sessions, and why a session fell back to the
     /// terminal. Held in memory only.
     pub runtime: crate::features::runtime::Runtimes,

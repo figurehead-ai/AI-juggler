@@ -169,7 +169,7 @@ pub struct UsageSessionInfo {
     pub profile: String,
     /// The tool's id for it (its conversation).
     pub id: String,
-    /// AI Juggler's session, when AI Juggler started it.
+    /// Its session id (the sessions table's), when it has one.
     pub session_id: Option<String>,
     /// Its tool.
     pub tool: String,

@@ -1,6 +1,6 @@
 //! "Prepare to uninstall" (Settings): before AI Juggler goes, everything
 //! it changed outside its own data is put back — today, the status lines
-//! of accounts measured outside AI Juggler (AJ-E1530), by the same rules
+//! of accounts measured for terminal sessions (AJ-E1530), by the same rules
 //! as turning that off — and what it leaves behind is listed: its data
 //! folder, its Keychain items and the worktrees it made. Nothing is
 //! deleted: the user decides, with the list in hand.

@@ -1,6 +1,6 @@
-//! 0.5.2 G45 (RW1 W1): a session AI Juggler didn't start (a `claude` in
-//! the user's own terminal, on an App they added) is watchable as one AI
-//! Juggler runs: it is open in its project and App (so "Is idle for" is
+//! 0.5.2 G45 (RW1 W1): a conversation-index session (a `claude` in
+//! the user's own terminal, on an App they added) is watchable as any
+//! session: it is open in its project and App (so "Is idle for" is
 //! offered there, G32's rule), it is a target of its own by its key, and
 //! what the live look sees it do reaches a watch on it and is told.
 

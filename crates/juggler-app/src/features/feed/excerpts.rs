@@ -2,7 +2,7 @@
 //! words for what it did or asks, from the sources its adapter declares
 //! (`juggler_adapter::excerpts`), at no model cost and fully local.
 //!
-//! - **The turn-end hook.** In a session AI Juggler started with its
+//! - **The turn-end hook.** In a session launched with its
 //!   state reports, the tool's own `Stop` hook hands over the agent's
 //!   closing words; the report program sends them only when the app asks
 //!   (Last messages on), and they are [`heard`] here, keyed by the

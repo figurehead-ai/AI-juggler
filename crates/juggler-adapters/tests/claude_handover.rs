@@ -1079,7 +1079,7 @@ fn a_member_that_cant_be_placed_takes_the_whole_switch_back() {
 
 /// AJ-E3006 R2, rc19: a conversation switched into another App's folder
 /// that already had it (the aij-test case) was installed as
-/// `<id>-fork-<n>-0`, and Continue in AI Juggler ran `claude --resume
+/// `<id>-fork-<n>-0`, and Continue as CLI ran `claude --resume
 /// <that>`, which Claude Code takes for a name and answers with its Resume
 /// picker ("No sessions match"). The fork is now an id in UUID form, the
 /// resume launch passes exactly it, in that App's own folder.

@@ -61,8 +61,8 @@ pub fn recommendations<S: std::hash::BuildHasher>(
         / f64::from(sessions);
     let mut out = Vec::new();
     // Keep a fifth of memory free; what isn't AI Juggler's sessions stays
-    // as it is now. Only our trees' memory is measured — a tool AI Juggler
-    // didn't start is an estimate that counts shared memory more than once
+    // as it is now. Only session trees' memory is measured — an observed
+    // tool is an estimate that counts shared memory more than once
     // (AJ-E1402), so it stays in "the rest" rather than inflate the room.
     // Used as the reading measured it; total − available only when it
     // couldn't (the OS's available figure is then the best there is).

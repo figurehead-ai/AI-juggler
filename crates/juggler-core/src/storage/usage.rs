@@ -3,7 +3,7 @@
 //! `reset_queue` for AJ-E611), with `UNIQUE(account, msg_uuid)`
 //! dedupe so resumed transcript files can never double-count, and (0.3.8)
 //! one row per keyed call across accounts: a conversation copied into
-//! another account's folder outside AI Juggler (a Dev build's switch, a
+//! another account's folder by other means (a Dev build's switch, a
 //! folder copied by hand, another Mac) repeats the vendor's own call keys,
 //! and the call was billed once. The
 //! engine's maths (§Q3) lives in [`crate::quota`] as pure functions;
@@ -1232,7 +1232,7 @@ fn store_in(
     for event in events {
         let shared = !unshared.contains(&event.account);
         // 0.3.8: a key another account of the tool holds is the same call
-        // (a copy of the conversation made outside AI Juggler), so its row
+        // (a copy of the conversation made by other means), so its row
         // is found there. A shared account's holders say where; the row is
         // settled onto one keeper below. An unshared account's keys name
         // their own thread, so a copy repeats the thread too: the account

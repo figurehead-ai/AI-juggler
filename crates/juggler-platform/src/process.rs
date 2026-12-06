@@ -121,7 +121,7 @@ pub fn alive(pid: u32) -> bool {
     }
 }
 
-/// Asks a child AI Juggler started to end (SIGTERM on Unix, so it can let
+/// Asks a child AI Juggler spawned to end (SIGTERM on Unix, so it can let
 /// go of what it holds); the caller waits, then kills it if it hasn't.
 ///
 /// # Errors
@@ -146,7 +146,7 @@ pub fn own_group(command: &mut Command) {
     let _ = command;
 }
 
-/// Ends the process group a child AI Juggler started as its group's
+/// Ends the process group a child AI Juggler spawned as its group's
 /// leader (AJ-E1607: a tool's daemon and everything it forked): SIGTERM,
 /// so they can let go of what they hold, or SIGKILL with `force`. Never
 /// group 0 or 1 (the caller's own group, or init's).

@@ -1,5 +1,5 @@
-//! Claude's limits from its own records, for the sessions AI Juggler
-//! didn't start (the maintainer's third report: every Claude account read
+//! Claude's limits from its own records, for every session (the
+//! maintainer's third report: every Claude account read
 //! "Not measured yet", because the status line only exists for AI
 //! Juggler's own launches). Read-only: no permission, no setting changed,
 //! nothing sent.

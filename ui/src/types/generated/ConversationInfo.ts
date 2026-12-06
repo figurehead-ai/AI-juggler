@@ -5,8 +5,8 @@ import type { ResumeRefusalInfo } from "./ResumeRefusalInfo";
 import type { TokenCountsInfo } from "./TokenCountsInfo";
 
 /**
- * One conversation on one of the user's accounts: started by AI Juggler
- * or not (AJ-E1529).
+ * One conversation on one of the user's accounts, in any App
+ * (AJ-E1529).
  */
 export type ConversationInfo = { 
 /**
@@ -77,8 +77,8 @@ tokens: TokenCountsInfo | null,
  */
 live: boolean, 
 /**
- * The AI Juggler session this conversation is, when AI Juggler
- * started it (the rail shows that session instead).
+ * The session id this conversation has, when it has one (the rail
+ * shows that session instead).
  */
 session_id: string | null, 
 /**
@@ -126,7 +126,7 @@ archived_here?: boolean,
 /**
  * 0.4.3: its App is a desktop app whose own records no longer list
  * it (deleted in the app, or never in its sidebar), or (D-102) it's a
- * script's run (`claude -p`, `codex exec`) AI Juggler didn't start:
+ * script's run (`claude -p`, `codex exec`) with no session id:
  * it's left out of every App's lists and counts; History still has it.
  */
 app_unlisted?: boolean, 

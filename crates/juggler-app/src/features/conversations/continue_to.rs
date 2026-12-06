@@ -1,12 +1,12 @@
-//! Continue and resume a conversation started outside AI Juggler: the
+//! Continue and resume a conversation-index session: the
 //! copyable resume line, the account's first launch settings, and
 //! Continue's target and launch (moved from `conversations/mod.rs`, its
 //! size budget).
 
 use super::{AppError, AppResult, AppState, Arc, PathBuf, find, lock_storage_arc};
 
-/// The copyable line that resumes a conversation started outside AI
-/// Juggler: its tool's adapter builds it, on its account's folder, from
+/// The copyable line that resumes a conversation-index session:
+/// its tool's adapter builds it, on its account's folder, from
 /// its own folder.
 ///
 /// # Errors
@@ -21,7 +21,7 @@ pub fn resume_command_impl(state: &Arc<AppState>, account_id: &str, id: &str) ->
     crate::features::launch::resume_gate::resume_command(state, &account, id, &cwd)
 }
 
-/// Where "Continue in AI Juggler" would continue a conversation: its own
+/// Where "Continue as CLI" would continue a conversation: its own
 /// folder, its account, that account's first launch settings, and the
 /// project the folder belongs to (made if it's new).
 pub struct ContinueTarget {
@@ -126,8 +126,8 @@ pub fn continue_launch(
     Ok((target, spec))
 }
 
-/// "Continue in AI Juggler": resumes a conversation started outside AI
-/// Juggler as a session of its own, on the same account, in the same
+/// "Continue as CLI": resumes a conversation-index session
+/// as a session of its own, on the same account, in the same
 /// folder, with that account's first launch settings. Only on the user's
 /// click, and refused while a session is on it elsewhere (two writers on
 /// one conversation would tangle it).

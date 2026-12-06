@@ -28,7 +28,7 @@ use crate::state::AppState;
 
 /// What a Watched member's state says, for agents.
 pub(crate) const WATCHED_WORDS: &str =
-    "watched: can't reply until it's continued in AI Juggler (its app has no AI Juggler connector)";
+    "watched: can't reply until it's continued as CLI (its app has no AI Juggler connector)";
 /// What a connected member's state says when a new message wakes it.
 pub(crate) const WAKES_WORDS: &str = "wakes on new messages";
 /// What a connected member's state says when it reads at its next turn.

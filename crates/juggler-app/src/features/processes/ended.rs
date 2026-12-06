@@ -70,7 +70,7 @@ fn process(
     }
 }
 
-/// An ended process AI Juggler started, from its ledger row. Its age is
+/// An ended ledger process, from its ledger row. Its age is
 /// how long it ran.
 #[must_use]
 pub fn ours_row(row: &LedgerRow, _now_ms: i64) -> ProcessGraphRowInfo {
@@ -85,7 +85,7 @@ pub fn ours_row(row: &LedgerRow, _now_ms: i64) -> ProcessGraphRowInfo {
     ended_row(
         format!("e:{pid}:{start}"),
         "ours",
-        "Started by AI Juggler".into(),
+        "In a CLI app session".into(),
         format!("s:ours:{}", row.session_id),
         process(
             pid,
@@ -157,8 +157,8 @@ pub fn snapshot_json(graph: &Graph, hash_of: &dyn Fn(u32, i64) -> Option<String>
                     serde_json::json!({
                         "tool": session.tool,
                         "whose": match session.origin {
-                            Origin::Ours => "started by AI Juggler",
-                            Origin::Theirs => "another app's session",
+                            Origin::Ours => "a CLI app session",
+                            Origin::Theirs => "a session in its app",
                         },
                         "state": session.state,
                         "processes": processes,

@@ -1,5 +1,5 @@
 //! rc21: the one check every door that resumes a conversation asks
-//! (Resume, Continue in AI Juggler, Copy the resume command, a restart,
+//! (Resume, Continue as CLI, Copy the resume command, a restart,
 //! an epoch's Resume, Run in AI Juggler, a switch back): its tool's
 //! adapter says in words when it wouldn't open that conversation by its
 //! id (`ToolLaunch::resume_refusal`). The launch is refused before any
@@ -28,7 +28,7 @@ pub struct ResumeRefusalInfo {
     #[ts(optional = nullable)]
     pub find: Option<String>,
     /// AJ-E2326 R3: a move holds it (running, or refused or undone a
-    /// moment ago and opening again where it was): Continue in AI Juggler
+    /// moment ago and opening again where it was): Continue as CLI
     /// isn't offered at all then, the move's own next steps are.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

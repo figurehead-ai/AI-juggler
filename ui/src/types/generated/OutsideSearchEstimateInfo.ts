@@ -9,6 +9,6 @@ export type OutsideSearchEstimateInfo = {
  */
 size_bytes: number, 
 /**
- * Sessions started outside AI Juggler it would cover.
+ * Conversation-index sessions it would cover.
  */
 sessions: number, };

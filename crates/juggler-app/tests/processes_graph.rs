@@ -513,12 +513,12 @@ fn needs_attention_shows_what_needs_the_user_under_its_parents() {
         rows.iter()
             .all(|row| row.session.as_ref().is_none_or(|s| s.session_id != "s-ok"))
     );
-    // Theirs says whose: "In a session An App runs".
+    // Theirs says whose: "In a session in An App".
     let theirs = rows
         .iter()
         .find(|row| row.process.as_ref().is_some_and(|p| p.pid == 601))
         .unwrap();
-    assert_eq!(theirs.owner_words, "In a session An App runs");
+    assert_eq!(theirs.owner_words, "In a session in An App");
     assert_eq!(theirs.process.as_ref().unwrap().stop, "observed");
 }
 
@@ -1114,7 +1114,7 @@ fn an_ai_app_s_own_tree_is_listed_in_everything_running_d1_rc29() {
     let app_row = rows.iter().find(|row| row.kind == "app").unwrap();
     assert_eq!(app_row.app.as_ref().unwrap().name, "Claude");
     assert_eq!(app_row.app.as_ref().unwrap().sessions, 0);
-    assert_eq!(app_row.owner_words, "Not started by AI Juggler");
+    assert_eq!(app_row.owner_words, "Not in any session");
     assert_eq!(app_row.rss_bytes, 15_400_000_000);
     let itself = rows.iter().find_map(|row| row.session.as_ref()).unwrap();
     assert!(itself.app_itself);
@@ -1126,7 +1126,7 @@ fn an_ai_app_s_own_tree_is_listed_in_everything_running_d1_rc29() {
     let processes: Vec<_> = rows.iter().filter(|row| row.kind == "process").collect();
     assert_eq!(processes.len(), 5);
     for row in &processes {
-        assert_eq!(row.owner_words, "Not started by AI Juggler");
+        assert_eq!(row.owner_words, "Not in any session");
         let process = row.process.as_ref().unwrap();
         assert_eq!(process.stop, "never", "never the app (D-41)");
         assert_eq!(
@@ -1170,7 +1170,7 @@ fn an_ai_app_s_own_tree_is_listed_in_everything_running_d1_rc29() {
             .find(|row| row.kind == "app")
             .unwrap()
             .owner_words,
-        "Sessions Claude runs"
+        "Sessions in Claude"
     );
 }
 

@@ -141,8 +141,8 @@ impl Reads for AppReads {
         id: &str,
     ) -> Result<Option<crate::features::ai::tools::Row>, ToolError> {
         // A session read alone, unless this run's snapshot is already read
-        // (then it is free) or it isn't a stored one (one AI Juggler didn't
-        // start is in the snapshot only).
+        // (then it is free) or it isn't a stored one (a conversation-index
+        // one is in the snapshot only).
         if self.world.get().is_none() {
             let alone = match kind {
                 RefKind::Session => crate::features::bot::world::session_one(&self.state, id),

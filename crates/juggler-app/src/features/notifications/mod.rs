@@ -908,7 +908,7 @@ pub(super) struct About {
 /// "in <folder>" (unless its name, by its facts, holds the folder
 /// already), and on which account.
 pub(super) fn describe(state: &Arc<AppState>, session_id: &str) -> About {
-    // 0.5.2 G45: a session AI Juggler didn't start, by its key, named as
+    // 0.5.2 G45: a conversation-index session, by its key, named as
     // its rail row names it.
     if crate::features::sessions::seen::parse_source_key(session_id).is_some() {
         let row = crate::features::sessions::seen::outside_of(state, [session_id])

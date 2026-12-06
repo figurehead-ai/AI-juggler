@@ -262,7 +262,7 @@ pub struct ProcessGraphRowInfo {
     pub state: String,
     /// `ours` or `theirs`.
     pub origin: String,
-    /// Whose, in words ("Started by AI Juggler", "In a session Claude runs").
+    /// Whose, in words ("In a CLI app session", "In a session in Claude").
     pub owner_words: String,
     /// CPU now, percent of one core.
     pub cpu_pct: Option<f64>,
@@ -333,7 +333,7 @@ pub struct ProcessStatusInfo {
     /// When the graph was built, epoch ms (0: not yet).
     #[ts(type = "number")]
     pub built_ms: i64,
-    /// The ledger can't be written: what AI Juggler started can be shown
+    /// The ledger can't be written: ledger processes can be shown
     /// but not stopped until it restarts.
     pub ledger_degraded: bool,
 }

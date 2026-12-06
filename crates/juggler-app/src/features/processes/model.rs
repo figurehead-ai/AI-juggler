@@ -99,9 +99,9 @@ impl ProcState {
 /// Whose a session or process is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Origin {
-    /// Started by AI Juggler (a ledger root and its children).
+    /// In the spawn ledger (a ledger root and its children).
     Ours,
-    /// In a session another app runs (read-only, D-41).
+    /// In a session in a desktop app or another terminal (read-only, D-41).
     Theirs,
 }
 
@@ -130,7 +130,7 @@ pub mod never {
     pub const APP_ITSELF: &str = "Part of the app itself: quit the app to stop it";
     /// A session's own process in another app.
     pub const THEIR_TOOL: &str = "The session itself: stop it in its app";
-    /// A live session's own process AI Juggler started: stopping a session
+    /// A live session's own ledger process: stopping a session
     /// is its page's Stop, with its own rules (0.1.5 took it out of Cleanup).
     pub const OUR_SESSION: &str = "The session itself: stop it from its page";
     /// Ended.
@@ -163,7 +163,7 @@ pub struct Live {
     pub zombie: bool,
 }
 
-/// A session AI Juggler started, as the tick holds it.
+/// A ledger session, as the tick holds it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OursInput {
     /// The supervisor's session id.
@@ -236,7 +236,7 @@ pub struct TheirsInput {
     pub tree: Vec<Live>,
 }
 
-/// An AI tool AI Juggler didn't start, as This Mac finds it (the Claude
+/// An observed AI tool, as This Mac finds it (the Claude
 /// app, `claude` in a terminal): its whole measured tree. The processes
 /// no listed session holds are listed under its app as the app itself, so
 /// Everything running covers what This Mac counts (D1 on rc29: the Claude
@@ -286,7 +286,7 @@ pub struct Inputs {
     pub now_ms: i64,
     /// Every process's live facts (the collector's table), by pid.
     pub live: HashMap<u32, Live>,
-    /// The sessions AI Juggler started.
+    /// The ledger sessions.
     pub ours: Vec<OursInput>,
     /// The sessions other apps run.
     pub theirs: Vec<TheirsInput>,
@@ -324,7 +324,7 @@ pub struct Inputs {
     pub folders: HashMap<(String, String), std::path::PathBuf>,
     /// The rest of this Mac, by program (names and memory only).
     pub others: Vec<OtherProgram>,
-    /// The AI tools AI Juggler didn't start, whole trees (This Mac's).
+    /// The observed AI tools, whole trees (This Mac's).
     pub tools: Vec<ToolTreeInput>,
     /// 0.5.5 J25: how each session stopped, by its node's key
     /// (`s:ours:<id>`, `s:theirs:<tool>:<id>`), when known.

@@ -22,11 +22,11 @@ machine: MachineHealthInfo,
  */
 tools: ToolTotalsInfo, 
 /**
- * The sessions AI Juggler started.
+ * The sessions with a session id.
  */
 ours: ToolTotalsInfo, 
 /**
- * The AI tools it did not start (each tool's desktop app, each tool
+ * The observed AI tools (each tool's desktop app, each tool
  * in a terminal).
  */
 theirs: ToolTotalsInfo, 

@@ -1,7 +1,7 @@
 //! AJ-E2326 R2: a refused or undone move leaves the conversation where it
 //! was, open. Before, a refused move started the source profile again but
 //! didn't reopen the conversation, so it read as not live there, and the
-//! very panel the person retried from offered "Continue in AI Juggler" (a
+//! very panel the person retried from offered "Continue as CLI" (a
 //! terminal session on the source account) in place of the move.
 //!
 //! The source profile is started again (when the move had quit it) and

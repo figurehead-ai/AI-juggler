@@ -1,5 +1,5 @@
-//! Claude's limits from its own records, for sessions AI Juggler didn't
-//! start (the maintainer's third report). The usage pipeline calls this
+//! Claude's limits from its own records, for every session
+//! (the maintainer's third report). The usage pipeline calls this
 //! for each Claude profile; the formats and what is read are in
 //! `juggler_adapters::claude_limits`. Here: which app instances to look
 //! in, and reading each record only when it changed.

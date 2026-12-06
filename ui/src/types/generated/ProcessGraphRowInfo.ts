@@ -39,7 +39,7 @@ state: string,
  */
 origin: string, 
 /**
- * Whose, in words ("Started by AI Juggler", "In a session Claude runs").
+ * Whose, in words ("In a CLI app session", "In a session in Claude").
  */
 owner_words: string, 
 /**

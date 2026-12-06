@@ -27,7 +27,7 @@ detail: string,
  */
 session_id: string | null, 
 /**
- * … or a tool AI Juggler didn't start: its This Mac group (an app's
+ * … or an observed tool: its This Mac group (an app's
  * id, `terminal:<tool>`, or `app:<app>:<tool>` for another app's
  * sessions the Processes view found, AJ-E2407).
  */
@@ -43,8 +43,8 @@ subject_name: string | null,
  */
 subject_bytes: number | null, 
 /**
- * Whether `subject_bytes` is an estimate (a tool AI Juggler didn't
- * start: its helpers share memory the sum counts more than once).
+ * Whether `subject_bytes` is an estimate (an observed tool:
+ * its helpers share memory the sum counts more than once).
  */
 subject_estimate: boolean, 
 /**
@@ -53,7 +53,7 @@ subject_estimate: boolean,
  */
 subject_cpu: number | null, 
 /**
- * For a tool AI Juggler didn't start: how many windows (trees) the
+ * For an observed tool: how many windows (trees) the
  * figure sums — "the Claude app is using about 16 GB across 3
  * windows" (the 0.0.12 report: one window's figure read as the app's).
  */

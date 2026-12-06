@@ -637,7 +637,7 @@ fn a_watched_member_shows_counts_cant_reply_and_its_messages_wait_d62() {
         },
     );
     assert!(sent.refused.is_none(), "{sent:?}");
-    assert!(field(&sent, "/to/0/gets_it").starts_with("when it's continued in AI Juggler"));
+    assert!(field(&sent, "/to/0/gets_it").starts_with("when it's continued as CLI"));
     let ask = needs::needs(&lab.state)
         .unwrap()
         .into_iter()
@@ -1743,10 +1743,7 @@ fn a_watched_member_behind_ask_first_waits_as_watched_after_allow_once() {
         },
     );
     let words = field(&direct, "/to/0/gets_it");
-    assert!(
-        words.starts_with("when it's continued in AI Juggler"),
-        "{words}"
-    );
+    assert!(words.starts_with("when it's continued as CLI"), "{words}");
     let direct_cards = cards_for(&field(&direct, "/message"));
     assert_eq!(direct_cards.len(), 1);
     assert_eq!(direct_cards[0].kind, cards[0].kind);

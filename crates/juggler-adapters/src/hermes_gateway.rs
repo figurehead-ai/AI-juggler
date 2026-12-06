@@ -136,7 +136,7 @@ pub fn stop(bin: &Path, home: &Path, env: &EnvMap) -> Result<(), String> {
     }
 }
 
-/// A gateway AI Juggler started for an account and owns: it leads a
+/// A gateway AI Juggler spawned for an account and owns: it leads a
 /// process group of its own, and ending it (or dropping it) ends the
 /// group, workers included, and reaps it.
 pub struct OwnedGateway {

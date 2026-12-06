@@ -196,7 +196,7 @@ fn terminal_refused(label: &str, app: Option<&String>, signed_out: bool) -> Opti
 /// F94 (the AJ-E2317 class): whether a row is where the conversation is
 /// already: the desktop App it is in (`source_app`, by its id, whatever
 /// launch settings list it), or its own launch settings in a terminal
-/// (`own`; that is Continue in AI Juggler, not a switch). Another desktop
+/// (`own`; that is Continue as CLI, not a switch). Another desktop
 /// App on its own folder that takes sessions is a row: a terminal
 /// conversation continues there, a desktop App's moves to its twin.
 fn is_source(place_id: Option<&str>, own: bool, source_app: &str) -> bool {

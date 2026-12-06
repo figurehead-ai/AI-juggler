@@ -716,8 +716,8 @@ impl SessionsRepo<'_> {
         &self,
         session: &SessionId,
     ) -> Result<Option<crate::pools::SessionFacts>, CoreError> {
-        // AJ-E3013: an attested desktop session (no row: AI Juggler didn't
-        // start it) has the facts its attestation kept, while they're fresh.
+        // AJ-E3013: an attested desktop session (no row in
+        // `instances`) has the facts its attestation kept, while they're fresh.
         if super::attested::is_desktop_id(session.as_str()) {
             return Ok(self.attested.and_then(|attested| attested.get(session)));
         }

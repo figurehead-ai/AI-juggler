@@ -35,7 +35,7 @@ use super::outsized::Outsized;
 /// Whose a process is, as its parent chain says.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Owner {
-    /// A session AI Juggler started.
+    /// A ledger session (its processes in the spawn ledger).
     Ours {
         /// Its id.
         session_id: String,
@@ -84,7 +84,7 @@ pub struct SessionPlace {
     pub session_id: String,
     /// Its tool.
     pub tool: String,
-    /// AI Juggler started it.
+    /// A ledger session.
     pub ours: bool,
     /// Its title.
     pub title: String,

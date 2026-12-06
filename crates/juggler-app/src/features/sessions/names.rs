@@ -26,7 +26,7 @@ pub fn names_of(state: &Arc<AppState>, ids: &[String], now_ms: i64) -> HashMap<S
     if ids.is_empty() {
         return HashMap::new();
     }
-    // 0.5.2 G57 (RW1 F-RW2-1): a session AI Juggler didn't start (a Codex
+    // 0.5.2 G57 (RW1 F-RW2-1): a conversation-index session (a Codex
     // thread), by its key, named as its rail row names it (G45).
     let (outside, own): (Vec<&String>, Vec<&String>) = ids
         .iter()

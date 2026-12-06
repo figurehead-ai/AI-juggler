@@ -2,7 +2,7 @@
 //! members. One is a conversation (its folder and id) named on its own in
 //! a pool: shown on the canvas and in counts, in agents' rosters as
 //! "can't reply"; no tools and no rules apply to it, and a message to it
-//! waits with the reason. Continue in AI Juggler resumes it in a launch
+//! waits with the reason. Continue as CLI resumes it in a launch
 //! that carries the tools; the new session then matches the member as
 //! itself, so its membership carries on.
 

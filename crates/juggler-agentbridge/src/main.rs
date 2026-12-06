@@ -27,7 +27,7 @@ fn main() -> ExitCode {
             }
         }
         Ok(Command::McpPlugin) => {
-            // E19: in a session AI Juggler started, its launch already
+            // E19: in a session launched with a key, its launch already
             // added the tools; the plugin's copy then stays empty.
             // AJ-E3013: elsewhere, the connector's keyless calls, which
             // the app attests (or refuses) on every call.
@@ -51,7 +51,7 @@ fn main() -> ExitCode {
         }
         Ok(Command::ConnectorHook(event)) => {
             // Silent and 0 when AI Juggler isn't running, the caller isn't
-            // attested, or this is a session AI Juggler started.
+            // attested, or this session was launched with a key.
             if let Some(note) =
                 juggler_agentbridge::hook::run_connector(&event, std::io::stdin().lock())
             {

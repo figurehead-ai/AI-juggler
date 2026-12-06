@@ -8,7 +8,7 @@
 //! it and only while Last messages is on:
 //! - [`ExcerptSources::TURN_END_HOOK`]: the tool's own turn-end hook hands
 //!   its hooks the agent's closing words (Claude Code's `Stop`
-//!   `last_assistant_message`). Only in sessions AI Juggler started with
+//!   `last_assistant_message`). Only in sessions launched with
 //!   its state reports ([`crate::Capabilities::STATE_REPORTS`]): the hook
 //!   names where the words are in its input ([`HOOK_WORDS_ARG`]), and the
 //!   report program sends them only when the app asks for them.

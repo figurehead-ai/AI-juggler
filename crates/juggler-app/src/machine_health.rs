@@ -6,7 +6,7 @@
 //! one shared summary ("Plenty of room" / "Getting tight" / "Under
 //! pressure") and its reasons in words.
 //!
-//! AJ-E1402: the AI tools AI Juggler did not start (the Claude app,
+//! AJ-E1402: the observed AI tools (the Claude app,
 //! `claude` in a terminal) are found every 30 s and measured read-only
 //! over their whole tree; they count in the totals, labelled as not ours,
 //! and have no stop or cleanup path of any kind (D-08).
@@ -292,7 +292,7 @@ fn paths_in_use(state: &Arc<AppState>) -> Vec<PathBuf> {
 }
 
 /// The machine watch behind `AppState::machine`: the sampler plus the AI
-/// tools AI Juggler did not start (AJ-E1402), re-read every 30 s.
+/// tools it observes (AJ-E1402), re-read every 30 s.
 pub struct MachineWatch {
     /// The machine sampler (AJ-E1401).
     pub sampler: MachineSampler,
@@ -318,7 +318,7 @@ pub struct MachineWatch {
 }
 
 impl MachineWatch {
-    /// The AI tools AI Juggler did not start, as the last scan found them
+    /// The observed AI tools, as the last scan found them
     /// (the Processes view lists their trees too).
     #[must_use]
     pub(crate) fn tools(&self) -> &[RunningTool] {
@@ -416,9 +416,9 @@ pub fn tick(state: &Arc<AppState>, now_ms: i64) {
     if briefs.is_empty() {
         return; // no table yet: try again next tick
     }
-    // A session AI Juggler started is ours even after it ended and
-    // launchd adopted it: a pid with a ledger row is never "a tool AI
-    // Juggler didn't start" (it's a leftover, in the leftovers count).
+    // A ledger session's process stays a ledger process even after it
+    // ended and launchd adopted it: a pid with a ledger row is never an
+    // observed tool (it's a leftover, in the leftovers count).
     let ours: std::collections::HashSet<u32> = crate::features::port::local_ledger_rows(state)
         .into_iter()
         .filter_map(|row| row.pid)
@@ -763,25 +763,25 @@ const HEAVY_EXIT_RATIO: f64 = 0.8;
 const HEAVY_EXIT_MS: i64 = 45_000;
 
 /// The tool a session of ours is listed under while its own isn't known
-/// yet (its spawn context not read). Trees AI Juggler didn't start carry
+/// yet (its spawn context not read). Observed trees carry
 /// their tool from the adapters' shapes (`running_setups`).
 pub(crate) const OBSERVED_TOOL: &str = "claude-code";
 
-/// One process tree on This Mac: a session AI Juggler started, or an AI
-/// tool it did not (read-only; no actions).
+/// One process tree on This Mac: a session with a session id, or an
+/// observed AI tool (read-only; no actions).
 #[derive(Clone, PartialEq, Debug, serde::Serialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct ToolTreeInfo {
     /// The tree's root process: what identifies the row while it lives.
     /// `null` for a group of trees.
     pub root_pid: Option<u32>,
-    /// The session id for a session AI Juggler started; `null` for a tool
-    /// it did not start.
+    /// The session id for a session that has one; `null` for an observed
+    /// tool.
     pub session_id: Option<String>,
-    /// For a tool AI Juggler did not start: `desktop` (its desktop app)
-    /// or `terminal` (the tool outside it).
+    /// For an observed tool: `desktop` (its desktop app) or `terminal`
+    /// (the tool in a terminal).
     pub place: Option<String>,
-    /// For a tool AI Juggler did not start: it in words ("Claude app",
+    /// For an observed tool: it in words ("Claude app",
     /// `ChatGPT (Codex)`, "claude in a terminal"), from its adapter.
     pub label: Option<String>,
     /// The tool's id, for its mark (AJ-E1526); `null` when it isn't known.
@@ -807,8 +807,8 @@ pub struct ToolTreeInfo {
     #[ts(optional = nullable)]
     pub title: Option<String>,
     /// The memory is an estimate: helper RSS summed, so memory those
-    /// helpers share is counted once per helper (a tool AI Juggler didn't
-    /// start, whose exact footprint needs an unsafe OS call). Show it as
+    /// helpers share is counted once per helper (an observed tool,
+    /// whose exact footprint needs an unsafe OS call). Show it as
     /// "about".
     pub memory_estimate: bool,
 }
@@ -821,9 +821,9 @@ pub struct ThisMacInfo {
     pub machine: MachineHealthInfo,
     /// Every AI tool together.
     pub tools: ToolTotalsInfo,
-    /// The sessions AI Juggler started.
+    /// The sessions with a session id.
     pub ours: ToolTotalsInfo,
-    /// The AI tools it did not start (each tool's desktop app, each tool
+    /// The observed AI tools (each tool's desktop app, each tool
     /// in a terminal).
     pub theirs: ToolTotalsInfo,
     /// Each AI tool on its own (the menu bar's per-tool lines): our
@@ -993,7 +993,7 @@ pub fn heavy_note(tree: &TreeInput) -> Option<String> {
                     .is_none_or(|cpu| cpu < HEAVY_CPU_PCT * HEAVY_EXIT_RATIO)
             },
         );
-    // A tool AI Juggler didn't start (the Claude app: Electron helpers that
+    // An observed tool (the Claude app: Electron helpers that
     // share pages) is summed RSS, an overcount — so its heaviness is CPU
     // only, never a memory figure that flags every window.
     let rss_heavy = tree.place.is_none()
@@ -1978,7 +1978,7 @@ mod tests {
             config_dir: Some(std::path::PathBuf::from("/Users/you/.claude")),
             start_time: None,
         };
-        // 42 is a leftover `claude` AI Juggler started (it has a ledger
+        // 42 is a leftover `claude` AI Juggler spawned (it has a ledger
         // row), now adopted by launchd; 7 is the user's own terminal.
         let ours: std::collections::HashSet<u32> = [42].into_iter().collect();
         let left = not_ours(vec![tool(42), tool(7)], &ours);
@@ -2208,7 +2208,7 @@ mod tests {
 }
 
 /// A by-hand probe on a real Mac (read-only, AJ-E1402 evidence): the scan's
-/// cost and the AI tools AI Juggler did not start, by place, with their
+/// cost and the observed AI tools, by place, with their
 /// tree totals. Prints no paths, names or environments.
 /// `cargo test -p juggler-app --lib machine_health::live -- --ignored --nocapture`
 #[cfg(test)]

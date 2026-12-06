@@ -89,9 +89,9 @@ impl PoolTalk {
 /// What the receiver can do with a message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
-    /// A session AI Juggler started with its agent tools (MCP).
+    /// A session launched with AI Juggler's agent tools (MCP).
     Tools,
-    /// A session AI Juggler started that reaches the tools through its
+    /// A launched session that reaches the tools through its
     /// shell only (OpenCode, Grok Build, Kimi Code until their lab).
     Shell,
     /// A session another app runs: watched, no tools.
@@ -192,7 +192,7 @@ impl HoldReason {
                 "This pool asks the person first; the message waits in their Needs you."
             }
             Self::Watched => {
-                "It can't read messages until it's continued in AI Juggler; the message waits."
+                "It can't read messages until it's continued as CLI; the message waits."
             }
         }
     }

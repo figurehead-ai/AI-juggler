@@ -137,7 +137,7 @@ fn pools_on_the_replica() {
         .map(|(label, account)| (account.id.as_str().to_owned(), label.clone()))
         .collect();
 
-    // Continue in AI Juggler, every conversation the index lists but the
+    // Continue as CLI, every conversation the index lists but the
     // ones kept Watched.
     let kept: Vec<(String, String)> = setup["watched"]
         .as_array()
@@ -299,7 +299,7 @@ fn pools_on_the_replica() {
         out.into()
     };
     let before = watched_now(&state);
-    // Continue in AI Juggler, one Watched conversation.
+    // Continue as CLI, one Watched conversation.
     let mut later = Vec::new();
     for one in setup["continue_later"].as_array().unwrap() {
         let key = conv(one);

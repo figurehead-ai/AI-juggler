@@ -22,7 +22,7 @@ use juggler_core::messaging;
 /// How a session was woken.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Woken {
-    /// A turn AI Juggler started: driven, or typed into its terminal.
+    /// A turn AI Juggler began: driven, or typed into its terminal.
     Turn,
     /// A desktop member, through its app's connector.
     Desktop,

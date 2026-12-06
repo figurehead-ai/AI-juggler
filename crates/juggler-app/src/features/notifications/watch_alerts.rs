@@ -81,7 +81,7 @@ fn about_target(
 ) -> About {
     if let Some(session) = session {
         let about = super::describe(state, session);
-        // 0.5.2 G45: a session AI Juggler didn't start opens its page as
+        // 0.5.2 G45: a conversation-index session opens its page as
         // the centre's other notices about one do (its account and id).
         let notice = crate::features::sessions::seen::parse_source_key(session).map_or_else(
             || NoticeTarget {

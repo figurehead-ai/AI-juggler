@@ -1,6 +1,6 @@
 //! What Bot looks things up in (ADR-0034 §6.2): AI Juggler's own read
 //! models, read once per question into rows: sessions (AI Juggler's, their
-//! state as the rail reads it; and, 0.5.2 G45, the ones it didn't start,
+//! state as the rail reads it; and, 0.5.2 G45, the conversation-index ones,
 //! from the conversation index, `sessions::seen`), tasks (the tasks store, with their pools)
 //! and Accounts (the room the usage pipeline shows). Read-only: nothing
 //! here writes, sends, switches or stops anything, and no transcript is
@@ -26,7 +26,7 @@ pub struct World {
     /// Local time minus UTC, hours.
     pub offset_hours: i64,
     /// Every session the sessions read model holds, then (0.5.2 G45) the
-    /// sessions AI Juggler didn't start that the window's working set
+    /// conversation-index sessions that the window's working set
     /// holds (`sessions::seen::outside`).
     pub sessions: Vec<BotRowInfo>,
     /// The tasks, newest first (the newest [`TASKS_READ`]).
@@ -386,7 +386,7 @@ pub fn task_one(state: &Arc<AppState>, id: &str) -> Option<BotRowInfo> {
 /// session's row by its id, read alone through the session list's own
 /// read (`sessions::list::instances_of`: its joins, its runtime's words,
 /// its title) and named by [`session_row`]. `None`: no stored session has
-/// that id (a session AI Juggler didn't start is in the snapshot only).
+/// that id (a conversation-index session is in the snapshot only).
 #[must_use]
 pub fn session_one(state: &Arc<AppState>, id: &str) -> Option<BotRowInfo> {
     let now_ms = state.notifier.clock().now;
@@ -407,7 +407,7 @@ pub fn session_one(state: &Arc<AppState>, id: &str) -> Option<BotRowInfo> {
         .map(|row| session_row(row, &projects, now_ms, &mut removed))
 }
 
-/// 0.5.2 G45 (RW1 W3): a session AI Juggler didn't start (`sessions::seen`:
+/// 0.5.2 G45 (RW1 W3): a conversation-index session (`sessions::seen`:
 /// one started in the user's own terminal, a Codex thread, a Claude app's
 /// session), by its key where a session id goes, named and in the state
 /// its rail row says: open, working, idle or asking (its need, Home's
@@ -570,7 +570,7 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
     // "working" by its stored status while the rail read it Idle.
     let rows = crate::features::runtime::described(state, rows);
     let rows = crate::features::conversations::titled(state, rows).unwrap_or_default();
-    // 0.5.2 G45: and the sessions AI Juggler didn't start (the window's
+    // 0.5.2 G45: and the conversation-index sessions (the window's
     // other list), read before the store's lock below.
     let outside = crate::features::sessions::seen::outside(state, now_ms);
     // 0.5.2 G37: a task's need by Home's one rule (its Needs you:
@@ -853,7 +853,7 @@ fn process_names(graph: &crate::features::processes::model::Graph) -> Vec<String
                 ProcState::LeftBehind | ProcState::LeftBehindClosed => "left behind",
                 ProcState::DidntStop => "didn't stop",
                 ProcState::Zombie => "finished, not collected",
-                ProcState::WontTouch => "not started by AI Juggler",
+                ProcState::WontTouch => "left alone: not verified safe to stop",
                 ProcState::Ended => "ended",
                 ProcState::Idle => "idle",
                 ProcState::Working | ProcState::PickedUp => "running",

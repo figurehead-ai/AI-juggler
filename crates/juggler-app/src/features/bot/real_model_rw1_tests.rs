@@ -3,7 +3,7 @@
 //! Juggler's own Claude Code sessions (R2's edits and R7's revert
 //! finished, R18's api question finished, R9's parser rewrite failed), the
 //! outside session open and idle in docs (R12's line), and the two Codex
-//! CLI threads AI Juggler didn't start (seeded earlier, closed); with
+//! CLI threads in the conversation index (seeded earlier, closed); with
 //! `web_open`, R20's session of AI Juggler's working in web (R31, R33).
 //! Each question asked as the walk asked it, every draft and verdict
 //! printed (`ask_recorded`), so a refusal is read, never guessed.

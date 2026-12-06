@@ -1,5 +1,5 @@
 //! AJ-E1529: an account's conversations as its tool keeps them on disk —
-//! the ones AI Juggler started and the ones it didn't. Each adapter knows
+//! every one, in any App. Each adapter knows
 //! where its tool writes them and how to read one; the app only indexes
 //! what the adapter returns (ADR-0019: no tool's layout in shared code).
 //! Reading is read-only: nothing is ever written into a setup.

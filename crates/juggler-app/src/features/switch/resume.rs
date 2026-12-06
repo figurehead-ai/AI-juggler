@@ -81,7 +81,7 @@ pub(crate) fn find_epoch_with_session(
 pub fn epoch_resume_impl(state: &Arc<AppState>, epoch_id: &str) -> AppResult<LaunchResult> {
     let (epoch, session_row, account) = find_epoch_with_session(state, epoch_id)?;
     // AJ-E2108: a conversation another app runs is continued here as
-    // "Continue in AI Juggler" does (refused while it's open there).
+    // "Continue as CLI" does (refused while it's open there).
     if crate::features::conversations::switch_source::is_source_key(session_row.id.as_str())
         && let Some(native) = epoch.native_id.as_deref()
     {

@@ -1088,8 +1088,8 @@ fn what_are_my_sessions_names_the_open_ones_first_then_the_recent_ones() {
     );
 }
 
-/// 0.5.2 G45 (RW1 W3): Bot's records hold the sessions AI Juggler didn't
-/// start (one in the user's own terminal, open and idle; two closed Codex
+/// 0.5.2 G45 (RW1 W3): Bot's records hold the conversation-index sessions
+/// (one in the user's own terminal, open and idle; two closed Codex
 /// threads), each by its key where a session id goes, in its rail state
 /// and project, beside AI Juggler's own; an own session between turns
 /// reads Idle by its tool's own word, never "working" by its status.

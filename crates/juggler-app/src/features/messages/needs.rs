@@ -224,7 +224,7 @@ pub fn needs(state: &Arc<AppState>) -> AppResult<Vec<MessageNeedInfo>> {
                 )
             } else if watched {
                 format!(
-                    "“{}” · it runs in another app with no AI Juggler connector, so it can't read messages until it's continued in AI Juggler",
+                    "“{}” · its app has no AI Juggler connector, so it can't read messages until it's continued as CLI",
                     crate::features::tasks::words::name_tasks(&storage, &message.subject)
                 )
             } else if talk {

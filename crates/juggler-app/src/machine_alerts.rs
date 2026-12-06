@@ -32,7 +32,7 @@ pub struct OverloadAlertInfo {
     pub detail: String,
     /// The biggest contributor, when there is one: a session id …
     pub session_id: Option<String>,
-    /// … or a tool AI Juggler didn't start: its This Mac group (an app's
+    /// … or an observed tool: its This Mac group (an app's
     /// id, `terminal:<tool>`, or `app:<app>:<tool>` for another app's
     /// sessions the Processes view found, AJ-E2407).
     pub place: Option<String>,
@@ -43,13 +43,13 @@ pub struct OverloadAlertInfo {
     /// The contributor's memory, bytes — only when memory is what's high.
     #[ts(type = "number | null")]
     pub subject_bytes: Option<u64>,
-    /// Whether `subject_bytes` is an estimate (a tool AI Juggler didn't
-    /// start: its helpers share memory the sum counts more than once).
+    /// Whether `subject_bytes` is an estimate (an observed tool:
+    /// its helpers share memory the sum counts more than once).
     pub subject_estimate: bool,
     /// The contributor's CPU, percent of one core — only when CPU is
     /// what's high.
     pub subject_cpu: Option<f64>,
-    /// For a tool AI Juggler didn't start: how many windows (trees) the
+    /// For an observed tool: how many windows (trees) the
     /// figure sums — "the Claude app is using about 16 GB across 3
     /// windows" (the 0.0.12 report: one window's figure read as the app's).
     pub subject_windows: Option<u32>,
@@ -94,7 +94,7 @@ const CPU_STAY_PCT: f64 = 80.0;
 const CPU_STAY_WINDOW_MS: i64 = 30_000;
 /// An alert clears only after its condition has been gone this long.
 const CLEAR_AFTER_MS: i64 = 45_000;
-/// A tool AI Juggler didn't start sums memory its helpers share, so it's
+/// An observed tool sums memory its helpers share, so it's
 /// blamed for memory only when it's still the largest at this share of
 /// its sum.
 const ESTIMATE_DISCOUNT: f64 = 0.5;
@@ -158,8 +158,8 @@ pub struct AlertEngine {
     active: Vec<OverloadAlertInfo>,
 }
 
-/// The tree to name for memory: measured memory first. A tool AI Juggler
-/// didn't start is named only when it's still the largest at half its
+/// The tree to name for memory: measured memory first. An observed tool
+/// is named only when it's still the largest at half its
 /// summed size.
 #[allow(clippy::cast_precision_loss)]
 fn by_memory(mac: &ThisMacInfo) -> Option<ToolTreeInfo> {
@@ -199,8 +199,8 @@ fn by_cpu(mac: &ThisMacInfo) -> Option<ToolTreeInfo> {
         })
 }
 
-/// Who an alert may name: each session of ours, and each tool AI Juggler
-/// didn't start as a whole ("The Claude app" is all its windows — the
+/// Who an alert may name: each session with a session id, and each
+/// observed tool as a whole ("The Claude app" is all its windows — the
 /// figure its This Mac line and menu-bar line show, never one window
 /// worded as the app). A group's tool is its trees' (from the adapters).
 fn candidates(mac: &ThisMacInfo) -> Vec<ToolTreeInfo> {
@@ -397,11 +397,11 @@ fn disk_conditions(mac: &ThisMacInfo, out: &mut Vec<Condition>) {
     }
 }
 
-/// A session AI Juggler started that's working the Mac hard.
+/// A session with a session id that's working the Mac hard.
 fn heavy_conditions(mac: &ThisMacInfo, out: &mut Vec<Condition>) {
     for tree in &mac.heavy {
         let Some(session) = tree.session_id.as_deref() else {
-            continue; // tools AI Juggler didn't start: This Mac shows them
+            continue; // observed tools: This Mac shows them
         };
         let note = tree.heavy_note.as_deref().unwrap_or_default();
         out.push(Condition {
@@ -446,7 +446,7 @@ impl AlertEngine {
             if now_ms - since < condition.hold_ms {
                 continue;
             }
-            // A tool AI Juggler didn't start: its This Mac group.
+            // An observed tool: its This Mac group.
             let group = condition
                 .subject
                 .as_ref()

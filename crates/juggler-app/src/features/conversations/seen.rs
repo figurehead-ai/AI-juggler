@@ -1,6 +1,5 @@
-//! 0.5.2 G45 (RW1 W1, W3): what the live look sees a session AI Juggler
-//! didn't start do (one started in the user's own terminal, or one another
-//! app runs), told on the observation bus as a session AI Juggler runs
+//! 0.5.2 G45 (RW1 W1, W3): what the live look sees a conversation-index
+//! session do (one in the user's own terminal, or in a desktop app), told on the observation bus as a session AI Juggler runs
 //! tells its own (`notifications::session_status`), so a watch on it, on
 //! its App or project, or on any session hears it: the same engine, no
 //! second rule (ADR-0036 §2.3, the transitions `ToolObserves::backed_by`

@@ -144,7 +144,7 @@ fn resolve_row_source(
         (source, account_a, taken, ambiguous, replayed_into)
     };
     // AJ-E1540: a session that knows its conversation (picked up with
-    // "Continue in AI Juggler") is found by that id, not by when its file
+    // "Continue as CLI") is found by that id, not by when its file
     // appeared: its file is older than the session record.
     let by_id = source.conversation.as_ref().and_then(|conversation| {
         crate::features::conversations::transcript_of(

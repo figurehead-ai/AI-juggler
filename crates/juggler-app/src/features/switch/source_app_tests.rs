@@ -93,7 +93,7 @@ fn a_desktop_apps_code_tab_conversation_has_that_app_as_its_source() {
     assert_eq!(preflight.source_app_name, "Claude app · Work");
 
     // Its targets: never the App it is in, nor Work in a terminal (its own
-    // launch settings, Continue in AI Juggler); Home is offered.
+    // launch settings, Continue as CLI); Home is offered.
     assert!(
         targets.iter().all(|row| row.app_id != app),
         "the source App is no target: {targets:?}"

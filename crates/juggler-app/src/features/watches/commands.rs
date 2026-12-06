@@ -142,7 +142,7 @@ fn names_for<'t>(
     } else {
         std::collections::BTreeMap::new()
     };
-    // 0.5.2 G45: a session AI Juggler didn't start, named as its rail row
+    // 0.5.2 G45: a conversation-index session, named as its rail row
     // names it (the one rule), read before the storage lock.
     let now_ms = crate::commands::now_millis();
     for (key, row) in crate::features::sessions::seen::outside_of(
@@ -489,8 +489,8 @@ pub fn watches_catalogue_impl(
     lang: Lang,
 ) -> AppResult<Vec<CatalogueEntry>> {
     let registry = Registry::shipped();
-    // 0.5.2 G45: a group's open sessions count those AI Juggler didn't
-    // start (read before the store's lock).
+    // 0.5.2 G45: a group's open sessions count the conversation-index
+    // ones (read before the store's lock).
     let outside = if matches!(target, WatchTarget::Session(_)) {
         Vec::new()
     } else {
@@ -600,7 +600,7 @@ fn write(
         .iter()
         .any(|target| !matches!(target, WatchTarget::Session(_)))
     {
-        // 0.5.2 G45: with the open sessions AI Juggler didn't start.
+        // 0.5.2 G45: with the open conversation-index sessions.
         let outside = crate::features::sessions::seen::outside_open(state);
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
         Facts::new(&storage, state)
