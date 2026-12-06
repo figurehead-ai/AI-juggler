@@ -1088,6 +1088,29 @@ fn what_are_my_sessions_names_the_open_ones_first_then_the_recent_ones() {
     );
 }
 
+/// 0.5.7 (D-TBD): one rule for every session in Bot's records: a session
+/// in the user's own app (Desktop or CLI) from a month ago is known, as a
+/// session AI Juggler launched a month ago is (never only this week's).
+#[test]
+fn the_records_hold_every_session_however_old_and_however_it_started() {
+    let (dir, state) = crate::test_support::temp_state();
+    let month_ago = crate::commands::now_millis() - 30 * 24 * 60 * MIN;
+    seed_session(&state, dir.path(), "s-web", "web", "main");
+    crate::test_support::own_app_sessions(&state, dir.path(), dir.path(), month_ago);
+    let world = super::world::gather(&state).unwrap();
+    assert!(world.sessions.iter().any(|r| r.id == "s-web"));
+    for (folder, id) in crate::test_support::OWN_APP_SESSIONS {
+        let key = crate::features::sessions::seen::source_key(folder, id);
+        let row = world.sessions.iter().find(|r| r.id == key);
+        assert_eq!(
+            row.map(|r| r.state),
+            Some(Some(BotState::Ended)),
+            "{key}: {:?}",
+            world.sessions.iter().map(|r| &r.id).collect::<Vec<_>>()
+        );
+    }
+}
+
 /// 0.5.2 G45 (RW1 W3): Bot's records hold the conversation-index sessions
 /// (one in the user's own terminal, open and idle; two closed Codex
 /// threads), each by its key where a session id goes, in its rail state

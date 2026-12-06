@@ -553,6 +553,28 @@ fn pool_rows<S: BuildHasher>(
         .collect()
 }
 
+/// Every session the conversation index holds that the window lists as a
+/// row of its own (`sessions::seen::listed`), open ones first, then the
+/// newest. The first read after a start reads the tools' files itself,
+/// unless the background pass already is. Takes the storage lock for a
+/// moment; the caller holds none.
+fn all_listed(state: &Arc<AppState>) -> Vec<crate::features::conversations::dto::ConversationInfo> {
+    use crate::features::sessions::seen;
+    let _ = crate::features::conversations::read_if_cold(state);
+    let mut rows: Vec<_> = crate::features::conversations::commands::list_indexed(state)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(seen::listed)
+        .collect();
+    rows.sort_by_key(|row| {
+        (
+            std::cmp::Reverse(seen::open(row)),
+            std::cmp::Reverse(row.last_activity_ms.or(row.started_ms).unwrap_or(0)),
+        )
+    });
+    rows
+}
+
 /// Reads the records now.
 ///
 /// # Errors
@@ -571,9 +593,12 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
     // "working" by its stored status while the rail read it Idle.
     let rows = crate::features::runtime::described(state, rows);
     let rows = crate::features::conversations::titled(state, rows).unwrap_or_default();
-    // 0.5.2 G45: and the conversation-index sessions (the window's
-    // other list), read before the store's lock below.
-    let outside = crate::features::sessions::seen::outside(state, now_ms);
+    // 0.5.2 G45: and the sessions in the user's own apps (the window's
+    // other list), read before the store's lock below. 0.5.7 (D-TBD): one
+    // rule for every session: each one the Mac holds, as every stored one
+    // is, never only this week's (the ones an AI Juggler session runs are
+    // its row above).
+    let outside = all_listed(state);
     // 0.5.2 G37: a task's need by Home's one rule (its Needs you:
     // a task in review, an agent's change or new session held for the
     // user), never Bot's own waiting states.
