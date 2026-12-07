@@ -302,6 +302,24 @@ fn must_25_the_pull_requests_read_names_what_shipped() {
     assert!(result.contains("57"), "{result}");
 }
 
+/// Must 24 (Maya, "how much have I spent this month?"): the spend read
+/// gives each plan's price (Work Max and Personal Max $100, ChatGPT Plus
+/// $20), never "No plan price set": the seeded folders hold a sign-in, so
+/// the Accounts read keeps them linked to their subscriptions.
+#[test]
+fn must_24_the_spend_read_gives_each_plan_price() {
+    let fx = super::fixture("maya").unwrap();
+    let model = Fake::steps(vec![
+        ScriptStep::call("records", serde_json::json!({"action": "spend"})),
+        ScriptStep::answer(&[("8.", &[])], false),
+    ]);
+    let _ = asked(&fx, "Accounts", "how much have I spent this month?", &model);
+    let result = model.requests.borrow()[1].prompt.clone();
+    assert!(!result.contains("No plan price set"), "{result}");
+    assert!(result.contains("100"), "{result}");
+    assert!(result.contains("20"), "{result}");
+}
+
 /// The memory read (`about_bot` memory) a persona's turn gives the model.
 fn memory_read(who: &str) -> String {
     let fx = super::fixture(who).unwrap();

@@ -74,6 +74,44 @@ pub(crate) struct Seeder {
     )>,
 }
 
+/// The file a signed-in folder of `tool` holds (its name only; a fixture
+/// writes a placeholder, the app never opens it).
+fn sign_in_file(tool: &str) -> Option<&'static str> {
+    match tool {
+        juggler_adapters::CLAUDE_CODE_ID => Some(".credentials.json"),
+        _ => None,
+    }
+}
+
+/// For a Claude folder: writes the state file naming a fixture account (as
+/// a signed-in folder's names its own) and returns the identity the
+/// Accounts read derives from it (`vendor|subject|org`, hashed).
+fn signed_in_as(state: &Arc<AppState>, tool: &str, dir: &std::path::Path) -> Option<String> {
+    if tool != juggler_adapters::CLAUDE_CODE_ID {
+        return None;
+    }
+    let subject = format!("fixture-{}", dir.file_name()?.to_string_lossy());
+    std::fs::write(
+        juggler_adapters::claude_code::claude_state_file(dir),
+        serde_json::json!({"oauthAccount": {"accountUuid": subject}}).to_string(),
+    )
+    .ok()?;
+    Some(crate::features::subscriptions::app_accounts::identity_hash(
+        &vendor_of(state, tool),
+        &subject,
+        None,
+    ))
+}
+
+/// The vendor `tool`'s sign-ins are stored under, as the Accounts read
+/// names it.
+fn vendor_of(state: &Arc<AppState>, tool: &str) -> String {
+    state
+        .registry
+        .get(&juggler_core::model::HarnessId::new(tool.to_owned()))
+        .map_or_else(|| tool.to_owned(), |adapter| adapter.sign_in_vendor())
+}
+
 impl Seeder {
     /// A fresh data folder, Bot's Beta on, Apple's engine shared, the
     /// window's local hour known, reminders' scheduler installed. Claude
@@ -150,8 +188,17 @@ impl Seeder {
         let now = self.fx.now;
         let root = self.root();
         let storage = self.fx.state.storage.lock().unwrap();
-        let mut folder =
-            crate::test_support::account(spec.id, spec.tool, spec.label, root.join(spec.id));
+        // The folder holds a sign-in, as a signed-in one does: the Accounts
+        // read checks the file is there (never its contents), and a Claude
+        // folder a desktop App shares with no sign-in in it reads "not
+        // signed in" and leaves its subscription (must 24: "No plan price
+        // set" for both Claude plans).
+        let dir = root.join(spec.id);
+        std::fs::create_dir_all(&dir).unwrap();
+        if let Some(name) = sign_in_file(spec.tool) {
+            std::fs::write(dir.join(name), "{\"fixture\":true}").unwrap();
+        }
+        let mut folder = crate::test_support::account(spec.id, spec.tool, spec.label, dir.clone());
         folder.plan = Some(juggler_core::model::PlanTier::new(spec.plan));
         storage.accounts().insert(&folder).unwrap();
         let profile = format!("rec-{}", spec.id);
@@ -164,13 +211,22 @@ impl Seeder {
         let subs = storage.subscriptions();
         // An Account's id keeps its identity's first 16 characters: a hash
         // of the folder keeps two folders' ids apart.
-        let identity = {
-            use std::hash::{Hash as _, Hasher as _};
-            let mut hasher = std::collections::hash_map::DefaultHasher::new();
-            spec.id.hash(&mut hasher);
-            format!("{:016x}", hasher.finish())
+        let identity = match signed_in_as(&self.fx.state, spec.tool, &dir) {
+            // Must 24: the identity the Accounts read finds in the folder,
+            // so the read keeps the folder on this subscription.
+            Some(identity) => identity,
+            None => {
+                use std::hash::{Hash as _, Hasher as _};
+                let mut hasher = std::collections::hash_map::DefaultHasher::new();
+                spec.id.hash(&mut hasher);
+                format!("{:016x}", hasher.finish())
+            }
         };
-        let sub = subs.upsert(spec.tool, &identity, now).unwrap();
+        // The vendor the Accounts read stores a sign-in under (Claude's is
+        // "anthropic", not the tool's id): the read finds this subscription
+        // again, never a new one without a price (must 24).
+        let vendor = vendor_of(&self.fx.state, spec.tool);
+        let sub = subs.upsert(&vendor, &identity, now).unwrap();
         subs.rename(&sub, Some(spec.label)).unwrap();
         subs.set_terms(&sub, Some(spec.plan), None, spec.fee)
             .unwrap();
