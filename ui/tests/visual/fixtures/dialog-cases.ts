@@ -37,11 +37,10 @@ const GIT_FIXTURE = {
 
 export const DIALOG_CASES: DialogCase[] = [
   {
-    name: "Move or Copy to account",
+    name: "Move to account",
     seams: { __AIJ_SWITCH_PREFLIGHT__: DOOR_ONECLICK, __AIJ_MOVE_OFFER__: EXAMPLE_MOVE_OFFER },
     open: async (page) => {
       await openSwitchFlow(page);
-      await expect(page.getByTestId("switch-how")).toBeVisible();
       await expect(page.getByTestId("switch-move")).toBeVisible();
     },
   },

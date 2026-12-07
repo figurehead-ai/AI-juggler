@@ -3,4 +3,4 @@
 /**
  * Whether the user can clear what stands in Move's way (D-127).
  */
-export type MoveBlockKind = "user_can_clear" | "setup";
+export type MoveBlockKind = "user_can_clear" | "setup" | "drift";

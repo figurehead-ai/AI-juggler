@@ -59,7 +59,7 @@ const TARGETS: SwitchTargetData[] = [
     recipe_id: "r-lab",
     account_id: "a-lab",
     account_label: "Lab",
-    badge: "Same conversation, another app · Beta",
+    badge: "Same conversation, another account · Beta",
     validated: false,
     cross_provider: true,
     drops: ["rewind history"],
@@ -301,7 +301,7 @@ describe("AJ-E209 SwitchGraph — the timeline", () => {
         ],
         edges: [
           { from: "ep-src", to: "ep-b", label: "Full story, fresh start", switch_back: false },
-          { from: "ep-src", to: "ep-c", label: "Same conversation, another app (a check failed)", switch_back: false },
+          { from: "ep-src", to: "ep-c", label: "Same conversation, another account (a check failed)", switch_back: false },
           { from: "ep-src", to: null, label: "failed · target launch failed", failed_reason: "the session on the other account closed while it started", switch_back: false },
         ],
         collapsed: 0,
@@ -321,7 +321,7 @@ describe("AJ-E209 SwitchGraph — the timeline", () => {
     // One under another: no row that scrolls sideways; words whole.
     expect(container.querySelector(".overflow-x-auto")).toBeNull();
     const words = [...container.querySelectorAll('[data-testid="switch-graph-edge"]')].map((edge) => edge.getAttribute("aria-label"));
-    expect(words).toContain("Same conversation, another app (a check failed)");
+    expect(words).toContain("Same conversation, another account (a check failed)");
     for (const edge of container.querySelectorAll('[data-testid="switch-graph-edge"] span')) expect(edge.className).not.toMatch(/truncate/);
     // A step whose conversation wasn't kept offers no Resume (D-127).
     fireEvent.click(nodes[1]!);

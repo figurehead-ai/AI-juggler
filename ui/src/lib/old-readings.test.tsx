@@ -121,7 +121,7 @@ describe("Continue on another account", () => {
       provider: "claude-code",
       account_id: "lab",
       account_label: "Lab",
-      badge: "Same conversation, another app · Beta",
+      badge: "Same conversation, another account · Beta",
       validated: false,
       cross_provider: false,
       drops: [],

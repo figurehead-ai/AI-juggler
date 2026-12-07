@@ -20,6 +20,7 @@ const move = (over: Partial<MoveRecordInfo>): MoveRecordInfo => ({
   to: "Claude app · B",
   state: "committed",
   at_ms: 1_700_000_000_000,
+  anyway: false,
   detail: null,
   can_undo: true,
   undo_why: null,

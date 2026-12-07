@@ -30,6 +30,9 @@ use juggler_adapter::moving::{
 use juggler_core::words::and_list;
 use juggler_handover::moving::{Phase, Stopped, Transaction};
 
+#[path = "moving_watch.rs"]
+pub mod watch;
+
 use super::{
     KnownPlace, MoveSystem, Writing, engine, hold_still, lock, moves_dir, new_id, pause,
     place_name, quiet, refused, start_again, still_down, stop_places,
@@ -69,8 +72,15 @@ pub struct MovesCheckedInfo {
     pub app: String,
     /// Its installed version, when it can be read.
     pub version: Option<String>,
-    /// Moves (and Repair) were checked on that version.
+    /// D-179: what a move (and Repair) relies on fits in every profile of
+    /// the app, checked on disk now, on whatever version runs.
     pub checked: bool,
+    /// What didn't fit, in words (no paths): empty when `checked`.
+    pub drift: Vec<String>,
+    /// When its formats were last checked (ms since the epoch); `None`
+    /// before the first check.
+    #[ts(type = "number | null")]
+    pub checked_at_ms: Option<i64>,
 }
 
 /// One conversation Repair puts right.
@@ -294,26 +304,17 @@ fn involved(hosts: &Hosts, split: &Split) -> Vec<(String, KnownPlace)> {
 /// each app's version and whether moves were checked on it. Reads only.
 #[must_use]
 pub fn findings(state: &Arc<AppState>, system: &dyn MoveSystem) -> OwnershipInfo {
-    let mut info = OwnershipInfo::default();
+    // One row per app: the version its profiles run, and whether what a
+    // move relies on fits in all of them, checked now (D-179: the formats
+    // on disk, never the version number).
+    let mut info = OwnershipInfo {
+        apps: watch::check(state, crate::commands::now_millis(), true),
+        ..OwnershipInfo::default()
+    };
     for hosts in hosts_of(state) {
         let Some(mover) = hosts.adapter.in_place_move() else {
             continue;
         };
-        // One row per app: the version its profiles run.
-        for (_, place) in &hosts.places {
-            if info.apps.iter().any(|a| a.app_id == place.app_id) {
-                continue;
-            }
-            let version = version_of(place);
-            if let Some(checked) = mover.moves_checked(version.as_deref()) {
-                info.apps.push(MovesCheckedInfo {
-                    app_id: place.app_id.clone(),
-                    app: app_word(state, place),
-                    version,
-                    checked,
-                });
-            }
-        }
         let dirs = hosts.dirs();
         match mover.splits(&dirs) {
             Ok(splits) => {

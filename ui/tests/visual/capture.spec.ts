@@ -2298,7 +2298,7 @@ void preflightSeams;
 const SWITCH_WIZARD_FIXTURE = {
   mechanism: "transplant",
   fidelity: "F2",
-  fidelity_words: "Same conversation, another app",
+  fidelity_words: "Same conversation, another account",
   score: 0.78,
   warnings: [
     "Personal has about 8% left, about 45 min at its recent pace; another account may have more room. Switching never happens on its own — your call.",
@@ -2434,15 +2434,70 @@ for (const theme of THEMES) {
       await page.screenshot({ path: resolve(GALLERY, `28-switch/move-waits-${vp.name}-${theme}.png`) });
     });
 
-    // AJ-E2022 V1 (D-127, D-128): the configuration file turned Move off
-    // for this version of the Claude app (the offer's block, as the Rust
-    // test `moving::tests::compat_file` builds it from a signed file). The
-    // user can't clear it, so the switch screen is Copy alone, as it always
-    // was: no Move, and no word about why.
-    test(`switch — Move turned off by the configuration file: Copy alone (AJ-E2022) — ${vp.name} — ${theme}`, async ({ page }) => {
+    // D-178 (amends D-127; supersedes the AJ-E2022 V1 capture, where Move
+    // was hidden and Copy shown with no word): "How" always shows Move and
+    // Copy. Move that can't run stays in its place, disabled, saying why
+    // in plain words; Copy is picked. Each reason the sheet can give.
+    for (const shot of [
+      {
+        name: "move-setup",
+        what: "this setup can't move (the folders on two disks)",
+        offer: { ...EXAMPLE_MOVE_OFFER, members: [], bytes: 0, restarts: [], blocks: [{ kind: "setup", words: "the two accounts' folders are on different disks, and a move never copies gigabytes in its place: Copy carries it" }] },
+        says: "on different disks",
+        door: {},
+      },
+      {
+        name: "move-other-app",
+        what: "another app (Codex gets a copy)",
+        offer: { ...EXAMPLE_MOVE_OFFER, applies: false, members: [], bytes: 0, restarts: [], not_here: "Moving works only between accounts of the same app. Codex gets a copy." },
+        says: "Codex gets a copy.",
+        door: { target_tool: "codex" },
+      },
+      {
+        name: "move-check-failed",
+        what: "the check failed",
+        offer: null,
+        says: "Couldn't check whether this can move.",
+        door: {},
+      },
+    ]) {
+      test(`switch — Move disabled with its reason: ${shot.what} (D-178) — ${vp.name} — ${theme}`, async ({ page }) => {
+        await page.addInitScript(
+          ({ fixture, t0, theme: themeName, offer: o }) => {
+            const w = window as unknown as Record<string, unknown>;
+            w.__AIJ_FIXTURE__ = fixture;
+            w.__AIJ_SWITCH_PREFLIGHT__ = fixture.doorFixture;
+            if (o) w.__AIJ_MOVE_OFFER__ = o;
+            else w.__AIJ_MOVE_OFFER_ERROR__ = "the database is busy";
+            localStorage.setItem("aij.theme", themeName);
+            localStorage.setItem("aij.onboarding.dismissed", "1");
+            sessionStorage.setItem("aij.ready.skipped", "1");
+            Date.now = () => t0;
+          },
+          { fixture: { ...allStatuses, doorFixture: { ...SWITCH_WIZARD_FIXTURE, door: "one-click", wizard_steps: [], wizard_reasons: [], ...shot.door } }, t0: T0, theme, offer: shot.offer },
+        );
+        await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await page.goto("/");
+        await openDialog(page);
+        await expect(page.getByTestId("switch-how")).toContainText(shot.says);
+        await expect(page.getByRole("radio", { name: /^Move/ })).toBeDisabled();
+        await expect(page.getByRole("radio", { name: /^Copy/ })).toBeChecked();
+        await expect(page.getByTestId("switch-source")).toContainText("Makes a copy of");
+        await page.mouse.move(0, 0);
+        await page.screenshot({ path: resolve(GALLERY, `28-switch/${shot.name}-${vp.name}-${theme}.png`) });
+      });
+    }
+
+    // D-179 / 1h: a format AI Juggler doesn't know yet is all that's in the
+    // way: Move disabled with why, "Move anyway…", and its alert (what
+    // isn't checked, the backup and Undo, the risk).
+    test(`switch — Move anyway over a format it doesn't know (D-179) — ${vp.name} — ${theme}`, async ({ page }) => {
       const offer = {
         ...EXAMPLE_MOVE_OFFER,
-        blocks: [{ kind: "setup", words: "Move for Claude app 5.11492.5 is turned off for now while AI Juggler checks a problem with it. Copy still works" }],
+        anyway: true,
+        unverified: ["a folder beside the records AI Juggler doesn't know (sessions.db)"],
+        blocks: [{ kind: "drift", words: "the Claude app now keeps its conversations in a way AI Juggler doesn't know yet, so moving waits for an AI Juggler update" }],
       };
       await page.addInitScript(
         ({ fixture, t0, theme: themeName, offer: o }) => {
@@ -2461,12 +2516,15 @@ for (const theme of THEMES) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto("/");
       await openDialog(page);
-      await expect(page.getByTestId("switch-confirm")).toBeVisible();
-      await expect(page.getByTestId("switch-how")).toHaveCount(0);
-      await expect(page.getByTestId("switch-move-title")).toHaveCount(0);
-      await expect(page.getByTestId("switch-flow")).not.toContainText(/turned off|5\.11492/);
+      await expect(page.getByRole("radio", { name: /^Move/ })).toBeDisabled();
+      await expect(page.getByTestId("switch-how-anyway")).toBeVisible();
       await page.mouse.move(0, 0);
-      await page.screenshot({ path: resolve(GALLERY, `28-switch/move-hidden-${vp.name}-${theme}.png`) });
+      await page.screenshot({ path: resolve(GALLERY, `28-switch/move-drift-${vp.name}-${theme}.png`) });
+      await page.getByTestId("switch-how-anyway").click();
+      await expect(page.getByTestId("move-anyway-sheet")).toBeVisible();
+      await expect(page.getByTestId("move-anyway-unverified")).toContainText("sessions.db");
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: resolve(GALLERY, `28-switch/move-anyway-${vp.name}-${theme}.png`) });
     });
 
     test(`switch — freeze stop-now + warnings on Confirm — ${vp.name} — ${theme}`, async ({ page }) => {
@@ -3060,7 +3118,7 @@ const GRAPH_FORK_MERGE = [
     ],
     edges: [
       { from: "ep-s", to: "ep-l", label: "Full story, fresh start", switch_back: false },
-      { from: "ep-s", to: "ep-r", label: "Same conversation, another app", switch_back: false },
+      { from: "ep-s", to: "ep-r", label: "Same conversation, another account", switch_back: false },
       { from: "ep-l", to: "ep-m", label: "Switched back · Full story, fresh start", switch_back: true },
       { from: "ep-r", to: "ep-m", label: "Handover notes", switch_back: false },
     ],
@@ -3084,7 +3142,7 @@ const GRAPH_FAILED = [
         failed_reason: "the session on the other account closed while it started",
         switch_back: false,
       },
-      { from: "ep-src", to: "ep-dst", label: "Same conversation, another app", switch_back: false },
+      { from: "ep-src", to: "ep-dst", label: "Same conversation, another account", switch_back: false },
     ],
     collapsed: 0,
     hop_note: null,
@@ -4861,7 +4919,7 @@ const crossTarget = (over: Record<string, unknown> = {}) => ({
   readiness: "t2_ready",
   blockers: [],
   fidelity: "F3",
-  badge: "Same conversation, another app · Beta",
+  badge: "Same conversation, another account · Beta",
   validated: false,
   carried: ["The whole conversation", "Project rules", "Your uncommitted changes"],
   regenerated: [],
@@ -6362,8 +6420,8 @@ for (const theme of THEMES) {
     renewal: { state: "none", label: "", entered_by_user: false },
   });
   // Each target's words match its tool: Codex is a handover (the 0.2
-  // re-render caught it labelled "Same conversation, another app").
-  const SAME_TOOL = { provider: "claude-code", badge: "Same conversation, another app · Beta", cross_provider: false, drops: [] as string[] };
+  // re-render caught it labelled "Same conversation, another account").
+  const SAME_TOOL = { provider: "claude-code", badge: "Same conversation, another account · Beta", cross_provider: false, drops: [] as string[] };
   const CODEX = { provider: "codex", badge: "Full story, fresh start · Beta", cross_provider: true, drops: ["Subagents' work", "The task list"] };
   const ROOM_TARGETS = [
     { account_id: "acct-personal", account_label: "Personal", recipe_id: "recipe-personal", left: 0, ...SAME_TOOL },

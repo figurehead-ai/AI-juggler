@@ -56,6 +56,9 @@ vi.mock("../lib/ipc/places", async (original) => {
 
 const OFFER: MoveOfferInfo = {
   applies: true,
+  not_here: null,
+  anyway: false,
+  unverified: [],
   blocks: [],
   holders: [],
   members: [
@@ -181,12 +184,14 @@ describe("Move's refusals, by class", () => {
     expect(executed).toHaveLength(1);
   });
 
-  it("setup: Copy instead hides Move and the switch is the copy", async () => {
+  // D-178: Copy instead keeps Move in its place, disabled, saying why.
+  it("setup: Copy instead picks Copy and shows Move disabled with why", async () => {
     const view = await stopped("setup", "this tool's conversations travel as a copy", []);
     expect(view.queryByTestId("switch-move-holders")).toBeNull();
     fireEvent.click(view.getByTestId("switch-move-copy"));
     await waitFor(() => expect(view.getByTestId("switch-confirm")).toBeTruthy());
-    expect(view.queryByTestId("switch-how")).toBeNull();
+    expect(view.getByRole("radio", { name: /^Move/ })).toHaveProperty("disabled", true);
+    expect(view.getByRole("radio", { name: /^Copy/ })).toHaveProperty("checked", true);
     expect(view.queryByTestId("switch-move-confirm")).toBeNull();
   });
 
@@ -208,6 +213,7 @@ describe("Move's refusals, by class", () => {
         from: "A",
         to: "B",
         can_undo: true,
+        anyway: false,
         undo_why: null,
         can_finish: false,
         has_backup: false,
@@ -257,8 +263,8 @@ describe("Move waiting on what holds the files", () => {
   it("names the session and where it is open, with a Go to that goes to it", async () => {
     window.__AIJ_MOVE_OFFER__ = blocked([TERMINAL]);
     const view = mount();
-    await waitFor(() => expect(view.getByTestId("switch-how-move")).toBeTruthy());
-    expect(view.getByTestId("switch-how-move").textContent).toContain("“Fix the login test” in Terminal is running outside the app; Move becomes available once you end it.");
+    await waitFor(() => expect(view.getByTestId("switch-how-holders")).toBeTruthy());
+    expect(view.getByTestId("switch-how").textContent).toContain("“Fix the login test” in Terminal is running outside the app; Move becomes available once you end it.");
     const door = view.getByTestId("switch-how-holders").querySelector("button")!;
     expect(door.textContent).toBe("Go to “Fix the login test” in Terminal");
     fireEvent.click(door);

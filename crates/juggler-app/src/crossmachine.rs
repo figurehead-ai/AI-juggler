@@ -194,7 +194,7 @@ pub struct RemoteSwitchTargetInfo {
     pub blockers: Vec<String>,
     /// The F-label the switch would carry.
     pub fidelity: String,
-    /// The badge text (`Same conversation, another app · Beta`) — never
+    /// The badge text (`Same conversation, another account · Beta`) — never
     /// colour alone, never "proven" (D-127).
     pub badge: String,
     /// Validated for this machine pair (D-04: false until a live

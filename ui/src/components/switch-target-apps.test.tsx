@@ -44,7 +44,7 @@ const target = (folder: string, label: string, provider: string, extra: Partial<
   provider,
   account_id: folder,
   account_label: label,
-  badge: "Same conversation, another app · Beta",
+  badge: "Same conversation, another account · Beta",
   validated: false,
   cross_provider: provider !== "claude-code",
   drops: [],

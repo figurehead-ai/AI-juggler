@@ -93,6 +93,9 @@ struct Sides {
     /// profiles list the conversation, the picked App isn't on the
     /// account); nothing is planned or quit then.
     stop: Option<Refusal>,
+    /// D-179 / 1h: the person chose "Move anyway" over a format AI Juggler
+    /// doesn't know ([`MovePlan::anyway`]).
+    anyway: bool,
 }
 
 /// The process side of a move (a seam: the tests script it).
@@ -224,6 +227,9 @@ pub use info::{
 };
 #[path = "moving_door.rs"]
 mod door;
+#[path = "moving_kind.rs"]
+mod kind;
+use kind::{blocked, never, not_here, other_tool, shape_of};
 #[path = "moving_pick.rs"]
 mod pick;
 #[path = "moving_prompts.rs"]
@@ -301,7 +307,10 @@ fn typed(error: AppError, class: StopClass) -> AppError {
 /// AJ-E2319: what stands in Move's way, as one stop: setup when anything
 /// the person can't clear is among it, else theirs to clear.
 fn refusals(why_not: &[Refusal], holders: Vec<MoveHolder>) -> AppError {
-    let class = if why_not.iter().any(|r| matches!(r.kind, RefusalKind::Setup)) {
+    let class = if why_not
+        .iter()
+        .any(|r| matches!(r.kind, RefusalKind::Setup | RefusalKind::Drift))
+    {
         StopClass::Setup
     } else {
         StopClass::NeedsYou
@@ -546,9 +555,11 @@ fn plan_of(sides: &Sides) -> AppResult<MovePlan> {
         .adapter
         .in_place_move()
         .ok_or_else(|| refused("this tool's conversations travel as a copy"))?;
-    mover
+    let plan = mover
         .plan_with(&sides.request, &sides.earlier)
-        .map_err(|error| refused(error.to_string()))
+        .map_err(|error| refused(error.to_string()))?;
+    // D-179 / 1h: passes over only a format it doesn't know, noted.
+    Ok(if sides.anyway { plan.anyway() } else { plan })
 }
 
 /// Where AI Juggler keeps what a shape check found (D-128), for the gate
@@ -608,18 +619,27 @@ fn note_shape(state: &Arc<AppState>, sides: &Sides, plan: &MovePlan) {
 /// account, into the App `target_place_id` the user picked (AJ-E2317).
 /// Reads only.
 ///
+/// D-178: Move stays shown, disabled with why when it can't run ([`kind`]).
+///
 /// # Errors
 ///
-/// The session or account can't be resolved.
+/// None today: what stops reading the sides is a block, in words.
 pub fn offer(
     state: &Arc<AppState>,
     session_id: &str,
     target_profile_id: &str,
     target_place_id: Option<&str>,
 ) -> AppResult<MoveOfferInfo> {
-    let Ok(sides) = sides(state, session_id, target_profile_id, target_place_id) else {
-        return Ok(MoveOfferInfo::default());
+    if let Some(why) = not_here(other_tool(state, session_id, target_profile_id), None) {
+        return Ok(never(&why));
+    }
+    let sides = match sides(state, session_id, target_profile_id, target_place_id) {
+        Ok(sides) => sides,
+        Err(error) => return Ok(blocked(error.to_string())),
     };
+    if let Some(why) = not_here(None, Some(shape_of(&sides, target_place_id.is_some()))) {
+        return Ok(never(&why));
+    }
     Ok(offer_of(state, &sides, &Real::quiet()))
 }
 
@@ -638,16 +658,7 @@ fn offer_of(state: &Arc<AppState>, sides: &Sides, system: &dyn MoveSystem) -> Mo
     }
     let plan = match plan_of(sides) {
         Ok(plan) => plan,
-        Err(error) => {
-            return MoveOfferInfo {
-                applies: true,
-                blocks: vec![MoveBlockInfo {
-                    kind: MoveBlockKind::Setup,
-                    words: error.to_string(),
-                }],
-                ..MoveOfferInfo::default()
-            };
-        }
+        Err(error) => return blocked(error.to_string()),
     };
     note_shape(state, sides, &plan);
     let folder = moves_dir(state);
@@ -673,8 +684,12 @@ fn offer_of(state: &Arc<AppState>, sides: &Sides, system: &dyn MoveSystem) -> Mo
         .flatten()
         .map(|(_, place)| place_name(state, place))
         .collect();
+    let anyway = !blocks.is_empty() && blocks.iter().all(|r| matches!(r.kind, RefusalKind::Drift));
     MoveOfferInfo {
         applies: true,
+        not_here: None,
+        unverified: plan.shape.iter().filter(|_| anyway).cloned().collect(),
+        anyway,
         blocks: blocks.into_iter().map(MoveBlockInfo::from).collect(),
         holders,
         members: plan
@@ -924,12 +939,13 @@ fn new_id(now_ms: i64) -> String {
 pub fn execute(
     state: &Arc<AppState>,
     (session_id, target_profile_id, target_place_id): (&str, &str, Option<&str>),
-    notes: NotesChoice,
+    (notes, anyway): (NotesChoice, bool),
     tell: Tell,
 ) -> AppResult<MoveDoneInfo> {
     let mut sides = sides(state, session_id, target_profile_id, target_place_id)
         .map_err(|error| typed(error, StopClass::NeedsYou))?;
     sides.request.notes = notes;
+    sides.anyway = anyway;
     // 0.5.1 F93: nothing is asked in here: the Move screen asked the
     // offer's `prompts` before this call ([`prompts`]).
     let done = run_once_more(state, &sides, &Real::telling(tell));

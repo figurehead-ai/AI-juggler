@@ -8,7 +8,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { MovingSection, checkedWords, quitsWords } from "./MovingSection";
+import { MovingSection, checkedWhen, checkedWords, quitsWords } from "./MovingSection";
 import type { OwnershipInfo } from "../../lib/ipc/ownership";
 import { PLACES_CHANGED, type KnownPlaceInfo } from "../../lib/ipc/places";
 
@@ -54,13 +54,26 @@ afterEach(() => {
 describe("Moving conversations", () => {
   it("says the Claude app's version and whether moves were checked on it", async () => {
     expect(checkedWords("Claude app", "5.11492.5", true)).toBe("Claude app 5.11492.5 · moves ready");
-    expect(checkedWords("Claude app", "5.11610.2", false)).toBe("Claude app 5.11610.2 · moves after an update");
-    seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11610.2", checked: false }], findings: [], tidied: [], watches: [], unreadable: null });
+    expect(checkedWords("Claude app", "5.11610.2", false)).toBe("Claude app 5.11610.2 · moves paused");
+    seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11610.2", checked: false, drift: [], checked_at_ms: null }], findings: [], tidied: [], watches: [], unreadable: null });
     render(<MovingSection />);
     const row = await screen.findByTestId("moving-app-claude-app");
-    expect(row.textContent).toContain("Claude app 5.11610.2 · moves after an update");
+    expect(row.textContent).toContain("Claude app 5.11610.2 · moves paused");
     expect(row.textContent).toContain("Copy still works");
     expect(screen.queryByTestId("moving-finding")).toBeNull();
+  });
+
+  // D-179: a new version nobody checked, formats unchanged: ready, with
+  // when its formats were last checked; no version number gates it.
+  it("says a new version whose formats fit is ready, and when its formats were checked", async () => {
+    expect(checkedWhen(null)).toBe("");
+    expect(checkedWhen(1_000_000, 1_000_000 + 20_000)).toBe(" Formats checked just now.");
+    expect(checkedWhen(1_000_000, 1_000_000 + 4 * 60_000)).toBe(" Formats checked 4 min ago.");
+    seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "18.35363.2", checked: true, drift: [], checked_at_ms: Date.now() - 4 * 60_000 }], findings: [], tidied: [], watches: [], unreadable: null });
+    render(<MovingSection />);
+    const row = await screen.findByTestId("moving-app-claude-app");
+    expect(row.textContent).toContain("Claude app 18.35363.2 · moves ready");
+    expect(row.textContent).toContain("Move and Repair are available. Formats checked 4 min ago.");
   });
 
   it("nothing to show: no section", async () => {
@@ -72,7 +85,7 @@ describe("Moving conversations", () => {
 
   it("a split conversation's Repair names the Apps it quits, never touches the files, and acts only on the confirm", async () => {
     seeded({
-      apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11492.5", checked: true }],
+      apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11492.5", checked: true, drift: [], checked_at_ms: null }],
       findings: [finding],
       tidied: [{ worktree: "wt-9", words: "Claude app · A also tidies this folder; keep Claude app · B running in it or commit your work" }],
       watches: [],
@@ -92,7 +105,7 @@ describe("Moving conversations", () => {
     for (const word of ["lease", "sighting", "untracked"]) expect(document.body.textContent?.toLowerCase()).not.toContain(word);
     expect(sheet.textContent).toContain("Cancel");
     // The repair is found done: the next check has nothing.
-    seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11492.5", checked: true }], findings: [], tidied: [], watches: [], unreadable: null });
+    seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11492.5", checked: true, drift: [], checked_at_ms: null }], findings: [], tidied: [], watches: [], unreadable: null });
     await act(async () => {
       fireEvent.click(screen.getByTestId("ownership-repair-confirm"));
     });
@@ -168,7 +181,7 @@ describe("Moving conversations", () => {
     fireEvent.click(screen.getByTestId("moving-watches-repair"));
     await screen.findByTestId("watch-repair-sheet");
     await waitFor(() => expect(screen.getByTestId("watch-repair-confirm").hasAttribute("disabled")).toBe(false));
-    seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11492.5", checked: true }], findings: [], tidied: [], watches: [], unreadable: null });
+    seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11492.5", checked: true, drift: [], checked_at_ms: null }], findings: [], tidied: [], watches: [], unreadable: null });
     fireEvent.click(screen.getByTestId("watch-repair-confirm"));
     await waitFor(() => expect(screen.getByTestId("moving-repaired").textContent).toContain("17 Artifacts no longer ask"));
   });

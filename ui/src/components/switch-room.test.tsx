@@ -51,7 +51,7 @@ const target = (account_id: string, account_label: string, extra: Partial<Switch
   provider: "claude-code",
   account_id,
   account_label,
-  badge: "Same conversation, another app · Beta",
+  badge: "Same conversation, another account · Beta",
   validated: false,
   cross_provider: false,
   drops: [],

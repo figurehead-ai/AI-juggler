@@ -1352,7 +1352,7 @@ export interface Commands {
   /** Write features::switch::moves::switch_move_delete_backup */
   switch_move_delete_backup: { args: { moveId: string }; result: string };
   /** Write features::switch::moves::switch_move_execute */
-  switch_move_execute: { args: { sessionId: string; targetProfileId: string; targetPlaceId?: string | null; takeNotes?: boolean | null }; result: MoveDoneInfo };
+  switch_move_execute: { args: { sessionId: string; targetProfileId: string; targetPlaceId?: string | null; takeNotes?: boolean | null; anyway?: boolean | null }; result: MoveDoneInfo };
   /** Write features::switch::moves::switch_move_finish */
   switch_move_finish: { args: { moveId: string }; result: MoveFinishedInfo };
   /** Read features::switch::moves::switch_move_offer */

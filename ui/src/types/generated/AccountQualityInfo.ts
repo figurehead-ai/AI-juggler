@@ -9,7 +9,7 @@ export type AccountQualityInfo = {
  */
 tool: string, 
 /**
- * AI Juggler's sessions on it that ended in the window.
+ * Its sessions that ended in the window, in every app.
  */
 sessions: number, 
 /**

@@ -115,7 +115,11 @@ for (const theme of ["dark", "light"] as const) {
     const details = page.getByTestId("switch-details");
     if ((await details.getAttribute("data-open")) === null) await page.getByTestId("switch-details-toggle").click();
     await expect(details).toContainText("Personal already has 3 of the 3 things this app has set up.");
-    await page.getByTestId("switch-oneclick").screenshot({ path: resolve(OUT, `nothing-missing-${theme}.png`) });
+    // D-178: the sheet is taller with How and the stop choice always in
+    // place; the dialog, scrolled to Details, is what the person sees.
+    await details.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    await page.getByTestId("switch-flow").screenshot({ path: resolve(OUT, `nothing-missing-${theme}.png`) });
     await axeClean(page, "nothing missing");
   });
 }
@@ -143,7 +147,7 @@ const FROM_DESKTOP = {
  * place id): a switch to it continues in Desktop. */
 const PROFILE_ROW = {
   recipe_id: "recipe-personal", provider: "claude-code", account_id: "claude-personal", account_label: "Personal",
-  badge: "Same conversation, another app · Beta", validated: false, cross_provider: false, drops: [], score: 0.62,
+  badge: "Same conversation, another account · Beta", validated: false, cross_provider: false, drops: [], score: 0.62,
   top_factors: ["80% headroom"], factors: [["80% headroom", 0.36]], confidence: "Computed", tte_min: 262, filtered_reason: null, suggested: true,
   place_id: "app:claude-app:/Users/you/Profiles/Personal", app_id: "app:claude-app:/Users/you/Profiles/Personal",
 };

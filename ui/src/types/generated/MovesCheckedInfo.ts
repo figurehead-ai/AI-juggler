@@ -17,6 +17,16 @@ app: string,
  */
 version: string | null, 
 /**
- * Moves (and Repair) were checked on that version.
+ * D-179: what a move (and Repair) relies on fits in every profile of
+ * the app, checked on disk now, on whatever version runs.
  */
-checked: boolean, };
+checked: boolean, 
+/**
+ * What didn't fit, in words (no paths): empty when `checked`.
+ */
+drift: Array<string>, 
+/**
+ * When its formats were last checked (ms since the epoch); `None`
+ * before the first check.
+ */
+checked_at_ms: number | null, };

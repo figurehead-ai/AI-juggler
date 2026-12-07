@@ -44,7 +44,7 @@ researched_ceiling: string,
  */
 advertised: string, 
 /**
- * The wire badge ("Full story, fresh start · Beta" / "Same conversation, another app · Proven").
+ * The wire badge ("Full story, fresh start · Beta" / "Same conversation, another account · Proven").
  */
 badge: string, 
 /**

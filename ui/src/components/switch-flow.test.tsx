@@ -70,7 +70,7 @@ const ONECLICK: PreflightInfoData = {
 const WIZARD: PreflightInfoData = {
   ...ONECLICK,
   fidelity: "F2",
-  fidelity_words: "Same conversation, another app",
+  fidelity_words: "Same conversation, another account",
   door: "wizard",
   wizard_steps: ["Target", "What's carried", "Confirm"],
   wizard_reasons: ["This switch is in beta with these tools."],
@@ -180,8 +180,9 @@ describe("AJ-E206 door", () => {
     expect(view.getByTestId("switch-confirm")).toBeTruthy();
     // 0.4: the conversation that moves is named before anything does
     // (0.5.0: as the summary panel's "Copies" fact).
-    expect(view.getByTestId("switch-source").textContent).toBe("“Fix the checkout flow” from Work");
-    expect(view.getByTestId("switch-source").closest("div")?.querySelector("dt")?.textContent).toBe("Copies");
+    // D-178: in the words of what happens: a copy, made where it continues.
+    expect(view.getByTestId("switch-source").textContent).toBe("Makes a copy of “Fix the checkout flow” from Work in a terminal (CLI)");
+    expect(view.getByTestId("switch-source").closest("div")?.querySelector("dt")?.textContent).toBe("Copy");
   });
 
   it("wizard done navigates without an undo window (modal keeps the graph path)", async () => {
@@ -272,7 +273,7 @@ describe("AJ-E2108 a session another app runs", () => {
   it("says the original stays open in its app, untouched, and where the new session runs", async () => {
     const view = mount(OUTSIDE, vi.fn());
     await waitFor(() => expect(view.getByTestId("switch-oneclick")).toBeTruthy());
-    expect(view.getByTestId("switch-outside").textContent).toBe("The original stays open in Claude, untouched. It continues in a terminal (CLI).");
+    expect(view.getByTestId("switch-outside").textContent).toBe("The original stays open in Claude app · Work, untouched. The copy continues in a terminal (CLI).");
     // J36 (DLG-11): the button names the target the title names; where it
     // continues is said above.
     expect(view.getByTestId("switch-title").textContent).toBe("Switch to Personal");
@@ -525,7 +526,7 @@ describe("leaving the switch", () => {
     // Room made: Check again reads it afresh, and the switch can go.
     (window as never as SpaceSeam).__AIJ_SWITCH_SPACE__ = {
       kind: "plenty",
-      words: "This conversation is 8.0 GB; the copy takes about 8.0 GB of disk space (30 GB free).",
+      words: "The copy uses about 8.0 GB of disk space (30 GB free).",
       advice: null,
       carried_bytes: 8e9,
       writes_bytes: 8e9,
@@ -623,7 +624,7 @@ describe("0.4.1 (rc5): every screen says the same about the original", () => {
   it("the confirm says the conversation is copied, never moved", async () => {
     const view = mount(ONECLICK, vi.fn());
     await waitFor(() => expect(view.getByTestId("switch-source")).toBeTruthy());
-    expect(view.getByTestId("switch-source").closest("div")?.querySelector("dt")?.textContent).toBe("Copies");
+    expect(view.getByTestId("switch-source").closest("div")?.querySelector("dt")?.textContent).toBe("Copy");
     expect(view.getByTestId("switch-summary").textContent).not.toMatch(/\bMoves\b/);
   });
 });

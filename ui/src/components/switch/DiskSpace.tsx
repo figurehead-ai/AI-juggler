@@ -1,7 +1,7 @@
 /**
- * 0.3.9: the disk space a switch uses, on the screen before Switch: the
- * conversation's size and what the copy takes (almost nothing when it's a
- * clone), what's free, and when that's low or short what to do. Short
+ * 0.3.9: the disk space a switch uses, on the screen before Switch. D-178:
+ * one size figure, what the copy uses (almost nothing when it's a clone),
+ * and what's free, and when that's low or short what to do. Short
  * means the switch can't start: the Switch button waits (the copy itself
  * also stops before it would fill the disk).
  */

@@ -54,7 +54,7 @@ function row(account: string, label: string, place: string | null, app: string):
     provider: "claude-code",
     account_id: account,
     account_label: label,
-    badge: "Same conversation, another app",
+    badge: "Same conversation, another account",
     validated: true,
     cross_provider: false,
     drops: [],

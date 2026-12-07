@@ -28,7 +28,7 @@ export interface SheetScene {
 }
 
 /** The dialogs the persona meets most, measured at 1024 too. */
-const NARROW_TOO = new Set(["New session", "Continue on another account", "the switch wizard, Confirm", "Quit AI Juggler", "the limit", "Move or Copy to account"]);
+const NARROW_TOO = new Set(["New session", "Continue on another account", "the switch wizard, Confirm", "Quit AI Juggler", "the limit", "Move to account"]);
 
 const slug = (name: string) =>
   name

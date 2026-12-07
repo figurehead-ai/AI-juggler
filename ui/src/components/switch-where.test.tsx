@@ -99,7 +99,7 @@ describe("AJ-E213 R3: the row picked decides where it continues; the confirm ste
     expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to Personal");
     // It isn't open on Personal: one quiet line says AI Juggler opens it.
     expect(view.getByTestId("switch-where-starts").textContent).toBe("AI Juggler starts it as it switches.");
-    expect(view.getByTestId("switch-outside").textContent).toBe("The original stays open in Claude, untouched. It continues in Claude app · Personal.");
+    expect(view.getByTestId("switch-outside").textContent).toBe("The original stays open in Claude app · Work, untouched. The copy continues in Claude app · Personal.");
   });
 
   it("a CLI App's row continues in a terminal, even where the account has a Claude app profile", async () => {

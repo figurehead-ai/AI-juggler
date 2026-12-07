@@ -23,15 +23,25 @@ import type { OwnershipFindingInfo } from "../../types/generated/OwnershipFindin
 import type { RepairAppInfo } from "../../types/generated/RepairAppInfo";
 import type { WatchFindingInfo } from "../../types/generated/WatchFindingInfo";
 import { trustOpen } from "../../lib/ipc/trust";
+import { knownMs, minutes } from "../../lib/time-words";
 import { GUIDE } from "../../lib/switch-words";
 import { IconPage } from "../../components/icons-actions";
 import { PaneSection, RowNote, SettingRow } from "./parts";
 import { IconDone } from "../../components/icons-menu";
 import { IconGitBranch } from "../../components/icons";
 
-/** "Claude app 5.11492.5 · moves ready" (D-168: what it is, never whether it was checked). */
+/** "Claude app 18.35363.2 · moves ready" (D-179: what a move relies on,
+ * checked on disk now, on whatever version runs). */
 export function checkedWords(app: string, version: string | null, checked: boolean): string {
-  return `${app}${version ? ` ${version}` : ""} · ${checked ? "moves ready" : "moves after an update"}`;
+  return `${app}${version ? ` ${version}` : ""} · ${checked ? "moves ready" : "moves paused"}`;
+}
+
+/** When the app's formats were last checked, as a sentence ("Formats
+ * checked just now."); nothing before the first check. */
+export function checkedWhen(atMs: number | null, now: number = Date.now()): string {
+  if (!knownMs(atMs)) return "";
+  const when = minutes(atMs, now);
+  return when === "just now" ? " Formats checked just now." : ` Formats checked ${when} ago.`;
 }
 
 /** Names in words: "a", "a and b", "a, b and c". */
@@ -171,13 +181,13 @@ export function MovingSection(): JSX.Element | null {
     <PaneSection
       id="moving"
       title="Moving conversations"
-      footer="A move takes a conversation to another App with its history and its worktree. AI Juggler moves only on app versions it knows how to move, and checks that each worktree belongs to the App that holds its conversation."
+      footer="A move takes a conversation to another App with its history and its worktree. At every start, after every update of the app, whenever this page opens and before each move, AI Juggler checks that the app still keeps its conversations the way a move knows, and that each worktree belongs to the App that holds its conversation."
     >
       {info.apps.map((app) => (
         <SettingRow
           key={app.app_id}
           title={checkedWords(app.app, app.version, app.checked)}
-          description={app.checked ? "Move and Repair are available." : "Move and Repair come with an AI Juggler update for this version; Copy still works now."}
+          description={`${app.checked ? "Move and Repair are available." : "This app now keeps its conversations in a way AI Juggler doesn't know yet, so Move and Repair wait for an AI Juggler update. Copy still works, and Move anyway… on the switch screen takes a backup first."}${checkedWhen(app.checked_at_ms)}`}
           icon={<AppIcon appId={app.app_id} name={app.app} size={24} />}
           testId={`moving-app-${app.app_id}`}
           // AJ-E3612 (D-117 L1): checked is a fact, its ✓ quiet in the

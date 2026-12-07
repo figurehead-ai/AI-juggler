@@ -198,7 +198,7 @@ pub(crate) fn edge_carried_words(edge: &juggler_core::model::SwitchEdge) -> &'st
     }
     match edge.mechanism {
         SwitchMechanism::NativeResume => "Continues exactly",
-        SwitchMechanism::Transplant => "Same conversation, another app",
+        SwitchMechanism::Transplant => "Same conversation, another account",
         SwitchMechanism::Replay => "Full story, fresh start",
         SwitchMechanism::Pack => "Handover notes",
     }

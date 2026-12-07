@@ -131,7 +131,7 @@ impl PairCell {
     }
 
     /// The wire badge the UI renders: what the switch carries in words
-    /// ("Same conversation, another app"), and "· Beta" on one the user
+    /// ("Same conversation, another account"), and "· Beta" on one the user
     /// sees only with beta switches on — never "lossless" below F4
     /// (D-11), never "proven" (D-127).
     #[must_use]
@@ -253,7 +253,7 @@ pub fn validation_matrix() -> Vec<PairCell> {
         notes,
     };
     // A same-tool transplant resumes the same conversation on the new
-    // account (AJ-E1540): F3, "Same conversation, another app", as the
+    // account (AJ-E1540): F3, "Same conversation, another account", as the
     // switch screen says, compacted or not (D-03 amendment). The
     // beta words carry how sure that is (AJ-E1543).
     rows.push(same(
@@ -487,7 +487,7 @@ mod tests {
     #[test]
     fn another_tool_is_never_the_same_conversation() {
         // The 0.2 re-render: a gallery fixture called a Claude → Codex
-        // target "Same conversation, another app". The real badge comes
+        // target "Same conversation, another account". The real badge comes
         // from this matrix, which keeps a cross-tool pair a handover.
         for row in validation_matrix() {
             if side_tool(&row.from) == side_tool(&row.to) {
@@ -595,7 +595,7 @@ mod tests {
         assert!(!row.validated());
         assert_eq!(
             row.badge(),
-            "Same conversation, another app (a check failed) · Beta"
+            "Same conversation, another account (a check failed) · Beta"
         );
         assert!(row.status_words().contains("promises one level less"));
     }
@@ -641,7 +641,7 @@ mod tests {
         // live (the c2c suite, 2026-11-18, D-127).
         assert_eq!(
             researched_badge("claude-code", "claude-code"),
-            "Same conversation, another app"
+            "Same conversation, another account"
         );
     }
 

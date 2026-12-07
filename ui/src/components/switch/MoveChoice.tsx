@@ -2,32 +2,46 @@
  * ADR-0031 (D-93): how a Claude → Claude switch happens, Move (the
  * default when it can) or Copy, and what Move does, in plain words:
  * what happens to the original, that both profiles restart, and that
- * anything running in them stops and must be started again. Copy stays
- * as it always was (the rest of the switch screen).
- * D-127: Move is never shown when something the user can't change stands
- * in its way (its kind is `setup`): Copy is the switch then, alone. It is
- * shown waiting only for what the user can clear, saying how.
+ * anything running in them stops and must be started again.
+ * D-178 (amends D-127): "How" shows Move and Copy on every switch, in the
+ * same place. Move that can't run is shown disabled with the reason and
+ * the step that clears it (or a plain "why not here"); a failed read says
+ * so with Check again. Nothing appears or disappears by condition.
  */
 import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { askFirst, onMoveProgress, switchMoveExecute, switchMoveOffer, type MoveDoneInfo, type MoveOfferInfo, type MoveProgressInfo } from "../../lib/ipc/switch-move";
 import { errorText } from "../../lib/bridge";
 import { MoveDone } from "./MoveDone";
 import { MoveFailed, Moving, leftPartWay, nextStep } from "./MoveRunning";
-import { MoveBody, MoveChoice, MoveHeader, type How } from "./MoveScreen";
+import { HowChoice, MoveBody, MoveHeader, canMove, type How, type MoveRead } from "./MoveScreen";
+import { MoveAnywaySheet } from "./MoveAnyway";
 import { Button } from "../primitives";
 
 export type { How };
 export { sentence } from "./MoveScreen";
 
-/** D-127: the offer as the switch screen shows it: none when anything
- * the user can't clear stands in Move's way. */
-function shownOffer(offer: MoveOfferInfo | null): MoveOfferInfo | null {
-  return offer && offer.applies && !offer.blocks.some((block) => block.kind === "setup") ? offer : null;
-}
-
-/** Move when it can, else Copy. */
-function defaultHow(offer: MoveOfferInfo | null): How {
-  return offer && offer.blocks.length === 0 ? "move" : "copy";
+/** A Move that can't run, for `why` (a move that stopped because this
+ * setup can't move: Move stays shown, disabled, with the words). */
+function blockedBy(why: string): MoveOfferInfo {
+  return {
+    applies: true,
+    not_here: null,
+    anyway: false,
+    unverified: [],
+    blocks: [{ kind: "setup", words: why }],
+    holders: [],
+    members: [],
+    restarts: [],
+    notes: [],
+    notes_conflict: null,
+    kept_outputs: 0,
+    bytes: 0,
+    app: false,
+    prompts: [],
+    prompts_app: null,
+    carried: [],
+    stays: [],
+  };
 }
 
 /** What the move is doing, once the user clicked Move. */
@@ -46,23 +60,25 @@ type MovePhase =
  * Read again with every check of the switch (`attempt`).
  */
 export function useMoveFlow(sessionId: string, targetProfileId: string, attempt: number, targetPlaceId: string | null = null) {
-  const [offer, setOffer] = useState<MoveOfferInfo | null>(null);
+  const [read, setRead] = useState<MoveRead>({ kind: "checking" });
   const [chosen, setHow] = useState<How | null>(null);
   const [takeNotes, setTakeNotes] = useState(false);
+  /** D-179 / 1h: the "Move anyway" alert is open. */
+  const [askAnyway, setAskAnyway] = useState(false);
   const [phase, setPhase] = useState<MovePhase>({ kind: "idle" });
   // 0.5.1 F93: Move's system prompts are being asked (nothing quit yet).
   const [asking, setAsking] = useState(false);
   // 0.4.9: what the running move told last (a long backup never looks frozen).
   const [progress, setProgress] = useState<MoveProgressInfo | null>(null);
-  const [read, setRead] = useState<string | null>(null);
+  const [readKey, setReadKey] = useState<string | null>(null);
   // Bumped to read the offer again: a check again of the switch, or
   // Check again on a Move that can't happen yet (busy work finished).
   const [nonce, setNonce] = useState(0);
   const key = `${sessionId}|${targetProfileId}|${targetPlaceId ?? ""}|${attempt}`;
-  if (read !== key) {
+  if (readKey !== key) {
     // A new switch (or a check again): read the offer afresh.
-    setRead(key);
-    setOffer(null);
+    setReadKey(key);
+    setRead({ kind: "checking" });
     setHow(null);
     setTakeNotes(false);
     setPhase({ kind: "idle" });
@@ -71,18 +87,26 @@ export function useMoveFlow(sessionId: string, targetProfileId: string, attempt:
   useEffect(() => {
     let alive = true;
     if (nonce > 0)
-      void switchMoveOffer(sessionId, targetProfileId, targetPlaceId)
-        .catch(() => null)
-        .then((found) => {
-          if (alive) setOffer(shownOffer(found));
-        });
+      void switchMoveOffer(sessionId, targetProfileId, targetPlaceId).then(
+        (offer) => {
+          if (alive) setRead({ kind: "read", offer });
+        },
+        () => {
+          if (alive) setRead({ kind: "failed" });
+        },
+      );
     return () => {
       alive = false;
     };
   }, [sessionId, targetProfileId, targetPlaceId, nonce]);
-  const how: How = chosen ?? defaultHow(offer);
+  const offer = read.kind === "read" ? read.offer : null;
+  /** Move can run now (nothing in its way). */
+  const ready = canMove(read);
+  // Move when it can, else Copy; a Move the user picked that can't run
+  // falls back to Copy (its card says why).
+  const how: How = ready ? (chosen ?? "move") : "copy";
   const started = useRef(false);
-  const start = async () => {
+  const start = async (anyway = false) => {
     if (started.current) return;
     started.current = true;
     setProgress(null);
@@ -96,7 +120,7 @@ export function useMoveFlow(sessionId: string, targetProfileId: string, attempt:
     const stop = onMoveProgress(setProgress);
     try {
       // AJ-E2317: into the App picked, by its id.
-      setPhase({ kind: "moved", done: await switchMoveExecute(sessionId, targetProfileId, takeNotes, targetPlaceId) });
+      setPhase({ kind: "moved", done: await switchMoveExecute(sessionId, targetProfileId, takeNotes, targetPlaceId, anyway) });
     } catch (cause) {
       started.current = false;
       // AJ-E2319: only a move left part way has an Undo, of that very move
@@ -109,15 +133,18 @@ export function useMoveFlow(sessionId: string, targetProfileId: string, attempt:
   /** Check again: back to Move, its offer read again (nothing quits). */
   const again = () => {
     started.current = false;
+    setRead({ kind: "checking" });
+    setHow(null);
     setProgress(null);
     setPhase({ kind: "idle" });
     setNonce((n) => n + 1);
   };
-  /** AJ-E2319: this setup can't move: Move hidden, Copy is the switch. */
-  const copyInstead = () => {
+  /** AJ-E2319: this setup can't move: Move shown disabled with why, Copy
+   * picked. */
+  const copyInstead = (why: string) => {
     started.current = false;
     setProgress(null);
-    setOffer(null);
+    setRead({ kind: "read", offer: blockedBy(why) });
     setHow("copy");
     setPhase({ kind: "idle" });
   };
@@ -165,7 +192,7 @@ export function useMoveFlow(sessionId: string, targetProfileId: string, attempt:
               </Button>
             )}
             {next === "copy" && (
-              <Button variant="primary" type="button" data-autofocus onClick={copyInstead} data-testid="switch-move-copy">
+              <Button variant="primary" type="button" data-autofocus onClick={() => copyInstead(phase.message)} data-testid="switch-move-copy">
                 Copy instead
               </Button>
             )}
@@ -176,18 +203,45 @@ export function useMoveFlow(sessionId: string, targetProfileId: string, attempt:
     return shown;
   };
   /** Move is chosen and can be: the confirm screen is Move's. */
-  const moving = offer !== null && how === "move";
-  /** The header, where moving applies: "Continue on <App>", from → to,
+  const moving = offer !== null && ready && how === "move";
+  /** The header while Move is the switch: "Continue on <App>", from → to,
    * and a wizard's step marks under it; else just the marks. */
   const header = (marks: ReactNode, target: string, preflight: { source_account?: string | null; source_title?: string | null; target_tool: string } | null) =>
-    offer && preflight ? (
+    offer && moving && preflight ? (
       <MoveHeader offer={offer} source={preflight.source_account ?? "this account"} target={target} title={preflight.source_title ?? null} tool={preflight.target_tool} marks={marks} />
     ) : (
       marks
     );
-  /** Move or Copy, first in the body. */
-  const choice = (target: string, source: string) =>
-    offer && <MoveChoice offer={offer} value={how} onChange={setHow} target={target} source={source} onCheckAgain={() => setNonce((n) => n + 1)} />;
+  /** D-178: "How", first in the body of every switch: Move and Copy, Move
+   * disabled with its reason when it can't run. */
+  const choice = (target: string, source: string) => (
+    <>
+      <HowChoice
+        read={read}
+        value={how}
+        onChange={setHow}
+        target={target}
+        source={source}
+        onCheckAgain={() => {
+          setRead({ kind: "checking" });
+          setNonce((n) => n + 1);
+        }}
+        onAnyway={() => setAskAnyway(true)}
+      />
+      {askAnyway && offer && (
+        <MoveAnywaySheet
+          offer={offer}
+          target={target}
+          onCancel={() => setAskAnyway(false)}
+          onConfirm={() => {
+            setAskAnyway(false);
+            void start(true);
+          }}
+        />
+      )}
+    </>
+  );
+  /** Move's screen: the choice, then what it does. */
   const screen = (target: string, source: string, tool: string) =>
     offer && (
       <div className="flex flex-col gap-5" data-testid="switch-oneclick">
@@ -201,7 +255,8 @@ export function useMoveFlow(sessionId: string, targetProfileId: string, attempt:
   // Ended either way: the dialog is no longer busy (it closed on nothing
   // after a refusal, 0.4.9).
   const settled = phase.kind === "failed" || phase.kind === "moved";
-  return { offer, how, moving, running: phase.kind === "moving" || asking, settled, start, frame, header, choice, screen, button, enter };
+  // The dialog names and heads a Move only while Move is the switch.
+  return { offer: moving ? offer : null, how, moving, running: phase.kind === "moving" || asking, settled, start, frame, header, choice, screen, button, enter };
 }
 
 /** The last button with Move chosen. */

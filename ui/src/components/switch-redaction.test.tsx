@@ -15,7 +15,7 @@ import type { PreflightInfoData } from "../lib/ipc/switch-preflight";
 const TRANSPLANT: PreflightInfoData = {
   mechanism: "transplant",
   fidelity: "F3",
-  fidelity_words: "Same conversation, another app",
+  fidelity_words: "Same conversation, another account",
   score: 0.85,
   warnings: [],
   zombies: [],

@@ -35,6 +35,9 @@ pub struct MoveRecordInfo {
     /// `None` for a worktree's ownership repair or a move.
     #[ts(optional = nullable)]
     pub repair_watches: Option<u32>,
+    /// D-179 / 1h: moved anyway, over a format AI Juggler didn't know (a
+    /// backup was taken first; Undo restores it exactly).
+    pub anyway: bool,
     /// Where it moved from: the App's name, else its folder.
     pub from: String,
     /// Where it moved to.
@@ -209,6 +212,7 @@ pub fn moves(state: &Arc<AppState>) -> Vec<MoveRecordInfo> {
                     .or_else(|| super::repair::repair_title(txn)),
                 repair,
                 repair_watches: super::repair::repair_watches(txn),
+                anyway: manifest.plan.moved_anyway(),
                 from: side_name(
                     state,
                     txn,

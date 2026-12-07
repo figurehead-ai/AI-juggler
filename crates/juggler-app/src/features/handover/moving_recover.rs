@@ -250,6 +250,9 @@ pub(crate) fn recovered_words(txn: &Transaction) -> Option<String> {
 /// At start: claims what a crash left (before keep alive), then settles
 /// it and sweeps undone moves' backups in the background.
 pub fn at_startup(state: &Arc<AppState>) {
+    // D-179: the formats a move relies on, checked at every start and on
+    // every version change.
+    super::repair::watch::at_startup(state);
     let claimed = claim(state);
     let state = Arc::clone(state);
     let _ = std::thread::Builder::new()

@@ -42,6 +42,7 @@ import { IconMessage } from "../icons-canvas";
 import { IconHistory } from "../icons-places";
 import { Fact, FactPanel } from "../FactPanel";
 import { BadgeTag } from "./TargetCard";
+import { sourceSideOf } from "./SwitchHeader";
 import { WhereLine, whereWords, type Destination } from "./WhereChoice";
 import { creditsConsequence } from "../../lib/credits";
 import { AutomationBefore } from "./AutomationLine";
@@ -107,10 +108,14 @@ export function ConfirmBody({
   turnsLeftOut?: number;
 }): JSX.Element {
   const where = whereWords(destination, preflight);
-  const outside = preflight.source_outside ? { app: preflight.source_app ?? null, target, where } : null;
+  // D-178: the original by its App and profile ("Claude app · Work"), as
+  // the copy's App is named: "Claude app" alone read as both of them.
+  const outside = preflight.source_outside ? { app: sourceSideOf(preflight).fromName, target, where } : null;
   const needs = needsYouCount(setup);
   const offers = setup?.offers.length ?? 0;
-  const stoppable = preflight.source_live && !preflight.source_keeps_running && !outside;
+  // D-178: the stop choice is always in place for a session AI Juggler can
+  // stop; at rest it is greyed with why.
+  const stoppable = !preflight.source_keeps_running && !outside;
   const tight = risky(room);
   const decide = stoppable || extra !== undefined;
   const tool = toolSpec(preflight.target_tool).display_name;
@@ -132,7 +137,7 @@ export function ConfirmBody({
       {decide && (
         <div className="flex flex-col gap-6" data-testid="switch-decide">
           {extra}
-          {stoppable && <SwitchFreezeChoice sourceLive value={freeze} onChange={onFreeze} />}
+          {stoppable && <SwitchFreezeChoice sourceLive={preflight.source_live} value={freeze} onChange={onFreeze} />}
         </div>
       )}
 
@@ -154,11 +159,13 @@ export function ConfirmBody({
           {/* 0.4: what goes, named before anything does (0.3.9 moved a
               conversation the user didn't pick). 0.4.1: a copy, never
               "moves" (deep/11 §4.9; Move to account is its own choice). */}
-          <Fact icon={IconCopy} label="Copies">
+          {/* D-178: what happens, in the words of what happens: a copy is
+              made where it continues; the original's line says it stays. */}
+          <Fact icon={IconCopy} label="Copy">
             <span data-testid="switch-source">
-              <span className="font-semibold">{preflight.source_title ? `“${preflight.source_title}”` : "This conversation"}</span>
+              Makes a copy of <span className="font-semibold">{preflight.source_title ? `“${preflight.source_title}”` : "this conversation"}</span>
               {preflight.source_account ? ` from ${preflight.source_account}` : null}
-              {preflight.source_family ? `, with the ${preflight.source_family === 1 ? "session" : `${preflight.source_family} sessions`} started from it` : null}
+              {preflight.source_family ? `, with the ${preflight.source_family === 1 ? "session" : `${preflight.source_family} sessions`} started from it,` : null} {where}
             </span>
             <span className="contents" data-testid="switch-cost">
               <BadgeTag badge={moveBadge(preflight)} validated={preflight.validated === true} />

@@ -15,7 +15,7 @@ const seam = (): SwitchSpaceInfo | undefined => (window as unknown as { __AIJ_SW
 /** The preview's default: a clone, plenty of room. */
 export const EXAMPLE_SPACE: SwitchSpaceInfo = {
   kind: "plenty",
-  words: "This conversation is 42 MB; it's copied as a clone, so it takes almost no disk space (120 GB free).",
+  words: "The copy is a clone of the original's files, so it uses almost no disk space (120 GB free).",
   advice: null,
   carried_bytes: 42_000_000,
   writes_bytes: 0,

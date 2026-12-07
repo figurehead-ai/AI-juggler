@@ -50,7 +50,7 @@ const target = (folder: string, extra: Partial<SwitchTargetData> = {}): SwitchTa
   provider: "claude-code",
   account_id: folder,
   account_label: folder === "f-team" ? "team-a" : "work",
-  badge: "Same conversation, another app · Beta",
+  badge: "Same conversation, another account · Beta",
   validated: false,
   cross_provider: false,
   drops: [],
@@ -152,7 +152,8 @@ describe("AJ-E213 R6: Move to account from a profile's row", () => {
   it("the move's offer is asked for that profile, by its id, and Move is offered", async () => {
     const offer = vi.spyOn(move, "switchMoveOffer");
     window.__AIJ_MOVE_OFFER__ = {
-      applies: true, blocks: [], holders: [], members: [{ title: "Refunds API", archived: false, side: "moves", folder_missing: false }],
+      applies: true,
+      not_here: null, anyway: false, unverified: [], blocks: [], holders: [], members: [{ title: "Refunds API", archived: false, side: "moves", folder_missing: false }],
       restarts: ["Claude app · work", "Claude app · team-a"], notes: [], notes_conflict: null, kept_outputs: 0, bytes: 1000,
       app: true, prompts: [], prompts_app: null, carried: [], stays: [],
     };

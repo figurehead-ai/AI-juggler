@@ -103,6 +103,9 @@ const SHEET: OsPromptInfo = {
 
 const OFFER: MoveOfferInfo = {
   applies: true,
+  not_here: null,
+  anyway: false,
+  unverified: [],
   blocks: [],
   holders: [],
   members: [{ title: "Refunds API", archived: false, side: "moves", folder_missing: false }],
@@ -229,6 +232,7 @@ describe("the Moves door's Undo (0.5.1 F93)", () => {
     at_ms: 1_762_600_000_000,
     detail: null,
     can_undo: true,
+    anyway: false,
     undo_why: null,
     can_finish: false,
     has_backup: true,
