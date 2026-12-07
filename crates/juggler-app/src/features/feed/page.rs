@@ -142,6 +142,32 @@ pub trait FeedSource {
         ask: &Ask,
         limit: usize,
     ) -> AppResult<Read>;
+
+    /// 0.5.7: read after every other source, with the page's floor (a
+    /// source whose every item costs a sum: usage by day).
+    fn last(&self) -> bool {
+        false
+    }
+
+    /// [`Self::read`] with the page's `floor`: the key of the page's last
+    /// item once the other sources filled it. An item at or below it can't
+    /// make the page, so a source may stop there; one that stops early
+    /// says it's `full`, so the page's cursor goes on to it.
+    ///
+    /// # Errors
+    ///
+    /// The typed storage error.
+    fn read_above(
+        &self,
+        storage: &Storage,
+        before: Option<FeedKey>,
+        floor: Option<FeedKey>,
+        ask: &Ask,
+        limit: usize,
+    ) -> AppResult<Read> {
+        let _ = floor;
+        self.read(storage, before, ask, limit)
+    }
 }
 
 struct Notices;
@@ -339,8 +365,19 @@ pub fn page_for(
     let ask = ask.clone();
     let mut full = more.full;
     let mut placed = more.items;
-    for source in SOURCES {
+    for source in SOURCES.iter().filter(|source| !source.last()) {
         let read = source.read(storage, before, &ask, limit)?;
+        full |= read.full;
+        placed.extend(read.items);
+    }
+    // 0.5.7: a source whose items each cost a sum reads only what can
+    // still make the page (Dev: summing 30 days of usage held storage for
+    // 7.6 s after every start, and every screen waited).
+    placed.sort_by_key(|(key, _)| std::cmp::Reverse(*key));
+    let floor = placed.get(limit.saturating_sub(1)).map(|(key, _)| *key);
+    let floor = floor.filter(|_| placed.len() >= limit && limit > 0);
+    for source in SOURCES.iter().filter(|source| source.last()) {
+        let read = source.read_above(storage, before, floor, &ask, limit)?;
         full |= read.full;
         placed.extend(read.items);
     }

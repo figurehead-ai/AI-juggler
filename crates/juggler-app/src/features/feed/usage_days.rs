@@ -17,6 +17,10 @@
 //!   ("Usage by day"), emptied by Clear cache.
 //! - **Bounded.** A page walks at most [`HORIZON_DAYS`] days back (the
 //!   notices' horizon) and gives at most its limit of days with usage.
+//!   It is read after the other journals and stops at the page's floor
+//!   (0.5.7): a day older than the page's last item can't make the page,
+//!   so it isn't summed (Dev: 30 days summed at each start held storage
+//!   for 7.6 s).
 //! - **Where.** The unfiltered feed and an Account's (its folders only);
 //!   a chip, a project or a pool leaves it out, as the digests' source
 //!   does.
@@ -242,6 +246,7 @@ impl UsageDays {
     pub fn read_at(
         storage: &Storage,
         before: Option<FeedKey>,
+        floor: Option<FeedKey>,
         ask: &Ask,
         limit: usize,
         now: i64,
@@ -258,12 +263,19 @@ impl UsageDays {
         };
         let mut items = Vec::new();
         let mut at = today.start_ms - 1;
+        let mut cut = false;
         for _ in 0..HORIZON_DAYS {
             let Some(day) = day_of(at, zone) else { break };
             at = day.start_ms - 1;
             let key = key_of(day);
             if before.is_some_and(|before| key >= before) {
                 continue;
+            }
+            // Below the page's floor: this day and every older one can't
+            // make the page; the cursor comes back for them.
+            if floor.is_some_and(|floor| key < floor) {
+                cut = true;
+                break;
             }
             if let Some(usage) = usage(storage, day, folders, now) {
                 items.push((key, item_of(storage, day, &usage)));
@@ -273,7 +285,7 @@ impl UsageDays {
             }
         }
         Ok(Read {
-            full: items.len() >= limit,
+            full: items.len() >= limit || cut,
             items,
         })
     }
@@ -287,9 +299,25 @@ impl FeedSource for UsageDays {
         ask: &Ask,
         limit: usize,
     ) -> AppResult<Read> {
+        self.read_above(storage, before, None, ask, limit)
+    }
+
+    fn last(&self) -> bool {
+        true
+    }
+
+    fn read_above(
+        &self,
+        storage: &Storage,
+        before: Option<FeedKey>,
+        floor: Option<FeedKey>,
+        ask: &Ask,
+        limit: usize,
+    ) -> AppResult<Read> {
         Self::read_at(
             storage,
             before,
+            floor,
             ask,
             limit,
             crate::commands::now_millis(),
