@@ -33,13 +33,17 @@ struct Kept<'a> {
     state: &'a std::sync::Arc<crate::state::AppState>,
     model: &'a dyn crate::features::bot::model::BotModel,
     drafts: RefCell<Vec<Draft>>,
+    /// Each draft's window end and route.
+    routes: RefCell<Vec<(i64, super::runtime::Route)>>,
 }
 
 impl Drafter for Kept<'_> {
     fn draft(&self, seed: &Seed, told: Option<&str>) -> Drafted {
-        let drafted = AgentDrafter::new(self.state, self.model, Lane::Background, seed.due.end_ms)
-            .in_zone(jiff::tz::TimeZone::UTC)
-            .draft(seed, told);
+        let (drafted, route) =
+            AgentDrafter::new(self.state, self.model, Lane::Background, seed.due.end_ms)
+                .in_zone(jiff::tz::TimeZone::UTC)
+                .routed(seed, told);
+        self.routes.borrow_mut().push((seed.due.end_ms, route));
         if let Drafted::Draft(draft) = &drafted {
             self.drafts.borrow_mut().push(draft.clone());
         }
@@ -104,6 +108,7 @@ fn bot_writes_reports_through_the_loop_on_the_real_model() {
         state: &state,
         model: &model,
         drafts: RefCell::new(Vec::new()),
+        routes: RefCell::new(Vec::new()),
     };
     let made = replay(&storage, &kept, &Day::default());
     print_drafts(&kept.drafts.borrow());
@@ -117,6 +122,31 @@ fn bot_writes_reports_through_the_loop_on_the_real_model() {
         .filter(|m| !matches!(m.written, Written::Posted(_) | Written::Nothing))
         .count();
     let (by_model, by_code) = authors(&storage, &made);
+    // 0.5.7: each posted report's route, so the retry never hides a loop
+    // that gives nothing; and what the loop gave on every first try.
+    let routes = kept.routes.borrow();
+    let mut by_route: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for m in made
+        .iter()
+        .filter(|m| matches!(m.written, Written::Posted(_)))
+    {
+        let engine = storage.bot_reports().get(&m.id).unwrap().unwrap().engine;
+        let route = if engine.is_none() {
+            "code"
+        } else {
+            routes
+                .iter()
+                .rev()
+                .find(|(end, _)| *end == m.seed.due.end_ms)
+                .map_or("?", |(_, r)| r.route)
+        };
+        *by_route.entry(route).or_default() += 1;
+    }
+    let mut looped: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for (_, r) in routes.iter().filter(|(_, r)| r.looped != "none") {
+        *looped.entry(r.looped).or_default() += 1;
+    }
+    println!("routes of posted reports: {by_route:?}; the loop on first tries: {looped:?}");
     println!(
         "loop: windows {}, by model {by_model}, by code {by_code}, refused {refused}",
         made.len()

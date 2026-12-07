@@ -1,18 +1,32 @@
-# 0.5.7 D-182 item 6: Bot reports on Apple's model, through the loop then the single call (synthetic one-day fleet, real engine)
-# helper sha256 prefix 9e0a451a23ee58c0; test reports::real_model_loop_tests
-## before (loop only, handles in its first step)
-loop: windows 13, by model 0, by code 11, refused 0
-## after (loop, then the single call on the same model)
-{"by":"model","id":"d0-1","sentences":[{"cites":[0,1],"text":"Since 8:10 AM, 2 sessions moved forward across “Account 1” and “Account 3”: 1 finished and 1 closed a task."},{"cites":[0],"text":"“Port the settings parser” in “api” closed a task."},{"cites":[1],"text":"In “docs”, “Docs search” finished, and all 40 tests passed, with 2 files changed."}]}
-{"by":"model","id":"d0-2","sentences":[{"cites":[0],"text":"On “web-app”, the “Release checks” session closed a task."}]}
+# 0.5.7 D-182 item 6: Bot reports on Apple's model (synthetic one-day fleet, real engine, test reports::real_model_loop_tests)
+# Each posted report counted by the route that wrote it: the agent loop, the single-call retry on the same model, or code's lines.
+# First tries are greedy (deterministic): the same build gives the same counts (three runs checked).
+
+1. Loop only, handles in the loop's earlier results (87c7b4bb6's first step, no retry):
+   by model 0, by code 11 (the loop wrote "I couldn't find any records")
+2. 87c7b4bb6 (loop, then the single call):
+   loop 4, single 7, code 0; loop first tries: answered 7, unchecked 4
+3. Report lines as the run's smart context (world), tally kept:
+   loop 2, single 9, code 0; answered 10, unchecked 1
+4. + no tally line, a 3-step budget on this Mac:
+   loop 6, single 5, code 0; answered 7, unchecked 4
+5. + "no preface, no colons":
+   loop 6, single 5, code 0; answered 11
+6. Rules before the goal's window line (tried, reverted):
+   loop 3, single 8, code 0 (three runs, identical)
+7. Final (rules after the window, before preference lines):
+   routes of posted reports: {"loop": 6, "single": 5}; the loop on first tries: {"answered": 11}
+   loop: windows 13, by model 11, by code 0, refused 0
+
+## The final run's posted reports
+{"by":"model","id":"d0-1","sentences":[{"cites":[0,1],"text":"Since 8:10 AM, 2 sessions moved forward across “Account 1” and “Account 3”: 1 finished and 1 closed a task."},{"cites":[0],"text":"“Port the settings parser” in “api” closed a task."},{"cites":[1],"text":"In “docs”, “Docs search” finished with all 40 tests passing, and 2 files changed."}]}
+{"by":"model","id":"d0-2","sentences":[{"cites":[0],"text":"The session “Release checks” closed a task."}]}
 {"by":"model","id":"d0-3","sentences":[{"cites":[0],"text":"“Fix the login redirect” closed a task in “web-app”."}]}
-{"by":"model","id":"d0-4","sentences":[{"cites":[0],"text":"The “Cart endpoints” session for the “api” project closed a task."}]}
-{"by":"model","id":"d0-5","sentences":[{"cites":[0],"text":"At “api”, the “Cart endpoints” session restarted after a crash."}]}
-{"by":"model","id":"d0-6","sentences":[{"cites":[0,1],"text":"Since 11:16 AM, 2 of your sessions in “Account 1” and “Account 3” moved forward: one finished and one closed a task, and 1 still needs you."},{"cites":[0],"text":"All 212 tests passed, and “Fix the login redirect” is done in “web-app” with 2 files changed."},{"cites":[1],"text":"For “docs”, “Docs search” closed a task."}]}
-{"by":"model","id":"d0-8","sentences":[{"cites":[0],"text":"At “docs”, the “Weekly notes” session closed a task."}]}
-{"by":"model","id":"d0-9","sentences":[{"cites":[0],"text":"“Fix the login redirect” is waiting on you with a question in “web-app”."}]}
-{"by":"model","id":"d0-10","sentences":[{"cites":[0],"text":"“Release checks” closed a task in “web-app”."},{"cites":[1],"text":"“Billing webhooks” reached its usage limit in “api”."}]}
-{"by":"model","id":"d0-11","sentences":[{"cites":[0],"text":"“Billing webhooks” in “api” closed a task and is now at its usage limit."}]}
-{"by":"model","id":"d0-12","sentences":[{"cites":[0],"text":"In “api”, “Port the settings parser” closed a task and is now stopped with an error."},{"cites":[1],"text":"“Release checks” had its pull request merged in “web-app”, and all 64 tests passed with 10 files changed."},{"cites":[2],"text":"“Account 2” is out of usage: “Billing webhooks” reached its usage limit."}]}
-loop: windows 13, by model 11, by code 0, refused 0
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2804 filtered out; finished in 123.51s
+{"by":"model","id":"d0-4","sentences":[{"cites":[0],"text":"“Port the settings parser” stopped with an error in “api”."},{"cites":[1],"text":"For “api”, “Cart endpoints” closed a task."}]}
+{"by":"model","id":"d0-5","sentences":[{"cites":[0],"text":"At “Cart endpoints”, the session restarted after a crash."}]}
+{"by":"model","id":"d0-6","sentences":[{"cites":[0,1],"text":"Since 11:16 AM, 2 sessions moved forward across “Account 1” and “Account 3”: 1 finished and 1 closed a task, while 1 needs you."},{"cites":[0],"text":"On “web-app”, “Fix the login redirect” finished, with all 212 tests passing and 2 files changed."},{"cites":[1],"text":"On “docs”, “Docs search” closed a task."}]}
+{"by":"model","id":"d0-8","sentences":[{"cites":[0],"text":"The session “Weekly notes” closed a task."}]}
+{"by":"model","id":"d0-9","sentences":[{"cites":[0],"text":"The session “Fix the login redirect” is waiting on you with a question."}]}
+{"by":"model","id":"d0-10","sentences":[{"cites":[0],"text":"At “web-app”, the “Release checks” session closed a task."},{"cites":[1],"text":"“Billing webhooks” reached its usage limit in the “api” project."}]}
+{"by":"model","id":"d0-11","sentences":[{"cites":[0],"text":"The session “Billing webhooks” is closed and at its usage limit."}]}
+{"by":"model","id":"d0-12","sentences":[{"cites":[0],"text":"“Port the settings parser” in “api” closed a task and is now stopped with an error."},{"cites":[1],"text":"All 64 tests passed and 10 files changed as “Release checks” had its pull request merged in “web-app”."},{"cites":[2],"text":"“Account 2” is out of usage: “Billing webhooks” reached its usage limit."}]}

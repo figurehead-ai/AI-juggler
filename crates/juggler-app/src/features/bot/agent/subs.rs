@@ -166,6 +166,7 @@ impl Run<'_, '_> {
             conversation: Vec::new(),
             here: Vec::new(),
             place: super::Place::default(),
+            context: Vec::new(),
         })
     }
 

@@ -73,6 +73,12 @@ pub struct Goal {
     /// 0.5.6: the screen asked from, its filter, and the record it is
     /// about, as the smart context's seeding reads them ([`crate::features::bot::seed`]).
     pub place: Place,
+    /// 0.5.7: the smart context code gives a run that isn't a question (a
+    /// report's lines, each naming its records by handle); when set, it is
+    /// sent in the question's read's place, so the app's own goal words
+    /// ("Report on 9:00 to 13:00") don't bring in Bot's facts about
+    /// reports (Apple's model recited them, 0.5.7 item 1).
+    pub context: Vec<String>,
 }
 
 /// The most characters a goal keeps.
@@ -497,10 +503,13 @@ pub fn run_from(
         ));
     }
     // 0.5.6 smart context: read once, sent on every step.
-    run.world = cx
-        .reads
-        .smart_context(&goal.question, cx.on_device)
-        .unwrap_or_default();
+    run.world = if goal.context.is_empty() {
+        cx.reads
+            .smart_context(&goal.question, cx.on_device)
+            .unwrap_or_default()
+    } else {
+        goal.context.clone()
+    };
     run.give_needs(sink);
     run.give_about(sink);
     let outcome = run.go(sink);
