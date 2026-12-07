@@ -1053,61 +1053,11 @@ impl MovesFormatCheckOverride {
     }
 }
 
-/// `app_kind` of `moves.format_check_version`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum MovesFormatCheckVersionAppKind {
-    /// `desktop`
-    Desktop,
-    /// `cli`
-    Cli,
-}
+/// `app_kind` of `moves.format_check_version`: the same values as `moves.format_check`'s.
+pub type MovesFormatCheckVersionAppKind = MovesFormatCheckAppKind;
 
-impl MovesFormatCheckVersionAppKind {
-    /// Every value, in schema order.
-    pub const ALL: [Self; 2] = [Self::Desktop, Self::Cli];
-    /// The value as the report writes it.
-    #[must_use]
-    pub const fn wire(self) -> &'static str {
-        match self {
-            Self::Desktop => "desktop",
-            Self::Cli => "cli",
-        }
-    }
-
-    /// The value with this wire form, if the schema lists it.
-    #[must_use]
-    pub fn from_wire(wire: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|v| v.wire() == wire)
-    }
-}
-
-/// `verdict` of `moves.format_check_version`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum MovesFormatCheckVersionVerdict {
-    /// `fits`
-    Fits,
-    /// `drift`
-    Drift,
-}
-
-impl MovesFormatCheckVersionVerdict {
-    /// Every value, in schema order.
-    pub const ALL: [Self; 2] = [Self::Fits, Self::Drift];
-    /// The value as the report writes it.
-    #[must_use]
-    pub const fn wire(self) -> &'static str {
-        match self {
-            Self::Fits => "fits",
-            Self::Drift => "drift",
-        }
-    }
-
-    /// The value with this wire form, if the schema lists it.
-    #[must_use]
-    pub fn from_wire(wire: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|v| v.wire() == wire)
-    }
-}
+/// `verdict` of `moves.format_check_version`: the same values as `moves.format_check`'s.
+pub type MovesFormatCheckVersionVerdict = MovesFormatCheckVerdict;
 
 /// `outcome` of `pack.redaction_reviewed`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

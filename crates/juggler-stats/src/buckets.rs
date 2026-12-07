@@ -73,13 +73,17 @@ impl CliVersion {
         }
     }
 
-    /// The value the report carries.
+    /// The value the report carries, written as an [`AppVersion`]'s.
     #[must_use]
     pub fn wire(self) -> String {
-        match self {
-            Self::Known { major, minor } => format!("{major}.{minor}"),
-            Self::Other => "other".to_owned(),
-        }
+        let app = match self {
+            Self::Known { major, minor } => AppVersion::Known {
+                major,
+                minor: minor.into(),
+            },
+            Self::Other => AppVersion::Other,
+        };
+        app.wire()
     }
 }
 

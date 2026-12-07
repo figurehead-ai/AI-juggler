@@ -102,10 +102,22 @@ def main() -> int:
     for key, values in enums.items():
         enum(pascal(key), values, f"Schema enum `{key}`.")
 
+    # A dimension another metric already lists under the same name with
+    # the same values is that metric's type again, under its own name (an
+    # alias), so the generated file doesn't repeat a whole enum.
+    inline_dims: dict[tuple[str, tuple[str, ...]], tuple[str, str]] = {}
+
     def dim_type(metric: str, dim: str, spec) -> str:
         if isinstance(spec, str):
             return pascal(spec)
         name = pascal(metric) + pascal(dim)
+        first = inline_dims.setdefault((dim, tuple(spec)), (name, metric))
+        if first[0] != name and name not in defined:
+            defined[name] = spec
+            w(f"/// `{dim}` of `{metric}`: the same values as `{first[1]}`'s.")
+            w(f"pub type {name} = {first[0]};")
+            w("")
+            return name
         enum(name, spec, f"`{dim}` of `{metric}`.")
         return name
 
