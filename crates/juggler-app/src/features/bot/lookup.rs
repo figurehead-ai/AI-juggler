@@ -92,9 +92,21 @@ fn word_matches(asked: &str, name: &str) -> bool {
             && (name.starts_with(asked) || asked.starts_with(name)))
 }
 
-/// The words of the names a row is known by ([`super::check::names_of`]).
+/// The words of the names a row is known by ([`super::check::names_of`]),
+/// and (0.5.7, class E of the persona bank: "how much room on my claude"
+/// was answered "I don't know what claude is") the everyday name of the
+/// tool it runs on or signs in to: a provider id's first word ("claude"
+/// of `claude-code`, "codex", "gemini" of `gemini-cli`), never "code".
 fn names_of(row: &BotRowInfo) -> Vec<String> {
-    super::check::names_of(row).flat_map(name_words).collect()
+    let tool = row
+        .provider
+        .as_deref()
+        .and_then(|id| id.split(['-', '_']).next())
+        .filter(|word| word.chars().count() >= 3);
+    super::check::names_of(row)
+        .chain(tool)
+        .flat_map(name_words)
+        .collect()
 }
 
 /// Whether the row holds every subject word in its names.

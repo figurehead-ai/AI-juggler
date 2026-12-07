@@ -5,6 +5,7 @@
 //! answering a nearby question, and acts only through a confirm card.
 
 pub mod about;
+pub mod about_reports;
 pub mod acting;
 pub mod agent;
 pub mod background;
@@ -14,6 +15,7 @@ pub mod claims;
 pub mod clause;
 pub mod clean;
 pub mod commands;
+pub mod cost;
 pub mod count;
 pub mod dream_log;
 pub mod dto;

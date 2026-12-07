@@ -1,0 +1,186 @@
+//! 0.5.7 (class D of the persona bank): an Account's room said wrong.
+//! "which account has room" was answered "Work Max has room. It is 96% of
+//! its 5-hour window used.", and "how much room on work max" about
+//! Personal Max. Two rules of the answer's Check step, over every engine's
+//! reply (a plain reply too), each sending the draft back once:
+//!
+//! - **Room claimed on a full window.** A sentence saying an Account has
+//!   room while its fullest window is [`FULL`] % used or more.
+//! - **The Account the question names wins.** A question that names an
+//!   Account by its name ("work max") is answered about that Account: a
+//!   reply speaking of other Accounts only is sent back, whatever the
+//!   screen it was asked from is about.
+
+use crate::features::ai::tools::Row;
+use crate::features::bot::dto::BotRowKind;
+
+/// A window this full or more has no room worth the name.
+pub const FULL: u32 = 90;
+
+/// What a reply got wrong about an Account's room.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Wrong {
+    /// It said this Account has room; its fullest window is this full.
+    Full(String, u32),
+    /// The question names this Account; the reply spoke of others only.
+    Other(String),
+}
+
+/// The share of an Account's fullest window used.
+fn fullest(row: &Row) -> Option<u32> {
+    row.windows
+        .iter()
+        .map(|w| w.used_percent)
+        .max()
+        .or(row.used_percent)
+}
+
+/// `text` names `title` (any case, whole words).
+fn names(text: &str, title: &str) -> bool {
+    let title = title.trim().to_lowercase();
+    if title.is_empty() {
+        return false;
+    }
+    let text = text.to_lowercase();
+    text.match_indices(&title).any(|(at, _)| {
+        let before = text[..at].chars().next_back();
+        let after = text[at + title.len()..].chars().next();
+        before.is_none_or(|c| !c.is_alphanumeric()) && after.is_none_or(|c| !c.is_alphanumeric())
+    })
+}
+
+/// A sentence saying something has room ("has room", "plenty of room",
+/// "the most room"), not denied ("no room", "little room left").
+fn claims_room(text: &str) -> bool {
+    let lower = format!(" {} ", crate::features::bot::check::words(text).join(" "));
+    let said = |phrases: &[&str]| phrases.iter().any(|p| lower.contains(&format!(" {p} ")));
+    said(&[
+        "has room",
+        "have room",
+        "has some room",
+        "has plenty",
+        "plenty of room",
+        "has space",
+        "has capacity",
+        "room to spare",
+        "most room",
+        "has the most",
+        "hat platz",
+    ]) && !said(&[
+        "no room",
+        "little room",
+        "not much",
+        "hardly",
+        "barely",
+        "doesn't have",
+        "does not have",
+        "don't have",
+        "no longer",
+        "kein platz",
+    ])
+}
+
+/// What `sentences` get wrong about the Accounts of `accounts`, asked
+/// `question`; `None` when nothing.
+#[must_use]
+pub fn wrong(question: &str, sentences: &[&str], accounts: &[Row]) -> Option<Wrong> {
+    let accounts: Vec<&Row> = accounts
+        .iter()
+        .filter(|r| r.kind == BotRowKind::Account && !r.name_hidden)
+        .collect();
+    for text in sentences {
+        if !claims_room(text) {
+            continue;
+        }
+        if let Some((row, used)) = accounts
+            .iter()
+            .filter(|r| names(text, &r.title))
+            .find_map(|r| fullest(r).filter(|u| *u >= FULL).map(|u| (r, u)))
+        {
+            return Some(Wrong::Full(row.title.clone(), used));
+        }
+    }
+    let asked: Vec<&&Row> = accounts
+        .iter()
+        .filter(|r| names(question, &r.title))
+        .collect();
+    if asked.is_empty() {
+        return None;
+    }
+    let all = sentences.join(" ");
+    let spoke_of: Vec<&&Row> = accounts.iter().filter(|r| names(&all, &r.title)).collect();
+    let answered = spoke_of.iter().any(|r| asked.iter().any(|a| a.id == r.id));
+    (!spoke_of.is_empty() && !answered).then(|| Wrong::Other(asked[0].title.clone()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Wrong, wrong};
+    use crate::features::bot::world::tests_support::account;
+
+    /// The persona bank's Maya (class D), word for word.
+    #[test]
+    fn room_on_a_full_window_and_another_account_are_wrong() {
+        let accounts = [
+            account("Work Max", 96),
+            account("Personal Max", 22),
+            account("ChatGPT Plus", 10),
+        ];
+        assert_eq!(
+            wrong(
+                "which account has room",
+                &[
+                    "The account \u{201c}Work Max\u{201d} has room.",
+                    "It is 96% of its 5-hour window used."
+                ],
+                &accounts
+            ),
+            Some(Wrong::Full("Work Max".to_owned(), 96))
+        );
+        assert_eq!(
+            wrong(
+                "which account has room",
+                &[
+                    "\u{201c}Personal Max\u{201d} has the most room: 78% of its 5-hour window is left."
+                ],
+                &accounts
+            ),
+            None
+        );
+        assert_eq!(
+            wrong(
+                "which account has room",
+                &["\u{201c}Work Max\u{201d} has no room left until 5:00 AM."],
+                &accounts
+            ),
+            None
+        );
+        assert_eq!(
+            wrong(
+                "how much room on work max",
+                &["I don't have exact room data for \u{201c}Personal Max\u{201d}."],
+                &accounts
+            ),
+            Some(Wrong::Other("Work Max".to_owned()))
+        );
+        assert_eq!(
+            wrong(
+                "how much room on work max",
+                &[
+                    "\u{201c}Work Max\u{201d} has 4% of its 5-hour window left; \u{201c}Personal Max\u{201d} has 78%."
+                ],
+                &accounts
+            ),
+            None
+        );
+        // Named by no Account's whole name: nothing to hold it to.
+        assert_eq!(
+            wrong(
+                "how much room on max",
+                &["Personal Max is 22% used."],
+                &accounts
+            ),
+            None
+        );
+    }
+}

@@ -301,7 +301,7 @@ fn the_bank_is_read_whole_and_verbatim() {
     let of = |set: &str| cases.iter().filter(|c| c.set == set).collect::<Vec<_>>();
     let items: std::collections::BTreeSet<&str> =
         of("must").iter().map(|c| c.id.as_str()).collect();
-    assert_eq!(items.len(), 30, "{items:?}");
+    assert_eq!(items.len(), 42, "{items:?}");
     let conversations = of("conversation");
     assert_eq!(conversations.len(), 27);
     assert_eq!(

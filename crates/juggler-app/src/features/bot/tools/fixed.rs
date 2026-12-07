@@ -24,7 +24,7 @@ use crate::features::ai::tools::{
 };
 
 /// What `records` may do.
-pub const ACTIONS: [&str; 11] = [
+pub const ACTIONS: [&str; 12] = [
     "count",
     "find",
     "open",
@@ -36,6 +36,7 @@ pub const ACTIONS: [&str; 11] = [
     "status",
     "history",
     "messages",
+    "spend",
 ];
 
 /// The kinds `records` reads (the kind registry's words, `count`'s).
@@ -107,7 +108,7 @@ impl Default for RecordsArgs {
 
 const RECORDS: ToolSpec = ToolSpec::read(
     "records",
-    "Read the user's records: count or find a kind, open one by its handle (a session's last turns, a post, a pool's messages), accounts' usage, settings, status or history.",
+    "Read the user's records: count or find a kind, open one by its handle (a session's last turns, a post, a pool's messages), accounts' usage and spend, settings, status or history.",
     || {
         shape::object(
             "Records",
@@ -121,7 +122,7 @@ const RECORDS: ToolSpec = ToolSpec::read(
                 ),
                 (
                     "words",
-                    "Words to match, or the area of settings, status or history; else blank.",
+                    "Words to match; the area of settings, status or history; spend's period (today, yesterday, this_week, this_month, last_month, all); else blank.",
                     shape::text(),
                 ),
                 (
@@ -286,6 +287,16 @@ impl AgentTool for Records {
             "settings" => super::settings::SettingsRead.call(&json!({ "area": args.words.trim() }), cx),
             "status" => super::status::StatusRead.call(&json!({ "area": args.words.trim() }), cx),
             "history" => super::feed::History.call(&json!({ "about": args.handle.trim() }), cx),
+            // 0.5.7 (class E): what the user pays and spends; the period in
+            // `words`, an Account's or a project's handle in `ref`.
+            "spend" => super::spend::SpendRead.call(
+                &json!({
+                    "ref": args.handle.trim(),
+                    "period": args.words.trim(),
+                    "by": if args.kind == "projects" && args.handle.trim().is_empty() { "projects" } else { "accounts" },
+                }),
+                cx,
+            ),
             "messages" => super::pool_messages::PoolMessages
                 .call(&json!({ "pool": if args.handle.trim().is_empty() { args.words.trim() } else { args.handle.trim() } }), cx),
             _ => Err(bad("action", "one of the actions")),
@@ -387,7 +398,7 @@ pub struct DraftArgs {
 
 const DRAFT: ToolSpec = ToolSpec::draft(
     "draft",
-    "Offer the user a watch on a session, a reminder, or a change to how Bot's reports work; they confirm it on a card. Use the user's own words.",
+    "Offer a watch on a session or account, a reminder, or a change to how Bot's reports work; the user confirms it on a card. Use their own words.",
     || {
         let mut slots = vec!["none"];
         slots.extend(crate::features::reports::prefs::SLOTS);
@@ -401,7 +412,7 @@ const DRAFT: ToolSpec = ToolSpec::draft(
                 ),
                 (
                     "ref",
-                    "The session's handle (a watch); a report setting's project, App, Account or pool; else blank.",
+                    "A watch's session or account; a report setting's project, App, Account or pool; else blank.",
                     shape::text(),
                 ),
                 (

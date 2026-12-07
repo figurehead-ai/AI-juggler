@@ -20,7 +20,7 @@ use crate::features::ai::tools::{
 };
 
 /// What `about_bot` may be asked about.
-pub const TOPICS: [&str; 4] = ["memory", "reports", "model", "all"];
+pub const TOPICS: [&str; 5] = ["memory", "reports", "privacy", "model", "all"];
 
 /// `about_bot`'s arguments.
 #[derive(Debug, Deserialize)]
@@ -35,13 +35,13 @@ const TOLD_ROWS: usize = 5;
 
 const ABOUT: ToolSpec = ToolSpec::read(
     "about_bot",
-    "About you, Bot: memory (all you keep of the user, with counts), reports (when, what triggers one, how one is built), or the model you run on.",
+    "About you, Bot: memory, reports (when, how built, last and next), privacy (what you read, keep, send) or your model.",
     || {
         shape::object(
             "AboutBot",
             &[(
                 "topic",
-                "memory, reports, model, or all.",
+                "memory, reports, privacy, model, or all.",
                 shape::one_of("Topic", &TOPICS),
             )],
         )
@@ -64,14 +64,14 @@ impl TypedTool for AboutBot {
         if !TOPICS.contains(&args.topic.as_str()) {
             return Err(ToolError::BadArgs {
                 field: "topic".to_owned(),
-                why: "memory, reports, model or all",
+                why: "memory, reports, privacy, model or all",
             });
         }
         let mut facts = Vec::new();
         // The model this answer runs on, ahead of what the settings say.
         if let Some(model) = cx
             .model
-            .filter(|_| matches!(args.topic.as_str(), "model" | "all"))
+            .filter(|_| matches!(args.topic.as_str(), "model" | "privacy" | "all"))
         {
             facts.push(format!(
                 "- This answer runs on: {model}{}.",

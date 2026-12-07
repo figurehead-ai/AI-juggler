@@ -290,6 +290,17 @@ impl Reads for AppReads {
         ))
     }
 
+    fn spend(
+        &self,
+        ask: &crate::features::ai::tools::reads::SpendAsk,
+    ) -> Result<Vec<String>, ToolError> {
+        Ok(crate::features::bot::cost::lines(
+            &self.state,
+            ask,
+            self.now_ms,
+        ))
+    }
+
     fn machine(&self) -> MachineStatus {
         machine_status(&self.state)
     }
@@ -455,6 +466,7 @@ impl Reads for AppReads {
             &self.state,
             question,
             on_device,
+            self.now_ms,
             &self.totals(),
         ));
         Ok(out)
@@ -465,6 +477,7 @@ impl Reads for AppReads {
             &self.state,
             topic,
             on_device,
+            self.now_ms,
             &self.totals(),
         ))
     }

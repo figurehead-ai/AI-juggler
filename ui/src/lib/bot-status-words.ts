@@ -112,6 +112,7 @@ const searchedIn = (kind: string | undefined) => KIND_PLURAL[kind ?? ""] ?? "rec
 const ABOUT_BOT: Record<string, string> = {
   memory: "what Bot remembers",
   reports: "how Bot’s reports work",
+  privacy: "what Bot reads, keeps and sends",
   model: "which model Bot runs on",
   all: "what Bot keeps and how it works",
 };
@@ -133,6 +134,8 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   read_clock: () => "Checked the time",
   read_machine: () => `Read how ${THIS_MACHINE_IN_TEXT} is doing`,
   read_usage: () => "Read the accounts’ usage",
+  // 0.5.7: what the user pays and spends, for a period.
+  read_spend: ([period]) => (period ? `Read what you spent ${period}` : "Read what you spent"),
   read_world: ([query]) => `Looked up what connects to ${quoted(query)}`,
   // 0.5.6: a smart context section seeded, and why (the coordinator's (d)).
   seeded_needs: ([why]) => (why ? `Brought in what needs you (${why})` : "Brought in what needs you"),

@@ -66,6 +66,9 @@ ALLOWED = (
     "crate::features::bot::clean",
     "crate::features::bot::guard",
     "crate::features::bot::check",
+    # 0.5.7: the answer check's act rules (`claimed_act`, `not_yet`), pure
+    # text reads like `check`.
+    "crate::features::bot::acting",
     "crate::features::bot::claims",
     "crate::features::bot::clause",
     "crate::features::bot::written",
@@ -124,6 +127,9 @@ READER_ALLOWED = ALLOWED + (
     # context's about-Bot retrieval), read-only.
     "crate::features::bot::about::lines",
     "crate::features::bot::about::retrieved",
+    # 0.5.7 (class E): what the user pays and spends, from the plan
+    # prices and the usage tables (`features/bot/cost.rs`, read-only).
+    "crate::features::bot::cost::lines",
 )
 
 WRITES = re.compile(

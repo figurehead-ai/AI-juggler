@@ -182,14 +182,30 @@ pub fn card(
             Of::Tasks => counted(of, Said::Blocked, &world).map(|n| format!(" ({n} blocked)")),
             // 0.5.6: the pools the screen lists apart from the empty ones
             // AI Juggler keeps per project.
+            // 0.5.7 (class C): and who made them.
             Of::Pools => {
                 let empty = world.pools.iter().filter(|p| p.unlisted.is_some()).count();
-                (empty > 0).then(|| {
-                    format!(
-                        " ({} on Pools, {empty} empty project pool{})",
-                        world.pools.len() - empty,
-                        if empty == 1 { "" } else { "s" }
-                    )
+                let made = world
+                    .pools
+                    .iter()
+                    .filter(|p| !p.made_by_app && p.unlisted.is_none())
+                    .count();
+                let kept = world.pools.len() - empty - made;
+                (empty + kept > 0).then(|| {
+                    let mut parts = vec![format!("{made} made by you")];
+                    if kept > 0 {
+                        parts.push(format!(
+                            "{kept} project pool{} on Pools",
+                            if kept == 1 { "" } else { "s" }
+                        ));
+                    }
+                    if empty > 0 {
+                        parts.push(format!(
+                            "{empty} empty project pool{} not on Pools",
+                            if empty == 1 { "" } else { "s" }
+                        ));
+                    }
+                    format!(" ({})", parts.join(", "))
                 })
             }
             _ => None,

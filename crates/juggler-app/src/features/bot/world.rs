@@ -544,7 +544,9 @@ fn pool_rows<S: BuildHasher>(
                 name_hidden,
                 made_by_app: p.kind == juggler_core::storage::PoolKind::Default,
                 unlisted: (!listed.contains(&p.id)).then(|| EMPTY_PROJECT_POOL.to_owned()),
-                at_ms: Some(p.created_at),
+                // A pool kept from the start has no time of its own (0): none
+                // is said ("20795 days ago", the persona bank).
+                at_ms: (p.created_at > 0).then_some(p.created_at),
                 project: project_id.as_ref().and_then(|id| projects.get(id).cloned()),
                 project_id,
                 ..empty_row(BotRowKind::Pool, p.id.clone(), name)
@@ -972,6 +974,9 @@ fn accounts(
             let head = shown.as_ref().and_then(|w| w.headline(now_ms));
             BotRowInfo {
                 windows,
+                // 0.5.7 (class E): the tool it signs in to, so "my claude"
+                // or "codex" finds it (the look-up's names).
+                provider: Some(account.harness.as_str().to_owned()),
                 used_percent: head.map(|h| whole_percent(h.used)),
                 used_note: head.and_then(|h| used_note(&h, now_ms)),
                 resets_at_ms: shown.and_then(|w| w.resets_at_ms),

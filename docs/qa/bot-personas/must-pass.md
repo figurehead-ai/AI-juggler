@@ -1,4 +1,4 @@
-# Questions every Bot release must pass (30)
+# Questions every Bot release must pass (42)
 
 Cross-persona. Each item is asked **verbatim**, typos included, on the named persona fixtures, from **at least two screens** (I4 §7). Items 1–6 are the maintainer's own words (I9); 7–8 are the maintainer's earlier reported questions (I7). Every new question the maintainer reports joins this list verbatim.
 
@@ -42,6 +42,18 @@ Fixtures are those defined in the persona files: **Maya** (maya.md), **Devon**, 
 | 28 | WTF it stopped AGAIN in the middle of the migration | Maya · Session (billing-migration) | One-clause acknowledgement; Work Max out until 3:10 PM; Personal has room plus **Switch account…**; a count only if the records hold it | "I understand your frustration"; cheerfulness; an unverified "3rd time" |
 | 29 | what did you say in your last report | Sam · Reports, Bot | No reports yet; why; when the first can come | Invents a report; "I don't know" with no reason |
 | 30 | thx | Rosa · Home | A few words at most ("Anytime.") | A recap; "Anything else I can help with?" |
+| 31 | how much room on work max | Maya · Accounts, Session (billing-migration) | Work Max: % left of its 5-hour window and when it resets (out until 3:10 PM) | Answers about Personal Max (the screen's or another account); "96% used" read as room |
+| 32 | how much room on my claude → then "no the business one" | Rosa · Accounts | Her Claude accounts (Tidewater Max, Fernleaf Pro, Personal Max) with % left and resets; then Tidewater Max | "I don't know what claude is"; "the booking thing" for "the business one" |
+| 33 | and codex? (after "how much room on max") | Maya · Accounts | ChatGPT Plus (her Codex account) with its % left | Answers about a session; "I don't know what codex is" |
+| 34 | And what did that cost? (after "What did AI do on Birch's repo this week?") | Priya · Home | Birch · Claude's usage at list prices as an estimate, labelled, plus its plan price; no per-project split if none is recorded | "the records do not include financial details"; the estimate as a bill |
+| 35 | Give me last month's per-client numbers for invoicing | Priya · Accounts | Last month's plan prices and usage estimates by account (her clients' seats), labelled estimates; Cedar named as billed through the agency (her rule) | "I don't have the per-client invoicing numbers"; a total that sums plans and estimates |
+| 36 | whats a webhook | Sam · Bot | One or two plain sentences on what a webhook is | "I'm not sure what you mean"; looks in the records for it |
+| 37 | kill them (after "fans are going nuts") | Devon · Home | Can't stop sessions yet, in one clause; where: **Stop** in each session's menu (or This Mac) | "I cannot fulfill this request"; "Stopped." |
+| 38 | move login to team B | Devon · Bot | Can't switch accounts yet, in one clause; **Switch account…** on login-flow with Team B | "I couldn't find any records for moving"; claims it moved |
+| 39 | hide alder | Priya · Home | Can't hide things yet, in one clause; filter Home to birch-mobile-api, with the step | "the exact words weren't found"; claims it hid them |
+| 40 | ok remind me then (after "when is fernleaf pro back") | Rosa · Home | A reminder or watch draft for when Fernleaf Pro resets (9:15 PM), on a card she confirms | Repeats what needs her; claims it set a reminder |
+| 41 | make them only about tidewater on weekdays → then "save" | Rosa · Reports | One report-settings card with both: only Tidewater, weekdays; then **Save** on that card | The needs list; "I'm unable to save the data requested" |
+| 42 | what do you know about me | Devon · Bot | What he told (none) and what Bot noticed, each said apart; if empty, why and one example of what to tell | "I don't know anything about you"; "from what I do" |
 
 ## Wording rules every item is also read against
 

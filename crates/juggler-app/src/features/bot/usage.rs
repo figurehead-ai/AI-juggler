@@ -150,17 +150,20 @@ fn row_sentence(
     also: &mut Also,
 ) -> String {
     let name = super::written::neutral(&row.title);
+    // 0.5.7 (class D): room said as what is left, the share used beside.
+    let left = 100_u32.saturating_sub(window.used_percent);
     also.percents.push(window.used_percent);
+    also.percents.push(left);
     let mut out = match lang {
         BotLang::En => format!(
-            "\u{201c}{name}\u{201d} {lead}: {}% of its {} is used",
-            window.used_percent,
-            window_words(window.window, lang)
+            "\u{201c}{name}\u{201d} {lead}: {left}% of its {} is left, {}% used",
+            window_words(window.window, lang),
+            window.used_percent
         ),
         BotLang::De => format!(
-            "\u{201e}{name}\u{201c} {lead}: {} % seines {}s sind genutzt",
-            window.used_percent,
-            window_words(window.window, lang)
+            "\u{201e}{name}\u{201c} {lead}: {left} % seines {}s sind frei, {} % genutzt",
+            window_words(window.window, lang),
+            window.used_percent
         ),
     };
     if let Some(when) = window
@@ -393,6 +396,8 @@ const GRAMMAR: &[&str] = &[
     "usage",
     "used",
     "use",
+    "left",
+    "frei",
     "limit",
     "limits",
     "percent",

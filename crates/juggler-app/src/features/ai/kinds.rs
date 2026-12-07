@@ -380,6 +380,12 @@ const PAIRS: &[(&str, &str, &str)] = &[
     ("sub", "agents", "subagents"),
     ("monthly", "cap", "cap"),
     ("monthly", "caps", "caps"),
+    // 0.5.7 (class C): AI Juggler's project pools are pools ("2 project
+    // pools", "Projekt-Pools"), never a word about projects.
+    ("project", "pool", "pool"),
+    ("project", "pools", "pools"),
+    ("projekt", "pool", "pool"),
+    ("projekt", "pools", "pools"),
 ];
 
 /// `words` with each pair of words that name a kind together ("sign

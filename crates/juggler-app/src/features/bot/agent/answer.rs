@@ -20,6 +20,8 @@ use crate::features::bot::general;
 use crate::features::bot::usage::{self, Verdict};
 use crate::features::bot::written::{self, Decided};
 
+use super::mend::without_rows;
+
 /// One sentence as the model gives it.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -100,6 +102,12 @@ pub enum Refusal {
     /// 0.5.7: it named AI Juggler's internals (a tool, a handle, a field:
     /// `about_bot`, "r3", "(why: …)").
     Internals,
+    /// 0.5.7 (class D): it said an Account has room while its fullest
+    /// window is 90 % used or more ([`super::room`]).
+    Room,
+    /// 0.5.7 (class D): the question names an Account and the answer
+    /// spoke of others only.
+    OtherAccount,
 }
 
 impl Refusal {
@@ -124,6 +132,8 @@ impl Refusal {
             Self::Unlisted => "unlisted",
             Self::Acting => "acting",
             Self::Internals => "internals",
+            Self::Room => "room",
+            Self::OtherAccount => "other_account",
         }
     }
 
@@ -160,7 +170,7 @@ impl Refusal {
                 "Your answer's count doesn't match the records the result holds. Say the number the result gives, of the kind it gives."
             }
             Self::Hedge => {
-                "Start with the answer, as fact (such as: You have 4 accounts.). Leave out doubts about a result, what you can't do, and advice the user didn't ask for. Write sentences, not a markdown list."
+                "Start with the answer, as fact (such as: You have 4 accounts.). Leave out doubts about a result, advice the user didn't ask for, and what you can't do unless they asked you to do it. Write sentences, not a markdown list."
             }
             Self::Zero => "Your answer said there is none more than once. Say it once.",
             Self::AfterAsk => {
@@ -177,6 +187,12 @@ impl Refusal {
             }
             Self::Internals => {
                 "Your answer named AI Juggler's internals (a tool, a handle or a field). Say it in plain words."
+            }
+            Self::Room => {
+                "Your answer said an account has room while 90% or more of its window is used. Say how much is left and when it resets, and which account has more room."
+            }
+            Self::OtherAccount => {
+                "The question names an account; your answer spoke of another one. Answer about the account the question names."
             }
         }
     }
@@ -221,6 +237,9 @@ pub struct CheckCx<'a> {
     /// 0.5.6: how the words are judged: whether a tool on this turn acts,
     /// whether the tone checks run, whether this is the fallback draft.
     pub judge: Judge,
+    /// 0.5.7 (class D): every Account now, that a room claim and the
+    /// Account the question names are held to.
+    pub accounts: &'a [Row],
 }
 
 fn cleaned(text: &str) -> String {
@@ -363,9 +382,18 @@ pub fn failing_part(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<(Strin
 #[must_use]
 pub fn passing(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<Checked> {
     let parsed: AnswerArgs = serde_json::from_value(args.clone()).ok()?;
+    // Class C ("It's hidden because it is not active yet." alone): a
+    // sentence leaning on the one before it goes when that one went.
+    let mut before_kept = true;
     let kept: Vec<(serde_json::Value, Checked)> = each_sentence(args)
         .into_iter()
-        .filter_map(|(_, one)| check(&one, cx).ok().map(|c| (one, c)))
+        .filter_map(|(text, one)| {
+            let ok_one = check(&one, cx)
+                .ok()
+                .filter(|_| before_kept || !super::mend::leans_back(&text));
+            before_kept = ok_one.is_some();
+            ok_one.map(|c| (one, c))
+        })
         .collect();
     let first = kept.first()?.1.clone();
     if kept.len() == 1 {
@@ -432,6 +460,12 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     }
     if sentences.iter().any(|(t, _)| internals(t)) {
         return Err(Refusal::Internals);
+    }
+    let said: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
+    match super::room::wrong(cx.question, &said, cx.accounts) {
+        Some(super::room::Wrong::Full(..)) => return Err(Refusal::Room),
+        Some(super::room::Wrong::Other(_)) => return Err(Refusal::OtherAccount),
+        None => {}
     }
     let judge = cx.judge;
     let mut sentences = tidied(sentences, cx.refs, args.plain, judge)?;
@@ -910,63 +944,6 @@ fn without_fields(text: &str) -> String {
     out.trim().to_owned()
 }
 
-/// A row's detailed label pasted into the words (run 42: "You have 2
-/// sessions: “api · started 12:34 AM” — asks you."), taken out with the
-/// state after it: the row shows under the answer. Only a label with its
-/// detail (" · ") is a pasted row; a bare name is the answer's word. A
-/// sentence left with nothing is dropped; a lead left ending in a colon
-/// ends in a period.
-fn without_rows(text: &str, refs: &RefTable) -> String {
-    let mut out = text.to_owned();
-    for row in refs.rows() {
-        if !row.title.contains(" \u{b7} ") {
-            continue;
-        }
-        while let Some(at) = out.find(&row.title) {
-            let mut start = at;
-            let mut end = at + row.title.len();
-            if let Some(open) = out[..start].chars().next_back()
-                && matches!(open, '\u{201c}' | '"' | '\'')
-            {
-                start -= open.len_utf8();
-                if let Some(close) = out[end..].chars().next()
-                    && matches!(close, '\u{201d}' | '"' | '\'')
-                {
-                    end += close.len_utf8();
-                }
-            }
-            // " — asks you" after it is the row's state.
-            let rest = &out[end..];
-            for dash in [" \u{2014} ", " - ", " \u{2013} "] {
-                if let Some(state) = rest.strip_prefix(dash) {
-                    end += dash.len() + state.find(['.', ',', ';']).unwrap_or(state.len());
-                    break;
-                }
-            }
-            // "The 5th pool, “No project · all sessions”, is empty":
-            // set off by commas, the commas go with it (gate run 60
-            // left "The 5th pool, , is empty").
-            if out[..start].ends_with(", ") && out[end..].starts_with(',') {
-                start -= 2;
-                end += 1;
-            }
-            out.replace_range(start..end, "");
-        }
-    }
-    if out == text {
-        return out;
-    }
-    let out = out.trim();
-    if !out.chars().any(char::is_alphanumeric) {
-        return String::new();
-    }
-    let out = out.trim_end_matches(['.', ',', ';', ' ']);
-    match out.strip_suffix(':') {
-        Some(lead) => format!("{}.", lead.trim_end()),
-        None => format!("{out}."),
-    }
-}
-
 /// A sentence that says there is none: "nothing", or "anything" denied
 /// ("I haven't stored anything").
 fn says_nothing(text: &str) -> bool {
@@ -1214,7 +1191,10 @@ fn tone_item(sentences: &[(String, Vec<String>)], cx: &CheckCx<'_>) -> Option<(R
 
 fn judged(text: &str, refs: &RefTable, judge: Judge, seen: &mut Seen) -> Said {
     let lower = text.to_lowercase().replace('\u{2019}', "'");
-    if disclaims_acting(&lower) && only_disclaims(&lower) {
+    // 0.5.7 (class H): "I can't stop sessions yet; use Stop …" answers an
+    // act asked for: never a disclaimer dropped or sent back.
+    let not_yet = crate::features::bot::acting::not_yet(text);
+    if !not_yet && disclaims_acting(&lower) && only_disclaims(&lower) {
         return if !judge.can_act {
             Said::Drop
         } else if judge.tone {
@@ -1228,7 +1208,8 @@ fn judged(text: &str, refs: &RefTable, judge: Judge, seen: &mut Seen) -> Said {
             return Said::Back(Refusal::AfterAsk);
         }
         // A disclaimer joined to an answer is a hedge: sent back.
-        if without_lead_in(text) != text || hedges(text) || disclaims_acting(&lower) {
+        if without_lead_in(text) != text || (!not_yet && (hedges(text) || disclaims_acting(&lower)))
+        {
             return Said::Back(Refusal::Hedge);
         }
         if third_person(text) {
@@ -1413,10 +1394,21 @@ pub fn unlisted_said(text: &str, counts: &[count::Count]) -> Option<String> {
     said.iter().find_map(|(n, kind, noun)| {
         let (total, listed) =
             split_counts(counts, *kind).find(|(total, _)| usize::try_from(*total).ok() == Some(*n))?;
+        // Said apart: the listed part and the rest each said, as a digit
+        // or a word, of whatever noun ("You have 3 pools. Two are on
+        // Pools, and one is an empty project pool."; class C: that was
+        // sent back for its "Two are", and the run ended on a fragment).
+        let numbers: Vec<u64> = words
+            .iter()
+            .filter_map(|w| {
+                w.parse::<u64>()
+                    .ok()
+                    .or_else(|| crate::features::bot::check::number_word(w))
+            })
+            .collect();
         let apart = listed > 0
-            && said
-                .iter()
-                .any(|(m, k, _)| k == kind && usize::try_from(listed).ok() == Some(*m));
+            && numbers.contains(&u64::from(listed))
+            && numbers.contains(&u64::from(total - listed));
         if apart {
             return None;
         }
@@ -1449,6 +1441,11 @@ fn miscounted_in(text: &str, rows: &[Row], given: &str, counts: &[count::Count])
                 said == usize::try_from(listed).unwrap_or(usize::MAX)
                     || said == usize::try_from(total - listed).unwrap_or(usize::MAX)
             })
+            || (kind == BotRowKind::Pool
+                && counts
+                    .iter()
+                    .filter_map(|c| c.pools.as_ref())
+                    .any(|split| split.sizes().contains(&u32::try_from(said).unwrap_or(0))))
         {
             continue;
         }

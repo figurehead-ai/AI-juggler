@@ -13,6 +13,7 @@
 //! | [`settings`], [`pool_messages`], [`status`] | J22's `settings_read`, `pool_messages` and `status_read` |
 //! | [`fixed`] | 0.5.6's fixed set: `records`, `world`, `draft` |
 //! | [`about`] | 0.5.6's `about_bot`: Bot's memory, reports and model |
+//! | [`spend`] | 0.5.7's `spend`: plans and usage at list prices, by account, project and period |
 //! | [`app_reads`] | the app's `Reads`, over its read models |
 
 pub mod about;
@@ -28,6 +29,7 @@ pub mod records;
 pub mod report_draft;
 pub mod reports;
 pub mod settings;
+pub mod spend;
 pub mod status;
 
 /// AJ-E3805 R7: each read tool's cost in rows read on the 5,000-event fixture.
@@ -82,6 +84,8 @@ pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
     registry.add(fixed::World)?;
     registry.add(fixed::Draft)?;
     registry.add(about::AboutBot)?;
+    // 0.5.7 (class E): what the user pays and spends.
+    registry.add(spend::SpendRead)?;
     Ok(())
 }
 

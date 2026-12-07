@@ -302,7 +302,7 @@ fn nodes_resolve_to_live_lines() {
     assert!(
         account
             .line
-            .contains("about 100% used of its five-hour window now (estimated; last reading 71% used, yesterday)"),
+            .contains("about 0% left of its five-hour window now (100% used, estimated; last reading 71% used, yesterday)"),
         "the estimate says so"
     );
     world.accounts[0].used_percent = Some(71);
@@ -311,7 +311,7 @@ fn nodes_resolve_to_live_lines() {
     assert!(
         account
             .line
-            .contains("71% used of its five-hour window as of yesterday"),
+            .contains("29% left of its five-hour window (71% used) as of yesterday"),
         "an old reading says how old"
     );
     assert!(!account.line.contains(" now"), "an old reading isn't now");

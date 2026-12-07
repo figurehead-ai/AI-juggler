@@ -350,23 +350,29 @@ fn draft_out(card: ConfirmDraft, key: &'static str, name: &str) -> ToolOutput {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct WatchArgs {
-    /// The session's handle.
+    /// The session's or Account's handle.
     pub target: String,
     /// What to watch for, in the user's words.
     pub condition: String,
 }
 
-/// `draft_watch`: the Watches confirm card for an issued session.
+/// `draft_watch`: the Watches confirm card for an issued session or
+/// (0.5.7, class H: "remind me when it's back" about an Account out of
+/// usage) Account, as the Watches card itself offers both.
 pub struct DraftWatch;
 
 const WATCH: ToolSpec = ToolSpec::draft(
     "draft_watch",
-    "Offer the user a watch on a session (they confirm it); the condition in their own words.",
+    "Offer the user a watch on a session or account (they confirm it); the condition in their own words.",
     || {
         shape::object(
             "DraftWatch",
             &[
-                ("target", "The session's handle.", handle_shape()),
+                (
+                    "target",
+                    "The session's or account's handle.",
+                    handle_shape(),
+                ),
                 (
                     "condition",
                     "What to watch for, in the user's words.",
@@ -386,10 +392,10 @@ impl TypedTool for DraftWatch {
 
     fn run(&self, args: WatchArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
         let target = cx.resolve(&args.target)?.clone();
-        if target.kind != RefKind::Session {
+        if !matches!(target.kind, RefKind::Session | RefKind::Account) {
             return Err(ToolError::BadArgs {
                 field: "target".to_owned(),
-                why: "must be a session's handle",
+                why: "must be a session's or an account's handle",
             });
         }
         if !from_the_user(&args.condition, cx) {

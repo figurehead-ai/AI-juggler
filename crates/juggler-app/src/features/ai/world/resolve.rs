@@ -129,16 +129,22 @@ fn row_line(row: &BotRowInfo) -> String {
             Some("weekly") => " of its weekly window",
             _ => "",
         };
+        // 0.5.7 (class D): room said as what is left ("4% left … (96%
+        // used)"), never only the share used.
+        let left = 100_u32.saturating_sub(used);
         // D-181: a figure from an old reading never reads as now.
         match row.used_note.as_deref() {
             Some(note) if note.starts_with("estimated") => {
-                let _ = write!(line, ", about {used}% used{window} now ({note})");
+                let _ = write!(
+                    line,
+                    ", about {left}% left{window} now ({used}% used, {note})"
+                );
             }
             Some(note) => {
-                let _ = write!(line, ", {used}% used{window} {note}");
+                let _ = write!(line, ", {left}% left{window} ({used}% used) {note}");
             }
             None => {
-                let _ = write!(line, ", {used}% used{window} now");
+                let _ = write!(line, ", {left}% left{window} now ({used}% used)");
             }
         }
     }

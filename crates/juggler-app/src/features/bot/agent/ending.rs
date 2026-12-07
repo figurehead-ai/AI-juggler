@@ -253,11 +253,14 @@ impl Run<'_, '_> {
         fallback: bool,
         f: impl FnOnce(&CheckCx<'_>) -> T,
     ) -> T {
-        let names = self
-            .cx
-            .reads
-            .world()
-            .map(|w| crate::features::bot::general::record_names(&w, &self.goal.question))
+        let world = self.cx.reads.world().ok();
+        let names = world
+            .as_ref()
+            .map(|w| crate::features::bot::general::record_names(w, &self.goal.question))
+            .unwrap_or_default();
+        let accounts = world
+            .as_ref()
+            .map(|w| w.accounts.clone())
             .unwrap_or_default();
         let env = self.environment();
         f(&CheckCx {
@@ -281,6 +284,7 @@ impl Run<'_, '_> {
                 tone,
                 fallback,
             },
+            accounts: &accounts,
         })
     }
 

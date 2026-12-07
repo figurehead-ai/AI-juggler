@@ -530,7 +530,7 @@ fn empty_project_pools_are_said_apart_from_the_users() {
     assert!(c.cites.is_empty(), "no empty pool is named as the user's");
     assert_eq!(
         c.sentence,
-        "You haven't made any pools. AI Juggler keeps 2 empty project pools (one per project); they show on Pools once a session joins."
+        "You haven't made any pools. AI Juggler keeps 2 empty project pools, which Pools lists once work joins them."
     );
     world.pools.push(row(BotRowKind::Pool, "Release", None));
     let c = counted(Of::Pools, Said::Any, &world);
@@ -538,6 +538,34 @@ fn empty_project_pools_are_said_apart_from_the_users() {
     assert_eq!(c.cites, [1]);
     assert_eq!(
         c.sentence,
-        "You have 1 pool: \u{201c}Release\u{201d}. AI Juggler also keeps 2 empty project pools (one per project); they show on Pools once a session joins."
+        "You made 1 pool: \u{201c}Release\u{201d}. AI Juggler also keeps 2 empty project pools, which Pools lists once work joins them."
     );
+    // 0.5.7 (class C, must-pass 4, Devon): the user's pool, AI Juggler's
+    // project pools on Pools and its empty one, each said with its names.
+    let kept = |name: &str| BotRowInfo {
+        made_by_app: true,
+        ..row(BotRowKind::Pool, name, None)
+    };
+    let devon = World {
+        pools: vec![
+            row(BotRowKind::Pool, "Release 3.2", None),
+            kept("api \u{b7} all sessions"),
+            kept("web \u{b7} all sessions"),
+            empty("No project \u{b7} all sessions"),
+        ],
+        ..World::default()
+    };
+    let c = counted(Of::Pools, Said::Any, &devon);
+    assert_eq!(
+        c.sentence,
+        "You made 1 pool: \u{201c}Release 3.2\u{201d}. AI Juggler also keeps 2 project pools on Pools: \u{201c}api \u{b7} all sessions\u{201d} and \u{201c}web \u{b7} all sessions\u{201d}. 1 more is empty, so Pools doesn't list it yet: \u{201c}No project \u{b7} all sessions\u{201d}."
+    );
+    let says = |text: &str| {
+        vec![BotWrittenPart {
+            text: text.to_owned(),
+            cites: Vec::new(),
+        }]
+    };
+    let checked = check(&says(&c.sentence), &c, "How many pools?", &[]);
+    assert!(checked.is_ok(), "{checked:?}");
 }

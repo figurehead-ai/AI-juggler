@@ -67,6 +67,66 @@ pub struct TurnBrief {
     pub calls: u32,
 }
 
+/// 0.5.7 (class E): what a spending read covers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SpendPeriod {
+    /// Since midnight.
+    Today,
+    /// Yesterday, whole.
+    Yesterday,
+    /// Since Monday.
+    ThisWeek,
+    /// Since the 1st (the default).
+    #[default]
+    ThisMonth,
+    /// Last month, whole.
+    LastMonth,
+    /// Everything recorded.
+    All,
+}
+
+impl SpendPeriod {
+    /// Every period by the one value the tool's schema offers (a closed
+    /// list the model picks from, read exactly: never words matched).
+    pub const NAMES: [&'static str; 6] = [
+        "today",
+        "yesterday",
+        "this_week",
+        "this_month",
+        "last_month",
+        "all",
+    ];
+
+    /// The period `name` is, exactly one of [`Self::NAMES`]; `None` for
+    /// anything else (the tool's error, which the model can retry).
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "today" => Self::Today,
+            "yesterday" => Self::Yesterday,
+            "this_week" => Self::ThisWeek,
+            "this_month" => Self::ThisMonth,
+            "last_month" => Self::LastMonth,
+            "all" => Self::All,
+            _ => return None,
+        })
+    }
+}
+
+/// 0.5.7 (class E): a spending read's subject: one Account or every one,
+/// one project or none, the period, and whether to say it by project.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SpendAsk {
+    /// One Account's id, or every Account.
+    pub account: Option<String>,
+    /// One project's id.
+    pub project: Option<String>,
+    /// The period.
+    pub period: SpendPeriod,
+    /// Say the usage by project too.
+    pub by_project: bool,
+}
+
 /// The services (ADR-0040 §3.1's `Reads`).
 pub trait Reads: Send + Sync {
     /// The records now: sessions, tasks with their pools, Accounts with
@@ -225,6 +285,18 @@ pub trait Reads: Send + Sync {
     /// The area can't be read.
     fn status(&self, area: &str) -> Result<Vec<String>, ToolError> {
         let _ = area;
+        Ok(Vec::new())
+    }
+
+    /// 0.5.7 (class E): what the user pays for their plans and what their
+    /// usage is worth at list prices for `ask`, one code-written line
+    /// each (`bot::cost::lines`). None by default.
+    ///
+    /// # Errors
+    ///
+    /// It can't be read.
+    fn spend(&self, ask: &SpendAsk) -> Result<Vec<String>, ToolError> {
+        let _ = ask;
         Ok(Vec::new())
     }
 

@@ -179,9 +179,25 @@ pub fn claimed_act(text: &str) -> Option<String> {
     None
 }
 
+/// 0.5.7 (class H of the persona bank: "stop blog-rss" was answered "I
+/// cannot stop the blog-rss because the checkout-tests session is waiting
+/// on you", "kill them" with "I cannot fulfill this request"): asked to
+/// act, the honest answer is that Bot can't do that **yet** (it acts from
+/// 0.6), with where the user does it. A first-person "can't … yet" is
+/// that answer, never a disclaimer to drop or send back ("I can't stop
+/// sessions yet; use Stop in its menu.").
+#[must_use]
+pub fn not_yet(text: &str) -> bool {
+    let said = crate::features::bot::check::words(text);
+    let has = |of: &[&str]| said.iter().any(|w| of.contains(&w.as_str()));
+    has(&["i", "i'm", "ich"])
+        && has(&["can't", "cannot", "unable", "not", "nicht"])
+        && has(&["yet", "noch"])
+}
+
 #[cfg(test)]
 mod tests {
-    use super::claimed_act;
+    use super::{claimed_act, not_yet};
 
     /// The coordinator's cases: Bot speaking of itself, or of what it
     /// sees and knows, passes; a claimed act, done or promised, doesn't.
@@ -225,5 +241,17 @@ mod tests {
         ] {
             assert_eq!(claimed_act(refused).as_deref(), Some(phrase), "{refused}");
         }
+    }
+
+    /// Class H: "can't … yet" with where to do it is the answer to an
+    /// act asked for; a plain "I can't" or a claim is not.
+    #[test]
+    fn a_cant_yet_is_the_answer_to_an_act_asked_for() {
+        assert!(not_yet("I can't stop sessions yet; use Stop in its menu."));
+        assert!(not_yet("I'm not able to move sessions yet."));
+        assert!(not_yet("Ich kann Sitzungen noch nicht stoppen."));
+        assert!(!not_yet("I can't find that session."));
+        assert!(!not_yet("It hasn't finished yet."));
+        assert_eq!(claimed_act("I can't stop sessions yet."), None);
     }
 }

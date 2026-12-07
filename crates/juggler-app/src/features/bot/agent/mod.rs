@@ -25,8 +25,10 @@ pub mod asked;
 pub mod budget;
 mod ending;
 pub mod given;
+mod mend;
 pub mod prompt;
 pub mod protocol;
+mod room;
 mod seeded;
 mod subs;
 pub use seeded::Place;
@@ -1116,6 +1118,49 @@ impl Run<'_, '_> {
 
     /// A call's result taken in: its draft card, its rows issued, its
     /// block for the next step, its summary, ledger line and step.
+    /// 0.5.7 (class H: "make them only about tidewater on weekdays" is
+    /// two report settings): a second report setting joins the card
+    /// already drafted, one card still; the same setting is replaced.
+    /// Whether `card` joined it.
+    fn joined_card(&mut self, card: Option<&ConfirmDraft>) -> bool {
+        let (
+            Some(ConfirmDraft::ReportPrefs { changes }),
+            Some(ConfirmDraft::ReportPrefs { changes: more }),
+        ) = (&mut self.draft, card)
+        else {
+            return false;
+        };
+        for change in more {
+            changes.retain(|c| c.slot != change.slot || c.subject != change.subject);
+            changes.push(change.clone());
+        }
+        true
+    }
+
+    /// A result's card kept (one a conversation turn at most; a second
+    /// report setting joins the first); `false`: refused.
+    fn kept_card(
+        &mut self,
+        call: &ToolCallDraft,
+        card: Option<&ConfirmDraft>,
+        sink: &mut dyn RunSink,
+    ) -> bool {
+        if self.joined_card(card) {
+            return true;
+        }
+        let Some(card) = card else { return true };
+        if self.draft.is_some() || self.cx.kind == RunKind::Sub {
+            self.refused(
+                sink,
+                call,
+                &ToolError::Refused("one card a conversation turn at most"),
+            );
+            return false;
+        }
+        self.draft = Some(card.clone());
+        true
+    }
+
     fn took(
         &mut self,
         call: &ToolCallDraft,
@@ -1124,16 +1169,8 @@ impl Run<'_, '_> {
         ms: u64,
         sink: &mut dyn RunSink,
     ) {
-        if let Some(card) = &out.draft {
-            if self.draft.is_some() || self.cx.kind == RunKind::Sub {
-                self.refused(
-                    sink,
-                    call,
-                    &ToolError::Refused("one card a conversation turn at most"),
-                );
-                return;
-            }
-            self.draft = Some(card.clone());
+        if !self.kept_card(call, out.draft.as_ref(), sink) {
+            return;
         }
         if let Some((_, n)) = self.failures.iter_mut().find(|(t, _)| *t == call.name) {
             *n = 0;
