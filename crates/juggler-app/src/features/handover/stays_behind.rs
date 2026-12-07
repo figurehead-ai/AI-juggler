@@ -72,7 +72,8 @@ pub fn of(state: &Arc<AppState>, reference: &TranscriptRef, from: &Account, to: 
     });
     let title = id
         .as_deref()
-        .and_then(|id| crate::features::conversations::title_of(state, from.id.as_str(), id));
+        .and_then(|id| crate::features::conversations::title_of(state, from.id.as_str(), id))
+        .map(|title| juggler_handover::redaction::hidden(&title));
     let mut stays = Vec::new();
     let mut family = 0;
     // ADR-0028: the family the switch moves (the host app's side sessions,
@@ -87,9 +88,10 @@ pub fn of(state: &Arc<AppState>, reference: &TranscriptRef, from: &Account, to: 
         .members
         .iter()
         .map(|m| {
-            m.title
-                .clone()
-                .unwrap_or_else(|| "an untitled session".to_owned())
+            m.title.as_deref().map_or_else(
+                || "an untitled session".to_owned(),
+                juggler_handover::redaction::hidden,
+            )
         })
         .collect();
     if from.harness == to.harness {

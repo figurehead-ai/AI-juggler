@@ -452,6 +452,13 @@ fn strip_one(text: &str, keep_local: &BTreeSet<usize>) -> String {
     out
 }
 
+/// `text` with every detected value replaced by `•••`: a title or a
+/// name shown before anything moves carries no key, whatever the policy.
+#[must_use]
+pub fn hidden(text: &str) -> String {
+    strip_one(text, &BTreeSet::new())
+}
+
 /// Strips the SEGMENTS under the policy, returning the rewritten
 /// segments plus per-kind counts of ALL detections (kept and
 /// stripped — the manifest records what was detected and how the
@@ -613,6 +620,17 @@ pub fn redacted_pack(
 
 #[cfg(test)]
 mod tests {
+    /// 0.5.7: a conversation titled by its first message ("deploy with
+    /// sk-…") is named on the switch's confirm step without the key.
+    #[test]
+    fn a_title_shown_before_a_switch_hides_its_key() {
+        assert_eq!(
+            super::hidden("deploy with sk-canary12345678 ok"),
+            "deploy with sk-••• ok"
+        );
+        assert_eq!(super::hidden("Fix the login page"), "Fix the login page");
+    }
+
     /// "sk-" inside a word is no key (a project "…-task-…" stopped every
     /// update, 2026-10-25); one that starts a word, a quote or a value is.
     #[test]
