@@ -132,8 +132,10 @@ nothing new isn't posted.
 Every name, number and state Bot writes is checked against your records;
 a sentence that doesn't match is said in AI Juggler's own words instead.
 Its status line ("✓ checked · 23 records") opens what Bot read and the
-model that wrote it. If a report can't be checked at all, a quiet line
-says "No report for 1:00 PM · what happened is under All".
+model that wrote it. If none of Bot's sentences check out, the report
+says what happened in AI Juggler's own words, one line a session, with no
+model named. Only when there's nothing it can say, a quiet line says "No
+report for 1:00 PM · what happened is under All".
 
 **Its actions:** **Useful**, **Not useful**, **Less like this**, **Pin**
 (keeps it on top of Bot reports until you unpin it), **This is wrong** on

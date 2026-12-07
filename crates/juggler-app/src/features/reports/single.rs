@@ -185,7 +185,7 @@ pub fn checked(
 }
 
 /// The rows of records numbered from 1.
-fn rows_of(cites: &[u32], news: &[(Outcome, Row)]) -> Vec<Row> {
+pub(super) fn rows_of(cites: &[u32], news: &[(Outcome, Row)]) -> Vec<Row> {
     cites
         .iter()
         .filter_map(|n| news.get(usize::try_from(*n).ok()?.checked_sub(1)?))

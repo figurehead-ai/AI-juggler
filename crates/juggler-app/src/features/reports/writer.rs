@@ -69,9 +69,43 @@ pub fn write(
     };
     let dropped = drop_codes(last.as_ref());
     let Some((draft, verdict)) = last.filter(|(_, verdict)| verdict.posted) else {
+        // D-182 for reports: the model's two drafts didn't check out, so
+        // code's own lines (true of their records by construction) are
+        // posted, with no model named; a gap only when there's no news.
+        if let Some((draft, verdict)) = code_lines(seed, zone, &rules) {
+            return post(store, seed, id, &draft, &verdict, tries, now_ms);
+        }
         return refuse(store, id, "check", tries, &dropped, now_ms);
     };
     post(store, seed, id, &draft, &verdict, tries, now_ms)
+}
+
+/// The report in code's words alone: one line a news record (the
+/// single-call drafter's lines, D-172), checked like any draft; `None`
+/// when there's no news or (never by construction) they don't pass.
+fn code_lines(seed: &Seed, zone: &TimeZone, rules: &Rules<'_>) -> Option<(Draft, Verdict)> {
+    let news = super::single::records(seed);
+    if news.is_empty() {
+        return None;
+    }
+    let sentences: Vec<check::Sentence> = super::single::lines(seed, &news, zone)
+        .iter()
+        .map(|line| check::Sentence {
+            text: line.text.clone(),
+            rows: super::single::rows_of(&line.cites, &news),
+        })
+        .collect();
+    let mut verdict = check::check(&sentences, rules);
+    if !verdict.posted || verdict.kept.is_empty() || !verdict.dropped.is_empty() {
+        return None;
+    }
+    verdict.fell_back = sentences.len();
+    let draft = Draft {
+        records_checked: u32::try_from(news.len()).unwrap_or(u32::MAX),
+        sentences,
+        ..Draft::default()
+    };
+    Some((draft, verdict))
 }
 
 /// What the newest posted report told, as `(record id, its state then)`:

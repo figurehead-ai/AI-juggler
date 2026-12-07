@@ -170,6 +170,54 @@ fn a_report_is_never_shown_unchecked() {
     assert!(log.iter().any(|e| e.verb == "refused"), "logged with codes");
 }
 
+/// D-182 for reports (item 1, the real engine on Dev: two drafts dropped
+/// for `no_refs` and `claim`, and only the gap line came): when the
+/// model's drafts don't check out but the window has news, code's own
+/// lines are posted, each citing its record, with no model named. The
+/// retry was still asked first.
+#[test]
+fn a_window_with_news_posts_codes_lines_when_the_models_drafts_fail() {
+    use crate::features::reports::outcome::Outcome;
+    let storage = Storage::open_in_memory().unwrap();
+    let mut s = seed(Scope::default());
+    s.due.trigger = Trigger::Progress;
+    s.outcomes = ["api", "docs"]
+        .iter()
+        .map(|name| Outcome {
+            id: (*name).to_owned(),
+            name: (*name).to_owned(),
+            project: Some((*name).to_owned()),
+            state: "finished".to_owned(),
+            turns: Some(2),
+            ..Outcome::default()
+        })
+        .collect();
+    let api = s.rows[0].clone();
+    let acting = draft(&[("I restarted api for you.", std::slice::from_ref(&api))]);
+    let drafter = Scripted::new(vec![acting.clone(), acting]);
+    assert_eq!(
+        write_with(&storage, &drafter, &s, "r5"),
+        Written::Posted("r5".into())
+    );
+    assert_eq!(
+        drafter.told.borrow().len(),
+        2,
+        "the model was asked again first"
+    );
+    let row = storage.bot_reports().get("r5").unwrap().unwrap();
+    assert_eq!(row.state, "posted");
+    assert_eq!(row.engine, None, "code's words name no model");
+    let sentences: Vec<ReportSentence> = serde_json::from_str(&row.sentences).unwrap();
+    assert!(!sentences.is_empty());
+    assert!(
+        sentences.iter().all(|s| !s.cites.is_empty()),
+        "each cites its record"
+    );
+    assert!(sentences.iter().all(|s| !s.text.contains("restarted")));
+    let log = storage.ai_log().read(None, 0, 10).unwrap();
+    assert!(log.iter().any(|e| e.verb == "posted"));
+}
+
 /// A draft that fails, then passes on its retry, is posted with its
 /// code-written needs lines, its sentences and their cites.
 #[test]
