@@ -27,6 +27,20 @@ describe("BotRowsPaged", () => {
     expect(screen.getByRole("list", { name: "Found" }).textContent).not.toMatch(/^1/);
   });
 
+  it("D-181: an account's figure from an old reading says so (about, and its age)", () => {
+    const estimated = { ...R.work, id: "a-est", used_percent: 100, used_note: "estimated; last reading 71% used, yesterday" };
+    const old = { ...R.personal, id: "a-old", used_percent: 29, used_note: "as of yesterday" };
+    render(<BotRowsPaged rows={[estimated, old, R.work]} now={BOT_NOW} label="Found" />);
+    const [first = "", second = "", third = ""] = Array.from(screen.getByRole("list", { name: "Found" }).querySelectorAll("li"), (li) => li.textContent ?? "");
+    expect(first).toContain("about 100 % used");
+    expect(first).toContain("estimated; last reading 71% used, yesterday");
+    expect(second).toContain("29 % used");
+    expect(second).not.toContain("about");
+    expect(second).toContain("as of yesterday");
+    expect(third).toContain("54 % used");
+    expect(third).not.toMatch(/about|as of|estimated/);
+  });
+
   it("shows nothing for no records, and no button for five or fewer", () => {
     const { container } = render(<BotRowsPaged rows={[]} now={BOT_NOW} label="Found" />);
     expect(container.textContent).toBe("");

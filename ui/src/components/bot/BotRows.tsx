@@ -33,7 +33,14 @@ function StateCell({ row, now }: { row: BotRowInfo; now: number }): JSX.Element 
   if (row.kind === "account") {
     return (
       <span className="flex flex-col items-end gap-px text-meta whitespace-nowrap">
-        {row.used_percent !== null && <span className="font-medium text-ink tabular-nums">{row.used_percent} % used</span>}
+        {row.used_percent !== null && (
+          // D-181: a figure from an old reading says so ("about", its age).
+          <span className="font-medium text-ink tabular-nums" title={row.used_note ?? undefined}>
+            {row.used_note?.startsWith("estimated") ? "about " : ""}
+            {row.used_percent} % used
+          </span>
+        )}
+        {row.used_note && <span className="text-muted">{row.used_note}</span>}
         <span className="text-muted">{stateSub(row, now)}</span>
       </span>
     );
