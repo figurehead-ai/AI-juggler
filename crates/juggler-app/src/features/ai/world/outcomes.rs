@@ -60,42 +60,51 @@ fn target_of(notice: &Notice) -> NoticeTarget {
         .unwrap_or_default()
 }
 
+/// The world-model keys a notice's outcome lands on (its session,
+/// Account and project), each with its strength there and the sign;
+/// empty for a notice that records no outcome.
+#[must_use]
+pub fn ends(notice: &Notice) -> Vec<(String, f32, i8)> {
+    let Some((strength, valence)) = outcome(&notice.kind, &notice.key) else {
+        return Vec::new();
+    };
+    let target = target_of(notice);
+    let project = target
+        .project_id
+        .clone()
+        .or_else(|| notice.project_id.clone());
+    // A session in the user's own app is named by its Account and
+    // conversation, as the world's rows name it.
+    let session = target.session_id.clone().or_else(|| {
+        Some(crate::features::sessions::seen::source_key(
+            target.account_id.as_deref()?,
+            target.conversation_id.as_deref()?,
+        ))
+    });
+    [
+        ("session", session.as_deref(), strength),
+        ("account", target.account_id.as_deref(), strength),
+        ("project", project.as_deref(), strength * PROJECT_SHARE),
+    ]
+    .into_iter()
+    .filter_map(|(kind, id, x)| {
+        let id = id.filter(|id| !id.is_empty())?;
+        Some((entity_key(kind, id), x, valence))
+    })
+    .collect()
+}
+
 /// The reinforcements for `notices` over the nodes `snap` holds, and the
 /// last row read.
 #[must_use]
 pub fn batch(notices: &[Notice], snap: &Snapshot) -> (Batch, Option<i64>) {
     let mut out = Batch::new();
     for notice in notices {
-        let Some((strength, valence)) = outcome(&notice.kind, &notice.key) else {
-            continue;
-        };
-        let target = target_of(notice);
-        let project = target
-            .project_id
-            .clone()
-            .or_else(|| notice.project_id.clone());
-        // A session in the user's own app is named by its Account and
-        // conversation, as the world's rows name it.
-        let session = target.session_id.clone().or_else(|| {
-            Some(crate::features::sessions::seen::source_key(
-                target.account_id.as_deref()?,
-                target.conversation_id.as_deref()?,
-            ))
-        });
-        let ends = [
-            ("session", session.as_deref(), strength),
-            ("account", target.account_id.as_deref(), strength),
-            ("project", project.as_deref(), strength * PROJECT_SHARE),
-        ];
-        for (kind, id, x) in ends {
-            let Some(id) = id.filter(|id| !id.is_empty()) else {
-                continue;
-            };
-            let key = entity_key(kind, id);
+        for (key, intensity, valence) in ends(notice) {
             if snap.id_of(&key).is_some() {
                 out.op(Op::Reinforce {
                     key,
-                    intensity: x,
+                    intensity,
                     valence,
                     at: Some(notice.created_at),
                 });

@@ -342,3 +342,71 @@ fn an_entity_kept_for_an_outcome_is_listed_by_name_with_why() {
         opened.why_kept
     );
 }
+
+/// 0.5.7: the reason names what happened, from the notices behind it:
+/// the outcome, how often or when, and the node, in place of the general
+/// word; the detail says it too.
+#[test]
+fn an_entity_kept_for_an_outcome_says_what_happened_in_plain_words() {
+    let (_dir, state) = state();
+    let storage = state.storage.lock().unwrap();
+    let mut batch = gyrus::Batch::new();
+    batch.node(gyrus::NewNode {
+        authority: gyrus::Authority::App,
+        ..gyrus::NewNode::new("session", "session:s-web", gyrus::Label::none(), NOW)
+    });
+    batch.op(gyrus::Op::Reinforce {
+        key: "session:s-web".to_owned(),
+        intensity: 0.8,
+        valence: -1,
+        at: None,
+    });
+    state.world.write(&state, &storage, &batch, NOW).unwrap();
+    let day = 86_400_000;
+    for (key, at) in [("failed:1", NOW - day), ("failed:2", NOW - 2 * day)] {
+        storage
+            .notices()
+            .record(
+                &juggler_core::storage::NewNotice {
+                    key: key.to_owned(),
+                    kind: "failed".to_owned(),
+                    origin: "app".to_owned(),
+                    title: "A session stopped with an error".to_owned(),
+                    data: r#"{"target": {"session_id": "s-web"}}"#.to_owned(),
+                    ..juggler_core::storage::NewNotice::default()
+                },
+                at,
+            )
+            .unwrap();
+    }
+    let filter = filter_of(None, None, None).unwrap();
+    let world = world();
+    let listed = page(&storage, &filter, &PageRequest::first(PAGE), Some(&world)).unwrap();
+    let web = &listed.items[0];
+    assert_eq!(web.text, "Session \u{201c}web\u{201d}");
+    let reason = web.kept.last().unwrap();
+    assert!(reason.starts_with("web failed 2 times"), "{reason}");
+    assert!(reason.chars().count() <= 60, "{reason}");
+    assert!(
+        !web.kept.iter().any(|w| w == "failed hard"),
+        "{:?}",
+        web.kept
+    );
+    let graph = state.world.graph().unwrap();
+    let opened = detail(
+        &storage,
+        Some(graph.pack()),
+        "session:s-web",
+        BotMemoryMapInfo::default(),
+        Some(&world),
+    )
+    .unwrap()
+    .unwrap();
+    assert!(
+        opened.why_kept.starts_with(&format!(
+            "Bot keeps this for what happened in it: {reason}."
+        )),
+        "{}",
+        opened.why_kept
+    );
+}

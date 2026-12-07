@@ -298,3 +298,24 @@ fn read_all_dismiss_and_mutes() {
     assert!(!repo.unmute("kind", "finished").unwrap());
     assert_eq!(repo.mutes().unwrap().len(), 1);
 }
+
+/// 0.5.7: the outcomes behind a memory item's reason: only the kinds
+/// asked for, only since the time asked, newest first.
+#[test]
+fn outcomes_of_kinds_since_a_time_read_newest_first() {
+    let (_dir, storage) = storage();
+    let repo = storage.notices();
+    let of = |key: &str, kind: &str| NewNotice {
+        kind: kind.to_owned(),
+        ..happened(key)
+    };
+    repo.record(&of("failed:old", "failed"), 10).unwrap();
+    repo.record(&of("failed:a", "failed"), 20).unwrap();
+    repo.record(&of("digest:a", "digest"), 25).unwrap();
+    repo.record(&of("limit:a", "limit"), 30).unwrap();
+    let read = repo.of_kinds_since(&["failed", "limit"], 15, 10).unwrap();
+    let keys: Vec<&str> = read.iter().map(|n| n.key.as_str()).collect();
+    assert_eq!(keys, ["limit:a", "failed:a"]);
+    assert!(repo.of_kinds_since(&[], 0, 10).unwrap().is_empty());
+    assert_eq!(repo.of_kinds_since(&["failed"], 0, 1).unwrap().len(), 1);
+}

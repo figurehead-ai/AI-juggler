@@ -17,6 +17,7 @@
 pub mod assemble;
 pub mod link;
 pub mod maintain;
+pub mod outcome_reason;
 pub mod outcomes;
 pub mod pack;
 pub mod rate;
