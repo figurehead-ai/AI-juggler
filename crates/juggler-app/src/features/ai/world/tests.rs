@@ -20,7 +20,8 @@ use crate::state::AppState;
 const NOW: i64 = 1_795_521_600_000;
 const MIN: i64 = 60_000;
 
-fn state() -> (tempfile::TempDir, Arc<AppState>) {
+/// A state with the world model's graph (shared with `upkeep_tests`).
+pub(super) fn state() -> (tempfile::TempDir, Arc<AppState>) {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().to_path_buf();
     (dir, crate::test_support::bare_state(data))

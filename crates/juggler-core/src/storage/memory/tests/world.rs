@@ -65,19 +65,13 @@ fn the_world_gate_refuses_and_logs_without_the_words() {
     let store = storage.memory();
     let before = generation(&storage);
     let watches = Writers::for_tests().watches;
-    let refused = |result: Result<gyrus::Pending, MemoryError>| match result {
+    let refused = |result: Result<w::WorldWritten, MemoryError>| match result {
         Err(MemoryError::Refused(why)) => why,
         other => panic!("not refused: {other:?}"),
     };
     assert_eq!(
         refused(store.write_world(&watches, &Secrets, &graph, &sessions(1), NOW)),
         Refusal::WrongWriter
-    );
-    let mut undeclared = sessions(1);
-    undeclared.link(NewLink::new("session:s0", "about", "session:s0", "test"));
-    assert_eq!(
-        refused(store.write_world(&world_writer(), &Secrets, &graph, &undeclared, NOW)),
-        Refusal::World(gyrus::Refusal::Key)
     );
     let mut planet = Batch::new();
     planet.node(NewNode::new("planet", "planet:x", Label::none(), NOW));
@@ -112,13 +106,33 @@ fn the_world_gate_refuses_and_logs_without_the_words() {
         &storage,
         "SELECT COUNT(*) FROM ai_log WHERE verb = 'refused' AND payload LIKE '%\"world\"%'",
     );
-    assert_eq!(logged, 5);
+    assert_eq!(logged, 4);
     assert_eq!(
         count(
             &storage,
             "SELECT COUNT(*) FROM ai_log WHERE payload LIKE '%qzxsecretcanary%'"
         ),
         0
+    );
+    // 0.5.7: a bad link beside a good node is refused alone; the node is
+    // written (one bad op never takes its batch).
+    let mut undeclared = sessions(1);
+    undeclared.link(NewLink::new("session:s0", "about", "session:s0", "test"));
+    assert_eq!(
+        store
+            .write_world(&world_writer(), &Secrets, &graph, &undeclared, NOW)
+            .unwrap(),
+        w::WorldWritten {
+            accepted: 1,
+            refused: 1
+        }
+    );
+    assert_eq!(
+        count(
+            &storage,
+            "SELECT COUNT(*) FROM ai_log WHERE verb = 'refused' AND payload LIKE '%\"world\"%'",
+        ),
+        5
     );
     // An accepted batch: written, its counts logged, published.
     store
@@ -131,7 +145,7 @@ fn the_world_gate_refuses_and_logs_without_the_words() {
             &storage,
             "SELECT COUNT(*) FROM ai_log WHERE verb = 'linked'"
         ),
-        1
+        2
     );
 }
 
@@ -295,4 +309,112 @@ fn clearing_and_own_copies_leave_no_world_nodes() {
     assert_eq!(count(&storage, "SELECT COUNT(*) FROM gyrus_links"), 0);
     scrub_snapshot(&storage.conn, Destination::OwnCopy).unwrap();
     assert_eq!(count(&storage, "SELECT COUNT(*) FROM gyrus_nodes"), 0);
+}
+
+/// 0.5.7: an entity's key is made in one place. A code stays as it was
+/// (every node stored before keeps its key); a Claude Desktop app's id
+/// (its folder, with a space) and a path too long for a key are hashed,
+/// always the same, and read back by `entity_matches`.
+#[test]
+fn entity_keys_take_any_id_and_keep_plain_ones() {
+    assert_eq!(w::entity_key("session", "s-1"), "session:s-1");
+    assert_eq!(
+        w::entity_key("session", "conversation:claude-code-1:c-9"),
+        "session:conversation:claude-code-1:c-9"
+    );
+    let desktop = "app:claude-app:/Volumes/Fixture/Library/Application Support/Claude";
+    let key = w::entity_key("app", desktop);
+    assert!(gyrus::key_like(&key), "{key}");
+    assert!(
+        key.starts_with("app:~") && key.len() == "app:~".len() + 32,
+        "{key}"
+    );
+    assert_eq!(key, w::entity_key("app", desktop), "not stable");
+    assert_ne!(key, w::entity_key("app", &format!("{desktop}2")));
+    assert!(w::entity_matches("app", desktop, &key));
+    assert!(!w::entity_matches("app", "cli:claude-code-1", &key));
+    assert!(!w::entity_matches("project", desktop, &key));
+    assert_eq!(
+        w::entity_props("app", desktop),
+        serde_json::json!({ "id": desktop })
+    );
+    assert_eq!(w::entity_props("session", "s-1"), serde_json::json!({}));
+    let long = format!("cli:{}", "a".repeat(300));
+    assert!(gyrus::key_like(&w::entity_key("app", &long)));
+    assert!(w::entity_matches(
+        "app",
+        &long,
+        &w::entity_key("app", &long)
+    ));
+    // An id that looks hashed is hashed too, so the two never meet.
+    assert!(w::entity_key("session", "~abc").starts_with("session:~"));
+    assert_ne!(w::entity_key("session", "~abc"), "session:~abc");
+    assert!(w::entity_key("session", "").starts_with("session:~"));
+}
+
+/// 0.5.7: a bad write is refused alone. A batch with a node whose key
+/// gyrus can't take, a link to it, and a link to a node that isn't there
+/// stores every other write; the refusals are logged by reason with their
+/// counts, never the words.
+#[test]
+fn one_bad_write_never_takes_its_batch() {
+    let storage = installed_storage();
+    let graph = graph(&storage);
+    let store = storage.memory();
+    let mut b = sessions(3);
+    b.node(NewNode::new(
+        "session",
+        "session:has a space",
+        Label::none(),
+        NOW,
+    ))
+    .node(NewNode::new("memory", "memory:m1", Label::none(), NOW))
+    .link(NewLink::new("memory:m1", "about", "session:s1", "test"))
+    .link(NewLink::new(
+        "memory:m1",
+        "about",
+        "session:has a space",
+        "test",
+    ))
+    .link(NewLink::new(
+        "memory:m1",
+        "about",
+        "session:nowhere",
+        "test",
+    ));
+    let written = store
+        .write_world(&world_writer(), &Secrets, &graph, &b, NOW)
+        .unwrap();
+    assert_eq!(
+        written,
+        w::WorldWritten {
+            accepted: 5,
+            refused: 3
+        }
+    );
+    assert_eq!(graph.snapshot().unwrap().len(), 4);
+    assert!(graph.check(&storage.conn).unwrap(), "the index fell behind");
+    assert_eq!(count(&storage, "SELECT COUNT(*) FROM gyrus_links"), 1);
+    assert_eq!(
+        count(
+            &storage,
+            "SELECT COUNT(*) FROM ai_log WHERE verb = 'refused' AND payload LIKE '%\"ops\"%'"
+        ),
+        2,
+        "one event per reason: the key and the missing node"
+    );
+    assert_eq!(
+        count(
+            &storage,
+            "SELECT COUNT(*) FROM ai_log WHERE payload LIKE '%has a space%'"
+        ),
+        0
+    );
+    // Nothing that can be stored: the batch is refused, by its first reason.
+    let mut bad = Batch::new();
+    bad.node(NewNode::new("session", "session:a b", Label::none(), NOW));
+    assert!(matches!(
+        store.write_world(&world_writer(), &Secrets, &graph, &bad, NOW),
+        Err(MemoryError::Refused(Refusal::World(gyrus::Refusal::Key)))
+    ));
 }

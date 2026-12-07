@@ -36,6 +36,11 @@ pub const ITEM_KINDS: &[&str] = &[
 const KINDS_SQL: &str =
     "('memory', 'fact', 'rule', 'question', 'preference', 'behaviour', 'turn_summary')";
 
+/// 0.5.7: what was learned with an `observed` record (its preference,
+/// behaviour or rule nodes, props `of: observed`) is the record's own
+/// structure: the record is listed once, its nodes are on its map.
+const SHOWN_SQL: &str = "COALESCE(json_extract(props, '$.of'), '') <> 'observed'";
+
 /// Where an item came from, as the screen groups it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -330,7 +335,7 @@ impl<'c> MemoryScreen<'c> {
                 COALESCE(SUM(archived_at IS NULL AND {noticed}), 0),
                 COALESCE(SUM(archived_at IS NULL AND {asked}), 0),
                 COALESCE(SUM(archived_at IS NULL AND {facts}), 0)
-             FROM gyrus_nodes WHERE kind IN {KINDS_SQL}",
+             FROM gyrus_nodes WHERE kind IN {KINDS_SQL} AND {SHOWN_SQL}",
             told = Source::Told.sql(),
             noticed = Source::Noticed.sql(),
             asked = Source::Asked.sql(),
@@ -353,7 +358,7 @@ impl<'c> MemoryScreen<'c> {
 
     fn filter_sql(filter: &ScreenFilter<'_>) -> String {
         format!(
-            "kind IN {KINDS_SQL} AND {} AND {} AND {WORDS_SQL}",
+            "kind IN {KINDS_SQL} AND {SHOWN_SQL} AND {} AND {} AND {WORDS_SQL}",
             filter.tier.map_or("archived_at IS NULL", ScreenTier::sql),
             filter.source.map_or("1", Source::sql),
         )
@@ -537,7 +542,7 @@ impl<'c> MemoryScreen<'c> {
         limit: u32,
     ) -> Result<(Vec<ItemRow>, u64), MemoryError> {
         let window = format!(
-            "kind IN {KINDS_SQL} AND archived_at IS NOT NULL
+            "kind IN {KINDS_SQL} AND {SHOWN_SQL} AND archived_at IS NOT NULL
              AND (?1 IS NULL OR archived_at > ?1) AND archived_at <= ?2"
         );
         let mut stmt = self.conn.prepare(&format!(

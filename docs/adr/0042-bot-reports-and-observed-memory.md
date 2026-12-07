@@ -582,3 +582,39 @@ ADR-0040's 0.5.6 amendment makes the loop the only path on every engine and remo
    - `two_idle_hours_are_away_and_the_first_input_after_is_one_return`;
    - `the_next_time_of_day_and_what_it_waits_for` and `why_no_report_comes_off_away`;
    - the UI's `reports-next.test.ts`.
+
+## Amendment (2026-12-06): the world model writes, and what Bot notices becomes world nodes (0.5.7, D-TBD)
+
+**Why.** An audit of the maintainer's Nightly found two features that silently produced nothing:
+
+- **The world model never wrote.** A Claude Desktop app's id is its folder (`…/Application Support/Claude`), with a space. Its node key `app:<id>` failed gyrus's key check, and the write gate refused the whole chunk with it: every hourly pass logged `entities 189, writes 189` and 189 refusals (223 `memory.refused {"kind":"world","reason":"key"}` in all). gyrus held 8 Accounts, 5 sessions, 2 topics and 18 turns, written by Bot's turns; no App, project, task or pool; Bot's `world` tool returned nothing.
+- **Observed memory never stored anything.** 14 observations in two days, at most 2 about any one thing: the only acts recorded were questions (`asked`) and two feed opens. Pins in the rail, opens from the rail and Go to it were never recorded, and the derivation's floor (3 acts on one day) was never reached. No code wrote `preference`, `behaviour` or `rule` nodes: they were only declared in the pack.
+
+**1. One entity key, never refused (amends ADR-0038 §2).** `juggler_core::storage::memory::world::entity_key(kind, id)` is the only place an entity's node key is made; the upkeep, Bot's turns, the context's look-up, the resolvers and learning all call it, and `entity_matches` reads one back.
+
+- An id that is already a code (no whitespace or control character, the key within gyrus's 256 bytes, not starting with `~`) stays as it was: `session:conversation:…`, `account:claude-code-…`. Every node stored before 0.5.7 keeps its key; there is no migration.
+- Any other id is keyed `kind:~<32 hex>`, the first 128 bits of its SHA-256, and its node keeps the real id in its props (`{"id": …}`). A Desktop app with a space, and a profile folder long enough to pass 256 bytes, both get one.
+
+**2. A bad write is refused alone (amends ADR-0037 §1.3's gate for world batches).** `MemoryStore::write_world` checks each write by itself (the pack, the bounds, the D-14 secret pass). A refused node takes only the links to and from it. The rest is staged in one transaction; if the transaction refuses one (a lower authority, a missing node), each write is staged again alone, in a savepoint, and only the refused ones are rolled back. Refusals are logged one event per reason with their count (`{"kind":"world","reason":…,"ops":n}`), never the words. The whole batch is refused only when the writer isn't the world model's or nothing in it could be stored. A record and its own node (`remember_linked`) still commit together. The upkeep's `memory.maintained` adds `accepted` and `refused` beside `writes`, and the upkeep now writes every project and pool the records know, not only those a session or task reaches.
+
+**3. More of what the user does is observed (amends §7.1).** Recorded before 0.5.7: `asked`; `opened` from a feed post, a report's cite and a notification; `dismissed` from a notification; a report's `pinned`, `unpinned`, `useful`, `not_useful` and `wrong`; `more_like` and `less_like`; `pref_saved`, `pref_removed`; `ignored`; `unlearn`. Added:
+
+- `pinned` and `unpinned` when a session or a project is pinned to the rail, about it (and a session's project);
+- `opened` when a session or a project is opened from the rail (`surface` `rail`), and when Go to it brings a session forward in its app (`goto`), about the session and its project.
+
+§8's surfaces gain `rail` and `goto` (the store refuses any surface it doesn't list).
+
+Still not recorded, and why: the Bot answer's and a feed or digest line's This is wrong (about the model's words, not an entity of the user's); an App opened from Apps (its place id isn't the App's id; a later release maps it).
+
+**4. §7.2's thresholds, recounted by weight (amends D-173's).** The floor counted acts, so a pin (weight 3, the clearest act there is) counted as one, and two pins on a project made nothing. Evidence is now the acts' weights: **3 on one day** makes a short, Early-sign item (three opens, or one pin), **3 over 3 different days** makes a long one, and confidence grows with the weighted evidence. |score| ≥ 2.5 is unchanged. `unpinned` weighs −3, so a pin taken back undoes itself and the item decays away. **Cares about** no longer needs a question among its acts: pins, opens and questions about a project all say the user follows it. It is learned for **projects** only: a session is short-lived (its acts count for its project too), and an App, pool or Account would be shown by its id until its label names it. At the maintainer's Nightly's rate (two questions a day about the same few projects) plus a dozen rail opens, the projects worked on become Early signs on the first day and firm up on the third.
+
+**5. Observed items become world nodes (amends §7.2 and the 2026-12-03 "built differently" note).** For each `observed` record the learning pass writes, through the world model's writer and the same `write_world`:
+
+- its `memory` node, now `about` its project;
+- a `behaviour` node (`behaviour:<subject id>`: the score, the counts, the days), `behaves` from the `user` node and `about` the project;
+- a `preference` node (`preference:<subject id>`, its stance) `prefers` from `user` and `about` the project, or for the timing rule a `rule` node (`rule:<subject id>`) `prefers` from `user`;
+- each `derived_from` the record's `memory` node.
+
+They hold ids, codes and numbers only (no label), and resolve to the record's words read now. **One forget path holds:** forgetting the record (one item's Forget, Forget what Bot learned, the decay, the switch off with its box) removes every node `derived_from` its memory node in the same transaction (`forget_in`); a memory node whose record went another way takes its derived nodes with it (`forget_dangling_world`). Records written before 0.5.7 get their nodes on the next pass. The Memory screen lists the record once (Noticed); its derived nodes are shown on its map, not as more items. With Learn from what I do off, nothing is recorded or derived and Bot's context leaves every observed node out (`assemble`), as it already left them out for an engine off the Mac.
+
+**Not in this change:** embeddings. `NewNode.vector` stays `None` and `gyrus_vectors` empty; a vector would be set where `link::pointer` and `link::observed_batch` build their nodes, once an on-device embedder exists (ADR-0038 §3's `Via::Vector`).

@@ -13,6 +13,7 @@ use std::fmt::Write as _;
 
 use juggler_core::storage::Storage;
 use juggler_core::storage::memory::Kind;
+use juggler_core::storage::memory::world::entity_matches;
 
 use crate::features::bot::dto::{BotRowInfo, BotRowKind};
 use crate::features::bot::world::World;
@@ -156,6 +157,10 @@ fn named(plain: Plain, name: &str, line: String) -> Resolved {
 
 /// The node with this key as one line, read now; `None` when what it
 /// points at is gone (or is only structure, like a topic).
+///
+/// 0.5.7: an entity is found by [`entity_matches`], the one encoding's
+/// read-back, so a key that holds a hashed id (a Claude Desktop app's
+/// folder, with its space) resolves like any other.
 #[must_use]
 pub fn resolve(
     storage: &Storage,
@@ -164,40 +169,74 @@ pub fn resolve(
     label: Option<&str>,
 ) -> Option<Resolved> {
     let (kind, id) = key.split_once(':')?;
-    let find = |k: BotRowKind| world.find(k, id);
+    let is = |k: &str, candidate: &str| entity_matches(k, candidate, key);
     match kind {
-        "session" => {
-            find(BotRowKind::Session).map(|r| named(Plain::Session, &r.title, row_line(r)))
+        "session" => find(&world.sessions, "session", key)
+            .map(|r| named(Plain::Session, &r.title, row_line(r))),
+        "task" => {
+            find(&world.tasks, "task", key).map(|r| named(Plain::Task, &r.title, row_line(r)))
         }
-        "task" => find(BotRowKind::Task).map(|r| named(Plain::Task, &r.title, row_line(r))),
-        "account" => {
-            find(BotRowKind::Account).map(|r| named(Plain::Account, &r.title, row_line(r)))
-        }
-        "project" => world.project_name(id).map(|name| {
+        "account" => find(&world.accounts, "account", key)
+            .map(|r| named(Plain::Account, &r.title, row_line(r))),
+        "project" => {
+            let id = world
+                .projects
+                .iter()
+                .map(|p| p.id.as_str())
+                .chain(
+                    world
+                        .sessions
+                        .iter()
+                        .filter_map(|r| r.project_id.as_deref()),
+                )
+                .chain(world.tasks.iter().filter_map(|r| r.project_id.as_deref()))
+                .find(|p| is("project", p))?;
+            let name = world.project_name(id).or_else(|| {
+                world
+                    .projects
+                    .iter()
+                    .find(|p| p.id == id)
+                    .map(|p| p.name.clone())
+            })?;
             let running = world
                 .sessions
                 .iter()
                 .filter(|r| r.project_id.as_deref() == Some(id))
                 .filter(|r| r.state == Some(crate::features::bot::dto::BotState::Working))
                 .count();
-            named(
+            Some(named(
                 Plain::Project,
                 &name,
                 format!(
                     "project {}, {running} of its sessions working now",
                     quoted(&name)
                 ),
-            )
-        }),
+            ))
+        }
         "app" => world
             .sessions
             .iter()
-            .find(|r| r.app_id.as_deref() == Some(id))
+            .find(|r| r.app_id.as_deref().is_some_and(|a| is("app", a)))
             .and_then(|r| r.app_label.clone())
             .map(|name| named(Plain::App, &name, format!("App {}", quoted(&name)))),
-        "pool" => world
-            .pool_name(id)
-            .map(|name| named(Plain::Pool, &name, format!("pool {}", quoted(&name)))),
+        "pool" => {
+            let id = world
+                .pools
+                .iter()
+                .map(|p| p.id.as_str())
+                .chain(world.tasks.iter().filter_map(|r| r.pool_id.as_deref()))
+                .find(|p| is("pool", p))?;
+            world
+                .pool_name(id)
+                .or_else(|| {
+                    world
+                        .pools
+                        .iter()
+                        .find(|p| p.id == id)
+                        .map(|p| p.title.clone())
+                })
+                .map(|name| named(Plain::Pool, &name, format!("pool {}", quoted(&name))))
+        }
         "memory" => memory_line(storage, world, id),
         "turn" => {
             let turn = storage.chat().turn(id).ok().flatten()?;
@@ -222,11 +261,61 @@ pub fn resolve(
                 topic: Some(turn.topic),
             })
         }
-        "fact" | "rule" | "question" => label
-            .filter(|l| !l.trim().is_empty())
-            .map(|l| named(Plain::Note, l, format!("note {}", quoted(l)))),
+        "preference" | "behaviour" | "rule" => match observed(storage, id) {
+            Some(record) => observed_line(storage, world, kind, &record),
+            None if kind == "rule" => note(label),
+            None => None,
+        },
+        "fact" | "question" => note(label),
         _ => None,
     }
+}
+
+/// The row of `kind` whose node key is `key`.
+fn find<'a>(rows: &'a [BotRowInfo], kind: &str, key: &str) -> Option<&'a BotRowInfo> {
+    rows.iter().find(|r| entity_matches(kind, &r.id, key))
+}
+
+/// A fact, rule or question node's own label as a note.
+fn note(label: Option<&str>) -> Option<Resolved> {
+    label
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| named(Plain::Note, l, format!("note {}", quoted(l))))
+}
+
+/// 0.5.7: what was learned with an observed record (ADR-0042 §7.2): its
+/// preference or rule says the record's words, its behaviour what the
+/// user did, both read now; flagged as observed (`record`), so an engine
+/// off the Mac, or learning switched off, never gets them.
+fn observed_line(
+    storage: &Storage,
+    world: &World,
+    kind: &str,
+    record: &juggler_core::storage::memory::Record,
+) -> Option<Resolved> {
+    let mut line = memory_line(storage, world, &record.subject_id)?;
+    if kind == "behaviour" {
+        let why = record
+            .payload
+            .get("why")
+            .and_then(serde_json::Value::as_str)?;
+        line.line = format!(
+            "what you do: {} ({})",
+            neutral(why),
+            age_words(world.now_ms, record.as_of_ms)
+        );
+    }
+    Some(line)
+}
+
+/// The current `observed` record of subject id `subject_id`, if any.
+fn observed(storage: &Storage, subject_id: &str) -> Option<juggler_core::storage::memory::Record> {
+    storage
+        .memory()
+        .current_by_subject(subject_id)
+        .ok()
+        .flatten()
+        .filter(|r| r.kind == Kind::Observed && !r.untrusted)
 }
 
 fn memory_line(storage: &Storage, world: &World, subject_id: &str) -> Option<Resolved> {
@@ -265,7 +354,15 @@ fn memory_line(storage: &Storage, world: &World, subject_id: &str) -> Option<Res
             let derived: crate::features::learning::derive::Derived =
                 serde_json::from_value(record.payload.clone()).ok()?;
             let name = (derived.subject_kind == "project")
-                .then(|| world.project_name(&derived.subject_id))
+                .then(|| {
+                    world.project_name(&derived.subject_id).or_else(|| {
+                        world
+                            .projects
+                            .iter()
+                            .find(|p| p.id == derived.subject_id)
+                            .map(|p| p.name.clone())
+                    })
+                })
                 .flatten()
                 .unwrap_or_else(|| derived.subject_id.clone());
             format!(

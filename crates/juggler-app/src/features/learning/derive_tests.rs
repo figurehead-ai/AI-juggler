@@ -78,14 +78,14 @@ fn three_acts_on_one_day_are_a_short_low_confidence_preference() {
 
 #[test]
 fn too_little_evidence_writes_nothing() {
-    // Two acts on one day, or one on each of two days.
+    // Two opens on one day, or one on each of two days.
     let two: Vec<Observation> = (0..2)
-        .map(|i| obs("pinned", "group", "task", Some("task"), NOW - HOUR + i))
+        .map(|i| obs("opened", "group", "task", Some("task"), NOW - HOUR + i))
         .collect();
     assert!(derive(&two, NOW, 0).is_empty());
     assert!(
         derive(
-            &daily("pinned", "group", "task", Some("task"), 2, 6),
+            &daily("opened", "group", "task", Some("task"), 2, 6),
             NOW,
             0
         )
@@ -132,15 +132,53 @@ fn without_recurrence_it_stays_short_and_fades() {
     assert!(derive(&day_one, NOW + 14 * DAY, 0).is_empty(), "faded");
 }
 
+/// 0.5.7: pins, opens and questions about a project all say the user
+/// follows it; a session's own acts make nothing (its project's do).
 #[test]
-fn caring_about_an_entity_needs_its_questions() {
-    let mut log = daily("opened", "project", "web-app", Some("finish"), 8, 12);
-    assert!(derive(&log, NOW, 0).is_empty(), "opens alone aren't caring");
-    log.extend(daily("asked", "project", "web-app", Some("finish"), 3, 5));
-    let cares = derive(&log, NOW, 0);
-    assert_eq!(cares.len(), 1);
+fn caring_about_a_project_comes_from_any_engagement() {
+    let opens = daily("opened", "project", "web-app", None, 8, 12);
+    let cares = derive(&opens, NOW, 0);
+    assert_eq!(cares.len(), 1, "{cares:?}");
     assert_eq!(cares[0].stance, Stance::CaresAbout);
+    assert!(cares[0].long());
     assert_eq!(label(&cares[0], "web-app"), "You follow web-app");
+    let mut asked = daily("asked", "project", "api", None, 3, 5);
+    asked.extend(daily("opened", "project", "api", None, 2, 4));
+    assert_eq!(derive(&asked, NOW, 0)[0].stance, Stance::CaresAbout);
+    let session = daily("opened", "session", "s-1", None, 8, 12);
+    assert!(derive(&session, NOW, 0).is_empty());
+    let app = daily("opened", "app", "cli:claude-code-1", None, 8, 12);
+    assert!(derive(&app, NOW, 0).is_empty());
+}
+
+/// 0.5.7, by weight: one pin is evidence enough for an Early sign, as
+/// three opens are; taking the pin back undoes it.
+#[test]
+fn a_pin_counts_as_three_and_unpinning_takes_it_back() {
+    let pin = vec![obs("pinned", "project", "web-app", None, NOW - HOUR)];
+    let derived = derive(&pin, NOW, 0);
+    assert_eq!(derived.len(), 1, "{derived:?}");
+    assert_eq!(derived[0].stance, Stance::CaresAbout);
+    assert_eq!(derived[0].band(), "early");
+    assert!(!derived[0].long());
+    assert_eq!(why(&derived[0]), "You pinned 1 in the last 1 week");
+    let mut undone = pin.clone();
+    undone.push(obs("unpinned", "project", "web-app", None, NOW - HOUR / 2));
+    assert!(derive(&undone, NOW, 0).is_empty());
+    let key = ("project".to_owned(), "web-app".to_owned(), None::<String>);
+    assert!(
+        confidence_now(&undone, &key, NOW, 0).is_some_and(|c| c < FORGET_BELOW),
+        "a written one decays away"
+    );
+    // A real day of the maintainer's use (2026-12-05/06, Nightly): two
+    // questions about a project, then a few rail opens of its sessions.
+    let mut day = vec![
+        obs("asked", "project", "proj-1", None, NOW - 5 * HOUR),
+        obs("asked", "project", "proj-1", None, NOW - 3 * HOUR),
+    ];
+    assert!(derive(&day, NOW, 0).is_empty(), "two acts aren't a pattern");
+    day.push(obs("opened", "project", "proj-1", None, NOW - HOUR));
+    assert_eq!(derive(&day, NOW, 0).len(), 1, "the third act on the day is");
 }
 
 #[test]

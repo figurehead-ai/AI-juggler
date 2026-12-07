@@ -800,6 +800,18 @@ pub fn session_set_pinned_impl(
     let storage = lock_storage_arc(state)?;
     let session = known_session(&storage, session_id)?;
     storage.sessions().set_pinned(&session.id, pinned)?;
+    // 0.5.7 (ADR-0042 §7.1): a pin is the clearest thing Bot learns from.
+    crate::features::learning::record_entity(
+        &storage,
+        if pinned { "pinned" } else { "unpinned" },
+        "rail",
+        ("session", session.id.as_str()),
+        session
+            .project
+            .as_ref()
+            .map(juggler_core::model::ProjectId::as_str),
+        crate::commands::now_millis(),
+    );
     Ok(())
 }
 
@@ -844,6 +856,15 @@ pub fn project_set_pinned_impl(
     let storage = lock_storage_arc(state)?;
     let project = known_project(&storage, project_id)?;
     storage.projects().set_pinned(&project.id, pinned)?;
+    // 0.5.7 (ADR-0042 §7.1): a pin is the clearest thing Bot learns from.
+    crate::features::learning::record_entity(
+        &storage,
+        if pinned { "pinned" } else { "unpinned" },
+        "rail",
+        ("project", project.id.as_str()),
+        None,
+        crate::commands::now_millis(),
+    );
     Ok(())
 }
 

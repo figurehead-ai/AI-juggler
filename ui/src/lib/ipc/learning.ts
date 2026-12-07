@@ -68,3 +68,12 @@ export async function learningOpened(kind: string, project: string | null): Prom
   if (!hasLiveBackend()) return true;
   return call("learning_opened", { kind, project });
 }
+
+/** 0.5.7: a session or project opened from the rail, or a session gone to
+ * in its app (Go to it): an observation about it and its project (ADR-0042
+ * §7.1; nothing while learning is off). Never waited on, never fails the
+ * open. */
+export function learningOpenedRecord(kind: "session" | "project", id: string, project: string | null, surface: "rail" | "goto"): void {
+  if (!hasLiveBackend()) return;
+  void call("learning_opened_record", { kind, id, project, surface }).catch(() => undefined);
+}

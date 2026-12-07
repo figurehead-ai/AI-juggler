@@ -22,6 +22,8 @@ pub mod resolve;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod upkeep_tests;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -148,6 +150,31 @@ impl WorldModel {
             .write_world(writer, &RedactionSecrets, graph, batch, now_ms)
             .map_err(memory_error)?;
         Ok(true)
+    }
+
+    /// [`Self::write`], counted: how many of the batch's writes were stored
+    /// and how many refused (0.5.7: a bad write is refused alone, never
+    /// its batch).
+    pub fn write_counted(
+        &self,
+        state: &AppState,
+        storage: &Storage,
+        batch: &gyrus::Batch,
+        now_ms: i64,
+    ) -> (usize, usize) {
+        let (Some(graph), Some(writer)) = (self.graph.as_ref(), self.writer(state)) else {
+            return (0, 0);
+        };
+        if batch.is_empty() {
+            return (0, 0);
+        }
+        match storage
+            .memory()
+            .write_world(writer, &RedactionSecrets, graph, batch, now_ms)
+        {
+            Ok(written) => (written.accepted, written.refused),
+            Err(_) => (0, batch.ops.len()),
+        }
     }
 
     /// Applies the uses Bot's contexts queued (ADR-0038's `touch`), in this

@@ -20,6 +20,7 @@ import { GLOBAL_NAV, PRIMARY_NAV } from "./lib/nav";
 import { useBotScreen } from "./lib/bot-here";
 import { useModalsInert } from "./lib/inert";
 import { useScrollMemory } from "./lib/scroll-memory";
+import { learningOpenedRecord } from "./lib/ipc/learning";
 import { ShellOverlays } from "./shell/Overlays";
 import { OsPromptHost } from "./components/OsPromptSheet";
 import { workArea } from "./shell/pages";
@@ -83,10 +84,16 @@ export default function App() {
         accounts={accounts}
         loginTerminals={shell.loginTerminals}
         selectedId={selection.kind === "none" || selection.kind === "remote" ? null : selection.id}
-        onSelectSession={(id) =>
-          shell.loginTerminals.some((t) => t.id === id) ? shell.selectLogin(id) : shell.selectSession(id)
-        }
-        onSelectProject={shell.selectProject}
+        onSelectSession={(id) => {
+          if (shell.loginTerminals.some((t) => t.id === id)) return shell.selectLogin(id);
+          // 0.5.7: an open from the rail is something Bot learns from.
+          learningOpenedRecord("session", id, shell.railSessions.find((s) => s.id === id)?.project_id ?? null, "rail");
+          shell.selectSession(id);
+        }}
+        onSelectProject={(id) => {
+          learningOpenedRecord("project", id, null, "rail");
+          shell.selectProject(id);
+        }}
         onNewSession={shell.newSessionHere}
         onNewProject={shell.newProject}
         freshness={shell.freshness}

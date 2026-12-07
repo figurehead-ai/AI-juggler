@@ -18,8 +18,17 @@
 //! words) and the nodes of the Chat turns it redacted go in the same
 //! transaction, with `secure_delete` on and the keyword buckets that held
 //! them rebuilt; then the WAL is truncated; then the in-memory removal.
+//!
+//! 0.5.7: **a bad write is refused alone, never its batch**
+//! ([`MemoryStore::write_world`]), and an entity's key is made in one
+//! place ([`entity_key`]), so an id gyrus can't take as a key (a Claude
+//! Desktop app's folder, with its space) is never refused at all.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 
 use rusqlite::Connection;
+use sha2::{Digest, Sha256};
 
 use super::log::{Actor, NewEvent, Stream, append_in};
 use super::secure::SecureHold;
@@ -48,6 +57,68 @@ pub fn turn_key(turn_id: &str) -> String {
 #[must_use]
 pub fn topic_key(topic_id: &str) -> String {
     format!("topic:{topic_id}")
+}
+
+/// What starts an entity key's hashed id (a plain id never starts with it).
+pub const HASHED: &str = "~";
+
+/// The node key of entity `kind` with id `id`: the one encoding every
+/// writer and reader uses (0.5.7). An id that is already a code stays as
+/// it is (`session:s-1`: every node stored before keeps its key); any other
+/// (whitespace in it, too long for gyrus's key, or starting with
+/// [`HASHED`]) is the first 128 bits of its SHA-256 (`app:~3f…`), and its
+/// node keeps the real id in its props ([`entity_props`]).
+#[must_use]
+pub fn entity_key(kind: &str, id: &str) -> String {
+    let plain = format!("{kind}:{id}");
+    if !id.is_empty() && !id.starts_with(HASHED) && gyrus::key_like(&plain) {
+        return plain;
+    }
+    let digest = Sha256::digest(id.as_bytes());
+    let mut key = format!("{kind}:{HASHED}");
+    for byte in digest.iter().take(16) {
+        let _ = write!(key, "{byte:02x}");
+    }
+    key
+}
+
+/// The props an entity node carries: its real id when its key holds a
+/// hash, nothing otherwise.
+#[must_use]
+pub fn entity_props(kind: &str, id: &str) -> serde_json::Value {
+    if entity_key(kind, id) == format!("{kind}:{id}") {
+        serde_json::json!({})
+    } else {
+        serde_json::json!({ "id": id })
+    }
+}
+
+/// `key` is the node key of entity `kind` `id` ([`entity_key`] read back,
+/// without hashing a plain key).
+#[must_use]
+pub fn entity_matches(kind: &str, id: &str, key: &str) -> bool {
+    match key.split_once(':') {
+        Some((k, rest)) if k == kind => {
+            if rest.starts_with(HASHED) {
+                entity_key(kind, id) == key
+            } else {
+                rest == id
+            }
+        }
+        _ => false,
+    }
+}
+
+/// The node kinds learned from what the user does (ADR-0042 §7.2, 0.5.7):
+/// each keyed by its `observed` record's subject id and `derived_from` its
+/// `memory` node, so forgetting the record forgets them.
+pub const OBSERVED_KINDS: &[&str] = &["preference", "behaviour", "rule"];
+
+/// The key of the node of `kind` (one of [`OBSERVED_KINDS`]) learned with
+/// the `observed` record of subject id `subject_id`.
+#[must_use]
+pub fn observed_key(kind: &str, subject_id: &str) -> String {
+    format!("{kind}:{subject_id}")
 }
 
 fn gyrus_error(error: gyrus::Error) -> MemoryError {
@@ -85,6 +156,60 @@ fn log_world_refusal(conn: &Connection, why: Refusal, now_ms: i64) -> Result<(),
     append_in(conn, &event, None).map(|_| ())
 }
 
+/// The refusals of one write, one event per reason with its count.
+fn log_world_refusals(
+    conn: &Connection,
+    refused: &BTreeMap<&'static str, usize>,
+    now_ms: i64,
+) -> Result<(), MemoryError> {
+    for (code, n) in refused {
+        let mut event = NewEvent::new(now_ms, Stream::Memory, "refused", Actor::App);
+        event.payload = serde_json::json!({ "kind": "world", "reason": code, "ops": n });
+        append_in(conn, &event, None)?;
+    }
+    Ok(())
+}
+
+/// What one world write stored and refused (counts only).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WorldWritten {
+    /// Writes stored.
+    pub accepted: usize,
+    /// Writes refused, each alone.
+    pub refused: usize,
+}
+
+/// Why one write is refused before the database: the pack, the bounds, a
+/// secret in its words.
+fn op_refusal(secrets: &dyn SecretScan, pack: &gyrus::Pack, op: &gyrus::Op) -> Option<Refusal> {
+    let one = gyrus::Batch {
+        ops: vec![op.clone()],
+    };
+    if let Err(e) = gyrus::store::check(pack, &one) {
+        return Some(match e {
+            gyrus::Error::Refused(why) => Refusal::World(why),
+            _ => Refusal::World(gyrus::Refusal::Bounds),
+        });
+    }
+    one.words()
+        .iter()
+        .any(|word| secrets.finds_secret(word))
+        .then_some(Refusal::Secret)
+}
+
+/// The `memory.linked` event of a write (counts only).
+fn log_linked(tx: &Connection, pending: &[gyrus::Pending], now_ms: i64) -> Result<(), MemoryError> {
+    let sum = |f: fn(&gyrus::Pending) -> usize| pending.iter().map(f).sum::<usize>();
+    let mut event = NewEvent::new(now_ms, Stream::Memory, "linked", Actor::App);
+    event.payload = serde_json::json!({
+        "nodes": sum(|p| p.nodes.len()),
+        "links": sum(|p| p.links.len()),
+        "unlinked": sum(|p| p.unlinked.len()),
+        "removed": sum(|p| p.removed.len()),
+    });
+    append_in(tx, &event, None).map(|_| ())
+}
+
 /// The gate's checks that need no database.
 fn gate(
     writer: &KindWriter,
@@ -114,14 +239,7 @@ pub(super) fn stage_in(
     now_ms: i64,
 ) -> Result<gyrus::Pending, MemoryError> {
     let pending = gyrus::store::stage(tx, graph.pack(), batch, now_ms).map_err(gyrus_error)?;
-    let mut event = NewEvent::new(now_ms, Stream::Memory, "linked", Actor::App);
-    event.payload = serde_json::json!({
-        "nodes": pending.nodes.len(),
-        "links": pending.links.len(),
-        "unlinked": pending.unlinked.len(),
-        "removed": pending.removed.len(),
-    });
-    append_in(tx, &event, None)?;
+    log_linked(tx, std::slice::from_ref(&pending), now_ms)?;
     Ok(pending)
 }
 
@@ -135,25 +253,32 @@ pub(super) fn forget_in(
     if !installed(tx)? {
         return Ok(None);
     }
-    let mut keys: Vec<String> = subjects.iter().map(|s| memory_key(s)).collect();
-    // What was derived from a forgotten memory (a fact its words became)
-    // carries its words: it goes too.
-    let mut derived = tx.prepare_cached(
-        "SELECT s.key FROM gyrus_links l
-         JOIN gyrus_nodes s ON s.id = l.src JOIN gyrus_nodes d ON d.id = l.dst
-         WHERE l.kind = 'derived_from' AND d.key = ?1",
-    )?;
-    for subject in subjects {
-        for key in derived.query_map([memory_key(subject)], |row| row.get::<_, String>(0))? {
-            keys.push(key?);
-        }
-    }
+    let memory: Vec<String> = subjects.iter().map(|s| memory_key(s)).collect();
+    let mut keys = with_derived(tx, &memory)?;
     let mut stmt = tx.prepare_cached("SELECT id FROM chat_turns WHERE redacted = 1")?;
     let turns = stmt.query_map([], |row| row.get::<_, String>(0))?;
     for turn in turns {
         keys.push(turn_key(&turn?));
     }
     forget_keys(tx, &keys).map(Some)
+}
+
+/// `keys` and what was derived from them: a fact a forgotten memory's
+/// words became, the preference, behaviour or rule learned with an
+/// `observed` record (0.5.7). They carry what the memory held: they go too.
+fn with_derived(conn: &Connection, keys: &[String]) -> Result<Vec<String>, MemoryError> {
+    let mut out = keys.to_vec();
+    let mut derived = conn.prepare_cached(
+        "SELECT s.key FROM gyrus_links l
+         JOIN gyrus_nodes s ON s.id = l.src JOIN gyrus_nodes d ON d.id = l.dst
+         WHERE l.kind = 'derived_from' AND d.key = ?1",
+    )?;
+    for key in keys {
+        for found in derived.query_map([key], |row| row.get::<_, String>(0))? {
+            out.push(found?);
+        }
+    }
+    Ok(out)
 }
 
 /// gyrus's forget of these keys, in the caller's transaction.
@@ -201,10 +326,19 @@ impl MemoryStore<'_> {
     /// on, its `memory.linked` event in it; then the change set is
     /// published to `graph`'s index.
     ///
+    /// 0.5.7: **a bad write is refused alone, never its batch.** Each
+    /// write is checked by itself (the pack, the bounds, no secrets); a
+    /// refused node takes only the links to and from it. The rest is
+    /// staged at once; when the transaction refuses one (a lower
+    /// authority, a missing node), each is staged again alone in a
+    /// savepoint and only the refused ones are rolled back. Refusals are
+    /// logged one event per reason with their count, never the words.
+    ///
     /// # Errors
     ///
-    /// [`MemoryError::Refused`] naming the reason (logged, never the
-    /// words); storage failures. Nothing is written then.
+    /// [`MemoryError::Refused`] when the writer isn't the world model's,
+    /// or nothing in the batch could be stored (the first reason); storage
+    /// failures (nothing is written then).
     pub fn write_world(
         &self,
         writer: &KindWriter,
@@ -212,33 +346,101 @@ impl MemoryStore<'_> {
         graph: &gyrus::Graph,
         batch: &gyrus::Batch,
         now_ms: i64,
-    ) -> Result<gyrus::Pending, MemoryError> {
-        if let Err(why) = gate(writer, secrets, graph.pack(), batch) {
+    ) -> Result<WorldWritten, MemoryError> {
+        if !writer.covers_world() {
             let tx = write_transaction(self.conn)?;
-            log_world_refusal(&tx, why, now_ms)?;
+            log_world_refusal(&tx, Refusal::WrongWriter, now_ms)?;
             tx.commit()?;
-            return Err(MemoryError::Refused(why));
+            return Err(MemoryError::Refused(Refusal::WrongWriter));
         }
-        let pending = {
-            let _hold = SecureHold::on(self.conn)?;
-            let tx = write_transaction(self.conn)?;
-            match stage_in(&tx, graph, batch, now_ms) {
-                Ok(pending) => {
-                    tx.commit()?;
-                    pending
+        let pack = graph.pack();
+        let mut refused: BTreeMap<&'static str, usize> = BTreeMap::new();
+        let mut first: Option<Refusal> = None;
+        let mut refuse = |why: Refusal| {
+            first.get_or_insert(why);
+            *refused.entry(why.code()).or_default() += 1;
+        };
+        let (kept, bad) = {
+            let mut bad: BTreeSet<&str> = BTreeSet::new();
+            let mut kept: Vec<gyrus::Op> = Vec::with_capacity(batch.ops.len());
+            for op in &batch.ops {
+                match op_refusal(secrets, pack, op) {
+                    Some(why) => {
+                        if let gyrus::Op::Upsert(node) = op {
+                            bad.insert(node.key.as_str());
+                        }
+                        refuse(why);
+                    }
+                    None => kept.push(op.clone()),
                 }
-                Err(MemoryError::Refused(why)) => {
+            }
+            (kept, bad)
+        };
+        // A link to or from a refused node goes with it, and only it.
+        let mut ops: Vec<gyrus::Op> = Vec::with_capacity(kept.len());
+        for op in kept {
+            match &op {
+                gyrus::Op::Link(link)
+                    if bad.contains(link.src.as_str()) || bad.contains(link.dst.as_str()) =>
+                {
+                    refuse(Refusal::World(gyrus::Refusal::NoSuchNode));
+                }
+                _ => ops.push(op),
+            }
+        }
+        let mut written = WorldWritten::default();
+        let mut pendings: Vec<gyrus::Pending> = Vec::new();
+        if !ops.is_empty() {
+            let _hold = SecureHold::on(self.conn)?;
+            let whole = gyrus::Batch { ops };
+            let tx = write_transaction(self.conn)?;
+            match gyrus::store::stage(&tx, pack, &whole, now_ms) {
+                Ok(pending) => {
+                    log_linked(&tx, std::slice::from_ref(&pending), now_ms)?;
+                    tx.commit()?;
+                    written.accepted = whole.ops.len();
+                    pendings.push(pending);
+                }
+                Err(gyrus::Error::Refused(_)) => {
                     drop(tx);
                     let tx = write_transaction(self.conn)?;
-                    log_world_refusal(&tx, why, now_ms)?;
+                    for op in whole.ops {
+                        tx.execute_batch("SAVEPOINT world_op")?;
+                        let one = gyrus::Batch { ops: vec![op] };
+                        match gyrus::store::stage(&tx, pack, &one, now_ms) {
+                            Ok(pending) => {
+                                tx.execute_batch("RELEASE world_op")?;
+                                written.accepted += 1;
+                                pendings.push(pending);
+                            }
+                            Err(gyrus::Error::Refused(why)) => {
+                                tx.execute_batch("ROLLBACK TO world_op; RELEASE world_op")?;
+                                refuse(Refusal::World(why));
+                            }
+                            Err(other) => return Err(gyrus_error(other)),
+                        }
+                    }
+                    if !pendings.is_empty() {
+                        log_linked(&tx, &pendings, now_ms)?;
+                    }
                     tx.commit()?;
-                    return Err(MemoryError::Refused(why));
                 }
-                Err(other) => return Err(other),
+                Err(other) => return Err(gyrus_error(other)),
             }
-        };
-        graph.publish(&pending);
-        Ok(pending)
+        }
+        written.refused = refused.values().sum();
+        if !refused.is_empty() {
+            let tx = write_transaction(self.conn)?;
+            log_world_refusals(&tx, &refused, now_ms)?;
+            tx.commit()?;
+        }
+        for pending in &pendings {
+            graph.publish(pending);
+        }
+        match first {
+            Some(why) if written.accepted == 0 => Err(MemoryError::Refused(why)),
+            _ => Ok(written),
+        }
     }
 
     /// The queued uses of `graph`'s nodes (ADR-0038's `touch`), applied in
@@ -302,7 +504,9 @@ impl MemoryStore<'_> {
         let pending = {
             let _hold = SecureHold::on(self.conn)?;
             let tx = write_transaction(self.conn)?;
-            let (pending, _) = forget_keys(&tx, &keys)?;
+            // 0.5.7: what was learned with the gone record goes with it.
+            let all = with_derived(&tx, &keys)?;
+            let (pending, _) = forget_keys(&tx, &all)?;
             tx.commit()?;
             pending
         };

@@ -831,6 +831,8 @@ export interface Commands {
   learning_get: { args: Record<string, never>; result: LearningInfo };
   /** Write features::learning::commands::learning_opened */
   learning_opened: { args: { kind: string; project?: string | null }; result: boolean };
+  /** Write features::learning::commands::learning_opened_record */
+  learning_opened_record: { args: { kind: string; id: string; project?: string | null; surface: string }; result: number };
   /** Write features::learning::commands::learning_set */
   learning_set: { args: { on: boolean; forget: boolean }; result: LearningInfo };
   /** Write link::link_set_enabled */

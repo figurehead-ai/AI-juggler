@@ -46,8 +46,13 @@ pub struct Passed {
     pub dangling: usize,
     /// The idle pass's counts.
     pub dreamed: DreamCounts,
-    /// Writes in all.
+    /// Writes in all (tried).
     pub writes: usize,
+    /// 0.5.7: of them, the writes stored.
+    pub accepted: usize,
+    /// 0.5.7: of them, the writes the gate refused (each alone: a bad
+    /// write never takes its batch with it).
+    pub refused: usize,
     /// It stopped early for a job.
     pub stopped: bool,
 }
@@ -63,6 +68,30 @@ fn chunks(batch: &gyrus::Batch) -> Vec<gyrus::Batch> {
 /// One pass (see the module). `busy` says a job arrived: the pass stops
 /// at the next batch.
 pub fn pass(state: &Arc<AppState>, busy: &dyn Fn() -> bool) -> Passed {
+    pass_over(state, busy, &|| {
+        crate::features::bot::world::gather(state).ok()
+    })
+}
+
+/// Writes `batch` through the gate, adding its counts to the pass's.
+fn counted(
+    out: &mut Passed,
+    state: &AppState,
+    storage: &juggler_core::storage::Storage,
+    batch: &gyrus::Batch,
+    now_ms: i64,
+) {
+    let (accepted, refused) = state.world.write_counted(state, storage, batch, now_ms);
+    out.accepted += accepted;
+    out.refused += refused;
+}
+
+/// [`pass`] over the records `world` reads (a test gives its own).
+pub fn pass_over(
+    state: &Arc<AppState>,
+    busy: &dyn Fn() -> bool,
+    world: &dyn Fn() -> Option<crate::features::bot::world::World>,
+) -> Passed {
     let mut out = Passed::default();
     let Some(graph) = state.world.graph() else {
         return out;
@@ -106,7 +135,7 @@ pub fn pass(state: &Arc<AppState>, busy: &dyn Fn() -> bool) -> Passed {
         out.writes += 1;
     }
     // The entities as the records relate them now.
-    if let Ok(world) = crate::features::bot::world::gather(state) {
+    if let Some(world) = world() {
         let snap = graph.snapshot().ok();
         let batch = link::entities_batch(&world, snap.as_deref(), graph.pack(), now());
         for part in chunks(&batch) {
@@ -119,7 +148,7 @@ pub fn pass(state: &Arc<AppState>, busy: &dyn Fn() -> bool) -> Passed {
             };
             out.entities += part.ops.len();
             out.writes += part.ops.len();
-            let _ = state.world.write(state, &storage, &part, now());
+            counted(&mut out, state, &storage, &part, now());
         }
     }
     // A memory node whose record is gone (cleared another way) goes.
@@ -153,7 +182,7 @@ pub fn pass(state: &Arc<AppState>, busy: &dyn Fn() -> bool) -> Passed {
         add(&mut out.dreamed, planned.counts);
         out.writes += planned.batch.ops.len();
         if !planned.batch.is_empty() {
-            let _ = state.world.write(state, &storage, &planned.batch, now());
+            counted(&mut out, state, &storage, &planned.batch, now());
         }
         match planned.next {
             Some(next) => after = next,
@@ -200,6 +229,8 @@ fn finish(state: &Arc<AppState>, out: Passed) -> Passed {
                 "merged": d.merged,
                 "pruned": d.pruned,
                 "writes": out.writes,
+                "accepted": out.accepted,
+                "refused": out.refused,
                 "stopped": out.stopped,
             }
         });

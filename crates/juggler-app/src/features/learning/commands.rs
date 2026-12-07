@@ -112,6 +112,58 @@ pub async fn learning_opened(
     .await
 }
 
+/// 0.5.7 (§7.1): a session or a project opened from the rail (`rail`),
+/// or a session gone to in its app (`goto`): an observation about it and
+/// its project. Nothing is kept while learning is off. How many acts were
+/// recorded.
+///
+/// # Errors
+///
+/// A kind or a surface this doesn't take; storage.
+#[tauri::command]
+pub async fn learning_opened_record(
+    state: tauri::State<'_, Arc<AppState>>,
+    kind: String,
+    id: String,
+    project: Option<String>,
+    surface: String,
+) -> AppResult<u32> {
+    crate::ipc::blocking(state.inner(), "learning", move |state| {
+        opened_record(state, &kind, &id, project.as_deref(), &surface)
+    })
+    .await
+}
+
+/// See [`learning_opened_record`].
+///
+/// # Errors
+///
+/// A kind or a surface this doesn't take; storage.
+pub fn opened_record(
+    state: &Arc<AppState>,
+    kind: &str,
+    id: &str,
+    project: Option<&str>,
+    surface: &str,
+) -> AppResult<u32> {
+    if !["session", "project"].contains(&kind) || !["rail", "goto"].contains(&surface) {
+        return Err(AppError::Validation {
+            subject: "learning",
+            message: "That isn't something Bot learns from.".to_owned(),
+        });
+    }
+    let storage = crate::commands::lock_storage_arc(state)?;
+    let n = super::record_entity(
+        &storage,
+        "opened",
+        surface,
+        (kind, id),
+        project,
+        crate::commands::now_millis(),
+    );
+    Ok(u32::try_from(n).unwrap_or(u32::MAX))
+}
+
 /// What Bot noticed, and whether it learns.
 ///
 /// # Errors

@@ -92,7 +92,9 @@ fn row_key(row: &BotRowInfo) -> String {
             return juggler_core::storage::memory::world::memory_key(&row.id);
         }
     };
-    format!("{kind}:{}", row.id)
+    // 0.5.7: the one encoding the writers use (an App's folder, with its
+    // space, is looked up by the same key it was stored by).
+    juggler_core::storage::memory::world::entity_key(kind, &row.id)
 }
 
 fn why(via: Via, hops: usize, seed: Option<&str>) -> String {
@@ -133,8 +135,16 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     };
     let pack = graph.pack();
     let now = ask.world.now_ms;
+    // ADR-0042 §7.5: with Learn from what I do off, Bot stops reading
+    // what it noticed, here as everywhere (0.5.7: the walk's reach too).
+    let observed = ask.observed && crate::features::learning::enabled(&storage);
     let mut given: Vec<(String, f32)> =
         ask.rows.iter().take(6).map(|r| (row_key(r), 1.0)).collect();
+    // 0.5.7: the user's own node, lightly, so what Bot learned of how they
+    // work (their preferences and rules) can join any question.
+    if observed {
+        given.push((super::link::USER_KEY.to_owned(), 0.3));
+    }
     // ADR-0037's retrieval for the words: each recalled memory's node.
     let mut matched: Vec<(String, f32)> = Vec::new();
     let memories = storage.memory();
@@ -144,7 +154,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         Kind::Asked,
         Kind::StandingRequest,
     ];
-    if ask.observed {
+    if observed {
         kinds.push(Kind::Observed);
     }
     let recalled = KeywordRetriever
@@ -214,7 +224,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         };
         // What Bot noticed goes to an on-device engine only (§7.5), the
         // walk's reach included.
-        if !ask.observed
+        if !observed
             && resolved
                 .record
                 .as_ref()

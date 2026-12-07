@@ -91,6 +91,7 @@ pub fn pack() -> gyrus::Result<Pack> {
         .kind(
             entity("app", 90.0)
                 .walk(WalkRule::inward("runs_in", 1, 6).decay(0.6))
+                .walk(WalkRule::inward("about", 1, 3))
                 .walk(WalkRule::inward("profile_of", 1, 4))
                 .walk(WalkRule::out("uses_account", 1, 2)),
         )
@@ -104,6 +105,7 @@ pub fn pack() -> gyrus::Result<Pack> {
         .kind(
             entity("account", 90.0)
                 .walk(WalkRule::inward("uses_account", 1, 4))
+                .walk(WalkRule::inward("about", 1, 3))
                 .question("How much room is left? Read its live usage, never a remembered figure."),
         )
         .kind(
@@ -121,6 +123,7 @@ pub fn pack() -> gyrus::Result<Pack> {
         .kind(
             entity("pool", 30.0)
                 .walk(WalkRule::inward("member_of", 1, 6))
+                .walk(WalkRule::inward("about", 1, 3))
                 .walk(WalkRule::out("part_of", 1, 1)),
         )
         .kind(
@@ -131,6 +134,8 @@ pub fn pack() -> gyrus::Result<Pack> {
                 .mergeable()
                 .walk(WalkRule::out("about", 2, 4).decay(0.8))
                 .walk(WalkRule::out("derived_from", 1, 2))
+                // 0.5.7: what was learned with an observed record.
+                .walk(WalkRule::inward("derived_from", 1, 2))
                 .max_links("about", 16)
                 .question("When was this said, and does it still hold?"),
         )
@@ -143,7 +148,12 @@ pub fn pack() -> gyrus::Result<Pack> {
                 .walk(WalkRule::both("contradicts", 1, 2))
                 .question("Is this still current? Check its source's live state."),
         )
-        .kind(KindSpec::new("rule").half_life(365.0).tiers(KEEP))
+        .kind(
+            KindSpec::new("rule")
+                .half_life(365.0)
+                .tiers(KEEP)
+                .walk(WalkRule::out("about", 1, 2)),
+        )
         .kind(
             KindSpec::new("question")
                 .half_life(14.0)
@@ -172,7 +182,7 @@ pub fn pack() -> gyrus::Result<Pack> {
                 .walk(WalkRule::out("asked_about", 1, 4).decay(0.8))
                 .walk(WalkRule::out("part_of", 1, 1)),
         )
-        .link(LinkSpec::new("prefers", &["user"], &["preference"]))
+        .link(LinkSpec::new("prefers", &["user"], &["preference", "rule"]))
         .link(LinkSpec::new("behaves", &["user"], &["behaviour"]))
         .link(LinkSpec::new("works_on", &["user"], &["project", "task"]))
         .link(LinkSpec::new(
@@ -209,7 +219,7 @@ pub fn pack() -> gyrus::Result<Pack> {
         ))
         .link(LinkSpec::new(
             "derived_from",
-            &["fact", "memory"],
+            &["fact", "memory", "preference", "behaviour", "rule"],
             &["memory", "turn_summary"],
         ))
         .link(LinkSpec::new(

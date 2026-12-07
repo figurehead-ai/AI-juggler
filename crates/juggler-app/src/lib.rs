@@ -243,6 +243,7 @@ macro_rules! app_commands {
             Write features::reports::commands::reports_wrong,
             Write features::reports::commands::reports_opened,
             Write features::learning::commands::learning_opened,
+            Write features::learning::commands::learning_opened_record,
             Read  features::reports::commands::reports_prefs_get,
             Read  features::reports::next::reports_next,
             Write features::reports::commands::reports_prefs_save,

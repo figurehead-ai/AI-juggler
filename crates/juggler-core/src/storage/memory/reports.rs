@@ -100,7 +100,8 @@ pub const SIGNALS: &[&str] = &[
     "unlearn",
 ];
 
-/// Where an act happened (§8).
+/// Where an act happened (§8). 0.5.7: `rail` (a pin, or an open, in the
+/// rail) and `goto` (Go to brought a session forward in its app).
 pub const SURFACES: &[&str] = &[
     "feed",
     "report",
@@ -108,6 +109,8 @@ pub const SURFACES: &[&str] = &[
     "notification",
     "memory",
     "settings",
+    "rail",
+    "goto",
 ];
 
 /// What an observation is about (§8).

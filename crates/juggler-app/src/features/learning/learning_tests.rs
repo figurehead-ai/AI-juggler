@@ -507,3 +507,273 @@ fn a_busy_day_is_noticed_at_once_then_firmed_up_or_let_go() {
     assert_eq!(promoted.tier, Tier::Long);
     assert_eq!((node().tier, node().archived), (gyrus::Tier::Long, false));
 }
+
+/// How many stored nodes have `key`.
+fn node_count(state: &std::sync::Arc<crate::state::AppState>, key: &str) -> i64 {
+    let storage = state.storage.lock().unwrap();
+    storage
+        .raw_conn()
+        .query_row(
+            "SELECT COUNT(*) FROM gyrus_nodes WHERE key = ?1",
+            [key],
+            |r| r.get(0),
+        )
+        .unwrap()
+}
+
+/// A `kind` link runs from `src` to `dst` in the stored graph.
+fn linked(
+    state: &std::sync::Arc<crate::state::AppState>,
+    src: &str,
+    kind: &str,
+    dst: &str,
+) -> bool {
+    let storage = state.storage.lock().unwrap();
+    let n: i64 = storage
+        .raw_conn()
+        .query_row(
+            "SELECT COUNT(*) FROM gyrus_links l
+             JOIN gyrus_nodes s ON s.id = l.src JOIN gyrus_nodes d ON d.id = l.dst
+             WHERE s.key = ?1 AND l.kind = ?2 AND d.key = ?3",
+            [src, kind, dst],
+            |r| r.get(0),
+        )
+        .unwrap();
+    n > 0
+}
+
+/// Three days of a session of `project` opened from the rail, each
+/// recorded for it and its project.
+fn rail_opens(state: &std::sync::Arc<crate::state::AppState>, project: &str, now: i64) {
+    let storage = state.storage.lock().unwrap();
+    for day in 0..3 {
+        let at = now - (2 - day) * DAY - HOUR;
+        assert_eq!(
+            record_entity(
+                &storage,
+                "opened",
+                "rail",
+                ("session", "s-web-1"),
+                Some(project),
+                at
+            ),
+            2
+        );
+    }
+}
+
+/// A state with the world model's graph, its tables installed.
+fn world_state() -> (tempfile::TempDir, std::sync::Arc<crate::state::AppState>) {
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+    {
+        let storage = state.storage.lock().unwrap();
+        state.world.ready(&state, &storage).unwrap();
+    }
+    (dir, state)
+}
+
+/// 0.5.7 (ADR-0042 §7.2, item 1c part 5): what Bot notices becomes world
+/// nodes: the user's behaviour and preference, each `derived_from` the
+/// observed record's `memory` node and `about` its project; the Memory
+/// screen still counts it once; the behaviour reads as what the user does;
+/// forgetting the item takes them all out of the world model.
+#[test]
+fn what_bot_notices_becomes_world_nodes_and_its_forget_takes_them() {
+    use crate::features::ai::world::link::USER_KEY;
+    use crate::features::ai::world::resolve::resolve;
+    use juggler_core::storage::memory::world::{entity_key, memory_key, observed_key};
+    let (_dir, state) = world_state();
+    let now = crate::commands::now_millis();
+    let project = "p-canary-web";
+    rail_opens(&state, project, now);
+    let passed = pass(&state);
+    assert_eq!(
+        passed.written, 1,
+        "the project, not the session: {passed:?}"
+    );
+    let record = {
+        let storage = state.storage.lock().unwrap();
+        assert_eq!(storage.memory_screen().counts().unwrap().noticed, 1, "once");
+        storage
+            .memory()
+            .current_of_kind(Kind::Observed, None, 10)
+            .unwrap()
+            .remove(0)
+    };
+    assert_eq!(record.text, format!("You follow {project}"));
+    let id = &record.subject_id;
+    let memory = memory_key(id);
+    let preference = observed_key("preference", id);
+    let behaviour = observed_key("behaviour", id);
+    let about = entity_key("project", project);
+    for key in [USER_KEY, &memory, &preference, &behaviour, &about] {
+        assert_eq!(node_count(&state, key), 1, "{key}");
+    }
+    assert!(linked(&state, USER_KEY, "prefers", &preference));
+    assert!(linked(&state, USER_KEY, "behaves", &behaviour));
+    assert!(linked(&state, &preference, "derived_from", &memory));
+    assert!(linked(&state, &behaviour, "derived_from", &memory));
+    assert!(linked(&state, &preference, "about", &about));
+    assert!(linked(&state, &behaviour, "about", &about));
+    assert!(linked(&state, &memory, "about", &about));
+    // Read now, the behaviour says what the user did, in code's words.
+    {
+        let storage = state.storage.lock().unwrap();
+        let world = crate::features::bot::world::World {
+            now_ms: now,
+            ..Default::default()
+        };
+        let line = resolve(&storage, &world, &behaviour, None).unwrap().line;
+        eprintln!("behaviour line: {line}");
+        // The project's own three opens (its session's count for it).
+        assert!(line.starts_with("what you do: You opened 3"), "{line}");
+        let line = resolve(&storage, &world, &preference, None).unwrap().line;
+        eprintln!("preference line: {line}");
+        assert!(line.contains(&record.text), "{line}");
+    }
+    // A second pass writes nothing and links nothing twice.
+    assert_eq!(pass(&state).written, 0);
+    assert_eq!(node_count(&state, &preference), 1);
+    // Forget takes the record and what was learned with it.
+    {
+        let storage = state.storage.lock().unwrap();
+        assert!(forget_one(&storage, &record.subject_key, now).unwrap());
+    }
+    for key in [&memory, &preference, &behaviour] {
+        assert_eq!(node_count(&state, key), 0, "{key} left the world model");
+    }
+    assert_eq!(node_count(&state, &about), 1, "the project stays");
+}
+
+/// 0.5.7: an observed record written before 0.5.7 (no preference node) is
+/// linked on the next pass, and Forget what Bot learned takes every node
+/// learned with them.
+#[test]
+fn an_older_observed_record_is_linked_and_forget_learned_clears_the_nodes() {
+    use juggler_core::storage::memory::world::observed_key;
+    let (_dir, state) = world_state();
+    let now = crate::commands::now_millis();
+    {
+        // Written by the pass without the link (as 0.5.6 left them).
+        let storage = state.storage.lock().unwrap();
+        let writers = Writers::for_tests();
+        three_weeks(&storage);
+        pass_in(&storage, &writers.learning, NOW, 0).unwrap();
+    }
+    let records = {
+        let storage = state.storage.lock().unwrap();
+        storage
+            .memory()
+            .current_of_kind(Kind::Observed, None, 10)
+            .unwrap()
+    };
+    assert_eq!(records.len(), 2);
+    let preference = |r: &juggler_core::storage::memory::Record| {
+        node_count(&state, &observed_key("preference", &r.subject_id))
+    };
+    assert!(records.iter().all(|r| preference(r) == 0));
+    pass(&state);
+    assert!(
+        records.iter().all(|r| preference(r) == 1),
+        "linked on the next pass"
+    );
+    {
+        let storage = state.storage.lock().unwrap();
+        assert_eq!(storage.memory_screen().counts().unwrap().noticed, 2);
+        forget_learned(&storage, now).unwrap();
+    }
+    let storage = state.storage.lock().unwrap();
+    let left: i64 = storage
+        .raw_conn()
+        .query_row(
+            "SELECT COUNT(*) FROM gyrus_nodes
+             WHERE kind IN ('preference', 'behaviour', 'rule', 'memory')",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(left, 0);
+}
+
+/// ADR-0042 §7.5 (0.5.7): with Learn from what I do off, the walk leaves
+/// what Bot noticed out of the next answer, even on the Mac.
+#[test]
+fn learning_off_keeps_what_was_noticed_out_of_the_answer() {
+    use crate::features::ai::tools::reads::Reads;
+    let (_dir, state) = world_state();
+    let now = crate::commands::now_millis();
+    let project = "p-canary-api";
+    rail_opens(&state, project, now);
+    assert_eq!(pass(&state).written, 1);
+    let text = format!("You follow {project}");
+    let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, now);
+    let question = format!("anything new on {project}?");
+    let context = reads.smart_context(&question, true).unwrap();
+    assert!(context.iter().any(|l| l.contains(&text)), "{context:#?}");
+    {
+        let storage = state.storage.lock().unwrap();
+        set_on(&storage, false, false, now).unwrap();
+    }
+    let context = reads.smart_context(&question, true).unwrap();
+    assert!(!context.iter().any(|l| l.contains(&text)), "{context:#?}");
+}
+
+/// 0.5.7 (§7.1): a pin or an unpin on the rail, and a session opened from
+/// the rail or gone to in its app, are recorded (ids only, with the
+/// session's project); nothing while learning is off.
+#[test]
+fn rail_pins_and_opens_are_observed() {
+    let (_dir, state) = crate::test_support::temp_state();
+    let id = {
+        let storage = state.storage.lock().unwrap();
+        storage
+            .projects()
+            .ensure(std::path::Path::new("/lab/web"))
+            .unwrap()
+            .id
+            .to_string()
+    };
+    crate::manage::project_set_pinned_impl(&state, &id, true).unwrap();
+    crate::manage::project_set_pinned_impl(&state, &id, false).unwrap();
+    let opened = |kind: &str, id: &str, project: Option<&str>, surface: &str| {
+        commands::opened_record(&state, kind, id, project, surface)
+    };
+    assert_eq!(opened("session", "s-1", Some(&id), "goto").unwrap(), 2);
+    assert_eq!(opened("project", &id, None, "rail").unwrap(), 1);
+    assert!(opened("app", "x", None, "rail").is_err());
+    assert!(opened("session", "s-1", None, "feed").is_err());
+    let said: Vec<[String; 4]> = {
+        let storage = state.storage.lock().unwrap();
+        storage
+            .observations()
+            .since(0, 20)
+            .unwrap()
+            .into_iter()
+            .map(|o| [o.signal, o.surface, o.subject_kind, o.subject_id])
+            .collect()
+    };
+    let o = |s: &str, f: &str, k: &str, i: &str| [s, f, k, i].map(str::to_owned);
+    assert_eq!(
+        said,
+        [
+            o("pinned", "rail", "project", &id),
+            o("unpinned", "rail", "project", &id),
+            o("opened", "goto", "session", "s-1"),
+            o("opened", "goto", "project", &id),
+            o("opened", "rail", "project", &id),
+        ]
+    );
+    {
+        let storage = state.storage.lock().unwrap();
+        set_on(&storage, false, false, NOW).unwrap();
+    }
+    crate::manage::project_set_pinned_impl(&state, &id, true).unwrap();
+    assert_eq!(opened("project", &id, None, "rail").unwrap(), 0);
+    let storage = state.storage.lock().unwrap();
+    assert_eq!(
+        storage.observations().count().unwrap(),
+        5,
+        "off: nothing more"
+    );
+}
