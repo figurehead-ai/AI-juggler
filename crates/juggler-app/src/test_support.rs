@@ -487,6 +487,9 @@ pub(crate) fn work_and_home_switching(root: &std::path::Path, native: &str) -> W
 pub(crate) const OWN_APP_SESSIONS: [(&str, &str); 2] =
     [("acct-cli", "c-own-cli"), ("acct-desk", "c-own-desk")];
 
+/// The label of [`OWN_APP_SESSIONS`]' CLI folder.
+pub(crate) const OWN_CLI_LABEL: &str = "terminal";
+
 /// 0.5.7 (D-176): project "docs" (a git folder under `dir`) with a Codex
 /// session AI Juggler launched running in it (`s-launched`, launch
 /// settings `rec` on folder `acct-codex`): `(its folder, its project)`.
@@ -532,7 +535,7 @@ pub(crate) fn own_app_sessions(
             .insert(&account(
                 cli,
                 juggler_adapters::CLAUDE_CODE_ID,
-                "terminal",
+                OWN_CLI_LABEL,
                 dir.join(cli),
             ))
             .unwrap();

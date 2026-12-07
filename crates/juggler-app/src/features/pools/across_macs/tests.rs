@@ -548,6 +548,6 @@ fn a_session_in_the_users_own_app_is_in_the_roster_other_macs_see() {
     assert_eq!(one.member_ref, format!("conversation:{folder}/{id}"));
     assert_eq!(one.via_ref, one.member_ref);
     assert!(one.name.contains(id), "its rail name: {one:?}");
-    assert_eq!(one.account_label, "terminal");
+    assert_eq!(one.account_label, crate::test_support::OWN_CLI_LABEL);
     assert!(!one.agent_tools);
 }

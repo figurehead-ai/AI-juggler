@@ -1596,9 +1596,13 @@ fn e2328_the_format_gate_refuses_an_unknown_schema_not_a_new_version() {
     let plan = ClaudeMove.plan(&lab.request(&a, &b, "main")).unwrap();
     assert!(!plan.can_move());
     assert!(
-        plan.refusals.iter().any(|r| r.kind == RefusalKind::Setup
-            && r.words.contains("worktrees")
-            && r.words.contains("update AI Juggler")),
+        // D-179: a schema it doesn't know is drift (Move anyway can take
+        // it, backed up), said as waiting for an update.
+        plan.refusals.iter().all(|r| r.kind == RefusalKind::Drift)
+            && plan
+                .refusals
+                .iter()
+                .any(|r| r.words.contains("waits for an AI Juggler update")),
         "{:?}",
         plan.refusals
     );
