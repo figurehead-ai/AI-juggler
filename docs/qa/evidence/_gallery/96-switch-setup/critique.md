@@ -1,4 +1,4 @@
-<!-- captures: 74a8dd2d635b -->
+<!-- captures: a35296ba4c1f -->
 # 96-switch-setup: what the other account is missing before you switch, and how to set it up
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -88,3 +88,13 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 | 12 | Words | 4 | Back to 4: where-narrow's title, chip and button agree (J36); where-desktop is held for its Set up first wording. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.7 round (2026-12-06)
+
+Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gated on formats) and D-176 (no "started by AI Juggler" words). Every changed capture was diffed against its HEAD image (a pixel diff, the changed box per capture); Opus opened old and new side by side for the most-changed ones.
+
+**What changed.**
+- The confirm screens show How it continues (Move and Copy) and the stop choice greyed at rest, so they scroll further down to the same content.
+- nothing-missing is captured as the dialog, scrolled to Details. The body grew past the dialog's scroll area, and an element capture showed the backdrop.
+
+Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.

@@ -1,4 +1,4 @@
-<!-- captures: 7f13083366b9 -->
+<!-- captures: a5ceeca74903 -->
 # 68-home-feed: Home's two columns and its activity feed (D-118): pinned needs, the narrated stream with rollups and the away digest, Your apps and Runway by account, at 1024, 1280, 1440 and stacked, each section folded, empty and flooded
 
 Design critique (D-57, AJ-E2814), against the approved home-feed design (2026-11-14) and its mock (`AIJuggler-design-refs/calm-ui/home-feed/`).
@@ -275,3 +275,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 | 19 | Rich-mode colour | 4 | Unchanged. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.7 round (2026-12-06)
+
+Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gated on formats) and D-176 (no "started by AI Juggler" words). Every changed capture was diffed against its HEAD image (a pixel diff, the changed box per capture); Opus opened old and new side by side for the most-changed ones.
+
+**What changed.** Every post's actions end with Ask Bot's speech bubble. It used to be hidden until Bot's AI was ready; it now stays in place, dimmed, its tip "Ask Bot · Set up Bot first. Clicking opens its setup." (D-178, amending D-144). Remind me is always there where a post has a target. g63 (dark) also shows the rail's "New since" line in its 0.5.7 place.
+
+Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.
