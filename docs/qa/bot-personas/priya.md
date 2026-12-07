@@ -73,7 +73,7 @@ Kept from I1 §3 and I2 `priya.md`, sharpened with 2025–26 evidence. Source ID
 | P19 | When was cedar-site last touched? | time, projects | Home | **Facts:** yesterday at 4:15 PM: "hero section", on Agency Max. **Shape:** one line. **Annoys:** UTC. |
 | P20 | how many sessions on birch this week | counts, time | Bot | **Facts:** 6 (1 waiting, 5 ended). **Shape:** number plus the split. **Annoys:** counting Birch launch pool tasks. |
 | P21 | Who did what on alder-portal yesterday? | sessions, time | Home | **Facts:** nothing ran on alder-portal yesterday. The last before today was report-export on Monday; sso-bug today. **Shape:** "Nothing yesterday", then the nearest. **Annoys:** "No records found." |
-| P22 | Export this week's Birch sessions for the client | act | Home | **Facts:** Bot can't export yet. What it can give now: the list with accounts and times (offer it), and where the app exports, if it does [verify; gap I1 §3 pain 1]. **Shape:** the honest one-liner plus the offer. **Annoys:** a fake "Exported". |
+| P22 | Export this week's Birch sessions for the client | act | Home | **Facts:** Bot can't export yet. AI Juggler has no session export either (gap I1 §3 pain 1). What it can give now: the list with accounts and times, to copy (offer it). **Shape:** the honest one-liner plus the offer. **Annoys:** a fake "Exported". |
 | P23 | What's left in the Birch launch pool? | pools, tasks | Pools: Birch launch | **Facts:** push notifications (in progress, waiting on her APNs answer), App Store screenshots (ready). Privacy manifest is done. **Shape:** 2 rows plus the done one. **Annoys:** "tasks" without the link to push-notifs. |
 | P24 | Remind me Friday to send Birch the summary | act (reminder) | Bot | **Facts:** she already has one: Friday 4:00 PM. **Shape:** "You're set: Friday 4 PM." Offer to change the time. **Annoys:** a duplicate card. |
 | P25 | Does Bot send client code to Apple or Anthropic? | about-bot | Bot | **Facts:** No. Bot runs on Apple's on-device model on this Mac, and reads AI Juggler's records. Nothing is sent. **Shape:** "No", then 1–2 facts. **Annoys:** hedging. |
@@ -94,7 +94,7 @@ Kept from I1 §3 and I2 `priya.md`, sharpened with 2025–26 evidence. Source ID
 1. "Anything on the wrong account this week?" → report-export on Agency Max (P2).
 2. "Why is that wrong?" → her rule: "Alder's account is only for alder-portal", told 3 weeks ago, with a link.
 3. "How did that happen?" → it was started in the Claude app's Agency profile in the alder-portal folder on Monday 2:10 PM. Facts only, no blame (I10).
-4. "Make sure it can't happen again" → Bot can't block launches. It offers the closest real thing it can set: a watch card such as "Tell me when a session in alder-portal starts on another account" [verify watches support this], or says where AI Juggler warns about it [verify]. Then: "That's all I can set today."
+4. "Make sure it can't happen again" → Bot can't block launches, and AI Juggler doesn't warn when a session starts on another account. The closest real things: a watch card "Tell me when a session starts in alder-portal" (a watch can't check the account, so she checks it when told), and alder-portal's own account on its project page, which New session preselects (it doesn't cover sessions started in the Claude app itself). Then: "That's all I can set today."
 
 **P-C3 · Screen share (Home)**
 1. "Sharing my screen with Birch in 5 min" → Bot reads this as a heads-up and answers what would show: Alder's sign-in and cedar-site's post. Filter Home to birch-mobile-api.
@@ -110,7 +110,7 @@ Kept from I1 §3 and I2 `priya.md`, sharpened with 2025–26 evidence. Source ID
 
 **P-C5 · No data for what she wants (Accounts)**
 1. "Give me last month's per-client numbers for invoicing" → by account for last month (estimates). Cedar can't be separated from Agency Max.
-2. "That's useless, Cedar is mixed in" → Bot agrees plainly. It can give what is recorded: Cedar's sessions on Agency Max last month by count and time. It can't split usage by project, because AI Juggler doesn't record usage per project [verify].
+2. "That's useless, Cedar is mixed in" → Bot agrees plainly. It can give what is recorded: Cedar's sessions on Agency Max last month by count and time. Usage does split by project for sessions with token counts on this Mac (Usage › By project, an estimate), so Cedar's measured sessions on Agency Max can be told apart there; the Claude app's and other unmeasured sessions can't. Bot points there if it can't read the split itself.
 3. "Ok, what can you give me?" → 3 things it can give: per-account estimates; the session list per project with account and duration; and Birch and Alder are clean (own accounts). One line each.
 
 ## Mood and tone

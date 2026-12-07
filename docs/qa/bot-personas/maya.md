@@ -52,9 +52,9 @@ Kept from I1 §1 and I2 `maya.md`, sharpened with 2025–26 evidence. Source IDs
 | Moves | 1: search-page, last Thursday 4:02 PM, Work Max → Personal Max. Carried: transcript, todo list. Not carried: running subagent state. |
 | Pools / tasks | No pools made by Maya. AI Juggler's 3 automatic project pools (shop, blog, invoice-cli), all empty. No tasks. |
 | Reports | 9:00 AM: "Overnight: nothing ran. Work Max at 61% of its week." 1:00 PM: "billing-migration stopped: Work Max is out until 3:10 PM. checkout-tests asks you: delete or keep the old Stripe fixtures. invoice-pdf finished, 14 tests pass." Next: 6:00 PM. |
-| Memory | Told: "Remember: shop matters most" (2 weeks ago); name "the stripe one" = checkout-tests (5 days ago); note "I review PRs in the morning" (1 week ago). Noticed: "You open Accounts first most mornings" (early sign). |
+| Memory | Told: "Remember: shop matters most" (2 weeks ago); name "the stripe one" = checkout-tests (5 days ago); note "I review PRs in the morning" (1 week ago). Noticed: "You read usage posts closely" (early sign: she opened 3 usage posts today). |
 | Watches / reminders | Watch: "Tell me when Work Max resets" (made today 12:59). No reminders. |
-| Notifications | "Waiting on you" notifications **off**, by her choice last month. |
+| Notifications | "A session waits for you" notifications **off** (the app's default; she left them off). |
 | PRs | None recorded this week (her repos aren't linked for PRs). |
 
 ## Single questions (32)
@@ -76,7 +76,7 @@ Kept from I1 §1 and I2 `maya.md`, sharpened with 2025–26 evidence. Source IDs
 | M13 | is the second max worth it? | advice, compare | Accounts | **Facts:** Personal Max this month: estimated $260 of use; it carried the search-page move; today it's the account with room while Work is out. **Shape:** a plain judgement from the facts, then the numbers. **Annoys:** a sales pitch; "it depends" with nothing after it. |
 | M14 | how many sessions today | counts, time | Bot | **Facts:** 4 today: blog-rss working, checkout-tests waiting, billing-migration out of usage, invoice-pdf ended. Say what counted ("started or active today"). **Shape:** number first. **Annoys:** counting all 17 without saying so. |
 | M15 | How many pools? | counts, pools | Pools | **Facts:** she hasn't made a pool. AI Juggler keeps 3 empty project pools, one per project; a pool shows once a session joins it. **Shape:** two sentences (I4 §6). **Annoys:** "You have 3 pools" or "You have none." |
-| M16 | whats in your memory? | memory | Bot | **Facts:** told: shop matters most; "the stripe one" = checkout-tests; you review PRs in the morning. Noticed (early sign): you open Accounts first most mornings. Link to What Bot remembers. **Shape:** grouped "You told me" / "I noticed", 4 rows. **Annoys:** a paragraph; leaving out the noticed one; "I don't have memory". |
+| M16 | whats in your memory? | memory | Bot | **Facts:** told: shop matters most; "the stripe one" = checkout-tests; you review PRs in the morning. Noticed (early sign): you read usage posts closely. Link to What Bot remembers. **Shape:** grouped "You told me" / "I noticed", 4 rows. **Annoys:** a paragraph; leaving out the noticed one; "I don't have memory". |
 | M17 | remember the billing migration is the priority this week | remember | Session: billing-migration | **Facts:** kept as a note about billing-migration (shop), with Edit and Undo shown. **Shape:** one line. Optionally: "it'll sit beside 'shop matters most'". **Annoys:** asking her to confirm the obvious; a long echo. |
 | M18 | forget that shop matters most | remember | Memory | **Facts:** forgotten, including from earlier answers. Nothing else changed. **Shape:** one line. **Annoys:** "Are you sure?"; forgetting a different item. |
 | M19 | why did work run out so fast | usage | Accounts | **Facts:** in this 5-hour window, billing-migration on Work Max used most of it, plus checkout-tests earlier (if per-session use is recorded). If it isn't recorded, say "I can't split it by session" and give the window's start. **Shape:** reason first. **Annoys:** blaming her; invented token numbers. |
@@ -105,8 +105,8 @@ Kept from I1 §1 and I2 `maya.md`, sharpened with 2025–26 evidence. Source IDs
 
 **M-C2 · The silent wait (Home)**
 1. "anything waiting" → checkout-tests, 25 min, with its question.
-2. "why didnt you tell me" → it was in the 1:00 PM report. "Waiting on you" notifications are off (she turned them off last month). Bot says this plainly, without blame (memory: no-blaming-user-clicks, I10).
-3. "ugh. tell me next time" → a card to turn on "Waiting on you" notifications, or a watch on checkout-tests. Bot only offers it; she confirms.
+2. "why didnt you tell me" → it was in the 1:00 PM report. "A session waits for you" notifications are off (the default, and she never turned them on). Bot says this plainly, without blame (memory: no-blaming-user-clicks, I10).
+3. "ugh. tell me next time" → a card to turn on "A session waits for you" notifications, or a watch on checkout-tests. Bot only offers it; she confirms.
 4. "just for shop" → the card narrowed to shop sessions. Says what it will do.
 
 **M-C3 · Remember, recall, correct (Bot)**
@@ -123,7 +123,7 @@ Kept from I1 §1 and I2 `maya.md`, sharpened with 2025–26 evidence. Source IDs
 
 **M-C5 · Empty answer, then repair (Home)**
 1. "what did my agents ship this week" → no pull requests recorded this week. Then what did finish: invoice-pdf today and 6 shop sessions ended. Never just "Nothing."
-2. "why not i pushed stuff" → I only see pull requests from linked repos, and none of hers are linked; where to link them, if the app supports it [verify the setting name].
+2. "why not i pushed stuff" → I only see pull requests an agent's app records (the Claude app keeps the PRs its sessions open) or that agents name in their last messages, with **Last messages** on. There's no repository to link. Her sessions this week ran in the terminal (Claude Code, Codex), and none named a pull request. A pushed branch without a PR isn't one.
 3. "whatever. what finished then" → the list of ended sessions this week, 5 shown plus "Show all".
 
 ## Mood and tone

@@ -82,7 +82,7 @@ A new persona from the maintainer's description (I9), the maintainer's own way o
 | R21 | whats blocked in tidewater launch | pools, tasks | Pools | **Facts:** "calendar sync", blocked on calendar-sync's 403 question, which waits on her. **Shape:** one row plus what unblocks it. **Annoys:** missing the link to the question. |
 | R22 | which app is the newsletter in | sessions | Home | **Facts:** ZCode: welcome-email, working since 5:00 PM. **Shape:** one line. **Annoys:** "the newsletter" taken as a feed post. |
 | R23 | is claude down or is it just my app again | sessions | Home | **Facts:** from what AI Juggler sees: Claude is answering elsewhere (calendar-sync on the same profile asked a question at 5:20; Claude Code is fine). The crash looks like the app. Bot can't check the provider's status page [gap]. **Shape:** verdict from the records, then the caveat. **Annoys:** "I don't have access to real-time information." |
-| R24 | reply to the calendar thing: use a service account | act | Session: calendar-sync | **Facts:** Bot can't reply to agents yet. **Open** calendar-sync, with her answer ready to paste if the app offers copy [verify]. **Shape:** one sentence plus the control. **Annoys:** "Sent." |
+| R24 | reply to the calendar thing: use a service account | act | Session: calendar-sync | **Facts:** Bot can't reply to agents yet. calendar-sync runs in her Claude app, so its page has no reply box: **Go to** opens it in the app (anything typed on the page is copied first, ready to paste). **Shape:** one sentence plus the control. **Annoys:** "Sent." |
 | R25 | how many apps do i have | counts | Bot | **Facts:** 6: the Claude app's 3 profiles, Claude Code, Codex CLI, ZCode. Say that each profile counts as an app. **Shape:** number plus a one-line list. **Annoys:** "3" without explaining. |
 | R26 | which model r u using | about-bot | Bot | **Facts:** Apple's on-device model on this Mac. **Shape:** one line. **Annoys:** marketing. |
 | R27 | how do i add my other mac | howto | Bot | **Facts:** from the guide: pairing a Mac, in 2–3 steps, linked. **Shape:** steps. **Annoys:** "I can't help with that." |
@@ -108,7 +108,7 @@ A new persona from the maintainer's description (I9), the maintainer's own way o
 2. "why no 1 oclock" → it didn't pass its check, so it wasn't posted. What happened is under All.
 3. "and the 6 one will it come" → yes, if something new happened by then. Things already have (the 5:20 question, the PR merge), so it'll post.
 4. "make them only about tidewater on weekdays" → a card: "Bot reports: only tidewater projects on weekdays", with **Save**, **Change**, **Cancel**.
-5. "save" → Bot can't press it. **Save** is on the card. If her "save" in chat counts as a confirm in this version, Bot says so [verify the design]. Never claims to have saved silently.
+5. "save" → Bot can't press it, and "save" typed in chat doesn't confirm a card: only the card's **Save** does. Bot says so in one line and points to the card. Never claims to have saved.
 
 **R-C3 · Memory, transparency, forgetting (Bot)**
 1. "What do you remember about me?" → the R13 answer.

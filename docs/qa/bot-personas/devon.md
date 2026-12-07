@@ -108,7 +108,7 @@ Kept from I1 §2 and I2 `devon.md`, sharpened with 2025–26 evidence. Source ID
 2. "which ones" → the 3 processes, with PIDs and sizes, from snapshot-fix (ended yesterday).
 3. "are those from live stuff" → No. snapshot-fix ended at 5:48 PM yesterday, and no live session uses them.
 4. "kill them" → Bot can't yet. **Clean up** in Processes stops exactly those 3.
-5. "fine where" → the link to Processes, with the 3 preselected if the app supports it [verify].
+5. "fine where" → the link to Processes (This Mac's **Clean up** opens it on Needs attention). snapshot-fix's row there has **Clean up (3)…**, which stops exactly those 3. Nothing is preselected: no link selects processes.
 
 **D-C3 · Count, then correction (Pools)**
 1. "how many pools" → he made 1, Release 3.2. AI Juggler also keeps 4 empty project pools.

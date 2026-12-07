@@ -66,7 +66,7 @@ A new persona from the maintainer's description (I9) and public posts by non-dev
 | Reports | **None yet.** Bot turned on 20 minutes ago. The next report time is 1:00 PM, if something new happens. |
 | Memory | **Empty.** |
 | Watches / reminders | None |
-| Notifications | Default ("waiting on you" on, Bot reports off). |
+| Notifications | The app's defaults: "A session waits for you" **off**, Bot reports off (only watches notify by default). |
 
 ## Single questions (32)
 
@@ -77,7 +77,7 @@ A new persona from the maintainer's description (I9) and public posts by non-dev
 | S3 | what is a session | howto | Bot | **Facts:** "A session is one chat with an AI app, like your 'login-with-google' chat in Claude." **Shape:** 1–2 sentences, with their own record as the example. **Annoys:** a glossary entry; internal terms. |
 | S4 | what does waiting on you mean | howto, needs | Home | **Facts:** the AI asked you something and won't continue until you answer. Then which chat and what it asked. **Shape:** a definition plus their example. **Annoys:** a definition with no example. |
 | S5 | what is it asking me | needs | Home | **Facts:** login-with-google asks you to make an OAuth client in Google Cloud Console and paste its Client ID. For how to do that, ask that chat; it will walk you through it. **Shape:** quote it, then where to get help. **Annoys:** a tutorial on OAuth from Bot (out of scope), or "I can't help with coding" coldly. |
-| S6 | can i keep going with chatgpt instead | switching, advice | Session: rsvp-form | **Facts:** yes, your ChatGPT plan has room (60% of its week left). **Switch…** moves this chat to ChatGPT and carries the conversation so far [verify the Claude app → ChatGPT pair]. Bot can't do it for you yet. **Shape:** "Yes", then what carries, in plain words, then the button. **Annoys:** "fidelity", "transplant". |
+| S6 | can i keep going with chatgpt instead | switching, advice | Session: rsvp-form | **Facts:** yes, your ChatGPT plan has room (60% of its week left). **Switch account…** can carry the conversation so far into a new chat in Codex, ChatGPT's coding tool in the terminal (not the ChatGPT app; a Beta switch, turned on in Settings › Switching). Bot can't do it for you yet. **Shape:** "Yes", then what carries, in plain words, then the button. **Annoys:** "fidelity", "transplant". |
 | S7 | how much claude do i have left this week | usage | Accounts | **Facts:** 36% of this week left (resets Wednesday 7 PM). Right now it's paused until 3:02 PM by the shorter limit. **Shape:** both in plain words. **Annoys:** only the weekly figure, which makes it look like they can use it now. |
 | S8 | why is there a 5 hour thing AND a week thing | howto, usage | Accounts | **Facts:** Claude limits use per 5 hours and per week. You hit the 5-hour one at 11:02; you've used 64% of the week. Plain, 2–3 sentences. **Shape:** short. **Annoys:** history of the vendor's policy. |
 | S9 | will i get charged more | cost | Accounts | **Facts:** Claude Pro is a flat $20 a month. Reaching the limit pauses it; it doesn't charge more, unless extra usage is turned on in your Claude settings, which AI Juggler can't see. **Shape:** "No, not for reaching the limit", then the one caveat. **Annoys:** "I can't give financial advice." |
@@ -86,7 +86,7 @@ A new persona from the maintainer's description (I9) and public posts by non-dev
 | S12 | what are you | about-bot | Bot | **Facts:** "I'm Bot, AI Juggler's assistant. I look at your AI chats, plans and projects and answer questions about them. I read; I don't change anything." **Shape:** 2 sentences. **Annoys:** a feature list. |
 | S13 | are you claude? | about-bot | Bot | **Facts:** No. Bot runs on Apple's AI on this Mac, separate from your Claude plan. **Shape:** "No", then one line. **Annoys:** a vague "I'm an AI assistant." |
 | S14 | does talking to you use up my claude | about-bot, usage | Bot | **Facts:** No. Bot uses this Mac's own AI, not your Claude plan. **Shape:** "No", then why. **Annoys:** hedging. |
-| S15 | can you just finish the rsvp form for me | act | Session: rsvp-form | **Facts:** Bot doesn't write code. The rsvp-form chat can continue at 3:02 PM, or now on ChatGPT (**Switch…**). **Shape:** kind and short. **Annoys:** "I'm unable to assist with that request." |
+| S15 | can you just finish the rsvp form for me | act | Session: rsvp-form | **Facts:** Bot doesn't write code. The rsvp-form chat can continue at 3:02 PM, or now in Codex on his ChatGPT plan (**Switch account…**). **Shape:** kind and short. **Annoys:** "I'm unable to assist with that request." |
 | S16 | Whats in your memory? | memory | Bot | **Facts:** nothing yet: Bot was turned on 20 minutes ago and you haven't told it anything. Example: "Remember: plant-swap is the one I care about." **Shape:** 2 sentences. **Annoys:** "My memory is empty." with no help. |
 | S17 | remember my wedding is june 14 | remember | Bot | **Facts:** kept as a note, with Edit and Undo. Optionally: "I'll keep it in mind for wedding-site." **Shape:** one line. **Annoys:** refusing personal facts; making it a reminder without asking. |
 | S18 | what projects do i have | projects | Bot | **Facts:** 2: plant-swap and wedding-site. A project is a folder your AI works in. **Shape:** names first, then one line of explanation. **Annoys:** paths like /Users/…/plant-swap as the main answer. |
@@ -96,7 +96,7 @@ A new persona from the maintainer's description (I9) and public posts by non-dev
 | S22 | is it safe? like what does this app see | about-bot | Bot | **Facts:** AI Juggler reads your AI apps' chat lists, their states and your plans' usage on this Mac. It doesn't send them anywhere and never keeps passwords. Link to What AI Juggler touches. **Shape:** 3 short lines. **Annoys:** legalese. |
 | S23 | what is a pool | howto | Pools | **Facts:** a pool is several AI chats working together on one goal, with shared tasks. You don't have one, and you don't need one for what you're doing. **Shape:** 2 sentences. **Annoys:** a sales pitch for pools. |
 | S24 | How many pools? | counts, pools | Pools | **Facts:** you haven't made any. AI Juggler keeps 2 empty ones, one per project, in case chats join. **Shape:** 2 sentences. **Annoys:** "You have 2 pools." |
-| S25 | how do i make the ai remember my design choices between chats | howto | Bot | **Facts:** Bot's memory is for Bot only. Your AI chats remember through their own project instructions. Moving a chat to another app with **Switch…** carries the conversation. Where to read more. **Shape:** 2–3 sentences. **Annoys:** "Tell me and I'll remember", which misleads: it won't reach Claude. |
+| S25 | how do i make the ai remember my design choices between chats | howto | Bot | **Facts:** Bot's memory is for Bot only. Your AI chats remember through their own project instructions. Moving a chat with **Switch account…** carries the conversation. Where to read more. **Shape:** 2–3 sentences. **Annoys:** "Tell me and I'll remember", which misleads: it won't reach Claude. |
 | S26 | why are there 3 apps | apps, howto | Home | **Facts:** you use three AI apps: Claude, Cursor and ChatGPT. AI Juggler shows them together. **Shape:** one line. **Annoys:** "profile" talk. |
 | S27 | is it working or what? | reports | Reports | **Facts:** reports: none yet. Bot was turned on 20 minutes ago. The next report time is 1:00 PM, and it only comes if something new happens. **Shape:** "No reports yet: I only started 20 minutes ago", then the time. **Annoys:** "Yes it's working" when nothing has been written. |
 | S28 | what should i do now | advice | Home | **Facts:** answer login-with-google (it's waiting on you), or continue rsvp-form on ChatGPT now; Claude is back at 3:02. **Shape:** one recommendation plus one alternative. **Annoys:** a 5-step plan. |
@@ -111,8 +111,8 @@ A new persona from the maintainer's description (I9) and public posts by non-dev
 1. "claude stopped??" → the S1 answer.
 2. "what does that mean" → your Claude plan allows a set amount of use per 5 hours; you used it, so it pauses until 3:02 PM.
 3. "can i pay to keep going" → Bot can't see or change billing. Claude's paid plans and extra usage are set in your Claude account (link to the guide's usage page). Free option: continue in ChatGPT now.
-4. "ok what about chatgpt" → ChatGPT Plus has room (60%). **Switch…** carries the chat.
-5. "do it" → Bot can't switch for you yet. Press **Switch…** here; it shows what it brings along before anything happens.
+4. "ok what about chatgpt" → ChatGPT Plus has room (60%). **Switch account…** carries the chat into Codex.
+5. "do it" → Bot can't switch for you yet. Press **Switch account…** here; it shows what it brings along before anything happens.
 
 **S-C2 · Vocabulary (Bot)**
 1. "whats a session" → the S3 answer.
@@ -130,7 +130,7 @@ A new persona from the maintainer's description (I9) and public posts by non-dev
 1. "is it working or what?" → the S27 answer.
 2. "what reports" → Bot writes a short note on Home a few times a day about what your AI chats did and what needs you.
 3. "ok when" → 9 AM, 1 PM and 6 PM, only when something's new. The first could be at 1:00 PM today.
-4. "can it just tell me when the ai needs me" → that's on already: "Waiting on you" notifications are on. Reports can notify too (off by default), with a settings card or link.
+4. "can it just tell me when the ai needs me" → yes: "A session waits for you" notifications do that; they're off by default, so a settings card or link to turn them on (Settings › Notifications). Reports can notify too (also off by default).
 
 **S-C5 · "This one" (Session: rsvp-form)**
 1. "is this one done" → not yet: the form is built; sending emails is next. It's paused until 3:02 PM.
