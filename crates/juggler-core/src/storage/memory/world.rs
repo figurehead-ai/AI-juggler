@@ -47,21 +47,29 @@ pub const V56: &str = gyrus::SCHEMA_V1;
 pub const V63: &str = gyrus::SCHEMA_V2;
 
 /// V64 (0.5.7, ADR-0038, 2026-12-07 amendment): a one-off repair of what
-/// one development build (commit 37d100491) wrote. That build's first
-/// upkeep read every old notice as if it had just happened: each outcome
-/// node got the outcome's full strength, `as_of` moved to that moment, and
-/// dreaming engrained the node by it. This puts each such node back
-/// (intensity and valence 0, `as_of` its own last known time, short-term,
-/// since only that build engrained anything) and rewinds the outcomes'
-/// cursor, so the next pass reads every notice again by when it
-/// happened. Intensity is set only by outcomes, so on any other database
-/// (every release) no row matches and nothing changes. What the user
-/// stated is never touched.
+/// one development build (commit 37d100491) wrote.
+///
+/// - **Outcomes.** That build's first upkeep read every old notice as if
+///   it had just happened: each outcome node got the outcome's full
+///   strength and its `as_of` moved to that moment. Each such node goes
+///   back to intensity and valence 0 and its own last known time, and
+///   the outcomes' cursor rewinds, so the next pass reads every notice
+///   again by when it happened. Tiers stay: Bot's world writes its
+///   entities long-term, and that build engrained nothing on top
+///   (checked on Dev: 0 engrained).
+/// - **Ratings.** Its model step rated from one line per item, without
+///   calibration, and rated most projects 10 of 10. Its ratings are
+///   cleared, so the next pass rates again with the item's facts.
+///
+/// Intensity and ratings are set only since that build, so on any other
+/// database (every release) no row matches and nothing changes. What the
+/// user stated is never touched.
 pub const V64: &str = "UPDATE gyrus_nodes
    SET intensity = 0, valence = 0,
-       as_of = MAX(created, COALESCE(last_used, created)),
-       tier = 'short'
+       as_of = MAX(created, COALESCE(last_used, created))
  WHERE intensity > 0 AND authority <> 'user';
+UPDATE gyrus_nodes SET importance = NULL, matters = '', rated = NULL
+ WHERE rated IS NOT NULL AND authority <> 'user';
 DELETE FROM app_settings WHERE key = 'world.outcomes_after';";
 
 /// The node key of a memory record's subject (its random id: a key never

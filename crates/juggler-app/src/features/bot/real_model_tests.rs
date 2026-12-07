@@ -77,7 +77,7 @@ fn fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
 
 /// [`fixture`]'s data folder and state, with no service (read by code
 /// alone, J22's follow-up).
-pub(super) fn fixture_state() -> (tempfile::TempDir, Arc<crate::state::AppState>) {
+pub(crate) fn fixture_state() -> (tempfile::TempDir, Arc<crate::state::AppState>) {
     let dir = tempfile::tempdir().unwrap();
     let state: Arc<crate::state::AppState> =
         crate::test_support::bare_state(dir.path().join("data"));

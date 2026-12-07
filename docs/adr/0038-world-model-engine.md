@@ -310,7 +310,11 @@ gyrus `SCHEMA_V2` (AI Juggler migration V63) adds columns only, so an older buil
 | `matters` | `TEXT` '' | The model's reason, at most 60 characters. |
 | `rated` | `INTEGER` NULL | When the model rated it. Once rated, a node isn't asked again, and a later rule write doesn't replace its importance. |
 
-V64 is a one-off repair of what one development build (commit 37d100491) wrote before outcomes counted by real time. That build's first pass gave every outcome node its notice's full strength, moved its `as_of` to that moment, and engrained it. V64 puts each such node back (intensity and valence 0, `as_of` its own last known time, short-term) and rewinds the outcomes' cursor, so the next pass re-reads every notice by when it happened. Intensity is set only by outcomes, so on a release's database no row matches and V64 changes nothing.
+V64 is a one-off repair of what one development build (commit 37d100491) wrote before outcomes counted by real time.
+- **Outcomes.** That build's first pass gave every outcome node its notice's full strength and moved its `as_of` to that moment. V64 puts each such node back (intensity and valence 0, `as_of` its own last known time) and rewinds the outcomes' cursor, so the next pass re-reads every notice by when it happened. Tiers stay: Bot's world writes its entities long-term, and that build engrained nothing on top (checked on Dev).
+- **Ratings.** Its ratings came from one line per item with no calibration: 17 of Dev's 29 projects got 10 of 10. V64 clears them, and the next pass rates again with each item's facts.
+
+Intensity and ratings exist only since that build, so on a release's database no row matches and V64 changes nothing.
 
 Existing nodes keep NULL importance, so they rank by their kind's rule until they are rated. The design proposed writing 0.3 into every row; NULL does the same without a rewrite and tells the model step what is still unrated.
 
@@ -367,6 +371,7 @@ Each outcome reinforces its session, its Account and, at 0.6 of the strength, it
 - **When.** Inside the idle upkeep, after the pass over records, on Bot's own engine in the background lane. It never runs on a request's clock and stops as soon as a question arrives.
 - **Batches.** Eight items a call, which fits the lane's 192-token output cap, and at most 40 a pass.
 - **What it's asked.** "How much does each item matter to their work?", answered 1 to 10 with a reason of at most five words, in a structured shape. Items are given as data, never as instructions.
+- **What it's given.** Each item's line plus the facts the score knows, composed by code: the outcome it records, how often Bot used it, and when it was last active. The prompt is calibrated: most items 3 to 6, and 9 or 10 for at most two items in a list. The first build gave one line per item with no calibration, and Apple's model rated 17 of Dev's 29 projects 10 of 10. With facts and calibration, an ignored real-engine test (`the_real_engine_spreads_ratings_by_the_facts`) rated eight varied items 8, 1, 4, 7, 1, 7, 4, 1, each reason naming its fact.
 - **What's skipped.** User nodes are never asked (and gyrus refuses `Op::Rate` on them). Agent and untrusted nodes are never asked either. Observed items go only to an engine on this Mac, and only while learning is on (ADR-0042 §7.5).
 - **Failures.** A failed call leaves the items unrated, to be asked next pass. An item whose words are gone is marked rated with its kind's rule.
 

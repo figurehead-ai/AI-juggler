@@ -432,10 +432,10 @@ fn one_bad_write_never_takes_its_batch() {
 }
 
 /// V64, the one-off repair: on a database a development build (37d100491)
-/// upkept, each outcome node is put back (no intensity, its own time,
-/// short-term) and the outcomes' cursor rewound; what the user stated and
-/// every node without an outcome are untouched. On a release's database
-/// (no intensity anywhere) it changes nothing.
+/// upkept, each outcome node is put back (no intensity, its own time, its
+/// tier kept) and its rating cleared, and the outcomes' cursor rewound;
+/// what the user stated and every node without either are untouched. On
+/// a release's database (none anywhere) it changes nothing.
 #[test]
 fn v64_puts_back_what_a_development_build_marked_fresh() {
     let conn = rusqlite::Connection::open_in_memory().unwrap();
@@ -443,35 +443,67 @@ fn v64_puts_back_what_a_development_build_marked_fresh() {
         conn.execute_batch(sql).unwrap();
     }
     assert_eq!(Storage::migrations()[63], w::V64);
-    let node = |key: &str, authority: &str, intensity: f64, as_of: i64, tier: &str| {
+    let node = |key: &str, authority: &str, intensity: f64, rated: Option<i64>| {
         conn.execute(
             "INSERT INTO gyrus_nodes (kind, key, label, tier, authority, as_of, created,
-                 last_used, intensity, valence)
-             VALUES ('session', ?1, '', ?2, ?3, ?4, 100, 150, ?5, -1)",
-            rusqlite::params![key, tier, authority, as_of, intensity],
+                 last_used, intensity, valence, importance, matters, rated)
+             VALUES ('session', ?1, '', 'long', ?2, 9000, 100, 150, ?3, -1,
+                 CASE WHEN ?4 IS NULL THEN NULL ELSE 1.0 END,
+                 CASE WHEN ?4 IS NULL THEN '' ELSE 'critical' END, ?4)",
+            rusqlite::params![key, authority, intensity, rated],
         )
         .unwrap();
     };
-    node("session:marked", "app", 0.9, 9_000, "long");
-    node("session:plain", "app", 0.0, 9_000, "mid");
-    node("session:said", "user", 0.9, 9_000, "long");
+    node("session:marked", "app", 0.9, Some(8000));
+    node("session:plain", "app", 0.0, None);
+    node("session:said", "user", 0.9, Some(8000));
     conn.execute(
         "INSERT INTO app_settings (key, value) VALUES ('world.outcomes_after', '76'), ('other', 'x')",
         [],
     )
     .unwrap();
     conn.execute_batch(w::V64).unwrap();
-    let row = |key: &str| -> (f64, i64, i64, String) {
+    type Row = (f64, i64, i64, String, Option<f64>, String, Option<i64>);
+    let row = |key: &str| -> Row {
         conn.query_row(
-            "SELECT intensity, valence, as_of, tier FROM gyrus_nodes WHERE key = ?1",
+            "SELECT intensity, valence, as_of, tier, importance, matters, rated
+             FROM gyrus_nodes WHERE key = ?1",
             [key],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                ))
+            },
         )
         .unwrap()
     };
-    assert_eq!(row("session:marked"), (0.0, 0, 150, "short".to_owned()));
-    assert_eq!(row("session:plain"), (0.0, -1, 9_000, "mid".to_owned()));
-    assert_eq!(row("session:said"), (0.9, -1, 9_000, "long".to_owned()));
+    let long = "long".to_owned();
+    assert_eq!(
+        row("session:marked"),
+        (0.0, 0, 150, long.clone(), None, String::new(), None)
+    );
+    assert_eq!(
+        row("session:plain"),
+        (0.0, -1, 9000, long.clone(), None, String::new(), None)
+    );
+    assert_eq!(
+        row("session:said"),
+        (
+            0.9,
+            -1,
+            9000,
+            long,
+            Some(1.0),
+            "critical".to_owned(),
+            Some(8000)
+        )
+    );
     let settings: Vec<String> = conn
         .prepare("SELECT key FROM app_settings ORDER BY key")
         .unwrap()
