@@ -139,12 +139,12 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals, out: &m
     // came from, said to "you": what you told me, then what I noticed from
     // what you do; an empty memory says why, with one thing to try.
     out.push(told_line(told, observed, learning, newest));
-    if !learning {
-        out.push("- I noticed: nothing, because learning from what you do is off.".to_owned());
-    } else {
+    if learning {
         // 0.5.7 (class F, must 1 and 3: an empty memory without why, "what
         // have you learned" without how long): how long learning has run.
         out.push(learning_line(&storage, crate::commands::now_millis()));
+    } else {
+        out.push("- I noticed: nothing, because learning from what you do is off.".to_owned());
     }
     if learning && observed > 0 {
         let mut line = format!(

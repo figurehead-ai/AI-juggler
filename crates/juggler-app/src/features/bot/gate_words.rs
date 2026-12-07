@@ -4,37 +4,7 @@
 //! capability matrix's scorer ([`super::matrix_score`],
 //! [`super::matrix_facts`]) reads every loop answer with them.
 
-use super::dto::BotLang;
-
-/// Whether `word` (lower case) is one of German's own words.
-#[must_use]
-pub fn is_german_word(word: &str) -> bool {
-    (word != "was" && super::question::GERMAN.contains(&word))
-        || matches!(
-            word,
-            "sie" | "wurde" | "wurden" | "nach" | "bei" | "eines" | "einem"
-        )
-}
-
-/// Whether `text` is German, as the question's language is read (a short
-/// reply of names only counts as either).
-#[must_use]
-pub fn in_german(text: &str) -> bool {
-    let unquoted: String = text
-        .split(['\u{201c}', '\u{201d}', '\u{201e}', '"'])
-        .step_by(2)
-        .collect::<Vec<_>>()
-        .join(" ");
-    // A German reply keeps English labels as they are read ("Quiet
-    // hours: 10 PM to 7 AM"): two German words of its own make it German.
-    let german = super::check::words(&unquoted)
-        .iter()
-        .filter(|w| is_german_word(w))
-        .count();
-    unquoted.split_whitespace().count() < 4
-        || german >= 2
-        || super::question::language(&unquoted) == BotLang::De
-}
+pub use super::reply_lang::in_german;
 
 /// The reply format's own field names: a sentence that echoes one
 /// ("… with a clear name. `About_their_work`: I'll look in their records.")

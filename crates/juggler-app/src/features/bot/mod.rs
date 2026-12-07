@@ -46,6 +46,7 @@ pub mod mention;
 pub mod model;
 pub mod question;
 pub mod ready;
+pub mod reply_lang;
 pub mod report_card;
 pub mod run_turn;
 pub mod running;

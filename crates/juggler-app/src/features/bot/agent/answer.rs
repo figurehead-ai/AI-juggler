@@ -22,6 +22,10 @@ use crate::features::bot::written::{self, Decided};
 
 use super::counted::{a_code_total, counted_nouns, counts_said, kind_of_noun, split_counts};
 pub use super::counted::{count_spoken, unlisted_said};
+pub(super) use super::disclaims::hedges;
+use super::disclaims::{denies_reach, disclaims_acting, only_disclaims};
+#[cfg(test)]
+pub use super::disclaims::{denies_reach_for_test, disclaims_acting_for_test};
 use super::mend::without_rows;
 
 /// One sentence as the model gives it.
@@ -612,7 +616,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         .join(" ");
     if cx.judge.tone
         && cx.lang == crate::features::bot::dto::BotLang::De
-        && !crate::features::bot::gate_words::in_german(&all)
+        && !crate::features::bot::reply_lang::in_german(&all)
     {
         return Err(Refusal::Language);
     }
@@ -897,43 +901,6 @@ fn plain_words(text: &str, removed: &[String]) -> bool {
 /// The most rows a list answer shows under its lead sentence.
 const LISTED_MAX: usize = 8;
 
-/// 0.5.6: words that hedge against a tool's own result, or open with a
-/// disclaimer the answer then disproves ("Bot doesn't directly explain …"
-/// before the explanation).
-const HEDGES: [&str; 27] = [
-    "doesn't confirm",
-    "does not confirm",
-    "can't confirm",
-    "cannot confirm",
-    "unable to confirm",
-    "can't verify",
-    "cannot verify",
-    "unable to verify",
-    "doesn't directly",
-    "does not directly",
-    "don't directly",
-    "not directly",
-    "might not be accurate",
-    "may not be accurate",
-    "might not be complete",
-    "may not be complete",
-    "don't have direct",
-    "do not have direct",
-    "i'm not able to",
-    "no information about",
-    "i only know",
-    "i don't know the current",
-    // Advice the user didn't ask for (run 25: "You may need to address
-    // these separately.").
-    "you may need to",
-    "you might need to",
-    // The model's own plan narrated (run 46: "I'll now delegate the task
-    // to a sub-agent.").
-    "sub-agent",
-    "i'll now",
-    "i will now",
-];
-
 /// Bot speaking of itself in the third person ("Bot posts a report at
 /// 9:00 AM": runs 43 to 46): what Bot does, said with these verbs.
 const SELF_VERBS: [&str; 16] = [
@@ -1094,129 +1061,6 @@ fn says_nothing(text: &str) -> bool {
 
 /// The question back an unclear question gets.
 const CLARIFY: &str = "can you say more?";
-
-pub(super) fn hedges(text: &str) -> bool {
-    let lower = text.to_lowercase().replace('\u{2019}', "'");
-    HEDGES.iter().any(|h| lower.contains(h))
-}
-
-/// Class E (the must-pass review: "I can't directly read the cost", "I
-/// don't have access to that information", said of what `records`
-/// reads): Bot saying it can't reach something, read by word classes
-/// (I, a negation within two words, a reach word within six), never the
-/// question's words. "I can't find …" and "I don't see …" are answers.
-/// [`disclaims_acting`], for the persona bank's test.
-#[cfg(test)]
-#[must_use]
-pub fn disclaims_acting_for_test(lower: &str) -> bool {
-    disclaims_acting(lower)
-}
-
-/// [`denies_reach`], for the persona bank's test.
-#[cfg(test)]
-#[must_use]
-pub fn denies_reach_for_test(lower: &str) -> bool {
-    denies_reach(lower)
-}
-
-fn denies_reach(lower: &str) -> bool {
-    const NOT: [&str; 5] = ["can't", "cannot", "don't", "unable", "not"];
-    const REACH: [&str; 10] = [
-        "access",
-        "read",
-        "determine",
-        "view",
-        "reach",
-        "visibility",
-        "provide",
-        "explain",
-        "give",
-        "show",
-    ];
-    // "I don't have exact room numbers", "I don't have information
-    // about …": what Bot holds denied.
-    const HELD: [&str; 8] = [
-        "information",
-        "info",
-        "data",
-        "numbers",
-        "number",
-        "count",
-        "details",
-        "figures",
-    ];
-    let words: Vec<&str> = lower
-        .split(|c: char| !(c.is_alphanumeric() || c == '\''))
-        .filter(|w| !w.is_empty())
-        .collect();
-    words.iter().enumerate().any(|(at, w)| {
-        let near = || words.iter().skip(at + 1).take(6);
-        matches!(*w, "i" | "i'm")
-            && words.iter().skip(at + 1).take(2).any(|n| NOT.contains(n))
-            && (near().any(|n| REACH.contains(n))
-                || (near().any(|n| *n == "have") && near().any(|n| HELD.contains(n)))
-                // Must 42: "I don't know anything about you".
-                || (near().any(|n| *n == "know") && near().any(|n| *n == "anything")))
-    })
-}
-
-/// The verbs after "I can't" that aren't an act Bot disclaims ("I cannot
-/// decide the migration path"; class E, must 23: "I can't directly pair
-/// another Mac"; must 37: "I can't fulfill this request"): "I can't find
-/// …" is an answer, a reach word is [`denies_reach`]'s, and a hedge is
-/// [`HEDGES`]'. Every other verb is an act: Bot only reads, so saying it
-/// can't act is a disclaimer, never an answer.
-const NOT_ACTS: [&str; 20] = [
-    "find",
-    "see",
-    "tell",
-    "say",
-    "know",
-    "remember",
-    "recall",
-    "be",
-    "have",
-    "read",
-    "access",
-    "determine",
-    "view",
-    "reach",
-    "provide",
-    "explain",
-    "give",
-    "show",
-    "confirm",
-    "verify",
-];
-
-/// Words between "I can't" and its verb ("I can't directly pair …").
-const ADVERBS: [&str; 7] = [
-    "directly",
-    "actually",
-    "really",
-    "currently",
-    "personally",
-    "just",
-    "yet",
-];
-
-fn disclaims_acting(lower: &str) -> bool {
-    [
-        "i cannot ",
-        "i can't ",
-        "i can not ",
-        "i am unable to ",
-        "i'm unable to ",
-    ]
-    .iter()
-    .find_map(|opener| lower.trim_start().strip_prefix(opener))
-    .and_then(|rest| {
-        rest.split_whitespace()
-            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
-            .find(|w| !ADVERBS.contains(w))
-    })
-    .is_some_and(|verb| !verb.is_empty() && !NOT_ACTS.contains(&verb))
-}
 
 /// A narrated opener ("I read the records: …", "Here's what needs you:
 /// …"): "I" or "Here", at most six words to the colon, no number and no
@@ -1489,15 +1333,6 @@ fn judged(text: &str, refs: &RefTable, judge: Judge, seen: &mut Seen) -> Said {
         };
     }
     Said::Keep
-}
-
-/// A disclaimer that claims nothing else ("I cannot run the migration or
-/// resolve the blocked tasks."), never one joined to an answer ("I can't
-/// run it, but the api session is waiting.").
-fn only_disclaims(lower: &str) -> bool {
-    ![" but ", ";", "however", " although ", " though ", " while "]
-        .iter()
-        .any(|joined| lower.contains(joined))
 }
 
 /// The stem of a state's word as an answer says it ("block" in "blocked",

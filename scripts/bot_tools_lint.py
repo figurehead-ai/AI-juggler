@@ -106,6 +106,8 @@ ALLOWED = (
     "crate::features::bot::ready",
     # 0.5.6: a text's plain words (pure), shared with the review lines.
     "crate::features::review::lines::plain_words",
+    # 0.5.7 (class E, must 27): whether a reply is in German (pure words).
+    "crate::features::bot::reply_lang::in_german",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
