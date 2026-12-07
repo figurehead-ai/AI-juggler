@@ -315,6 +315,28 @@ fn quiet_hours_hold_an_alert_unless_its_watch_breaks_through() {
     assert_eq!(list.lock().unwrap().len(), 2, "told once");
 }
 
+/// Flushes the minute's batch (a test's clock two minutes on) until `n`
+/// alerts went out, or 10 s pass. The watch stores its notice before it
+/// hands the alert to the notification path, so one flush right after the
+/// notice shows can run before the hand-over and find nothing (0.5.7: the
+/// stand-in finish failed so on a loaded Mac); flushing again counts the
+/// work, not the wall clock.
+fn flush_until_sent(
+    state: &Arc<AppState>,
+    list: &std::sync::Mutex<Vec<crate::features::notifications::Outgoing>>,
+    n: usize,
+) -> Vec<crate::features::notifications::Outgoing> {
+    let started = Instant::now();
+    loop {
+        crate::features::notifications::show_due_at(state, crate::commands::now_millis() + 120_000);
+        let sent = list.lock().unwrap().clone();
+        if sent.len() >= n || started.elapsed() > Duration::from_secs(10) {
+            return sent;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 /// Writes a stand-in program from a child `sh`, never from this process
 /// (a file the test process held open for writing stays busy for a child
 /// another test forked: ETXTBSY, AJ-E806).
@@ -433,8 +455,7 @@ fn a_stand_in_session_that_finishes_is_told_through_the_real_exit_path() {
     assert_eq!(detail, "Your watch");
     // A finish is a calm note (L1): it waits for the minute's batch, then
     // goes out once.
-    crate::features::notifications::show_due_at(&state, crate::commands::now_millis() + 120_000);
-    let sent = wait_for_sent(&list, 1);
+    let sent = flush_until_sent(&state, &list, 1);
     assert_eq!(sent.len(), 1, "one alert: {sent:?}");
     assert_eq!(sent[0].body, "Finished its turn · your watch", "{sent:?}");
     crate::features::notifications::show_due_at(&state, crate::commands::now_millis() + 240_000);
