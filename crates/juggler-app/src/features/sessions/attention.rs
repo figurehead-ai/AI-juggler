@@ -460,6 +460,42 @@ fn cli_cpu(
         .collect()
 }
 
+/// 0.5.7 (found on Dev): the CPU of each open session's own process tree
+/// as the process graph last measured it, by the session's key: its
+/// background builds and tests (cargo, rustc, a test runner) are its
+/// children, so a session waiting between turns on its own jobs reads as
+/// working, not stuck. A desktop app's session counts too when the app
+/// runs it in a process of its own (the Claude app's Code tab does);
+/// none for a session the graph doesn't hold.
+fn tree_cpu(
+    state: &AppState,
+    rows: &[crate::features::conversations::dto::ConversationInfo],
+) -> std::collections::HashMap<String, f64> {
+    use crate::features::sessions::seen;
+    let graph = state.processes.graph();
+    if graph.built_ms == 0 {
+        return std::collections::HashMap::new();
+    }
+    let by_id: std::collections::HashMap<(&str, &str), f64> = graph
+        .apps
+        .iter()
+        .flat_map(|app| &app.sessions)
+        .filter(|session| session.alive && !session.app_itself)
+        .filter_map(|session| {
+            Some((
+                (session.account_id.as_deref()?, session.session_id.as_str()),
+                session.rollup.cpu_pct,
+            ))
+        })
+        .collect();
+    rows.iter()
+        .filter_map(|row| {
+            let cpu = by_id.get(&(row.account_id.as_str(), row.id.as_str()))?;
+            Some((seen::key_of(row), *cpu))
+        })
+        .collect()
+}
+
 /// 0.5.7 (the maintainer's ruling, 2026-12-06: every session alike): one
 /// heuristic cycle over the open sessions the conversation index holds,
 /// on the engine and thresholds AI Juggler's terminal's sessions are
@@ -472,6 +508,7 @@ fn conversations_tick(state: &Arc<AppState>, now_ms: i64) -> Vec<(String, &'stat
     let engine = &state.heuristics;
     let rows = seen::outside_open(state);
     let cpu = cli_cpu(state, &rows);
+    let trees = tree_cpu(state, &rows);
     let mut told = Vec::new();
     let mut open = std::collections::HashSet::new();
     for row in &rows {
@@ -480,9 +517,11 @@ fn conversations_tick(state: &Arc<AppState>, now_ms: i64) -> Vec<(String, &'stat
         let was = engine.confirmed(&id).is_some();
         let inputs = conversation_inputs(
             row,
-            row.pid
-                .filter(|_| row.in_a_terminal())
-                .and_then(|pid| cpu.get(&pid).copied()),
+            trees.get(&key).copied().or_else(|| {
+                row.pid
+                    .filter(|_| row.in_a_terminal())
+                    .and_then(|pid| cpu.get(&pid).copied())
+            }),
             now_ms,
         );
         let Some(inputs) = inputs else {
@@ -720,6 +759,62 @@ mod every_session_tests {
     use super::*;
     use crate::features::conversations::scan::State;
     use crate::features::sessions::seen;
+
+    /// 0.5.7 (found on Dev: "0.5.1: finish the batch and ship to Nightly
+    /// looks stuck" while it waited between turns on its own builds). A
+    /// quiet session whose own process tree works (cargo, rustc, tests
+    /// are its children) is working, in a terminal or a desktop app; once
+    /// its tree goes quiet too, it can be stuck.
+    #[test]
+    fn a_session_busy_with_its_own_builds_is_never_stuck() {
+        use crate::features::processes::model::{AppNode, Graph, Rollup, tests_support};
+        let dir = tempfile::tempdir().unwrap();
+        let (state, _, now) = crate::test_support::with_own_session(dir.path(), 10 * 60_000);
+        crate::test_support::own_session_is(&state, "acct-work", State::Working);
+        let key = seen::source_key("acct-work", "c-1");
+        let graph = |cpu: f64, at: i64| Graph {
+            apps: vec![AppNode {
+                key: "a:claude".to_owned(),
+                app_id: None,
+                name: "Claude".to_owned(),
+                pid: None,
+                ours: false,
+                kind: Some("desktop".to_owned()),
+                sessions: vec![crate::features::processes::model::SessionNode {
+                    session_id: "c-1".to_owned(),
+                    account_id: Some("acct-work".to_owned()),
+                    rollup: Rollup {
+                        cpu_pct: cpu,
+                        ..Rollup::default()
+                    },
+                    ..tests_support::session("claude-code", "c-1", 990_201, true)
+                }],
+                rollup: Rollup::default(),
+            }],
+            built_ms: at,
+            ..Graph::default()
+        };
+        state.processes.set_graph_for_test(graph(180.0, now));
+        for later in [0, 31_000, 5 * 60_000] {
+            assert!(
+                conversations_tick(&state, now + later).is_empty(),
+                "its builds run: working"
+            );
+            assert!(!conversation_stuck(&state, &key));
+        }
+        state
+            .processes
+            .set_graph_for_test(graph(0.5, now + 6 * 60_000));
+        assert!(
+            conversations_tick(&state, now + 6 * 60_000).is_empty(),
+            "a candidate first"
+        );
+        assert_eq!(
+            conversations_tick(&state, now + 6 * 60_000 + 31_000),
+            [(key.clone(), "stuck")],
+            "quiet and idle: stuck"
+        );
+    }
 
     /// 2026-12-06 ruling: "Probably stuck" for a session in the user's
     /// own terminal or desktop app by the rule AI Juggler's terminal's

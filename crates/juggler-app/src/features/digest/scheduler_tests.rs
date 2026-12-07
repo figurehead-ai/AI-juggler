@@ -248,6 +248,61 @@ fn a_refused_report_before_an_absence_leaves_its_window_to_the_next() {
     );
 }
 
+/// 0.5.7 (found on Dev: Important reports at 7:35, 7:40, 7:45 and 7:50
+/// over sessions going stuck and working again). Twenty minutes of
+/// sessions getting stuck and finishing is one report; the next Important
+/// one comes sooner than [`IMPORTANT_HOLD_MS`] only for a new failure or
+/// a new ask, never for another stuck session or an agent just told.
+#[test]
+fn stuck_sessions_make_one_important_report_and_only_a_new_failure_or_ask_another() {
+    let mut s = Scheduler::new(Prefs {
+        progress: false,
+        scheduled: false,
+        ..Prefs::default()
+    });
+    s.resume_from(Some(0));
+    type Made = Vec<(i64, Trigger, Vec<String>)>;
+    let mut made: Made = Vec::new();
+    let tick = |s: &mut Scheduler, made: &mut Made, now: i64| {
+        if let Some(due) = s.take(now, 0) {
+            made.push((due.end_ms, due.trigger, due.important.clone()));
+        }
+    };
+    for minute in 0..20 {
+        let now = HOUR + minute * MIN;
+        let agent = ["jive-cli", "jive-gui", "nightly"][usize::try_from(minute % 3).unwrap()];
+        if minute % 2 == 0 {
+            s.heard(agent, Heard::Stuck, now);
+        } else {
+            s.heard(agent, Heard::Progress(POINTS_TURN), now);
+        }
+        tick(&mut s, &mut made, now);
+    }
+    assert_eq!(made.len(), 1, "one report for the stuck run: {made:?}");
+    assert_eq!(made[0].1, Trigger::Important);
+    let first = made[0].0;
+    // An agent told in it gets stuck again, and fails: nothing new yet.
+    s.heard("jive-cli", Heard::Stopped, HOUR + 25 * MIN);
+    tick(&mut s, &mut made, HOUR + 30 * MIN);
+    assert_eq!(made.len(), 1, "an agent just told waits");
+    // A new failure comes at once (after its minute and the 5-minute gap).
+    s.heard("billing", Heard::Stopped, HOUR + 31 * MIN);
+    tick(&mut s, &mut made, HOUR + 32 * MIN);
+    assert_eq!(made.len(), 2, "a new failure: {made:?}");
+    assert!(made[1].2.contains(&"billing".to_owned()));
+    // Another stuck session waits out the hold after that report.
+    s.heard("docs", Heard::Stuck, HOUR + 33 * MIN);
+    tick(&mut s, &mut made, HOUR + 50 * MIN);
+    assert_eq!(made.len(), 2, "stuck waits out the hold");
+    tick(&mut s, &mut made, HOUR + 32 * MIN + IMPORTANT_HOLD_MS);
+    assert_eq!(made.len(), 3, "then it is told");
+    // A new ask, unanswered ten minutes, comes without waiting the hold.
+    s.heard("checkout", Heard::Need { cared: false }, HOUR + 80 * MIN);
+    tick(&mut s, &mut made, HOUR + 90 * MIN);
+    assert_eq!(made.len(), 4, "a new ask: {made:?}");
+    assert!(first < made[1].0);
+}
+
 #[derive(Clone, Debug)]
 enum Op {
     Heard(u8, u8),
@@ -261,7 +316,7 @@ fn op() -> impl Strategy<Value = (u16, Op)> {
     (
         0u16..90,
         prop_oneof![
-            4 => (0u8..4, 0u8..6).prop_map(|(a, k)| Op::Heard(a, k)),
+            4 => (0u8..4, 0u8..7).prop_map(|(a, k)| Op::Heard(a, k)),
             1 => Just(Op::Slot),
             1 => any::<bool>().prop_map(Op::Away),
             1 => proptest::option::of(0u8..120).prop_map(Op::Quiet),
@@ -277,6 +332,7 @@ fn heard_of(kind: u8) -> Heard {
         2 => Heard::Need { cared: false },
         3 => Heard::Need { cared: true },
         4 => Heard::Answered,
+        5 => Heard::Stuck,
         _ => Heard::Progress(3),
     }
 }

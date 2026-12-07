@@ -108,8 +108,13 @@ fn code_lines(seed: &Seed, zone: &TimeZone, rules: &Rules<'_>) -> Option<(Draft,
     Some((draft, verdict))
 }
 
-/// What the newest posted report told, as `(record id, its state then)`:
-/// its needs lines and its cited records.
+/// How far back a told item counts as told (0.5.7, found on Dev: "“Desktop
+/// Jive GUI” looks stuck" was told at 7:35, then again at 7:50, as only
+/// the newest report was read).
+pub const TOLD_FOR_MS: i64 = 2 * 3_600_000;
+
+/// What the reports posted in the last [`TOLD_FOR_MS`] told, as `(record
+/// id, its state then)`: their needs lines and their cited records.
 ///
 /// # Errors
 ///
@@ -117,25 +122,26 @@ fn code_lines(seed: &Seed, zone: &TimeZone, rules: &Rules<'_>) -> Option<(Draft,
 pub fn previous(store: &dyn Store, now_ms: i64) -> Result<Vec<(String, String)>, CoreError> {
     let mut out = Vec::new();
     store.with(&mut |storage| {
-        let newest = storage
+        let recent = storage
             .bot_reports()
             .page(None, now_ms, 20)?
             .into_iter()
-            .filter(|row| row.state == "posted")
-            .max_by_key(|row| row.window_end_ms);
-        let Some(newest) = newest else {
-            return Ok(());
-        };
-        let needs: Vec<NeedLine> = serde_json::from_str(&newest.needs).unwrap_or_default();
-        let cites: Vec<ReportCite> = serde_json::from_str(&newest.cites).unwrap_or_default();
-        out = needs
-            .into_iter()
-            .filter(|n| n.key != "working")
-            .map(|n| (n.session_id, n.key))
-            .chain(cites.into_iter().filter_map(|c| Some((c.id, c.state?))))
-            .collect();
+            .filter(|row| row.state == "posted" && row.window_end_ms >= now_ms - TOLD_FOR_MS);
+        for row in recent {
+            let needs: Vec<NeedLine> = serde_json::from_str(&row.needs).unwrap_or_default();
+            let cites: Vec<ReportCite> = serde_json::from_str(&row.cites).unwrap_or_default();
+            out.extend(
+                needs
+                    .into_iter()
+                    .filter(|n| n.key != "working")
+                    .map(|n| (n.session_id, n.key))
+                    .chain(cites.into_iter().filter_map(|c| Some((c.id, c.state?)))),
+            );
+        }
         Ok(())
     })?;
+    out.sort();
+    out.dedup();
     Ok(out)
 }
 

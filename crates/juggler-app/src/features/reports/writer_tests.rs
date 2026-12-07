@@ -333,3 +333,65 @@ fn the_loops_report_lines_name_records_by_their_handles() {
         );
     }
 }
+
+/// 0.5.7 (found on Dev): "“Desktop Jive GUI” looks stuck" was told at
+/// 7:35 and again at 7:50, as only the newest report's items counted as
+/// told. Every report posted in the last two hours counts.
+#[test]
+fn what_any_recent_report_told_counts_as_told() {
+    use juggler_core::storage::memory::reports::{NewReport, PostedReport};
+    let storage = Storage::open_in_memory().unwrap();
+    let now = DAY + 8 * HOUR;
+    let topic = storage.chat().reports_topic(0).unwrap();
+    let post = |id: &str, end: i64, cites: &str| {
+        storage
+            .bot_reports()
+            .insert_writing(&NewReport {
+                id,
+                conversation_id: &topic,
+                trigger: "important",
+                trigger_ids: "[]",
+                window_start_ms: end - 300_000,
+                window_end_ms: end,
+                prompt_version: 1,
+                now_ms: end,
+                ..NewReport::default()
+            })
+            .unwrap();
+        storage
+            .bot_reports()
+            .post(
+                id,
+                &PostedReport {
+                    needs: "[]",
+                    sentences: r#"[{"text":"x.","cites":[0]}]"#,
+                    cites,
+                    now_ms: end,
+                    ..PostedReport::default()
+                },
+            )
+            .unwrap();
+    };
+    post(
+        "old",
+        now - 3 * HOUR,
+        r#"[{"kind":"session","id":"docs","name":"docs","state":"finished"}]"#,
+    );
+    post(
+        "earlier",
+        now - 25 * 60_000,
+        r#"[{"kind":"session","id":"jive-gui","name":"jive-gui","state":"stuck"}]"#,
+    );
+    post(
+        "newest",
+        now - 10 * 60_000,
+        r#"[{"kind":"session","id":"jive-cli","name":"jive-cli","state":"stuck"}]"#,
+    );
+    let told = previous(&storage, now).unwrap();
+    assert!(told.contains(&("jive-gui".to_owned(), "stuck".to_owned())));
+    assert!(told.contains(&("jive-cli".to_owned(), "stuck".to_owned())));
+    assert!(
+        !told.iter().any(|(id, _)| id == "docs"),
+        "older than two hours: {told:?}"
+    );
+}

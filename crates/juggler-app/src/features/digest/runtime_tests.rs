@@ -448,3 +448,72 @@ fn coming_back_to_the_mac_makes_one_report_covering_the_time_away() {
         "one report, not one per trigger"
     );
 }
+
+/// 0.5.7 (found on Dev: the 7:00 report's window started at 6:01:42, 27 s
+/// after the app launched): AI Juggler restarts mid-absence (an update)
+/// with the evening's report posted and a later one refused. The next
+/// report's window starts at the posted report's end, never at the
+/// launch, and the sessions active since then are carried for it.
+#[test]
+fn after_a_restart_mid_absence_the_next_report_spans_from_the_last_posted_one() {
+    use juggler_core::storage::memory::reports::{NewReport, PostedReport};
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::seven_sessions(dir.path());
+    let now = crate::commands::now_millis();
+    let evening = now - 11 * 3_600_000;
+    {
+        let storage = state.storage.lock().unwrap();
+        let topic = storage.chat().reports_topic(0).unwrap();
+        for (id, end) in [("evening", evening), ("late", evening + 3_600_000)] {
+            storage
+                .bot_reports()
+                .insert_writing(&NewReport {
+                    id,
+                    conversation_id: &topic,
+                    trigger: "important",
+                    trigger_ids: "[]",
+                    window_start_ms: end - 3_600_000,
+                    window_end_ms: end,
+                    prompt_version: 1,
+                    now_ms: end,
+                    ..NewReport::default()
+                })
+                .unwrap();
+        }
+        let repo = storage.bot_reports();
+        repo.post(
+            "evening",
+            &PostedReport {
+                needs: "[]",
+                sentences: r#"[{"text":"x.","cites":[0]}]"#,
+                cites: "[]",
+                now_ms: evening,
+                ..PostedReport::default()
+            },
+        )
+        .unwrap();
+        repo.refuse("late", "check", evening + 3_600_000).unwrap();
+    }
+    // The first thing the restarted app hears.
+    heard(
+        &state,
+        &[Observation {
+            at_ms: now,
+            subject: crate::features::observe::Subject {
+                session: Some("s1".into()),
+                ..Default::default()
+            },
+            event: Observed::StateEntered {
+                state: SessionState::Stuck,
+            },
+            replayed: false,
+        }],
+    );
+    let inner = state.digests.shared.lock().unwrap();
+    assert_eq!(
+        inner.scheduler.window_start(),
+        Some(evening),
+        "from the last posted report, past the refused one and the launch"
+    );
+    assert!(inner.scheduler.changed() >= 1);
+}

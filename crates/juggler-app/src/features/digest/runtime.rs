@@ -106,15 +106,19 @@ impl Digests {
 }
 
 /// What an observation is to the report's triggers (ADR-0042 §2.1):
-/// work stopped (a failure, stuck, an Account out, an error ending, a
-/// crash) is Important; a need (an agent asks, a task blocked) is
+/// work failed (a failure, an Account out, an error ending, a crash) is
+/// Important; work paused (stuck, at its limit) is Important once nothing
+/// Important was told for a while ([`Heard::Stuck`]); a need (an agent asks, a task blocked) is
 /// Important after 10 minutes unanswered; a finished turn, a session done
 /// and a task closed are progress; anything else is a change.
 const fn heard_as(event: &Observed) -> Heard {
     use crate::features::observe::{EndKind, TaskState, TurnOutcome};
     match event {
         Observed::StateEntered {
-            state: SessionState::Stuck | SessionState::LimitHit | SessionState::Failed,
+            state: SessionState::Stuck | SessionState::LimitHit,
+        } => Heard::Stuck,
+        Observed::StateEntered {
+            state: SessionState::Failed,
         }
         | Observed::Ended {
             how: EndKind::Error,
