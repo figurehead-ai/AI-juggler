@@ -275,7 +275,9 @@ pub fn answer(
     let turns = super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default();
     let goal = Goal {
         question: ask.asked.trim().chars().take(GOAL_MAX).collect(),
-        lang: ask.meta.lang,
+        // 0.5.7: the engine's language recognizer when it is sure; the
+        // question's own reading otherwise.
+        lang: super::agent::sense::question_lang(model, ask.asked.trim(), ask.meta.lang),
         chips,
         // AJ-E3819 R1: ADR-0037 §5.4's ledger, built by code from the
         // topic's kept turns; 0.5.6: on every question (the short-term

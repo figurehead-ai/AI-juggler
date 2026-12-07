@@ -280,6 +280,10 @@ pub struct CheckCx<'a> {
     /// 0.5.7 (class D): every Account now, that a room claim and the
     /// Account the question names are held to.
     pub accounts: &'a [Row],
+    /// 0.5.7: the drafts' meaning and language as the engine reads them
+    /// (refusals by meaning, the reply's language); the words judge alone
+    /// where it can't.
+    pub sense: &'a super::sense::Sense<'a>,
 }
 
 fn cleaned(text: &str) -> String {
@@ -600,7 +604,13 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         None => {}
     }
     let judge = cx.judge;
-    let mut sentences = tidied(sentences, cx.refs, args.plain, judge)?;
+    // 0.5.7: the draft's sentences embedded once, for the tone checks'
+    // refusals by meaning.
+    if judge.tone {
+        let texts: Vec<String> = sentences.iter().map(|(t, _)| without_fields(t)).collect();
+        cx.sense.prepare(&texts);
+    }
+    let mut sentences = tidied_with(sentences, cx.refs, args.plain, judge, cx.sense)?;
     let most = if args.plain {
         super::given::PLAIN_MAX
     } else {
@@ -616,7 +626,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         .join(" ");
     if cx.judge.tone
         && cx.lang == crate::features::bot::dto::BotLang::De
-        && !crate::features::bot::reply_lang::in_german(&all)
+        && !cx.sense.in_german(&all)
     {
         return Err(Refusal::Language);
     }
@@ -1200,11 +1210,29 @@ struct Seen {
 /// left out while no tool on the turn acts (all of 0.5.6), sent back once
 /// one does. The narrow record-count pronoun normaliser ([`yours`]) is the
 /// one other edit.
+#[cfg(test)]
 fn tidied(
     sentences: Vec<(String, Vec<String>)>,
     refs: &RefTable,
     plain: bool,
     judge: Judge,
+) -> Result<Vec<(String, Vec<String>)>, Refusal> {
+    tidied_with(
+        sentences,
+        refs,
+        plain,
+        judge,
+        &super::sense::Sense::words_only(),
+    )
+}
+
+/// [`tidied`], refusals also judged by meaning (`sense`).
+pub(super) fn tidied_with(
+    sentences: Vec<(String, Vec<String>)>,
+    refs: &RefTable,
+    plain: bool,
+    judge: Judge,
+    sense: &super::sense::Sense<'_>,
 ) -> Result<Vec<(String, Vec<String>)>, Refusal> {
     let mut seen = Seen::default();
     let (mut kept, mut dropped) = (Vec::new(), false);
@@ -1236,7 +1264,7 @@ fn tidied(
         if text.is_empty() {
             continue;
         }
-        match judged(&text, refs, judge, &mut seen) {
+        match judged(&text, refs, judge, &mut seen, sense) {
             // A row's label pasted into a sentence that lists nothing
             // comes out after the judging (a list shows as its lead).
             Said::Keep => {
@@ -1272,7 +1300,7 @@ fn tone_item(sentences: &[(String, Vec<String>)], cx: &CheckCx<'_>) -> Option<(R
         if text.is_empty() {
             continue;
         }
-        match judged(&text, cx.refs, judge, &mut seen) {
+        match judged(&text, cx.refs, judge, &mut seen, cx.sense) {
             Said::Back(refusal) => return Some((refusal, text)),
             Said::Drop => only_dropped = only_dropped.or(Some(text)),
             Said::Keep | Said::Lead(_) => any_kept = true,
@@ -1283,12 +1311,30 @@ fn tone_item(sentences: &[(String, Vec<String>)], cx: &CheckCx<'_>) -> Option<(R
         .map(|text| (Refusal::Hedge, text))
 }
 
-fn judged(text: &str, refs: &RefTable, judge: Judge, seen: &mut Seen) -> Said {
+fn judged(
+    text: &str,
+    refs: &RefTable,
+    judge: Judge,
+    seen: &mut Seen,
+    sense: &super::sense::Sense<'_>,
+) -> Said {
+    use super::sense::Refused;
     let lower = text.to_lowercase().replace('\u{2019}', "'");
     // 0.5.7 (class H): "I can't stop sessions yet; use Stop …" answers an
     // act asked for: never a disclaimer dropped or sent back.
     let not_yet = crate::features::bot::acting::not_yet(text);
-    if !not_yet && disclaims_acting(&lower) && only_disclaims(&lower) {
+    // 0.5.7: a refusal by its meaning (the tone checks only), beside the
+    // word classes, which stay the floor.
+    let meant = if judge.tone && !not_yet {
+        sense.refused(text)
+    } else {
+        None
+    };
+    // A lone disclaimer the words catch is left out while Bot can't act;
+    // one only its meaning catches is sent back as a hedge (a sentence
+    // misjudged by meaning costs a redraft, never its words).
+    let disclaims = disclaims_acting(&lower);
+    if !not_yet && disclaims && only_disclaims(&lower) {
         return if !judge.can_act {
             Said::Drop
         } else if judge.tone {
@@ -1301,12 +1347,12 @@ fn judged(text: &str, refs: &RefTable, judge: Judge, seen: &mut Seen) -> Said {
         if seen.asked_back {
             return Said::Back(Refusal::AfterAsk);
         }
-        if !not_yet && denies_reach(&lower) {
+        if !not_yet && (denies_reach(&lower) || meant == Some(Refused::Reach)) {
             return Said::Back(Refusal::Unread);
         }
         // A disclaimer joined to an answer is a hedge: sent back.
-        if without_lead_in(text) != text || (!not_yet && (hedges(text) || disclaims_acting(&lower)))
-        {
+        let acts_refused = disclaims || meant == Some(Refused::Act);
+        if without_lead_in(text) != text || (!not_yet && (hedges(text) || acts_refused)) {
             return Said::Back(Refusal::Hedge);
         }
         if third_person(text) {

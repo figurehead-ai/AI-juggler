@@ -322,6 +322,7 @@ impl Run<'_, '_> {
                 fallback,
             },
             accounts: &accounts,
+            sense: &super::sense::Sense::new(self.model, self.goal.lang, &self.sensed),
         })
     }
 

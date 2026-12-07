@@ -101,6 +101,15 @@ impl Fake {
         }
     }
 
+    /// The same fake with a language recognizer.
+    #[must_use]
+    pub fn with_recognizer(self, recognizer: Recognizer) -> Self {
+        Self {
+            recognizer: Some(recognizer),
+            ..self
+        }
+    }
+
     /// The same fake reporting a `window`-token context.
     #[must_use]
     pub fn with_window(self, window: u32) -> Self {

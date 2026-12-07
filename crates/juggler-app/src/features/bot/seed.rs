@@ -75,7 +75,7 @@ const ALIKE: f32 = 0.5;
 /// - **the whole prompt:** how much of the question's content its label
 ///   covers: each content word scores 1 when the label holds it (or one
 ///   typo of it), else its letter-triple likeness to the label's nearest
-///   word from [`ALIKE`] up ("wating" and "waiting"), and the score is
+///   word from `ALIKE` up ("wating" and "waiting"), and the score is
 ///   their mean over every content word, so one shared word in a long
 ///   question ranks low ("anything new on tidewater-booking": a third);
 /// - **phrases:** two words of the question together in the label, one of

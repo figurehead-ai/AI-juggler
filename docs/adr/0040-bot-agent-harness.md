@@ -591,3 +591,35 @@ The design in `docs/research/bot-capability-context.md`, verified by the coordin
    - **Latency:** the first step takes 3–6 s and most answers 4–9 s; one send-back brings it to 12–15 s; "what needs me" takes 7–13 s.
    - **Remaining tone misses:** listed in the 0.5.6 release notes.
    - **Fragile tool choice:** Apple's greedy first step is sensitive to small context changes in which tool it picks. On the real data it tries `remember` on "what needs me" (refused, about 3 s). The fixed tool set and the tools' own refusals carry this; a prompt change is not the fix.
+
+## Amendment (2026-12-07): refusals judged by meaning, and the language by macOS's recognizer (0.5.7, D-TBD)
+
+**Why:** the disclaim and reach word lists (`agent/disclaims.rs`) grew by one bank case at a time (must 23, 31, 35, 37 and 42). That is tuning to the bank, not judging what a draft means. The coordinator's ruling for 0.5.7: judge a refusal by its meaning, and the reply's language by the recognizer macOS ships.
+
+1. **Refusals by meaning** (`agent/sense.rs`). In the tone checks, a draft's sentences are embedded once per check. This uses the same embedder, cap and `try_lock` as the smart context's ranking (`BotModel::embed`, `meaning::nearness`).
+   - **The measure.** Each sentence is held against three groups of the app's own lines: Bot saying it can't reach something, Bot saying it can't do something, and answers. The answers group includes answers that find nothing ("I can't find any stuck tasks.", "There are none yet.") and a not-yet order reply.
+   - **The test.** A sentence is refused when its nearness to the nearer refusal group, less its nearness to an answer, is above `REFUSES`. That is a margin, as in `meaning.rs`, not a raw cosine.
+   - **What happens.** A sentence about reach is sent back unread. A sentence about an act is sent back as a hedge.
+     - The word classes still decide on their own: their verdict OR the meaning's.
+     - A lone act disclaimer that only the meaning catches is sent back, never left out. A sentence the meaning misjudges costs one redraft, never its words.
+   - **What wins over the meaning.** A not-yet order reply (class H) wins. The forced last step has no tone checks, so it keeps the first draft.
+   - **No new words.** No word was added to the lists for this.
+2. **Calibrated on the real helper** (`sense_tests`, ignored; macOS's sentence embedding through protocol 5's helper). It used 12 refusal lines and 20 answer lines in the bank's own words. `REFUSES` = 0.
+   - **Refusals caught:** 10 of 12 by meaning, and 11 of 12 by meaning or words.
+     - "I can't pause the session for you." scores −0.08; the words catch it.
+     - "I couldn't find any records for moving." scores −0.12. It means what an answer that finds nothing means, so only the records can tell them apart.
+   - **Caught by meaning only:** five refusals the words miss. For example, "The records do not include financial details." and "That isn't something I can look up."
+   - **Answers sent back:** 0 of 20. The nearest answers are "I remember that you prefer short answers." (−0.04) and "You don't have any pools yet." (−0.05). A lower bar sends them back.
+   - **Added time:** one embedding of a three-sentence draft, with the anchors kept, takes a p50 of 18 ms and a p90 of 20 ms (44 checks). One run while the shared Mac was loaded took a p50 of 105 ms and a p90 of 155 ms.
+3. **The reply's language by `NLLanguageRecognizer`.** The Apple helper's protocol 5 adds `language`: the dominant language and the three likeliest. The recognizer is built into macOS and needs no asset; requestAssets and contextual embeddings are banned in the helper's source (`apple_tests`).
+   - **The plumbing** is like `embed`: `AiEngine::languages` (unsupported by default), `service::languages_on`, `BotModel::languages`, behind the same `try_lock` and wait.
+   - **When a reply counts as German** (`Refusal::Language`): its dominant language is German, or German is at least 30% likely. German replies keep English labels.
+   - **The fallbacks.** A reply of fewer than four words (names only) passes. With no recognizer, or the helper busy, the word list judges (`reply_lang::in_german`), with one log line per engine.
+   - **Measured:** 8 of 8 replies read correctly, about 1 ms each.
+4. **The question's language** is read by the same recognizer, in `run_turn`, for the goal.
+   - **When it is used:** for a question of three words or more, when the recognizer is at least 60% sure of German or English.
+   - **Otherwise:** the question's own reading (`question::language`) stands.
+   - **Not a question reader.** It reads no words for a path, so `router_boundary_tests` are unchanged.
+   - **What it changes.** Only the goal's language changes: the reply's language and its check. The message's stored `meta.lang`, read before the turn, stays as it was.
+5. **Where the engine has neither** (the Local engine, the Mac's helper busy or absent), the words judge alone. One log line per engine names it, and Bot answers as before.
+6. **Privacy.** A draft's vectors and a reply's or question's language guesses live for the turn only, in the run's `sense::Kept`. They are never stored, logged or sent. Only the app's own anchor lines are kept, per engine, as the smart context's descriptions are.

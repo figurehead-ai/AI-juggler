@@ -22,6 +22,10 @@
 //! Privacy: a question's vector lives for its turn only; it is never
 //! stored, logged or sent. The descriptions' vectors are the app's own
 //! words.
+//!
+//! [`nearness`] holds any texts against groups of the app's own lines the
+//! same way (0.5.7: the answer check's refusals, `agent::sense`): a
+//! draft's vectors live for its turn only too.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -102,70 +106,183 @@ pub fn of(
     question: &str,
     lang: BotLang,
 ) -> Option<Meaning> {
-    let engine = model
-        .status()
-        .engine
-        .unwrap_or_else(|| "no engine".to_owned());
     // The descriptions are English: another language's vectors would be
     // compared across two spaces.
     if lang != BotLang::En || question.trim().is_empty() {
         return None;
     }
-    let key = |text: &str| format!("{engine}\u{0}{text}");
     let all: Vec<(usize, String)> = sections
         .iter()
         .enumerate()
         .flat_map(|(i, s)| clauses(s.label).into_iter().map(move |c| (i, c)))
         .collect();
+    let lines: Vec<String> = all.iter().map(|(_, c)| c.clone()).collect();
+    let (asked, kept, took_ms) = embedded(
+        model,
+        &[question.to_owned()],
+        &lines,
+        "smart context: no embeddings on this engine; ranking by words alone",
+    )?;
+    let asked = asked.into_iter().next()?;
+    if asked.sentence.is_empty() {
+        return None;
+    }
+    // A clause the embedding has no vector for is left out.
+    let vectors: Vec<(usize, String, Embedding)> = all
+        .iter()
+        .filter_map(|(i, c)| kept.get(c).map(|v| (*i, c.clone(), v.clone())))
+        .filter(|(_, _, v)| !v.sentence.is_empty())
+        .collect();
+    let margins = margins(sections, &asked, &vectors)?;
+    Some(Meaning { margins, took_ms })
+}
+
+/// `asked`'s embeddings, and `lines`' (the app's own words, each embedded
+/// once and kept for the app's life, by engine), in one call to `model`;
+/// with the call's time in ms. `None` when the engine has none now: one
+/// log line per engine and use (`fallback` says what is done instead).
+fn embedded(
+    model: &dyn BotModel,
+    asked: &[String],
+    lines: &[String],
+    fallback: &str,
+) -> Option<(Vec<Embedding>, HashMap<String, Embedding>, u64)> {
+    let engine = model
+        .status()
+        .engine
+        .unwrap_or_else(|| "no engine".to_owned());
+    let key = |text: &str| format!("{engine}\u{0}{text}");
     let missing: Vec<String> = {
         let kept = kept().lock().ok()?;
         let mut seen = std::collections::HashSet::new();
-        all.iter()
-            .filter(|(_, c)| !kept.contains_key(&key(c)) && seen.insert(c.clone()))
-            .map(|(_, c)| c.clone())
+        lines
+            .iter()
+            .filter(|l| !kept.contains_key(&key(l)) && seen.insert((*l).clone()))
+            .cloned()
             .collect()
     };
-    let mut texts = vec![question.to_owned()];
+    let mut texts = asked.to_vec();
     texts.extend(missing.iter().cloned());
     let started = Instant::now();
     let embedded = match model.embed(&texts, "en") {
         Ok(embedded) if embedded.len() == texts.len() => embedded,
         Ok(_) => return None,
         Err(why) => {
-            if let Ok(mut logged) = logged().lock()
-                && !logged.contains(&engine)
-            {
-                logged.push(engine.clone());
-                tracing::info!(
-                    target: "bot",
-                    engine = %engine,
-                    why = %why,
-                    "smart context: no embeddings on this engine; ranking by words alone"
-                );
-            }
+            log_once(&engine, fallback, &why);
             return None;
         }
     };
     let took_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     let mut embedded = embedded.into_iter();
-    let asked = embedded.next()?;
-    if asked.sentence.is_empty() {
+    let asked: Vec<Embedding> = embedded.by_ref().take(asked.len()).collect();
+    // A line the embedding has no vector for is kept empty, so it isn't
+    // asked again.
+    let mut kept = kept().lock().ok()?;
+    for (text, vector) in missing.iter().zip(embedded) {
+        kept.insert(key(text), vector);
+    }
+    let lines = lines
+        .iter()
+        .filter_map(|l| kept.get(&key(l)).map(|v| (l.clone(), v.clone())))
+        .collect();
+    Some((asked, lines, took_ms))
+}
+
+/// One log line per engine and use: `what` it does without `why`'s
+/// embeddings or recognizer (never the text asked).
+pub(crate) fn log_once(engine: &str, what: &str, why: &str) {
+    let key = format!("{engine}\u{0}{what}");
+    if let Ok(mut logged) = logged().lock()
+        && !logged.contains(&key)
+    {
+        logged.push(key);
+        tracing::info!(target: "bot", engine = %engine, why = %why, "{what}");
+    }
+}
+
+/// A group of the app's own lines a text is held against.
+#[derive(Debug, Clone, Copy)]
+pub struct Anchors {
+    /// The group's key.
+    pub key: &'static str,
+    /// Its lines.
+    pub lines: &'static [&'static str],
+}
+
+/// Each text's nearness to each group, by key, and how long the texts'
+/// embedding took.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Nearness {
+    /// Per text asked, in order: each group's nearness (empty where the
+    /// text had no vector).
+    pub of: Vec<HashMap<&'static str, f32>>,
+    /// The embedding's time, in ms.
+    pub took_ms: u64,
+}
+
+/// `texts` held against `groups`, as a question is against the sections:
+/// a group's nearness is its best line's cosine, from the sentence
+/// vectors centred on the mean of every line's (what all share weighs
+/// nothing) and, when every vector has one, from the content words' (the
+/// two averaged). `None` without embeddings now, or in another language
+/// (the lines are English); `fallback` names what is done instead.
+#[must_use]
+pub fn nearness(
+    model: &dyn BotModel,
+    groups: &[Anchors],
+    texts: &[String],
+    lang: BotLang,
+    fallback: &str,
+) -> Option<Nearness> {
+    if lang != BotLang::En || texts.is_empty() {
         return None;
     }
-    // A clause the embedding has no vector for is left out (kept empty,
-    // so it isn't asked again).
-    let vectors: Vec<(usize, String, Embedding)> = {
-        let mut kept = kept().lock().ok()?;
-        for (text, vector) in missing.iter().zip(embedded) {
-            kept.insert(key(text), vector);
-        }
-        all.iter()
-            .filter_map(|(i, c)| kept.get(&key(c)).map(|v| (*i, c.clone(), v.clone())))
-            .filter(|(_, _, v)| !v.sentence.is_empty())
-            .collect()
-    };
-    let margins = margins(sections, &asked, &vectors)?;
-    Some(Meaning { margins, took_ms })
+    let lines: Vec<String> = groups
+        .iter()
+        .flat_map(|g| g.lines.iter().map(|l| (*l).to_owned()))
+        .collect();
+    let (asked, kept, took_ms) = embedded(model, texts, &lines, fallback)?;
+    let vectors: Vec<(&'static str, &Embedding)> = groups
+        .iter()
+        .flat_map(|g| g.lines.iter().map(move |l| (g.key, *l)))
+        .filter_map(|(key, l)| kept.get(l).map(|v| (key, v)))
+        .filter(|(_, v)| !v.sentence.is_empty())
+        .collect();
+    let centre = mean(vectors.iter().map(|(_, v)| v.sentence.as_slice()))?;
+    let centred: Vec<Vec<f32>> = vectors
+        .iter()
+        .map(|(_, v)| minus(&v.sentence, &centre))
+        .collect();
+    let lines_words = vectors.iter().all(|(_, v)| v.words.is_some());
+    let of = asked
+        .iter()
+        .map(|text| {
+            if text.sentence.is_empty() {
+                return HashMap::new();
+            }
+            let question = minus(&text.sentence, &centre);
+            let words = text.words.as_ref().filter(|_| lines_words);
+            let mut best: HashMap<&'static str, (f32, f32)> = HashMap::new();
+            for ((key, vector), line) in vectors.iter().zip(&centred) {
+                let entry = best.entry(key).or_insert((f32::MIN, f32::MIN));
+                entry.0 = entry.0.max(cosine(&question, line));
+                if let (Some(words), Some(line_words)) = (words, &vector.words) {
+                    entry.1 = entry.1.max(cosine(words, line_words));
+                }
+            }
+            best.into_iter()
+                .map(|(key, (by_sentence, by_words))| {
+                    let near = if words.is_some() {
+                        f32::midpoint(by_sentence, by_words)
+                    } else {
+                        by_sentence
+                    };
+                    (key, near)
+                })
+                .collect()
+        })
+        .collect();
+    Some(Nearness { of, took_ms })
 }
 
 /// Each section's margin over the best other, from the question's and the

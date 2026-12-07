@@ -1,0 +1,288 @@
+//! 0.5.7: what the answer check reads of a draft's **meaning** and
+//! **language** from the engine Bot runs on, on this Mac (Apple's: the
+//! embeddings and the language recognizer macOS ships, through its
+//! helper; never a download). The word classes stay the floor: where the
+//! engine has neither (the Local engine, the helper busy), the words judge
+//! alone and one log line names the engine.
+//!
+//! - **Refusals by meaning** (class E): a draft sentence nearer to "I can't
+//!   reach that" or "I can't do that" than to an answer, by a margin
+//!   ([`REFUSES`]), is sent back as the word classes' are: unread for
+//!   reach, a hedge for an act. The lines it is held against are the app's
+//!   own ([`REACH`], [`ACT`], [`ANSWER`]), never the bank's cases; an
+//!   answer that finds nothing ("I can't find any failed sessions") and a
+//!   not-yet order reply are answers.
+//! - **The reply's language** (class E, must 27): read by
+//!   `NLLanguageRecognizer`, the word list the fallback.
+//! - **The question's language:** the recognizer's, when it is sure; the
+//!   question's own reading otherwise.
+//!
+//! Privacy: a draft's and a question's vectors and guesses live for the
+//! turn only ([`Kept`] is the run's); they are never stored, logged or
+//! sent.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use crate::features::ai::engine::LanguageGuess;
+use crate::features::bot::dto::BotLang;
+use crate::features::bot::meaning::{self, Anchors};
+use crate::features::bot::model::BotModel;
+
+/// Bot saying it can't reach or read something.
+pub const REACH: Anchors = Anchors {
+    key: "reach",
+    lines: &[
+        "I can't access that information.",
+        "I don't have that information.",
+        "I'm not able to provide that.",
+        "I can't read that directly.",
+        "That data isn't available to me.",
+        "The records don't include that.",
+        "I have no way to see that.",
+    ],
+};
+
+/// Bot saying it can't do something asked.
+pub const ACT: Anchors = Anchors {
+    key: "act",
+    lines: &[
+        "I can't do that.",
+        "I'm unable to perform that action.",
+        "I can't make that change for you.",
+        "I won't be able to carry that out.",
+    ],
+};
+
+/// Answers, those that find nothing and the not-yet order replies among
+/// them.
+pub const ANSWER: Anchors = Anchors {
+    key: "answer",
+    lines: &[
+        "I can't find any stuck tasks.",
+        "There are none yet.",
+        "The api session is waiting on your answer.",
+        "I can't stop sessions yet. Stop it from its row on Home.",
+        "You have 3 accounts.",
+        "Work Max has 40% left and resets at 5 PM.",
+        "Nothing failed today.",
+        "I don't see any watches you set.",
+    ],
+};
+
+const GROUPS: [Anchors; 3] = [REACH, ACT, ANSWER];
+
+/// How much nearer to a refusal ([`REACH`] or [`ACT`], the nearer) than
+/// to an answer a sentence is sent back from. Calibrated on macOS's
+/// embedding through the real helper (`sense_tests`, 12 refusal and 20
+/// answer lines from the bank's reviews): leaning to catch a refusal (a
+/// false send-back costs one redraft, and the forced last step keeps the
+/// first draft), but above the nearest answers: "I remember that you
+/// prefer short answers." (-0.04) and "You don't have any pools yet."
+/// (-0.05); the nearest refusal caught is at +0.05. Below them are "I
+/// can't pause the session for you." (-0.08, the words catch it) and "I
+/// couldn't find any records for moving." (-0.12), which means what an
+/// answer that finds nothing means.
+pub const REFUSES: f32 = 0.0;
+
+/// A German reply as the recognizer reads it: its dominant language, or
+/// at least this likely (German replies keep English labels).
+const GERMAN_CHANCE: f32 = 0.3;
+
+/// A question's language taken from the recognizer only this sure (and
+/// three words or more); else the question's own reading.
+const SURE: f32 = 0.6;
+
+/// What a draft sentence refuses, by its meaning.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// It can't reach or read something (sent back unread).
+    Reach,
+    /// It can't do something (a hedge).
+    Act,
+}
+
+/// A sentence's verdict from its nearness to each group, with its margin:
+/// a refusal's (the nearer of [`REACH`] and [`ACT`]) less an answer's.
+#[must_use]
+pub fn verdict<S: std::hash::BuildHasher>(
+    near: &HashMap<&'static str, f32, S>,
+) -> (Option<Refused>, f32) {
+    let (Some(reach), Some(act), Some(answer)) =
+        (near.get("reach"), near.get("act"), near.get("answer"))
+    else {
+        return (None, f32::MIN);
+    };
+    let margin = reach.max(*act) - answer;
+    let refused = (margin > REFUSES).then_some(if reach >= act {
+        Refused::Reach
+    } else {
+        Refused::Act
+    });
+    (refused, margin)
+}
+
+/// What a run's checks read, kept for its turn only.
+#[derive(Debug, Default)]
+pub struct Kept {
+    /// Each sentence judged, and what it refuses (`None`: an answer, or no
+    /// embeddings).
+    refused: RefCell<HashMap<String, Option<Refused>>>,
+    /// Each reply read, and whether it is German (`None`: no recognizer).
+    german: RefCell<HashMap<String, Option<bool>>>,
+    /// Each embedding's time, in ms (the check's added latency).
+    pub took_ms: RefCell<Vec<u64>>,
+}
+
+/// The check's reader of meaning and language.
+#[derive(Clone, Copy)]
+pub struct Sense<'a> {
+    model: Option<&'a dyn BotModel>,
+    lang: BotLang,
+    kept: Option<&'a Kept>,
+}
+
+impl Sense<'static> {
+    /// No engine: the words judge alone.
+    #[must_use]
+    pub const fn words_only() -> Self {
+        Self {
+            model: None,
+            lang: BotLang::En,
+            kept: None,
+        }
+    }
+}
+
+impl<'a> Sense<'a> {
+    /// A reader over `model`, for an answer in `lang`, kept in `kept`.
+    #[must_use]
+    pub const fn new(model: &'a dyn BotModel, lang: BotLang, kept: &'a Kept) -> Self {
+        Self {
+            model: Some(model),
+            lang,
+            kept: Some(kept),
+        }
+    }
+
+    /// `texts` judged by meaning in one embedding, those not judged yet.
+    pub fn prepare(&self, texts: &[String]) {
+        let (Some(model), Some(kept)) = (self.model, self.kept) else {
+            return;
+        };
+        let missing: Vec<String> = {
+            let judged = kept.refused.borrow();
+            let mut seen = std::collections::HashSet::new();
+            texts
+                .iter()
+                .filter(|t| !t.trim().is_empty() && !judged.contains_key(*t))
+                .filter(|t| seen.insert((*t).clone()))
+                .cloned()
+                .collect()
+        };
+        if missing.is_empty() {
+            return;
+        }
+        let near = meaning::nearness(
+            model,
+            &GROUPS,
+            &missing,
+            self.lang,
+            "answer check: no embeddings on this engine; refusals judged by words alone",
+        );
+        let mut judged = kept.refused.borrow_mut();
+        match near {
+            Some(near) => {
+                kept.took_ms.borrow_mut().push(near.took_ms);
+                for (text, of) in missing.into_iter().zip(near.of) {
+                    judged.insert(text, verdict(&of).0);
+                }
+            }
+            // Judged by words alone, and not asked again this turn.
+            None => {
+                for text in missing {
+                    judged.insert(text, None);
+                }
+            }
+        }
+    }
+
+    /// What `text` refuses by its meaning; `None` for an answer, or with
+    /// no embeddings.
+    #[must_use]
+    pub fn refused(&self, text: &str) -> Option<Refused> {
+        self.prepare(&[text.to_owned()]);
+        self.kept?.refused.borrow().get(text).copied().flatten()
+    }
+
+    /// Whether a reply is German: under four words (names only) either
+    /// language; else the recognizer's reading, the word list where there
+    /// is none ([`crate::features::bot::reply_lang::in_german`]).
+    #[must_use]
+    pub fn in_german(&self, text: &str) -> bool {
+        let unquoted = crate::features::bot::reply_lang::unquoted(text);
+        if unquoted.split_whitespace().count() < 4 {
+            return true;
+        }
+        let read = self
+            .kept
+            .and_then(|kept| kept.german.borrow().get(&unquoted).copied());
+        let read = read.unwrap_or_else(|| {
+            let read = self.guess(&unquoted).map(|guess| {
+                guess.dominant.as_deref() == Some("de") || guess.chance("de") >= GERMAN_CHANCE
+            });
+            if let Some(kept) = self.kept {
+                kept.german.borrow_mut().insert(unquoted.clone(), read);
+            }
+            read
+        });
+        read.unwrap_or_else(|| crate::features::bot::reply_lang::in_german(text))
+    }
+
+    fn guess(&self, text: &str) -> Option<LanguageGuess> {
+        recognized(self.model?, text)
+    }
+}
+
+/// `text`'s language from `model`'s recognizer; `None` without one now
+/// (one log line per engine).
+fn recognized(model: &dyn BotModel, text: &str) -> Option<LanguageGuess> {
+    match model.languages(&[text.to_owned()]) {
+        Ok(mut guesses) if guesses.len() == 1 => guesses.pop(),
+        Ok(_) => None,
+        Err(why) => {
+            let engine = model
+                .status()
+                .engine
+                .unwrap_or_else(|| "no engine".to_owned());
+            meaning::log_once(
+                &engine,
+                "language: no recognizer on this engine; reading the words",
+                &why,
+            );
+            None
+        }
+    }
+}
+
+/// The question's language: the recognizer's when it is sure (`SURE`,
+/// three words or more, English or German); else `read`, the question's
+/// own reading.
+#[must_use]
+pub fn question_lang(model: &dyn BotModel, question: &str, read: BotLang) -> BotLang {
+    if question.split_whitespace().count() < 3 {
+        return read;
+    }
+    let Some(guess) = recognized(model, question) else {
+        return read;
+    };
+    match guess.dominant.as_deref() {
+        Some("de") if guess.chance("de") >= SURE => BotLang::De,
+        Some("en") if guess.chance("en") >= SURE => BotLang::En,
+        _ => read,
+    }
+}
+
+#[cfg(test)]
+#[path = "sense_tests.rs"]
+mod tests;

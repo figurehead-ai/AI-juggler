@@ -32,6 +32,7 @@ pub mod prompt;
 pub mod protocol;
 mod room;
 mod seeded;
+pub mod sense;
 mod subs;
 pub use seeded::Place;
 
@@ -369,6 +370,9 @@ struct Run<'a, 'm> {
     /// 0.5.7: the question's meaning against the smart context's
     /// sections, for the run (never kept after it).
     meaning: Option<crate::features::bot::meaning::Meaning>,
+    /// 0.5.7: what the answer check read of the drafts' meaning and
+    /// language, for this turn only ([`sense`]).
+    sensed: sense::Kept,
     /// Every handle a tool returned in this run.
     read: std::collections::HashSet<String>,
     /// 0.5.6 finding 4b: the handles a plain answer's linked rows are, when
@@ -478,6 +482,7 @@ pub fn run_from(
         pre_issued: Vec::new(),
         crowded: std::cell::Cell::new(false),
         meaning: None,
+        sensed: sense::Kept::default(),
         read: std::collections::HashSet::new(),
         listed: Vec::new(),
         world: Vec::new(),
