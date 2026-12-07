@@ -135,10 +135,18 @@ impl Registry {
         stop: &Stop,
         _seal: &BrokerSeal,
     ) -> Result<Draft, EngineError> {
-        self.engines()
+        #[cfg(test)]
+        if record::request(&card.model, request) {
+            return Err(EngineError::Unsupported);
+        }
+        let out = self
+            .engines()
             .get(card.engine)
             .ok_or(EngineError::Unsupported)?
-            .respond(&card.model, request, stop)
+            .respond(&card.model, request, stop);
+        #[cfg(test)]
+        record::draft(&out);
+        out
     }
 
     /// Starts `card`'s engine for its model and checks it answers
@@ -285,5 +293,84 @@ mod tests {
             HostChip::AppleNewer
         );
         assert_eq!(host_chip(HostCpu::AppleSilicon(None)), HostChip::AppleNewer);
+    }
+}
+
+/// Test-only: every request an engine is asked, as the engine gets it,
+/// written to a JSONL file by the persona bank's harness
+/// (`AIJ_BANK_REQUESTS`), so the same requests can be answered by another
+/// model offline. With `no_model` nothing is called: the first request of
+/// each turn is written and the step fails as an unsupported engine would.
+#[cfg(test)]
+pub(crate) mod record {
+    use std::io::Write as _;
+    use std::sync::Mutex;
+
+    use super::{Draft, EngineError, Request};
+
+    struct Recorder {
+        file: std::fs::File,
+        case: String,
+        step: u32,
+        no_model: bool,
+    }
+
+    static RECORDER: Mutex<Option<Recorder>> = Mutex::new(None);
+
+    /// Starts writing to `path` (truncated).
+    pub(crate) fn start(path: &std::path::Path, no_model: bool) {
+        let file = std::fs::File::create(path).expect("the requests file");
+        *RECORDER.lock().expect("the recorder") = Some(Recorder {
+            file,
+            case: String::new(),
+            step: 0,
+            no_model,
+        });
+    }
+
+    /// The case and turn the next requests belong to.
+    pub(crate) fn case(label: &str) {
+        if let Some(r) = RECORDER.lock().expect("the recorder").as_mut() {
+            label.clone_into(&mut r.case);
+            r.step = 0;
+        }
+    }
+
+    fn line(r: &mut Recorder, value: &serde_json::Value) {
+        let _ = writeln!(r.file, "{value}");
+    }
+
+    /// Writes `request`; `true` when no model may be called.
+    pub(crate) fn request(model: &str, request: &Request) -> bool {
+        let mut guard = RECORDER.lock().expect("the recorder");
+        let Some(r) = guard.as_mut() else {
+            return false;
+        };
+        r.step += 1;
+        let value = serde_json::json!({
+            "kind": "request",
+            "case": r.case,
+            "step": r.step,
+            "model": model,
+            "request": request,
+        });
+        line(r, &value);
+        r.no_model
+    }
+
+    /// Writes what the engine gave back for the last request.
+    pub(crate) fn draft(out: &Result<Draft, EngineError>) {
+        let mut guard = RECORDER.lock().expect("the recorder");
+        let Some(r) = guard.as_mut() else {
+            return;
+        };
+        let value = serde_json::json!({
+            "kind": "draft",
+            "case": r.case,
+            "step": r.step,
+            "draft": out.as_ref().ok(),
+            "error": out.as_ref().err().map(|e| format!("{e:?}")),
+        });
+        line(r, &value);
     }
 }

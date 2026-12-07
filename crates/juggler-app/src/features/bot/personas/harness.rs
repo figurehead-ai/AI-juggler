@@ -15,6 +15,9 @@
 //!   `must,conversation`).
 //! - `AIJ_BANK_PERSONA`: `maya,devon,…` (default all five).
 //! - `AIJ_BANK_ITEMS`: bank ids (`5,11,M-C2,D12,Angry`; default all).
+//! - `AIJ_BANK_REQUESTS`: also write every request the engine gets (its
+//!   instructions, prompt, shape and tools) to this JSONL file, with each
+//!   draft; `AIJ_BANK_NO_MODEL=1` writes them without calling a model.
 //! - `AIJ_BANK_OUT`: the review file (default a new file in the system's
 //!   temporary folder; its path is printed). Never commit it.
 
@@ -396,6 +399,14 @@ fn the_persona_bank_on_the_real_engine() {
     );
     let service = rm::service();
     crate::features::ai::service::share_for_test(rm::service());
+    // `AIJ_BANK_REQUESTS`: every request the engine gets, to a JSONL file
+    // (`AIJ_BANK_NO_MODEL=1`: written, never sent).
+    if let Some(requests) = std::env::var_os("AIJ_BANK_REQUESTS") {
+        crate::features::ai::engines::record::start(
+            std::path::Path::new(&requests),
+            std::env::var("AIJ_BANK_NO_MODEL").is_ok_and(|v| v == "1"),
+        );
+    }
     let mut out = format!(
         "# Bot persona bank, real engine (unscored)\n\ncommit {} \u{b7} {} cases \u{b7} sets {:?} \u{b7} personas {:?} \u{b7} items {:?}\n",
         option_env!("AIJ_COMMIT").unwrap_or("(see git log)"),
@@ -426,6 +437,15 @@ fn the_persona_bank_on_the_real_engine() {
                 serde_json::json!({"screen": here.screen, "filter": here.filter, "about": here.about.as_ref().map(|a| format!("{}={}", a.name, a.id)), "visible": here.visible.len()}),
             );
             for (n, turn) in case.turns.iter().enumerate() {
+                crate::features::ai::engines::record::case(&format!(
+                    "{} {} \u{b7} {} \u{b7} {} \u{b7} turn {}: {:?}",
+                    case.set,
+                    case.id,
+                    persona,
+                    case.screen.label(),
+                    n + 1,
+                    turn
+                ));
                 let one = ask(&fx, &service, &here, turn, n > 0);
                 out.push_str(&one);
                 println!(
