@@ -29,8 +29,8 @@ use juggler_platform::ai::SystemModel;
 use super::helper::{Health, Helper, StartFailure};
 use crate::features::ai::{
     engine::{
-        AiEngine, Card, Decoding, Draft, EngineError, Finish, Readiness, Reason, Request, Started,
-        Stop, Tier, ToolCallDraft, ToolProtocol, Usage,
+        AiEngine, Card, Decoding, Draft, Embedding, EngineError, Finish, Readiness, Reason,
+        Request, Started, Stop, Tier, ToolCallDraft, ToolProtocol, Usage,
     },
     models::{Engine as ModelEngine, ModelEntry, recommend::AppleAi},
 };
@@ -52,9 +52,16 @@ pub fn identifier() -> String {
     crate::edition::current().helper_identifier(IDENTIFIER_SUFFIX)
 }
 
-/// The protocol version this build speaks (3: native tools, ADR-0040
-/// §4.2; 2 added the `network` request).
-pub const PROTOCOL: u64 = 3;
+/// The protocol version this build speaks (4: `embed`, 0.5.7; 3 added
+/// native tools, ADR-0040 §4.2; 2 the `network` request).
+pub const PROTOCOL: u64 = 4;
+
+/// The first protocol with `embed`.
+const EMBEDS: u64 = 4;
+
+/// The most texts one `embed` request asks: each answer line stays under
+/// the helper's 64 KB (a text's two vectors are about 4.4 KB packed).
+const EMBED_BATCH: usize = 8;
 
 /// The oldest protocol this build still runs (2: everything but native
 /// tools). A helper on it is offered no tools; the step's guided output
@@ -576,6 +583,65 @@ impl AiEngine for Apple {
         })
     }
 
+    /// 0.5.7: the embeddings macOS ships (`NaturalLanguage`), through the
+    /// kept helper. Never waits on a generation: a helper busy with one
+    /// is `TimedOut` (answering would have waited) and the turn ranks by
+    /// words. Nothing is
+    /// downloaded: a language without them is `Unsupported`.
+    fn embed(
+        &self,
+        texts: &[String],
+        language: &str,
+        stop: &Stop,
+    ) -> Result<Vec<Embedding>, EngineError> {
+        if self.health.unhealthy() {
+            return Err(EngineError::NotHere(Reason::Unhealthy));
+        }
+        let program = self
+            .program()
+            .ok_or(EngineError::NotHere(Reason::HelperMissing))?;
+        let Ok(mut slot) = self.helper.try_lock() else {
+            return Err(EngineError::TimedOut);
+        };
+        self.keep_started(&mut slot, &program)?;
+        let Some(helper) = slot.as_mut() else {
+            return Err(EngineError::Crashed);
+        };
+        if helper.hello["protocol"].as_u64() < Some(EMBEDS) {
+            return Err(EngineError::Unsupported);
+        }
+        let mut out = Vec::with_capacity(texts.len());
+        for batch in texts.chunks(EMBED_BATCH) {
+            let id = self.next_id.lock().map_or(0, |mut next| {
+                *next += 1;
+                *next
+            });
+            let line = serde_json::json!({
+                "id": id,
+                "op": "embed",
+                "language": language,
+                "texts": batch,
+            });
+            let Some(helper) = slot.as_mut() else {
+                return Err(EngineError::Crashed);
+            };
+            let answer = match helper.ask(&line, stop) {
+                Ok(answer) if answer["id"].as_u64() == Some(id) => answer,
+                Ok(_) | Err(EngineError::Crashed) => {
+                    *slot = None;
+                    return Err(EngineError::Crashed);
+                }
+                Err(error) => {
+                    *slot = None;
+                    return Err(error);
+                }
+            };
+            out.extend(embeddings(&answer, batch.len())?);
+        }
+        self.touch();
+        Ok(out)
+    }
+
     fn start(&self, model: &str, _stop: &Stop) -> Result<Started, EngineError> {
         self.may_serve(model)?;
         if self.program.is_none() {
@@ -607,6 +673,40 @@ impl AiEngine for Apple {
             *slot = None;
         }
     }
+}
+
+/// An `embed` answer's vectors, one per text asked (an empty one where
+/// the text had none); anything else is unavailable.
+fn embeddings(answer: &serde_json::Value, asked: usize) -> Result<Vec<Embedding>, EngineError> {
+    if !answer["error"].is_null() {
+        return Err(EngineError::Unsupported);
+    }
+    // Each vector is base64 of its little-endian 32-bit floats.
+    let numbers = |value: &serde_json::Value| -> Option<Vec<f32>> {
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(value.as_str()?)
+            .ok()?;
+        (bytes.len() % 4 == 0).then(|| {
+            bytes
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| f32::from_le_bytes(*b))
+                .collect()
+        })
+    };
+    let vectors = answer["vectors"].as_array().ok_or(EngineError::Crashed)?;
+    if vectors.len() != asked {
+        return Err(EngineError::Crashed);
+    }
+    Ok(vectors
+        .iter()
+        .map(|v| Embedding {
+            sentence: numbers(&v["sentence"]).unwrap_or_default(),
+            words: numbers(&v["words"]).filter(|w| !w.is_empty()),
+        })
+        .collect())
 }
 
 /// The helper's `tools` for a request that offers them natively, when

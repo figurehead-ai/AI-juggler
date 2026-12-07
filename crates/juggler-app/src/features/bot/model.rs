@@ -58,6 +58,23 @@ pub trait BotModel {
     fn runs_steps(&self) -> bool {
         false
     }
+
+    /// 0.5.7 (smart context's whole-prompt search, [`super::meaning`]):
+    /// `texts`' embeddings in `language` from the engine Bot runs on, on
+    /// this Mac; why not, in words for the one log line, when it has none
+    /// now. None by default.
+    ///
+    /// # Errors
+    ///
+    /// Why there are none.
+    fn embed(
+        &self,
+        texts: &[String],
+        language: &str,
+    ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
+        let _ = (texts, language);
+        Err("this model has no embeddings".to_owned())
+    }
 }
 
 /// A model that wraps another (`self.$inner`) answers as it does on the
@@ -76,6 +93,14 @@ macro_rules! inner_model_answers {
         fn runs_steps(&self) -> bool {
             self.$inner.runs_steps()
         }
+
+        fn embed(
+            &self,
+            texts: &[String],
+            language: &str,
+        ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
+            self.$inner.embed(texts, language)
+        }
     };
 }
 pub(crate) use inner_model_answers;
@@ -92,6 +117,10 @@ pub struct Live<'a> {
     /// This question's owner key in the broker.
     owner: String,
 }
+
+/// The longest a question's embedding may take, the helper's start
+/// included (the step after it would start the helper anyway).
+const EMBED_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
 
 /// Each question's owner key.
 static QUESTIONS: AtomicU64 = AtomicU64::new(1);
@@ -127,6 +156,24 @@ impl BotModel for Live<'_> {
     /// a generation to a guided shape.
     fn runs_steps(&self) -> bool {
         true
+    }
+
+    /// Outside the broker: an engine busy with a generation says so at
+    /// once and the turn ranks by words ([`EMBED_WAIT`] at most).
+    fn embed(
+        &self,
+        texts: &[String],
+        language: &str,
+    ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
+        crate::features::ai::service::embed_on(
+            self.service,
+            self.state,
+            AiJob::Bot.job(),
+            texts,
+            language,
+            &Stop::at(std::time::Instant::now() + EMBED_WAIT),
+        )
+        .map_err(|(why, engine)| format!("{why:?} on {engine:?}"))
     }
 
     fn generate_in(

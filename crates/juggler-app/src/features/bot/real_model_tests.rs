@@ -703,6 +703,14 @@ impl crate::features::bot::model::BotModel for Watched<'_> {
         self.live.status()
     }
 
+    fn embed(
+        &self,
+        texts: &[String],
+        language: &str,
+    ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
+        self.live.embed(texts, language)
+    }
+
     fn generate(
         &self,
         request: &crate::features::ai::engine::Request,

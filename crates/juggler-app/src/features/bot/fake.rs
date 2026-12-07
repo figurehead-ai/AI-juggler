@@ -31,7 +31,15 @@ pub struct Fake {
     /// The lane each agent step asked for, in order (`None`: the
     /// question's own rule).
     pub lanes: RefCell<Vec<Option<crate::features::ai::broker::Lane>>>,
+    /// 0.5.7: a fake embedder (none: no embeddings, the words rank
+    /// alone).
+    pub embedder: Option<Embedder>,
+    /// The engine it says it runs on.
+    engine: String,
 }
+
+/// A fake embedder: a text's embedding.
+pub type Embedder = Box<dyn Fn(&str) -> crate::features::ai::engine::Embedding>;
 
 /// The default rule: the loop's `answer` saying "8." and citing nothing.
 pub fn default_rule(_request: &Request) -> Result<String, AiFailure> {
@@ -57,6 +65,8 @@ impl Fake {
             calls: Cell::new(0),
             requests: RefCell::new(Vec::new()),
             lanes: RefCell::new(Vec::new()),
+            embedder: None,
+            engine: "apple_builtin".to_owned(),
         }
     }
 
@@ -67,6 +77,20 @@ impl Fake {
         Self {
             script,
             ..Self::with(Box::new(default_rule))
+        }
+    }
+
+    /// The same fake with an embedder: its engine is named apart from
+    /// every other fake's, so the descriptions' vectors each keeps
+    /// ([`super::meaning`]) are its own.
+    #[must_use]
+    pub fn with_embedder(self, embedder: Embedder) -> Self {
+        static EMBEDDERS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+        let n = EMBEDDERS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Self {
+            embedder: Some(embedder),
+            engine: format!("apple_builtin (fake embedder {n})"),
+            ..self
         }
     }
 
@@ -90,7 +114,7 @@ impl BotModel for Fake {
             model_id: Some("apple-on-device".to_owned()),
             model_name: Some("Apple's on-device model".to_owned()),
             short_name: Some("Apple on-device".to_owned()),
-            engine: Some("apple_builtin".to_owned()),
+            engine: Some(self.engine.clone()),
             version: Some("26.1".to_owned()),
             context_tokens: Some(self.window),
             ..AiEngineStatusInfo::default()
@@ -105,6 +129,15 @@ impl BotModel for Fake {
 
     fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
         crate::features::ai::engine::ToolProtocol::Json
+    }
+
+    fn embed(
+        &self,
+        texts: &[String],
+        _language: &str,
+    ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
+        let embedder = self.embedder.as_ref().ok_or("no embeddings")?;
+        Ok(texts.iter().map(|t| embedder(t)).collect())
     }
 
     fn generate_in(

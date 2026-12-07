@@ -560,6 +560,37 @@ pub fn route_on(
     route_in(&service.core, state, job)
 }
 
+/// 0.5.7 (smart context's whole-prompt ranking): `texts`' embeddings
+/// from the engine `job` runs on now, on this Mac. Outside the broker on
+/// purpose: an engine busy with a generation says so at once
+/// ([`super::engine::EngineError::TimedOut`]) and the caller ranks by
+/// words alone, so a turn never waits on another job for it. The engine
+/// that answered (or couldn't) is named for the caller's one log line.
+///
+/// # Errors
+///
+/// As [`route_on`], or the engine's [`super::engine::AiEngine::embed`].
+pub fn embed_on(
+    service: &Service,
+    state: &AppState,
+    job: Job,
+    texts: &[String],
+    language: &str,
+    stop: &super::engine::Stop,
+) -> Result<Vec<super::engine::Embedding>, (super::engine::EngineError, Option<models::Engine>)> {
+    let routed = route_on(service, state, job).map_err(|e| (e, None))?;
+    let engine = service
+        .core
+        .engines
+        .engines()
+        .get(routed.card.engine)
+        .copied()
+        .ok_or((super::engine::EngineError::Unsupported, routed.engine))?;
+    engine
+        .embed(texts, language, stop)
+        .map_err(|e| (e, routed.engine))
+}
+
 /// [`route_on`] over the router's `core` (the broker's dispatch).
 ///
 /// # Errors

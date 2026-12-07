@@ -3,7 +3,9 @@
 // without it, the engine says "helper missing" and every AI job keeps its plain path.
 //
 // Rules this file keeps (a source test in features/ai/engines/apple checks them):
-// - imports Foundation, FoundationModels and Network only; no network traffic, no files, no other process.
+// - imports Foundation, FoundationModels, NaturalLanguage and Network only; no network traffic, no files, no other process.
+//   NaturalLanguage is for `embed` alone: the sentence and word embeddings that ship with macOS. One that isn't on this Mac
+//   is unavailable: the helper never asks for an asset (no requestAssets, nothing fetched);
 //   Network is for NWPathMonitor alone: reading whether the link is expensive or constrained opens no
 //   connection, so the App Sandbox with no network entitlement is enough (checked by hand, AJ-E3813);
 // - SystemLanguageModel.default only (the on-device model), never the cloud model;
@@ -12,7 +14,8 @@
 //   failed check may send "sampling" {temperature_milli, seed}: a seeded sample, top-k 40 (D-149, harness v6's values);
 // - utility quality of service; exits when stdin closes, and after 60 s with nothing to do.
 //
-// Protocol 3 (ADR-0040 §4.2: native tools; protocol 2's requests and answers unchanged): one JSON object per line each way.
+// Protocol 4 (0.5.7: `embed`; protocol 3's requests and answers unchanged; 3 added native tools, ADR-0040 §4.2): one JSON
+// object per line each way.
 //   out first: {"hello":true,"protocol":3,"available":<state>,"context_size":<int>}
 //     state: available | device_not_eligible | apple_intelligence_not_enabled | model_not_ready | not_this_os | unknown
 //   in:  {"id":<int>,"op":"respond","instructions":<text>,"prompt":<text>,"max_tokens":<int>,"schema":<shape>?,
@@ -27,14 +30,21 @@
 //     can't be counted (FoundationModels 1.x, macOS 26), a plain request runs as guided output with one field, `text`.
 //   in:  {"id":<int>,"op":"network"}   (any macOS: the network path, for the model download's pause, AJ-E3813)
 //   out: {"id":<int>,"satisfied":<bool>,"expensive":<bool>,"constrained":<bool>,"error":null|"unknown"}
+//   in:  {"id":<int>,"op":"embed","language":<BCP 47, "en">,"texts":[<text>]}   (any macOS: smart context's ranking, 0.5.7)
+//   out: {"id":<int>,"vectors":[{"sentence":<base64>?,"words":<base64>?}],"error":null|"unavailable"}
+//     each vector as base64 of its little-endian 32-bit floats (an answer line stays under 64 KB: ask a few texts at a time);
+//     sentence: NLEmbedding.sentenceEmbedding; words: the mean of NLEmbedding.wordEmbedding over the text's nouns, verbs,
+//     adjectives and adverbs (NLTagger's lexical class). "unavailable": no sentence embedding for the language on this Mac.
+//     Nothing is kept: each text's vectors go back in the answer and nowhere else.
 //   in:  {"op":"quit"}
 // shape: {"type":"object","name","description"?,"properties":[{"name","description"?,"schema":<shape>}]}, or "string",
 //   "bool", {"type":"integer","min","max"}, {"type":"enum","name","values"}, {"type":"array","items","min"?,"max"?}.
 import Foundation
 import FoundationModels
+import NaturalLanguage
 import Network
 
-let protocolVersion = 3
+let protocolVersion = 4
 let idleSeconds = 60.0
 
 func emit(_ object: [String: Any]) {
@@ -342,6 +352,54 @@ func network(_ request: [String: Any]) -> [String: Any] {
     return reply
 }
 
+/// A vector as base64 of its little-endian 32-bit floats.
+func packed(_ vector: [Double]) -> String {
+    var bytes: [UInt8] = []
+    bytes.reserveCapacity(vector.count * 4)
+    for x in vector {
+        let bits = Float(x).bitPattern
+        for shift in stride(from: 0, to: 32, by: 8) { bytes.append(UInt8(truncatingIfNeeded: bits >> UInt32(shift))) }
+    }
+    return Data(bytes).base64EncodedString()
+}
+
+/// The mean word vector of `text`'s nouns, verbs, adjectives and adverbs; nil when none has one.
+func contentWords(_ text: String, _ words: NLEmbedding, _ language: NLLanguage) -> [Double]? {
+    let tagger = NLTagger(tagSchemes: [.lexicalClass])
+    tagger.string = text
+    tagger.setLanguage(language, range: text.startIndex..<text.endIndex)
+    var sum = [Double](repeating: 0, count: words.dimension)
+    var count = 0
+    let kept: Set<NLTag> = [.noun, .verb, .adjective, .adverb]
+    tagger.enumerateTags(in: text.startIndex..<text.endIndex, unit: .word, scheme: .lexicalClass,
+                         options: [.omitPunctuation, .omitWhitespace]) { tag, range in
+        if let tag = tag, kept.contains(tag), let vector = words.vector(for: text[range].lowercased()) {
+            for i in 0..<min(vector.count, sum.count) { sum[i] += vector[i] }
+            count += 1
+        }
+        return true
+    }
+    return count == 0 ? nil : sum.map { $0 / Double(count) }
+}
+
+/// 0.5.7: the texts' embeddings, from the ones macOS ships; never an asset request.
+func embed(_ request: [String: Any]) -> [String: Any] {
+    let id = request["id"] ?? NSNull()
+    let language = NLLanguage(rawValue: (request["language"] as? String) ?? "en")
+    guard let texts = request["texts"] as? [String],
+          let sentence = NLEmbedding.sentenceEmbedding(for: language) else {
+        return ["id": id, "vectors": [], "error": "unavailable"]
+    }
+    let words = NLEmbedding.wordEmbedding(for: language)
+    let vectors: [[String: Any]] = texts.map { text in
+        var item: [String: Any] = [:]
+        if let vector = sentence.vector(for: text) { item["sentence"] = packed(vector) }
+        if let words = words, let vector = contentWords(text, words, language) { item["words"] = packed(vector) }
+        return item
+    }
+    return ["id": id, "vectors": vectors, "error": NSNull()]
+}
+
 func serve() async {
     var available = "not_this_os"
     var contextSize = 0
@@ -362,6 +420,10 @@ func serve() async {
         case "network":
             idle.hold()
             emit(network(request))
+            idle.arm()
+        case "embed":
+            idle.hold()
+            emit(embed(request))
             idle.arm()
         case "respond":
             idle.hold()
