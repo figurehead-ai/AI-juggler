@@ -1,6 +1,6 @@
 //! 0.5.7 (the bank's real-engine run, classes A, B and G): a follow-up's
-//! thread comes first in every step, and the screen's needs are context
-//! and never the answer.
+//! thread comes first in every step, the screen's needs are context and
+//! never the answer, and a sub-agent is offered once the run has read.
 
 #![allow(
     clippy::unwrap_used,
@@ -42,10 +42,19 @@ fn cx<'a>(
 }
 
 fn ask(goal: &Goal, fake: &Fake) -> RunEnd {
+    ask_on(goal, fake, true)
+}
+
+/// As [`ask`], on an engine on this computer or (`false`) elsewhere.
+fn ask_on(goal: &Goal, fake: &Fake, on_device: bool) -> RunEnd {
     let fixture = Fixture::new();
     let registry = register_all().unwrap();
     let stop = stop();
-    run(&cx(&fixture, &registry, &stop), goal, fake, &mut NoSink)
+    let cx = RunCx {
+        on_device,
+        ..cx(&fixture, &registry, &stop)
+    };
+    run(&cx, goal, fake, &mut NoSink)
 }
 
 fn goal(question: &str) -> Goal {
@@ -231,6 +240,76 @@ fn a_repeated_read_never_repeats_the_needs() {
     }
 }
 
+/// G (the bank's 39.4 s "what needs me"; the must-pass run's
+/// "Summarize what …" sub-agents): a sub-agent is offered once the run has
+/// read something, never on the first step; on an engine on this computer
+/// only when what it read doesn't fit one call.
+#[test]
+fn a_sub_agent_is_offered_once_the_run_has_read() {
+    let script = || {
+        Fake::steps(vec![
+            ScriptStep::call(
+                "records",
+                serde_json::json!({"action": "find", "words": "api"}),
+            ),
+            ScriptStep::answer(&[("\u{201c}api\u{201d} is working.", &["r1"])], true),
+        ])
+    };
+    let offers = |fake: &Fake, n: usize| {
+        let requests = fake.requests.borrow();
+        requests[n]
+            .tools
+            .as_ref()
+            .map(|t| serde_json::to_string(t).unwrap())
+            .unwrap_or_default()
+            + &requests[n].instructions
+    };
+    let elsewhere = script();
+    ask_on(&goal("is api working"), &elsewhere, false);
+    assert!(!offers(&elsewhere, 0).contains("delegate"));
+    assert!(offers(&elsewhere, 1).contains("delegate"));
+    let here = script();
+    ask(&goal("is api working"), &here);
+    assert!(!offers(&here, 0).contains("delegate"));
+    assert!(
+        !offers(&here, 1).contains("delegate"),
+        "one small read fits one call"
+    );
+}
+
+/// A tool's task text never reaches the user's words (the must-pass run:
+/// "I'm not sure what you mean by “summarize what the checkout-tests
+/// session…”"): a sub-agent's words that quote its task are dropped, and
+/// only its records come back.
+#[test]
+fn a_sub_agents_task_never_reaches_the_answer() {
+    let task = "Summarize what the api session is doing now.";
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "records",
+            serde_json::json!({"action": "find", "words": "zebra"}),
+        ),
+        ScriptStep::call("delegate", serde_json::json!({"task": task, "refs": []})),
+        ScriptStep::Text(
+            "I'm not sure what you mean by \u{201c}summarize what the api session is doing now\u{201d}.".to_owned(),
+        ),
+        ScriptStep::answer(&[("\u{201c}api\u{201d} is working.", &["r1"])], true),
+    ]);
+    let end = ask_on(&goal("what is api doing"), &fake, false);
+    let sub = end
+        .steps
+        .iter()
+        .find(|s| s.kind == Some(super::StepKind::Sub))
+        .unwrap();
+    assert_ne!(sub.outcome, "answered", "{:#?}", end.steps);
+    let parent_next = &fake.requests.borrow()[3];
+    assert!(
+        !parent_next.prompt.contains("not sure what you mean"),
+        "{}",
+        parent_next.prompt
+    );
+}
+
 /// The screen's own record is said with its state now (on a session's
 /// page "is it stuck?" is about it).
 #[test]
@@ -294,4 +373,27 @@ fn a_long_refused_draft_never_fails_the_question() {
     );
     assert!(fitted.contains("The part to change"), "{fitted}");
     assert_eq!(super::given::fit_note("short", 60), "short");
+}
+
+/// Turn budget (the must-pass run's slowest turns came from send-backs):
+/// a draft sent back for its wording gets one redraft as the very next
+/// step, with nothing else offered; a second refusal settles the turn.
+#[test]
+fn a_draft_sent_back_for_its_wording_gets_one_redraft_next() {
+    let fake = Fake::steps(vec![
+        ScriptStep::Text("I can't confirm it.".to_owned()),
+        ScriptStep::Text("I can't confirm it either.".to_owned()),
+        ScriptStep::Text("3+5 is 8.".to_owned()),
+    ]);
+    let end = ask(&goal("what is 3+5"), &fake);
+    let requests = fake.requests.borrow();
+    assert_eq!(requests.len(), 2, "one redraft, then the turn settles");
+    let offered = serde_json::to_string(&requests[1].tools).unwrap();
+    assert!(offered.contains("answer"), "{offered}");
+    assert!(!offered.contains("\"name\":\"records\""), "{offered}");
+    assert!(
+        !matches!(end.outcome, Outcome::Failed(_)),
+        "{:?}",
+        end.outcome
+    );
 }

@@ -95,11 +95,20 @@ impl RunSink for Kept {
 }
 
 fn ask(goal: &Goal, fake: &Fake, kind: RunKind) -> RunEnd {
+    ask_on(goal, fake, kind, true)
+}
+
+/// As [`ask`], on an engine on this computer or (`false`) elsewhere.
+fn ask_on(goal: &Goal, fake: &Fake, kind: RunKind, on_device: bool) -> RunEnd {
     let fixture = Fixture::new();
     let registry = register_all().unwrap();
     let stop = stop();
     let mut kept = Kept::default();
-    let end = run(&cx(&fixture, &registry, &stop, kind), goal, fake, &mut kept);
+    let cx = RunCx {
+        on_device,
+        ..cx(&fixture, &registry, &stop, kind)
+    };
+    let end = run(&cx, goal, fake, &mut kept);
     assert_eq!(kept.0, end.steps, "every step went to the sink as it ended");
     end
 }
@@ -710,10 +719,13 @@ fn a_sub_agent_sees_only_its_task_and_returns_checked() {
         web_asks(),
         web_asks(),
     ]);
-    let end = ask(
+    // 0.5.7: an engine elsewhere (on this computer only when what it read
+    // didn't fit one call).
+    let end = ask_on(
         &goal("compare zebra and quokka in detail"),
         &fake,
         RunKind::Turn,
+        false,
     );
     assert_answered(&end);
     let requests = fake.requests.borrow();
@@ -769,7 +781,7 @@ fn an_unverified_sub_agent_returns_its_refs_only() {
         ),
         api_is_working(),
     ]);
-    let end = ask(&goal("what is api doing"), &fake, RunKind::Turn);
+    let end = ask_on(&goal("what is api doing"), &fake, RunKind::Turn, false);
     let sub = end
         .steps
         .iter()

@@ -51,6 +51,7 @@ impl Run<'_, '_> {
                     ));
                 }
                 self.answer_failed = true;
+                self.redraft_only = rewords(refusal);
                 self.retry = Some(self.told(args, refusal));
                 self.fallback = self.with_cx(false, true, |cx| answer::check(args, cx)).ok();
                 self.first_draft = Some(args.clone());
@@ -397,4 +398,23 @@ impl Run<'_, '_> {
             }
         }
     }
+}
+
+/// 0.5.7 (turn budget): whether a refused draft needs only rewording (its
+/// facts hold; its form doesn't), so its one redraft needs no read. One
+/// that cites or states what nothing read holds may read first.
+const fn rewords(refusal: Refusal) -> bool {
+    matches!(
+        refusal,
+        Refusal::Shape
+            | Refusal::Dump
+            | Refusal::Hedge
+            | Refusal::Miscount
+            | Refusal::Zero
+            | Refusal::AfterAsk
+            | Refusal::ThirdPerson
+            | Refusal::Unlisted
+            | Refusal::Acting
+            | Refusal::Internals
+    )
 }

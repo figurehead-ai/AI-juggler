@@ -362,6 +362,9 @@ struct Run<'a, 'm> {
     /// The handles the needs line was given before any step: context,
     /// not records checked, until a tool returns them.
     pre_issued: Vec<String>,
+    /// 0.5.7: the last step's results didn't fit whole (items cut or a
+    /// result section dropped): the work is too big for one call.
+    crowded: std::cell::Cell<bool>,
     /// Every handle a tool returned in this run.
     read: std::collections::HashSet<String>,
     /// 0.5.6 finding 4b: the handles a plain answer's linked rows are, when
@@ -387,6 +390,9 @@ struct Run<'a, 'm> {
     /// retry fails, so a checked answer is never lost to "no words".
     fallback: Option<Checked>,
     answer_failed: bool,
+    /// 0.5.7: the draft sent back needs only rewording, so the next step
+    /// is its one redraft, no more reads.
+    redraft_only: bool,
     /// 0.5.7: the first draft sent back, whose passing sentences a
     /// question may still show.
     first_draft: Option<serde_json::Value>,
@@ -466,6 +472,7 @@ pub fn run_from(
         card: Vec::new(),
         thread: given::ThreadLines::default(),
         pre_issued: Vec::new(),
+        crowded: std::cell::Cell::new(false),
         read: std::collections::HashSet::new(),
         listed: Vec::new(),
         world: Vec::new(),
@@ -480,6 +487,7 @@ pub fn run_from(
         retry: None,
         fallback: None,
         answer_failed: false,
+        redraft_only: false,
         first_draft: None,
         about_facts: Vec::new(),
         called_tools: false,
@@ -573,14 +581,21 @@ impl Run<'_, '_> {
                 // the run has found, so it is offered once the run has read
                 // something. Offered on the first step, Apple's model handed
                 // "what needs me" (its answer already in context) to two
-                // sub-agents in turn: 39.4 s.
+                // sub-agents in turn: 39.4 s. On an engine on this computer
+                // (one model, one call at a time) only when what it read
+                // didn't fit one call: there it delegated to itself
+                // ("Summarize what …") and opened records by guessed names.
                 delegate: self.cx.kind != RunKind::Sub
                     && self.called_tools
+                    && (!self.cx.on_device || self.crowded.get())
                     && self.used.subs < self.budget.subs
                     && self.used.steps.saturating_add(2) < self.budget.steps,
                 drafts: self.cx.drafts && self.cx.kind != RunKind::Sub && self.draft.is_none(),
                 start_job: false,
-                answer_only: false,
+                // 0.5.7 (turn budget): a draft sent back for its wording
+                // gets one redraft as the next step; reads after a send-back
+                // ran the must-pass run's slowest turns (to 41.8 s).
+                answer_only: self.redraft_only,
                 note: self.cx.kind == RunKind::Background,
             };
             let offered = protocol::offer(self.cx.registry, holds, &self.out);
@@ -782,6 +797,14 @@ impl Run<'_, '_> {
             },
         ];
         let assembled = context::assemble(self.row, &pieces)?;
+        let results = ["last_result", "earlier_results"];
+        self.crowded.set(
+            assembled
+                .cut
+                .iter()
+                .any(|(section, n)| *n > 0 && results.contains(section))
+                || assembled.dropped.iter().any(|s| results.contains(s)),
+        );
         let mut prompt = assembled.text(&[
             "thread",
             "here",
