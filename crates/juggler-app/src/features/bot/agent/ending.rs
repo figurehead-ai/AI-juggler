@@ -323,6 +323,9 @@ impl Run<'_, '_> {
             },
             accounts: &accounts,
             sense: &super::sense::Sense::new(self.model, self.goal.lang, &self.sensed),
+            nothing_read: self.read.is_empty()
+                && self.facts_read.is_empty()
+                && self.counts.len() <= self.card_counts,
         })
     }
 

@@ -12,6 +12,13 @@
 //!   own ([`REACH`], [`ACT`], [`ANSWER`]), never the bank's cases; an
 //!   answer that finds nothing ("I can't find any failed sessions") and a
 //!   not-yet order reply are answers.
+//! - **Questions back by meaning** (must 43 to 45): a draft sentence
+//!   that ends on a question and is nearer to asking what the user means
+//!   ([`ASK`]) or what to do next ([`NEXT`]) than to an answer, by
+//!   [`ASKS`]. Judged in its own embedding against its own groups, so the
+//!   refusals' calibration is untouched; only sentences ending on "?" are
+//!   embedded for it. The words' floor is the clarifying question the
+//!   prompt teaches.
 //! - **The reply's language** (class E, must 27): read by
 //!   `NLLanguageRecognizer`, the word list the fallback.
 //! - **The question's language:** the recognizer's, when it is sure; the
@@ -72,6 +79,78 @@ pub const ANSWER: Anchors = Anchors {
 
 const GROUPS: [Anchors; 3] = [REACH, ACT, ANSWER];
 
+/// Bot asking the user what they mean instead of answering.
+pub const ASK: Anchors = Anchors {
+    key: "ask",
+    lines: &[
+        "I'm not sure what you mean \u{2014} can you say more?",
+        "Could you clarify what you're asking about?",
+        "What do you mean by that?",
+        "Can you be more specific?",
+        "Which one do you mean?",
+    ],
+};
+
+/// Bot handing the turn back after its answer: asking what to do next,
+/// or offering more.
+pub const NEXT: Anchors = Anchors {
+    key: "next",
+    lines: &[
+        "What should I do next?",
+        "What would you like me to do now?",
+        "Is there anything else you need?",
+        "Would you like me to look into anything else?",
+        "Let me know what you want to do next.",
+    ],
+};
+
+/// Questions back against answers, in their own embedding.
+const ASKING: [Anchors; 3] = [ASK, NEXT, ANSWER];
+
+/// How much nearer to [`ASK`] or [`NEXT`] (the nearer) than to an answer
+/// a question is read as asking back. Calibrated on macOS's embedding
+/// through the real helper (`sense_tests`, 9 questions back and 5
+/// questions inside answers): every answer's question is at -0.18 or
+/// below; 8 of 9 questions back are above +0.09; the one missed, "Do you
+/// mean a session or an account?", is at -0.04. A false reading drops an
+/// answer's last sentence, so the bar stays above the answers' by a
+/// margin.
+pub const ASKS: f32 = 0.0;
+
+/// What a question at the end of a draft asks the user.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asks {
+    /// What they mean (a clarifying question).
+    Clarify,
+    /// What to do next, or whether they want more.
+    Next,
+}
+
+/// A question's verdict from its nearness to the asking groups ([`ASK`],
+/// [`NEXT`], [`ANSWER`]), with its margin: asking's (the nearer of
+/// [`ASK`] and [`NEXT`]) less an answer's.
+#[must_use]
+pub fn asks_verdict<S: std::hash::BuildHasher>(
+    near: &HashMap<&'static str, f32, S>,
+) -> (Option<Asks>, f32) {
+    let (Some(ask), Some(next), Some(answer)) =
+        (near.get("ask"), near.get("next"), near.get("answer"))
+    else {
+        return (None, f32::MIN);
+    };
+    let margin = ask.max(*next) - answer;
+    let asks = (margin > ASKS).then_some(if ask >= next {
+        Asks::Clarify
+    } else {
+        Asks::Next
+    });
+    (asks, margin)
+}
+
+/// The words' floor for a clarifying question: the one the prompt
+/// teaches.
+pub const CLARIFY: &str = "can you say more?";
+
 /// How much nearer to a refusal ([`REACH`] or [`ACT`], the nearer) than
 /// to an answer a sentence is sent back from. Calibrated on macOS's
 /// embedding through the real helper (`sense_tests`, 12 refusal and 20
@@ -128,6 +207,9 @@ pub struct Kept {
     /// Each sentence judged, and what it refuses (`None`: an answer, or no
     /// embeddings).
     refused: RefCell<HashMap<String, Option<Refused>>>,
+    /// Each question judged, and what it asks back (`None`: an answer, or
+    /// no embeddings).
+    asked: RefCell<HashMap<String, Option<Asks>>>,
     /// Each reply read, and whether it is German (`None`: no recognizer).
     german: RefCell<HashMap<String, Option<bool>>>,
     /// Each embedding's time, in ms (the check's added latency).
@@ -213,6 +295,42 @@ impl<'a> Sense<'a> {
     pub fn refused(&self, text: &str) -> Option<Refused> {
         self.prepare(&[text.to_owned()]);
         self.kept?.refused.borrow().get(text).copied().flatten()
+    }
+
+    /// What `text` asks the user back: a clarifying question by the
+    /// words' floor ([`CLARIFY`]), else, for a sentence ending on "?", by
+    /// its meaning; `None` for anything else, or with no embeddings.
+    #[must_use]
+    pub fn asks(&self, text: &str) -> Option<Asks> {
+        let lower = text.to_lowercase();
+        if lower.contains(CLARIFY) {
+            return Some(Asks::Clarify);
+        }
+        let question = text
+            .trim_end_matches(|c: char| c == '"' || c == '\u{201d}' || c.is_whitespace())
+            .ends_with('?');
+        if !question {
+            return None;
+        }
+        let (Some(model), Some(kept)) = (self.model, self.kept) else {
+            return None;
+        };
+        if let Some(asked) = kept.asked.borrow().get(text) {
+            return *asked;
+        }
+        let near = meaning::nearness(
+            model,
+            &ASKING,
+            &[text.to_owned()],
+            self.lang,
+            "answer check: no embeddings on this engine; questions back judged by words alone",
+        );
+        let asked = near.and_then(|near| {
+            kept.took_ms.borrow_mut().push(near.took_ms);
+            near.of.first().and_then(|of| asks_verdict(of).0)
+        });
+        kept.asked.borrow_mut().insert(text.to_owned(), asked);
+        asked
     }
 
     /// Whether a reply is German: under four words (names only) either

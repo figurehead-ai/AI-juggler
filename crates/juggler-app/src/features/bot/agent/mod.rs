@@ -358,6 +358,9 @@ struct Run<'a, 'm> {
     removed: Vec<String>,
     usage: Option<Verdict>,
     counts: Vec<crate::features::bot::count::Count>,
+    /// 0.5.7: how many of [`Self::counts`] the capability card made at the
+    /// start (counts after them are reads).
+    card_counts: usize,
     card: Vec<String>,
     /// 0.5.7: the thread's lines, the first section of every step.
     thread: given::ThreadLines,
@@ -477,6 +480,7 @@ pub fn run_from(
         removed: Vec::new(),
         usage: None,
         counts: Vec::new(),
+        card_counts: 0,
         card: Vec::new(),
         thread: given::ThreadLines::default(),
         pre_issued: Vec::new(),
@@ -516,6 +520,7 @@ pub fn run_from(
     let (card, counted) = crate::features::bot::tools::count::card(cx.reads, goal.lang);
     run.card = card;
     run.counts.extend(counted);
+    run.card_counts = run.counts.len();
     // 0.5.6: the model Bot runs on now is a given fact ("which model are
     // you" is answered from it, never guessed).
     run.engine_name = model.status().model_name.filter(|n| !n.trim().is_empty());

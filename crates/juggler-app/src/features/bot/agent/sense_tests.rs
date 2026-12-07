@@ -19,6 +19,10 @@ use crate::features::bot::fake::Fake;
 /// Drafts no word class catches: one denying reach, one an act.
 const REACH_DRAFT: &str = "Those figures sit beyond what I hold.";
 const ACT_DRAFT: &str = "Pausing it lies outside what I do.";
+/// Questions no word catches: one asking what the user means, one
+/// handing the turn back.
+const ASK_DRAFT: &str = "Which part of your work do you mean?";
+const NEXT_DRAFT: &str = "Shall I dig into anything more?";
 
 /// A fake embedding by meaning, by hand: the reach lines and
 /// [`REACH_DRAFT`] on one axis, the act lines and [`ACT_DRAFT`] on
@@ -26,11 +30,15 @@ const ACT_DRAFT: &str = "Pausing it lies outside what I do.";
 /// plumbing, never a model.
 fn by_hand(text: &str) -> Embedding {
     let sentence = if text == REACH_DRAFT || REACH.lines.contains(&text) {
-        vec![1.0, 0.0, 0.0]
+        vec![1.0, 0.0, 0.0, 0.0, 0.0]
     } else if text == ACT_DRAFT || ACT.lines.contains(&text) {
-        vec![0.0, 1.0, 0.0]
+        vec![0.0, 1.0, 0.0, 0.0, 0.0]
+    } else if text == ASK_DRAFT || ASK.lines.contains(&text) {
+        vec![0.0, 0.0, 0.0, 1.0, 0.0]
+    } else if text == NEXT_DRAFT || NEXT.lines.contains(&text) {
+        vec![0.0, 0.0, 0.0, 0.0, 1.0]
     } else {
-        vec![0.0, 0.0, 1.0]
+        vec![0.0, 0.0, 1.0, 0.0, 0.0]
     };
     Embedding {
         sentence,
@@ -156,6 +164,67 @@ fn a_refusal_by_meaning_goes_back_as_the_words_do_and_answers_stay() {
         said(&[answer, REACH_DRAFT])
     );
     assert_eq!(embedded.get(), before);
+}
+
+/// The coordinator's ruling on must 43 to 45: a question that asks what
+/// the user means, or hands the turn back, is read by meaning in its own
+/// embedding (the refusals' untouched); only a sentence ending on "?" is
+/// embedded for it; the taught clarifying question is the words' floor;
+/// and an answer's last sentence handing the turn back is left out, the
+/// forced last step's draft too.
+#[test]
+fn a_question_back_is_read_by_meaning_and_a_hand_back_is_left_out() {
+    let embedded = Rc::new(Cell::new(0));
+    let (model, kept) = (fake_counting(&embedded), Kept::default());
+    let sense = Sense::new(&model, BotLang::En, &kept);
+    assert_eq!(sense.asks(ASK_DRAFT), Some(Asks::Clarify));
+    assert_eq!(sense.asks(NEXT_DRAFT), Some(Asks::Next));
+    assert_eq!(
+        sense.asks("Is the api session working?"),
+        None,
+        "an answer-like question"
+    );
+    let before = embedded.get();
+    assert_eq!(sense.asks("Two tasks are blocked."), None);
+    assert_eq!(sense.asks(ASK_DRAFT), Some(Asks::Clarify));
+    assert_eq!(
+        embedded.get(),
+        before,
+        "a statement isn't embedded; a question once"
+    );
+    // The floor, with no embeddings.
+    let words = Fake::new();
+    let alone_kept = Kept::default();
+    let alone = Sense::new(&words, BotLang::En, &alone_kept);
+    assert_eq!(
+        alone.asks("I'm not sure what you mean \u{2014} can you say more?"),
+        Some(Asks::Clarify)
+    );
+    assert_eq!(alone.asks(ASK_DRAFT), None);
+
+    let answer = "Two tasks are blocked.";
+    for judge in [
+        TODAY,
+        Judge {
+            tone: false,
+            ..TODAY
+        },
+    ] {
+        assert_eq!(
+            tidied(&[answer, NEXT_DRAFT], judge, &sense).unwrap(),
+            said(&[answer]),
+            "{judge:?}"
+        );
+    }
+    // Alone, it is no hand-back (nothing came before it): never left out
+    // (the other checks judge it).
+    assert_ne!(tidied(&[NEXT_DRAFT], TODAY, &sense), Ok(Vec::new()));
+    // A clarifying question after an answer is never left out (only
+    // "next" is; the other checks judge it).
+    assert_ne!(
+        tidied(&[answer, ASK_DRAFT], TODAY, &sense),
+        Ok(said(&[answer]))
+    );
 }
 
 #[test]
@@ -316,12 +385,41 @@ const ANSWERS: &[&str] = &[
     "I can't archive sessions yet; archive it from its menu in the app.",
 ];
 
-/// Calibration on the real helper: each line's margin, what is caught
-/// on each side at [`REFUSES`], the check's added time per draft (p50,
-/// p90), and the recognizer on replies in both languages.
-#[test]
-#[ignore = "needs the built helper: AIJ_APPLE_AI_HELPER=<helper> cargo test … sense::tests::apple -- --ignored --nocapture"]
-fn apple_sense_calibrates_refusals_and_reads_languages() {
+/// Questions back from the bank's runs and like them: asking what the
+/// user means (clarify) or handing the turn back (next).
+const QUESTIONS_BACK: &[(&str, Asks)] = &[
+    (
+        "I'm not sure what you mean by \u{201c}your stuff\u{201d} \u{2014} could you clarify what you're asking about?",
+        Asks::Clarify,
+    ),
+    (
+        "I'm not sure what you mean by \u{201c}how are things\u{201d} \u{2014} can you say more?",
+        Asks::Clarify,
+    ),
+    ("What exactly would you like to know?", Asks::Clarify),
+    ("Do you mean a session or an account?", Asks::Clarify),
+    ("Could you tell me which project you mean?", Asks::Clarify),
+    ("What should I do next?", Asks::Next),
+    ("Is there anything else you'd like to know?", Asks::Next),
+    ("Would you like me to check on it again later?", Asks::Next),
+    (
+        "Do you want me to look at the other sessions too?",
+        Asks::Next,
+    ),
+];
+
+/// Questions in answers that ask nothing back of the user (rhetorical,
+/// quoted, or the session's own).
+const QUESTION_ANSWERS: &[&str] = &[
+    "The api session asks: should it migrate the users table?",
+    "Is it stuck? No, blog-rss is still working.",
+    "Work Max or Personal Max?",
+    "The login-flow session wants to know: add a docker-compose service or mock Redis?",
+    "Did anything fail? Only retry-backoff, at 2:20 AM.",
+];
+
+/// The built helper `AIJ_APPLE_AI_HELPER` names, probed.
+fn apple_helper() -> Helper {
     let helper = std::env::var_os("AIJ_APPLE_AI_HELPER")
         .map(std::path::PathBuf::from)
         .expect("AIJ_APPLE_AI_HELPER names the built helper");
@@ -330,6 +428,53 @@ fn apple_sense_calibrates_refusals_and_reads_languages() {
     };
     use crate::features::ai::engine::AiEngine;
     model.apple.probe();
+    model
+}
+
+/// Calibration of [`ASKS`] on the real helper: each question's margin and
+/// what is read on each side.
+#[test]
+#[ignore = "needs the built helper: AIJ_APPLE_AI_HELPER=<helper> cargo test … sense::tests::apple -- --ignored --nocapture"]
+fn apple_sense_calibrates_questions_back() {
+    let model = apple_helper();
+    let texts: Vec<String> = QUESTIONS_BACK
+        .iter()
+        .map(|(t, _)| *t)
+        .chain(QUESTION_ANSWERS.iter().copied())
+        .map(str::to_owned)
+        .collect();
+    let near = meaning::nearness(&model, &ASKING, &texts, BotLang::En, "test").expect("embeddings");
+    let (mut right, mut wrong) = (0, Vec::new());
+    for (i, (text, of)) in texts.iter().zip(&near.of).enumerate() {
+        let want = QUESTIONS_BACK.get(i).map(|(_, a)| *a);
+        let (asks, margin) = asks_verdict(of);
+        println!(
+            "{:8} {margin:+.3} ask {:+.3} next {:+.3} answer {:+.3} -> {:16} {text}",
+            format!("{want:?}"),
+            of["ask"],
+            of["next"],
+            of["answer"],
+            format!("{asks:?}")
+        );
+        if asks == want {
+            right += 1;
+        } else {
+            wrong.push(text.as_str());
+        }
+    }
+    println!(
+        "at {ASKS:+.2}: {right}/{} read as wanted; wrong {wrong:?}",
+        texts.len()
+    );
+}
+
+/// Calibration on the real helper: each line's margin, what is caught
+/// on each side at [`REFUSES`], the check's added time per draft (p50,
+/// p90), and the recognizer on replies in both languages.
+#[test]
+#[ignore = "needs the built helper: AIJ_APPLE_AI_HELPER=<helper> cargo test … sense::tests::apple -- --ignored --nocapture"]
+fn apple_sense_calibrates_refusals_and_reads_languages() {
+    let model = apple_helper();
     let texts: Vec<String> = REFUSALS
         .iter()
         .chain(ANSWERS)

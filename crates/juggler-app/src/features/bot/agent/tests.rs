@@ -961,3 +961,53 @@ fn a_failed_rewrite_shows_the_sentences_that_pass() {
         Some("answer_passing")
     );
 }
+
+/// 0.5.7 (must 43 and 44, the coordinator's ruling): a draft that only
+/// asks the user what they mean, before anything was read, goes back once
+/// to read first; the next steps read and answer. After a read, a question
+/// back stands; and a second one in a row is kept (the forced last step
+/// keeps its draft, as the other tone checks do).
+#[test]
+fn a_question_back_before_any_read_goes_back_to_read_first() {
+    let asked =
+        || ScriptStep::Text("I'm not sure what you mean \u{2014} can you say more?".to_owned());
+    let fake = Fake::steps(vec![
+        asked(),
+        records(serde_json::json!({"action": "find", "words": "web"})),
+        web_asks(),
+    ]);
+    let end = ask(&goal("whats up with my stuff"), &fake, RunKind::Turn);
+    assert_eq!(ended_on(&end), "\u{201c}web\u{201d} asks you.");
+    let told = &fake.requests.borrow()[1].prompt;
+    assert!(
+        told.contains("Read what you can first (what needs the user, their sessions)"),
+        "{told}"
+    );
+    assert!(
+        end.steps.iter().any(|s| s.outcome == "read_first"),
+        "{:#?}",
+        end.steps
+    );
+
+    // A question back after a read is the answer.
+    let read = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "web"})),
+        asked(),
+    ]);
+    let end = ask(&goal("whats up with my stuff"), &read, RunKind::Turn);
+    assert!(
+        ended_on(&end).ends_with("can you say more?"),
+        "{:#?}",
+        end.steps
+    );
+    assert!(!end.steps.iter().any(|s| s.outcome == "read_first"));
+
+    // Asked back twice with nothing read: the second draft stands.
+    let twice = Fake::steps(vec![asked(), asked()]);
+    let end = ask(&goal("whats up with my stuff"), &twice, RunKind::Turn);
+    assert!(
+        ended_on(&end).ends_with("can you say more?"),
+        "{:#?}",
+        end.steps
+    );
+}

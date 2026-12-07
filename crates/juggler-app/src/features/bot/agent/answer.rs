@@ -127,6 +127,10 @@ pub enum Refusal {
     Unread,
     /// 0.5.7 (class E, must 27): a German question answered in English.
     Language,
+    /// 0.5.7 (must 43 and 44: "whats up with my stuff" asked back "I'm not
+    /// sure what you mean by “your stuff”" with nothing read): a draft
+    /// that only asks the user what they mean, before any read.
+    ReadFirst,
 }
 
 impl Refusal {
@@ -157,6 +161,7 @@ impl Refusal {
             Self::RoomNotMost => "room_not_most",
             Self::Unread => "unread",
             Self::Language => "language",
+            Self::ReadFirst => "read_first",
         }
     }
 
@@ -227,6 +232,9 @@ impl Refusal {
                 "You said you can't read or don't have something you can read: records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads your memory. Read it, then answer."
             }
             Self::Language => "The user asked in German: write the whole answer in German.",
+            Self::ReadFirst => {
+                "You asked the user what they mean before reading anything. Read what you can first (what needs the user, their sessions), then answer, or ask if the reads don't settle it."
+            }
         }
     }
 }
@@ -284,6 +292,10 @@ pub struct CheckCx<'a> {
     /// (refusals by meaning, the reply's language); the words judge alone
     /// where it can't.
     pub sense: &'a super::sense::Sense<'a>,
+    /// 0.5.7 (must 43 to 45): nothing read yet in this run: no tool gave a
+    /// record, a fact or a count (the capability card's counts and the
+    /// smart context aside).
+    pub nothing_read: bool,
 }
 
 fn cleaned(text: &str) -> String {
@@ -611,6 +623,18 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         cx.sense.prepare(&texts);
     }
     let mut sentences = tidied_with(sentences, cx.refs, args.plain, judge, cx.sense)?;
+    // 0.5.7 (must 43 and 44): a draft that only asks the user back (what
+    // they mean, or what to do: on the real helper "What exactly would
+    // you like to know?" reads as the latter), before anything was read,
+    // goes back once to read first (needs, sessions). A tone check: the
+    // forced last step keeps it.
+    if judge.tone
+        && cx.nothing_read
+        && !sentences.is_empty()
+        && sentences.iter().all(|(t, _)| cx.sense.asks(t).is_some())
+    {
+        return Err(Refusal::ReadFirst);
+    }
     let most = if args.plain {
         super::given::PLAIN_MAX
     } else {
@@ -1069,8 +1093,7 @@ fn says_nothing(text: &str) -> bool {
                 .any(|w| w.ends_with("n't") || *w == "not" || *w == "no"))
 }
 
-/// The question back an unclear question gets.
-const CLARIFY: &str = "can you say more?";
+use super::sense::CLARIFY;
 
 /// A narrated opener ("I read the records: …", "Here's what needs you:
 /// …"): "I" or "Here", at most six words to the colon, no number and no
@@ -1262,6 +1285,13 @@ pub(super) fn tidied_with(
             continue;
         }
         if text.is_empty() {
+            continue;
+        }
+        // 0.5.7 (must 44: "… The empty one is not on the screen yet. What
+        // should I do next?"): an answer's last sentence handing the turn
+        // back (what to do next, anything else) is left out, on every
+        // step, the forced last one too; the answer before it stands.
+        if at == last && !kept.is_empty() && sense.asks(&text) == Some(super::sense::Asks::Next) {
             continue;
         }
         match judged(&text, refs, judge, &mut seen, sense) {
