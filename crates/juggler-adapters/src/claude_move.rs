@@ -674,7 +674,7 @@ impl InPlaceMove for ClaudeMove {
         match juggler_adapter::transfer::same_device(&source.tool_dir, &target.tool_dir) {
             Ok(true) => {}
             Ok(false) => b.refuse(
-                "the two accounts' folders are on different disks, and a move never copies gigabytes in its place: Copy carries it",
+                "the two apps' folders are on different disks, and a move never copies gigabytes: Copy carries it",
             ),
             Err(error) => b.refuse(format!("AI Juggler couldn't tell which disk the folders are on: {error}")),
         }

@@ -150,7 +150,10 @@ def test_line_count(text: str) -> int:
 
 
 def test_files(root: Path) -> set[str]:
-    """Repo-relative paths of the files that are `#[cfg(test)] mod name;`."""
+    """Repo-relative paths of the files that are `#[cfg(test)] mod name;`,
+    and every file under such a module's folder (`name/`): its child
+    modules can only build inside it (0.5.7: the persona bank's
+    `personas/devon.rs` under `#[cfg(test)] mod personas;`)."""
     found: set[str] = set()
     crates = root / "crates"
     if not crates.exists():
@@ -168,6 +171,9 @@ def test_files(root: Path) -> set[str]:
                 candidates = [path.parent / file]
             else:
                 candidates = [base / f"{name}.rs", base / name / "mod.rs"]
+                folder = base / name
+                if folder.is_dir():
+                    candidates.extend(sorted(folder.rglob("*.rs")))
             for candidate in candidates:
                 try:
                     found.add(candidate.resolve().relative_to(root.resolve()).as_posix())
@@ -214,7 +220,13 @@ def selftest() -> int:
         root = Path(tmp)
         src = root / "crates/x/src"
         (src / "a").mkdir(parents=True)
-        (src / "lib.rs").write_text("#[cfg(test)]\nmod test_support;\n#[cfg(test)]\npub(crate) mod helpers;\nmod shipped;\n")
+        (src / "bank/deep").mkdir(parents=True)
+        (src / "shipped").mkdir(parents=True)
+        (src / "bank/mod.rs").write_text("mod persona;\nmod deep;\n")
+        (src / "bank/persona.rs").write_text("fn p() {}\n")
+        (src / "bank/deep/mod.rs").write_text("fn d() {}\n")
+        (src / "shipped/child.rs").write_text("fn c() {}\n")
+        (src / "lib.rs").write_text("#[cfg(test)]\nmod test_support;\n#[cfg(test)]\npub(crate) mod helpers;\nmod shipped;\n#[cfg(test)]\nmod bank;\n")
         (src / "a.rs").write_text("#[cfg(test)]\nmod fakes;\n#[cfg(test)]\n#[path = \"a_tests.rs\"]\nmod tests;\n")
         files = test_files(root)
         want = {
@@ -222,6 +234,9 @@ def selftest() -> int:
             "crates/x/src/helpers.rs", "crates/x/src/helpers/mod.rs",
             "crates/x/src/a/fakes.rs", "crates/x/src/a/fakes/mod.rs",
             "crates/x/src/a_tests.rs",
+            # A test module's folder: every file under it.
+            "crates/x/src/bank.rs", "crates/x/src/bank/mod.rs",
+            "crates/x/src/bank/persona.rs", "crates/x/src/bank/deep/mod.rs",
         }
         expect(files == want, f"test files {sorted(files)}")
     if bad:

@@ -65,7 +65,7 @@ const PREVIEW_NEVER: MoveOfferInfo = {
   not_here: null,
   anyway: false,
   unverified: [],
-  blocks: [{ kind: "setup", words: "the two accounts' folders are on different disks, and a move never copies gigabytes in its place: Copy carries it" }],
+  blocks: [{ kind: "setup", words: "the two apps' folders are on different disks, and a move never copies gigabytes: Copy carries it" }],
   holders: [],
   members: [],
   restarts: [],

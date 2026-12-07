@@ -19,8 +19,9 @@ const LAST: usize = 4;
 /// The most sentences of the newest posted report quoted.
 const QUOTED: usize = 3;
 
-/// Why a report didn't post, in the user's words.
-fn why_not(code: Option<&str>) -> &'static str {
+/// Why a report didn't post, in the user's words (also the reports
+/// header's last check).
+pub(crate) fn why_not(code: Option<&str>) -> &'static str {
     match code {
         Some("check") => {
             "it failed its check (a fact didn't match the records), so nothing went out"
@@ -86,10 +87,10 @@ pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) 
             "- My reports are switched off, so no report comes until you turn them on.".to_owned()
         }
         ("battery", _) => "- The next report waits: the battery is low.".to_owned(),
-        ("away", _) => {
-            "- The next report comes when you're back at the Mac, covering what you missed."
-                .to_owned()
-        }
+        ("away", _) => format!(
+            "- The next report comes when you're back at the {}, covering what you missed.",
+            juggler_platform::system::computer_noun().0
+        ),
         ("quiet", _) if !at.is_empty() => {
             format!("- The next report comes after quiet hours end ({at}).")
         }
@@ -103,10 +104,12 @@ pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) 
 
 /// Where this answer runs, and what Bot reads, keeps and sends.
 pub fn privacy_lines(state: &Arc<AppState>, on_device: bool, out: &mut Vec<String>) {
+    // The vendor's noun for this computer ("Mac" on macOS; D-52's seam).
+    let here = juggler_platform::system::computer_noun().0;
     out.push(if on_device {
-        "- This answer runs on this Mac: what you ask me and what I read are not sent anywhere, and talking to me uses none of your Claude, ChatGPT or other plans.".to_owned()
+        format!("- This answer runs on this {here}: what you ask me and what I read are not sent anywhere, and talking to me uses none of your Claude, ChatGPT or other plans.")
     } else {
-        "- This answer runs on the AI service set in Settings, not on this Mac: what I read to answer is sent to it, and it counts toward that service's plan or bill.".to_owned()
+        format!("- This answer runs on the AI service set in Settings, not on this {here}: what I read to answer is sent to it, and it counts toward that service's plan or bill.")
     });
     let last_messages = crate::features::conversations::last_messages::enabled(state);
     out.push(if last_messages {
@@ -119,7 +122,7 @@ pub fn privacy_lines(state: &Arc<AppState>, on_device: bool, out: &mut Vec<Strin
         .lock()
         .is_ok_and(|storage| crate::features::learning::enabled(&storage));
     out.push(format!(
-        "- I keep only what you tell me to remember{}, on this Mac, and never anything that looks like a password or key; you can see or forget all of it on What Bot remembers.",
+        "- I keep only what you tell me to remember{}, on this {here}, and never anything that looks like a password or key; you can see or forget all of it on What Bot remembers.",
         if learning {
             " and what I notice from what you do"
         } else {

@@ -37,3 +37,5 @@ gap related-list-gallery       AJ-E3103 evidence gallery with no gate() state; i
 gap turn-review-gallery        AJ-E3820 evidence gallery with no gate() state (the coordinator's one gate pass over 0.5.2); its expects run only on a local regenerate
 gap typed-conversation-gallery AJ-E3401 evidence gallery with no gate() state (each typed block, axe on each); its expects run only on a local regenerate
 gap watch-prefill-gallery      AJ-E3830 (D-153) evidence gallery with no gate() state; its expects run only on a local regenerate
+gap conversation-pictures-webkit 0.5.7 item 1e: WebKit-only measures (the app window's engine) with no gate() state; the gallery gate runs Chromium; run by hand: playwright test conversation-pictures-webkit
+gap stale-reading-gallery      0.5.7 D-181 evidence gallery with no gate() state; its expects run only on a local regenerate

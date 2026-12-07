@@ -47,6 +47,7 @@ RULES: tuple[tuple[str, bool, str], ...] = (
     ("crates/*/examples/**", False, "examples: only `cargo run --example` builds them"),
     ("crates/*/benches/**", False, "benchmarks: only `cargo bench` builds them"),
     ("crates/*/src/**/tests.rs", False, "unit tests, declared `#[cfg(test)] mod tests;` (the self-test checks)"),
+    ("crates/juggler-app/src/features/bot/personas/**", False, "the Bot persona bank: a test fixture, declared `#[cfg(test)] mod personas;` (0.5.7)"),
     ("ui/tests/**", False, "Playwright specs, visual baselines and the bundle checks"),
     ("ui/src/**/*.test.ts", False, "Vitest tests"),
     ("ui/src/**/*.test.tsx", False, "Vitest tests"),

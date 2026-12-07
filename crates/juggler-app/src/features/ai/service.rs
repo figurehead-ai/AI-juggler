@@ -560,6 +560,23 @@ pub fn route_on(
     route_in(&service.core, state, job)
 }
 
+/// The engine `job` routes to, with its card's engine, for [`embed_on`]
+/// and [`languages_on`]: a macro, so neither names the engine's type
+/// (ADR-0041 §8's lint) and the lookup is written once.
+macro_rules! routed_engine {
+    ($service:expr, $state:expr, $job:expr) => {{
+        let routed = route_on($service, $state, $job).map_err(|e| (e, None))?;
+        let engine = $service
+            .core
+            .engines
+            .engines()
+            .get(routed.card.engine)
+            .copied()
+            .ok_or((super::engine::EngineError::Unsupported, routed.engine))?;
+        (engine, routed.engine)
+    }};
+}
+
 /// 0.5.7 (smart context's whole-prompt ranking): `texts`' embeddings
 /// from the engine `job` runs on now, on this Mac. Outside the broker on
 /// purpose: an engine busy with a generation says so at once
@@ -578,8 +595,8 @@ pub fn embed_on(
     language: &str,
     stop: &super::engine::Stop,
 ) -> Result<Vec<super::engine::Embedding>, (super::engine::EngineError, Option<models::Engine>)> {
-    let (engine, which) = engine_of(service, state, job)?;
-    engine.embed(texts, language, stop).map_err(|e| (e, which))
+    let (engine, on) = routed_engine!(service, state, job);
+    engine.embed(texts, language, stop).map_err(|e| (e, on))
 }
 
 /// 0.5.7: `texts`' languages from the engine `job` runs on, outside the
@@ -596,27 +613,8 @@ pub fn languages_on(
     stop: &super::engine::Stop,
 ) -> Result<Vec<super::engine::LanguageGuess>, (super::engine::EngineError, Option<models::Engine>)>
 {
-    let (engine, which) = engine_of(service, state, job)?;
-    engine.languages(texts, stop).map_err(|e| (e, which))
-}
-
-/// The engine `job` is routed to, and which it is.
-type EngineAt<'s> = (&'s dyn super::engine::AiEngine, Option<models::Engine>);
-
-fn engine_of<'s>(
-    service: &'s Service,
-    state: &AppState,
-    job: Job,
-) -> Result<EngineAt<'s>, (super::engine::EngineError, Option<models::Engine>)> {
-    let routed = route_on(service, state, job).map_err(|e| (e, None))?;
-    let engine = service
-        .core
-        .engines
-        .engines()
-        .get(routed.card.engine)
-        .copied()
-        .ok_or((super::engine::EngineError::Unsupported, routed.engine))?;
-    Ok((engine, routed.engine))
+    let (engine, on) = routed_engine!(service, state, job);
+    engine.languages(texts, stop).map_err(|e| (e, on))
 }
 
 /// [`route_on`] over the router's `core` (the broker's dispatch).

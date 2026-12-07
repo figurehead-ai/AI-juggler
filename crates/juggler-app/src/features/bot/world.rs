@@ -975,7 +975,7 @@ fn accounts(
             BotRowInfo {
                 windows,
                 // 0.5.7 (class E): the tool it signs in to, so "my claude"
-                // or "codex" finds it (the look-up's names).
+                // or `codex` finds it (the look-up's names).
                 provider: Some(account.harness.as_str().to_owned()),
                 used_percent: head.map(|h| whole_percent(h.used)),
                 used_note: head.and_then(|h| used_note(&h, now_ms)),

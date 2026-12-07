@@ -205,12 +205,18 @@ pub fn seeded_naming(
     meaning: Option<&super::meaning::Meaning>,
     names: &[String],
 ) -> Option<Why> {
+    // The screen named after the platform's computer noun ("This Mac")
+    // is "This computer" to the sections (D-52's seam).
+    let this = format!("This {}", juggler_platform::system::computer_noun().0);
     let on = |place: Option<&str>| {
         place.is_some_and(|p| {
-            section
-                .screens
-                .iter()
-                .any(|s| s.eq_ignore_ascii_case(p.trim()))
+            let p = p.trim();
+            let p = if p.eq_ignore_ascii_case(&this) {
+                "This computer"
+            } else {
+                p
+            };
+            section.screens.iter().any(|s| s.eq_ignore_ascii_case(p))
         })
     };
     let near = on(here.screen) || on(here.filter) || here.holds_selected;

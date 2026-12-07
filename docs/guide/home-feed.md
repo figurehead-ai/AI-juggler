@@ -59,7 +59,7 @@ Hover a post, or move to it with **J** and **K**:
 - **Follow:** a [watch](watches.md) on what the post is about, for what it
   can report. **Following** opens its watches.
 - **Ask Bot:** opens [Bot](bot.md) about this post. Before Bot is set up
-  it stays in its place, dimmed, and opens Bot's setup.
+  it stays where it is, dimmed, and opens Bot's setup.
 - **This is wrong** beside a line a model wrote tells AI Juggler so. Your
   mark stays on this Mac.
 

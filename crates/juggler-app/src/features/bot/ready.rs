@@ -23,8 +23,10 @@ pub const ACCOUNTS: Section = Section {
 /// This Mac's load, as a smart context section.
 pub const MAC: Section = Section {
     key: "mac_load",
-    label: "This Mac's load: CPU, memory and heat, fans, a slow or hot computer, the processes using the most",
-    screens: &["This Mac", "Processes"],
+    label: "This computer's load: CPU, memory and heat, fans, a slow or hot computer, the processes using the most",
+    // "This computer": the screen the platform names after its computer
+    // noun ("This Mac"), as `seed` matches it.
+    screens: &["This computer", "Processes"],
 };
 
 /// The answer-ready sections.
@@ -137,7 +139,8 @@ pub fn load_line(machine: &MachineStatus, why: &str) -> Option<String> {
         return None;
     }
     Some(format!(
-        "This Mac's load now (read by code): {}. (why: {why})",
+        "This {}'s load now (read by code): {}. (why: {why})",
+        juggler_platform::system::computer_noun().0,
         now.join("; ")
     ))
 }

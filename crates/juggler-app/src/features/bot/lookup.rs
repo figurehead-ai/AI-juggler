@@ -96,7 +96,7 @@ fn word_matches(asked: &str, name: &str) -> bool {
 /// and (0.5.7, class E of the persona bank: "how much room on my claude"
 /// was answered "I don't know what claude is") the everyday name of the
 /// tool it runs on or signs in to: a provider id's first word ("claude"
-/// of `claude-code`, "codex", "gemini" of `gemini-cli`), never "code".
+/// of `claude-code`, `codex`, `gemini` of `gemini-cli`), never "code".
 fn names_of(row: &BotRowInfo) -> Vec<String> {
     let tool = row
         .provider

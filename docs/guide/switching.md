@@ -122,7 +122,7 @@ why in plain words, and **Copy** is picked:
 - a move that doesn't exist between the two: to another tool ("Moving works
   only between accounts of the same app. Codex gets a copy."), or between
   the Claude app and a terminal;
-- something about this Mac: the two accounts' folders on two disks;
+- something about this Mac: the two apps' folders on two disks;
 - the check itself failed: "Couldn't check whether this can move", with
   **Check again**.
 
