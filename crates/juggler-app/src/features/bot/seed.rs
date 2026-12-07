@@ -138,12 +138,40 @@ pub fn relevance(section: &Section, question: &str) -> Option<Match> {
     best
 }
 
+/// 0.5.7: the margin ([`super::meaning`]) at which a section's meaning
+/// alone ranks it: the question is this much nearer to it than to any
+/// other section. Set on phrasings written for it, none from the bank
+/// (the coordinator's ruling: no tuning to the bank's words).
+pub const MEANS: f32 = 0.14;
+/// How far the rank moves per unit of margin around [`MEANS`].
+const MEANING_SCALE: f32 = 2.0;
+/// What the words' [`relevance`] adds to the meaning's rank.
+const WORDS_ADD: f32 = 0.5;
+/// With a meaning, the words are said as why only from this relevance (a
+/// phrase, or every word): one shared word ("anything") never is.
+const WORDS_SAY: f32 = 0.9;
+
 /// Whether `section` joins the context of `question` asked from `here`,
-/// and why: its [`relevance`] to the whole question, with where the user
-/// is adding [`HERE_ADDS`], from [`RANKS`]. "thx" asked on Home doesn't
-/// bring what needs the user; "anything for me to look at?" does.
+/// and why: by its words alone ([`seeded_by`] without a meaning).
 #[must_use]
 pub fn seeded(section: &Section, question: &str, here: Here<'_>) -> Option<Why> {
+    seeded_by(section, question, here, None)
+}
+
+/// Whether `section` joins the context of `question` asked from `here`,
+/// and why. With the question's `meaning` (whole-prompt search, north
+/// star §1), its margin over the other sections ranks it and its words'
+/// [`relevance`] add to that; without one, the words rank alone. Where the
+/// user is adds [`HERE_ADDS`]; it ranks from [`RANKS`]. "thx" asked on
+/// Home doesn't bring what needs the user; "anything for me to look at?"
+/// does.
+#[must_use]
+pub fn seeded_by(
+    section: &Section,
+    question: &str,
+    here: Here<'_>,
+    meaning: Option<&super::meaning::Meaning>,
+) -> Option<Why> {
     let on = |place: Option<&str>| {
         place.is_some_and(|p| {
             section
@@ -153,9 +181,31 @@ pub fn seeded(section: &Section, question: &str, here: Here<'_>) -> Option<Why> 
         })
     };
     let near = on(here.screen) || on(here.filter) || here.holds_selected;
-    let found = relevance(section, question)?;
-    let score = found.score + if near { HERE_ADDS } else { 0.0 };
-    (score >= RANKS).then_some(found.why)
+    let words = relevance(section, question);
+    let by_words = words.as_ref().map_or(0.0, |m| m.score);
+    let (score, why) = match meaning.and_then(|m| m.margin(section.key)) {
+        Some((margin, clause)) => {
+            let by_meaning = MEANING_SCALE.mul_add(margin - MEANS, RANKS).max(0.0);
+            let why = match words {
+                Some(found) if found.score >= WORDS_SAY => found.why,
+                _ => Why::Like(clause.to_owned()),
+            };
+            (WORDS_ADD.mul_add(by_words, by_meaning), Some(why))
+        }
+        None => (by_words, words.map(|m| m.why)),
+    };
+    let score = score + if near { HERE_ADDS } else { 0.0 };
+    if score >= RANKS { why } else { None }
+}
+
+/// Every section the smart context ranks, each against the others
+/// ([`super::meaning`] scores a question's margin over the rest).
+#[must_use]
+pub fn sections() -> Vec<&'static Section> {
+    let mut all: Vec<&'static Section> = vec![&super::tools::count::NEEDS_SECTION];
+    all.extend(super::about::TOPICS.iter());
+    all.extend(super::ready::SECTIONS.iter());
+    all
 }
 
 /// Every word of `text`, lower case, apostrophes dropped.

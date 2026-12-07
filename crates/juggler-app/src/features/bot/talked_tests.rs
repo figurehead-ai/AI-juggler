@@ -97,9 +97,11 @@ fn a_follow_up_carries_the_last_exchanges_and_what_they_talked_about() {
     ];
     let t = thread(&turns, Some(&w));
     assert_eq!(t.recent.len(), RECENT);
-    assert_eq!(t.recent[0].0, "work just died", "oldest first");
-    assert_eq!(t.recent[1].0, "how long");
-    assert!(t.recent[1].1.starts_with("Work Max resets at 5:00 AM"));
+    // The control run: the last three, oldest first.
+    assert_eq!(t.recent[0].0, "what needs me", "oldest first");
+    assert_eq!(t.recent[1].0, "work just died");
+    assert_eq!(t.recent[2].0, "how long");
+    assert!(t.recent[2].1.starts_with("Work Max resets at 5:00 AM"));
     assert_eq!(
         names(&t.talked),
         ["Work Max", "billing-migration", "checkout-tests"],

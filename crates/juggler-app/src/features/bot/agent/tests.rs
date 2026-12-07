@@ -407,7 +407,7 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
         ["the question says \u{201c}needs\u{201d}"]
     );
     // From Home: whole for a question about what waits ("anything for me
-    // to look at?"), in brief for any other ("thx").
+    // to look at?"), not at all for any other ("thx").
     let on_home = |question: &str| Goal {
         place: Place {
             screen: Some("Home".to_owned()),
@@ -431,7 +431,7 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     let _ = ask(&on_home("thx"), &fake, RunKind::Turn);
     let told = &fake.requests.borrow()[0].prompt;
     assert!(!told.contains("What needs you now (read by code"), "{told}");
-    assert!(told.contains("In brief, 2 wait on you now."), "{told}");
+    assert!(!told.contains("wait on you now"), "{told}");
     let fake = Fake::steps(vec![
         records(serde_json::json!({"action": "find", "words": "web"})),
         web_asks(),

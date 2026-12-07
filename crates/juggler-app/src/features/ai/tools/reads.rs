@@ -317,13 +317,20 @@ pub trait Reads: Send + Sync {
     /// the world model, the memories (stated, and noticed `on_device`)
     /// and Bot's own facts connect to `question`, one line each ending
     /// with why it came in (the matcher). Read once a run, sent on every
-    /// step beside the tools' results. None by default.
+    /// step beside the tools' results. 0.5.7: `meaning`, the question's
+    /// whole-prompt nearness to each section, ranks Bot's own topics with
+    /// their words. None by default.
     ///
     /// # Errors
     ///
     /// It can't be read.
-    fn smart_context(&self, question: &str, on_device: bool) -> Result<Vec<String>, ToolError> {
-        let _ = (question, on_device);
+    fn smart_context(
+        &self,
+        question: &str,
+        on_device: bool,
+        meaning: Option<&crate::features::bot::meaning::Meaning>,
+    ) -> Result<Vec<String>, ToolError> {
+        let _ = (question, on_device, meaning);
         Ok(Vec::new())
     }
 

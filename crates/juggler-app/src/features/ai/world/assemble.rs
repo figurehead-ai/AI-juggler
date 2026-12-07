@@ -41,6 +41,14 @@ pub const TOP_K: usize = 10;
 pub const WALK_CAP: usize = 48;
 /// The most reasoning questions attached.
 const QUESTIONS: usize = 3;
+/// 0.5.7 (the coordinator's control run: memories and needs rode along
+/// with every question, and Apple's model copied their handles into
+/// unrelated reads): the most nodes for an engine on this computer.
+pub const TOP_ON_DEVICE: usize = 5;
+/// What share of the best node's score a node needs to go in: the tail
+/// is dropped. On this computer the bar is higher.
+const TAIL: f32 = 0.25;
+const TAIL_ON_DEVICE: f32 = 0.5;
 
 /// What the `world` section put in front of the model, and why.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -222,7 +230,26 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     let mut used: Vec<NodeId> = Vec::new();
     let mut spent = 0u32;
     let mut names: std::collections::HashMap<NodeId, String> = std::collections::HashMap::new();
+    // 0.5.7: ranked like every block, and the tail dropped. `observed`
+    // asks for an engine on this computer (`Ask::observed`): there, at
+    // most [`TOP_ON_DEVICE`], from half the best score, and nothing the
+    // walk reached only from the user's own node (their preferences join
+    // when the question's own seeds reach them).
+    let on_device = ask.observed;
+    let best = top.first().map_or(0.0, |r| r.score);
+    let (most, bar) = if on_device {
+        (TOP_ON_DEVICE, best * TAIL_ON_DEVICE)
+    } else {
+        (TOP_K, best * TAIL)
+    };
     for why_it in &explained {
+        let score = top
+            .iter()
+            .find(|r| r.node == why_it.node)
+            .map_or(0.0, |r| r.score);
+        if score < bar || (on_device && why_it.seed == super::link::USER_KEY) {
+            continue;
+        }
         let Some(resolved) = resolve(
             &storage,
             ask.world,
@@ -253,7 +280,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         {
             continue;
         }
-        if out.items.len() >= TOP_K || !seen_lines.insert(resolved.line.clone()) {
+        if out.items.len() >= most || !seen_lines.insert(resolved.line.clone()) {
             continue;
         }
         let cost = estimate(&resolved.line) + 2;

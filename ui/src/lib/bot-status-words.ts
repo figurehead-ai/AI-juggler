@@ -139,6 +139,10 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   read_world: ([query]) => `Looked up what connects to ${quoted(query)}`,
   // 0.5.6: a smart context section seeded, and why (the coordinator's (d)).
   seeded_needs: ([why]) => (why ? `Brought in what needs you (${why})` : "Brought in what needs you"),
+  // 0.5.7: answer-ready facts, seeded like every section.
+  seeded_room: ([why]) => (why ? `Brought in the accounts’ room (${why})` : "Brought in the accounts’ room"),
+  seeded_load: ([why]) =>
+    why ? `Brought in how ${THIS_MACHINE_IN_TEXT} is doing (${why})` : `Brought in how ${THIS_MACHINE_IN_TEXT} is doing`,
   read_memory: ([query]) => `Read what Bot remembers about ${quoted(query)}`,
   // 0.5.7: what Bot read about itself, or the smart context brought in.
   read_about_bot: ([topic]) => `Read ${ABOUT_BOT[topic ?? ""] ?? ABOUT_BOT.all}`,

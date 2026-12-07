@@ -37,6 +37,7 @@ pub(crate) mod matrix;
 pub(crate) mod matrix_facts;
 #[cfg(test)]
 pub(crate) mod matrix_score;
+pub mod meaning;
 pub mod memory;
 pub mod memory_commands;
 pub mod memory_map;
@@ -44,6 +45,7 @@ pub mod memory_screen;
 pub mod mention;
 pub mod model;
 pub mod question;
+pub mod ready;
 pub mod report_card;
 pub mod run_turn;
 pub mod running;

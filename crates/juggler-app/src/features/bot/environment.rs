@@ -75,6 +75,12 @@ pub struct MachineStatus {
     pub room: Option<String>,
     /// The disks in use.
     pub disks: Vec<DiskStatus>,
+    /// 0.5.7: the system's thermal state (`nominal`, `fair`, `serious`,
+    /// `critical`), where it says.
+    pub thermal: Option<String>,
+    /// 0.5.7: the processes on the Processes page using the most CPU now,
+    /// the most first: each name and its percent of one core.
+    pub heaviest: Vec<(String, f64)>,
 }
 
 /// The facts of now and this computer, as one request carries them.
@@ -165,7 +171,32 @@ pub fn machine_status(state: &Arc<AppState>) -> MachineStatus {
                 available_bytes: v.available_bytes,
             })
             .collect(),
+        thermal: health.thermal,
+        heaviest: heaviest(&state.processes.graph()),
     }
+}
+
+/// How many of the heaviest processes are named.
+const HEAVIEST: usize = 3;
+
+/// The Processes page's processes using the most CPU now (AI Juggler's
+/// own helpers left out), the most first, those using any.
+fn heaviest(graph: &crate::features::processes::model::Graph) -> Vec<(String, f64)> {
+    let mut all: Vec<(String, f64)> = graph
+        .apps
+        .iter()
+        .flat_map(|app| app.sessions.iter())
+        .flat_map(|session| session.processes.iter())
+        .filter(|node| !node.role.ours_internal())
+        .filter_map(|node| {
+            node.cpu_pct
+                .filter(|c| *c >= 1.0)
+                .map(|c| (node.name.clone(), c))
+        })
+        .collect();
+    all.sort_by(|a, b| b.1.total_cmp(&a.1));
+    all.truncate(HEAVIEST);
+    all
 }
 
 impl Environment {

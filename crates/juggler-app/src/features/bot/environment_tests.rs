@@ -32,6 +32,7 @@ pub(crate) fn sunday() -> Environment {
                 total_bytes: 994_000_000_000,
                 available_bytes: 120_000_000_000,
             }],
+            ..MachineStatus::default()
         },
     }
 }

@@ -365,6 +365,9 @@ struct Run<'a, 'm> {
     /// 0.5.7: the last step's results didn't fit whole (items cut or a
     /// result section dropped): the work is too big for one call.
     crowded: std::cell::Cell<bool>,
+    /// 0.5.7: the question's meaning against the smart context's
+    /// sections, for the run (never kept after it).
+    meaning: Option<crate::features::bot::meaning::Meaning>,
     /// Every handle a tool returned in this run.
     read: std::collections::HashSet<String>,
     /// 0.5.6 finding 4b: the handles a plain answer's linked rows are, when
@@ -473,6 +476,7 @@ pub fn run_from(
         thread: given::ThreadLines::default(),
         pre_issued: Vec::new(),
         crowded: std::cell::Cell::new(false),
+        meaning: None,
         read: std::collections::HashSet::new(),
         listed: Vec::new(),
         world: Vec::new(),
@@ -519,17 +523,7 @@ pub fn run_from(
             }
         ));
     }
-    // 0.5.6 smart context: read once, sent on every step.
-    run.world = if goal.context.is_empty() {
-        cx.reads
-            .smart_context(&goal.question, cx.on_device)
-            .unwrap_or_default()
-    } else {
-        goal.context.clone()
-    };
-    run.give_thread();
-    run.give_needs(sink);
-    run.give_about(sink);
+    run.gather(sink);
     let outcome = run.go(sink);
     RunEnd {
         records_checked: run.records_checked(),
@@ -554,6 +548,35 @@ enum Next {
 }
 
 impl Run<'_, '_> {
+    /// The smart context, read once a run and sent on every step (0.5.6):
+    /// the question's meaning against every section (0.5.7, north star
+    /// §1's whole-prompt search, from the engine's embeddings on this Mac;
+    /// none: the words rank alone; a sub-agent's task is ranked by its
+    /// words), then what the world, the thread, the needs, the answer-ready
+    /// facts and Bot's own topics bring in.
+    fn gather(&mut self, sink: &mut dyn RunSink) {
+        let (cx, goal) = (self.cx, self.goal);
+        if cx.kind != RunKind::Sub {
+            self.meaning = crate::features::bot::meaning::of(
+                self.model,
+                &crate::features::bot::seed::sections(),
+                &goal.question,
+                goal.lang,
+            );
+        }
+        self.world = if goal.context.is_empty() {
+            cx.reads
+                .smart_context(&goal.question, cx.on_device, self.meaning.as_ref())
+                .unwrap_or_default()
+        } else {
+            goal.context.clone()
+        };
+        self.give_thread();
+        self.give_needs(sink);
+        self.give_ready(sink);
+        self.give_about(sink);
+    }
+
     fn go(&mut self, sink: &mut dyn RunSink) -> Outcome {
         loop {
             if self.cx.stop.stopped() {

@@ -405,3 +405,13 @@ Each outcome reinforces its session, its Account and, at 0.6 of the strength, it
   - every session is reinforced alike.
 - `features/bot/memory_screen_tests.rs`: the list and the item say why the score keeps it.
 - `memory-screen.test.tsx`: the reasons come first, and none appear on Permanent items.
+
+## Amendment (2026-12-07): an on-device embedder exists; node vectors still stay None (0.5.7, D-TBD)
+
+The coordinator's ruling: smart context's whole-prompt search uses vectors, with no download. §3's `Via::Vector` assumed an embedder, and until now none existed.
+
+- **The embedder.** AI Juggler's Apple helper has an `embed` request (protocol 4). It returns the sentence embedding and the content-word embedding that macOS ships in NaturalLanguage (`NLEmbedding.sentenceEmbedding`, `NLEmbedding.wordEmbedding`; the content words are chosen by `NLTagger`'s lexical class, with no word list). If the language has no embedding on this Mac, the request is unavailable. The helper never asks for an asset: no `requestAssets`, nothing fetched. A source test bans the call. The Local engine has no embeddings in 0.5.7; llama.cpp's would need an embedding context in the local helper (a follow-up). The server engine has none either.
+- **What it ranks (0.5.7).** Each turn, the smart context's sections are ranked by the question's margin over the other sections (`features/bot/meaning.rs`), with the words' search adding to it. The world walk's seeds are unchanged.
+- **Speed.** A question is embedded once per turn, outside the broker. A helper busy with a generation says so at once, and that turn ranks by words alone. The descriptions' vectors are computed once and kept. Measured on the maintainer's Mac (2026-12-07, 35 questions, the descriptions already embedded): p50 5 ms, p90 6 ms, max 7 ms. That is well under the 150 ms bound, so every turn embeds. The first turn also embeds the 41 description clauses once, in batches of 8. `meaning_tests.rs`'s ignored test measures it again.
+- **Privacy.** Vectors are computed on this Mac only. A question's vector lives for its turn and is never stored, logged or sent.
+- **Node vectors.** `NewNode.vector` still stays `None`. Writing a stored node's vector is allowed only if it is cheap and runs in the idle upkeep, never on a request's clock. It is not built in 0.5.7, so `gyrus_vectors` stays empty and `seed`'s vector search finds nothing. The world walk's seeds are the exact, alias and keyword matches, as before.

@@ -6,52 +6,6 @@ use crate::features::ai::tools::{Issued, StepLine};
 
 use super::budget::RunKind;
 
-/// The most needs named in brief.
-const IN_BRIEF: usize = 3;
-
-/// What needs the user, in one line: how many, and by name only the ones
-/// the question names ("3 wait on you now, among them “Work Max”, which
-/// runs low."). The bank's run on Apple's model: a brief line naming the first
-/// few was recited as the answer of follow-ups ("and the other one?" got
-/// "three sessions wait on you…"). No handles: seen, not led by (and the
-/// handles of the question's own reads stay in their order); an answer
-/// about them reads them first.
-fn in_brief(picked: &[&crate::features::bot::dto::BotRowInfo], all: usize) -> String {
-    use crate::features::bot::dto::{BotRowKind, BotState};
-    if all == 0 {
-        return "In brief, nothing waits on you now.".to_owned();
-    }
-    let named: Vec<String> = picked
-        .iter()
-        .map(|row| {
-            let name: String = row
-                .title
-                .split(" \u{b7} ")
-                .next()
-                .unwrap_or(&row.title)
-                .chars()
-                .take(48)
-                .collect();
-            let what = match row.state {
-                Some(BotState::AsksYou) => "asks you",
-                Some(BotState::Stuck) => "looks stuck",
-                Some(BotState::Limit) => "reached its limit",
-                Some(BotState::Failed) => "failed",
-                _ if row.kind == BotRowKind::Account => "runs low",
-                _ => "is blocked",
-            };
-            format!("\u{201c}{name}\u{201d}, which {what}")
-        })
-        .collect();
-    let waits = if all == 1 { "waits" } else { "wait" };
-    if named.is_empty() {
-        return format!("In brief, {all} {waits} on you now.");
-    }
-    format!(
-        "In brief, {all} {waits} on you now, among them {}.",
-        named.join(", ")
-    )
-}
 use super::{Run, RunSink, StepKind, StepRecord};
 
 /// Where a question was asked from, for the smart context's seeding.
@@ -121,9 +75,9 @@ impl Run<'_, '_> {
     /// What needs the user, read by code, as a smart context section
     /// ranked like every other ([`crate::features::bot::seed`]: the whole
     /// question against its label, Home and a selected record of it
-    /// adding to that): whole and first when it ranks, else one line in
-    /// brief; each record with its handle so an answer cites it without a
-    /// read. What brought it in whole is a step, so What Bot looked at
+    /// adding to that, 0.5.7 its meaning too): whole and first when it
+    /// ranks, else not at all; each record with its handle so an answer
+    /// cites it without a read. What brought it in whole is a step, so What Bot looked at
     /// shows it.
     /// The coordinator's ruling: context only; the rows under an answer
     /// are what it cites or the model read, and when the seeding misses
@@ -148,25 +102,29 @@ impl Run<'_, '_> {
             }),
         };
         // 0.5.7 (the coordinator's ruling): needs are context, ranked like
-        // any item on the whole question (`seed::relevance`), never on one
-        // word. A question they rank for ("anything for me to look at?",
-        // "whats wating on me") gets them whole, first; any other gets one
-        // line in brief after its own hits, so the model sees them without
-        // being led by them ("thx", "what finished today"). The bank's run:
-        // given whole and first on Home and session pages, they were
-        // recited whatever was asked.
-        let ranked =
-            crate::features::bot::seed::seeded(&count::NEEDS_SECTION, &self.goal.question, here);
+        // any item on the whole question (its meaning and its words),
+        // never on one word. A question they rank for ("anything for me to
+        // look at?", "anything blocking me") gets them whole, first; any
+        // other doesn't get them ("thx", "what's a webhook"): the control
+        // run's Apple copied their handles into unrelated reads, and a
+        // line in brief beside every question was recited on 19 of 30
+        // questions about something else.
+        let ranked = crate::features::bot::seed::seeded_by(
+            &count::NEEDS_SECTION,
+            &self.goal.question,
+            here,
+            self.meaning.as_ref(),
+        );
         if let Some(why) = ranked {
             let picked: Vec<crate::features::bot::dto::BotRowInfo> =
-                needs.iter().take(8).cloned().collect();
+                needs.iter().take(count::NEEDS_HANDLED).cloned().collect();
             let handles: Vec<String> = picked.iter().map(|row| self.refs.issue(row)).collect();
             // Why it came in, beside it, as What Bot looked at shows it
             // (the accepted gate, runs 51 to 54; without it Apple's greedy
             // step asked "what needs me" back, runs 57 and 58).
             let line = format!(
                 "{} (why: {})",
-                count::needs_line_of(&picked, &handles),
+                count::needs_line_of(&needs, &handles),
                 why.said()
             );
             self.world.insert(0, line);
@@ -190,14 +148,91 @@ impl Run<'_, '_> {
                     self.pre_issued.push(handle);
                 }
             }
-        } else {
-            // In brief: by name only the ones the question names.
-            let picked: Vec<&crate::features::bot::dto::BotRowInfo> = needs
+        }
+    }
+
+    /// 0.5.7 answer-ready facts ([`crate::features::bot::ready`]): the
+    /// Accounts' room and This Mac's load, each when it ranks for the
+    /// question like every section; the room's Accounts with their
+    /// handles, and kept as the run's usage verdict (D-160) as a read's.
+    pub(super) fn give_ready(&mut self, sink: &mut dyn RunSink) {
+        use crate::features::bot::{ready, seed, usage};
+        let cx = self.cx;
+        if cx.kind == RunKind::Sub {
+            return;
+        }
+        let question = self.goal.question.clone();
+        let meaning = self.meaning.clone();
+        let screen = self.goal.place.screen.clone();
+        let filter = self.goal.place.filter.clone();
+        let on_account = self
+            .goal
+            .place
+            .about
+            .as_ref()
+            .is_some_and(|about| about.kind == crate::features::ai::tools::RefKind::Account);
+        let here = |holds_selected: bool| seed::Here {
+            screen: screen.as_deref(),
+            filter: filter.as_deref(),
+            holds_selected,
+        };
+        if let Some(why) = seed::seeded_by(
+            &ready::ACCOUNTS,
+            &question,
+            here(on_account),
+            meaning.as_ref(),
+        ) && let Ok(world) = cx.reads.world()
+        {
+            let verdict = usage::room(self.goal.lang, &world.accounts, &cx.reads.clock());
+            let handles: Vec<String> = verdict
+                .rows
                 .iter()
-                .filter(|row| crate::features::bot::seed::names(&self.goal.question, &row.title))
-                .take(IN_BRIEF)
+                .map(|row| self.refs.issue(row))
                 .collect();
-            self.world.push(in_brief(&picked, needs.len()));
+            if let Some(line) = ready::room_line(&verdict, &handles, &why.said()) {
+                self.world.insert(0, line);
+                self.seeded_step(sink, "seeded_room", &why.said(), &handles);
+                if self.usage.is_none() {
+                    self.usage = Some(verdict);
+                }
+            }
+        }
+        if let Some(why) = seed::seeded_by(&ready::MAC, &question, here(false), meaning.as_ref())
+            && let Some(line) = ready::load_line(&cx.reads.machine(), &why.said())
+        {
+            self.world.insert(0, line);
+            self.seeded_step(sink, "seeded_load", &why.said(), &[]);
+        }
+    }
+
+    /// A smart context section brought in: a step, so What Bot looked at
+    /// shows it; its handles are given before any read.
+    fn seeded_step(
+        &mut self,
+        sink: &mut dyn RunSink,
+        key: &'static str,
+        why: &str,
+        handles: &[String],
+    ) {
+        self.record(
+            sink,
+            StepRecord {
+                kind: Some(StepKind::Tool),
+                tool: Some("smart_context".to_owned()),
+                outcome: "ok".to_owned(),
+                refs: handles.to_vec(),
+                count: u32::try_from(handles.len()).ok().filter(|n| *n > 0),
+                line: StepLine {
+                    key,
+                    args: vec![why.to_owned()],
+                },
+                ..StepRecord::default()
+            },
+        );
+        for handle in handles {
+            if !self.pre_issued.contains(handle) {
+                self.pre_issued.push(handle.clone());
+            }
         }
     }
 

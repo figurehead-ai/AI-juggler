@@ -12,7 +12,7 @@ use crate::features::bot::written::{neutral, state_words};
 
 /// The agent prompt's version: a change to the instructions, the
 /// budgets or the protocol re-runs the real-model gate.
-pub const AGENT_PROMPT_VERSION: u32 = 8;
+pub const AGENT_PROMPT_VERSION: u32 = 9;
 
 /// The fence around quoted data; any copy of it inside data is broken.
 const FENCE: &str = "\"\"\"";
@@ -20,7 +20,8 @@ const FENCE: &str = "\"\"\"";
 /// The instructions: the role, when to use a tool and the rules (0.5.6,
 /// `docs/design/bot-north-star.md` §4: the model reasons and chooses on
 /// every engine; 0.5.7: the line of now is said once, beside the
-/// question). The 12-03 measurement on
+/// question; the control run: three short examples, not rules, for small
+/// talk, a general question and an order). The 12-03 measurement on
 /// Apple's model: "Each step, call tools" made it count every kind for
 /// "what is 3+5"; it now answers from the context when the context holds
 /// the answer, and calls a tool only for what it doesn't hold.
@@ -59,7 +60,9 @@ How to answer:\n\
 - Call a tool only for what you don't have yet: records, a session's turns, how AI Juggler works, or about yourself. One tool at a time; read its result, then answer.\n\
 Examples:\n\
 - \u{201c}what is 3+5\u{201d} \u{2192} {reply}: \u{201c}8.\u{201d}\n\
-- \u{201c}thx\u{201d}, \u{201c}ok\u{201d}, \u{201c}ugh fine\u{201d} \u{2192} a few words (\u{201c}Anytime.\u{201d}), nothing more.\n\
+- \u{201c}thx\u{201d} \u{2192} {reply}: \u{201c}Anytime.\u{201d}\n\
+- \u{201c}whats a webhook\u{201d} \u{2192} one plain sentence, no tool.\n\
+- \u{201c}kill them\u{201d} \u{2192} \u{201c}I can't stop sessions yet. Stop it from its row on Home.\u{201d}\n\
 - \u{201c}what time is it?\u{201d} \u{2192} {reply} with the time from Now{time}\n\
 - words that mean nothing to you \u{2192} \u{201c}I'm not sure what you mean \u{2014} can you say more?\u{201d}\n\
 - \u{201c}how many pools?\u{201d} with the count given \u{2192} that count and what it says.\n\

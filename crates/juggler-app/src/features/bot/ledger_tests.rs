@@ -214,7 +214,14 @@ fn the_ledger_fits_its_share_in_every_row() {
             );
             assert!(!text.contains("Records in play"), "{}: {text}", row.window);
             assert!(!text.contains("is it done yet?"), "a recent turn: {text}");
-            assert!(text.contains("what needs me"), "{}: {text}", row.window);
+            // The thread carries the last three; the newest before them is
+            // the ledger's first.
+            assert!(!text.contains("what needs me"), "a recent turn: {text}");
+            assert!(
+                text.contains("call api the payments agent"),
+                "{}: {text}",
+                row.window
+            );
         }
     }
 }

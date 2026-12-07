@@ -1,6 +1,8 @@
-//! 0.5.7 (the bank's real-engine run, classes A, B and G): a follow-up's
-//! thread comes first in every step, the screen's needs are context and
-//! never the answer, and a sub-agent is offered once the run has read.
+//! 0.5.7 (the bank's real-engine run, classes A, B and G, and the
+//! coordinator's control run): a follow-up's thread comes first in every
+//! step, the screen's needs are context and never the answer, a sub-agent
+//! is offered once the run has read, and answer-ready facts (the
+//! Accounts' room, This Mac's load) come when the question is about them.
 
 #![allow(
     clippy::unwrap_used,
@@ -168,11 +170,11 @@ fn a_follow_up_is_given_its_thread_above_the_screen() {
 /// The bank's B and the coordinator's ruling: what needs the user ranks on
 /// the whole question, like any context item. Asked on Home, a question
 /// about what waits gets the needs whole, first, however it's phrased; any
-/// other gets them in one line after its own hits, never leading.
+/// other doesn't get them (the control run: their handles went into
+/// unrelated reads), and no line in brief stands in for them.
 #[test]
 fn needs_rank_on_the_whole_question() {
     let whole = "What needs you now (read by code, complete)";
-    let brief = "In brief, 2 wait on you now.";
     for asked in [
         "anything for me to look at?",
         "whats wating on me",
@@ -200,18 +202,8 @@ fn needs_rank_on_the_whole_question() {
         ask(&on_home(asked), &fake);
         let prompt = first_prompt(&fake);
         assert!(!prompt.contains(whole), "{asked}: {prompt}");
-        assert!(prompt.contains(brief), "{asked}: {prompt}");
+        assert!(!prompt.contains("In brief"), "{asked}: {prompt}");
     }
-    // By name, in brief, only the one the question names.
-    let fake = Fake::new();
-    ask(&on_home("and the work thing?"), &fake);
-    assert!(
-        first_prompt(&fake).contains(
-            "In brief, 2 wait on you now, among them \u{201c}work\u{201d}, which runs low."
-        ),
-        "{}",
-        first_prompt(&fake)
-    );
 }
 
 /// A read that returns what the context already holds says so without
@@ -396,4 +388,150 @@ fn a_draft_sent_back_for_its_wording_gets_one_redraft_next() {
         "{:?}",
         end.outcome
     );
+}
+
+/// The coordinator's control run, item 3: answer-ready facts. "Which
+/// account has room" finds each Account's room in its context, with
+/// handles, so step 1 needs no read; a question about something else
+/// doesn't carry it.
+#[test]
+fn the_accounts_room_is_given_when_the_question_is_about_it() {
+    let fake = Fake::new();
+    let end = ask(&goal("which account has room"), &fake);
+    let prompt = first_prompt(&fake);
+    assert!(
+        prompt.contains("Accounts' room now (read by code, complete):"),
+        "{prompt}"
+    );
+    assert!(prompt.contains("% of its"), "{prompt}");
+    assert!(
+        end.steps
+            .iter()
+            .any(|s| s.line.key == "seeded_room" && !s.refs.is_empty()),
+        "{:#?}",
+        end.steps
+    );
+    let fake = Fake::new();
+    ask(&goal("what's a webhook"), &fake);
+    assert!(!first_prompt(&fake).contains("Accounts' room"));
+}
+
+/// Item 3: a question about how the computer is doing finds This Mac's
+/// load in its context.
+#[test]
+fn this_macs_load_is_given_when_the_question_is_about_it() {
+    let fake = Fake::new();
+    ask(&goal("the computer is slow and the fans are loud"), &fake);
+    let prompt = first_prompt(&fake);
+    assert!(
+        prompt.contains("This Mac's load now (read by code): memory pressure normal"),
+        "{prompt}"
+    );
+    let fake = Fake::new();
+    ask(&goal("how many pools"), &fake);
+    assert!(!first_prompt(&fake).contains("This Mac's load"));
+}
+
+/// Item 3: each state in the needs says its exact count; past the first
+/// few the rest are counted ("what failed?" got "And 3 more." and read
+/// again).
+#[test]
+fn the_needs_line_counts_each_state_exactly() {
+    use crate::features::bot::tools::count::needs_line_of;
+    let failed: Vec<_> = ["a", "b", "c", "d"]
+        .iter()
+        .map(|t| row(BotRowKind::Session, t, Some(BotState::Failed)))
+        .collect();
+    let handles: Vec<String> = (1..=4).map(|n| format!("r{n}")).collect();
+    assert_eq!(
+        needs_line_of(&failed, &handles),
+        "What needs you now (read by code, complete): 4 sessions failed: \u{201c}a\u{201d} [r1], \u{201c}b\u{201d} [r2], \u{201c}c\u{201d} [r3] and 1 more."
+    );
+    assert_eq!(
+        needs_line_of(&failed[..2], &handles),
+        "What needs you now (read by code, complete): 2 sessions failed: \u{201c}a\u{201d} [r1] and \u{201c}b\u{201d} [r2]."
+    );
+}
+
+/// Item 2 with the north star's whole-prompt search: a question whose
+/// words miss the needs' description but whose meaning is near it brings
+/// them in, and says why; without embeddings the words rank alone.
+#[test]
+fn the_meaning_brings_in_what_the_words_miss() {
+    let near = "anything you should look at";
+    let embedder = move |text: &str| {
+        // "on fire" means what the clause says; everything else is apart.
+        let mut v = vec![0.0_f32; 64];
+        let at = if text.contains("fire") || text == near {
+            0
+        } else {
+            1 + text.bytes().map(usize::from).sum::<usize>() % 63
+        };
+        v[at] = 1.0;
+        crate::features::ai::engine::Embedding {
+            sentence: v,
+            words: None,
+        }
+    };
+    let asked = "is something on fire";
+    let fake = Fake::new();
+    ask(&goal(asked), &fake);
+    assert!(!first_prompt(&fake).contains("What needs you now"));
+    let fake = Fake::new().with_embedder(Box::new(embedder));
+    let end = ask(&goal(asked), &fake);
+    assert!(
+        first_prompt(&fake).contains("What needs you now (read by code, complete)"),
+        "{}",
+        first_prompt(&fake)
+    );
+    let seeded = end
+        .steps
+        .iter()
+        .find(|s| s.line.key == "seeded_needs")
+        .unwrap();
+    assert_eq!(
+        seeded.line.args,
+        [format!("the question reads like \u{201c}{near}\u{201d}")]
+    );
+}
+
+/// Item 1: the last three exchanges go with a follow-up, each with what I
+/// said.
+#[test]
+fn the_last_three_exchanges_go_with_a_follow_up() {
+    let recent: Vec<(String, String)> = (1..=3)
+        .map(|n| (format!("question {n}"), format!("answer {n}")))
+        .collect();
+    let g = Goal {
+        thread: Thread {
+            recent,
+            ..Thread::default()
+        },
+        ..goal("and then?")
+    };
+    let fake = Fake::new();
+    ask(&g, &fake);
+    let prompt = first_prompt(&fake);
+    for n in 1..=3 {
+        assert!(
+            prompt.contains(&format!(
+                "You asked: \u{201c}question {n}\u{201d} \u{b7} I said: \u{201c}answer {n}\u{201d}"
+            )),
+            "{prompt}"
+        );
+    }
+}
+
+/// Item 5: examples, not rules: small talk, a general question and an
+/// order each have one.
+#[test]
+fn the_instructions_show_small_talk_a_general_question_and_an_order() {
+    let text = super::prompt::instructions(BotLang::En, "Now: Monday", false, true);
+    for example in [
+        "\u{201c}thx\u{201d} \u{2192} reply in plain words: \u{201c}Anytime.\u{201d}",
+        "\u{201c}whats a webhook\u{201d} \u{2192} one plain sentence, no tool.",
+        "\u{201c}kill them\u{201d} \u{2192} \u{201c}I can't stop sessions yet. Stop it from its row on Home.\u{201d}",
+    ] {
+        assert!(text.contains(example), "{example}: {text}");
+    }
 }

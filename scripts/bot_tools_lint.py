@@ -99,6 +99,11 @@ ALLOWED = (
     # 0.5.7: the conversation's thread a question carries in (plain data,
     # built before the loop from the kept turns and the world).
     "crate::features::bot::talked::Thread",
+    # 0.5.7: the question's meaning against the smart context's sections
+    # (the engine's embeddings on this Mac; no record read or written) and
+    # the answer-ready facts' sections and lines (pure, from read data).
+    "crate::features::bot::meaning",
+    "crate::features::bot::ready",
     # 0.5.6: a text's plain words (pure), shared with the review lines.
     "crate::features::review::lines::plain_words",
 )

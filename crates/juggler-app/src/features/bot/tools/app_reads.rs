@@ -454,7 +454,12 @@ impl Reads for AppReads {
         Ok((stated, noticed))
     }
 
-    fn smart_context(&self, question: &str, on_device: bool) -> Result<Vec<String>, ToolError> {
+    fn smart_context(
+        &self,
+        question: &str,
+        on_device: bool,
+        meaning: Option<&crate::features::bot::meaning::Meaning>,
+    ) -> Result<Vec<String>, ToolError> {
         let context = self.assembled(question, &[], on_device)?;
         let mut out: Vec<String> = context
             .lines
@@ -468,6 +473,7 @@ impl Reads for AppReads {
             on_device,
             self.now_ms,
             &self.totals(),
+            meaning,
         ));
         Ok(out)
     }

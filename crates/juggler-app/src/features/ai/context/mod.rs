@@ -96,17 +96,21 @@ pub const BOT_STEP: [BudgetRow; 2] = [
         // 0.5.7 (the coordinator's ruling on follow-ups): the `thread`
         // (the last exchanges and the records talked about) first and
         // core, above `here`; the older questions' ledger keeps one line.
+        // The control run: the last three exchanges (thread 330, from
+        // the scratchpad, which no `note` tool uses, and the ledger) and
+        // three short examples (instructions 700, from the smart
+        // context's droppable share).
         shares: &[
-            core("thread", 270),
+            core("thread", 330),
             core("here", 150),
-            core("instructions", 680),
+            core("instructions", 700),
             core("card", 200),
             core("tools", 450),
             core("goal", 200),
-            core("scratchpad", 100),
-            droppable("world", 4, 400),
+            core("scratchpad", 60),
+            droppable("world", 4, 380),
             droppable("last_result", 5, 900),
-            droppable("ledger", 3, 150),
+            droppable("ledger", 3, 130),
             droppable("earlier_results", 2, 100),
             droppable("conversation", 1, 50),
         ],

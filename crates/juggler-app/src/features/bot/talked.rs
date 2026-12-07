@@ -26,7 +26,7 @@ use super::history::Meta;
 use super::world::World;
 
 /// How many of the newest turns go in with their answers.
-pub const RECENT: usize = 2;
+pub const RECENT: usize = 3;
 /// The most records talked about.
 pub const TALKED_MAX: usize = 6;
 /// The most other records of a small kind.

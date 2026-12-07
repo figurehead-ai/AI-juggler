@@ -311,6 +311,41 @@ pub fn account_usage(
     out
 }
 
+/// 0.5.7 (answer-ready facts, the coordinator's control run): every
+/// Account's room by its fullest window, the most room first: each one's
+/// share used and when it resets, the first "has the most room", the
+/// rest as they stand ("is near its limit", "is out of usage"). The
+/// smart context gives it when a question is about Accounts, so "which
+/// account has room" is answered without a read; the run keeps it as its
+/// usage verdict (D-160), as a read's.
+#[must_use]
+pub fn room(lang: BotLang, accounts: &[BotRowInfo], clock: &ClockEnv) -> Verdict {
+    let mut known: Vec<(&BotRowInfo, BotWindow)> = accounts
+        .iter()
+        .filter_map(|row| fullest(row).map(|w| (row, w)))
+        .collect();
+    known.sort_by_key(|(row, w)| (w.used_percent, row.title.to_lowercase()));
+    let mut out = Verdict::default();
+    let many = known.len() > 1;
+    for (at, (row, window)) in known.iter().enumerate() {
+        let status = status(window.used_percent);
+        let most_room = many && at == 0 && status == Status::Room;
+        let sentence = row_sentence(
+            row,
+            window,
+            lead(status, most_room, lang),
+            clock,
+            lang,
+            &mut out.also,
+        );
+        out.rows.push((*row).clone());
+        out.marks.push((status, most_room));
+        let n = u32::try_from(out.rows.len()).unwrap_or(u32::MAX);
+        out.sentences.push((sentence, vec![n]));
+    }
+    out
+}
+
 /// The Accounts of `known` not in `said`: each one says it has no `name`
 /// window tracked, citing its row.
 fn without_window(

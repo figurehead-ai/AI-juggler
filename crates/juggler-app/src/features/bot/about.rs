@@ -334,7 +334,7 @@ fn model_lines(state: &Arc<AppState>, out: &mut Vec<String>) {
 /// Bot's own topics as smart context sections (0.5.6: retrieval, never
 /// routing: a matched topic's lines join the step's context; the tools
 /// offered stay the same), seeded like every section ([`super::seed`]).
-const TOPICS: [super::seed::Section; 4] = [
+pub(crate) const TOPICS: [super::seed::Section; 4] = [
     super::seed::Section {
         key: "memory",
         label: "Bot's memory: what Bot remembers, knows and learned about the user, short-term and long-term, notes, preferences, memories",
@@ -364,10 +364,20 @@ const TOPICS: [super::seed::Section; 4] = [
 /// The topics `question` matches by its words.
 #[must_use]
 pub fn topics_matched(question: &str) -> Vec<&'static str> {
+    topics_meant(question, None)
+}
+
+/// The topics `question` matches, by its meaning (0.5.7, when the engine
+/// has embeddings) and its words.
+#[must_use]
+pub fn topics_meant(
+    question: &str,
+    meaning: Option<&super::meaning::Meaning>,
+) -> Vec<&'static str> {
     TOPICS
         .iter()
         .filter(|topic| {
-            super::seed::seeded(topic, question, super::seed::Here::default()).is_some()
+            super::seed::seeded_by(topic, question, super::seed::Here::default(), meaning).is_some()
         })
         .map(|topic| topic.key)
         .collect()
@@ -382,9 +392,10 @@ pub fn retrieved(
     on_device: bool,
     now_ms: i64,
     totals: &Totals,
+    meaning: Option<&super::meaning::Meaning>,
 ) -> Vec<String> {
     let mut out = Vec::new();
-    for topic in topics_matched(question) {
+    for topic in topics_meant(question, meaning) {
         for line in lines(state, topic, on_device, now_ms, totals) {
             let line = line.trim_start_matches("- ").trim();
             out.push(format!(
