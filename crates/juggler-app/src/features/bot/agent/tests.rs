@@ -688,7 +688,9 @@ proptest::proptest! {
 /// with its rows imported; Read tools only, one level deep, in lane 2.
 #[test]
 fn a_sub_agent_sees_only_its_task_and_returns_checked() {
+    // 0.5.7: a sub-agent is offered once the run has read something.
     let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "zebra"})),
         ScriptStep::call(
             "delegate",
             serde_json::json!({"task": "Read the session web and say its state.", "refs": []}),
@@ -704,7 +706,7 @@ fn a_sub_agent_sees_only_its_task_and_returns_checked() {
     );
     assert_answered(&end);
     let requests = fake.requests.borrow();
-    for child in &requests[1..3] {
+    for child in &requests[2..4] {
         assert!(
             !child.prompt.contains("zebra") && !child.prompt.contains("quokka"),
             "{}",
@@ -724,7 +726,7 @@ fn a_sub_agent_sees_only_its_task_and_returns_checked() {
             "{offered:?}"
         );
     }
-    assert_eq!(fake.lanes.borrow()[1], Some(Lane::Agent));
+    assert_eq!(fake.lanes.borrow()[2], Some(Lane::Agent));
     let sub = end
         .steps
         .iter()
@@ -740,6 +742,7 @@ fn a_sub_agent_sees_only_its_task_and_returns_checked() {
 #[test]
 fn an_unverified_sub_agent_returns_its_refs_only() {
     let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "zebra"})),
         ScriptStep::call(
             "delegate",
             serde_json::json!({"task": "Read api.", "refs": []}),
@@ -763,7 +766,7 @@ fn an_unverified_sub_agent_returns_its_refs_only() {
         .unwrap();
     assert_ne!(sub.outcome, "answered");
     assert_eq!(sub.refs, ["r1"]);
-    let parent_next = &fake.requests.borrow()[4];
+    let parent_next = &fake.requests.borrow()[5];
     assert!(
         parent_next
             .prompt

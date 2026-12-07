@@ -562,7 +562,13 @@ impl Run<'_, '_> {
             let holds = Holds {
                 window: self.window,
                 on_device: self.cx.on_device,
+                // 0.5.7 (speed, the bank's run): a sub-agent splits work
+                // the run has found, so it is offered once the run has read
+                // something. Offered on the first step, Apple's model handed
+                // "what needs me" (its answer already in context) to two
+                // sub-agents in turn: 39.4 s.
                 delegate: self.cx.kind != RunKind::Sub
+                    && self.called_tools
                     && self.used.subs < self.budget.subs
                     && self.used.steps.saturating_add(2) < self.budget.steps,
                 drafts: self.cx.drafts && self.cx.kind != RunKind::Sub && self.draft.is_none(),
