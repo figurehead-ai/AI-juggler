@@ -168,6 +168,8 @@ contain.
 | `switch.back` | counter | `kind`: `account` · `provider` · `instance` | a weekly count (at most 10,000) |
 | `switch.divergence_shown` | counter | — | a weekly count (at most 10,000) |
 | `switch.duration_s` | histogram | `kind`: `account` · `provider` · `instance` | counts per bucket: `<5` · `5-15` · `15-60` · `60+` |
+| `moves.format_check` | counter | `provider`: `claude-code` · `codex` · `zcode` · `other`; `app_kind`: `desktop` · `cli`; `verdict`: `fits` · `drift`; `format`: `none` · `records` · `worktrees` · `notes` · `history`; `override`: `none` · `move_anyway` | a weekly count (at most 10,000) |
+| `moves.format_check_version` | gauge | `provider`: `claude-code` · `codex` · `zcode` · `other`; `app_kind`: `desktop` · `cli`; `verdict`: `fits` · `drift` | `major.minor` of the app's own version, or `other` |
 | `pack.size_kb` | histogram | — | counts per bucket: `<16` · `16-64` · `64-256` · `256+` |
 | `pack.redaction_reviewed` | counter | `outcome`: `kept` · `changed` | a weekly count (at most 10,000) |
 | `context_sync.applied` | counter | — | a weekly count (at most 10,000) |

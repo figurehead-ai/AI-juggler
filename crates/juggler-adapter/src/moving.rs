@@ -217,6 +217,42 @@ pub struct Retained {
     pub why: String,
 }
 
+/// D-183: the part of an app's formats a move relies on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormatPart {
+    /// The app's session records.
+    Records,
+    /// Its worktree file.
+    Worktrees,
+    /// Its notes.
+    Notes,
+    /// Its file history.
+    History,
+}
+
+impl FormatPart {
+    /// The part as usage statistics name it.
+    #[must_use]
+    pub const fn wire(self) -> &'static str {
+        match self {
+            Self::Records => "records",
+            Self::Worktrees => "worktrees",
+            Self::Notes => "notes",
+            Self::History => "history",
+        }
+    }
+}
+
+/// One thing in an app's formats a move doesn't know (D-179), with its
+/// part (D-183).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FormatDrift {
+    /// Where it is.
+    pub part: FormatPart,
+    /// What doesn't fit, in words.
+    pub words: String,
+}
+
 /// Whether the user can clear a refusal themselves (D-127). The switch
 /// screen hides a move refused for a reason the user can't clear, and
 /// shows it waiting, with the how, only for one they can.
@@ -688,9 +724,9 @@ pub trait InPlaceMove: Send + Sync {
 
     /// D-179: what in app profile `host` doesn't have the shape a move
     /// (and the repair) rely on, read now on whatever version runs (empty:
-    /// it fits); `None`: this tool's moves have no app-side formats.
-    /// Reads only.
-    fn formats_drift(&self, host: &std::path::Path) -> Option<Vec<String>> {
+    /// it fits), each with the part it's in (D-183); `None`: this tool's
+    /// moves have no app-side formats. Reads only.
+    fn formats_drift(&self, host: &std::path::Path) -> Option<Vec<FormatDrift>> {
         let _ = host;
         None
     }

@@ -26,7 +26,7 @@ FAMILIES = [
     ("leftover", "Processes and cleanup"), ("resource", "Processes and cleanup"),
     ("cleanup_centre", "Processes and cleanup"), ("onboarding", "Onboarding"),
     ("app", "Reliability"), ("error", "Reliability"), ("storage", "Reliability"),
-    ("stats", "Reliability"), ("perf", "Performance"),
+    ("stats", "Reliability"), ("perf", "Performance"), ("moves", "Switching"),
 ]
 ORDER = ["Environment", "Instances and sessions", "Switching", "Usage clocks",
          "Processes and cleanup", "Onboarding", "Fleet", "Interface", "Reliability", "Performance"]
@@ -68,6 +68,8 @@ def render(schema: dict) -> str:
                 value = "counts per bucket: " + " · ".join(f"`{b}`" for b in metric["buckets"])
             elif "values" in metric:
                 value = values(schema, metric["values"])
+            elif metric.get("pattern", "").endswith(r"\d{1,5}|other)$"):
+                value = "`major.minor` of the app's own version, or `other`"
             else:
                 value = "`major.minor` of the CLI, or `other`"
             lines.append(f"| `{name}` | {kind} | {dims} | {value} |")

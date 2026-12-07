@@ -926,6 +926,189 @@ impl SwitchFailedStageStage {
     }
 }
 
+/// `app_kind` of `moves.format_check`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum MovesFormatCheckAppKind {
+    /// `desktop`
+    Desktop,
+    /// `cli`
+    Cli,
+}
+
+impl MovesFormatCheckAppKind {
+    /// Every value, in schema order.
+    pub const ALL: [Self; 2] = [Self::Desktop, Self::Cli];
+    /// The value as the report writes it.
+    #[must_use]
+    pub const fn wire(self) -> &'static str {
+        match self {
+            Self::Desktop => "desktop",
+            Self::Cli => "cli",
+        }
+    }
+
+    /// The value with this wire form, if the schema lists it.
+    #[must_use]
+    pub fn from_wire(wire: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|v| v.wire() == wire)
+    }
+}
+
+/// `verdict` of `moves.format_check`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum MovesFormatCheckVerdict {
+    /// `fits`
+    Fits,
+    /// `drift`
+    Drift,
+}
+
+impl MovesFormatCheckVerdict {
+    /// Every value, in schema order.
+    pub const ALL: [Self; 2] = [Self::Fits, Self::Drift];
+    /// The value as the report writes it.
+    #[must_use]
+    pub const fn wire(self) -> &'static str {
+        match self {
+            Self::Fits => "fits",
+            Self::Drift => "drift",
+        }
+    }
+
+    /// The value with this wire form, if the schema lists it.
+    #[must_use]
+    pub fn from_wire(wire: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|v| v.wire() == wire)
+    }
+}
+
+/// `format` of `moves.format_check`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum MovesFormatCheckFormat {
+    /// `none`
+    None,
+    /// `records`
+    Records,
+    /// `worktrees`
+    Worktrees,
+    /// `notes`
+    Notes,
+    /// `history`
+    History,
+}
+
+impl MovesFormatCheckFormat {
+    /// Every value, in schema order.
+    pub const ALL: [Self; 5] = [
+        Self::None,
+        Self::Records,
+        Self::Worktrees,
+        Self::Notes,
+        Self::History,
+    ];
+    /// The value as the report writes it.
+    #[must_use]
+    pub const fn wire(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Records => "records",
+            Self::Worktrees => "worktrees",
+            Self::Notes => "notes",
+            Self::History => "history",
+        }
+    }
+
+    /// The value with this wire form, if the schema lists it.
+    #[must_use]
+    pub fn from_wire(wire: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|v| v.wire() == wire)
+    }
+}
+
+/// `override` of `moves.format_check`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum MovesFormatCheckOverride {
+    /// `none`
+    None,
+    /// `move_anyway`
+    MoveAnyway,
+}
+
+impl MovesFormatCheckOverride {
+    /// Every value, in schema order.
+    pub const ALL: [Self; 2] = [Self::None, Self::MoveAnyway];
+    /// The value as the report writes it.
+    #[must_use]
+    pub const fn wire(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::MoveAnyway => "move_anyway",
+        }
+    }
+
+    /// The value with this wire form, if the schema lists it.
+    #[must_use]
+    pub fn from_wire(wire: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|v| v.wire() == wire)
+    }
+}
+
+/// `app_kind` of `moves.format_check_version`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum MovesFormatCheckVersionAppKind {
+    /// `desktop`
+    Desktop,
+    /// `cli`
+    Cli,
+}
+
+impl MovesFormatCheckVersionAppKind {
+    /// Every value, in schema order.
+    pub const ALL: [Self; 2] = [Self::Desktop, Self::Cli];
+    /// The value as the report writes it.
+    #[must_use]
+    pub const fn wire(self) -> &'static str {
+        match self {
+            Self::Desktop => "desktop",
+            Self::Cli => "cli",
+        }
+    }
+
+    /// The value with this wire form, if the schema lists it.
+    #[must_use]
+    pub fn from_wire(wire: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|v| v.wire() == wire)
+    }
+}
+
+/// `verdict` of `moves.format_check_version`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum MovesFormatCheckVersionVerdict {
+    /// `fits`
+    Fits,
+    /// `drift`
+    Drift,
+}
+
+impl MovesFormatCheckVersionVerdict {
+    /// Every value, in schema order.
+    pub const ALL: [Self; 2] = [Self::Fits, Self::Drift];
+    /// The value as the report writes it.
+    #[must_use]
+    pub const fn wire(self) -> &'static str {
+        match self {
+            Self::Fits => "fits",
+            Self::Drift => "drift",
+        }
+    }
+
+    /// The value with this wire form, if the schema lists it.
+    #[must_use]
+    pub fn from_wire(wire: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|v| v.wire() == wire)
+    }
+}
+
 /// `outcome` of `pack.redaction_reviewed`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PackRedactionReviewedOutcome {
@@ -2119,6 +2302,14 @@ pub enum StatEvent {
     SwitchDivergenceShown,
     /// `switch.duration_s` (histogram)
     SwitchDurationS { kind: SwitchKind, value: f64 },
+    /// `moves.format_check` (counter)
+    MovesFormatCheck {
+        provider: Provider,
+        app_kind: MovesFormatCheckAppKind,
+        verdict: MovesFormatCheckVerdict,
+        format: MovesFormatCheckFormat,
+        overridden: MovesFormatCheckOverride,
+    },
     /// `pack.size_kb` (histogram)
     PackSizeKb { value: f64 },
     /// `pack.redaction_reviewed` (counter)
@@ -2279,6 +2470,7 @@ impl StatEvent {
             Self::SwitchBack { .. } => "switch.back",
             Self::SwitchDivergenceShown => "switch.divergence_shown",
             Self::SwitchDurationS { .. } => "switch.duration_s",
+            Self::MovesFormatCheck { .. } => "moves.format_check",
             Self::PackSizeKb { .. } => "pack.size_kb",
             Self::PackRedactionReviewed { .. } => "pack.redaction_reviewed",
             Self::ContextSyncApplied => "context_sync.applied",
@@ -2388,6 +2580,19 @@ impl StatEvent {
             Self::SwitchBack { kind } => vec![("kind", kind.wire())],
             Self::SwitchDivergenceShown => Vec::new(),
             Self::SwitchDurationS { kind, .. } => vec![("kind", kind.wire())],
+            Self::MovesFormatCheck {
+                provider,
+                app_kind,
+                verdict,
+                format,
+                overridden,
+            } => vec![
+                ("provider", provider.wire()),
+                ("app_kind", app_kind.wire()),
+                ("verdict", verdict.wire()),
+                ("format", format.wire()),
+                ("override", overridden.wire()),
+            ],
             Self::PackSizeKb { .. } => Vec::new(),
             Self::PackRedactionReviewed { outcome } => vec![("outcome", outcome.wire())],
             Self::ContextSyncApplied => Vec::new(),
@@ -2534,6 +2739,13 @@ impl StatEvent {
             Self::SwitchDurationS {
                 kind: SwitchKind::ALL[0],
                 value: 0.0,
+            },
+            Self::MovesFormatCheck {
+                provider: Provider::ALL[0],
+                app_kind: MovesFormatCheckAppKind::ALL[0],
+                verdict: MovesFormatCheckVerdict::ALL[0],
+                format: MovesFormatCheckFormat::ALL[0],
+                overridden: MovesFormatCheckOverride::ALL[0],
             },
             Self::PackSizeKb { value: 0.0 },
             Self::PackRedactionReviewed {
@@ -2714,6 +2926,13 @@ impl StatEvent {
             "switch.duration_s" => Self::SwitchDurationS {
                 kind: SwitchKind::from_wire(get("kind")?)?,
                 value: value?,
+            },
+            "moves.format_check" => Self::MovesFormatCheck {
+                provider: Provider::from_wire(get("provider")?)?,
+                app_kind: MovesFormatCheckAppKind::from_wire(get("app_kind")?)?,
+                verdict: MovesFormatCheckVerdict::from_wire(get("verdict")?)?,
+                format: MovesFormatCheckFormat::from_wire(get("format")?)?,
+                overridden: MovesFormatCheckOverride::from_wire(get("override")?)?,
             },
             "pack.size_kb" => Self::PackSizeKb { value: value? },
             "pack.redaction_reviewed" => Self::PackRedactionReviewed {
@@ -2896,6 +3115,13 @@ pub enum StatGauge {
     CrashReportsSetting { value: CrashReportsSettingValue },
     /// `instance.peak_concurrent`
     InstancePeakConcurrent { count: u64 },
+    /// `moves.format_check_version`
+    MovesFormatCheckVersion {
+        provider: Provider,
+        app_kind: MovesFormatCheckVersionAppKind,
+        verdict: MovesFormatCheckVersionVerdict,
+        version: crate::AppVersion,
+    },
 }
 
 impl StatGauge {
@@ -2920,6 +3146,7 @@ impl StatGauge {
             Self::UiTheme { .. } => "ui.theme",
             Self::CrashReportsSetting { .. } => "crash_reports.setting",
             Self::InstancePeakConcurrent { .. } => "instance.peak_concurrent",
+            Self::MovesFormatCheckVersion { .. } => "moves.format_check_version",
         }
     }
 
@@ -2944,6 +3171,16 @@ impl StatGauge {
             Self::UiTheme { .. } => Vec::new(),
             Self::CrashReportsSetting { .. } => Vec::new(),
             Self::InstancePeakConcurrent { .. } => Vec::new(),
+            Self::MovesFormatCheckVersion {
+                provider,
+                app_kind,
+                verdict,
+                ..
+            } => vec![
+                ("provider", provider.wire()),
+                ("app_kind", app_kind.wire()),
+                ("verdict", verdict.wire()),
+            ],
         }
     }
 
@@ -2997,6 +3234,12 @@ impl StatGauge {
                 value: CrashReportsSettingValue::ALL[0],
             },
             Self::InstancePeakConcurrent { count: 0 },
+            Self::MovesFormatCheckVersion {
+                provider: Provider::ALL[0],
+                app_kind: MovesFormatCheckVersionAppKind::ALL[0],
+                verdict: MovesFormatCheckVersionVerdict::ALL[0],
+                version: crate::AppVersion::Other,
+            },
         ]
     }
 
@@ -3021,6 +3264,7 @@ impl StatGauge {
             Self::UiTheme { value, .. } => value.wire().to_owned(),
             Self::CrashReportsSetting { value, .. } => value.wire().to_owned(),
             Self::InstancePeakConcurrent { count, .. } => CountBucket::of(*count).wire().to_owned(),
+            Self::MovesFormatCheckVersion { version, .. } => version.wire(),
         }
     }
 }
@@ -3331,6 +3575,35 @@ pub const METRICS: &[MetricMeta] = &[
         kind: "histogram",
         dims: &[("kind", &["account", "provider", "instance"])],
         buckets: &["<5", "5-15", "15-60", "60+"],
+        values: &[],
+        max: 10000,
+    },
+    MetricMeta {
+        name: "moves.format_check",
+        kind: "counter",
+        dims: &[
+            ("provider", &["claude-code", "codex", "zcode", "other"]),
+            ("app_kind", &["desktop", "cli"]),
+            ("verdict", &["fits", "drift"]),
+            (
+                "format",
+                &["none", "records", "worktrees", "notes", "history"],
+            ),
+            ("override", &["none", "move_anyway"]),
+        ],
+        buckets: &[],
+        values: &[],
+        max: 10000,
+    },
+    MetricMeta {
+        name: "moves.format_check_version",
+        kind: "gauge",
+        dims: &[
+            ("provider", &["claude-code", "codex", "zcode", "other"]),
+            ("app_kind", &["desktop", "cli"]),
+            ("verdict", &["fits", "drift"]),
+        ],
+        buckets: &[],
         values: &[],
         max: 10000,
     },

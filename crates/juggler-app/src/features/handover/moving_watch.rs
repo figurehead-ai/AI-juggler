@@ -33,11 +33,18 @@ pub struct Checked {
     pub at_ms: i64,
     /// What didn't fit, in words: empty when it all fits.
     pub drift: Vec<String>,
+    /// The parts it was in, as usage statistics name them (D-183).
+    #[serde(default)]
+    pub parts: Vec<String>,
+    /// Its tool, as usage statistics name it (D-183).
+    #[serde(default)]
+    pub provider: String,
 }
 
 /// One app's profiles as found now.
 struct Found {
     app_id: String,
+    provider: &'static str,
     app: String,
     version: Option<String>,
     mover: juggler_adapter::adapter::SharedAdapter,
@@ -57,6 +64,7 @@ fn found(state: &Arc<AppState>) -> Vec<Found> {
             }
             out.push(Found {
                 app_id: place.app_id.clone(),
+                provider: crate::usage_stats::provider(hosts.adapter.id().as_str()),
                 app: app_word(state, place),
                 version: version_of(place),
                 mover: hosts.adapter.clone(),
@@ -114,14 +122,18 @@ pub fn check(state: &Arc<AppState>, now_ms: i64, force: bool) -> Vec<MovesChecke
             let Some(mover) = app.mover.in_place_move() else {
                 continue;
             };
-            let mut drift: Vec<String> = Vec::new();
+            let (mut drift, mut parts): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
             let mut gated = false;
             for dir in &app.dirs {
                 if let Some(found) = mover.formats_drift(dir) {
                     gated = true;
                     for what in found {
-                        if !drift.contains(&what) {
-                            drift.push(what);
+                        let part = what.part.wire().to_owned();
+                        if !parts.contains(&part) {
+                            parts.push(part);
+                        }
+                        if !drift.contains(&what.words) {
+                            drift.push(what.words);
                         }
                     }
                 }
@@ -133,11 +145,13 @@ pub fn check(state: &Arc<AppState>, now_ms: i64, force: bool) -> Vec<MovesChecke
                 version: app.version.clone(),
                 at_ms: now_ms,
                 drift,
+                parts,
+                provider: app.provider.to_owned(),
             };
             if newly_drifted(last.as_ref(), &now) {
                 tell(state, &app.app_id, &app.app, &now, now_ms);
             }
-            counted(&app.app_id, &now);
+            counted(&now, false);
             tracing::info!(
                 target: "juggler::move",
                 app = %app.app_id,
@@ -168,12 +182,77 @@ pub fn check(state: &Arc<AppState>, now_ms: i64, force: bool) -> Vec<MovesChecke
     out
 }
 
-/// 1h.2 SEAM, OFF: where a `moves.format_check` counter would go through
-/// the stats service (app, version bucket, fits or not) once the maintainer
-/// approves the field; `stats/schema.v1.json` is closed, so nothing is sent
-/// today and each result stays local (kept above). The version bucket's
-/// pattern, when it's added: `^(\d{1,4}\.\d{1,5}|other)$`.
-fn counted(_app_id: &str, _now: &Checked) {}
+/// D-183 (1h.2, approved 2026-12-06): one `moves.format_check` count per
+/// check (per part that drifted), or per Move anyway (`anyway`) over the
+/// app's last check. Its tool, the App kind, fits or drift, the part and
+/// the override only: no name, path, content or id. Nothing while usage
+/// statistics are off (`count` is a no-op then). The version goes as the
+/// week's `moves.format_check_version` gauge ([`gauges`]).
+pub(crate) fn counted(now: &Checked, anyway: bool) {
+    if !crate::usage_stats::recording() {
+        return;
+    }
+    let verdict = if now.drift.is_empty() {
+        "fits"
+    } else {
+        "drift"
+    };
+    let none = ["none".to_owned()];
+    let parts = if now.parts.is_empty() {
+        &none[..]
+    } else {
+        &now.parts[..]
+    };
+    for format in parts {
+        crate::usage_stats::count(
+            "moves.format_check",
+            &[
+                ("provider", now.provider.as_str()),
+                ("app_kind", "desktop"),
+                ("verdict", verdict),
+                ("format", format.as_str()),
+                ("override", if anyway { "move_anyway" } else { "none" }),
+            ],
+        );
+    }
+}
+
+/// D-183: a Move anyway ran over the formats of `from` (a desktop App's
+/// profile): counted once, with its App's last check.
+pub(crate) fn moved_anyway(
+    state: &Arc<AppState>,
+    from: Option<&(String, crate::features::places::book::KnownPlace)>,
+) {
+    if let Some(last) = from.and_then(|(_, place)| kept(state).remove(&place.app_id)) {
+        counted(&last, true);
+    }
+}
+
+/// D-183: each checked App's version, `major.minor` only, by its tool and
+/// whether its formats fit, for the week's report.
+#[cfg(feature = "stats")]
+#[must_use]
+pub fn gauges(state: &Arc<AppState>) -> Vec<juggler_stats::StatGauge> {
+    use juggler_stats::{
+        AppVersion, MovesFormatCheckVersionAppKind, MovesFormatCheckVersionVerdict, Provider,
+        StatGauge,
+    };
+    kept(state)
+        .into_values()
+        .filter_map(|last| {
+            Some(StatGauge::MovesFormatCheckVersion {
+                provider: Provider::from_wire(&last.provider)?,
+                app_kind: MovesFormatCheckVersionAppKind::Desktop,
+                verdict: if last.drift.is_empty() {
+                    MovesFormatCheckVersionVerdict::Fits
+                } else {
+                    MovesFormatCheckVersionVerdict::Drift
+                },
+                version: AppVersion::parse(last.version.as_deref().unwrap_or_default()),
+            })
+        })
+        .collect()
+}
 
 /// One notice, once per app and version: Move waits for an update, Copy
 /// still works, Move anyway is there for one that can't wait.
@@ -226,6 +305,7 @@ mod tests {
             version: Some(version.to_owned()),
             at_ms: 1,
             drift: drift.iter().map(|d| (*d).to_owned()).collect(),
+            ..Checked::default()
         }
     }
 

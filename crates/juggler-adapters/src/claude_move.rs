@@ -31,9 +31,9 @@ use std::path::{Path, PathBuf};
 use juggler_adapter::compat::{CompatFeature, Gate, Span};
 use juggler_adapter::error::AdapterError;
 use juggler_adapter::moving::{
-    Appended, Carried, HoldWhy, InPlaceMove, LeftWatching, MemberSide, MoveCheck, MoveMember,
-    MovePlan, MoveRequest, MoveStep, Moved, NotesChoice, ProcView, Refusal, Retained, Split,
-    Tidied, Writer,
+    Appended, Carried, FormatDrift, FormatPart, HoldWhy, InPlaceMove, LeftWatching, MemberSide,
+    MoveCheck, MoveMember, MovePlan, MoveRequest, MoveStep, Moved, NotesChoice, ProcView, Refusal,
+    Retained, Split, Tidied, Writer,
 };
 
 mod monitors;
@@ -1359,11 +1359,20 @@ impl InPlaceMove for ClaudeMove {
         worktrees::also_tidied(hosts)
     }
 
-    fn formats_drift(&self, host: &Path) -> Option<Vec<String>> {
-        let mut drift = shape::app_mismatches(host);
+    fn formats_drift(&self, host: &Path) -> Option<Vec<FormatDrift>> {
+        let mut drift: Vec<FormatDrift> = shape::app_mismatches(host)
+            .into_iter()
+            .map(|words| FormatDrift {
+                part: FormatPart::Records,
+                words,
+            })
+            .collect();
         // A damaged file isn't a new format: each move refuses it in words.
-        if let worktrees::Worktrees::Unknown(what) = worktrees::read(host) {
-            drift.push(what);
+        if let worktrees::Worktrees::Unknown(words) = worktrees::read(host) {
+            drift.push(FormatDrift {
+                part: FormatPart::Worktrees,
+                words,
+            });
         }
         Some(drift)
     }

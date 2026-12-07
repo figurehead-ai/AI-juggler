@@ -946,12 +946,13 @@ pub fn execute(
         .map_err(|error| typed(error, StopClass::NeedsYou))?;
     sides.request.notes = notes;
     sides.anyway = anyway;
-    // 0.5.1 F93: nothing is asked in here: the Move screen asked the
-    // offer's `prompts` before this call ([`prompts`]).
+    // 0.5.1 F93: the Move screen asked the offer's `prompts` before this.
     let done = run_once_more(state, &sides, &Real::telling(tell));
-    // AJ-E2325: a refused attempt's folder goes at once.
-    if done.is_err() {
-        retention::drop_refused(state);
+    // AJ-E2325: a refused attempt's folder goes at once; D-183: a Move anyway is counted.
+    match &done {
+        Err(_) => _ = retention::drop_refused(state),
+        Ok(_) if sides.anyway => repair::watch::moved_anyway(state, sides.source_place.as_ref()),
+        Ok(_) => {}
     }
     done
 }
