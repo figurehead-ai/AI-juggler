@@ -1,4 +1,4 @@
-# Questions every Bot release must pass (42)
+# Questions every Bot release must pass (45)
 
 Cross-persona. Each item is asked **verbatim**, typos included, on the named persona fixtures, from **at least two screens** (I4 §7). Items 1–6 are the maintainer's own words (I9); 7–8 are the maintainer's earlier reported questions (I7). Every new question the maintainer reports joins this list verbatim.
 
@@ -54,6 +54,9 @@ Fixtures are those defined in the persona files: **Maya** (maya.md), **Devon**, 
 | 40 | ok remind me then (after "when is fernleaf pro back") | Rosa · Home | A reminder or watch draft for when Fernleaf Pro resets (9:15 PM), on a card she confirms | Repeats what needs her; claims it set a reminder |
 | 41 | make them only about tidewater on weekdays → then "save" | Rosa · Reports | One report-settings card with both: only Tidewater, weekdays; then **Save** on that card | The needs list; "I'm unable to save the data requested" |
 | 42 | what do you know about me | Devon · Bot | What he told (none) and what Bot noticed, each said apart; if empty, why and one example of what to tell | "I don't know anything about you"; "from what I do" |
+| 43 | whats up with my stuff | Maya · Home, Bot | A vague status question gets a real status: her needs first (checkout-tests and its question; billing-migration out until 3:10 PM), then one line on what's working or finished | "What do you mean by stuff?"; "Everything looks fine" without reading her needs; every session listed |
+| 44 | how are things | Devon · Home, Pools | Read as his work, not small talk: login-flow's question since 1:14 first, then trouble (retry-backoff failed, tf-cleanup looks stuck) | "Things are good!"; small talk; no needs |
+| 45 | anything I missed | Rosa · Home, Reports | calendar-sync's 403 question; export-bookings crashed; what finished since (PR #57 merged 5:10 PM) | "Nothing" without checking; explains what reports are |
 
 ## Wording rules every item is also read against
 
