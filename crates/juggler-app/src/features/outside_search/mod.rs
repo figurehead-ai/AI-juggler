@@ -30,7 +30,7 @@ pub mod dto;
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -53,6 +53,9 @@ pub const PASS_BUDGET: Duration = Duration::from_secs(2);
 const SAMPLE_BYTES: u64 = 32 * 1024 * 1024;
 /// Lines written per transaction for a compressed file.
 const LINES_PER_WRITE: usize = 2_000;
+/// The pages of merging a caught-up pass does after it wrote (about 1 MB):
+/// the index stays quick to search without rewriting itself.
+const MERGE_PAGES: u32 = 256;
 
 /// The index, while it is on.
 #[derive(Debug, Default)]
@@ -62,6 +65,8 @@ pub struct OutsideSearch {
     estimate: Mutex<Option<((u32, u64), OutsideSearchEstimateInfo)>>,
     /// Set when the switch is turned on: the builder starts at once.
     kick: AtomicBool,
+    /// The sessions' bytes indexed since the last full tidy (this run).
+    since_tidy: AtomicU64,
 }
 
 fn index_path(state: &Arc<AppState>) -> PathBuf {
@@ -463,34 +468,59 @@ pub fn pass(state: &Arc<AppState>, budget: Duration) -> AppResult<bool> {
         })?;
     }
     let deadline = Instant::now() + budget;
-    let mut wrote = false;
+    let since = &state.outside_search.since_tidy;
+    let mut wrote = 0_u64;
     for source in &sources {
         if Instant::now() >= deadline {
+            since.fetch_add(wrote, Ordering::AcqRel);
             return Ok(true);
         }
-        wrote |= index_more(state, source, &states, deadline)?;
+        wrote += index_more(state, source, &states, deadline)?;
     }
-    if wrote {
-        // Caught up: one segment, so the file is as small as it can be.
-        with_index(state, |index| Ok(index.optimize()?))?;
+    if wrote > 0 {
+        let since_tidy = since.fetch_add(wrote, Ordering::AcqRel) + wrote;
+        // Caught up. 0.5.7: a full tidy (one segment, the file as small as
+        // it can be) only after a build that indexed a good share of it;
+        // otherwise a bounded merge step. Tidying after every pass rewrote
+        // the whole index each minute while the user's sessions grew.
+        with_index(state, |index| {
+            if tidy_due(since_tidy, index.size_bytes()?) {
+                index.optimize()?;
+                since.store(0, Ordering::Release);
+            } else {
+                index.merge_some(MERGE_PAGES)?;
+            }
+            Ok(())
+        })?;
     }
     Ok(false)
 }
 
-/// Indexes what `source` gained since `states` was read, until `deadline`.
+/// Whether a caught-up index is worth a full tidy: what was indexed since
+/// the last is a quarter of the index or more (its first build, a big
+/// catch-up). A tidy costs about the index's size, so this keeps its cost
+/// a small multiple of what was indexed at any size: a large index never
+/// rewrites itself for the few lines a minute live sessions add.
+#[must_use]
+pub fn tidy_due(since_tidy: u64, index_bytes: u64) -> bool {
+    since_tidy > 0 && since_tidy >= index_bytes / 4
+}
+
+/// Indexes what `source` gained since `states` was read, until `deadline`;
+/// the file's bytes it indexed.
 fn index_more(
     state: &Arc<AppState>,
     source: &Source,
     states: &BTreeMap<String, juggler_core::storage::IndexState>,
     deadline: Instant,
-) -> AppResult<bool> {
+) -> AppResult<u64> {
     let path = source.path.to_string_lossy().into_owned();
     let done = states.get(source.key.as_str());
     let same = done.is_some_and(|done| done.path == path && done.indexed_bytes <= source.size);
     if source.compressed
         && done.is_some_and(|done| done.path == path && done.indexed_bytes == source.size)
     {
-        return Ok(false); // a finished rollout doesn't grow
+        return Ok(0); // a finished rollout doesn't grow
     }
     let mut start = if same && !source.compressed {
         done.map_or(0, |done| done.indexed_bytes)
@@ -502,7 +532,7 @@ fn index_more(
     };
     if source.compressed {
         let Ok(lines) = crate::transcript_text::compressed_lines(&source.path) else {
-            return Ok(false);
+            return Ok(0);
         };
         let batches: Vec<&[(u64, u64, String)]> = lines.chunks(LINES_PER_WRITE).collect();
         let last = batches.len().saturating_sub(1);
@@ -519,14 +549,14 @@ fn index_more(
                 Ok(index.repo().append(&source.key, &path, &[], source.size)?)
             })?;
         }
-        return Ok(true);
+        return Ok(source.size);
     }
-    let mut wrote = false;
+    let from = start;
     while start < source.size && Instant::now() < deadline {
         let Ok((lines, next)) =
             crate::transcript_text::read_lines(&source.path, start, source.size)
         else {
-            return Ok(wrote);
+            return Ok(start - from);
         };
         if next == start {
             break; // a partial line; wait for the rest
@@ -534,10 +564,9 @@ fn index_more(
         with_index(state, |index| {
             Ok(index.repo().append(&source.key, &path, &lines, next)?)
         })?;
-        wrote = true;
         start = next;
     }
-    Ok(wrote)
+    Ok(start - from)
 }
 
 /// A hit in an outside session.
@@ -646,4 +675,23 @@ pub fn spawn(state: Arc<AppState>) {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tidy_tests {
+    use super::tidy_due;
+
+    const MB: u64 = 1024 * 1024;
+
+    /// 0.5.7: a full tidy after the first build or a big catch-up, never
+    /// for the few lines a minute live sessions add to a large index.
+    #[test]
+    fn a_full_tidy_only_after_a_good_share_was_indexed() {
+        assert!(tidy_due(900 * MB, 0), "the first build");
+        assert!(tidy_due(200 * MB, 700 * MB), "a big catch-up");
+        assert!(!tidy_due(MB, 700 * MB), "a minute of live sessions");
+        assert!(!tidy_due(150 * MB, 700 * MB), "under a quarter of it");
+        assert!(tidy_due(300 * 1024, MB), "a small index's first build");
+        assert!(!tidy_due(0, 0), "nothing indexed");
+    }
 }

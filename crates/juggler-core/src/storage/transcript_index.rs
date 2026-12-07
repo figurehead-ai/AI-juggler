@@ -306,6 +306,24 @@ impl SearchIndexFile {
         Ok(())
     }
 
+    /// A bounded step of the index's own merging: about `pages` pages of
+    /// merged segments written, and only when there are segments worth
+    /// merging (FTS5's `merge` with a positive count). Cheap after a small
+    /// write, unlike [`Self::optimize`], which rewrites the whole index and
+    /// then the whole file (0.5.7: run after every background pass, it kept
+    /// a 700 MB index rewriting itself every minute).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn merge_some(&self, pages: u32) -> Result<(), CoreError> {
+        self.conn.execute(
+            "INSERT INTO transcript_fts(transcript_fts, rank) VALUES('merge', ?1)",
+            [i64::from(pages.max(1))],
+        )?;
+        Ok(())
+    }
+
     /// Its tables.
     #[must_use]
     pub fn repo(&self) -> TranscriptIndexRepo<'_> {
@@ -480,6 +498,44 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    /// 0.5.7: a merge step after many small writes (a live session's
+    /// lines, a pass at a time) keeps every line found and the file from
+    /// being rewritten whole: it writes about the pages asked, not the
+    /// index.
+    #[test]
+    fn a_merge_step_keeps_every_line_and_is_bounded() {
+        let dir = tempfile::tempdir().unwrap();
+        let index = SearchIndexFile::open(&dir.path().join("i.sqlite")).unwrap();
+        let key = SessionId::new("acc:live");
+        for pass in 0..40_u64 {
+            let lines: Vec<(u64, u64, String)> = (0..25)
+                .map(|n| {
+                    let at = (pass * 25 + n) * 100;
+                    (at, 90, format!("webhook retry pass{pass} line{n}"))
+                })
+                .collect();
+            index
+                .repo()
+                .append(&key, "/live.jsonl", &lines, (pass + 1) * 2_500)
+                .unwrap();
+            index.merge_some(16).unwrap();
+        }
+        assert_eq!(index.repo().line_count(&key).unwrap(), 1_000);
+        let found = |words: &str| {
+            index
+                .repo()
+                .search_before(&key, words, 10_000_000, 2_000)
+                .unwrap()
+                .len()
+        };
+        assert_eq!(found("webhook"), 1_000, "every line still found");
+        assert_eq!(found("pass39"), 25);
+        assert_eq!(found("pass0"), 25);
+        let before = index.size_bytes().unwrap();
+        index.merge_some(1).unwrap();
+        assert!(index.size_bytes().unwrap() <= before + 64 * 1024);
     }
 
     #[test]
