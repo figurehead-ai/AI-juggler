@@ -32,11 +32,11 @@ const OFF_WORDS: Record<string, string> = {
 };
 
 /** The profile's opt-in ways to measure its limits. */
-export function AccountCapture({ accountId }: { accountId: string }): JSX.Element {
+export function AccountCapture({ accountId, label }: { accountId: string; label?: string }): JSX.Element {
   return (
     <>
       <TerminalCapture accountId={accountId} />
-      <AccountProbe accountId={accountId} />
+      <AccountProbe accountId={accountId} label={label} />
     </>
   );
 }

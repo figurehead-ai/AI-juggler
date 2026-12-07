@@ -77,7 +77,7 @@ export function AppSettings({ app, now, apps, onChanged }: { app: AppModel; now:
       {sub && <AppTerms sub={sub} now={now} />}
       {app.kind === "cli" && app.folder && <AccountSettingsSection account={app.folder} now={now} termsOnAccount={sub !== null} />}
       {/* AJ-E1530 Req.1: opt-in, shown only where it applies, last. */}
-      {app.kind === "cli" && app.folder && <AccountCapture accountId={app.folder.id} />}
+      {app.kind === "cli" && app.folder && <AccountCapture accountId={app.folder.id} label={app.name} />}
       {renaming && (
         <RenameSheet
           title={`Rename ${app.name}`}
