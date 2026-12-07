@@ -243,6 +243,15 @@ fn the_digest_has_no_clock_of_its_own_its_due_time_is_the_schedulers() {
     // digest when it fires, and nothing before.
     let dir = tempfile::tempdir().unwrap();
     let state = crate::test_support::seven_sessions(dir.path());
+    // No quiet hours (as 3f17f31d8 did for its siblings): after 10 PM the
+    // next due time is quiet hours' end, so it failed by the hour it ran.
+    state
+        .storage
+        .lock()
+        .unwrap()
+        .app_settings()
+        .set("alert_quiet_hours", "0-0")
+        .unwrap();
     let now = crate::commands::now_millis();
     let obs = Observation {
         at_ms: now,
