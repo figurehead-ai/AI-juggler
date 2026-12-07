@@ -15,8 +15,8 @@ hidden unless the user turned on beta switches in Settings › Switching.
 
 | Pair | Switch rows show | Accounts › Which switches are ready shows | transcript-resume | rules-carry | todos | subagents | file-history | mcp-references | cwd-worktree-edges | switch-back |
 |---|---|---|---|---|---|---|---|---|---|---|
-| claude-code→claude-code | Same conversation, another app | Ready ✓ | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
-| codex→codex | hidden; with beta switches on: Same conversation, another app · Beta | Beta | PASS | UNVALIDATED (D-91) | PASS | UNVALIDATED (D-91) | UNVALIDATED (D-91) | UNVALIDATED (D-91) | UNVALIDATED (D-91) | UNVALIDATED (D-91) |
+| claude-code→claude-code | Same conversation, another account | Ready ✓ | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
+| codex→codex | hidden; with beta switches on: Same conversation, another account · Beta | Beta | PASS | UNVALIDATED (D-91) | PASS | UNVALIDATED (D-91) | UNVALIDATED (D-91) | UNVALIDATED (D-91) | UNVALIDATED (D-91) | UNVALIDATED (D-91) |
 | zcode→zcode | hidden; with beta switches on: Full story, fresh start · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
 | claude-code→codex | Full story, fresh start | Ready ✓ | PASS | PASS | PASS | FAIL | FAIL | PASS | PASS | PASS |
 | codex→claude-code | Full story, fresh start | Ready ✓ | PASS | PASS | PASS | FAIL | FAIL | PASS | PASS | PASS |
@@ -26,12 +26,12 @@ hidden unless the user turned on beta switches in Settings › Switching.
 | zcode→codex | hidden; with beta switches on: Full story, fresh start · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
 | claude-code→gemini-cli | hidden; with beta switches on: Handover notes · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
 | claude-code→opencode | hidden; with beta switches on: Handover notes · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
-| claude-code→claude-code+service | hidden; with beta switches on: Same conversation, another app · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
-| claude-code+service→claude-code | hidden; with beta switches on: Same conversation, another app · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
-| claude-code+service→claude-code+service | hidden; with beta switches on: Same conversation, another app · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
-| codex→codex+service | hidden; with beta switches on: Same conversation, another app · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
-| codex+service→codex | hidden; with beta switches on: Same conversation, another app · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
-| codex+service→codex+service | hidden; with beta switches on: Same conversation, another app · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
+| claude-code→claude-code+service | hidden; with beta switches on: Same conversation, another account · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
+| claude-code+service→claude-code | hidden; with beta switches on: Same conversation, another account · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
+| claude-code+service→claude-code+service | hidden; with beta switches on: Same conversation, another account · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
+| codex→codex+service | hidden; with beta switches on: Same conversation, another account · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
+| codex+service→codex | hidden; with beta switches on: Same conversation, another account · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
+| codex+service→codex+service | hidden; with beta switches on: Same conversation, another account · Beta | Beta | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED | UNVALIDATED |
 
 ## Decided cells
 
