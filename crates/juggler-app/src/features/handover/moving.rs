@@ -619,7 +619,7 @@ fn note_shape(state: &Arc<AppState>, sides: &Sides, plan: &MovePlan) {
 /// account, into the App `target_place_id` the user picked (AJ-E2317).
 /// Reads only.
 ///
-/// D-178: Move stays shown, disabled with why when it can't run ([`kind`]).
+/// D-178: Move stays shown, disabled with why when it can't run (`kind`).
 ///
 /// # Errors
 ///

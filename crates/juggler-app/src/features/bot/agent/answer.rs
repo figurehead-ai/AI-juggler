@@ -105,7 +105,7 @@ pub enum Refusal {
     /// `about_bot`, "r3", "(why: …)").
     Internals,
     /// 0.5.7 (class D): it said an Account has room while its fullest
-    /// window is 90 % used or more ([`super::room`]).
+    /// window is 90 % used or more (`super::room`).
     Room,
     /// 0.5.7 (class D): the question names an Account and the answer
     /// spoke of others only.

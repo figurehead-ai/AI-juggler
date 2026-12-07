@@ -557,7 +557,7 @@ fn conversations_tick(state: &Arc<AppState>, now_ms: i64) -> Vec<(String, &'stat
 }
 
 /// Whether the session the conversation index holds under `key` is
-/// "probably stuck" now, by [`conversations_tick`]'s last cycle: what a
+/// "probably stuck" now, by `conversations_tick`'s last cycle: what a
 /// list of what needs the user (Needs you, the rail) reads for it, as it
 /// reads an AI Juggler session's status.
 #[must_use]

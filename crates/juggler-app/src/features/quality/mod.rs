@@ -7,7 +7,7 @@
 //! its usage record ([`EndQuality`]); an Account's page and the session's
 //! Usage tab read only what's kept. 0.5.7 (D-176): a session in the
 //! user's own Desktop or CLI app counts the same, read from its
-//! conversation's file ([`conversations`]). Stuck episodes are the
+//! conversation's file (`conversations`). Stuck episodes are the
 //! recorded state changes of the sessions AI Juggler runs, and finished
 //! tasks are tasks' (D-77): neither has a record for another app's.
 
