@@ -64,7 +64,7 @@ pub(crate) fn core_to_app(error: juggler_core::CoreError) -> AppError {
 
 pub(crate) fn lock_storage_arc(
     state: &Arc<AppState>,
-) -> Result<std::sync::MutexGuard<'_, Storage>, AppError> {
+) -> Result<crate::held::HeldGuard<'_, Storage>, AppError> {
     state.storage.lock().map_err(|_| AppError::StatePoisoned)
 }
 

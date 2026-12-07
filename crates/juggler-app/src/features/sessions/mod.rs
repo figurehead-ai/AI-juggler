@@ -34,7 +34,7 @@ pub(crate) fn locked_row<'a>(
     state: &'a AppState,
     session: &juggler_core::model::SessionId,
 ) -> Option<(
-    std::sync::MutexGuard<'a, juggler_core::storage::Storage>,
+    crate::held::HeldGuard<'a, juggler_core::storage::Storage>,
     juggler_core::model::InstanceRecord,
 )> {
     let storage = state.storage.lock().ok()?;

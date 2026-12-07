@@ -49,6 +49,7 @@ pub mod fleet;
 pub mod fleet_account;
 pub mod focus;
 pub mod handover;
+pub mod held;
 pub mod history;
 pub mod identity;
 pub mod import_report;

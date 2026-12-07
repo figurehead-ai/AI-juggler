@@ -328,7 +328,7 @@ pub(crate) fn stored_now(state: &AppState) -> AppResult<StoredStamps> {
 
 fn lock_storage(
     state: &AppState,
-) -> AppResult<std::sync::MutexGuard<'_, juggler_core::storage::Storage>> {
+) -> AppResult<crate::held::HeldGuard<'_, juggler_core::storage::Storage>> {
     state.storage.lock().map_err(|_| AppError::StatePoisoned)
 }
 

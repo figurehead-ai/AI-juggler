@@ -21,7 +21,7 @@ pub struct AppState {
     /// App data directory (databases, managed accounts, packs).
     pub data_dir: PathBuf,
     /// SQLite persistence (accounts, profiles, sessions).
-    pub storage: Mutex<Storage>,
+    pub storage: crate::held::Held<Storage>,
     /// Registered harness adapters.
     pub registry: AdapterRegistry,
     /// Process supervisor owning launched sessions.
@@ -501,7 +501,7 @@ impl AppState {
             supervisor,
             ledger,
             registry,
-            storage: Mutex::new(storage),
+            storage: crate::held::Held::new(storage),
             resources: Mutex::new(LiveStatsCollector::new()),
             machine: Mutex::new(crate::machine_health::MachineWatch::default()),
             model_offsets: Mutex::new(std::collections::HashMap::new()),

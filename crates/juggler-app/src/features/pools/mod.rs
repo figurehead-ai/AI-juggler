@@ -349,7 +349,7 @@ pub fn pools_list_impl(state: &Arc<AppState>) -> AppResult<PoolsInfo> {
 /// Returns the typed [`AppError`] on storage failures.
 pub fn listed(
     state: &Arc<AppState>,
-    storage: std::sync::MutexGuard<'_, Storage>,
+    storage: crate::held::HeldGuard<'_, Storage>,
 ) -> AppResult<PoolsInfo> {
     let mut info = pools_info(&storage)?;
     drop(storage);
