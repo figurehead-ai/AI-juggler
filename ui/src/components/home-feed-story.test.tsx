@@ -230,13 +230,17 @@ describe("AJ-E3713 R3 — Follow, Remind me, Ask Bot, Open", () => {
     await waitFor(() => expect(screen.getByTestId("feed-follow").textContent).toBe("Following"));
   });
 
-  it("AJ-E2027: Remind me shows only once the scheduler answers (D-127), and sets a reminder about the post's thing at the time picked", async () => {
+  it("AJ-E2027: Remind me is always in place (D-178), and sets a reminder about the post's thing at the time picked", async () => {
     seed([done("a", NOW - MIN)]);
+    // Even while the scheduler can't be reached, Remind me stays: picking a
+    // time then says the reminder couldn't be set, instead of a missing button.
     window.__AIJ_SCHEDULES__ = { off: true, calls: [] };
     const { unmount } = feed();
-    await screen.findByTestId("feed-card");
-    await act(async () => undefined);
-    expect(screen.queryByTestId("feed-remind")).toBeNull();
+    fireEvent.click(await screen.findByTestId("feed-remind"));
+    await act(async () => {
+      fireEvent.click(screen.getAllByTestId("feed-remind-choice")[1]!);
+    });
+    expect(window.__AIJ_SCHEDULES__.calls ?? []).toHaveLength(0);
     unmount();
     forgetSharedReads();
     window.__AIJ_SCHEDULES__ = { calls: [] };
@@ -256,13 +260,15 @@ describe("AJ-E3713 R3 — Follow, Remind me, Ask Bot, Open", () => {
     expect(window.__AIJ_WATCH_VIEW__?.calls ?? []).toHaveLength(0);
   });
 
-  it("Open opens the post's thing; Ask Bot is hidden while Bot's AI isn't ready (D-144)", async () => {
+  it("Open opens the post's thing; Ask Bot stays in place, dimmed with its fix, while Bot's AI isn't ready (D-178)", async () => {
     seed([done("a", NOW - MIN)]);
     const open = vi.fn(() => true);
     feed(open);
     fireEvent.click(await screen.findByTestId("feed-open"));
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
-    expect(screen.queryByTestId("feed-ask-bot")).toBeNull();
+    const ask = screen.getByTestId("feed-ask-bot");
+    expect(ask.getAttribute("aria-disabled")).toBe("true");
+    expect(ask.getAttribute("aria-label")).toBe("Ask Bot: Set up Bot first. Clicking opens its setup.");
   });
 });
 

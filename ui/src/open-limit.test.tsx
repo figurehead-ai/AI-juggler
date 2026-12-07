@@ -60,12 +60,12 @@ describe("an open session at its limit", () => {
     expect(processGone(undefined, "limit_hit")).toBe(false);
   });
 
-  it("offers Stop only while its process runs, as its terminal reads it (0.4.1 baseline pass)", () => {
+  it("Stop runs only while its process runs, as its terminal reads it (0.4.1 baseline pass; D-178: greyed after)", () => {
     // Open at its limit (parked or not): a live process, Stop, a live terminal.
     const open = atLimit("limit_hit");
     expect(processRunning(open)).toBe(true);
     expect(processGone(open.status, open.attention?.rule)).toBe(false);
-    const stop = (session: InstanceInfo) => resolveActions("session", session, { stopSession: () => undefined }).some((a) => a.id === "stop");
+    const stop = (session: InstanceInfo) => resolveActions("session", session, { stopSession: () => undefined }).some((a) => a.id === "stop" && !a.reason);
     expect(stop(open)).toBe(true);
     // Ended at its limit: nothing to stop beside a terminal that says Ended.
     const ended = atLimit("quota_exit");

@@ -69,13 +69,16 @@ describe("AJ-E2106 ⌘K on a selected session", () => {
   it("lists its actions first, with their shortcuts, then the sessions", () => {
     const { options, input } = open(live(), appHost());
     const ids = options().map((option) => option.getAttribute("data-testid"));
-    expect(ids.slice(0, 8)).toEqual([
+    expect(ids.slice(0, 10)).toEqual([
       "goto-row-action::focus",
       "goto-row-action::reveal-project",
       "goto-row-action::continue",
       "goto-row-action::rename",
       "goto-row-action::copy-resume",
+      // D-178: greyed while it runs, with why, never missing.
+      "goto-row-action::copy-id",
       "goto-row-action::pin",
+      "goto-row-action::replay",
       // AJ-E2910 R4: greyed while it runs, with why.
       "goto-row-action::archive",
       "goto-row-action::stop",
@@ -83,7 +86,7 @@ describe("AJ-E2106 ⌘K on a selected session", () => {
     expect(ids.at(-1)).toBe("goto-row-s2");
     // On its page already: no "Open its page".
     expect(ids).not.toContain("goto-row-action::open");
-    const stop = options()[7]!;
+    const stop = options()[9]!;
     expect(stop.textContent).toContain("Stop this session");
     expect(stop.querySelector("kbd")?.textContent).toBe("⌘.");
     expect(stop.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
@@ -122,11 +125,13 @@ describe("AJ-E2106 ⌘K on a selected session", () => {
     expect(host.openProjectById).toHaveBeenCalledWith("p1");
   });
 
-  it("an ended session has no Go to it and no Stop; nothing selected, no actions", () => {
+  it("an ended session keeps Go to it and Stop, greyed with why (D-178); nothing selected, no actions", () => {
     const ended = open(live({ status: "finished" }), appHost());
-    const ids = ended.options().map((option) => option.getAttribute("data-testid"));
-    expect(ids).not.toContain("goto-row-action::focus");
-    expect(ids).not.toContain("goto-row-action::stop");
+    for (const [id, why] of [["focus", "It has ended, so it isn't open anywhere"], ["stop", "It has already ended"]] as const) {
+      const option = ended.options().find((one) => one.getAttribute("data-testid") === `goto-row-action::${id}`)!;
+      expect(option.getAttribute("aria-disabled")).toBe("true");
+      expect(option.textContent).toContain(why);
+    }
     cleanup();
     const none = open(null, appHost());
     expect(none.options().map((option) => option.getAttribute("data-testid"))).toEqual(["goto-row-s2"]);

@@ -10,7 +10,6 @@
  */
 import { useEffect, useState, type JSX } from "react";
 
-import { Button } from "../../components/primitives";
 import { OpenOriginal } from "../../components/OpenOriginal";
 import { OpenInPlace } from "../../components/OpenInPlace";
 import { useLastPlace } from "../../lib/places";
@@ -171,10 +170,12 @@ export function ResumeButton({
       </Hinted>
       <OpenOriginal refusal={session.resume_refusal} onOpen={onOpenOriginal} />
       <OpenInPlace place={lastPlace} accountId={session.account_id} conversationId={session.conversation_id} size="sm" testId="header-open-in" />
-      {back && session.conversation_id && blocked === null && (
-        <Button size="sm" variant="secondary" disabled={busy} title={`The same conversation, here without a terminal: ${back.label}${back.beta ? " (Beta)" : ""}.`} onClick={() => void runHere()} data-testid="header-run-here">
+      {/* D-178: in place wherever its tool can run without a terminal;
+          greyed with Resume's reason while it can't run now. */}
+      {back && (
+        <WhyButton size="sm" variant="secondary" why={blocked} disabled={busy} title={blocked ? undefined : `The same conversation, here without a terminal: ${back.label}${back.beta ? " (Beta)" : ""}.`} onClick={() => void runHere()} data-testid="header-run-here">
           Run in AI Juggler
-        </Button>
+        </WhyButton>
       )}
     </>
   );

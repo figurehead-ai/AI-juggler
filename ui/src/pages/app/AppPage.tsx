@@ -303,16 +303,13 @@ function AppAction({ app, restart }: { app: AppModel; restart: { open: number; w
     <>
       {/* D-71: a running one restarts after its confirm; 0.5.1 F98: or
           quits, and stays closed. */}
-      {running && (
-        <>
-          <Button size="md" variant="secondary" onClick={() => askQuit({ placeId: place.id, name: app.name, ...restart, keepAlive: place.keep_alive })} data-testid="app-quit">
-            Quit…
-          </Button>
-          <Button size="md" variant="secondary" onClick={() => askRestart({ placeId: place.id, name: app.name, ...restart })} data-testid="app-restart">
-            Restart…
-          </Button>
-        </>
-      )}
+      {/* D-178: in place always, greyed with why while it isn't running. */}
+      <Button size="md" variant="secondary" disabled={!running} title={running ? undefined : "It isn't running now: Start opens it"} onClick={() => askQuit({ placeId: place.id, name: app.name, ...restart, keepAlive: place.keep_alive })} data-testid="app-quit">
+        Quit…
+      </Button>
+      <Button size="md" variant="secondary" disabled={!running} title={running ? undefined : "It isn't running now: Start opens it"} onClick={() => askRestart({ placeId: place.id, name: app.name, ...restart })} data-testid="app-restart">
+        Restart…
+      </Button>
       <Button
         size="md"
         variant="primary"

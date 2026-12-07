@@ -61,7 +61,9 @@ export function ProfileRow(props: ProfileRowProps): JSX.Element {
     openAccount: props.onInspect ? () => props.onInspect!() : undefined,
     startSessionOn: () => props.onLaunch(recipes[0]!),
     startBlockedWhy: () => (!loggedIn ? (service ? "Add its account's key first" : "Sign in first") : recipes.length === 0 ? "Add launch settings first" : null),
-    signIn: loggedIn || service ? undefined : props.onLogin,
+    // D-178: a service account has no sign-in of its own; every other
+    // keeps Sign in in place ("Sign in again…" while signed in).
+    signIn: service ? undefined : props.onLogin,
     editLaunchSettings: () => setSettingsOpen(true),
     measureLimits: props.reportsLimits && props.onInspect ? () => props.onInspect!() : undefined,
   });

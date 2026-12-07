@@ -27,7 +27,7 @@ import { errorText } from "../lib/bridge";
 import { attachRef, expandBot, openBot } from "../lib/bot-store";
 import { useBotReady } from "../lib/ai-availability";
 import { lean, leanFor, scopeOf, unlean, useFeedLeans, whyWords } from "../lib/feed-leans";
-import { followTarget, follow, remindAt, REMIND_CHOICES, useFollowing, useRemindOffered, type Followed } from "../lib/feed-watch";
+import { followTarget, follow, remindAt, REMIND_CHOICES, useFollowing, type Followed } from "../lib/feed-watch";
 import { openWatches } from "../lib/watches-open";
 import { storyText, type StoryPart } from "../lib/feed-story";
 import { clock } from "../lib/time-words";
@@ -51,12 +51,18 @@ const OPEN = <Glyph><path d="M7 17L17 7M9 7h8v8" /></Glyph>;
 /** A gesture's tip: under it, its left edge at the icon's. */
 const under = (box: DOMRect) => ({ left: Math.max(8, box.left), top: box.bottom + 6 });
 
+/** D-178: Ask Bot stays in place without Bot's AI; its click opens the setup. */
+const BOT_OFF = "Set up Bot first. Clicking opens its setup.";
+
 const G = "inline-flex h-7 items-center gap-[5px] rounded-[7px] px-2 text-label outline-none hover:bg-surface-3 hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60";
 
 /** One gesture: its icon, its label in a tip (and its name), and words
  * beside the icon when it has them ("Following", "Open"). */
-function Gesture({ label, icon, words, on, onClick, testId, lean: leanAttr, expanded, row }: {
+function Gesture({ label, icon, words, on, onClick, testId, lean: leanAttr, expanded, row, off }: {
   label: string;
+  /** D-178: why it can't run now, and the step that clears it; the
+   * gesture stays in place, dimmed, its tip saying so. */
+  off?: string;
   icon: JSX.Element;
   words?: string;
   on?: boolean;
@@ -74,7 +80,8 @@ function Gesture({ label, icon, words, on, onClick, testId, lean: leanAttr, expa
       <button
         ref={ref}
         type="button"
-        aria-label={words ? undefined : label}
+        aria-label={words ? undefined : off ? `${label}: ${off}` : label}
+        aria-disabled={off ? true : undefined}
         aria-pressed={on === undefined ? undefined : on}
         aria-expanded={expanded}
         onClick={onClick}
@@ -82,7 +89,7 @@ function Gesture({ label, icon, words, on, onClick, testId, lean: leanAttr, expa
         onMouseLeave={hide}
         onFocus={show}
         onBlur={hide}
-        className={G + (on ? " text-accent-hi" : "")}
+        className={G + (on ? " text-accent-hi" : "") + (off ? " opacity-50" : "")}
         data-testid={testId}
         data-feed-lean={leanAttr}
         data-home-row={row ? "" : undefined}
@@ -90,7 +97,7 @@ function Gesture({ label, icon, words, on, onClick, testId, lean: leanAttr, expa
         {icon}
         {words && <span>{words}</span>}
       </button>
-      {!words && at && <TipLayer at={at} testId="feed-gesture-tip" role="presentation">{label}</TipLayer>}
+      {!words && at && <TipLayer at={at} testId="feed-gesture-tip" role="presentation">{off ? `${label} · ${off}` : label}</TipLayer>}
     </>
   );
 }
@@ -173,7 +180,6 @@ export function GestureBar({ item, parts, why, onOpen, onLeaned, onWhy, extra }:
   const botReady = useBotReady();
   const target = followTarget(item);
   const following: Followed | null = useFollowing(target);
-  const remindOffered = useRemindOffered();
   const [remind, setRemind] = useState<MenuAt | null>(null);
   const name = item.subject || item.facts.pool || item.facts.project || "this";
   const setLean = (which: "more" | "less") => {
@@ -210,6 +216,8 @@ export function GestureBar({ item, parts, why, onOpen, onLeaned, onWhy, extra }:
   // with its feed_item tool (its session, project, Account and changes).
   const ask = () => {
     openBot(null);
+    // D-178: without Bot's AI the panel is its setup, the step that clears it.
+    if (!botReady) return;
     attachRef({ kind: "feed_item", id: item.id, name: postName(item, parts), at: 0 });
   };
   return (
@@ -217,9 +225,9 @@ export function GestureBar({ item, parts, why, onOpen, onLeaned, onWhy, extra }:
     <div className="col-start-2 -mx-2 mt-0.5 flex items-center gap-0.5 text-faint" data-testid="feed-gestures">
       <Gesture label={behind?.lean === "more" ? "Why am I seeing this?" : "More like this"} icon={UP} on={behind?.lean === "more"} expanded={behind?.lean === "more" ? why : undefined} onClick={() => setLean("more")} testId="feed-more-like" lean="more" />
       <Gesture label={behind?.lean === "less" ? "Why am I seeing this?" : "Less like this"} icon={DOWN} on={behind?.lean === "less"} expanded={behind?.lean === "less" ? why : undefined} onClick={() => setLean("less")} testId="feed-less-like" lean="less" />
-      {remindOffered && target && <Gesture label="Remind me" icon={CLOCK} onClick={(event) => setRemind(menuPoint(event))} expanded={remind !== null} testId="feed-remind" />}
+      {target && <Gesture label="Remind me" icon={CLOCK} onClick={(event) => setRemind(menuPoint(event))} expanded={remind !== null} testId="feed-remind" />}
       {target && <Gesture label={following ? "Following: see its watches" : "Follow"} icon={PLUS} words={following ? "Following" : undefined} on={following !== null} onClick={doFollow} testId="feed-follow" />}
-      {botReady && <Gesture label="Ask Bot" icon={BUBBLE} onClick={ask} testId="feed-ask-bot" />}
+      <Gesture label="Ask Bot" icon={BUBBLE} onClick={ask} off={botReady ? undefined : BOT_OFF} testId="feed-ask-bot" />
       <span className="flex-1" />
       {extra}
       <Gesture label="Open" icon={OPEN} words="Open" onClick={onOpen} testId="feed-open" row />

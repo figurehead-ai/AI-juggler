@@ -36,6 +36,9 @@ import { AppKindBadge } from "../../components/AppKindBadge";
 import { ProfileRoomChip } from "../../components/RoomChip";
 import { useLastUsed, type LastUsed } from "../../lib/app-last-used";
 
+/** D-178: why Restart and Quit are greyed. */
+const NOT_RUNNING = "It isn't running now: Start opens it";
+
 /** The Apps in the order the section shows them: running, then the rest,
  * then found and never opened. */
 export function appsInOrder(rows: AccountApp[]): AccountApp[] {
@@ -170,15 +173,22 @@ function AppRow({ row, account, now }: { row: AccountApp; account: string | null
           <MenuItem onClick={() => (setMenu(null), openApp(app.id))} testId="accounts-app-page">
             Open its page
           </MenuItem>
-          {running(app) && app.place && (
-            <MenuItem onClick={() => (setMenu(null), askRestart({ placeId: app.place!.id, name: app.name, open: row.open, working: row.working }))} testId="accounts-app-restart">
+          {/* D-178: a desktop App's Restart and Quit stay in place, greyed
+              with why while it isn't running (a CLI app has neither). */}
+          {app.place && (
+            <MenuItem disabled={!running(app)} title={running(app) ? undefined : NOT_RUNNING} onClick={() => (setMenu(null), askRestart({ placeId: app.place!.id, name: app.name, open: row.open, working: row.working }))} testId="accounts-app-restart">
               Restart…
             </MenuItem>
           )}
-          {running(app) && app.place && (
-            <MenuItem onClick={() => (setMenu(null), askQuit({ placeId: app.place!.id, name: app.name, open: row.open, working: row.working, keepAlive: app.place!.keep_alive }))} testId="accounts-app-quit">
+          {app.place && (
+            <MenuItem disabled={!running(app)} title={running(app) ? undefined : NOT_RUNNING} onClick={() => (setMenu(null), askQuit({ placeId: app.place!.id, name: app.name, open: row.open, working: row.working, keepAlive: app.place!.keep_alive }))} testId="accounts-app-quit">
               Quit…
             </MenuItem>
+          )}
+          {app.place && !running(app) && (
+            <span aria-hidden="true" className="-mt-0.5 block pb-1 pl-3 pr-2 text-label leading-snug text-muted" data-testid="accounts-app-not-running">
+              {NOT_RUNNING}
+            </span>
           )}
           {keepAlive && (
             <MenuItem onClick={() => (setMenu(null), keepAlive.toggle())} checked={keepAlive.on} multi testId="accounts-app-keep">
