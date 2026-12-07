@@ -773,7 +773,25 @@ fn ladder_escalates_to_kill_for_term_ignorer() {
     let outcome = terminate_group(Duration::from_millis(300), move || vec![pid], || false);
     assert_eq!(outcome.members, vec![(pid, ProcessOutcome::NeededKill)]);
     assert!(outcome.all_succeeded());
-    assert!(!process_alive_via_kill(pid));
+    // 0.5.7: a KILLed process can still answer `kill -0` for a moment
+    // while the kernel tears it down (a loaded Mac, the workspace run):
+    // it must be gone within 5 s, never at the very instant.
+    assert!(
+        gone_within(pid, Duration::from_secs(5)),
+        "{pid} outlived KILL"
+    );
+}
+
+/// Whether `pid` is gone within `limit`.
+fn gone_within(pid: u32, limit: Duration) -> bool {
+    let started = std::time::Instant::now();
+    while process_alive_via_kill(pid) {
+        if started.elapsed() > limit {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    true
 }
 
 #[test]
