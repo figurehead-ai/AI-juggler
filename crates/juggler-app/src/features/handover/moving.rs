@@ -685,6 +685,7 @@ fn offer_of(state: &Arc<AppState>, sides: &Sides, system: &dyn MoveSystem) -> Mo
         .map(|(_, place)| place_name(state, place))
         .collect();
     let anyway = !blocks.is_empty() && blocks.iter().all(|r| matches!(r.kind, RefusalKind::Drift));
+    let titles = door::index_titles(state);
     MoveOfferInfo {
         applies: true,
         not_here: None,
@@ -696,7 +697,10 @@ fn offer_of(state: &Arc<AppState>, sides: &Sides, system: &dyn MoveSystem) -> Mo
             .members
             .iter()
             .map(|m| MoveMemberInfo {
-                title: m.title.clone().unwrap_or_else(|| m.conversation.clone()),
+                // 0.5.7: a terminal folder's conversation by the index's
+                // title, not its id.
+                title: door::shown_title(m.title.as_deref(), &m.conversation, &titles)
+                    .unwrap_or_else(|| m.conversation.clone()),
                 archived: m.archived,
                 side: match m.side {
                     MemberSide::Source => "moves",
