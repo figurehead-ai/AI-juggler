@@ -58,6 +58,8 @@ mod capability_fixture;
 #[cfg(test)]
 pub(crate) mod fake;
 #[cfg(test)]
+mod personas;
+#[cfg(test)]
 mod real_model_guard_tests;
 #[cfg(test)]
 mod real_model_loop_tests;

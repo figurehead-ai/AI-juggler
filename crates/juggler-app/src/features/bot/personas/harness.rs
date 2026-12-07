@@ -1,0 +1,457 @@
+//! The bank on the real engine: each case on a fresh fixture of its
+//! persona, every turn of a topic through the same Bot topic (as a
+//! user's follow-ups are), `here` set as the window sets it for the
+//! case's screen. Writes one review file: per persona the fixture as
+//! Bot can read it (with the spec-to-run time map and the seeding notes),
+//! then per case each turn's shown words, rows and cards, the tools and
+//! steps, and their timings. Nothing is scored: a person reads it.
+//!
+//! ```text
+//! AIJ_APPLE_AI_HELPER=<built helper> cargo test --offline -p juggler-app --lib \
+//!   features::bot::personas::harness -- --ignored --nocapture --test-threads=1
+//! ```
+//!
+//! - `AIJ_BANK_SET`: `must,conversation,single,mood` (default
+//!   `must,conversation`).
+//! - `AIJ_BANK_PERSONA`: `maya,devon,…` (default all five).
+//! - `AIJ_BANK_ITEMS`: bank ids (`5,11,M-C2,D12,Angry`; default all).
+//! - `AIJ_BANK_OUT`: the review file (default a new file in the system's
+//!   temporary folder; its path is printed). Never commit it.
+
+use std::fmt::Write as _;
+
+use super::bank::{Case, Screen};
+use super::{Fixture, PERSONAS};
+use crate::features::ai::service::Service;
+use crate::features::ai::tools::RefKind;
+use crate::features::bot::dto::{BotHere, BotRef, BotTurnInfo};
+use crate::features::bot::real_model_tests as rm;
+
+/// A comma list from `var` (empty: everything).
+fn listed(var: &str) -> Vec<String> {
+    std::env::var(var)
+        .unwrap_or_default()
+        .split(',')
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+/// The cases the environment picks.
+fn picked() -> Vec<Case> {
+    let sets = listed("AIJ_BANK_SET");
+    let sets: Vec<String> = if sets.is_empty() {
+        vec!["must".into(), "conversation".into()]
+    } else {
+        sets
+    };
+    let personas = listed("AIJ_BANK_PERSONA");
+    let items = listed("AIJ_BANK_ITEMS");
+    super::bank::all()
+        .into_iter()
+        .filter(|c| sets.iter().any(|s| s == c.set))
+        .filter(|c| personas.is_empty() || personas.iter().any(|p| p == c.persona))
+        .filter(|c| items.is_empty() || items.contains(&c.id))
+        .collect()
+}
+
+fn re(kind: RefKind, id: &str, name: &str) -> BotRef {
+    BotRef {
+        kind,
+        id: id.to_owned(),
+        name: name.to_owned(),
+        at: 0,
+    }
+}
+
+/// What the window sends from `screen` (`ui/src/lib/bot-here.ts` and the
+/// screens that call it): Home its filter and the posts it shows, Pools
+/// the pools it lists, a pool's or session's page the record it is
+/// about, a header screen its label. What Bot remembers sits inside the
+/// Bot page and sets no place of its own: it sends "Bot".
+fn here_of(fx: &Fixture, screen: &Screen) -> BotHere {
+    let max = crate::features::bot::agent::given::HERE_MAX;
+    let at = |name: &str| BotHere {
+        screen: name.to_owned(),
+        ..BotHere::default()
+    };
+    let feed = |filters: crate::features::feed::dto::FeedFiltersInfo| -> Vec<BotRef> {
+        crate::features::feed::commands::feed_page_impl(
+            &fx.state,
+            &crate::paging::PageRequest::first(max),
+            &filters,
+        )
+        .map(|page| page.items)
+        .unwrap_or_default()
+        .into_iter()
+        .take(max)
+        .map(|item| re(RefKind::FeedItem, &item.id, &item.subject))
+        .collect()
+    };
+    match screen {
+        Screen::Home => BotHere {
+            visible: feed(crate::features::feed::dto::FeedFiltersInfo::default()),
+            ..at("Home")
+        },
+        Screen::Reports => BotHere {
+            filter: Some("Bot reports".to_owned()),
+            visible: feed(crate::features::feed::dto::FeedFiltersInfo {
+                category: Some("reports".to_owned()),
+                include_mine: true,
+                ..Default::default()
+            }),
+            ..at("Home")
+        },
+        Screen::Bot | Screen::Memory => at("Bot"),
+        Screen::Named(name) => at(name),
+        Screen::Pools => BotHere {
+            visible: crate::features::pools::listed_pools(&fx.state.storage.lock().unwrap())
+                .unwrap_or_default()
+                .into_iter()
+                .take(max)
+                .map(|(pool, _)| re(RefKind::Pool, &pool.id, &pool.name))
+                .collect(),
+            ..at("Pools")
+        },
+        Screen::Pool(name) => BotHere {
+            about: fx.pools.get(name).map(|id| re(RefKind::Pool, id, name)),
+            ..at("Pool")
+        },
+        Screen::Session(name) => BotHere {
+            about: fx
+                .sessions
+                .get(name)
+                .map(|id| re(RefKind::Session, id, name)),
+            ..at("Session")
+        },
+    }
+}
+
+/// A clock time as this Mac shows it ("Tue 3:10 PM"; with its date when
+/// it is a week or more away: "Sun Nov 22 6:56 PM").
+fn clock(ms: i64) -> String {
+    let far = (crate::commands::now_millis() - ms).abs() >= 6 * super::DAY;
+    let format = if far {
+        "%a %b %d %I:%M %p"
+    } else {
+        "%a %I:%M %p"
+    };
+    jiff::Timestamp::from_millisecond(ms)
+        .map(|t| {
+            t.to_zoned(crate::features::schedule::zone::local())
+                .strftime(format)
+                .to_string()
+                .replace(" 0", " ")
+        })
+        .unwrap_or_default()
+}
+
+/// The persona's section head: the time map, what Bot can read of the
+/// fixture, and the seeding notes.
+fn fixture_head(out: &mut String, fx: &Fixture) {
+    let _ = writeln!(
+        out,
+        "\n## {} (fixture)\n\nSpec Now: {} \u{2192} this run: {} (this Mac's zone).\n",
+        fx.persona,
+        fx.spec_now,
+        clock(fx.now)
+    );
+    let _ = writeln!(out, "| Spec time | This run |\n|---|---|");
+    for (label, at) in &fx.anchors {
+        let _ = writeln!(out, "| {label} | {} |", clock(*at));
+    }
+    if let Ok(world) = crate::features::bot::world::gather(&fx.state) {
+        let _ = writeln!(out, "\nWhat Bot can read:\n");
+        for row in world.accounts.iter() {
+            let windows: Vec<String> = row
+                .windows
+                .iter()
+                .map(|w| format!("{} {}%", w.window, w.used_percent))
+                .collect();
+            let _ = writeln!(out, "- account: {} ({})", row.title, windows.join(", "));
+        }
+        for row in world.sessions.iter() {
+            let _ = writeln!(
+                out,
+                "- session: {} \u{b7} {:?} \u{b7} {} \u{b7} {} \u{b7} last {}",
+                row.title,
+                row.state,
+                row.app_label.as_deref().unwrap_or("-"),
+                row.project.as_deref().unwrap_or("-"),
+                row.at_ms.map_or_else(String::new, clock),
+            );
+        }
+        for row in world.pools.iter() {
+            let _ = writeln!(
+                out,
+                "- pool: {}{}",
+                row.title,
+                if row.unlisted.is_some() {
+                    " (not listed on Pools)"
+                } else {
+                    ""
+                }
+            );
+        }
+        for row in world.tasks.iter() {
+            let _ = writeln!(
+                out,
+                "- task: {} \u{b7} {:?} \u{b7} {}",
+                row.title,
+                row.state,
+                row.pool.as_deref().unwrap_or("-")
+            );
+        }
+    }
+    if let Ok(memories) = crate::features::bot::memory::list(&fx.state) {
+        let _ = writeln!(
+            out,
+            "- memory: {}",
+            serde_json::to_string(&memories).unwrap_or_default()
+        );
+    }
+    let _ = writeln!(out, "\nSeeding notes:\n");
+    for note in &fx.notes {
+        let _ = writeln!(out, "- {note}");
+    }
+}
+
+/// One turn asked, and what the window would show for it.
+fn ask(fx: &Fixture, service: &Service, here: &BotHere, question: &str, follow_up: bool) -> String {
+    if !follow_up {
+        crate::features::bot::commands::bot_new_topic_impl(&fx.state).unwrap();
+    }
+    let model = rm::Watched::new(service, &fx.state);
+    let mut input = rm::input(question, None);
+    input.here = Some(here.clone());
+    let mut out = format!("\n**You:** {question}\n\n");
+    let turn = match crate::features::bot::commands::bot_ask_with(&fx.state, &input, &model) {
+        Ok(turn) => turn,
+        Err(error) => return format!("{out}_ask failed: {error}_\n"),
+    };
+    let answer_ms = model.started.elapsed().as_millis();
+    shown(&mut out, &turn);
+    let steps = model.seen.borrow();
+    // The run's kept steps: each tool it called, and how that went.
+    let mut tools: Vec<String> = Vec::new();
+    if let (Some(run), Ok(storage)) = (turn.looked.run.as_deref(), fx.state.storage.lock()) {
+        for kept in storage.bot_jobs().steps(run, 0, 50).unwrap_or_default() {
+            tools.push(format!(
+                "{}:{}",
+                kept.tool.as_deref().unwrap_or(""),
+                kept.outcome
+            ));
+        }
+    }
+    let _ = writeln!(
+        out,
+        "\n- outcome `{}` \u{b7} first step {} \u{b7} answer {:.1} s \u{b7} tools: {}",
+        turn.outcome.code(),
+        steps.first().map_or_else(
+            || "-".to_owned(),
+            |s| format!("{:.1} s", s.ms as f64 / 1000.0)
+        ),
+        answer_ms as f64 / 1000.0,
+        if tools.is_empty() {
+            "-".to_owned()
+        } else {
+            tools.join(", ")
+        },
+    );
+    for (n, step) in steps.iter().enumerate() {
+        let wrote: String = step
+            .written
+            .chars()
+            .take(220)
+            .collect::<String>()
+            .replace('\n', " ");
+        let _ = writeln!(
+            out,
+            "  - step {} at {:.1} s{}: `{}`",
+            n + 1,
+            step.ms as f64 / 1000.0,
+            if step.failed { " (failed)" } else { "" },
+            wrote.replace('`', "'")
+        );
+    }
+    out
+}
+
+/// What the window shows for `turn`: its words, then its rows, then any
+/// card, memory line, watch form or failure.
+fn shown(out: &mut String, turn: &BotTurnInfo) {
+    let words = rm::words_of(turn);
+    if words.is_empty() {
+        out.push_str("> _(no words)_\n");
+    } else {
+        for line in words.lines() {
+            let _ = writeln!(out, "> {line}");
+        }
+    }
+    if let Some(unknown) = &turn.unknown {
+        let _ = writeln!(
+            out,
+            "\n- unknown: {}",
+            serde_json::to_string(unknown).unwrap_or_default()
+        );
+    }
+    for row in &turn.rows {
+        let _ = writeln!(
+            out,
+            "- row: {} \u{b7} {} {}",
+            row.title,
+            row.state.map(|s| format!("{s:?}")).unwrap_or_default(),
+            row.quote
+                .as_deref()
+                .map(|q| format!("\u{b7} \u{201c}{q}\u{201d}"))
+                .unwrap_or_default()
+        );
+    }
+    if turn.total > u32::try_from(turn.rows.len()).unwrap_or(u32::MAX) {
+        let _ = writeln!(
+            out,
+            "- and {} more",
+            turn.total - u32::try_from(turn.rows.len()).unwrap_or(0)
+        );
+    }
+    for (label, value) in [
+        (
+            "memory",
+            turn.memory
+                .as_ref()
+                .map(|m| serde_json::to_string(m).unwrap_or_default()),
+        ),
+        (
+            "card",
+            turn.card
+                .as_ref()
+                .map(|c| serde_json::to_string(c).unwrap_or_default()),
+        ),
+        (
+            "watch form",
+            turn.watch_draft
+                .as_ref()
+                .map(|w| serde_json::to_string(w).unwrap_or_default()),
+        ),
+        (
+            "shortcut",
+            turn.shortcut
+                .as_ref()
+                .map(|s| serde_json::to_string(s).unwrap_or_default()),
+        ),
+        ("failure", turn.failure.as_ref().map(|f| format!("{f:?}"))),
+    ] {
+        if let Some(value) = value {
+            let _ = writeln!(out, "- {label}: {value}");
+        }
+    }
+    if let Some(written) = &turn.written {
+        let _ = writeln!(
+            out,
+            "- model: {}{}",
+            written.model_name,
+            if written.on_this_mac {
+                " (on this Mac)"
+            } else {
+                ""
+            }
+        );
+    }
+}
+
+/// Runs the picked cases and writes the review file.
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; the persona bank's real-engine run"]
+fn the_persona_bank_on_the_real_engine() {
+    let cases = picked();
+    let path = std::env::var_os("AIJ_BANK_OUT").map_or_else(
+        || {
+            std::env::temp_dir().join(format!(
+                "bot-persona-bank-{}.md",
+                crate::commands::now_millis()
+            ))
+        },
+        std::path::PathBuf::from,
+    );
+    let service = rm::service();
+    crate::features::ai::service::share_for_test(rm::service());
+    let mut out = format!(
+        "# Bot persona bank, real engine (unscored)\n\ncommit {} \u{b7} {} cases \u{b7} sets {:?} \u{b7} personas {:?} \u{b7} items {:?}\n",
+        option_env!("AIJ_COMMIT").unwrap_or("(see git log)"),
+        cases.len(),
+        listed("AIJ_BANK_SET"),
+        listed("AIJ_BANK_PERSONA"),
+        listed("AIJ_BANK_ITEMS"),
+    );
+    let started = std::time::Instant::now();
+    for persona in PERSONAS {
+        let mine: Vec<&Case> = cases.iter().filter(|c| c.persona == persona).collect();
+        if mine.is_empty() {
+            continue;
+        }
+        fixture_head(&mut out, &super::fixture(persona).unwrap());
+        for case in mine {
+            // A fresh fixture per topic: one topic's remember or forget
+            // never reaches another's.
+            let fx = super::fixture(persona).unwrap();
+            let here = here_of(&fx, &case.screen);
+            let _ = writeln!(
+                out,
+                "\n### {} {} \u{b7} {} \u{b7} {}\n\nhere: `{}`",
+                case.set,
+                case.id,
+                persona,
+                case.screen.label(),
+                serde_json::json!({"screen": here.screen, "filter": here.filter, "about": here.about.as_ref().map(|a| format!("{}={}", a.name, a.id)), "visible": here.visible.len()}),
+            );
+            for (n, turn) in case.turns.iter().enumerate() {
+                let one = ask(&fx, &service, &here, turn, n > 0);
+                out.push_str(&one);
+                println!(
+                    "bank: {} {} {} turn {} done ({:.0} s in)",
+                    case.set,
+                    case.id,
+                    persona,
+                    n + 1,
+                    started.elapsed().as_secs_f64()
+                );
+            }
+            std::fs::write(&path, &out).unwrap();
+        }
+    }
+    let _ = writeln!(
+        out,
+        "\n---\nran {} cases in {:.0} s",
+        cases.len(),
+        started.elapsed().as_secs_f64()
+    );
+    std::fs::write(&path, &out).unwrap();
+    service.release();
+    println!("bank: review file {}", path.display());
+}
+
+/// The fixtures build, and each holds what its persona's questions are
+/// about (read by code, no model). With `--nocapture` it prints each
+/// fixture as Bot reads it: the review file's heads, without a model.
+#[test]
+fn each_persona_fixture_builds_with_its_records() {
+    for persona in PERSONAS {
+        let fx = super::fixture(persona).unwrap();
+        let mut head = String::new();
+        fixture_head(&mut head, &fx);
+        println!("{head}");
+        let world = crate::features::bot::world::gather(&fx.state).unwrap();
+        assert!(!world.accounts.is_empty(), "{persona}: accounts");
+        assert!(!world.sessions.is_empty(), "{persona}: sessions");
+        for case in super::bank::all().iter().filter(|c| c.persona == persona) {
+            if let Screen::Session(name) | Screen::Pool(name) = &case.screen {
+                let known = fx.sessions.contains_key(name) || fx.pools.contains_key(name);
+                assert!(
+                    known,
+                    "{persona} {} asks from {name}, which the fixture lacks",
+                    case.id
+                );
+            }
+        }
+    }
+}
