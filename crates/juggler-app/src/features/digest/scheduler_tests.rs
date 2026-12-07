@@ -290,3 +290,55 @@ proptest! {
         }
     }
 }
+
+/// 0.5.7 (D-175): the night as the maintainer works. The last report
+/// closes at 11:26 PM; the user leaves; agents work all night (a failure
+/// at 2 AM among them) and the 9:00 time of day fires while they are
+/// still away. Back at 6:30, inside quiet hours: the one report waits for
+/// 7:00. Back at 9:40: it comes at once. Either way it is one report from
+/// 11:26 PM to the return, with every agent of the night, and the next
+/// waits for something new.
+#[test]
+fn a_night_away_is_one_report_from_the_last_one_to_the_return() {
+    let night = |back: i64, quiet_until: Option<i64>| {
+        let last = 23 * HOUR + 26 * MIN;
+        let mut s = Scheduler::default();
+        s.resume_from(Some(last));
+        s.set_away(true, last + 30 * MIN);
+        for (n, agent) in ["a", "b", "c", "d"].iter().enumerate() {
+            let at = last + HOUR + i64::try_from(n).unwrap() * HOUR;
+            s.heard(agent, Heard::Progress(POINTS_TURN), at);
+        }
+        s.heard("e", Heard::Stopped, 26 * HOUR);
+        if back > 33 * HOUR {
+            s.slot(33 * HOUR);
+        }
+        assert_eq!(s.due_at(24 * HOUR), None, "nothing written for no one");
+        s.set_quiet(quiet_until.filter(|until| back < *until));
+        s.set_away(false, back);
+        let (due_at, trigger) = s.due_at(24 * HOUR).unwrap();
+        // The runtime fires a due time already past at once.
+        let at = due_at.max(back);
+        assert_eq!(at, quiet_until.map_or(back, |until| back.max(until)));
+        assert!(matches!(
+            trigger,
+            Trigger::Returned | Trigger::Important | Trigger::Scheduled
+        ));
+        if at > back {
+            assert_eq!(s.take(back, 24 * HOUR), None, "quiet hours hold it");
+        }
+        let due = s.take(at, 24 * HOUR).unwrap();
+        assert_eq!(due.start_ms, last, "from the last report on");
+        assert_eq!(due.end_ms, at);
+        assert_eq!(
+            due.agents,
+            ["a", "b", "c", "d", "e"],
+            "the whole night in one"
+        );
+        assert_eq!(due.important, ["e"]);
+        s.set_quiet(None);
+        assert_eq!(s.due_at(24 * HOUR), None, "one report, not a dozen");
+    };
+    night(30 * HOUR + 30 * MIN, Some(31 * HOUR));
+    night(33 * HOUR + 40 * MIN, Some(31 * HOUR));
+}
