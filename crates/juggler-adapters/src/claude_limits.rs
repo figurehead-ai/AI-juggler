@@ -7,8 +7,13 @@
 //! - **The Claude app's meter.** Each instance of the Claude app (one per
 //!   `--user-data-dir`) keeps `plan-usage-history.json`:
 //!   `{samples: [{org, t, u: {fh, sd}}]}`, the 5-hour (`fh`) and weekly
-//!   (`sd`) percent used, about every 15 minutes while it runs, for the
-//!   organisation it is signed in to. It has no reset times. Only `org`,
+//!   (`sd`) percent used, for the organisation it is signed in to: one
+//!   sample after each of its own usage checks. Those are not timed: the
+//!   app (its December 2026 versions; its log says "poll requires tray
+//!   open within 86400000ms", a limit Anthropic sets remotely) pauses its
+//!   background check unless its menu-bar icon was opened in the last day,
+//!   so a running app's newest sample can be days old (D-181, the
+//!   maintainer's report on 0.5.6). It has no reset times. Only `org`,
 //!   `t`, `fh` and `sd` are read. A sample is an account's only when the
 //!   instance's own Code-session folders
 //!   (`claude-code-sessions/<account>/<org>/`, names only) give exactly one
@@ -644,6 +649,32 @@ pub fn usage_probe_args() -> Vec<String> {
     .into_iter()
     .map(str::to_owned)
     .collect()
+}
+
+/// D-181: Claude Code's own words, on its error output, for a sign-in in
+/// the folder that has ended or was refused (2.1.333: "Warning: this
+/// sign-in may have ended between …", "this login reached its time limit
+/// and cannot be renewed", "Login expired · Please run /login", "OAuth
+/// token revoked", "Not logged in"). A sign-in has a fixed lifetime that
+/// renewing doesn't move, so a profile used only through the Claude app
+/// (which signs its own sessions in) keeps a CLI sign-in that ends a month
+/// on, and its `/usage` then measures nothing. Its warning that a sign-in
+/// *will* end ("ends between …", "can end at any time") isn't one.
+const SIGNED_OUT_WORDS: [&str; 6] = [
+    "sign-in may have ended",
+    "reached its time limit",
+    "login expired",
+    "token revoked",
+    "not logged in",
+    "please run /login",
+];
+
+/// D-181: whether `/usage`'s error output says its sign-in has ended
+/// (`SIGNED_OUT_WORDS`). Read only to tell this; never kept or logged.
+#[must_use]
+pub fn probe_says_signed_out(stderr: &str) -> bool {
+    let said = stderr.to_lowercase();
+    SIGNED_OUT_WORDS.iter().any(|words| said.contains(words))
 }
 
 #[cfg(test)]

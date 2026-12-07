@@ -760,6 +760,14 @@ impl ToolQuota for ClaudeCodeAdapter {
             needs_pty: false,
         })
     }
+    fn limits_probe_reading_at(&self, state_dir: &Path) -> Option<i64> {
+        crate::claude_limits::profile_limits(state_dir)?
+            .cache
+            .map(|cache| cache.fetched_at)
+    }
+    fn limits_probe_signed_out(&self, stderr: &str) -> bool {
+        crate::claude_limits::probe_says_signed_out(stderr)
+    }
     fn limit_hit(&self, tail: &str) -> Option<juggler_adapter::live::LimitHit> {
         crate::claude_limits::limit_hit_in_tail(tail)
     }

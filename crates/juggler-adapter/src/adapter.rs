@@ -1102,6 +1102,24 @@ pub trait ToolQuota: ToolIdentity {
         let _ = state_dir;
         None
     }
+    /// D-181: when the reading [`Self::limits_probe_spec`]'s command leaves
+    /// in the tool's records was taken (epoch ms), read before and after a
+    /// run, so a run that left no newer reading says so ("no change")
+    /// instead of "it answered". `None`: no such reading there.
+    #[must_use]
+    fn limits_probe_reading_at(&self, state_dir: &Path) -> Option<i64> {
+        let _ = state_dir;
+        None
+    }
+    /// D-181: whether the probe command's error output (`stderr`, read
+    /// only to tell this and never kept or logged) says the tool's own
+    /// sign-in in that folder has ended, so the run can't measure until
+    /// the user signs it in again.
+    #[must_use]
+    fn limits_probe_signed_out(&self, stderr: &str) -> bool {
+        let _ = stderr;
+        false
+    }
     /// AJ-E1602 (ADR-0019 §2, the quota-source building block): usage from
     /// a tool that keeps it in a store queried by time (a database), not in
     /// files tailed by offset: every message changed at or after `since_ms`

@@ -11,8 +11,11 @@ pub mod capture;
 pub mod commands;
 pub mod copied_hits;
 pub mod driven;
+#[cfg(test)]
+mod headline_tests;
 pub mod past_hits;
 pub mod probe;
+mod probe_note;
 pub(crate) mod records;
 pub mod sources;
 pub mod unlinked;
@@ -102,6 +105,49 @@ impl WindowDisplay {
     pub fn best_estimate(&self) -> Option<f64> {
         self.projected_pct.or(self.percentage)
     }
+
+    /// D-181: the figure the window leads with at `now_ms`, wherever it is
+    /// said (the UI's `headline`, Bot's Account rows). A reading younger
+    /// than [`READING_OLD_MS`] leads as it is. An old one never reads as
+    /// current: an estimate of the calls since that's worse leads, the
+    /// reading as history beside it (the maintainer's report on 0.5.6: a
+    /// day-old "29% left" while the week was nearly used up). `None`
+    /// without a percentage.
+    #[must_use]
+    pub fn headline(&self, now_ms: i64) -> Option<Headline> {
+        let read = self.percentage.filter(|p| p.is_finite())?;
+        let old_at_ms = self
+            .measured_at_ms
+            .filter(|at| now_ms.saturating_sub(*at) >= READING_OLD_MS);
+        let worse = self
+            .projected_pct
+            .filter(|p| old_at_ms.is_some() && p.is_finite() && *p > read);
+        Some(Headline {
+            used: worse.unwrap_or(read).clamp(0.0, 100.0),
+            estimated: worse.is_some(),
+            read,
+            old_at_ms,
+        })
+    }
+}
+
+/// D-181: a reading at least this old never reads as current (the UI's
+/// `READING_OLD_MS`): the Claude app writes its meter only after its own
+/// usage check, which it pauses unless its menu-bar icon was opened in the
+/// last day, so a reading can be a day old while the account is busy.
+pub const READING_OLD_MS: i64 = 3_600_000;
+
+/// D-181: what a window's figure leads with ([`WindowDisplay::headline`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Headline {
+    /// Percent used to say and decide by: the estimate when it leads.
+    pub used: f64,
+    /// `used` is the estimate since an old reading, worse than it.
+    pub estimated: bool,
+    /// The reading's own percent used.
+    pub read: f64,
+    /// When the reading was taken, when it is old.
+    pub old_at_ms: Option<i64>,
 }
 
 /// AJ-E1512: a window's runway on the wire (`juggler_core::quota_runway`).

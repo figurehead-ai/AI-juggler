@@ -128,7 +128,18 @@ fn row_line(row: &BotRowInfo) -> String {
             Some("weekly") => " of its weekly window",
             _ => "",
         };
-        let _ = write!(line, ", {used}% used{window} now");
+        // D-181: a figure from an old reading never reads as now.
+        match row.used_note.as_deref() {
+            Some(note) if note.starts_with("estimated") => {
+                let _ = write!(line, ", about {used}% used{window} now ({note})");
+            }
+            Some(note) => {
+                let _ = write!(line, ", {used}% used{window} {note}");
+            }
+            None => {
+                let _ = write!(line, ", {used}% used{window} now");
+            }
+        }
     }
     line
 }

@@ -194,6 +194,7 @@ pub(crate) fn empty_row(kind: BotRowKind, id: String, title: String) -> BotRowIn
         memory_key: None,
         need: None,
         windows: Vec::new(),
+        used_note: None,
     }
 }
 
@@ -935,16 +936,19 @@ fn accounts(
                             let w = w.as_ref()?;
                             Some(super::dto::BotWindow {
                                 window: name,
-                                used_percent: whole_percent(w.percentage?),
+                                // D-181: an old reading's worse estimate leads.
+                                used_percent: whole_percent(w.headline(now_ms)?.used),
                                 resets_at_ms: w.resets_at_ms,
                             })
                         })
                         .collect()
                 })
                 .unwrap_or_default();
+            let head = shown.as_ref().and_then(|w| w.headline(now_ms));
             BotRowInfo {
                 windows,
-                used_percent: shown.as_ref().and_then(|w| w.percentage).map(whole_percent),
+                used_percent: head.map(|h| whole_percent(h.used)),
+                used_note: head.and_then(|h| used_note(&h, now_ms)),
                 resets_at_ms: shown.and_then(|w| w.resets_at_ms),
                 window,
                 ..empty_row(
@@ -955,6 +959,22 @@ fn accounts(
             }
         })
         .collect()
+}
+
+/// D-181: the words after an Account's figure when it comes from an old
+/// reading: the estimate since it says so and names the reading ("estimated;
+/// last reading 71% used, yesterday"), an old reading says how old ("as of
+/// yesterday"). `None` for a fresh one.
+pub(crate) fn used_note(head: &crate::features::quota::Headline, now_ms: i64) -> Option<String> {
+    let ago = crate::features::ai::world::resolve::age_words(now_ms, head.old_at_ms?);
+    Some(if head.estimated {
+        format!(
+            "estimated; last reading {}% used, {ago}",
+            whole_percent(head.read)
+        )
+    } else {
+        format!("as of {ago}")
+    })
 }
 
 /// A share as a whole percent, 0 to 100.

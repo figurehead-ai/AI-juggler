@@ -126,4 +126,11 @@ about?: string | null,
 /**
  * A memory: its key in What Bot remembers (never kept with a turn).
  */
-memory_key?: string | null, };
+memory_key?: string | null, 
+/**
+ * D-181: an Account whose figure comes from an old reading, in words
+ * after it ("estimated; last reading 71% used, a day ago" or "as of
+ * a day ago"), so Bot never says a stale figure as now, and its row
+ * on screen says the same.
+ */
+used_note?: string | null, };

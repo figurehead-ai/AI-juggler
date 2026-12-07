@@ -294,6 +294,26 @@ fn nodes_resolve_to_live_lines() {
         account.line.contains("62% used"),
         "the Account's line says its use"
     );
+    // D-181: a figure from an old reading never reads as now.
+    world.accounts[0].used_percent = Some(100);
+    world.accounts[0].used_note = Some("estimated; last reading 71% used, yesterday".into());
+    let account = resolve::resolve(&storage, &world, "account:acc-1", None).unwrap();
+    assert!(
+        account
+            .line
+            .contains("about 100% used of its five-hour window now (estimated; last reading 71% used, yesterday)"),
+        "the estimate says so"
+    );
+    world.accounts[0].used_percent = Some(71);
+    world.accounts[0].used_note = Some("as of yesterday".into());
+    let account = resolve::resolve(&storage, &world, "account:acc-1", None).unwrap();
+    assert!(
+        account
+            .line
+            .contains("71% used of its five-hour window as of yesterday"),
+        "an old reading says how old"
+    );
+    assert!(!account.line.contains(" now"), "an old reading isn't now");
     let memory = resolve::resolve(&storage, &world, &memory_key(&alias.subject_id), None).unwrap();
     assert!(
         memory

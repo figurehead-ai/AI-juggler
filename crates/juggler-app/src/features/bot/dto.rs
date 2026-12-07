@@ -219,6 +219,13 @@ pub struct BotRowInfo {
     #[serde(skip)]
     #[ts(skip)]
     pub windows: Vec<BotWindow>,
+    /// D-181: an Account whose figure comes from an old reading, in words
+    /// after it ("estimated; last reading 71% used, a day ago" or "as of
+    /// a day ago"), so Bot never says a stale figure as now, and its row
+    /// on screen says the same.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub used_note: Option<String>,
 }
 
 /// AJ-E3829: one window an Account tracks, as the usage pipeline shows it.

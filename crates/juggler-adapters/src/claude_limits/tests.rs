@@ -583,6 +583,11 @@ fn the_limit_readers_log_nothing() {
             assert!(!product.contains(logger), "{logger} in a limit reader");
         }
     }
+    // D-181: the probe's one log line, apart, holds only the profile's id
+    // and its outcome's word.
+    let line = include_str!("../../../juggler-app/src/features/quota/probe_note.rs");
+    assert_eq!(line.matches("tracing::").count(), 1);
+    assert!(line.contains("account,\n        outcome,\n"));
 }
 
 /// A reply of the model, as Claude Code writes one (synthetic content).
@@ -658,4 +663,25 @@ fn a_warning_a_models_week_a_sub_agent_or_another_error_is_no_open_hit() {
     // What comes back holds no words of the conversation.
     let kept = format!("{:?}", limit_hit_in_tail(&held));
     assert!(!kept.contains(PLANTED_TEXT) && !kept.contains("/w/p"));
+}
+
+#[test]
+fn d181_usage_error_output_tells_an_ended_sign_in_from_one_that_will_end() {
+    // Claude Code 2.1.333's own words (its warnings and auth errors).
+    for ended in [
+        "Warning: this sign-in may have ended between 2026-10-26 and 2026-10-29. If requests are refused, run claude auth login, or use claude setup-token for unattended jobs.",
+        "Failed to authenticate: this login reached its time limit and cannot be renewed.",
+        "Login expired · Please run /login",
+        "OAuth token revoked · Please run /login",
+        "Not logged in · Please run /login",
+    ] {
+        assert!(probe_says_signed_out(ended), "{ended}");
+    }
+    for fine in [
+        "",
+        "Warning: this sign-in ends between 2026-12-13 and 2026-12-16 (in 6 days at the earliest). Renewing it does not move those dates. Run claude auth login before then, or use claude setup-token for unattended jobs.",
+        "Warning: this sign-in can end at any time from now until 2026-12-16. Renewing it does not move that date. Run claude auth login now, or use claude setup-token for unattended jobs.",
+    ] {
+        assert!(!probe_says_signed_out(fine), "{fine}");
+    }
 }
