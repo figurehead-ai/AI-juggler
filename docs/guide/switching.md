@@ -55,7 +55,7 @@ the app marked **Suggested** instead.
 What carries over depends on where you're going. The switch screen says
 which kind it is before you confirm.
 
-- **Same conversation, another app.** Between two apps of the same tool,
+- **Same conversation, another account.** Between two apps of the same tool,
   for example two Claude Code folders signed in to different accounts. The
   conversation's files are copied to the other app, which resumes the
   conversation. The task list
@@ -85,19 +85,20 @@ the earlier ones by what was asked, compacted or not.
 
 ### Move or copy (Claude to Claude)
 
-Between two Claude accounts on this Mac, two profiles of the Claude app or
-two Claude Code folders used in a terminal, the switch screen asks **How**:
+The switch screen always shows **How it continues**, with both choices:
 
-- **Move to account** (the default, marked **Recommended**). The same
-  conversation moves to the other account: every message, the sessions it
-  started (archived ones too, still archived), the agents it ran, and its
-  rewind points. Nothing is copied, so it takes no extra room, and the
-  original account no longer lists it. Both Claude app profiles quit and
-  start again, so anything running in them stops, other conversations' work
-  included: start it again after the move. The conversation then opens in
-  the other account's App, signed in as that account.
-- **Copy.** The switch as described above: a copy continues on the other
-  account, and the original stays where it is.
+- **Move** (the default when it can, marked **Recommended**): between two
+  profiles of the Claude app, or between two Claude Code folders used in a
+  terminal, on two accounts. The same conversation moves to the other
+  account: every message, the sessions it started (archived ones too, still
+  archived), the agents it ran, and its rewind points. Nothing is copied,
+  so it takes no extra disk space, and the original account won't list it
+  any more. Both Claude app profiles quit and start again, so anything
+  running in them stops, other conversations' work included: start it
+  again after the move. The conversation then opens in the other account's
+  App, signed in as that account. **Undo** puts it back.
+- **Copy**: makes a copy on the other account, and the original stays where
+  it is, untouched. The screen says how much disk space the copy uses.
 
 Move shows what it carries before you confirm:
 - how many conversations move, and any the other account already had that
@@ -113,11 +114,24 @@ Move shows what it carries before you confirm:
   the other account isn't the one that published them (see
   [Artifacts stay with their account](#artifacts-stay-with-their-account)).
 
-Move can't start while a session in either profile is working (it would
-stop it): the screen says which, and **Check again** looks once it's done.
-It's also not offered between the Claude app and a terminal, across two
-disks, or on a Claude app version AI Juggler doesn't support yet; **Copy**
-works in each of those cases.
+When a move can't run, **Move** stays on the screen, greyed out, and says
+why in plain words, and **Copy** is picked:
+- something you can clear, with the step: a session working in either
+  profile (a move would stop it; **Check again** looks once it's done), or
+  something this setup is missing;
+- a move that doesn't exist between the two: to another tool ("Moving works
+  only between accounts of the same app. Codex gets a copy."), or between
+  the Claude app and a terminal;
+- something about this Mac: the two accounts' folders on two disks;
+- the check itself failed: "Couldn't check whether this can move", with
+  **Check again**.
+
+AI Juggler checks that the Claude app still keeps its conversations the way
+a move knows: at every start, after every update of the app, when Settings ›
+Desktop apps opens, and before each move. A new version whose formats still
+fit moves with nothing for you to do. Settings › Desktop apps › Moving
+conversations shows the app's version and when its formats were last
+checked.
 
 When it's done, the screen shows four things separately:
 - **Its history**: every original byte is in the other account, checked
