@@ -9,7 +9,7 @@ export type { ReportsNextInfo };
 
 /** The preview's: no time of day yet, so its words never hang on the
  * hour a capture runs at. Specs seed their own. */
-const PREVIEW: ReportsNextInfo = { state: "on", next_ms: null, waits: "event", changed: 0 };
+const PREVIEW: ReportsNextInfo = { state: "on", next_ms: null, waits: "event", changed: 0, checked: null };
 
 /** Where Bot's next report stands. */
 export async function reportsNext(): Promise<ReportsNextInfo> {

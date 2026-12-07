@@ -1,4 +1,4 @@
-<!-- captures: a5ceeca74903 -->
+<!-- captures: cf32b9aac458 -->
 # 68-home-feed: Home's two columns and its activity feed (D-118): pinned needs, the narrated stream with rollups and the away digest, Your apps and Runway by account, at 1024, 1280, 1440 and stacked, each section folded, empty and flooded
 
 Design critique (D-57, AJ-E2814), against the approved home-feed design (2026-11-14) and its mock (`AIJuggler-design-refs/calm-ui/home-feed/`).
@@ -283,3 +283,14 @@ Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gate
 **What changed.** Every post's actions end with Ask Bot's speech bubble. It used to be hidden until Bot's AI was ready; it now stays in place, dimmed, its tip "Ask Bot · Set up Bot first. Clicking opens its setup." (D-178, amending D-144). Remind me is always there where a post has a target. g63 (dark) also shows the rail's "New since" line in its 0.5.7 place.
 
 Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.7 the last check (2026-12-07)
+
+New captures, last-check-1280 in dark and light. Bot reports is chosen, and the newest report (11:30 AM) is listed. Above it, the filter's status line says "Checked at 1:00 PM: nothing new since the 11:30 AM report. The next one comes at 6:00 PM, once something changes." It is in the ink colour, above the muted help line ("Bot writes one report across your accounts…") with Report settings beside it. A slot that found nothing new used to leave no trace, so a quiet afternoon read as a broken schedule; now the check and its outcome are one plain fact. Code writes the words, not a model. With no report listed, the same words follow "No report yet." in the empty line instead (vitest).
+
+The new axe pass over a report post caught two names that didn't contain their visible words (WCAG 2.5.3), fixed in the same round. The cite chips, which show "1", "2" and "3", are now named "1: open api" and so on. The status row ("checked · 3 records · your report time") is now named by its words, with "How this report was made" as its description and tip.
+
+## Weak
+
+- last-check: the status line runs the full width while the help line stops at Report settings, so it wraps at "once something changes." under the link's column. A narrower measure would match the help line.
+

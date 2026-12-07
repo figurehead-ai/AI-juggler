@@ -314,9 +314,6 @@ SubagentLinesInfo.added                            # a count of things on this M
 SubagentLinesInfo.removed                          # a count of things on this Mac, far below 2^53
 SubagentProcessInfo.rss_bytes                      # bytes, < 2^53 is 8 PiB
 SubagentsSummaryInfo.tokens                        # tokens, < 2^53 is 9e15 tokens
-SummaryRowInfo.at_ms                               # ms epoch, < 2^53 until year 287396
-SummaryRowInfo.started_at_ms                       # ms epoch, < 2^53 until year 287396
-SummaryRowInfo.tokens                              # tokens, < 2^53 is 9e15 tokens
 SwitchCutArgs.before_ms                            # ms epoch, < 2^53 until year 287396
 SwitchCutInfo.bytes                                # bytes, < 2^53 is 8 PiB
 SwitchCutInfo.bytes_left_out                       # bytes, < 2^53 is 8 PiB
@@ -350,7 +347,6 @@ TokenCountsInfo.reasoning                          # tokens, < 2^53 is 9e15 toke
 ToolTotalsInfo.rss_bytes                           # bytes, < 2^53 is 8 PiB
 ToolTreeInfo.rss_bytes                             # bytes, < 2^53 is 8 PiB
 ToolUpdateInfo.checked_ms                          # ms epoch, < 2^53 until year 287396
-TransitionInfo.at_ms                               # ms epoch, < 2^53 until year 287396
 TreeSampleInfo.at_ms                               # ms epoch, < 2^53 until year 287396
 TreeSampleInfo.rss_bytes                           # bytes, < 2^53 is 8 PiB
 Trigger::AfterEvent.delay_ms                       # ms, at most 30 days (trigger::WAIT_MAX_MS)
@@ -507,3 +503,6 @@ BotJobInfo.started_ms                              # ms epoch, < 2^53 until year
 OutsizedInfo.rss_bytes                             # bytes, < 2^53 is 8 PiB (0.5.6 finding 6)
 OutsizedInfo.start_time                            # epoch seconds, < 2^53 (0.5.6 finding 6)
 ReportsNextInfo.next_ms                            # ms epoch, < 2^53 until year 287396 (D-175)
+ReportsCheckInfo.at_ms                             # ms epoch, < 2^53 until year 287396 (0.5.7, the last check)
+ReportsCheckInfo.since_ms                          # ms epoch, < 2^53 until year 287396 (0.5.7, the last check)
+MovesCheckedInfo.checked_at_ms                     # ms epoch, < 2^53 until year 287396 (0.5.7 D-178, when Moves last checked the formats)

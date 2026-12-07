@@ -105,3 +105,120 @@ fn why_no_report_comes_off_away() {
     let off = next(&state, now);
     assert_eq!((off.state.as_str(), off.next_ms), ("off", None));
 }
+
+/// One time of day's run at `at` with `outcome`, as the scheduler records
+/// it.
+fn ran(state: &Arc<AppState>, at: i64, outcome: &str) {
+    let storage = state.storage.lock().unwrap();
+    let row = storage
+        .schedules()
+        .of_handler(super::super::slots::OWNER, super::super::slots::HANDLER)
+        .unwrap()
+        .into_iter()
+        .next()
+        .expect("a time of day");
+    let timing = juggler_core::storage::ScheduleTiming {
+        next_due_ms: row.next_due_ms,
+        occurrence_ms: row.occurrence_ms,
+        base_ms: row.base_ms,
+        armed_ms: row.armed_ms,
+    };
+    storage
+        .schedules()
+        .record_run(&row.id, Some(at), outcome, 0, timing, None)
+        .unwrap();
+}
+
+/// A report written at `at`, then posted or held back (`refused`).
+fn wrote(state: &Arc<AppState>, id: &str, at: i64, refused: Option<&str>) {
+    use juggler_core::storage::memory::reports::{NewReport, PostedReport};
+    let storage = state.storage.lock().unwrap();
+    let topic = storage.chat().reports_topic(0).unwrap();
+    let repo = storage.bot_reports();
+    repo.insert_writing(&NewReport {
+        id,
+        conversation_id: &topic,
+        trigger: "scheduled",
+        trigger_ids: "[]",
+        window_start_ms: at - HOUR,
+        window_end_ms: at,
+        prompt_version: 1,
+        now_ms: at,
+        ..NewReport::default()
+    })
+    .unwrap();
+    match refused {
+        Some(code) => {
+            repo.refuse(id, code, at).unwrap();
+        }
+        None => {
+            repo.post(
+                id,
+                &PostedReport {
+                    needs: "[]",
+                    sentences: r#"[{"text":"x.","cites":[0]}]"#,
+                    cites: "[]",
+                    now_ms: at,
+                    ..PostedReport::default()
+                },
+            )
+            .unwrap();
+        }
+    }
+}
+
+/// 0.5.7 (the coordinator's ruling on silent slots): the header says when
+/// the last time of day's check ran and what it found: nothing new since
+/// the last report, a report posted or held back (and why), or that the
+/// check itself didn't finish (and why), never "nothing new" then.
+#[test]
+fn the_last_check_says_when_it_ran_and_what_it_found() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = state(dir.path());
+    let now = crate::commands::now_millis();
+    super::super::slots::ensure_from_prefs(&state, &crate::features::schedule::handlers());
+    assert_eq!(next(&state, now).checked, None, "no check ran yet");
+
+    // A report at 11:30, then the 1 PM check found nothing new.
+    let half_past = now - 90 * 60_000;
+    wrote(&state, "r-1130", half_past, None);
+    let one = now - 5 * 60_000;
+    ran(&state, one, "ok");
+    let checked = next(&state, now).checked.unwrap();
+    assert_eq!(
+        (
+            checked.at_ms,
+            checked.found.as_str(),
+            checked.why,
+            checked.since_ms
+        ),
+        (one, "nothing_new", None, Some(half_past))
+    );
+
+    // The next check wrote a report that went out.
+    let later = now - 60_000;
+    wrote(&state, "r-later", later, None);
+    ran(&state, later, "ok");
+    assert_eq!(next(&state, now).checked.unwrap().found, "posted");
+
+    // One held back by its check says why.
+    let held = now - 30_000;
+    wrote(&state, "r-held", held, Some("check"));
+    ran(&state, held, "ok");
+    let checked = next(&state, now).checked.unwrap();
+    assert_eq!(checked.found, "not_posted");
+    assert!(checked.why.unwrap().contains("failed its check"));
+
+    // A check that didn't finish says so, never "nothing new".
+    ran(&state, now, "timeout");
+    let checked = next(&state, now).checked.unwrap();
+    assert_eq!(
+        (checked.found.as_str(), checked.why.as_deref()),
+        ("failed", Some("it took too long and was stopped"))
+    );
+    ran(&state, now, "failed");
+    assert_eq!(
+        next(&state, now).checked.unwrap().why.as_deref(),
+        Some("it stopped with an error")
+    );
+}

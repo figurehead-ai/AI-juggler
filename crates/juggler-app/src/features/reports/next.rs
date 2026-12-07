@@ -31,15 +31,40 @@ pub struct ReportsNextInfo {
     pub waits: String,
     /// Sessions changed since the last report.
     pub changed: u32,
+    /// 0.5.7: the last time of day's check and what it found, so a slot
+    /// that posts nothing isn't read as broken; none before the first.
+    pub checked: Option<ReportsCheckInfo>,
+}
+
+/// The last time of day's check (its run on the one scheduler) and what
+/// it found. Code states it; no model writes it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct ReportsCheckInfo {
+    /// When it ran, epoch ms.
+    #[ts(type = "number")]
+    pub at_ms: i64,
+    /// `nothing_new` (nothing to tell since the last report), `posted` (a
+    /// report went out), `writing` (one is being written), `not_posted`
+    /// (one was written and held back: `why`), `failed` (the check itself
+    /// didn't finish: `why`).
+    pub found: String,
+    /// Why, in the user's words, for `not_posted` and `failed`.
+    pub why: Option<String>,
+    /// The last report posted before it, epoch ms (`nothing_new`'s "since
+    /// the 11:30 report").
+    #[ts(type = "number | null")]
+    pub since_ms: Option<i64>,
 }
 
 /// Where the next report stands at `now_ms`.
 #[must_use]
 pub fn next(state: &AppState, now_ms: i64) -> ReportsNextInfo {
-    let (on, slot) = state.storage.lock().map_or((true, None), |storage| {
+    let (on, slot, checked) = state.storage.lock().map_or((true, None, None), |storage| {
         (
             crate::features::digest::runtime::enabled(&storage),
             next_slot(&storage, now_ms),
+            last_check(&storage, now_ms),
         )
     });
     let changed = u32::try_from(state.digests.changed()).unwrap_or(u32::MAX);
@@ -71,7 +96,65 @@ pub fn next(state: &AppState, now_ms: i64) -> ReportsNextInfo {
         next_ms,
         waits: waits.to_owned(),
         changed,
+        checked,
     }
+}
+
+/// A report a check wrote starts this soon after the check ran.
+const WROTE_WITHIN_MS: i64 = 60_000;
+
+/// The last time of day's check (the newest run of the `bot_report`
+/// rows) and what it found: the report it wrote, or nothing new, or that
+/// it didn't finish.
+fn last_check(storage: &juggler_core::storage::Storage, now_ms: i64) -> Option<ReportsCheckInfo> {
+    let (at_ms, outcome) = storage
+        .schedules()
+        .of_handler(super::slots::OWNER, super::slots::HANDLER)
+        .ok()?
+        .into_iter()
+        .filter_map(|row| Some((row.last_run_ms?, row.last_outcome.unwrap_or_default())))
+        .max_by_key(|(at, _)| *at)?;
+    let reports = storage.bot_reports();
+    let shown = reports.page(None, now_ms, 8).unwrap_or_default();
+    let since_ms = shown
+        .iter()
+        .filter(|r| r.state == "posted")
+        .filter_map(|r| r.posted_ms)
+        .filter(|at| *at < at_ms - WROTE_WITHIN_MS)
+        .max();
+    let found = |found: &str, why: Option<String>| ReportsCheckInfo {
+        at_ms,
+        found: found.to_owned(),
+        why,
+        since_ms,
+    };
+    if outcome != "ok" {
+        let why = if outcome == "timeout" {
+            "it took too long and was stopped"
+        } else {
+            "it stopped with an error"
+        };
+        return Some(found("failed", Some(why.to_owned())));
+    }
+    let wrote = |r: &&juggler_core::storage::memory::reports::ReportRow| {
+        (at_ms - WROTE_WITHIN_MS..=at_ms + WROTE_WITHIN_MS).contains(&r.created_ms)
+    };
+    if reports
+        .writing()
+        .unwrap_or_default()
+        .iter()
+        .any(|r| wrote(&r))
+    {
+        return Some(found("writing", None));
+    }
+    Some(match shown.iter().find(wrote) {
+        Some(r) if r.state == "posted" => found("posted", None),
+        Some(r) => found(
+            "not_posted",
+            Some(crate::features::bot::about_reports::why_not(r.refusal.as_deref()).to_owned()),
+        ),
+        None => found("nothing_new", None),
+    })
 }
 
 /// The soonest report time of day after `now_ms` (its live `bot_report`

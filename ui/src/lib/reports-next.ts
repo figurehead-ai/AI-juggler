@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { reportsNext, type ReportsNextInfo } from "./ipc/reports-next";
 import type { JobAnswer } from "./bot-reports";
-import { whenWords } from "./time-words";
+import { pastWhen, whenWords } from "./time-words";
 
 /** Where a reason is changed: Settings' section, or none. */
 export type ReportsFix = { label: string; section: "notifications" | "ai-models" } | null;
@@ -23,7 +23,7 @@ export function nextReportWords(info: ReportsNextInfo | null, job: JobAnswer | n
     case "battery":
       return { line: "Reports wait while the battery is low.", fix: null };
     case "away":
-      return { line: "The next one comes when you're back at your Mac, covering the time away.", fix: null };
+      return { line: "The next one comes when you're back at your computer, covering the time away.", fix: null };
     case "quiet":
       return { line: at ? `Reports wait for quiet hours to end at ${at}.` : "Reports wait for quiet hours to end.", fix: null };
     default:
@@ -36,6 +36,33 @@ export function nextReportWords(info: ReportsNextInfo | null, job: JobAnswer | n
     return { line: `The next one comes at ${at}, covering ${sessions} that changed.`, fix: null };
   }
   return { line: `The next one comes at ${at}, once something changes.`, fix: null };
+}
+
+/** 0.5.7: the last time of day's check and what it found, stated by code
+ * ("Checked at 1:00 PM: nothing new since the 11:30 AM report."), so a
+ * slot that posts nothing isn't read as broken. Empty before the first
+ * check and when its report is there to read. A check that didn't finish
+ * says so, with why, never "nothing new". */
+export function checkedWords(info: ReportsNextInfo | null, now: number = Date.now()): string {
+  const checked = info?.checked;
+  if (!checked) return "";
+  const at = `Checked at ${pastWhen(checked.at_ms, now)}`;
+  switch (checked.found) {
+    case "nothing_new":
+      return checked.since_ms === null ? `${at}: nothing new.` : `${at}: nothing new since the ${pastWhen(checked.since_ms, now)} report.`;
+    case "not_posted":
+      return `${at}: no report went out because ${checked.why ?? "it was held back"}.`;
+    case "failed":
+      return `${at}: the check didn't finish because ${checked.why ?? "it stopped with an error"}.`;
+    default:
+      return "";
+  }
+}
+
+/** The status line under Bot reports while reports are listed: the last
+ * check, then when the next one comes (as the empty line says it). */
+export function reportsStatusWords(info: ReportsNextInfo | null, job: JobAnswer | null | undefined, now: number = Date.now()): string {
+  return [checkedWords(info, now), nextReportWords(info, job, now).line].filter((part) => part !== "").join(" ");
 }
 
 /** How often the line is read again while it shows. */

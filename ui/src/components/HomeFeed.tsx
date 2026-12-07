@@ -352,7 +352,7 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   return (
     <section aria-labelledby="activity-h" className="flex min-w-0 flex-col gap-3" data-testid="home-feed">
       <h2 id="activity-h" className="sr-only">Activity</h2>
-      {!empty && <HomeFeedFilters filters={filters} onChange={setFilters} facets={facets} seen={seen} counts={counts} toReview={toReview} onReviewAll={onReviewAll} onReadAll={readAll} reports={reports} />}
+      {!empty && <HomeFeedFilters filters={filters} onChange={setFilters} facets={facets} seen={seen} counts={counts} toReview={toReview} onReviewAll={onReviewAll} onReadAll={readAll} reports={reports} reportsListed={stream.list.items.length > 0} />}
       {stream.waiting > 0 && (
         // 0.5.2 G63 (RW1 F-RW2-9): in a scrolled feed the pill sat on a
         // post's header line, the words running out on both sides of it.

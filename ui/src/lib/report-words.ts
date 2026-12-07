@@ -65,7 +65,8 @@ export const REPORT = {
   pin: "Pin",
   pinned: "Pinned",
   statusLabel: "How this report was made",
-  cite: (n: number, name: string) => `Open ${name} (${n})`,
+  /** The chip shows the number, so its name starts with it (WCAG 2.5.3, label in name). */
+  cite: (n: number, name: string) => `${n}: open ${name}`,
   gap: (at: number) => `No report for ${clockWords(at)}`,
   gapAll: "what happened is under All",
   stillWorking: (n: number) => (n === 1 ? "1 session still working" : `${n} sessions still working`),

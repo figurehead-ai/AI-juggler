@@ -782,3 +782,47 @@ test.describe("the new-since line", () => {
     });
   }
 });
+
+/**
+ * 0.5.7: a report slot that found nothing new says so. The reports
+ * filter's status line (the help line's look) reads, above the reports
+ * listed, when the last check ran, what it found and when the next report
+ * comes: "Checked at 1:00 PM: nothing new since the 11:30 AM report. …".
+ * Capture only this:
+ *   playwright test home-feed-gallery -g "the last check"
+ */
+test.describe("the last check", () => {
+  test.use({ locale: "en-US", timezoneId: "UTC" });
+  const NOW = Date.UTC(2024, 9, 13, 13, 5);
+  const MIN = 60_000;
+  const ready = { state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple's on-device model", why: "recommended" } as const;
+  const posted = feedItem({
+    id: "r:r1", at_ms: NOW - 95 * MIN, kind: "bot_report", category: "reports", level: 1,
+    report: {
+      id: "r1", trigger: "scheduled", window_start_ms: NOW - 335 * MIN, window_end_ms: NOW - 95 * MIN, state: "posted",
+      needs: [{ key: "asks", session_id: "s-web", name: "web-app", at_ms: NOW - 100 * MIN }],
+      sentences: [{ text: "api and docs finished their test fixes.", cites: [0, 1] }, { text: "web-app is waiting on the login form.", cites: [2] }],
+      cites: [{ kind: "session", id: "s-api", name: "api" }, { kind: "session", id: "s-docs", name: "docs" }, { kind: "session", id: "s-web", name: "web-app" }],
+      records_checked: 3, model: "Apple on-device", pinned: false, reaction: null,
+    },
+  });
+  for (const theme of ["dark", "light"] as const) {
+    test(`home feed — 0.5.7 the last check beside the next report — 1280 — ${theme}`, async ({ page }) => {
+      await seed(page, allStatuses, theme, { width: 1280, height: 900 }, {
+        now: NOW,
+        feed: [posted],
+        globals: {
+          __AIJ_AI_JOBS__: [...modelJobs({ chat: ready }), { ...ready, job: "report", pick: null, covers: [] }],
+          __AIJ_REPORTS_NEXT__: { state: "on", next_ms: Date.UTC(2024, 9, 13, 18, 0), waits: "change", changed: 0, checked: { at_ms: NOW - 5 * MIN, found: "nothing_new", why: null, since_ms: NOW - 95 * MIN } },
+        },
+      });
+      const status = page.getByTestId("feed-reports-status");
+      await expect(status).toHaveText(/^Checked at 1:00\sPM: nothing new since the 11:30\sAM report\. The next one comes at 6:00\sPM, once something changes\.$/u);
+      await page.mouse.move(0, 0);
+      const feed = (await page.getByTestId("feed").boundingBox())!;
+      const top = (await page.getByTestId("feed-chip").boundingBox())!.y - 12;
+      await page.screenshot({ path: resolve(OUT, `last-check-1280-${theme}.png`), clip: { x: feed.x - 16, y: top, width: feed.width + 32, height: feed.y + feed.height - top + 12 } });
+      await axeClean(page, `the last check ${theme}`);
+    });
+  }
+});
