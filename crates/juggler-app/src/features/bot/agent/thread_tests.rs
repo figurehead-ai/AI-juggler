@@ -86,7 +86,8 @@ fn first_prompt(fake: &Fake) -> String {
 /// The instructions (now with the conversation's and the small talk's
 /// lines) fit their core share in every row, in each language, for a
 /// question and a sub-agent, on either tool protocol, with the longest
-/// line of now: a core section past its share fails the whole question.
+/// line of now: within its share, an ordinary step borrows nothing from
+/// the droppable sections.
 #[test]
 fn the_instructions_fit_their_share_in_every_row() {
     let now = "Now: Wednesday, 30 September 2026, 12:59 PM; Time zone: America/Argentina/ComodRivadavia, UTC-03:00";
@@ -530,7 +531,9 @@ fn the_instructions_show_small_talk_a_general_question_and_an_order() {
     for example in [
         "\u{201c}thx\u{201d} \u{2192} reply in plain words: \u{201c}Anytime.\u{201d}",
         "\u{201c}whats a webhook\u{201d} \u{2192} one plain sentence, no tool.",
-        "\u{201c}kill them\u{201d} \u{2192} \u{201c}I can't stop sessions yet. Stop it from its row on Home.\u{201d}",
+        "\u{201c}kill them\u{201d} or \u{201c}stop api\u{201d} \u{2192} \u{201c}I can't stop sessions yet. Stop it from its row on Home.\u{201d}",
+        "\u{201c}archive web\u{201d} or \u{201c}restart them\u{201d} \u{2192} \u{201c}I can't do that from here yet.\u{201d}",
+        "records(action usage, ref its handle)",
     ] {
         assert!(text.contains(example), "{example}: {text}");
     }

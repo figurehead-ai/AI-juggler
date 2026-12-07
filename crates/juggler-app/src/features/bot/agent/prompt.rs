@@ -12,7 +12,7 @@ use crate::features::bot::written::{neutral, state_words};
 
 /// The agent prompt's version: a change to the instructions, the
 /// budgets or the protocol re-runs the real-model gate.
-pub const AGENT_PROMPT_VERSION: u32 = 9;
+pub const AGENT_PROMPT_VERSION: u32 = 10;
 
 /// The fence around quoted data; any copy of it inside data is broken.
 const FENCE: &str = "\"\"\"";
@@ -62,7 +62,9 @@ Examples:\n\
 - \u{201c}what is 3+5\u{201d} \u{2192} {reply}: \u{201c}8.\u{201d}\n\
 - \u{201c}thx\u{201d} \u{2192} {reply}: \u{201c}Anytime.\u{201d}\n\
 - \u{201c}whats a webhook\u{201d} \u{2192} one plain sentence, no tool.\n\
-- \u{201c}kill them\u{201d} \u{2192} \u{201c}I can't stop sessions yet. Stop it from its row on Home.\u{201d}\n\
+- \u{201c}kill them\u{201d} or \u{201c}stop api\u{201d} \u{2192} \u{201c}I can't stop sessions yet. Stop it from its row on Home.\u{201d}\n\
+- \u{201c}archive web\u{201d} or \u{201c}restart them\u{201d} \u{2192} \u{201c}I can't do that from here yet.\u{201d}\n\
+- \u{201c}how much is left on my claude?\u{201d} or \u{201c}the business one\u{201d} \u{2192} the Account it fits by name or tool in Accounts' room; not given \u{2192} records(action usage, ref its handle).\n\
 - \u{201c}what time is it?\u{201d} \u{2192} {reply} with the time from Now{time}\n\
 - words that mean nothing to you \u{2192} \u{201c}I'm not sure what you mean \u{2014} can you say more?\u{201d}\n\
 - \u{201c}how many pools?\u{201d} with the count given \u{2192} that count and what it says.\n\
@@ -175,6 +177,15 @@ pub fn row_line(handle: &str, row: &Row, now_ms: i64, offset_hours: i64) -> Stri
         // When its state began or it was last active: "since", never read
         // as a deadline (the gate).
         let _ = write!(line, ", since {}", time_words(at, now_ms, offset_hours));
+    }
+    // 0.5.7: the tool an Account signs in to ("my claude" names it).
+    if row.kind == BotRowKind::Account
+        && let Some(tool) = row
+            .provider
+            .as_deref()
+            .and_then(crate::features::bot::ready::tool_word)
+    {
+        let _ = write!(line, ", for {tool}");
     }
     if let Some(project) = &row.project {
         let _ = write!(line, ", project \u{201c}{}\u{201d}", quoted_line(project));

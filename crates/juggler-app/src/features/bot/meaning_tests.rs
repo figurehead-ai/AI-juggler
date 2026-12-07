@@ -217,6 +217,27 @@ fn apple_embeddings_rank_needs_on_phrasings_never_seen() {
             missed.push(format!("{asked}: ranked {ranked}, margin {margin:+.3}"));
         }
     }
+    // The coordinator's round after C–H: a question about one Account,
+    // named loosely, brings the Accounts' room.
+    for asked in [
+        "how much is left on my claude",
+        "is the business one out",
+        "when does my codex reset",
+    ] {
+        let meaning = of(&model, &sections, asked, BotLang::En).expect("embeddings");
+        let account = &crate::features::bot::ready::ACCOUNTS;
+        // The user's own Accounts' names and tools join the words.
+        let names: Vec<String> = ["personal", "max", "claude", "business", "plus", "codex"]
+            .map(str::to_owned)
+            .to_vec();
+        let ranked =
+            seed::seeded_naming(account, asked, Here::default(), Some(&meaning), &names).is_some();
+        let (margin, clause) = meaning.margin(account.key).unwrap();
+        println!("{asked:32} room margin {margin:+.3} ({clause}) ranked {ranked}");
+        if !ranked {
+            missed.push(format!("{asked}: room not ranked, margin {margin:+.3}"));
+        }
+    }
     // The time of a question's embedding once the descriptions are kept.
     for _ in 0..5 {
         for asked in must.iter().chain(&must_not) {

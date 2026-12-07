@@ -869,7 +869,11 @@ fn the_needs_line_names_what_waits_on_the_user_never_what_only_works() {
     let line = super::count::needs_line(&many, false).unwrap();
     assert!(!line.contains("And "), "{line}");
     assert!(line.contains("Also, "), "{line}");
-    assert!(line.contains(" more "), "{line}");
+    // 0.5.7 (the control run): each state's exact count in its own
+    // sentence ("2 sessions look stuck: “tf” and 1 more."); a state past
+    // the named ones by kind and count ("Also, 2 tasks are blocked.").
+    assert!(line.contains(" and 1 more."), "{line}");
+    assert!(line.contains("Also, 2 tasks are blocked."), "{line}");
     // One session failed, and the line says "failed" once.
     assert_eq!(line.matches("failed").count(), 1, "{line}");
 }

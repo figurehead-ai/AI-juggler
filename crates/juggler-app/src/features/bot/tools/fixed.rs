@@ -109,7 +109,7 @@ impl Default for RecordsArgs {
 
 const RECORDS: ToolSpec = ToolSpec::read(
     "records",
-    "Read the user's records: count or find a kind, open one by its handle (a session's last turns, a post, a pool's messages), accounts' usage and spend, settings, status or history.",
+    "Read the user's records: count or find a kind, open one by its handle (a session's last turns, a post, a pool's messages), accounts' usage (usage with an Account's handle: that one alone) and spend, settings, status or history.",
     || {
         shape::object(
             "Records",
@@ -128,7 +128,7 @@ const RECORDS: ToolSpec = ToolSpec::read(
                 ),
                 (
                     "ref",
-                    "A record's handle (r1, @1) to open; else blank.",
+                    "A record's handle (r1, @1) to open, or an Account's for usage; else blank.",
                     shape::text(),
                 ),
             ],

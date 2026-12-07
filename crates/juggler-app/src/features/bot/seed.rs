@@ -84,8 +84,15 @@ const ALIKE: f32 = 0.5;
 /// Retrieval: it decides what the model sees, never the answer.
 #[must_use]
 pub fn relevance(section: &Section, question: &str) -> Option<Match> {
+    relevance_of(section.label, question, &[])
+}
+
+/// [`relevance`] against `label_text`, a question's word also scoring 1
+/// when it is one of `names`' words exactly (a name is matched whole,
+/// never by likeness: "working" is no Account named "work").
+fn relevance_of(label_text: &str, question: &str, names: &[String]) -> Option<Match> {
     let asked = content_words(question);
-    let label = content_words(section.label);
+    let label = content_words(label_text);
     let mut best: Option<Match> = None;
     let mut keep = |score: f32, why: Why| {
         if score > 0.0 && best.as_ref().is_none_or(|b| score > b.score) {
@@ -95,6 +102,13 @@ pub fn relevance(section: &Section, question: &str) -> Option<Match> {
     let mut total = 0.0_f32;
     let mut strongest: Option<(f32, Why)> = None;
     for word in &asked {
+        if names.contains(word) {
+            total += 1.0;
+            if strongest.as_ref().is_none_or(|(s, _)| 1.0 > *s) {
+                strongest = Some((1.0, Why::Word(word.clone())));
+            }
+            continue;
+        }
         let (score, why) = label
             .iter()
             .map(|l| {
@@ -123,7 +137,7 @@ pub fn relevance(section: &Section, question: &str) -> Option<Match> {
         keep(covered, why);
     }
     let all = all_words(question);
-    let label_all = all_words(section.label);
+    let label_all = all_words(label_text);
     for pair in all.windows(2) {
         let [a, b] = pair else { continue };
         let content = |w: &str| w.chars().count() >= 4 && !COMMON.contains(&w);
@@ -172,6 +186,25 @@ pub fn seeded_by(
     here: Here<'_>,
     meaning: Option<&super::meaning::Meaning>,
 ) -> Option<Why> {
+    seeded_naming(section, question, here, meaning, &[])
+}
+
+/// [`seeded_by`], the section's words joined by `names`: the words of
+/// the user's own records it holds, by name and tool, read from the world
+/// model (never a word list), each matched whole. A question naming one is about the section as much as one
+/// in its description's words (the coordinator's round after C–H: "how
+/// much is left on my claude" was nearer Bot's privacy than the
+/// Accounts' room, and "the business one" near nothing); a question that
+/// only shares a name ("how many claude sessions are working") ranks by
+/// how much of it the words cover.
+#[must_use]
+pub fn seeded_naming(
+    section: &Section,
+    question: &str,
+    here: Here<'_>,
+    meaning: Option<&super::meaning::Meaning>,
+    names: &[String],
+) -> Option<Why> {
     let on = |place: Option<&str>| {
         place.is_some_and(|p| {
             section
@@ -181,7 +214,7 @@ pub fn seeded_by(
         })
     };
     let near = on(here.screen) || on(here.filter) || here.holds_selected;
-    let words = relevance(section, question);
+    let words = relevance_of(section.label, question, names);
     let by_words = words.as_ref().map_or(0.0, |m| m.score);
     let (score, why) = match meaning.and_then(|m| m.margin(section.key)) {
         Some((margin, clause)) => {

@@ -176,12 +176,18 @@ impl Run<'_, '_> {
             filter: filter.as_deref(),
             holds_selected,
         };
-        if let Some(why) = seed::seeded_by(
+        let world = cx.reads.world().ok();
+        let names = world
+            .as_ref()
+            .map(|w| ready::names_of(&w.accounts))
+            .unwrap_or_default();
+        if let Some(why) = seed::seeded_naming(
             &ready::ACCOUNTS,
             &question,
             here(on_account),
             meaning.as_ref(),
-        ) && let Ok(world) = cx.reads.world()
+            &names,
+        ) && let Some(world) = &world
         {
             let verdict = usage::room(self.goal.lang, &world.accounts, &cx.reads.clock());
             let handles: Vec<String> = verdict

@@ -30,9 +30,42 @@ pub const MAC: Section = Section {
 /// The answer-ready sections.
 pub const SECTIONS: [Section; 2] = [ACCOUNTS, MAC];
 
+/// The everyday name of the tool a record signs in to or runs on: its
+/// provider id's first word, capitalised ("Claude" of `claude-code`,
+/// "Codex", "Gemini" of `gemini-cli`); `None` for a word under three
+/// letters.
+#[must_use]
+pub fn tool_word(provider: &str) -> Option<String> {
+    let word = provider.split(['-', '_']).next()?;
+    let mut letters = word.chars();
+    let first = letters.next()?;
+    (word.chars().count() >= 3).then(|| first.to_uppercase().chain(letters).collect())
+}
+
+/// The words `rows` are known by, for the smart context's ranking: each
+/// one's name and the tool it signs in to ("work", "max", "claude"),
+/// lower case, once each.
+#[must_use]
+pub fn names_of(rows: &[super::dto::BotRowInfo]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for row in rows {
+        let tool = row.provider.as_deref().and_then(tool_word);
+        for name in std::iter::once(row.title.clone()).chain(tool) {
+            for word in name.split(|c: char| !c.is_alphanumeric()) {
+                let word = word.to_lowercase();
+                if !word.is_empty() && !names.contains(&word) {
+                    names.push(word);
+                }
+            }
+        }
+    }
+    names
+}
+
 /// The Accounts' room line: the verdict's sentences, each with its
-/// Account's handle (`handles`, in the verdict's row order), and why it
-/// came in.
+/// Account's handle (`handles`, in the verdict's row order) and the tool
+/// it signs in to (0.5.7: "how much is left on my claude" names an
+/// Account by its tool), and why it came in.
 #[must_use]
 pub fn room_line(verdict: &Verdict, handles: &[String], why: &str) -> Option<String> {
     if verdict.sentences.is_empty() {
@@ -42,16 +75,25 @@ pub fn room_line(verdict: &Verdict, handles: &[String], why: &str) -> Option<Str
         .sentences
         .iter()
         .map(|(text, rows)| {
+            let at = |n: &u32| usize::try_from(n.saturating_sub(1)).ok();
             let cites: Vec<&str> = rows
                 .iter()
-                .filter_map(|n| handles.get(usize::try_from(n.saturating_sub(1)).ok()?))
+                .filter_map(|n| handles.get(at(n)?))
                 .map(String::as_str)
                 .collect();
-            if cites.is_empty() {
-                text.clone()
-            } else {
-                format!("{text} [{}]", cites.join(" "))
+            let tools: Vec<String> = rows
+                .iter()
+                .filter_map(|n| verdict.rows.get(at(n)?)?.provider.as_deref())
+                .filter_map(tool_word)
+                .collect();
+            let mut said = text.clone();
+            if !tools.is_empty() {
+                said = format!("{} ({}).", said.trim_end_matches('.'), tools.join(", "));
             }
+            if !cites.is_empty() {
+                said = format!("{said} [{}]", cites.join(" "));
+            }
+            said
         })
         .collect();
     Some(format!(
@@ -103,6 +145,59 @@ pub fn load_line(machine: &MachineStatus, why: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_room_line_names_each_accounts_tool_and_handle() {
+        use crate::features::bot::world::tests_support::account;
+        let mut verdict = Verdict::default();
+        verdict.sentences = vec![("\u{201c}Work Max\u{201d} has 60% left.".to_owned(), vec![1])];
+        verdict.rows = vec![crate::features::bot::dto::BotRowInfo {
+            provider: Some("claude-code".to_owned()),
+            ..account("Work Max", 40)
+        }];
+        assert_eq!(
+            room_line(&verdict, &["r2".to_owned()], "asked").as_deref(),
+            Some(
+                "Accounts' room now (read by code, complete): \u{201c}Work Max\u{201d} has 60% left (Claude). [r2] (why: asked)"
+            )
+        );
+        assert_eq!(tool_word("codex").as_deref(), Some("Codex"));
+        assert_eq!(tool_word("gemini-cli").as_deref(), Some("Gemini"));
+        assert_eq!(tool_word("ai"), None);
+    }
+
+    /// A question naming one of the user's Accounts, by its name or its
+    /// tool, brings the Accounts' room; one that only shares the tool's
+    /// name with other words doesn't.
+    #[test]
+    fn a_question_naming_an_account_brings_the_room() {
+        use crate::features::bot::seed::{Here, seeded_naming};
+        use crate::features::bot::world::tests_support::account;
+        let rows = [
+            crate::features::bot::dto::BotRowInfo {
+                provider: Some("claude-code".to_owned()),
+                ..account("Personal Max", 40)
+            },
+            crate::features::bot::dto::BotRowInfo {
+                provider: Some("codex".to_owned()),
+                ..account("Business Plus", 70)
+            },
+        ];
+        let names = names_of(&rows);
+        assert_eq!(
+            names,
+            ["personal", "max", "claude", "business", "plus", "codex"]
+        );
+        let ranks = |asked: &str, names: &[String]| {
+            seeded_naming(&ACCOUNTS, asked, Here::default(), None, names).is_some()
+        };
+        assert!(ranks("how much is left on my claude", &names));
+        assert!(ranks("is the business one out", &names));
+        assert!(!ranks("is the business one out", &[]));
+        assert!(!ranks("how many claude sessions are working", &names));
+        // A name is matched whole: "working" is no Account named "work".
+        assert!(!ranks("is api working", &names_of(&[account("work", 100)])));
+    }
 
     #[test]
     fn the_load_line_names_heat_and_the_heaviest() {
