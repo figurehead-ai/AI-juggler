@@ -305,7 +305,7 @@ pub fn sentences(text: &str) -> Vec<String> {
     out
 }
 
-fn lowered_words(text: &str) -> String {
+pub(super) fn lowered_words(text: &str) -> String {
     let words: Vec<String> = text
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())

@@ -184,7 +184,7 @@ pub(super) fn numbers_in(text: &str) -> Vec<u64> {
 }
 
 /// State words and the states they claim.
-fn state_word(word: &str) -> Option<&'static [BotState]> {
+pub(super) fn state_word(word: &str) -> Option<&'static [BotState]> {
     Some(match word {
         "finished" | "finish" | "finishes" | "completed" | "complete" | "fertig"
         | "abgeschlossen" => &[BotState::Finished, BotState::Done],
@@ -209,7 +209,9 @@ fn state_word(word: &str) -> Option<&'static [BotState]> {
         "idle" | "inaktiv" | "leerlauf" => &[BotState::Idle],
         "review" => &[BotState::InReview],
         "limit" | "reached" | "reaching" | "erreicht" => &[BotState::Limit],
-        "stopped" | "gestoppt" => &[BotState::Ended, BotState::Failed],
+        // A session at its limit has stopped too (must 5: "billing-migration
+        // stopped: Work Max is out of usage").
+        "stopped" | "gestoppt" => &[BotState::Ended, BotState::Failed, BotState::Limit],
         "needs" | "need" | "braucht" => &[
             BotState::AsksYou,
             BotState::Stuck,
@@ -856,6 +858,19 @@ pub fn check_own_words(
     check_inner(parts, rows, "", removed, &Absent::default(), (true, true))
 }
 
+/// The words of what the asking records of `cited` ask (their agents'
+/// question, through the guard), no state or number word among them:
+/// each of those stays held to its own record.
+fn asked_words(cited: &[&BotRowInfo]) -> Vec<String> {
+    cited
+        .iter()
+        .filter(|r| r.state == Some(BotState::AsksYou))
+        .filter_map(|r| r.quote.as_deref())
+        .flat_map(words)
+        .filter(|w| state_word(w).is_none() && number_word(w).is_none())
+        .collect()
+}
+
 /// The turn review's check (AJ-E3820): [`check_with`] over records that are
 /// the agent's own reply and the changed file, so a record's words are
 /// the very words a line may use, anywhere (the security review's S4
@@ -1169,8 +1184,13 @@ fn check_part(
         .filter_map(|r| r.quote.as_deref())
         .flat_map(words)
         .collect();
+    // 0.5.7 (the coordinator, must 5: "The checkout-tests session asks you
+    // to delete or keep the old Stripe fixtures." was refused for its
+    // words): what an asking session asks, said in Bot's words, may use
+    // the words of its question (its agent's, through the guard).
+    let asked = asked_words(&cited);
     // AJ-E3831: in own-words mode a word the records' own words say.
-    let said = |w: &String| own && own_words.contains(w);
+    let said = |w: &String| (own && own_words.contains(w)) || asked.contains(w);
     if negates(&sentence, &quoted, &said) {
         return Err(Refused::Negation);
     }
@@ -1286,6 +1306,38 @@ mod tests {
 
     fn one(text: &str, rows: &[BotRowInfo]) -> Result<(), Refused> {
         check(&[part(text, &[1])], rows, "what is going on in shop?", &[])
+    }
+
+    /// 0.5.7 (the coordinator, must 5): what an asking session asks, said
+    /// in Bot's words, may use the words of its question; a state word in
+    /// that question is still held to the record's own state.
+    #[test]
+    fn an_asking_sessions_question_may_be_said_in_its_words() {
+        let mut asking = row("checkout-tests", BotState::AsksYou, None);
+        asking.quote = Some(
+            "Should I delete the old Stripe test fixtures or keep them for the legacy path?"
+                .to_owned(),
+        );
+        let rows = [asking];
+        assert_eq!(
+            one(
+                "The checkout-tests session asks you to delete or keep the old Stripe fixtures.",
+                &rows
+            ),
+            Ok(())
+        );
+        let mut working = row("blog-rss", BotState::Working, None);
+        working.quote = Some("Should I delete the old fixtures?".to_owned());
+        assert!(
+            one(
+                "The blog-rss session asks you to delete the old fixtures.",
+                &[working]
+            )
+            .is_err()
+        );
+        let mut stuck = row("api", BotState::AsksYou, None);
+        stuck.quote = Some("The build failed; retry?".to_owned());
+        assert!(one("The api session failed.", &[stuck]).is_err());
     }
 
     /// 0.5.2 G45: a sentence naming several records says each state of

@@ -20,6 +20,8 @@ use crate::features::bot::general;
 use crate::features::bot::usage::{self, Verdict};
 use crate::features::bot::written::{self, Decided};
 
+use super::counted::{a_code_total, counted_nouns, counts_said, kind_of_noun, split_counts};
+pub use super::counted::{count_spoken, unlisted_said};
 use super::mend::without_rows;
 
 /// One sentence as the model gives it.
@@ -112,6 +114,13 @@ pub enum Refusal {
     /// used" of an Account 22 % used): a share left or used that isn't
     /// the named Account's.
     RoomFigure,
+    /// 0.5.7 (class D): room credited to an Account when another has
+    /// more, the question naming none.
+    RoomNotMost,
+    /// 0.5.7 (class E: "I can't directly read the cost", "I don't have
+    /// access to that information" of what `records` reads): Bot said it
+    /// can't read or reach something.
+    Unread,
 }
 
 impl Refusal {
@@ -139,6 +148,8 @@ impl Refusal {
             Self::Room => "room",
             Self::OtherAccount => "other_account",
             Self::RoomFigure => "room_figure",
+            Self::RoomNotMost => "room_not_most",
+            Self::Unread => "unread",
         }
     }
 
@@ -199,8 +210,14 @@ impl Refusal {
             Self::OtherAccount => {
                 "The question names an account; your answer spoke of another one. Answer about the account the question names."
             }
+            Self::RoomNotMost => {
+                "Your answer credited an account with room while another has more: say which has the most room, as the room line ranks them."
+            }
             Self::RoomFigure => {
                 "Your answer gave an account a share left or used that its record doesn't: say what is left and used as the record gives them."
+            }
+            Self::Unread => {
+                "You said you can't read something you can: records reads accounts' usage (usage, with an account's handle), spend, settings, status and history. Read it, then answer; if the read has nothing, say AI Juggler doesn't track it."
             }
         }
     }
@@ -210,6 +227,10 @@ impl Refusal {
 pub struct CheckCx<'a> {
     /// The run's ref table.
     pub refs: &'a RefTable,
+    /// 0.5.7: every session's and task's name: a sentence linked by code
+    /// (its handles missing or unknown) that names one must name a record
+    /// the run was given, so its facts are held to that record.
+    pub work_names: &'a [String],
     /// The question (masked).
     pub question: &'a str,
     /// The records' names a general answer may not state.
@@ -437,6 +458,8 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
             return Err(Refusal::Ungrounded);
         }
         sentences = super::given::attributed(&split, cx.refs);
+    } else {
+        sentences = linked(sentences, cx)?;
     }
     // The records a plain reply named, before a listing sentence is cut.
     let named: Vec<String> = sentences
@@ -444,6 +467,82 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
         .flat_map(|(_, cites)| cites.iter().cloned())
         .collect();
     Ok((sentences, named))
+}
+
+/// 0.5.7 (the coordinator, must 5: Apple's model wrote `refs:
+/// ["unknown_ref"]` under a right answer, it was refused, and 36 s later
+/// a recital shipped): a sentence's handles are the model's hints, never
+/// a reason to refuse. Code links each sentence to the records it names
+/// (titles, whole words, as a plain reply's are), and keeps the hints
+/// that name an issued record or a facts tool that ran. A sentence with
+/// no hint, or one that names nothing given, is held as a plain reply
+/// is: every number and record name in it must be in what the step was
+/// given, so a record not in context is still never spoken of.
+fn linked(
+    sentences: Vec<(String, Vec<String>)>,
+    cx: &CheckCx<'_>,
+) -> Result<Vec<(String, Vec<String>)>, Refusal> {
+    let mut out = Vec::with_capacity(sentences.len());
+    for (text, hints) in sentences {
+        let hints: Vec<String> = hints
+            .into_iter()
+            .map(|h| h.trim().to_owned())
+            .filter(|h| !h.is_empty())
+            .collect();
+        let mut kept: Vec<String> = hints
+            .iter()
+            .filter(|h| cx.facts_read.iter().any(|f| f == *h) || row_handle(cx.refs, h).is_some())
+            .cloned()
+            .collect();
+        if kept.len() < hints.len() || hints.is_empty() {
+            // A handle that names nothing: held to what was given, as a
+            // plain reply is (a sentence with none is held as before).
+            if kept.len() < hints.len()
+                && super::given::ungrounded(&text, cx.given, cx.question, cx.names).is_some()
+            {
+                return Err(Refusal::Ungrounded);
+            }
+            let by_name = super::given::attributed(std::slice::from_ref(&text), cx.refs)
+                .pop()
+                .map(|(_, cites)| cites)
+                .unwrap_or_default();
+            // A session or task named that no given record is: its facts
+            // could be held to nothing, so it is never shown.
+            let linked_titles: Vec<String> = by_name
+                .iter()
+                .filter_map(|h| cx.refs.row(h))
+                .map(|r| super::given::lowered_words(&r.title))
+                .collect();
+            let said = super::given::lowered_words(&text);
+            if kept.len() < hints.len()
+                && cx.work_names.iter().any(|name| {
+                    let name = super::given::lowered_words(name);
+                    name.trim().chars().count() >= 3
+                        && said.contains(&name)
+                        && !linked_titles.iter().any(|t| t.contains(&name))
+                })
+            {
+                return Err(Refusal::Ungrounded);
+            }
+            // A handle given that names nothing, and no record linked by
+            // name: a state it claims is of a record the run never had.
+            if kept.len() < hints.len()
+                && by_name.is_empty()
+                && crate::features::bot::check::words(&text)
+                    .iter()
+                    .any(|w| crate::features::bot::check::state_word(w).is_some())
+            {
+                return Err(Refusal::Ungrounded);
+            }
+            for handle in by_name {
+                if !kept.contains(&handle) {
+                    kept.push(handle);
+                }
+            }
+        }
+        out.push((text, kept));
+    }
+    Ok(out)
 }
 
 /// The answer's check (§2.6): checks `args`, the `answer` call's
@@ -469,9 +568,22 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     if sentences.iter().any(|(t, _)| internals(t)) {
         return Err(Refusal::Internals);
     }
-    let said: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
-    match super::room::wrong(cx.question, &said, cx.accounts) {
+    // Each sentence with the records it cites, by id: the Account a
+    // sentence credits with room is the one it names, else cites.
+    let said: Vec<(&str, Vec<String>)> = sentences
+        .iter()
+        .map(|(t, cites)| {
+            let ids = cites
+                .iter()
+                .filter_map(|h| row_handle(cx.refs, h).and_then(|h| cx.refs.row(&h).cloned()))
+                .map(|row| row.id)
+                .collect();
+            (t.as_str(), ids)
+        })
+        .collect();
+    match super::room::wrong_cited(cx.question, &said, cx.accounts) {
         Some(super::room::Wrong::Full(..)) => return Err(Refusal::Room),
+        Some(super::room::Wrong::NotMost(..)) => return Err(Refusal::RoomNotMost),
         Some(super::room::Wrong::Other(_)) => return Err(Refusal::OtherAccount),
         Some(super::room::Wrong::Figure(..)) => return Err(Refusal::RoomFigure),
         None => {}
@@ -975,6 +1087,32 @@ pub(super) fn hedges(text: &str) -> bool {
     HEDGES.iter().any(|h| lower.contains(h))
 }
 
+/// Class E (the must-pass review: "I can't directly read the cost", "I
+/// don't have access to that information", said of what `records`
+/// reads): Bot saying it can't reach something, read by word classes
+/// (I, a negation within two words, a reach word within six), never the
+/// question's words. "I can't find …" and "I don't see …" are answers.
+/// [`denies_reach`], for the persona bank's test.
+#[cfg(test)]
+#[must_use]
+pub fn denies_reach_for_test(lower: &str) -> bool {
+    denies_reach(lower)
+}
+
+fn denies_reach(lower: &str) -> bool {
+    const NOT: [&str; 5] = ["can't", "cannot", "don't", "unable", "not"];
+    const REACH: [&str; 6] = ["access", "read", "determine", "view", "reach", "visibility"];
+    let words: Vec<&str> = lower
+        .split(|c: char| !(c.is_alphanumeric() || c == '\''))
+        .filter(|w| !w.is_empty())
+        .collect();
+    words.iter().enumerate().any(|(at, w)| {
+        matches!(*w, "i" | "i'm")
+            && words.iter().skip(at + 1).take(2).any(|n| NOT.contains(n))
+            && words.iter().skip(at + 1).take(6).any(|n| REACH.contains(n))
+    })
+}
+
 /// Acts Bot disclaims doing ("I cannot decide the migration path or
 /// resolve the blocked tasks."): Bot only reads, so saying it can't act
 /// is a disclaimer, never an answer. "I can't find …" is an answer.
@@ -1216,6 +1354,9 @@ fn judged(text: &str, refs: &RefTable, judge: Judge, seen: &mut Seen) -> Said {
         if seen.asked_back {
             return Said::Back(Refusal::AfterAsk);
         }
+        if !not_yet && denies_reach(&lower) {
+            return Said::Back(Refusal::Unread);
+        }
         // A disclaimer joined to an answer is a hedge: sent back.
         if without_lead_in(text) != text || (!not_yet && (hedges(text) || disclaims_acting(&lower)))
         {
@@ -1307,134 +1448,6 @@ fn yours(text: String) -> String {
     text
 }
 
-/// A record kind's noun ("tasks", "session").
-fn kind_of_noun(word: &str) -> Option<BotRowKind> {
-    let word = word.trim_end_matches(|c: char| !c.is_alphanumeric());
-    Some(match word {
-        "session" | "sessions" => BotRowKind::Session,
-        "task" | "tasks" => BotRowKind::Task,
-        "account" | "accounts" => BotRowKind::Account,
-        "pool" | "pools" => BotRowKind::Pool,
-        "app" | "apps" => BotRowKind::App,
-        "project" | "projects" => BotRowKind::Project,
-        _ => return None,
-    })
-}
-
-/// 0.5.6 (the coordinator's checker bug): a number said of a record kind
-/// ("2 blocked tasks", "You have 5 pools") against the rows shown of that
-/// kind (those in a state the sentence names, when any): a mismatch is
-/// sent back as a step. A list the result cut short isn't counted here.
-/// The counts `text` says: each number and the kind of record it counts
-/// ("2 accounts").
-fn counts_said(words: &[String]) -> Vec<(usize, BotRowKind)> {
-    counted_nouns(words)
-        .into_iter()
-        .map(|(said, kind, _)| (said, kind))
-        .collect()
-}
-
-/// [`counts_said`] with the noun said ("accounts").
-fn counted_nouns(words: &[String]) -> Vec<(usize, BotRowKind, String)> {
-    words
-        .iter()
-        .enumerate()
-        .filter_map(|(at, word)| {
-            let said = word.parse::<usize>().ok()?;
-            let (kind, noun) = words
-                .iter()
-                .skip(at + 1)
-                .take(2)
-                .find_map(|w| kind_of_noun(w).map(|k| (k, w.clone())))?;
-            Some((said, kind, noun))
-        })
-        .collect()
-}
-
-/// Whether the counts line the step was given says `said` for `noun`'s
-/// kind ("accounts 13"): a total counted by code, not the rows' count
-/// (the real-install check: "You have 13 accounts." beside two cited
-/// accounts that run low was refused, and nothing was shown).
-fn a_code_total(given: &str, noun: &str, said: usize) -> bool {
-    let stem = noun
-        .trim_end_matches(|c: char| !c.is_alphanumeric())
-        .trim_end_matches('s');
-    let key = format!("{stem}s {said}");
-    given
-        .split(['\n', '\u{b7}'])
-        .any(|part| part.trim().starts_with(&key))
-}
-
-/// The whole counts of `kind` this run made that have a listed/hidden
-/// split: `(total, listed)`.
-fn split_counts(
-    counts: &[count::Count],
-    kind: BotRowKind,
-) -> impl Iterator<Item = (u32, u32)> + '_ {
-    use crate::features::bot::count::Of;
-    counts.iter().filter_map(move |c| {
-        let of = match kind {
-            BotRowKind::Pool => Of::Pools,
-            BotRowKind::Session => Of::Sessions,
-            BotRowKind::Task => Of::Tasks,
-            _ => return None,
-        };
-        (c.ask.of == of).then_some(())?;
-        Some((
-            c.total,
-            c.split
-                .as_ref()
-                .map(|s| s.listed)
-                .filter(|l| *l < c.total)?,
-        ))
-    })
-}
-
-/// 0.5.6 (north star §6; the maintainer's own complaint, word for word:
-/// "You have 82 pools." while Pools lists none): a kind's total said as
-/// a bare count, when its screen lists fewer, and the answer doesn't
-/// also say how many it lists. Keyed on the counts code made, never the
-/// question's words. The send-back: how many are listed, how many not,
-/// and why, from the records' own words.
-#[must_use]
-pub fn unlisted_said(text: &str, counts: &[count::Count]) -> Option<String> {
-    let words = crate::features::bot::check::words(text);
-    let said = counted_nouns(&words);
-    said.iter().find_map(|(n, kind, noun)| {
-        let (total, listed) =
-            split_counts(counts, *kind).find(|(total, _)| usize::try_from(*total).ok() == Some(*n))?;
-        // Said apart: the listed part and the rest each said, as a digit
-        // or a word, of whatever noun ("You have 3 pools. Two are on
-        // Pools, and one is an empty project pool."; class C: that was
-        // sent back for its "Two are", and the run ended on a fragment).
-        let numbers: Vec<u64> = words
-            .iter()
-            .filter_map(|w| {
-                w.parse::<u64>()
-                    .ok()
-                    .or_else(|| crate::features::bot::check::number_word(w))
-            })
-            .collect();
-        let apart = listed > 0
-            && numbers.contains(&u64::from(listed))
-            && numbers.contains(&u64::from(total - listed));
-        if apart {
-            return None;
-        }
-        let why = counts
-            .iter()
-            .find(|c| c.total == total && c.split.as_ref().is_some_and(|s| s.listed == listed))
-            .and_then(|c| c.split.as_ref().map(|s| s.why.clone()))
-            .unwrap_or_default();
-        let noun = noun.trim_end_matches(|c: char| !c.is_alphanumeric());
-        Some(format!(
-            "Your answer said {total} {noun} as if all were listed. Its screen lists {listed} of them; the other {} aren't listed ({why}). Say both: how many are listed, and the {} that aren't and why.",
-            total - listed,
-            total - listed
-        ))
-    })
-}
-
 #[cfg(test)]
 fn miscounted(text: &str, rows: &[Row]) -> bool {
     miscounted_in(text, rows, "", &[])
@@ -1506,8 +1519,9 @@ mod tests {
         let c = counted(&none, Of::Pools);
         assert_eq!((c.total, c.split.as_ref().map(|s| s.listed)), (2, Some(0)));
         let told = unlisted_said("You have 2 pools.", std::slice::from_ref(&c)).unwrap();
+        // Class C: pools are said by who made them, as code counted them.
         assert!(
-            told.contains("lists 0 of them; the other 2 aren't listed (empty;"),
+            told.contains("Say it as AI Juggler counted it:") && told.contains(&c.sentence),
             "{told}"
         );
         assert!(unlisted_said("You have 2 pools, all empty.", std::slice::from_ref(&c)).is_some());

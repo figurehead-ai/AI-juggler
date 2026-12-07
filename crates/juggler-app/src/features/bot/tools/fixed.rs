@@ -24,7 +24,7 @@ use crate::features::ai::tools::{
 };
 
 /// What `records` may do.
-pub const ACTIONS: [&str; 12] = [
+pub const ACTIONS: [&str; 13] = [
     "count",
     "find",
     "open",
@@ -32,6 +32,7 @@ pub const ACTIONS: [&str; 12] = [
     "near_limit",
     "resets",
     "most_room",
+    "usage",
     "settings",
     "status",
     "history",
@@ -253,6 +254,7 @@ pub fn usage_args(args: &Value) -> Option<Value> {
         "near_limit" => "near",
         "resets" => "resets",
         "most_room" => "most_room",
+        "usage" => "left",
         _ => return None,
     };
     Some(usage_of(
@@ -276,6 +278,14 @@ impl AgentTool for Records {
         if !KINDS.contains(&args.kind.as_str()) {
             return Err(bad("kind", "one of the kinds"));
         }
+        // 0.5.7 (the coordinator's control run: "checkout-tests" or a
+        // tool's name passed as `ref` read the wrong record or searched a
+        // made-up one): a handle no result gave is an error the model
+        // retries, never a read of something else.
+        let handle = args.handle.trim();
+        if !handle.is_empty() {
+            cx.resolve(handle)?;
+        }
         match args.action.as_str() {
             "count" => Self::count(&args, cx),
             "find" => Self::find(&args, cx),
@@ -284,6 +294,8 @@ impl AgentTool for Records {
             "near_limit" => Self::usage("near", &args, cx),
             "resets" => Self::usage("resets", &args, cx),
             "most_room" => Self::usage("most_room", &args, cx),
+            // 0.5.7: one Account's usage (its handle in `ref`), or each's.
+            "usage" => Self::usage("left", &args, cx),
             "settings" => super::settings::SettingsRead.call(&json!({ "area": args.words.trim() }), cx),
             "status" => super::status::StatusRead.call(&json!({ "area": args.words.trim() }), cx),
             "history" => super::feed::History.call(&json!({ "about": args.handle.trim() }), cx),
@@ -354,14 +366,13 @@ impl AgentTool for World {
             serde_json::from_value(args.clone())
                 .map_err(|e| crate::features::ai::tools::bad_args(&e))?
         };
-        // A handle no result gave (the 0.5.6 gate: a tool's name, "pools")
-        // is set aside and the words searched, rather than a step lost.
-        let handle = args.handle.trim();
-        let about = if handle.is_empty() || cx.resolve(handle).is_ok() {
-            handle
-        } else {
-            ""
-        };
+        // A handle no result gave (a tool's name, "pools") is an error the
+        // model retries (0.5.7, the coordinator's control run), never a
+        // search on a made-up handle.
+        let about = args.handle.trim();
+        if !about.is_empty() {
+            cx.resolve(about)?;
+        }
         let mut out = super::more::WorldTool
             .call(&json!({ "query": args.words.trim(), "about": about }), cx)?;
         // Stated and observed memories by relevance, beside the graph's

@@ -66,6 +66,10 @@ pub enum Usage {
     Resets(Option<&'static str>),
     /// Which Account has the most room.
     MostRoom,
+    /// 0.5.7 (the coordinator's control run: "How much usage is left on
+    /// Work Max?" read every Account): how much one Account (or each) has
+    /// left, its fullest window, fullest first.
+    Left,
 }
 
 /// The kinds of record named.

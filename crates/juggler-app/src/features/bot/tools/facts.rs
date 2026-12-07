@@ -117,6 +117,8 @@ pub enum Ask {
     ResetsWeekly,
     /// Which has the most room.
     MostRoom,
+    /// How much one (or each) has left.
+    Left,
 }
 
 impl Ask {
@@ -130,6 +132,7 @@ impl Ask {
             Self::ResetsFiveHour => Usage::Resets(Some("five_hour")),
             Self::ResetsWeekly => Usage::Resets(Some("weekly")),
             Self::MostRoom => Usage::MostRoom,
+            Self::Left => Usage::Left,
         }
     }
 }

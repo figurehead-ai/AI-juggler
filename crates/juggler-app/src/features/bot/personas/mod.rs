@@ -23,6 +23,8 @@
     reason = "a test fixture: a failed seed step fails the run"
 )]
 
+#[cfg(test)]
+mod answers_tests;
 pub(crate) mod bank;
 mod devon;
 mod harness;

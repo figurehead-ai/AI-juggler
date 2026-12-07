@@ -282,6 +282,11 @@ pub fn account_usage(
                 add(&mut out, row, window, true);
             }
         }
+        Usage::Left => {
+            for (row, window) in known.iter().take(MOST) {
+                add(&mut out, row, window, false);
+            }
+        }
         Usage::Resets(asked) => {
             let resets = resetting(&known, asked);
             if resets.is_empty() {

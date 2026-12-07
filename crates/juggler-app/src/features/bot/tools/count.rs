@@ -195,13 +195,13 @@ pub fn card(
                     let mut parts = vec![format!("{made} made by you")];
                     if kept > 0 {
                         parts.push(format!(
-                            "{kept} project pool{} on Pools",
+                            "{kept} project pool{} made automatically, on Pools",
                             if kept == 1 { "" } else { "s" }
                         ));
                     }
                     if empty > 0 {
                         parts.push(format!(
-                            "{empty} empty project pool{} not on Pools",
+                            "{empty} empty automatic one{} not on Pools",
                             if empty == 1 { "" } else { "s" }
                         ));
                     }
@@ -311,14 +311,56 @@ pub fn needs_line_of(
             [] => continue,
         });
     }
-    let more = needs.len().saturating_sub(NEEDS_NAMED);
-    if more > 0 {
-        said.push(format!("And {more} more."));
+    // 0.5.7 (class D: "And 3 more." came back as "3 more sessions
+    // failed" where only one had, and Rosa's two failed sessions were
+    // counted twice): the rest are said by what they are and the state
+    // they are in, so no bare number is left to join the sentence before.
+    if let Some(rest) = needs_rest(needs.get(NEEDS_NAMED..).unwrap_or_default()) {
+        said.push(rest);
     }
     format!(
         "What needs you now (read by code, complete): {}",
         said.join(" ")
     )
+}
+
+/// The needs line's records past the named ones, each kind and state
+/// counted: "Also, 1 more session looks stuck and 2 more tasks are
+/// blocked."; `None` when there are none.
+fn needs_rest(rest: &[crate::features::bot::dto::BotRowInfo]) -> Option<String> {
+    use crate::features::bot::dto::{BotRowKind, BotState};
+    let mut groups: Vec<((&str, &str, &str), usize)> = Vec::new();
+    for row in rest {
+        let (one, many) = match row.state {
+            Some(BotState::AsksYou) => ("is waiting on you", "are waiting on you"),
+            Some(BotState::Stuck) => ("looks stuck", "look stuck"),
+            Some(BotState::Limit) => ("reached its limit", "reached their limit"),
+            Some(BotState::Failed) => ("failed", "failed"),
+            _ if row.kind == BotRowKind::Account => ("runs low", "run low"),
+            _ => ("is blocked", "are blocked"),
+        };
+        let key = (kind_noun(row.kind), one, many);
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, n)) => *n += 1,
+            None => groups.push((key, 1)),
+        }
+    }
+    let said: Vec<String> = groups
+        .into_iter()
+        .map(|((noun, one, many), n)| {
+            if n == 1 {
+                format!("1 more {noun} {one}")
+            } else {
+                format!("{n} more {noun}s {many}")
+            }
+        })
+        .collect();
+    let (last, head) = said.split_last()?;
+    Some(if head.is_empty() {
+        format!("Also, {last}.")
+    } else {
+        format!("Also, {} and {last}.", head.join(", "))
+    })
 }
 
 /// What needs the user now (the needs line's records, at most 8): the

@@ -961,13 +961,13 @@ fn pools_sentence(split: &PoolSplit, lang: BotLang) -> String {
     if kept > 0 {
         out.push(match lang {
             BotLang::En => format!(
-                "AI Juggler{} keeps {kept} project {} on Pools: {}.",
+                "AI Juggler{} made {kept} project {} automatically, on Pools: {}.",
                 if also { " also" } else { "" },
                 if kept == 1 { "pool" } else { "pools" },
                 names(&split.kept)
             ),
             BotLang::De => format!(
-                "AI Juggler hält{} {kept} Projekt-Pools unter Pools: {}.",
+                "AI Juggler hat{} {kept} Projekt-Pools automatisch angelegt, unter Pools: {}.",
                 if also { " außerdem" } else { "" },
                 names(&split.kept)
             ),
@@ -986,13 +986,13 @@ fn pools_sentence(split: &PoolSplit, lang: BotLang) -> String {
                 names(&split.hidden)
             ),
             (false, BotLang::En) => format!(
-                "AI Juggler{} keeps {hidden} empty project {}, which Pools lists once work joins {}.",
+                "AI Juggler{} made {hidden} empty project {} automatically, which Pools lists once work joins {}.",
                 if also { " also" } else { "" },
                 if hidden == 1 { "pool" } else { "pools" },
                 if hidden == 1 { "it" } else { "them" }
             ),
             (false, BotLang::De) => format!(
-                "AI Juggler hält{} {hidden} leere Projekt-Pools; Pools zeigt sie, sobald Arbeit dazukommt.",
+                "AI Juggler hat{} {hidden} leere Projekt-Pools automatisch angelegt; Pools zeigt sie, sobald Arbeit dazukommt.",
                 if also { " außerdem" } else { "" }
             ),
         });

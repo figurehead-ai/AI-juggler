@@ -90,6 +90,24 @@ impl Run<'_, '_> {
                 return Outcome::Answered(passing);
             }
         }
+        // Class C: a draft that counted a kind code counted ends on code's
+        // own sentence for it, never on "I couldn't find anything".
+        if let Some(counted) = drafts
+            .iter()
+            .find_map(|d| answer::count_spoken(&answer::draft_words(d), &self.counts))
+        {
+            let checked = Checked {
+                parts: vec![BotWrittenPart {
+                    text: counted.sentence.clone(),
+                    cites: counted.cites.clone(),
+                }],
+                rows: counted.rows.clone(),
+                general: counted.rows.is_empty(),
+            };
+            let refs = self.checked_refs(&checked);
+            self.record_answer(sink, &serde_json::Value::Null, "answer_count", &refs);
+            return Outcome::Answered(checked);
+        }
         let found = self.found();
         let refs = self.checked_refs(&found);
         self.record_answer(sink, &serde_json::Value::Null, "answer_found", &refs);
@@ -262,9 +280,26 @@ impl Run<'_, '_> {
             .as_ref()
             .map(|w| w.accounts.clone())
             .unwrap_or_default();
+        let work_names: Vec<String> = world
+            .as_ref()
+            .map(|w| {
+                w.sessions
+                    .iter()
+                    .chain(&w.tasks)
+                    .map(|r| {
+                        r.title
+                            .split(" \u{b7} ")
+                            .next()
+                            .unwrap_or(&r.title)
+                            .to_owned()
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         let env = self.environment();
         f(&CheckCx {
             refs: &self.refs,
+            work_names: &work_names,
             question: &self.goal.question,
             names: &names,
             env: &env,

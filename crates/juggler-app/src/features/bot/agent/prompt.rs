@@ -203,6 +203,52 @@ pub fn row_line(handle: &str, row: &Row, now_ms: i64, offset_hours: i64) -> Stri
     line
 }
 
+/// 0.5.7 (class D, the coordinator: "Work Max has the most room" at 96 %
+/// used): the Accounts a block shows, ranked by room left and the order
+/// said in words, so the model reads which has the most room instead of
+/// working it out from percentages: "Room by Account, most first: most
+/// room “Personal Max”, 78% left (resets at 5:40 PM today); then
+/// “Plus”, …; least “Work Max”, 4% left (nearly out, resets at 3:10 PM
+/// today)." `None` under two Accounts with a reading.
+#[must_use]
+pub fn room_line(rows: &[&Row], now_ms: i64, offset_hours: i64) -> Option<String> {
+    use super::room::{nearly_out, ranked};
+    let ranking = ranked(rows.iter().copied());
+    let (first, rest) = ranking.split_first()?;
+    let (last, middle) = rest.split_last()?;
+    let say = |room: &super::room::Room<'_>| {
+        let mut out = format!(
+            "\u{201c}{}\u{201d}, {}% left",
+            quoted_line(&room.row.title),
+            room.left
+        );
+        let resets = room
+            .resets_at_ms
+            .filter(|at| *at > now_ms)
+            .map(|at| reset_words(at, now_ms, offset_hours));
+        let _ = match (nearly_out(room.left), resets) {
+            (true, Some(at)) => write!(out, " (nearly out, resets {at})"),
+            (true, None) => write!(out, " (nearly out)"),
+            (false, Some(at)) => write!(out, " (resets {at})"),
+            (false, None) => Ok(()),
+        };
+        out
+    };
+    let mut line = if nearly_out(first.left) {
+        format!(
+            "Room by Account: none has much room; the most is {}",
+            say(first)
+        )
+    } else {
+        format!("Room by Account, most first: most room {}", say(first))
+    };
+    for room in middle {
+        let _ = write!(line, "; then {}", say(room));
+    }
+    let _ = write!(line, "; least {}.", say(last));
+    Some(line)
+}
+
 /// When a window resets, local (`offset_hours`), seen from now: "at 5:00
 /// AM today", "at 9:00 AM tomorrow", "on Thursday at 10:50 PM".
 fn reset_words(at_ms: i64, now_ms: i64, offset_hours: i64) -> String {
@@ -269,6 +315,10 @@ pub fn result_block(
         if let Some(row) = refs.row(handle) {
             lines.push(row_line(handle, row, now_ms, offset_hours));
         }
+    }
+    let shown: Vec<&Row> = handles.iter().filter_map(|h| refs.row(h)).collect();
+    if let Some(room) = room_line(&shown, now_ms, offset_hours) {
+        lines.push(room);
     }
     for quoted in &out.quoted {
         lines.push(quoted_words(quoted, handles));
@@ -340,6 +390,10 @@ pub fn summary(
         if let Some(row) = refs.row(handle) {
             let _ = write!(text, "\n  {}", row_line(handle, row, now_ms, offset_hours));
         }
+    }
+    let shown: Vec<&Row> = handles.iter().filter_map(|h| refs.row(h)).collect();
+    if let Some(room) = room_line(&shown, now_ms, offset_hours) {
+        let _ = write!(text, "\n  {room}");
     }
     let total = usize::try_from(out.total)
         .unwrap_or(usize::MAX)

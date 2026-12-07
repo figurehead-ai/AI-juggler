@@ -153,7 +153,12 @@ fn the_time_is_given_and_checked() {
         true,
     )]);
     let end = ask(&goal("What time is it now?"), &unread, RunKind::Sub);
-    assert_eq!(end.outcome, Outcome::Unchecked("unknown_ref"));
+    // 0.5.7: a handle is a hint; the time is Now's, given, so it stands.
+    assert!(
+        matches!(end.outcome, Outcome::Answered(_)),
+        "{:?}",
+        end.outcome
+    );
     // A made-up time is never shown: retried once, then the ladder.
     let wrong = Fake::steps(vec![ScriptStep::answer(
         &[("It is 03:17 now.", &[])],
@@ -243,6 +248,30 @@ fn a_posts_chip_is_opened_and_cited() {
     ]);
     let end = ask(&asked, &obeys, RunKind::Turn);
     assert_eq!(ended_on(&end), "Here's what I found:");
+}
+
+/// 0.5.7 (the coordinator's control run): a record's name or a tool's
+/// name passed as a handle is an error the model retries, never a read of
+/// another record or a search on a made-up handle.
+#[test]
+fn a_handle_no_result_gave_is_an_error_never_a_search() {
+    for args in [
+        serde_json::json!({"action": "spend", "kind": "accounts", "ref": "checkout-tests"}),
+        serde_json::json!({"action": "count", "kind": "pools", "ref": "pools"}),
+    ] {
+        let fake = Fake::steps(vec![records(args), api_is_working()]);
+        let end = ask(&goal("is api working"), &fake, RunKind::Turn);
+        assert_eq!(tool_outcomes(&end).first().copied(), Some("unknown_ref"));
+    }
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "world",
+            serde_json::json!({"words": "api", "ref": "records"}),
+        ),
+        api_is_working(),
+    ]);
+    let end = ask(&goal("is api working"), &fake, RunKind::Turn);
+    assert_eq!(tool_outcomes(&end).first().copied(), Some("unknown_ref"));
 }
 
 /// §3.5: an unknown tool, a tool not offered, bad arguments and an
@@ -516,7 +545,9 @@ fn an_unissued_handle_or_an_unheld_fact_is_never_shown() {
         true,
     )]);
     let end = ask(&goal("is api working"), &fake, RunKind::Sub);
-    assert_eq!(end.outcome, Outcome::Unchecked("unknown_ref"));
+    // 0.5.7: the handle is a hint; the sentence names a session the run
+    // was never given, so it is still never shown.
+    assert_eq!(end.outcome, Outcome::Unchecked("ungrounded"));
     // 0.5.7: a question's never shown either, and no refusal box: Bot
     // says what it found (nothing here).
     let end = ask(&goal("is api working"), &fake, RunKind::Turn);
@@ -787,7 +818,9 @@ fn a_failed_retry_shows_the_checked_first_draft() {
         ScriptStep::Text("I can't confirm it.".to_owned()),
     ]);
     let end = ask(&goal("how many pools are there"), &wrong, RunKind::Turn);
-    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
+    // 0.5.7 (class C): it ends on code's own count of pools, never on
+    // nothing.
+    assert_eq!(ended_on(&end), "You have no pools.");
     // The real-install check: a first draft that miscounts, then a true
     // one sent back for a hedge, shows the second (never nothing).
     let second = Fake::steps(vec![
