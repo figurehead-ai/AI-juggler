@@ -354,7 +354,7 @@ use      = min(1, ln(1 + uses) / ln 21)
 | turn_summary | 0.2 | no |
 | others | 0.3 | no |
 
-**Intensity from outcomes** (`features/ai/world/outcomes.rs`). The notices AI Juggler already keeps are read once each, by a cursor, at most 500 a pass, inside the idle upkeep and before dreaming. The kinds were checked against a real database.
+**Intensity from outcomes** (`features/ai/world/outcomes.rs`). The notices AI Juggler already keeps are read once each, by a cursor, 500 at a time until caught up, inside the idle upkeep and before dreaming; a question or the pass's write budget stops it, and the cursor keeps the place. (The first build stopped at 500 a pass, so Dev's newest outcomes would have waited two more hourly passes.) The kinds were checked against a real database.
 
 | Notice | Intensity | Valence |
 |---|---|---|

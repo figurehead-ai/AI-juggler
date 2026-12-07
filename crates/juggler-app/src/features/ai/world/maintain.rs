@@ -200,9 +200,7 @@ pub fn pass_over(
     // 0.5.7: what happened since the last pass, as the intensity of the
     // nodes it happened to (before dreaming, so a strong outcome engrains
     // its node in this pass).
-    if !busy() && out.writes < PASS {
-        outcomes(state, graph, &mut out, now());
-    }
+    outcomes(state, graph, &mut out, busy, now());
     // A memory node whose record is gone (cleared another way) goes.
     if let Ok(storage) = state.storage.lock() {
         out.dangling = storage
@@ -246,34 +244,54 @@ pub fn pass_over(
 
 /// The notices since the cursor, as reinforcements (see
 /// [`super::outcomes`]); the cursor moves past what was read.
-fn outcomes(state: &Arc<AppState>, graph: &gyrus::Graph, out: &mut Passed, now_ms: i64) {
-    let Ok(storage) = state.storage.lock() else {
-        return;
-    };
-    let after = storage
-        .app_settings()
-        .get(super::outcomes::AFTER)
-        .ok()
-        .flatten()
-        .and_then(|v| v.parse::<i64>().ok())
-        .unwrap_or(0);
-    let Ok(notices) = storage.notices().after(after, super::outcomes::PER_PASS) else {
-        return;
-    };
-    let Ok(snap) = graph.snapshot() else {
-        return;
-    };
-    let (batch, last) = super::outcomes::batch(&notices, &snap);
-    drop(snap);
-    if !batch.is_empty() {
-        out.outcomes += batch.ops.len();
-        out.writes += batch.ops.len();
-        counted(out, state, &storage, &batch, now_ms);
-    }
-    if let Some(last) = last {
+fn outcomes(
+    state: &Arc<AppState>,
+    graph: &gyrus::Graph,
+    out: &mut Passed,
+    busy: &dyn Fn() -> bool,
+    now_ms: i64,
+) {
+    // Read by chunks until caught up (the first pass after an upgrade
+    // reads every kept notice; Dev had 1,342), the lock let go between
+    // chunks; a question, or the pass's write budget, stops it, and the
+    // cursor keeps the place for the next pass.
+    loop {
+        if busy() || out.writes >= PASS {
+            out.stopped |= busy();
+            return;
+        }
+        let Ok(storage) = state.storage.lock() else {
+            return;
+        };
+        let after = storage
+            .app_settings()
+            .get(super::outcomes::AFTER)
+            .ok()
+            .flatten()
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(0);
+        let Ok(notices) = storage.notices().after(after, super::outcomes::PER_READ) else {
+            return;
+        };
+        let Ok(snap) = graph.snapshot() else {
+            return;
+        };
+        let (batch, last) = super::outcomes::batch(&notices, &snap);
+        drop(snap);
+        if !batch.is_empty() {
+            out.outcomes += batch.ops.len();
+            out.writes += batch.ops.len();
+            counted(out, state, &storage, &batch, now_ms);
+        }
+        let Some(last) = last else {
+            return;
+        };
         let _ = storage
             .app_settings()
             .set(super::outcomes::AFTER, &last.to_string());
+        if notices.len() < super::outcomes::PER_READ {
+            return;
+        }
     }
 }
 

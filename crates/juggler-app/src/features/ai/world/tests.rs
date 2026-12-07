@@ -828,7 +828,7 @@ fn the_upkeep_engrains_a_session_a_failure_happened_to() {
 /// reads every old notice, but each counts by when it happened: a failure
 /// three months ago adds next to nothing and engrains nothing, a failure
 /// an hour ago engrains its session; neither node is made fresher than
-/// it was.
+/// it was. One pass reads every kept notice, past one read's worth.
 #[test]
 fn the_first_pass_after_an_upgrade_engrains_by_real_time() {
     let (_dir, state) = state();
@@ -847,6 +847,17 @@ fn the_first_pass_after_an_upgrade_engrains_by_real_time() {
                 "failed",
                 r#"{"session_id": "s-old"}"#,
                 at,
+            );
+        }
+        // More notices than one read takes before the newest outcome: one
+        // pass still reaches it.
+        for n in 0..(super::outcomes::PER_READ + 100) {
+            outcome_notice(
+                &storage,
+                &format!("digest:{n}"),
+                "digest",
+                r#"{"session_id": "s-recent"}"#,
+                wall - day,
             );
         }
         outcome_notice(

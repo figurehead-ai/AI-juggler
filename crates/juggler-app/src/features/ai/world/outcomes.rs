@@ -8,7 +8,8 @@
 //!
 //! - **Read from the notices** AI Juggler already keeps (the Needs you
 //!   list and Earlier), each once, by a cursor (app setting
-//!   [`AFTER`]), at most [`PER_PASS`] a pass, inside the idle upkeep.
+//!   [`AFTER`]), [`PER_READ`] at a time until caught up, inside the idle
+//!   upkeep (a question or the pass's write budget stops it).
 //! - **Rules, no model call:** [`outcome`]'s table, from the design,
 //!   over the kinds the notices really hold (checked on Dev's database,
 //!   read-only, 2026-12-07: failed, limit, pr, stuck, finished, quota).
@@ -26,8 +27,8 @@ use crate::features::notifications::centre::NoticeTarget;
 
 /// Where the reader is (the last notice row read).
 pub const AFTER: &str = "world.outcomes_after";
-/// Notices read in one pass, at most.
-pub const PER_PASS: usize = 500;
+/// Notices read at a time (the upkeep reads on until caught up).
+pub const PER_READ: usize = 500;
 /// How much of a session's outcome its project feels.
 const PROJECT_SHARE: f32 = 0.6;
 
