@@ -127,6 +127,10 @@ app never names a tool.
 
 ## When the Claude app ships a new version
 
+A daily CI watch opens an issue, "Claude <app|Code> <version>: verify
+formats", with these steps as a checklist
+([claude-version-watch.md](claude-version-watch.md)).
+
 1. Install the new version, open each profile once, and run
    `python3 scripts/claude_compat_check.py`. It is read-only, makes no
    network call and reads no process's environment; it prints a short JSON

@@ -1,0 +1,10 @@
+{
+  "format": "aij-claude-known-formats",
+  "v": 1,
+  "about": "A trimmed sample of crates/juggler-adapters/src/claude_move/known_formats.json for the watch's selftest.",
+  "app": { "checked": ["9.100.0"], "accept": [{ "min": "9.100.0", "below": "9.101.0" }] },
+  "entries": {
+    "session_record": { "verified_on": ["9.100.0"] },
+    "comment_watch_line": { "verified_on": ["9.100.0"], "verified_on_code": ["3.0.1", "3.0.2"] }
+  }
+}

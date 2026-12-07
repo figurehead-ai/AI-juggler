@@ -10,7 +10,8 @@ What it reads: the adapter catalog. Each adapter's `ToolSpec` names the
 public lists of its tool's versions (`release_feed`, `more_release_feeds`,
 crates/juggler-adapters/src/*.rs): an npm package, a GitHub repository, or
 a desktop app's Sparkle appcast. No tool is listed here; a tool with a
-feed in its spec is watched. Only version metadata is fetched, never a tool.
+feed in its spec is watched, except Claude Code: scripts/claude_version_watch.py
+watches it with its own checklist. Only version metadata is fetched, never a tool.
 
 What it does: compares each feed's newest version with the last one seen
 (a small JSON state file the workflow keeps in the Actions cache) and, on a
@@ -52,6 +53,10 @@ VERSION = re.compile(r"^[0-9][0-9A-Za-z.+-]{0,63}$")
 # The spec's own words for each feed variant: ReleaseFeed::<Variant> { field: "…" }.
 FEED_KINDS = {"Npm": ("npm", "package"), "GithubRelease": ("github", "repo"), "Appcast": ("appcast", "url")}
 NOT_TOOLS = {"fake", "fake-desktop"}
+# Item 1h (0.5.7): Claude Code's versions open a "verify formats" issue with
+# the move and usage checklist (scripts/claude_version_watch.py), so this
+# generic notice would only repeat it.
+WATCHED_ELSEWHERE = {"claude-code"}
 
 
 class FeedError(Exception):
@@ -97,7 +102,7 @@ def catalog(directory: Path = ADAPTERS) -> list[Feed]:
     for path in sorted(directory.glob("*.rs")):
         text = path.read_text(encoding="utf-8")
         tool = re.search(r'pub const [A-Z_]+_ID: &str = "([a-z0-9-]+)";', text)
-        if not tool or tool.group(1) in NOT_TOOLS:
+        if not tool or tool.group(1) in NOT_TOOLS | WATCHED_ELSEWHERE:
             continue
         name = re.search(r'display_name: "([^"]+)"', text)
         for match in re.finditer(r'ReleaseFeed::(\w+)\s*\{\s*(\w+):\s*"([^"]+)"', text):
@@ -336,6 +341,7 @@ def selftest() -> int:
     real = catalog()
     check(len(real) >= 1 and all(f.kind in PARSERS for f in real), "the real catalog names feeds")
     check(not any(f.tool in NOT_TOOLS for f in real), "no test double watched")
+    check(not any(f.tool in WATCHED_ELSEWHERE for f in real), "Claude Code left to claude_version_watch.py")
 
     npm, app, gh = sample
     files = {npm.url: "npm-latest.json", app.url: "appcast.xml", gh.url: "github-latest.json"}
