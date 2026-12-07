@@ -73,7 +73,11 @@ impl BotReportInfo {
             sentences: serde_json::from_str(&row.sentences).unwrap_or_default(),
             cites: serde_json::from_str(&row.cites).unwrap_or_default(),
             records_checked: u32::try_from(row.records_checked).unwrap_or(0),
-            model: row.engine.clone(),
+            // Stored by id, shown by name (0.5.7); a row from before
+            // that holds the words shows them as they are.
+            model: row.engine.as_deref().map(|engine| {
+                crate::features::ai::models::name_of(engine).unwrap_or_else(|| engine.to_owned())
+            }),
             pinned: row.pinned,
             reaction: row.reaction.clone(),
         }
@@ -173,6 +177,31 @@ mod tests {
             category: category.map(str::to_owned),
             ..FeedFiltersInfo::default()
         })
+    }
+
+    /// 0.5.7: the engine is stored by id and shown by its name; a row
+    /// from before that holds the words shows them as they are.
+    #[test]
+    fn the_engine_is_kept_by_id_and_shown_by_name() {
+        let row = |engine: &str| ReportRow {
+            engine: Some(engine.to_owned()),
+            sentences: "[]".to_owned(),
+            needs: "[]".to_owned(),
+            cites: "[]".to_owned(),
+            ..ReportRow::default()
+        };
+        for engine in ["apple-on-device", "Apple's on-device model"] {
+            assert_eq!(
+                BotReportInfo::of(&row(engine)).model.as_deref(),
+                Some("Apple's on-device model")
+            );
+        }
+        assert_eq!(
+            BotReportInfo::of(&row("a-model-gone-since"))
+                .model
+                .as_deref(),
+            Some("a-model-gone-since")
+        );
     }
 
     /// §10.1: a posted report shows under All and Bot reports; its gap

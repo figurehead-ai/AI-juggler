@@ -719,6 +719,17 @@ pub fn read_raw(raw: &Value, facts: &Facts) -> Option<Vec<ModelEntry>> {
     lists.remove(SECTION).map(|items| entries(&items))
 }
 
+/// The display name of the model `id`: the built-in list's, else an
+/// installed copy's; none for an id neither holds.
+#[must_use]
+pub fn name_of(id: &str) -> Option<String> {
+    builtin()
+        .into_iter()
+        .chain(store::shared_installed().into_iter().map(|copy| copy.entry))
+        .find(|entry| entry.id == id)
+        .map(|entry| entry.name)
+}
+
 /// The built-in list (§11.6): Apple's model only. It carries no
 /// targeting, so any facts read it the same.
 #[must_use]

@@ -51,6 +51,8 @@ struct Inner {
     scheduler: Scheduler,
     window: BTreeMap<String, Vec<(i64, Observed)>>,
     made: u64,
+    /// The window's start was read from the reports kept (once a run).
+    resumed: bool,
 }
 
 type Shared = Bell<Inner>;
@@ -143,6 +145,7 @@ const fn heard_as(event: &Observed) -> Heard {
 /// marks its agent changed and is kept for the window. What was replayed
 /// from the journals on start is the watches' alone.
 pub fn heard(state: &Arc<AppState>, observations: &[Observation]) {
+    resume(state, crate::commands::now_millis());
     let mut any = false;
     if let Ok(mut inner) = state.digests.shared.lock() {
         for obs in observations.iter().filter(|obs| !obs.replayed) {
@@ -192,6 +195,59 @@ pub fn returned(state: &AppState, now: i64) {
         inner.scheduler.back(now);
     }
     publish(state);
+}
+
+/// 0.5.7 (found on Dev): once a run, where the next window starts, read
+/// from the reports kept: the last one the user saw
+/// ([`juggler_core::storage::memory::BotReportsRepo::shown_until`]), so
+/// a restart, or a refused report before an absence, never shrinks the
+/// next report to the time since AI Juggler started. The sessions active
+/// since then, in AI Juggler and in the user's own apps alike (D-175),
+/// are carried as changed: what the bus heard before the restart is gone
+/// with it, and each is read again for the window's facts.
+fn resume(state: &Arc<AppState>, now: i64) {
+    // Taken before reading, so a read that hears the bus never comes
+    // back in here.
+    let first = state
+        .digests
+        .shared
+        .lock()
+        .is_ok_and(|mut inner| !std::mem::replace(&mut inner.resumed, true));
+    if !first {
+        return;
+    }
+    let start = state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|storage| storage.bot_reports().shown_until().ok())
+        .flatten();
+    let active = start
+        .map(|start| active_since(state, start, now))
+        .unwrap_or_default();
+    if let Ok(mut inner) = state.digests.shared.lock() {
+        inner.scheduler.resume_from(start);
+        for (session, at) in active {
+            inner.scheduler.heard(&session, Heard::Change, at);
+        }
+    }
+}
+
+/// The sessions with activity since `start`, by the key the bus hears
+/// them by, each with its last activity.
+fn active_since(state: &Arc<AppState>, start: i64, now: i64) -> Vec<(String, i64)> {
+    let own = crate::features::conversations::titled_snapshot(state)
+        .into_iter()
+        .filter_map(|row| Some((row.id, row.last_activity_ms.filter(|at| *at >= start)?)));
+    let outside = crate::features::sessions::seen::outside(state, now)
+        .into_iter()
+        .filter_map(|row| {
+            let at = row.last_activity_ms.filter(|at| *at >= start)?;
+            Some((crate::features::sessions::seen::key_of(&row), at))
+        });
+    own.chain(outside)
+        .map(|(key, at)| (key, at.min(now)))
+        .collect()
 }
 
 /// The next report's due time now (away and quiet hours read fresh),
@@ -248,6 +304,7 @@ pub fn due_now(state: &Arc<AppState>) {
 
 /// [`due_now`] at `now` (a test's clock).
 pub fn due_now_at(state: &Arc<AppState>, now: i64) {
+    resume(state, now);
     let clock = super::clock::Clock::now(state, now);
     let taken: Option<Taken> = state.digests.shared.lock().ok().and_then(|mut inner| {
         inner.scheduler.set_away(state.notifier.away(now), now);
@@ -272,13 +329,34 @@ pub fn due_now_at(state: &Arc<AppState>, now: i64) {
             .collect();
         Some((due, events))
     });
-    if let Some((due, events)) = taken
-        && make(state, &due, events)
-        && let Ok(mut inner) = state.digests.shared.lock()
-    {
-        inner.made += 1;
+    if let Some((due, events)) = taken {
+        let kept = events.clone();
+        let posted = make(state, &due, events);
+        if let Ok(mut inner) = state.digests.shared.lock() {
+            if posted {
+                inner.made += 1;
+            } else if inner.scheduler.window_start() == Some(due.start_ms) {
+                // Refused: what the bus heard waits for the next report.
+                for (agent, mut events) in kept {
+                    let window = inner.window.entry(agent).or_default();
+                    events.append(window);
+                    let over = events.len().saturating_sub(EVENTS_KEPT);
+                    events.drain(..over);
+                    *window = events;
+                }
+            }
+        }
     }
     publish(state);
+}
+
+/// The report taken for `due` was refused or failed: the user never saw
+/// it, so the next report covers its window again
+/// ([`Scheduler::unshown`]).
+pub fn unshown(state: &AppState, due: &Due) {
+    if let Ok(mut inner) = state.digests.shared.lock() {
+        inner.scheduler.unshown(due);
+    }
 }
 
 /// The report taken at `end_ms` posted nothing, as nothing was new: it

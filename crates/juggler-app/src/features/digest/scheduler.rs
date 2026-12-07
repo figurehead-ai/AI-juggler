@@ -384,6 +384,38 @@ impl Scheduler {
         }
     }
 
+    /// The report taken for `due` was refused (or failed): the user never
+    /// saw it, so the next window starts where `due` started again, its
+    /// agents carried as changed (no trigger fires for them: they wait
+    /// for the next report's own) and it doesn't count against the daily
+    /// cap.
+    pub fn unshown(&mut self, due: &Due) {
+        if self.last_end_ms != Some(due.end_ms) {
+            return;
+        }
+        self.last_end_ms = Some(due.start_ms);
+        for agent in &due.agents {
+            self.changed.entry(agent.clone()).or_insert(due.end_ms);
+        }
+        for agent in &due.important {
+            if !self.important.contains(agent) {
+                self.important.push(agent.clone());
+            }
+        }
+        self.first_change_ms = Some(
+            self.first_change_ms
+                .map_or(due.start_ms, |first| first.min(due.start_ms)),
+        );
+        self.nothing_new(due.end_ms);
+    }
+
+    /// Where the next report's window starts, once one was taken or the
+    /// state resumed.
+    #[must_use]
+    pub const fn window_start(&self) -> Option<i64> {
+        self.last_end_ms
+    }
+
     /// No report now (the battery is critical): what changed is kept and
     /// the next try waits five minutes.
     pub const fn defer(&mut self, now_ms: i64) {

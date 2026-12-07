@@ -204,6 +204,50 @@ fn a_skip_keeps_what_changed_for_the_next_report() {
     assert_eq!(due.agents, ["a", "b"]);
 }
 
+/// 0.5.7 (found on Dev): the evening's report was refused, the user left
+/// and came back the next morning. The report on the return spans from
+/// the refused report's start (the last window the user saw ended
+/// there), with the evening's agents and the night's, never only the
+/// last hour; and the refusal didn't count against the daily cap.
+#[test]
+fn a_refused_report_before_an_absence_leaves_its_window_to_the_next() {
+    let evening = 18 * HOUR;
+    let mut s = Scheduler::new(Prefs {
+        daily_cap: 1,
+        ..Prefs::default()
+    });
+    s.resume_from(Some(evening));
+    s.heard("a", Heard::Stopped, evening + 30 * MIN);
+    let refused = s.take(evening + HOUR, 0).unwrap();
+    assert_eq!(refused.start_ms, evening);
+    s.unshown(&refused);
+    assert_eq!(s.window_start(), Some(evening));
+    assert_eq!(s.due_at(0), None, "a refusal fires nothing again by itself");
+    s.set_away(true, evening + 2 * HOUR);
+    s.heard("b", Heard::Progress(POINTS_TURN), 26 * HOUR);
+    s.set_away(false, 31 * HOUR);
+    let due = s.take(31 * HOUR, 24 * HOUR).unwrap();
+    assert_eq!(due.start_ms, evening, "from the last window shown");
+    assert_eq!(due.agents, ["a", "b"]);
+    assert_eq!(due.important, ["a"]);
+    let mut capped = Scheduler::new(Prefs {
+        daily_cap: 1,
+        important: false,
+        ..Prefs::default()
+    });
+    capped.resume_from(Some(0));
+    capped.heard("a", Heard::Change, HOUR);
+    capped.slot(2 * HOUR);
+    let refused = capped.take(2 * HOUR, 0).unwrap();
+    capped.unshown(&refused);
+    capped.heard("b", Heard::Change, 3 * HOUR);
+    capped.slot(4 * HOUR);
+    assert!(
+        capped.take(4 * HOUR, 0).is_some(),
+        "the refused one didn't use the day's one report"
+    );
+}
+
 #[derive(Clone, Debug)]
 enum Op {
     Heard(u8, u8),

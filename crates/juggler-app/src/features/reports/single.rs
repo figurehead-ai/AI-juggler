@@ -43,12 +43,31 @@ pub const RECORDS_MAX: usize = 8;
 /// A report's question, for the decoding's seed.
 pub const QUESTION: &str = "What happened in my sessions?";
 
-/// How much a record leads the report: a failure first, then the
-/// cared-about project's, then what finished or moved (a closed task, a
-/// merge), then a need that opened (its code-written line already leads),
-/// then the rest.
-fn rank(outcome: &Outcome, project_id: Option<&str>, cared: &[String]) -> (u8, u8, u8) {
+/// How urgent a need that opened in the window is: work stopped (failed,
+/// stuck, at its limit) before an ask; none for a record that needs
+/// nothing new.
+#[must_use]
+pub fn urgency(outcome: &Outcome) -> Option<u8> {
+    if !(outcome.is_need() && outcome.need_new) {
+        return None;
+    }
+    Some(match outcome.state.as_str() {
+        "failed" => 0,
+        "stuck" => 1,
+        "limit" => 2,
+        _ => 3,
+    })
+}
+
+/// How much a record leads the report: work that stopped first (a
+/// failure, then stuck, then at its limit: 0.5.7, a stuck session
+/// outranks an ask), then the cared-about project's, then what finished
+/// or moved (a closed task, a merge), then a need that opened, the most
+/// urgent first, then the rest.
+fn rank(outcome: &Outcome, project_id: Option<&str>, cared: &[String]) -> (u8, u8, u8, u8) {
     use super::outcome::Claim;
+    let need = urgency(outcome).unwrap_or(u8::MAX);
+    let stopped = need <= 2;
     let failure = outcome.state == "failed" && outcome.need_new;
     let class = if failure || outcome.failed.is_some() {
         0
@@ -60,7 +79,7 @@ fn rank(outcome: &Outcome, project_id: Option<&str>, cared: &[String]) -> (u8, u
         3
     };
     let mine = project_id.is_some_and(|p| cared.iter().any(|c| c == p));
-    (u8::from(!failure), u8::from(!mine), class)
+    (u8::from(!stopped), need.min(3), u8::from(!mine), class)
 }
 
 /// The news one call is given, in the report's order, at most
@@ -100,9 +119,21 @@ pub fn lines(seed: &Seed, news: &[(Outcome, Row)], zone: &jiff::tz::TimeZone) ->
     // Each line starts with the opener the day has used least.
     let minute = seed.due.end_ms / 60_000;
     let mut used = seed.openers.clone();
-    (1_u32..)
-        .zip(news)
-        .filter_map(|(n, (o, _))| {
+    let cap = seed.sentences.clamp(1, 3);
+    let mut lines: Vec<(u32, &Outcome)> = (1_u32..).zip(news).map(|(n, (o, _))| (n, o)).collect();
+    // 0.5.7 (found on Dev): the most urgent need is always told, even
+    // past the length asked: it takes the last line's place.
+    if let Some(at) = (0..lines.len())
+        .filter(|at| urgency(lines[*at].1).is_some())
+        .min_by_key(|at| (urgency(lines[*at].1), *at))
+        .filter(|at| *at >= cap)
+    {
+        let most = lines.remove(at);
+        lines.insert(cap - 1, most);
+    }
+    lines
+        .into_iter()
+        .filter_map(|(n, o)| {
             let (text, begin) = pick(o, &mut used, minute)?;
             Some(Line {
                 text,
@@ -110,7 +141,7 @@ pub fn lines(seed: &Seed, news: &[(Outcome, Row)], zone: &jiff::tz::TimeZone) ->
                 facts: o.led_facts(begin),
             })
         })
-        .take(seed.sentences.clamp(1, 3))
+        .take(cap)
         .collect()
 }
 
@@ -270,11 +301,11 @@ impl Drafter for SingleShot<'_> {
         let (sentences, fallbacks) = in_order(&lines, &news, got);
         Drafted::Draft(Draft {
             records_checked: u32::try_from(news.len()).unwrap_or(u32::MAX),
-            // The model by its name, shown inside the post as plain
-            // information (D-172).
+            // The model by its id; the post shows its name (D-172; 0.5.7:
+            // the column held both, "apple-on-device" and the words).
             model: {
                 let status = self.model.status();
-                status.model_name.or(status.model_id)
+                status.model_id.or(status.model_name)
             },
             has_agent_words: false,
             job_id: None,

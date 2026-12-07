@@ -334,10 +334,14 @@ pub fn report(
     )
     .inspect_err(|error| tracing::warn!(%error, "reports: the report wasn't kept"));
     crate::features::notifications::changed(state);
+    let posted = matches!(written, Ok(Written::Posted(_)));
     if matches!(written, Ok(Written::Nothing)) {
         crate::features::digest::runtime::nothing_new(state, due.end_ms);
+    } else if !posted {
+        // 0.5.7: refused or failed, never shown: the next report covers
+        // this window again.
+        crate::features::digest::runtime::unshown(state, due);
     }
-    let posted = matches!(written, Ok(Written::Posted(_)));
     if posted {
         tell(state, &seed.rollup, &id);
     }
