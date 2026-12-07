@@ -306,15 +306,19 @@ pub struct WorldArgs {
 
 const WORLD: ToolSpec = ToolSpec::read(
     "world",
-    "What Bot knows beyond the records: memories the user gave, what Bot learned, facts and rules, by relevance.",
+    "What you know on one subject beyond the records: memories, facts and rules matching the user's words. All your memory: about_bot.",
     || {
         shape::object(
             "World",
             &[
-                ("words", "What to recall.", shape::text()),
+                (
+                    "words",
+                    "The subject, in the user's words (a project, a name).",
+                    shape::text(),
+                ),
                 (
                     "ref",
-                    "A record's handle it is about, or blank.",
+                    "A record's handle from your context (r1, @1), or blank.",
                     shape::text(),
                 ),
             ],

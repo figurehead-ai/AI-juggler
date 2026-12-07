@@ -94,6 +94,12 @@ pub enum Refusal {
     /// 0.5.6 (north star §6): it said a kind's total as if its screen
     /// listed them all ("You have 82 pools." while Pools lists none).
     Unlisted,
+    /// 0.5.7: it claimed an act, done or promised ("I stopped “api”",
+    /// "I'll pause it"); Bot only reads ([`crate::features::bot::acting`]).
+    Acting,
+    /// 0.5.7: it named AI Juggler's internals (a tool, a handle, a field:
+    /// `about_bot`, "r3", "(why: …)").
+    Internals,
 }
 
 impl Refusal {
@@ -116,6 +122,8 @@ impl Refusal {
             Self::AfterAsk => "after_ask",
             Self::ThirdPerson => "third_person",
             Self::Unlisted => "unlisted",
+            Self::Acting => "acting",
+            Self::Internals => "internals",
         }
     }
 
@@ -159,10 +167,16 @@ impl Refusal {
                 "You asked the user what they mean. End with that question; say nothing after it."
             }
             Self::ThirdPerson => {
-                "You are Bot: speak as \u{201c}I\u{201d} (such as: I post a report at 9:00 AM.), never as \u{201c}Bot\u{201d}."
+                "You are Bot, talking to the user: speak as \u{201c}I\u{201d} to \u{201c}you\u{201d} (such as: I keep your notes.), never of \u{201c}Bot\u{201d} or \u{201c}the user\u{201d}."
             }
             Self::Unlisted => {
                 "Your answer said a total as if its screen listed them all. Say how many it lists and how many it doesn't, and why."
+            }
+            Self::Acting => {
+                "Your answer said you did or will do something in the user's apps. You only read: say what is, not what you did or will do."
+            }
+            Self::Internals => {
+                "Your answer named AI Juggler's internals (a tool, a handle or a field). Say it in plain words."
             }
         }
     }
@@ -286,6 +300,85 @@ pub fn draft_words(args: &serde_json::Value) -> String {
         .replace('\n', " ")
 }
 
+/// A draft's sentences as the check reads them, each as a draft of its
+/// own: a plain reply tidied and split, an `answer` call's sentences with
+/// their handles.
+fn each_sentence(args: &serde_json::Value) -> Vec<(String, serde_json::Value)> {
+    let Ok(parsed) = serde_json::from_value::<AnswerArgs>(args.clone()) else {
+        return Vec::new();
+    };
+    let one = |text: &str, refs: &[String]| {
+        serde_json::json!({
+            "sentences": [{ "text": text, "refs": refs }],
+            "about_their_work": parsed.about_their_work,
+            "plain": parsed.plain,
+        })
+    };
+    if parsed.plain {
+        let text: Vec<&str> = parsed.sentences.iter().map(|s| s.text.as_str()).collect();
+        super::given::sentences(&super::given::tidy(&text.join("\n")))
+            .into_iter()
+            .map(|s| {
+                let alone = one(&s, &[]);
+                (s, alone)
+            })
+            .collect()
+    } else {
+        parsed
+            .sentences
+            .iter()
+            .map(|s| (s.text.clone(), one(&s.text, &s.refs)))
+            .collect()
+    }
+}
+
+/// 0.5.7 (every send-back names the exact phrase and why): the first
+/// sentence of a draft that fails the check on its own, and what in it
+/// fails: the act it claims, the number or name nothing given holds, or
+/// that sentence's own reason.
+#[must_use]
+pub fn failing_part(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<(String, String)> {
+    each_sentence(args).into_iter().find_map(|(text, one)| {
+        let refusal = check(&one, cx).err()?;
+        let what = if let Some(act) = crate::features::bot::acting::claimed_act(&text) {
+            format!("\u{201c}{act}\u{201d} says you did or will do something; you only read.")
+        } else {
+            match super::given::ungrounded(&text, cx.given, cx.question, cx.names) {
+                Some(super::given::Ungrounded::Number(n)) => {
+                    format!("{n} is in nothing you were given or read.")
+                }
+                Some(super::given::Ungrounded::Name(name)) => {
+                    format!("\u{201c}{name}\u{201d} is in nothing you were given or read.")
+                }
+                None => refusal.told().to_owned(),
+            }
+        };
+        Some((text, what))
+    })
+}
+
+/// 0.5.7 (no refusal box): the sentences of a failed last draft that pass
+/// on their own, checked together, or the first alone when together they
+/// don't; `None` when no sentence passes.
+#[must_use]
+pub fn passing(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<Checked> {
+    let parsed: AnswerArgs = serde_json::from_value(args.clone()).ok()?;
+    let kept: Vec<(serde_json::Value, Checked)> = each_sentence(args)
+        .into_iter()
+        .filter_map(|(_, one)| check(&one, cx).ok().map(|c| (one, c)))
+        .collect();
+    let first = kept.first()?.1.clone();
+    if kept.len() == 1 {
+        return Some(first);
+    }
+    let together = serde_json::json!({
+        "sentences": kept.iter().map(|(one, _)| one["sentences"][0].clone()).collect::<Vec<_>>(),
+        "about_their_work": parsed.about_their_work,
+        "plain": parsed.plain,
+    });
+    Some(check(&together, cx).unwrap_or(first))
+}
+
 /// The reply's sentences with their cites (a plain reply split and held
 /// to what was given) and the records it named.
 /// A draft's sentences with their cites, and the records it named.
@@ -330,6 +423,16 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
 pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusal> {
     let args: AnswerArgs = serde_json::from_value(args.clone()).map_err(|_| Refusal::Shape)?;
     let (sentences, named) = drafted(&args, cx)?;
+    // 0.5.7: an act claimed is refused whatever the tone checks are.
+    if sentences
+        .iter()
+        .any(|(t, _)| crate::features::bot::acting::claimed_act(t).is_some())
+    {
+        return Err(Refusal::Acting);
+    }
+    if sentences.iter().any(|(t, _)| internals(t)) {
+        return Err(Refusal::Internals);
+    }
     let judge = cx.judge;
     let mut sentences = tidied(sentences, cx.refs, args.plain, judge)?;
     let most = if args.plain {
@@ -686,10 +789,49 @@ const SELF_VERBS: [&str; 16] = [
 
 fn third_person(text: &str) -> bool {
     let mut words = text.split_whitespace();
-    words.next() == Some("Bot")
+    let first = words.next();
+    let bot_does = first == Some("Bot")
         && words.next().is_some_and(|w| {
             SELF_VERBS.contains(&w.trim_end_matches([',', '.']).to_lowercase().as_str())
-        })
+        });
+    // 0.5.7 (the Nightly's "Bot's memory includes …", "what the user told
+    // Bot"): Bot's own things said as Bot's, the user named as "the user"
+    // (a record's "waiting on the user" field aside).
+    let said = crate::features::bot::check::words(text);
+    let the_user = said.windows(3).any(|w| {
+        w[0] != "on" && w[1] == "the" && matches!(w[2].as_str(), "user" | "user's" | "users")
+    }) || said.first().is_some_and(|w| w == "the")
+        && said.get(1).is_some_and(|w| w.starts_with("user"));
+    bot_does || first.is_some_and(|w| w == "Bot's" || w == "Bot\u{2019}s") || the_user
+}
+
+/// 0.5.7: AI Juggler's own words a reply must never say: its tools, a
+/// handle, a field (outside a quoted record name).
+fn internals(text: &str) -> bool {
+    const WORDS: [&str; 12] = [
+        "about_bot",
+        "about_their_work",
+        "smart_context",
+        "needs_you",
+        "asks_you",
+        "waiting_on_you",
+        "out_of_usage",
+        "near_limit",
+        "most_room",
+        "session_turns",
+        "pool_messages",
+        "(why:",
+    ];
+    let (_, rest) = crate::features::bot::check::split_quotes(text);
+    let lower = rest.to_lowercase();
+    WORDS.iter().any(|w| lower.contains(w))
+        || lower
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '@'))
+            .any(|w| {
+                w.len() >= 2
+                    && (w.starts_with('r') || w.starts_with('@'))
+                    && w[1..].chars().all(|c| c.is_ascii_digit())
+            })
 }
 
 /// A record's field as a record's line gives it: an answer saying one
@@ -1722,6 +1864,19 @@ mod tests {
         );
         assert!(!third_person("Bot reports are built from what changed."));
         assert!(third_person("Bot keeps this conversation short term."));
+        // 0.5.7 (the 0.5.6 Nightly's memory answer): Bot's things as
+        // Bot's, and the user as "the user", are third person; a record's
+        // "waiting on the user" is not.
+        assert!(third_person("Bot's memory includes 18 summaries."));
+        assert!(third_person("I keep what the user told me."));
+        assert!(!third_person("“api” is waiting on the user."));
+        assert!(!third_person("I keep what you told me."));
+        // Its tools, handles and fields are never said; a quoted name is.
+        assert!(internals("I read about_bot for that."));
+        assert!(internals("Your session r2 is running."));
+        assert!(internals("It came in (why: Home)."));
+        assert!(!internals("“r2 api” is running."));
+        assert!(!internals("You have 2 sessions."));
         // Run 39: a time's colon is no list's.
         let mut named_refs = RefTable::default();
         named(

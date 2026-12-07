@@ -5,6 +5,7 @@
 //! answering a nearby question, and acts only through a confirm card.
 
 pub mod about;
+pub mod acting;
 pub mod agent;
 pub mod background;
 mod bind;

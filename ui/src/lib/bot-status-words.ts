@@ -108,6 +108,14 @@ type Args = readonly (string | undefined)[];
 const searchedIn = (kind: string | undefined) => KIND_PLURAL[kind ?? ""] ?? "records";
 
 /** Each step key's words from its arguments. */
+/** What Bot read about itself, by `about_bot`'s topic. */
+const ABOUT_BOT: Record<string, string> = {
+  memory: "what Bot remembers",
+  reports: "how Bot’s reports work",
+  model: "which model Bot runs on",
+  all: "what Bot keeps and how it works",
+};
+
 const STEP_WORDS: Record<string, (args: Args) => string> = {
   searched: ([query, kind]) => (query ? `Searched for ${quoted(query)} in ${searchedIn(kind)}` : `Looked through the ${searchedIn(kind)}`),
   read_record: ([name]) => `Read ${quoted(name)}`,
@@ -129,6 +137,9 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   // 0.5.6: a smart context section seeded, and why (the coordinator's (d)).
   seeded_needs: ([why]) => (why ? `Brought in what needs you (${why})` : "Brought in what needs you"),
   read_memory: ([query]) => `Read what Bot remembers about ${quoted(query)}`,
+  // 0.5.7: what Bot read about itself, or the smart context brought in.
+  read_about_bot: ([topic]) => `Read ${ABOUT_BOT[topic ?? ""] ?? ABOUT_BOT.all}`,
+  seeded_about: ([topic]) => `Brought in ${ABOUT_BOT[topic ?? ""] ?? ABOUT_BOT.all}`,
   counted: ([of]) => `Counted the ${(of ?? "records").replaceAll("_", " ")}`,
   drafted_watch: ([name]) => `Drafted a watch for ${quoted(name)}`,
   drafted_reminder: ([name]) => `Drafted a reminder for ${quoted(name)}`,

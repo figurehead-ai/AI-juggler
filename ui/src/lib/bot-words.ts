@@ -299,11 +299,15 @@ export function unknownWords(unknown: BotUnknown): { strong: string; rest: strin
       return { strong: "I don’t know.", rest: " I don’t see costs; Usage shows them." };
     case "authors":
       return { strong: "I don’t know.", rest: " AI Juggler doesn’t record who wrote what." };
-    case "unverified":
-      return { strong: "Bot’s answer didn’t check out against your records,", rest: " so it isn’t shown. Try asking another way." };
     default:
       return { strong: "I don’t know.", rest: "" };
   }
+}
+
+/** 0.5.7: never a refusal box. A turn kept as "unverified" before
+ * 0.5.7 says what Bot found, as a question's loop now ends. */
+export function foundLead(lang: BotLang, any: boolean): string {
+  return any ? `${FOUND[lang]}:` : NOTHING[lang];
 }
 
 /** What the nearest record is, under "I don't know". */

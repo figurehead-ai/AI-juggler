@@ -319,6 +319,30 @@ impl<'c> MemoryScreen<'c> {
         Self { conn }
     }
 
+    /// 0.5.7: how many of the user's records the world model holds, by
+    /// kind (`account`, `session`, …), the ones the upkeep put away left
+    /// out; kinds with none are absent. Bot says these when asked what it
+    /// knows ("my map of your work holds 8 of your 13 accounts").
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn record_nodes(&self) -> Result<Vec<(String, u64)>, MemoryError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT kind, COUNT(*) FROM gyrus_nodes
+             WHERE archived_at IS NULL
+               AND kind IN ('account', 'session', 'project', 'task', 'pool', 'app')
+             GROUP BY kind ORDER BY kind",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                u64::try_from(row.get::<_, i64>(1)?).unwrap_or(0),
+            ))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// The tiles' and segments' counts.
     ///
     /// # Errors

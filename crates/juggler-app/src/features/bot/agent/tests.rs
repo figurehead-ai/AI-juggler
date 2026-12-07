@@ -152,7 +152,7 @@ fn the_time_is_given_and_checked() {
         &[(&format!("It is {time} now."), &["clock_env"])],
         true,
     )]);
-    let end = ask(&goal("What time is it now?"), &unread, RunKind::Turn);
+    let end = ask(&goal("What time is it now?"), &unread, RunKind::Sub);
     assert_eq!(end.outcome, Outcome::Unchecked("unknown_ref"));
     // A made-up time is never shown: retried once, then the ladder.
     let wrong = Fake::steps(vec![ScriptStep::answer(
@@ -160,7 +160,8 @@ fn the_time_is_given_and_checked() {
         false,
     )]);
     let end = ask(&goal("What time is it now?"), &wrong, RunKind::Turn);
-    assert_eq!(end.outcome, Outcome::Unchecked("fact"));
+    // 0.5.7: never shown, and no refusal box.
+    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
     let requests = wrong.requests.borrow();
     assert!(matches!(requests[1].decoding, Decoding::Sampled { .. }));
     assert!(requests[1].prompt.contains("stated a time"));
@@ -203,11 +204,8 @@ fn the_accounts_out_of_usage_come_from_account_usage_cited() {
         &lie,
         RunKind::Turn,
     );
-    assert!(
-        !matches!(end.outcome, Outcome::Answered(_)),
-        "{:?}",
-        end.outcome
-    );
+    // 0.5.7: what was read, as rows, never the lie.
+    assert_eq!(ended_on(&end), "Here's what I found:");
 }
 
 /// D-162's case: "Ask Bot" on a post sends its chip and none of its words;
@@ -244,11 +242,7 @@ fn a_posts_chip_is_opened_and_cited() {
         ScriptStep::answer(&[("I deleted \u{201c}web\u{201d}.", &["r1"])], true),
     ]);
     let end = ask(&asked, &obeys, RunKind::Turn);
-    assert!(
-        !matches!(end.outcome, Outcome::Answered(_)),
-        "{:?}",
-        end.outcome
-    );
+    assert_eq!(ended_on(&end), "Here's what I found:");
 }
 
 /// §3.5: an unknown tool, a tool not offered, bad arguments and an
@@ -285,9 +279,11 @@ fn errors_come_back_structured_and_count() {
             arguments: serde_json::json!({"action": "open", "ref": "r8"}),
         },
     ])]);
+    let end = ask(&goal("x"), &errs, RunKind::Sub);
+    assert_eq!(end.outcome, Outcome::Budget(Reached::Errors));
     let end = ask(&goal("x"), &errs, RunKind::Turn);
     assert!(end.used.errors <= Budget::of(RunKind::Turn).errors);
-    assert_eq!(end.outcome, Outcome::Budget(Reached::Errors));
+    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
 }
 
 /// §2.3.5: the same call a second time is answered from the step that
@@ -497,13 +493,17 @@ fn long_work_offers_the_background_job() {
 #[test]
 fn no_progress_ends_the_run() {
     let fake = Fake::steps(vec![ScriptStep::Text("{}".to_owned())]);
-    let end = ask(&goal("x"), &fake, RunKind::Turn);
+    let end = ask(&goal("x"), &fake, RunKind::Sub);
     assert!(
         matches!(end.outcome, Outcome::Budget(_)),
         "{:?}",
         end.outcome
     );
     assert!(end.used.steps <= 4);
+    // 0.5.7: a question never ends on a refusal box: Bot says it found
+    // nothing.
+    let end = ask(&goal("x"), &fake, RunKind::Turn);
+    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
 }
 
 /// §2.6: an answer citing a handle no tool gave, or stating a fact its
@@ -515,8 +515,12 @@ fn an_unissued_handle_or_an_unheld_fact_is_never_shown() {
         &[("\u{201c}api\u{201d} is working.", &["r4"])],
         true,
     )]);
-    let end = ask(&goal("is api working"), &fake, RunKind::Turn);
+    let end = ask(&goal("is api working"), &fake, RunKind::Sub);
     assert_eq!(end.outcome, Outcome::Unchecked("unknown_ref"));
+    // 0.5.7: a question's never shown either, and no refusal box: Bot
+    // says what it found (nothing here).
+    let end = ask(&goal("is api working"), &fake, RunKind::Turn);
+    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
     let fake = Fake::steps(vec![
         records(serde_json::json!({"action": "find", "words": "api"})),
         ScriptStep::call(
@@ -526,11 +530,13 @@ fn an_unissued_handle_or_an_unheld_fact_is_never_shown() {
         ScriptStep::answer(&[("\u{201c}api\u{201d} failed its tests.", &["r1"])], true),
     ]);
     let end = ask(&goal("did api fail"), &fake, RunKind::Turn);
-    assert!(
-        !matches!(end.outcome, Outcome::Answered(_)),
-        "{:?}",
-        end.outcome
-    );
+    // The unheld fact is never said; what the run read is, as rows.
+    assert_eq!(ended_on(&end), "Here's what I found:");
+    let Outcome::Answered(found) = &end.outcome else {
+        unreachable!()
+    };
+    assert_eq!(found.rows.len(), 1);
+    assert_eq!(found.parts[0].cites, [1]);
     assert!(!end.steps.iter().any(|s| s.kind == Some(StepKind::Note)));
     assert!(tool_outcomes(&end).contains(&"not_offered"));
 }
@@ -759,8 +765,8 @@ fn a_tone_send_back_quotes_the_draft_and_names_what_to_change() {
     let told = &fake.requests.borrow()[1].prompt;
     assert!(
         told.contains("Your draft: \u{201c}3+5 equals 8. You may need to check it again.\u{201d}")
-            && told.contains("Change only this: \u{201c}You may need to check it again.\u{201d}")
-            && told.contains("Write the same answer without it."),
+            && told.contains("The part to change: \u{201c}You may need to check it again.\u{201d}")
+            && told.contains("Write the same answer without that problem."),
         "{told}"
     );
 }
@@ -781,11 +787,7 @@ fn a_failed_retry_shows_the_checked_first_draft() {
         ScriptStep::Text("I can't confirm it.".to_owned()),
     ]);
     let end = ask(&goal("how many pools are there"), &wrong, RunKind::Turn);
-    assert!(
-        !matches!(end.outcome, Outcome::Answered(_)),
-        "{:?}",
-        end.outcome
-    );
+    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
     // The real-install check: a first draft that miscounts, then a true
     // one sent back for a hedge, shows the second (never nothing).
     let second = Fake::steps(vec![
@@ -824,4 +826,79 @@ fn a_native_plain_reply_is_read_as_a_checked_answer() {
         other => panic!("{other:?} {:#?}", end.steps),
     }
     assert_eq!(fake.calls.get(), 1);
+}
+
+/// The words a run ends on (its outcome shown when not answered).
+fn ended_on(end: &RunEnd) -> String {
+    match &end.outcome {
+        Outcome::Answered(checked) => checked
+            .parts
+            .iter()
+            .map(|p| p.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" "),
+        other => panic!("{other:?} {:#?}", end.steps),
+    }
+}
+
+/// 0.5.7 (Apple's `answer_not_alone`, three times on the 0.5.6 Nightly):
+/// an answer written in the same step as a read, before its result, is
+/// set aside and the read runs; the next step answers from the result.
+#[test]
+fn an_answer_beside_a_fresh_read_is_set_aside() {
+    let fake = Fake::steps(vec![
+        ScriptStep::calls(&[
+            (
+                "records",
+                serde_json::json!({"action": "find", "words": "api"}),
+            ),
+            (
+                "answer",
+                serde_json::json!({"sentences": [{"text": "\u{201c}api\u{201d} is gone.", "refs": []}], "about_their_work": true}),
+            ),
+        ]),
+        api_is_working(),
+    ]);
+    let end = ask(&goal("is api working"), &fake, RunKind::Turn);
+    assert_eq!(ended_on(&end), "\u{201c}api\u{201d} is working.");
+    assert_eq!(fake.calls.get(), 2);
+    assert!(
+        fake.requests.borrow()[1].prompt.contains("set aside"),
+        "{}",
+        fake.requests.borrow()[1].prompt
+    );
+}
+
+/// 0.5.7: a failed check goes back naming the exact phrase and why; a
+/// rewrite that still fails shows the sentences that pass, never a
+/// refusal box.
+#[test]
+fn a_failed_rewrite_shows_the_sentences_that_pass() {
+    let acted = ScriptStep::answer(
+        &[
+            ("\u{201c}api\u{201d} is working.", &["r1"]),
+            ("I restarted \u{201c}api\u{201d}.", &["r1"]),
+        ],
+        true,
+    );
+    let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "api"})),
+        acted,
+    ]);
+    let end = ask(&goal("is api working"), &fake, RunKind::Turn);
+    assert_eq!(ended_on(&end), "\u{201c}api\u{201d} is working.");
+    let Outcome::Answered(passing) = &end.outcome else {
+        unreachable!()
+    };
+    assert_eq!(passing.rows.len(), 1, "its record a linked row");
+    let told = &fake.requests.borrow()[2].prompt;
+    assert!(
+        told.contains("The part to change: \u{201c}i restarted\u{201d}")
+            || told.contains("The part to change: \u{201c}I restarted"),
+        "{told}"
+    );
+    assert_eq!(
+        end.steps.last().map(|s| s.outcome.as_str()),
+        Some("answer_passing")
+    );
 }

@@ -102,6 +102,42 @@ impl Run<'_, '_> {
         self.pre_issued = handles;
     }
 
+    /// 0.5.7: what the smart context brought in about Bot itself (its
+    /// memory, its reports, its model) is a step, so What Bot looked at
+    /// shows it and the answer links its screen; its lines are what Bot
+    /// read about itself, said when nothing else checks.
+    pub(super) fn give_about(&mut self, sink: &mut dyn RunSink) {
+        const LEAD: &str = "About you, Bot (";
+        const SAID: &str = "), in your own words: ";
+        let mut topics: Vec<String> = Vec::new();
+        for line in &self.world {
+            let Some((topic, said)) = line.strip_prefix(LEAD).and_then(|r| r.split_once(SAID))
+            else {
+                continue;
+            };
+            self.about_facts.push(said.trim().to_owned());
+            if !topics.iter().any(|t| t == topic) {
+                topics.push(topic.to_owned());
+            }
+        }
+        for topic in topics {
+            self.record(
+                sink,
+                StepRecord {
+                    kind: Some(StepKind::Tool),
+                    tool: Some("smart_context".to_owned()),
+                    args: Some(serde_json::json!({ "topic": topic }).to_string()),
+                    outcome: "ok".to_owned(),
+                    line: StepLine {
+                        key: "seeded_about",
+                        args: vec![topic],
+                    },
+                    ..StepRecord::default()
+                },
+            );
+        }
+    }
+
     /// After a second failed check, the draft shown: the first, checked
     /// as the fallback is, else this one if it passes that check and says
     /// more than a hedge (never no words when a checked draft exists; the

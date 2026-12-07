@@ -154,11 +154,35 @@ pub(super) fn shown(end: &RunEnd, model_name: String) -> Shown {
             out.failure = Some(*failure);
             out.rows = checked_rows();
         }
-        // The ladder (§2.3): no answer it could check, said so, with what
-        // it checked.
-        Outcome::Unchecked(_) | Outcome::Budget(_) | Outcome::OfferJob => {
-            out.unknown = Some(BotUnknown::Unverified);
-            out.rows = checked_rows();
+        // ADR-0040 §2.3: long work offers the background job (its card
+        // says so), with what was read so far.
+        Outcome::OfferJob => out.rows = checked_rows(),
+        // 0.5.7: no refusal box. A question's loop ends on what checks or
+        // on what it found (`agent::ending`); a background job's result
+        // that didn't check says what it found the same way.
+        Outcome::Unchecked(_) | Outcome::Budget(_) => {
+            let rows = checked_rows();
+            if rows.is_empty() {
+                out.outcome = BotOutcome::General;
+                out.general = Some(BotGeneral {
+                    text: "I couldn't find anything on that.".to_owned(),
+                    model_name,
+                    off_topic: false,
+                });
+            } else {
+                out.outcome = BotOutcome::Answered;
+                out.written = Some(BotWritten {
+                    parts: vec![super::dto::BotWrittenPart {
+                        text: "Here's what I found:".to_owned(),
+                        cites: (1..=rows.len())
+                            .filter_map(|n| u32::try_from(n).ok())
+                            .collect(),
+                    }],
+                    model_name,
+                    on_this_mac: true,
+                });
+                out.rows = rows;
+            }
         }
         Outcome::Stopped | Outcome::NoRow | Outcome::Sliced | Outcome::Paused => {}
     }
@@ -185,7 +209,10 @@ fn about_bot_link(end: &RunEnd) -> Option<super::dto::BotShortcut> {
     let topic = end
         .steps
         .iter()
-        .filter(|s| s.tool.as_deref() == Some("about_bot") && s.outcome == "ok")
+        // 0.5.7: read by the model, or brought in by the smart context.
+        .filter(|s| {
+            matches!(s.tool.as_deref(), Some("about_bot" | "smart_context")) && s.outcome == "ok"
+        })
         .filter_map(|s| s.args.as_deref())
         .filter_map(|args| serde_json::from_str::<serde_json::Value>(args).ok())
         .filter_map(|args| args["topic"].as_str().map(str::to_owned))
@@ -252,7 +279,10 @@ pub fn answer(
         Some((ask_id, topic)) => run(&cx, &goal, model, &mut AskSink { ask: ask_id, topic }),
         None => run(&cx, &goal, model, &mut NoSink),
     };
-    if end.outcome == Outcome::NoRow {
+    if matches!(
+        end.outcome,
+        Outcome::NoRow | Outcome::Unchecked("core_overflow")
+    ) {
         end.outcome = Outcome::Failed(crate::features::ai::run::AiFailure::TooLong);
     }
     if end.outcome == Outcome::Stopped || stop.stopped() {
@@ -462,7 +492,7 @@ fn keep(state: &Arc<AppState>, turn_id: &str, goal: &Goal, end: &RunEnd) {
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
 
-    use crate::features::bot::dto::{BotAskInput, BotOutcome, BotUnknown};
+    use crate::features::bot::dto::{BotAskInput, BotOutcome};
     use crate::features::bot::fake::{Fake, ScriptStep};
 
     fn input(question: &str) -> BotAskInput {
@@ -514,8 +544,9 @@ mod tests {
         assert_eq!(meta.looked.unwrap().run.as_deref(), Some(run.as_str()));
     }
 
-    /// The ladder (§2.3): an answer that cites a record the run never
-    /// issued fails its check, once more, and is never shown.
+    /// The ladder (§2.3, 0.5.7): an answer that cites a record the run
+    /// never issued fails its check, once more, and is never shown; nor
+    /// is a refusal box: Bot says what it found (here, nothing).
     #[test]
     fn an_answer_it_cant_check_is_never_shown() {
         let (_dir, state) = crate::features::bot::tests::state();
@@ -526,9 +557,13 @@ mod tests {
         let turn =
             crate::features::bot::commands::bot_ask_with(&state, &input("did api finish"), &fake)
                 .unwrap();
-        assert_eq!(turn.outcome, BotOutcome::DontKnow, "{turn:?}");
-        assert_eq!(turn.unknown, Some(BotUnknown::Unverified));
-        assert!(turn.written.is_none() && turn.general.is_none());
+        assert_eq!(turn.outcome, BotOutcome::General, "{turn:?}");
+        assert_eq!(turn.unknown, None);
+        assert!(turn.written.is_none());
+        assert_eq!(
+            turn.general.as_ref().map(|g| g.text.as_str()),
+            Some("I couldn't find anything on that.")
+        );
         assert_eq!(fake.calls.get(), 2, "the answer and its one retry");
     }
 

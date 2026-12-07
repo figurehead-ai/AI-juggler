@@ -23,6 +23,7 @@
 pub mod answer;
 pub mod asked;
 pub mod budget;
+mod ending;
 pub mod given;
 pub mod prompt;
 pub mod protocol;
@@ -38,7 +39,7 @@ use std::time::Instant;
 use juggler_core::storage::memory::SecretScan as _;
 use serde::Serialize;
 
-use self::answer::{CheckCx, Checked, Refusal};
+use self::answer::Checked;
 use self::budget::{Budget, Reached, RunKind, Used};
 use self::protocol::{ANSWER, DELEGATE, Holds, NOTE, Offered, START_JOB};
 use crate::features::ai::broker::{BG_OUTPUT_MAX, Lane};
@@ -371,6 +372,12 @@ struct Run<'a, 'm> {
     /// retry fails, so a checked answer is never lost to "no words".
     fallback: Option<Checked>,
     answer_failed: bool,
+    /// 0.5.7: the first draft sent back, whose passing sentences a
+    /// question may still show.
+    first_draft: Option<serde_json::Value>,
+    /// 0.5.7: what Bot read about itself (`about_bot`, or its smart
+    /// context), said when nothing else checks.
+    about_facts: Vec<String>,
     called_tools: bool,
     model_name: Option<String>,
     draft: Option<ConfirmDraft>,
@@ -458,6 +465,8 @@ pub fn run_from(
         retry: None,
         fallback: None,
         answer_failed: false,
+        first_draft: None,
+        about_facts: Vec::new(),
         called_tools: false,
         model_name: None,
         draft: None,
@@ -493,6 +502,7 @@ pub fn run_from(
         .smart_context(&goal.question, cx.on_device)
         .unwrap_or_default();
     run.give_needs(sink);
+    run.give_about(sink);
     let outcome = run.go(sink);
     RunEnd {
         records_checked: run.records_checked(),
@@ -867,9 +877,24 @@ impl Run<'_, '_> {
         if calls.is_empty() {
             return Next::Again;
         }
-        if let Some(call) = calls.iter().find(|c| c.name == ANSWER) {
-            return self.answer(&call.arguments, sink);
-        }
+        // 0.5.7: an answer beside a read this run hasn't made was written
+        // before the result it needs: the reads run, the answer is set
+        // aside and the model told so. Beside only repeats, it stands.
+        let reads: Vec<ToolCallDraft>;
+        let mut aside = false;
+        let calls = if let Some(call) = calls.iter().find(|c| c.name == ANSWER) {
+            let fresh = calls.iter().any(|c| {
+                c.name != ANSWER && offered.iter().any(|o| o.name == c.name) && !self.has_seen(c)
+            });
+            if !fresh {
+                return self.answer(&call.arguments, sink);
+            }
+            aside = true;
+            reads = calls.iter().filter(|c| c.name != ANSWER).cloned().collect();
+            reads.as_slice()
+        } else {
+            calls
+        };
         if calls.iter().any(|c| c.name == START_JOB) && offered.iter().any(|o| o.name == START_JOB)
         {
             self.draft = Some(ConfirmDraft::BackgroundJob);
@@ -905,6 +930,12 @@ impl Run<'_, '_> {
                 ),
                 _ => force |= self.tool(call, sink),
             }
+        }
+        if aside {
+            self.last.push(
+                "Your answer came in the same step as a read, before its result, so it was set aside. Answer from the result above, in a step of its own."
+                    .to_owned(),
+            );
         }
         if self.refs.issued() > issued_before
             || self.notes.len() > notes_before
@@ -1032,6 +1063,14 @@ impl Run<'_, '_> {
         false
     }
 
+    /// Whether this run already made `call` (same tool, same arguments).
+    fn has_seen(&self, call: &ToolCallDraft) -> bool {
+        let key = serde_json::to_string(&call.arguments).unwrap_or_default();
+        self.seen
+            .iter()
+            .any(|(name, args, _, _)| *name == call.name && *args == key)
+    }
+
     /// The same call asked again (§2.3.5): answered from the step that
     /// ran; `Some(true)` the third time (the run then forces its answer).
     fn repeated(
@@ -1089,6 +1128,13 @@ impl Run<'_, '_> {
         }
         if let Some((_, n)) = self.failures.iter_mut().find(|(t, _)| *t == call.name) {
             *n = 0;
+        }
+        if call.name == "about_bot" {
+            self.about_facts = out
+                .facts
+                .iter()
+                .map(|f| f.trim_start_matches("- ").to_owned())
+                .collect();
         }
         // A count's or a usage reading's verdict is a fact too.
         let verdict = out.verdict.as_ref().map(ToString::to_string);
@@ -1267,211 +1313,6 @@ impl Run<'_, '_> {
                 ..StepRecord::default()
             },
         );
-    }
-
-    /// The answer's check (§2.6): shown, retried once sampled with the
-    /// check's reason, or the ladder.
-    fn answer(&mut self, args: &serde_json::Value, sink: &mut dyn RunSink) -> Next {
-        match self.check(args) {
-            Ok(checked) => {
-                let refs = self.checked_refs(&checked);
-                self.record_answer(sink, args, "answer", &refs);
-                Next::Done(Outcome::Answered(checked))
-            }
-            Err(refusal) => {
-                self.record_answer(sink, args, refusal.code(), &[]);
-                if self.answer_failed {
-                    if let Some((kept, code)) = self.kept_draft(args) {
-                        let refs = self.checked_refs(&kept);
-                        self.record_answer(sink, args, code, &refs);
-                        return Next::Done(Outcome::Answered(kept));
-                    }
-                    return Next::Done(Outcome::Unchecked(refusal.code()));
-                }
-                self.answer_failed = true;
-                self.retry = Some(self.told(args, refusal));
-                self.fallback = self.with_cx(false, true, |cx| answer::check(args, cx)).ok();
-                Next::Again
-            }
-        }
-    }
-
-    fn record_answer(
-        &mut self,
-        sink: &mut dyn RunSink,
-        args: &serde_json::Value,
-        outcome: &str,
-        refs: &[String],
-    ) {
-        self.record(
-            sink,
-            StepRecord {
-                kind: Some(StepKind::Answer),
-                tool: Some(ANSWER.to_owned()),
-                args: Some(masked_args(args)),
-                outcome: outcome.to_owned(),
-                refs: refs.to_vec(),
-                line: StepLine {
-                    key: "answered",
-                    args: Vec::new(),
-                },
-                ..StepRecord::default()
-            },
-        );
-    }
-
-    /// The handles an answer cites, for its step row.
-    fn checked_refs(&self, checked: &Checked) -> Vec<String> {
-        checked
-            .rows
-            .iter()
-            .filter_map(|row| {
-                self.refs.handle_of(
-                    crate::features::ai::tools::RefKind::of_row(row.kind),
-                    &row.id,
-                )
-            })
-            .collect()
-    }
-
-    /// The send-back: the check's reason and, for a tone item, the
-    /// model's own draft quoted with what to change, so the retry gives
-    /// the same answer without it instead of starting over.
-    fn told(&self, args: &serde_json::Value, refusal: Refusal) -> String {
-        if let Some(split) = (refusal == Refusal::Unlisted)
-            .then(|| answer::unlisted_said(&answer::draft_words(args), &self.counts))
-            .flatten()
-        {
-            return split;
-        }
-        let reason = refusal.told();
-        let tone = matches!(
-            refusal,
-            Refusal::Hedge
-                | Refusal::Zero
-                | Refusal::AfterAsk
-                | Refusal::Dump
-                | Refusal::ThirdPerson
-        );
-        let flagged = tone
-            .then(|| self.with_cx(true, false, |cx| answer::flagged(args, cx)))
-            .flatten();
-        match flagged {
-            Some(item) => format!(
-                "{reason} Your draft: \u{201c}{}\u{201d} Change only this: \u{201c}{item}\u{201d}. Write the same answer without it.",
-                answer::draft_words(args)
-            ),
-            None => reason.to_owned(),
-        }
-    }
-
-    fn check(&self, args: &serde_json::Value) -> Result<Checked, Refusal> {
-        self.check_with(args, true)
-    }
-
-    /// The check, its tone checks on or off (off: the forced last step,
-    /// the first draft kept as the fallback).
-    fn check_with(&self, args: &serde_json::Value, tone: bool) -> Result<Checked, Refusal> {
-        self.with_cx(tone, false, |cx| answer::check(args, cx))
-    }
-
-    /// The check's context: tone checks on or off, and whether this is the
-    /// first draft kept as the fallback after a send-back.
-    fn with_cx<T>(&self, tone: bool, fallback: bool, f: impl FnOnce(&CheckCx<'_>) -> T) -> T {
-        let names = self
-            .cx
-            .reads
-            .world()
-            .map(|w| crate::features::bot::general::record_names(&w, &self.goal.question))
-            .unwrap_or_default();
-        let env = self.environment();
-        f(&CheckCx {
-            refs: &self.refs,
-            question: &self.goal.question,
-            names: &names,
-            env: &env,
-            removed: &self.removed,
-            usage: self.usage.as_ref(),
-            counts: &self.counts,
-            facts_read: &self.facts_read,
-            given: &self.given_text(),
-            read: &self.shown.replace(&self.now_line(), ""),
-            listed: &self.listed,
-            memory_drafted: matches!(
-                self.draft,
-                Some(ConfirmDraft::Remember { .. } | ConfirmDraft::Forget { .. })
-            ),
-            judge: answer::Judge {
-                can_act: self.cx.registry.specs().any(|spec| spec.access.acts()),
-                tone,
-                fallback,
-            },
-        })
-    }
-
-    /// 0.5.6: everything the last step was shown that a plain reply may
-    /// say (the prompt as sent: the screen, the card, the smart context,
-    /// the results, the conversation) and now.
-    fn given_text(&self) -> String {
-        format!("{}\n{}", self.shown, self.now_line())
-    }
-
-    /// The forced last step (§2.3): long work offers the background job
-    /// (a foreground question only); otherwise one step with only `answer`
-    /// offered, checked like any answer, or the ladder.
-    fn forced(&mut self, sink: &mut dyn RunSink, reached: Option<Reached>) -> Outcome {
-        let long = reached.is_some_and(|r| r != Reached::Errors) && self.called_tools;
-        if long && self.cx.kind == RunKind::Turn {
-            self.draft = Some(ConfirmDraft::BackgroundJob);
-            self.record(
-                sink,
-                StepRecord {
-                    kind: Some(StepKind::Stop),
-                    outcome: "offer_job".to_owned(),
-                    ..StepRecord::default()
-                },
-            );
-            return Outcome::OfferJob;
-        }
-        let holds = Holds {
-            window: self.window,
-            on_device: self.cx.on_device,
-            answer_only: true,
-            ..Holds::default()
-        };
-        let offered = protocol::offer(self.cx.registry, holds, &self.out);
-        let why = reached.unwrap_or(Reached::Steps);
-        // Never nothing when a checked answer exists (the coordinator's
-        // ruling; run 43: the wall ran out on the forced step after a
-        // sent-back draft, and the checked first draft was lost).
-        let calls = match self.generate(&offered, sink) {
-            Ok(calls) => calls,
-            Err(Outcome::Stopped) => return Outcome::Stopped,
-            Err(_) => return self.first_draft_or(why),
-        };
-        let Some(call) = calls.iter().find(|c| c.name == ANSWER) else {
-            return self.first_draft_or(why);
-        };
-        // The forced last step has no retry: its tone checks don't run;
-        // names, numbers and counts are still held (the coordinator's C).
-        match self.check_with(&call.arguments, false) {
-            Ok(checked) => {
-                let refs = self.checked_refs(&checked);
-                self.record_answer(sink, &call.arguments, "answer", &refs);
-                Outcome::Answered(checked)
-            }
-            Err(refusal) => {
-                self.record_answer(sink, &call.arguments, refusal.code(), &[]);
-                self.first_draft_or(why)
-            }
-        }
-    }
-
-    /// The checked first draft of a sent-back answer, else the ladder.
-    fn first_draft_or(&mut self, why: Reached) -> Outcome {
-        self.fallback
-            .take()
-            .map_or(Outcome::Budget(why), Outcome::Answered)
     }
 }
 

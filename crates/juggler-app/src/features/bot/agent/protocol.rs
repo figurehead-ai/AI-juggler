@@ -8,8 +8,8 @@
 //! It holds the same calls as `{"calls": [{"name", "arguments"}]}`, every
 //! engine with guided output can be held to it (the Apple helper's
 //! protocol 2 unchanged, the local helper's grammar), and a name outside
-//! the offer can't be written. At most [`PARALLEL_CALLS`] calls are run;
-//! `answer` must be the only call of its step.
+//! the offer can't be written. At most [`PARALLEL_CALLS`] reads are run;
+//! an `answer` beside them waits until they have run (`super::Run::calls`).
 //!
 //! **Native** (Apple's `Tool`, a GGUF template's tools): the calls come
 //! back in [`Draft::calls`]; [`parse`] reads either.
@@ -265,8 +265,6 @@ pub enum Malformed {
     Shape,
     /// No call at all.
     Empty,
-    /// `answer` beside other calls.
-    AnswerNotAlone,
 }
 
 impl Malformed {
@@ -276,7 +274,6 @@ impl Malformed {
         match self {
             Self::Shape => "malformed",
             Self::Empty => "no_call",
-            Self::AnswerNotAlone => "answer_not_alone",
         }
     }
 }
@@ -405,10 +402,16 @@ pub fn parse(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, M
     if calls.is_empty() {
         return Err(Malformed::Empty);
     }
-    if calls.len() > 1 && calls.iter().any(|c| c.name == ANSWER) {
-        return Err(Malformed::AnswerNotAlone);
-    }
+    // 0.5.7: `answer` beside reads is no malformed step (a guided object
+    // has every tool's key, and Apple's model filled `answer` with a read
+    // three times on the Nightly, each step lost: 26 s). The answer is
+    // kept last, past the cut, for the loop to weigh against the reads.
+    let answer = calls
+        .iter()
+        .position(|c| c.name == ANSWER)
+        .map(|at| calls.remove(at));
     calls.truncate(PARALLEL_CALLS);
+    calls.extend(answer);
     Ok(calls)
 }
 

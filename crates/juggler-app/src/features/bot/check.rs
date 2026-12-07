@@ -1132,10 +1132,6 @@ fn names_by_author(cited: &[&BotRowInfo]) -> (Vec<String>, Vec<Vec<String>>) {
     (memory_words, agent_names)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one sentence's rules in order: cites, acting, negation, quantifier, names, numbers and figures, then each word"
-)]
 fn check_part(
     part: &BotWrittenPart,
     rows: &[BotRowInfo],
@@ -1159,13 +1155,12 @@ fn check_part(
     let (quoted, rest) = split_quotes(&part.text);
     let sentence = words(&rest);
     // A sentence resting only on memories may say what the user told Bot
-    // ("You asked me to remember …", "You call “api” …"): those words,
-    // never an act ("I did", "we will").
+    // ("You asked me to remember …", "You call “api” …").
     let of_memory = !cited.is_empty() && cited.iter().all(|r| r.kind == BotRowKind::Memory);
-    if sentence
-        .iter()
-        .any(|w| FIRST_PERSON.contains(&w.as_str()) && !(of_memory && TOLD.contains(&w.as_str())))
-    {
+    // 0.5.7: an act claimed, done or promised ("I stopped “api”", "I'll
+    // pause it"), never a first person as such: "I keep this conversation"
+    // and "I'm Bot" are Bot speaking of itself (`super::acting`).
+    if super::acting::claimed_act(&rest).is_some() {
         return Err(Refused::Acting);
     }
     // 0.5.2 G43: the cited records' own words (an agent's, `quote`).
@@ -1248,6 +1243,7 @@ fn check_part(
             continue;
         }
         if VOCAB.contains(&word.as_str())
+            || FIRST_PERSON.contains(&word.as_str())
             || (of_memory && TOLD.contains(&word.as_str()))
             || memory_words.contains(word)
             || (name_words.contains(word)
@@ -1868,6 +1864,19 @@ mod tests {
         ));
         assert_eq!(one("I stopped “api” for you.", &rows), Err(Refused::Acting));
         assert_eq!(one("I have paused “api”.", &rows), Err(Refused::Acting));
+        assert_eq!(one("I'll pause “api”.", &rows), Err(Refused::Acting));
+        // 0.5.7: Bot speaking of itself, or of what it sees, is no act
+        // (the Nightly refused "Short term, I keep this conversation." so).
+        for itself in [
+            "I keep this conversation.",
+            "I have 18 conversation summaries.",
+            "I'm Bot.",
+            "I can't see that.",
+            "I see “api” is working.",
+        ] {
+            assert_ne!(one(itself, &rows), Err(Refused::Acting), "{itself}");
+        }
+        assert_eq!(one("I found “api”.", &rows), Ok(()));
         assert_eq!(
             one("See https://x.io for “api”.", &rows),
             Err(Refused::Shape)

@@ -108,6 +108,25 @@ fn a_valid_entry_of_each_engine_is_read_typed() {
     assert!(qwen.passes_any_job());
 }
 
+/// 0.5.7: the Nightly's published list still said 0.5.5's `tools:
+/// planned`; this build drops that field, and Apple's model ran guided
+/// JSON steps (an answer beside reads three times, 38 s). An entry that
+/// names no protocol, or one this build doesn't have, takes its engine's
+/// own: native tools for Apple's model, JSON for the local helper.
+#[test]
+fn an_entry_naming_no_known_protocol_takes_its_engines() {
+    use crate::features::ai::engine::ToolProtocol;
+    let entries = read(json!([
+        with(apple(), "tools", json!("planned")),
+        without(qwen(), "tools"),
+    ]));
+    assert_eq!(entries[0].tools, ToolProtocol::Native);
+    assert_eq!(entries[1].tools, ToolProtocol::Json);
+    let named = read(json!([with(apple(), "tools", json!("json"))]));
+    assert_eq!(named[0].tools, ToolProtocol::Json, "a named one stands");
+    assert_eq!(read(json!([apple()]))[0].tools, ToolProtocol::Native);
+}
+
 #[test]
 fn an_unknown_engine_or_format_drops_the_whole_entry() {
     let entries = read(json!([

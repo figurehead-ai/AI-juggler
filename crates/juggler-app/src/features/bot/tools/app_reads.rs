@@ -108,6 +108,27 @@ impl AppReads {
         }
         Ok(())
     }
+
+    /// 0.5.7: what the user has of each kind now (this read's records),
+    /// what Bot's map of their work is said against; none when the
+    /// records can't be read.
+    fn totals(&self) -> Vec<(&'static str, usize)> {
+        self.world().map_or_else(
+            |_| Vec::new(),
+            |world| {
+                vec![
+                    ("account", world.accounts.len()),
+                    ("session", world.sessions.len()),
+                    ("project", world.projects.len()),
+                    ("pool", world.pools.len()),
+                    (
+                        "task",
+                        world.tasks.len() + usize::try_from(world.tasks_beyond).unwrap_or(0),
+                    ),
+                ]
+            },
+        )
+    }
 }
 
 /// Whether `item` is about `about`.
@@ -434,6 +455,7 @@ impl Reads for AppReads {
             &self.state,
             question,
             on_device,
+            &self.totals(),
         ));
         Ok(out)
     }
@@ -443,6 +465,7 @@ impl Reads for AppReads {
             &self.state,
             topic,
             on_device,
+            &self.totals(),
         ))
     }
 

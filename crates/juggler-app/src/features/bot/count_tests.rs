@@ -329,7 +329,8 @@ fn a_count_is_answered_through_the_model_with_code_s_number() {
     let words = turn.written.as_ref().unwrap().parts[0].text.clone();
     assert_eq!(words, "You have 10 accounts.");
     assert_eq!(turn.looked.reach, "run");
-    // A model that counts for itself is never shown.
+    // A model that counts for itself is never shown (0.5.7: nor a
+    // refusal box: what it read, as rows).
     let adds = counts("You have 8 accounts.");
     let turn = bot_ask_with(
         &state,
@@ -337,8 +338,9 @@ fn a_count_is_answered_through_the_model_with_code_s_number() {
         &adds,
     )
     .unwrap();
-    assert_ne!(turn.outcome, BotOutcome::Answered, "{turn:?}");
-    assert!(turn.written.is_none(), "{turn:?}");
+    let words = turn.written.as_ref().unwrap().parts[0].text.clone();
+    assert_eq!(words, "Here's what I found:", "{turn:?}");
+    assert!(!turn.rows.is_empty());
 }
 
 /// The gate's run (2026-12-03): "how many watches do I have" and "how

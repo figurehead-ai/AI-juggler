@@ -31,13 +31,18 @@ fn joined(items: &[String]) -> String {
     }
 }
 
+/// What the user has of each kind now, by the world model's kind word
+/// (`account`, `session`, …): what Bot's map of their work is said
+/// against ("8 of your 13 accounts"). Empty: no totals known.
+pub type Totals = [(&'static str, usize)];
+
 /// The lines for `topic`, read from the app now.
 #[must_use]
-pub fn lines(state: &Arc<AppState>, topic: &str, on_device: bool) -> Vec<String> {
+pub fn lines(state: &Arc<AppState>, topic: &str, on_device: bool, totals: &Totals) -> Vec<String> {
     let all = topic == "all";
     let mut out = Vec::new();
     if all || topic == "memory" {
-        memory_lines(state, on_device, &mut out);
+        memory_lines(state, on_device, totals, &mut out);
     }
     if all || topic == "reports" {
         report_lines(state, &mut out);
@@ -48,7 +53,56 @@ pub fn lines(state: &Arc<AppState>, topic: &str, on_device: bool) -> Vec<String>
     out
 }
 
-fn memory_lines(state: &Arc<AppState>, on_device: bool, out: &mut Vec<String>) {
+fn plural(n: u64, one: &str, many: &str) -> String {
+    if n == 1 {
+        format!("1 {one}")
+    } else {
+        format!("{n} {many}")
+    }
+}
+
+/// "8 of your 13 accounts and your 5 sessions": what the world model
+/// holds of the user's records, each said against what they have now.
+fn map_line(held: &[(String, u64)], totals: &Totals) -> Option<String> {
+    const KINDS: [(&str, &str, &str); 6] = [
+        ("account", "account", "accounts"),
+        ("session", "session", "sessions"),
+        ("project", "project", "projects"),
+        ("task", "task", "tasks"),
+        ("pool", "pool", "pools"),
+        ("app", "App", "Apps"),
+    ];
+    let parts: Vec<String> = KINDS
+        .iter()
+        .filter_map(|(kind, one, many)| {
+            let nodes = held.iter().find(|(k, _)| k == kind).map(|(_, n)| *n)?;
+            let total = totals
+                .iter()
+                .find(|(k, _)| k == kind)
+                .map(|(_, n)| u64::try_from(*n).unwrap_or(u64::MAX));
+            match total {
+                Some(0) => None,
+                Some(total) if nodes < total => Some(format!("{nodes} of your {total} {many}")),
+                Some(total) => Some(format!("your {}", plural(total, one, many))),
+                None => Some(plural(nodes, one, many)),
+            }
+        })
+        .collect();
+    (!parts.is_empty()).then(|| {
+        format!(
+            "- My map of your work links {} to what we talked about.",
+            joined(&parts)
+        )
+    })
+}
+
+/// 0.5.7 (the maintainer: "Whats in your memory?" got a generic line):
+/// what Bot actually keeps, by where it came from, in Bot's own words
+/// ("I" to "you"), most useful first, no zero recited: what the user told
+/// it (kept until they change or forget it, the newest quoted), what it
+/// noticed, the questions it keeps as short summaries, the facts it
+/// learned, its map of the user's work, then this conversation.
+fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals, out: &mut Vec<String>) {
     use juggler_core::storage::memory::Kind;
     let Ok(storage) = state.storage.lock() else {
         out.push("- My memory couldn't be read just now.".to_owned());
@@ -58,11 +112,8 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, out: &mut Vec<String>) {
     let count = |kind: Kind| {
         store
             .current_of_kind(kind, None, 10_000)
-            .map_or(0, |r| r.len())
+            .map_or(0, |r| u64::try_from(r.len()).unwrap_or(0))
     };
-    // 0.5.6 (the coordinator's bar): Bot's own words, "I" to "you", no
-    // zero recited, the things kept named.
-    out.push("- Short term, I keep this conversation.".to_owned());
     let told = count(Kind::Note) + count(Kind::Preference);
     let mut newest: Vec<(i64, String)> = Vec::new();
     for kind in [Kind::Note, Kind::Preference] {
@@ -73,32 +124,29 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, out: &mut Vec<String>) {
     newest.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
     if told == 0 {
         out.push(
-            "- Long term, nothing yet. Tell me something to keep in mind and I'll remember it."
+            "- You haven't asked me to remember anything yet. Say \u{201c}remember …\u{201d} and I'll keep it."
                 .to_owned(),
         );
     } else {
-        let things = if told == 1 { "thing" } else { "things" };
         let said: Vec<String> = newest
             .into_iter()
             .take(NEWEST as usize)
             .map(|(_, text)| format!("\u{201c}{text}\u{201d}"))
             .collect();
         out.push(format!(
-            "- Long term, you've asked me to remember {told} {things}: {}.",
+            "- You've asked me to remember {}, kept until you change or forget them: {}.",
+            plural(told, "thing", "things"),
             joined(&said)
-        ));
-    }
-    let standing = count(Kind::StandingRequest);
-    if standing > 0 {
-        out.push(format!(
-            "- I also keep {standing} standing requests of yours (watches and report wishes)."
         ));
     }
     let observed = count(Kind::Observed);
     if !crate::features::learning::enabled(&storage) {
-        out.push("- Learning from how you work is off.".to_owned());
+        out.push("- Learning from what you do is off.".to_owned());
     } else if observed > 0 {
-        let mut line = format!("- From how you work I've learned {observed} things");
+        let mut line = format!(
+            "- From what you do, I've noticed {}",
+            plural(observed, "thing", "things")
+        );
         if on_device && let Ok(records) = store.current_of_kind(Kind::Observed, None, 3) {
             let noticed: Vec<String> = records
                 .into_iter()
@@ -109,6 +157,42 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, out: &mut Vec<String>) {
         line.push('.');
         out.push(line);
     }
+    let installed = storage.world().installed();
+    let screen = if installed {
+        storage.memory_screen().counts().unwrap_or_default()
+    } else {
+        juggler_core::storage::memory::screen::ScreenCounts::default()
+    };
+    if screen.asked > 0 {
+        out.push(if screen.asked == 1 {
+            "- I keep a short summary of 1 earlier question of yours.".to_owned()
+        } else {
+            format!(
+                "- I keep short summaries of {} of your earlier questions.",
+                screen.asked
+            )
+        });
+    }
+    if screen.facts > 0 {
+        out.push(format!(
+            "- I keep {} I learned about your work.",
+            plural(screen.facts, "fact", "facts and rules")
+        ));
+    }
+    let held = if installed {
+        storage.memory_screen().record_nodes().unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    out.extend(map_line(&held, totals));
+    let standing = count(Kind::StandingRequest);
+    if standing > 0 {
+        out.push(format!(
+            "- I also keep {} of yours (watches and report wishes).",
+            plural(standing, "standing request", "standing requests")
+        ));
+    }
+    out.push("- Short term, I keep this conversation.".to_owned());
 }
 
 fn report_lines(state: &Arc<AppState>, out: &mut Vec<String>) {
@@ -239,10 +323,15 @@ pub fn topics_matched(question: &str) -> Vec<&'static str> {
 /// The `about_bot` lines a question's words bring into the step's
 /// context, each with why it came in.
 #[must_use]
-pub fn retrieved(state: &Arc<AppState>, question: &str, on_device: bool) -> Vec<String> {
+pub fn retrieved(
+    state: &Arc<AppState>,
+    question: &str,
+    on_device: bool,
+    totals: &Totals,
+) -> Vec<String> {
     let mut out = Vec::new();
     for topic in topics_matched(question) {
-        for line in lines(state, topic, on_device) {
+        for line in lines(state, topic, on_device, totals) {
             let line = line.trim_start_matches("- ").trim();
             out.push(format!(
                 "About you, Bot ({topic}), in your own words: {line}"
@@ -261,6 +350,12 @@ mod tests {
     #[test]
     fn a_question_about_bot_brings_its_topic_in() {
         assert_eq!(topics_matched("What's in your memory?"), ["memory"]);
+        // 0.5.7: the maintainer's other phrasings of the same question.
+        assert_eq!(topics_matched("What do you remember about me?"), ["memory"]);
+        assert_eq!(
+            topics_matched("What have you learned about me?"),
+            ["memory"]
+        );
         assert_eq!(
             topics_matched("Tell me about your short and long term memory"),
             ["memory"]
@@ -273,5 +368,40 @@ mod tests {
         assert!(topics_matched("How many pools are there?").is_empty());
         assert!(topics_matched("what is 3+5").is_empty());
         assert!(topics_matched("what time is it").is_empty());
+    }
+
+    /// 0.5.7 (the maintainer's bar): Bot's memory said to "you", what was
+    /// told first, nothing recited as zero, the conversation last.
+    #[test]
+    fn its_memory_is_said_to_you_with_what_it_holds() {
+        #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+        let (_dir, state) = crate::features::bot::tests::state();
+        let totals = [("account", 3), ("session", 2)];
+        let said = super::lines(&state, "memory", true, &totals);
+        assert_eq!(
+            said.first().map(String::as_str),
+            Some(
+                "- You haven't asked me to remember anything yet. Say \u{201c}remember \u{2026}\u{201d} and I'll keep it."
+            )
+        );
+        assert_eq!(
+            said.last().map(String::as_str),
+            Some("- Short term, I keep this conversation.")
+        );
+        assert!(
+            said.iter()
+                .all(|l| !l.contains(" 0 ") && !l.contains("the user")),
+            "{said:?}"
+        );
+        let world = crate::features::bot::world::gather(&state).unwrap();
+        crate::features::bot::memory::remember(&state, &world, "I like short answers", "t1")
+            .unwrap()
+            .unwrap();
+        let said = super::lines(&state, "memory", true, &totals);
+        assert!(
+            said[0].starts_with("- You've asked me to remember 1 thing, kept until you change or forget them: \u{201c}")
+                && said[0].contains("short answers"),
+            "{said:?}"
+        );
     }
 }

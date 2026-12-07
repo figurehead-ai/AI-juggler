@@ -794,15 +794,24 @@ fn interrupted(state: &Arc<AppState>, job: &BotJobRow, why: Ended, now: i64) -> 
             .collect::<String>(),
         why.why()
     );
-    let meta = Meta {
+    // 0.5.7: said as Bot's own sentence (never the "didn't check out"
+    // box it showed before).
+    let mut meta = Meta {
         lang: super::question::read(&job.goal).lang,
-        unknown: Some(super::dto::BotUnknown::Unverified),
         ..Meta::default()
     };
+    meta.answered_by(
+        None,
+        Some(&super::dto::BotGeneral {
+            text: sentence.clone(),
+            model_name: job.model.clone().unwrap_or_default(),
+            off_topic: false,
+        }),
+    );
     post(
         state,
         job,
-        BotOutcome::DontKnow,
+        BotOutcome::General,
         Some(&sentence),
         &[],
         &meta,
