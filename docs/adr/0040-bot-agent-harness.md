@@ -592,7 +592,7 @@ The design in `docs/research/bot-capability-context.md`, verified by the coordin
    - **Remaining tone misses:** listed in the 0.5.6 release notes.
    - **Fragile tool choice:** Apple's greedy first step is sensitive to small context changes in which tool it picks. On the real data it tries `remember` on "what needs me" (refused, about 3 s). The fixed tool set and the tools' own refusals carry this; a prompt change is not the fix.
 
-## Amendment (2026-12-07): refusals judged by meaning, and the language by macOS's recognizer (0.5.7, D-TBD)
+## Amendment (2026-12-07): refusals judged by meaning, and the language by macOS's recognizer (0.5.7, D-184)
 
 **Why:** the disclaim and reach word lists (`agent/disclaims.rs`) grew by one bank case at a time (must 23, 31, 35, 37 and 42). That is tuning to the bank, not judging what a draft means. The coordinator's ruling for 0.5.7: judge a refusal by its meaning, and the reply's language by the recognizer macOS ships.
 

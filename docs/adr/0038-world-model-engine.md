@@ -406,7 +406,7 @@ Each outcome reinforces its session, its Account and, at 0.6 of the strength, it
 - `features/bot/memory_screen_tests.rs`: the list and the item say why the score keeps it.
 - `memory-screen.test.tsx`: the reasons come first, and none appear on Permanent items.
 
-## Amendment (2026-12-07): an on-device embedder exists; node vectors still stay None (0.5.7, D-TBD)
+## Amendment (2026-12-07): an on-device embedder exists; node vectors still stay None (0.5.7, D-184)
 
 The coordinator's ruling: smart context's whole-prompt search uses vectors, with no download. §3's `Via::Vector` assumed an embedder, and until now none existed.
 

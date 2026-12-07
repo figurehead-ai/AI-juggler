@@ -22,3 +22,6 @@ crates/juggler-app/src/usage_stats.rs redaction 2
 crates/juggler-handover/src/register.rs pack 1
 ui/src/lib/ipc/switch-targets.ts pack 1
 ui/src/lib/ipc/packs.ts pack 1
+# 0.5.7: a persona fixture's own session, as its developer titled it
+# ("Cache the user lookups in Redis"): the user's words, never Bot's.
+crates/juggler-app/src/features/bot/personas/devon.rs look-ups 2
