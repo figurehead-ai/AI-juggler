@@ -75,12 +75,7 @@ pub fn ends(notice: &Notice) -> Vec<(String, f32, i8)> {
         .or_else(|| notice.project_id.clone());
     // A session in the user's own app is named by its Account and
     // conversation, as the world's rows name it.
-    let session = target.session_id.clone().or_else(|| {
-        Some(crate::features::sessions::seen::source_key(
-            target.account_id.as_deref()?,
-            target.conversation_id.as_deref()?,
-        ))
-    });
+    let session = crate::features::feed::page::session_of(&target);
     [
         ("session", session.as_deref(), strength),
         ("account", target.account_id.as_deref(), strength),

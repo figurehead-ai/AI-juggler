@@ -300,13 +300,7 @@ fn pass_keys(
     let derived = derive::derive(&observations, now_ms, offset_ms);
     // 0.5.7 (class F, must 2 and 3: "You follow proj-7966…" was said to
     // the user): a followed project is said by its name, never its id.
-    let names: std::collections::HashMap<String, String> = storage
-        .projects()
-        .list()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|p| (p.id.to_string(), p.name))
-        .collect();
+    let names = crate::features::projects::names(storage);
     let memory = storage.memory();
     let io = |error: juggler_core::storage::memory::MemoryError| {
         juggler_core::error::CoreError::Io(error.to_string())

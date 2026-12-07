@@ -357,6 +357,17 @@ fn turn(state: &Arc<AppState>, question: &str) -> juggler_core::storage::memory:
         .unwrap()
 }
 
+/// A synced world where the user has said "call agent11 the api agent".
+fn named_agent11() -> (tempfile::TempDir, Arc<AppState>, World) {
+    let (dir, state) = state();
+    let world = world();
+    sync(&state, &world);
+    crate::features::bot::memory::remember(&state, &world, "call agent11 the api agent", "t1")
+        .unwrap()
+        .unwrap();
+    (dir, state, world)
+}
+
 /// ADR-0038 §5's example asked of `world`, the look-up having found agent11.
 fn agent11(state: &Arc<AppState>, world: &World) -> super::assemble::WorldContext {
     super::assemble::assemble(
@@ -378,12 +389,7 @@ fn agent11(state: &Arc<AppState>, world: &World) -> super::assemble::WorldContex
 /// brings the kinds' reasoning questions.
 #[test]
 fn the_world_section_seeds_walks_and_reads_live_state() {
-    let (_dir, state) = state();
-    let world = world();
-    sync(&state, &world);
-    crate::features::bot::memory::remember(&state, &world, "call agent11 the api agent", "t1")
-        .unwrap()
-        .unwrap();
+    let (_dir, state, world) = named_agent11();
     let ctx = agent11(&state, &world);
     assert!(!ctx.warming);
     let items: Vec<(String, String, String)> = ctx
@@ -896,12 +902,7 @@ fn the_first_pass_after_an_upgrade_engrains_by_real_time() {
 /// "thx" was answered with it).
 #[test]
 fn a_name_the_question_doesnt_say_seeds_nothing() {
-    let (_dir, state) = state();
-    let world = world();
-    sync(&state, &world);
-    crate::features::bot::memory::remember(&state, &world, "call agent11 the api agent", "t1")
-        .unwrap()
-        .unwrap();
+    let (_dir, state, world) = named_agent11();
     let asked = |question: &str| {
         super::assemble::assemble(
             &state,

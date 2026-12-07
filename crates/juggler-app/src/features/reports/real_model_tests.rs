@@ -226,10 +226,7 @@ fn three_weeks(day: i64) -> Vec<Observation> {
 #[test]
 #[ignore = "needs the built helper and Apple Intelligence on; ADR-0042 §9 runs it"]
 fn bot_writes_checked_reports_on_the_real_model() {
-    let dir = tempfile::tempdir().unwrap();
-    let state = crate::test_support::bare_state(dir.path().join("data"));
-    crate::features::bot::real_model_tests::beta_on(&state.storage.lock().unwrap());
-    let service = crate::features::bot::real_model_tests::service();
+    let (_dir, state, service) = crate::features::bot::real_model_tests::beta_state();
     let model = crate::features::bot::model::Live::new(&service, &state);
     let mut fails = Vec::new();
 

@@ -282,15 +282,11 @@ fn the_list_and_the_item_say_why_the_score_keeps_it() {
     assert!(!told.why_kept.contains("rates"), "{}", told.why_kept);
 }
 
-/// 0.5.7: an entity of the user's work is listed while the score keeps it
-/// for what happened in it (at the engrain line), named from the records,
-/// with why ("failed hard"); one with a slight outcome stays a pointer.
-#[test]
-fn an_entity_kept_for_an_outcome_is_listed_by_name_with_why() {
-    let (_dir, state) = state();
-    let storage = state.storage.lock().unwrap();
+/// Session nodes of the user's work, each struck by a failure of the
+/// given intensity at `NOW`.
+fn failed(state: &Arc<AppState>, storage: &Storage, sessions: &[(&str, f32)]) {
     let mut batch = gyrus::Batch::new();
-    for (key, x) in [("session:s-web", 0.8), ("session:s-calm", 0.3)] {
+    for &(key, x) in sessions {
         batch.node(gyrus::NewNode {
             authority: gyrus::Authority::App,
             ..gyrus::NewNode::new("session", key, gyrus::Label::none(), NOW)
@@ -302,7 +298,35 @@ fn an_entity_kept_for_an_outcome_is_listed_by_name_with_why() {
             at: None,
         });
     }
-    state.world.write(&state, &storage, &batch, NOW).unwrap();
+    state.world.write(state, storage, &batch, NOW).unwrap();
+}
+
+/// The detail of the `web` session's node, named from `world`.
+fn web_detail(state: &Arc<AppState>, storage: &Storage, world: &World) -> BotMemoryDetailInfo {
+    let graph = state.world.graph().unwrap();
+    detail(
+        storage,
+        Some(graph.pack()),
+        "session:s-web",
+        BotMemoryMapInfo::default(),
+        Some(world),
+    )
+    .unwrap()
+    .unwrap()
+}
+
+/// 0.5.7: an entity of the user's work is listed while the score keeps it
+/// for what happened in it (at the engrain line), named from the records,
+/// with why ("failed hard"); one with a slight outcome stays a pointer.
+#[test]
+fn an_entity_kept_for_an_outcome_is_listed_by_name_with_why() {
+    let (_dir, state) = state();
+    let storage = state.storage.lock().unwrap();
+    failed(
+        &state,
+        &storage,
+        &[("session:s-web", 0.8), ("session:s-calm", 0.3)],
+    );
     let filter = filter_of(None, None, None).unwrap();
     let world = world();
     let listed = page(&storage, &filter, &PageRequest::first(PAGE), Some(&world)).unwrap();
@@ -317,16 +341,7 @@ fn an_entity_kept_for_an_outcome_is_listed_by_name_with_why() {
     // Without the records it is named by kind (never dropped).
     let plain = page(&storage, &filter, &PageRequest::first(PAGE), None).unwrap();
     assert_eq!(plain.items[0].text, "A session");
-    let graph = state.world.graph().unwrap();
-    let opened = detail(
-        &storage,
-        Some(graph.pack()),
-        "session:s-web",
-        BotMemoryMapInfo::default(),
-        Some(&world),
-    )
-    .unwrap()
-    .unwrap();
+    let opened = web_detail(&state, &storage, &world);
     assert!(
         opened
             .why_kept
@@ -350,18 +365,7 @@ fn an_entity_kept_for_an_outcome_is_listed_by_name_with_why() {
 fn an_entity_kept_for_an_outcome_says_what_happened_in_plain_words() {
     let (_dir, state) = state();
     let storage = state.storage.lock().unwrap();
-    let mut batch = gyrus::Batch::new();
-    batch.node(gyrus::NewNode {
-        authority: gyrus::Authority::App,
-        ..gyrus::NewNode::new("session", "session:s-web", gyrus::Label::none(), NOW)
-    });
-    batch.op(gyrus::Op::Reinforce {
-        key: "session:s-web".to_owned(),
-        intensity: 0.8,
-        valence: -1,
-        at: None,
-    });
-    state.world.write(&state, &storage, &batch, NOW).unwrap();
+    failed(&state, &storage, &[("session:s-web", 0.8)]);
     let day = 86_400_000;
     for (key, at) in [("failed:1", NOW - day), ("failed:2", NOW - 2 * day)] {
         storage
@@ -392,16 +396,7 @@ fn an_entity_kept_for_an_outcome_says_what_happened_in_plain_words() {
         "{:?}",
         web.kept
     );
-    let graph = state.world.graph().unwrap();
-    let opened = detail(
-        &storage,
-        Some(graph.pack()),
-        "session:s-web",
-        BotMemoryMapInfo::default(),
-        Some(&world),
-    )
-    .unwrap()
-    .unwrap();
+    let opened = web_detail(&state, &storage, &world);
     assert!(
         opened.why_kept.starts_with(&format!(
             "Bot keeps this for what happened in it: {reason}."

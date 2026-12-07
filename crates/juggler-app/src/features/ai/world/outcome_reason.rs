@@ -90,7 +90,8 @@ fn verb(what: Happened) -> &'static str {
     }
 }
 
-fn month_short(m: i8) -> &'static str {
+/// A month's short English name (`1` is "Jan"); empty past December.
+pub(crate) fn month_short(m: i8) -> &'static str {
     [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ]

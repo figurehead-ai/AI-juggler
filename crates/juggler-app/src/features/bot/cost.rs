@@ -44,7 +44,8 @@ fn quoted(name: &str) -> String {
     format!("\u{201c}{}\u{201d}", super::written::neutral(name))
 }
 
-fn joined(items: &[String]) -> String {
+/// "a", "a and b", "a, b and c" (also Bot's about lines).
+pub(super) fn joined(items: &[String]) -> String {
     match items {
         [] => String::new(),
         [one] => one.clone(),
@@ -142,13 +143,7 @@ pub fn lines(state: &Arc<AppState>, ask: &SpendAsk, now_ms: i64) -> Vec<String> 
         .map(|a| (a.id.to_string(), a.label))
         .filter(|(id, _)| ask.account.as_ref().is_none_or(|only| only == id))
         .collect();
-    let project_names: HashMap<String, String> = storage
-        .projects()
-        .list()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|p| (p.id.to_string(), p.name))
-        .collect();
+    let project_names = crate::features::projects::names(&storage);
     let mut spent = Vec::new();
     let mut by_project: HashMap<String, f64> = HashMap::new();
     let mut project_events = Vec::new();

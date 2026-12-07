@@ -798,6 +798,23 @@ fn memory_recall_fits_its_result_size() {
     assert_eq!(super::more::within_result(shorts, 250).len(), 8);
 }
 
+/// The fixture's world with these `sessions`, no Accounts, and two
+/// blocked tasks ("Sign the build", "Write the notes").
+fn two_blocked(sessions: Vec<BotRowInfo>) -> Fixture {
+    Fixture {
+        world: Arc::new(World {
+            sessions,
+            accounts: Vec::new(),
+            tasks: vec![
+                row(BotRowKind::Task, "Sign the build", Some(BotState::Blocked)),
+                row(BotRowKind::Task, "Write the notes", Some(BotState::Blocked)),
+            ],
+            ..world()
+        }),
+        ..Fixture::new()
+    }
+}
+
 /// 0.5.6 ("what needs me", the coordinator's bar): the needs line names
 /// the session that asks the user and never one that is only working;
 /// with nothing waiting it says so.
@@ -825,22 +842,11 @@ fn the_needs_line_names_what_waits_on_the_user_never_what_only_works() {
     // Alike states are one sentence, its lead the count (the gate: "2
     // tasks are blocked."), and no record field rides along (a title's
     // detail after " · " neither).
-    let blocked = Fixture {
-        world: Arc::new(World {
-            sessions: vec![row(
-                BotRowKind::Session,
-                "api \u{b7} started 10:21 PM",
-                Some(BotState::AsksYou),
-            )],
-            accounts: Vec::new(),
-            tasks: vec![
-                row(BotRowKind::Task, "Sign the build", Some(BotState::Blocked)),
-                row(BotRowKind::Task, "Write the notes", Some(BotState::Blocked)),
-            ],
-            ..world()
-        }),
-        ..Fixture::new()
-    };
+    let blocked = two_blocked(vec![row(
+        BotRowKind::Session,
+        "api \u{b7} started 10:21 PM",
+        Some(BotState::AsksYou),
+    )]);
     assert_eq!(
         super::count::needs_line(&blocked, false).unwrap(),
         "What needs you now (read by code, complete): The api session is waiting on you. 2 tasks are blocked: \u{201c}Sign the build\u{201d} and \u{201c}Write the notes\u{201d}."
@@ -848,24 +854,13 @@ fn the_needs_line_names_what_waits_on_the_user_never_what_only_works() {
     // 0.5.7 (class D, Devon's "3 more sessions failed" with one failed):
     // past the named four, the rest are said by kind and state, never as
     // a bare "And 3 more." the model joins to the sentence before.
-    let many = Fixture {
-        world: Arc::new(World {
-            sessions: vec![
-                row(BotRowKind::Session, "retry", Some(BotState::Failed)),
-                row(BotRowKind::Session, "login", Some(BotState::AsksYou)),
-                row(BotRowKind::Session, "e2e", Some(BotState::Limit)),
-                row(BotRowKind::Session, "tf", Some(BotState::Stuck)),
-                row(BotRowKind::Session, "docs", Some(BotState::Stuck)),
-            ],
-            accounts: Vec::new(),
-            tasks: vec![
-                row(BotRowKind::Task, "Sign the build", Some(BotState::Blocked)),
-                row(BotRowKind::Task, "Write the notes", Some(BotState::Blocked)),
-            ],
-            ..world()
-        }),
-        ..Fixture::new()
-    };
+    let many = two_blocked(vec![
+        row(BotRowKind::Session, "retry", Some(BotState::Failed)),
+        row(BotRowKind::Session, "login", Some(BotState::AsksYou)),
+        row(BotRowKind::Session, "e2e", Some(BotState::Limit)),
+        row(BotRowKind::Session, "tf", Some(BotState::Stuck)),
+        row(BotRowKind::Session, "docs", Some(BotState::Stuck)),
+    ]);
     let line = super::count::needs_line(&many, false).unwrap();
     assert!(!line.contains("And "), "{line}");
     assert!(line.contains("Also, "), "{line}");

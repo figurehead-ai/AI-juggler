@@ -96,7 +96,9 @@ impl Ask {
 /// The session an item is about, as the Running chip's set names it: its
 /// session id, or (0.5.7, D-176) a session in the user's own app by its key
 /// (`sessions::seen::source_key`).
-fn session_of(target: &crate::features::notifications::centre::NoticeTarget) -> Option<String> {
+pub(crate) fn session_of(
+    target: &crate::features::notifications::centre::NoticeTarget,
+) -> Option<String> {
     target.session_id.clone().or_else(|| {
         Some(crate::features::sessions::seen::source_key(
             target.account_id.as_deref()?,

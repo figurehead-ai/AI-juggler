@@ -1233,6 +1233,16 @@ struct Seen {
 /// left out while no tool on the turn acts (all of 0.5.6), sent back once
 /// one does. The narrow record-count pronoun normaliser ([`yours`]) is the
 /// one other edit.
+/// Sentences citing nothing, as a draft's tidied parts are kept (the
+/// sense checks' tests too).
+#[cfg(test)]
+pub(super) fn said(texts: &[&str]) -> Vec<(String, Vec<String>)> {
+    texts
+        .iter()
+        .map(|t| ((*t).to_owned(), Vec::new()))
+        .collect()
+}
+
 #[cfg(test)]
 fn tidied(
     sentences: Vec<(String, Vec<String>)>,
@@ -1824,13 +1834,6 @@ mod tests {
                 (*title).to_owned(),
             ));
         }
-    }
-
-    fn said(texts: &[&str]) -> Vec<(String, Vec<String>)> {
-        texts
-            .iter()
-            .map(|t| ((*t).to_owned(), Vec::new()))
-            .collect()
     }
 
     /// 0.5.6 (the coordinator's rulings, runs 24, 25, 35, 36): an

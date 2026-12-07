@@ -263,12 +263,7 @@ fn ask(fx: &Fixture, service: &Service, here: &BotHere, question: &str, follow_u
             "answer" | "answer_first_draft" | "answer_second_draft" | "answer_passing"
         )
     });
-    let model_name = turn
-        .written
-        .as_ref()
-        .map(|w| w.model_name.clone())
-        .or_else(|| turn.general.as_ref().map(|g| g.model_name.clone()))
-        .unwrap_or_default();
+    let model_name = crate::features::bot::model::words_model(&turn).unwrap_or_default();
     let route = format!(
         "{} \u{b7} reach {} \u{b7} words {}",
         if turn.looked.run.is_some() {

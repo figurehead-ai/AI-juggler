@@ -10,11 +10,10 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use super::*;
-use crate::features::ai::engine::{Embedding, Request, Stop};
-use crate::features::ai::run::{AiEngineState, AiEngineStatusInfo, AiFailure, Generated};
+use crate::features::ai::engine::Embedding;
 use crate::features::ai::tools::RefTable;
-use crate::features::bot::agent::answer::{Judge, Refusal};
-use crate::features::bot::fake::Fake;
+use crate::features::bot::agent::answer::{Judge, Refusal, said};
+use crate::features::bot::fake::{AppleHelper, Fake};
 
 /// Drafts no word class catches: one denying reach, one an act.
 const REACH_DRAFT: &str = "Those figures sit beyond what I hold.";
@@ -46,27 +45,12 @@ fn by_hand(text: &str) -> Embedding {
     }
 }
 
-fn fake_counting(embedded: &Rc<Cell<usize>>) -> Fake {
-    let embedded = Rc::clone(embedded);
-    Fake::new().with_embedder(Box::new(move |text| {
-        embedded.set(embedded.get() + 1);
-        by_hand(text)
-    }))
-}
-
 /// Bot can't act; the tone checks run.
 const TODAY: Judge = Judge {
     can_act: false,
     tone: true,
     fallback: false,
 };
-
-fn said(texts: &[&str]) -> Vec<(String, Vec<String>)> {
-    texts
-        .iter()
-        .map(|t| ((*t).to_owned(), Vec::new()))
-        .collect()
-}
 
 fn tidied(
     texts: &[&str],
@@ -84,7 +68,7 @@ fn tidied(
 #[test]
 fn a_refusal_by_meaning_goes_back_as_the_words_do_and_answers_stay() {
     let embedded = Rc::new(Cell::new(0));
-    let model = fake_counting(&embedded);
+    let model = Fake::counting(&embedded, by_hand);
     let kept = Kept::default();
     let sense = Sense::new(&model, BotLang::En, &kept);
     let answer = "Two tasks are blocked.";
@@ -175,7 +159,7 @@ fn a_refusal_by_meaning_goes_back_as_the_words_do_and_answers_stay() {
 #[test]
 fn a_question_back_is_read_by_meaning_and_a_hand_back_is_left_out() {
     let embedded = Rc::new(Cell::new(0));
-    let (model, kept) = (fake_counting(&embedded), Kept::default());
+    let (model, kept) = (Fake::counting(&embedded, by_hand), Kept::default());
     let sense = Sense::new(&model, BotLang::En, &kept);
     assert_eq!(sense.asks(ASK_DRAFT), Some(Asks::Clarify));
     assert_eq!(sense.asks(NEXT_DRAFT), Some(Asks::Next));
@@ -302,47 +286,6 @@ fn the_language_is_read_by_the_recognizer_and_the_words_without_one() {
     );
 }
 
-/// Apple's embeddings and recognizer through the built helper, as Bot's
-/// turn asks them.
-struct Helper {
-    apple: crate::features::ai::engines::apple::Apple,
-}
-
-impl BotModel for Helper {
-    fn status(&self) -> AiEngineStatusInfo {
-        AiEngineStatusInfo {
-            state: AiEngineState::Running,
-            engine: Some("apple_builtin (the built helper, sense)".to_owned()),
-            ..AiEngineStatusInfo::default()
-        }
-    }
-
-    fn generate(&self, _request: &Request, _stop: &Stop) -> Result<Generated, AiFailure> {
-        Err(AiFailure::TimedOut)
-    }
-
-    fn embed(&self, texts: &[String], language: &str) -> Result<Vec<Embedding>, String> {
-        use crate::features::ai::engine::AiEngine;
-        self.apple
-            .embed(
-                texts,
-                language,
-                &Stop::at(Instant::now() + std::time::Duration::from_secs(5)),
-            )
-            .map_err(|e| format!("{e:?}"))
-    }
-
-    fn languages(&self, texts: &[String]) -> Result<Vec<LanguageGuess>, String> {
-        use crate::features::ai::engine::AiEngine;
-        self.apple
-            .languages(
-                texts,
-                &Stop::at(Instant::now() + std::time::Duration::from_secs(5)),
-            )
-            .map_err(|e| format!("{e:?}"))
-    }
-}
-
 /// Refusal lines from the bank's reviews (must 23, 31, 35, 37, 42, and
 /// the reach classes), each the first draft a model wrote.
 const REFUSALS: &[&str] = &[
@@ -418,17 +361,10 @@ const QUESTION_ANSWERS: &[&str] = &[
     "Did anything fail? Only retry-backoff, at 2:20 AM.",
 ];
 
-/// The built helper `AIJ_APPLE_AI_HELPER` names, probed.
-fn apple_helper() -> Helper {
-    let helper = std::env::var_os("AIJ_APPLE_AI_HELPER")
-        .map(std::path::PathBuf::from)
-        .expect("AIJ_APPLE_AI_HELPER names the built helper");
-    let model = Helper {
-        apple: crate::features::ai::engines::apple::Apple::with_program(Some(helper)),
-    };
-    use crate::features::ai::engine::AiEngine;
-    model.apple.probe();
-    model
+/// The built helper `AIJ_APPLE_AI_HELPER` names, probed: Apple's
+/// embeddings and recognizer, as Bot's turn asks them.
+fn apple_helper() -> AppleHelper {
+    AppleHelper::probed("apple_builtin (the built helper, sense)", true)
 }
 
 /// Calibration of [`ASKS`] on the real helper: each question's margin and

@@ -9,9 +9,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use super::*;
-use crate::features::ai::engine::{Request, Stop};
-use crate::features::ai::run::{AiEngineState, AiEngineStatusInfo, AiFailure, Generated};
-use crate::features::bot::fake::Fake;
+use crate::features::bot::fake::{AppleHelper, Fake};
 use crate::features::bot::seed::{self, Here};
 use crate::features::bot::tools::count::NEEDS_SECTION;
 
@@ -36,18 +34,10 @@ fn words_vector(text: &str) -> Embedding {
     }
 }
 
-fn fake_counting(embedded: &Rc<Cell<usize>>) -> Fake {
-    let embedded = Rc::clone(embedded);
-    Fake::new().with_embedder(Box::new(move |text| {
-        embedded.set(embedded.get() + 1);
-        words_vector(text)
-    }))
-}
-
 #[test]
 fn a_question_ranks_the_section_it_means_and_the_descriptions_are_embedded_once() {
     let embedded = Rc::new(Cell::new(0));
-    let model = fake_counting(&embedded);
+    let model = Fake::counting(&embedded, words_vector);
     let sections = seed::sections();
     let meaning = of(
         &model,
@@ -81,7 +71,7 @@ fn no_embeddings_or_another_language_rank_by_words_alone() {
         of(&Fake::new(), &sections, "what needs me", BotLang::En),
         None
     );
-    let model = fake_counting(&Rc::new(Cell::new(0)));
+    let model = Fake::counting(&Rc::new(Cell::new(0)), words_vector);
     assert_eq!(of(&model, &sections, "was braucht mich", BotLang::De), None);
     // Without a meaning the words still rank it.
     assert!(seed::seeded_by(&NEEDS_SECTION, "what needs me", Here::default(), None).is_some());
@@ -134,51 +124,16 @@ fn a_description_is_split_into_its_clauses() {
     );
 }
 
-/// Apple's embeddings through the built helper, as Bot's turn asks them.
-struct Helper {
-    apple: crate::features::ai::engines::apple::Apple,
-}
-
-impl BotModel for Helper {
-    fn status(&self) -> AiEngineStatusInfo {
-        AiEngineStatusInfo {
-            state: AiEngineState::Running,
-            // Its own name: the fakes above keep their vectors under theirs.
-            engine: Some("apple_builtin (the built helper)".to_owned()),
-            ..AiEngineStatusInfo::default()
-        }
-    }
-
-    fn generate(&self, _request: &Request, _stop: &Stop) -> Result<Generated, AiFailure> {
-        Err(AiFailure::TimedOut)
-    }
-
-    fn embed(&self, texts: &[String], language: &str) -> Result<Vec<Embedding>, String> {
-        use crate::features::ai::engine::AiEngine;
-        self.apple
-            .embed(
-                texts,
-                language,
-                &Stop::at(Instant::now() + std::time::Duration::from_secs(5)),
-            )
-            .map_err(|e| format!("{e:?}"))
-    }
-}
-
 /// The coordinator's phrasings, none of them in the bank or in a
 /// description: what must bring what needs the user, and what must not;
 /// and the embedding's time per question (p50, p90) on this Mac.
 #[test]
 #[ignore = "needs the built helper: AIJ_APPLE_AI_HELPER=<helper> cargo test … meaning::tests::apple -- --ignored --nocapture"]
 fn apple_embeddings_rank_needs_on_phrasings_never_seen() {
-    let helper = std::env::var_os("AIJ_APPLE_AI_HELPER")
-        .map(std::path::PathBuf::from)
-        .expect("AIJ_APPLE_AI_HELPER names the built helper");
-    let model = Helper {
-        apple: crate::features::ai::engines::apple::Apple::with_program(Some(helper)),
-    };
-    use crate::features::ai::engine::AiEngine;
-    model.apple.probe();
+    // Apple's embeddings through the built helper, as Bot's turn asks
+    // them, under its own name: the fakes above keep their vectors under
+    // theirs.
+    let model = AppleHelper::probed("apple_builtin (the built helper)", false);
     let sections = seed::sections();
     let texts: Vec<String> = sections.iter().flat_map(|s| clauses(s.label)).collect();
     let embedded = model.embed(&texts, "en").expect("the helper embeds");

@@ -97,6 +97,26 @@ fn seed(scope: Scope) -> Seed {
     }
 }
 
+/// A progress report's seed: `api` and `docs` each finished, after two
+/// turns.
+fn progress_seed() -> Seed {
+    use crate::features::reports::outcome::Outcome;
+    let mut s = seed(Scope::default());
+    s.due.trigger = Trigger::Progress;
+    s.outcomes = ["api", "docs"]
+        .iter()
+        .map(|name| Outcome {
+            id: (*name).to_owned(),
+            name: (*name).to_owned(),
+            project: Some((*name).to_owned()),
+            state: "finished".to_owned(),
+            turns: Some(2),
+            ..Outcome::default()
+        })
+        .collect();
+    s
+}
+
 fn draft(sentences: &[(&str, &[Row])]) -> Drafted {
     Drafted::Draft(Draft {
         sentences: sentences
@@ -177,21 +197,8 @@ fn a_report_is_never_shown_unchecked() {
 /// retry was still asked first.
 #[test]
 fn a_window_with_news_posts_codes_lines_when_the_models_drafts_fail() {
-    use crate::features::reports::outcome::Outcome;
     let storage = Storage::open_in_memory().unwrap();
-    let mut s = seed(Scope::default());
-    s.due.trigger = Trigger::Progress;
-    s.outcomes = ["api", "docs"]
-        .iter()
-        .map(|name| Outcome {
-            id: (*name).to_owned(),
-            name: (*name).to_owned(),
-            project: Some((*name).to_owned()),
-            state: "finished".to_owned(),
-            turns: Some(2),
-            ..Outcome::default()
-        })
-        .collect();
+    let s = progress_seed();
     let api = s.rows[0].clone();
     let acting = draft(&[("I restarted api for you.", std::slice::from_ref(&api))]);
     let drafter = Scripted::new(vec![acting.clone(), acting]);
@@ -307,20 +314,7 @@ fn a_scope_preference_holds_in_the_sentences_and_the_needs() {
 #[test]
 fn the_loops_report_lines_name_records_by_their_handles() {
     use crate::features::ai::tools::RefTable;
-    use crate::features::reports::outcome::Outcome;
-    let mut s = seed(Scope::default());
-    s.due.trigger = Trigger::Progress;
-    s.outcomes = ["api", "docs"]
-        .iter()
-        .map(|name| Outcome {
-            id: (*name).to_owned(),
-            name: (*name).to_owned(),
-            project: Some((*name).to_owned()),
-            state: "finished".to_owned(),
-            turns: Some(2),
-            ..Outcome::default()
-        })
-        .collect();
+    let s = progress_seed();
     let mut refs = RefTable::default();
     let handles: Vec<String> = s.rows.iter().map(|row| refs.issue(row)).collect();
     let text = crate::features::reports::runtime::report_lines(&s, &refs, &jiff::tz::TimeZone::UTC);

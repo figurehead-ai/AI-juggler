@@ -13,34 +13,13 @@ use super::{ASKED_LINES, lines};
 use crate::features::ai::context::{BOT_STEP, Piece, assemble};
 use crate::features::bot::dto::{BotRowKind, BotState};
 use crate::features::bot::world::empty_row;
+use crate::features::bot::world::tests_support::kept_turn as turn;
 
 /// A row of `kind` named `title`, in `state`.
 fn row(kind: BotRowKind, title: &str, state: BotState) -> crate::features::bot::dto::BotRowInfo {
     let mut row = empty_row(kind, format!("id-{title}"), title.to_owned());
     row.state = Some(state);
     row
-}
-
-/// A kept turn: its question, outcome code, rows and shown answer.
-fn turn(
-    n: usize,
-    question: &str,
-    outcome: &str,
-    rows: &[crate::features::bot::dto::BotRowInfo],
-    shown: &str,
-) -> Turn {
-    Turn {
-        id: format!("t{n}"),
-        topic: "topic-1".into(),
-        at_ms: 1_800_000_000_000 - i64::try_from(n).unwrap() * 60_000,
-        question: question.into(),
-        outcome: outcome.into(),
-        shown: Some(shown.into()),
-        cites: crate::features::bot::history::cites_json(rows),
-        entities: "{}".into(),
-        has_agent_words: false,
-        redacted: false,
-    }
 }
 
 /// The words a line says outside its quoted spans (the user's question

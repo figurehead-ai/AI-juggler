@@ -68,6 +68,15 @@ pub(crate) fn beta_on(storage: &juggler_core::storage::Storage) {
         .unwrap();
 }
 
+/// A bare state in a temporary data folder, Bot's Beta on, and a service
+/// on the built helper (the reports' real-model checks).
+pub(crate) fn beta_state() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::bare_state(dir.path().join("data"));
+    beta_on(&state.storage.lock().unwrap());
+    (dir, state, service())
+}
+
 /// Two fixture sessions ("web" running, "api" waiting on the user) in a
 /// temporary data folder, Bot's Beta on, and a service on the built helper.
 fn fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {

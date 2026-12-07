@@ -8,6 +8,7 @@
 use std::fmt::Write as _;
 use std::sync::Arc;
 
+use super::cost::joined;
 use crate::state::AppState;
 
 /// The newest stated memories quoted.
@@ -22,14 +23,6 @@ fn clock(hour: u8, minute: u8) -> String {
         _ => (hour - 12, "PM"),
     };
     format!("{h}:{minute:02} {half}")
-}
-
-fn joined(items: &[String]) -> String {
-    match items {
-        [] => String::new(),
-        [one] => one.clone(),
-        [head @ .., last] => format!("{} and {last}", head.join(", ")),
-    }
 }
 
 /// What the user has of each kind now, by the world model's kind word

@@ -268,15 +268,20 @@ pub fn ask_for_check(
         },
         &live,
     )?;
-    let model_name = turn
-        .written
-        .as_ref()
-        .map(|w| w.model_name.clone())
-        .or_else(|| turn.general.as_ref().map(|g| g.model_name.clone()))
-        .or_else(|| turn.details.as_ref().map(|d| d.model_name.clone()));
+    let model_name =
+        words_model(&turn).or_else(|| turn.details.as_ref().map(|d| d.model_name.clone()));
     Ok(CheckedTurn {
         outcome: turn.outcome.code(),
         model_name,
         turn,
     })
+}
+
+/// The model that wrote a turn's words: its written answer's, else its
+/// general reply's.
+pub(crate) fn words_model(turn: &super::dto::BotTurnInfo) -> Option<String> {
+    turn.written
+        .as_ref()
+        .map(|w| w.model_name.clone())
+        .or_else(|| turn.general.as_ref().map(|g| g.model_name.clone()))
 }

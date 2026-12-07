@@ -2297,6 +2297,17 @@ mod tests {
         delete_local(&state).unwrap();
     }
 
+    /// The overview after one tick of the weekly cycle at `now` (nothing
+    /// sent: a recording transport).
+    #[cfg(feature = "stats")]
+    fn ticked(state: &Arc<AppState>, now: i64) -> UsageStatsOverview {
+        let release = juggler_stats::Environment::default();
+        let transport =
+            enabled::StatsTransport(Arc::new(juggler_account::RecordingTransport::default()));
+        enabled::tick(state, &release, &enabled::envelope(), &transport, now).unwrap();
+        usage_stats_overview_impl(state).unwrap()
+    }
+
     /// AJ-E1105: the overview lists this week, the reports with plain
     /// reasons, reads exact JSON, and "Delete local stats" empties it
     /// while keeping the mode.
@@ -2319,11 +2330,7 @@ mod tests {
             .unwrap()
             .add(&last, "app.launch", "{}", 2)
             .unwrap();
-        let release = juggler_stats::Environment::default();
-        let transport =
-            enabled::StatsTransport(Arc::new(juggler_account::RecordingTransport::default()));
-        enabled::tick(&state, &release, &enabled::envelope(), &transport, now).unwrap();
-        let overview = usage_stats_overview_impl(&state).unwrap();
+        let overview = ticked(&state, now);
         let launch = overview
             .rows
             .iter()
@@ -2654,12 +2661,7 @@ mod tests {
         );
         usage_stats_set_impl(&state, "local").unwrap();
         watch::counted(&check, true);
-        let now = juggler_core::model::Timestamp::now().millis();
-        let release = juggler_stats::Environment::default();
-        let transport =
-            enabled::StatsTransport(Arc::new(juggler_account::RecordingTransport::default()));
-        enabled::tick(&state, &release, &enabled::envelope(), &transport, now).unwrap();
-        let overview = usage_stats_overview_impl(&state).unwrap();
+        let overview = ticked(&state, juggler_core::model::Timestamp::now().millis());
         let rows: Vec<&UsageStatRow> = overview
             .rows
             .iter()

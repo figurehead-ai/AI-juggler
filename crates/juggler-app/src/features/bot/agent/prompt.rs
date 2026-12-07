@@ -329,15 +329,13 @@ pub fn result_block(
             ));
         }
     }
-    for handle in handles {
-        if let Some(row) = refs.row(handle) {
-            lines.push(row_line(handle, row, now_ms, offset_hours));
-        }
-    }
-    let shown: Vec<&Row> = handles.iter().filter_map(|h| refs.row(h)).collect();
-    if let Some(room) = room_line(&shown, now_ms, offset_hours) {
-        lines.push(room);
-    }
+    lines.extend(record_lines(
+        handles,
+        usize::MAX,
+        refs,
+        now_ms,
+        offset_hours,
+    ));
     for quoted in &out.quoted {
         lines.push(quoted_words(quoted, handles));
     }
@@ -356,6 +354,25 @@ pub fn result_block(
         lines.push("Nothing found.".to_owned());
     }
     lines.push(FENCE.to_owned());
+    lines
+}
+
+/// Each record's line (the first `most` of them), then the room line over
+/// every record the handles name.
+fn record_lines(
+    handles: &[String],
+    most: usize,
+    refs: &RefTable,
+    now_ms: i64,
+    offset_hours: i64,
+) -> Vec<String> {
+    let mut lines: Vec<String> = handles
+        .iter()
+        .take(most)
+        .filter_map(|h| Some(row_line(h, refs.row(h)?, now_ms, offset_hours)))
+        .collect();
+    let shown: Vec<&Row> = handles.iter().filter_map(|h| refs.row(h)).collect();
+    lines.extend(room_line(&shown, now_ms, offset_hours));
     lines
 }
 
@@ -404,14 +421,8 @@ pub fn summary(
     if handles.is_empty() && out.facts.is_empty() {
         text.push_str(" → nothing found");
     }
-    for handle in handles.iter().take(SUMMARY_ROWS) {
-        if let Some(row) = refs.row(handle) {
-            let _ = write!(text, "\n  {}", row_line(handle, row, now_ms, offset_hours));
-        }
-    }
-    let shown: Vec<&Row> = handles.iter().filter_map(|h| refs.row(h)).collect();
-    if let Some(room) = room_line(&shown, now_ms, offset_hours) {
-        let _ = write!(text, "\n  {room}");
+    for record in record_lines(handles, SUMMARY_ROWS, refs, now_ms, offset_hours) {
+        let _ = write!(text, "\n  {record}");
     }
     let total = usize::try_from(out.total)
         .unwrap_or(usize::MAX)

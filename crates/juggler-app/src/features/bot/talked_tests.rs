@@ -13,28 +13,17 @@ use juggler_core::storage::memory::Turn;
 use super::{RECENT, thread};
 use crate::features::bot::dto::{BotRowInfo, BotRowKind, BotState};
 use crate::features::bot::world::World;
-use crate::features::bot::world::tests_support::{account, row};
+use crate::features::bot::world::tests_support::{account, kept_turn, row};
 
 /// A kept turn, newest first by `n`: its question, the rows it cited and
 /// the words it showed.
 fn turn(n: usize, question: &str, rows: &[BotRowInfo], shown: &str) -> Turn {
-    Turn {
-        id: format!("t{n}"),
-        topic: "topic-1".into(),
-        at_ms: 1_800_000_000_000 - i64::try_from(n).unwrap() * 60_000,
-        question: question.into(),
-        outcome: if rows.is_empty() {
-            "general"
-        } else {
-            "answered"
-        }
-        .into(),
-        shown: Some(shown.into()),
-        cites: crate::features::bot::history::cites_json(rows),
-        entities: "{}".into(),
-        has_agent_words: false,
-        redacted: false,
-    }
+    let outcome = if rows.is_empty() {
+        "general"
+    } else {
+        "answered"
+    };
+    kept_turn(n, question, outcome, rows, shown)
 }
 
 /// Maya's records now: three Accounts, a session at its limit, one asking.

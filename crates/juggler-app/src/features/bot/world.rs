@@ -866,16 +866,24 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
     })
 }
 
-/// The Processes page's processes (AI Juggler's own helpers left out, as
-/// its count leaves them), each "program · state".
-fn process_names(graph: &crate::features::processes::model::Graph) -> Vec<String> {
-    use crate::features::processes::model::ProcState;
+/// The Processes page's processes, AI Juggler's own helpers left out (as
+/// its count leaves them).
+pub(super) fn shown_processes(
+    graph: &crate::features::processes::model::Graph,
+) -> impl Iterator<Item = &crate::features::processes::model::ProcNode> {
     graph
         .apps
         .iter()
         .flat_map(|app| app.sessions.iter())
         .flat_map(|session| session.processes.iter())
         .filter(|node| !node.role.ours_internal())
+}
+
+/// The Processes page's processes ([`shown_processes`]), each
+/// "program · state".
+fn process_names(graph: &crate::features::processes::model::Graph) -> Vec<String> {
+    use crate::features::processes::model::ProcState;
+    shown_processes(graph)
         .map(|node| {
             let state = match node.state {
                 ProcState::LeftBehind | ProcState::LeftBehindClosed => "left behind",
@@ -1019,7 +1027,7 @@ fn whole_percent(p: f64) -> u32 {
     whole
 }
 
-/// Rows for tests.
+/// Rows and kept turns for tests.
 #[cfg(test)]
 pub mod tests_support {
     use super::{BotRowInfo, BotRowKind, BotState, empty_row};
@@ -1050,6 +1058,31 @@ pub mod tests_support {
         BotRowInfo {
             used_percent: Some(used_percent),
             ..row(BotRowKind::Account, title, None)
+        }
+    }
+
+    /// A kept turn in `topic-1`, newest first by `n` (a minute apart): its
+    /// question, outcome code, the rows it cited and the words it showed.
+    #[must_use]
+    #[allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+    pub fn kept_turn(
+        n: usize,
+        question: &str,
+        outcome: &str,
+        rows: &[BotRowInfo],
+        shown: &str,
+    ) -> juggler_core::storage::memory::Turn {
+        juggler_core::storage::memory::Turn {
+            id: format!("t{n}"),
+            topic: "topic-1".into(),
+            at_ms: 1_800_000_000_000 - i64::try_from(n).unwrap() * 60_000,
+            question: question.into(),
+            outcome: outcome.into(),
+            shown: Some(shown.into()),
+            cites: crate::features::bot::history::cites_json(rows),
+            entities: "{}".into(),
+            has_agent_words: false,
+            redacted: false,
         }
     }
 }

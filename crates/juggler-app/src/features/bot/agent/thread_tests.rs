@@ -239,15 +239,7 @@ fn a_repeated_read_never_repeats_the_needs() {
 /// only when what it read doesn't fit one call.
 #[test]
 fn a_sub_agent_is_offered_once_the_run_has_read() {
-    let script = || {
-        Fake::steps(vec![
-            ScriptStep::call(
-                "records",
-                serde_json::json!({"action": "find", "words": "api"}),
-            ),
-            ScriptStep::answer(&[("\u{201c}api\u{201d} is working.", &["r1"])], true),
-        ])
-    };
+    let script = Fake::finds_api;
     let offers = |fake: &Fake, n: usize| {
         let requests = fake.requests.borrow();
         requests[n]

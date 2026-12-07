@@ -8,6 +8,20 @@ pub mod icon;
 pub mod list;
 pub mod mark;
 
+/// Each tracked project's name now, by its id; empty when the projects
+/// can't be read (what Bot says by name, never by id).
+pub(crate) fn names(
+    storage: &juggler_core::storage::Storage,
+) -> std::collections::HashMap<String, String> {
+    storage
+        .projects()
+        .list()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|p| (p.id.to_string(), p.name))
+        .collect()
+}
+
 /// Each tracked project's `value`, by its root folder, under each of its
 /// spellings: as recorded, and as the file system resolves it (0.5.2 G24:
 /// a tool that records the resolved folder, as Codex records `/private/tmp/…`

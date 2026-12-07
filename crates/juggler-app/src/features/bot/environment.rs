@@ -182,12 +182,7 @@ const HEAVIEST: usize = 3;
 /// The Processes page's processes using the most CPU now (AI Juggler's
 /// own helpers left out), the most first, those using any.
 fn heaviest(graph: &crate::features::processes::model::Graph) -> Vec<(String, f64)> {
-    let mut all: Vec<(String, f64)> = graph
-        .apps
-        .iter()
-        .flat_map(|app| app.sessions.iter())
-        .flat_map(|session| session.processes.iter())
-        .filter(|node| !node.role.ours_internal())
+    let mut all: Vec<(String, f64)> = super::world::shown_processes(graph)
         .filter_map(|node| {
             node.cpu_pct
                 .filter(|c| *c >= 1.0)
@@ -490,17 +485,12 @@ pub fn time_words(at_ms: i64, now_ms: i64) -> String {
     match days {
         0 => format!("{clock} today"),
         1 => format!("{clock} yesterday"),
-        _ => format!("{clock} on {} {}", at.day(), month_short(at.month())),
+        _ => format!(
+            "{clock} on {} {}",
+            at.day(),
+            crate::features::ai::world::outcome_reason::month_short(at.month())
+        ),
     }
-}
-
-fn month_short(m: i8) -> &'static str {
-    [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ]
-    .get(usize::try_from(m - 1).unwrap_or(0))
-    .copied()
-    .unwrap_or("")
 }
 
 /// A weekday's name in `lang`.
