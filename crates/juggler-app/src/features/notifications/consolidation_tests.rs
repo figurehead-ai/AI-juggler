@@ -231,7 +231,7 @@ fn a_notifications_level_comes_from_its_own_facts() {
     assert_eq!(level(due(Kind::Waiting, Target::Session("s1".into()))), 2);
 }
 
-/// 0.5.7 (D-TBD): a session in the user's own apps (a terminal, a Claude
+/// 0.5.7 (D-176): a session in the user's own apps (a terminal, a Claude
 /// app profile) that asks, or whose turn ends, is told as one AI Juggler
 /// runs, under the same switches: once, by its row's name; an Account
 /// left out holds it; closed, nothing more.

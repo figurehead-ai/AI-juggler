@@ -296,7 +296,7 @@ fn an_attested_desktop_member_reads_and_writes_as_a_full_member() {
     assert_eq!(lab.copy(&by_id, MEMBER), RecipientState::Unread);
 }
 
-/// 0.5.7 (D-TBD): every session alike, however it started. A session in
+/// 0.5.7 (D-176): every session alike, however it started. A session in
 /// the user's own Claude app, reached through AI Juggler's connector (its
 /// App can be woken), has its waiting messages in Needs you as a session
 /// AI Juggler hosts does; the Deliver queues them, which wakes it.

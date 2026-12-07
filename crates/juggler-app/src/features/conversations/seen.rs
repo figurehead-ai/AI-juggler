@@ -118,7 +118,7 @@ pub fn tell(state: &Arc<AppState>, changes: Vec<(Live, Vec<Observed>)>, at_ms: i
             continue;
         }
         let key = super::switch_source::source_key(&account, &id);
-        // 0.5.7 (D-TBD): its system notifications, as every session's.
+        // 0.5.7 (D-176): its system notifications, as every session's.
         let row = super::commands::rows_by_key(state, &[(account.clone(), id.clone())])
             .unwrap_or_default()
             .into_iter()

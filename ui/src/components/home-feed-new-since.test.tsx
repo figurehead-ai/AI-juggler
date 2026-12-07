@@ -1,5 +1,5 @@
 /**
- * 0.5.7 (D-TBD) vitest — what's new in Home's feed: no unread dot on any
+ * 0.5.7 (D-177) vitest — what's new in Home's feed: no unread dot on any
  * post; one quiet "New since 2:41 PM" line right after the last post
  * newer than the newest one seen, before the first seen one; the posts
  * above it still say ", unread" to a screen reader; no line when nothing

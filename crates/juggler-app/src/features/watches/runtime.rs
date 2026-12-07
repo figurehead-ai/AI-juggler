@@ -246,7 +246,7 @@ impl<'a> Facts<'a> {
     /// account and pools.
     #[must_use]
     pub fn session_subject(&self, session: &str) -> Subject {
-        // 0.5.7 (D-TBD): a desktop session acting through AI Juggler's
+        // 0.5.7 (D-176): a desktop session acting through AI Juggler's
         // connector (a pool message it sent, a task it moved) is the
         // session in its App, by its key: a watch on it hears what it does
         // in its pools, as a watch on any session does.

@@ -51,7 +51,7 @@ struct Project {
 }
 
 fn project(state: &Arc<AppState>, project_id: &str) -> AppResult<Project> {
-    // 0.5.7 (D-TBD): every session that worked here, however it started:
+    // 0.5.7 (D-176): every session that worked here, however it started:
     // the conversation index's (the user's own apps, Desktop and CLI; the
     // ones AI Juggler runs are its session records), read before storage
     // is locked.
@@ -732,7 +732,7 @@ pub fn servers_apply_impl(
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
 
-    /// 0.5.7 (D-TBD): the tools that worked in a project are every
+    /// 0.5.7 (D-176): the tools that worked in a project are every
     /// session's, however it started: a session in the user's own app
     /// (Desktop or CLI) counts as one AI Juggler launched does.
     #[test]

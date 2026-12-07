@@ -109,7 +109,7 @@ pub(crate) fn rank_candidates_for(
     // 0.4: the folders a desktop app profile signs in for, read before
     // storage is locked (the book loads from storage).
     let through_app = crate::features::places::handoff::folders_signed_in_through_apps(state);
-    // 0.5.7 (D-TBD): every session counts, however it started: the
+    // 0.5.7 (D-176): every session counts, however it started: the
     // project's sessions in the conversation index (the user's own apps,
     // Desktop and CLI) and the ones open now, read before storage is
     // locked.

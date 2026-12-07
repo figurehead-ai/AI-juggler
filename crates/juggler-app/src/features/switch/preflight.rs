@@ -70,7 +70,7 @@ pub(crate) fn preflight_with(
 
     // Target quota gate + the usual-account test (one storage pass).
     let now = Timestamp::now().millis();
-    // 0.5.7 (D-TBD): every session in the project counts (read unlocked).
+    // 0.5.7 (D-176): every session in the project counts (read unlocked).
     let indexed = indexed_project_counts(state, source.project.as_ref());
     let storage = lock_storage_arc(state)?;
     let (exhausted, tight) = quota_gate_of(&storage, &account_b, now);
@@ -379,7 +379,7 @@ fn usual_account_for_project(
 /// Sessions counted by the account (folder) they ran on.
 pub(crate) type ProjectCounts = std::collections::BTreeMap<juggler_core::model::AccountId, u64>;
 
-/// 0.5.7 (D-TBD): the sessions each folder ran in `project` that the
+/// 0.5.7 (D-176): the sessions each folder ran in `project` that the
 /// conversation index holds (the user's own apps, Desktop and CLI; the ones
 /// an AI Juggler session runs are its session records, counted there), from
 /// the relation counts' cached index. Takes the storage lock for a moment;
@@ -552,7 +552,7 @@ fn record_door_counter(state: &Arc<AppState>, door: &juggler_handover::door::Doo
 mod every_session_tests {
     use juggler_core::model::AccountId;
 
-    /// 0.5.7 (D-TBD): "used most here" (the rankings) and the usual-account
+    /// 0.5.7 (D-176): "used most here" (the rankings) and the usual-account
     /// test count every session in the project, however it started: two in
     /// the user's own terminal outweigh one AI Juggler launched, and a
     /// session open there is one of its Account's active ones.

@@ -489,7 +489,7 @@ fn a_message_from_another_mac_is_decided_where_its_recipient_runs() {
     );
 }
 
-/// 0.5.7 (D-TBD): every session is a pool member however it started. A
+/// 0.5.7 (D-176): every session is a pool member however it started. A
 /// session in the user's own terminal that a spanning pool names is in
 /// the roster the other Macs see, by its conversation and its rail name;
 /// AI Juggler's tools don't reach it (no connector holds it), which the

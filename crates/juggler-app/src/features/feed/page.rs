@@ -94,7 +94,7 @@ impl Ask {
 }
 
 /// The session an item is about, as the Running chip's set names it: its
-/// session id, or (0.5.7, D-TBD) a session in the user's own app by its key
+/// session id, or (0.5.7, D-176) a session in the user's own app by its key
 /// (`sessions::seen::source_key`).
 fn session_of(target: &crate::features::notifications::centre::NoticeTarget) -> Option<String> {
     target.session_id.clone().or_else(|| {
@@ -373,7 +373,7 @@ mod tests {
     use super::*;
     use crate::features::notifications::centre::NoticeTarget;
 
-    /// 0.5.7 (D-TBD): the Running chip keeps a post about a session in the
+    /// 0.5.7 (D-176): the Running chip keeps a post about a session in the
     /// user's own app (Desktop or CLI, by its key) as it keeps one about a
     /// session AI Juggler launched; one not running is left out either way.
     #[test]

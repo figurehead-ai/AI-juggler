@@ -477,7 +477,7 @@ pub(crate) fn work_and_home_switching(root: &std::path::Path, native: &str) -> W
     lab
 }
 
-/// 0.5.7 (D-TBD): the user's own apps' sessions, one of each App kind:
+/// 0.5.7 (D-176): the user's own apps' sessions, one of each App kind:
 /// `(folder, conversation)` of a terminal session on CLI App folder
 /// `acct-cli`, and of a Claude app profile's session on folder `acct-desk`
 /// (its desktop App added); both Claude Code, run in `cwd`, last active at
@@ -487,7 +487,7 @@ pub(crate) fn work_and_home_switching(root: &std::path::Path, native: &str) -> W
 pub(crate) const OWN_APP_SESSIONS: [(&str, &str); 2] =
     [("acct-cli", "c-own-cli"), ("acct-desk", "c-own-desk")];
 
-/// 0.5.7 (D-TBD): project "docs" (a git folder under `dir`) with a Codex
+/// 0.5.7 (D-176): project "docs" (a git folder under `dir`) with a Codex
 /// session AI Juggler launched running in it (`s-launched`, launch
 /// settings `rec` on folder `acct-codex`): `(its folder, its project)`.
 /// [`own_app_sessions`] in that folder puts the user's own beside it.

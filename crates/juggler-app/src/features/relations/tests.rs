@@ -206,7 +206,7 @@ fn a_part_is_fresh_until_one_of_its_own_sources_moves() {
     assert!(!own.fresh(PartKind::Own, &built, &written));
     assert!(!outside.fresh(PartKind::Outside, &built, &written));
     // A session moved to another pool (AJ-E3104): every session is in
-    // pools, however it started (0.5.7, D-TBD).
+    // pools, however it started (0.5.7, D-176).
     let moved = StoredStamps { pools: 4, ..stored };
     assert!(!own.fresh(PartKind::Own, &built, &moved));
     assert!(!outside.fresh(PartKind::Outside, &built, &moved));
@@ -265,7 +265,7 @@ fn a_related_id_carries_how_many_sessions_it_shares() {
     assert!(!apps.more);
 }
 
-/// 0.5.7 (D-TBD): every session is in the pools the one resolver puts it
+/// 0.5.7 (D-176): every session is in the pools the one resolver puts it
 /// in, however it started. Sessions in the user's own apps (a terminal and
 /// a Claude app profile) in a project are in that project's own pool, as a
 /// session AI Juggler launched there is; one named in a pool of the

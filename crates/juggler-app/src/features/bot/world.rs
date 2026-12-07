@@ -594,7 +594,7 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
     let rows = crate::features::runtime::described(state, rows);
     let rows = crate::features::conversations::titled(state, rows).unwrap_or_default();
     // 0.5.2 G45: and the sessions in the user's own apps (the window's
-    // other list), read before the store's lock below. 0.5.7 (D-TBD): one
+    // other list), read before the store's lock below. 0.5.7 (D-176): one
     // rule for every session: each one the Mac holds, as every stored one
     // is, never only this week's (the ones an AI Juggler session runs are
     // its row above).

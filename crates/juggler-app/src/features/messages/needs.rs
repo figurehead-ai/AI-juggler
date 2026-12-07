@@ -396,7 +396,7 @@ pub fn needs(state: &Arc<AppState>) -> AppResult<Vec<MessageNeedInfo>> {
 
 /// The sessions open now that the user's Deliver can put a waiting
 /// message into, each with the refs its inbox is under: a session AI
-/// Juggler can type into or drive; and (0.5.7, D-TBD) a session in the
+/// Juggler can type into or drive; and (0.5.7, D-176) a session in the
 /// user's own app reached through AI Juggler's connector whose App can be
 /// woken (the Deliver wakes it), by its attested id. Every session alike;
 /// only what its App kind can take decides.

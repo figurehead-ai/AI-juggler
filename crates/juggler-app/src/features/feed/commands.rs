@@ -27,7 +27,7 @@ pub fn feed_page_impl(
     let before = request.cursor.as_deref().map(page::key_of).transpose()?;
     // AJ-E3713 R5: Running keeps the items of the sessions running now
     // (the read model's rows, read before the storage lock below).
-    // 0.5.7 (D-TBD): every session working now, in the user's own apps
+    // 0.5.7 (D-176): every session working now, in the user's own apps
     // too (by its key), as the rail reads them.
     let mut ask = Ask::of(filters);
     if ask.state.as_deref() == Some("running") {

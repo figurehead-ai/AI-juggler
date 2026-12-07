@@ -1,5 +1,5 @@
 /**
- * 0.5.7 (D-TBD) — what's new in Home's feed, marked once: one quiet line,
+ * 0.5.7 (D-177) — what's new in Home's feed, marked once: one quiet line,
  * "New since 2:41 PM", under the posts that came after the newest one
  * the reader had seen (the feed's horizon, `feed-state`). It replaces the
  * unread dot on every post (the maintainer: ugly, and nothing said what

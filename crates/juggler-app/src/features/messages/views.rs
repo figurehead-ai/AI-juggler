@@ -467,7 +467,7 @@ pub fn deliver_waiting(state: &Arc<AppState>, session_id: &str) -> AppResult<u32
     let session = SessionId::new(session_id);
     let (count, pools) = {
         let storage = lock_storage_arc(state)?;
-        // 0.5.7 (D-TBD): any session the user's Deliver can reach now,
+        // 0.5.7 (D-176): any session the user's Deliver can reach now,
         // however it started (a desktop one is woken by its queued copy).
         let Some(refs) = super::needs::waiting_refs(state, &storage, session_id) else {
             return Err(AppError::Refused(

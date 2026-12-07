@@ -103,7 +103,7 @@ fn reset_since(display: &crate::features::quota::QuotaDisplayInfo) -> Option<&'s
 }
 
 /// The sessions open on folder `account_id`, however they started (0.5.7,
-/// D-TBD): the stored live ones and `others`, the conversation index's
+/// D-176): the stored live ones and `others`, the conversation index's
 /// open ones by folder (`sessions::seen::outside_open`, read before the
 /// storage lock).
 fn live_sessions_on(storage: &Storage, others: &IndexedOpen, account_id: &str) -> u32 {

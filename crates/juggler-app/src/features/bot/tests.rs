@@ -1088,7 +1088,7 @@ fn what_are_my_sessions_names_the_open_ones_first_then_the_recent_ones() {
     );
 }
 
-/// 0.5.7 (D-TBD): one rule for every session in Bot's records: a session
+/// 0.5.7 (D-176): one rule for every session in Bot's records: a session
 /// in the user's own app (Desktop or CLI) from a month ago is known, as a
 /// session AI Juggler launched a month ago is (never only this week's).
 #[test]

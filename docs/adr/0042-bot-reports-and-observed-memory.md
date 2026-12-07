@@ -583,7 +583,7 @@ ADR-0040's 0.5.6 amendment makes the loop the only path on every engine and remo
    - `the_next_time_of_day_and_what_it_waits_for` and `why_no_report_comes_off_away`;
    - the UI's `reports-next.test.ts`.
 
-## Amendment (2026-12-06): the world model writes, and what Bot notices becomes world nodes (0.5.7, D-TBD)
+## Amendment (2026-12-06): the world model writes, and what Bot notices becomes world nodes (0.5.7, D-180)
 
 **Why.** An audit of the maintainer's Nightly found two features that silently produced nothing:
 

@@ -4,7 +4,7 @@
 //! folder's CLI App and Account; one another app started is on the
 //! folder whose files hold it, the desktop App it was last seen in (else
 //! its folder's CLI App), and the project its folder is in. Every session
-//! is in the pools the one resolver puts it in (D-62; 0.5.7, D-TBD:
+//! is in the pools the one resolver puts it in (D-62; 0.5.7, D-176:
 //! however it started).
 
 use std::collections::BTreeMap;
@@ -199,7 +199,7 @@ fn outside(state: &Arc<AppState>) -> AppResult<Part> {
     );
     let rows = index.facets().iter().map(|facet| {
         let account = signed_in.get(&facet.folder).cloned();
-        // 0.5.7 (D-TBD): its pools by the one resolver every session's
+        // 0.5.7 (D-176): its pools by the one resolver every session's
         // go by (D-62): its project's own pool, a pool naming it, its App,
         // Account or Tool.
         let (pool, more_pools) =

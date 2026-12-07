@@ -388,7 +388,7 @@ impl NamesNow {
                 )
             })
             .unwrap_or_default();
-        // 0.5.7 (D-TBD): a session in the user's own app (a pool's
+        // 0.5.7 (D-176): a session in the user's own app (a pool's
         // `conversation:` member, a sender through AI Juggler's connector)
         // is named as the rail names it now, as every session is.
         let keys: Vec<String> = conversations.keys().cloned().collect();
@@ -467,7 +467,7 @@ pub(crate) fn pool_name(storage: &Storage, pool_id: &str) -> AppResult<String> {
 mod names_now_tests {
     use juggler_core::storage::{MemberRef, PoolRole};
 
-    /// 0.5.7 (D-TBD): a pool member in the user's own app (its terminal)
+    /// 0.5.7 (D-176): a pool member in the user's own app (its terminal)
     /// is named in Tasks and messages as the rail names it now, as a
     /// session AI Juggler runs is, never by the name it was written with.
     #[test]

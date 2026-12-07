@@ -125,7 +125,7 @@ pub struct Notifier {
     mac_critical: AtomicBool,
     /// AJ-E2405: how many processes each session left running, as told.
     left: Mutex<HashMap<String, u32>>,
-    /// 0.5.7 (D-TBD): what a session in the user's own apps is to the
+    /// 0.5.7 (D-176): what a session in the user's own apps is to the
     /// switches, by its key ([`conversation_moved`]).
     keyed: Mutex<HashMap<String, Keyed>>,
     /// AJ-E2501: the model's own words for what it tells (an account
@@ -408,7 +408,7 @@ pub fn session_status(state: &Arc<AppState>, session_id: &str, status: &str) {
     );
 }
 
-/// 0.5.7 (D-TBD): a session in the user's own apps (Desktop or CLI), by
+/// 0.5.7 (D-176): a session in the user's own apps (Desktop or CLI), by
 /// its key, as the switches read it: what a stored session's own record
 /// gives for one AI Juggler runs (its Account, its project), its Needs-you
 /// subject (snoozing it there holds its notification too) and whether a
@@ -421,7 +421,7 @@ struct Keyed {
     working: bool,
 }
 
-/// 0.5.7 (D-TBD): what the live look saw a session in the user's own
+/// 0.5.7 (D-176): what the live look saw a session in the user's own
 /// apps do (`row`, its index row; `None` once nothing lists it), told as
 /// [`session_status`] tells every other session: the same kinds, under
 /// the same switches (the kind on, its Account not left out, its project
@@ -686,7 +686,7 @@ pub(crate) fn show_due_at(state: &Arc<AppState>, now: i64) -> Option<i64> {
         };
         // AJ-E2501: nor does a snoozed need or a muted project (the
         // model's marks; the count still holds them).
-        // 0.5.7 (D-TBD): a session in the user's own apps by what its row
+        // 0.5.7 (D-176): a session in the user's own apps by what its row
         // says, as a stored session by its record.
         let keyed = notifier
             .keyed
@@ -1149,7 +1149,7 @@ pub fn clicked<R: tauri::Runtime>(app: &tauri::AppHandle<R>, state: &Arc<AppStat
         // AJ-E3405: `reply`, a notification's own click: the UI opens the
         // quick-reply sheet while the session still waits on the user with
         // no open ask (its page otherwise, as before).
-        // 0.5.7 (D-TBD): one in the user's own apps, by its key, opens its
+        // 0.5.7 (D-176): one in the user's own apps, by its key, opens its
         // page as the centre's notices about it do.
         Some(batch::Opens::Target(Target::Session(session_id))) => Some(
             crate::features::sessions::seen::outside_of(state, [session_id.as_str()])

@@ -159,7 +159,7 @@ fn a_crossing_carries_its_phase_window_and_reset_for_the_feed() {
     );
 }
 
-/// 0.5.7 (D-TBD): every session is treated alike, however it started. A
+/// 0.5.7 (D-176): every session is treated alike, however it started. A
 /// session open in the user's own app on the Account's folder (its Claude
 /// app profile, or a terminal) lives on it as one AI Juggler launched does.
 #[test]

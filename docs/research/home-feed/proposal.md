@@ -74,7 +74,7 @@
 
 | Part | Treatment |
 |---|---|
-| Unread dot | *Superseded in 0.5.7 (D-TBD): no dot on each post; one quiet "New since 2:41 PM" line under the new posts (AJ-E37 requirement 9).* Was: a 6 px `ink-2` dot in the left gutter: neutral, never accent. It clears when the item is read (opened or acted on). |
+| Unread dot | *Superseded in 0.5.7 (D-177): no dot on each post; one quiet "New since 2:41 PM" line under the new posts (AJ-E37 requirement 9).* Was: a 6 px `ink-2` dot in the left gutter: neutral, never accent. It clears when the item is read (opened or acted on). |
 | Avatar slot (20 px) | The App icon in the **app tone**: muted at rest, full colour at L2/L3, selected, hovered or focused (§c2). A pool agent gets a lettered disc, the narrator (AI Juggler) its own mark (muted), and an Account its round avatar (D-69). |
 | Author line | Author in `ink-2` medium, then place in muted, then the time right-aligned in muted (absolute time in the tooltip and for screen readers). |
 | Sentence | `ink` at 13.5 px. The object's name, which is the value, is semibold and is the link. One or two sentences. |

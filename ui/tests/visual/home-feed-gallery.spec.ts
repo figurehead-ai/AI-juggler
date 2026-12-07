@@ -757,7 +757,7 @@ test.describe("what agents shipped", () => {
 });
 
 /**
- * 0.5.7 (D-TBD): what's new is one quiet line, not a dot on each post:
+ * 0.5.7 (D-177): what's new is one quiet line, not a dot on each post:
  * the busy feed seen up to 20 min ago, "↑ New since 5:53 AM" (the day
  * label's look) under its new posts, before the first seen one. Capture
  * only this:

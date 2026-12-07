@@ -69,7 +69,7 @@ fn decoded(entry: &SyncEntry) -> Option<proto::PoolDelta> {
 }
 
 /// What this Mac's sessions are called and the account each runs on,
-/// for its rosters, and (0.5.7, D-TBD) the sessions in the user's own
+/// for its rosters, and (0.5.7, D-176) the sessions in the user's own
 /// apps here, from the conversation index (read before the store is
 /// locked).
 #[derive(Default)]
@@ -248,7 +248,7 @@ pub fn sync_with(
         }
     }
     // This Mac's sessions in every spanning pool it knows, however each
-    // started (0.5.7, D-TBD): the store's, then the conversation index's.
+    // started (0.5.7, D-176): the store's, then the conversation index's.
     let mut rostered = HashSet::new();
     let resolver = storage.memberships()?;
     let mut facts = super::own_facts(storage, this_mac)?;

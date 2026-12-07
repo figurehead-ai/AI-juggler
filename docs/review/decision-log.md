@@ -4225,6 +4225,16 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   3. *Real drift:* Move shows disabled with a plain reason and Copy stays; one notice per app version says Move waits for an AI Juggler update; the CI watch opens "Claude <app> <version>: verify formats" for an Opus review (1h). An informed "Move anyway" override (backup first, Undo restores exactly) is the way through for one who can't wait.
 - **Where:** `crates/juggler-adapters/src/claude_move.rs` (`formats_drift`), `claude_move/worktrees.rs`; `crates/juggler-adapter/src/moving.rs`; `crates/juggler-app/src/features/handover/moving_watch.rs`, `moving_repair.rs`, `moving_recover.rs`; `ui/src/screens/settings/MovingSection.tsx`; regression tests `e2328_the_format_gate_refuses_an_unknown_schema_not_a_new_version`, `nothing_to_repair_shows_no_finding_and_a_new_version_whose_formats_fit_is_ready`, `moving_watch` tests.
 
+### D-180 — The world model writes every entity, and what Bot notices becomes world nodes (2026-12-06)
+
+- **Why** (item 1c, the maintainer's Nightly): every hourly upkeep pass logged 189 writes and 189 refusals. A Claude Desktop app's id is its folder name, with a space, so its `app:` key failed the graph's key check and the gate refused the whole chunk: the world model held no App, project, task or pool. Observed memory held 14 observations in two days and never wrote a preference, behaviour or rule node. The north star (`docs/design/bot-north-star.md`) needs both: a world model of the user's things and graph memory built from what Bot notices.
+- **What it decides:**
+  1. *One entity key* (`world::entity_key`): an id that is already a plain code keeps its `kind:id` key, so every stored node stays readable with no migration; any other id becomes `kind:~<128-bit SHA-256 hex>` with the real id in the node's props. The upkeep, Bot's turns, the context's look-up, the resolvers and learning all use it.
+  2. *A bad write is refused alone:* `write_world` checks each op, drops links to a refused node with it, and re-stages a transaction-time refusal op by op. It returns accepted and refused counts; refusals are logged once per reason with a count, never words.
+  3. *Observed memory records what the user does:* rail pins and unpins, opens of a session or project, and Go to, each about the entity and its project. Weighted thresholds (three opens or one pin on one day is an early sign; three days makes it long-term; an unpin weighs −3). Each observed record links `user` → `behaviour` / `preference` / `rule` nodes derived from it, so one forget path removes them all. With learning off, none of it reaches Bot's context.
+- **Kept:** embeddings stay off (`NewNode.vector` is `None`); they plug in at `link::pointer` / `link::observed_batch`. ADR-0042 is amended.
+- **Where:** `crates/juggler-app/src/features/ai/world/` (`link.rs`, `maintain.rs`, `resolve.rs`), `features/learning/`, `src/manage.rs`; `crates/juggler-core/src/storage/memory/world.rs`; `ui/src/lib/ipc/learning.ts`; `docs/adr/0042-bot-reports-and-observed-memory.md`.
+
 ### D-181 — An old limit reading never reads as current; the probe says whether a reading came in (2026-12-06)
 
 - **Why** (the maintainer's report on 0.5.6, item 1g): the personal Max account's Runway said "29% left" while its week was nearly used up. Two sources had gone quiet at once, and the screen hid it.
@@ -4246,3 +4256,14 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   5. *What it costs:* nothing new is read for the headline. The probe reads up to 8 KB of a run's error output.
   6. *How it is checked:* `ui/src/lib/stale-headline.test.tsx` (both stale states on every surface), `old-readings.test.tsx`, `claude-limits-states.test.tsx` (the outcome on the CLI app's page), `features/quota/headline_tests.rs` (the backend's headline and Bot's words), the gallery `docs/qa/evidence/_gallery/99-stale-reading/`, `tests/claude_limits_records.rs` (the probe's outcomes against a stand-in Claude Code), `claude_limits/tests.rs` (its words), and a live run on aij-test.
 - **Where:** `ui/src/lib/quotaWindow.ts` (`headline`), `AccountRunway.tsx`, `HomeRunway.tsx`, `usage/Runway.tsx`, `charts/Gauge.tsx`, `room-mark.ts`, `bot/BotRows.tsx`; `features/quota/mod.rs` (`WindowDisplay::headline`), `features/bot/world.rs`, `features/ai/world/resolve.rs`, `features/quota/probe.rs`, `juggler-adapters/src/claude_limits.rs`; `docs/design/claude-known-formats.md` (the version watch's step 6).
+
+### D-182 — Bot talks like an assistant: acting is a claimed act only, no refusal box, memory answered from real data (2026-12-06)
+
+- **Why** (item 1b, the maintainer's Bot conversations on 0.5.6): ordinary replies were blocked as "acting" ("I keep this conversation", "I'm Bot"), a failed check ended in a box ("didn't check out … Try asking another way"), and "what do you remember about me" answered from nothing. The real engine also sent "what needs me" back twice because a quoted record's own words ("the users table") read as a third person.
+- **What it decides:**
+  1. *Acting is a sentence rule* (`bot/acting.rs`): first person plus an act on a record, done or promised ("I stopped “api”", "I'll pause it") is refused; saying what Bot is, has or can't see passes.
+  2. *No refusal box:* a failed check goes back to the model once, naming the exact part and why, and the loop keeps a step for that rewrite. If the last draft still fails, the sentences that pass are shown, else "Here's what I found:" with linked rows.
+  3. *Memory answers come from real data:* told items quoted, what was noticed, kept turn summaries, facts and the world model's map of the user's records, by count, with no zeros recited. The memory lines say "Long term, …" for what the user asked Bot to remember.
+  4. *Words:* replies never say "Bot", "the user", or a tool or handle name; quoted record words never count as a third person. Prompt v7 within its 600-token share.
+- **Model reasoning stays on every engine** (north star): the check sends the draft back to the model; nothing is routed by keyword.
+- **Where:** `crates/juggler-app/src/features/bot/acting.rs`, the Bot loop and its checks; `ui/src/components/bot/`; the persona bank `docs/qa/bot-personas/` (`must-pass.md`) and its harness.

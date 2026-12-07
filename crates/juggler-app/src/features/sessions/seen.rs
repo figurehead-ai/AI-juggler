@@ -101,7 +101,7 @@ pub fn outside_open(state: &Arc<AppState>) -> Vec<ConversationInfo> {
         .collect()
 }
 
-/// 0.5.7 (D-TBD): [`outside_open`] counted by the folder each runs on, for
+/// 0.5.7 (D-176): [`outside_open`] counted by the folder each runs on, for
 /// a count of every open session on an Account (a stored session's own
 /// record counts the rest). Takes the storage lock for a moment; the
 /// caller holds none.
