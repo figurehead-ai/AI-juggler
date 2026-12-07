@@ -124,6 +124,27 @@ pub fn hold_days(pack: &Pack, entry: &NodeEntry, days: f64) -> f64 {
     days * stretch(entry) * important
 }
 
+/// An outcome's strength as of now: `x × 0.5 ^ (age days / the node
+/// kind's half-life)`. An outcome read late (the first pass after an
+/// upgrade reads months of notices) counts by when it happened, so only
+/// recent outcomes engrain; an old one decays below [`crate::types::TRIVIAL`]
+/// and adds nothing.
+#[must_use]
+#[expect(clippy::cast_possible_truncation, reason = "0..=1")]
+pub fn as_of_now(x: f32, age_ms: i64, half_life_days: f64) -> f32 {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "ages in ms fit an f64 well enough"
+    )]
+    let days = (age_ms.max(0) as f64) / DAY_MS;
+    let half = if half_life_days > 0.0 {
+        half_life_days
+    } else {
+        30.0
+    };
+    (f64::from(x.clamp(0.0, 1.0)) * 0.5f64.powf(days / half)) as f32
+}
+
 /// The tier its outcome engrains it in at once, if it is strong enough.
 #[must_use]
 pub fn engrained(entry: &NodeEntry) -> Option<Tier> {

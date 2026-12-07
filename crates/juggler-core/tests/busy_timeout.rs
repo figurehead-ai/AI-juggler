@@ -318,27 +318,19 @@ fn a_migration_waits_for_another_connection_that_changes_the_database() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("juggler.sqlite");
     drop(Storage::open(&db).unwrap());
-    // One version behind: the last migration (v63, the memory score's
-    // columns on Bot's world model, 0.5.7) is undone by dropping its
-    // columns and rolling the version back, and runs again on open.
+    // One version behind: the last migration (v64, the memory score's
+    // one-off repair, 0.5.7, data only and safe to run again) is undone
+    // by rolling the version back, and runs again on open.
     let version: i64 = Connection::open(&db)
         .unwrap()
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap();
     assert_eq!(
-        version, 63,
-        "a new migration landed: undo it here instead (this test's undo is v63's)"
+        version, 64,
+        "a new migration landed: undo it here instead (this test's undo is v64's)"
     );
     {
         let conn = Connection::open(&db).unwrap();
-        conn.execute_batch(
-            "ALTER TABLE gyrus_nodes DROP COLUMN importance;
-             ALTER TABLE gyrus_nodes DROP COLUMN intensity;
-             ALTER TABLE gyrus_nodes DROP COLUMN valence;
-             ALTER TABLE gyrus_nodes DROP COLUMN matters;
-             ALTER TABLE gyrus_nodes DROP COLUMN rated;",
-        )
-        .unwrap();
         conn.pragma_update(None, "user_version", version - 1)
             .unwrap();
     }

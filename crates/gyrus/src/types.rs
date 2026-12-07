@@ -334,7 +334,7 @@ pub enum Op {
     /// repeat of the same outcome engrains it further; an outcome below
     /// [`TRIVIAL`] never adds (only the stronger stays), so many trivial
     /// clicks stay trivial. The valence is the latest non-trivial one's.
-    /// The node is as of now (an outcome is news about it).
+    /// The node is as of the outcome (an outcome is news about it).
     Reinforce {
         /// The node's key.
         key: String,
@@ -342,6 +342,11 @@ pub enum Op {
         intensity: f32,
         /// −1 a failure, 0 neither, +1 a success.
         valence: i8,
+        /// When the outcome happened, epoch ms (`None`: the write's time).
+        /// An old outcome read late never makes its node look fresh, and
+        /// its strength is discounted by its age over the kind's half-life
+        /// ([`crate::score::as_of_now`]), so it engrains by real time.
+        at: Option<i64>,
     },
     /// The model's judgement of how much a node matters, while dreaming
     /// (never on a request's clock), with its short reason. Refused for a

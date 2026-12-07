@@ -96,6 +96,7 @@ pub fn batch(notices: &[Notice], snap: &Snapshot) -> (Batch, Option<i64>) {
                     key,
                     intensity: x,
                     valence,
+                    at: Some(notice.created_at),
                 });
             }
         }

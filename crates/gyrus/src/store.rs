@@ -727,7 +727,9 @@ fn stated_stays(conn: &Connection, id: NodeId) -> Result<()> {
 /// [`Op::Reinforce`]: a repeat adds, `i + x × (1 − i)`; a trivial
 /// outcome only keeps the stronger. An outcome is news about the node: it
 /// is as of now (recency counts from it).
-fn reinforce(conn: &Connection, id: NodeId, x: f32, valence: i8, now: i64) -> Result<()> {
+/// Adds an outcome of strength `x` (already discounted to now) that
+/// happened `at`.
+fn reinforce(conn: &Connection, id: NodeId, x: f32, valence: i8, at: i64) -> Result<()> {
     let was: f64 = conn
         .prepare_cached("SELECT intensity FROM gyrus_nodes WHERE id = ?1")?
         .query_row([id], |row| row.get(0))?;
@@ -741,7 +743,7 @@ fn reinforce(conn: &Connection, id: NodeId, x: f32, valence: i8, now: i64) -> Re
         "UPDATE gyrus_nodes SET intensity = ?2, valence = COALESCE(?3, valence),
              as_of = MAX(as_of, ?4) WHERE id = ?1",
     )?
-    .execute(params![id, strength, valence, now])?;
+    .execute(params![id, strength, valence, at])?;
     Ok(())
 }
 
@@ -975,9 +977,16 @@ pub fn stage(conn: &Connection, pack: &Pack, batch: &Batch, now: i64) -> Result<
                 key,
                 intensity,
                 valence,
+                at,
             } => {
                 let id = need(conn, key)?;
-                reinforce(conn, id, *intensity, *valence, now)?;
+                let at = at.unwrap_or(now).min(now);
+                let half = pack
+                    .kind_index(&kind_of(conn, id)?)
+                    .and_then(|k| pack.kind(k))
+                    .map_or(30.0, |k| k.half_life_days);
+                let x = crate::score::as_of_now(*intensity, now - at, half);
+                reinforce(conn, id, x, *valence, at)?;
                 nodes.insert(id);
             }
             Op::Rate {

@@ -430,3 +430,58 @@ fn one_bad_write_never_takes_its_batch() {
         Err(MemoryError::Refused(Refusal::World(gyrus::Refusal::Key)))
     ));
 }
+
+/// V64, the one-off repair: on a database a development build (37d100491)
+/// upkept, each outcome node is put back (no intensity, its own time,
+/// short-term) and the outcomes' cursor rewound; what the user stated and
+/// every node without an outcome are untouched. On a release's database
+/// (no intensity anywhere) it changes nothing.
+#[test]
+fn v64_puts_back_what_a_development_build_marked_fresh() {
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    for sql in &Storage::migrations()[..63] {
+        conn.execute_batch(sql).unwrap();
+    }
+    assert_eq!(Storage::migrations()[63], w::V64);
+    let node = |key: &str, authority: &str, intensity: f64, as_of: i64, tier: &str| {
+        conn.execute(
+            "INSERT INTO gyrus_nodes (kind, key, label, tier, authority, as_of, created,
+                 last_used, intensity, valence)
+             VALUES ('session', ?1, '', ?2, ?3, ?4, 100, 150, ?5, -1)",
+            rusqlite::params![key, tier, authority, as_of, intensity],
+        )
+        .unwrap();
+    };
+    node("session:marked", "app", 0.9, 9_000, "long");
+    node("session:plain", "app", 0.0, 9_000, "mid");
+    node("session:said", "user", 0.9, 9_000, "long");
+    conn.execute(
+        "INSERT INTO app_settings (key, value) VALUES ('world.outcomes_after', '76'), ('other', 'x')",
+        [],
+    )
+    .unwrap();
+    conn.execute_batch(w::V64).unwrap();
+    let row = |key: &str| -> (f64, i64, i64, String) {
+        conn.query_row(
+            "SELECT intensity, valence, as_of, tier FROM gyrus_nodes WHERE key = ?1",
+            [key],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap()
+    };
+    assert_eq!(row("session:marked"), (0.0, 0, 150, "short".to_owned()));
+    assert_eq!(row("session:plain"), (0.0, -1, 9_000, "mid".to_owned()));
+    assert_eq!(row("session:said"), (0.9, -1, 9_000, "long".to_owned()));
+    let settings: Vec<String> = conn
+        .prepare("SELECT key FROM app_settings ORDER BY key")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        settings,
+        vec!["other"],
+        "the cursor is rewound, nothing else"
+    );
+}

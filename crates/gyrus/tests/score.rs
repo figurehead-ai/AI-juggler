@@ -74,6 +74,7 @@ fn reinforce(key: &str, intensity: f32, valence: i8) -> Op {
         key: key.to_owned(),
         intensity,
         valence,
+        at: None,
     }
 }
 
@@ -337,4 +338,66 @@ fn what_mattered_ranks_above_what_was_merely_recent() {
     let mattered = gyrus::ops::node_factor(&pack, &entry(&graph, "note:mattered"), NOW);
     let opened = gyrus::ops::node_factor(&pack, &entry(&graph, "note:opened"), NOW);
     assert!(mattered > opened, "{mattered} vs {opened}");
+}
+
+/// An outcome read late (the upkeep's first pass over weeks of notices)
+/// counts by when it happened: as of that time, never fresher, and its
+/// strength discounted by its age over the kind's half-life, so a failure
+/// a day ago engrains and the same failure three months ago doesn't; a
+/// time ahead of the write's is the write's.
+#[test]
+fn an_old_outcome_read_late_counts_by_when_it_happened() {
+    let (db, graph) = graph();
+    let mut b = Batch::new();
+    b.node(note("old", 0)).node(note("recent", 0));
+    for (key, days_ago) in [("old", 90), ("recent", 1)] {
+        b.op(Op::Reinforce {
+            key: key.into(),
+            intensity: 0.8,
+            valence: -1,
+            at: Some(NOW - days_ago * DAY),
+        });
+    }
+    write(&graph, &db, &b);
+    // note's half-life is 30 days: 90 days old is an eighth (0.1), one
+    // day old nearly all (0.78).
+    let old = entry(&graph, "old");
+    assert!((old.intensity - 0.1).abs() < 1e-3, "{}", old.intensity);
+    let recent = entry(&graph, "recent");
+    assert!(
+        recent.intensity > score::ENGRAIN_LONG,
+        "{}",
+        recent.intensity
+    );
+    dreamed(&graph, &db);
+    assert_eq!(
+        entry(&graph, "old").tier,
+        Tier::Short,
+        "an old failure stays"
+    );
+    assert_eq!(
+        entry(&graph, "recent").tier,
+        Tier::Long,
+        "a recent one engrains"
+    );
+    // The node's own time: written now, so as of now; never ahead of it.
+    let mut ahead = Batch::new();
+    ahead.op(Op::Reinforce {
+        key: "old".into(),
+        intensity: 0.5,
+        valence: -1,
+        at: Some(NOW + DAY),
+    });
+    write(&graph, &db, &ahead);
+    assert_eq!(entry(&graph, "old").as_of, NOW, "never ahead of the write");
+    // A node seen long ago keeps that time when an old outcome is read.
+    let mut seen = Batch::new();
+    seen.node(note("seen", 60)).op(Op::Reinforce {
+        key: "seen".into(),
+        intensity: 0.5,
+        valence: -1,
+        at: Some(NOW - 50 * DAY),
+    });
+    write(&graph, &db, &seen);
+    assert_eq!(entry(&graph, "seen").as_of, NOW - 50 * DAY);
 }

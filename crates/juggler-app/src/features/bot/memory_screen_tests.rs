@@ -232,6 +232,7 @@ fn the_list_and_the_item_say_why_the_score_keeps_it() {
         key: key.clone(),
         intensity: 0.8,
         valence: -1,
+        at: None,
     });
     batch.op(gyrus::Op::Rate {
         key: key.clone(),

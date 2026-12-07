@@ -738,6 +738,43 @@ fn the_upkeep_pass_links_prunes_dreams_and_logs_counts_only() {
     assert!(stopped.stopped || stopped.writes == 0, "{stopped:?}");
 }
 
+/// A notice of `kind` about `target` (JSON), written at `at`.
+fn outcome_notice(
+    storage: &juggler_core::storage::Storage,
+    key: &str,
+    kind: &str,
+    target: &str,
+    at: i64,
+) {
+    storage
+        .notices()
+        .record(
+            &juggler_core::storage::NewNotice {
+                key: key.into(),
+                kind: kind.into(),
+                origin: "app".into(),
+                title: "a generic line".into(),
+                data: format!(r#"{{"target": {target}}}"#),
+                ..Default::default()
+            },
+            at,
+        )
+        .unwrap();
+}
+
+/// Session nodes as an entities pass writes them, as of `at`.
+fn sessions_at(state: &std::sync::Arc<crate::state::AppState>, keys: &[&str], at: i64) {
+    let storage = state.storage.lock().unwrap();
+    let mut b = gyrus::Batch::new();
+    for key in keys {
+        b.node(gyrus::NewNode {
+            authority: gyrus::Authority::App,
+            ..gyrus::NewNode::new("session", key, gyrus::Label::none(), at)
+        });
+    }
+    state.world.write(state, &storage, &b, at).unwrap();
+}
+
 /// 0.5.7, the memory score's outcomes: the upkeep reads each notice once
 /// and writes a failure as its session's intensity, which engrains the
 /// session at once (mid-term at 0.5); a notice that records no outcome,
@@ -745,42 +782,32 @@ fn the_upkeep_pass_links_prunes_dreams_and_logs_counts_only() {
 #[test]
 fn the_upkeep_engrains_a_session_a_failure_happened_to() {
     let (_dir, state) = state();
+    // The upkeep runs on the wall clock: this failure has just happened.
+    let wall = crate::commands::now_millis();
+    sessions_at(&state, &["session:s-run"], wall);
     {
         let storage = state.storage.lock().unwrap();
-        let mut b = gyrus::Batch::new();
-        b.node(gyrus::NewNode {
-            authority: gyrus::Authority::App,
-            ..gyrus::NewNode::new("session", "session:s-run", gyrus::Label::none(), NOW)
-        });
-        state.world.write(&state, &storage, &b, NOW).unwrap();
-        let notices = storage.notices();
-        for (key, kind, data) in [
-            (
-                "failed:s-run:1",
-                "failed",
-                r#"{"target": {"session_id": "s-run"}}"#,
-            ),
-            (
-                "digest:1",
-                "digest",
-                r#"{"target": {"session_id": "s-run"}}"#,
-            ),
-            ("limit:a-x", "limit", r#"{"target": {"account_id": "a-x"}}"#),
-        ] {
-            notices
-                .record(
-                    &juggler_core::storage::NewNotice {
-                        key: key.into(),
-                        kind: kind.into(),
-                        origin: "app".into(),
-                        title: "a generic line".into(),
-                        data: data.into(),
-                        ..Default::default()
-                    },
-                    NOW,
-                )
-                .unwrap();
-        }
+        outcome_notice(
+            &storage,
+            "failed:s-run:1",
+            "failed",
+            r#"{"session_id": "s-run"}"#,
+            wall,
+        );
+        outcome_notice(
+            &storage,
+            "digest:1",
+            "digest",
+            r#"{"session_id": "s-run"}"#,
+            wall,
+        );
+        outcome_notice(
+            &storage,
+            "limit:a-x",
+            "limit",
+            r#"{"account_id": "a-x"}"#,
+            wall,
+        );
     }
     let passed = super::maintain::pass(&state, &|| false);
     assert_eq!(passed.outcomes, 1, "{passed:?}");
@@ -788,10 +815,66 @@ fn the_upkeep_engrains_a_session_a_failure_happened_to() {
         let storage = state.storage.lock().unwrap();
         let snap = state.world.ready(&state, &storage).unwrap();
         let run = snap.node(snap.id_of("session:s-run").unwrap()).unwrap();
-        assert!((run.intensity - 0.5).abs() < 1e-6, "{}", run.intensity);
+        assert!((run.intensity - 0.5).abs() < 1e-3, "{}", run.intensity);
         assert_eq!(run.valence, -1);
         assert_eq!(run.tier, gyrus::Tier::Mid, "engrained at once");
     }
     let again = super::maintain::pass(&state, &|| false);
     assert_eq!(again.outcomes, 0, "each notice is read once");
+}
+
+/// The upgrade real users take: a 0.5.6 database with months of notices,
+/// and Bot's world written fresh by 0.5.7's first pass. That first pass
+/// reads every old notice, but each counts by when it happened: a failure
+/// three months ago adds next to nothing and engrains nothing, a failure
+/// an hour ago engrains its session; neither node is made fresher than
+/// it was.
+#[test]
+fn the_first_pass_after_an_upgrade_engrains_by_real_time() {
+    let (_dir, state) = state();
+    let wall = crate::commands::now_millis();
+    let day = 86_400_000;
+    let (old, recent) = ("session:s-old", "session:s-recent");
+    sessions_at(&state, &[old, recent], wall - day);
+    {
+        let storage = state.storage.lock().unwrap();
+        for n in 0..12 {
+            // A failure a week, months ago.
+            let at = wall - (90 + 7 * n) * day;
+            outcome_notice(
+                &storage,
+                &format!("failed:old:{n}"),
+                "failed",
+                r#"{"session_id": "s-old"}"#,
+                at,
+            );
+        }
+        outcome_notice(
+            &storage,
+            "failed:recent",
+            "failed",
+            r#"{"session_id": "s-recent"}"#,
+            wall - 3_600_000,
+        );
+    }
+    let passed = super::maintain::pass(&state, &|| false);
+    assert_eq!(passed.outcomes, 13, "{passed:?}");
+    let storage = state.storage.lock().unwrap();
+    let snap = state.world.ready(&state, &storage).unwrap();
+    let node = |key: &str| snap.node(snap.id_of(key).unwrap()).unwrap().clone();
+    let (old, recent) = (node(old), node(recent));
+    assert!(old.intensity < gyrus::types::TRIVIAL, "{}", old.intensity);
+    assert_eq!(
+        old.tier,
+        gyrus::Tier::Short,
+        "months-old failures engrain nothing"
+    );
+    assert!(recent.intensity > 0.49, "{}", recent.intensity);
+    assert_eq!(
+        recent.tier,
+        gyrus::Tier::Mid,
+        "an hour-old failure engrains"
+    );
+    assert_eq!(old.as_of, wall - day, "no fresher than it was");
+    assert_eq!(recent.as_of, wall - 3_600_000, "as of its outcome");
 }

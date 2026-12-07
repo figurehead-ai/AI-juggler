@@ -310,6 +310,8 @@ gyrus `SCHEMA_V2` (AI Juggler migration V63) adds columns only, so an older buil
 | `matters` | `TEXT` '' | The model's reason, at most 60 characters. |
 | `rated` | `INTEGER` NULL | When the model rated it. Once rated, a node isn't asked again, and a later rule write doesn't replace its importance. |
 
+V64 is a one-off repair of what one development build (commit 37d100491) wrote before outcomes counted by real time. That build's first pass gave every outcome node its notice's full strength, moved its `as_of` to that moment, and engrained it. V64 puts each such node back (intensity and valence 0, `as_of` its own last known time, short-term) and rewinds the outcomes' cursor, so the next pass re-reads every notice by when it happened. Intensity is set only by outcomes, so on a release's database no row matches and V64 changes nothing.
+
 Existing nodes keep NULL importance, so they rank by their kind's rule until they are rated. The design proposed writing 0.3 into every row; NULL does the same without a rewrite and tells the model step what is still unrated.
 
 ### The score (`gyrus::score`)
@@ -326,7 +328,8 @@ use      = min(1, ln(1 + uses) / ln 21)
 - **Tiers.** A node moves up at score 0.55 to mid and 0.70 to long, and it also needs its kind's use count. It moves down only once it has been idle past its hold time, and only below 0.50 from long or 0.35 from mid. The gap between the up and down lines is the hysteresis: a node near a line doesn't flap between passes.
 - **Hold time.** A kind's demote and archive days are multiplied by the node's stretch, and doubled again when importance is at least 0.70.
 - **Engraining.** Intensity of at least 0.45 puts a node in mid at once, and at least 0.75 in long.
-- **Reinforcement.** A repeat of an outcome of strength x adds `i + x × (1 − i)` to intensity, and refreshes `as_of`. An outcome below 0.2 (trivial) never adds up, so many trivial clicks leave a node in short.
+- **Reinforcement.** A repeat of an outcome of strength x adds `i + x × (1 − i)` to intensity. An outcome below 0.2 (trivial) never adds up, so many trivial clicks leave a node in short.
+- **By real time.** An outcome counts as of when it happened. Its strength is discounted to now by `0.5 ^ (age in days / the node kind's half-life)`, and the node's `as_of` moves only to the outcome's own time, never later. This matters most on the first pass after an upgrade, which reads months of old notices at once: a failure an hour ago engrains its session; the same failure three months ago adds next to nothing and engrains nothing.
 
 ### Write-time rules (no model call)
 
@@ -386,10 +389,13 @@ Each outcome reinforces its session, its Account and, at 0.6 of the strength, it
   - what the user stated is never scored down;
   - the model's rating stands and is asked once;
   - what mattered ranks above what was merely recent.
+- `crates/gyrus/tests/score.rs`: an old outcome read late counts by when it happened.
 - `crates/gyrus/tests/schema.rs`: V2 is frozen, and it upgrades a V1 database (install twice).
+- `juggler-core` `memory/tests/world.rs`: V64 puts back what a development build marked fresh, and touches nothing else.
 - `features/ai/world`:
   - the rating pass (background lane, rated once, User never asked, a question stops it);
   - the upkeep engrains a session a failure happened to, reading each notice once;
+  - the first pass after an upgrade engrains by real time (a 0.5.6-shaped database with months of notices);
   - every session is reinforced alike.
 - `features/bot/memory_screen_tests.rs`: the list and the item say why the score keeps it.
 - `memory-screen.test.tsx`: the reasons come first, and none appear on Permanent items.

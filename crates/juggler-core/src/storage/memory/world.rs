@@ -46,6 +46,24 @@ pub const V56: &str = gyrus::SCHEMA_V1;
 /// defaults only, so no row is rewritten.
 pub const V63: &str = gyrus::SCHEMA_V2;
 
+/// V64 (0.5.7, ADR-0038, 2026-12-07 amendment): a one-off repair of what
+/// one development build (commit 37d100491) wrote. That build's first
+/// upkeep read every old notice as if it had just happened: each outcome
+/// node got the outcome's full strength, `as_of` moved to that moment, and
+/// dreaming engrained the node by it. This puts each such node back
+/// (intensity and valence 0, `as_of` its own last known time, short-term,
+/// since only that build engrained anything) and rewinds the outcomes'
+/// cursor, so the next pass reads every notice again by when it
+/// happened. Intensity is set only by outcomes, so on any other database
+/// (every release) no row matches and nothing changes. What the user
+/// stated is never touched.
+pub const V64: &str = "UPDATE gyrus_nodes
+   SET intensity = 0, valence = 0,
+       as_of = MAX(created, COALESCE(last_used, created)),
+       tier = 'short'
+ WHERE intensity > 0 AND authority <> 'user';
+DELETE FROM app_settings WHERE key = 'world.outcomes_after';";
+
 /// The node key of a memory record's subject (its random id: a key never
 /// holds the words).
 #[must_use]
