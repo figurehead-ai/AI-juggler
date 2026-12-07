@@ -2,8 +2,12 @@
 //! **the context is rebuilt for every request, never compacted**
 //! (ADR-0038 §5). A request's context is sections under a budget row:
 //!
-//! - **core** sections are never cut: one that doesn't fit its share is
-//!   [`CoreOverflow`], a failed test in every build;
+//! - **core** sections are never cut. One past its share takes the room
+//!   the other core sections leave, then the droppable shares' room, the
+//!   lowest drop order first (their tails go); only core sections past the
+//!   whole window are [`CoreOverflow`] (0.5.7: three must-pass turns failed
+//!   `TooLong` with no words, the instructions, the tools offered and the
+//!   now line a few tokens past their fixed shares);
 //! - **droppable** sections take items (lines, newest first) until their
 //!   share is used, and when the whole still doesn't fit, they are dropped
 //!   lowest drop order first;
@@ -99,17 +103,21 @@ pub const BOT_STEP: [BudgetRow; 2] = [
         // The control run: the last three exchanges (thread 330, from
         // the scratchpad, which no `note` tool uses, and the ledger) and
         // three short examples (instructions 700, from the smart
-        // context's droppable share).
+        // context's droppable share). The coordinator's round after: the
+        // orders and one Account's usage as examples (instructions 780,
+        // about 25 tokens to spare, from the last result's share); a core
+        // section past its share now takes the droppable tails' room
+        // instead of failing the question.
         shares: &[
             core("thread", 330),
             core("here", 150),
-            core("instructions", 700),
+            core("instructions", 780),
             core("card", 200),
             core("tools", 450),
             core("goal", 200),
             core("scratchpad", 60),
             droppable("world", 4, 380),
-            droppable("last_result", 5, 900),
+            droppable("last_result", 5, 820),
             droppable("ledger", 3, 130),
             droppable("earlier_results", 2, 100),
             droppable("conversation", 1, 50),
@@ -123,13 +131,13 @@ pub const BOT_STEP: [BudgetRow; 2] = [
         shares: &[
             core("thread", 500),
             core("here", 300),
-            core("instructions", 750),
+            core("instructions", 800),
             core("card", 350),
             core("tools", 650),
             core("goal", 300),
             core("scratchpad", 200),
             droppable("world", 4, 900),
-            droppable("last_result", 5, 2500),
+            droppable("last_result", 5, 2450),
             droppable("ledger", 3, 400),
             droppable("earlier_results", 2, 500),
             droppable("conversation", 1, 250),
@@ -233,36 +241,31 @@ fn tokens_of(text: &str) -> u32 {
 ///
 /// # Errors
 ///
-/// [`CoreOverflow`]: a core section doesn't fit its share.
+/// [`CoreOverflow`]: the core sections don't fit the window, every
+/// droppable share given up.
 pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOverflow> {
     let mut out = Assembled::default();
     let mut placed_items: Vec<&str> = Vec::new();
     let mut sizes: Vec<(&'static str, u8, u32)> = Vec::new();
+    let cores = core_texts(row, pieces);
+    let shares = droppable_room(row, &cores)?;
     for share in row.shares {
+        if share.core {
+            if let Some((_, text, tokens)) = cores.iter().find(|(s, _, _)| *s == share.section) {
+                out.sections.push((share.section, text.clone()));
+                sizes.push((share.section, 0, *tokens));
+                out.tokens = out.tokens.saturating_add(*tokens);
+            }
+            continue;
+        }
         let Some(piece) = pieces.iter().find(|p| p.section == share.section) else {
             continue;
         };
         let mut text = piece.heading.clone().unwrap_or_default();
-        if share.core {
-            for item in &piece.items {
-                if !text.is_empty() {
-                    text.push('\n');
-                }
-                text.push_str(item);
-            }
-            let tokens = tokens_of(&text);
-            if tokens > share.tokens {
-                return Err(CoreOverflow {
-                    section: share.section,
-                    tokens,
-                    share: share.tokens,
-                });
-            }
-            out.sections.push((share.section, text));
-            sizes.push((share.section, 0, tokens));
-            out.tokens = out.tokens.saturating_add(tokens);
-            continue;
-        }
+        let share_tokens = shares
+            .iter()
+            .find(|(s, _)| *s == share.section)
+            .map_or(share.tokens, |(_, t)| *t);
         // Droppable: items by share, one fact one slot.
         let fold = piece.folded.as_deref().map_or(0, tokens_of);
         let mut kept = 0usize;
@@ -276,7 +279,7 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
             } else {
                 format!("{text}\n{item}")
             };
-            if tokens_of(&candidate).saturating_add(fold) > share.tokens {
+            if tokens_of(&candidate).saturating_add(fold) > share_tokens {
                 cut += 1;
                 continue;
             }
@@ -316,6 +319,82 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
         out.tokens = out.tokens.saturating_sub(tokens);
     }
     Ok(out)
+}
+
+/// Each core section's text and tokens, in the row's order.
+fn core_texts(row: &BudgetRow, pieces: &[Piece]) -> Vec<(&'static str, String, u32)> {
+    row.shares
+        .iter()
+        .filter(|share| share.core)
+        .filter_map(|share| {
+            let piece = pieces.iter().find(|p| p.section == share.section)?;
+            let mut text = piece.heading.clone().unwrap_or_default();
+            for item in &piece.items {
+                if !text.is_empty() {
+                    text.push('\n');
+                }
+                text.push_str(item);
+            }
+            let tokens = tokens_of(&text);
+            Some((share.section, text, tokens))
+        })
+        .collect()
+}
+
+/// The droppable shares once the core sections are placed: what the core
+/// sections take past their own shares comes first from the room the
+/// other core sections leave, then from the droppable shares, the lowest
+/// drop order first, so a droppable section's tail goes and the question
+/// is still asked.
+///
+/// # Errors
+///
+/// [`CoreOverflow`] (the first core section past its share): the core
+/// sections need more than every share holds.
+fn droppable_room(
+    row: &BudgetRow,
+    cores: &[(&'static str, String, u32)],
+) -> Result<Vec<(&'static str, u32)>, CoreOverflow> {
+    let mut over = 0_u32;
+    let mut slack = 0_u32;
+    let mut first: Option<CoreOverflow> = None;
+    for share in row.shares.iter().filter(|s| s.core) {
+        let tokens = cores
+            .iter()
+            .find(|(s, _, _)| *s == share.section)
+            .map_or(0, |(_, _, t)| *t);
+        if tokens > share.tokens {
+            over = over.saturating_add(tokens - share.tokens);
+            first.get_or_insert(CoreOverflow {
+                section: share.section,
+                tokens,
+                share: share.tokens,
+            });
+        } else {
+            slack = slack.saturating_add(share.tokens - tokens);
+        }
+    }
+    let mut need = over.saturating_sub(slack);
+    let mut shares: Vec<(&'static str, u8, u32)> = row
+        .shares
+        .iter()
+        .filter(|s| !s.core)
+        .map(|s| (s.section, s.drop, s.tokens))
+        .collect();
+    shares.sort_by_key(|(_, drop, _)| *drop);
+    for (_, _, tokens) in &mut shares {
+        let take = need.min(*tokens);
+        *tokens -= take;
+        need -= take;
+    }
+    if need > 0 {
+        return Err(first.unwrap_or(CoreOverflow {
+            section: "core",
+            tokens: over,
+            share: slack,
+        }));
+    }
+    Ok(shares.into_iter().map(|(s, _, t)| (s, t)).collect())
 }
 
 #[cfg(test)]
