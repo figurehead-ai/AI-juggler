@@ -20,7 +20,7 @@ use super::dto::{
     EdgeTalkInfo, PoolRuleInfo, PoolRulesInfo, PoolTalkInfo, PoolsInfo, SessionPoolInfo,
     SessionPoolsInfo, SessionSkipInfo,
 };
-use super::{live_pool, members, pool_names, pools_info};
+use super::{listed, live_pool, members, pool_names};
 use crate::commands::lock_storage_arc;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -224,7 +224,7 @@ pub fn join_impl(
     }
     // With the role it joined as (the 0.4.6 RC walk X2 read "role=-").
     membership_step(state, "joined", &pool.id, &member, Some(role));
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// Adds a member that needs no session check (a Watched conversation)
@@ -240,7 +240,7 @@ fn join_checked(
     let member = member_from(&storage, member)?;
     storage.pools().join(&pool.id, &member, &[], role, level)?;
     membership_step(state, "joined", &pool.id, &member, Some(role));
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// Ends a member rule in a pool (and a session's rows from before its
@@ -270,7 +270,7 @@ pub fn leave_impl(state: &Arc<AppState>, pool_id: &str, member: &str) -> AppResu
     storage.pools().leave(&pool.id, &rows)?;
     super::lead_next::left(&storage, &pool.id, &member)?;
     membership_changed(state, "left", &pool.id, &member);
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// A member joined or left: what depends on pools hears it, and debug
@@ -353,7 +353,7 @@ pub fn set_scope_impl(
     };
     storage.pools().set_scope(&pool.id, &scope)?;
     super::super::relations::changed(state, super::super::relations::Change::PoolsChanged);
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// Seals a pool or opens it (D-62 decision 14). A sealed pool has no
@@ -379,7 +379,7 @@ pub fn set_sealed_impl(state: &Arc<AppState>, pool_id: &str, sealed: bool) -> Ap
         }
     }
     super::super::relations::changed(state, super::super::relations::Change::PoolsChanged);
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// Whether a pool's broad members skip the sessions another pool names.
@@ -396,7 +396,7 @@ pub fn set_skip_held_impl(
     live_pool(&storage, pool_id)?;
     storage.pools().set_skip_held(pool_id, skip)?;
     super::super::relations::changed(state, super::super::relations::Change::PoolsChanged);
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// A connection's end: a session named by id stands for its Work item

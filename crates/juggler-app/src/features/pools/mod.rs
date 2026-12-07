@@ -336,8 +336,33 @@ pub fn pools_info(storage: &Storage) -> AppResult<PoolsInfo> {
 ///
 /// Returns the typed [`AppError`] on storage failures.
 pub fn pools_list_impl(state: &Arc<AppState>) -> AppResult<PoolsInfo> {
-    let storage = lock_storage_arc(state)?;
-    pools_info(&storage)
+    listed(state, lock_storage_arc(state)?)
+}
+
+/// [`pools_info`], each pool counting every session it holds: the ones
+/// AI Juggler stores and the ones in the user's own Desktop and CLI apps
+/// (0.5.7: one count, however a session started, as the relation counts
+/// say it). Lets go of `storage` before reading the counts' cache.
+///
+/// # Errors
+///
+/// Returns the typed [`AppError`] on storage failures.
+pub fn listed(
+    state: &Arc<AppState>,
+    storage: std::sync::MutexGuard<'_, Storage>,
+) -> AppResult<PoolsInfo> {
+    let mut info = pools_info(&storage)?;
+    drop(storage);
+    let ids: Vec<&str> = info.pools.iter().map(|pool| pool.id.as_str()).collect();
+    // A count that can't be read leaves the stored members as they are.
+    let outside = super::relations::outside_pool_members(state, &ids).unwrap_or_default();
+    for pool in &mut info.pools {
+        if let Some(more) = outside.get(&pool.id) {
+            pool.members = pool.members.saturating_add(*more);
+            pool.listed = pool.listed || pool.members > 0;
+        }
+    }
+    Ok(info)
 }
 
 /// Makes a pool, optionally for one project.
@@ -366,7 +391,7 @@ pub fn pool_create_impl(
     };
     storage.pools().create(&name, project.as_ref())?;
     super::relations::changed(state, super::relations::Change::PoolsChanged);
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// Renames a pool (a project's default pool keeps its name: the
@@ -387,7 +412,7 @@ pub fn pool_rename_impl(state: &Arc<AppState>, pool_id: &str, name: &str) -> App
     }
     let name = checked_name(&storage, name, Some(pool_id))?;
     storage.pools().rename(pool_id, &name)?;
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// Deletes a pool; its sessions go back to their projects' default
@@ -416,7 +441,7 @@ pub fn pool_delete_impl(state: &Arc<AppState>, pool_id: &str) -> AppResult<Pools
     super::relations::changed(state, super::relations::Change::TasksChanged);
     state.messages.notify(pool_id);
     state.tasks.notify(pool_id);
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// The session's member ref now, and every active row that stands for
@@ -459,7 +484,7 @@ pub fn pool_move_impl(
         .pools()
         .place(&member, &replaces, &pool.id, PoolRole::Member)?;
     model::membership_step(state, "moved", &pool.id, &member, Some(PoolRole::Member));
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// Sets a session's role in `pool_id` (else the pool it's shown in
@@ -515,7 +540,7 @@ pub fn pool_set_role_impl(
         "role"
     };
     model::membership_step(state, step, &pool_id, &member, Some(role));
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// D-32: lets a pool span the user's paired Macs, or not.
@@ -535,5 +560,5 @@ pub fn pool_set_spans_macs_impl(
     // AJ-E1705 R3: its rules go out now, or its withdrawal does and
     // nothing it queued is sent: switching off stops it at once.
     crate::link::publish_pools(state);
-    pools_info(&*lock_storage_arc(state)?)
+    listed(state, lock_storage_arc(state)?)
 }

@@ -485,6 +485,28 @@ pub fn counts(state: &Arc<AppState>, entity: &EntityRef) -> AppResult<RelationCo
     Ok(answer(&current(state)?, entity))
 }
 
+/// 0.5.7: how many sessions in the user's own apps (the conversation
+/// index), archived ones apart, each of `pool_ids` holds by the one
+/// resolver: what a pool's stored members leave out. From the cache.
+///
+/// # Errors
+///
+/// Storage errors; a poisoned lock.
+pub fn outside_pool_members(
+    state: &Arc<AppState>,
+    pool_ids: &[&str],
+) -> AppResult<HashMap<String, u32>> {
+    let [_, outside] = current(state)?;
+    Ok(pool_ids
+        .iter()
+        .filter_map(|id| {
+            let tally = outside.tally(EntityKind::Pool, id)?;
+            let held = tally.sessions.all.saturating_sub(tally.sessions.archived);
+            Some(((*id).to_owned(), u32::try_from(held).unwrap_or(u32::MAX)))
+        })
+        .collect())
+}
+
 /// Each of `entities`' counts (at most [`MAX_ASKED`]), in order, from one
 /// look at the cache.
 ///
