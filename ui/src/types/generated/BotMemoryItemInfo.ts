@@ -59,4 +59,10 @@ why: string | null,
  * The user told Bot this: permanent, only the user changes or forgets
  * it (the maintainer's rule, 2026-12-06; dreaming never moves it).
  */
-permanent: boolean, };
+permanent: boolean, 
+/**
+ * 0.5.7, the memory score: why it is kept, in a word or two each
+ * (`important`, `failed hard`), shown before its uses and age; empty
+ * for what the user told Bot (permanent says it all).
+ */
+kept: Array<string>, };

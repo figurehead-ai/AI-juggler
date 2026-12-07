@@ -40,6 +40,12 @@ use crate::storage::write_transaction;
 /// after V55. The batch is gyrus's own frozen `SCHEMA_V1`.
 pub const V56: &str = gyrus::SCHEMA_V1;
 
+/// V63 (0.5.7, ADR-0038, 2026-12-07 amendment): the memory score's columns on
+/// gyrus's nodes (importance, intensity, valence, the model's reason, when
+/// it rated). gyrus's own frozen `SCHEMA_V2`: columns with constant
+/// defaults only, so no row is rewritten.
+pub const V63: &str = gyrus::SCHEMA_V2;
+
 /// The node key of a memory record's subject (its random id: a key never
 /// holds the words).
 #[must_use]

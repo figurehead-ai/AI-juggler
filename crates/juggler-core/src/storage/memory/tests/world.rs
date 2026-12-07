@@ -54,6 +54,18 @@ fn v56_holds_the_world_model_tables() {
     // V57 (AJ-E2027's schedules) follows.
     assert!(Storage::schema_version() >= 56);
     assert_eq!(Storage::migrations()[55], gyrus::SCHEMA_V1);
+    // V63: the memory score's columns (0.5.7).
+    assert_eq!(Storage::migrations()[62], gyrus::SCHEMA_V2);
+    let scored: bool = storage
+        .conn
+        .query_row(
+            "SELECT COUNT(*) = 5 FROM pragma_table_info('gyrus_nodes')
+             WHERE name IN ('importance', 'intensity', 'valence', 'matters', 'rated')",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(scored);
 }
 
 /// Every world write passes the gate: the writer, the pack, no secrets;

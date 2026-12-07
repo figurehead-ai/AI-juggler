@@ -188,6 +188,17 @@ pub struct ItemRow {
     pub archived_at: Option<i64>,
     /// When the node was made.
     pub created: i64,
+    /// 0.5.7, the memory score: how much it matters (0..=1), when set
+    /// (the model's rating or a writer's rule); `None` keeps the kind's.
+    pub importance: Option<f64>,
+    /// How strong the outcome it records was (0..=1).
+    pub intensity: f64,
+    /// That outcome's sign: -1 went wrong, 1 went well, 0 neither.
+    pub valence: i64,
+    /// The model's reason for its rating, a few words (may be empty).
+    pub matters: String,
+    /// When the model rated it, if it has.
+    pub rated: Option<i64>,
 }
 
 impl ItemRow {
@@ -205,7 +216,8 @@ impl ItemRow {
 }
 
 const ITEM_COLUMNS: &str = "id, key, kind, json_extract(props, '$.record'), label, untrusted, \
-     tier, priority, authority, as_of, last_used, use_count, archived_at, created";
+     tier, priority, authority, as_of, last_used, use_count, archived_at, created, \
+     importance, intensity, valence, matters, rated";
 
 const RANK_SQL: &str = "MAX(COALESCE(last_used, as_of), as_of)";
 
@@ -225,6 +237,11 @@ fn item_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ItemRow> {
         use_count: row.get(11)?,
         archived_at: row.get(12)?,
         created: row.get(13)?,
+        importance: row.get(14)?,
+        intensity: row.get(15)?,
+        valence: row.get(16)?,
+        matters: row.get(17)?,
+        rated: row.get(18)?,
     })
 }
 

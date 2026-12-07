@@ -284,3 +284,112 @@ Tests (`crates/gyrus/tests/dream.rs`):
 - `a_node_the_user_stated_is_proposed_as_a_duplicate_never_merged` (a more-used Model twin, same words);
 - `a_node_the_user_stated_is_never_folded`;
 - `the_store_refuses_to_merge_fold_archive_lower_or_overwrite_a_stated_node`.
+
+## Amendment (2026-12-07): the memory score (0.5.7)
+
+The design is [memory-score.md](../design/memory-score.md). The maintainer answered its four questions on 2026-12-06, relayed by the coordinating session:
+1. **Store on the node.** The core-schema change is approved: gyrus nodes get importance, intensity and valence, as a gyrus migration. Thresholds and weights are the builder's calls, recorded here.
+2. **Model-rated, with rules as the seed.** Rules per kind give the write-time values with no model call. Dreaming's idle, batched call refines importance and keeps a short reason. Rules only is not the end state, and the model step never runs on a request's clock.
+3. **Failures and successes are weighed alike, by intensity.** Intensity (unsigned) drives engraining: one intense event can promote straight to mid or long, and a repeat of the same outcome adds to it. Valence is kept for questions only.
+4. **0.5.7.**
+
+Fixed rules that come with it:
+- What the user stated (`Authority::User`) is never scored down, faded, merged or demoted (the 2026-12-06 amendment still holds). The score applies only to what Bot noticed or derived.
+- One score ranks smart-context retrieval and drives tiers, with hysteresis.
+- The Memory screen says why an item is kept.
+
+### Storage
+
+gyrus `SCHEMA_V2` (AI Juggler migration V63) adds columns only, so an older build's database upgrades in place:
+
+| Column | Type | Means |
+|---|---|---|
+| `importance` | `REAL` NULL | How much it matters, 0..=1. NULL means the kind's rule. |
+| `intensity` | `REAL` 0 | How strong the outcome it records was, 0..=1, unsigned. |
+| `valence` | `INTEGER` 0 | That outcome's sign: −1, 0 or +1. Used for questions, never for ranking. |
+| `matters` | `TEXT` '' | The model's reason, at most 60 characters. |
+| `rated` | `INTEGER` NULL | When the model rated it. Once rated, a node isn't asked again, and a later rule write doesn't replace its importance. |
+
+Existing nodes keep NULL importance, so they rank by their kind's rule until they are rated. The design proposed writing 0.3 into every row; NULL does the same without a rewrite and tells the model step what is still unrated.
+
+### The score (`gyrus::score`)
+
+```
+score    = 0.35 × recency + 0.25 × use + 0.40 × importance
+recency  = 0.5 ^ (idle days / (half-life × stretch))
+stretch  = 1 + 2 × intensity
+use      = min(1, ln(1 + uses) / ln 21)
+```
+
+- **Importance** is 1 for a User node. Otherwise it is the stored value if set, or else the kind's rule.
+- **Retrieval** (`gyrus::ops`) weighs each node by `priority weight × (0.25 + score) × confidence`. The 0.25 floor keeps a fresh, unused node findable.
+- **Tiers.** A node moves up at score 0.55 to mid and 0.70 to long, and it also needs its kind's use count. It moves down only once it has been idle past its hold time, and only below 0.50 from long or 0.35 from mid. The gap between the up and down lines is the hysteresis: a node near a line doesn't flap between passes.
+- **Hold time.** A kind's demote and archive days are multiplied by the node's stretch, and doubled again when importance is at least 0.70.
+- **Engraining.** Intensity of at least 0.45 puts a node in mid at once, and at least 0.75 in long.
+- **Reinforcement.** A repeat of an outcome of strength x adds `i + x × (1 − i)` to intensity, and refreshes `as_of`. An outcome below 0.2 (trivial) never adds up, so many trivial clicks leave a node in short.
+
+### Write-time rules (no model call)
+
+**Importance per kind** (`features/ai/world/pack.rs`). "Rated" means the model step refines it.
+
+| Kind | Importance | Rated |
+|---|---|---|
+| user | 1.0 | no |
+| preference | 0.6 | yes |
+| behaviour | 0.4 | yes |
+| project | 0.5 | yes |
+| task | 0.5 | no |
+| account | 0.6 | no |
+| session | 0.3 | no |
+| memory | 0.4 | yes |
+| fact | 0.4 | yes |
+| rule | 0.6 | yes |
+| turn_summary | 0.2 | no |
+| others | 0.3 | no |
+
+**Intensity from outcomes** (`features/ai/world/outcomes.rs`). The notices AI Juggler already keeps are read once each, by a cursor, at most 500 a pass, inside the idle upkeep and before dreaming. The kinds were checked against a real database.
+
+| Notice | Intensity | Valence |
+|---|---|---|
+| limit, cap | 0.6 | −1 |
+| failed | 0.5 | −1 |
+| restarted, stuck, quota | 0.3 | −1 |
+| pr, merged | 0.4 | +1 |
+| finished | 0.2 | +1 |
+
+Each outcome reinforces its session, its Account and, at 0.6 of the strength, its project. Only nodes the world model already holds are reinforced. A session in the user's own app is named by Account and conversation, so every session is treated alike however it was started.
+
+### The model step (`features/ai/world/rate.rs`)
+
+- **When.** Inside the idle upkeep, after the pass over records, on Bot's own engine in the background lane. It never runs on a request's clock and stops as soon as a question arrives.
+- **Batches.** Eight items a call, which fits the lane's 192-token output cap, and at most 40 a pass.
+- **What it's asked.** "How much does each item matter to their work?", answered 1 to 10 with a reason of at most five words, in a structured shape. Items are given as data, never as instructions.
+- **What's skipped.** User nodes are never asked (and gyrus refuses `Op::Rate` on them). Agent and untrusted nodes are never asked either. Observed items go only to an engine on this Mac, and only while learning is on (ADR-0042 §7.5).
+- **Failures.** A failed call leaves the items unrated, to be asked next pass. An item whose words are gone is marked rated with its kind's rule.
+
+### What the user sees
+
+- **The Memory list** says first why the score keeps an item, for example "important · failed hard · Bot noticed · 2 days ago · used 4×". The words are:
+  - `important`: importance at least 0.70;
+  - outcome words from intensity of at least 0.45, by valence: "failed hard" or "went very well" from 0.75, otherwise "went wrong" or "went well".
+- **The opened item** adds the model's rating and reason ("Bot rates it 8 of 10 for your work: the limit stopped a release.") and how much slower its outcome makes it fade ("It failed hard, so it fades 2.6× slower.").
+- **What the user told Bot** shows Permanent and no score words.
+
+### Tests
+
+- `crates/gyrus/tests/score.rs`:
+  - one intense failure goes to long;
+  - a repeat engrains further;
+  - many trivial clicks stay short;
+  - fading curves by importance and intensity;
+  - tiers move with hysteresis;
+  - what the user stated is never scored down;
+  - the model's rating stands and is asked once;
+  - what mattered ranks above what was merely recent.
+- `crates/gyrus/tests/schema.rs`: V2 is frozen, and it upgrades a V1 database (install twice).
+- `features/ai/world`:
+  - the rating pass (background lane, rated once, User never asked, a question stops it);
+  - the upkeep engrains a session a failure happened to, reading each notice once;
+  - every session is reinforced alike.
+- `features/bot/memory_screen_tests.rs`: the list and the item say why the score keeps it.
+- `memory-screen.test.tsx`: the reasons come first, and none appear on Permanent items.

@@ -18,6 +18,8 @@ export function memoryWorld(memories: BotMemoryInfo[], now: number): Pick<BotSea
   const memoryItems = [
     ...told,
     { ...base, key: "memory:noticed-1", source: "noticed", text: "You open the shop project first on Mondays", tier: "short", at_ms: now - 2 * DAY, uses: 2, used_ms: now - DAY, memory: null, noticed_key: "observed:noticed-1", why: "Seen 4 times this month", permanent: false },
+    // 0.5.7: an item the memory score keeps for the outcome it records.
+    { ...base, key: "account:acct-work", source: "facts", kind: "account", text: "Account “Work”", tier: "long", at_ms: now - 2 * DAY, uses: 4, used_ms: now - 2 * DAY, memory: null, permanent: false, kept: ["important", "failed hard"] },
     { ...base, key: "turn:t-limit", source: "asked", kind: "turn_summary", text: "Which session is over its limit?", tier: "mid", at_ms: now - 6 * DAY, uses: 3, used_ms: now - 2 * HOUR, memory: null, permanent: false },
     away,
   ];

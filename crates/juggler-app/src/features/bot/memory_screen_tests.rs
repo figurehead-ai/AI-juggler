@@ -207,3 +207,74 @@ fn forget_everything_empties_the_tiles() {
     let counts = summary(&storage).unwrap();
     assert_eq!((counts.told, counts.long), (0, 0));
 }
+
+/// 0.5.7, the memory score: the list says first why an item is kept
+/// (`important`, `failed hard`), and the opened item gives the model's
+/// rating with its reason and how much slower its outcome makes it fade.
+/// What the user told Bot needs no reason: permanent says it all.
+#[test]
+fn the_list_and_the_item_say_why_the_score_keeps_it() {
+    let (_dir, state) = state();
+    remember(&state, "the release goes out on fridays");
+    let storage = state.storage.lock().unwrap();
+    let key = "behaviour:b-limit".to_owned();
+    let mut batch = gyrus::Batch::new();
+    batch.node(gyrus::NewNode {
+        authority: gyrus::Authority::App,
+        ..gyrus::NewNode::new(
+            "behaviour",
+            &key,
+            gyrus::Label::Trusted("You run the api agent on the Work account".into()),
+            NOW - 10,
+        )
+    });
+    batch.op(gyrus::Op::Reinforce {
+        key: key.clone(),
+        intensity: 0.8,
+        valence: -1,
+    });
+    batch.op(gyrus::Op::Rate {
+        key: key.clone(),
+        importance: 0.8,
+        reason: "the limit stopped a release".into(),
+    });
+    state.world.write(&state, &storage, &batch, NOW).unwrap();
+    let filter = filter_of(None, None, None).unwrap();
+    let listed = page(&storage, &filter, &PageRequest::first(PAGE)).unwrap();
+    let scored = listed.items.iter().find(|i| i.key == key).unwrap();
+    assert_eq!(scored.kept, vec!["important", "failed hard"]);
+    let told = listed.items.iter().find(|i| i.permanent).unwrap();
+    assert!(told.kept.is_empty(), "{:?}", told.kept);
+    let graph = state.world.graph().unwrap();
+    let opened = detail(
+        &storage,
+        Some(graph.pack()),
+        &key,
+        BotMemoryMapInfo::default(),
+    )
+    .unwrap()
+    .unwrap();
+    assert!(
+        opened
+            .why_kept
+            .contains("Bot rates it 8 of 10 for your work: the limit stopped a release."),
+        "{}",
+        opened.why_kept
+    );
+    assert!(
+        opened
+            .why_kept
+            .contains("It failed hard, so it fades 2.6\u{d7} slower."),
+        "{}",
+        opened.why_kept
+    );
+    let told = detail(
+        &storage,
+        Some(graph.pack()),
+        &told.key,
+        BotMemoryMapInfo::default(),
+    )
+    .unwrap()
+    .unwrap();
+    assert!(!told.why_kept.contains("rates"), "{}", told.why_kept);
+}

@@ -737,3 +737,61 @@ fn the_upkeep_pass_links_prunes_dreams_and_logs_counts_only() {
     let stopped = super::maintain::pass(&state, &|| true);
     assert!(stopped.stopped || stopped.writes == 0, "{stopped:?}");
 }
+
+/// 0.5.7, the memory score's outcomes: the upkeep reads each notice once
+/// and writes a failure as its session's intensity, which engrains the
+/// session at once (mid-term at 0.5); a notice that records no outcome,
+/// or names a node the world doesn't hold, writes nothing.
+#[test]
+fn the_upkeep_engrains_a_session_a_failure_happened_to() {
+    let (_dir, state) = state();
+    {
+        let storage = state.storage.lock().unwrap();
+        let mut b = gyrus::Batch::new();
+        b.node(gyrus::NewNode {
+            authority: gyrus::Authority::App,
+            ..gyrus::NewNode::new("session", "session:s-run", gyrus::Label::none(), NOW)
+        });
+        state.world.write(&state, &storage, &b, NOW).unwrap();
+        let notices = storage.notices();
+        for (key, kind, data) in [
+            (
+                "failed:s-run:1",
+                "failed",
+                r#"{"target": {"session_id": "s-run"}}"#,
+            ),
+            (
+                "digest:1",
+                "digest",
+                r#"{"target": {"session_id": "s-run"}}"#,
+            ),
+            ("limit:a-x", "limit", r#"{"target": {"account_id": "a-x"}}"#),
+        ] {
+            notices
+                .record(
+                    &juggler_core::storage::NewNotice {
+                        key: key.into(),
+                        kind: kind.into(),
+                        origin: "app".into(),
+                        title: "a generic line".into(),
+                        data: data.into(),
+                        ..Default::default()
+                    },
+                    NOW,
+                )
+                .unwrap();
+        }
+    }
+    let passed = super::maintain::pass(&state, &|| false);
+    assert_eq!(passed.outcomes, 1, "{passed:?}");
+    {
+        let storage = state.storage.lock().unwrap();
+        let snap = state.world.ready(&state, &storage).unwrap();
+        let run = snap.node(snap.id_of("session:s-run").unwrap()).unwrap();
+        assert!((run.intensity - 0.5).abs() < 1e-6, "{}", run.intensity);
+        assert_eq!(run.valence, -1);
+        assert_eq!(run.tier, gyrus::Tier::Mid, "engrained at once");
+    }
+    let again = super::maintain::pass(&state, &|| false);
+    assert_eq!(again.outcomes, 0, "each notice is read once");
+}

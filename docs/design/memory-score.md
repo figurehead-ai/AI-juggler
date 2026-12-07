@@ -1,6 +1,6 @@
-# Memory score: importance and outcome intensity, alongside time (proposed, 0.5.7)
+# Memory score: importance and outcome intensity, alongside time (accepted, built in 0.5.7)
 
-Status: **proposed**. The maintainer asked for it (2026-12-05) and placed it in 0.5.7. It changes what every memory node stores, so per the rule on major architecture it is discussed before it is built. The questions at the end are the decisions this design needs.
+Status: **accepted and built in 0.5.7.** The maintainer answered the four questions below on 2026-12-06: store on the node; model-rated with rules as the seed; failures and successes weighed alike by intensity; 0.5.7. What was built, with its thresholds and weights, is recorded in [ADR-0038's 2026-12-07 amendment](../adr/0038-world-model-engine.md). Where the build differs from this proposal (intensity is unsigned with a separate valence; existing nodes keep the kind's rule instead of a written 0.3), the ADR says why.
 
 Part of [Bot's north star](bot-north-star.md) §3: graph memory that learns, ranks and forgets on purpose.
 

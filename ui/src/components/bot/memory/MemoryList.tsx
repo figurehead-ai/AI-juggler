@@ -40,7 +40,8 @@ function iconOf(item: BotMemoryItemInfo): typeof IconBookmark {
 function Meta({ item, now }: { item: BotMemoryItemInfo; now: number }): JSX.Element {
   // What the user told Bot is permanent: its own mark, never a tier that moves.
   const tier = item.permanent ? MEMORY.permanent : item.away_ms !== null ? MEMORY.away : tierWords(item.tier);
-  const parts = [`${sourceWords(item.source)} · ${agoWords(item.at_ms, now)}`, usesWords(item.uses), item.used_ms !== null ? `last used ${agoWords(item.used_ms, now)}` : null].filter((p): p is string => p !== null);
+  // Why the memory score keeps it ("important", "failed hard") comes first.
+  const parts = [...item.kept, `${sourceWords(item.source)} · ${agoWords(item.at_ms, now)}`, usesWords(item.uses), item.used_ms !== null ? `last used ${agoWords(item.used_ms, now)}` : null].filter((p): p is string => p !== null);
   return (
     <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-meta text-muted">
       {parts.map((m, i) => (

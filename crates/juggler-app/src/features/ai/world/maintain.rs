@@ -11,7 +11,9 @@
 //! records ([`super::link::link_existing`]); the entities as the records
 //! relate them now; the `memory` nodes whose record is gone, forgotten;
 //! then the idle pass ("dreaming": tiers, decay, archive, duplicates,
-//! folds, weak links; [`gyrus::dream`]).
+//! folds, weak links; [`gyrus::dream`]); then, when Bot has AI, the
+//! memory score's rating of new items ([`super::rate`], 0.5.7), logged as
+//! its own `memory.rated` event, counts only.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -44,6 +46,8 @@ pub struct Passed {
     pub entities: usize,
     /// Memory nodes whose record was gone, forgotten.
     pub dangling: usize,
+    /// 0.5.7: outcomes written as intensity (the memory score).
+    pub outcomes: usize,
     /// The idle pass's counts.
     pub dreamed: DreamCounts,
     /// Writes in all (tried).
@@ -68,9 +72,51 @@ fn chunks(batch: &gyrus::Batch) -> Vec<gyrus::Batch> {
 /// One pass (see the module). `busy` says a job arrived: the pass stops
 /// at the next batch.
 pub fn pass(state: &Arc<AppState>, busy: &dyn Fn() -> bool) -> Passed {
-    pass_over(state, busy, &|| {
+    let out = pass_over(state, busy, &|| {
         crate::features::bot::world::gather(state).ok()
-    })
+    });
+    if !out.stopped && !busy() {
+        rate_new(state, busy);
+    }
+    out
+}
+
+/// The memory score's second step, on Bot's own engine, when Bot has AI
+/// (no AI for Bot: nothing is asked).
+fn rate_new(state: &Arc<AppState>, busy: &dyn Fn() -> bool) {
+    use crate::features::ai::service;
+    let routed = service::route_on(
+        service::shared(),
+        state,
+        crate::features::ai::dto::AiJob::Bot.job(),
+    );
+    if routed.is_err() {
+        return;
+    }
+    let Ok(world) = crate::features::bot::world::gather(state) else {
+        return;
+    };
+    let model = crate::features::bot::model::Live::new(service::shared(), state);
+    let rated = super::rate::pass(state, &model, &world, busy);
+    if rated == super::rate::Rated::default() {
+        return;
+    }
+    if let Ok(storage) = state.storage.lock() {
+        let mut event = NewEvent::new(
+            state.notifier.clock().now,
+            Stream::Memory,
+            "rated",
+            Actor::App,
+        );
+        event.payload = serde_json::json!({
+            "asked": rated.asked,
+            "rated": rated.rated,
+            "gone": rated.gone,
+            "failed": rated.failed,
+            "stopped": rated.stopped,
+        });
+        let _ = storage.ai_log().append(&event, None);
+    }
 }
 
 /// Writes `batch` through the gate, adding its counts to the pass's.
@@ -151,6 +197,12 @@ pub fn pass_over(
             counted(&mut out, state, &storage, &part, now());
         }
     }
+    // 0.5.7: what happened since the last pass, as the intensity of the
+    // nodes it happened to (before dreaming, so a strong outcome engrains
+    // its node in this pass).
+    if !busy() && out.writes < PASS {
+        outcomes(state, graph, &mut out, now());
+    }
     // A memory node whose record is gone (cleared another way) goes.
     if let Ok(storage) = state.storage.lock() {
         out.dangling = storage
@@ -192,6 +244,39 @@ pub fn pass_over(
     finish(state, out)
 }
 
+/// The notices since the cursor, as reinforcements (see
+/// [`super::outcomes`]); the cursor moves past what was read.
+fn outcomes(state: &Arc<AppState>, graph: &gyrus::Graph, out: &mut Passed, now_ms: i64) {
+    let Ok(storage) = state.storage.lock() else {
+        return;
+    };
+    let after = storage
+        .app_settings()
+        .get(super::outcomes::AFTER)
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(0);
+    let Ok(notices) = storage.notices().after(after, super::outcomes::PER_PASS) else {
+        return;
+    };
+    let Ok(snap) = graph.snapshot() else {
+        return;
+    };
+    let (batch, last) = super::outcomes::batch(&notices, &snap);
+    drop(snap);
+    if !batch.is_empty() {
+        out.outcomes += batch.ops.len();
+        out.writes += batch.ops.len();
+        counted(out, state, &storage, &batch, now_ms);
+    }
+    if let Some(last) = last {
+        let _ = storage
+            .app_settings()
+            .set(super::outcomes::AFTER, &last.to_string());
+    }
+}
+
 const fn add(total: &mut DreamCounts, more: DreamCounts) {
     total.scanned += more.scanned;
     total.promoted += more.promoted;
@@ -202,6 +287,7 @@ const fn add(total: &mut DreamCounts, more: DreamCounts) {
     total.proposed += more.proposed;
     total.merged += more.merged;
     total.pruned += more.pruned;
+    total.engrained += more.engrained;
 }
 
 /// The pass's one log event, counts only.
@@ -220,6 +306,7 @@ fn finish(state: &Arc<AppState>, out: Passed) -> Passed {
                 "uses": out.uses,
                 "entities": out.entities,
                 "dangling": out.dangling,
+                "outcomes": out.outcomes,
                 "promoted": d.promoted,
                 "decayed": d.decayed,
                 "salience": d.salience,
@@ -228,6 +315,7 @@ fn finish(state: &Arc<AppState>, out: Passed) -> Passed {
                 "proposed": d.proposed,
                 "merged": d.merged,
                 "pruned": d.pruned,
+                "engrained": d.engrained,
                 "writes": out.writes,
                 "accepted": out.accepted,
                 "refused": out.refused,

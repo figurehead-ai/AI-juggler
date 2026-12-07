@@ -36,6 +36,7 @@ pub mod index;
 pub mod ops;
 pub mod pack;
 pub mod schema;
+pub mod score;
 pub mod store;
 pub mod types;
 
@@ -43,7 +44,7 @@ pub use error::{Error, Refusal, Result};
 pub use graph::{Built, Graph, Step};
 pub use index::{Edge, NodeEntry, RuleOverride, Snapshot};
 pub use pack::{Dir, Fold, KindSpec, LinkSpec, Pack, PackBuilder, Roles, TierRules, WalkRule};
-pub use schema::{FTS_BUCKETS, SCHEMA_V1};
+pub use schema::{FTS_BUCKETS, SCHEMA_V1, SCHEMA_V2};
 pub use store::{Erased, LinkRow, NodeRow, Pending};
 pub use types::{
     Authority, Batch, Label, LinkId, NewLink, NewNode, NodeId, Op, Tier, key_like, normalise,

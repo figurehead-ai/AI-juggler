@@ -12,12 +12,13 @@
 //! | [`explain`] | why each node was chosen: its seed, path, rule and score |
 //!
 //! **The score** of a node reached from a seed:
-//! relevance × priority weight × 0.5^(age ÷ half-life) × usefulness ×
-//! confidence, times, for every step of its path, the rule's decay × the
-//! link's weight × the link's confidence. Priority weights: low 0.5,
-//! normal 1, high 1.5, pinned 2. Age: days since the later of its
-//! `as_of` and its last use. Usefulness: 0.75 + 0.5 × salience (1 at the
-//! default salience 0.5).
+//! relevance × priority weight × (0.25 + memory score) × confidence,
+//! times, for every step of its path, the rule's decay × the link's
+//! weight × the link's confidence. Priority weights: low 0.5, normal 1,
+//! high 1.5, pinned 2. The memory score ([`crate::score`], 0.5.7) is the
+//! one dreaming moves tiers by: recency (stretched by the strength of the
+//! node's outcome), use and importance. Before 0.5.7 this was recency ×
+//! (0.75 + 0.5 × salience).
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet};
@@ -30,7 +31,6 @@ use crate::pack::{Dir, Pack};
 use crate::schema::{FTS_BUCKETS, fts_table};
 use crate::types::{NodeId, normalise};
 
-const DAY_MS: f64 = 86_400_000.0;
 /// The reciprocal-rank constant (the usual 60).
 const RRF_K: f64 = 60.0;
 /// The most edges one step reads from one node before it stops, even if
@@ -466,22 +466,16 @@ pub fn priority_weight(priority: u8) -> f32 {
     }
 }
 
-/// A node's own factor: priority weight × recency × usefulness ×
+/// A node's own factor: priority weight × (0.25 + its memory score) ×
 /// confidence, at `now`.
 #[must_use]
 pub fn node_factor(pack: &Pack, entry: &NodeEntry, now: i64) -> f32 {
-    let half_life = pack.kind(entry.kind).map_or(30.0, |k| k.half_life_days);
-    let last = entry.last_used.unwrap_or(entry.as_of).max(entry.as_of);
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "ages in ms fit an f64 well enough"
-    )]
-    let age_days = (now.saturating_sub(last).max(0) as f64) / DAY_MS;
-    let recency = narrow(0.5f64.powf(age_days / half_life));
-    priority_weight(entry.priority) * recency * (0.75 + 0.5 * entry.salience) * entry.confidence
+    priority_weight(entry.priority)
+        * (0.25 + crate::score::score(pack, entry, now))
+        * entry.confidence
 }
 
-/// The most a node's own factor can be (pinned, fresh, salient, sure):
+/// The most a node's own factor can be (pinned, a full score, sure):
 /// what lets a step stop reading a hub's weaker links.
 const FACTOR_MAX: f32 = 2.0 * 1.25;
 

@@ -19,7 +19,7 @@ function items(): BotMemoryItemInfo[] {
   const first = told[0]!;
   return [
     ...told,
-    { ...first, key: "memory:n1", source: "noticed", text: "You open the shop project first on Mondays", tier: "short", memory: null, noticed_key: "observed:n1", why: "Seen 4 times this month", permanent: false },
+    { ...first, key: "memory:n1", source: "noticed", text: "You open the shop project first on Mondays", tier: "short", memory: null, noticed_key: "observed:n1", why: "Seen 4 times this month", permanent: false, kept: ["important", "failed hard"] },
     { ...first, key: "turn:t1", source: "asked", kind: "turn_summary", text: "Which session is over its limit?", tier: "mid", memory: null, permanent: false },
     { ...first, key: "memory:away", text: "an old note", tier: "short", away_ms: BOT_NOW - HOUR, memory: null, permanent: false },
   ];
@@ -94,6 +94,18 @@ describe("the memory screen", () => {
     const noticed = rows().find((r) => r.textContent?.includes("Seen 4 times this month"))!;
     expect(within(noticed).getByTestId("bot-memory-tier").textContent).toBe("Short-term");
     expect(within(noticed).getByTestId("bot-memory-tier").getAttribute("title")).toBeNull();
+  });
+
+  it("says first why the memory score keeps an item; what the user told Bot needs no reason", async () => {
+    render(<BotMemories />);
+    await waitFor(() => expect(rows().length).toBeGreaterThan(2));
+    const noticed = rows().find((r) => r.textContent?.includes("Seen 4 times this month"))!;
+    const meta = noticed.textContent!;
+    expect(meta).toContain("important");
+    expect(meta.indexOf("important")).toBeLessThan(meta.indexOf("failed hard"));
+    expect(meta.indexOf("failed hard")).toBeLessThan(meta.indexOf("Bot noticed"));
+    const told = rows().filter((r) => within(r).getByTestId("bot-memory-tier").textContent === "Permanent");
+    for (const row of told) expect(row.textContent).not.toContain("important");
   });
 
   it("past a page, finds by words; a row opens in place with where it came from and what it's connected to", async () => {

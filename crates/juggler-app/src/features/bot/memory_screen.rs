@@ -100,6 +100,10 @@ pub struct BotMemoryItemInfo {
     /// The user told Bot this: permanent, only the user changes or forgets
     /// it (the maintainer's rule, 2026-12-06; dreaming never moves it).
     pub permanent: bool,
+    /// 0.5.7, the memory score: why it is kept, in a word or two each
+    /// (`important`, `failed hard`), shown before its uses and age; empty
+    /// for what the user told Bot (permanent says it all).
+    pub kept: Vec<String>,
 }
 
 /// A turn a memory came from or was used in.
@@ -239,6 +243,7 @@ pub fn item_of(storage: &Storage, row: &ItemRow) -> Option<BotMemoryItemInfo> {
         noticed_key: None,
         why: None,
         permanent: row.authority == "user",
+        kept: kept_words(row),
     };
     let (prefix, id) = row.key.split_once(':')?;
     match (row.kind.as_str(), prefix) {
@@ -393,7 +398,84 @@ pub fn moves_words(pack: Option<&gyrus::Pack>, row: &ItemRow) -> String {
     format!("In {}.{up}{down}", tier_word(&row.tier))
 }
 
+/// The outcome an item records, in words: `None` below the score's
+/// engrain-mid line (an outcome too slight to keep it on its own); hard
+/// from the engrain-long line.
+fn outcome_words(row: &ItemRow) -> Option<&'static str> {
+    if row.intensity < f64::from(gyrus::score::ENGRAIN_MID) {
+        return None;
+    }
+    let hard = row.intensity >= f64::from(gyrus::score::ENGRAIN_LONG);
+    Some(match (row.valence.signum(), hard) {
+        (-1, true) => "failed hard",
+        (-1, false) => "went wrong",
+        (1, true) => "went very well",
+        (1, false) => "went well",
+        (_, true) => "a strong outcome",
+        (_, false) => "an outcome",
+    })
+}
+
+/// Why the memory score keeps an item, a word or two each (see
+/// [`BotMemoryItemInfo::kept`]): how much it matters, then the outcome it
+/// records. Uses and age the list shows already.
+#[must_use]
+pub fn kept_words(row: &ItemRow) -> Vec<String> {
+    if row.authority == "user" {
+        return Vec::new();
+    }
+    let mut kept = Vec::new();
+    if row
+        .importance
+        .is_some_and(|i| i >= f64::from(gyrus::score::IMPORTANT))
+    {
+        kept.push("important".to_owned());
+    }
+    if let Some(words) = outcome_words(row) {
+        kept.push(words.to_owned());
+    }
+    kept
+}
+
+/// The score's part of why an item is kept: the model's rating and its
+/// reason, and how much slower its outcome makes it fade.
+fn score_words(row: &ItemRow) -> String {
+    use std::fmt::Write as _;
+    let mut words = String::new();
+    if row.authority == "user" {
+        return words;
+    }
+    if let (Some(_), Some(importance)) = (row.rated, row.importance) {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "0..=1 as 1..=10"
+        )]
+        let of_ten = (importance * 10.0).round().clamp(1.0, 10.0) as u8;
+        let _ = write!(words, " Bot rates it {of_ten} of 10 for your work");
+        let reason = row.matters.trim();
+        if reason.is_empty() {
+            words.push('.');
+        } else {
+            let _ = write!(words, ": {reason}.");
+        }
+    }
+    if let Some(outcome) = outcome_words(row) {
+        let slower = 1.0 + gyrus::score::STRETCH * row.intensity.clamp(0.0, 1.0);
+        let what = match outcome {
+            "an outcome" | "a strong outcome" => "records an outcome",
+            other => other,
+        };
+        let _ = write!(words, " It {what}, so it fades {slower:.1}× slower.");
+    }
+    words
+}
+
 fn why_kept(row: &ItemRow, record: Option<&Record>) -> String {
+    format!("{}{}", why_kept_by_source(row, record), score_words(row))
+}
+
+fn why_kept_by_source(row: &ItemRow, record: Option<&Record>) -> String {
     match (row.source(), record.map(|r| r.kind)) {
         (Source::Told, Some(Kind::Preference | Kind::Note)) => {
             "You asked Bot to remember it. Kept until you forget it.".to_owned()
