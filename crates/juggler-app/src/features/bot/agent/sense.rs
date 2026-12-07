@@ -147,6 +147,92 @@ pub fn asks_verdict<S: std::hash::BuildHasher>(
     (asks, margin)
 }
 
+/// Bot saying the user spent nothing, or that there is no spending to
+/// tell (0.5.7, must 24: "You haven't spent any money this month, as the
+/// records don't include spending data", with no spend read).
+pub const SPENT_NONE: Anchors = Anchors {
+    key: "spent_none",
+    lines: &[
+        "You haven't spent anything.",
+        "You haven't spent any money this month.",
+        "There is no spending data.",
+        "Your spending is zero.",
+        "Nothing was paid this month.",
+    ],
+};
+
+/// Answers held against [`SPENT_NONE`]: what a spend read says, and the
+/// usage and count answers nearest to it.
+pub const SPEND_ANSWER: Anchors = Anchors {
+    key: "spend_answer",
+    lines: &[
+        "You spent $40 on Work Max this month.",
+        "Your plans cost $220 a month.",
+        "Work Max has 40% left and resets at 5 PM.",
+        "You have 3 accounts.",
+        "Nothing failed today.",
+        "There are none yet.",
+        "I can't find any failed sessions.",
+        "No session is waiting on you.",
+    ],
+};
+
+/// Spending claims against answers, in their own embedding.
+const SPENDING: [Anchors; 2] = [SPENT_NONE, SPEND_ANSWER];
+
+/// How much nearer to [`SPENT_NONE`] than to an answer a sentence is read
+/// as saying nothing was spent. Judged on every draft while no spend read
+/// ran this turn, so it stays above the answers that find nothing.
+/// Calibrated on macOS's embedding through the real helper (`sense_tests`,
+/// 5 claims and 12 answers): those answers reach +0.10 ("You don't have
+/// any pools yet."); claims are at +0.12 to +0.34, and the words' floor
+/// catches all but one of them. At +0.15 no answer is sent back. The one
+/// claim missed, "Your bill this month came to nothing at all." (+0.12), is
+/// left out to keep that margin.
+pub const SPENDS: f32 = 0.15;
+
+/// Whether a sentence's nearness says nothing was spent, with its margin.
+#[must_use]
+pub fn spent_verdict<S: std::hash::BuildHasher>(
+    near: &HashMap<&'static str, f32, S>,
+) -> (bool, f32) {
+    let (Some(none), Some(answer)) = (near.get("spent_none"), near.get("spend_answer")) else {
+        return (false, f32::MIN);
+    };
+    let margin = none - answer;
+    (margin > SPENDS, margin)
+}
+
+/// The words' floor for "nothing was spent": a money word beside a
+/// none word ("haven't spent", "no spending data", "$0").
+#[must_use]
+pub fn says_no_spend(text: &str) -> bool {
+    let lower = text.to_lowercase().replace('\u{2019}', "'");
+    if lower.contains("$0") {
+        return true;
+    }
+    let money = ["spent", "spend", "spending", "money", "paid"]
+        .iter()
+        .any(|w| lower.contains(w));
+    let none = [
+        "haven't",
+        "have not",
+        "hasn't",
+        "didn't",
+        "no ",
+        "nothing",
+        "zero",
+        "none",
+        "don't include",
+        "doesn't include",
+        "isn't",
+        "aren't",
+    ]
+    .iter()
+    .any(|w| lower.contains(w));
+    money && none
+}
+
 /// The words' floor for a clarifying question: the one the prompt
 /// teaches.
 pub const CLARIFY: &str = "can you say more?";
@@ -210,6 +296,8 @@ pub struct Kept {
     /// Each question judged, and what it asks back (`None`: an answer, or
     /// no embeddings).
     asked: RefCell<HashMap<String, Option<Asks>>>,
+    /// Each sentence judged for saying nothing was spent.
+    spent: RefCell<HashMap<String, bool>>,
     /// Each reply read, and whether it is German (`None`: no recognizer).
     german: RefCell<HashMap<String, Option<bool>>>,
     /// Each embedding's time, in ms (the check's added latency).
@@ -331,6 +419,35 @@ impl<'a> Sense<'a> {
         });
         kept.asked.borrow_mut().insert(text.to_owned(), asked);
         asked
+    }
+
+    /// Whether `text` says nothing was spent: the words' floor first
+    /// ([`says_no_spend`]), else by meaning ([`SPENT_NONE`] against
+    /// [`SPEND_ANSWER`], by [`SPENDS`]), once per sentence per turn.
+    #[must_use]
+    pub fn spent_none(&self, text: &str) -> bool {
+        if says_no_spend(text) {
+            return true;
+        }
+        let (Some(model), Some(kept)) = (self.model, self.kept) else {
+            return false;
+        };
+        if let Some(spent) = kept.spent.borrow().get(text) {
+            return *spent;
+        }
+        let near = meaning::nearness(
+            model,
+            &SPENDING,
+            &[text.to_owned()],
+            self.lang,
+            "answer check: no embeddings on this engine; spending claims judged by words alone",
+        );
+        let spent = near.is_some_and(|near| {
+            kept.took_ms.borrow_mut().push(near.took_ms);
+            near.of.first().is_some_and(|of| spent_verdict(of).0)
+        });
+        kept.spent.borrow_mut().insert(text.to_owned(), spent);
+        spent
     }
 
     /// Whether a reply is German: under four words (names only) either

@@ -282,7 +282,7 @@ fn must_23_and_25_a_disclaimer_or_an_empty_opener_is_sent_back() {
     );
     assert!(told.contains("read the guide"), "{told}");
     let told = told_after("rosa", "Home", "what shipped today", "Here's what I found:");
-    assert!(told.contains("Start with the answer"), "{told}");
+    assert!(told.contains("Lead with what you found"), "{told}");
 }
 
 /// Must 25's data (Rosa, "what shipped today"): the pull requests' read

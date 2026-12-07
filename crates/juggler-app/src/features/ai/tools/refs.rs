@@ -93,6 +93,21 @@ pub fn shown_handle(handle: &str) -> String {
         .collect()
 }
 
+/// A handle as the model may write it, bare: surrounding spaces,
+/// brackets and quotes off (`[r4]`, `'r4'`, `“@1”` name `r4` and `@1`;
+/// 0.5.7, must 45 on Reports: refs copied with their brackets from the
+/// text read as made-up ones). Every lookup takes it.
+#[must_use]
+pub fn bare(handle: &str) -> &str {
+    handle.trim().trim_matches(|c: char| {
+        c.is_whitespace()
+            || matches!(
+                c,
+                '[' | ']' | '(' | ')' | '"' | '\'' | '`' | '“' | '”' | '‘' | '’'
+            )
+    })
+}
+
 /// The run's ref table (ADR-0040 §3.5).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RefTable {
@@ -116,7 +131,7 @@ impl RefTable {
     /// The record `handle` names.
     #[must_use]
     pub fn get(&self, handle: &str) -> Option<&Issued> {
-        let handle = handle.trim();
+        let handle = bare(handle);
         if let Some(n) = handle.strip_prefix('@') {
             let n: usize = n.parse().ok()?;
             return self.chips.get(n.checked_sub(1)?);
@@ -132,7 +147,7 @@ impl RefTable {
     /// The row `handle` names (`rN` only).
     #[must_use]
     pub fn row(&self, handle: &str) -> Option<&Row> {
-        self.row_at(handle.trim()).map(|(_, row)| row)
+        self.row_at(bare(handle)).map(|(_, row)| row)
     }
 
     /// Issues a handle for `row`: the one it already has when the same

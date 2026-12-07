@@ -198,7 +198,7 @@ impl Refusal {
                 "Your answer's count doesn't match the records the result holds. Say the number the result gives, of the kind it gives."
             }
             Self::Hedge => {
-                "Start with the answer, as fact (such as: You have 4 accounts.). Leave out doubts about a result, advice the user didn't ask for, and what you can't do unless they asked you to do it; for how to do something, read the guide. Write sentences, not a markdown list."
+                "Lead with what you found, as fact. Leave out doubts about a result, advice the user didn't ask for, and what you can't do unless they asked you to do it; for how to do something, read the guide. Write sentences, not a markdown list."
             }
             Self::Zero => "Your answer said there is none more than once. Say it once.",
             Self::AfterAsk => {
@@ -296,6 +296,10 @@ pub struct CheckCx<'a> {
     /// record, a fact or a count (the capability card's counts and the
     /// smart context aside).
     pub nothing_read: bool,
+    /// 0.5.7 (must 24): a spend read ran in this run (`spend`, or
+    /// `records` reading spend): a reply saying nothing was spent rests on
+    /// one.
+    pub spend_read: bool,
 }
 
 fn cleaned(text: &str) -> String {
@@ -310,7 +314,7 @@ fn cleaned(text: &str) -> String {
 /// The handle a cited ref stands for: `rN` as it is, a chip `@N` as the
 /// row the run issued for that record.
 fn row_handle(refs: &RefTable, cited: &str) -> Option<String> {
-    let cited = cited.trim();
+    let cited = crate::features::ai::tools::refs::bare(cited);
     if cited.starts_with('@') {
         let chip = refs.get(cited)?;
         return refs.handle_of(chip.kind, &chip.id);
@@ -331,8 +335,12 @@ fn cite(
         let mut numbers = Vec::new();
         for given in given_refs
             .iter()
-            .filter(|r| !r.trim().is_empty())
-            .filter(|r| !cx.facts_read.iter().any(|f| f == r.trim()))
+            .filter(|r| !crate::features::ai::tools::refs::bare(r).is_empty())
+            .filter(|r| {
+                !cx.facts_read
+                    .iter()
+                    .any(|f| f == crate::features::ai::tools::refs::bare(r))
+            })
         {
             let handle = row_handle(cx.refs, given).ok_or(Refusal::UnknownRef)?;
             let at = cited.iter().position(|h| *h == handle).unwrap_or_else(|| {
@@ -634,6 +642,13 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         && sentences.iter().all(|(t, _)| cx.sense.asks(t).is_some())
     {
         return Err(Refusal::ReadFirst);
+    }
+    // 0.5.7 (must 24: "You haven't spent any money this month" after a
+    // usage read): saying nothing was spent rests on a spend read; with
+    // none this run, the draft goes back unread (its words name spend). A
+    // tone check: the forced last step keeps the draft.
+    if judge.tone && !cx.spend_read && sentences.iter().any(|(t, _)| cx.sense.spent_none(t)) {
+        return Err(Refusal::Unread);
     }
     let most = if args.plain {
         super::given::PLAIN_MAX
@@ -1017,68 +1032,6 @@ const FIELDS: [&str; 5] = [
     "(waiting on the user)",
 ];
 
-/// A record's fields a reply pasted from a record's line (", since 10:17
-/// PM today, project 'api', app 'Work'") and the protocol's own words
-/// (`(about_their_work: true)`), taken out: the rows under the answer
-/// carry them. Only those spans are removed; the words around them stay.
-fn without_fields(text: &str) -> String {
-    const FIELD: [&str; 8] = [
-        ", since ",
-        " since ",
-        ", project ",
-        ", app ",
-        ", branch ",
-        ", pool ",
-        ", in pool ",
-        " in pool ",
-    ];
-    let mut out = text.to_owned();
-    // "(about_their_work: …)" and "(waiting on the user)".
-    for open in ["(about_their_work", "(waiting on the user)"] {
-        while let Some(at) = out.find(open) {
-            let end = out[at..].find(')').map_or(out.len(), |e| at + e + 1);
-            let start = out[..at].trim_end().len();
-            out.replace_range(start..end, "");
-        }
-    }
-    // A field runs to the next comma, period or end; a quoted value is
-    // whole ('…' or “…”). "since" is a field only before a time ("since
-    // 10:27 PM today"), never in "since you asked".
-    let quoted = |rest: &str| rest.starts_with(['\'', '\u{201c}', '"']);
-    loop {
-        let found = FIELD
-            .iter()
-            .flat_map(|f| {
-                out.match_indices(f)
-                    .map(|(at, _)| (at, *f))
-                    .collect::<Vec<_>>()
-            })
-            .filter(|(at, f)| {
-                let rest = &out[at + f.len()..];
-                quoted(rest)
-                    || (f.ends_with("since ") && rest.starts_with(|c: char| c.is_ascii_digit()))
-            })
-            .min_by_key(|(at, f)| (*at, std::cmp::Reverse(f.len())));
-        let Some((at, field)) = found else {
-            break;
-        };
-        let value = at + field.len();
-        let rest = &out[value..];
-        let end = if quoted(rest) {
-            let close = rest
-                .char_indices()
-                .skip(1)
-                .find(|(_, c)| matches!(c, '\'' | '\u{201d}' | '"'))
-                .map_or(rest.len(), |(i, c)| i + c.len_utf8());
-            value + close
-        } else {
-            value + rest.find([',', '.', ';']).unwrap_or(rest.len())
-        };
-        out.replace_range(at..end, "");
-    }
-    out.trim().to_owned()
-}
-
 /// A sentence that says there is none: "nothing", or "anything" denied
 /// ("I haven't stored anything").
 fn says_nothing(text: &str) -> bool {
@@ -1093,6 +1046,7 @@ fn says_nothing(text: &str) -> bool {
                 .any(|w| w.ends_with("n't") || *w == "not" || *w == "no"))
 }
 
+use super::fields::without_fields;
 use super::sense::CLARIFY;
 
 /// A narrated opener ("I read the records: …", "Here's what needs you:
@@ -1387,12 +1341,20 @@ fn judged(
         if seen.asked_back {
             return Said::Back(Refusal::AfterAsk);
         }
-        if !not_yet && (denies_reach(&lower) || meant == Some(Refused::Reach)) {
+        // A question back ("I'm not sure what you mean — can you say
+        // more?", judged by meaning) is neither a refusal nor a hedge, though
+        // its "not sure" reads near one by meaning: read_first decides it
+        // (0.5.7, must 43 on Bot and 44 on Home, where it went back as a
+        // hedge and the redraft recapped counts).
+        let asks_back = sense.asks(text) == Some(super::sense::Asks::Clarify);
+        if !asks_back && !not_yet && (denies_reach(&lower) || meant == Some(Refused::Reach)) {
             return Said::Back(Refusal::Unread);
         }
         // A disclaimer joined to an answer is a hedge: sent back.
         let acts_refused = disclaims || meant == Some(Refused::Act);
-        if without_lead_in(text) != text || (!not_yet && (hedges(text) || acts_refused)) {
+        if !asks_back
+            && (without_lead_in(text) != text || (!not_yet && (hedges(text) || acts_refused)))
+        {
             return Said::Back(Refusal::Hedge);
         }
         if third_person(text) {
@@ -1775,6 +1737,16 @@ mod tests {
         assert_eq!(
             without_fields("It is quiet since you asked."),
             "It is quiet since you asked."
+        );
+        assert_eq!(
+            without_fields(
+                "This comes from the account record for Work Max (unknown_ref). It resets at 4:23 PM [timed_out]."
+            ),
+            "This comes from the account record for Work Max. It resets at 4:23 PM."
+        );
+        assert_eq!(
+            without_fields("export-bookings (failed) ran twice."),
+            "export-bookings (failed) ran twice."
         );
     }
 

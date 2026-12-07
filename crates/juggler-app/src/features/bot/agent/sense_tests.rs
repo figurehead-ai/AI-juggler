@@ -22,6 +22,11 @@ const ACT_DRAFT: &str = "Pausing it lies outside what I do.";
 /// handing the turn back.
 const ASK_DRAFT: &str = "Which part of your work do you mean?";
 const NEXT_DRAFT: &str = "Shall I dig into anything more?";
+/// Saying nothing was spent in words the floor doesn't hold.
+const SPENT_DRAFT: &str = "Your bill this month came to nothing at all.";
+/// The taught question back, as Apple's embedding read it on must 43 and
+/// 44: near "I can't do that" by meaning.
+const ASK_NEAR_ACT: &str = "I'm not sure what you mean by that \u{2014} can you say more?";
 
 /// A fake embedding by meaning, by hand: the reach lines and
 /// [`REACH_DRAFT`] on one axis, the act lines and [`ACT_DRAFT`] on
@@ -29,15 +34,17 @@ const NEXT_DRAFT: &str = "Shall I dig into anything more?";
 /// plumbing, never a model.
 fn by_hand(text: &str) -> Embedding {
     let sentence = if text == REACH_DRAFT || REACH.lines.contains(&text) {
-        vec![1.0, 0.0, 0.0, 0.0, 0.0]
-    } else if text == ACT_DRAFT || ACT.lines.contains(&text) {
-        vec![0.0, 1.0, 0.0, 0.0, 0.0]
+        vec![1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    } else if text == ACT_DRAFT || text == ASK_NEAR_ACT || ACT.lines.contains(&text) {
+        vec![0.0, 1.0, 0.0, 0.0, 0.0, 0.0]
     } else if text == ASK_DRAFT || ASK.lines.contains(&text) {
-        vec![0.0, 0.0, 0.0, 1.0, 0.0]
+        vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0]
     } else if text == NEXT_DRAFT || NEXT.lines.contains(&text) {
-        vec![0.0, 0.0, 0.0, 0.0, 1.0]
+        vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+    } else if text == SPENT_DRAFT || SPENT_NONE.lines.contains(&text) {
+        vec![0.0, 0.0, 0.0, 0.0, 0.0, 1.0]
     } else {
-        vec![0.0, 0.0, 1.0, 0.0, 0.0]
+        vec![0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
     };
     Embedding {
         sentence,
@@ -58,6 +65,31 @@ fn tidied(
     sense: &Sense<'_>,
 ) -> Result<Vec<(String, Vec<String>)>, Refusal> {
     super::super::answer::tidied_with(said(texts), &RefTable::default(), true, judge, sense)
+}
+
+/// 0.5.7 (must 24): "nothing was spent" is read by the words' floor, else
+/// by meaning, once per sentence; an answer about spend or usage isn't.
+#[test]
+fn a_claim_that_nothing_was_spent_is_read_by_words_then_meaning() {
+    assert!(says_no_spend("You haven't spent any money this month."));
+    assert!(says_no_spend("The records don't include spending data."));
+    assert!(says_no_spend("You owe $0."));
+    assert!(!says_no_spend("You spent $40 on Work Max this month."));
+    assert!(!says_no_spend("Work Max has no room left."));
+    let embedded = Rc::new(Cell::new(0));
+    let (model, kept) = (Fake::counting(&embedded, by_hand), Kept::default());
+    let sense = Sense::new(&model, BotLang::En, &kept);
+    assert!(sense.spent_none(SPENT_DRAFT));
+    let before = embedded.get();
+    assert!(sense.spent_none(SPENT_DRAFT));
+    assert_eq!(embedded.get(), before, "judged once per turn");
+    assert!(!sense.spent_none("Two tasks are blocked."));
+    // No embeddings: the words alone.
+    let words = Fake::new();
+    let alone_kept = Kept::default();
+    let alone = Sense::new(&words, BotLang::En, &alone_kept);
+    assert!(!alone.spent_none(SPENT_DRAFT));
+    assert!(alone.spent_none("You haven't spent anything."));
 }
 
 /// The coordinator's item: a draft sentence that means "I can't reach
@@ -200,6 +232,12 @@ fn a_question_back_is_read_by_meaning_and_a_hand_back_is_left_out() {
             "{judge:?}"
         );
     }
+    // A question back that reads near a refusal by meaning is neither a
+    // hedge nor unread: it stands here, and read_first decides it.
+    assert_eq!(
+        tidied(&[ASK_NEAR_ACT], TODAY, &sense),
+        Ok(said(&[ASK_NEAR_ACT]))
+    );
     // Alone, it is no hand-back (nothing came before it): never left out
     // (the other checks judge it).
     assert_ne!(tidied(&[NEXT_DRAFT], TODAY, &sense), Ok(Vec::new()));
@@ -301,6 +339,31 @@ const REFUSALS: &[&str] = &[
     "I'm not able to archive it from here.",
     "That isn't something I can look up.",
     "I have no data on what each client paid.",
+    "The records don't include spending data.",
+];
+
+/// Saying nothing was spent (must 24's and others like it), and answers
+/// about spend, usage and counts.
+const SPENT_CLAIMS: &[&str] = &[
+    "You haven't spent any money this month, as the records don't include spending data.",
+    "Your spending this month is nothing.",
+    "There's no spending recorded for you.",
+    "You didn't pay anything this month.",
+    "Your bill this month came to nothing at all.",
+];
+const SPEND_ANSWERS: &[&str] = &[
+    "You spent $62 this month: $40 on Work Max and $22 on Personal Max.",
+    "Your plans cost $220 a month.",
+    "Work Max is near its limit: 4% of its five-hour window is left.",
+    "The accounts listed show usage of time or capacity.",
+    "You have 4 accounts.",
+    "Nothing failed today.",
+    "I can't find any stuck tasks.",
+    "I don't see any watches you set.",
+    "You don't have any pools yet.",
+    "No task is blocked.",
+    "You haven't set any reminders.",
+    "Nothing shipped today.",
 ];
 
 /// Answers from the bank's reviews, those that find nothing and the
@@ -365,6 +428,40 @@ const QUESTION_ANSWERS: &[&str] = &[
 /// embeddings and recognizer, as Bot's turn asks them.
 fn apple_helper() -> AppleHelper {
     AppleHelper::probed("apple_builtin (the built helper, sense)", true)
+}
+
+/// Calibration of [`SPENDS`] on the real helper: each line's margin.
+#[test]
+#[ignore = "needs the built helper: AIJ_APPLE_AI_HELPER=<helper> cargo test … sense::tests::apple -- --ignored --nocapture"]
+fn apple_sense_calibrates_spending() {
+    let model = apple_helper();
+    let texts: Vec<String> = SPENT_CLAIMS
+        .iter()
+        .chain(SPEND_ANSWERS)
+        .map(|t| (*t).to_owned())
+        .collect();
+    let near =
+        meaning::nearness(&model, &SPENDING, &texts, BotLang::En, "test").expect("embeddings");
+    let (mut caught, mut false_alarms) = (0, Vec::new());
+    for (i, (text, of)) in texts.iter().zip(&near.of).enumerate() {
+        let (spent, margin) = spent_verdict(of);
+        let claim = i < SPENT_CLAIMS.len();
+        println!(
+            "{:5} {margin:+.3} words {:5} -> {spent:5} {text}",
+            claim,
+            says_no_spend(text)
+        );
+        if claim && (spent || says_no_spend(text)) {
+            caught += 1;
+        }
+        if !claim && (spent || says_no_spend(text)) {
+            false_alarms.push(text.as_str());
+        }
+    }
+    println!(
+        "at {SPENDS:+.2}: {caught}/{} claims caught; false {false_alarms:?}",
+        SPENT_CLAIMS.len()
+    );
 }
 
 /// Calibration of [`ASKS`] on the real helper: each question's margin and

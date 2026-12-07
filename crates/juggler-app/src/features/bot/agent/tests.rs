@@ -1011,3 +1011,74 @@ fn a_question_back_before_any_read_goes_back_to_read_first() {
         end.steps
     );
 }
+
+/// 0.5.7 (the coordinator's ruling on must 43 and 45): a find with a state
+/// whose words match nothing brings back that state's records and says the
+/// words matched nothing; a ref written with brackets or quotes is the
+/// record it names.
+#[test]
+fn a_state_find_never_comes_back_empty_and_bracketed_refs_resolve() {
+    let fake = Fake::steps(vec![
+        records(
+            serde_json::json!({"action": "find", "kind": "records", "state": "needs_you", "words": "stuff"}),
+        ),
+        ScriptStep::answer(&[("\u{201c}web\u{201d} asks you.", &["[r1]"])], true),
+    ]);
+    let end = ask(&goal("whats up with my stuff"), &fake, RunKind::Turn);
+    assert_eq!(
+        ended_on(&end),
+        "\u{201c}web\u{201d} asks you.",
+        "{:#?}",
+        end.steps
+    );
+    let shown = &fake.requests.borrow()[1].prompt;
+    assert!(shown.contains("words: nothing matched 'stuff'"), "{shown}");
+    assert!(
+        shown.contains("r1: session \u{201c}web\u{201d}, asks you"),
+        "{shown}"
+    );
+    let refs = crate::features::ai::tools::refs::bare;
+    assert_eq!(refs(" [r4] "), "r4");
+    assert_eq!(refs("'r4'"), "r4");
+    assert_eq!(refs("\u{201c}@1\u{201d}"), "@1");
+}
+
+/// 0.5.7 (must 24): saying nothing was spent rests on a spend read; with
+/// none this run the draft goes back unread, naming spend. After a spend
+/// read it stands.
+#[test]
+fn saying_nothing_was_spent_without_a_spend_read_goes_back_unread() {
+    let none = || ScriptStep::Text("You haven't spent any money this month.".to_owned());
+    let fake = Fake::steps(vec![
+        none(),
+        records(serde_json::json!({"action": "find", "words": "web"})),
+        web_asks(),
+    ]);
+    let end = ask(
+        &goal("how much have I spent this month?"),
+        &fake,
+        RunKind::Turn,
+    );
+    assert!(
+        end.steps.iter().any(|s| s.outcome == "unread"),
+        "{:#?}",
+        end.steps
+    );
+    let told = &fake.requests.borrow()[1].prompt;
+    assert!(told.contains("spend"), "{told}");
+
+    let read = Fake::steps(vec![
+        records(serde_json::json!({"action": "spend", "kind": "accounts"})),
+        none(),
+    ]);
+    let end = ask(
+        &goal("how much have I spent this month?"),
+        &read,
+        RunKind::Turn,
+    );
+    assert!(
+        !end.steps.iter().any(|s| s.outcome == "unread"),
+        "{:#?}",
+        end.steps
+    );
+}

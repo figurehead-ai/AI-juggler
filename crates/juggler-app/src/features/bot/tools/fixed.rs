@@ -208,10 +208,24 @@ impl Records {
         if !kind.is_empty() {
             search["kinds"] = json!([kind]);
         }
-        if let Some(state) = row_state(&args.state) {
+        let state = row_state(&args.state);
+        if let Some(state) = state {
             search["state"] = json!(state);
         }
         let mut out = super::records::SearchRecords.call(&search, cx)?;
+        // 0.5.7 (must 43 on Bot: needs_you with the words "stuff" came back
+        // empty): with a state given, words that match nothing never hide
+        // the records in that state. They come back, and the words are said
+        // to have matched nothing.
+        let words = args.words.trim();
+        if out.rows.is_empty() && state.is_some() && !words.is_empty() {
+            search["query"] = json!("");
+            let all = super::records::SearchRecords.call(&search, cx)?;
+            if !all.rows.is_empty() {
+                out = all;
+                out.facts.insert(0, format!("words: nothing matched “{words}”; every record in that state follows instead"));
+            }
+        }
         // An asking session found comes with what it asks.
         for row in &mut out.rows {
             if row.quote.is_none() {

@@ -26,6 +26,7 @@ pub mod budget;
 mod counted;
 mod disclaims;
 mod ending;
+mod fields;
 pub mod given;
 mod mend;
 pub mod prompt;
@@ -378,6 +379,8 @@ struct Run<'a, 'm> {
     sensed: sense::Kept,
     /// Every handle a tool returned in this run.
     read: std::collections::HashSet<String>,
+    /// 0.5.7 (must 24): a spend read answered in this run.
+    spend_read: bool,
     /// 0.5.6 finding 4b: the handles a plain answer's linked rows are, when
     /// it names none: the latest `records` result's, or what needs the
     /// user (its line's records).
@@ -488,6 +491,7 @@ pub fn run_from(
         meaning: None,
         sensed: sense::Kept::default(),
         read: std::collections::HashSet::new(),
+        spend_read: false,
         listed: Vec::new(),
         world: Vec::new(),
         shown: String::new(),
@@ -1260,6 +1264,12 @@ impl Run<'_, '_> {
         }
         if let Some((_, n)) = self.failures.iter_mut().find(|(t, _)| *t == call.name) {
             *n = 0;
+        }
+        if call.name == "spend"
+            || (call.name == "records"
+                && call.arguments.get("action").and_then(|a| a.as_str()) == Some("spend"))
+        {
+            self.spend_read = true;
         }
         if call.name == "about_bot" {
             self.about_facts = out
