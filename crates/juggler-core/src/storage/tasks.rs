@@ -1823,39 +1823,48 @@ mod tests {
             repo.create(&new(&pool, &id, TaskKind::Task, &blocked))
                 .unwrap();
         }
-        let started = std::time::Instant::now();
-        let all = repo
-            .list(
-                &TaskQuery {
-                    pool_id: Some(&pool),
-                    ..TaskQuery::default()
-                },
-                200,
-            )
-            .unwrap();
-        let mut ids: std::collections::HashSet<String> = all.iter().map(|t| t.id.clone()).collect();
-        let mut last = all.last().map(Task::key);
-        while ids.len() < 1000 {
-            let next = repo
+        // Page through all thousand, 200 at a time, checking each task comes
+        // once. The bar is the code's own best of three runs, so another
+        // process's load on a shared machine can't fail it.
+        let walk = || {
+            let started = std::time::Instant::now();
+            let all = repo
                 .list(
                     &TaskQuery {
                         pool_id: Some(&pool),
-                        after: last,
                         ..TaskQuery::default()
                     },
                     200,
                 )
                 .unwrap();
-            assert!(!next.is_empty());
-            for task in &next {
-                assert!(ids.insert(task.id.clone()), "{} twice", task.id);
+            let mut ids: std::collections::HashSet<String> =
+                all.iter().map(|t| t.id.clone()).collect();
+            let mut last = all.last().map(Task::key);
+            while ids.len() < 1000 {
+                let next = repo
+                    .list(
+                        &TaskQuery {
+                            pool_id: Some(&pool),
+                            after: last,
+                            ..TaskQuery::default()
+                        },
+                        200,
+                    )
+                    .unwrap();
+                assert!(!next.is_empty());
+                for task in &next {
+                    assert!(ids.insert(task.id.clone()), "{} twice", task.id);
+                }
+                last = next.last().map(Task::key);
             }
-            last = next.last().map(Task::key);
+            (started.elapsed(), all[0].status, ids.len())
+        };
+        let runs = [walk(), walk(), walk()];
+        for (_, first, seen) in &runs {
+            assert_eq!(*first, TaskStatus::Ready, "ready work first");
+            assert_eq!(*seen, 1000);
         }
-        let seen = ids.len();
-        let took = started.elapsed();
-        assert_eq!(all[0].status, TaskStatus::Ready, "ready work first");
-        assert_eq!(seen, 1000);
+        let took = runs.iter().map(|run| run.0).min().unwrap();
         assert!(took < std::time::Duration::from_millis(100), "{took:?}");
         let counts = repo.counts(&pool, None).unwrap();
         assert_eq!(
