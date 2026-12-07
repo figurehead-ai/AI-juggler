@@ -20,6 +20,7 @@
 //!   draft; `AIJ_BANK_NO_MODEL=1` writes them without calling a model.
 //! - `AIJ_BANK_OUT`: the review file (default a new file in the system's
 //!   temporary folder; its path is printed). Never commit it.
+//! - `AIJ_BANK_PROMPTS=1`: each step's prompt as sent, in the review.
 
 use std::fmt::Write as _;
 
@@ -237,8 +238,12 @@ fn ask(fx: &Fixture, service: &Service, here: &BotHere, question: &str, follow_u
     let steps = model.seen.borrow();
     // The run's kept steps: each tool it called, and how that went.
     let mut tools: Vec<String> = Vec::new();
+    let mut answered = None;
     if let (Some(run), Ok(storage)) = (turn.looked.run.as_deref(), fx.state.storage.lock()) {
         for kept in storage.bot_jobs().steps(run, 0, 50).unwrap_or_default() {
+            if kept.tool.as_deref() == Some("answer") {
+                answered = Some(kept.outcome.clone());
+            }
             tools.push(format!(
                 "{}:{}",
                 kept.tool.as_deref().unwrap_or(""),
@@ -248,7 +253,22 @@ fn ask(fx: &Fixture, service: &Service, here: &BotHere, question: &str, follow_u
     }
     // 0.5.7: the turn's route, so a reader sees what answered: Bot's agent
     // loop (a run) or not, what it reached, and whether the words shown are
-    // the model's (checked) or code's rows alone.
+    // the model's or code's. The run's last answer step says it: a checked
+    // draft (cited records or a plain reply with none) is the model's;
+    // "Here's what I found" and Bot's own facts are code's. The first
+    // bank run read a plain reply (no record cited) as code's: 84 of 184.
+    let by_model = answered.as_deref().is_some_and(|outcome| {
+        matches!(
+            outcome,
+            "answer" | "answer_first_draft" | "answer_second_draft" | "answer_passing"
+        )
+    });
+    let model_name = turn
+        .written
+        .as_ref()
+        .map(|w| w.model_name.clone())
+        .or_else(|| turn.general.as_ref().map(|g| g.model_name.clone()))
+        .unwrap_or_default();
     let route = format!(
         "{} \u{b7} reach {} \u{b7} words {}",
         if turn.looked.run.is_some() {
@@ -257,14 +277,18 @@ fn ask(fx: &Fixture, service: &Service, here: &BotHere, question: &str, follow_u
             "no loop"
         },
         turn.looked.reach,
-        turn.written.as_ref().map_or_else(
-            || "code".to_owned(),
-            |w| format!(
-                "model ({}{})",
-                w.model_name,
-                if w.on_this_mac { ", this Mac" } else { "" }
+        if by_model {
+            format!(
+                "model ({model_name}{})",
+                if turn.general.is_some() {
+                    ", no record cited"
+                } else {
+                    ""
+                }
             )
-        ),
+        } else {
+            format!("code ({})", answered.as_deref().unwrap_or("no answer step"))
+        },
     );
     let _ = writeln!(out, "\n- route: {route}");
     let _ = writeln!(
@@ -297,6 +321,16 @@ fn ask(fx: &Fixture, service: &Service, here: &BotHere, question: &str, follow_u
             if step.failed { " (failed)" } else { "" },
             wrote.replace('`', "'")
         );
+        // `AIJ_BANK_PROMPTS=1`: each step's prompt as sent, to read what
+        // the model was given.
+        if std::env::var_os("AIJ_BANK_PROMPTS").is_some() {
+            let _ = writeln!(
+                out,
+                "\n<details><summary>step {} prompt</summary>\n\n```text\n{}\n```\n</details>\n",
+                n + 1,
+                step.request.prompt
+            );
+        }
     }
     out
 }
