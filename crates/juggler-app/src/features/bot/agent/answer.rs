@@ -796,12 +796,16 @@ fn third_person(text: &str) -> bool {
         });
     // 0.5.7 (the Nightly's "Bot's memory includes …", "what the user told
     // Bot"): Bot's own things said as Bot's, the user named as "the user"
-    // (a record's "waiting on the user" field aside).
-    let said = crate::features::bot::check::words(text);
-    let the_user = said.windows(3).any(|w| {
-        w[0] != "on" && w[1] == "the" && matches!(w[2].as_str(), "user" | "user's" | "users")
-    }) || said.first().is_some_and(|w| w == "the")
-        && said.get(1).is_some_and(|w| w.starts_with("user"));
+    // (a record's "waiting on the user" field aside, and a quoted record's
+    // own words: the real engine's "migration for the users table" was
+    // sent back twice for a question it quoted).
+    let (_, rest) = crate::features::bot::check::split_quotes(text);
+    let said = crate::features::bot::check::words(&rest);
+    let user = |w: &String| matches!(w.as_str(), "user" | "user's" | "user\u{2019}s");
+    let the_user = said
+        .windows(3)
+        .any(|w| w[0] != "on" && w[1] == "the" && user(&w[2]))
+        || said.first().is_some_and(|w| w == "the") && said.get(1).is_some_and(user);
     bot_does || first.is_some_and(|w| w == "Bot's" || w == "Bot\u{2019}s") || the_user
 }
 
@@ -1870,6 +1874,9 @@ mod tests {
         assert!(third_person("Bot's memory includes 18 summaries."));
         assert!(third_person("I keep what the user told me."));
         assert!(!third_person("“api” is waiting on the user."));
+        assert!(!third_person(
+            "The api session asks: \u{201c}I drafted the migration for the users table.\u{201d}"
+        ));
         assert!(!third_person("I keep what you told me."));
         // Its tools, handles and fields are never said; a quoted name is.
         assert!(internals("I read about_bot for that."));

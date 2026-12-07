@@ -124,7 +124,7 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals, out: &m
     newest.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
     if told == 0 {
         out.push(
-            "- You haven't asked me to remember anything yet. Say \u{201c}remember …\u{201d} and I'll keep it."
+            "- Long term, nothing you asked me to remember yet. Say \u{201c}remember …\u{201d} and I'll keep it."
                 .to_owned(),
         );
     } else {
@@ -134,7 +134,7 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals, out: &m
             .map(|(_, text)| format!("\u{201c}{text}\u{201d}"))
             .collect();
         out.push(format!(
-            "- You've asked me to remember {}, kept until you change or forget them: {}.",
+            "- Long term, I keep {} you asked me to remember, until you change or forget them: {}.",
             plural(told, "thing", "things"),
             joined(&said)
         ));
@@ -381,7 +381,7 @@ mod tests {
         assert_eq!(
             said.first().map(String::as_str),
             Some(
-                "- You haven't asked me to remember anything yet. Say \u{201c}remember \u{2026}\u{201d} and I'll keep it."
+                "- Long term, nothing you asked me to remember yet. Say \u{201c}remember \u{2026}\u{201d} and I'll keep it."
             )
         );
         assert_eq!(
@@ -399,7 +399,7 @@ mod tests {
             .unwrap();
         let said = super::lines(&state, "memory", true, &totals);
         assert!(
-            said[0].starts_with("- You've asked me to remember 1 thing, kept until you change or forget them: \u{201c}")
+            said[0].starts_with("- Long term, I keep 1 thing you asked me to remember, until you change or forget them: \u{201c}")
                 && said[0].contains("short answers"),
             "{said:?}"
         );

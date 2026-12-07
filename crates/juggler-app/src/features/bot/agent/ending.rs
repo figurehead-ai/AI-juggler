@@ -7,12 +7,15 @@
 //!
 //! **No refusal box** (0.5.7, the maintainer: "talking to Bot should feel
 //! like talking to a human assistant"). When a question's last draft still
-//! fails, the user sees, in this order: the checked first draft; else the
-//! sentences of the last draft that pass on their own (the failing ones
-//! dropped); else Bot says what it found, its records as linked rows
-//! ("Here's what I found:"), or what it read about itself. Other runs
-//! (sub-agents, background jobs, reports) end as before: their callers
-//! read [`Outcome::Unchecked`] and [`Outcome::Budget`].
+//! fails, the user sees, in this order: the checked first draft (its tone
+//! checks off: the 0.5.6 ruling); else the sentences of the last draft,
+//! then of the first, that pass on their own (the failing ones dropped);
+//! else Bot says what it found, its records as linked rows ("Here's what
+//! I found:"), or what it read about itself. The real engine's runs
+//! decided the order: last-draft sentences first showed "what needs me"
+//! as its lone clarifying question where the first draft answered it.
+//! Other runs (sub-agents, background jobs, reports) end as before: their
+//! callers read [`Outcome::Unchecked`] and [`Outcome::Budget`].
 
 use super::answer::{self, CheckCx, Checked, Refusal};
 use super::budget::{Reached, RunKind};
