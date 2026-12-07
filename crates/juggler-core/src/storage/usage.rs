@@ -1121,6 +1121,15 @@ fn from_sql(count: i64) -> u64 {
 ///   status line, a rollout, the tool's desktop app, its own cached
 ///   reading, a limit hit), keyed like the row. Kept beside the numbered
 ///   table, so no migration of its own; a row without one predates it.
+/// - `idx_usage_day_session` (0.5.7): the cost table's session days in
+///   order ([`UsageRepo::cost_days_page`]), each event's UTC day (negated:
+///   newest first), its session and its account. Without it every page,
+///   and the page's count, read all of `usage_events` and sorted it, under
+///   the storage lock: on a year of heavy use (1.3 M events) every command
+///   waited about ten seconds after launch. An index only, made once on an
+///   open (about 1.5 s on that store), so no schema version: no copy of
+///   the whole database before it, and a build that predates it still
+///   opens the file.
 pub(crate) const DERIVED: &str = "
 CREATE TABLE IF NOT EXISTS quota_sample_sources (
     account TEXT NOT NULL,
@@ -1197,6 +1206,8 @@ WHEN NEW.msg_uuid IS NOT NULL AND NEW.session IS NOT NULL AND NOT EXISTS (
 BEGIN
     UPDATE usage_derived SET dirty = 1 WHERE id = 1;
 END;
+CREATE INDEX IF NOT EXISTS idx_usage_day_session
+    ON usage_events(-(ts / 86400000), COALESCE(session, ''), account);
 ";
 
 /// Stores `events`, then settles what removing sessions left (see
