@@ -55,6 +55,10 @@ pub struct AppState {
     /// detection (AJ-E412): how many bytes each tail-scan has consumed,
     /// so the 2 s tick only ever parses NEW lines.
     pub model_offsets: Mutex<std::collections::HashMap<SessionId, u64>>,
+    /// What this run told and saw of pull requests (the feed's shipped
+    /// notices). Lock ordering: may be taken while `storage` is held;
+    /// `storage` is never taken while it is.
+    pub shipped: Mutex<crate::features::feed::shipped::Memory>,
     /// AJ-E1520 (0.2): each session's subagent reader, shared by its
     /// Subagents tab (the pages opened last) and the rail's count (the
     /// live sessions), and the count each live session last read.
@@ -505,6 +509,7 @@ impl AppState {
             resources: Mutex::new(LiveStatsCollector::new()),
             machine: Mutex::new(crate::machine_health::MachineWatch::default()),
             model_offsets: Mutex::new(std::collections::HashMap::new()),
+            shipped: Mutex::new(crate::features::feed::shipped::Memory::default()),
             subagents: crate::features::subagents::Readers::default(),
             pool_activity: crate::features::pools::cards::Activity::default(),
             agent_bridge: crate::features::agent_bridge::Bridge::default(),
