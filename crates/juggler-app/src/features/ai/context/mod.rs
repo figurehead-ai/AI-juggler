@@ -93,18 +93,22 @@ pub const BOT_STEP: [BudgetRow; 2] = [
         // sections; the scratchpad is small (no `note` tool is offered).
         // A native engine's tool shapes are counted by its framework
         // inside the `tools` share (its tools section stays empty).
+        // 0.5.7 (the coordinator's ruling on follow-ups): the `thread`
+        // (the last exchanges and the records talked about) first and
+        // core, above `here`; the older questions' ledger keeps one line.
         shares: &[
+            core("thread", 270),
             core("here", 150),
-            core("instructions", 600),
+            core("instructions", 680),
             core("card", 200),
             core("tools", 450),
             core("goal", 200),
             core("scratchpad", 100),
-            droppable("world", 4, 450),
-            droppable("last_result", 5, 1000),
-            droppable("ledger", 3, 200),
-            droppable("earlier_results", 2, 150),
-            droppable("conversation", 1, 150),
+            droppable("world", 4, 400),
+            droppable("last_result", 5, 900),
+            droppable("ledger", 3, 150),
+            droppable("earlier_results", 2, 100),
+            droppable("conversation", 1, 50),
         ],
         output: 250,
         margin: 196,
@@ -113,17 +117,18 @@ pub const BOT_STEP: [BudgetRow; 2] = [
         name: "bot_step",
         window: 8192,
         shares: &[
+            core("thread", 500),
             core("here", 300),
-            core("instructions", 700),
+            core("instructions", 750),
             core("card", 350),
             core("tools", 650),
             core("goal", 300),
             core("scratchpad", 200),
             droppable("world", 4, 900),
-            droppable("last_result", 5, 2700),
-            droppable("ledger", 3, 500),
-            droppable("earlier_results", 2, 600),
-            droppable("conversation", 1, 400),
+            droppable("last_result", 5, 2500),
+            droppable("ledger", 3, 400),
+            droppable("earlier_results", 2, 500),
+            droppable("conversation", 1, 250),
         ],
         output: 300,
         margin: 292,

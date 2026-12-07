@@ -224,6 +224,35 @@ fn about_bot_link(end: &RunEnd) -> Option<super::dto::BotShortcut> {
     }
 }
 
+/// The screen's lines, its records issued as chips; 0.5.7: the record the
+/// screen is about said with its state now, when the world holds it.
+fn screen_lines(
+    ask: &Ask<'_>,
+    chips: &mut Vec<crate::features::ai::tools::Issued>,
+    on_device: bool,
+) -> Vec<String> {
+    let Some(here) = ask.here.as_ref() else {
+        return Vec::new();
+    };
+    let world = ask.world;
+    let about = here.about.as_ref().and_then(|about| {
+        let kind = super::background::row_kind(about.kind)?;
+        world
+            .sessions
+            .iter()
+            .chain(&world.tasks)
+            .chain(&world.accounts)
+            .chain(&world.pools)
+            .find(|row| row.kind == kind && row.id == about.id)
+    });
+    super::agent::given::here_lines_live(
+        here,
+        chips,
+        on_device,
+        about.map(|row| (row, world.now_ms, world.offset_hours)),
+    )
+}
+
 /// Answers `ask` through the loop (0.5.6: Bot's only path): the turn as
 /// the window shows it. An engine whose window holds no `BotStep` row
 /// can't run Bot's steps: the turn says so (too long), nothing else
@@ -242,19 +271,20 @@ pub fn answer(
     let status = model.status();
     let mut chips: Vec<_> = ask.refs.iter().map(BotRef::issued).collect();
     // 0.5.6: the screen first; its records are chips a tool may open.
-    let here = ask.here.as_ref().map_or_else(Vec::new, |here| {
-        super::agent::given::here_lines(here, &mut chips, status.on_this_computer())
-    });
+    let here = screen_lines(&ask, &mut chips, status.on_this_computer());
+    let turns = super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default();
     let goal = Goal {
         question: ask.asked.trim().chars().take(GOAL_MAX).collect(),
         lang: ask.meta.lang,
         chips,
         // AJ-E3819 R1: ADR-0037 §5.4's ledger, built by code from the
         // topic's kept turns; 0.5.6: on every question (the short-term
-        // tier), never gated by the question's words.
-        conversation: super::ledger::lines(
-            &super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default(),
-        ),
+        // tier), never gated by the question's words. 0.5.7: the turns
+        // before the thread's recent ones.
+        conversation: super::ledger::older(&turns, super::talked::RECENT),
+        // 0.5.7: the last exchanges and the records talked about, above
+        // the screen (the coordinator's ruling on follow-ups).
+        thread: super::talked::thread(&turns, Some(ask.world)),
         here,
         place: super::agent::Place::of(ask.here.as_ref()),
         context: Vec::new(),

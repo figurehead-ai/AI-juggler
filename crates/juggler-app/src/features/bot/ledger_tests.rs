@@ -173,8 +173,8 @@ fn older_turns_fold_and_a_forgotten_turn_leaves() {
 
 /// AJ-E3819 R4: the ledger fits the `conversation` share of every
 /// `BotStep` row: placed through the one assembler, the section never
-/// passes its share, and on an ordinary topic the records in play and
-/// the newest question are always placed.
+/// passes its share, and on an ordinary topic the newest question before
+/// the thread's recent ones is always placed.
 #[test]
 fn the_ledger_fits_its_share_in_every_row() {
     let mut long_topic = topic();
@@ -191,8 +191,11 @@ fn the_ledger_fits_its_share_in_every_row() {
             "",
         ));
     }
+    // 0.5.7: the conversation section holds the turns before the thread's
+    // recent ones (those go whole, with their answers, in `thread`), and
+    // the records talked about are the thread's.
     for turns in [topic(), long_topic] {
-        let ledger = lines(&turns);
+        let ledger = super::older(&turns, crate::features::bot::talked::RECENT);
         for row in &BOT_STEP {
             let piece = Piece {
                 section: "conversation",
@@ -209,8 +212,9 @@ fn the_ledger_fits_its_share_in_every_row() {
                 crate::features::ai::run::estimate(text),
                 row.window
             );
-            assert!(text.contains("Records in play"), "{}: {text}", row.window);
-            assert!(text.contains("is it done yet?"), "{}: {text}", row.window);
+            assert!(!text.contains("Records in play"), "{}: {text}", row.window);
+            assert!(!text.contains("is it done yet?"), "a recent turn: {text}");
+            assert!(text.contains("what needs me"), "{}: {text}", row.window);
         }
     }
 }

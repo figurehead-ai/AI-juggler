@@ -36,6 +36,8 @@ pub use seeded::Place;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod thread_tests;
 
 use std::time::Instant;
 
@@ -58,7 +60,7 @@ use crate::features::bot::model::BotModel;
 use crate::features::bot::usage::Verdict;
 
 /// What a run works toward.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Goal {
     /// The user's question (secrets masked; at most 600 characters), or a
     /// sub-agent's task.
@@ -67,8 +69,13 @@ pub struct Goal {
     pub lang: BotLang,
     /// Its chips (`@1` first).
     pub chips: Vec<Issued>,
-    /// ADR-0037 §5.4's ledger of earlier turns, newest first.
+    /// ADR-0037 §5.4's ledger of the turns before the thread's recent
+    /// ones, newest first.
     pub conversation: Vec<String>,
+    /// 0.5.7: what the conversation carries (the last exchanges and the
+    /// records talked about, as they are now): the first section of every
+    /// step, above the screen ([`crate::features::bot::talked`]).
+    pub thread: crate::features::bot::talked::Thread,
     /// 0.5.6: where the user asked from, as lines (the screen, its scope,
     /// at most [`given::HERE_MAX`] visible records); none for a report or
     /// a sub-agent.
@@ -350,9 +357,8 @@ struct Run<'a, 'm> {
     usage: Option<Verdict>,
     counts: Vec<crate::features::bot::count::Count>,
     card: Vec<String>,
-    /// 0.5.6: what needs the user, read by code, first in the smart
-    /// context of every question (retrieval, never routing).
-    needs: Option<String>,
+    /// 0.5.7: the thread's lines, the first section of every step.
+    thread: given::ThreadLines,
     /// The handles the needs line was given before any step: context,
     /// not records checked, until a tool returns them.
     pre_issued: Vec<String>,
@@ -458,7 +464,7 @@ pub fn run_from(
         usage: None,
         counts: Vec::new(),
         card: Vec::new(),
-        needs: None,
+        thread: given::ThreadLines::default(),
         pre_issued: Vec::new(),
         read: std::collections::HashSet::new(),
         listed: Vec::new(),
@@ -513,6 +519,7 @@ pub fn run_from(
     } else {
         goal.context.clone()
     };
+    run.give_thread();
     run.give_needs(sink);
     run.give_about(sink);
     let outcome = run.go(sink);
@@ -686,7 +693,17 @@ impl Run<'_, '_> {
         // other language; about 15 tokens).
         goal.push(self.now_line());
         if let Some(told) = &self.retry {
-            goal.push(format!("Note from AI Juggler: {told}"));
+            // 0.5.7: within what the goal's core share has left (a long
+            // refused draft failed the question with no words).
+            let share = self.row.share("goal").map_or(0, |s| s.tokens);
+            let used: u32 = goal
+                .iter()
+                .map(|line| crate::features::ai::run::estimate(line).saturating_add(1))
+                .sum();
+            goal.push(given::fit_note(
+                &format!("Note from AI Juggler: {told}"),
+                share.saturating_sub(used).saturating_sub(4),
+            ));
         }
         let mut notes: Vec<String> = self
             .notes
@@ -702,6 +719,10 @@ impl Run<'_, '_> {
             .collect();
         notes.truncate(8);
         let pieces = [
+            given::thread_piece(
+                &self.thread,
+                self.row.share("thread").map_or(0, |s| s.tokens),
+            ),
             given::here_piece(
                 &self.goal.here,
                 self.row.share("here").map_or(0, |s| s.tokens),
@@ -762,6 +783,7 @@ impl Run<'_, '_> {
         ];
         let assembled = context::assemble(self.row, &pieces)?;
         let mut prompt = assembled.text(&[
+            "thread",
             "here",
             "goal",
             "card",
@@ -1216,11 +1238,13 @@ impl Run<'_, '_> {
                     .to_owned(),
             );
         }
+        // 0.5.7: said without the needs line (repeating it here made the
+        // needs the answer of questions that weren't about them).
         if already {
-            self.last.push(self.needs.as_ref().map_or_else(
-                || "Already in your context: these records were read earlier in this question. Answer from what you have.".to_owned(),
-                |needs| format!("Already in your context: {needs} Answer from it."),
-            ));
+            self.last.push(
+                "Already in your context: these records were read earlier in this question. Answer from what you have."
+                    .to_owned(),
+            );
         }
         // The rows a list answer shows: the latest result the model read.
         if matches!(call.name.as_str(), "records" | "count") && !handles.is_empty() {

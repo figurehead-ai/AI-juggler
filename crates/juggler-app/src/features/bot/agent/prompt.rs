@@ -12,14 +12,15 @@ use crate::features::bot::written::{neutral, state_words};
 
 /// The agent prompt's version: a change to the instructions, the
 /// budgets or the protocol re-runs the real-model gate.
-pub const AGENT_PROMPT_VERSION: u32 = 7;
+pub const AGENT_PROMPT_VERSION: u32 = 8;
 
 /// The fence around quoted data; any copy of it inside data is broken.
 const FENCE: &str = "\"\"\"";
 
-/// The instructions: the role, when to use a tool, the rules and the
-/// line of now (0.5.6, `docs/design/bot-north-star.md` §4: the model
-/// reasons and chooses on every engine). The 12-03 measurement on
+/// The instructions: the role, when to use a tool and the rules (0.5.6,
+/// `docs/design/bot-north-star.md` §4: the model reasons and chooses on
+/// every engine; 0.5.7: the line of now is said once, beside the
+/// question). The 12-03 measurement on
 /// Apple's model: "Each step, call tools" made it count every kind for
 /// "what is 3+5"; it now answers from the context when the context holds
 /// the answer, and calls a tool only for what it doesn't hold.
@@ -51,19 +52,20 @@ pub fn instructions(lang: BotLang, now_line: &str, sub: bool, native: bool) -> S
     format!(
         "{role}\n\
 How to answer:\n\
-- First read what you're given (where the user is, what you know, counts, now, steps so far).\n\
+- First read what you're given: the conversation, the screen, what you know, the counts, now, the steps so far.\n\
+- A short follow-up continues the conversation: \u{201c}it\u{201d}, \u{201c}that\u{201d} and \u{201c}the first one\u{201d} are records talked about, else the screen's; \u{201c}the other one\u{201d} is another of their kind. Ask only if two fit equally, naming both (\u{201c}Work Max or Personal Max?\u{201d}).\n\
+- Answer the question asked. Say what needs the user only if it answers it, or in one short last clause if urgent.\n\
 - If that answers the question, {reply}. Don't call another tool.\n\
-- Call a tool only for what you don't have yet (records, a session's turns, how AI Juggler works, yourself), one at a time, then answer.\n\
-- General questions (sums, what a word means, ideas): answer briefly, no tool.\n\
+- Call a tool only for what you don't have yet: records, a session's turns, how AI Juggler works, or about yourself. One tool at a time; read its result, then answer.\n\
 Examples:\n\
 - \u{201c}what is 3+5\u{201d} \u{2192} {reply}: \u{201c}8.\u{201d}\n\
+- \u{201c}thx\u{201d}, \u{201c}ok\u{201d}, \u{201c}ugh fine\u{201d} \u{2192} a few words (\u{201c}Anytime.\u{201d}), nothing more.\n\
 - \u{201c}what time is it?\u{201d} \u{2192} {reply} with the time from Now{time}\n\
-- \u{201c}whats a webhook\u{201d} \u{2192} {reply} in a plain sentence; only words that mean nothing \u{2192} \u{201c}I'm not sure what you mean \u{2014} can you say more?\u{201d}\n\
-- \u{201c}stop X\u{201d} \u{2192} \u{201c}I can't stop sessions yet; use Stop in X's menu.\u{201d}\n\
-- \u{201c}how many pools are there?\u{201d} with the pools count given \u{2192} reply with that count and what it says.\n\
+- words that mean nothing to you \u{2192} \u{201c}I'm not sure what you mean \u{2014} can you say more?\u{201d}\n\
+- \u{201c}how many pools?\u{201d} with the count given \u{2192} that count and what it says.\n\
 - \u{201c}what did the api session do last?\u{201d} \u{2192} records(action open) on that session, then reply.\n\
-- \u{201c}what's in your memory?\u{201d} \u{2192} reply from \u{201c}About you, Bot\u{201d} lines if given, else about_bot.\n\
-- \u{201c}what needs me?\u{201d} with \u{201c}What needs you now\u{201d} given \u{2192} reply with what it names; no tool.\n\
+- \u{201c}what's in your memory?\u{201d} or \u{201c}how are your reports made?\u{201d} \u{2192} reply from \u{201c}About you, Bot\u{201d} lines if given, else about_bot(topic memory or reports).\n\
+- \u{201c}what needs me?\u{201d} with \u{201c}What needs you now\u{201d} given \u{2192} what it names; no tool.\n\
 - \u{201c}note that / keep in mind / don't forget X\u{201d} \u{2192} remember(text X), then say what you kept. \u{201c}forget X\u{201d} \u{2192} forget(words X).\n\
 Rules:\n\
 - \u{201c}I\u{201d}, \u{201c}me\u{201d} and \u{201c}my\u{201d} in a question are the user.\n\
@@ -72,8 +74,7 @@ Rules:\n\
 - You only read, remember and draft: never say you did or will act.\n\
 - If nothing answers the question, say so in a few words.\n\
 - Speak as \u{201c}I\u{201d} to \u{201c}you\u{201d} (never \u{201c}Bot\u{201d} or \u{201c}the user\u{201d}), in one to three short sentences, the answer first, as fact (\u{201c}You have 4 accounts.\u{201d}). Never name a tool or handle. Records you name show as links; never list them.\n\
-{language}\n\
-{now_line}"
+{language}"
     )
 }
 
@@ -147,10 +148,12 @@ pub fn row_line(handle: &str, row: &Row, now_ms: i64, offset_hours: i64) -> Stri
     if let Some(state) = row.state {
         let _ = write!(line, ", {}", state_words(state));
     }
-    // 0.5.6 (the coordinator's latency step): a record in What needs you
-    // now says so, so the model cites it from there without reading again.
+    // 0.5.6 (the coordinator's latency step): a record that needs the
+    // user says so, so the model cites it without reading again. 0.5.7:
+    // as a fact ("needs you"), not the section's name, which the bank's
+    // answers copied ("reached its limit, in What needs you now,").
     if crate::features::bot::tools::StateArg::NeedsYou.holds(row) {
-        line.push_str(", in What needs you now");
+        line.push_str(", needs you");
     }
     // 0.5.6: what an asking session asks, its agent's words as data.
     if row.state == Some(crate::features::bot::dto::BotState::AsksYou)
@@ -445,9 +448,16 @@ pub fn goal(question: &str, refs: &RefTable, sub: bool, here: &[String]) -> Vec<
         format!("Question: \u{201c}{}\u{201d}", quoted_line(question))
     }];
     for (i, chip) in refs.chips().iter().enumerate() {
-        let handle = format!("@{} ", i + 1);
+        // A chip `here` already gives ("@1 session", or 0.5.7's "@1:
+        // session “web”, stuck") isn't said again: the bank's run, its
+        // "(read it with a tool)" sent a session page's every question to
+        // read the record it had, by its name (two failed reads, ~5 s).
+        let given = [format!("@{} ", i + 1), format!("@{}:", i + 1)];
         if here.iter().any(|l| {
-            l.trim_start_matches("- ").starts_with(&handle) || l.contains(&format!(" {handle}"))
+            given.iter().any(|handle| {
+                l.trim_start_matches("- ").starts_with(handle.as_str())
+                    || l.contains(&format!(" {handle}"))
+            })
         }) {
             continue;
         }

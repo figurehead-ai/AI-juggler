@@ -135,9 +135,10 @@ fn the_time_is_given_and_checked() {
     assert_eq!(checked.parts[0].text, format!("It is {time} now."));
     let tools: Vec<_> = end.steps.iter().filter_map(|s| s.tool.as_deref()).collect();
     assert_eq!(tools, ["answer"]);
+    // 0.5.7: now is beside the question (the goal), once.
     assert!(
         fake.requests.borrow()[0]
-            .instructions
+            .prompt
             .contains(&format!(", {time}"))
     );
     // The time example says the time now, never a fixed one (run 27).
@@ -366,10 +367,10 @@ fn a_read_of_what_the_context_holds_says_so() {
 }
 
 /// The coordinator's ruling: what needs the user is a smart context
-/// section seeded like every other: by its label's words, or first when
-/// asked from Home, each record with its handle and why it came in (a
-/// step What Bot looked at shows); a question it doesn't touch gets none
-/// and its records stay context, never records checked.
+/// section ranked like every other (0.5.7: on the whole question, Home
+/// adding to it), each record with its handle and why it came in (a step
+/// What Bot looked at shows); a question it doesn't rank for gets one line
+/// in brief, and its records stay context, never records checked.
 #[test]
 fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     let needs_line = "What needs you now (read by code, complete): The web session [r1] is waiting on you. The account \u{201c}work\u{201d} [r2] runs low.";
@@ -396,30 +397,40 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
         end.steps[0].line.args,
         ["the question says \u{201c}needs\u{201d}"]
     );
-    // From Home, whatever the words; missed elsewhere, the model reads it.
-    let fake = Fake::steps(vec![web_asks()]);
-    let home = Goal {
+    // From Home: whole for a question about what waits ("anything for me
+    // to look at?"), in brief for any other ("thx").
+    let on_home = |question: &str| Goal {
         place: Place {
             screen: Some("Home".to_owned()),
             ..Place::default()
         },
-        ..goal("anything for me to look at?")
+        ..goal(question)
     };
-    let end = ask(&home, &fake, RunKind::Turn);
+    let fake = Fake::steps(vec![web_asks()]);
+    let end = ask(
+        &on_home("anything for me to look at?"),
+        &fake,
+        RunKind::Turn,
+    );
     assert!(
         fake.requests.borrow()[0]
             .prompt
-            .contains("(why: asked from Home)")
+            .contains(&format!("{needs_line} (why: the question says"))
     );
-    assert_eq!(end.steps[0].line.args, ["asked from Home"]);
+    assert_eq!(end.steps[0].tool.as_deref(), Some("smart_context"));
+    let fake = Fake::steps(vec![web_asks()]);
+    let _ = ask(&on_home("thx"), &fake, RunKind::Turn);
+    let told = &fake.requests.borrow()[0].prompt;
+    assert!(!told.contains("What needs you now (read by code"), "{told}");
+    assert!(told.contains("In brief, 2 wait on you now."), "{told}");
     let fake = Fake::steps(vec![
         records(serde_json::json!({"action": "find", "words": "web"})),
         web_asks(),
     ]);
-    let _ = ask(&goal("anything for me to look at?"), &fake, RunKind::Turn);
+    let _ = ask(&goal("what is web up to?"), &fake, RunKind::Turn);
     let told = &fake.requests.borrow()[1].prompt;
     assert!(!told.contains("What needs you now (read by code"), "{told}");
-    assert!(told.contains(", in What needs you now"), "{told}");
+    assert!(told.contains(", needs you"), "{told}");
 }
 
 /// The real-install check: "what needs me" read each account in its own

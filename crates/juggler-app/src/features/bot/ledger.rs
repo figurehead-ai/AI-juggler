@@ -139,7 +139,7 @@ pub fn lines(turns: &[Turn]) -> Vec<String> {
     let mut out = Vec::new();
     subjects.truncate(SUBJECTS);
     if !subjects.is_empty() {
-        out.push(format!("Records in play: {}", subjects.join(" \u{00b7} ")));
+        out.push(format!("{SUBJECTS_LEAD}{}", subjects.join(" \u{00b7} ")));
     }
     out.extend(asked);
     let earlier = kept.len().saturating_sub(ASKED_LINES);
@@ -155,6 +155,36 @@ pub fn lines(turns: &[Turn]) -> Vec<String> {
     }
     out
 }
+
+/// 0.5.7: the ledger of the turns older than the newest `recent` kept
+/// ones (those go in whole, with their answers, as the thread's recent
+/// exchanges: [`super::talked`]), its questions only: the records talked
+/// about are the thread's, read again from the records now.
+#[must_use]
+pub fn older(turns: &[Turn], recent: usize) -> Vec<String> {
+    let mut seen = 0;
+    let rest: Vec<Turn> = turns
+        .iter()
+        .skip_while(|t| {
+            if seen < recent {
+                if !t.redacted {
+                    seen += 1;
+                }
+                true
+            } else {
+                false
+            }
+        })
+        .cloned()
+        .collect();
+    lines(&rest)
+        .into_iter()
+        .filter(|l| !l.starts_with(SUBJECTS_LEAD))
+        .collect()
+}
+
+/// The subjects line starts with this.
+const SUBJECTS_LEAD: &str = "Records in play: ";
 
 #[cfg(test)]
 #[path = "ledger_tests.rs"]

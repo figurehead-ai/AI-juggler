@@ -50,6 +50,7 @@ pub mod running;
 pub mod search;
 pub mod seed;
 pub mod status;
+pub mod talked;
 pub mod tools;
 pub mod usage;
 pub mod watch_draft;

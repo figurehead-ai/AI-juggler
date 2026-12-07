@@ -372,7 +372,7 @@ struct IssuedKept {
 }
 
 /// A kept ref kind as a result row's kind.
-const fn row_kind(kind: RefKind) -> Option<super::dto::BotRowKind> {
+pub(crate) const fn row_kind(kind: RefKind) -> Option<super::dto::BotRowKind> {
     use super::dto::BotRowKind;
     Some(match kind {
         RefKind::Session => BotRowKind::Session,
@@ -550,6 +550,7 @@ pub fn slice(state: &Arc<AppState>, job_id: &str, model: &dyn BotModel, now: i64
         lang: super::question::read(&job.goal).lang,
         chips: carried.refs.chips().to_vec(),
         conversation: Vec::new(),
+        thread: crate::features::bot::talked::Thread::default(),
         here: Vec::new(),
         place: super::agent::Place::default(),
         context: Vec::new(),

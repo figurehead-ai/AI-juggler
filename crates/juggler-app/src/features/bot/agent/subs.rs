@@ -164,6 +164,7 @@ impl Run<'_, '_> {
             lang: self.goal.lang,
             chips,
             conversation: Vec::new(),
+            thread: crate::features::bot::talked::Thread::default(),
             here: Vec::new(),
             place: super::Place::default(),
             context: Vec::new(),

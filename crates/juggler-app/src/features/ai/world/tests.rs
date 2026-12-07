@@ -889,3 +889,45 @@ fn the_first_pass_after_an_upgrade_engrains_by_real_time() {
     assert_eq!(old.as_of, wall - day, "no fresher than it was");
     assert_eq!(recent.as_of, wall - 3_600_000, "as of its outcome");
 }
+
+/// 0.5.7 (the bank's "thx" on Home): the user's own name for a record
+/// seeds the section when the question says it, never for every question
+/// (an always-on preference recalled for "thx" walked to its project, and
+/// "thx" was answered with it).
+#[test]
+fn a_name_the_question_doesnt_say_seeds_nothing() {
+    let (_dir, state) = state();
+    let world = world();
+    sync(&state, &world);
+    crate::features::bot::memory::remember(&state, &world, "call agent11 the api agent", "t1")
+        .unwrap()
+        .unwrap();
+    let asked = |question: &str| {
+        super::assemble::assemble(
+            &state,
+            &super::assemble::Ask {
+                question,
+                world: &world,
+                rows: &[],
+                topic: None,
+                recent: &[],
+                observed: false,
+            },
+        )
+    };
+    let thanks = asked("thx");
+    assert!(
+        !thanks.items.iter().any(|i| i.kind == "memory"),
+        "{:?}",
+        thanks.items
+    );
+    let named = asked("is the api agent done?");
+    assert!(
+        named
+            .items
+            .iter()
+            .any(|i| i.kind == "memory" && i.why == "your own name for it"),
+        "{:?}",
+        named.items
+    );
+}

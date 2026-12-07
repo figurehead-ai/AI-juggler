@@ -23,7 +23,7 @@ use gyrus::NodeId;
 use gyrus::ops::{self, SeedQuery, Via, Walk};
 use juggler_core::storage::memory::world::topic_key;
 use juggler_core::storage::memory::{
-    Authority, KeywordRetriever, Kind, RecallQuery, Retriever, Scope,
+    Authority, KeywordRetriever, Kind, RecallQuery, RecallReason, Retriever, Scope,
 };
 
 use super::resolve::{Plain, Resolved, resolve};
@@ -172,6 +172,15 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         )
         .unwrap_or_default();
     for hit in recalled {
+        // 0.5.7 (the bank's "thx" on Home): an always-on preference (an
+        // alias, "the booking thing") recalls for every question, so as a
+        // seed "matching your words" it walked the context to its project
+        // whatever was asked, and "thx" was answered with it. Only what the
+        // words or the question's records recall seeds here; the user's
+        // own names still seed by their words (the graph's alias match).
+        if hit.reason == RecallReason::AlwaysOn {
+            continue;
+        }
         if let Ok(Some(record)) = memories.current(&hit.fact_key) {
             #[expect(clippy::cast_possible_truncation, reason = "a score of 0..=2")]
             let score = hit.score.clamp(0.05, 1.0) as f32;

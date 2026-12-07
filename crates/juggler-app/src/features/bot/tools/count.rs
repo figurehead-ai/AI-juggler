@@ -226,7 +226,9 @@ pub fn card(
 pub const NEEDS_SECTION: crate::features::bot::seed::Section =
     crate::features::bot::seed::Section {
         key: "needs",
-        label: "What needs you: asking, waiting, blocked, stuck, failed, running low, attention",
+        // 0.5.7: the section's own description, which the whole question
+        // is ranked against (`seed::relevance`), never a list of triggers.
+        label: "What needs you: what is waiting on you, anything you should look at, answer or do; what asks you, is blocked or stuck; what failed, ran out or runs low; attention; overnight (was braucht oder wartet)",
         screens: &["Home"],
     };
 

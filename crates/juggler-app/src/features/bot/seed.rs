@@ -1,8 +1,9 @@
 //! 0.5.6 smart context seeding: which sections join a question's context
 //! (the coordinator's ruling: retrieval that adds context, never a
 //! classifier that decides rows, checks or paths). One path for every
-//! section: its label against the question's words, and where the user
-//! is (`here`) ranking it to the top. Each section's label lives with its
+//! section: its label (its own description) against the whole question,
+//! ranked (0.5.7: [`relevance`]), where the user is (`here`) adding to
+//! that rank, never deciding it. Each section's label lives with its
 //! data (Bot's own topics in [`super::about`], what needs the user in
 //! [`super::tools::count`]); what brought a section in is said beside it
 //! ("why"), as What Bot looked at shows.
@@ -12,10 +13,10 @@
 pub struct Section {
     /// Its key.
     pub key: &'static str,
-    /// What it holds, in words a question is matched against.
+    /// What it holds, in words a question is ranked against.
     pub label: &'static str,
-    /// The screens (or a screen's filter) it is first on, whatever the
-    /// question's words.
+    /// The screens (or a screen's filter) where it is nearer: asked there,
+    /// it ranks by [`HERE_ADDS`] more.
     pub screens: &'static [&'static str],
 }
 
@@ -33,10 +34,10 @@ pub struct Here<'a> {
 /// Why a section came in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Why {
-    /// `here` ranks it first.
-    Here(String),
-    /// A word of the question matched its label.
+    /// A word or two of the question are in its label.
     Word(String),
+    /// A word of the question reads like this word of its label.
+    Like(String),
 }
 
 impl Why {
@@ -44,42 +45,151 @@ impl Why {
     #[must_use]
     pub fn said(&self) -> String {
         match self {
-            Self::Here(place) => format!("asked from {place}"),
             Self::Word(word) => format!("the question says \u{201c}{word}\u{201d}"),
+            Self::Like(clause) => format!("the question reads like \u{201c}{clause}\u{201d}"),
         }
-    }
-
-    /// Whether it goes in at the top.
-    #[must_use]
-    pub const fn ranks_first(&self) -> bool {
-        matches!(self, Self::Here(_))
     }
 }
 
+/// A section ranks into a question's context from this relevance.
+pub const RANKS: f32 = 0.5;
+/// What where the user is adds to a section's relevance (north star §1
+/// step 1: the screen is a starting point, never the answer).
+pub const HERE_ADDS: f32 = 0.15;
+
+/// How well a question matches a section, and by what.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Match {
+    /// 0 to 1.
+    pub score: f32,
+    /// What matched: a word, a phrase or the label word it reads like.
+    pub why: Why,
+}
+
+/// Letter-triple similarity from which two words count as alike.
+const ALIKE: f32 = 0.5;
+
+/// 0.5.7 (the coordinator's ruling: needs rank like any context item, on
+/// the whole prompt, never on one word): how well `question` matches
+/// `section`'s own description (its label), the better of two searches:
+/// - **the whole prompt:** how much of the question's content its label
+///   covers: each content word scores 1 when the label holds it (or one
+///   typo of it), else its letter-triple likeness to the label's nearest
+///   word from [`ALIKE`] up ("wating" and "waiting"), and the score is
+///   their mean over every content word, so one shared word in a long
+///   question ranks low ("anything new on tidewater-booking": a third);
+/// - **phrases:** two words of the question together in the label, one of
+///   them a content word ("was braucht").
+///
+/// Retrieval: it decides what the model sees, never the answer.
+#[must_use]
+pub fn relevance(section: &Section, question: &str) -> Option<Match> {
+    let asked = content_words(question);
+    let label = content_words(section.label);
+    let mut best: Option<Match> = None;
+    let mut keep = |score: f32, why: Why| {
+        if score > 0.0 && best.as_ref().is_none_or(|b| score > b.score) {
+            best = Some(Match { score, why });
+        }
+    };
+    let mut total = 0.0_f32;
+    let mut strongest: Option<(f32, Why)> = None;
+    for word in &asked {
+        let (score, why) = label
+            .iter()
+            .map(|l| {
+                if same_word(word, l) {
+                    (1.0, Why::Word(word.clone()))
+                } else {
+                    let alike = dice(word, l);
+                    if alike >= ALIKE {
+                        (alike, Why::Like(l.clone()))
+                    } else {
+                        (0.0, Why::Like(l.clone()))
+                    }
+                }
+            })
+            .fold((0.0, Why::Like(String::new())), |a, b| {
+                if b.0 > a.0 { b } else { a }
+            });
+        total += score;
+        if score > 0.0 && strongest.as_ref().is_none_or(|(s, _)| score > *s) {
+            strongest = Some((score, why));
+        }
+    }
+    if let Some((_, why)) = strongest {
+        #[expect(clippy::cast_precision_loss, reason = "a few words")]
+        let covered = total / asked.len() as f32;
+        keep(covered, why);
+    }
+    let all = all_words(question);
+    let label_all = all_words(section.label);
+    for pair in all.windows(2) {
+        let [a, b] = pair else { continue };
+        let content = |w: &str| w.chars().count() >= 4 && !COMMON.contains(&w);
+        if (content(a) || content(b))
+            && label_all
+                .windows(2)
+                .any(|l| l.first() == Some(a) && l.get(1) == Some(b))
+        {
+            keep(0.9, Why::Word(format!("{a} {b}")));
+        }
+    }
+    best
+}
+
 /// Whether `section` joins the context of `question` asked from `here`,
-/// and why; `here` first.
+/// and why: its [`relevance`] to the whole question, with where the user
+/// is adding [`HERE_ADDS`], from [`RANKS`]. "thx" asked on Home doesn't
+/// bring what needs the user; "anything for me to look at?" does.
 #[must_use]
 pub fn seeded(section: &Section, question: &str, here: Here<'_>) -> Option<Why> {
     let on = |place: Option<&str>| {
-        place.and_then(|p| {
+        place.is_some_and(|p| {
             section
                 .screens
                 .iter()
-                .find(|s| s.eq_ignore_ascii_case(p.trim()))
-                .map(|s| (*s).to_owned())
+                .any(|s| s.eq_ignore_ascii_case(p.trim()))
         })
     };
-    if let Some(place) = on(here.screen).or_else(|| on(here.filter)) {
-        return Some(Why::Here(place));
+    let near = on(here.screen) || on(here.filter) || here.holds_selected;
+    let found = relevance(section, question)?;
+    let score = found.score + if near { HERE_ADDS } else { 0.0 };
+    (score >= RANKS).then_some(found.why)
+}
+
+/// Every word of `text`, lower case, apostrophes dropped.
+fn all_words(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric() && c != '\'')
+        .map(|w| w.replace('\'', "").to_lowercase())
+        .filter(|w| !w.is_empty())
+        .collect()
+}
+
+/// The Dice similarity of two texts' letter triples, 0 to 1.
+fn dice(a: &str, b: &str) -> f32 {
+    let triples = |s: &str| -> Vec<[char; 3]> {
+        let padded: Vec<char> = format!(" {s} ").chars().collect();
+        padded
+            .windows(3)
+            .filter_map(|w| <[char; 3]>::try_from(w).ok())
+            .collect()
+    };
+    let (ta, tb) = (triples(a), triples(b));
+    if ta.is_empty() || tb.is_empty() {
+        return 0.0;
     }
-    if here.holds_selected {
-        return Some(Why::Here("a record of it".to_owned()));
+    let mut left = tb.clone();
+    let mut shared = 0usize;
+    for t in &ta {
+        if let Some(i) = left.iter().position(|u| u == t) {
+            left.swap_remove(i);
+            shared += 1;
+        }
     }
-    let label = content_words(section.label);
-    content_words(question)
-        .into_iter()
-        .find(|asked| label.iter().any(|l| same_word(asked, l)))
-        .map(Why::Word)
+    #[expect(clippy::cast_precision_loss, reason = "short texts")]
+    let score = (2 * shared) as f32 / (ta.len() + tb.len()) as f32;
+    score
 }
 
 /// Words too common to match a section by.
@@ -97,46 +207,130 @@ fn content_words(text: &str) -> Vec<String> {
 }
 
 /// Two words match when one's first five letters start the other's
-/// ("report" and "reports", "need" and "needs").
+/// ("report" and "reports", "need" and "needs"), or (0.5.7, the bank's
+/// "whats wating on me") when words of five letters or more are one typo
+/// apart.
 fn same_word(a: &str, b: &str) -> bool {
     let stem = |w: &str| w.chars().take(5).collect::<String>();
-    let (a, b) = (stem(a), stem(b));
-    a.starts_with(&b) || b.starts_with(&a)
+    let (sa, sb) = (stem(a), stem(b));
+    if sa.starts_with(&sb) || sb.starts_with(&sa) {
+        return true;
+    }
+    a.chars().count() >= 5 && b.chars().count() >= 5 && one_typo(a, b)
+}
+
+/// Whether `a` and `b` are at most one letter added, dropped or changed
+/// apart.
+fn one_typo(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    if long.len() - short.len() > 1 {
+        return false;
+    }
+    let mut i = 0;
+    while i < short.len() && short.get(i) == long.get(i) {
+        i += 1;
+    }
+    let rest_short = short.get(i + usize::from(short.len() == long.len())..);
+    let rest_long = long.get(i + 1..);
+    (rest_short.is_some() && rest_short == rest_long) || i == short.len()
+}
+
+/// Three-letter words too common to name a record by.
+const SHORT_COMMON: [&str; 20] = [
+    "the", "and", "for", "you", "are", "was", "any", "how", "why", "its", "not", "can", "all",
+    "did", "has", "but", "out", "now", "one", "who",
+];
+
+/// 0.5.7: whether `question`'s words name `title` ("the export thing" and
+/// "export-bookings"): a content word of the question matching a part of
+/// the name (retrieval for the context, never a route).
+#[must_use]
+pub fn names(question: &str, title: &str) -> bool {
+    let name = title
+        .split(" \u{b7} ")
+        .next()
+        .unwrap_or(title)
+        .to_lowercase();
+    let parts: Vec<&str> = name
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|p| p.chars().count() >= 3)
+        .collect();
+    // A short name ("web", "api") matches only itself, word for word.
+    let short = question
+        .split(|c: char| !c.is_alphanumeric())
+        .map(str::to_lowercase)
+        .filter(|w| w.chars().count() == 3 && !SHORT_COMMON.contains(&w.as_str()));
+    let mut words = content_words(question);
+    words.extend(short);
+    words.iter().any(|word| {
+        parts.iter().any(|part| {
+            if word.chars().count() == 3 || part.chars().count() == 3 {
+                word == part
+            } else {
+                same_word(word, part)
+            }
+        })
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Here, Section, Why, seeded};
+    use super::{Here, RANKS, Section, Why, relevance, seeded};
 
     const NEEDS: Section = crate::features::bot::tools::count::NEEDS_SECTION;
 
-    /// The ruling: what needs the user comes in by its label's words or
-    /// by where the user is; a question that names none of it gets none.
+    /// 0.5.7 (the coordinator's ruling): what needs the user ranks on the
+    /// whole question against its own description, by keywords, phrases
+    /// and letter triples, never on one word; where the user is adds to
+    /// that rank and never decides it. Questions about what waits on the
+    /// user, phrased many ways, rank it; others don't, on Home too.
     #[test]
-    fn a_section_comes_in_by_its_words_or_by_where_the_user_is() {
+    fn a_section_ranks_on_the_whole_question() {
         let nowhere = Here::default();
-        assert_eq!(
-            seeded(&NEEDS, "what needs me", nowhere),
-            Some(Why::Word("needs".to_owned()))
-        );
-        assert!(seeded(&NEEDS, "How many tasks are blocked?", nowhere).is_some());
-        assert!(seeded(&NEEDS, "what does web need", nowhere).is_some());
-        assert_eq!(seeded(&NEEDS, "what is 3+5", nowhere), None);
-        assert_eq!(seeded(&NEEDS, "what time is it", nowhere), None);
-        // Missed by its words: the model still has records(needs_you).
-        assert_eq!(seeded(&NEEDS, "anything for me to look at?", nowhere), None);
         let home = Here {
             screen: Some("Home"),
             ..Here::default()
         };
-        let why = seeded(&NEEDS, "anything for me to look at?", home).unwrap();
-        assert!(why.ranks_first());
-        assert_eq!(why.said(), "asked from Home");
-        let selected = Here {
-            screen: Some("Pool"),
-            holds_selected: true,
-            ..Here::default()
-        };
-        assert!(seeded(&NEEDS, "what is this?", selected).is_some_and(|w| w.ranks_first()));
+        for asked in [
+            "What needs me?",
+            "anything for me to look at?",
+            "whats wating on me",
+            "anything I should do",
+            "what's waiting",
+            "was braucht mich gerade",
+            "what happened overnight",
+            "How many tasks are blocked?",
+        ] {
+            assert!(seeded(&NEEDS, asked, home).is_some(), "{asked} on Home");
+            assert!(seeded(&NEEDS, asked, nowhere).is_some(), "{asked}");
+        }
+        for asked in [
+            "thx",
+            "what finished today",
+            "is the feed thing done?",
+            "what is 3+5",
+            "what time is it",
+            "how much room on work max",
+            "which model are you?",
+        ] {
+            assert_eq!(seeded(&NEEDS, asked, home), None, "{asked} on Home");
+            let score = relevance(&NEEDS, asked).map_or(0.0, |m| m.score);
+            assert!(score < RANKS, "{asked}: {score}");
+        }
+        assert_eq!(
+            seeded(&NEEDS, "what needs me", nowhere),
+            Some(Why::Word("needs".to_owned()))
+        );
+        assert_eq!(
+            seeded(&NEEDS, "was braucht mich gerade", nowhere).map(|w| w.said()),
+            Some("the question says \u{201c}was braucht\u{201d}".to_owned())
+        );
+        // Where the user is adds, it doesn't decide: one word in three
+        // ranks it nowhere, on Home neither.
+        let a_third = "anything new on tidewater-booking";
+        assert_eq!(seeded(&NEEDS, a_third, nowhere), None);
+        assert_eq!(seeded(&NEEDS, a_third, home), None);
+        assert!(relevance(&NEEDS, a_third).is_some_and(|m| m.score > 0.0));
     }
 }
