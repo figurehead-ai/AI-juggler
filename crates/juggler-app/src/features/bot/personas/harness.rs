@@ -243,9 +243,30 @@ fn ask(fx: &Fixture, service: &Service, here: &BotHere, question: &str, follow_u
             ));
         }
     }
+    // 0.5.7: the turn's route, so a reader sees what answered: Bot's agent
+    // loop (a run) or not, what it reached, and whether the words shown are
+    // the model's (checked) or code's rows alone.
+    let route = format!(
+        "{} \u{b7} reach {} \u{b7} words {}",
+        if turn.looked.run.is_some() {
+            "agent loop"
+        } else {
+            "no loop"
+        },
+        turn.looked.reach,
+        turn.written.as_ref().map_or_else(
+            || "code".to_owned(),
+            |w| format!(
+                "model ({}{})",
+                w.model_name,
+                if w.on_this_mac { ", this Mac" } else { "" }
+            )
+        ),
+    );
+    let _ = writeln!(out, "\n- route: {route}");
     let _ = writeln!(
         out,
-        "\n- outcome `{}` \u{b7} first step {} \u{b7} answer {:.1} s \u{b7} tools: {}",
+        "- outcome `{}` \u{b7} first step {} \u{b7} answer {:.1} s \u{b7} tools: {}",
         turn.outcome.code(),
         steps.first().map_or_else(
             || "-".to_owned(),
