@@ -24,6 +24,69 @@ pub enum Wrong {
     Full(String, u32),
     /// The question names this Account; the reply spoke of others only.
     Other(String),
+    /// A sentence naming only this Account gave it this share left or
+    /// used, which none of its windows has.
+    Figure(String, u32),
+}
+
+/// The shares `text` says, each with whether it is what is left ("78%
+/// left", "78 % frei") or used ("22% used", "22 % genutzt").
+fn shares(text: &str) -> Vec<(u32, bool)> {
+    // Words in lower case, "%" a word of its own.
+    let mut words: Vec<String> = Vec::new();
+    let mut word = String::new();
+    for c in text.chars().chain(std::iter::once(' ')) {
+        if c.is_alphanumeric() {
+            word.extend(c.to_lowercase());
+            continue;
+        }
+        if !word.is_empty() {
+            words.push(std::mem::take(&mut word));
+        }
+        if c == '%' {
+            words.push("%".to_owned());
+        }
+    }
+    let mut out = Vec::new();
+    for (at, word) in words.iter().enumerate() {
+        let Ok(n) = word.parse::<u32>() else { continue };
+        // "78 % left", "78 % of its five-hour window is left".
+        let after: Vec<&str> = words
+            .iter()
+            .skip(at + 1)
+            .take(8)
+            .map(String::as_str)
+            .collect();
+        if after.first() != Some(&"%") {
+            continue;
+        }
+        let next_number = after.iter().skip(1).position(|w| w.parse::<u32>().is_ok());
+        let span = &after[1..next_number.map_or(after.len(), |p| p + 1)];
+        if span
+            .iter()
+            .any(|w| matches!(*w, "left" | "frei" | "remaining" | "übrig"))
+        {
+            out.push((n, true));
+        } else if span
+            .iter()
+            .any(|w| matches!(*w, "used" | "genutzt" | "verbraucht"))
+        {
+            out.push((n, false));
+        }
+    }
+    out
+}
+
+/// The shares an Account's windows hold: (left, used) of each.
+fn held(row: &Row) -> Vec<(u32, u32)> {
+    let used: Vec<u32> = if row.windows.is_empty() {
+        row.used_percent.into_iter().collect()
+    } else {
+        row.windows.iter().map(|w| w.used_percent).collect()
+    };
+    used.into_iter()
+        .map(|u| (100_u32.saturating_sub(u), u))
+        .collect()
 }
 
 /// The share of an Account's fullest window used.
@@ -100,6 +163,21 @@ pub fn wrong(question: &str, sentences: &[&str], accounts: &[Row]) -> Option<Wro
             return Some(Wrong::Full(row.title.clone(), used));
         }
     }
+    for text in sentences {
+        let named: Vec<&&Row> = accounts.iter().filter(|r| names(text, &r.title)).collect();
+        let [row] = named.as_slice() else { continue };
+        let windows = held(row);
+        if windows.is_empty() {
+            continue;
+        }
+        if let Some((n, _)) = shares(text).into_iter().find(|(n, left)| {
+            !windows
+                .iter()
+                .any(|(l, u)| if *left { l == n } else { u == n })
+        }) {
+            return Some(Wrong::Figure(row.title.clone(), n));
+        }
+    }
     let asked: Vec<&&Row> = accounts
         .iter()
         .filter(|r| names(question, &r.title))
@@ -169,6 +247,25 @@ mod tests {
                 &[
                     "\u{201c}Work Max\u{201d} has 4% of its 5-hour window left; \u{201c}Personal Max\u{201d} has 78%."
                 ],
+                &accounts
+            ),
+            None
+        );
+        // The real run's inversion: Personal Max is 22 % used.
+        assert_eq!(
+            wrong(
+                "which account has room",
+                &[
+                    "The account \u{201c}Personal Max\u{201d} has more room \u{2014} it has 22% left of its 5-hour window, with 78% used."
+                ],
+                &accounts
+            ),
+            Some(Wrong::Figure("Personal Max".to_owned(), 22))
+        );
+        assert_eq!(
+            wrong(
+                "which account has room",
+                &["\u{201c}Personal Max\u{201d} has 78% of its 5-hour window left, 22% used."],
                 &accounts
             ),
             None

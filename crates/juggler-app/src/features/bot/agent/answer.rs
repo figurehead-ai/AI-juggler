@@ -108,6 +108,10 @@ pub enum Refusal {
     /// 0.5.7 (class D): the question names an Account and the answer
     /// spoke of others only.
     OtherAccount,
+    /// 0.5.7 (class D, real run: "“Personal Max” has 22% left … with 78%
+    /// used" of an Account 22 % used): a share left or used that isn't
+    /// the named Account's.
+    RoomFigure,
 }
 
 impl Refusal {
@@ -134,6 +138,7 @@ impl Refusal {
             Self::Internals => "internals",
             Self::Room => "room",
             Self::OtherAccount => "other_account",
+            Self::RoomFigure => "room_figure",
         }
     }
 
@@ -193,6 +198,9 @@ impl Refusal {
             }
             Self::OtherAccount => {
                 "The question names an account; your answer spoke of another one. Answer about the account the question names."
+            }
+            Self::RoomFigure => {
+                "Your answer gave an account a share left or used that its record doesn't: say what is left and used as the record gives them."
             }
         }
     }
@@ -465,6 +473,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     match super::room::wrong(cx.question, &said, cx.accounts) {
         Some(super::room::Wrong::Full(..)) => return Err(Refusal::Room),
         Some(super::room::Wrong::Other(_)) => return Err(Refusal::OtherAccount),
+        Some(super::room::Wrong::Figure(..)) => return Err(Refusal::RoomFigure),
         None => {}
     }
     let judge = cx.judge;

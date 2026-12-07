@@ -102,6 +102,9 @@ fn bounds(period: SpendPeriod, now_ms: i64) -> Option<(i64, i64, String)> {
 /// What one Account cost and was worth in the period.
 struct Spent {
     name: String,
+    /// Its Account (subscription) or, with none, its own folder: two
+    /// folders of one Account pay one plan.
+    plan: String,
     fee: Option<f64>,
     /// The usage at list prices; `None`: none of it could be priced.
     usage: Option<f64>,
@@ -150,7 +153,15 @@ pub fn lines(state: &Arc<AppState>, ask: &SpendAsk, now_ms: i64) -> Vec<String> 
     let mut by_project: HashMap<String, f64> = HashMap::new();
     let mut project_events = Vec::new();
     for (id, name) in &accounts {
-        let fee = storage.terms().effective(id).ok().and_then(|t| t.fee_usd);
+        // The plan's price is its Account's (as Accounts shows it), else
+        // the folder's own until it moves (D-62).
+        let terms = storage.terms();
+        let owner = terms.owner(id).ok().flatten();
+        let fee = owner
+            .as_deref()
+            .and_then(|account| terms.account(account).ok().flatten())
+            .and_then(|t| t.fee_usd)
+            .or_else(|| terms.effective(id).ok().and_then(|t| t.fee_usd));
         let events = usage.events_between(id, start, end).unwrap_or_default();
         let in_project = |e: &juggler_core::quota::UsageEvent| {
             e.session
@@ -178,6 +189,7 @@ pub fn lines(state: &Arc<AppState>, ask: &SpendAsk, now_ms: i64) -> Vec<String> 
         let measured = !events.is_empty() && priced.is_some();
         spent.push(Spent {
             name: name.clone(),
+            plan: owner.unwrap_or_else(|| id.clone()),
             fee,
             usage: measured.then(|| priced.unwrap_or(0.0)),
             unpriced: unpriced && measured,
@@ -243,6 +255,11 @@ fn by_project_line(
 /// What the user pays: each plan's price a month, and their sum; the
 /// Accounts with no price set named.
 fn plan_lines(spent: &[Spent], out: &mut Vec<String>) {
+    let mut seen = HashSet::new();
+    let spent: Vec<&Spent> = spent
+        .iter()
+        .filter(|s| seen.insert(s.plan.as_str()))
+        .collect();
     let priced: Vec<String> = spent
         .iter()
         .filter_map(|s| s.fee.map(|fee| format!("{} {}", quoted(&s.name), usd(fee))))
@@ -312,6 +329,25 @@ fn usage_lines(spent: &[Spent], when: &str, out: &mut Vec<String>) {
 #[cfg(test)]
 mod tests {
     use super::usd;
+
+    /// Must-pass 24 (Maya): the plans first, what they cost a month in
+    /// all; the usage at list prices apart, as an estimate.
+    #[test]
+    fn maya_hears_her_plans_then_her_usage_as_an_estimate() {
+        #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+        let fx = crate::features::bot::personas::fixture("maya").unwrap();
+        let said = super::lines(
+            &fx.state,
+            &crate::features::ai::tools::reads::SpendAsk::default(),
+            fx.now,
+        );
+        assert!(
+            said.iter()
+                .any(|l| l.starts_with("- What you pay for your plans, a month: $220.00 in all")),
+            "{said:#?}"
+        );
+        assert!(said.iter().any(|l| l.contains("an estimate")), "{said:#?}");
+    }
 
     #[test]
     fn money_is_said_to_the_cent_with_thousands_marked() {
