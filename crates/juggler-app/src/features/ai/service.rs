@@ -578,6 +578,36 @@ pub fn embed_on(
     language: &str,
     stop: &super::engine::Stop,
 ) -> Result<Vec<super::engine::Embedding>, (super::engine::EngineError, Option<models::Engine>)> {
+    let (engine, which) = engine_of(service, state, job)?;
+    engine.embed(texts, language, stop).map_err(|e| (e, which))
+}
+
+/// 0.5.7: `texts`' languages from the engine `job` runs on, outside the
+/// broker ([`embed_on`]'s path).
+///
+/// # Errors
+///
+/// As [`embed_on`].
+pub fn languages_on(
+    service: &Service,
+    state: &AppState,
+    job: Job,
+    texts: &[String],
+    stop: &super::engine::Stop,
+) -> Result<Vec<super::engine::LanguageGuess>, (super::engine::EngineError, Option<models::Engine>)>
+{
+    let (engine, which) = engine_of(service, state, job)?;
+    engine.languages(texts, stop).map_err(|e| (e, which))
+}
+
+/// The engine `job` is routed to, and which it is.
+type EngineAt<'s> = (&'s dyn super::engine::AiEngine, Option<models::Engine>);
+
+fn engine_of<'s>(
+    service: &'s Service,
+    state: &AppState,
+    job: Job,
+) -> Result<EngineAt<'s>, (super::engine::EngineError, Option<models::Engine>)> {
     let routed = route_on(service, state, job).map_err(|e| (e, None))?;
     let engine = service
         .core
@@ -586,9 +616,7 @@ pub fn embed_on(
         .get(routed.card.engine)
         .copied()
         .ok_or((super::engine::EngineError::Unsupported, routed.engine))?;
-    engine
-        .embed(texts, language, stop)
-        .map_err(|e| (e, routed.engine))
+    Ok((engine, routed.engine))
 }
 
 /// [`route_on`] over the router's `core` (the broker's dispatch).

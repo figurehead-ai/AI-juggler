@@ -4,8 +4,9 @@
 //
 // Rules this file keeps (a source test in features/ai/engines/apple checks them):
 // - imports Foundation, FoundationModels, NaturalLanguage and Network only; no network traffic, no files, no other process.
-//   NaturalLanguage is for `embed` alone: the sentence and word embeddings that ship with macOS. One that isn't on this Mac
-//   is unavailable: the helper never asks for an asset (no requestAssets, nothing fetched);
+//   NaturalLanguage is for `embed` and `language` alone: the sentence and word embeddings that ship with macOS, and its
+//   built-in language recognizer. One that isn't on this Mac is unavailable: the helper never asks for an asset (no
+//   requestAssets, no contextual embedding, nothing fetched);
 //   Network is for NWPathMonitor alone: reading whether the link is expensive or constrained opens no
 //   connection, so the App Sandbox with no network entitlement is enough (checked by hand, AJ-E3813);
 // - SystemLanguageModel.default only (the on-device model), never the cloud model;
@@ -14,7 +15,8 @@
 //   failed check may send "sampling" {temperature_milli, seed}: a seeded sample, top-k 40 (D-149, harness v6's values);
 // - utility quality of service; exits when stdin closes, and after 60 s with nothing to do.
 //
-// Protocol 4 (0.5.7: `embed`; protocol 3's requests and answers unchanged; 3 added native tools, ADR-0040 §4.2): one JSON
+// Protocol 5 (0.5.7: `language`; 4 added `embed`; protocol 3's requests and answers unchanged; 3 added native tools,
+// ADR-0040 §4.2): one JSON
 // object per line each way.
 //   out first: {"hello":true,"protocol":3,"available":<state>,"context_size":<int>}
 //     state: available | device_not_eligible | apple_intelligence_not_enabled | model_not_ready | not_this_os | unknown
@@ -36,6 +38,9 @@
 //     sentence: NLEmbedding.sentenceEmbedding; words: the mean of NLEmbedding.wordEmbedding over the text's nouns, verbs,
 //     adjectives and adverbs (NLTagger's lexical class). "unavailable": no sentence embedding for the language on this Mac.
 //     Nothing is kept: each text's vectors go back in the answer and nowhere else.
+//   in:  {"id":<int>,"op":"language","texts":[<text>]}   (any macOS: the reply's and the question's language, 0.5.7)
+//   out: {"id":<int>,"languages":[{"dominant":<BCP 47>?,"hypotheses":{<BCP 47>:<probability>}}],"error":null|"failed"}
+//     NLLanguageRecognizer, built into macOS (no asset): the dominant language and the three likeliest. Nothing is kept.
 //   in:  {"op":"quit"}
 // shape: {"type":"object","name","description"?,"properties":[{"name","description"?,"schema":<shape>}]}, or "string",
 //   "bool", {"type":"integer","min","max"}, {"type":"enum","name","values"}, {"type":"array","items","min"?,"max"?}.
@@ -44,7 +49,7 @@ import FoundationModels
 import NaturalLanguage
 import Network
 
-let protocolVersion = 4
+let protocolVersion = 5
 let idleSeconds = 60.0
 
 func emit(_ object: [String: Any]) {
@@ -400,6 +405,27 @@ func embed(_ request: [String: Any]) -> [String: Any] {
     return ["id": id, "vectors": vectors, "error": NSNull()]
 }
 
+/// 0.5.7: each text's language, by the recognizer built into macOS; never an asset request.
+func languages(_ request: [String: Any]) -> [String: Any] {
+    let id = request["id"] ?? NSNull()
+    guard let texts = request["texts"] as? [String] else {
+        return ["id": id, "languages": [], "error": "failed"]
+    }
+    let found: [[String: Any]] = texts.map { text in
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        var item: [String: Any] = [:]
+        if let dominant = recognizer.dominantLanguage { item["dominant"] = dominant.rawValue }
+        var hypotheses: [String: Double] = [:]
+        for (language, probability) in recognizer.languageHypotheses(withMaximum: 3) {
+            hypotheses[language.rawValue] = probability
+        }
+        item["hypotheses"] = hypotheses
+        return item
+    }
+    return ["id": id, "languages": found, "error": NSNull()]
+}
+
 func serve() async {
     var available = "not_this_os"
     var contextSize = 0
@@ -424,6 +450,10 @@ func serve() async {
         case "embed":
             idle.hold()
             emit(embed(request))
+            idle.arm()
+        case "language":
+            idle.hold()
+            emit(languages(request))
             idle.arm()
         case "respond":
             idle.hold()

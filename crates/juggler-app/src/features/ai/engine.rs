@@ -295,6 +295,30 @@ pub struct Embedding {
     pub words: Option<Vec<f32>>,
 }
 
+/// 0.5.7: a text's language as the engine's recognizer reads it (Apple's:
+/// macOS's `NLLanguageRecognizer`, built in, never an asset): the
+/// dominant language and the likeliest ones, each a BCP 47 code ("de",
+/// "en") with its probability. Computed on this Mac; nothing is kept.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LanguageGuess {
+    /// The dominant language, when the recognizer named one.
+    pub dominant: Option<String>,
+    /// The likeliest languages, most likely first.
+    pub hypotheses: Vec<(String, f32)>,
+}
+
+impl LanguageGuess {
+    /// The probability the text is in `code` (0 when not among the
+    /// likeliest).
+    #[must_use]
+    pub fn chance(&self, code: &str) -> f32 {
+        self.hypotheses
+            .iter()
+            .find(|(c, _)| c == code)
+            .map_or(0.0, |(_, p)| *p)
+    }
+}
+
 /// A job's stop: a shared flag and a deadline (ADR-0034 §4.2).
 #[derive(Debug, Clone)]
 pub struct Stop {
@@ -378,6 +402,18 @@ pub trait AiEngine: Send + Sync {
         stop: &Stop,
     ) -> Result<Vec<Embedding>, EngineError> {
         let _ = (texts, language, stop);
+        Err(EngineError::Unsupported)
+    }
+
+    /// 0.5.7: `texts`' languages, from the recognizer the engine ships
+    /// (never a download). An engine without one, or busy with a
+    /// generation, says so and the caller reads the words instead.
+    ///
+    /// # Errors
+    ///
+    /// As [`AiEngine::embed`].
+    fn languages(&self, texts: &[String], stop: &Stop) -> Result<Vec<LanguageGuess>, EngineError> {
+        let _ = (texts, stop);
         Err(EngineError::Unsupported)
     }
 

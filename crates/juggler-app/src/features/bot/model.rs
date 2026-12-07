@@ -75,6 +75,21 @@ pub trait BotModel {
         let _ = (texts, language);
         Err("this model has no embeddings".to_owned())
     }
+
+    /// 0.5.7 (the reply's language, the question's): `texts`' languages
+    /// from the engine Bot runs on, on this Mac; why not, in words for the
+    /// one log line, when it has no recognizer now. None by default.
+    ///
+    /// # Errors
+    ///
+    /// Why there is none.
+    fn languages(
+        &self,
+        texts: &[String],
+    ) -> Result<Vec<crate::features::ai::engine::LanguageGuess>, String> {
+        let _ = texts;
+        Err("this model has no language recognizer".to_owned())
+    }
 }
 
 /// A model that wraps another (`self.$inner`) answers as it does on the
@@ -100,6 +115,13 @@ macro_rules! inner_model_answers {
             language: &str,
         ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
             self.$inner.embed(texts, language)
+        }
+
+        fn languages(
+            &self,
+            texts: &[String],
+        ) -> Result<Vec<crate::features::ai::engine::LanguageGuess>, String> {
+            self.$inner.languages(texts)
         }
     };
 }
@@ -159,7 +181,7 @@ impl BotModel for Live<'_> {
     }
 
     /// Outside the broker: an engine busy with a generation says so at
-    /// once and the turn ranks by words ([`EMBED_WAIT`] at most).
+    /// once and the turn ranks by words (`EMBED_WAIT` at most).
     fn embed(
         &self,
         texts: &[String],
@@ -171,6 +193,21 @@ impl BotModel for Live<'_> {
             AiJob::Bot.job(),
             texts,
             language,
+            &Stop::at(std::time::Instant::now() + EMBED_WAIT),
+        )
+        .map_err(|(why, engine)| format!("{why:?} on {engine:?}"))
+    }
+
+    /// Outside the broker, as [`Self::embed`].
+    fn languages(
+        &self,
+        texts: &[String],
+    ) -> Result<Vec<crate::features::ai::engine::LanguageGuess>, String> {
+        crate::features::ai::service::languages_on(
+            self.service,
+            self.state,
+            AiJob::Bot.job(),
+            texts,
             &Stop::at(std::time::Instant::now() + EMBED_WAIT),
         )
         .map_err(|(why, engine)| format!("{why:?} on {engine:?}"))

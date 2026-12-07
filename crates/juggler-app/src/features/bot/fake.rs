@@ -34,12 +34,18 @@ pub struct Fake {
     /// 0.5.7: a fake embedder (none: no embeddings, the words rank
     /// alone).
     pub embedder: Option<Embedder>,
+    /// 0.5.7: a fake language recognizer (none: the words read the
+    /// language).
+    pub recognizer: Option<Recognizer>,
     /// The engine it says it runs on.
     engine: String,
 }
 
 /// A fake embedder: a text's embedding.
 pub type Embedder = Box<dyn Fn(&str) -> crate::features::ai::engine::Embedding>;
+
+/// A fake language recognizer: a text's guess.
+pub type Recognizer = Box<dyn Fn(&str) -> crate::features::ai::engine::LanguageGuess>;
 
 /// The default rule: the loop's `answer` saying "8." and citing nothing.
 pub fn default_rule(_request: &Request) -> Result<String, AiFailure> {
@@ -66,6 +72,7 @@ impl Fake {
             requests: RefCell::new(Vec::new()),
             lanes: RefCell::new(Vec::new()),
             embedder: None,
+            recognizer: None,
             engine: "apple_builtin".to_owned(),
         }
     }
@@ -138,6 +145,14 @@ impl BotModel for Fake {
     ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
         let embedder = self.embedder.as_ref().ok_or("no embeddings")?;
         Ok(texts.iter().map(|t| embedder(t)).collect())
+    }
+
+    fn languages(
+        &self,
+        texts: &[String],
+    ) -> Result<Vec<crate::features::ai::engine::LanguageGuess>, String> {
+        let recognizer = self.recognizer.as_ref().ok_or("no recognizer")?;
+        Ok(texts.iter().map(|t| recognizer(t)).collect())
     }
 
     fn generate_in(

@@ -416,7 +416,7 @@ fn native_tools_go_to_a_protocol_three_helper_and_end_the_step_at_its_calls() {
 #[test]
 fn the_helper_ends_the_step_at_a_call_and_runs_no_tool() {
     // Protocol 4 (0.5.7) added `embed`; 3's native tools are unchanged.
-    assert!(SOURCE.contains("let protocolVersion = 4"));
+    assert!(SOURCE.contains("let protocolVersion = 5"));
     assert!(SOURCE.contains("struct OfferedTool: Tool"));
     assert!(
         SOURCE
@@ -501,6 +501,8 @@ fn the_apple_helper_never_names_private_cloud_compute() {
         "Process(",
         "contentsOf:",
         "requestAssets",
+        // 0.5.7: a contextual embedding loads an asset on demand.
+        "NLContextualEmbedding",
     ] {
         assert!(!code.contains(banned), "the helper names {banned}");
     }

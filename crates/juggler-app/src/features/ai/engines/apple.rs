@@ -29,8 +29,8 @@ use juggler_platform::ai::SystemModel;
 use super::helper::{Health, Helper, StartFailure};
 use crate::features::ai::{
     engine::{
-        AiEngine, Card, Decoding, Draft, Embedding, EngineError, Finish, Readiness, Reason,
-        Request, Started, Stop, Tier, ToolCallDraft, ToolProtocol, Usage,
+        AiEngine, Card, Decoding, Draft, Embedding, EngineError, Finish, LanguageGuess, Readiness,
+        Reason, Request, Started, Stop, Tier, ToolCallDraft, ToolProtocol, Usage,
     },
     models::{Engine as ModelEngine, ModelEntry, recommend::AppleAi},
 };
@@ -52,12 +52,16 @@ pub fn identifier() -> String {
     crate::edition::current().helper_identifier(IDENTIFIER_SUFFIX)
 }
 
-/// The protocol version this build speaks (4: `embed`, 0.5.7; 3 added
-/// native tools, ADR-0040 §4.2; 2 the `network` request).
-pub const PROTOCOL: u64 = 4;
+/// The protocol version this build speaks (5: `language`, 4: `embed`,
+/// both 0.5.7; 3 added native tools, ADR-0040 §4.2; 2 the `network`
+/// request).
+pub const PROTOCOL: u64 = 5;
 
 /// The first protocol with `embed`.
 const EMBEDS: u64 = 4;
+
+/// The first protocol with `language`.
+const LANGUAGES: u64 = 5;
 
 /// The most texts one `embed` request asks: each answer line stays under
 /// the helper's 64 KB (a text's two vectors are about 4.4 KB packed).
@@ -594,52 +598,24 @@ impl AiEngine for Apple {
         language: &str,
         stop: &Stop,
     ) -> Result<Vec<Embedding>, EngineError> {
-        if self.health.unhealthy() {
-            return Err(EngineError::NotHere(Reason::Unhealthy));
-        }
-        let program = self
-            .program()
-            .ok_or(EngineError::NotHere(Reason::HelperMissing))?;
-        let Ok(mut slot) = self.helper.try_lock() else {
-            return Err(EngineError::TimedOut);
-        };
-        self.keep_started(&mut slot, &program)?;
-        let Some(helper) = slot.as_mut() else {
-            return Err(EngineError::Crashed);
-        };
-        if helper.hello["protocol"].as_u64() < Some(EMBEDS) {
-            return Err(EngineError::Unsupported);
-        }
+        let lines = texts
+            .chunks(EMBED_BATCH)
+            .map(|batch| serde_json::json!({"op": "embed", "language": language, "texts": batch}));
+        let answers = self.quick(EMBEDS, lines.collect(), stop)?;
         let mut out = Vec::with_capacity(texts.len());
-        for batch in texts.chunks(EMBED_BATCH) {
-            let id = self.next_id.lock().map_or(0, |mut next| {
-                *next += 1;
-                *next
-            });
-            let line = serde_json::json!({
-                "id": id,
-                "op": "embed",
-                "language": language,
-                "texts": batch,
-            });
-            let Some(helper) = slot.as_mut() else {
-                return Err(EngineError::Crashed);
-            };
-            let answer = match helper.ask(&line, stop) {
-                Ok(answer) if answer["id"].as_u64() == Some(id) => answer,
-                Ok(_) | Err(EngineError::Crashed) => {
-                    *slot = None;
-                    return Err(EngineError::Crashed);
-                }
-                Err(error) => {
-                    *slot = None;
-                    return Err(error);
-                }
-            };
-            out.extend(embeddings(&answer, batch.len())?);
+        for (answer, batch) in answers.iter().zip(texts.chunks(EMBED_BATCH)) {
+            out.extend(embeddings(answer, batch.len())?);
         }
-        self.touch();
         Ok(out)
+    }
+
+    fn languages(&self, texts: &[String], stop: &Stop) -> Result<Vec<LanguageGuess>, EngineError> {
+        let line = serde_json::json!({"op": "language", "texts": texts});
+        let answers = self.quick(LANGUAGES, vec![line], stop)?;
+        answers
+            .first()
+            .ok_or(EngineError::Crashed)
+            .and_then(|answer| language_guesses(answer, texts.len()))
     }
 
     fn start(&self, model: &str, _stop: &Stop) -> Result<Started, EngineError> {
@@ -673,6 +649,102 @@ impl AiEngine for Apple {
             *slot = None;
         }
     }
+}
+
+impl Apple {
+    /// 0.5.7: `lines` asked of the kept helper in turn, each given its id
+    /// (`embed`, `language`: quick reads that never wait on a generation:
+    /// a helper busy with one says so at once), from protocol `since`.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::TimedOut`] while the helper is busy,
+    /// [`EngineError::Unsupported`] on an older helper, or why it couldn't
+    /// start or answer.
+    fn quick(
+        &self,
+        since: u64,
+        lines: Vec<serde_json::Value>,
+        stop: &Stop,
+    ) -> Result<Vec<serde_json::Value>, EngineError> {
+        if self.health.unhealthy() {
+            return Err(EngineError::NotHere(Reason::Unhealthy));
+        }
+        let program = self
+            .program()
+            .ok_or(EngineError::NotHere(Reason::HelperMissing))?;
+        let Ok(mut slot) = self.helper.try_lock() else {
+            return Err(EngineError::TimedOut);
+        };
+        self.keep_started(&mut slot, &program)?;
+        let Some(helper) = slot.as_mut() else {
+            return Err(EngineError::Crashed);
+        };
+        if helper.hello["protocol"].as_u64() < Some(since) {
+            return Err(EngineError::Unsupported);
+        }
+        let mut answers = Vec::with_capacity(lines.len());
+        for mut line in lines {
+            let id = self.next_id.lock().map_or(0, |mut next| {
+                *next += 1;
+                *next
+            });
+            line["id"] = serde_json::json!(id);
+            let Some(helper) = slot.as_mut() else {
+                return Err(EngineError::Crashed);
+            };
+            match helper.ask(&line, stop) {
+                Ok(answer) if answer["id"].as_u64() == Some(id) => answers.push(answer),
+                Ok(_) | Err(EngineError::Crashed) => {
+                    *slot = None;
+                    return Err(EngineError::Crashed);
+                }
+                Err(error) => {
+                    *slot = None;
+                    return Err(error);
+                }
+            }
+        }
+        self.touch();
+        Ok(answers)
+    }
+}
+
+/// A `language` answer's guesses, one per text asked; anything else is
+/// unavailable.
+fn language_guesses(
+    answer: &serde_json::Value,
+    asked: usize,
+) -> Result<Vec<LanguageGuess>, EngineError> {
+    if !answer["error"].is_null() {
+        return Err(EngineError::Unsupported);
+    }
+    let found = answer["languages"].as_array().ok_or(EngineError::Crashed)?;
+    if found.len() != asked {
+        return Err(EngineError::Crashed);
+    }
+    Ok(found
+        .iter()
+        .map(|item| {
+            let mut hypotheses: Vec<(String, f32)> = item["hypotheses"]
+                .as_object()
+                .map(|all| {
+                    all.iter()
+                        .filter_map(|(code, p)| {
+                            #[expect(clippy::cast_possible_truncation, reason = "a probability")]
+                            let p = p.as_f64()? as f32;
+                            Some((code.clone(), p))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            hypotheses.sort_by(|a, b| b.1.total_cmp(&a.1));
+            LanguageGuess {
+                dominant: item["dominant"].as_str().map(str::to_owned),
+                hypotheses,
+            }
+        })
+        .collect())
 }
 
 /// An `embed` answer's vectors, one per text asked (an empty one where

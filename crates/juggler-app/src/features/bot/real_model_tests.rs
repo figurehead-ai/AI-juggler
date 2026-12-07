@@ -711,6 +711,13 @@ impl crate::features::bot::model::BotModel for Watched<'_> {
         self.live.embed(texts, language)
     }
 
+    fn languages(
+        &self,
+        texts: &[String],
+    ) -> Result<Vec<crate::features::ai::engine::LanguageGuess>, String> {
+        self.live.languages(texts)
+    }
+
     fn generate(
         &self,
         request: &crate::features::ai::engine::Request,
