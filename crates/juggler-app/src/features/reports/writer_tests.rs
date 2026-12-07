@@ -299,3 +299,37 @@ fn a_scope_preference_holds_in_the_sentences_and_the_needs() {
         "web-app's need is outside 'only api'"
     );
 }
+
+/// 0.5.7 (item 1, Dev): the loop's first step names each report line's
+/// records by the handles the run issued, never by raw ids, so the
+/// model's sentences can cite them (its drafts were refused for
+/// `no_refs` and `claim` when it saw only session ids).
+#[test]
+fn the_loops_report_lines_name_records_by_their_handles() {
+    use crate::features::ai::tools::RefTable;
+    use crate::features::reports::outcome::Outcome;
+    let mut s = seed(Scope::default());
+    s.due.trigger = Trigger::Progress;
+    s.outcomes = ["api", "docs"]
+        .iter()
+        .map(|name| Outcome {
+            id: (*name).to_owned(),
+            name: (*name).to_owned(),
+            project: Some((*name).to_owned()),
+            state: "finished".to_owned(),
+            turns: Some(2),
+            ..Outcome::default()
+        })
+        .collect();
+    let mut refs = RefTable::default();
+    let handles: Vec<String> = s.rows.iter().map(|row| refs.issue(row)).collect();
+    let text = crate::features::reports::runtime::report_lines(&s, &refs, &jiff::tz::TimeZone::UTC);
+    let lines: Vec<&str> = text.lines().skip(1).collect();
+    assert!(!lines.is_empty(), "{text}");
+    for line in &lines {
+        assert!(
+            handles.iter().any(|h| line.contains(&format!("\"{h}\""))),
+            "a line names its records by handle: {line}"
+        );
+    }
+}

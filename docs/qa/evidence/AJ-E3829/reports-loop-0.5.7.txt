@@ -1,0 +1,18 @@
+# 0.5.7 D-182 item 6: Bot reports on Apple's model, through the loop then the single call (synthetic one-day fleet, real engine)
+# helper sha256 prefix 9e0a451a23ee58c0; test reports::real_model_loop_tests
+## before (loop only, handles in its first step)
+loop: windows 13, by model 0, by code 11, refused 0
+## after (loop, then the single call on the same model)
+{"by":"model","id":"d0-1","sentences":[{"cites":[0,1],"text":"Since 8:10 AM, 2 sessions moved forward across “Account 1” and “Account 3”: 1 finished and 1 closed a task."},{"cites":[0],"text":"“Port the settings parser” in “api” closed a task."},{"cites":[1],"text":"In “docs”, “Docs search” finished, and all 40 tests passed, with 2 files changed."}]}
+{"by":"model","id":"d0-2","sentences":[{"cites":[0],"text":"On “web-app”, the “Release checks” session closed a task."}]}
+{"by":"model","id":"d0-3","sentences":[{"cites":[0],"text":"“Fix the login redirect” closed a task in “web-app”."}]}
+{"by":"model","id":"d0-4","sentences":[{"cites":[0],"text":"The “Cart endpoints” session for the “api” project closed a task."}]}
+{"by":"model","id":"d0-5","sentences":[{"cites":[0],"text":"At “api”, the “Cart endpoints” session restarted after a crash."}]}
+{"by":"model","id":"d0-6","sentences":[{"cites":[0,1],"text":"Since 11:16 AM, 2 of your sessions in “Account 1” and “Account 3” moved forward: one finished and one closed a task, and 1 still needs you."},{"cites":[0],"text":"All 212 tests passed, and “Fix the login redirect” is done in “web-app” with 2 files changed."},{"cites":[1],"text":"For “docs”, “Docs search” closed a task."}]}
+{"by":"model","id":"d0-8","sentences":[{"cites":[0],"text":"At “docs”, the “Weekly notes” session closed a task."}]}
+{"by":"model","id":"d0-9","sentences":[{"cites":[0],"text":"“Fix the login redirect” is waiting on you with a question in “web-app”."}]}
+{"by":"model","id":"d0-10","sentences":[{"cites":[0],"text":"“Release checks” closed a task in “web-app”."},{"cites":[1],"text":"“Billing webhooks” reached its usage limit in “api”."}]}
+{"by":"model","id":"d0-11","sentences":[{"cites":[0],"text":"“Billing webhooks” in “api” closed a task and is now at its usage limit."}]}
+{"by":"model","id":"d0-12","sentences":[{"cites":[0],"text":"In “api”, “Port the settings parser” closed a task and is now stopped with an error."},{"cites":[1],"text":"“Release checks” had its pull request merged in “web-app”, and all 64 tests passed with 10 files changed."},{"cites":[2],"text":"“Account 2” is out of usage: “Billing webhooks” reached its usage limit."}]}
+loop: windows 13, by model 11, by code 0, refused 0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2804 filtered out; finished in 123.51s

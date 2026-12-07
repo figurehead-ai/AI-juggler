@@ -23,6 +23,8 @@ pub mod source;
 pub mod writer;
 
 #[cfg(test)]
+mod real_model_loop_tests;
+#[cfg(test)]
 mod real_model_tests;
 
 #[cfg(test)]

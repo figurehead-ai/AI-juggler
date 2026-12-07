@@ -297,6 +297,10 @@ fn post(
             storage,
             "posted",
             serde_json::json!({
+                // 0.5.7: which report, and whether the model wrote it or
+                // code's lines stood in (D-182; `fell_back`: how many).
+                "report": id,
+                "by": if draft.model.is_some() { "model" } else { "code" },
                 "drafts": tries,
                 "kept": verdict.kept.len(),
                 "dropped": verdict.dropped.len(),
@@ -327,7 +331,7 @@ fn refuse(
         log(
             storage,
             "refused",
-            serde_json::json!({ "code": code, "drafts": tries, "drop_codes": dropped }),
+            serde_json::json!({ "report": id, "code": code, "drafts": tries, "drop_codes": dropped }),
             now_ms,
         );
         Ok(())
