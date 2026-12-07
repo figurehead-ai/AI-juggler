@@ -33,8 +33,19 @@ pub const ITEM_KINDS: &[&str] = &[
     "turn_summary",
 ];
 
-const KINDS_SQL: &str =
-    "('memory', 'fact', 'rule', 'question', 'preference', 'behaviour', 'turn_summary')";
+/// 0.5.7, the memory score: an entity of the user's work (a session, an
+/// Account, a project, a task, a pool, an App) is listed, as a fact, while
+/// the score keeps it for what happened in it: its intensity is at this
+/// line, the score's engrain line (`gyrus::score::ENGRAIN_MID`, pinned by
+/// a test; the SQL below spells it). Every other entity is a pointer Bot
+/// keeps to read the record live, never an item.
+pub const OUTCOME_LINE: f32 = 0.45;
+
+/// What the screen lists: the memory kinds, and the entities kept for an
+/// outcome ([`OUTCOME_SQL`]).
+const LISTED_SQL: &str = "(kind IN ('memory', 'fact', 'rule', 'question', 'preference', \
+     'behaviour', 'turn_summary') OR (kind IN ('session', 'account', 'project', 'task', \
+     'pool', 'app') AND intensity >= 0.45))";
 
 /// 0.5.7: what was learned with an `observed` record (its preference,
 /// behaviour or rule nodes, props `of: observed`) is the record's own
@@ -104,7 +115,11 @@ impl Source {
                 "((kind = 'memory' AND json_extract(props, '$.record') IN ('asked', 'answer')) \
                  OR kind = 'turn_summary')"
             }
-            Self::Facts => "kind IN ('fact', 'rule', 'question', 'preference')",
+            Self::Facts => {
+                "(kind IN ('fact', 'rule', 'question', 'preference') \
+                 OR (kind IN ('session', 'account', 'project', 'task', 'pool', 'app') \
+                 AND intensity >= 0.45))"
+            }
         }
     }
 }
@@ -376,7 +391,7 @@ impl<'c> MemoryScreen<'c> {
                 COALESCE(SUM(archived_at IS NULL AND {noticed}), 0),
                 COALESCE(SUM(archived_at IS NULL AND {asked}), 0),
                 COALESCE(SUM(archived_at IS NULL AND {facts}), 0)
-             FROM gyrus_nodes WHERE kind IN {KINDS_SQL} AND {SHOWN_SQL}",
+             FROM gyrus_nodes WHERE {LISTED_SQL} AND {SHOWN_SQL}",
             told = Source::Told.sql(),
             noticed = Source::Noticed.sql(),
             asked = Source::Asked.sql(),
@@ -399,7 +414,7 @@ impl<'c> MemoryScreen<'c> {
 
     fn filter_sql(filter: &ScreenFilter<'_>) -> String {
         format!(
-            "kind IN {KINDS_SQL} AND {SHOWN_SQL} AND {} AND {} AND {WORDS_SQL}",
+            "{LISTED_SQL} AND {SHOWN_SQL} AND {} AND {} AND {WORDS_SQL}",
             filter.tier.map_or("archived_at IS NULL", ScreenTier::sql),
             filter.source.map_or("1", Source::sql),
         )
@@ -583,7 +598,7 @@ impl<'c> MemoryScreen<'c> {
         limit: u32,
     ) -> Result<(Vec<ItemRow>, u64), MemoryError> {
         let window = format!(
-            "kind IN {KINDS_SQL} AND {SHOWN_SQL} AND archived_at IS NOT NULL
+            "{LISTED_SQL} AND {SHOWN_SQL} AND archived_at IS NOT NULL
              AND (?1 IS NULL OR archived_at > ?1) AND archived_at <= ?2"
         );
         let mut stmt = self.conn.prepare(&format!(

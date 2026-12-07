@@ -44,7 +44,7 @@ fn remember(state: &Arc<AppState>, words: &str) {
 fn first_page(state: &Arc<AppState>, tier: Option<&str>) -> Page<BotMemoryItemInfo> {
     let storage = state.storage.lock().unwrap();
     let filter = filter_of(tier, None, None).unwrap();
-    page(&storage, &filter, &PageRequest::first(PAGE)).unwrap()
+    page(&storage, &filter, &PageRequest::first(PAGE), None).unwrap()
 }
 
 /// What the user told Bot is listed with its tier and its words, counted
@@ -89,7 +89,7 @@ fn a_told_memory_is_listed_counted_and_opened() {
     let web = map.nodes.iter().find(|n| n.key == "session:s-web").unwrap();
     assert_eq!((web.name.as_str(), web.hop, web.item), ("web", 1, false));
     assert_eq!(map.edges[0].words, "about");
-    let opened = detail(&storage, Some(graph.pack()), &alias.key, map)
+    let opened = detail(&storage, Some(graph.pack()), &alias.key, map, None)
         .unwrap()
         .unwrap();
     assert!(opened.why_kept.starts_with("You asked Bot to remember it"));
@@ -241,7 +241,7 @@ fn the_list_and_the_item_say_why_the_score_keeps_it() {
     });
     state.world.write(&state, &storage, &batch, NOW).unwrap();
     let filter = filter_of(None, None, None).unwrap();
-    let listed = page(&storage, &filter, &PageRequest::first(PAGE)).unwrap();
+    let listed = page(&storage, &filter, &PageRequest::first(PAGE), None).unwrap();
     let scored = listed.items.iter().find(|i| i.key == key).unwrap();
     assert_eq!(scored.kept, vec!["important", "failed hard"]);
     let told = listed.items.iter().find(|i| i.permanent).unwrap();
@@ -252,6 +252,7 @@ fn the_list_and_the_item_say_why_the_score_keeps_it() {
         Some(graph.pack()),
         &key,
         BotMemoryMapInfo::default(),
+        None,
     )
     .unwrap()
     .unwrap();
@@ -274,8 +275,70 @@ fn the_list_and_the_item_say_why_the_score_keeps_it() {
         Some(graph.pack()),
         &told.key,
         BotMemoryMapInfo::default(),
+        None,
     )
     .unwrap()
     .unwrap();
     assert!(!told.why_kept.contains("rates"), "{}", told.why_kept);
+}
+
+/// 0.5.7: an entity of the user's work is listed while the score keeps it
+/// for what happened in it (at the engrain line), named from the records,
+/// with why ("failed hard"); one with a slight outcome stays a pointer.
+#[test]
+fn an_entity_kept_for_an_outcome_is_listed_by_name_with_why() {
+    let (_dir, state) = state();
+    let storage = state.storage.lock().unwrap();
+    let mut batch = gyrus::Batch::new();
+    for (key, x) in [("session:s-web", 0.8), ("session:s-calm", 0.3)] {
+        batch.node(gyrus::NewNode {
+            authority: gyrus::Authority::App,
+            ..gyrus::NewNode::new("session", key, gyrus::Label::none(), NOW)
+        });
+        batch.op(gyrus::Op::Reinforce {
+            key: key.to_owned(),
+            intensity: x,
+            valence: -1,
+            at: None,
+        });
+    }
+    state.world.write(&state, &storage, &batch, NOW).unwrap();
+    let filter = filter_of(None, None, None).unwrap();
+    let world = world();
+    let listed = page(&storage, &filter, &PageRequest::first(PAGE), Some(&world)).unwrap();
+    assert_eq!(listed.total, Some(1), "only the one kept for its outcome");
+    let web = &listed.items[0];
+    assert_eq!(web.text, "Session \u{201c}web\u{201d}");
+    assert_eq!(
+        (web.source.as_str(), web.kept.clone()),
+        ("facts", vec!["failed hard".to_owned()])
+    );
+    assert!(named_live(web));
+    // Without the records it is named by kind (never dropped).
+    let plain = page(&storage, &filter, &PageRequest::first(PAGE), None).unwrap();
+    assert_eq!(plain.items[0].text, "A session");
+    let graph = state.world.graph().unwrap();
+    let opened = detail(
+        &storage,
+        Some(graph.pack()),
+        "session:s-web",
+        BotMemoryMapInfo::default(),
+        Some(&world),
+    )
+    .unwrap()
+    .unwrap();
+    assert!(
+        opened
+            .why_kept
+            .starts_with("Bot keeps this for what happened in it."),
+        "{}",
+        opened.why_kept
+    );
+    assert!(
+        opened
+            .why_kept
+            .contains("It failed hard, so it fades 2.6\u{d7} slower."),
+        "{}",
+        opened.why_kept
+    );
 }

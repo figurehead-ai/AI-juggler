@@ -226,9 +226,63 @@ fn is_told(record: &Record) -> bool {
 }
 
 /// A stored row as the list shows it; `None` when what it points at is
-/// gone or holds another agent's words (never shown as Bot's memory).
+/// gone or holds another agent's words (never shown as Bot's memory). An
+/// entity kept for an outcome is named by kind only (see [`item_named`]).
 #[must_use]
 pub fn item_of(storage: &Storage, row: &ItemRow) -> Option<BotMemoryItemInfo> {
+    item_named(storage, row, None)
+}
+
+/// An item whose name is read live from the records (an entity kept for
+/// an outcome): the page command reads them only when a page holds one.
+#[must_use]
+pub fn named_live(item: &BotMemoryItemInfo) -> bool {
+    OUTCOME_KINDS.contains(&item.kind.as_str())
+}
+
+/// The entity kinds the list shows while the score keeps one for an
+/// outcome (`juggler_core`'s screen lists them).
+const OUTCOME_KINDS: [&str; 6] = ["session", "account", "project", "task", "pool", "app"];
+
+/// An entity kept for an outcome, as the list says it: "Account “Work”",
+/// its name read live from the records (`world`), or by kind alone.
+fn entity_text(
+    storage: &Storage,
+    world: Option<&super::world::World>,
+    row: &ItemRow,
+) -> Option<String> {
+    let kind = match row.kind.as_str() {
+        "session" => "Session",
+        "account" => "Account",
+        "project" => "Project",
+        "task" => "Task",
+        "pool" => "Pool",
+        "app" => "App",
+        _ => return None,
+    };
+    let name = world
+        .and_then(|w| crate::features::ai::world::resolve::resolve(storage, w, &row.key, None))
+        .map(|r| r.name)
+        .filter(|n| !n.trim().is_empty());
+    Some(name.map_or_else(
+        || format!("A {}", kind.to_lowercase()),
+        |name| {
+            format!(
+                "{kind} {}",
+                crate::features::ai::world::resolve::quoted(&name)
+            )
+        },
+    ))
+}
+
+/// [`item_of`], with the records (`world`) that name an entity kept for an
+/// outcome.
+#[must_use]
+pub fn item_named(
+    storage: &Storage,
+    row: &ItemRow,
+    world: Option<&super::world::World>,
+) -> Option<BotMemoryItemInfo> {
     let mut item = BotMemoryItemInfo {
         key: row.key.clone(),
         source: row.source().as_str().to_owned(),
@@ -277,6 +331,9 @@ pub fn item_of(storage: &Storage, row: &ItemRow) -> Option<BotMemoryItemInfo> {
             item.text = turn.question;
             item.at_ms = turn.at_ms;
         }
+        (kind, _) if OUTCOME_KINDS.contains(&kind) && row.label.trim().is_empty() => {
+            item.text = entity_text(storage, world, row)?;
+        }
         _ => {
             if row.untrusted || row.label.trim().is_empty() {
                 return None;
@@ -296,6 +353,7 @@ pub fn page(
     storage: &Storage,
     filter: &ScreenFilter<'_>,
     request: &PageRequest,
+    world: Option<&super::world::World>,
 ) -> AppResult<Page<BotMemoryItemInfo>> {
     if !storage.world().installed() {
         return Ok(Page::empty());
@@ -325,7 +383,7 @@ pub fn page(
     Ok(Page {
         items: rows
             .iter()
-            .filter_map(|row| item_of(storage, row))
+            .filter_map(|row| item_named(storage, row, world))
             .collect(),
         next_cursor,
         total: Some(total),
@@ -489,6 +547,9 @@ fn why_kept_by_source(row: &ItemRow, record: Option<&Record>) -> String {
             "One of your questions, kept so Bot can follow the conversation and what it was about."
                 .to_owned()
         }
+        (Source::Facts, _) if OUTCOME_KINDS.contains(&row.kind.as_str()) => {
+            "Bot keeps this for what happened in it. It fades as that grows old.".to_owned()
+        }
         (Source::Facts, _) => {
             "A link between your records Bot keeps. It changes when they change.".to_owned()
         }
@@ -545,6 +606,7 @@ pub fn detail(
     pack: Option<&gyrus::Pack>,
     key: &str,
     map: BotMemoryMapInfo,
+    world: Option<&super::world::World>,
 ) -> AppResult<Option<BotMemoryDetailInfo>> {
     if !storage.world().installed() {
         return Ok(None);
@@ -553,7 +615,7 @@ pub fn detail(
     let Some(row) = screen.item(key).map_err(storage_error)? else {
         return Ok(None);
     };
-    let Some(item) = item_of(storage, &row) else {
+    let Some(item) = item_named(storage, &row, world) else {
         return Ok(None);
     };
     let subject = key.strip_prefix("memory:");

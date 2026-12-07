@@ -19,12 +19,11 @@ use crate::state::AppState;
 /// index when it is ready; with names read live from the records.
 fn map_of(
     state: &Arc<AppState>,
+    world: Option<&crate::features::bot::world::World>,
     focus: &str,
     hops: u32,
     per_hop: u32,
 ) -> AppResult<BotMemoryMapInfo> {
-    // The records' names, read before the storage lock (gather takes it).
-    let world = crate::features::bot::world::gather(state).ok();
     let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
     let Some(graph) = state.world.graph() else {
         return Ok(BotMemoryMapInfo::default());
@@ -37,6 +36,7 @@ fn map_of(
             &storage,
             &memory_screen::filter_of(None, None, None)?,
             &PageRequest::first(1),
+            world,
         )?;
         match first.items.into_iter().next() {
             Some(item) => item.key,
@@ -52,7 +52,7 @@ fn map_of(
     };
     let namer = Namer {
         storage: &storage,
-        world: world.as_ref(),
+        world,
     };
     let reader = storage.world();
     let labels = |ids: &[gyrus::NodeId]| reader.labels(ids).unwrap_or_default();
@@ -101,8 +101,19 @@ pub async fn bot_memory_page(
     crate::ipc::blocking(state.inner(), "Bot memory", move |state| {
         let filter =
             memory_screen::filter_of(tier.as_deref(), origin.as_deref(), words.as_deref())?;
+        let first = {
+            let storage = crate::commands::lock_storage_arc(state)?;
+            memory_screen::page(&storage, &filter, &page, None)?
+        };
+        // 0.5.7: an entity kept for an outcome is named from the records,
+        // read (outside the storage lock: gather takes it) only when this
+        // page holds one.
+        if !first.items.iter().any(memory_screen::named_live) {
+            return Ok(first);
+        }
+        let world = crate::features::bot::world::gather(state).ok();
         let storage = crate::commands::lock_storage_arc(state)?;
-        memory_screen::page(&storage, &filter, &page)
+        memory_screen::page(&storage, &filter, &page, world.as_ref())
     })
     .await
 }
@@ -123,10 +134,18 @@ pub async fn bot_memory_detail(
             let storage = crate::commands::lock_storage_arc(state)?;
             memory_screen::node_key(&storage, &key)
         };
-        let map = map_of(state, &key, 1, memory_map::DETAIL_NEIGHBOURS)?;
+        // The records' names, read before the storage lock (gather takes it).
+        let world = crate::features::bot::world::gather(state).ok();
+        let map = map_of(
+            state,
+            world.as_ref(),
+            &key,
+            1,
+            memory_map::DETAIL_NEIGHBOURS,
+        )?;
         let storage = crate::commands::lock_storage_arc(state)?;
         let pack = state.world.graph().map(gyrus::Graph::pack);
-        memory_screen::detail(&storage, pack, &key, map)
+        memory_screen::detail(&storage, pack, &key, map, world.as_ref())
     })
     .await
 }
@@ -146,7 +165,14 @@ pub async fn bot_world_neighbourhood(
     per_hop: Option<u32>,
 ) -> AppResult<BotMemoryMapInfo> {
     crate::ipc::blocking(state.inner(), "Bot memory", move |state| {
-        map_of(state, &focus, hops.unwrap_or(2), per_hop.unwrap_or(6))
+        let world = crate::features::bot::world::gather(state).ok();
+        map_of(
+            state,
+            world.as_ref(),
+            &focus,
+            hops.unwrap_or(2),
+            per_hop.unwrap_or(6),
+        )
     })
     .await
 }

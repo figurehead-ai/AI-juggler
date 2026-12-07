@@ -517,3 +517,41 @@ fn v64_puts_back_what_a_development_build_marked_fresh() {
         "the cursor is rewound, nothing else"
     );
 }
+
+/// The Memory screen lists an entity only while the score keeps it for an
+/// outcome: the line its SQL spells is the score's engrain line.
+#[test]
+fn the_memory_screen_lists_an_entity_at_the_engrain_line() {
+    assert!(
+        (crate::storage::memory::screen::OUTCOME_LINE - gyrus::score::ENGRAIN_MID).abs()
+            < f32::EPSILON
+    );
+    let storage = installed_storage();
+    let node = |key: &str, kind: &str, intensity: f64| {
+        storage
+            .conn
+            .execute(
+                "INSERT INTO gyrus_nodes (kind, key, label, tier, authority, as_of, created, intensity)
+                 VALUES (?1, ?2, '', 'long', 'app', 10, 10, ?3)",
+                rusqlite::params![kind, key, intensity],
+            )
+            .unwrap();
+    };
+    node("account:a-hard", "account", 0.8);
+    node("account:a-line", "account", 0.45);
+    node("account:a-slight", "account", 0.3);
+    node("session:s-none", "session", 0.0);
+    let screen = storage.memory_screen();
+    let filter = crate::storage::memory::screen::ScreenFilter::default();
+    let keys: Vec<String> = screen
+        .page(&filter, None, 50)
+        .unwrap()
+        .into_iter()
+        .map(|r| r.key)
+        .collect();
+    assert_eq!(keys.len(), 2, "{keys:?}");
+    assert!(
+        keys.contains(&"account:a-hard".to_owned()) && keys.contains(&"account:a-line".to_owned())
+    );
+    assert_eq!(screen.counts().unwrap().facts, 2);
+}
