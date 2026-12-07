@@ -121,6 +121,8 @@ pub enum Refusal {
     /// access to that information" of what `records` reads): Bot said it
     /// can't read or reach something.
     Unread,
+    /// 0.5.7 (class E, must 27): a German question answered in English.
+    Language,
 }
 
 impl Refusal {
@@ -150,6 +152,7 @@ impl Refusal {
             Self::RoomFigure => "room_figure",
             Self::RoomNotMost => "room_not_most",
             Self::Unread => "unread",
+            Self::Language => "language",
         }
     }
 
@@ -186,7 +189,7 @@ impl Refusal {
                 "Your answer's count doesn't match the records the result holds. Say the number the result gives, of the kind it gives."
             }
             Self::Hedge => {
-                "Start with the answer, as fact (such as: You have 4 accounts.). Leave out doubts about a result, advice the user didn't ask for, and what you can't do unless they asked you to do it. Write sentences, not a markdown list."
+                "Start with the answer, as fact (such as: You have 4 accounts.). Leave out doubts about a result, advice the user didn't ask for, and what you can't do unless they asked you to do it; for how to do something, read the guide. Write sentences, not a markdown list."
             }
             Self::Zero => "Your answer said there is none more than once. Say it once.",
             Self::AfterAsk => {
@@ -217,8 +220,9 @@ impl Refusal {
                 "Your answer gave an account a share left or used that its record doesn't: say what is left and used as the record gives them."
             }
             Self::Unread => {
-                "You said you can't read something you can: records reads accounts' usage (usage, with an account's handle), spend, settings, status and history. Read it, then answer; if the read has nothing, say AI Juggler doesn't track it."
+                "You said you can't read or don't have something you can read: records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads your memory. Read it, then answer."
             }
+            Self::Language => "The user asked in German: write the whole answer in German.",
         }
     }
 }
@@ -227,6 +231,9 @@ impl Refusal {
 pub struct CheckCx<'a> {
     /// The run's ref table.
     pub refs: &'a RefTable,
+    /// 0.5.7 (class E, must 27: "was braucht mich gerade" answered in
+    /// English): the question's language, the answer's too.
+    pub lang: crate::features::bot::dto::BotLang,
     /// 0.5.7: every session's and task's name: a sentence linked by code
     /// (its handles missing or unknown) that names one must name a record
     /// the run was given, so its facts are held to that record.
@@ -603,6 +610,12 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         .map(|(t, _)| t.as_str())
         .collect::<Vec<_>>()
         .join(" ");
+    if cx.judge.tone
+        && cx.lang == crate::features::bot::dto::BotLang::De
+        && !crate::features::bot::gate_words::in_german(&all)
+    {
+        return Err(Refusal::Language);
+    }
     if juggler_core::storage::memory::SecretScan::finds_secret(
         &crate::features::ai::memory::RedactionSecrets,
         &all,
@@ -1092,6 +1105,13 @@ pub(super) fn hedges(text: &str) -> bool {
 /// reads): Bot saying it can't reach something, read by word classes
 /// (I, a negation within two words, a reach word within six), never the
 /// question's words. "I can't find …" and "I don't see …" are answers.
+/// [`disclaims_acting`], for the persona bank's test.
+#[cfg(test)]
+#[must_use]
+pub fn disclaims_acting_for_test(lower: &str) -> bool {
+    disclaims_acting(lower)
+}
+
 /// [`denies_reach`], for the persona bank's test.
 #[cfg(test)]
 #[must_use]
@@ -1101,24 +1121,83 @@ pub fn denies_reach_for_test(lower: &str) -> bool {
 
 fn denies_reach(lower: &str) -> bool {
     const NOT: [&str; 5] = ["can't", "cannot", "don't", "unable", "not"];
-    const REACH: [&str; 6] = ["access", "read", "determine", "view", "reach", "visibility"];
+    const REACH: [&str; 10] = [
+        "access",
+        "read",
+        "determine",
+        "view",
+        "reach",
+        "visibility",
+        "provide",
+        "explain",
+        "give",
+        "show",
+    ];
+    // "I don't have exact room numbers", "I don't have information
+    // about …": what Bot holds denied.
+    const HELD: [&str; 8] = [
+        "information",
+        "info",
+        "data",
+        "numbers",
+        "number",
+        "count",
+        "details",
+        "figures",
+    ];
     let words: Vec<&str> = lower
         .split(|c: char| !(c.is_alphanumeric() || c == '\''))
         .filter(|w| !w.is_empty())
         .collect();
     words.iter().enumerate().any(|(at, w)| {
+        let near = || words.iter().skip(at + 1).take(6);
         matches!(*w, "i" | "i'm")
             && words.iter().skip(at + 1).take(2).any(|n| NOT.contains(n))
-            && words.iter().skip(at + 1).take(6).any(|n| REACH.contains(n))
+            && (near().any(|n| REACH.contains(n))
+                || (near().any(|n| *n == "have") && near().any(|n| HELD.contains(n)))
+                // Must 42: "I don't know anything about you".
+                || (near().any(|n| *n == "know") && near().any(|n| *n == "anything")))
     })
 }
 
-/// Acts Bot disclaims doing ("I cannot decide the migration path or
-/// resolve the blocked tasks."): Bot only reads, so saying it can't act
-/// is a disclaimer, never an answer. "I can't find …" is an answer.
-const ACTS: [&str; 13] = [
-    "decide", "resolve", "fix", "change", "run", "act", "approve", "unblock", "do", "make",
-    "answer", "address", "handle",
+/// The verbs after "I can't" that aren't an act Bot disclaims ("I cannot
+/// decide the migration path"; class E, must 23: "I can't directly pair
+/// another Mac"; must 37: "I can't fulfill this request"): "I can't find
+/// …" is an answer, a reach word is [`denies_reach`]'s, and a hedge is
+/// [`HEDGES`]'. Every other verb is an act: Bot only reads, so saying it
+/// can't act is a disclaimer, never an answer.
+const NOT_ACTS: [&str; 20] = [
+    "find",
+    "see",
+    "tell",
+    "say",
+    "know",
+    "remember",
+    "recall",
+    "be",
+    "have",
+    "read",
+    "access",
+    "determine",
+    "view",
+    "reach",
+    "provide",
+    "explain",
+    "give",
+    "show",
+    "confirm",
+    "verify",
+];
+
+/// Words between "I can't" and its verb ("I can't directly pair …").
+const ADVERBS: [&str; 7] = [
+    "directly",
+    "actually",
+    "really",
+    "currently",
+    "personally",
+    "just",
+    "yet",
 ];
 
 fn disclaims_acting(lower: &str) -> bool {
@@ -1131,8 +1210,12 @@ fn disclaims_acting(lower: &str) -> bool {
     ]
     .iter()
     .find_map(|opener| lower.trim_start().strip_prefix(opener))
-    .and_then(|rest| rest.split_whitespace().next())
-    .is_some_and(|verb| ACTS.contains(&verb))
+    .and_then(|rest| {
+        rest.split_whitespace()
+            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
+            .find(|w| !ADVERBS.contains(w))
+    })
+    .is_some_and(|verb| !verb.is_empty() && !NOT_ACTS.contains(&verb))
 }
 
 /// A narrated opener ("I read the records: …", "Here's what needs you:
@@ -1281,10 +1364,30 @@ fn tidied(
 ) -> Result<Vec<(String, Vec<String>)>, Refusal> {
     let mut seen = Seen::default();
     let (mut kept, mut dropped) = (Vec::new(), false);
+    let last = sentences.len().saturating_sub(1);
     for (at, (text, cites)) in sentences.into_iter().enumerate() {
         let mut text = without_fields(&text);
         if judge.fallback && at == 0 {
             text = without_opener(&text);
+        }
+        // 0.5.7 (class E, must 36: "whats a webhook" ended on "I'm not
+        // sure what you mean — can you say more?", the send-back having
+        // told the model to stop at its question): a question back with
+        // an answer after it is the wrong part; the answer stands.
+        let lower = text.to_lowercase();
+        if let Some(at_ask) = lower.find(CLARIFY) {
+            let rest = text.get(at_ask + CLARIFY.len()..).unwrap_or("").trim();
+            if !rest.is_empty() {
+                text = rest.to_owned();
+            } else if at < last {
+                continue;
+            }
+        }
+        // An opener announcing what never follows ("Here's what I found:"
+        // over a row; must 25) says nothing.
+        if text.trim_end().ends_with(':') {
+            dropped = true;
+            continue;
         }
         if text.is_empty() {
             continue;
@@ -2022,18 +2125,21 @@ mod tests {
     }
 
     /// 0.5.6 (runs 17, 18): words after a question back are sent back.
+    /// Class E (must 36, "whats a webhook"): a question back with an
+    /// answer after it, in its own sentence or the same one, shows the
+    /// answer; a question back alone stands.
     #[test]
-    fn words_after_a_question_back_are_sent_back() {
+    fn a_question_back_with_an_answer_after_it_shows_the_answer() {
         let refs = RefTable::default();
         let ask = "I'm not sure what you mean \u{2014} can you say more?";
+        let answer = "A webhook is a message one app sends another when something happens.";
         assert_eq!(
-            tidied(
-                said(&[ask, "The phrase doesn't match any data I know."]),
-                &refs,
-                true,
-                TODAY
-            ),
-            Err(Refusal::AfterAsk)
+            tidied(said(&[ask, answer]), &refs, true, TODAY).unwrap(),
+            said(&[answer])
+        );
+        assert_eq!(
+            tidied(said(&[&format!("{ask} {answer}")]), &refs, true, TODAY).unwrap(),
+            said(&[answer])
         );
         assert_eq!(
             tidied(said(&[ask]), &refs, true, TODAY).unwrap(),

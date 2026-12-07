@@ -147,7 +147,7 @@ fn must_32_a_plain_reply_saying_it_cant_read_is_sent_back() {
     assert!(
         requests[1]
             .prompt
-            .contains("You said you can't read something you can"),
+            .contains("You said you can't read or don't have something you can read"),
         "{}",
         requests[1].prompt
     );
@@ -187,4 +187,151 @@ fn a_denial_of_reach_is_told_apart_from_finding_nothing() {
     assert!(!denies("i can't find a session named api."));
     assert!(!denies("i don't see any failed sessions."));
     assert!(!denies("ai juggler doesn't track that account's cost."));
+    // The real engine's words (the must-pass review).
+    assert!(denies(
+        "i can't provide per-client invoicing numbers, as i don't have access to that specific data."
+    ));
+    assert!(denies(
+        "i don't have exact room numbers for \u{201c}work max\u{201d}."
+    ));
+    assert!(denies("i can't read the past without more data."));
+    assert!(!denies("i don't have anything in my memory right now."));
+    assert!(denies(
+        "i don't know anything about you because my memory is empty so far."
+    ));
+    use crate::features::bot::agent::answer::disclaims_acting_for_test as disclaims;
+    assert!(disclaims("i can't directly pair another mac."));
+    assert!(disclaims("i cannot fulfill this request."));
+    assert!(disclaims("i cannot decide the migration path."));
+    assert!(!disclaims("i can't find a session named api."));
+    assert!(!disclaims("i can't directly read the cost."));
+    assert!(!disclaims("i can't confirm that."));
+}
+
+/// The prompt of the step after `said`, the model's plain reply to
+/// `question` on `screen`: what it was told on its send-back.
+fn told_after(who: &str, screen: &str, question: &str, said: &str) -> String {
+    let fx = super::fixture(who).unwrap();
+    let model = Fake::steps(vec![ScriptStep::Text(said.to_owned()); 3]);
+    let turn = asked(&fx, screen, question, &model);
+    let requests = model.requests.borrow();
+    assert!(
+        requests.len() >= 2,
+        "{who} {question}: not sent back: {} {:?}",
+        words(&turn),
+        steps(&fx, &turn)
+    );
+    requests[1].prompt.clone()
+}
+
+/// Class E, the real engine's refusals (the must-pass review), each sent
+/// back with the read that answers it: must 31 (Maya, room on Work Max),
+/// must 35 (Priya, per-client numbers), must 9 (Devon, overnight).
+#[test]
+fn class_e_refusals_are_sent_back_with_the_read_that_answers_them() {
+    let unread = "You said you can't read or don't have something you can read";
+    for (who, screen, question, said) in [
+        (
+            "maya",
+            "Accounts",
+            "how much room on work max",
+            "I don't have exact room numbers for \u{201c}Work Max\u{201d} or \u{201c}Personal Max\u{201d}.",
+        ),
+        (
+            "priya",
+            "Accounts",
+            "Give me last month's per-client numbers for invoicing",
+            "I can't provide per-client invoicing numbers, as I don't have access to that specific data.",
+        ),
+        (
+            "devon",
+            "Pools",
+            "what happened overnight",
+            "I couldn't find any records for what happened overnight. I can't read the past without more data.",
+        ),
+    ] {
+        let told = told_after(who, screen, question, said);
+        assert!(told.contains(unread), "{who} {question}: {told}");
+    }
+}
+
+/// Must 27 (Rosa, Home, "was braucht mich gerade"): answered in English;
+/// sent back to answer in German.
+#[test]
+fn must_27_a_german_question_answered_in_english_is_sent_back() {
+    let told = told_after(
+        "rosa",
+        "Home",
+        "was braucht mich gerade",
+        "The calendar-sync session is asking you a question.",
+    );
+    assert!(told.contains("write the whole answer in German"), "{told}");
+}
+
+/// Must 23 (Rosa, Bot, "how do I pair another Mac?"): "I can't directly
+/// pair another Mac, but here's what I know: …" is sent back toward the
+/// guide; must 25 (Rosa, Home, "what shipped today"): "Here's what I
+/// found:" over a row says nothing and is sent back, never shown.
+#[test]
+fn must_23_and_25_a_disclaimer_or_an_empty_opener_is_sent_back() {
+    let told = told_after(
+        "rosa",
+        "Bot",
+        "how do I pair another Mac?",
+        "I can't directly pair another Mac, but here's what I know: you have 3 projects.",
+    );
+    assert!(told.contains("read the guide"), "{told}");
+    let told = told_after("rosa", "Home", "what shipped today", "Here's what I found:");
+    assert!(told.contains("Start with the answer"), "{told}");
+}
+
+/// Must 25's data (Rosa, "what shipped today"): the pull requests' read
+/// names #57, merged today, so "what shipped" has its answer to read.
+#[test]
+fn must_25_the_pull_requests_read_names_what_shipped() {
+    let fx = super::fixture("rosa").unwrap();
+    let model = Fake::steps(vec![
+        ScriptStep::call(
+            "records",
+            serde_json::json!({"action": "count", "kind": "prs"}),
+        ),
+        ScriptStep::answer(&[("8.", &[])], false),
+    ]);
+    let _ = asked(&fx, "Home", "what shipped today", &model);
+    let result = model.requests.borrow()[1].prompt.clone();
+    assert!(result.contains("57"), "{result}");
+}
+
+/// The memory read (`about_bot` memory) a persona's turn gives the model.
+fn memory_read(who: &str) -> String {
+    let fx = super::fixture(who).unwrap();
+    let model = Fake::steps(vec![
+        ScriptStep::call("about_bot", serde_json::json!({"topic": "memory"})),
+        ScriptStep::answer(&[("8.", &[])], false),
+    ]);
+    let _ = asked(&fx, "Bot", "What's in your memory?", &model);
+    model.requests.borrow()[1].prompt.clone()
+}
+
+/// Class F: what Bot keeps, by where it came from. Must 2 (Rosa): a name
+/// she gave a project is one item ("your name “the booking thing” for
+/// “tidewater-booking”", never split at a comma) and what Bot noticed
+/// names the project, never its id. Must 1 (Sam, memory empty) says why:
+/// learning has just started. Must 3 (Devon): how long it has watched.
+#[test]
+fn class_f_the_memory_read_says_where_each_thing_came_from() {
+    let rosa = memory_read("rosa");
+    assert!(
+        rosa.contains(
+            "your name \u{201c}the booking thing\u{201d} for \u{201c}tidewater-booking\u{201d}"
+        ),
+        "{rosa}"
+    );
+    assert!(!rosa.contains("proj-"), "{rosa}");
+    assert!(rosa.contains("You told me"), "{rosa}");
+    let sam = memory_read("sam");
+    assert!(sam.contains("My memory is empty so far"), "{sam}");
+    assert!(sam.contains("Learning from what you do is on"), "{sam}");
+    let devon = memory_read("devon");
+    assert!(devon.contains("Learning from what you do is on"), "{devon}");
 }

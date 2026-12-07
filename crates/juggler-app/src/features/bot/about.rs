@@ -141,7 +141,12 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals, out: &m
     out.push(told_line(told, observed, learning, newest));
     if !learning {
         out.push("- I noticed: nothing, because learning from what you do is off.".to_owned());
-    } else if observed > 0 {
+    } else {
+        // 0.5.7 (class F, must 1 and 3: an empty memory without why, "what
+        // have you learned" without how long): how long learning has run.
+        out.push(learning_line(&storage, crate::commands::now_millis()));
+    }
+    if learning && observed > 0 {
         let mut line = format!(
             "- I noticed {} from what you do",
             plural(observed, "thing", "things")
@@ -195,6 +200,27 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals, out: &m
     out.push("- You can see, change or forget all of it on What Bot remembers.".to_owned());
 }
 
+/// How long learning from what the user does has run: since the first act
+/// it kept, in days; none kept yet, so.
+fn learning_line(storage: &juggler_core::storage::Storage, now_ms: i64) -> String {
+    const DAY_MS: i64 = 86_400_000;
+    let first = storage
+        .observations()
+        .since(0, 1)
+        .ok()
+        .and_then(|seen| seen.first().map(|o| o.at_ms));
+    match first {
+        None => "- Learning from what you do is on; it has just started, so there is nothing to notice yet.".to_owned(),
+        Some(at) => {
+            let days = u64::try_from((now_ms - at).max(0) / DAY_MS + 1).unwrap_or(1);
+            format!(
+                "- Learning from what you do is on: I've watched for {} so far.",
+                plural(days, "day", "days")
+            )
+        }
+    }
+}
+
 /// What the user told Bot, newest first; an empty memory says why, with
 /// one thing to try (0.5.7, class F, must-pass 1).
 fn told_line(told: u64, observed: u64, learning: bool, newest: Vec<(i64, String)>) -> String {
@@ -227,13 +253,15 @@ fn told_line(told: u64, observed: u64, learning: bool, newest: Vec<(i64, String)
 }
 
 /// One thing the user told Bot, as Bot says it back: a name they gave a
-/// record says what it names ("“the stripe one”, your name for
-/// “checkout-tests”"), what matters most says so, a note is quoted.
+/// record says what it names ("your name “the stripe one” for
+/// “checkout-tests”": no comma inside, so a list of them reads as one
+/// item each; class F, must 2 split one in two), what matters most says
+/// so, a note is quoted.
 fn told_words(record: &juggler_core::storage::memory::Record) -> String {
     let info = super::memory::info_of(record, 0);
     match (info.slot.as_str(), info.about.as_deref()) {
         ("alias", Some(about)) => format!(
-            "\u{201c}{}\u{201d}, your name for \u{201c}{about}\u{201d}",
+            "your name \u{201c}{}\u{201d} for \u{201c}{about}\u{201d}",
             info.text
         ),
         ("focus", Some(about)) => format!("\u{201c}{about}\u{201d} matters most"),
@@ -452,6 +480,11 @@ mod tests {
             )
         );
         assert!(said.contains(&"- Short term, I keep this conversation.".to_owned()));
+        // Why it is empty: learning has just started.
+        assert!(
+            said.iter().any(|l| l.contains("it has just started")),
+            "{said:?}"
+        );
         assert_eq!(
             said.last().map(String::as_str),
             Some("- You can see, change or forget all of it on What Bot remembers.")

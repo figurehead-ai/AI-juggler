@@ -15,7 +15,11 @@
 //!   Account and another has more room that the answer never credits.
 //!   The credit is read by its sense (words crediting room or a choice,
 //!   none saying scarcity, a wait or a negation), never by one phrase;
-//!   [`claims_room`]'s phrases stay as a backstop.
+//!   [`claims_room`]'s phrases stay as a backstop. The word classes are
+//!   this check's floor, not the model's judgement: once whole-prompt
+//!   embeddings land in the context builder, a sentence's credit
+//!   may be judged by its sense through that embedder, these word
+//!   classes kept under it.
 //! - **The Account the question names wins.** A question that names an
 //!   Account by its name ("work max") is answered about that Account: a
 //!   reply speaking of other Accounts only is sent back, whatever the

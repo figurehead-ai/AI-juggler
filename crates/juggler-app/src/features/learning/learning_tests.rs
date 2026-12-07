@@ -128,7 +128,7 @@ fn a_pass_writes_the_derived_preferences_with_their_why() {
     // A writer that isn't the learning module's can't write one, nor one
     // surer than 0.9 or by another authority.
     let derived = derive::derive(&storage.observations().since(0, 1_000).unwrap(), NOW, 0);
-    let mut record_of_another = record_of(&derived[0], NOW);
+    let mut record_of_another = record_of(&derived[0], "", NOW);
     assert!(
         storage
             .memory()

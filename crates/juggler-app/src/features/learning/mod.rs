@@ -298,15 +298,32 @@ fn pass_keys(
     }
     let observations = storage.observations().since(0, READ_MAX)?;
     let derived = derive::derive(&observations, now_ms, offset_ms);
+    // 0.5.7 (class F, must 2 and 3: "You follow proj-7966…" was said to
+    // the user): a followed project is said by its name, never its id.
+    let names: std::collections::HashMap<String, String> = storage
+        .projects()
+        .list()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|p| (p.id.to_string(), p.name))
+        .collect();
     let memory = storage.memory();
     let io = |error: juggler_core::storage::memory::MemoryError| {
         juggler_core::error::CoreError::Io(error.to_string())
     };
     for one in &derived {
+        // One the projects don't hold keeps its id (never a project the
+        // user can open by name).
+        let name = names
+            .get(&one.subject_id)
+            .map_or(one.subject_id.as_str(), String::as_str);
         let key = one.key();
         let current = memory.current(&key).map_err(io)?;
         let same = current.as_ref().is_some_and(|record| {
-            record.payload.get("stance") == serde_json::to_value(one.stance).ok().as_ref()
+            // One written before its name was said (or since renamed) is
+            // written again.
+            record.text == derive::label(one, name)
+                && record.payload.get("stance") == serde_json::to_value(one.stance).ok().as_ref()
                 && record
                     .payload
                     .get("band")
@@ -317,7 +334,7 @@ fn pass_keys(
         if same {
             continue;
         }
-        let record = record_of(one, now_ms);
+        let record = record_of(one, name, now_ms);
         memory
             .remember(
                 writer,
@@ -371,9 +388,10 @@ fn writer(state: &AppState) -> Option<&'static KindWriter> {
 }
 
 /// A derived preference's memory record (§7.2): kind `observed`, by the
-/// app, its label and why code-written, ids, codes and numbers only.
+/// app, its label and why code-written, ids, codes and numbers only; a
+/// followed entity said by `name`.
 #[must_use]
-pub fn record_of(one: &derive::Derived, now_ms: i64) -> NewRecord {
+pub fn record_of(one: &derive::Derived, name: &str, now_ms: i64) -> NewRecord {
     let mut payload = serde_json::to_value(one).unwrap_or_default();
     if let Some(map) = payload.as_object_mut() {
         map.insert("band".into(), one.band().into());
@@ -392,7 +410,7 @@ pub fn record_of(one: &derive::Derived, now_ms: i64) -> NewRecord {
         confidence: one.confidence,
         as_of_ms: now_ms,
         source_rev: None,
-        text: RecordText::Trusted(derive::label(one, &one.subject_id)),
+        text: RecordText::Trusted(derive::label(one, name)),
         payload,
         expires_ms: None,
         entities: Vec::new(),

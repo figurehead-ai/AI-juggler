@@ -300,6 +300,7 @@ impl Run<'_, '_> {
         let env = self.environment();
         f(&CheckCx {
             refs: &self.refs,
+            lang: self.goal.lang,
             work_names: &work_names,
             question: &self.goal.question,
             names: &names,
