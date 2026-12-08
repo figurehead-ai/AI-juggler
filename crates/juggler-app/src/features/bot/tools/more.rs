@@ -583,8 +583,10 @@ impl TypedTool for Remember {
                 about,
             },
             "remembered",
+            // 0.5.7 (control run, must 19: "I'll remember that call blog-rss
+            // the feed thing"): the kept words after a colon, never "that".
             format!(
-                "- Kept: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Got it, I'll remember that {}.",
+                "- Kept: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Got it, I'll remember: {}.",
                 lowered(&text)
             ),
             &text,
@@ -650,7 +652,7 @@ impl TypedTool for Forget {
             },
             "forgot",
             format!(
-                "- Forgotten: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Done, I've forgotten that {}.",
+                "- Forgotten: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Done, I've forgotten about {}.",
                 lowered(&text)
             ),
             &text,

@@ -67,6 +67,19 @@ pub fn denies_reach_for_test(lower: &str) -> bool {
 /// reads): Bot saying it can't reach something, read by word classes
 /// (I, a negation within two words, a reach word within six), never the
 /// question's words. "I can't find …" and "I don't see …" are answers.
+/// Whether a sentence (lowercase) speaks of Bot itself ("I", "me", "my"):
+/// only such a sentence can refuse a read or an act.
+pub(super) fn of_itself(lower: &str) -> bool {
+    lower
+        .split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '\u{2019}'))
+        .any(|w| {
+            matches!(
+                w.replace('\u{2019}', "'").as_str(),
+                "i" | "i'm" | "i've" | "i'll" | "i'd" | "me" | "my"
+            )
+        })
+}
+
 pub(super) fn denies_reach(lower: &str) -> bool {
     const NOT: [&str; 5] = ["can't", "cannot", "don't", "unable", "not"];
     const REACH: [&str; 10] = [
@@ -185,7 +198,13 @@ pub(super) fn only_disclaims(lower: &str) -> bool {
 /// it), never a disclaimer.
 pub(super) fn then_where(lower: &str) -> bool {
     const JOINS: [&str; 5] = [": ", "; ", ", ", " \u{2014} ", " but "];
-    const LEADS: [&str; 16] = [
+    // 0.5.7 (the control run, must 38: "I can't directly move the login
+    // to Team B, but I can help you switch the account in the session's
+    // menu …" went back as a hedge, though the user asked for the act):
+    // help on how to do it is where, too.
+    const LEADS: [&str; 18] = [
+        "i can help you ",
+        "i can show you ",
         "you can ",
         "you could ",
         "you would ",
@@ -212,4 +231,28 @@ pub(super) fn then_where(lower: &str) -> bool {
                 LEADS.iter().any(|lead| rest.starts_with(lead))
             })
         })
+}
+
+#[cfg(test)]
+mod where_tests {
+    /// The control run, must 38: "I can't …, but I can help you …" says
+    /// where the act is done; a bare "I can't" doesn't.
+    #[test]
+    fn help_on_how_is_where() {
+        assert!(super::then_where(
+            "i can't directly move the login to team b, but i can help you switch the account in the session's menu."
+        ));
+        assert!(!super::then_where("i can't move the login to team b."));
+    }
+
+    /// The control run, must 19: only a sentence Bot says of itself can
+    /// refuse a read.
+    #[test]
+    fn a_refusal_speaks_of_itself() {
+        assert!(super::of_itself("i can't see that."));
+        assert!(super::of_itself("that's beyond my reach."));
+        assert!(!super::of_itself(
+            "the feed thing, \u{201c}blog-rss,\u{201d} is not done."
+        ));
+    }
 }

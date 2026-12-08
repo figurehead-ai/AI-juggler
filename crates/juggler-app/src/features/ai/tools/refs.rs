@@ -148,6 +148,10 @@ pub const CANDIDATES: usize = 5;
 /// matched.
 #[must_use]
 pub fn by_name(world: &crate::features::bot::world::World, aliases: &[Row], said: &str) -> ByName {
+    // 0.5.7 (the control run, must 39: "Alder · Claude (old)" lost its
+    // ")" to the trim and named both Alder accounts): the name as written
+    // first.
+    let written = said.trim().to_lowercase();
     let said = bare(said).to_lowercase();
     let handle_like = |s: &str| {
         s.strip_prefix(['r', '@'])
@@ -190,7 +194,9 @@ pub fn by_name(world: &crate::features::bot::world::World, aliases: &[Row], said
             .cloned()
             .collect()
     };
-    let exact = named(&said);
+    let exact = Some(named(&written))
+        .filter(|found| found.len() == 1)
+        .unwrap_or_else(|| named(&said));
     match exact.len() {
         1 => return ByName::One(exact.into_iter().next().unwrap_or_else(|| unreachable!())),
         0 => {}

@@ -12,6 +12,7 @@ use std::sync::{Arc, OnceLock};
 
 use crate::features::ai::tools::reads::{FeedAsk, FeedWindow, PoolBrief, Reads, TurnBrief};
 use crate::features::ai::tools::{RefKind, ToolError};
+use crate::features::bot::dto::BotRowInfo;
 use crate::features::bot::environment::{ClockEnv, MachineStatus, clock_env, machine_status};
 use crate::features::bot::world::{World, gather};
 use crate::features::feed::dto::{FeedFiltersInfo, FeedItemInfo};
@@ -465,6 +466,17 @@ impl Reads for AppReads {
         &self,
         ask: &crate::features::ai::tools::reads::SmartAsk<'_>,
     ) -> Result<Vec<String>, ToolError> {
+        Ok(self
+            .smart_context_cited(ask)?
+            .into_iter()
+            .map(|(line, _)| line)
+            .collect())
+    }
+
+    fn smart_context_cited(
+        &self,
+        ask: &crate::features::ai::tools::reads::SmartAsk<'_>,
+    ) -> Result<Vec<(String, Option<BotRowInfo>)>, ToolError> {
         use crate::features::ai::world::questions::{self, Questions};
         let crate::features::ai::tools::reads::SmartAsk {
             question,
@@ -478,12 +490,22 @@ impl Reads for AppReads {
             meaning.and_then(crate::features::bot::meaning::Meaning::vector),
             on_device,
         )?;
-        let mut out: Vec<String> = context
+        let world = self.world()?;
+        let mut out: Vec<(String, Option<BotRowInfo>)> = context
             .lines
             .iter()
             .zip(&context.items)
-            .map(|(line, item)| format!("{line} (why: {})", item.why))
+            .enumerate()
+            .map(|(at, (line, item))| {
+                let row = context
+                    .keys
+                    .get(at)
+                    .and_then(|key| crate::features::ai::world::resolve::row_of(&world, key))
+                    .cloned();
+                (format!("{line} (why: {})", item.why), row)
+            })
             .collect();
+        let bare = |line: String| (line, None);
         // 0.5.7 (D-184, X4): the questions of the nodes that went in, which
         // this read used to drop. D-186: the mode is how an engine on this
         // computer gets them (the ablation measured Apple's): none, listed,
@@ -497,23 +519,32 @@ impl Reads for AppReads {
         };
         match mode {
             Questions::Off => {}
-            Questions::Vetted => out.extend(context.asked.iter().map(questions::vet_line)),
+            Questions::Vetted => {
+                out.extend(context.asked.iter().map(questions::vet_line).map(bare));
+            }
             Questions::Passive | Questions::Answered => {
                 out.extend(
-                    context.questions.iter().enumerate().map(|(at, q)| {
-                        questions::question_line(at, q, mode == Questions::Answered)
-                    }),
+                    context
+                        .questions
+                        .iter()
+                        .enumerate()
+                        .map(|(at, q)| questions::question_line(at, q, mode == Questions::Answered))
+                        .map(bare),
                 );
             }
         }
-        out.extend(crate::features::bot::about::retrieved(
-            &self.state,
-            question,
-            on_device,
-            self.now_ms,
-            &self.totals(),
-            meaning,
-        ));
+        out.extend(
+            crate::features::bot::about::retrieved(
+                &self.state,
+                question,
+                on_device,
+                self.now_ms,
+                &self.totals(),
+                meaning,
+            )
+            .into_iter()
+            .map(bare),
+        );
         Ok(out)
     }
 

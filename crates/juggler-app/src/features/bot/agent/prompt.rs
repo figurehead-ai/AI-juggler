@@ -77,7 +77,7 @@ Rules:\n\
 - Say only names and numbers you were given or read. Never guess a count.\n\
 - You only read, remember and draft: never say you did or will act.\n\
 - If nothing answers the question, say so in a few words.\n\
-- Speak as \u{201c}I\u{201d} to \u{201c}you\u{201d} (never \u{201c}Bot\u{201d} or \u{201c}the user\u{201d}), in one to three short sentences, the answer first, as fact (\u{201c}You have 4 accounts.\u{201d}). Never name a tool or handle. Records you name show as links; never list them.\n\
+- Speak as \u{201c}I\u{201d} to \u{201c}you\u{201d} (never \u{201c}Bot\u{201d} or \u{201c}the user\u{201d}), in one to three short sentences, the answer first, as fact (\u{201c}You have 4 accounts.\u{201d}). Never name a tool or handle. Named records show as links; name only those that stand out.\n\
 {language}"
     )
 }
@@ -439,6 +439,24 @@ pub fn summary(
     text
 }
 
+/// A tool step's outcome for its ledger line: "read" when it read words,
+/// not records (0.5.7, the control run, must 23: a guide read showed "→ 0
+/// records"), else "ok".
+#[must_use]
+pub fn read_outcome(
+    out: &crate::features::ai::tools::ToolOutput,
+    handles: &[String],
+) -> &'static str {
+    if handles.is_empty()
+        && out.rows.is_empty()
+        && (!out.facts.is_empty() || !out.quoted.is_empty())
+    {
+        "read"
+    } else {
+        "ok"
+    }
+}
+
 /// A ledger line for one step (§2.4): "3 · `search_records` “api” → 3
 /// records [r1 r2 r3]".
 #[must_use]
@@ -453,7 +471,9 @@ pub fn ledger_line(
     if let Some(arg) = line.args.first().filter(|a| !a.is_empty()) {
         let _ = write!(text, " \u{201c}{}\u{201d}", quoted_line(arg));
     }
-    if outcome == "ok" {
+    if outcome == "read" {
+        text.push_str(" → read");
+    } else if outcome == "ok" {
         let _ = write!(text, " → {} records", handles.len());
         if !handles.is_empty() {
             let _ = write!(text, " [{}]", handles.join(" "));

@@ -366,6 +366,24 @@ pub trait Reads: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// [`Self::smart_context`]'s lines, each with the record it names
+    /// when it names one (0.5.7, the control run, must 38: the loop cites
+    /// it with a handle, as every other section does).
+    ///
+    /// # Errors
+    ///
+    /// It can't be read.
+    fn smart_context_cited(
+        &self,
+        ask: &SmartAsk<'_>,
+    ) -> Result<Vec<(String, Option<crate::features::bot::dto::BotRowInfo>)>, ToolError> {
+        Ok(self
+            .smart_context(ask)?
+            .into_iter()
+            .map(|line| (line, None))
+            .collect())
+    }
+
     /// What the world model connects to `query` and the records `about`
     /// (ADR-0038: gyrus seed, expand, rank), one line each: kind, name,
     /// why.

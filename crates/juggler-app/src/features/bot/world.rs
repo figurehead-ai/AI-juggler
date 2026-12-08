@@ -975,15 +975,19 @@ fn accounts(
                 let tracking = |w: &Option<crate::features::quota::WindowDisplay>| {
                     w.as_ref().filter(|w| w.percentage.is_some()).cloned()
                 };
-                tracking(&d.five_hour).map_or_else(
-                    || {
-                        (
-                            tracking(&d.weekly).map(|_| "weekly".to_owned()),
-                            tracking(&d.weekly),
-                        )
-                    },
-                    |w| (Some("five_hour".to_owned()), Some(w)),
-                )
+                // 0.5.7 (the control run, must 10): the row shows the
+                // window that limits it, the one the room line reads ("62%
+                // of its weekly window left"), never the five-hour one
+                // beside it (the model said "62% left (22% used)").
+                let used = |w: &crate::features::quota::WindowDisplay| {
+                    w.headline(now_ms).map_or(0.0, |h| h.used)
+                };
+                let (five, week) = (tracking(&d.five_hour), tracking(&d.weekly));
+                match limiting(five.as_ref().map(used), week.as_ref().map(used)) {
+                    Some("weekly") => (Some("weekly".to_owned()), week),
+                    Some(name) => (Some(name.to_owned()), five),
+                    None => (None, None),
+                }
             });
             // AJ-E3829: every tracked window, for the usage reading (a
             // weekly window at its limit counts while the five-hour one has
@@ -1023,6 +1027,28 @@ fn accounts(
             }
         })
         .collect()
+}
+
+/// The window that limits an Account, by the share used of each tracked
+/// one: the weekly window when it is fuller, else the five-hour one.
+fn limiting(five_hour: Option<f64>, weekly: Option<f64>) -> Option<&'static str> {
+    match (five_hour, weekly) {
+        (Some(five), Some(week)) if week > five => Some("weekly"),
+        (Some(_), _) => Some("five_hour"),
+        (None, Some(_)) => Some("weekly"),
+        (None, None) => None,
+    }
+}
+
+/// The control run, must 10: the window an Account's row shows is the one
+/// that limits it.
+#[cfg(test)]
+#[test]
+fn the_row_shows_the_limiting_window() {
+    assert_eq!(limiting(Some(22.0), Some(38.0)), Some("weekly"));
+    assert_eq!(limiting(Some(96.0), Some(40.0)), Some("five_hour"));
+    assert_eq!(limiting(None, Some(10.0)), Some("weekly"));
+    assert_eq!(limiting(None, None), None);
 }
 
 /// 0.5.7 (must 7, "How many accounts": each one that can't run marked):

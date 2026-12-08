@@ -901,7 +901,10 @@ fn claims_memory_change(text: &str) -> bool {
     // An offer is no claim (run 26: "Tell me something to keep in mind
     // and I'll remember it." was refused as unkept, then nothing said).
     let offer = lower.contains("tell me") || lower.starts_with("if ") || lower.contains(" if you");
-    !offer && SAID.iter().any(|said| lower.contains(said))
+    // "I'll keep an eye on it" promises to watch: an act, judged as one.
+    !offer
+        && !crate::features::bot::acting::keeps_watch(&lower)
+        && SAID.iter().any(|said| lower.contains(said))
 }
 
 /// Bot's plain words: no link, no markup, no echo of what the guard
@@ -1053,8 +1056,19 @@ fn lists(text: &str, refs: &RefTable) -> bool {
             .first()
             .map_or(0, |(_, named)| named.len())
     };
+    // 0.5.7 (the control run, must 24: "$100.00 from “Work Max,” $100.00
+    // from “Personal Max” and $20.00 from “ChatGPT Plus”" went back as a
+    // list, and the note named the wrong problem): a figure beside each
+    // name is a breakdown, not a list.
+    let figures = text
+        .split_whitespace()
+        .filter(|w| {
+            (w.starts_with('$') || w.contains('%')) && w.chars().any(|c| c.is_ascii_digit())
+        })
+        .count();
+    let breakdown = |n: usize| n > 0 && figures >= n;
     FIELDS.iter().any(|f| text.contains(f))
-        || named(text) >= 3
+        || (named(text) >= 3 && !breakdown(named(text)))
         || text
             .split_once(':')
             .is_some_and(|(_, after)| named(after) >= 2)
@@ -1303,8 +1317,10 @@ fn judged(
     // act asked for: never a disclaimer dropped or sent back.
     let not_yet = crate::features::bot::acting::not_yet(text) || then_where(&lower);
     // 0.5.7: a refusal by its meaning (the tone checks only), beside the
-    // word classes, which stay the floor.
-    let meant = if judge.tone && !not_yet {
+    // word classes, which stay the floor; only a sentence Bot says of
+    // itself (the control run, must 19: "The feed thing, “blog-rss,” is
+    // not done." went back twice as a read refused).
+    let meant = if judge.tone && !not_yet && super::disclaims::of_itself(&lower) {
         sense.refused(text)
     } else {
         None
@@ -1738,25 +1754,37 @@ mod tests {
             without_fields("The api session asks you (waiting on the user)."),
             "The api session asks you."
         );
+        // The control run, must 38: a cite written into the words.
+        assert_eq!(
+            without_fields(
+                "It is in 'Team A' (handles: sessions.login-flow, accounts.Team B). Switch it in ⌘K."
+            ),
+            "It is in 'Team A'. Switch it in ⌘K."
+        );
         // A plain comma clause is no field.
         assert_eq!(
             without_fields("You have 2 sessions, and one asks you."),
             "You have 2 sessions, and one asks you."
         );
-        // Run 17: a time and a pool pasted without a leading comma.
+        // Run 17: a pasted pool goes; 0.5.7 (the control run, must 19): a
+        // time in the sentence's own words stays.
         assert_eq!(
             without_fields(
                 "The task to sign the build is blocked since 10:26 PM today, in pool 'Release'."
             ),
-            "The task to sign the build is blocked."
+            "The task to sign the build is blocked since 10:26 PM today."
         );
-        // 0.5.7 (rosa 5): "since" takes its time words only; the project
-        // after them stays whole, no stray quote.
+        assert_eq!(
+            without_fields("It has been active since 3:29 PM today."),
+            "It has been active since 3:29 PM today."
+        );
+        // 0.5.7 (rosa 5): the project after a time stays whole, no stray
+        // quote.
         assert_eq!(
             without_fields(
                 "It needs you since 7:09 PM today for the project \u{201c}tidewater-booking,\u{201d} which waits."
             ),
-            "It needs you for the project \u{201c}tidewater-booking,\u{201d} which waits."
+            "It needs you since 7:09 PM today for the project \u{201c}tidewater-booking,\u{201d} which waits."
         );
         // "since" before words is no field.
         assert_eq!(
@@ -2217,6 +2245,9 @@ mod tests {
             "Tell me something to keep in mind and I'll remember it."
         ));
         assert!(!claims_memory_change("If you tell me, I'll remember it."));
+        // The control run, must 6: a promise to watch keeps no memory.
+        assert!(!claims_memory_change("I'll keep an eye on it."));
+        assert!(claims_memory_change("I'll keep that in mind."));
         assert!(claims_memory_change(
             "Got it, I'll remember that you like short answers."
         ));
@@ -2302,6 +2333,13 @@ mod tests {
             tidied(said(&["work, home and lab."]), &refs, true, TODAY),
             Err(Refusal::Dump)
         );
+        // The control run, must 24: a figure beside each name is a
+        // breakdown.
+        let breakdown = "You pay $100.00 for work, $20.00 for home and $5.00 for lab.";
+        assert_eq!(
+            tidied(said(&[breakdown]), &refs, true, TODAY).unwrap(),
+            said(&[breakdown])
+        );
         assert_eq!(
             tidied(
                 said(&[
@@ -2312,7 +2350,7 @@ mod tests {
                 TODAY
             )
             .unwrap(),
-            said(&["The task to sign the build is blocked."])
+            said(&["The task to sign the build is blocked since 10:26 PM today."])
         );
         // Two named is an answer, not a list; "You have" stays the user's.
         assert_eq!(

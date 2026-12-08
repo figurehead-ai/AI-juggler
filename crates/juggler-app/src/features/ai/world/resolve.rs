@@ -282,6 +282,20 @@ pub fn resolve(
 }
 
 /// The row of `kind` whose node key is `key`.
+/// The record a node key names, when it is one Bot cites with a handle (a
+/// session, task, Account or pool).
+#[must_use]
+pub fn row_of<'a>(world: &'a World, key: &str) -> Option<&'a BotRowInfo> {
+    let (kind, _) = key.split_once(':')?;
+    match kind {
+        "session" => find(&world.sessions, kind, key),
+        "task" => find(&world.tasks, kind, key),
+        "account" => find(&world.accounts, kind, key),
+        "pool" => find(&world.pools, kind, key),
+        _ => None,
+    }
+}
+
 fn find<'a>(rows: &'a [BotRowInfo], kind: &str, key: &str) -> Option<&'a BotRowInfo> {
     rows.iter().find(|r| entity_matches(kind, &r.id, key))
 }

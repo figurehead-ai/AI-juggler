@@ -91,13 +91,26 @@ pub trait Retriever: Send + Sync {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct KeywordRetriever;
 
+/// Words that say nothing about what a memory is about: matched alone,
+/// they recalled any memory holding them (0.5.7, the control run, must
+/// 23: "how do I pair another Mac?" recalled "I don't want reports on
+/// weekends" on its "I").
+const STOP_WORDS: [&str; 40] = [
+    "an", "the", "and", "but", "if", "is", "are", "was", "be", "am", "do", "does", "did", "how",
+    "what", "when", "why", "who", "which", "to", "of", "in", "on", "at", "for", "with", "by", "it",
+    "its", "me", "my", "you", "your", "we", "our", "can", "will", "this", "that", "there",
+];
+
 /// The question's words as an FTS5 query: each word quoted (so the user's
-/// words are never FTS syntax), joined with OR.
+/// words are never FTS syntax), joined with OR; one-letter and common
+/// words left out.
 #[must_use]
 pub fn fts_query(text: &str) -> Option<String> {
     let words: Vec<String> = text
         .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
+        .filter(|word| {
+            word.chars().count() >= 2 && !STOP_WORDS.contains(&word.to_lowercase().as_str())
+        })
         .take(QUERY_WORDS)
         .map(|word| format!("\"{}\"", word.replace('"', "\"\"")))
         .collect();

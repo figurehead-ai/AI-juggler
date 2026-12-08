@@ -53,8 +53,8 @@ describe("0.5.7: the last check, said beside the next report", () => {
 
   it("a check that didn't finish, or a report held back, says why: never \"nothing new\"", () => {
     expect(checkedWords(check("failed", "it took too long and was stopped"), LATE)).toBe(`Checked at ${clock(ONE_PM)}: the check didn't finish because it took too long and was stopped.`);
-    expect(checkedWords(check("not_posted", "it failed its check (a fact didn't match the records), so nothing went out"), LATE)).toBe(
-      `Checked at ${clock(ONE_PM)}: no report went out because it failed its check (a fact didn't match the records), so nothing went out.`,
+    expect(checkedWords(check("not_posted", "one of its facts didn't match what AI Juggler knows"), LATE)).toBe(
+      `Checked at ${clock(ONE_PM)}: no report went out because one of its facts didn't match what AI Juggler knows.`,
     );
   });
 

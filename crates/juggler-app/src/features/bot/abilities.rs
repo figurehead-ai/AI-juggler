@@ -647,7 +647,10 @@ pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> 
             let who = if a.bot_does {
                 "I can do it for you"
             } else {
-                "you do it; I can't yet"
+                // 0.5.7 (the control run, must 23: "(you do it; I can't
+                // yet)" opened a how-to answer with "I can't pair the Mac
+                // yet"): the line's head says Bot only reads so far.
+                "you do it"
             };
             format!(
                 "\u{201c}{}\u{201d} {} ({who}; why: {})",
@@ -801,7 +804,7 @@ mod tests {
         assert_eq!(
             line(&found).as_deref(),
             Some(
-                "What you can do for this in AI Juggler (I only read so far): \u{201c}Showing:\u{201d} above Home's feed (choose one, or \u{201c}Every app\u{201d} for all) (you do it; I can't yet; why: the question says \u{201c}hide\u{201d})"
+                "What you can do for this in AI Juggler (I only read so far): \u{201c}Showing:\u{201d} above Home's feed (choose one, or \u{201c}Every app\u{201d} for all) (you do it; why: the question says \u{201c}hide\u{201d})"
             )
         );
         assert_eq!(line(&[]), None);

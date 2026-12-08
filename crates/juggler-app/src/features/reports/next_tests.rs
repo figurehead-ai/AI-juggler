@@ -207,7 +207,12 @@ fn the_last_check_says_when_it_ran_and_what_it_found() {
     ran(&state, held, "ok");
     let checked = next(&state, now).checked.unwrap();
     assert_eq!(checked.found, "not_posted");
-    assert!(checked.why.unwrap().contains("failed its check"));
+    assert!(
+        checked
+            .why
+            .unwrap()
+            .contains("didn't match what AI Juggler knows")
+    );
 
     // A check that didn't finish says so, never "nothing new".
     ran(&state, now, "timeout");

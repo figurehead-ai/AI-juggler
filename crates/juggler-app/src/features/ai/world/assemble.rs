@@ -92,6 +92,11 @@ pub struct WorldContext {
     /// one for one): the loop sends each with its why (0.5.6: which
     /// matcher brought it in).
     pub lines: Vec<String>,
+    /// Each line's node key (beside [`Self::lines`], one for one), so the
+    /// loop cites the record a line names with a handle (0.5.7, the
+    /// control run, must 38: with none, the model made up
+    /// "sessions.login-flow").
+    pub keys: Vec<String>,
     /// 0.5.7 (D-184, the pipeline audit's X4: no request carried one):
     /// the reasoning questions of the nodes that went in, at most
     /// `QUESTIONS`, for the loop to send beside the lines.
@@ -342,6 +347,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     let labels = storage.world().labels(&ids).unwrap_or_default();
     let mut out = WorldContext::default();
     let mut lines: Vec<String> = Vec::new();
+    let mut keys: Vec<String> = Vec::new();
     let mut seen_lines = BTreeSet::new();
     let mut questions: Vec<String> = Vec::new();
     let mut candidates: Vec<(bool, Asked)> = Vec::new();
@@ -421,6 +427,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             out.memory.push((kind, key, cost));
         }
         lines.push(resolved.line);
+        keys.push(why_it.key.clone());
         used.push(why_it.node);
         // v2 (D-186): each node's own question, in the nodes' rank
         // (their seeds' meaning and words). v2.1: only a node the question
@@ -499,6 +506,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     }
     out.text = text;
     out.lines = lines;
+    out.keys = keys;
     out.questions = questions;
     out.asked = asked;
     out

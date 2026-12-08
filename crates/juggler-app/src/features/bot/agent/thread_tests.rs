@@ -514,6 +514,21 @@ fn the_needs_line_says_until_when_and_what_finished_lately() {
     );
     assert!(said.ends_with(" and 1 more."), "{said}");
     assert_eq!(finished_line_of(&[], &[], NOW), None);
+    // The control run, must 11: one today beside yesterday's, said apart.
+    let mut yesterday = finished[1].clone();
+    yesterday.at_ms = Some(NOW - 26 * hour);
+    let two = [finished[0].clone(), yesterday];
+    let said = finished_line_of(&two, &handles, NOW).unwrap();
+    assert!(
+        said.starts_with(
+            "Finished in the last day (2, newest first). Today only one: the session \u{201c}a\u{201d} [r1] ("
+        ),
+        "{said}"
+    );
+    assert!(
+        said.contains(". Before today: the session \u{201c}b\u{201d} [r2] ("),
+        "{said}"
+    );
 }
 
 /// Item 2 with the north star's whole-prompt search: a question whose

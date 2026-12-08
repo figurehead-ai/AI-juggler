@@ -170,6 +170,25 @@ fn row_state(state: &str) -> Option<&'static str> {
     })
 }
 
+/// 0.5.7 (control run, must 19: "`bad_args`: `area` one of the areas
+/// offered" named an argument `records` doesn't have and no area): the
+/// areas a settings or status read takes, said where its area goes.
+const SETTINGS_AREAS: &str = "names the area: all, notifications, privacy or ai";
+/// See [`SETTINGS_AREAS`].
+const STATUS_AREAS: &str =
+    "names the area: cost, floor, cleanup, shipped, alerts, notification_centre or backups";
+
+/// A settings or status read's wrong area, said as `records`' own `words`.
+fn in_words(
+    read: Result<ToolOutput, ToolError>,
+    areas: &'static str,
+) -> Result<ToolOutput, ToolError> {
+    read.map_err(|e| match e {
+        ToolError::BadArgs { field, .. } if field == "area" => bad("words", areas),
+        other => other,
+    })
+}
+
 fn bad(field: &str, why: &'static str) -> ToolError {
     ToolError::BadArgs {
         field: field.to_owned(),
@@ -201,6 +220,21 @@ impl Records {
             // count names them.
             return Self::count(args, cx);
         };
+        // 0.5.7 (control run, must 39: "find Alder · Claude, needs_you"
+        // matched nothing in that state and handed back every record in
+        // it, Birch): a record named in `ref` is the one found, as it is
+        // now, whatever state was asked.
+        let handle = args.handle.trim();
+        if !handle.is_empty() {
+            let mut one = super::records::GetRecord.call(&json!({ "ref": handle }), cx)?;
+            if !args.state.trim().is_empty() && args.state != "any" {
+                one.facts.insert(
+                    0,
+                    "the record named, as it is now (one named record comes back whatever its state)".to_owned(),
+                );
+            }
+            return Ok(one);
+        }
         let mut search = json!({
             "query": args.words.trim(),
             "limit": 8,
@@ -310,8 +344,14 @@ impl AgentTool for Records {
             "most_room" => Self::usage("most_room", &args, cx),
             // 0.5.7: one Account's usage (its handle in `ref`), or each's.
             "usage" => Self::usage("left", &args, cx),
-            "settings" => super::settings::SettingsRead.call(&json!({ "area": args.words.trim() }), cx),
-            "status" => super::status::StatusRead.call(&json!({ "area": args.words.trim() }), cx),
+            "settings" => in_words(
+                super::settings::SettingsRead.call(&json!({ "area": args.words.trim() }), cx),
+                SETTINGS_AREAS,
+            ),
+            "status" => in_words(
+                super::status::StatusRead.call(&json!({ "area": args.words.trim() }), cx),
+                STATUS_AREAS,
+            ),
             "history" => super::feed::History.call(&json!({ "about": args.handle.trim() }), cx),
             // 0.5.7 (class E): what the user pays and spends; the period in
             // `words`, an Account's or a project's handle in `ref`.
@@ -504,3 +544,18 @@ pub const FIXED: [&str; 7] = [
     "remember",
     "forget",
 ];
+
+#[cfg(test)]
+mod area_tests {
+    /// Every area a settings or status read takes is in what a wrong one
+    /// is told.
+    #[test]
+    fn a_wrong_area_is_told_every_area() {
+        for area in crate::features::bot::tools::settings::AREAS {
+            assert!(super::SETTINGS_AREAS.contains(area), "{area}");
+        }
+        for area in crate::features::bot::status::AREAS {
+            assert!(super::STATUS_AREAS.contains(area), "{area}");
+        }
+    }
+}

@@ -34,6 +34,8 @@ enum Status {
     Out,
     Near,
     Room,
+    /// No usage reading to judge by (no claim about it holds).
+    Unread,
 }
 
 /// What code decided: the rows (numbered from 1 as cited) and the
@@ -201,6 +203,8 @@ fn lead(status: Status, most_room: bool, lang: BotLang) -> &'static str {
         (Status::Near, _, BotLang::De) => "ist nah am Limit",
         (Status::Room, _, BotLang::En) => "has room",
         (Status::Room, _, BotLang::De) => "hat Platz",
+        (Status::Unread, _, BotLang::En) => "has no usage reading",
+        (Status::Unread, _, BotLang::De) => "hat keinen Nutzungswert",
     }
 }
 
@@ -374,7 +378,39 @@ pub fn room(lang: BotLang, accounts: &[BotRowInfo], clock: &ClockEnv) -> Verdict
         let n = u32::try_from(out.rows.len()).unwrap_or(u32::MAX);
         out.sentences.push((sentence, vec![n]));
     }
+    unread(&mut out, accounts, clock, lang);
     out
+}
+
+/// 0.5.7 (the control run, must 7 and 10: the room line said "complete"
+/// yet left out the Accounts with no reading, so the answer dropped
+/// them): each Account with no usage reading says so, with its sign-in
+/// when it has one, after the read ones.
+fn unread(out: &mut Verdict, accounts: &[BotRowInfo], clock: &ClockEnv, lang: BotLang) {
+    for row in accounts.iter().filter(|row| fullest(row).is_none()) {
+        let name = super::written::neutral(&row.title);
+        let lead = lead(Status::Unread, false, lang);
+        let sentence = match (&row.sign_in, lang) {
+            (Some(sign_in), BotLang::En) => {
+                if let Some(at) = row.at_ms {
+                    let _ = when_words(at, clock, lang, &mut out.also);
+                }
+                format!("\u{201c}{name}\u{201d} {sign_in}, and {lead}.")
+            }
+            (Some(sign_in), BotLang::De) => {
+                if let Some(at) = row.at_ms {
+                    let _ = when_words(at, clock, lang, &mut out.also);
+                }
+                format!("\u{201e}{name}\u{201c} {sign_in}, und {lead}.")
+            }
+            (None, BotLang::En) => format!("\u{201c}{name}\u{201d} {lead}."),
+            (None, BotLang::De) => format!("\u{201e}{name}\u{201c} {lead}."),
+        };
+        out.rows.push(row.clone());
+        out.marks.push((Status::Unread, false));
+        let n = u32::try_from(out.rows.len()).unwrap_or(u32::MAX);
+        out.sentences.push((sentence, vec![n]));
+    }
 }
 
 /// The Accounts of `known` not in `said`: each one says it has no `name`

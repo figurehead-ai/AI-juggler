@@ -31,7 +31,7 @@ fn page_of(mut rows: Vec<BotRowInfo>, limit: usize, line: StepLine) -> ToolOutpu
 
 /// Every session, task, Account and pool the world holds (0.5.5 J21:
 /// a pool is a record of its own).
-fn every_row(world: &World) -> impl Iterator<Item = &BotRowInfo> {
+pub(super) fn every_row(world: &World) -> impl Iterator<Item = &BotRowInfo> {
     world
         .sessions
         .iter()

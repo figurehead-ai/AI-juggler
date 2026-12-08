@@ -45,8 +45,11 @@ pub fn lines(
         memory_lines(state, on_device, totals, &mut out);
     }
     if all || topic == "reports" {
-        report_lines(state, &mut out);
+        // 0.5.7 (the control run, must 6: "is it working or what?" had
+        // which reports went out 4th and 5th of 7, under the schedule):
+        // what happened to them first, then how they are made.
         super::about_reports::history_lines(state, now_ms, &mut out);
+        report_lines(state, &mut out);
     }
     if all || topic == "privacy" {
         super::about_reports::privacy_lines(state, on_device, &mut out);

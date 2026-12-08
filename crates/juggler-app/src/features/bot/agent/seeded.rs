@@ -121,10 +121,21 @@ impl Run<'_, '_> {
             let mut handles: Vec<String> = picked.iter().map(|row| self.refs.issue(row)).collect();
             let world = cx.reads.world().ok();
             let now_ms = world.as_ref().map_or(0, |w| w.now_ms);
-            let finished = world
+            let mut finished = world
                 .as_deref()
                 .map(count::finished_lately)
                 .unwrap_or_default();
+            for row in finished.iter_mut().take(count::FINISHED_NAMED) {
+                use crate::features::bot::dto::BotState;
+                if row.quote.is_none() {
+                    row.quote = count::said_in(
+                        cx.reads,
+                        row,
+                        cx.last_messages,
+                        &[BotState::Finished, BotState::Done],
+                    );
+                }
+            }
             let finished_handles: Vec<String> = finished
                 .iter()
                 .take(count::FINISHED_NAMED)
@@ -133,9 +144,13 @@ impl Run<'_, '_> {
             // Why it came in, beside it, as What Bot looked at shows it
             // (the accepted gate, runs 51 to 54; without it Apple's greedy
             // step asked "what needs me" back, runs 57 and 58).
-            let mut said = count::needs_line_of(&needs, &handles, now_ms);
+            let said = count::needs_line_of(&needs, &handles, now_ms);
+            // 0.5.7 (the control run, must 11: the finished clause, last
+            // in the needs line after three needs, was read past): what
+            // finished is a line of its own, right after the needs.
             if let Some(done) = count::finished_line_of(&finished, &finished_handles, now_ms) {
-                said = format!("{said} {done}");
+                self.world
+                    .insert(0, format!("{done} (why: {})", why.said()));
             }
             handles.extend(finished_handles);
             let line = format!("{said} (why: {})", why.said());
@@ -181,7 +196,18 @@ impl Run<'_, '_> {
             .unwrap_or_default();
         let touched = abilities::touched(self.model, &self.goal.question, self.goal.lang, &names);
         if let Some(line) = abilities::line(&touched) {
-            self.world.push(line);
+            // 0.5.7 (the control run, must 39: "hide alder" read the two
+            // Alder accounts first and answered with one's sign-in): an
+            // action the question names by its own word is the answer, so
+            // it leads; one found only by meaning follows the facts.
+            let by_its_word = touched
+                .iter()
+                .any(|(_, why)| matches!(why, crate::features::bot::seed::Why::Word(_)));
+            if by_its_word {
+                self.world.insert(0, line);
+            } else {
+                self.world.push(line);
+            }
             let why: Vec<String> = touched.iter().map(|(a, _)| a.label.to_owned()).collect();
             self.seeded_step(sink, "seeded_abilities", &why.join(", "), &[]);
         }
@@ -415,6 +441,7 @@ pub(super) fn smart_context(
     cx: &super::RunCx<'_>,
     goal: &super::Goal,
     meaning: Option<&crate::features::bot::meaning::Meaning>,
+    refs: &mut crate::features::ai::tools::refs::RefTable,
 ) -> Vec<String> {
     let screen = goal.place.about.as_ref().map(|about| {
         crate::features::bot::world::empty_row(
@@ -425,7 +452,7 @@ pub(super) fn smart_context(
     });
     let talked = &goal.thread.talked[..goal.thread.talked.len().min(TALKED_SEEDS)];
     cx.reads
-        .smart_context(&crate::features::ai::tools::reads::SmartAsk {
+        .smart_context_cited(&crate::features::ai::tools::reads::SmartAsk {
             question: &goal.question,
             screen: screen.as_ref(),
             talked,
@@ -433,4 +460,42 @@ pub(super) fn smart_context(
             meaning,
         })
         .unwrap_or_default()
+        .into_iter()
+        // 0.5.7 (the control run, must 38): each line naming a record
+        // carries its handle, as every other section's does, so an answer
+        // cites it instead of making one up.
+        .map(|(line, row)| match row {
+            Some(row) => cited_line(&line, &refs.issue(&row)),
+            None => line,
+        })
+        .collect()
+}
+
+/// `line` with its record's `handle` after the record's quoted name ("session
+/// “login-flow” [r2], asks you …"), else before its why, else at its end.
+pub(super) fn cited_line(line: &str, handle: &str) -> String {
+    let at = line
+        .find('\u{201d}')
+        .map(|at| at + '\u{201d}'.len_utf8())
+        .or_else(|| line.find(" (why: "))
+        .unwrap_or(line.len());
+    format!("{} [{handle}]{}", &line[..at], &line[at..])
+}
+
+#[cfg(test)]
+mod cited_tests {
+    #[test]
+    fn a_handle_follows_the_name() {
+        assert_eq!(
+            super::cited_line(
+                "session \u{201c}login-flow\u{201d}, asks you now (why: close in meaning)",
+                "r2"
+            ),
+            "session \u{201c}login-flow\u{201d} [r2], asks you now (why: close in meaning)"
+        );
+        assert_eq!(
+            super::cited_line("note x (why: matches your words)", "r1"),
+            "note x [r1] (why: matches your words)"
+        );
+    }
 }

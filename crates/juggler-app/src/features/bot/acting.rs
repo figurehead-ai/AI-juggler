@@ -75,6 +75,28 @@ const ACTS_DE: [&str; 12] = [
 /// What a promise may keep: memory is Bot's own, the user's to ask for.
 const KEEPS: [&str; 6] = ["keep", "remember", "forget", "note", "save", "know"];
 
+/// What follows "keep" when it promises to watch, not to remember ("I'll
+/// keep an eye on it", "keep track of it"): an act (0.5.7, the control
+/// run, must 6: read as a memory kept, it was sent back to call
+/// `remember`, and "it" was kept).
+const WATCHES: [&str; 7] = [
+    "an",
+    "watching",
+    "track",
+    "checking",
+    "monitoring",
+    "looking",
+    "tabs",
+];
+
+/// Whether `lower` promises to watch with "keep" ("keep an eye on").
+#[must_use]
+pub fn keeps_watch(lower: &str) -> bool {
+    let said = crate::features::bot::check::words(lower);
+    said.windows(2)
+        .any(|pair| pair[0] == "keep" && WATCHES.contains(&pair[1].as_str()))
+}
+
 /// How the words before a verb bind it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mood {
@@ -164,9 +186,13 @@ pub fn claimed_act(text: &str) -> Option<String> {
                 mood = set;
                 continue;
             }
+            let watches = next == "keep"
+                && said
+                    .get(step + 1)
+                    .is_some_and(|after| WATCHES.contains(&after.as_str()));
             let promised = !german
                 && mood == Mood::Promised
-                && !KEEPS.iter().any(|keep| next.starts_with(keep));
+                && (watches || !KEEPS.iter().any(|keep| next.starts_with(keep)));
             if acts(next) || promised {
                 return Some(said[at..=step].join(" "));
             }
@@ -233,6 +259,8 @@ mod tests {
             ("I'm stopping it now.", "i'm stopping"),
             ("I can stop it.", "i can stop"),
             ("I'll let you know when it ends.", "i'll let"),
+            // The control run, must 6: a promise to watch is an act.
+            ("I'll keep an eye on it.", "i'll keep"),
             ("I replied to the session.", "i replied"),
             (
                 "Ich habe die Sitzung gestoppt.",

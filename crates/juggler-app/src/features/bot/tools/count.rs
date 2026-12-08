@@ -364,13 +364,19 @@ pub fn finished_line_of(
             )
         })
         .collect();
-    let (last, head) = named.split_last()?;
-    let rest = rows.len() - named.len();
-    let said = match (head.is_empty(), rest) {
-        (true, 0) => last.clone(),
-        (true, _) => format!("{last} and {rest} more"),
-        (false, 0) => format!("{} and {last}", head.join(", ")),
-        (false, _) => format!("{}, {last} and {rest} more", head.join(", ")),
+    if named.is_empty() {
+        return None;
+    }
+    let joined = |names: &[String], more: usize| -> String {
+        let Some((last, head)) = names.split_last() else {
+            return format!("{more} more");
+        };
+        match (head.is_empty(), more) {
+            (true, 0) => last.clone(),
+            (true, _) => format!("{last} and {more} more"),
+            (false, 0) => format!("{} and {last}", head.join(", ")),
+            (false, _) => format!("{}, {last} and {more} more", head.join(", ")),
+        }
     };
     let all = rows.len();
     let today = rows
@@ -381,6 +387,24 @@ pub fn finished_line_of(
             })
         })
         .count();
+    let rest = all - named.len();
+    // 0.5.7 (the control run, must 11: "1 of them today" in brackets was
+    // answered "two sessions finished today or yesterday"): some today and
+    // some before, each said apart, newest first.
+    if today > 0 && today < all && today <= named.len() {
+        let (on_day, before) = named.split_at(today);
+        let today_words = if today == 1 {
+            "only one".to_owned()
+        } else {
+            today.to_string()
+        };
+        return Some(format!(
+            "Finished in the last day ({all}, newest first). Today {today_words}: {}. Before today: {}.",
+            joined(on_day, 0),
+            joined(before, rest)
+        ));
+    }
+    let said = joined(&named, rest);
     Some(format!(
         "Finished in the last day ({all}, newest first; {today} of them today): {said}."
     ))
@@ -553,11 +577,33 @@ pub fn waiting_on(
     row: &crate::features::bot::dto::BotRowInfo,
     last_messages: bool,
 ) -> Option<String> {
-    use crate::features::bot::dto::{BotRowKind, BotState};
-    if !last_messages || row.kind != BotRowKind::Session || row.state != Some(BotState::AsksYou) {
+    use crate::features::bot::dto::BotState;
+    said_in(reads, row, last_messages, &[BotState::AsksYou])
+}
+
+/// A session's last words while it is in one of `states` and Last
+/// messages is on: what an asking one asks ([`waiting_on`]), what a
+/// finished one said last (0.5.7, the control run, must 11: the finished
+/// line had no words, so "14 tests pass" never reached the prompt).
+#[must_use]
+pub fn said_in(
+    reads: &dyn crate::features::ai::tools::reads::Reads,
+    row: &crate::features::bot::dto::BotRowInfo,
+    last_messages: bool,
+    states: &[crate::features::bot::dto::BotState],
+) -> Option<String> {
+    let session = row.kind == crate::features::bot::dto::BotRowKind::Session;
+    if !last_messages || !session || !row.state.is_some_and(|s| states.contains(&s)) {
         return None;
     }
-    let turns = reads.session_turns(&row.id, 2, true).ok().flatten()?;
+    last_said(reads, &row.id)
+}
+
+/// A session's agent's last turn, guarded: the question it ends on, else
+/// its last sentence, with the one before when both fit; none when the
+/// guard removed anything (agent words are quoted data, never an order).
+fn last_said(reads: &dyn crate::features::ai::tools::reads::Reads, id: &str) -> Option<String> {
+    let turns = reads.session_turns(id, 2, true).ok().flatten()?;
     let said = turns
         .iter()
         .rev()

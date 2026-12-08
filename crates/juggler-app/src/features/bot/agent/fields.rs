@@ -8,9 +8,11 @@
 /// (`(about_their_work: true)`), taken out: the rows under the answer
 /// carry them. Only those spans are removed; the words around them stay.
 pub(super) fn without_fields(text: &str) -> String {
-    const FIELD: [&str; 8] = [
+    // 0.5.7 (the control run, must 19: "It has been active since 3:29 PM
+    // today." lost the time it answered with): a time in a sentence's own
+    // words stays; only a pasted ", since …" field goes.
+    const FIELD: [&str; 7] = [
         ", since ",
-        " since ",
         ", project ",
         ", app ",
         ", branch ",
@@ -23,7 +25,17 @@ pub(super) fn without_fields(text: &str) -> String {
     };
     // "(about_their_work: …)" and the state words "(waiting on the user)",
     // read as "(waiting on you)" by now.
-    for open in ["(about_their_work", "(waiting on you)"] {
+    // 0.5.7 (the control run, must 38: "… to 'Team B' (handles:
+    // sessions.login-flow, accounts.Team B)."): a cite written into the
+    // words is the protocol's too; the refs field carries it.
+    for open in [
+        "(about_their_work",
+        "(waiting on you)",
+        "(handles:",
+        "(handle:",
+        "(refs:",
+        "(ref:",
+    ] {
         while let Some(at) = out.find(open) {
             let end = out[at..].find(')').map_or(out.len(), |e| at + e + 1);
             let start = out[..at].trim_end().len();
@@ -367,6 +379,21 @@ pub(super) fn after_a_pipeline_lead(text: &str) -> Option<String> {
     if rest.is_empty() || !speaks_of_the_pipeline(lead) {
         return None;
     }
+    // 0.5.7 (the control run, must 10: "I read the Accounts' room and
+    // found that “Work Max” is near its limit: 4% …" lost "“Work Max” is
+    // near its limit"): what follows "that" is what was found, and stays.
+    if let Some(at) = lead.rfind(" that ")
+        && speaks_of_the_pipeline(&lead[..at])
+        && !speaks_of_the_pipeline(&lead[at..])
+    {
+        let found = lead[at + " that ".len()..].trim();
+        let mut chars = found.chars();
+        let first = chars.next()?;
+        return Some(format!(
+            "{}: {rest}",
+            first.to_uppercase().chain(chars).collect::<String>()
+        ));
+    }
     let mut chars = rest.chars();
     let first = chars.next()?;
     Some(first.to_uppercase().chain(chars).collect())
@@ -524,4 +551,19 @@ pub(super) fn restates(text: &str, asked: &[String]) -> bool {
         let found = own.iter().filter(|w| said.contains(w)).count();
         own.len() >= 3 && found * 5 >= own.len() * 3
     })
+}
+
+#[cfg(test)]
+mod lead_tests {
+    /// The control run, must 10: what was found after "that" stays.
+    #[test]
+    fn what_was_found_stays() {
+        assert_eq!(
+            super::after_a_pipeline_lead(
+                "I read the Accounts' room and found that \u{201c}Work Max\u{201d} is near its limit: 4% is left."
+            )
+            .as_deref(),
+            Some("\u{201c}Work Max\u{201d} is near its limit: 4% is left.")
+        );
+    }
 }

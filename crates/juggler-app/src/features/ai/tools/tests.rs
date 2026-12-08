@@ -114,6 +114,26 @@ fn a_name_that_is_one_record_s_names_it() {
     }
 }
 
+/// The control run, must 39: a name ending in brackets ("Alder · Claude
+/// (old)") names its record, never both Alder accounts.
+#[test]
+fn a_name_in_brackets_names_its_record() {
+    use super::refs::{ByName, by_name};
+    use crate::features::bot::world::World;
+    let mut alder = row(BotRowKind::Account, "Alder \u{b7} Claude", None);
+    alder.id = "acc-alder".to_owned();
+    let mut old = row(BotRowKind::Account, "Alder \u{b7} Claude (old)", None);
+    old.id = "acc-old".to_owned();
+    let world = World {
+        accounts: vec![alder, old],
+        ..World::default()
+    };
+    let ByName::One(found) = by_name(&world, &[], "Alder \u{b7} Claude (old)") else {
+        unreachable!("not one")
+    };
+    assert_eq!(found.id, "acc-old");
+}
+
 /// An unknown handle is said back cut and as handle characters only: an
 /// error can't carry the model's text into the next prompt.
 #[test]

@@ -63,10 +63,16 @@ pub fn spend_line(facts: &[String], why: &str) -> Option<String> {
     if facts.is_empty() {
         return None;
     }
-    let said: Vec<&str> = facts.iter().take(SPEND_MAX).map(String::as_str).collect();
+    // 0.5.7 (the control run, must 24: one run-on line, plan prices and
+    // usage side by side, was summed into one "spent"): one fact a line.
+    let said: Vec<String> = facts
+        .iter()
+        .take(SPEND_MAX)
+        .map(|fact| format!("  - {}", fact.trim_start_matches("- ")))
+        .collect();
     Some(format!(
-        "What you pay and spend this month (read by code): {} (why: {why})",
-        said.join(" ")
+        "What you pay and spend this month (read by code; why: {why}):\n{}",
+        said.join("\n")
     ))
 }
 

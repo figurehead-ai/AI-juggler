@@ -23,14 +23,59 @@ const QUOTED: usize = 3;
 /// header's last check).
 pub(crate) fn why_not(code: Option<&str>) -> &'static str {
     match code {
-        Some("check") => {
-            "it failed its check (a fact didn't match the records), so nothing went out"
-        }
+        // 0.5.7 (the control run, must 6: "the records" read as pipeline
+        // talk and the reply was cut): what happened, in the user's words.
+        Some("check") => "one of its facts didn't match what AI Juggler knows",
         Some("engine") => "the AI engine couldn't write it",
         Some("budget") => "the AI had reached its limit for reports",
         Some("interrupted") => "it was interrupted before it finished",
         _ => "it was held back",
     }
+}
+
+/// Whether reports are working, by code, from the last ones posted or
+/// not (`posted`, newest first): the control run, must 6 ("is it working
+/// or what?" was answered "I'm unsure if it's working" from per-report
+/// lines alone).
+fn verdict(posted: &[bool]) -> String {
+    let (went, all) = (posted.iter().filter(|p| **p).count(), posted.len());
+    if all == 1 {
+        return if went == 1 {
+            "- My reports are working: my last one went out.".to_owned()
+        } else {
+            "- My reports aren't going out: my last one didn't.".to_owned()
+        };
+    }
+    if went == all {
+        format!("- My reports are working: my last {all} went out.")
+    } else if went == 0 {
+        format!("- My reports aren't going out: none of my last {all} went out.")
+    } else if posted.first() == Some(&false) {
+        format!(
+            "- My reports are mostly working: {went} of my last {all} went out, but the newest didn't."
+        )
+    } else {
+        format!(
+            "- My reports are mostly working: {went} of my last {all} went out, the newest too."
+        )
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn the_verdict_says_whether_reports_work() {
+    assert_eq!(
+        verdict(&[true, true]),
+        "- My reports are working: my last 2 went out."
+    );
+    assert_eq!(
+        verdict(&[false, true]),
+        "- My reports are mostly working: 1 of my last 2 went out, but the newest didn't."
+    );
+    assert_eq!(
+        verdict(&[false]),
+        "- My reports aren't going out: my last one didn't."
+    );
 }
 
 /// The reports' history and the next one, at `now_ms`.
@@ -45,23 +90,23 @@ pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) 
     if rows.is_empty() {
         out.push("- I haven't posted a report yet.".to_owned());
     } else {
-        // Oldest first, as the day went.
-        let said: Vec<String> = rows
-            .iter()
-            .rev()
-            .map(|r| {
-                let at = time(r.posted_ms.unwrap_or(r.created_ms));
-                if r.state == "posted" {
-                    format!("{at}: posted")
-                } else {
-                    format!(
-                        "{at}: not posted, because {}",
-                        why_not(r.refusal.as_deref())
-                    )
-                }
-            })
-            .collect();
-        out.push(format!("- My last reports: {}.", said.join("; ")));
+        out.push(verdict(
+            &rows.iter().map(|r| r.state == "posted").collect::<Vec<_>>(),
+        ));
+        // Oldest first, as the day went; one line each (the control run,
+        // must 6: "7:21 AM: posted; 11:21 AM: not posted" read back as
+        // one report that "didn't go out").
+        for r in rows.iter().rev() {
+            let at = time(r.posted_ms.unwrap_or(r.created_ms));
+            out.push(if r.state == "posted" {
+                format!("- My report at {at} went out.")
+            } else {
+                format!(
+                    "- My report at {at} didn't go out: {}.",
+                    why_not(r.refusal.as_deref())
+                )
+            });
+        }
         if let Some(newest) = rows.iter().find(|r| r.state == "posted") {
             let sentences: Vec<String> =
                 serde_json::from_str::<Vec<serde_json::Value>>(&newest.sentences)

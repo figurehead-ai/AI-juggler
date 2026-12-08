@@ -592,7 +592,7 @@ impl Run<'_, '_> {
             );
         }
         self.world = if goal.context.is_empty() {
-            seeded::smart_context(cx, goal, self.meaning.as_ref())
+            seeded::smart_context(cx, goal, self.meaning.as_ref(), &mut self.refs)
         } else {
             goal.context.clone()
         };
@@ -1366,9 +1366,9 @@ impl Run<'_, '_> {
             offset,
         );
         self.pending.push(summary.clone());
-        let seq = self.next_seq();
+        let (seq, said) = (self.next_seq(), prompt::read_outcome(&out, &handles));
         self.ledger.push(prompt::ledger_line(
-            seq, &call.name, &out.line, "ok", &handles,
+            seq, &call.name, &out.line, said, &handles,
         ));
         self.seen.push((call.name.clone(), key, 1, summary.clone()));
         self.record(
