@@ -228,7 +228,10 @@ pub const NEEDS_SECTION: crate::features::bot::seed::Section =
         key: "needs",
         // 0.5.7: the section's own description, which the whole question
         // is ranked against (`seed::relevance`), never a list of triggers.
-        label: "What needs you: what is waiting on you, anything you should look at, answer or do; what asks you, is blocked or stuck; what failed, ran out or runs low; attention; overnight (was braucht oder wartet)",
+        // 0.5.7 (P2): and what finished lately, which its line says
+        // after the needs ("what happened overnight", "anything I missed",
+        // "how are things": must 9, 44, 45).
+        label: "What needs you: what is waiting on you, anything you should look at, answer or do; what asks you, is blocked or stuck; what failed, ran out or runs low; what happened or finished lately, anything missed, how things are; attention; overnight (was braucht oder wartet)",
         screens: &["Home"],
     };
 
@@ -246,7 +249,13 @@ pub const NEEDS_HANDLED: usize = 8;
 
 /// A needs-line group: (noun, its state for one, for many) and the
 /// titles in that state.
-type NeedsGroup<'a> = ((&'a str, &'a str, &'a str), Vec<String>);
+type NeedsGroup<'a> = ((&'a str, String, String), Vec<String>);
+
+/// The most finished records the needs section names.
+pub const FINISHED_NAMED: usize = 3;
+
+/// How far back the needs section's "finished" reaches: a day.
+const FINISHED_SINCE_MS: i64 = 24 * 3_600_000;
 
 /// 0.5.6 ("what needs me" in one step, under ~8 s): what needs the user
 /// now, read by code from the world (sessions, tasks, Accounts, pools in
@@ -261,21 +270,102 @@ pub fn needs_line(
     reads: &dyn crate::features::ai::tools::reads::Reads,
     last_messages: bool,
 ) -> Option<String> {
-    reads.world().ok()?;
-    Some(needs_line_of(&needing(reads, last_messages), &[]))
+    let now_ms = reads.world().ok()?.now_ms;
+    Some(needs_line_of(&needing(reads, last_messages), &[], now_ms))
 }
 
-/// A need's state in the needs line's words: (for one, for many).
-fn need_words(row: &crate::features::bot::dto::BotRowInfo) -> (&'static str, &'static str) {
+/// A need's state in the needs line's words: (for one, for many). 0.5.7
+/// (P2, must 5 and 10: "billing-migration out until 3:10 PM" was never
+/// in the prompt): a session out of usage says until when, its
+/// Account's window resetting then.
+fn need_words(row: &crate::features::bot::dto::BotRowInfo, now_ms: i64) -> (String, String) {
     use crate::features::bot::dto::{BotRowKind, BotState};
-    match row.state {
+    let (one, many) = match row.state {
         Some(BotState::AsksYou) => ("is waiting on you", "are waiting on you"),
         Some(BotState::Stuck) => ("looks stuck", "look stuck"),
-        Some(BotState::Limit) => ("reached its limit", "reached their limit"),
+        Some(BotState::Limit) => match row.resets_at_ms.filter(|at| *at > now_ms) {
+            Some(at) => {
+                let when = crate::features::bot::environment::time_words(at, now_ms);
+                return (
+                    format!("is out of usage until {when}"),
+                    format!("are out of usage until {when}"),
+                );
+            }
+            None => ("reached its limit", "reached their limit"),
+        },
         Some(BotState::Failed) => ("failed", "failed"),
         _ if row.kind == BotRowKind::Account => ("runs low", "run low"),
         _ => ("is blocked", "are blocked"),
-    }
+    };
+    (one.to_owned(), many.to_owned())
+}
+
+/// 0.5.7 (P2, must 9 and 45: "what happened overnight" and "anything I
+/// missed" want what finished as well as what needs the user; it was
+/// never in the prompt): the sessions and tasks that finished in the
+/// last day, newest first.
+#[must_use]
+pub fn finished_lately(
+    world: &crate::features::bot::world::World,
+) -> Vec<crate::features::bot::dto::BotRowInfo> {
+    use crate::features::bot::dto::BotState;
+    let since = world.now_ms - FINISHED_SINCE_MS;
+    let mut rows: Vec<_> = world
+        .sessions
+        .iter()
+        .chain(&world.tasks)
+        .filter(|row| matches!(row.state, Some(BotState::Finished | BotState::Done)))
+        .filter(|row| {
+            row.at_ms
+                .is_some_and(|at| at >= since && at <= world.now_ms)
+        })
+        .cloned()
+        .collect();
+    rows.sort_by_key(|row| std::cmp::Reverse(row.at_ms));
+    rows
+}
+
+/// What finished, after the needs: the first few of `rows` (newest
+/// first) named with their handles from `handles` and when, the rest
+/// counted; `None` when none finished.
+#[must_use]
+pub fn finished_line_of(
+    rows: &[crate::features::bot::dto::BotRowInfo],
+    handles: &[String],
+    now_ms: i64,
+) -> Option<String> {
+    let named: Vec<String> = rows
+        .iter()
+        .take(FINISHED_NAMED)
+        .enumerate()
+        .map(|(at, row)| {
+            let cite = handles.get(at).map_or(String::new(), |h| format!(" [{h}]"));
+            let name = row.title.split(" \u{b7} ").next().unwrap_or(&row.title);
+            let title: String = name.chars().take(48).collect();
+            let when = row.at_ms.map_or(String::new(), |at| {
+                format!(
+                    " ({})",
+                    crate::features::bot::environment::time_words(at, now_ms)
+                )
+            });
+            format!(
+                "the {} \u{201c}{title}\u{201d}{cite}{when}",
+                kind_noun(row.kind)
+            )
+        })
+        .collect();
+    let (last, head) = named.split_last()?;
+    let rest = rows.len() - named.len();
+    let said = match (head.is_empty(), rest) {
+        (true, 0) => last.clone(),
+        (true, _) => format!("{last} and {rest} more"),
+        (false, 0) => format!("{} and {last}", head.join(", ")),
+        (false, _) => format!("{}, {last} and {rest} more", head.join(", ")),
+    };
+    let all = rows.len();
+    Some(format!(
+        "Finished in the last day ({all}, newest first): {said}."
+    ))
 }
 
 /// The needs line of `needs`, each named record with its handle from
@@ -289,6 +379,7 @@ fn need_words(row: &crate::features::bot::dto::BotRowInfo) -> (&'static str, &'s
 pub fn needs_line_of(
     needs: &[crate::features::bot::dto::BotRowInfo],
     handles: &[String],
+    now_ms: i64,
 ) -> String {
     use crate::features::bot::dto::BotState;
     if needs.is_empty() {
@@ -322,7 +413,7 @@ pub fn needs_line_of(
             ));
             continue;
         }
-        let (one, many) = need_words(row);
+        let (one, many) = need_words(row, now_ms);
         let key = (noun, one, many);
         match groups.iter_mut().find(|(k, _)| *k == key) {
             Some((_, titles)) => titles.push(format!("{title}\u{201d}{cite}")),

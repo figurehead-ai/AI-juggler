@@ -390,13 +390,16 @@ mod tests {
             "was braucht mich gerade",
             "what happened overnight",
             "How many tasks are blocked?",
+            // 0.5.7 (P2): its line says what finished too (must 9, 44, 45).
+            "what finished today",
+            "anything I missed",
+            "how are things",
         ] {
             assert!(seeded(&NEEDS, asked, home).is_some(), "{asked} on Home");
             assert!(seeded(&NEEDS, asked, nowhere).is_some(), "{asked}");
         }
         for asked in [
             "thx",
-            "what finished today",
             "is the feed thing done?",
             "what is 3+5",
             "what time is it",

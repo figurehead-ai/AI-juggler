@@ -118,15 +118,27 @@ impl Run<'_, '_> {
         if let Some(why) = ranked {
             let picked: Vec<crate::features::bot::dto::BotRowInfo> =
                 needs.iter().take(count::NEEDS_HANDLED).cloned().collect();
-            let handles: Vec<String> = picked.iter().map(|row| self.refs.issue(row)).collect();
+            let mut handles: Vec<String> = picked.iter().map(|row| self.refs.issue(row)).collect();
+            let world = cx.reads.world().ok();
+            let now_ms = world.as_ref().map_or(0, |w| w.now_ms);
+            let finished = world
+                .as_deref()
+                .map(count::finished_lately)
+                .unwrap_or_default();
+            let finished_handles: Vec<String> = finished
+                .iter()
+                .take(count::FINISHED_NAMED)
+                .map(|row| self.refs.issue(row))
+                .collect();
             // Why it came in, beside it, as What Bot looked at shows it
             // (the accepted gate, runs 51 to 54; without it Apple's greedy
             // step asked "what needs me" back, runs 57 and 58).
-            let line = format!(
-                "{} (why: {})",
-                count::needs_line_of(&needs, &handles),
-                why.said()
-            );
+            let mut said = count::needs_line_of(&needs, &handles, now_ms);
+            if let Some(done) = count::finished_line_of(&finished, &finished_handles, now_ms) {
+                said = format!("{said} {done}");
+            }
+            handles.extend(finished_handles);
+            let line = format!("{said} (why: {})", why.said());
             self.world.insert(0, line);
             self.record(
                 sink,

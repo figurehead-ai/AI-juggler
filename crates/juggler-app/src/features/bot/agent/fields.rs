@@ -292,7 +292,7 @@ pub(super) fn without_json_tail(text: &str) -> String {
 /// handed, a name's matches) rather than of the user's things. Quoted
 /// words are a record's own and never count.
 pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
-    const STEPS: [&str; 40] = [
+    const STEPS: [&str; 41] = [
         "the arguments",
         "an argument",
         "wrong type",
@@ -339,6 +339,9 @@ pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
         "does not match any",
         "(records:",
         "what needs you now?",
+        // P2 run: "I read the latest session, …", "I read the task
+        // history and found that …" (Bot's own lines say "I read your").
+        "i read the",
     ];
     let (_, rest) = crate::features::bot::check::split_quotes(text);
     let lower = rest.to_lowercase().replace('\u{2019}', "'");

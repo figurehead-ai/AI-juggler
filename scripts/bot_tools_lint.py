@@ -117,6 +117,9 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::feed::page::FEED_PAGE",
     "crate::features::conversations::last_messages::read",
     "crate::features::conversations::last_messages::Ask",
+    # 0.5.7 (P2): a Desktop app session's row by its key (a read of the
+    # conversations index), its transcript then found by `path_of`.
+    "crate::features::sessions::seen::outside_of",
     "crate::features::ai::world::assemble::assemble",
     "crate::features::ai::world::assemble::Ask",
     "crate::features::ai::world::assemble::WorldContext",

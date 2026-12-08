@@ -302,6 +302,29 @@ fn must_25_the_pull_requests_read_names_what_shipped() {
     assert!(result.contains("57"), "{result}");
 }
 
+/// 0.5.7 (P2, must 5 and 9): the needs section holds what an asking
+/// session in a Desktop app asks (Rosa's calendar-sync, in her Claude
+/// app), until when an out-of-usage session is out (Maya's
+/// billing-migration) and what finished (Devon's night).
+#[test]
+fn p2_the_needs_section_holds_the_question_the_time_and_what_finished() {
+    for (who, question, want) in [
+        ("rosa", "What needs me?", "403"),
+        ("maya", "What needs me?", "is out of usage until"),
+        (
+            "devon",
+            "what happened overnight",
+            "Finished in the last day",
+        ),
+    ] {
+        let fx = super::fixture(who).unwrap();
+        let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
+        let _ = asked(&fx, "Home", question, &model);
+        let prompt = model.requests.borrow()[0].prompt.clone();
+        assert!(prompt.contains(want), "{who}: {prompt}");
+    }
+}
+
 /// Must 24 (Maya, "how much have I spent this month?"): the spend read
 /// gives each plan's price (Work Max and Personal Max $100, ChatGPT Plus
 /// $20), never "No plan price set": the seeded folders hold a sign-in, so

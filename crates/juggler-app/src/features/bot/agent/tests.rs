@@ -394,10 +394,15 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     let fake = Fake::steps(vec![web_asks()]);
     let end = ask(&goal("what needs me"), &fake, RunKind::Turn);
     let told = &fake.requests.borrow()[0].prompt;
+    // 0.5.7 (P2): what finished in the last day follows the needs.
     assert!(
         told.contains(&format!(
-            "{needs_line} (why: the question says \u{201c}needs\u{201d})"
+            "{needs_line} Finished in the last day (1, newest first): the session \u{201c}docs\u{201d} [r3] ("
         )),
+        "{told}"
+    );
+    assert!(
+        told.contains("). (why: the question says \u{201c}needs\u{201d})"),
         "{told}"
     );
     assert_eq!(tool_outcomes(&end).first().copied(), Some("ok"));
@@ -424,7 +429,7 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     assert!(
         fake.requests.borrow()[0]
             .prompt
-            .contains(&format!("{needs_line} (why: the question says"))
+            .contains(&format!("{needs_line} Finished in the last day"))
     );
     assert_eq!(end.steps[0].tool.as_deref(), Some("smart_context"));
     let fake = Fake::steps(vec![web_asks()]);

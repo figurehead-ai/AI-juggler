@@ -362,6 +362,16 @@ impl Reads for AppReads {
                 .and_then(|record| record.transcript_ref)
                 .map(|transcript| transcript.path)
         };
+        // 0.5.7 (P2, must 5: calendar-sync's question in Rosa's Claude app
+        // never reached the needs line): a session in a Desktop app is
+        // addressed by its key, as one in a CLI app by its row; one rule
+        // for both.
+        let path = path.or_else(|| {
+            let row = crate::features::sessions::seen::outside_of(&self.state, [session])
+                .into_values()
+                .next()?;
+            self.state.conversations.path_of(&row.account_id, &row.id)
+        });
         let Some(path) = path else {
             return Ok(None);
         };

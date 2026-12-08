@@ -181,6 +181,8 @@ fn needs_rank_on_the_whole_question() {
         "whats wating on me",
         "anything I should do",
         "what's waiting",
+        // 0.5.7 (P2): the needs' line says what finished too.
+        "what finished today",
     ] {
         let fake = Fake::new();
         ask(&on_home(asked), &fake);
@@ -198,7 +200,7 @@ fn needs_rank_on_the_whole_question() {
         );
         assert!(!prompt.contains("In brief"), "{asked}: {prompt}");
     }
-    for asked in ["what finished today", "thx", "is the feed thing done?"] {
+    for asked in ["thx", "is the feed thing done?"] {
         let fake = Fake::new();
         ask(&on_home(asked), &fake);
         let prompt = first_prompt(&fake);
@@ -442,13 +444,76 @@ fn the_needs_line_counts_each_state_exactly() {
         .collect();
     let handles: Vec<String> = (1..=4).map(|n| format!("r{n}")).collect();
     assert_eq!(
-        needs_line_of(&failed, &handles),
+        needs_line_of(&failed, &handles, NOW),
         "What needs you now (read by code, complete): 4 sessions failed: \u{201c}a\u{201d} [r1], \u{201c}b\u{201d} [r2], \u{201c}c\u{201d} [r3] and 1 more."
     );
     assert_eq!(
-        needs_line_of(&failed[..2], &handles),
+        needs_line_of(&failed[..2], &handles, NOW),
         "What needs you now (read by code, complete): 2 sessions failed: \u{201c}a\u{201d} [r1] and \u{201c}b\u{201d} [r2]."
     );
+}
+
+/// 0.5.7 (P2, must 5, 9, 10 and 45): an out-of-usage session says until
+/// when; what finished in the last day follows the needs, newest first,
+/// the first few named and the rest counted; older ones and open ones
+/// aren't in it.
+#[test]
+fn the_needs_line_says_until_when_and_what_finished_lately() {
+    use crate::features::bot::tools::count::{finished_lately, finished_line_of, needs_line_of};
+    use crate::features::bot::world::World;
+    let hour = 3_600_000;
+    let mut out = row(
+        BotRowKind::Session,
+        "billing-migration",
+        Some(BotState::Limit),
+    );
+    out.resets_at_ms = Some(NOW + 2 * hour);
+    let line = needs_line_of(&[out.clone()], &["r1".to_owned()], NOW);
+    assert!(
+        line.contains("\u{201c}billing-migration\u{201d} [r1] is out of usage until "),
+        "{line}"
+    );
+    // A reset already past says no time.
+    out.resets_at_ms = Some(NOW - hour);
+    assert!(needs_line_of(&[out], &[], NOW).contains("reached its limit"));
+    let mut sessions = Vec::new();
+    for (title, state, ago) in [
+        ("b", BotState::Finished, 2 * hour),
+        ("a", BotState::Finished, hour),
+        ("c", BotState::Finished, 3 * hour),
+        ("d", BotState::Finished, 4 * hour),
+        ("two days", BotState::Finished, 48 * hour),
+        ("running", BotState::Working, hour),
+    ] {
+        let mut r = row(BotRowKind::Session, title, Some(state));
+        r.at_ms = Some(NOW - ago);
+        sessions.push(r);
+    }
+    let world = World {
+        now_ms: NOW,
+        offset_hours: 0,
+        sessions,
+        tasks: Vec::new(),
+        tasks_beyond: 0,
+        accounts: Vec::new(),
+        removed: Vec::new(),
+        projects: Vec::new(),
+        pools: Vec::new(),
+        listed: None,
+    };
+    let finished = finished_lately(&world);
+    let titles: Vec<&str> = finished.iter().map(|r| r.title.as_str()).collect();
+    assert_eq!(titles, ["a", "b", "c", "d"]);
+    let handles: Vec<String> = (1..=3).map(|n| format!("r{n}")).collect();
+    let said = finished_line_of(&finished, &handles, NOW).unwrap();
+    assert!(
+        said.starts_with(
+            "Finished in the last day (4, newest first): the session \u{201c}a\u{201d} [r1] ("
+        ),
+        "{said}"
+    );
+    assert!(said.ends_with(" and 1 more."), "{said}");
+    assert_eq!(finished_line_of(&[], &[], NOW), None);
 }
 
 /// Item 2 with the north star's whole-prompt search: a question whose

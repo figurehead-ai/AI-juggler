@@ -658,13 +658,25 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
         .into_iter()
         .map(|task| task_row(&task, (&pools, &projects), &task_needs, &mut removed))
         .collect();
-    let accounts = accounts
+    let accounts: Vec<BotRowInfo> = accounts
         .into_iter()
         .map(|row| BotRowInfo {
             title: guarded_into(&row.title, &mut removed).0,
             ..row
         })
         .collect();
+    // 0.5.7 (P2, must 5 and 10: "billing-migration out until 3:10 PM"):
+    // a session out of usage is back when its Account's fullest window
+    // resets.
+    for (session, row) in sessions.iter_mut().zip(&rows) {
+        if session.state == Some(BotState::Limit) {
+            session.resets_at_ms = row
+                .account_id
+                .as_deref()
+                .and_then(|id| accounts.iter().find(|a| a.id == id))
+                .and_then(|account| back_at(account, now_ms));
+        }
+    }
     Ok(World {
         now_ms,
         offset_hours: clock.utc_offset_hours.unwrap_or(0),
@@ -677,6 +689,18 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
         pools: pool_rows,
         listed: None,
     })
+}
+
+/// When an Account at its limit has room again: the reset of its fullest
+/// window still ahead (`None` when no window says).
+fn back_at(account: &BotRowInfo, now_ms: i64) -> Option<i64> {
+    account
+        .windows
+        .iter()
+        .filter(|w| w.resets_at_ms.is_some_and(|at| at > now_ms))
+        .max_by_key(|w| (w.used_percent, w.resets_at_ms))
+        .and_then(|w| w.resets_at_ms)
+        .or(account.resets_at_ms.filter(|at| *at > now_ms))
 }
 
 /// 0.5.5 J16, J21: what `of` counts beyond the records, read now from

@@ -1887,6 +1887,7 @@ mod tests {
             "No sessions from project \u{2018}shop\u{2019} are currently working (records: today).",
             "The question about last month's numbers doesn't match any records.",
             "What needs you now?",
+            "I read the checkout-tests session and the billing-migration session.",
         ] {
             assert_eq!(
                 tidied(said(&[step, "You have 2 sessions."]), &refs, true, TODAY).unwrap(),
