@@ -48,6 +48,11 @@ struct AnswerArgs {
     /// the step's context ([`super::given`]), its records cited by code.
     #[serde(default)]
     plain: bool,
+    /// v2 (D-186): the model's yes or no to each reasoning question, in
+    /// order, written before its sentences; kept in the step's arguments,
+    /// never shown.
+    #[serde(default, rename = "checks")]
+    _checks: Vec<bool>,
 }
 
 /// A checked answer: its sentences with their cites (1-based into
@@ -296,6 +301,9 @@ pub struct CheckCx<'a> {
     /// 0.5.7 (class D): every Account now, that a room claim and the
     /// Account the question names are held to.
     pub accounts: &'a [Row],
+    /// v2.1 (D-186): the reasoning questions the step was sent; a
+    /// sentence saying one back is left out.
+    pub asked: &'a [String],
     /// 0.5.7: the drafts' meaning and language as the engine reads them
     /// (refusals by meaning, the reply's language); the words judge alone
     /// where it can't.
@@ -599,7 +607,14 @@ fn linked(
 )]
 pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusal> {
     let args: AnswerArgs = serde_json::from_value(args.clone()).map_err(|_| Refusal::Shape)?;
-    let (sentences, named) = drafted(&args, cx)?;
+    let (mut sentences, named) = drafted(&args, cx)?;
+    if !cx.asked.is_empty() {
+        let before = sentences.len();
+        sentences.retain(|(t, _)| !super::fields::restates(t, cx.asked));
+        if sentences.is_empty() && before > 0 {
+            return Err(Refusal::Internals);
+        }
+    }
     // 0.5.7: an act claimed is refused whatever the tone checks are.
     if sentences
         .iter()
@@ -1869,6 +1884,37 @@ mod tests {
         assert!(!super::super::fields::speaks_of_inputs(
             "the context window of web is full."
         ));
+    }
+
+    /// v2.1 (D-186, the ablation's replies): a sentence saying back a
+    /// question the step was sent goes; an answer using its words stays.
+    #[test]
+    fn a_question_said_back_is_left_out() {
+        let asked = [
+            "Does \u{201c}the stripe one\u{201d} change your answer?".to_owned(),
+            "Is \u{201c}login-flow\u{201d} working, waiting on the user, stuck or done now?"
+                .to_owned(),
+        ];
+        let asked = [
+            asked[0].clone(),
+            asked[1].clone(),
+            "Does \u{201c}Tell you when an account has\u{2026}\u{201d} change your answer?"
+                .to_owned(),
+        ];
+        for back in [
+            "Does \u{201c}Tell you when an account has room again.",
+            "Does \u{201c}the stripe one\u{201d} change my answer?",
+            "Is \u{201c}login-flow\u{201d} working, waiting on you, stuck, or done now?",
+        ] {
+            assert!(super::super::fields::restates(back, &asked), "{back}");
+        }
+        for answer in [
+            "login-flow is waiting on you: it asks whether to keep the old tokens.",
+            "blog-rss is working now.",
+            "The stripe one finished at 9:12 AM.",
+        ] {
+            assert!(!super::super::fields::restates(answer, &asked), "{answer}");
+        }
     }
 
     /// 0.5.7 (D-184, the bank on af0793dc9): a sentence about Bot's own

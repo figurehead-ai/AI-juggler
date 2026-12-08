@@ -716,10 +716,17 @@ fn only_points(words: &str) -> bool {
 /// The user's own memory (key and words) sharing the most words with
 /// `words` (the first read on a tie); `None` when none shares one.
 fn best_memory(words: &str, cx: &ToolCx<'_>) -> Result<Option<(String, String)>, ToolError> {
+    // 0.5.7 (the ablation run: "forget that" after "remember: call blog-rss
+    // the feed thing" forgot "the stripe one", sharing "the"): whole
+    // words, and none of the little ones every note has.
+    const LITTLE: [&str; 12] = [
+        "the", "and", "for", "that", "this", "with", "you", "your", "call", "remember", "forget",
+        "about",
+    ];
     let wanted: Vec<String> = words
         .split(|c: char| !c.is_alphanumeric())
         .map(str::to_lowercase)
-        .filter(|w| w.chars().count() > 2)
+        .filter(|w| w.chars().count() > 2 && !LITTLE.contains(&w.as_str()))
         .collect();
     if wanted.is_empty() {
         return Ok(None);
@@ -732,8 +739,12 @@ fn best_memory(words: &str, cx: &ToolCx<'_>) -> Result<Option<(String, String)>,
         if !crate::features::bot::memory::forgettable(&key) {
             continue;
         }
-        let title = row.title.to_lowercase();
-        let shared = wanted.iter().filter(|w| title.contains(w.as_str())).count();
+        let title: Vec<String> = row
+            .title
+            .split(|c: char| !c.is_alphanumeric())
+            .map(str::to_lowercase)
+            .collect();
+        let shared = wanted.iter().filter(|w| title.contains(w)).count();
         if shared > 0 && best.as_ref().is_none_or(|(most, ..)| shared > *most) {
             best = Some((shared, key, row.title.clone()));
         }

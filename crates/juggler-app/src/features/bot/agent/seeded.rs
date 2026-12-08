@@ -270,7 +270,7 @@ impl Run<'_, '_> {
 
     /// A smart context section brought in: a step, so What Bot looked at
     /// shows it; its handles are given before any read.
-    fn seeded_step(
+    pub(super) fn seeded_step(
         &mut self,
         sink: &mut dyn RunSink,
         key: &'static str,

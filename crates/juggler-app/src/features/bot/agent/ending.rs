@@ -344,6 +344,7 @@ impl Run<'_, '_> {
                 fallback,
             },
             accounts: &accounts,
+            asked: &crate::features::ai::world::questions::asked_questions(&self.world),
             sense: &super::sense::Sense::new(self.model, self.goal.lang, &self.sensed),
             nothing_read: self.read.is_empty()
                 && self.facts_read.is_empty()
@@ -398,6 +399,7 @@ impl Run<'_, '_> {
             window: self.window,
             on_device: self.cx.on_device,
             answer_only: true,
+            checks: super::protocol::answered_checks(&self.world),
             ..Holds::default()
         };
         let offered = protocol::offer(self.cx.registry, holds, &self.out);

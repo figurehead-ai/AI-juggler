@@ -20,6 +20,7 @@ pub mod maintain;
 pub mod outcome_reason;
 pub mod outcomes;
 pub mod pack;
+pub mod questions;
 pub mod rate;
 pub mod resolve;
 

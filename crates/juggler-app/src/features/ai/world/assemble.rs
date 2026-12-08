@@ -26,6 +26,7 @@ use juggler_core::storage::memory::{
     Authority, KeywordRetriever, Kind, RecallQuery, RecallReason, Retriever, Scope,
 };
 
+use super::questions::{Asked, LIVE, Vet};
 use super::resolve::{Plain, Resolved, resolve};
 use crate::features::ai::run::estimate;
 use crate::features::bot::dto::{BotRowInfo, BotRowKind, BotWorldItemInfo};
@@ -39,8 +40,33 @@ pub const SHARE_TOKENS: u32 = 320;
 pub const TOP_K: usize = 10;
 /// The most nodes a walk keeps.
 pub const WALK_CAP: usize = 48;
-/// The most reasoning questions attached.
-const QUESTIONS: usize = 3;
+/// The most reasoning questions attached (v2.1, D-186: 2, and only of the
+/// nodes the question itself brought in; the ablation's run with 3, from
+/// any node, had Apple's model say them back and drag unrelated memories
+/// into answers).
+const QUESTIONS: usize = 2;
+
+/// v2 (D-186): the question asked, in a free place, whenever something
+/// the user stated, or Bot noticed of them, went in (the user node's floor question: the
+/// must set's "told and noticed" misses had the memory in the prompt and
+/// left it out of the answer).
+pub const USER_QUESTION: &str =
+    "What has the user told you, or what have you noticed of them, that bears on this?";
+
+/// A kind's question for one node: its `{name}` the node's own, quoted,
+/// at most 6 words (a long note's words were said back in pieces).
+fn node_question(template: &str, name: &str) -> String {
+    let name = name
+        .trim()
+        .trim_matches(|c| matches!(c, '\u{201c}' | '\u{201d}' | '"'));
+    let words: Vec<&str> = name.split_whitespace().collect();
+    let name = match words.get(..6) {
+        Some(first) if words.len() > 6 => format!("{}\u{2026}", first.join(" ")),
+        _ => name.to_owned(),
+    };
+    template.replace("{name}", &format!("\u{201c}{name}\u{201d}"))
+}
+
 /// 0.5.7 (the coordinator's control run: memories and needs rode along
 /// with every question, and Apple's model copied their handles into
 /// unrelated reads): the most nodes for an engine on this computer.
@@ -70,6 +96,9 @@ pub struct WorldContext {
     /// the reasoning questions of the nodes that went in, at most
     /// `QUESTIONS`, for the loop to send beside the lines.
     pub questions: Vec<String>,
+    /// v3 (D-186): the same questions with their items (`questions`
+    /// holds the floor question too).
+    pub asked: Vec<Asked>,
 }
 
 /// What the section is assembled from.
@@ -315,6 +344,8 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     let mut lines: Vec<String> = Vec::new();
     let mut seen_lines = BTreeSet::new();
     let mut questions: Vec<String> = Vec::new();
+    let mut candidates: Vec<(bool, Asked)> = Vec::new();
+    let mut stated = false;
     let mut used: Vec<NodeId> = Vec::new();
     let mut spent = 0u32;
     let mut names: std::collections::HashMap<NodeId, String> = std::collections::HashMap::new();
@@ -391,11 +422,59 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         }
         lines.push(resolved.line);
         used.push(why_it.node);
-        for q in &why_it.questions {
-            if questions.len() < QUESTIONS && !questions.contains(q) {
-                questions.push(q.clone());
+        // v2 (D-186): each node's own question, in the nodes' rank
+        // (their seeds' meaning and words). v2.1: only a node the question
+        // itself brought in asks (a seed, or one step from a record it
+        // named or the user's own name for one: "the api agent" →
+        // agent11), or the screen's; never one the walk reached further,
+        // nor the user's own seed.
+        let asks = is_screen
+            || (why_it.seed != super::link::USER_KEY
+                && (why_it.rule.is_none()
+                    || (why_it.path.len() <= 1 && matches!(why_it.via, Via::Alias | Via::Given))));
+        for q in why_it.questions.iter().filter(|_| asks) {
+            let q = node_question(q, &resolved.name);
+            if !candidates.iter().any(|(_, c)| c.question == q) {
+                let kind = why_it.kind.as_str();
+                candidates.push((
+                    super::pack::ENTITY_KINDS.contains(&kind),
+                    Asked {
+                        question: q,
+                        line: lines.len().saturating_sub(1),
+                        vet: if LIVE.contains(&kind) {
+                            Vet::Live
+                        } else {
+                            Vet::Pin
+                        },
+                        kind: kind.to_owned(),
+                        name: resolved.name.clone(),
+                    },
+                ));
             }
         }
+        if asks
+            && resolved.record.as_ref().is_some_and(|(kind, _)| {
+                matches!(
+                    kind,
+                    Kind::Note | Kind::Preference | Kind::StandingRequest | Kind::Observed
+                )
+            })
+        {
+            stated = true;
+        }
+    }
+    // A live record's question before a memory's (the ablation: memories'
+    // questions were the ones said back), each in rank; the floor question
+    // takes a free place only, never the asked-about record's own.
+    candidates.sort_by_key(|(entity, _)| !*entity);
+    let asked: Vec<Asked> = candidates
+        .into_iter()
+        .map(|(_, a)| a)
+        .take(QUESTIONS)
+        .collect();
+    questions.extend(asked.iter().map(|a| a.question.clone()));
+    if stated && questions.len() < QUESTIONS {
+        questions.push(USER_QUESTION.to_owned());
     }
     if lines.is_empty() {
         return out;
@@ -421,6 +500,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     out.text = text;
     out.lines = lines;
     out.questions = questions;
+    out.asked = asked;
     out
 }
 

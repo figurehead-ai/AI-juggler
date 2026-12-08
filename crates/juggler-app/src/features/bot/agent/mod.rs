@@ -35,6 +35,7 @@ mod room;
 mod seeded;
 pub mod sense;
 mod subs;
+mod vet;
 pub use seeded::Place;
 
 #[cfg(test)]
@@ -594,6 +595,7 @@ impl Run<'_, '_> {
         } else {
             goal.context.clone()
         };
+        self.vet(sink);
         self.give_thread();
         self.give_needs(sink);
         self.give_ready(sink);
@@ -644,6 +646,7 @@ impl Run<'_, '_> {
                 // ran the must-pass run's slowest turns (to 41.8 s).
                 answer_only: self.redraft_only,
                 note: self.cx.kind == RunKind::Background,
+                checks: protocol::answered_checks(&self.world),
             };
             let offered = protocol::offer(self.cx.registry, holds, &self.out);
             let calls = match self.generate(&offered, sink) {

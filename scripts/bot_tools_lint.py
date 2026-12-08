@@ -107,6 +107,8 @@ ALLOWED = (
     # 0.5.7 (P3): the app's actions as data (a fixed table, held to the
     # UI's registry by tests), ranked against the question (pure).
     "crate::features::bot::abilities",
+    # D-186: the reasoning questions' mode and lines (pure text).
+    "crate::features::ai::world::questions",
     # 0.5.6: a text's plain words (pure), shared with the review lines.
     "crate::features::review::lines::plain_words",
     # 0.5.7 (class E, must 27): whether a reply is in German (pure words).

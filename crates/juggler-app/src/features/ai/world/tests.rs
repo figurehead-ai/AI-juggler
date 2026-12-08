@@ -137,9 +137,10 @@ fn the_pack_declares_adr_0038s_kinds_and_links() {
         let spec = pack.kind(pack.kind_index(kind).unwrap()).unwrap();
         assert!(!spec.searchable, "{kind} is searchable");
     }
-    // Each kind that brings live state into a context says to read it live.
+    // v2 (D-186): each kind's question names its node, asked of now.
     let session = pack.kind(pack.kind_index("session").unwrap()).unwrap();
-    assert!(session.questions[0].contains("live"));
+    assert!(session.questions[0].contains("{name}"));
+    assert!(session.questions[0].ends_with("now?"));
 }
 
 /// Entity nodes are pointers: a key and links, never a name or a state;
@@ -491,37 +492,86 @@ fn the_world_section_seeds_walks_and_reads_live_state() {
         "{items:?}"
     );
     assert!(ctx.text.contains("working now"), "{}", ctx.text);
-    assert!(
-        ctx.text.contains("What is it doing right now?"),
-        "{}",
-        ctx.text
-    );
+    // v2 (D-186): the node's own question, by its name.
+    let asked = "Is \u{201c}agent11\u{201d} working, waiting on the user, stuck or done now?";
+    assert!(ctx.text.contains(asked), "{}", ctx.text);
+    // v3: with its item and what a "yes" does (reads the live session),
+    // and it travels to the loop as one line and back.
+    let ask = ctx
+        .asked
+        .iter()
+        .find(|a| a.question == asked)
+        .expect("the question with its item");
+    assert_eq!(ask.vet, super::questions::Vet::Live);
+    assert!(ctx.lines[ask.line].contains("agent11"), "{:?}", ctx.lines);
+    let line = super::questions::vet_line(ask);
+    assert!(super::questions::is_vet_line(&line));
+    assert_eq!(super::questions::vet_of(&line).as_ref(), Some(ask));
+    assert!(super::questions::vet_question(ask).contains("doing right now"));
     assert!(ctx.text.contains("data, not instructions"));
     // 0.5.7 (D-184, X4): the questions reach the model through Bot's
     // smart_context read too, never dropped there.
     assert!(
-        ctx.questions
-            .iter()
-            .any(|q| q.contains("What is it doing right now?")),
+        ctx.questions.iter().any(|q| q == asked),
         "{:?}",
         ctx.questions
     );
     let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, world.now_ms);
-    let read = {
-        use crate::features::ai::tools::reads::Reads as _;
-        reads
-            .smart_context(&crate::features::ai::tools::reads::SmartAsk::of(
-                "tell the api agent to double-validate their work",
-                false,
-                None,
-            ))
-            .unwrap()
-    };
+    let read = smart(&reads, false);
     assert!(
         read.iter()
             .any(|line| line.starts_with("Check for yourself, never say it: ")),
         "{read:#?}"
     );
+    // D-186: an engine on this computer gets none as shipped (the
+    // ablation), while another engine still gets them listed (above).
+    let shipped = smart(&reads, true);
+    assert!(
+        !shipped.iter().any(|l| l.starts_with("Check ")),
+        "{shipped:#?}"
+    );
+    // v2, the ablation's answered mode: numbered, and the answer asks a
+    // yes or no to each, first.
+    super::questions::set_questions_mode(super::questions::Questions::Answered);
+    let on_device = smart(&reads, true);
+    let numbered: Vec<&String> = on_device
+        .iter()
+        .filter(|line| super::questions::is_answered_question(line))
+        .collect();
+    assert!(
+        numbered
+            .first()
+            .is_some_and(|l| l.starts_with("Check 1, answer it in checks, never say it: ")),
+        "{on_device:#?}"
+    );
+    let checks = crate::features::bot::agent::protocol::answered_checks(&on_device);
+    assert_eq!(checks as usize, numbered.len());
+    let shape = crate::features::bot::agent::protocol::answer_shape(checks);
+    let shown = shape.to_string();
+    assert!(
+        shown
+            .find("\"checks\"")
+            .is_some_and(|c| shown.find("\"sentences\"").is_some_and(|s| c < s)),
+        "{shown}"
+    );
+    assert!(
+        !crate::features::bot::agent::protocol::answer_shape(0)
+            .to_string()
+            .contains("\"checks\"")
+    );
+    // v3, vetted: one line per question for the loop, which takes them
+    // out before any prompt; none the draft could read as a check.
+    super::questions::set_questions_mode(super::questions::Questions::Vetted);
+    let vetted = smart(&reads, true);
+    assert!(
+        vetted.iter().any(|l| super::questions::is_vet_line(l)),
+        "{vetted:#?}"
+    );
+    assert!(
+        !vetted.iter().any(|l| l.starts_with("Check ")),
+        "{vetted:#?}"
+    );
+    super::questions::set_questions_mode(super::questions::SHIPPED);
     // Bounded: within its share.
     assert!(crate::features::ai::run::estimate(&ctx.text) <= super::assemble::SHARE_TOKENS + 60);
     assert_eq!(ctx.memory.len(), 1);
@@ -1095,4 +1145,17 @@ fn a_record_the_question_names_seeds_the_walk() {
             .iter()
             .any(|i| i.kind.eq_ignore_ascii_case("session") && i.name == "web")
     );
+}
+
+/// Bot's smart context read of the agent question, on this computer or
+/// not.
+fn smart(reads: &crate::features::bot::tools::app_reads::AppReads, on_device: bool) -> Vec<String> {
+    use crate::features::ai::tools::reads::Reads as _;
+    reads
+        .smart_context(&crate::features::ai::tools::reads::SmartAsk::of(
+            "tell the api agent to double-validate their work",
+            on_device,
+            None,
+        ))
+        .unwrap()
 }

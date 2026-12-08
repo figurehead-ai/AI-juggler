@@ -475,6 +475,7 @@ impl Reads for AppReads {
         &self,
         ask: &crate::features::ai::tools::reads::SmartAsk<'_>,
     ) -> Result<Vec<String>, ToolError> {
+        use crate::features::ai::world::questions::{self, Questions};
         let crate::features::ai::tools::reads::SmartAsk {
             question,
             on_device,
@@ -494,13 +495,27 @@ impl Reads for AppReads {
             .map(|(line, item)| format!("{line} (why: {})", item.why))
             .collect();
         // 0.5.7 (D-184, X4): the questions of the nodes that went in, which
-        // this read used to drop.
-        out.extend(
-            context
-                .questions
-                .iter()
-                .map(|q| format!("Check for yourself, never say it: {q}")),
-        );
+        // this read used to drop. D-186: the mode is how an engine on this
+        // computer gets them (the ablation measured Apple's): none, listed,
+        // numbered for its answer's `checks`, or answered in a call of
+        // their own before the draft (the loop takes those lines out).
+        // Other engines, unmeasured, keep them listed as D-184 shipped.
+        let mode = if on_device {
+            questions::questions_mode()
+        } else {
+            Questions::Passive
+        };
+        match mode {
+            Questions::Off => {}
+            Questions::Vetted => out.extend(context.asked.iter().map(questions::vet_line)),
+            Questions::Passive | Questions::Answered => {
+                out.extend(
+                    context.questions.iter().enumerate().map(|(at, q)| {
+                        questions::question_line(at, q, mode == Questions::Answered)
+                    }),
+                );
+            }
+        }
         out.extend(crate::features::bot::about::retrieved(
             &self.state,
             question,

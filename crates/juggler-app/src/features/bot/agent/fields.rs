@@ -292,7 +292,7 @@ pub(super) fn without_json_tail(text: &str) -> String {
 /// handed, a name's matches) rather than of the user's things. Quoted
 /// words are a record's own and never count.
 pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
-    const STEPS: [&str; 43] = [
+    const STEPS: [&str; 45] = [
         "the arguments",
         "an argument",
         "wrong type",
@@ -347,6 +347,10 @@ pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
         // accounts, apps, or projects sections." under the right answer.
         "current records",
         "not documented",
+        // v2 (D-186): the reasoning questions' own word ("To answer your
+        // checks: …").
+        "your checks",
+        "the checks",
     ];
     let (_, rest) = crate::features::bot::check::split_quotes(text);
     let lower = rest.to_lowercase().replace('\u{2019}', "'");
@@ -444,4 +448,49 @@ pub(super) fn third_person(text: &str) -> bool {
         .any(|w| w[0] != "on" && w[1] == "the" && user(&w[2]))
         || said.first().is_some_and(|w| w == "the") && said.get(1).is_some_and(user);
     bot_does || first.is_some_and(|w| w == "Bot's" || w == "Bot\u{2019}s") || the_user
+}
+
+/// v2.1 (D-186, the ablation: "Does “the stripe one” change my answer?",
+/// "Is “login-flow” working, waiting on you, stuck, or done now?"):
+/// whether a reply's sentence says one of the questions it was asked to
+/// check back, judged against the exact texts sent (`asked`): most of a
+/// question's own words, its quoted name aside, in the sentence.
+pub(super) fn restates(text: &str, asked: &[String]) -> bool {
+    fn words(text: &str) -> Vec<String> {
+        text.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| w.chars().count() > 3)
+            .map(str::to_lowercase)
+            .collect()
+    }
+    let said = words(text);
+    let lower = text.to_lowercase().replace('"', "\u{201c}");
+    asked.iter().any(|question| {
+        // Its opening to the first words of its quoted name, said even in
+        // part ("Does “Tell you when an account has room again. Once.”").
+        let opening: Option<String> = question.split_once('\u{201c}').map(|(lead, rest)| {
+            let name: Vec<&str> = rest.split_whitespace().take(3).collect();
+            format!(
+                "{}\u{201c}{}",
+                lead.to_lowercase(),
+                name.join(" ").to_lowercase()
+            )
+        });
+        if opening.is_some_and(|o| o.trim().len() > 6 && lower.contains(o.trim())) {
+            return true;
+        }
+        let unquoted: String = question
+            .split('\u{201c}')
+            .enumerate()
+            .map(|(at, part)| {
+                if at == 0 {
+                    part
+                } else {
+                    part.split_once('\u{201d}').map_or("", |(_, rest)| rest)
+                }
+            })
+            .collect();
+        let own = words(&unquoted);
+        let found = own.iter().filter(|w| said.contains(w)).count();
+        own.len() >= 3 && found * 5 >= own.len() * 3
+    })
 }
