@@ -148,6 +148,10 @@ fn row_line(row: &BotRowInfo) -> String {
             }
         }
     }
+    // 0.5.7 (must 7): an Account that can't run for its sign-in.
+    if let Some(sign_in) = &row.sign_in {
+        let _ = write!(line, ", {sign_in}");
+    }
     line
 }
 

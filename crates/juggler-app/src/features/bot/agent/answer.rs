@@ -401,7 +401,7 @@ pub fn draft_words(args: &serde_json::Value) -> String {
 /// A draft's sentences as the check reads them, each as a draft of its
 /// own: a plain reply tidied and split, an `answer` call's sentences with
 /// their handles.
-fn each_sentence(args: &serde_json::Value) -> Vec<(String, serde_json::Value)> {
+pub(super) fn each_sentence(args: &serde_json::Value) -> Vec<(String, serde_json::Value)> {
     let Ok(parsed) = serde_json::from_value::<AnswerArgs>(args.clone()) else {
         return Vec::new();
     };
@@ -428,62 +428,6 @@ fn each_sentence(args: &serde_json::Value) -> Vec<(String, serde_json::Value)> {
             .map(|s| (s.text.clone(), one(&s.text, &s.refs)))
             .collect()
     }
-}
-
-/// 0.5.7 (every send-back names the exact phrase and why): the first
-/// sentence of a draft that fails the check on its own, and what in it
-/// fails: the act it claims, the number or name nothing given holds, or
-/// that sentence's own reason.
-#[must_use]
-pub fn failing_part(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<(String, String)> {
-    each_sentence(args).into_iter().find_map(|(text, one)| {
-        let refusal = check(&one, cx).err()?;
-        let what = if let Some(act) = crate::features::bot::acting::claimed_act(&text) {
-            format!("\u{201c}{act}\u{201d} says you did or will do something; you only read.")
-        } else {
-            match super::given::ungrounded(&text, cx.given, cx.question, cx.names) {
-                Some(super::given::Ungrounded::Number(n)) => {
-                    format!("{n} is in nothing you were given or read.")
-                }
-                Some(super::given::Ungrounded::Name(name)) => {
-                    format!("\u{201c}{name}\u{201d} is in nothing you were given or read.")
-                }
-                None => refusal.told().to_owned(),
-            }
-        };
-        Some((text, what))
-    })
-}
-
-/// 0.5.7 (no refusal box): the sentences of a failed last draft that pass
-/// on their own, checked together, or the first alone when together they
-/// don't; `None` when no sentence passes.
-#[must_use]
-pub fn passing(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<Checked> {
-    let parsed: AnswerArgs = serde_json::from_value(args.clone()).ok()?;
-    // Class C ("It's hidden because it is not active yet." alone): a
-    // sentence leaning on the one before it goes when that one went.
-    let mut before_kept = true;
-    let kept: Vec<(serde_json::Value, Checked)> = each_sentence(args)
-        .into_iter()
-        .filter_map(|(text, one)| {
-            let ok_one = check(&one, cx)
-                .ok()
-                .filter(|_| before_kept || !super::mend::leans_back(&text));
-            before_kept = ok_one.is_some();
-            ok_one.map(|c| (one, c))
-        })
-        .collect();
-    let first = kept.first()?.1.clone();
-    if kept.len() == 1 {
-        return Some(first);
-    }
-    let together = serde_json::json!({
-        "sentences": kept.iter().map(|(one, _)| one["sentences"][0].clone()).collect::<Vec<_>>(),
-        "about_their_work": parsed.about_their_work,
-        "plain": parsed.plain,
-    });
-    Some(check(&together, cx).unwrap_or(first))
 }
 
 /// The reply's sentences with their cites (a plain reply split and held
@@ -1218,6 +1162,9 @@ pub(super) fn tidied_with(
             text = rest;
         }
         if let Some(said) = super::fields::without_a_pipeline_reason(&text) {
+            text = said;
+        }
+        if let Some(said) = super::fields::without_a_narration_lead(&text) {
             text = said;
         }
         // 0.5.7 (P1 run, must 37: "Nothing found. Nothing found."): the
@@ -1969,6 +1916,18 @@ mod tests {
             )
             .unwrap(),
             said(&["You have 2 sessions.", "Nothing found."])
+        );
+        // P4 run, must 28: Bot's looking at a record goes, what the record
+        // does stays.
+        assert_eq!(
+            tidied(
+                said(&["I\u{2019}m looking at the session \u{201c}billing-migration,\u{201d} which hit its limit, and it\u{2019}s tied to project \u{201c}shop\u{201d}."]),
+                &refs,
+                true,
+                TODAY
+            )
+            .unwrap(),
+            said(&["The session \u{201c}billing-migration\u{201d} hit its limit, and it\u{2019}s tied to project \u{201c}shop\u{201d}."])
         );
         // P3 run: a reason about Bot's steps goes, what it says stays.
         assert_eq!(

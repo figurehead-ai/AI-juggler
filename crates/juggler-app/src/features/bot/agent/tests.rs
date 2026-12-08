@@ -397,7 +397,7 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     // 0.5.7 (P2): what finished in the last day follows the needs.
     assert!(
         told.contains(&format!(
-            "{needs_line} Finished in the last day (1, newest first): the session \u{201c}docs\u{201d} [r3] ("
+            "{needs_line} Finished in the last day (1, newest first; 1 of them today): the session \u{201c}docs\u{201d} [r3] ("
         )),
         "{told}"
     );
@@ -1202,4 +1202,61 @@ fn saying_nothing_was_spent_without_a_spend_read_goes_back_unread() {
             checked.parts
         );
     }
+}
+
+/// P4 (must 4, Sam: "How many pools?"): the total alone is sent back with
+/// code's own count to say; the retry that says it, the pools' names
+/// taken from that count, stands whole, never cut to one sentence.
+#[test]
+fn a_retry_said_as_code_counted_it_stands_whole() {
+    use crate::features::bot::world::{EMPTY_PROJECT_POOL, empty_row};
+    let auto = |name: &str, empty: bool| {
+        let mut row = empty_row(BotRowKind::Pool, name.to_owned(), name.to_owned());
+        row.made_by_app = true;
+        row.unlisted = empty.then(|| EMPTY_PROJECT_POOL.to_owned());
+        row
+    };
+    let fixture = Fixture {
+        world: std::sync::Arc::new(crate::features::bot::world::World {
+            pools: vec![
+                auto("plant-swap \u{b7} all sessions", false),
+                auto("wedding-site \u{b7} all sessions", false),
+                auto("No project \u{b7} all sessions", true),
+            ],
+            ..crate::features::bot::tools::tests::world()
+        }),
+        ..Fixture::new()
+    };
+    let fake = Fake::steps(vec![
+        ScriptStep::Text("You have 3 pools.".to_owned()),
+        ScriptStep::answer(
+            &[
+                (
+                    "AI Juggler made 2 project pools automatically, on Pools: \u{201c}plant-swap \u{b7} all sessions\u{201d} and \u{201c}wedding-site \u{b7} all sessions\u{201d}.",
+                    &["pools"],
+                ),
+                (
+                    "1 more is empty, so Pools doesn't list it yet: \u{201c}No project \u{b7} all sessions\u{201d}.",
+                    &["pools"],
+                ),
+                ("You haven't made any pools.", &["pools"]),
+            ],
+            true,
+        ),
+    ]);
+    let registry = register_all().unwrap();
+    let stop = stop();
+    let end = run(
+        &cx(&fixture, &registry, &stop, RunKind::Turn),
+        &goal("How many pools?"),
+        &fake,
+        &mut NoSink,
+    );
+    let said = ended_on(&end);
+    assert!(
+        said.contains("made 2 project pools"),
+        "{said} {:#?}",
+        end.steps
+    );
+    assert!(said.contains("You haven't made any pools."), "{said}");
 }

@@ -260,6 +260,16 @@ impl Run<'_, '_> {
                 self.seeded_step(sink, "seeded_shipped", &why.said(), &[]);
             }
         }
+        if let Some(why) = seed::seeded_by(&ready::SPEND, &question, here(false), meaning.as_ref())
+            && let Some(line) = cx
+                .reads
+                .spend(&crate::features::ai::tools::reads::SpendAsk::default())
+                .ok()
+                .and_then(|facts| ready::spend_line(&facts, &why.said()))
+        {
+            self.world.insert(0, line);
+            self.seeded_step(sink, "seeded_spend", &why.said(), &[]);
+        }
         if let Some(why) = seed::seeded_by(&ready::MAC, &question, here(false), meaning.as_ref())
             && let Some(line) = ready::load_line(&cx.reads.machine(), &why.said())
         {

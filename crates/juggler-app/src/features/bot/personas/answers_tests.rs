@@ -376,3 +376,46 @@ fn class_f_the_memory_read_says_where_each_thing_came_from() {
     let devon = memory_read("devon");
     assert!(devon.contains("Learning from what you do is on"), "{devon}");
 }
+
+/// Must 7 (Priya, Accounts: "How many accounts are there in total?",
+/// "5, named, including the signed-out and needs-sign-in ones, each
+/// marked"): the fixture's sign-ins are read as on a real Mac, by Claude
+/// Code's own adapter (Alder (old)'s folder holds none) and from sso-bug
+/// stopping on Claude Code's own sign-in error; the count code writes
+/// marks both, and its marks pass the count's check.
+#[test]
+fn must_7_the_accounts_count_marks_each_one_that_cant_run_for_its_sign_in() {
+    let fx = super::fixture("priya").unwrap();
+    let model = Fake::steps(vec![
+        ScriptStep::call(
+            "records",
+            serde_json::json!({"action": "count", "kind": "accounts", "state": "any"}),
+        ),
+        ScriptStep::answer(&[("You have 5 accounts.", &[])], false),
+    ]);
+    let _ = asked(
+        &fx,
+        "Accounts",
+        "How many accounts are there in total?",
+        &model,
+    );
+    let first = model.requests.borrow()[0].prompt.clone();
+    assert!(
+        !first.contains("\u{201c}Alder \u{b7} Claude\u{201d} has"),
+        "never \"has room\" while it needs a sign-in: {first}"
+    );
+    let counted = model.requests.borrow()[1].prompt.clone();
+    assert!(
+        counted.contains("'Alder \u{b7} Claude (old)' (signed out)"),
+        "{counted}"
+    );
+    // The fixture's 10:05 AM is 15 minutes before its now.
+    assert!(
+        counted.contains("'Alder \u{b7} Claude' (needs a sign-in since "),
+        "{counted}"
+    );
+    assert!(
+        !counted.contains("'Birch \u{b7} Claude' (") && !counted.contains("'Agency ChatGPT Pro' ("),
+        "a signed-in Account, or one no adapter here reads, carries no mark: {counted}"
+    );
+}

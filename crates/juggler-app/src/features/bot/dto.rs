@@ -226,6 +226,15 @@ pub struct BotRowInfo {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub used_note: Option<String>,
+    /// 0.5.7 (must 7, "How many accounts": "each marked"): an Account
+    /// that can't run now for its sign-in, in code's words: "signed out"
+    /// (its tool's adapter reads no sign-in in its folder) or "needs a
+    /// sign-in since 10:05 AM today" (its folder's sign-in reads as there
+    /// but its newest session stopped on its tool's own sign-in error);
+    /// `None` while signed in, or when it can't be told.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub sign_in: Option<String>,
 }
 
 /// AJ-E3829: one window an Account tracks, as the usage pipeline shows it.

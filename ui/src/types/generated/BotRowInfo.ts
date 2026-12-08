@@ -133,4 +133,13 @@ memory_key?: string | null,
  * a day ago"), so Bot never says a stale figure as now, and its row
  * on screen says the same.
  */
-used_note?: string | null, };
+used_note?: string | null, 
+/**
+ * 0.5.7 (must 7, "How many accounts": "each marked"): an Account
+ * that can't run now for its sign-in, in code's words: "signed out"
+ * (its tool's adapter reads no sign-in in its folder) or "needs a
+ * sign-in since 10:05 AM today" (its folder's sign-in reads as there
+ * but its newest session stopped on its tool's own sign-in error);
+ * `None` while signed in, or when it can't be told.
+ */
+sign_in?: string | null, };

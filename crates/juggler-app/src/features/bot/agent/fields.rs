@@ -385,6 +385,37 @@ pub(super) fn without_a_pipeline_reason(text: &str) -> Option<String> {
         .then(|| format!("{}.", said.trim_end_matches([',', ' '])))
 }
 
+/// P4 (must 28: "I'm looking at the session “billing-migration,” which hit
+/// its limit, and it's tied to project “shop” …" was dropped whole for its
+/// lead, and the limit with it): a sentence led by Bot's looking at a
+/// record, with what the record does after "which": the record and what
+/// it does. `None` otherwise.
+pub(super) fn without_a_narration_lead(text: &str) -> Option<String> {
+    const LEADS: [&str; 4] = [
+        "i'm looking at ",
+        "i am looking at ",
+        "i'm reading ",
+        "looking at ",
+    ];
+    let lower = text.to_lowercase().replace('\u{2019}', "'");
+    let lead = LEADS.iter().find(|lead| lower.starts_with(*lead))?;
+    // By characters: the text's apostrophe may be a curly one.
+    let start = text.char_indices().nth(lead.chars().count())?.0;
+    let rest = text.get(start..)?;
+    // "the session “api,” which …" (the comma inside the quote) or "the
+    // session “api”, which …".
+    let (record, said) = [(",\u{201d} which ", "\u{201d}"), (", which ", "")]
+        .iter()
+        .find_map(|(join, keep)| {
+            let at = rest.find(join)?;
+            Some((format!("{}{keep}", &rest[..at]), &rest[at + join.len()..]))
+        })?;
+    let mut chars = record.chars();
+    let first = chars.next()?;
+    let line = format!("{}{} {said}", first.to_uppercase(), chars.as_str());
+    (!speaks_of_the_pipeline(&line)).then_some(line)
+}
+
 /// Whether a sentence (lowercase) speaks of what Bot was given rather than
 /// of the user's things: "the given data", "my training", "the context
 /// shows", "the system didn't find". A context window is the user's thing.

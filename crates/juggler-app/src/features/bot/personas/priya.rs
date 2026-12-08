@@ -64,7 +64,12 @@ pub(super) fn build() -> Fixture {
     ] {
         s.account(&spec);
     }
-    s.note("sign-in states (Alder \u{b7} Claude needs sign-in since 10:05; Alder (old) signed out since October 3) aren't seeded: an Account's sign-in is read live from its folder by its tool's adapter, and this fixture runs without adapters; Bot's Account rows carry no sign-in state either");
+    // Must 7: Alder (old)'s folder holds no sign-in, so Claude Code's own
+    // adapter reads it signed out. Alder · Claude's folder still holds its
+    // sign-in (an expired one can't be told from the folder, ADR-0003);
+    // sso-bug stopping on Claude Code's own sign-in error at 10:05 marks it.
+    s.sign_out("priya-alder-old", "claude-code");
+    s.note("Alder (old) signed out \"since October 3\": its folder holds no sign-in, but when it signed out isn't recorded anywhere a real Mac keeps it, so no date is seeded");
     s.cli_app("claude-code", "priya-agency");
     s.cli_app("claude-code", "priya-alder");
     s.cli_app("claude-code", "priya-birch");

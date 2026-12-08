@@ -143,6 +143,8 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   seeded_room: ([why]) => (why ? `Brought in the accounts’ room (${why})` : "Brought in the accounts’ room"),
   seeded_load: ([why]) =>
     why ? `Brought in how ${THIS_MACHINE_IN_TEXT} is doing (${why})` : `Brought in how ${THIS_MACHINE_IN_TEXT} is doing`,
+  // P7: what the user pays and spends, read by code.
+  seeded_spend: ([why]) => (why ? `Brought in what you pay and spend (${why})` : "Brought in what you pay and spend"),
   seeded_shipped: ([why]) => (why ? `Brought in what shipped (${why})` : "Brought in what shipped"),
   // 0.5.7 (P3): the actions the question touches, from the app's menus.
   // D-186 v3: the reasoning questions answered before the draft.

@@ -176,6 +176,20 @@ impl Seeder {
         self.fx.notes.push(text.into());
     }
 
+    /// 0.5.7 (must 7): an Account whose folder holds no sign-in any more,
+    /// as one the user signed out of reads: its sign-in file and the
+    /// account its state file names are gone. Its tool's own adapter then
+    /// reads it signed out, as on a real Mac; nothing is marked by hand.
+    pub(crate) fn sign_out(&mut self, id: &str, tool: &str) {
+        let dir = self.root().join(id);
+        if let Some(name) = sign_in_file(tool) {
+            let _ = std::fs::remove_file(dir.join(name));
+        }
+        if tool == juggler_adapters::CLAUDE_CODE_ID {
+            let _ = std::fs::remove_file(juggler_adapters::claude_code::claude_state_file(&dir));
+        }
+    }
+
     /// An app setting, as its screen saves it.
     pub(crate) fn setting(&mut self, key: &str, value: &str) {
         let storage = self.fx.state.storage.lock().unwrap();

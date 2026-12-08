@@ -95,7 +95,7 @@ impl Run<'_, '_> {
             last.into_iter().chain(&self.first_draft).cloned().collect();
         for draft in &drafts {
             let passing = self.with_cx(true, true, |cx| {
-                answer::passing(draft, cx).filter(|c| {
+                super::partial::passing(draft, cx).filter(|c| {
                     !answer::asks_back_only(c.parts.iter().map(|p| p.text.as_str()), cx.sense)
                 })
             });
@@ -262,7 +262,7 @@ impl Run<'_, '_> {
             .flatten()
             .map(|item| (item, None))
             .or_else(|| {
-                self.with_cx(true, false, |cx| answer::failing_part(args, cx))
+                self.with_cx(true, false, |cx| super::partial::failing_part(args, cx))
                     .map(|(part, what)| (part, Some(what).filter(|w| w != reason)))
             });
         let draft = answer::draft_words(args);
@@ -360,7 +360,15 @@ impl Run<'_, '_> {
     /// say (the prompt as sent: the screen, the card, the smart context,
     /// the results, the conversation) and now.
     fn given_text(&self) -> String {
-        format!("{}\n{}", self.sent(), self.now_line())
+        // P4 (must 4): the send-back is left out of what was sent, but the
+        // count it gives to say is code's own words, and given (the retry
+        // that said it, pools' names and all, was cut as ungrounded).
+        let counted = self
+            .retry
+            .as_deref()
+            .and_then(|told| told.split_once(super::counted::SAY_AS_COUNTED))
+            .map_or("", |(_, said)| said);
+        format!("{}\n{}\n{counted}", self.sent(), self.now_line())
     }
 
     /// The prompt as last sent, the send-back left out: it quotes the

@@ -349,6 +349,7 @@ impl Reads for AppReads {
         last: usize,
         words: bool,
     ) -> Result<Option<Vec<TurnBrief>>, ToolError> {
+        use crate::features::conversations::last_messages::{shown_turns, words_of};
         let path = {
             let storage = self
                 .state
@@ -377,34 +378,23 @@ impl Reads for AppReads {
         };
         // The conversation reader's own redaction (D-14), read now and
         // kept nowhere (D-37), as find-in-conversation reads.
-        let page = crate::features::conversations::last_messages::read(
-            Some(&path),
-            &crate::features::conversations::last_messages::Ask {
-                max: Some(last),
-                ..crate::features::conversations::last_messages::Ask::default()
-            },
-        );
-        if page.state != "shown" {
+        let Some(turns) = shown_turns(&path, last) else {
             return Ok(None);
-        }
+        };
         Ok(Some(
-            page.turns
+            turns
                 .into_iter()
                 .map(|turn| {
                     let calls: usize = turn.blocks.iter().map(|b| b.steps.len()).sum();
+                    let said = if words {
+                        words_of(&turn)
+                    } else {
+                        String::new()
+                    };
                     TurnBrief {
                         speaker: turn.speaker,
                         at_ms: turn.at_ms,
-                        words: if words {
-                            turn.blocks
-                                .iter()
-                                .filter(|b| b.kind == "text")
-                                .map(|b| b.text.as_str())
-                                .collect::<Vec<_>>()
-                                .join(" ")
-                        } else {
-                            String::new()
-                        },
+                        words: said,
                         steps: if words {
                             turn.blocks
                                 .iter()

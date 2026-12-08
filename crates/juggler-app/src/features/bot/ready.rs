@@ -20,7 +20,7 @@ use super::usage::Verdict;
 /// Accounts' room, as a smart context section.
 pub const ACCOUNTS: Section = Section {
     key: "accounts_room",
-    label: "Accounts' room: how much each account or subscription has left or used, when its limit resets, which has room, usage and spend",
+    label: "Accounts' room: how much each account or subscription has left or used, when its limit resets, which has room, usage",
     screens: &["Accounts"],
 };
 
@@ -40,8 +40,35 @@ pub const SHIPPED: Section = Section {
     screens: &["Home"],
 };
 
+/// What the user pays and spends, as a smart context section (P7, must
+/// 24 and 34: "how much have I spent this month?" and "what did that
+/// cost?" read usage, and the plan total never reached the prompt).
+pub const SPEND: Section = Section {
+    key: "spend",
+    label: "What you pay and spend: plan prices a month, money spent, the cost, the bill, usage worth at list prices",
+    screens: &[],
+};
+
 /// The answer-ready sections.
-pub const SECTIONS: [Section; 3] = [ACCOUNTS, MAC, SHIPPED];
+pub const SECTIONS: [Section; 4] = [ACCOUNTS, MAC, SHIPPED, SPEND];
+
+/// The spend lines a smart context's spend section holds at most.
+pub const SPEND_MAX: usize = 8;
+
+/// The spend section's line: what the spend read says (code's own
+/// lines: plan prices, then usage at list prices, labelled an estimate),
+/// and why it came in; `None` when it says nothing.
+#[must_use]
+pub fn spend_line(facts: &[String], why: &str) -> Option<String> {
+    if facts.is_empty() {
+        return None;
+    }
+    let said: Vec<&str> = facts.iter().take(SPEND_MAX).map(String::as_str).collect();
+    Some(format!(
+        "What you pay and spend this month (read by code): {} (why: {why})",
+        said.join(" ")
+    ))
+}
 
 /// The pull requests a smart context's What shipped holds at most.
 pub const SHIPPED_MAX: usize = 6;

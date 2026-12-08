@@ -150,6 +150,18 @@ fn row_sentence(
     also: &mut Also,
 ) -> String {
     let name = super::written::neutral(&row.title);
+    // 0.5.7 (must 7): an Account that can't run for its sign-in says that
+    // first, never "has room" ("needs a sign-in since 10:05 AM today"),
+    // its time noted for the facts check.
+    let lead = match &row.sign_in {
+        Some(sign_in) => {
+            if let Some(at) = row.at_ms {
+                let _ = when_words(at, env, lang, also);
+            }
+            sign_in.as_str()
+        }
+        None => lead,
+    };
     // 0.5.7 (class D): room said as what is left, the share used beside.
     let left = 100_u32.saturating_sub(window.used_percent);
     also.percents.push(window.used_percent);
@@ -278,8 +290,8 @@ pub fn account_usage(
             }
         }
         Usage::MostRoom => {
-            if let Some((row, window)) = known.last() {
-                add(&mut out, row, window, true);
+            if let Some((row, window)) = most_room(&known) {
+                add(&mut out, row, window, row.sign_in.is_none());
             }
         }
         Usage::Left => {
@@ -311,6 +323,18 @@ pub fn account_usage(
     out
 }
 
+/// The Account with the most room of `known` (fullest first): never one
+/// that can't run for its sign-in (must 7), unless every one is such.
+fn most_room<'r>(
+    known: &'r [(&'r BotRowInfo, BotWindow)],
+) -> Option<&'r (&'r BotRowInfo, BotWindow)> {
+    known
+        .iter()
+        .rev()
+        .find(|(row, _)| row.sign_in.is_none())
+        .or_else(|| known.last())
+}
+
 /// 0.5.7 (answer-ready facts, the coordinator's control run): every
 /// Account's room by its fullest window, the most room first: each one's
 /// share used and when it resets, the first "has the most room", the
@@ -324,12 +348,19 @@ pub fn room(lang: BotLang, accounts: &[BotRowInfo], clock: &ClockEnv) -> Verdict
         .iter()
         .filter_map(|row| fullest(row).map(|w| (row, w)))
         .collect();
-    known.sort_by_key(|(row, w)| (w.used_percent, row.title.to_lowercase()));
+    // 0.5.7 (must 7): one that can't run for its sign-in comes last.
+    known.sort_by_key(|(row, w)| {
+        (
+            row.sign_in.is_some(),
+            w.used_percent,
+            row.title.to_lowercase(),
+        )
+    });
     let mut out = Verdict::default();
     let many = known.len() > 1;
     for (at, (row, window)) in known.iter().enumerate() {
         let status = status(window.used_percent);
-        let most_room = many && at == 0 && status == Status::Room;
+        let most_room = many && at == 0 && status == Status::Room && row.sign_in.is_none();
         let sentence = row_sentence(
             row,
             window,

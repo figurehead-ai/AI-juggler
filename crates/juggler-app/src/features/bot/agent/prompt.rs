@@ -172,7 +172,11 @@ pub fn row_line(handle: &str, row: &Row, now_ms: i64, offset_hours: i64) -> Stri
     if let Some(why) = &row.unlisted {
         let _ = write!(line, ", not on its screen: {}", quoted_line(why));
     }
-    if let Some(at) = row.at_ms {
+    // 0.5.7 (must 7): an Account that can't run for its sign-in says so,
+    // since when included ("needs a sign-in since 10:05 AM today").
+    if let Some(sign_in) = &row.sign_in {
+        let _ = write!(line, ", {sign_in}");
+    } else if let Some(at) = row.at_ms {
         // When its state began or it was last active: "since", never read
         // as a deadline (the gate).
         let _ = write!(line, ", since {}", time_words(at, now_ms, offset_hours));

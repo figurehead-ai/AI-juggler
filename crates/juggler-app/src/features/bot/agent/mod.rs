@@ -29,6 +29,7 @@ mod ending;
 mod fields;
 pub mod given;
 mod mend;
+mod partial;
 pub mod prompt;
 pub mod protocol;
 mod room;

@@ -351,9 +351,11 @@ fn shown(out: &mut String, turn: &BotTurnInfo) {
     for row in &turn.rows {
         let _ = writeln!(
             out,
-            "- row: {} \u{b7} {} {}",
+            "- row: {} \u{b7} {}{} {}",
             row.title,
             row.state.map(|s| format!("{s:?}")).unwrap_or_default(),
+            // 0.5.7 (must 7): an Account's sign-in mark, as its row shows it.
+            row.sign_in.as_deref().unwrap_or_default(),
             row.quote
                 .as_deref()
                 .map(|q| format!("\u{b7} \u{201c}{q}\u{201d}"))

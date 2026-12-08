@@ -195,6 +195,7 @@ pub(crate) fn empty_row(kind: BotRowKind, id: String, title: String) -> BotRowIn
         need: None,
         windows: Vec::new(),
         used_note: None,
+        sign_in: None,
     }
 }
 
@@ -658,13 +659,14 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
         .into_iter()
         .map(|task| task_row(&task, (&pools, &projects), &task_needs, &mut removed))
         .collect();
-    let accounts: Vec<BotRowInfo> = accounts
+    let mut accounts: Vec<BotRowInfo> = accounts
         .into_iter()
         .map(|row| BotRowInfo {
             title: guarded_into(&row.title, &mut removed).0,
             ..row
         })
         .collect();
+    mark_sign_ins(state, &mut accounts, &rows, now_ms);
     // 0.5.7 (P2, must 5 and 10: "billing-migration out until 3:10 PM"):
     // a session out of usage is back when its Account's fullest window
     // resets.
@@ -1021,6 +1023,97 @@ fn accounts(
             }
         })
         .collect()
+}
+
+/// 0.5.7 (must 7, "How many accounts": each one that can't run marked):
+/// each Account's sign-in, in code's words, when it can't run for it. Its
+/// folder first, as its tool's adapter reads it, the same check Home's
+/// Needs you reuses: no sign-in there is "signed out", one that didn't
+/// finish "needs a sign-in" (a folder a desktop App signs its own
+/// sessions in through is neither, Needs you's rule; nor is one whose
+/// tool has no adapter here to read it). A folder whose
+/// sign-in reads as there (Claude Code's expiry can't be told from it,
+/// ADR-0003) needs one again when its newest session stopped on its
+/// tool's own sign-in error ([`stopped_on_sign_in`]).
+fn mark_sign_ins(
+    state: &Arc<AppState>,
+    accounts: &mut [BotRowInfo],
+    rows: &[crate::features::sessions::dto::InstanceInfo],
+    now_ms: i64,
+) {
+    let read = state.notifier.sign_ins(
+        crate::commands::now_millis(),
+        crate::features::notifications::needs::SIGN_INS_FRESH_MS,
+        || crate::features::account::accounts_info(state).unwrap_or_default(),
+    );
+    let through_app = crate::features::places::handoff::folders_signed_in_through_apps(state);
+    let reads_words = crate::features::conversations::last_messages::enabled(state);
+    for account in accounts.iter_mut() {
+        let folder = read
+            .iter()
+            .find(|a| a.id == account.id)
+            .map(|a| a.login_state.as_str())
+            .filter(|_| !through_app.contains(&account.id))
+            // A tool with no adapter here can't be read: never "signed out".
+            .filter(|_| {
+                account.provider.as_deref().is_some_and(|tool| {
+                    state
+                        .registry
+                        .get(&juggler_core::model::HarnessId::new(tool.to_owned()))
+                        .is_some()
+                })
+            });
+        match folder {
+            Some("logged_out") => account.sign_in = Some("signed out".to_owned()),
+            Some("partial" | "expired" | "sso_pending") => {
+                account.sign_in = Some("needs a sign-in".to_owned());
+            }
+            _ if reads_words => {
+                if let Some(at) = stopped_on_sign_in(state, rows, &account.id) {
+                    account.sign_in = Some(format!(
+                        "needs a sign-in since {}",
+                        super::environment::time_words(at, now_ms)
+                    ));
+                    account.at_ms = Some(at);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// When `account`'s newest session stopped, when it stopped with an error
+/// and its last turn says its sign-in ended, by the
+/// supervisor's own sign-in signature (the words a crash is never
+/// restarted on). Read only while Last messages is on, only to tell that:
+/// none of its words are kept or said.
+fn stopped_on_sign_in(
+    state: &Arc<AppState>,
+    rows: &[crate::features::sessions::dto::InstanceInfo],
+    account: &str,
+) -> Option<i64> {
+    use crate::features::conversations::last_messages;
+    let newest = rows
+        .iter()
+        .filter(|row| row.account_id.as_deref() == Some(account))
+        .max_by_key(|row| row.last_activity_ms.unwrap_or(row.started_at_ms))?;
+    if crate::features::notifications::needs::session_kind(newest) != Some("failed") {
+        return None;
+    }
+    let path = state
+        .storage
+        .lock()
+        .ok()?
+        .sessions()
+        .get(&juggler_core::model::SessionId::new(newest.id.clone()))
+        .ok()?
+        .transcript_ref?
+        .path;
+    let said = last_messages::words_of(last_messages::shown_turns(&path, 1)?.last()?);
+    if !juggler_supervisor::signin_signature(&said) {
+        return None;
+    }
+    newest.lifecycle_at_ms.or(newest.last_activity_ms)
 }
 
 /// D-181: the words after an Account's figure when it comes from an old

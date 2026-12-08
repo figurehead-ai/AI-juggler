@@ -8,6 +8,10 @@
 use crate::features::bot::count;
 use crate::features::bot::dto::BotRowKind;
 
+/// The lead of a send-back's count to say, code's own words (the answer's
+/// check holds them as given, P4).
+pub(super) const SAY_AS_COUNTED: &str = "Say it as AI Juggler counted it: ";
+
 /// A record kind's noun ("tasks", "session").
 pub(super) fn kind_of_noun(word: &str) -> Option<BotRowKind> {
     let word = word.trim_end_matches(|c: char| !c.is_alphanumeric());
@@ -232,7 +236,7 @@ pub fn unlisted_said(text: &str, counts: &[count::Count]) -> Option<String> {
         // made them, as code's count says it, not as listed or not.
         if let Some(count) = of.filter(|c| c.pools.is_some()) {
             return Some(format!(
-                "Your answer said {total} {noun} without who made them. Say it as AI Juggler counted it: \u{201c}{}\u{201d}",
+                "Your answer said {total} {noun} without who made them. {SAY_AS_COUNTED}\u{201c}{}\u{201d}",
                 count.sentence
             ));
         }

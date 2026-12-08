@@ -689,6 +689,21 @@ fn stuck_sentence(
     }
 }
 
+/// 0.5.7 (must 7, "How many accounts": "each marked"): the named list
+/// with each Account that can't run for its sign-in marked after its name
+/// ("“Alder” (signed out)"), so the mark is the sentence's own words.
+fn marked(names: String, count: &Count) -> String {
+    count
+        .rows
+        .iter()
+        .filter_map(|row| Some((row.title.as_str(), row.sign_in.as_deref()?)))
+        .filter(|(title, _)| count.named.iter().any(|n| n == title))
+        .fold(names, |names, (title, mark)| {
+            let quoted = format!("\u{201c}{title}\u{201d}");
+            names.replacen(&quoted, &format!("{quoted} ({mark})"), 1)
+        })
+}
+
 /// [`count`] for a state the kind holds, or none asked.
 fn counted(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count> {
     let (names, rows, total, by_kind) = if let Some(kinds) = ask.of.kinds_read() {
@@ -923,7 +938,7 @@ fn sentence(count: &Count) -> String {
     if let Some(split) = &count.pools {
         return pools_sentence(split, lang);
     }
-    let names = list_of(&count.named, more(count), lang);
+    let names = marked(list_of(&count.named, more(count), lang), count);
     if names.is_empty() {
         format!("{have} {counted}{tail}.")
     } else {
@@ -1072,6 +1087,14 @@ fn allowed(count: &Count, says_more: bool, named: usize, question: &str) -> Vec<
         out.push(u64::from(count.total).saturating_sub(u64::try_from(named).unwrap_or(u64::MAX)));
     }
     out.extend(numbers_in(question));
+    // 0.5.7 (must 7): the times in an Account's sign-in mark are code's.
+    out.extend(
+        count
+            .rows
+            .iter()
+            .filter_map(|row| row.sign_in.as_deref())
+            .flat_map(numbers_in),
+    );
     // A sentence that names nothing states only code's own figures ("7 of
     // your 12 processes are stuck or left behind"): saying them is never
     // a made-up number. (One that names things says "and 7 more", which a

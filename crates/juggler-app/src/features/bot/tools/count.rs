@@ -325,9 +325,15 @@ pub fn finished_lately(
     rows
 }
 
+/// The most characters of a finished record's last words said.
+const FINISHED_WORDS: usize = 90;
+
 /// What finished, after the needs: the first few of `rows` (newest
-/// first) named with their handles from `handles` and when, the rest
-/// counted; `None` when none finished.
+/// first) named with their handles from `handles`, when, and the agent's
+/// last words (P6, must 11: "14 tests pass" never reached the prompt;
+/// only while Last messages is on), the rest counted, and how many of
+/// them today ("only one" today, beside yesterday's); `None` when none
+/// finished.
 #[must_use]
 pub fn finished_line_of(
     rows: &[crate::features::bot::dto::BotRowInfo],
@@ -348,8 +354,12 @@ pub fn finished_line_of(
                     crate::features::bot::environment::time_words(at, now_ms)
                 )
             });
+            let words = row.quote.as_deref().map_or(String::new(), |q| {
+                let q: String = q.chars().take(FINISHED_WORDS).collect();
+                format!(": \u{201c}{}\u{201d}", q.trim())
+            });
             format!(
-                "the {} \u{201c}{title}\u{201d}{cite}{when}",
+                "the {} \u{201c}{title}\u{201d}{cite}{when}{words}",
                 kind_noun(row.kind)
             )
         })
@@ -363,8 +373,16 @@ pub fn finished_line_of(
         (false, _) => format!("{}, {last} and {rest} more", head.join(", ")),
     };
     let all = rows.len();
+    let today = rows
+        .iter()
+        .filter(|row| {
+            row.at_ms.is_some_and(|at| {
+                crate::features::bot::environment::time_words(at, now_ms).ends_with("today")
+            })
+        })
+        .count();
     Some(format!(
-        "Finished in the last day ({all}, newest first): {said}."
+        "Finished in the last day ({all}, newest first; {today} of them today): {said}."
     ))
 }
 

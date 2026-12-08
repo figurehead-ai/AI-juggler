@@ -47,7 +47,7 @@ pub fn reads_setting(key: &str) -> bool {
     key == SEEN_KEY || key.starts_with("show_sessions_from.")
 }
 /// How long an account's sign-in check is reused (a Keychain lookup each).
-const SIGN_INS_FRESH_MS: i64 = 30_000;
+pub(crate) const SIGN_INS_FRESH_MS: i64 = 30_000;
 
 /// What the needs are worked out from, read once per tick.
 #[derive(Default)]

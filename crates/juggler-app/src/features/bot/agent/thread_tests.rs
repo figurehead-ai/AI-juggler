@@ -508,7 +508,7 @@ fn the_needs_line_says_until_when_and_what_finished_lately() {
     let said = finished_line_of(&finished, &handles, NOW).unwrap();
     assert!(
         said.starts_with(
-            "Finished in the last day (4, newest first): the session \u{201c}a\u{201d} [r1] ("
+            "Finished in the last day (4, newest first; 4 of them today): the session \u{201c}a\u{201d} [r1] ("
         ),
         "{said}"
     );

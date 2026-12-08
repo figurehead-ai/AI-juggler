@@ -41,6 +41,8 @@ function StateCell({ row, now }: { row: BotRowInfo; now: number }): JSX.Element 
           </span>
         )}
         {row.used_note && <span className="text-muted">{row.used_note}</span>}
+        {/* 0.5.7 (must 7): an Account that can't run for its sign-in says so. */}
+        {row.sign_in && <span className="font-medium text-warning">{row.sign_in}</span>}
         <span className="text-muted">{stateSub(row, now)}</span>
       </span>
     );
