@@ -261,8 +261,22 @@ impl Seeder {
         let opened: Vec<(&str, PrState)> =
             prs.iter().map(|(url, _)| (*url, PrState::Open)).collect();
         let state = self.state();
-        crate::features::feed::shipped::records_seen(&state, tool, Some(folder), &[seen(&opened)]);
-        crate::features::feed::shipped::records_seen(&state, tool, Some(folder), &[seen(prs)]);
+        crate::features::feed::shipped::records_seen_at(
+            &state,
+            tool,
+            Some(folder),
+            &[seen(&opened)],
+            at,
+        );
+        // The merge (or close) is seen at `at`, the fixture's own time for
+        // it, never the run's clock.
+        crate::features::feed::shipped::records_seen_at(
+            &state,
+            tool,
+            Some(folder),
+            &[seen(prs)],
+            at,
+        );
     }
 
     /// A notification the centre holds: `kind`, `title`, at `at`.

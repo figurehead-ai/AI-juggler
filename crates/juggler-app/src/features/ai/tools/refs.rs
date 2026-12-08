@@ -323,10 +323,11 @@ impl RefTable {
         self.issue(&row)
     }
 
-    /// 0.5.7: what a refused name `said` is told, never a refusal with
-    /// nothing to go on: each record it may be (`of`) with the handle this
-    /// run now issues, so the next step picks one.
-    pub fn offer(&mut self, said: &str, of: &[Issued]) -> String {
+    /// 0.5.7: what a refused name is told, never a refusal with nothing
+    /// to go on: each record it may be (`of`) with the handle this run now
+    /// issues, so the next step picks one. The words passed aren't said
+    /// back (a reply repeated them as a fact).
+    pub fn offer(&mut self, of: &[Issued]) -> String {
         let picks: Vec<String> = of
             .iter()
             .map(|i| {
@@ -339,7 +340,7 @@ impl RefTable {
             })
             .collect();
         format!(
-            "unknown_ref: `{said}` names no one record; it may be one of these, pick one by its handle: {}",
+            "unknown_ref: pick one of these by its handle and call again: {}",
             picks.join("; ")
         )
     }

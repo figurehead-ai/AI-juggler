@@ -25,7 +25,10 @@ const GONE: char = '\u{1}';
 pub(super) fn without_rows(text: &str, refs: &RefTable) -> String {
     let mut out = text.to_owned();
     for row in refs.rows() {
-        if row.kind == BotRowKind::Pool || !row.title.contains(" \u{b7} ") {
+        // 0.5.7 (priya 7: "'Agency Max' and (old)'."): only a session's
+        // label carries pasted detail; an account's, a task's or a pool's
+        // " · " is its real name ("Alder · Claude").
+        if row.kind != BotRowKind::Session || !row.title.contains(" \u{b7} ") {
             continue;
         }
         while let Some(at) = out.find(&row.title) {

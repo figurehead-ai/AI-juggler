@@ -231,7 +231,25 @@ pub fn records_seen(
     folder: Option<&str>,
     records: &[juggler_adapter::live::HostRecord],
 ) {
-    let now = crate::commands::now_millis();
+    records_seen_at(
+        state,
+        harness,
+        folder,
+        records,
+        crate::commands::now_millis(),
+    );
+}
+
+/// [`records_seen`] at `now` (epoch ms), the time a change is seen: the
+/// persona bank's fixtures see a merge at their own clock (0.5.7: the
+/// run's clock said every merge happened "now").
+pub fn records_seen_at(
+    state: &AppState,
+    harness: &str,
+    folder: Option<&str>,
+    records: &[juggler_adapter::live::HostRecord],
+    now: i64,
+) {
     let mut notes = Vec::new();
     {
         let Ok(mut memory) = state.shipped.lock() else {

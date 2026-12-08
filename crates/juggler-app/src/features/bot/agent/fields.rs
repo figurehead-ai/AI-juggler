@@ -67,12 +67,73 @@ pub(super) fn without_fields(text: &str) -> String {
                 .find(|(_, c)| matches!(c, '\'' | '\u{201d}' | '"'))
                 .map_or(rest.len(), |(i, c)| i + c.len_utf8());
             value + close
+        } else if field.ends_with("since ") {
+            // 0.5.7 (rosa 5: "It needs you since 7:09 PM today for the
+            // project “tidewater-booking,” …" lost its project and kept a
+            // stray quote): "since" takes its time words only.
+            value + time_words_len(rest)
         } else {
-            value + rest.find([',', '.', ';']).unwrap_or(rest.len())
+            value + unquoted_end(rest)
         };
         out.replace_range(at..end, "");
     }
     out.trim().to_owned()
+}
+
+/// How long the time words at the start of `rest` are ("7:09 PM today",
+/// "10 AM yesterday", "3:46 PM on Friday").
+fn time_words_len(rest: &str) -> usize {
+    let mut end = 0;
+    let words: Vec<(usize, &str)> = rest
+        .split(' ')
+        .scan(0, |at, w| {
+            let start = *at;
+            *at += w.len() + 1;
+            Some((start, w))
+        })
+        .collect();
+    let mut i = 0;
+    let bare = |w: &str| w.trim_end_matches([',', '.', ';']).to_lowercase();
+    if let Some((at, w)) = words.first()
+        && w.starts_with(|c: char| c.is_ascii_digit())
+    {
+        end = at + w.trim_end_matches([',', '.', ';']).len();
+        i = 1;
+    }
+    for (at, w) in words.iter().skip(i).take(3) {
+        let b = bare(w);
+        let time = matches!(b.as_str(), "am" | "pm" | "today" | "yesterday" | "on")
+            || [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday",
+            ]
+            .contains(&b.as_str());
+        if !time {
+            break;
+        }
+        end = at + w.trim_end_matches([',', '.', ';']).len();
+    }
+    end
+}
+
+/// Where an unquoted field's value ends: the next comma, period or
+/// semicolon outside quotes.
+fn unquoted_end(rest: &str) -> usize {
+    let mut open = false;
+    for (i, c) in rest.char_indices() {
+        match c {
+            '\u{201c}' => open = true,
+            '\u{201d}' => open = false,
+            ',' | '.' | ';' if !open => return i,
+            _ => {}
+        }
+    }
+    rest.len()
 }
 
 /// A tool's error codes, as the loop hands them to the model.
@@ -221,6 +282,43 @@ pub(super) fn without_json_tail(text: &str) -> String {
         out.push('.');
     }
     out
+}
+
+/// 0.5.7 (D-184, the bank on af0793dc9: "There was an error in the
+/// arguments", "The forget action was refused", "The records mention …",
+/// "… may be one of the two possible references", "The term 'macs' does
+/// not appear in any …"): whether a sentence (lowercase) speaks of Bot's
+/// own steps (its reads, their arguments, a refusal, the records it was
+/// handed, a name's matches) rather than of the user's things. Quoted
+/// words are a record's own and never count.
+pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
+    const STEPS: [&str; 22] = [
+        "the arguments",
+        "an argument",
+        "wrong type",
+        "was refused",
+        "were refused",
+        "possible references",
+        "possible matches",
+        "the reference",
+        "does not appear in any",
+        "doesn't appear in any",
+        "did not match any",
+        "didn't match any",
+        "the records",
+        "records show",
+        "records mention",
+        "mentioned records",
+        "the forget action",
+        "the remember action",
+        "the tool",
+        "a tool",
+        "the handle",
+        "the lookup",
+    ];
+    let (_, rest) = crate::features::bot::check::split_quotes(text);
+    let lower = rest.to_lowercase().replace('\u{2019}', "'");
+    STEPS.iter().any(|said| lower.contains(said))
 }
 
 /// Whether a sentence (lowercase) speaks of what Bot was given rather than

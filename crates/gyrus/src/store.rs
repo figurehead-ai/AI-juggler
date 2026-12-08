@@ -567,6 +567,58 @@ pub fn put_vector(conn: &Connection, id: NodeId, v: &[f32]) -> Result<()> {
     write_block(conn, dim, block, &b)
 }
 
+/// Which nodes [`by_vector`] lists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Vectored {
+    /// No stored vector: what a host with an embedder embeds next (it
+    /// resolves each key to its own words: a pointer node has no label).
+    Missing,
+    /// A stored vector: what a host checks for words that changed since
+    /// it embedded them (a renamed record).
+    Stored,
+}
+
+/// Up to `limit` live nodes of `kinds` with (`Stored`) or without
+/// (`Missing`) a stored vector, newest first, with their keys; `skip`:
+/// the nodes the host already tried and got no vector for.
+///
+/// # Errors
+///
+/// SQLite errors.
+pub fn by_vector<S: std::hash::BuildHasher>(
+    conn: &Connection,
+    kinds: &[&str],
+    limit: usize,
+    skip: &std::collections::HashSet<NodeId, S>,
+    which: Vectored,
+) -> Result<Vec<(NodeId, String)>> {
+    let mut have = std::collections::HashSet::new();
+    let mut stmt = conn.prepare_cached("SELECT ids FROM gyrus_vectors")?;
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        let ids: Vec<u8> = row.get(0)?;
+        have.extend(ids_of(&ids));
+    }
+    let with = which == Vectored::Stored;
+    let mut stmt = conn.prepare_cached(
+        "SELECT id, kind, key FROM gyrus_nodes WHERE archived_at IS NULL
+         ORDER BY as_of DESC, id DESC",
+    )?;
+    let mut rows = stmt.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        if out.len() >= limit {
+            break;
+        }
+        let id: NodeId = row.get(0)?;
+        let kind: String = row.get(1)?;
+        if have.contains(&id) == with && !skip.contains(&id) && kinds.contains(&kind.as_str()) {
+            out.push((id, row.get(2)?));
+        }
+    }
+    Ok(out)
+}
+
 /// A node's stored vector (of length 1).
 ///
 /// # Errors

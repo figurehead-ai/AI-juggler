@@ -1262,7 +1262,19 @@ pub(super) fn tidied_with(
         if at == last && !kept.is_empty() && sense.asks(&text) == Some(super::sense::Asks::Next) {
             continue;
         }
-        match judged(&text, refs, judge, &mut seen, sense) {
+        let judged = judged(&text, refs, judge, &mut seen, sense);
+        // 0.5.7 (D-184): a sentence about Bot's own steps (a refused
+        // read, its arguments, "the records mention") is never the user's
+        // answer, wherever it stands; with nothing else left the draft
+        // goes back as a hedge. A sentence the checks send back still goes
+        // back.
+        if matches!(judged, Said::Keep | Said::Lead(_))
+            && super::fields::speaks_of_the_pipeline(&text)
+        {
+            dropped = true;
+            continue;
+        }
+        match judged {
             // A row's label pasted into a sentence that lists nothing
             // comes out after the judging (a list shows as its lead).
             Said::Keep => {
@@ -1641,13 +1653,19 @@ mod tests {
     #[test]
     fn a_pasted_row_label_is_taken_out() {
         let mut refs = RefTable::default();
-        named(
-            &mut refs,
-            &[
-                "api \u{b7} started 12:34 AM",
-                "web \u{b7} started 12:26 AM",
-                "team-a",
-            ],
+        for title in ["api \u{b7} started 12:34 AM", "web \u{b7} started 12:26 AM"] {
+            refs.issue(&empty_row(
+                BotRowKind::Session,
+                title.to_owned(),
+                title.to_owned(),
+            ));
+        }
+        named(&mut refs, &["team-a", "Agency Max \u{b7} old"]);
+        // 0.5.7 (priya 7: "'Agency Max' and (old)'."): an account's " · "
+        // is its real name, never a pasted label.
+        assert_eq!(
+            without_rows("Use \u{201c}Agency Max \u{b7} old\u{201d} for it.", &refs),
+            "Use \u{201c}Agency Max \u{b7} old\u{201d} for it."
         );
         assert_eq!(
             without_rows(
@@ -1763,6 +1781,14 @@ mod tests {
             ),
             "The task to sign the build is blocked."
         );
+        // 0.5.7 (rosa 5): "since" takes its time words only; the project
+        // after them stays whole, no stray quote.
+        assert_eq!(
+            without_fields(
+                "It needs you since 7:09 PM today for the project \u{201c}tidewater-booking,\u{201d} which waits."
+            ),
+            "It needs you for the project \u{201c}tidewater-booking,\u{201d} which waits."
+        );
         // "since" before words is no field.
         assert_eq!(
             without_fields("It is quiet since you asked."),
@@ -1836,6 +1862,46 @@ mod tests {
         assert!(!super::super::fields::speaks_of_inputs(
             "the context window of web is full."
         ));
+    }
+
+    /// 0.5.7 (D-184, the bank on af0793dc9): a sentence about Bot's own
+    /// steps goes wherever it stands, the answer beside it stays; alone,
+    /// the draft goes back; a record's quoted words never count.
+    #[test]
+    fn a_sentence_about_bot_s_own_steps_is_left_out() {
+        let refs = RefTable::default();
+        for step in [
+            "There was an error in the arguments.",
+            "The forget action was refused.",
+            "The records mention two sessions.",
+            "Macs may be one of the two possible references.",
+            "The term \u{2018}macs\u{2019} does not appear in any of your things.",
+        ] {
+            assert_eq!(
+                tidied(said(&[step, "You have 2 sessions."]), &refs, true, TODAY).unwrap(),
+                said(&["You have 2 sessions."]),
+                "{step}"
+            );
+            assert_eq!(
+                tidied(said(&["You have 2 sessions.", step]), &refs, true, TODAY).unwrap(),
+                said(&["You have 2 sessions."]),
+                "{step}"
+            );
+            assert!(matches!(
+                tidied(said(&[step]), &refs, true, TODAY),
+                Err(Refusal::Hedge)
+            ));
+        }
+        for answer in [
+            "You have 2 sessions.",
+            "The session \u{201c}fix the records page\u{201d} is done.",
+            "Your account record for Work Max resets at 4 PM.",
+        ] {
+            assert!(
+                !super::super::fields::speaks_of_the_pipeline(answer),
+                "{answer}"
+            );
+        }
     }
 
     /// The protocol's "the user" reads as "you" in a reply; a sentence

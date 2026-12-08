@@ -1,7 +1,8 @@
 //! The world model's upkeep inside ADR-0037's maintenance (§2.3), run by
-//! the one scheduler ([`crate::features::schedule::upkeep`]: two minutes
-//! after the first paint, then hourly), never while an AI job is starting
-//! or answering; each batch at most [`BATCH`] writes in one short
+//! the one scheduler ([`crate::features::schedule::upkeep`]: at an idle
+//! moment an hour after the last; the entities alone also two minutes
+//! after launch and before each Bot turn, [`sync_entities`]), never while
+//! an AI job is starting or answering; each batch at most [`BATCH`] writes in one short
 //! writer hold, at most [`PASS`] a pass, stopping as soon as a job
 //! arrives (the next pass carries on from its cursor). One
 //! `memory.maintained` event per pass, counts only.
@@ -181,21 +182,10 @@ pub fn pass_over(
         out.writes += 1;
     }
     // The entities as the records relate them now.
-    if let Some(world) = world() {
-        let snap = graph.snapshot().ok();
-        let batch = link::entities_batch(&world, snap.as_deref(), graph.pack(), now());
-        for part in chunks(&batch) {
-            if busy() || out.writes >= PASS {
-                out.stopped = busy();
-                return finish(state, out);
-            }
-            let Ok(storage) = state.storage.lock() else {
-                return out;
-            };
-            out.entities += part.ops.len();
-            out.writes += part.ops.len();
-            counted(&mut out, state, &storage, &part, now());
-        }
+    if let Some(world) = world()
+        && !entities_into(state, graph, &world, busy, &mut out)
+    {
+        return finish(state, out);
     }
     // 0.5.7: what happened since the last pass, as the intensity of the
     // nodes it happened to (before dreaming, so a strong outcome engrains
@@ -240,6 +230,106 @@ pub fn pass_over(
         }
     }
     finish(state, out)
+}
+
+/// Writes the entities as `world`'s records relate them now (only what
+/// the index lacks, [`link::entities_batch`]), batch by batch, adding to
+/// `out`; `false` when it stopped (a job arrived, or the pass's cap).
+fn entities_into(
+    state: &Arc<AppState>,
+    graph: &gyrus::Graph,
+    world: &crate::features::bot::world::World,
+    busy: &dyn Fn() -> bool,
+    out: &mut Passed,
+) -> bool {
+    let now = || state.notifier.clock().now;
+    let snap = graph.snapshot().ok();
+    let batch = link::entities_batch(world, snap.as_deref(), graph.pack(), now());
+    drop(snap);
+    for part in chunks(&batch) {
+        if busy() || out.writes >= PASS {
+            out.stopped = busy();
+            return false;
+        }
+        let Ok(storage) = state.storage.lock() else {
+            return false;
+        };
+        out.entities += part.ops.len();
+        out.writes += part.ops.len();
+        counted(out, state, &storage, &part, now());
+    }
+    true
+}
+
+/// The scheduler's transient key for the first sync after launch.
+pub const SYNC: &str = "world.sync";
+
+/// 0.5.7 (D-184, the pipeline audit's X1: the upkeep first runs an idle
+/// hour after the app starts, so on a fresh install Bot's world model
+/// held no session, account, pool or project for that hour): the index
+/// built if it isn't, the one-time linking of older records, then the
+/// entities as `world`'s records relate them now, the same writes as
+/// [`pass_over`]'s (nothing else: no dreaming, no rating). Run [`FIRST_AFTER`] after launch through the one scheduler
+/// ([`SYNC`]) and before each Bot turn, so the first question already
+/// walks the user's records; when nothing changed it writes nothing.
+/// Returns the entity writes.
+pub fn sync_entities(
+    state: &Arc<AppState>,
+    world: &crate::features::bot::world::World,
+    busy: &dyn Fn() -> bool,
+) -> usize {
+    let mut out = Passed::default();
+    let Some(graph) = state.world.graph() else {
+        return 0;
+    };
+    {
+        let Ok(storage) = state.storage.lock() else {
+            return 0;
+        };
+        let reader = storage.world();
+        if !reader.installed() {
+            return 0;
+        }
+        out.built = reader.ensure(graph).unwrap_or(false);
+    }
+    // The records written before this version linked once (an upgraded
+    // install's watches and memories to their records), as the pass does.
+    if !super::link_records(state) {
+        return 0;
+    }
+    entities_into(state, graph, world, busy, &mut out);
+    out.entities
+}
+
+/// The most batches the first sync embeds (2,048 nodes; the rest a
+/// turn at a time).
+const SYNC_BATCHES: usize = 32;
+
+/// The first sync after launch ([`SYNC`] came due), off the scheduler's
+/// thread: the entities, then, when Bot has AI, every node due its
+/// embedding by Bot's own engine
+/// ([`crate::features::bot::graph_meaning::fill_all`]), so a turn rarely
+/// embeds.
+pub fn sync_soon(state: &Arc<AppState>) {
+    use crate::features::ai::service;
+    let state = Arc::clone(state);
+    let _ = std::thread::Builder::new()
+        .name("world-sync".to_owned())
+        .spawn(move || {
+            let Ok(world) = crate::features::bot::world::gather(&state) else {
+                return;
+            };
+            let _ = sync_entities(&state, &world, &|| false);
+            let routed = service::route_on(
+                service::shared(),
+                &state,
+                crate::features::ai::dto::AiJob::Bot.job(),
+            );
+            if routed.is_ok() {
+                let model = crate::features::bot::model::Live::new(service::shared(), &state);
+                let _ = crate::features::bot::graph_meaning::fill_all(&state, &model, SYNC_BATCHES);
+            }
+        });
 }
 
 /// The notices since the cursor, as reinforcements (see

@@ -67,6 +67,8 @@ fn plural(n: u64, one: &str, many: &str) -> String {
 
 /// "8 of your 13 accounts and your 5 sessions": what the world model
 /// holds of the user's records, each said against what they have now.
+/// 0.5.7 (D-184): never "linked to what we talked about": the map holds
+/// every record the upkeep synced, talked about or not.
 fn map_line(held: &[(String, u64)], totals: &Totals) -> Option<String> {
     const KINDS: [(&str, &str, &str); 6] = [
         ("account", "account", "accounts"),
@@ -94,7 +96,7 @@ fn map_line(held: &[(String, u64)], totals: &Totals) -> Option<String> {
         .collect();
     (!parts.is_empty()).then(|| {
         format!(
-            "- My map of your work links {} to what we talked about.",
+            "- I keep a map of {} and how they connect, to bring the right ones into an answer.",
             joined(&parts)
         )
     })

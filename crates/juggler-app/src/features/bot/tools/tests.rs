@@ -697,6 +697,22 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
             Err(ToolError::Refused(_))
         ));
     }
+    // 0.5.7 (the bank's M18): "forget that shop matters most" sent to
+    // remember is pointed at forget.
+    let forget = vec!["forget that shop matters most".to_owned()];
+    let forget_cx = ToolCx {
+        user_words: &forget,
+        ..cx(&fixture, &refs, &stop, true)
+    };
+    assert_eq!(
+        registry.get("remember").unwrap().call(
+            &serde_json::json!({"text": "forget that shop matters most", "about": ""}),
+            &forget_cx
+        ),
+        Err(ToolError::Refused(
+            "this asks to forget, not to keep: call forget with the words the user wants forgotten"
+        ))
+    );
     // Gate runs 55 and 56: the model passes the whole message, and a
     // request to keep something is kept, its keeping words anywhere.
     for (message, text) in [

@@ -586,9 +586,7 @@ impl Run<'_, '_> {
             );
         }
         self.world = if goal.context.is_empty() {
-            cx.reads
-                .smart_context(&goal.question, cx.on_device, self.meaning.as_ref())
-                .unwrap_or_default()
+            seeded::smart_context(cx, goal, self.meaning.as_ref())
         } else {
             goal.context.clone()
         };
@@ -1060,7 +1058,7 @@ impl Run<'_, '_> {
         self.used.errors = self.used.errors.saturating_add(1);
         self.read_refused = true;
         let told = match error {
-            ToolError::Candidates { said, of } => self.refs.offer(said, of),
+            ToolError::Candidates { of, .. } => self.refs.offer(of),
             _ => error.told(),
         };
         self.last.push(format!("Result of {}: {told}", call.name));

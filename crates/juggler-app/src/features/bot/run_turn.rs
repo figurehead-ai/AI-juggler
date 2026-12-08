@@ -205,13 +205,21 @@ pub(super) fn card_of(end: &RunEnd) -> Option<super::dto::BotCard> {
 
 /// 0.5.6 (the coordinator's ruling: the link, never the words): an answer
 /// that read what Bot keeps or how it reports links that screen under it.
-fn about_bot_link(end: &RunEnd) -> Option<super::dto::BotShortcut> {
+fn about_bot_link(end: &RunEnd, general: bool) -> Option<super::dto::BotShortcut> {
     let topic = end
         .steps
         .iter()
         // 0.5.7: read by the model, or brought in by the smart context.
+        // An answer that cites no record (the bank's "whats a webhook",
+        // after the model read the memory topic on its own) links only a
+        // topic the question itself brought in.
         .filter(|s| {
-            matches!(s.tool.as_deref(), Some("about_bot" | "smart_context")) && s.outcome == "ok"
+            let tools: &[&str] = if general {
+                &["smart_context"]
+            } else {
+                &["about_bot", "smart_context"]
+            };
+            s.tool.as_deref().is_some_and(|t| tools.contains(&t)) && s.outcome == "ok"
         })
         .filter_map(|s| s.args.as_deref())
         .filter_map(|args| serde_json::from_str::<serde_json::Value>(args).ok())
@@ -291,6 +299,13 @@ pub fn answer(
         place: super::agent::Place::of(ask.here.as_ref()),
         context: Vec::new(),
     };
+    // 0.5.7 (D-184): the records as they relate now, in the world model
+    // before the walk (nothing written when nothing changed), so a first
+    // question on a fresh install walks the user's records.
+    crate::features::ai::world::maintain::sync_entities(state, ask.world, &|| false);
+    // 0.5.7 (north star §1): the world model's labels embedded a few at
+    // a time, so the question's meaning seeds the walk beside its words.
+    super::graph_meaning::fill(state, model, super::graph_meaning::FILL_PER_TURN);
     let reads_now = super::tools::app_reads::AppReads::new(state, now);
     let registry = crate::features::ai::tools::registry::shared();
     let cx = RunCx {
@@ -361,7 +376,7 @@ pub fn answer(
     meta.answered_by(shown.written.as_ref(), shown.general.as_ref());
     meta.card = card_of(&end);
     if shown.unknown.is_none() {
-        meta.shortcut = about_bot_link(&end);
+        meta.shortcut = about_bot_link(&end, shown.general.is_some());
     }
     // 0.5.6: the memory the user asked to keep is named by the turn as it
     // is kept (one write), then written from it.
@@ -536,6 +551,28 @@ mod tests {
             refs: Vec::new(),
             here: None,
         }
+    }
+
+    /// 0.5.7 (the bank's "whats a webhook"): a general answer after the
+    /// model read Bot's memory topic on its own carries no Memory link.
+    #[test]
+    fn a_general_answer_links_no_topic_the_model_only_read() {
+        let (_dir, state) = crate::features::bot::tests::state();
+        let fake = Fake::steps(vec![
+            ScriptStep::call("about_bot", serde_json::json!({"topic": "memory"})),
+            ScriptStep::answer(
+                &[(
+                    "A webhook is a message one system sends another when something happens.",
+                    &[],
+                )],
+                false,
+            ),
+        ]);
+        let turn =
+            crate::features::bot::commands::bot_ask_with(&state, &input("whats a webhook"), &fake)
+                .unwrap();
+        assert_eq!(turn.outcome, BotOutcome::General, "{turn:?}");
+        assert_eq!(turn.shortcut, None, "{turn:?}");
     }
 
     /// Step 15: a question goes through the loop on an engine that runs

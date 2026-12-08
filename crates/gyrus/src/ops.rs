@@ -75,6 +75,15 @@ pub struct SeedQuery<'a> {
     pub text: &'a str,
     /// The text's embedding, if the host has an embedder.
     pub vector: Option<&'a [f32]>,
+    /// The least cosine a node's vector needs to seed by meaning (`None`:
+    /// the nearest seed whatever their cosine). A host whose embeddings
+    /// sit close for unrelated texts sets it, so a question about nothing
+    /// in the graph seeds nothing by meaning.
+    pub near_floor: Option<f32>,
+    /// How far below the nearest node's cosine another may be and still
+    /// seed by meaning (`None`: any): one name said plainly ("stop
+    /// blog-rss") seeds its node, not every look-alike over the floor.
+    pub near_band: Option<f32>,
     /// The host's own matches: node keys with their relevance (0..=1).
     pub given: &'a [(String, f32)],
     /// The host's own keyword matches (its own index's hits), as node keys
@@ -319,6 +328,19 @@ fn phrases(conn: &Connection, words: &[String], k: usize) -> Result<Vec<NodeId>>
     Ok(found)
 }
 
+/// The nearest nodes (nearest first) at `floor` or nearer and within
+/// `band` of the nearest ([`SeedQuery::near_floor`], [`SeedQuery::near_band`]).
+fn near_enough(near: Vec<(NodeId, f32)>, floor: Option<f32>, band: Option<f32>) -> Vec<NodeId> {
+    let best = near.first().map_or(f32::NEG_INFINITY, |(_, sim)| *sim);
+    let floor = floor
+        .unwrap_or(f32::NEG_INFINITY)
+        .max(band.map_or(f32::NEG_INFINITY, |band| best - band));
+    near.into_iter()
+        .filter(|(_, sim)| *sim >= floor)
+        .map(|(id, _)| id)
+        .collect()
+}
+
 /// Finds the starting nodes for a question (see the module).
 ///
 /// # Errors
@@ -409,10 +431,10 @@ pub fn seed(
         );
     }
     if let Some(vector) = q.vector {
-        let near = nearest(conn, vector, k * 4)?;
+        let near = near_enough(nearest(conn, vector, k * 4)?, q.near_floor, q.near_band);
         fuse(
             &mut fused,
-            near.iter().map(|(id, _)| *id).filter(|id| fits(*id)),
+            near.into_iter().filter(|id| fits(*id)),
             k * 2,
             Via::Vector,
         );

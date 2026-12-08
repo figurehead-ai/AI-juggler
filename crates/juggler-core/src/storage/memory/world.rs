@@ -502,6 +502,41 @@ impl MemoryStore<'_> {
         Ok(uses.len())
     }
 
+    /// 0.5.7 (north star §1, whole-prompt search over the world model):
+    /// stores the embeddings of nodes' labels a host made
+    /// ([`WorldReader::by_vector`]), in this writer hold. A node gone
+    /// since is skipped (forgetting a node drops its vector too). Returns
+    /// how many were stored.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures (nothing is stored then).
+    pub fn put_world_vectors(
+        &self,
+        vectors: &[(gyrus::NodeId, Vec<f32>)],
+    ) -> Result<usize, MemoryError> {
+        if vectors.is_empty() {
+            return Ok(0);
+        }
+        let _hold = SecureHold::on(self.conn)?;
+        let tx = write_transaction(self.conn)?;
+        let mut stored = 0;
+        for (id, vector) in vectors {
+            if vector.is_empty() || vector.len() > gyrus::types::DIM_MAX {
+                continue;
+            }
+            if gyrus::store::node_by_id(&tx, *id)
+                .map_err(gyrus_error)?
+                .is_some()
+            {
+                gyrus::store::put_vector(&tx, *id, vector).map_err(gyrus_error)?;
+                stored += 1;
+            }
+        }
+        tx.commit()?;
+        Ok(stored)
+    }
+
     /// Forgets, at most `limit` at a time, the `memory` nodes whose record
     /// is gone (removed another way: Clear chat history, the history
     /// bound, a backup's scrub), with forget's own care: `secure_delete`
@@ -699,6 +734,23 @@ impl<'c> WorldReader<'c> {
         opts: &gyrus::dream::DreamOpts,
     ) -> Result<gyrus::dream::Dreamed, MemoryError> {
         gyrus::dream::plan(self.conn, snap, pack, opts).map_err(gyrus_error)
+    }
+
+    /// Up to `limit` live nodes of `kinds` with or without a vector,
+    /// newest first, with their keys, `skip` left out
+    /// ([`gyrus::store::by_vector`]).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn by_vector(
+        &self,
+        kinds: &[&str],
+        limit: usize,
+        skip: &std::collections::HashSet<gyrus::NodeId>,
+        which: gyrus::store::Vectored,
+    ) -> Result<Vec<(gyrus::NodeId, String)>, MemoryError> {
+        gyrus::store::by_vector(self.conn, kinds, limit, skip, which).map_err(gyrus_error)
     }
 
     /// The labels of these nodes (the few a context shows).

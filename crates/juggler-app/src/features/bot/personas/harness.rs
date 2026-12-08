@@ -525,3 +525,28 @@ fn each_persona_fixture_builds_with_its_records() {
         }
     }
 }
+
+/// 0.5.7 (D-184): a fixture's records synced into its world model as a
+/// turn syncs them, then every node a turn would embed: its kind and its
+/// words ([`crate::features::bot::graph_meaning::words_of`]).
+pub(super) fn graph_words(fx: &super::Fixture) -> Vec<(String, String)> {
+    use crate::features::bot::graph_meaning;
+    let world = crate::features::bot::world::gather(&fx.state).unwrap();
+    crate::features::ai::world::maintain::sync_entities(&fx.state, &world, &|| false);
+    let storage = fx.state.storage.lock().unwrap();
+    storage
+        .world()
+        .by_vector(
+            graph_meaning::EMBEDDED,
+            10_000,
+            &std::collections::HashSet::new(),
+            gyrus::store::Vectored::Missing,
+        )
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(_, key)| {
+            let words = graph_meaning::words_of(&storage, &world, &key)?;
+            Some((key.split_once(':').map_or("", |(k, _)| k).to_owned(), words))
+        })
+        .collect()
+}

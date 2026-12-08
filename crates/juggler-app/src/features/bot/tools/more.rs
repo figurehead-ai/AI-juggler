@@ -520,6 +520,23 @@ const REMEMBER: ToolSpec = ToolSpec::draft(
     },
 );
 
+/// The message asks to forget something ("forget that …", "stop
+/// remembering …", "delete the memory …").
+fn asks_to_forget(text: &str) -> bool {
+    let lower = text.trim().to_lowercase();
+    [
+        "forget ",
+        "stop remembering",
+        "don't remember",
+        "do not remember",
+        "delete the memory",
+        "remove the memory",
+        "unremember",
+    ]
+    .iter()
+    .any(|lead| lower.starts_with(lead))
+}
+
 /// What the secret pass leaves in place of a key or password.
 const MASKED: &str = "\u{2022}\u{2022}\u{2022}";
 
@@ -538,6 +555,14 @@ impl TypedTool for Remember {
             return Err(ToolError::Refused("the words aren't the user's"));
         }
         if is_the_whole_message(&args.text, cx) {
+            // 0.5.7 (the bank's "forget that shop matters most", sent to
+            // remember): a request to forget is pointed at forget, never
+            // left with nothing to go on.
+            if asks_to_forget(&args.text) {
+                return Err(ToolError::Refused(
+                    "this asks to forget, not to keep: call forget with the words the user wants forgotten",
+                ));
+            }
             // What the model is told to do instead (it narrated "I forgot
             // the words you gave me" after a bare refusal).
             return Err(ToolError::Refused(

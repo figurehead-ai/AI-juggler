@@ -66,6 +66,10 @@ pub struct WorldContext {
     /// one for one): the loop sends each with its why (0.5.6: which
     /// matcher brought it in).
     pub lines: Vec<String>,
+    /// 0.5.7 (D-184, the pipeline audit's X4: no request carried one):
+    /// the reasoning questions of the nodes that went in, at most
+    /// `QUESTIONS`, for the loop to send beside the lines.
+    pub questions: Vec<String>,
 }
 
 /// What the section is assembled from.
@@ -76,6 +80,14 @@ pub struct Ask<'a> {
     pub world: &'a World,
     /// The records the look-up found for it.
     pub rows: &'a [BotRowInfo],
+    /// 0.5.7 (north star §1, "the current screen on top"): the record the
+    /// screen is about. It seeds the walk, and its own node always goes
+    /// in: it is the screen.
+    pub screen: Option<&'a BotRowInfo>,
+    /// 0.5.7 (north star §1, whole-prompt search): the question's
+    /// embedding, made once for the turn, so the seeds are found by
+    /// meaning beside the words; `None` where the engine has none.
+    pub vector: Option<&'a [f32]>,
     /// The current topic.
     pub topic: Option<&'a str>,
     /// The topic's last exchanges, already sent as the history (not
@@ -103,6 +115,70 @@ fn row_key(row: &BotRowInfo) -> String {
     // 0.5.7: the one encoding the writers use (an App's folder, with its
     // space, is looked up by the same key it was stored by).
     juggler_core::storage::memory::world::entity_key(kind, &row.id)
+}
+
+/// The most records a question's own words name that seed the walk.
+const NAMED_SEEDS: usize = 6;
+
+/// 0.5.7 (D-184, the must set's "how much room on work max" never reached
+/// the account by its words: an entity's node is a pointer with no label,
+/// so the keyword search can't find it, and only the screen's and the
+/// talked-about records were given): the keys of the records whose name
+/// the question says whole (its words in a row, case aside; a session's
+/// or a pool's name before its pasted detail), longest name first, at most
+/// [`NAMED_SEEDS`]. A hidden name never matches.
+fn named_in(world: &World, question: &str) -> Vec<String> {
+    fn words(text: &str) -> String {
+        let spaced: String = text
+            .to_lowercase()
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                    c
+                } else {
+                    ' '
+                }
+            })
+            .collect();
+        let joined: Vec<&str> = spaced
+            .split_whitespace()
+            .map(|w| w.trim_matches('.'))
+            .filter(|w| !w.is_empty())
+            .collect();
+        format!(" {} ", joined.join(" "))
+    }
+    let asked = words(question);
+    let mut found: Vec<(usize, String)> = Vec::new();
+    let mut consider = |name: &str, key: String| {
+        let name = words(name.split(" \u{b7} ").next().unwrap_or(name));
+        if name.trim().chars().count() >= 3 && asked.contains(&name) {
+            found.push((name.len(), key));
+        }
+    };
+    for row in world
+        .accounts
+        .iter()
+        .chain(&world.sessions)
+        .chain(&world.tasks)
+        .chain(&world.pools)
+        .filter(|row| !row.name_hidden)
+    {
+        consider(&row.title, row_key(row));
+    }
+    for project in &world.projects {
+        consider(
+            &project.name,
+            juggler_core::storage::memory::world::entity_key("project", &project.id),
+        );
+    }
+    found.sort_by_key(|(len, _)| std::cmp::Reverse(*len));
+    let mut keys: Vec<String> = Vec::new();
+    for (_, key) in found {
+        if keys.len() < NAMED_SEEDS && !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    keys
 }
 
 fn why(via: Via, hops: usize, seed: Option<&str>) -> String {
@@ -146,8 +222,17 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     // ADR-0042 §7.5: with Learn from what I do off, Bot stops reading
     // what it noticed, here as everywhere (0.5.7: the walk's reach too).
     let observed = ask.observed && crate::features::learning::enabled(&storage);
-    let mut given: Vec<(String, f32)> =
-        ask.rows.iter().take(6).map(|r| (row_key(r), 1.0)).collect();
+    let screen_key = ask.screen.map(row_key);
+    let mut given: Vec<(String, f32)> = screen_key
+        .iter()
+        .map(|key| (key.clone(), 1.0))
+        .chain(ask.rows.iter().take(6).map(|r| (row_key(r), 1.0)))
+        .collect();
+    for key in named_in(ask.world, ask.question) {
+        if !given.iter().any(|(k, _)| *k == key) {
+            given.push((key, 1.0));
+        }
+    }
     // 0.5.7: the user's own node, lightly, so what Bot learned of how they
     // work (their preferences and rules) can join any question.
     if observed {
@@ -211,6 +296,9 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
                 given: &given,
                 matched: &matched,
                 k: 12,
+                vector: ask.vector,
+                near_floor: Some(crate::features::bot::graph_meaning::NEAR_FLOOR),
+                near_band: Some(crate::features::bot::graph_meaning::NEAR_BAND),
                 ..SeedQuery::default()
             },
         )
@@ -247,7 +335,8 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             .iter()
             .find(|r| r.node == why_it.node)
             .map_or(0.0, |r| r.score);
-        if score < bar || (on_device && why_it.seed == super::link::USER_KEY) {
+        let is_screen = screen_key.as_deref() == Some(why_it.key.as_str());
+        if !is_screen && (score < bar || (on_device && why_it.seed == super::link::USER_KEY)) {
             continue;
         }
         let Some(resolved) = resolve(
@@ -280,7 +369,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         {
             continue;
         }
-        if out.items.len() >= most || !seen_lines.insert(resolved.line.clone()) {
+        if (!is_screen && out.items.len() >= most) || !seen_lines.insert(resolved.line.clone()) {
             continue;
         }
         let cost = estimate(&resolved.line) + 2;
@@ -292,8 +381,11 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             .iter()
             .find(|r| r.node == why_it.node)
             .and_then(|r| names.get(&r.seed).cloned());
-        out.items
-            .push(item(&resolved, why_it, seed_name.as_deref()));
+        let mut it = item(&resolved, why_it, seed_name.as_deref());
+        if is_screen {
+            "on your screen".clone_into(&mut it.why);
+        }
+        out.items.push(it);
         if let Some((kind, key)) = resolved.record.clone() {
             out.memory.push((kind, key, cost));
         }
@@ -328,6 +420,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     }
     out.text = text;
     out.lines = lines;
+    out.questions = questions;
     out
 }
 

@@ -24,6 +24,42 @@ pub struct FeedWindow {
     pub more: bool,
 }
 
+/// What the smart context is read for (0.5.7: the north star's "with
+/// the current screen on top", and its whole-prompt search).
+#[derive(Clone, Copy)]
+pub struct SmartAsk<'a> {
+    /// The question (the user's words).
+    pub question: &'a str,
+    /// The record the screen is about: it seeds the world model, and
+    /// its own node always goes in.
+    pub screen: Option<&'a Row>,
+    /// The records the conversation talked about, newest first: they
+    /// seed the world model too.
+    pub talked: &'a [Row],
+    /// The engine runs on this computer (what Bot noticed joins).
+    pub on_device: bool,
+    /// The question's meaning, when the engine has embeddings.
+    pub meaning: Option<&'a crate::features::bot::meaning::Meaning>,
+}
+
+impl<'a> SmartAsk<'a> {
+    /// `question` alone: no screen record, nothing talked about.
+    #[must_use]
+    pub const fn of(
+        question: &'a str,
+        on_device: bool,
+        meaning: Option<&'a crate::features::bot::meaning::Meaning>,
+    ) -> Self {
+        Self {
+            question,
+            screen: None,
+            talked: &[],
+            on_device,
+            meaning,
+        }
+    }
+}
+
 /// What a window of the feed is narrowed to.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FeedAsk {
@@ -314,23 +350,19 @@ pub trait Reads: Send + Sync {
     }
 
     /// 0.5.6 smart context (`docs/design/bot-north-star.md` §2): what
-    /// the world model, the memories (stated, and noticed `on_device`)
-    /// and Bot's own facts connect to `question`, one line each ending
-    /// with why it came in (the matcher). Read once a run, sent on every
-    /// step beside the tools' results. 0.5.7: `meaning`, the question's
-    /// whole-prompt nearness to each section, ranks Bot's own topics with
-    /// their words. None by default.
+    /// the world model, the memories (stated, and noticed on this
+    /// computer) and Bot's own facts connect to the question, one line
+    /// each ending with why it came in (the matcher). Read once a run,
+    /// sent on every step beside the tools' results. 0.5.7: the meaning
+    /// ranks Bot's own topics with their words and seeds the world model
+    /// by the question's embedding; the screen's record and the records
+    /// talked about seed it too ([`SmartAsk`]). None by default.
     ///
     /// # Errors
     ///
     /// It can't be read.
-    fn smart_context(
-        &self,
-        question: &str,
-        on_device: bool,
-        meaning: Option<&crate::features::bot::meaning::Meaning>,
-    ) -> Result<Vec<String>, ToolError> {
-        let _ = (question, on_device, meaning);
+    fn smart_context(&self, ask: &SmartAsk<'_>) -> Result<Vec<String>, ToolError> {
+        let _ = ask;
         Ok(Vec::new())
     }
 

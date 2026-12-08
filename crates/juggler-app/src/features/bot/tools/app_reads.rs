@@ -32,11 +32,16 @@ pub struct AppReads {
 }
 
 impl AppReads {
-    /// The world model's context for `question` about `rows`.
+    /// The world model's context for `question` about `rows`, the
+    /// screen's record on top, seeded by `vector` too when there is one.
     fn assembled(
         &self,
         question: &str,
-        rows: &[crate::features::ai::tools::Row],
+        (rows, screen): (
+            &[crate::features::ai::tools::Row],
+            Option<&crate::features::ai::tools::Row>,
+        ),
+        vector: Option<&[f32]>,
         observed: bool,
     ) -> Result<crate::features::ai::world::assemble::WorldContext, ToolError> {
         let world = self.world()?;
@@ -46,6 +51,8 @@ impl AppReads {
                 question,
                 world: &world,
                 rows,
+                screen,
+                vector,
                 topic: None,
                 recent: &[],
                 observed,
@@ -456,17 +463,34 @@ impl Reads for AppReads {
 
     fn smart_context(
         &self,
-        question: &str,
-        on_device: bool,
-        meaning: Option<&crate::features::bot::meaning::Meaning>,
+        ask: &crate::features::ai::tools::reads::SmartAsk<'_>,
     ) -> Result<Vec<String>, ToolError> {
-        let context = self.assembled(question, &[], on_device)?;
+        let crate::features::ai::tools::reads::SmartAsk {
+            question,
+            on_device,
+            meaning,
+            ..
+        } = *ask;
+        let context = self.assembled(
+            question,
+            (ask.talked, ask.screen),
+            meaning.and_then(crate::features::bot::meaning::Meaning::vector),
+            on_device,
+        )?;
         let mut out: Vec<String> = context
             .lines
             .iter()
             .zip(&context.items)
             .map(|(line, item)| format!("{line} (why: {})", item.why))
             .collect();
+        // 0.5.7 (D-184, X4): the questions of the nodes that went in, which
+        // this read used to drop.
+        out.extend(
+            context
+                .questions
+                .iter()
+                .map(|q| format!("Keep in mind: {q}")),
+        );
         out.extend(crate::features::bot::about::retrieved(
             &self.state,
             question,
@@ -494,7 +518,7 @@ impl Reads for AppReads {
         about: &[crate::features::ai::tools::Row],
     ) -> Result<Vec<String>, ToolError> {
         Ok(self
-            .assembled(query, about, false)?
+            .assembled(query, (about, None), None, false)?
             .items
             .into_iter()
             .map(|item| format!("{} \u{201c}{}\u{201d}: {}", item.kind, item.name, item.why))

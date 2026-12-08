@@ -31,6 +31,8 @@ pub(crate) mod bank;
 mod devon;
 mod harness;
 mod maya;
+#[cfg(test)]
+mod near_calibration;
 mod priya;
 mod rosa;
 mod sam;

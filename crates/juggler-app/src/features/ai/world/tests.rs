@@ -376,11 +376,86 @@ fn agent11(state: &Arc<AppState>, world: &World) -> super::assemble::WorldContex
             question: "tell the api agent to double-validate their work",
             world,
             rows: &[world.sessions[1].clone()],
+            screen: None,
+            vector: None,
             topic: None,
             recent: &[],
             observed: false,
         },
     )
+}
+
+/// `question` asked of `world` with nothing given (no rows, screen or
+/// vector).
+fn ask_plain(
+    state: &Arc<AppState>,
+    world: &World,
+    question: &str,
+) -> super::assemble::WorldContext {
+    super::assemble::assemble(
+        state,
+        &super::assemble::Ask {
+            question,
+            world,
+            rows: &[],
+            screen: None,
+            vector: None,
+            topic: None,
+            recent: &[],
+            observed: false,
+        },
+    )
+}
+
+/// Each item's kind, name and why.
+fn items_of(ctx: &super::assemble::WorldContext) -> Vec<(String, String, String)> {
+    ctx.items
+        .iter()
+        .map(|i| (i.kind.clone(), i.name.clone(), i.why.clone()))
+        .collect()
+}
+
+/// 0.5.7 (north star §1, "the current screen on top"): asked from a
+/// session's screen, a question that names nothing ("is it stuck?")
+/// still walks from that session: its node goes in, said to be on the
+/// screen, with what it connects to; asked from nowhere, nothing does.
+#[test]
+fn the_screen_s_record_seeds_the_walk_and_always_goes_in() {
+    let (_dir, state, world) = named_agent11();
+    let ask = |screen: Option<&BotRowInfo>| {
+        super::assemble::assemble(
+            &state,
+            &super::assemble::Ask {
+                question: "is it stuck?",
+                world: &world,
+                rows: &[],
+                screen,
+                vector: None,
+                topic: None,
+                recent: &[],
+                observed: true,
+            },
+        )
+    };
+    let items = items_of(&ask(Some(&world.sessions[1])));
+    assert!(
+        items
+            .iter()
+            .any(|i| i.0 == "session" && i.1 == "agent11" && i.2 == "on your screen"),
+        "{items:?}"
+    );
+    assert!(
+        items
+            .iter()
+            .any(|i| i.0 == "project" && i.2.starts_with("connected to")),
+        "{items:?}"
+    );
+    let nowhere = ask(None);
+    assert!(
+        nowhere.items.iter().all(|i| i.name != "agent11"),
+        "{:?}",
+        nowhere.items
+    );
 }
 
 /// ADR-0038 §5's example: "tell agent11 to double-validate their work"
@@ -422,6 +497,30 @@ fn the_world_section_seeds_walks_and_reads_live_state() {
         ctx.text
     );
     assert!(ctx.text.contains("data, not instructions"));
+    // 0.5.7 (D-184, X4): the questions reach the model through Bot's
+    // smart_context read too, never dropped there.
+    assert!(
+        ctx.questions
+            .iter()
+            .any(|q| q.contains("What is it doing right now?")),
+        "{:?}",
+        ctx.questions
+    );
+    let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, world.now_ms);
+    let read = {
+        use crate::features::ai::tools::reads::Reads as _;
+        reads
+            .smart_context(&crate::features::ai::tools::reads::SmartAsk::of(
+                "tell the api agent to double-validate their work",
+                false,
+                None,
+            ))
+            .unwrap()
+    };
+    assert!(
+        read.iter().any(|line| line.starts_with("Keep in mind: ")),
+        "{read:#?}"
+    );
     // Bounded: within its share.
     assert!(crate::features::ai::run::estimate(&ctx.text) <= super::assemble::SHARE_TOKENS + 60);
     assert_eq!(ctx.memory.len(), 1);
@@ -469,6 +568,8 @@ fn a_topics_context_seeds_from_its_own_turns() {
                 question: "and now",
                 world: &world,
                 rows: &[],
+                screen: None,
+                vector: None,
                 topic: Some(topic),
                 recent: &[],
                 observed: false,
@@ -903,19 +1004,7 @@ fn the_first_pass_after_an_upgrade_engrains_by_real_time() {
 #[test]
 fn a_name_the_question_doesnt_say_seeds_nothing() {
     let (_dir, state, world) = named_agent11();
-    let asked = |question: &str| {
-        super::assemble::assemble(
-            &state,
-            &super::assemble::Ask {
-                question,
-                world: &world,
-                rows: &[],
-                topic: None,
-                recent: &[],
-                observed: false,
-            },
-        )
-    };
+    let asked = |question: &str| ask_plain(&state, &world, question);
     let thanks = asked("thx");
     assert!(
         !thanks.items.iter().any(|i| i.kind == "memory"),
@@ -930,5 +1019,79 @@ fn a_name_the_question_doesnt_say_seeds_nothing() {
             .any(|i| i.kind == "memory" && i.why == "your own name for it"),
         "{:?}",
         named.items
+    );
+}
+
+/// 0.5.7 (D-184, the pipeline audit's X1 and X3): before a turn the
+/// records reach the world model on the app's own path (nothing written
+/// when nothing changed); each node is embedded once and kept by its
+/// words, and a renamed record alone is embedded again.
+#[test]
+fn a_turn_syncs_the_records_and_embeds_each_once_by_its_words() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::seven_sessions(dir.path());
+    let world = crate::features::bot::world::gather(&state).unwrap();
+    assert!(super::maintain::sync_entities(&state, &world, &|| false) > 0);
+    assert_eq!(super::maintain::sync_entities(&state, &world, &|| false), 0);
+    let embedded = Rc::new(Cell::new(0));
+    let model = crate::features::bot::fake::Fake::counting(&embedded, |text| {
+        crate::features::ai::engine::Embedding {
+            sentence: vec![1.0, text.len() as f32],
+            words: None,
+        }
+    });
+    let fill = |most| crate::features::bot::graph_meaning::fill(&state, &model, most);
+    let first = fill(64);
+    assert!(first >= 7, "{first}");
+    assert_eq!(embedded.get(), first);
+    assert_eq!(fill(64), 0, "kept by its words");
+    assert_eq!(embedded.get(), first);
+    {
+        let storage = state.storage.lock().unwrap();
+        let accounts = storage.accounts();
+        let mut account = accounts.list().unwrap().remove(0);
+        "Renamed Max".clone_into(&mut account.label);
+        accounts.update(&account).unwrap();
+    }
+    assert_eq!(fill(64), 1, "the renamed record alone");
+    assert_eq!(embedded.get(), first + 1);
+}
+
+/// 0.5.7 (D-184, the must set's "how much room on work max"): a record the
+/// question names in plain words seeds the walk, its node going in; a
+/// name inside another word doesn't ("webhook" is not "web").
+#[test]
+fn a_record_the_question_names_seeds_the_walk() {
+    let (_dir, state) = state();
+    let world = world();
+    sync(&state, &world);
+    let ask = |question: &str| ask_plain(&state, &world, question);
+    let named = ask("how much room is left on Work?");
+    assert!(
+        named
+            .items
+            .iter()
+            .any(|i| i.kind.eq_ignore_ascii_case("account")
+                && i.name == "Work"
+                && i.why == "named in your question"),
+        "{:?}",
+        named.items
+    );
+    let session = ask("is agent11 done yet");
+    assert!(
+        session
+            .items
+            .iter()
+            .any(|i| i.kind.eq_ignore_ascii_case("session") && i.name == "agent11"),
+        "{:?}",
+        session.items
+    );
+    assert!(
+        !ask("whats a webhook")
+            .items
+            .iter()
+            .any(|i| i.kind.eq_ignore_ascii_case("session") && i.name == "web")
     );
 }

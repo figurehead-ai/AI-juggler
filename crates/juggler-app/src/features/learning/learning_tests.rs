@@ -398,7 +398,11 @@ fn acts_become_an_observed_item_on_the_memory_screen_and_in_the_next_answer() {
     );
     let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, now);
     let context = reads
-        .smart_context(&format!("anything new on {project}?"), true, None)
+        .smart_context(&crate::features::ai::tools::reads::SmartAsk::of(
+            &format!("anything new on {project}?"),
+            true,
+            None,
+        ))
         .unwrap();
     assert!(
         context.iter().any(|line| line.contains(&text)),
@@ -406,7 +410,11 @@ fn acts_become_an_observed_item_on_the_memory_screen_and_in_the_next_answer() {
     );
     // A cloud engine is never given it (§7.5).
     let context = reads
-        .smart_context(&format!("anything new on {project}?"), false, None)
+        .smart_context(&crate::features::ai::tools::reads::SmartAsk::of(
+            &format!("anything new on {project}?"),
+            false,
+            None,
+        ))
         .unwrap();
     assert!(
         !context.iter().any(|line| line.contains(&text)),
@@ -709,13 +717,21 @@ fn learning_off_keeps_what_was_noticed_out_of_the_answer() {
     let text = format!("You follow {project}");
     let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, now);
     let question = format!("anything new on {project}?");
-    let context = reads.smart_context(&question, true, None).unwrap();
+    let context = reads
+        .smart_context(&crate::features::ai::tools::reads::SmartAsk::of(
+            &question, true, None,
+        ))
+        .unwrap();
     assert!(context.iter().any(|l| l.contains(&text)), "{context:#?}");
     {
         let storage = state.storage.lock().unwrap();
         set_on(&storage, false, false, now).unwrap();
     }
-    let context = reads.smart_context(&question, true, None).unwrap();
+    let context = reads
+        .smart_context(&crate::features::ai::tools::reads::SmartAsk::of(
+            &question, true, None,
+        ))
+        .unwrap();
     assert!(!context.iter().any(|l| l.contains(&text)), "{context:#?}");
 }
 

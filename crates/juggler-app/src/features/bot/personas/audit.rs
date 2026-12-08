@@ -37,6 +37,30 @@ fn the_bank_context_audit() {
     for persona in PERSONAS {
         for case in cases.iter().filter(|c| c.persona == persona) {
             let fx = fixture(persona).unwrap();
+            // The graph's labels embedded as a turn would (all of them
+            // here), and kept to list each turn's nearest with cosines.
+            let labels: Vec<String> = super::harness::graph_words(&fx)
+                .into_iter()
+                .map(|(_, words)| words)
+                .collect();
+            let label_vectors: Vec<(String, Vec<f32>)> = helper
+                .as_ref()
+                .and_then(|model| {
+                    use crate::features::bot::model::BotModel as _;
+                    let texts: Vec<String> = labels.clone();
+                    model.embed(&texts, "en").ok().map(|e| {
+                        texts
+                            .into_iter()
+                            .zip(e)
+                            .map(|(t, e)| (t, e.sentence))
+                            .filter(|(_, v)| !v.is_empty())
+                            .collect()
+                    })
+                })
+                .unwrap_or_default();
+            if let Some(model) = helper.as_ref() {
+                while crate::features::bot::graph_meaning::fill(&fx.state, model, 256) > 0 {}
+            }
             let here = here_of(&fx, &case.screen);
             let reads = AppReads::new(&fx.state, fx.now);
             let world = reads.world().ok();
@@ -77,20 +101,68 @@ fn the_bank_context_audit() {
                         })
                     })
                     .collect();
-                let assembled = world.as_ref().and_then(|w| {
-                    crate::features::ai::world::assemble::assemble(
-                        &fx.state,
-                        &crate::features::ai::world::assemble::Ask {
-                            question,
-                            world: w,
-                            rows: &[],
-                            topic: None,
-                            recent: &[],
-                            observed: true,
-                        },
+                let screen_row = here.about.as_ref().map(|about| {
+                    let issued = about.issued();
+                    crate::features::bot::world::empty_row(
+                        issued.kind.row_kind(),
+                        issued.id,
+                        issued.name,
                     )
-                    .into()
                 });
+                let vector = meaning
+                    .as_ref()
+                    .and_then(crate::features::bot::meaning::Meaning::vector);
+                let walk = |text: &str,
+                            screen: Option<&crate::features::bot::dto::BotRowInfo>,
+                            vector: Option<&[f32]>| {
+                    world.as_ref().map(|w| {
+                        crate::features::ai::world::assemble::assemble(
+                            &fx.state,
+                            &crate::features::ai::world::assemble::Ask {
+                                question: text,
+                                world: w,
+                                rows: &[],
+                                screen,
+                                vector,
+                                topic: None,
+                                recent: &[],
+                                observed: true,
+                            },
+                        )
+                    })
+                };
+                let names =
+                    |c: Option<crate::features::ai::world::assemble::WorldContext>| -> Vec<String> {
+                        c.map(|c| {
+                            c.items
+                                .iter()
+                                .map(|i| format!("{} {} ({})", i.kind, i.name, i.why))
+                                .collect()
+                        })
+                        .unwrap_or_default()
+                    };
+                let by_words = names(walk(question, None, None));
+                let by_screen = names(walk("", screen_row.as_ref(), None));
+                let by_meaning = names(walk("", None, vector));
+                let nearest: Vec<(String, f32)> = vector
+                    .map(|q| {
+                        let norm =
+                            |v: &[f32]| v.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-9);
+                        let qn = norm(q);
+                        let mut all: Vec<(String, f32)> = label_vectors
+                            .iter()
+                            .filter(|(_, v)| v.len() == q.len())
+                            .map(|(l, v)| {
+                                let dot: f32 = v.iter().zip(q).map(|(a, b)| a * b).sum();
+                                (l.clone(), dot / (norm(v) * qn))
+                            })
+                            .collect();
+                        all.sort_by(|a, b| b.1.total_cmp(&a.1));
+                        all.truncate(8);
+                        all
+                    })
+                    .unwrap_or_default();
+                let assembled = walk(question, screen_row.as_ref(), vector);
                 let items: Vec<serde_json::Value> = assembled
                     .as_ref()
                     .map(|a: &crate::features::ai::world::assemble::WorldContext| {
@@ -103,7 +175,14 @@ fn the_bank_context_audit() {
                     })
                     .unwrap_or_default();
                 let smart = reads
-                    .smart_context(question, true, meaning.as_ref())
+                    .smart_context(&crate::features::ai::tools::reads::SmartAsk {
+                        screen: screen_row.as_ref(),
+                        ..crate::features::ai::tools::reads::SmartAsk::of(
+                            question,
+                            true,
+                            meaning.as_ref(),
+                        )
+                    })
                     .unwrap_or_default();
                 let memories: Vec<String> = reads
                     .memories(question)
@@ -122,6 +201,11 @@ fn the_bank_context_audit() {
                     "sections": ranked,
                     "world_items": items,
                     "world_lines": assembled.map(|a| a.lines).unwrap_or_default(),
+                    "world_by_words": by_words,
+                    "world_by_screen": by_screen,
+                    "world_by_meaning": by_meaning,
+                    "nearest": nearest,
+                    "graph_labels": labels.len(),
                     "smart_context": smart,
                     "memories": memories,
                 });

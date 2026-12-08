@@ -23,6 +23,7 @@ pub mod environment;
 #[cfg(test)]
 pub(crate) mod gate_words;
 pub mod general;
+pub mod graph_meaning;
 pub mod guard;
 pub mod history;
 pub mod history_cache;

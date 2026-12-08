@@ -1064,9 +1064,12 @@ fn a_near_name_offers_its_records_by_handle() {
     );
     let told = &fake.requests.borrow()[1].prompt;
     assert!(
-        told.contains("pick one by its handle: r1 (account \u{201c}team\u{201d})"),
+        told.contains(
+            "pick one of these by its handle and call again: r1 (account \u{201c}team\u{201d})"
+        ),
         "{told}"
     );
+    assert!(!told.contains("'teams'"), "{told}");
     let named = Fake::steps(vec![
         records(serde_json::json!({"action": "usage", "kind": "accounts", "ref": "Team"})),
         ScriptStep::Text("Team has room.".to_owned()),

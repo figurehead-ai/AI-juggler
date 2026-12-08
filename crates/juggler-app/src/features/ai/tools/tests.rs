@@ -122,7 +122,7 @@ fn an_unknown_handle_is_said_back_without_the_models_text() {
     assert_eq!(shown_handle("@3"), "@3");
     assert_eq!(
         ToolError::UnknownRef(shown_handle("r77")).told(),
-        "unknown_ref: `r77` was not given in this conversation and is no one record's name; use a handle a result gave or a record's exact name, or leave the argument blank"
+        "unknown_ref: that argument isn't a handle given in this conversation or a record's exact name; use a handle a result gave or a record's exact name, or leave it blank"
     );
 }
 

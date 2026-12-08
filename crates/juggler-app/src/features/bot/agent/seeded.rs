@@ -316,3 +316,34 @@ impl Run<'_, '_> {
             .map(|second| (second, "answer_second_draft"))
     }
 }
+
+/// 0.5.7: the most records talked about that seed the smart context's
+/// world model (the screen's record comes first, beside them).
+const TALKED_SEEDS: usize = 5;
+
+/// The smart context read before the first step (north star §1): the
+/// screen's record on top and the records talked about seed the world
+/// model beside the question's words and meaning.
+pub(super) fn smart_context(
+    cx: &super::RunCx<'_>,
+    goal: &super::Goal,
+    meaning: Option<&crate::features::bot::meaning::Meaning>,
+) -> Vec<String> {
+    let screen = goal.place.about.as_ref().map(|about| {
+        crate::features::bot::world::empty_row(
+            about.kind.row_kind(),
+            about.id.clone(),
+            about.name.clone(),
+        )
+    });
+    let talked = &goal.thread.talked[..goal.thread.talked.len().min(TALKED_SEEDS)];
+    cx.reads
+        .smart_context(&crate::features::ai::tools::reads::SmartAsk {
+            question: &goal.question,
+            screen: screen.as_ref(),
+            talked,
+            on_device: cx.on_device,
+            meaning,
+        })
+        .unwrap_or_default()
+}

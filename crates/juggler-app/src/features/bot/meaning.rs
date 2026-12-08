@@ -44,6 +44,9 @@ pub struct Meaning {
     margins: HashMap<&'static str, (f32, String)>,
     /// How long the question's embedding took, in ms.
     pub took_ms: u64,
+    /// The question's sentence embedding, for the world model's seed by
+    /// meaning (it lives for the turn only, like this whole value).
+    asked: Vec<f32>,
 }
 
 impl Meaning {
@@ -55,6 +58,12 @@ impl Meaning {
             .map(|(m, clause)| (*m, clause.as_str()))
     }
 
+    /// The question's sentence embedding (`None` when it has none).
+    #[must_use]
+    pub fn vector(&self) -> Option<&[f32]> {
+        (!self.asked.is_empty()).then_some(self.asked.as_slice())
+    }
+
     /// A meaning with these margins (tests, and a fake engine's).
     #[must_use]
     pub fn of_margins(margins: &[(&'static str, f32, &str)]) -> Self {
@@ -64,6 +73,7 @@ impl Meaning {
                 .map(|(key, m, clause)| (*key, (*m, (*clause).to_owned())))
                 .collect(),
             took_ms: 0,
+            asked: Vec::new(),
         }
     }
 }
@@ -134,7 +144,11 @@ pub fn of(
         .filter(|(_, _, v)| !v.sentence.is_empty())
         .collect();
     let margins = margins(sections, &asked, &vectors)?;
-    Some(Meaning { margins, took_ms })
+    Some(Meaning {
+        margins,
+        took_ms,
+        asked: asked.sentence,
+    })
 }
 
 /// `asked`'s embeddings, and `lines`' (the app's own words, each embedded

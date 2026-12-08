@@ -323,15 +323,15 @@ impl ToolError {
     pub fn told(&self) -> String {
         match self {
             Self::BadArgs { field, why } => format!("bad_args: `{field}` {why}"),
-            Self::UnknownRef(handle) => {
-                format!(
-                    "unknown_ref: `{handle}` was not given in this conversation and is no one record's name; use a handle a result gave or a record's exact name, or leave the argument blank"
-                )
-            }
-            Self::Candidates { said, of } => {
+            // 0.5.7 (the bank: "The term 'macs' does not appear in any
+            // existing record."): the words the model passed aren't said
+            // back, nor is anything a reply could repeat as a fact; only
+            // what to do next.
+            Self::UnknownRef(_) => "unknown_ref: that argument isn't a handle given in this conversation or a record's exact name; use a handle a result gave or a record's exact name, or leave it blank".to_owned(),
+            Self::Candidates { of, .. } => {
                 let kinds: Vec<&str> = of.iter().map(|i| i.kind.word()).collect();
                 format!(
-                    "unknown_ref: `{said}` names no one record; it may be one of {} records ({}): pick one by its handle",
+                    "unknown_ref: pick one of {} records ({}) by its handle and call again",
                     of.len(),
                     kinds.join(", ")
                 )
