@@ -296,13 +296,12 @@ pub struct CheckCx<'a> {
     /// record, a fact or a count (the capability card's counts and the
     /// smart context aside).
     pub nothing_read: bool,
-    /// 0.5.7 (must 24): a spend read ran in this run (`spend`, or
-    /// `records` reading spend): a reply saying nothing was spent rests on
-    /// one.
-    pub spend_read: bool,
+    /// 0.5.7: what a "none" claim may rest on this run.
+    pub grounds: super::counted::Grounds,
 }
 
 fn cleaned(text: &str) -> String {
+    let text = super::fields::without_json_tail(text.trim());
     let text = text.trim();
     text.strip_prefix('"')
         .and_then(|t| t.strip_suffix('"'))
@@ -643,11 +642,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     {
         return Err(Refusal::ReadFirst);
     }
-    // 0.5.7 (must 24: "You haven't spent any money this month" after a
-    // usage read): saying nothing was spent rests on a spend read; with
-    // none this run, the draft goes back unread (its words name spend). A
-    // tone check: the forced last step keeps the draft.
-    if judge.tone && !cx.spend_read && sentences.iter().any(|(t, _)| cx.sense.spent_none(t)) {
+    if super::counted::none_unread(&sentences, cx) {
         return Err(Refusal::Unread);
     }
     let most = if args.plain {
@@ -658,6 +653,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     if sentences.is_empty() || sentences.len() > most {
         return Err(Refusal::Shape);
     }
+    super::counted::with_account_totals(&mut sentences, cx.accounts.len());
     let all: String = sentences
         .iter()
         .map(|(t, _)| t.as_str())
@@ -1242,6 +1238,14 @@ pub(super) fn tidied_with(
                 continue;
             }
         }
+        // 0.5.7 ship bar (must 36, the same in 3 of 3 runs: "I don't have a
+        // direct definition for "webhook" from the given data. I can only
+        // rely on what I know from my training. A webhook is …"): a
+        // sentence about what Bot was given, before an answer, is the
+        // pipeline's talk; the answer stands.
+        if at < last && super::fields::speaks_of_inputs(&lower) {
+            continue;
+        }
         // An opener announcing what never follows ("Here's what I found:"
         // over a row; must 25) says nothing.
         if text.trim_end().ends_with(':') {
@@ -1486,7 +1490,7 @@ mod tests {
     /// over the rows is no miscount. Any kind with a split, sessions too.
     #[test]
     fn a_total_said_as_if_all_were_listed_is_sent_back() {
-        use crate::features::bot::count::{Ask, Of, Said};
+        use crate::features::bot::count::{Ask, Of, PoolSplit, Said};
         use crate::features::bot::dto::BotLang;
         use crate::features::bot::world::{EMPTY_PROJECT_POOL, World, empty_row};
         let pool = |id: &str, hidden: bool| {
@@ -1540,6 +1544,32 @@ mod tests {
             "",
             std::slice::from_ref(&c)
         ));
+        // Must 4 on Home (final tip): pools said by who made them, each
+        // part's size said, are said apart (1 made, 2 kept, 1 empty).
+        let auto = |id: &str, hidden: bool| {
+            let mut row = pool(id, hidden);
+            row.made_by_app = true;
+            row
+        };
+        let devon = World {
+            pools: vec![
+                pool("Release", false),
+                auto("api", false),
+                auto("web", false),
+                auto("No project", true),
+            ],
+            ..World::default()
+        };
+        let c = counted(&devon, Of::Pools);
+        assert_eq!(c.pools.as_ref().map(PoolSplit::sizes), Some([1, 2, 1]));
+        assert!(
+            unlisted_said(
+                "You have 4 pools: 1 made by you, 2 project pools made automatically, and 1 empty one not on Pools.",
+                std::slice::from_ref(&c)
+            )
+            .is_none()
+        );
+        assert!(unlisted_said("You have 4 pools.", std::slice::from_ref(&c)).is_some());
         // No split: nothing to say apart.
         let all = World {
             pools: vec![pool("Release", false)],
@@ -1747,6 +1777,92 @@ mod tests {
         assert_eq!(
             without_fields("export-bookings (failed) ran twice."),
             "export-bookings (failed) ran twice."
+        );
+        // The final-tip bank: a tool's name before the code goes with it.
+        assert_eq!(
+            without_fields(
+                "It is tied to 'alder-portal' (records: unknown_ref). It resets at 4 PM [world unknown_ref]."
+            ),
+            "It is tied to 'alder-portal'. It resets at 4 PM."
+        );
+        assert_eq!(
+            without_fields("That read bad_args failed."),
+            "That read failed."
+        );
+    }
+
+    /// The final-tip bank: the protocol's JSON run on at a sentence's end
+    /// comes off; a quote the words opened stays closed.
+    #[test]
+    fn a_json_tail_comes_off_a_sentence() {
+        use super::super::fields::without_json_tail;
+        assert_eq!(
+            without_json_tail("An empty pool, 'No project', is not listed yet'},."),
+            "An empty pool, 'No project', is not listed yet."
+        );
+        assert_eq!(
+            without_json_tail("It resets on Friday at 4:52 PM\u{201d}}, {."),
+            "It resets on Friday at 4:52 PM."
+        );
+        assert_eq!(
+            without_json_tail("It is in \u{201c}shop\u{201d}}]"),
+            "It is in \u{201c}shop\u{201d}."
+        );
+        assert_eq!(
+            without_json_tail("It is in \u{201c}shop.\u{201d}"),
+            "It is in \u{201c}shop.\u{201d}"
+        );
+    }
+
+    /// Must 36 (final tip): a sentence about what Bot was given goes when
+    /// an answer follows it; alone it is left to the other checks.
+    #[test]
+    fn talk_of_what_bot_was_given_goes_before_an_answer() {
+        let refs = RefTable::default();
+        assert_eq!(
+            tidied(
+                said(&[
+                    "I don't have a direct definition for \"webhook\" from the given data.",
+                    "I can only rely on what I know from my training.",
+                    "A webhook is a message one server sends another when something happens.",
+                ]),
+                &refs,
+                true,
+                TODAY
+            )
+            .unwrap(),
+            said(&["A webhook is a message one server sends another when something happens."])
+        );
+        assert!(!super::super::fields::speaks_of_inputs(
+            "the context window of web is full."
+        ));
+    }
+
+    /// The protocol's "the user" reads as "you" in a reply; a sentence
+    /// glossing its own field goes; a name's words stay.
+    #[test]
+    fn a_reply_speaks_to_the_user_never_of_them() {
+        assert_eq!(
+            without_fields("That session is waiting on the user and needs you."),
+            "That session is waiting on you and needs you."
+        );
+        assert_eq!(
+            without_fields("This means the user has reached a usage cap for Claude."),
+            "This means you have reached a usage cap for Claude."
+        );
+        assert_eq!(
+            without_fields("The user\u{2019}s account runs low."),
+            "Your account runs low."
+        );
+        assert_eq!(
+            without_fields(
+                "This is about the user's work, as it concerns the app 'Work Max' and its usage."
+            ),
+            ""
+        );
+        assert_eq!(
+            without_fields("The api session asks whether to migrate the users table."),
+            "The api session asks whether to migrate the users table."
         );
     }
 

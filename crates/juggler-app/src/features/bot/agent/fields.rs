@@ -18,37 +18,25 @@ pub(super) fn without_fields(text: &str) -> String {
         ", in pool ",
         " in pool ",
     ];
-    let mut out = text.to_owned();
-    // "(about_their_work: …)" and "(waiting on the user)".
-    for open in ["(about_their_work", "(waiting on the user)"] {
+    let Some(mut out) = in_second_person(text) else {
+        return String::new();
+    };
+    // "(about_their_work: …)" and the state words "(waiting on the user)",
+    // read as "(waiting on you)" by now.
+    for open in ["(about_their_work", "(waiting on you)"] {
         while let Some(at) = out.find(open) {
             let end = out[at..].find(')').map_or(out.len(), |e| at + e + 1);
             let start = out[..at].trim_end().len();
             out.replace_range(start..end, "");
         }
     }
-    // 0.5.7 (must 31: "… the account record for Work Max (unknown_ref)."):
-    // a tool's error code is the pipeline's, never the user's words. Its
-    // span goes, in parentheses, brackets or backticks ("failed" and
-    // "refused" are words a reply means, so they stay).
-    for code in [
-        "unknown_ref",
-        "bad_args",
-        "not_offered",
-        "unknown_tool",
-        "timed_out",
-    ] {
-        for span in [
-            format!("({code})"),
-            format!("[{code}]"),
-            format!("`{code}`"),
-        ] {
-            while let Some(at) = out.find(&span) {
-                let start = out[..at].trim_end().len();
-                out.replace_range(start..at + span.len(), "");
-            }
-        }
-    }
+    // 0.5.7 (must 31: "… the account record for Work Max (unknown_ref).";
+    // the final-tip bank: "… tied to 'alder-portal' (records: unknown_ref)."):
+    // a tool's error code is the pipeline's, never the user's words. The
+    // parentheses, brackets or backticks holding it go whole, the tool's
+    // name with it; a bare code goes alone ("failed" and "refused" are
+    // words a reply means, so they stay).
+    out = without_codes(&out);
     // A field runs to the next comma, period or end; a quoted value is
     // whole ('…' or “…”). "since" is a field only before a time ("since
     // 10:27 PM today"), never in "since you asked".
@@ -85,4 +73,174 @@ pub(super) fn without_fields(text: &str) -> String {
         out.replace_range(at..end, "");
     }
     out.trim().to_owned()
+}
+
+/// A tool's error codes, as the loop hands them to the model.
+const CODES: [&str; 5] = [
+    "unknown_ref",
+    "bad_args",
+    "not_offered",
+    "unknown_tool",
+    "timed_out",
+];
+
+/// Every error code taken out of `text`: the `(…)`, `[…]` or `` `…` ``
+/// holding it whole (`(records: unknown_ref)`), else the bare code, with
+/// the space before it.
+fn without_codes(text: &str) -> String {
+    let mut out = text.to_owned();
+    while let Some((at, code)) = CODES
+        .iter()
+        .filter_map(|code| out.find(code).map(|at| (at, *code)))
+        .min()
+    {
+        let before = &out[..at];
+        let after = at + code.len();
+        // The opener nearest before the code with no closer between, and
+        // its closer after it.
+        let held = before
+            .char_indices()
+            .rev()
+            .take_while(|(_, c)| !matches!(c, ')' | ']' | '.'))
+            .find(|(_, c)| matches!(c, '(' | '[' | '`'))
+            .and_then(|(open, c)| {
+                let close = match c {
+                    '(' => ')',
+                    '[' => ']',
+                    _ => '`',
+                };
+                out[after..]
+                    .find(close)
+                    .map(|e| (open, after + e + close.len_utf8()))
+            });
+        let (open, end) = held.unwrap_or((at, after));
+        let start = out[..open].trim_end().len();
+        out.replace_range(start..end, "");
+    }
+    out
+}
+
+/// The protocol speaks of "the user"; a reply speaks to them (the final-tip
+/// bank: "That session is waiting on the user", "This means the user has
+/// reached a usage cap"). "The user" reads as "you" with its verb agreeing;
+/// a sentence glossing the protocol's own field ("This is about the user's
+/// work, as it concerns the app …") says nothing, and `None` drops it.
+/// "The users table" is a name's words and stays.
+fn in_second_person(text: &str) -> Option<String> {
+    const SAID: [(&str, &str); 8] = [
+        ("the user's", "your"),
+        ("the user\u{2019}s", "your"),
+        ("the user has", "you have"),
+        ("the user is", "you are"),
+        ("the user was", "you were"),
+        ("the user does", "you do"),
+        ("the user needs", "you need"),
+        ("the user", "you"),
+    ];
+    let lower = text.to_lowercase();
+    if lower.contains("the user's work") || lower.contains("the user\u{2019}s work") {
+        return None;
+    }
+    if !lower.contains("the user") {
+        return Some(text.to_owned());
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    'scan: while at < text.len() {
+        let rest = &text[at..];
+        let starts_word = text[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric());
+        if starts_word {
+            for (said, you) in SAID {
+                let Some(head) = rest.get(..said.len()) else {
+                    continue;
+                };
+                let ends_word = rest[said.len()..]
+                    .chars()
+                    .next()
+                    .is_none_or(|c| !c.is_alphanumeric());
+                if head.eq_ignore_ascii_case(said) && ends_word {
+                    if head.starts_with('T') {
+                        out.push_str(&you[..1].to_uppercase());
+                        out.push_str(&you[1..]);
+                    } else {
+                        out.push_str(you);
+                    }
+                    at += said.len();
+                    continue 'scan;
+                }
+            }
+        }
+        let c = rest.chars().next().unwrap_or(' ');
+        out.push(c);
+        at += c.len_utf8();
+    }
+    Some(out)
+}
+
+/// A sentence with the protocol's JSON run on at its end taken off (the
+/// final-tip bank: "… is not listed yet'},." and "… resets on Friday at
+/// 4:52 PM”}, {."): the tail of quotes, braces, brackets and commas after
+/// the words goes, a brace or bracket in it; a quote that closes one the
+/// words opened is kept, and the sentence ends on a period.
+pub(super) fn without_json_tail(text: &str) -> String {
+    const JUNK: &[char] = &[
+        '"', '\'', '\u{201c}', '\u{201d}', '\u{2018}', '\u{2019}', '}', ']', '{', '[', ',', '.',
+        ':', ' ',
+    ];
+    let cut = text
+        .char_indices()
+        .rev()
+        .take_while(|(_, c)| JUNK.contains(c))
+        .last()
+        .map_or(text.len(), |(at, _)| at);
+    let tail = &text[cut..];
+    if !tail.contains(['}', ']']) {
+        return text.to_owned();
+    }
+    let mut out = text[..cut].trim_end().to_owned();
+    // A quote the words opened and the tail closed.
+    let opened = |open: char, close: char| {
+        let opens = out.matches(open).count();
+        let closes = out.matches(close).count();
+        if open == close {
+            opens % 2 == 1
+        } else {
+            opens > closes
+        }
+    };
+    for (open, close) in [('\u{201c}', '\u{201d}'), ('\'', '\''), ('"', '"')] {
+        if tail.contains(close) && opened(open, close) {
+            out.push(close);
+            break;
+        }
+    }
+    if !out.ends_with(['.', '!', '?']) {
+        out.push('.');
+    }
+    out
+}
+
+/// Whether a sentence (lowercase) speaks of what Bot was given rather than
+/// of the user's things: "the given data", "my training", "the context
+/// shows", "the system didn't find". A context window is the user's thing.
+pub(super) fn speaks_of_inputs(lower: &str) -> bool {
+    const INPUTS: [&str; 8] = [
+        "given data",
+        "provided data",
+        "given records",
+        "my training",
+        "training data",
+        "the context",
+        "the system didn",
+        "the system doesn",
+    ];
+    let lower = lower.replace('\u{2019}', "'");
+    INPUTS.iter().any(|said| {
+        lower
+            .match_indices(said)
+            .any(|(at, _)| !lower[at..].starts_with("the context window"))
+    })
 }

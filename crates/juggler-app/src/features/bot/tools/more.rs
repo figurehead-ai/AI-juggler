@@ -391,7 +391,7 @@ impl TypedTool for DraftWatch {
     }
 
     fn run(&self, args: WatchArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        let target = cx.resolve(&args.target)?.clone();
+        let target = cx.resolve(&args.target)?;
         if !matches!(target.kind, RefKind::Session | RefKind::Account) {
             return Err(ToolError::BadArgs {
                 field: "target".to_owned(),
@@ -469,9 +469,7 @@ impl TypedTool for DraftReminder {
                 "what to remind of isn't the user's words",
             ));
         }
-        let about = given(&args.about)
-            .map(|h| cx.resolve(h).cloned())
-            .transpose()?;
+        let about = given(&args.about).map(|h| cx.resolve(h)).transpose()?;
         let name = about.as_ref().map_or_else(String::new, |a| a.name.clone());
         Ok(draft_out(
             ConfirmDraft::Reminder {
@@ -546,7 +544,7 @@ impl TypedTool for Remember {
                 "not a request to keep anything: answer the question from what you were given, and say nothing about remembering",
             ));
         }
-        let about = given(&args.about).and_then(|h| cx.resolve(h).ok().cloned());
+        let about = given(&args.about).and_then(|h| cx.resolve(h).ok());
         // The fact, in Bot's words to the user: "keep in mind that I like
         // short answers" keeps "You like short answers".
         let world = cx.reads.world()?;

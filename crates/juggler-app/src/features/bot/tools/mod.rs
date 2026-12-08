@@ -105,7 +105,7 @@ pub fn on_device_ref(
     if !cx.on_device {
         return Err(ToolError::NotOffered);
     }
-    let issued = cx.resolve(handle)?.clone();
+    let issued = cx.resolve(handle)?;
     if issued.kind != kind {
         return Err(ToolError::BadArgs {
             field: field.to_owned(),
@@ -188,7 +188,7 @@ pub fn records_of_refs(
     let Some(handle) = crate::features::ai::tools::given(handle) else {
         return Ok(Vec::new());
     };
-    let issued = cx.resolve(handle)?.clone();
+    let issued = cx.resolve(handle)?;
     if let Some(row) = cx.refs.row(handle) {
         return Ok(vec![row.clone()]);
     }

@@ -232,7 +232,7 @@ impl TypedTool for GetRecord {
     }
 
     fn run(&self, args: RefArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        let issued = cx.resolve(&args.handle)?.clone();
+        let issued = cx.resolve(&args.handle)?;
         let line = StepLine {
             key: "read_record",
             args: vec![line_quote(&issued.name)],
@@ -443,7 +443,7 @@ impl TypedTool for Pools {
             args: Vec::new(),
         };
         if let Some(handle) = given(&args.pool) {
-            let issued = cx.resolve(handle)?.clone();
+            let issued = cx.resolve(handle)?;
             if issued.kind != RefKind::Pool {
                 return Err(ToolError::BadArgs {
                     field: "pool".to_owned(),

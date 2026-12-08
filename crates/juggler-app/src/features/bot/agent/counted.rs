@@ -66,6 +66,98 @@ pub(super) fn a_code_total(given: &str, noun: &str, said: usize) -> bool {
         .any(|part| part.trim().starts_with(&key))
 }
 
+/// A bare account total ("You have 4 accounts.", "There are 4 accounts in
+/// total.") said with another number than the `held` accounts on record,
+/// said with the record's: the number right before the noun, the noun
+/// last or followed only by a total's words. "2 accounts run low" or
+/// "4 Claude accounts" count a part, and stand.
+pub(super) fn account_total_said(text: &str, held: usize) -> Option<String> {
+    const TOTAL: [&str; 6] = ["", "in total", "total", "altogether", "in all", "set up"];
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let at = words.iter().position(|w| {
+        matches!(
+            w.trim_end_matches(|c: char| !c.is_alphanumeric()),
+            "account" | "accounts"
+        )
+    })?;
+    let said: usize = words.get(at.checked_sub(1)?)?.parse().ok()?;
+    let tail = words[at + 1..]
+        .join(" ")
+        .trim_end_matches(|c: char| !c.is_alphanumeric())
+        .to_lowercase();
+    if said == held || !TOTAL.contains(&tail.as_str()) {
+        return None;
+    }
+    let noun = if held == 1 { "account" } else { "accounts" };
+    let end = words[at].trim_start_matches(|c: char| c.is_alphanumeric());
+    let mut out: Vec<String> = words.iter().map(|w| (*w).to_owned()).collect();
+    out[at - 1] = held.to_string();
+    out[at] = format!("{noun}{end}");
+    Some(out.join(" "))
+}
+
+/// 0.5.7 ship bar: whether `words` claim none of a record kind ("0
+/// sessions", "no reminders", "zero tasks"): the number or "no" right
+/// before the noun.
+pub(super) fn claims_zero(words: &[String]) -> bool {
+    words.windows(2).any(|pair| {
+        let noun = pair[1].trim_end_matches(|c: char| !c.is_alphanumeric());
+        matches!(pair[0].as_str(), "0" | "no" | "zero")
+            && (kind_of_noun(noun).is_some()
+                || matches!(
+                    noun,
+                    "reminder" | "reminders" | "watch" | "watches" | "records"
+                ))
+    })
+}
+
+/// 0.5.7: what a "none" claim in a reply may rest on this run.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Grounds {
+    /// (must 24) a spend read ran (`spend`, or `records` reading spend): a
+    /// reply saying nothing was spent rests on one.
+    pub spend: bool,
+    /// (ship bar, P20: "There are 0 sessions on birch this week." off a
+    /// refused count) a read was refused and none came back empty, so a
+    /// zero claimed rests on nothing read.
+    pub zero_unread: bool,
+}
+
+/// Whether a draft claims a none it doesn't rest on (0.5.7, fact checks,
+/// so on every path, the forced last step's too):
+/// - (must 24: "You haven't spent any money this month" after a usage
+///   read; the final-tip bank's forced step kept "You haven't spent
+///   anything this month" while this was a tone check) nothing spent,
+///   with no spend read this run;
+/// - (ship bar, P20) "0 sessions" or "no reminders" after a refused read,
+///   with no read that came back empty.
+pub(super) fn none_unread(
+    sentences: &[(String, Vec<String>)],
+    cx: &super::answer::CheckCx<'_>,
+) -> bool {
+    (!cx.grounds.spend && sentences.iter().any(|(t, _)| cx.sense.spent_none(t)))
+        || (cx.grounds.zero_unread
+            && sentences
+                .iter()
+                .any(|(t, _)| claims_zero(&crate::features::bot::check::words(t))))
+}
+
+/// 0.5.7 ship bar (priya 7: "You have 4 accounts." citing nothing, five on
+/// record): each bare account total that cites no record says the
+/// record's own count (`held`; none held: left alone).
+pub(super) fn with_account_totals(sentences: &mut [(String, Vec<String>)], held: usize) {
+    if held == 0 {
+        return;
+    }
+    for (text, cites) in sentences {
+        if cites.is_empty()
+            && let Some(fixed) = account_total_said(text, held)
+        {
+            *text = fixed;
+        }
+    }
+}
+
 /// The whole counts of `kind` this run made that have a listed/hidden
 /// split: `(total, listed)`.
 pub(super) fn split_counts(
@@ -119,12 +211,21 @@ pub fn unlisted_said(text: &str, counts: &[count::Count]) -> Option<String> {
         let apart = listed > 0
             && numbers.contains(&u64::from(listed))
             && numbers.contains(&u64::from(total - listed));
-        if apart {
-            return None;
-        }
         let of = counts
             .iter()
             .find(|c| c.total == total && c.split.as_ref().is_some_and(|s| s.listed == listed));
+        // 0.5.7 ship bar (must 4 on Home, 3 of 3 runs over 10 s: "You have
+        // 6 pools: 1 made by you, 4 project pools made automatically, and 1
+        // empty one not on Pools." sent back): pools said by who made them,
+        // every part's size said, are said apart.
+        // A split all in one part says nothing by the total alone.
+        let by_maker = of.and_then(|c| c.pools.as_ref()).is_some_and(|split| {
+            let parts: Vec<u32> = split.sizes().into_iter().filter(|n| *n > 0).collect();
+            parts.len() > 1 && parts.iter().all(|n| numbers.contains(&u64::from(*n)))
+        });
+        if apart || by_maker {
+            return None;
+        }
         let noun = noun.trim_end_matches(|c: char| !c.is_alphanumeric());
         // Class C (devon: "There are 5 pools listed… the sixth is empty"
         // where 1 is the user's and 4 automatic): pools are said by who
@@ -169,4 +270,40 @@ pub fn count_spoken<'c>(text: &str, counts: &'c [count::Count]) -> Option<&'c co
             .iter()
             .find(|c| c.ask.of == of && c.scope.is_none() && !c.sentence.is_empty())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{account_total_said, claims_zero};
+
+    /// 0.5.7 ship bar (priya 7): a bare account total says the record's
+    /// count; a part counted, a list after it, or the right number stand.
+    #[test]
+    fn a_bare_account_total_says_the_record_s_count() {
+        assert_eq!(
+            account_total_said("You have 4 accounts.", 5).as_deref(),
+            Some("You have 5 accounts.")
+        );
+        assert_eq!(
+            account_total_said("There are 2 accounts in total.", 1).as_deref(),
+            Some("There are 1 account in total.")
+        );
+        assert_eq!(account_total_said("You have 5 accounts.", 5), None);
+        assert_eq!(account_total_said("2 accounts run low.", 5), None);
+        assert_eq!(account_total_said("You have 4 Claude accounts.", 5), None);
+        assert_eq!(
+            account_total_said("You have 4 accounts: work, home, lab and spare.", 5),
+            None
+        );
+    }
+
+    /// A none of a record kind is read; other "no" is not.
+    #[test]
+    fn a_zero_of_a_kind_is_read() {
+        let said = |t: &str| claims_zero(&crate::features::bot::check::words(t));
+        assert!(said("There are 0 sessions on birch this week."));
+        assert!(said("There are no reminders set."));
+        assert!(!said("Work Max has no room left."));
+        assert!(!said("You have 3 sessions."));
+    }
 }

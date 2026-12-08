@@ -1046,6 +1046,67 @@ fn a_state_find_never_comes_back_empty_and_bracketed_refs_resolve() {
 /// 0.5.7 (must 24): saying nothing was spent rests on a spend read; with
 /// none this run the draft goes back unread, naming spend. After a spend
 /// read it stands.
+/// 0.5.7: a name no record has exactly but one is near ("teams" for the
+/// account "team") is never a bare refusal: the next step is told the
+/// candidates with the handles the run issued, and a name a record has
+/// reads it.
+#[test]
+fn a_near_name_offers_its_records_by_handle() {
+    let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "usage", "kind": "accounts", "ref": "teams"})),
+        ScriptStep::Text("Team has room.".to_owned()),
+    ]);
+    let end = ask(&goal("room on teams?"), &fake, RunKind::Turn);
+    assert!(
+        end.steps.iter().any(|s| s.outcome == "unknown_ref"),
+        "{:#?}",
+        end.steps
+    );
+    let told = &fake.requests.borrow()[1].prompt;
+    assert!(
+        told.contains("pick one by its handle: r1 (account \u{201c}team\u{201d})"),
+        "{told}"
+    );
+    let named = Fake::steps(vec![
+        records(serde_json::json!({"action": "usage", "kind": "accounts", "ref": "Team"})),
+        ScriptStep::Text("Team has room.".to_owned()),
+    ]);
+    let end = ask(&goal("room on team?"), &named, RunKind::Turn);
+    assert!(
+        !end.steps.iter().any(|s| s.outcome == "unknown_ref"),
+        "{:#?}",
+        end.steps
+    );
+}
+
+/// 0.5.7 ship bar (P20: a count refused, then "There are 0 sessions on
+/// birch this week."): a zero said after a refused read, none empty, goes
+/// back unread; after a read that came back empty it stands.
+#[test]
+fn a_zero_off_a_refused_read_goes_back_unread() {
+    let zero = || ScriptStep::Text("There are 0 sessions on birch this week.".to_owned());
+    let refused =
+        || records(serde_json::json!({"action": "count", "kind": "sessions", "ref": "r77"}));
+    let fake = Fake::steps(vec![refused(), zero(), zero(), zero()]);
+    let end = ask(
+        &goal("how many sessions on birch this week"),
+        &fake,
+        RunKind::Turn,
+    );
+    assert!(
+        end.steps.iter().any(|s| s.outcome == "unread"),
+        "{:#?}",
+        end.steps
+    );
+    if let Outcome::Answered(checked) = &end.outcome {
+        assert!(
+            checked.parts.iter().all(|p| !p.text.contains("0 sessions")),
+            "{:#?}",
+            checked.parts
+        );
+    }
+}
+
 #[test]
 fn saying_nothing_was_spent_without_a_spend_read_goes_back_unread() {
     let none = || ScriptStep::Text("You haven't spent any money this month.".to_owned());
@@ -1081,4 +1142,24 @@ fn saying_nothing_was_spent_without_a_spend_read_goes_back_unread() {
         "{:#?}",
         end.steps
     );
+
+    // The final-tip bank (maya 24 Bot): a usage read, then the claim on
+    // every draft; the forced last step never shows it.
+    let usage = || records(serde_json::json!({"action": "usage", "kind": "accounts"}));
+    let stuck = Fake::steps(vec![usage(), none(), none(), none()]);
+    let end = ask(
+        &goal("how much have I spent this month?"),
+        &stuck,
+        RunKind::Turn,
+    );
+    if let Outcome::Answered(checked) = &end.outcome {
+        assert!(
+            checked
+                .parts
+                .iter()
+                .all(|p| !p.text.contains("haven't spent")),
+            "{:#?}",
+            checked.parts
+        );
+    }
 }

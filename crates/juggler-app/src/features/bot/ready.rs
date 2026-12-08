@@ -8,6 +8,10 @@
 //!   verdict so the answer's check reads it back (D-160).
 //! - **This Mac's load:** CPU, memory and its pressure, heat, and the
 //!   processes using the most, from AI Juggler's own monitor.
+//! - **What shipped** (the final-tip bank, must 25: "what shipped today"
+//!   read tasks and pools and said "Nothing else shipped today" beside a
+//!   merged pull request): Home's pull requests, newest first, each with
+//!   its state and when, described in the user's words for it.
 
 use super::environment::MachineStatus;
 use super::seed::Section;
@@ -29,8 +33,59 @@ pub const MAC: Section = Section {
     screens: &["This computer", "Processes"],
 };
 
+/// What shipped, as a smart context section.
+pub const SHIPPED: Section = Section {
+    key: "shipped",
+    label: "What shipped: pull requests merged, landed or released, what went out or got done today or lately, and which are still open",
+    screens: &["Home"],
+};
+
 /// The answer-ready sections.
-pub const SECTIONS: [Section; 2] = [ACCOUNTS, MAC];
+pub const SECTIONS: [Section; 3] = [ACCOUNTS, MAC, SHIPPED];
+
+/// The pull requests a smart context's What shipped holds at most.
+pub const SHIPPED_MAX: usize = 6;
+
+/// What shipped's line: Home's pull requests in `items` (newest first),
+/// each with its state and when (`now_ms`'s clock), and why it came in;
+/// `None` when the feed holds none.
+#[must_use]
+pub fn shipped_line(
+    items: &[crate::features::feed::dto::FeedItemInfo],
+    now_ms: i64,
+    why: &str,
+) -> Option<String> {
+    let mut seen: Vec<&str> = Vec::new();
+    let said: Vec<String> = items
+        .iter()
+        .filter(|item| item.kind == "pr")
+        .filter_map(|item| item.facts.pr.as_ref().map(|pr| (item.at_ms, pr)))
+        .filter(|(_, pr)| {
+            let new = !seen.contains(&pr.url.as_str());
+            seen.push(&pr.url);
+            new
+        })
+        .take(SHIPPED_MAX)
+        .map(|(at_ms, pr)| {
+            format!(
+                "\u{201c}{}\u{201d}, {}",
+                super::written::neutral(&super::listed_more::pr_base_name(pr)),
+                match pr.state.as_deref() {
+                    Some("merged") => "merged",
+                    Some("closed") => "closed without a merge",
+                    _ => "open",
+                }
+            ) + &format!(" ({})", super::environment::time_words(at_ms, now_ms))
+        })
+        .collect();
+    if said.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "What shipped (pull requests on Home, newest first): {} (why: {why})",
+        said.join("; ")
+    ))
+}
 
 /// The everyday name of the tool a record signs in to or runs on: its
 /// provider id's first word, capitalised ("Claude" of `claude-code`,
@@ -200,6 +255,48 @@ mod tests {
         assert!(!ranks("how many claude sessions are working", &names));
         // A name is matched whole: "working" is no Account named "work".
         assert!(!ranks("is api working", &names_of(&[account("work", 100)])));
+    }
+
+    /// Must 25 (final tip): "what shipped today" brings What shipped; its
+    /// line says each pull request once, with its state and when, newest
+    /// first; a feed with none brings nothing.
+    #[test]
+    fn what_shipped_is_brought_in_with_each_pull_request_s_state_and_time() {
+        use crate::features::bot::seed::{Here, seeded_by};
+        use crate::features::bot::tools::tests::{NOW, post};
+        use crate::features::feed::dto::FeedPrInfo;
+        assert!(seeded_by(&SHIPPED, "what shipped today", Here::default(), None).is_some());
+        assert!(seeded_by(&SHIPPED, "is api working", Here::default(), None).is_none());
+        let pr = |id: &str, number: u32, state: &str, ago: i64| {
+            let mut item = post(id, "pr", "a pull request", ago);
+            item.facts.pr = Some(FeedPrInfo {
+                repo: "owner/web".to_owned(),
+                number,
+                url: format!("https://example.test/pr/{number}"),
+                title: Some("Fix the login".to_owned()),
+                state: Some(state.to_owned()),
+                ..FeedPrInfo::default()
+            });
+            item
+        };
+        let items = [
+            pr("n:1", 57, "merged", 10),
+            pr("n:2", 57, "open", 300),
+            pr("n:3", 12, "open", 60),
+            post("n:4", "turn_end", "web finished", 5),
+        ];
+        let line = shipped_line(&items, NOW, "asked what shipped").unwrap();
+        assert!(
+            line.starts_with("What shipped (pull requests on Home, newest first): \u{201c}web PR 57 Fix the login\u{201d}, merged ("),
+            "{line}"
+        );
+        assert_eq!(line.matches("PR 57").count(), 1, "{line}");
+        assert!(
+            line.contains("PR 12 Fix the login\u{201d}, open ("),
+            "{line}"
+        );
+        assert!(line.ends_with("(why: asked what shipped)"), "{line}");
+        assert_eq!(shipped_line(&items[3..], NOW, "x"), None);
     }
 
     #[test]

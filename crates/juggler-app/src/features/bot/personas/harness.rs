@@ -42,7 +42,7 @@ fn listed(var: &str) -> Vec<String> {
 }
 
 /// The cases the environment picks.
-fn picked() -> Vec<Case> {
+pub(super) fn picked() -> Vec<Case> {
     let sets = listed("AIJ_BANK_SET");
     let sets: Vec<String> = if sets.is_empty() {
         vec!["must".into(), "conversation".into()]
@@ -73,7 +73,7 @@ fn re(kind: RefKind, id: &str, name: &str) -> BotRef {
 /// the pools it lists, a pool's or session's page the record it is
 /// about, a header screen its label. What Bot remembers sits inside the
 /// Bot page and sets no place of its own: it sends "Bot".
-fn here_of(fx: &Fixture, screen: &Screen) -> BotHere {
+pub(super) fn here_of(fx: &Fixture, screen: &Screen) -> BotHere {
     let max = crate::features::bot::agent::given::HERE_MAX;
     let at = |name: &str| BotHere {
         screen: name.to_owned(),

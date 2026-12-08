@@ -25,6 +25,8 @@
 
 #[cfg(test)]
 mod answers_tests;
+#[cfg(test)]
+mod audit;
 pub(crate) mod bank;
 mod devon;
 mod harness;

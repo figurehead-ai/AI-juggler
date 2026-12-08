@@ -257,7 +257,7 @@ impl TypedTool for History {
             .bounds(cx.now_ms, world.offset_hours)
             .unwrap_or((cx.now_ms, cx.now_ms));
         let about = given(&args.about)
-            .map(|handle| cx.resolve(handle).cloned())
+            .map(|handle| cx.resolve(handle))
             .transpose()?;
         let read = cx.reads.feed_window(&FeedAsk {
             since_ms,

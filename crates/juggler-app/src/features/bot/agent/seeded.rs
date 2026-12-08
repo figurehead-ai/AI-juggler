@@ -203,6 +203,27 @@ impl Run<'_, '_> {
                 }
             }
         }
+        if let Some(why) =
+            seed::seeded_by(&ready::SHIPPED, &question, here(false), meaning.as_ref())
+        {
+            let now = cx.now_ms;
+            let week = crate::features::ai::tools::reads::FeedAsk {
+                since_ms: now.saturating_sub(7 * 24 * 3_600_000),
+                until_ms: now,
+                about: None,
+                category: None,
+                page: 0,
+            };
+            if let Some(line) = cx
+                .reads
+                .feed_window(&week)
+                .ok()
+                .and_then(|w| ready::shipped_line(&w.items, now, &why.said()))
+            {
+                self.world.insert(0, line);
+                self.seeded_step(sink, "seeded_shipped", &why.said(), &[]);
+            }
+        }
         if let Some(why) = seed::seeded_by(&ready::MAC, &question, here(false), meaning.as_ref())
             && let Some(line) = ready::load_line(&cx.reads.machine(), &why.said())
         {

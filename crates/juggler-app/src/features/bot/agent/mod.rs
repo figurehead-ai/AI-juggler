@@ -381,6 +381,10 @@ struct Run<'a, 'm> {
     read: std::collections::HashSet<String>,
     /// 0.5.7 (must 24): a spend read answered in this run.
     spend_read: bool,
+    /// 0.5.7 ship bar: a read was refused, and one came back empty, this
+    /// run ([`answer::CheckCx::zero_unread`]).
+    read_refused: bool,
+    read_empty: bool,
     /// 0.5.6 finding 4b: the handles a plain answer's linked rows are, when
     /// it names none: the latest `records` result's, or what needs the
     /// user (its line's records).
@@ -492,6 +496,8 @@ pub fn run_from(
         sensed: sense::Kept::default(),
         read: std::collections::HashSet::new(),
         spend_read: false,
+        read_refused: false,
+        read_empty: false,
         listed: Vec::new(),
         world: Vec::new(),
         shown: String::new(),
@@ -1052,7 +1058,11 @@ impl Run<'_, '_> {
     /// A refused call: said to the model, counted as an error.
     fn refused(&mut self, sink: &mut dyn RunSink, call: &ToolCallDraft, error: &ToolError) {
         self.used.errors = self.used.errors.saturating_add(1);
-        let told = error.told();
+        self.read_refused = true;
+        let told = match error {
+            ToolError::Candidates { said, of } => self.refs.offer(said, of),
+            _ => error.told(),
+        };
         self.last.push(format!("Result of {}: {told}", call.name));
         let failures = self.failures_of(&call.name);
         if failures >= 2 && !self.out.contains(&call.name) {
@@ -1287,6 +1297,9 @@ impl Run<'_, '_> {
             }
         }
         let handles: Vec<String> = out.rows.iter().map(|row| self.refs.issue(row)).collect();
+        if handles.is_empty() && call.name != "answer" {
+            self.read_empty = true;
+        }
         self.read.extend(handles.iter().cloned());
         // A read that brings back only what the context already holds
         // says so, so the model answers (the gate: "what needs me" read

@@ -326,7 +326,10 @@ impl Run<'_, '_> {
             nothing_read: self.read.is_empty()
                 && self.facts_read.is_empty()
                 && self.counts.len() <= self.card_counts,
-            spend_read: self.spend_read,
+            grounds: super::counted::Grounds {
+                spend: self.spend_read,
+                zero_unread: self.read_refused && !self.read_empty,
+            },
         })
     }
 
