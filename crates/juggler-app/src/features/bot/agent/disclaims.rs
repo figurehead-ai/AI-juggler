@@ -176,3 +176,40 @@ pub(super) fn only_disclaims(lower: &str) -> bool {
         .iter()
         .any(|joined| lower.contains(joined))
 }
+
+/// 0.5.7 (P3 run, must 23 on Home: "I cannot pair another Mac directly:
+/// you would need to add a machine on Fleet …", left out as a lone
+/// disclaimer, and the reply kept only "not documented"): a disclaimer
+/// whose next clause tells the user how they do it is the answer the
+/// instructions ask for (what Bot can't do yet, and where the user does
+/// it), never a disclaimer.
+pub(super) fn then_where(lower: &str) -> bool {
+    const JOINS: [&str; 5] = [": ", "; ", ", ", " \u{2014} ", " but "];
+    const LEADS: [&str; 16] = [
+        "you can ",
+        "you could ",
+        "you would ",
+        "you'd ",
+        "you need ",
+        "you'll need ",
+        "you may ",
+        "you might ",
+        "you do ",
+        "use ",
+        "open ",
+        "go to ",
+        "right-click ",
+        "choose ",
+        "click ",
+        "try ",
+    ];
+    disclaims_acting(lower)
+        && JOINS.iter().any(|join| {
+            lower.match_indices(join).any(|(at, _)| {
+                let rest = lower[at + join.len()..].trim_start();
+                let rest = rest.strip_prefix("but ").unwrap_or(rest);
+                let rest = rest.strip_prefix("instead, ").unwrap_or(rest);
+                LEADS.iter().any(|lead| rest.starts_with(lead))
+            })
+        })
+}

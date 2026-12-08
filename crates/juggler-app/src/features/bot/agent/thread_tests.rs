@@ -593,8 +593,8 @@ fn the_instructions_show_small_talk_a_general_question_and_an_order() {
     for example in [
         "\u{201c}thx\u{201d} \u{2192} reply in plain words: \u{201c}Anytime.\u{201d}",
         "\u{201c}whats a webhook\u{201d} \u{2192} one plain sentence, no tool.",
-        "\u{201c}kill them\u{201d} or \u{201c}stop api\u{201d} \u{2192} \u{201c}I can't stop sessions yet. Stop it from its row on Home.\u{201d}",
-        "\u{201c}archive web\u{201d} or \u{201c}restart them\u{201d} \u{2192} \u{201c}I can't do that from here yet.\u{201d}",
+        // 0.5.7 (P3): one rule for every act, where from the app's menus.
+        "asked to act (\u{201c}stop api\u{201d}) \u{2192} you can't yet, and where they do it (\u{201c}What you can do\u{201d}): \u{201c}I can't stop sessions yet: Stop this session, in its menu.\u{201d}",
         "records(action usage, ref its handle)",
     ] {
         assert!(text.contains(example), "{example}: {text}");

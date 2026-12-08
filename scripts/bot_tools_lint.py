@@ -104,6 +104,9 @@ ALLOWED = (
     # the answer-ready facts' sections and lines (pure, from read data).
     "crate::features::bot::meaning",
     "crate::features::bot::ready",
+    # 0.5.7 (P3): the app's actions as data (a fixed table, held to the
+    # UI's registry by tests), ranked against the question (pure).
+    "crate::features::bot::abilities",
     # 0.5.6: a text's plain words (pure), shared with the review lines.
     "crate::features::review::lines::plain_words",
     # 0.5.7 (class E, must 27): whether a reply is in German (pure words).

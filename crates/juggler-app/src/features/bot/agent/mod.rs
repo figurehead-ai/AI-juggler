@@ -598,6 +598,7 @@ impl Run<'_, '_> {
         self.give_needs(sink);
         self.give_ready(sink);
         self.give_about(sink);
+        self.give_abilities(sink);
     }
 
     fn go(&mut self, sink: &mut dyn RunSink) -> Outcome {

@@ -641,7 +641,7 @@ impl TypedTool for Forget {
         });
         let (key, text) = match by_handle {
             Some(found) => found,
-            None => best_memory(&args.words, cx)?.ok_or(ToolError::Refused(FORGET_NONE))?,
+            None => found_memory(&args, cx)?.ok_or(ToolError::Refused(FORGET_NONE))?,
         };
         Ok(kept_out(
             ConfirmDraft::Forget {
@@ -661,6 +661,57 @@ impl TypedTool for Forget {
 /// `forget`'s refusal when nothing matches: it also says what "don't
 /// forget" asks (the gate: the model took it for forget).
 pub(super) const FORGET_NONE: &str = "no memory the user gave matches those words; \"don't forget X\" asks you to keep X: call remember with their words";
+
+/// The memory `forget` means when no handle named one: by the user's
+/// words, else by the name passed as a handle ("blog-rss"), else, when
+/// the words only point ("forget that"), by what the user said before,
+/// newest first. 0.5.7 (P3 run, must 19: "forget that", right after
+/// "remember: call blog-rss the feed thing", was refused: the model
+/// passed the session's name, and "forget that" shares no word with it).
+fn found_memory(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Option<(String, String)>, ToolError> {
+    if let Some(found) = best_memory(&args.words, cx)? {
+        return Ok(Some(found));
+    }
+    if let Some(name) = given(&args.handle)
+        && let Some(found) = best_memory(name, cx)?
+    {
+        return Ok(Some(found));
+    }
+    if !only_points(&args.words) {
+        return Ok(None);
+    }
+    for said in cx.user_words.iter().rev().skip(1) {
+        if let Some(found) = best_memory(said, cx)? {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether a request to forget names nothing of its own ("forget that",
+/// "please forget it").
+fn only_points(words: &str) -> bool {
+    const POINTING: [&str; 14] = [
+        "forget",
+        "remove",
+        "stop",
+        "remembering",
+        "that",
+        "this",
+        "it",
+        "those",
+        "these",
+        "them",
+        "please",
+        "the",
+        "last",
+        "one",
+    ];
+    words
+        .split(|c: char| !c.is_alphanumeric() && c != '\'')
+        .filter(|w| !w.is_empty())
+        .all(|w| POINTING.contains(&w.to_lowercase().as_str()))
+}
 
 /// The user's own memory (key and words) sharing the most words with
 /// `words` (the first read on a tie); `None` when none shares one.

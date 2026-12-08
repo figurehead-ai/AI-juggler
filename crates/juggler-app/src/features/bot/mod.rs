@@ -4,6 +4,7 @@
 //! code, links every row to its source, says "I don't know" rather than
 //! answering a nearby question, and acts only through a confirm card.
 
+pub mod abilities;
 pub mod about;
 pub mod about_reports;
 pub mod acting;

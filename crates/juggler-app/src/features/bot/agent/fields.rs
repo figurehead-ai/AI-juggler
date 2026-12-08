@@ -292,7 +292,7 @@ pub(super) fn without_json_tail(text: &str) -> String {
 /// handed, a name's matches) rather than of the user's things. Quoted
 /// words are a record's own and never count.
 pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
-    const STEPS: [&str; 41] = [
+    const STEPS: [&str; 43] = [
         "the arguments",
         "an argument",
         "wrong type",
@@ -342,6 +342,11 @@ pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
         // P2 run: "I read the latest session, …", "I read the task
         // history and found that …" (Bot's own lines say "I read your").
         "i read the",
+        // P3 run, must 23 on Home: "… not a standard pairing action in
+        // the current records. The process is not documented in the
+        // accounts, apps, or projects sections." under the right answer.
+        "current records",
+        "not documented",
     ];
     let (_, rest) = crate::features::bot::check::split_quotes(text);
     let lower = rest.to_lowercase().replace('\u{2019}', "'");
@@ -361,6 +366,19 @@ pub(super) fn after_a_pipeline_lead(text: &str) -> Option<String> {
     let mut chars = rest.chars();
     let first = chars.next()?;
     Some(first.to_uppercase().chain(chars).collect())
+}
+
+/// 0.5.7 (P3 run, must 38: "I can't directly move the login to Team B
+/// because the tool for switching accounts isn't available yet." was
+/// dropped whole for "the tool"): a sentence whose reason speaks of Bot's
+/// own steps while what it says doesn't: what it says, without the reason.
+/// `None` otherwise.
+pub(super) fn without_a_pipeline_reason(text: &str) -> Option<String> {
+    let lower = text.to_lowercase();
+    let at = lower.find(" because ")?;
+    let (said, reason) = text.split_at(at);
+    (speaks_of_the_pipeline(reason) && !speaks_of_the_pipeline(said))
+        .then(|| format!("{}.", said.trim_end_matches([',', ' '])))
 }
 
 /// Whether a sentence (lowercase) speaks of what Bot was given rather than

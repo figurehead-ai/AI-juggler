@@ -637,3 +637,31 @@ fn apple_sense_calibrates_refusals_and_reads_languages() {
     // The Mac is shared: a bound against a hang, not a benchmark.
     assert!(at(90) <= 400, "p90 {} ms", at(90));
 }
+
+/// 0.5.7 (P3 run, must 23 on Home): "can't" with where the user does it
+/// next is the answer, kept; alone, or beside anything else, it goes.
+#[test]
+fn a_cant_with_where_the_user_does_it_is_kept() {
+    let sense = Sense::words_only();
+    for kept in [
+        "I cannot pair another Mac directly: you would need to add a machine on Fleet and join it on the other Mac.",
+        "I can't archive it directly, but you can use Archive in its menu.",
+        "I can\u{2019}t switch it for you; use Switch account\u{2026} in the session's menu.",
+    ] {
+        assert_eq!(
+            tidied(&[kept], TODAY, &sense).unwrap(),
+            said(&[kept]),
+            "{kept}"
+        );
+    }
+    for gone in [
+        "I cannot pair another Mac directly.",
+        "I can't stop it, you have 3 sessions working.",
+    ] {
+        assert_eq!(
+            tidied(&[gone], TODAY, &sense),
+            Err(Refusal::Hedge),
+            "{gone}"
+        );
+    }
+}

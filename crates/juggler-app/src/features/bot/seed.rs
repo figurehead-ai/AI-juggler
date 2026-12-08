@@ -87,6 +87,13 @@ pub fn relevance(section: &Section, question: &str) -> Option<Match> {
     relevance_of(section.label, question, &[])
 }
 
+/// [`relevance`] against any of the app's own `text` (an action's ways
+/// of saying it, [`super::abilities`]), `names` matched whole as covered.
+#[must_use]
+pub fn relevance_in(text: &str, question: &str, names: &[String]) -> Option<Match> {
+    relevance_of(text, question, names)
+}
+
 /// [`relevance`] against `label_text`, a question's word also scoring 1
 /// when it is one of `names`' words exactly (a name is matched whole,
 /// never by likeness: "working" is no Account named "work").
@@ -229,7 +236,15 @@ pub fn seeded_naming(
                 Some(found) if found.score >= WORDS_SAY => found.why,
                 _ => Why::Like(clause.to_owned()),
             };
-            (WORDS_ADD.mul_add(by_words, by_meaning), Some(why))
+            // 0.5.7 (P3 run: "do you send my stuff anywhere?" matched
+            // the privacy section's words at 0.67 and was held under the
+            // bar by its meaning): words that clear the bar alone keep
+            // it; a half match (one word of two) still needs the meaning.
+            let alone = if by_words > RANKS { by_words } else { 0.0 };
+            (
+                WORDS_ADD.mul_add(by_words, by_meaning).max(alone),
+                Some(why),
+            )
         }
         None => (by_words, words.map(|m| m.why)),
     };

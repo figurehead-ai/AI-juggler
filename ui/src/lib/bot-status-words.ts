@@ -144,6 +144,8 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   seeded_load: ([why]) =>
     why ? `Brought in how ${THIS_MACHINE_IN_TEXT} is doing (${why})` : `Brought in how ${THIS_MACHINE_IN_TEXT} is doing`,
   seeded_shipped: ([why]) => (why ? `Brought in what shipped (${why})` : "Brought in what shipped"),
+  // 0.5.7 (P3): the actions the question touches, from the app's menus.
+  seeded_abilities: ([why]) => (why ? `Brought in where you do it (${why})` : "Brought in where you do it"),
   read_memory: ([query]) => `Read what Bot remembers about ${quoted(query)}`,
   // 0.5.7: what Bot read about itself, or the smart context brought in.
   read_about_bot: ([topic]) => `Read ${ABOUT_BOT[topic ?? ""] ?? ABOUT_BOT.all}`,

@@ -23,7 +23,7 @@ use crate::features::bot::written::{self, Decided};
 use super::counted::{a_code_total, counted_nouns, counts_said, kind_of_noun, split_counts};
 pub use super::counted::{count_spoken, unlisted_said};
 pub(super) use super::disclaims::hedges;
-use super::disclaims::{denies_reach, disclaims_acting, only_disclaims};
+use super::disclaims::{denies_reach, disclaims_acting, only_disclaims, then_where};
 #[cfg(test)]
 pub use super::disclaims::{denies_reach_for_test, disclaims_acting_for_test};
 use super::mend::without_rows;
@@ -1202,6 +1202,9 @@ pub(super) fn tidied_with(
         if let Some(rest) = super::fields::after_a_pipeline_lead(&text) {
             text = rest;
         }
+        if let Some(said) = super::fields::without_a_pipeline_reason(&text) {
+            text = said;
+        }
         // 0.5.7 (P1 run, must 37: "Nothing found. Nothing found."): the
         // same sentence twice is said once.
         let once = text.trim().to_lowercase();
@@ -1336,7 +1339,7 @@ fn judged(
     let lower = text.to_lowercase().replace('\u{2019}', "'");
     // 0.5.7 (class H): "I can't stop sessions yet; use Stop …" answers an
     // act asked for: never a disclaimer dropped or sent back.
-    let not_yet = crate::features::bot::acting::not_yet(text);
+    let not_yet = crate::features::bot::acting::not_yet(text) || then_where(&lower);
     // 0.5.7: a refusal by its meaning (the tone checks only), beside the
     // word classes, which stay the floor.
     let meant = if judge.tone && !not_yet {
@@ -1920,6 +1923,17 @@ mod tests {
             )
             .unwrap(),
             said(&["You have 2 sessions.", "Nothing found."])
+        );
+        // P3 run: a reason about Bot's steps goes, what it says stays.
+        assert_eq!(
+            tidied(
+                said(&["I can't move it to Team B yet because the tool for switching accounts isn't available."]),
+                &refs,
+                true,
+                TODAY
+            )
+            .unwrap(),
+            said(&["I can't move it to Team B yet."])
         );
         for answer in [
             "You have 2 sessions.",

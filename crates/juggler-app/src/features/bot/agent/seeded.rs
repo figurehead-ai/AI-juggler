@@ -163,6 +163,30 @@ impl Run<'_, '_> {
         }
     }
 
+    /// 0.5.7 (P3): the actions the question touches, from the app's own
+    /// registry ([`crate::features::bot::abilities`]), each with where it
+    /// is and whether Bot can do it; nothing when it touches none. The
+    /// user's record names count as covered words ("stop blog-rss").
+    pub(super) fn give_abilities(&mut self, sink: &mut dyn RunSink) {
+        use crate::features::bot::abilities;
+        let cx = self.cx;
+        if cx.kind == RunKind::Sub {
+            return;
+        }
+        let names = cx
+            .reads
+            .world()
+            .ok()
+            .map(|w| record_words(&w))
+            .unwrap_or_default();
+        let touched = abilities::touched(self.model, &self.goal.question, self.goal.lang, &names);
+        if let Some(line) = abilities::line(&touched) {
+            self.world.push(line);
+            let why: Vec<String> = touched.iter().map(|(a, _)| a.label.to_owned()).collect();
+            self.seeded_step(sink, "seeded_abilities", &why.join(", "), &[]);
+        }
+    }
+
     /// 0.5.7 answer-ready facts ([`crate::features::bot::ready`]): the
     /// Accounts' room and This Mac's load, each when it ranks for the
     /// question like every section; the room's Accounts with their
@@ -345,6 +369,34 @@ impl Run<'_, '_> {
 /// 0.5.7: the most records talked about that seed the smart context's
 /// world model (the screen's record comes first, beside them).
 const TALKED_SEEDS: usize = 5;
+
+/// The words the user's own records are known by: each session's, Account's
+/// and pool's name (a session's without its pasted detail) and tool, and
+/// each project's name; lower case, once each.
+fn record_words(world: &crate::features::bot::world::World) -> Vec<String> {
+    let mut rows: Vec<crate::features::bot::dto::BotRowInfo> = world
+        .sessions
+        .iter()
+        .chain(&world.accounts)
+        .chain(&world.pools)
+        .cloned()
+        .collect();
+    for row in &mut rows {
+        if let Some((name, _)) = row.title.split_once(" \u{b7} ") {
+            row.title = name.to_owned();
+        }
+    }
+    let mut known = crate::features::bot::ready::names_of(&rows);
+    for project in &world.projects {
+        for part in project.name.split(|c: char| !c.is_alphanumeric()) {
+            let lower = part.to_lowercase();
+            if !lower.is_empty() && !known.contains(&lower) {
+                known.push(lower);
+            }
+        }
+    }
+    known
+}
 
 /// The smart context read before the first step (north star §1): the
 /// screen's record on top and the records talked about seed the world
