@@ -310,8 +310,21 @@ impl Run<'_, '_> {
         if let Some(first) = self.fallback.take() {
             return Some((first, "answer_first_draft"));
         }
-        self.with_cx(false, true, |cx| super::answer::check(args, cx))
-            .ok()
+        let (second, asks_back) = self.with_cx(false, true, |cx| {
+            let second = super::answer::check(args, cx).ok();
+            let asks_back = second.as_ref().is_some_and(|c| {
+                super::answer::asks_back_only(c.parts.iter().map(|p| p.text.as_str()), cx.sense)
+            });
+            (second, asks_back)
+        });
+        // 0.5.7 (P1): a second question back waits as the last resort.
+        if asks_back {
+            if self.asked_back.is_none() {
+                self.asked_back = second;
+            }
+            return None;
+        }
+        second
             .filter(|c| c.parts.iter().any(|p| !super::answer::hedges(&p.text)))
             .map(|second| (second, "answer_second_draft"))
     }

@@ -278,6 +278,11 @@ fn a_sub_agents_task_never_reaches_the_answer() {
         ScriptStep::Text(
             "I'm not sure what you mean by \u{201c}summarize what the api session is doing now\u{201d}.".to_owned(),
         ),
+        // 0.5.7 (P1): sent back to read first, it asks back again; a
+        // sub-agent's question back never reaches its caller.
+        ScriptStep::Text(
+            "I'm not sure what you mean by \u{201c}summarize what the api session is doing now\u{201d}.".to_owned(),
+        ),
         ScriptStep::answer(&[("\u{201c}api\u{201d} is working.", &["r1"])], true),
     ]);
     let end = ask_on(&goal("what is api doing"), &fake, false);
@@ -287,7 +292,7 @@ fn a_sub_agents_task_never_reaches_the_answer() {
         .find(|s| s.kind == Some(super::StepKind::Sub))
         .unwrap();
     assert_ne!(sub.outcome, "answered", "{:#?}", end.steps);
-    let parent_next = &fake.requests.borrow()[3];
+    let parent_next = &fake.requests.borrow()[4];
     assert!(
         !parent_next.prompt.contains("not sure what you mean"),
         "{}",

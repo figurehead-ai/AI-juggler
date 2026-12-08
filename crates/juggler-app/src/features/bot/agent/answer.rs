@@ -131,6 +131,10 @@ pub enum Refusal {
     /// sure what you mean by “your stuff”" with nothing read): a draft
     /// that only asks the user what they mean, before any read.
     ReadFirst,
+    /// 0.5.7 (P1, must 5: "What needs me?" read the records, then asked
+    /// "I'm not sure what you mean — can you say more?"): a draft that
+    /// only asks the user what they mean after something was read.
+    AskedBack,
 }
 
 impl Refusal {
@@ -162,6 +166,7 @@ impl Refusal {
             Self::Unread => "unread",
             Self::Language => "language",
             Self::ReadFirst => "read_first",
+            Self::AskedBack => "asked_back",
         }
     }
 
@@ -233,7 +238,10 @@ impl Refusal {
             }
             Self::Language => "The user asked in German: write the whole answer in German.",
             Self::ReadFirst => {
-                "You asked the user what they mean before reading anything. Read what you can first (what needs the user, their sessions), then answer, or ask if the reads don't settle it."
+                "You asked the user what they mean before reading anything. A thanks or a greeting gets a few words back (\u{201c}Anytime.\u{201d}), never a question. Otherwise read what you can first (what needs the user, their sessions), then answer, or ask if the reads don't settle it."
+            }
+            Self::AskedBack => {
+                "You asked the user what they mean, but what you read bears on it: say what it shows in a sentence or two. Ask only about what it leaves open, naming the choices."
             }
         }
     }
@@ -635,12 +643,12 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // you like to know?" reads as the latter), before anything was read,
     // goes back once to read first (needs, sessions). A tone check: the
     // forced last step keeps it.
-    if judge.tone
-        && cx.nothing_read
-        && !sentences.is_empty()
-        && sentences.iter().all(|(t, _)| cx.sense.asks(t).is_some())
-    {
-        return Err(Refusal::ReadFirst);
+    if judge.tone && asks_back_only(sentences.iter().map(|(t, _)| t.as_str()), cx.sense) {
+        return Err(if cx.nothing_read {
+            Refusal::ReadFirst
+        } else {
+            Refusal::AskedBack
+        });
     }
     if super::counted::none_unread(&sentences, cx) {
         return Err(Refusal::Unread);
@@ -946,49 +954,6 @@ fn plain_words(text: &str, removed: &[String]) -> bool {
 /// The most rows a list answer shows under its lead sentence.
 const LISTED_MAX: usize = 8;
 
-/// Bot speaking of itself in the third person ("Bot posts a report at
-/// 9:00 AM": runs 43 to 46): what Bot does, said with these verbs.
-const SELF_VERBS: [&str; 16] = [
-    "posts",
-    "keeps",
-    "runs",
-    "remembers",
-    "writes",
-    "reads",
-    "is",
-    "has",
-    "does",
-    "doesn't",
-    "can",
-    "will",
-    "learns",
-    "builds",
-    "checks",
-    "sends",
-];
-
-fn third_person(text: &str) -> bool {
-    let mut words = text.split_whitespace();
-    let first = words.next();
-    let bot_does = first == Some("Bot")
-        && words.next().is_some_and(|w| {
-            SELF_VERBS.contains(&w.trim_end_matches([',', '.']).to_lowercase().as_str())
-        });
-    // 0.5.7 (the Nightly's "Bot's memory includes …", "what the user told
-    // Bot"): Bot's own things said as Bot's, the user named as "the user"
-    // (a record's "waiting on the user" field aside, and a quoted record's
-    // own words: the real engine's "migration for the users table" was
-    // sent back twice for a question it quoted).
-    let (_, rest) = crate::features::bot::check::split_quotes(text);
-    let said = crate::features::bot::check::words(&rest);
-    let user = |w: &String| matches!(w.as_str(), "user" | "user's" | "user\u{2019}s");
-    let the_user = said
-        .windows(3)
-        .any(|w| w[0] != "on" && w[1] == "the" && user(&w[2]))
-        || said.first().is_some_and(|w| w == "the") && said.get(1).is_some_and(user);
-    bot_does || first.is_some_and(|w| w == "Bot's" || w == "Bot\u{2019}s") || the_user
-}
-
 /// 0.5.7: AI Juggler's own words a reply must never say: its tools, a
 /// handle, a field (outside a quoted record name).
 fn internals(text: &str) -> bool {
@@ -1042,7 +1007,7 @@ fn says_nothing(text: &str) -> bool {
                 .any(|w| w.ends_with("n't") || *w == "not" || *w == "no"))
 }
 
-use super::fields::without_fields;
+use super::fields::{third_person, without_fields};
 use super::sense::CLARIFY;
 
 /// A narrated opener ("I read the records: …", "Here's what needs you:
@@ -1220,8 +1185,30 @@ pub(super) fn tidied_with(
     let mut seen = Seen::default();
     let (mut kept, mut dropped) = (Vec::new(), false);
     let last = sentences.len().saturating_sub(1);
+    // 0.5.7 (P1, must 33: "I'm not sure what you mean by “codex” — can you
+    // clarify …? … ChatGPT Plus …, with 45% room left."): a question back
+    // with an answer after it is the wrong part; the answer stands.
+    let asks: Vec<Option<super::sense::Asks>> = sentences
+        .iter()
+        .map(|(t, _)| sense.asks(&without_fields(t)))
+        .collect();
+    let answered_after = |at: usize| asks.iter().skip(at + 1).any(Option::is_none);
+    let mut said: Vec<String> = Vec::new();
     for (at, (text, cites)) in sentences.into_iter().enumerate() {
+        if asks.get(at) == Some(&Some(super::sense::Asks::Clarify)) && answered_after(at) {
+            continue;
+        }
         let mut text = without_fields(&text);
+        if let Some(rest) = super::fields::after_a_pipeline_lead(&text) {
+            text = rest;
+        }
+        // 0.5.7 (P1 run, must 37: "Nothing found. Nothing found."): the
+        // same sentence twice is said once.
+        let once = text.trim().to_lowercase();
+        if !once.is_empty() && said.contains(&once) {
+            continue;
+        }
+        said.push(once);
         if judge.fallback && at == 0 {
             text = without_opener(&text);
         }
@@ -1293,6 +1280,23 @@ pub(super) fn tidied_with(
         return Err(Refusal::Hedge);
     }
     Ok(kept)
+}
+
+/// 0.5.7 (P1): whether a draft's sentences only ask the user back (what
+/// they mean, or what to do), none naming the choices ("Work Max or
+/// Personal Max?" is a question the prompt allows).
+pub(super) fn asks_back_only<'t>(
+    sentences: impl IntoIterator<Item = &'t str>,
+    sense: &super::sense::Sense<'_>,
+) -> bool {
+    let mut any = false;
+    for text in sentences {
+        if sense.asks(text).is_none() || text.contains(" or ") {
+            return false;
+        }
+        any = true;
+    }
+    any
 }
 
 /// The first sentence a draft is sent back for, with its reason.
@@ -1876,6 +1880,13 @@ mod tests {
             "The records mention two sessions.",
             "Macs may be one of the two possible references.",
             "The term \u{2018}macs\u{2019} does not appear in any of your things.",
+            // P1 run 2.
+            "The question was about \u{201c}codex,\u{201d} so I checked \u{201c}ChatGPT Plus.\u{201d}",
+            "The phrase \u{201c}fans are going nuts\u{201d} matches a task named \u{201c}logout everywhere.\u{201d}",
+            "The session \u{2018}billing-migration\u{2019} is failing due to bad arguments involving \u{2018}area\u{2019}.",
+            "No sessions from project \u{2018}shop\u{2019} are currently working (records: today).",
+            "The question about last month's numbers doesn't match any records.",
+            "What needs you now?",
         ] {
             assert_eq!(
                 tidied(said(&[step, "You have 2 sessions."]), &refs, true, TODAY).unwrap(),
@@ -1892,6 +1903,23 @@ mod tests {
                 Err(Refusal::Hedge)
             ));
         }
+        // P1 run: a narrated lead before the answer goes, the answer
+        // stays; narrating a check, or the same sentence twice, goes.
+        assert_eq!(
+            tidied(
+                said(&[
+                    "I've read the live usage for the accounts: you have 2 sessions.",
+                    "The question is about what it's doing right now.",
+                    "Nothing found.",
+                    "Nothing found.",
+                ]),
+                &refs,
+                true,
+                TODAY
+            )
+            .unwrap(),
+            said(&["You have 2 sessions.", "Nothing found."])
+        );
         for answer in [
             "You have 2 sessions.",
             "The session \u{201c}fix the records page\u{201d} is done.",
@@ -2004,8 +2032,7 @@ mod tests {
             "Bot doesn't directly explain how reports are built.",
             "The records show 4 accounts, but the data doesn't confirm it.",
             "I can't run the migration, but the api session is waiting.",
-            // Run 45: an eight-word opener; run 46: a plan narrated.
-            "I read the records and the question: the api session asks you.",
+            // Run 46: a plan narrated.
             "I'll now delegate the task to a sub-agent.",
         ] {
             assert_eq!(
@@ -2014,6 +2041,24 @@ mod tests {
                 "{words}"
             );
         }
+        // Run 45's opener about Bot's own steps is left out before its
+        // colon (0.5.7, P1); the answer after it stands, with no step back.
+        assert_eq!(
+            tidied(
+                said(&[
+                    "Two tasks are blocked.",
+                    "I read the records and the question: the api session asks you."
+                ]),
+                &refs,
+                true,
+                TODAY
+            )
+            .map(|kept| kept.into_iter().map(|(t, _)| t).collect::<Vec<_>>()),
+            Ok(vec![
+                "Two tasks are blocked.".to_owned(),
+                "The api session asks you.".to_owned()
+            ])
+        );
         let disclaimer = "I cannot run the migration or resolve the blocked tasks.";
         assert_eq!(
             tidied(
@@ -2091,7 +2136,8 @@ mod tests {
             .unwrap(),
             said(&["You have 2 sessions."])
         );
-        // Run 37: a narrated opener announces too; a list's lead doesn't.
+        // Run 37: a narrated opener is left out before its colon (0.5.7,
+        // P1), the answer after it stands; a list's lead stays.
         assert_eq!(
             tidied(
                 said(&["I read the records: the api session asks you."]),
@@ -2099,7 +2145,7 @@ mod tests {
                 true,
                 TODAY
             ),
-            Err(Refusal::Hedge)
+            Ok(said(&["The api session asks you."]))
         );
         assert_eq!(
             without_lead_in("I found 2 blocked tasks: A and B."),

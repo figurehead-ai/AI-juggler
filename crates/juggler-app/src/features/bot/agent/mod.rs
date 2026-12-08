@@ -407,6 +407,9 @@ struct Run<'a, 'm> {
     /// The first draft, checked with the tone checks off: shown when the
     /// retry fails, so a checked answer is never lost to "no words".
     fallback: Option<Checked>,
+    /// 0.5.7 (P1): a draft that only asked back, kept only as the last
+    /// resort.
+    asked_back: Option<Checked>,
     answer_failed: bool,
     /// 0.5.7: the draft sent back needs only rewording, so the next step
     /// is its one redraft, no more reads.
@@ -510,6 +513,7 @@ pub fn run_from(
         new_facts: false,
         retry: None,
         fallback: None,
+        asked_back: None,
         answer_failed: false,
         redraft_only: false,
         first_draft: None,

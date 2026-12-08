@@ -292,7 +292,7 @@ pub(super) fn without_json_tail(text: &str) -> String {
 /// handed, a name's matches) rather than of the user's things. Quoted
 /// words are a record's own and never count.
 pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
-    const STEPS: [&str; 22] = [
+    const STEPS: [&str; 40] = [
         "the arguments",
         "an argument",
         "wrong type",
@@ -315,10 +315,49 @@ pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
         "a tool",
         "the handle",
         "the lookup",
+        // 0.5.7 (P1 run: the reasoning questions' "Read its live state",
+        // and the context's whys, said back to the user).
+        "live state",
+        "live usage",
+        "i've read",
+        "i have read",
+        "i'm looking at",
+        "i am looking at",
+        "the question is about",
+        "named in your question",
+        "still hold?",
+        "still current?",
+        // 0.5.7 (P1 run 2: "The question was about “codex,” so I checked
+        // …", "The phrase “fans are going nuts” matches a task …",
+        // "failing due to bad arguments", "(records: today)", the needs
+        // line's own header asked back).
+        "the question was about",
+        "the question about",
+        "the phrase",
+        "bad argument",
+        "doesn't match any",
+        "does not match any",
+        "(records:",
+        "what needs you now?",
     ];
     let (_, rest) = crate::features::bot::check::split_quotes(text);
     let lower = rest.to_lowercase().replace('\u{2019}', "'");
     STEPS.iter().any(|said| lower.contains(said))
+}
+
+/// 0.5.7 (P1 run: "I've read the live usage for the accounts: “Personal
+/// Max” — 62% left …"): a sentence whose lead before its colon speaks of
+/// Bot's own steps, with the answer after it: the answer, capitalised.
+/// `None` when there is no such lead.
+pub(super) fn after_a_pipeline_lead(text: &str) -> Option<String> {
+    let (lead, rest) = text.split_once(':')?;
+    let rest = rest.trim();
+    if rest.is_empty() || !speaks_of_the_pipeline(lead) {
+        return None;
+    }
+    let mut chars = rest.chars();
+    let first = chars.next()?;
+    Some(first.to_uppercase().chain(chars).collect())
 }
 
 /// Whether a sentence (lowercase) speaks of what Bot was given rather than
@@ -341,4 +380,47 @@ pub(super) fn speaks_of_inputs(lower: &str) -> bool {
             .match_indices(said)
             .any(|(at, _)| !lower[at..].starts_with("the context window"))
     })
+}
+
+/// Bot speaking of itself in the third person ("Bot posts a report at
+/// 9:00 AM": runs 43 to 46): what Bot does, said with these verbs.
+const SELF_VERBS: [&str; 16] = [
+    "posts",
+    "keeps",
+    "runs",
+    "remembers",
+    "writes",
+    "reads",
+    "is",
+    "has",
+    "does",
+    "doesn't",
+    "can",
+    "will",
+    "learns",
+    "builds",
+    "checks",
+    "sends",
+];
+
+pub(super) fn third_person(text: &str) -> bool {
+    let mut words = text.split_whitespace();
+    let first = words.next();
+    let bot_does = first == Some("Bot")
+        && words.next().is_some_and(|w| {
+            SELF_VERBS.contains(&w.trim_end_matches([',', '.']).to_lowercase().as_str())
+        });
+    // 0.5.7 (the Nightly's "Bot's memory includes …", "what the user told
+    // Bot"): Bot's own things said as Bot's, the user named as "the user"
+    // (a record's "waiting on the user" field aside, and a quoted record's
+    // own words: the real engine's "migration for the users table" was
+    // sent back twice for a question it quoted).
+    let (_, rest) = crate::features::bot::check::split_quotes(text);
+    let said = crate::features::bot::check::words(&rest);
+    let user = |w: &String| matches!(w.as_str(), "user" | "user's" | "user\u{2019}s");
+    let the_user = said
+        .windows(3)
+        .any(|w| w[0] != "on" && w[1] == "the" && user(&w[2]))
+        || said.first().is_some_and(|w| w == "the") && said.get(1).is_some_and(user);
+    bot_does || first.is_some_and(|w| w == "Bot's" || w == "Bot\u{2019}s") || the_user
 }

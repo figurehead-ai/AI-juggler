@@ -518,7 +518,8 @@ fn the_world_section_seeds_walks_and_reads_live_state() {
             .unwrap()
     };
     assert!(
-        read.iter().any(|line| line.starts_with("Keep in mind: ")),
+        read.iter()
+            .any(|line| line.starts_with("Check for yourself, never say it: ")),
         "{read:#?}"
     );
     // Bounded: within its share.

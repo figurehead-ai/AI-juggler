@@ -435,7 +435,15 @@ fn a_busy_day_is_noticed_at_once_then_firmed_up_or_let_go() {
     // The world model's graph, as the app runs it (`temp_state` has none).
     let dir = tempfile::tempdir().unwrap();
     let state = crate::test_support::bare_state(dir.path().to_path_buf());
+    // The day's three asks reach back an hour: in the first hours after
+    // local midnight they fell on the day before (0.5.7, a run at 00:10).
     let now = crate::commands::now_millis();
+    let of_day = (now + offset_ms(now)).rem_euclid(DAY);
+    let now = if of_day < 2 * HOUR {
+        now - of_day - 10 * HOUR
+    } else {
+        now
+    };
     let project = "p-canary-api";
     let mut cited =
         crate::features::bot::world::tests_support::row(BotRowKind::Session, "api", None);

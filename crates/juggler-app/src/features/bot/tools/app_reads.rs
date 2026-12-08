@@ -489,7 +489,7 @@ impl Reads for AppReads {
             context
                 .questions
                 .iter()
-                .map(|q| format!("Keep in mind: {q}")),
+                .map(|q| format!("Check for yourself, never say it: {q}")),
         );
         out.extend(crate::features::bot::about::retrieved(
             &self.state,

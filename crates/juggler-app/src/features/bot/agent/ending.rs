@@ -53,7 +53,16 @@ impl Run<'_, '_> {
                 self.answer_failed = true;
                 self.redraft_only = rewords(refusal);
                 self.retry = Some(self.told(args, refusal));
-                self.fallback = self.with_cx(false, true, |cx| answer::check(args, cx)).ok();
+                let first = self.with_cx(false, true, |cx| answer::check(args, cx)).ok();
+                // 0.5.7 (P1, must 6, 30 and 37: the forced step kept "I'm
+                // not sure what you mean" though what was found answers):
+                // a question back is never the fallback, only the last
+                // resort before "I couldn't find anything".
+                if matches!(refusal, Refusal::ReadFirst | Refusal::AskedBack) {
+                    self.asked_back = first;
+                } else {
+                    self.fallback = first;
+                }
                 self.first_draft = Some(args.clone());
                 Next::Again
             }
@@ -85,7 +94,12 @@ impl Run<'_, '_> {
         let drafts: Vec<serde_json::Value> =
             last.into_iter().chain(&self.first_draft).cloned().collect();
         for draft in &drafts {
-            if let Some(passing) = self.with_cx(true, true, |cx| answer::passing(draft, cx)) {
+            let passing = self.with_cx(true, true, |cx| {
+                answer::passing(draft, cx).filter(|c| {
+                    !answer::asks_back_only(c.parts.iter().map(|p| p.text.as_str()), cx.sense)
+                })
+            });
+            if let Some(passing) = passing {
                 let refs = self.checked_refs(&passing);
                 self.record_answer(sink, draft, "answer_passing", &refs);
                 return Outcome::Answered(passing);
@@ -110,6 +124,14 @@ impl Run<'_, '_> {
             return Outcome::Answered(checked);
         }
         let found = self.found();
+        if found.rows.is_empty()
+            && self.about_facts.is_empty()
+            && let Some(asked) = self.asked_back.take()
+        {
+            let refs = self.checked_refs(&asked);
+            self.record_answer(sink, &serde_json::Value::Null, "answer_asked_back", &refs);
+            return Outcome::Answered(asked);
+        }
         let refs = self.checked_refs(&found);
         self.record_answer(sink, &serde_json::Value::Null, "answer_found", &refs);
         Outcome::Answered(found)

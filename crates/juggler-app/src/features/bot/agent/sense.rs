@@ -390,8 +390,19 @@ impl<'a> Sense<'a> {
     /// its meaning; `None` for anything else, or with no embeddings.
     #[must_use]
     pub fn asks(&self, text: &str) -> Option<Asks> {
-        let lower = text.to_lowercase();
-        if lower.contains(CLARIFY) {
+        let lower = text.to_lowercase().replace('\u{2019}', "'");
+        // 0.5.7 (P1, must 33 and 45: "I'm not sure what you mean by
+        // “codex” — can you clarify which account …?"): the words of a
+        // question back, in any wording, read alike on every engine.
+        if [
+            CLARIFY,
+            "not sure what you mean",
+            "can you clarify",
+            "could you clarify",
+        ]
+        .iter()
+        .any(|said| lower.contains(said))
+        {
             return Some(Asks::Clarify);
         }
         let question = text

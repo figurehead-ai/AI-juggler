@@ -964,9 +964,10 @@ fn a_failed_rewrite_shows_the_sentences_that_pass() {
 
 /// 0.5.7 (must 43 and 44, the coordinator's ruling): a draft that only
 /// asks the user what they mean, before anything was read, goes back once
-/// to read first; the next steps read and answer. After a read, a question
-/// back stands; and a second one in a row is kept (the forced last step
-/// keeps its draft, as the other tone checks do).
+/// to read first; the next steps read and answer. P1 (must 5, 6, 30, 37):
+/// after a read it goes back too, to say what the read shows; the forced
+/// last step ends on what was found, and on the question back only when
+/// nothing was found at all.
 #[test]
 fn a_question_back_before_any_read_goes_back_to_read_first() {
     let asked =
@@ -980,7 +981,7 @@ fn a_question_back_before_any_read_goes_back_to_read_first() {
     assert_eq!(ended_on(&end), "\u{201c}web\u{201d} asks you.");
     let told = &fake.requests.borrow()[1].prompt;
     assert!(
-        told.contains("Read what you can first (what needs the user, their sessions)"),
+        told.contains("read what you can first (what needs the user, their sessions)"),
         "{told}"
     );
     assert!(
@@ -989,20 +990,34 @@ fn a_question_back_before_any_read_goes_back_to_read_first() {
         end.steps
     );
 
-    // A question back after a read is the answer.
+    // A question back after a read goes back to say what the read shows.
     let read = Fake::steps(vec![
         records(serde_json::json!({"action": "find", "words": "web"})),
         asked(),
+        web_asks(),
     ]);
     let end = ask(&goal("whats up with my stuff"), &read, RunKind::Turn);
-    assert!(
-        ended_on(&end).ends_with("can you say more?"),
-        "{:#?}",
-        end.steps
-    );
-    assert!(!end.steps.iter().any(|s| s.outcome == "read_first"));
+    assert_eq!(ended_on(&end), "\u{201c}web\u{201d} asks you.");
+    assert!(end.steps.iter().any(|s| s.outcome == "asked_back"));
+    let told = &read.requests.borrow()[2].prompt;
+    assert!(told.contains("but what you read bears on it"), "{told}");
 
-    // Asked back twice with nothing read: the second draft stands.
+    // Asked back twice after a read: the forced step ends on what was
+    // found, never on the question back.
+    let read_twice = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "web"})),
+        asked(),
+        asked(),
+    ]);
+    let end = ask(&goal("whats up with my stuff"), &read_twice, RunKind::Turn);
+    assert!(!ended_on(&end).contains("say more"), "{:#?}", end.steps);
+    let Outcome::Answered(found) = &end.outcome else {
+        unreachable!()
+    };
+    assert!(!found.rows.is_empty(), "what was found, as rows");
+
+    // Asked back twice with nothing read and nothing found: the question
+    // back is the last resort.
     let twice = Fake::steps(vec![asked(), asked()]);
     let end = ask(&goal("whats up with my stuff"), &twice, RunKind::Turn);
     assert!(
@@ -1010,6 +1025,23 @@ fn a_question_back_before_any_read_goes_back_to_read_first() {
         "{:#?}",
         end.steps
     );
+    assert_eq!(
+        end.steps.last().map(|s| s.outcome.as_str()),
+        Some("answer_asked_back")
+    );
+}
+
+/// 0.5.7 (P1, must 33: "I'm not sure what you mean by “codex” — can you
+/// clarify which account? … ChatGPT Plus has 45% left."): a question back
+/// before an answer goes; the answer stands.
+#[test]
+fn a_question_back_before_an_answer_is_left_out() {
+    let fake = Fake::steps(vec![ScriptStep::Text(
+        "I'm not sure what you mean by \u{201c}codex\u{201d} \u{2014} can you clarify which account? You have 2 sessions."
+            .to_owned(),
+    )]);
+    let end = ask(&goal("and codex?"), &fake, RunKind::Turn);
+    assert_eq!(ended_on(&end), "You have 2 sessions.");
 }
 
 /// 0.5.7 (the coordinator's ruling on must 43 and 45): a find with a state

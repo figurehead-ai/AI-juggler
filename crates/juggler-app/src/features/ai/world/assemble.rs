@@ -411,7 +411,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     }
     text.push_str("\"\"\"\n");
     if !questions.is_empty() {
-        text.push_str("Keep in mind:\n");
+        text.push_str("Check for yourself, never say these:\n");
         for q in &questions {
             text.push_str("- ");
             text.push_str(q);

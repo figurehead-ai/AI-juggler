@@ -66,8 +66,7 @@ Examples:\n\
 - \u{201c}archive web\u{201d} or \u{201c}restart them\u{201d} \u{2192} \u{201c}I can't do that from here yet.\u{201d}\n\
 - \u{201c}how much is left on my claude?\u{201d} or \u{201c}the business one\u{201d} \u{2192} the Account it fits by name or tool in Accounts' room; not given \u{2192} records(action usage, ref its handle).\n\
 - \u{201c}what time is it?\u{201d} \u{2192} {reply} with the time from Now{time}\n\
-- \u{201c}what's going on?\u{201d} \u{2192} records(state needs_you) first, then answer.\n\
-- words unrelated to their work \u{2192} \u{201c}I'm not sure what you mean \u{2014} can you say more?\u{201d}\n\
+- \u{201c}what's going on?\u{201d} or vague words (\u{201c}fans are going nuts\u{201d}) \u{2192} records(state needs_you) first, then answer; ask back only if nothing bears on it.\n\
 - \u{201c}how many pools?\u{201d} with the count given \u{2192} that count and what it says.\n\
 - \u{201c}what did the api session do last?\u{201d} \u{2192} records(action open) on that session, then reply.\n\
 - \u{201c}what's in your memory?\u{201d} or \u{201c}how are your reports made?\u{201d} \u{2192} reply from \u{201c}About you, Bot\u{201d} lines if given, else about_bot(topic memory or reports).\n\
