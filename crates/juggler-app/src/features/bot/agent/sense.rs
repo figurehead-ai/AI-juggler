@@ -177,6 +177,84 @@ pub const SPEND_ANSWER: Anchors = Anchors {
     ],
 };
 
+/// A turn that isn't about the user's work: thanks, a greeting, small
+/// talk, general knowledge (the coordinator's ruling on must 43: the
+/// screen floor is skipped for these, by meaning, never a word list).
+pub const ASIDE: Anchors = Anchors {
+    key: "aside",
+    lines: &[
+        "Thanks!",
+        "Thank you, that helps.",
+        "Hi there.",
+        "Good morning!",
+        "How are you today?",
+        "Tell me a joke.",
+        "What is a REST API?",
+        "Explain how a hash map works.",
+        "What's 12 times 7?",
+        "What's the capital of France?",
+        "Recommend a good book.",
+        "How's it going?",
+        "What does this Python error mean?",
+        "What's the difference between TCP and UDP?",
+        "How do I write a regular expression?",
+        "Nice, thanks a lot.",
+    ],
+};
+
+/// A turn about the user's own work, however vague, held against
+/// [`ASIDE`].
+pub const WORK: Anchors = Anchors {
+    key: "work",
+    lines: &[
+        "What's going on with my things?",
+        "Anything new with my work?",
+        "How are my sessions doing?",
+        "What are my agents up to?",
+        "Give me an update on my projects.",
+        "Catch me up.",
+        "Where do things stand?",
+        "Is anything waiting on me?",
+        "How is my usage looking?",
+        "What's the status of everything?",
+        "Bring me up to speed.",
+        "What's new today?",
+    ],
+};
+
+/// The turn's meaning against [`ASIDE`] and [`WORK`], in their own
+/// embedding.
+const TURN: [Anchors; 2] = [ASIDE, WORK];
+
+/// How much nearer to [`ASIDE`] than to [`WORK`] a turn is read as aside.
+/// Calibrated on macOS's embedding through the real helper (`sense_tests`,
+/// 12 aside and 12 vague work turns written for it, none from the bank):
+/// 20 of 24 read right at 0. Read wrong: "what's an idempotent request"
+/// (-0.04) and "how are you doing" (-0.06) as work; "how's everything
+/// going" (+0.11) and "where are we at" (+0.10) as aside. Moving the
+/// margin either way trades one side's misses for the other's.
+pub const ASIDE_BY: f32 = 0.0;
+
+/// Whether a turn is about the user's work by its meaning, with its
+/// margin (aside's nearness less work's): `None` when the engine has no
+/// embeddings now, or in another language (the lines are English). It
+/// only decides what goes into the context; the turn always runs the
+/// model's loop.
+#[must_use]
+pub fn about_work(model: &dyn BotModel, turn: &str, lang: BotLang) -> Option<(bool, f32)> {
+    let near = meaning::nearness(
+        model,
+        &TURN,
+        &[turn.to_owned()],
+        lang,
+        "screen floor: no embeddings on this engine; no floor line",
+    )?;
+    let near = near.of.into_iter().next()?;
+    let (aside, work) = (near.get("aside")?, near.get("work")?);
+    let margin = aside - work;
+    Some((margin <= ASIDE_BY, margin))
+}
+
 /// Spending claims against answers, in their own embedding.
 const SPENDING: [Anchors; 2] = [SPENT_NONE, SPEND_ANSWER];
 

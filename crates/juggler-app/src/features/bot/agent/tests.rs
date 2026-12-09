@@ -94,6 +94,17 @@ impl RunSink for Kept {
     }
 }
 
+/// `question` asked on Home.
+fn home(question: &str) -> Goal {
+    Goal {
+        place: Place {
+            screen: Some("Home".to_owned()),
+            ..Place::default()
+        },
+        ..goal(question)
+    }
+}
+
 fn ask(goal: &Goal, fake: &Fake, kind: RunKind) -> RunEnd {
     ask_on(goal, fake, kind, true)
 }
@@ -421,19 +432,8 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     );
     // From Home: whole for a question about what waits ("anything for me
     // to look at?"), not at all for any other ("thx").
-    let on_home = |question: &str| Goal {
-        place: Place {
-            screen: Some("Home".to_owned()),
-            ..Place::default()
-        },
-        ..goal(question)
-    };
     let fake = Fake::steps(vec![web_asks()]);
-    let end = ask(
-        &on_home("anything for me to look at?"),
-        &fake,
-        RunKind::Turn,
-    );
+    let end = ask(&home("anything for me to look at?"), &fake, RunKind::Turn);
     assert!(
         fake.requests.borrow()[0]
             .prompt
@@ -454,7 +454,7 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
         "{told}"
     );
     let fake = Fake::steps(vec![web_asks()]);
-    let _ = ask(&on_home("thx"), &fake, RunKind::Turn);
+    let _ = ask(&home("thx"), &fake, RunKind::Turn);
     let told = &fake.requests.borrow()[0].prompt;
     assert!(!told.contains("What needs you now (read by code"), "{told}");
     assert!(!told.contains("wait on you now"), "{told}");
@@ -466,6 +466,94 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     let told = &fake.requests.borrow()[1].prompt;
     assert!(!told.contains("What needs you now (read by code"), "{told}");
     assert!(told.contains(", needs you"), "{told}");
+}
+
+const STUFF: &str = "whats up with my stuff";
+const REMEMBERS: &str = "what do you remember about me?";
+const NEEDS: &str = "what needs me";
+const ASIDES: [&str; 2] = ["thx", "what's a webhook"];
+
+/// A fake embedding: the aside turns beside [`ASIDE`]'s lines, the work
+/// ones beside [`WORK`]'s, every other text apart.
+fn aside_or_work(text: &str) -> crate::features::ai::engine::Embedding {
+    use crate::features::bot::agent::sense::{ASIDE, WORK};
+    let mut v = vec![0.0_f32; 64];
+    let at = if ASIDES.contains(&text) || ASIDE.lines.contains(&text) {
+        0
+    } else if [STUFF, REMEMBERS, NEEDS].contains(&text) || WORK.lines.contains(&text) {
+        1
+    } else {
+        2 + text.bytes().map(usize::from).sum::<usize>() % 62
+    };
+    v[at] = 1.0;
+    crate::features::ai::engine::Embedding {
+        sentence: v,
+        words: None,
+    }
+}
+
+/// The coordinator's ruling on must 43 ("whats up with my stuff" on Home
+/// had no section and read nothing): when nothing ranks, the screen's own
+/// summary comes in brief (on Home the needs line, without what
+/// finished); a turn whose meaning is aside gets none, and neither does
+/// one a section ranked for. The turn still runs the model's loop.
+#[test]
+fn the_screens_summary_comes_in_only_when_nothing_ranks() {
+    let needs_line = "What needs you now (read by code, complete): The session \u{201c}web\u{201d} [r1] is waiting on you. The account \u{201c}work\u{201d} [r2] runs low. (why: asked on Home, where it is the screen's summary)";
+    let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
+    let end = ask(&home(STUFF), &fake, RunKind::Turn);
+    let told = fake.requests.borrow()[0].prompt.clone();
+    assert!(told.contains(needs_line), "{told}");
+    assert!(!told.contains("Finished in the last day"), "{told}");
+    assert!(
+        end.steps.iter().any(|s| s.line.key == "seeded_needs"),
+        "What Bot looked at shows it"
+    );
+    assert!(
+        end.steps.iter().any(|s| s.kind == Some(StepKind::Answer)),
+        "the model still answers"
+    );
+    for aside in ASIDES {
+        let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
+        let _ = ask(&home(aside), &fake, RunKind::Turn);
+        let told = &fake.requests.borrow()[0].prompt;
+        assert!(
+            !told.contains("What needs you now (read by code"),
+            "{aside}: {told}"
+        );
+    }
+    // Off Home, nothing is the screen's summary.
+    let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
+    let _ = ask(&goal(STUFF), &fake, RunKind::Turn);
+    let told = &fake.requests.borrow()[0].prompt;
+    assert!(!told.contains("What needs you now (read by code"), "{told}");
+}
+
+/// A section that ranks is the context: the screen's summary isn't added
+/// beside it (Bot's memory asked on Home, which ranks a section: no needs line; the needs,
+/// asked: whole, with what finished, once).
+#[test]
+fn a_question_a_section_ranks_for_gets_no_screen_summary() {
+    let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
+    let end = ask(&home(REMEMBERS), &fake, RunKind::Turn);
+    let told = &fake.requests.borrow()[0].prompt;
+    let keys: Vec<&str> = end.steps.iter().map(|s| s.line.key).collect();
+    assert!(
+        keys.iter()
+            .any(|k| k.starts_with("seeded_") && *k != "seeded_needs"),
+        "a section ranked: {keys:?}"
+    );
+    assert!(!told.contains("What needs you now (read by code"), "{told}");
+    let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
+    let _ = ask(&home(NEEDS), &fake, RunKind::Turn);
+    let told = &fake.requests.borrow()[0].prompt;
+    assert_eq!(
+        told.matches("What needs you now (read by code").count(),
+        1,
+        "{told}"
+    );
+    assert!(!told.contains("the screen's summary"), "{told}");
+    assert!(told.contains("Finished in the last day"), "{told}");
 }
 
 /// The real-install check: "what needs me" read each account in its own

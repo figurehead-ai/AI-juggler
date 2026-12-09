@@ -465,6 +465,59 @@ fn apple_sense_calibrates_spending() {
     );
 }
 
+/// Turns written for [`ASIDE_BY`]'s calibration, none from the bank:
+/// thanks, greetings, small talk and general knowledge.
+const ASIDE_TURNS: [&str; 12] = [
+    "thx",
+    "thanks so much",
+    "hello there",
+    "good morning!",
+    "lol ok",
+    "what's an idempotent request",
+    "what is 17 + 25",
+    "how do I center a div",
+    "recommend a good science fiction novel",
+    "who wrote pride and prejudice",
+    "how are you doing",
+    "cool, thank you",
+];
+
+/// Vague turns about the user's own work, none from the bank.
+const WORK_TURNS: [&str; 12] = [
+    "anything new?",
+    "status?",
+    "what's happening",
+    "how's everything going",
+    "fill me in",
+    "what did I miss",
+    "update me",
+    "any news on my end",
+    "where are we at",
+    "how are my things",
+    "give me the rundown",
+    "what's the situation",
+];
+
+/// Calibration of [`ASIDE_BY`] on the real helper: each turn's margin.
+#[test]
+#[ignore = "needs the built helper: AIJ_APPLE_AI_HELPER=<helper> cargo test … sense::tests::apple -- --ignored --nocapture"]
+fn apple_sense_calibrates_aside_turns() {
+    let model = apple_helper();
+    let mut wrong = Vec::new();
+    for (turn, aside) in ASIDE_TURNS
+        .iter()
+        .map(|t| (*t, true))
+        .chain(WORK_TURNS.iter().map(|t| (*t, false)))
+    {
+        let (work, margin) = about_work(&model, turn, BotLang::En).expect("embeddings");
+        println!("{aside:5} {margin:+.3} -> work {work:5} {turn}");
+        if work == aside {
+            wrong.push(turn);
+        }
+    }
+    println!("at {ASIDE_BY:+.2}: wrong {wrong:?}");
+}
+
 /// Calibration of [`ASKS`] on the real helper: each question's margin and
 /// what is read on each side.
 #[test]

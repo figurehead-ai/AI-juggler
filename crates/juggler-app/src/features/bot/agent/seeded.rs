@@ -116,12 +116,82 @@ impl Run<'_, '_> {
             self.meaning.as_ref(),
         );
         if let Some(why) = ranked {
+            self.needs_in(sink, &needs, here, &why.said(), false);
+        }
+    }
+
+    /// The current screen's own summary, in brief, when nothing else came
+    /// in (the coordinator's ruling on must 43, north star §1's "current
+    /// screen on top": "whats up with my stuff" on Home had no section and
+    /// read nothing): on Home the needs line without what finished, on the
+    /// Accounts the room, on This computer its load. Never beside a
+    /// section that ranked, the thread's records, or a turn whose meaning
+    /// is aside (thanks, small talk, general knowledge,
+    /// [`super::sense::about_work`]; no embeddings: no floor). It only
+    /// adds context: the turn runs the model's loop as every turn does.
+    pub(super) fn give_floor(&mut self, sink: &mut dyn RunSink) {
+        use crate::features::bot::{ready, seed, tools::count};
+        let cx = self.cx;
+        if cx.kind == RunKind::Sub
+            || !self.goal.context.is_empty()
+            || !self.world.is_empty()
+            || !self.goal.thread.talked.is_empty()
+            || cx.reads.world().is_err()
+        {
+            return;
+        }
+        let Some(screen) = self.goal.place.screen.clone() else {
+            return;
+        };
+        let here = seed::Here {
+            screen: Some(&screen),
+            filter: None,
+            holds_selected: false,
+        };
+        let Some(own) = seed::sections()
+            .into_iter()
+            .find(|s| s.screens.iter().any(|on| on.eq_ignore_ascii_case(&screen)))
+        else {
+            return;
+        };
+        if !super::sense::about_work(self.model, &self.goal.question, self.goal.lang)
+            .is_some_and(|(work, _)| work)
+        {
+            return;
+        }
+        let why = format!("asked on {screen}, where it is the screen's summary");
+        if own.key == count::NEEDS_SECTION.key {
+            let needs = count::needing(cx.reads, cx.last_messages);
+            self.needs_in(sink, &needs, here, &why, true);
+        } else if own.key == ready::ACCOUNTS.key {
+            self.room_in(sink, &why);
+        } else if own.key == ready::MAC.key
+            && let Some(line) = ready::load_line(&cx.reads.machine(), &why)
+        {
+            self.world.insert(0, line);
+            self.seeded_step(sink, "seeded_load", &why, &[]);
+        }
+    }
+
+    /// The needs line (and, unless `brief`, what finished lately) brought
+    /// in for `why`, first, its records handled.
+    fn needs_in(
+        &mut self,
+        sink: &mut dyn RunSink,
+        needs: &[crate::features::bot::dto::BotRowInfo],
+        here: crate::features::bot::seed::Here<'_>,
+        why: &str,
+        brief: bool,
+    ) {
+        use crate::features::bot::tools::count;
+        let cx = self.cx;
+        {
             // 0.5.7 (the control run, must 11: "what finished today?" read
             // the needs first and answered "two finished today or
             // yesterday"): a question the finished section matches by its
             // own words, and the needs alone don't, gets what finished,
             // without the needs line.
-            let direct = self.finished_is_direct(here);
+            let direct = !brief && self.finished_is_direct(here);
             let picked: Vec<crate::features::bot::dto::BotRowInfo> = if direct {
                 Vec::new()
             } else {
@@ -130,10 +200,14 @@ impl Run<'_, '_> {
             let mut handles: Vec<String> = picked.iter().map(|row| self.refs.issue(row)).collect();
             let world = cx.reads.world().ok();
             let now_ms = world.as_ref().map_or(0, |w| w.now_ms);
-            let mut finished = world
-                .as_deref()
-                .map(count::finished_lately)
-                .unwrap_or_default();
+            let mut finished = if brief {
+                Vec::new()
+            } else {
+                world
+                    .as_deref()
+                    .map(count::finished_lately)
+                    .unwrap_or_default()
+            };
             for row in finished.iter_mut().take(count::FINISHED_NAMED) {
                 use crate::features::bot::dto::BotState;
                 if row.quote.is_none() {
@@ -153,27 +227,22 @@ impl Run<'_, '_> {
             // Why it came in, beside it, as What Bot looked at shows it
             // (the accepted gate, runs 51 to 54; without it Apple's greedy
             // step asked "what needs me" back, runs 57 and 58).
-            let said = count::needs_line_of(&needs, &handles, now_ms);
+            let said = count::needs_line_of(needs, &handles, now_ms);
             // 0.5.7 (the control run, must 11: the finished clause, last
             // in the needs line after three needs, was read past): what
             // finished is a line of its own, right after the needs.
             match count::finished_line_of(&finished, &finished_handles, now_ms) {
-                Some(done) => self
-                    .world
-                    .insert(0, format!("{done} (why: {})", why.said())),
+                Some(done) => self.world.insert(0, format!("{done} (why: {why})")),
                 // Asked what finished, "nothing" is the answer.
                 None if direct => self.world.insert(
                     0,
-                    format!(
-                        "Nothing finished in the last day (read by code; why: {}).",
-                        why.said()
-                    ),
+                    format!("Nothing finished in the last day (read by code; why: {why})."),
                 ),
                 None => {}
             }
             handles.extend(finished_handles);
             if !direct {
-                let line = format!("{said} (why: {})", why.said());
+                let line = format!("{said} (why: {why})");
                 self.world.insert(0, line);
             }
             self.record(
@@ -186,7 +255,7 @@ impl Run<'_, '_> {
                     count: u32::try_from(picked.len()).ok(),
                     line: StepLine {
                         key: "seeded_needs",
-                        args: vec![why.said()],
+                        args: vec![why.to_owned()],
                     },
                     ..StepRecord::default()
                 },
@@ -282,7 +351,7 @@ impl Run<'_, '_> {
     /// question like every section; the room's Accounts with their
     /// handles, and kept as the run's usage verdict (D-160) as a read's.
     pub(super) fn give_ready(&mut self, sink: &mut dyn RunSink) {
-        use crate::features::bot::{ready, seed, usage};
+        use crate::features::bot::{ready, seed};
         let cx = self.cx;
         if cx.kind == RunKind::Sub {
             return;
@@ -313,21 +382,8 @@ impl Run<'_, '_> {
             here(on_account),
             meaning.as_ref(),
             &names,
-        ) && let Some(world) = &world
-        {
-            let verdict = usage::room(self.goal.lang, &world.accounts, &cx.reads.clock());
-            let handles: Vec<String> = verdict
-                .rows
-                .iter()
-                .map(|row| self.refs.issue(row))
-                .collect();
-            if let Some(line) = ready::room_line(&verdict, &handles, &why.said()) {
-                self.world.insert(0, line);
-                self.seeded_step(sink, "seeded_room", &why.said(), &handles);
-                if self.usage.is_none() {
-                    self.usage = Some(verdict);
-                }
-            }
+        ) {
+            self.room_in(sink, &why.said());
         }
         if let Some(why) =
             seed::seeded_by(&ready::SHIPPED, &question, here(false), meaning.as_ref())
@@ -365,6 +421,29 @@ impl Run<'_, '_> {
         {
             self.world.insert(0, line);
             self.seeded_step(sink, "seeded_load", &why.said(), &[]);
+        }
+    }
+
+    /// The Accounts' room brought in for `why`, its Accounts handled, and
+    /// kept as the run's usage verdict (D-160).
+    fn room_in(&mut self, sink: &mut dyn RunSink, why: &str) {
+        use crate::features::bot::{ready, usage};
+        let cx = self.cx;
+        let Ok(world) = cx.reads.world() else {
+            return;
+        };
+        let verdict = usage::room(self.goal.lang, &world.accounts, &cx.reads.clock());
+        let handles: Vec<String> = verdict
+            .rows
+            .iter()
+            .map(|row| self.refs.issue(row))
+            .collect();
+        if let Some(line) = ready::room_line(&verdict, &handles, why) {
+            self.world.insert(0, line);
+            self.seeded_step(sink, "seeded_room", why, &handles);
+            if self.usage.is_none() {
+                self.usage = Some(verdict);
+            }
         }
     }
 

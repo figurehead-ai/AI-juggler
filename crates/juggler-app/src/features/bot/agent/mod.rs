@@ -577,11 +577,10 @@ enum Next {
 
 impl Run<'_, '_> {
     /// The smart context, read once a run and sent on every step (0.5.6):
-    /// the question's meaning against every section (0.5.7, north star
-    /// §1's whole-prompt search, from the engine's embeddings on this Mac;
-    /// none: the words rank alone; a sub-agent's task is ranked by its
-    /// words), then what the world, the thread, the needs, the answer-ready
-    /// facts and Bot's own topics bring in.
+    /// the question's meaning against every section (0.5.7, north star §1,
+    /// from the engine's embeddings; none, or a sub-agent: words alone),
+    /// then what the world, the thread, the needs, the answer-ready facts
+    /// and Bot's own topics bring in, and the screen's summary if none did.
     fn gather(&mut self, sink: &mut dyn RunSink) {
         let (cx, goal) = (self.cx, self.goal);
         if cx.kind != RunKind::Sub {
@@ -603,6 +602,7 @@ impl Run<'_, '_> {
         self.give_ready(sink);
         self.give_about(sink);
         self.give_abilities(sink);
+        self.give_floor(sink);
     }
 
     fn go(&mut self, sink: &mut dyn RunSink) -> Outcome {
