@@ -252,7 +252,6 @@ impl Run<'_, '_> {
                 && let Some((choices, handles)) =
                     showing_choices(&world, &self.goal.question, &mut self.refs)
             {
-                line.push_str("; it can show: ");
                 line.push_str(&choices);
                 // Context, never records read.
                 for handle in handles {
@@ -474,12 +473,15 @@ const TALKED_SEEDS: usize = 5;
 /// The words the user's own records are known by: each session's, Account's
 /// and pool's name (a session's without its pasted detail) and tool, and
 /// each project's name; lower case, once each.
-/// The most choices the "Showing:" line names.
-const SHOWING_NAMED: usize = 6;
+/// The most choices the "Showing:" line names: all of them up to this
+/// many (the coordinator, must 39: "and 5 more" hid the one to pick).
+const SHOWING_NAMED: usize = 8;
 
-/// What Home's "Showing:" can show, each with its handle: the projects,
-/// then the Accounts and pools, none the question names ("hide alder"
-/// leaves out both Alder accounts); `None` when there is none.
+/// What Home's "Showing:" can show, each with its handle, as the line's
+/// tail: what the question names left out and said so ("hide alder":
+/// "leaving out “Alder · Claude” …"), then the projects the user works in
+/// most first (the most marked), then the Accounts and pools; `None` when
+/// there is none.
 fn showing_choices(
     world: &crate::features::bot::world::World,
     question: &str,
@@ -497,10 +499,25 @@ fn showing_choices(
             .iter()
             .any(|w| w.len() > 2 && asked.contains(w))
     };
-    let choices: Vec<Choice<'_>> = world
-        .projects
-        .iter()
-        .filter(|p| !named(&p.name))
+    // Pickers: most used first (the sessions in each project).
+    let used = |id: &str| {
+        world
+            .sessions
+            .iter()
+            .filter(|s| s.project_id.as_deref() == Some(id))
+            .count()
+    };
+    let mut projects: Vec<&crate::features::bot::world::Named> =
+        world.projects.iter().filter(|p| !named(&p.name)).collect();
+    projects.sort_by_key(|p| std::cmp::Reverse(used(&p.id)));
+    let most = match projects.as_slice() {
+        [first, second, ..] if used(&first.id) > used(&second.id) => Some(first.id.clone()),
+        [first] if used(&first.id) > 0 => Some(first.id.clone()),
+        _ => None,
+    };
+    let left_out = left_out(world, &named);
+    let choices: Vec<Choice<'_>> = projects
+        .into_iter()
         .map(Choice::Project)
         .chain(
             [(&world.accounts, "account"), (&world.pools, "pool")]
@@ -527,7 +544,12 @@ fn showing_choices(
                     id: project.id.clone(),
                     name: project.name.clone(),
                 });
-                let said = format!("project \u{201c}{}\u{201d} [{handle}]", project.name);
+                let mark = if most.as_deref() == Some(project.id.as_str()) {
+                    " (you work in it most)"
+                } else {
+                    ""
+                };
+                let said = format!("project \u{201c}{}\u{201d} [{handle}]{mark}", project.name);
                 handles.push(handle);
                 said
             }
@@ -539,13 +561,43 @@ fn showing_choices(
             }
         })
         .collect();
-    let mut out = said.join(", ");
+    let mut out = match left_out.split_last() {
+        None => "; it can show: ".to_owned(),
+        Some((last, [])) => format!("; leaving out {last}, it can show: "),
+        Some((last, head)) => format!(
+            "; leaving out {} and {last}, it can show: ",
+            head.join(", ")
+        ),
+    };
+    out.push_str(&said.join(", "));
     if more > 0 {
         out.push_str(" and ");
         out.push_str(&more.to_string());
         out.push_str(" more");
     }
     Some((out, handles))
+}
+
+/// What Showing's line leaves out: the projects, Accounts and pools the
+/// question names, quoted.
+fn left_out(
+    world: &crate::features::bot::world::World,
+    named: &dyn Fn(&str) -> bool,
+) -> Vec<String> {
+    world
+        .projects
+        .iter()
+        .map(|p| &p.name)
+        .chain(
+            [&world.accounts, &world.pools]
+                .into_iter()
+                .flatten()
+                .filter(|r| !r.name_hidden && !r.gone)
+                .map(|r| &r.title),
+        )
+        .filter(|name| named(name))
+        .map(|name| format!("\u{201c}{name}\u{201d}"))
+        .collect()
 }
 
 /// The control run, must 39: "hide alder" offers what Showing can show,
@@ -559,21 +611,28 @@ fn showing_offers_its_choices_without_the_named() {
     alder.id = "a1".to_owned();
     let mut birch = row(BotRowKind::Account, "Birch \u{b7} Claude", None);
     birch.id = "a2".to_owned();
+    let project = |id: &str, name: &str| Named {
+        id: id.to_owned(),
+        name: name.to_owned(),
+    };
+    let mut session = row(BotRowKind::Session, "push-notifs", None);
+    session.project_id = Some("p1".to_owned());
     let world = World {
         accounts: vec![alder, birch],
-        projects: vec![Named {
-            id: "p1".to_owned(),
-            name: "birch-mobile-api".to_owned(),
-        }],
+        projects: vec![
+            project("p0", "cedar-site"),
+            project("p1", "birch-mobile-api"),
+        ],
+        sessions: vec![session],
         ..World::default()
     };
     let mut refs = crate::features::ai::tools::refs::RefTable::default();
     let (said, handles) = showing_choices(&world, "hide alder", &mut refs).unwrap_or_default();
     assert_eq!(
         said,
-        "project \u{201c}birch-mobile-api\u{201d} [r1], account \u{201c}Birch \u{b7} Claude\u{201d} [r2]"
+        "; leaving out \u{201c}Alder \u{b7} Claude\u{201d}, it can show: project \u{201c}birch-mobile-api\u{201d} [r1] (you work in it most), project \u{201c}cedar-site\u{201d} [r2], account \u{201c}Birch \u{b7} Claude\u{201d} [r3]"
     );
-    assert_eq!(handles, ["r1", "r2"]);
+    assert_eq!(handles, ["r1", "r2", "r3"]);
 }
 
 /// The kinds of the records `question` names by their whole name (an
