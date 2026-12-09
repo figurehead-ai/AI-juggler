@@ -35,7 +35,7 @@ const TOLD_ROWS: usize = 5;
 
 const ABOUT: ToolSpec = ToolSpec::read(
     "about_bot",
-    "Bot's memory, reports (when, how built, last and next), privacy (what it reads, keeps, sends) or model.",
+    "About you, Bot: memory, reports (when, how built, last and next), privacy (what you read, keep, send) or your model.",
     || {
         shape::object(
             "AboutBot",

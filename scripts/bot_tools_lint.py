@@ -48,6 +48,9 @@ ALLOWED = (
     # 0.5.7 (D-184, the bank's rosa 2 and 3): the labels the smart
     # context gives Bot's own facts, read back by the loop (constants).
     "crate::features::bot::about::LABELS",
+    # 0.5.7 (D-184, the bank3 ablation): what a topic line's label ends
+    # with, read back by the loop beside LABELS (a constant).
+    "crate::features::bot::about::OWN_WORDS",
     "crate::features::ai::tools",
     "crate::features::ai::engine",
     "crate::features::ai::context",

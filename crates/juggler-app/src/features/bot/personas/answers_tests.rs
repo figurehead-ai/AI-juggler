@@ -397,6 +397,15 @@ fn memory_lines_are_labelled_by_where_they_came_from() {
     );
     assert!(!told.contains("About you, Bot"), "{told}");
     assert!(!told.contains("I keep a map"), "{told}");
+    // The bank3 ablation, rosa 6: the reports' lines are Bot's own words.
+    let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
+    let _ = asked(&fx, "Reports", "is it working or what?", &model);
+    let told = model.requests.borrow()[0].prompt.clone();
+    assert!(
+        told.contains("About you, Bot (reports), in your own words: My reports are"),
+        "{told}"
+    );
+    assert!(!told.contains("How Bot works (reports)"), "{told}");
 }
 
 /// Must 7 (Priya, Accounts: "How many accounts are there in total?",

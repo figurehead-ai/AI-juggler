@@ -127,10 +127,24 @@ pub enum Source {
     Bot,
     /// Bot's map of the user's work.
     Map,
+    /// Bot's reports, privacy or model, said as Bot's own words (D-184,
+    /// the bank3 ablation: under "How Bot works", in the third person,
+    /// rosa 6 lost "mostly" and items 22 and 36 what Bot reads).
+    Topic,
 }
 
-/// The label each source's lines carry, said of Bot in the third person.
-pub const LABELS: [&str; 3] = ["You told Bot", "Bot noticed", "How Bot works"];
+/// The label each source's lines carry: the memory's in the third person,
+/// so told and noticed stay apart; the other topics to Bot as "you".
+pub const LABELS: [&str; 4] = [
+    "You told Bot",
+    "Bot noticed",
+    "How Bot works",
+    "About you, Bot",
+];
+
+/// What a [`Source::Topic`] line's label ends with: the model says it as
+/// its own (the bank3 ablation: without it, it summarised the lines).
+pub const OWN_WORDS: &str = ", in your own words";
 
 impl Source {
     /// Its label.
@@ -140,6 +154,7 @@ impl Source {
             Self::Told => LABELS[0],
             Self::Noticed => LABELS[1],
             Self::Bot | Self::Map => LABELS[2],
+            Self::Topic => LABELS[3],
         }
     }
 }
@@ -519,7 +534,7 @@ pub fn retrieved(
         } else {
             lines(state, topic, on_device, now_ms, totals)
                 .into_iter()
-                .map(|line| (Source::Bot, line))
+                .map(|line| (Source::Topic, line))
                 .collect()
         };
         for (source, line) in tagged {
@@ -527,7 +542,12 @@ pub fn retrieved(
                 continue;
             }
             let line = line.trim_start_matches("- ").trim();
-            out.push(format!("{} ({topic}): {line}", source.label()));
+            let own = if source == Source::Topic {
+                OWN_WORDS
+            } else {
+                ""
+            };
+            out.push(format!("{} ({topic}){own}: {line}", source.label()));
         }
     }
     out
