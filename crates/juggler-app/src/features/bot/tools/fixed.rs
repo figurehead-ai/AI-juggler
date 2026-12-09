@@ -317,7 +317,7 @@ impl AgentTool for Records {
     }
 
     fn call(&self, args: &Value, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        let args: RecordsArgs = if args.is_null() {
+        let mut args: RecordsArgs = if args.is_null() {
             RecordsArgs::default()
         } else {
             serde_json::from_value(args.clone())
@@ -331,8 +331,21 @@ impl AgentTool for Records {
         // made-up one): a handle no result gave is an error the model
         // retries, never a read of something else.
         let handle = args.handle.trim();
-        if !handle.is_empty() {
-            cx.resolve(handle)?;
+        if !handle.is_empty()
+            && let Err(refused) = cx.resolve(handle)
+        {
+            // The final bank (must 4, 8: `ref: "pools"` refused twice, and
+            // "the pools record" said to the user): a kind's own name that
+            // names no record means every record of that kind.
+            let lower = handle.to_lowercase();
+            // Only the call's own kind: "pools" for pools reads every
+            // pool; any other name stays an error the model retries.
+            let kind = args.kind.as_str();
+            let a_kind = lower == kind || kind.strip_suffix('s') == Some(lower.as_str());
+            if !a_kind {
+                return Err(refused);
+            }
+            args.handle.clear();
         }
         match args.action.as_str() {
             "count" => Self::count(&args, cx),

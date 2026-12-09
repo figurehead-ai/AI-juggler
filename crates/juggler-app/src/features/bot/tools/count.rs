@@ -494,8 +494,15 @@ pub fn needs_line_of(
             told += 1;
             asks_named += 1;
             said.push(row.quote.as_deref().map_or_else(
-                || format!("The {title} {noun}{cite} is waiting on you."),
-                |quote| format!("The {title} {noun}{cite} asks: \u{201c}{quote}\u{201d}"),
+                // Named as every other item is ("The session “e2e-flake”
+                // [r1] …"): the final bank, must 9 and 15, "The login-flow
+                // session [r4] asks" was the one item left out.
+                || format!("The {noun} \u{201c}{title}\u{201d}{cite} is waiting on you."),
+                |quote| {
+                    format!(
+                        "The {noun} \u{201c}{title}\u{201d}{cite} asks: \u{201c}{quote}\u{201d}"
+                    )
+                },
             ));
             continue;
         }

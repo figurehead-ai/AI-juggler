@@ -267,12 +267,20 @@ fn a_posts_chip_is_opened_and_cited() {
 fn a_handle_no_result_gave_is_an_error_never_a_search() {
     for args in [
         serde_json::json!({"action": "spend", "kind": "accounts", "ref": "checkout-tests"}),
-        serde_json::json!({"action": "count", "kind": "pools", "ref": "pools"}),
+        serde_json::json!({"action": "count", "kind": "sessions", "ref": "pools"}),
     ] {
         let fake = Fake::steps(vec![records(args), api_is_working()]);
         let end = ask(&goal("is api working"), &fake, RunKind::Turn);
         assert_eq!(tool_outcomes(&end).first().copied(), Some("unknown_ref"));
     }
+    // The final bank (must 4, 8): the call's own kind named as its ref
+    // reads every record of that kind.
+    let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "count", "kind": "pools", "ref": "pools"})),
+        api_is_working(),
+    ]);
+    let end = ask(&goal("how many pools"), &fake, RunKind::Turn);
+    assert_ne!(tool_outcomes(&end).first().copied(), Some("unknown_ref"));
     let fake = Fake::steps(vec![
         ScriptStep::call(
             "world",
@@ -382,7 +390,7 @@ fn a_read_of_what_the_context_holds_says_so() {
 /// in brief, and its records stay context, never records checked.
 #[test]
 fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
-    let needs_line = "What needs you now (read by code, complete): The web session [r1] is waiting on you. The account \u{201c}work\u{201d} [r2] runs low.";
+    let needs_line = "What needs you now (read by code, complete): The session \u{201c}web\u{201d} [r1] is waiting on you. The account \u{201c}work\u{201d} [r2] runs low.";
     let fake = Fake::steps(vec![ScriptStep::Text("3+5 equals 8.".to_owned())]);
     let end = ask(&goal("what is 3+5"), &fake, RunKind::Turn);
     assert!(
