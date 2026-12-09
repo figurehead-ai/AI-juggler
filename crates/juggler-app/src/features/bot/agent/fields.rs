@@ -763,8 +763,13 @@ pub(super) fn lists(text: &str, refs: &crate::features::ai::tools::refs::RefTabl
     // own words (its state) is a summary.
     // A record by its name's head (a title carries its detail after
     // " · ": "api · started 12:26 AM").
+    // A memory said back is the user's own words, the answer to "what do
+    // you remember" (the G step audit, maya 1: the three memories went
+    // back as a list and passed unchanged one step later): no record's
+    // name in a list.
     let heads: Vec<String> = refs
         .rows()
+        .filter(|row| row.kind != crate::features::bot::dto::BotRowKind::Memory)
         .map(|row| row.title.split(" \u{b7} ").next().unwrap_or(&row.title))
         .filter(|head| head.trim().chars().count() >= 3)
         .map(super::given::lowered_words)

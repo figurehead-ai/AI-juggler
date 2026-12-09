@@ -2417,6 +2417,20 @@ mod tests {
             ),
             Err(Refusal::Dump)
         );
+        // The G step audit, maya 1: memories said back are no list.
+        let mut kept = RefTable::default();
+        for title in ["the stripe one", "I review PRs", "shop matters most"] {
+            kept.issue(&empty_row(
+                BotRowKind::Memory,
+                title.to_owned(),
+                title.to_owned(),
+            ));
+        }
+        let told = "I keep three things: \u{201c}the stripe one\u{201d}, \u{201c}I review PRs\u{201d} and \u{201c}shop matters most\u{201d}.";
+        assert_eq!(
+            tidied(said(&[told]), &kept, true, TODAY).unwrap(),
+            said(&[told])
+        );
     }
 
     /// Presentation (runs 33, 34): a list after its lead shows as the lead,
