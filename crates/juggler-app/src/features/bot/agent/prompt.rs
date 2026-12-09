@@ -65,7 +65,7 @@ Examples:\n\
 - asked to act (\u{201c}stop api\u{201d}) \u{2192} you can't yet, and where they do it (\u{201c}What the user can do\u{201d}): \u{201c}I can't stop sessions yet: Stop this session, in its menu.\u{201d}\n\
 - \u{201c}how much is left on my claude?\u{201d} or \u{201c}the business one\u{201d} \u{2192} the Account it fits by name or tool in Accounts' room; not given \u{2192} records(action usage, ref its handle).\n\
 - \u{201c}what time is it?\u{201d} \u{2192} {reply} with the time from Now{time}\n\
-- \u{201c}what's going on?\u{201d} or vague words (\u{201c}fans are going nuts\u{201d}) \u{2192} records(state needs_you) first, then answer; ask back only if nothing bears on it.\n\
+- vague words (\u{201c}fans are going nuts\u{201d}) \u{2192} from \u{201c}What needs you now\u{201d} if given, else records(state needs_you); ask back only if nothing bears on it.\n\
 - \u{201c}how many pools?\u{201d} with the count given \u{2192} that count and what it says.\n\
 - \u{201c}what did the api session do last?\u{201d} \u{2192} records(action open) on that session, then reply.\n\
 - \u{201c}what's in your memory?\u{201d} or \u{201c}how are your reports made?\u{201d} \u{2192} reply from the lines about Bot if given, else about_bot(topic memory or reports).\n\
