@@ -433,7 +433,11 @@ fn this_macs_load_is_given_when_the_question_is_about_it() {
     ask(&goal("the computer is slow and the fans are loud"), &fake);
     let prompt = first_prompt(&fake);
     assert!(
-        prompt.contains("This Mac's load now (read by code): memory pressure normal"),
+        // D-52's seam: "Mac" on macOS, "computer" elsewhere.
+        prompt.contains(&format!(
+            "This {}'s load now (read by code): memory pressure normal",
+            juggler_platform::system::computer_noun().0
+        )),
         "{prompt}"
     );
     let fake = Fake::new();

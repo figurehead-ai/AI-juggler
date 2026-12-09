@@ -267,7 +267,8 @@ describe("AJ-E3713 R3 — Follow, Remind me, Ask Bot, Open", () => {
     fireEvent.click(await screen.findByTestId("feed-open"));
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
     const ask = screen.getByTestId("feed-ask-bot");
-    expect(ask.getAttribute("aria-disabled")).toBe("true");
+    // A click takes the fix (Bot's setup), so it acts: never marked disabled.
+    expect(ask.getAttribute("aria-disabled")).toBeNull();
     expect(ask.getAttribute("aria-label")).toBe("Ask Bot: Set up Bot first. Clicking opens its setup.");
   });
 });

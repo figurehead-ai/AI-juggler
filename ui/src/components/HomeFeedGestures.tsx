@@ -61,7 +61,9 @@ const G = "inline-flex h-7 items-center gap-[5px] rounded-[7px] px-2 text-label 
 function Gesture({ label, icon, words, on, onClick, testId, lean: leanAttr, expanded, row, off }: {
   label: string;
   /** D-178: why it can't run now, and the step that clears it; the
-   * gesture stays in place, dimmed, its tip saying so. */
+   * gesture stays in place, dimmed, its tip saying so. A click takes
+   * that step (Ask Bot opens Bot's setup), so it is never marked
+   * disabled: it acts, and shows the hand. */
   off?: string;
   icon: JSX.Element;
   words?: string;
@@ -81,7 +83,6 @@ function Gesture({ label, icon, words, on, onClick, testId, lean: leanAttr, expa
         ref={ref}
         type="button"
         aria-label={words ? undefined : off ? `${label}: ${off}` : label}
-        aria-disabled={off ? true : undefined}
         aria-pressed={on === undefined ? undefined : on}
         aria-expanded={expanded}
         onClick={onClick}

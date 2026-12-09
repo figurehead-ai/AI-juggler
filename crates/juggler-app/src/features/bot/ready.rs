@@ -382,9 +382,12 @@ mod tests {
         };
         assert_eq!(
             load_line(&machine, "asked from This Mac").as_deref(),
-            Some(
-                "This Mac's load now (read by code): CPU 87% of all cores; memory pressure warning; heat serious; using the most: \u{201c}node\u{201d} 182% of one core, \u{201c}cargo\u{201d} 96% of one core. (why: asked from This Mac)"
-            )
+            // D-52's seam: "Mac" on macOS, "computer" elsewhere.
+            Some(format!(
+                "This {}'s load now (read by code): CPU 87% of all cores; memory pressure warning; heat serious; using the most: \u{201c}node\u{201d} 182% of one core, \u{201c}cargo\u{201d} 96% of one core. (why: asked from This Mac)",
+                juggler_platform::system::computer_noun().0
+            ))
+            .as_deref()
         );
         assert_eq!(load_line(&MachineStatus::default(), "x"), None);
         // The final bank, must 37: what was left behind is said, with
@@ -395,9 +398,11 @@ mod tests {
         };
         assert_eq!(
             load_line(&left, "x").as_deref(),
-            Some(
-                "This Mac's load now (read by code): left behind after their session closed: 3 processes of \u{201c}snapshot-fix\u{201d} (3.6 GB). (why: x)"
-            )
+            Some(format!(
+                "This {}'s load now (read by code): left behind after their session closed: 3 processes of \u{201c}snapshot-fix\u{201d} (3.6 GB). (why: x)",
+                juggler_platform::system::computer_noun().0
+            ))
+            .as_deref()
         );
     }
 

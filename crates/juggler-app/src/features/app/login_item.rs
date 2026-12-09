@@ -38,8 +38,15 @@ pub fn words(item: LoginItem) -> &'static str {
 }
 
 /// Whether AI Juggler opens at login now (a read at most a minute old).
+/// A test build never asks the system: `SMAppService`'s status is an XPC
+/// round trip to the service-management daemon, which can wait forever
+/// on a busy Mac (0.5.7: it hung the library tests), and a test binary
+/// isn't an app the system has a login item for anyway.
 #[must_use]
 pub fn status() -> LoginItem {
+    if cfg!(test) {
+        return LoginItem::Unavailable;
+    }
     if let Ok(last) = LAST.lock()
         && let Some((at, item)) = *last
         && at.elapsed() < FRESH
@@ -118,8 +125,10 @@ mod tests {
         assert_eq!(words(LoginItem::Unavailable), "unavailable");
     }
 
+    /// A test build never asks the system (no XPC to a daemon that may
+    /// not answer), and never reads On.
     #[test]
-    fn a_test_build_never_reads_on() {
-        assert_ne!(status(), LoginItem::On);
+    fn a_test_build_never_asks_the_system() {
+        assert_eq!(status(), LoginItem::Unavailable);
     }
 }
