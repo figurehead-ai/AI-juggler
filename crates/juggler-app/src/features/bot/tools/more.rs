@@ -104,7 +104,13 @@ impl TypedTool for SessionTurns {
             } else {
                 String::new()
             };
-            facts.push(format!("- a {} turn{calls}", turn.speaker));
+            // The feed names the user's turns "you" (the conversation
+            // feed's word); "user" is kept for older briefs.
+            let mine = matches!(turn.speaker.as_str(), "you" | "user");
+            facts.push(format!(
+                "- {} turn{calls}",
+                if mine { "a user" } else { "an agent" }
+            ));
             if !cx.last_messages {
                 continue;
             }
@@ -113,11 +119,10 @@ impl TypedTool for SessionTurns {
                 text.push_str(" Steps: ");
                 text.push_str(&turn.steps.join("; "));
             }
-            let by = if turn.speaker == "user" {
-                "user"
-            } else {
-                "agent"
-            };
+            // Must 38: the user's own prompt was quoted as the agent's
+            // words, and Bot said login-flow "asks to fix the session
+            // refresh".
+            let by = if mine { "user" } else { "agent" };
             quoted.extend(super::quote(&text, by, TURN_WORDS, &mut removed));
         }
         Ok(super::quoted_output(row, quoted, facts, removed, line))
