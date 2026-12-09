@@ -62,7 +62,7 @@ Examples:\n\
 - \u{201c}what is 3+5\u{201d} \u{2192} {reply}: \u{201c}8.\u{201d}\n\
 - \u{201c}thx\u{201d} \u{2192} {reply}: \u{201c}Anytime.\u{201d}\n\
 - \u{201c}whats a webhook\u{201d} \u{2192} one plain sentence, no tool.\n\
-- asked to act (\u{201c}stop api\u{201d}) \u{2192} you can't yet, and where they do it (\u{201c}What you can do\u{201d}): \u{201c}I can't stop sessions yet: Stop this session, in its menu.\u{201d}\n\
+- asked to act (\u{201c}stop api\u{201d}) \u{2192} you can't yet, and where they do it (\u{201c}What the user can do\u{201d}): \u{201c}I can't stop sessions yet: Stop this session, in its menu.\u{201d}\n\
 - \u{201c}how much is left on my claude?\u{201d} or \u{201c}the business one\u{201d} \u{2192} the Account it fits by name or tool in Accounts' room; not given \u{2192} records(action usage, ref its handle).\n\
 - \u{201c}what time is it?\u{201d} \u{2192} {reply} with the time from Now{time}\n\
 - \u{201c}what's going on?\u{201d} or vague words (\u{201c}fans are going nuts\u{201d}) \u{2192} records(state needs_you) first, then answer; ask back only if nothing bears on it.\n\

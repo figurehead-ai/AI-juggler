@@ -243,10 +243,10 @@ pub fn exchange_line(question: &str, said: &str) -> String {
             .replace('\n', " ")
     };
     if said.trim().is_empty() {
-        format!("- You asked: \u{201c}{}\u{201d}", clean(question))
+        format!("- The user asked: \u{201c}{}\u{201d}", clean(question))
     } else {
         format!(
-            "- You asked: \u{201c}{}\u{201d} \u{b7} I said: \u{201c}{}\u{201d}",
+            "- The user asked: \u{201c}{}\u{201d} \u{b7} I said: \u{201c}{}\u{201d}",
             clean(question),
             clean(said)
         )

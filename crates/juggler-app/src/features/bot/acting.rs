@@ -273,6 +273,7 @@ mod tests {
         for passes in [
             "I keep this conversation.",
             "Short term, I keep this conversation.",
+            "I also remember this conversation while it lasts.",
             "I have 18 conversation summaries.",
             "I have additional details on it.",
             "I'm Bot.",

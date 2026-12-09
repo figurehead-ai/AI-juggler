@@ -259,7 +259,7 @@ impl Refusal {
                 "You asked the user what they mean, but what you read bears on it: say what it shows in a sentence or two. Ask only about what it leaves open, naming the choices."
             }
             Self::NotYet => {
-                "They asked you to do something you can't do yet. Keep that in one clause with \u{201c}yet\u{201d}, then say where they do it, from \u{201c}What you can do for this\u{201d}: \u{201c}I can't move it for you yet; open the session's menu and choose Switch account.\u{201d} Leave out the rest of what you can't do."
+                "They asked you to do something you can't do yet. Keep that in one clause with \u{201c}yet\u{201d}, then say where they do it, from \u{201c}What the user can do for this\u{201d}: \u{201c}I can't move it for you yet; open the session's menu and choose Switch account.\u{201d} Leave out the rest of what you can't do."
             }
             Self::ReadBack => {
                 "Your answer said a figure or a label otherwise than the line you were given. Say it as the line does."

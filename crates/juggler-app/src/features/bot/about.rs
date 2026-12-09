@@ -159,6 +159,9 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals, out: &m
         line.push_str(". What you tell me always wins over what I notice.");
         out.push(line);
     }
+    // The final bank, must 1: a reply of four sentences cut the pointer
+    // when it came last; it follows what was told and noticed.
+    out.push("- You can see, change or forget all of it on What Bot remembers.".to_owned());
     let installed = storage.world().installed();
     let screen = if installed {
         storage.memory_screen().counts().unwrap_or_default()
@@ -190,12 +193,15 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals, out: &m
     let standing = count(Kind::StandingRequest);
     if standing > 0 {
         out.push(format!(
-            "- I also keep {} of yours (watches and report wishes).",
-            plural(standing, "standing request", "standing requests")
+            "- I also keep {} you gave me.",
+            plural(
+                standing,
+                "watch or report wish",
+                "watches and report wishes"
+            )
         ));
     }
-    out.push("- Short term, I keep this conversation.".to_owned());
-    out.push("- You can see, change or forget all of it on What Bot remembers.".to_owned());
+    out.push("- I also remember this conversation while it lasts.".to_owned());
 }
 
 /// How long learning from what the user does has run: since the first act
@@ -330,11 +336,11 @@ fn report_lines(state: &Arc<AppState>, out: &mut Vec<String>) {
         format!("- I post a report {}{quiet}{active}.", joined(&when))
     });
     out.push(
-        "- To build one, I read what changed since my last report and write a short line per project, each checked against its records before it posts."
+        "- To build one, I read what changed since my last report and write a short line per project, each checked against what AI Juggler knows before it posts."
             .to_owned(),
     );
     for (_, label) in &prefs.rows {
-        out.push(format!("- You asked: {label}"));
+        out.push(format!("- The user asked: {label}"));
     }
 }
 
@@ -477,16 +483,22 @@ mod tests {
                 "- My memory is empty so far: you haven't told me anything to remember, and I haven't noticed anything from what you do yet. Try saying: \u{201c}remember that I review pull requests in the morning\u{201d}."
             )
         );
-        assert!(said.contains(&"- Short term, I keep this conversation.".to_owned()));
+        assert!(said.contains(&"- I also remember this conversation while it lasts.".to_owned()));
         // Why it is empty: learning has just started.
         assert!(
             said.iter().any(|l| l.contains("it has just started")),
             "{said:?}"
         );
-        assert_eq!(
-            said.last().map(String::as_str),
-            Some("- You can see, change or forget all of it on What Bot remembers.")
-        );
+        // The pointer follows what was told and noticed, before the rest.
+        let pointer = said
+            .iter()
+            .position(|l| l.contains("What Bot remembers"))
+            .unwrap();
+        let rest = said
+            .iter()
+            .position(|l| l.contains("this conversation"))
+            .unwrap();
+        assert!(pointer < rest, "{said:?}");
         assert!(
             said.iter()
                 .all(|l| !l.contains(" 0 ") && !l.contains("the user")),

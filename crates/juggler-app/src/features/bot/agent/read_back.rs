@@ -39,7 +39,7 @@ impl Against {
                 "Your answer gave the usage {total} as a plain figure. It is an estimate at the providers' API list prices, not a bill, and not added to the plans: say it so, as in \u{201c}Your usage this month, priced at API list prices, is an estimate of {total}, not a bill.\u{201d}"
             ),
             Self::NoWhere { label } => format!(
-                "They asked you to do this, and you can't yet: say so in one clause, then where they do it, naming \u{201c}{label}\u{201d} as \u{201c}What you can do for this\u{201d} gives it."
+                "They asked you to do this, and you can't yet: say so in one clause, then where they do it, naming \u{201c}{label}\u{201d} as \u{201c}What the user can do for this\u{201d} gives it."
             ),
             Self::NoPrice { name } => format!(
                 "Your answer said \u{201c}{name}\u{201d} has no price, but it isn't measured this month (no usage AI Juggler can price). Say \u{201c}{name} isn't measured this month.\u{201d}"
@@ -162,7 +162,7 @@ mod tests {
     /// none of the user's actions goes back naming one.
     #[test]
     fn an_order_answered_names_where() {
-        let given = "- What you can do for this in AI Juggler (I only read so far): \u{201c}Showing:\u{201d} above Home's feed (choose one) (you do it; why: the question says \u{201c}hide\u{201d}); leaving out \u{201c}Alder\u{201d}, it can show: project \u{201c}birch\u{201d} [r3]";
+        let given = "- What the user can do for this in AI Juggler (I only read so far): \u{201c}Showing:\u{201d} above Home's feed (choose one) (the user does it; why: the question says \u{201c}hide\u{201d}); leaving out \u{201c}Alder\u{201d}, it can show: project \u{201c}birch\u{201d} [r3]";
         assert_eq!(
             crate::features::bot::abilities::your_actions(given),
             ["Showing:"]

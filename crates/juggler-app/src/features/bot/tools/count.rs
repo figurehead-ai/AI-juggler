@@ -192,7 +192,7 @@ pub fn card(
                     .count();
                 let kept = world.pools.len() - empty - made;
                 (empty + kept > 0).then(|| {
-                    let mut parts = vec![format!("{made} made by you")];
+                    let mut parts = vec![format!("{made} made by the user")];
                     if kept > 0 {
                         parts.push(format!(
                             "{kept} project pool{} made automatically, on Pools",

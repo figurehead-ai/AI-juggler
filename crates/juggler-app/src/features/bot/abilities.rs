@@ -703,7 +703,7 @@ fn a_named_account_keeps_the_account_action() {
 }
 
 /// How the smart context's line of actions begins.
-pub const LINE_HEAD: &str = "What you can do for this in AI Juggler";
+pub const LINE_HEAD: &str = "What the user can do for this in AI Juggler";
 
 /// The actions the user does that [`line()`]'s line in `given` offers, by
 /// label (`Switch account…`, `Showing:`): an answer to an order names one
@@ -717,7 +717,7 @@ pub fn your_actions(given: &str) -> Vec<String> {
         .split_once("(I only read so far): ")
         .map_or("", |(_, body)| body);
     body.split("); ")
-        .filter(|item| item.contains("(you do it;"))
+        .filter(|item| item.contains("(the user does it;"))
         .filter_map(|item| {
             let (_, rest) = item.split_once('\u{201c}')?;
             let (label, _) = rest.split_once('\u{201d}')?;
@@ -741,7 +741,7 @@ pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> 
                 // 0.5.7 (the control run, must 23: "(you do it; I can't
                 // yet)" opened a how-to answer with "I can't pair the Mac
                 // yet"): the line's head says Bot only reads so far.
-                "you do it"
+                "the user does it"
             };
             format!(
                 "\u{201c}{}\u{201d} {} ({who}; why: {})",
@@ -895,7 +895,7 @@ mod tests {
         assert_eq!(
             line(&found).as_deref(),
             Some(
-                "What you can do for this in AI Juggler (I only read so far): \u{201c}Showing:\u{201d} above Home's feed (choose one, or \u{201c}Every app\u{201d} for all) (you do it; why: the question says \u{201c}hide\u{201d})"
+                "What the user can do for this in AI Juggler (I only read so far): \u{201c}Showing:\u{201d} above Home's feed (choose one, or \u{201c}Every app\u{201d} for all) (the user does it; why: the question says \u{201c}hide\u{201d})"
             )
         );
         assert_eq!(line(&[]), None);

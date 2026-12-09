@@ -130,7 +130,7 @@ fn a_follow_up_is_given_its_thread_above_the_screen() {
     let here_at = prompt.find("Where the user is asking from").unwrap();
     assert!(thread_at < here_at, "the thread ranks above the screen");
     assert!(prompt.contains(
-        "You asked: \u{201c}how much room on work\u{201d} \u{b7} I said: \u{201c}work is out: 100% of its window used.\u{201d}"
+        "The user asked: \u{201c}how much room on work\u{201d} \u{b7} I said: \u{201c}work is out: 100% of its window used.\u{201d}"
     ));
     assert!(
         prompt.contains("r1: account \u{201c}work\u{201d}"),
@@ -602,7 +602,7 @@ fn the_last_three_exchanges_go_with_a_follow_up() {
     for n in 1..=3 {
         assert!(
             prompt.contains(&format!(
-                "You asked: \u{201c}question {n}\u{201d} \u{b7} I said: \u{201c}answer {n}\u{201d}"
+                "The user asked: \u{201c}question {n}\u{201d} \u{b7} I said: \u{201c}answer {n}\u{201d}"
             )),
             "{prompt}"
         );
@@ -618,7 +618,7 @@ fn the_instructions_show_small_talk_a_general_question_and_an_order() {
         "\u{201c}thx\u{201d} \u{2192} reply in plain words: \u{201c}Anytime.\u{201d}",
         "\u{201c}whats a webhook\u{201d} \u{2192} one plain sentence, no tool.",
         // 0.5.7 (P3): one rule for every act, where from the app's menus.
-        "asked to act (\u{201c}stop api\u{201d}) \u{2192} you can't yet, and where they do it (\u{201c}What you can do\u{201d}): \u{201c}I can't stop sessions yet: Stop this session, in its menu.\u{201d}",
+        "asked to act (\u{201c}stop api\u{201d}) \u{2192} you can't yet, and where they do it (\u{201c}What the user can do\u{201d}): \u{201c}I can't stop sessions yet: Stop this session, in its menu.\u{201d}",
         "records(action usage, ref its handle)",
     ] {
         assert!(text.contains(example), "{example}: {text}");
