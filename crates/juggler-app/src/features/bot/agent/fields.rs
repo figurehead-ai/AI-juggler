@@ -376,7 +376,7 @@ pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
 /// Bot's own steps, with the answer after it: the answer, capitalised.
 /// `None` when there is no such lead.
 pub(super) fn after_a_pipeline_lead(text: &str) -> Option<String> {
-    let (lead, rest) = text.split_once(':')?;
+    let (lead, rest) = at_lead_colon(text)?;
     let rest = rest.trim();
     if rest.is_empty() || !speaks_of_the_pipeline(lead) {
         return None;
@@ -578,6 +578,22 @@ pub(super) fn after_a_disclaimer_lead(text: &str) -> Option<String> {
     Some(first.to_uppercase().chain(chars).collect())
 }
 
+/// `text` split at its lead's colon: the first that isn't a clock's
+/// ("since 8:05 PM"), the words before it and after. The control run,
+/// must 39: "I've read the account “Alder · Claude” (… needs a sign-in
+/// since 8:05 PM today, resets …)" was cut at "8:" as a narrated lead,
+/// "05 PM today, …" was left, and its facts went back as wrong.
+pub(super) fn at_lead_colon(text: &str) -> Option<(&str, &str)> {
+    let bytes = text.as_bytes();
+    let (at, _) = text.char_indices().find(|&(i, c)| {
+        c == ':'
+            && !(i > 0
+                && bytes[i - 1].is_ascii_digit()
+                && bytes.get(i + 1).is_some_and(u8::is_ascii_digit))
+    })?;
+    Some((&text[..at], &text[at + 1..]))
+}
+
 /// `text` without a narrated lead-in ([`without_lead_in`]'s), the words
 /// after "I read" / "I found" / "I checked" kept when they name what
 /// follows ("I read your usage this month: $1,080.00" → "Your usage this
@@ -586,7 +602,7 @@ pub(super) fn without_a_narrated_lead(text: &str) -> String {
     let Some(rest) = after_opener(text, 8, true) else {
         return text.to_owned();
     };
-    let lead = text.get(..text.find(':').unwrap_or(0)).unwrap_or("").trim();
+    let lead = at_lead_colon(text).map_or("", |(lead, _)| lead).trim();
     let lower = lead.to_lowercase().replace('\u{2019}', "'");
     let named = ["i read ", "i've read ", "i found ", "i checked "]
         .iter()
@@ -618,7 +634,7 @@ pub(super) fn without_opener(text: &str) -> String {
 /// ("I …:", "Here …:" with no number or quote, or with `following` any
 /// lead holding "the following"), capitalised; none when there is none.
 pub(super) fn after_opener(text: &str, most: usize, following: bool) -> Option<String> {
-    let (lead, rest) = text.split_once(':')?;
+    let (lead, rest) = at_lead_colon(text)?;
     let lead = lead.trim().to_lowercase().replace('\u{2019}', "'");
     let rest = rest.trim();
     let announces = (following && lead.contains("the following"))
@@ -649,6 +665,19 @@ pub(super) fn without_lead_in(text: &str) -> String {
     // "You have 2 sessions:" are a list's lead, never a lead-in. Eight
     // words: "I read the records and the question:" (run 45).
     after_opener(text, 8, true).unwrap_or_else(|| text.to_owned())
+}
+
+#[cfg(test)]
+#[test]
+fn a_clock_time_is_never_a_lead() {
+    let draft = "I've read the account \u{201c}Alder\u{201d} (needs a sign-in since 8:05 PM today, resets on Saturday at 8:20 PM).";
+    assert_eq!(at_lead_colon(draft), None);
+    assert_eq!(after_a_pipeline_lead(draft), None);
+    assert_eq!(without_a_narrated_lead(draft), draft);
+    assert_eq!(
+        at_lead_colon("I read the records at 8:05: two are blocked."),
+        Some(("I read the records at 8:05", " two are blocked."))
+    );
 }
 
 #[cfg(test)]

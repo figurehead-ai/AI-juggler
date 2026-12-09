@@ -1031,9 +1031,7 @@ fn lists(text: &str, refs: &RefTable) -> bool {
     let breakdown = |n: usize| n > 0 && figures >= n;
     FIELDS.iter().any(|f| text.contains(f))
         || (named(text) >= 3 && !breakdown(named(text)))
-        || text
-            .split_once(':')
-            .is_some_and(|(_, after)| named(after) >= 2)
+        || super::fields::at_lead_colon(text).is_some_and(|(_, after)| named(after) >= 2)
 }
 
 /// What the Check step judges a reply's words by: whether Bot can act on
