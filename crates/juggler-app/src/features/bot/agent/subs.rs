@@ -45,7 +45,7 @@ impl Run<'_, '_> {
             .used
             .ms
             .saturating_add(elapsed_ms(started).min(end.used.ms.max(1)));
-        let (outcome, lines, handles) = self.sub_result(&end);
+        let (outcome, lines, handles) = self.sub_result(&end, &task);
         // A sub-agent's answer is a fact when it says something new; one
         // that brings no new fact or handle is an empty step toward the
         // no-progress stop.
@@ -164,14 +164,16 @@ impl Run<'_, '_> {
             lang: self.goal.lang,
             chips,
             conversation: Vec::new(),
+            thread: crate::features::bot::talked::Thread::default(),
             here: Vec::new(),
             place: super::Place::default(),
+            context: Vec::new(),
         })
     }
 
     /// What a sub-agent's run comes back as (§5): its checked answer
     /// with its rows imported, or only the records it read.
-    fn sub_result(&mut self, end: &RunEnd) -> (&'static str, Vec<String>, Vec<String>) {
+    fn sub_result(&mut self, end: &RunEnd, task: &str) -> (&'static str, Vec<String>, Vec<String>) {
         for row in end.refs.rows() {
             let id = (
                 crate::features::ai::tools::RefKind::of_row(row.kind),
@@ -181,8 +183,22 @@ impl Run<'_, '_> {
                 self.sub_records.push(id);
             }
         }
-        let (outcome, mut lines, handles) = match &end.outcome {
+        // 0.5.7 (the must-pass run on Apple's model): a sub-agent's words
+        // that quote its task ("I'm not sure what you mean by “summarize
+        // what the checkout-tests session…”") came back as an answer and
+        // reached the user's. A tool's task text never reaches the user's
+        // words: such parts are dropped, and a sub-agent left with none
+        // gives back its records only.
+        let answered = match &end.outcome {
             Outcome::Answered(checked) => {
+                let mut checked = checked.clone();
+                checked.parts.retain(|part| !quotes(&part.text, task));
+                (!checked.parts.is_empty()).then_some(checked)
+            }
+            _ => None,
+        };
+        let (outcome, mut lines, handles) = match (&answered, &end.outcome) {
+            (Some(checked), _) => {
                 let handles: Vec<String> = checked
                     .rows
                     .iter()
@@ -210,7 +226,7 @@ impl Run<'_, '_> {
                 }
                 ("answered", lines, handles)
             }
-            other => {
+            (None, other) => {
                 let rows: Vec<crate::features::ai::tools::Row> =
                     end.refs.rows().take(8).cloned().collect();
                 let handles: Vec<String> = rows.iter().map(|row| self.refs.issue(row)).collect();
@@ -238,4 +254,23 @@ impl Run<'_, '_> {
         }
         (outcome, lines, handles)
     }
+}
+
+/// Whether `text` quotes `task`: four of its words in a row (all of a
+/// shorter task's), case and punctuation aside.
+fn quotes(text: &str, task: &str) -> bool {
+    let words = |t: &str| -> Vec<String> {
+        t.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_lowercase)
+            .collect()
+    };
+    let (said, asked) = (words(text), words(task));
+    let run = asked.len().min(4);
+    if run == 0 {
+        return false;
+    }
+    asked
+        .windows(run)
+        .any(|window| said.windows(run).any(|w| w == window))
 }

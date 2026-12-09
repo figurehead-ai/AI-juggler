@@ -325,8 +325,32 @@ pub struct Count {
     /// project pool, an archived session), how many of `total` its screen
     /// lists: an answer saying `total` alone is sent back (`split_of`).
     pub split: Option<Split>,
+    /// 0.5.7 (class C): a whole count of pools said by who made them:
+    /// the user's, AI Juggler's project pools on Pools, and the empty ones
+    /// Pools doesn't list yet (each with its names).
+    pub pools: Option<PoolSplit>,
     /// The sentence code wrote.
     pub sentence: String,
+}
+
+/// A whole count of pools by who made them and whether Pools lists them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PoolSplit {
+    /// The pools the user made.
+    pub made: Vec<String>,
+    /// AI Juggler's project pools that Pools lists (a session joined).
+    pub kept: Vec<String>,
+    /// AI Juggler's empty pools that Pools lists once a session joins.
+    pub hidden: Vec<String>,
+}
+
+impl PoolSplit {
+    /// The parts' sizes: made, kept on Pools, empty and not listed.
+    #[must_use]
+    pub fn sizes(&self) -> [u32; 3] {
+        [&self.made, &self.kept, &self.hidden]
+            .map(|names| u32::try_from(names.len()).unwrap_or(u32::MAX))
+    }
 }
 
 /// How many of a count its screen lists, and why the rest aren't.
@@ -560,7 +584,7 @@ fn no_state_sentence(count: &Count) -> String {
         }
         BotLang::De => format!("AI Juggler erfasst für {many} nicht, ob sie {de}. Du hast {n}."),
     };
-    let names = list(&count.named, more(count), lang);
+    let names = list_of(&count.named, more(count), lang);
     if names.is_empty() {
         return head;
     }
@@ -629,7 +653,7 @@ fn stuck_sentence(
     // Which they are: "They are “node · left behind” and …".
     let which = |en: bool| -> String {
         let shown = u32::try_from(named.len()).unwrap_or(u32::MAX);
-        let quoted = list(named, to_clean.saturating_sub(shown), lang);
+        let quoted = list_of(named, to_clean.saturating_sub(shown), lang);
         match (quoted.is_empty(), en, to_clean) {
             (true, _, _) => String::new(),
             (false, true, 1) => format!(" It is {quoted}."),
@@ -663,6 +687,21 @@ fn stuck_sentence(
             which(false)
         ),
     }
+}
+
+/// 0.5.7 (must 7, "How many accounts": "each marked"): the named list
+/// with each Account that can't run for its sign-in marked after its name
+/// ("“Alder” (signed out)"), so the mark is the sentence's own words.
+fn marked(names: String, count: &Count) -> String {
+    count
+        .rows
+        .iter()
+        .filter_map(|row| Some((row.title.as_str(), row.sign_in.as_deref()?)))
+        .filter(|(title, _)| count.named.iter().any(|n| n == title))
+        .fold(names, |names, (title, mark)| {
+            let quoted = format!("\u{201c}{title}\u{201d}");
+            names.replacen(&quoted, &format!("{quoted} ({mark})"), 1)
+        })
 }
 
 /// [`count`] for a state the kind holds, or none asked.
@@ -746,27 +785,62 @@ fn counted(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count> 
         scope: scope.cloned(),
         unlisted: 0,
         split: split_of(ask, world, scope, total),
+        pools: None,
         sentence: String::new(),
     };
     if ask.of == Of::Pools && ask.said == Said::Any && scope.is_none() && ask.subject.is_empty() {
         count.unlisted = u32::try_from(world.pools.iter().filter(|p| p.unlisted.is_some()).count())
             .unwrap_or(u32::MAX);
-        count.named.retain(|name| {
-            world
-                .pools
-                .iter()
-                .any(|p| p.unlisted.is_none() && &p.title == name)
-        });
-        count.cites = count
-            .rows
-            .iter()
-            .zip(1_u32..)
-            .filter(|(row, _)| count.named.contains(&row.title))
-            .map(|(_, n)| n)
-            .collect();
+        split_pools(&mut count, world);
     }
     count.sentence = sentence(&count);
     Some(count)
+}
+
+/// 0.5.7 (class C, must-pass 4): a whole count of pools said by who made
+/// them, named and cited as the sentence says them.
+fn split_pools(count: &mut Count, world: &World) {
+    // 0.5.7 (class C, must-pass 4): who made each pool, said apart
+    // whenever AI Juggler made any ("1 made (Release 3.2) and 4
+    // automatic project pools"), never one bare total.
+    let mut sorted = world.pools.clone();
+    sorted.sort_by_key(|p| p.title.to_lowercase());
+    let names = |keep: &dyn Fn(&BotRowInfo) -> bool| -> Vec<String> {
+        sorted
+            .iter()
+            .filter(|p| keep(p) && !p.name_hidden && !p.title.trim().is_empty())
+            .map(|p| p.title.clone())
+            .collect()
+    };
+    let split = PoolSplit {
+        made: names(&|p| !p.made_by_app && p.unlisted.is_none()),
+        kept: names(&|p| p.made_by_app && p.unlisted.is_none()),
+        hidden: names(&|p| p.unlisted.is_some()),
+    };
+    let shown_names = |list: &[String]| list.iter().take(NAMED).cloned().collect::<Vec<_>>();
+    // The empty ones are named only beside project pools Pools lists
+    // (as the sentence says them), and never cited: Pools has no row
+    // of theirs to open.
+    count.named = if split.kept.is_empty() {
+        shown_names(&split.made)
+    } else {
+        [
+            shown_names(&split.made),
+            shown_names(&split.kept),
+            shown_names(&split.hidden),
+        ]
+        .concat()
+    };
+    count.cites = count
+        .rows
+        .iter()
+        .zip(1_u32..)
+        .filter(|(row, _)| row.unlisted.is_none() && count.named.contains(&row.title))
+        .map(|(_, n)| n)
+        .collect();
+    if !split.kept.is_empty() || !split.hidden.is_empty() {
+        count.pools = Some(split);
+    }
 }
 
 /// The noun for `n` of `of` (of `kind`'s, for sessions and tasks apart),
@@ -785,7 +859,7 @@ fn noun(of: Of, kind: Option<BotRowKind>, n: u32, lang: BotLang) -> &'static str
 }
 
 /// "“a”, “b” and “c”", or "“a”, …, “e” and 3 more".
-fn list(named: &[String], more: u32, lang: BotLang) -> String {
+fn list_of(named: &[String], more: u32, lang: BotLang) -> String {
     let and = match lang {
         BotLang::En => "and",
         BotLang::De => "und",
@@ -861,10 +935,10 @@ fn sentence(count: &Count) -> String {
         [(kind, n)] => format!("{n} {}", noun(ask.of, Some(*kind), *n, lang)),
         _ => format!("{} {}", count.total, noun(ask.of, None, count.total, lang)),
     };
-    if count.unlisted > 0 {
-        return pools_sentence(count, lang);
+    if let Some(split) = &count.pools {
+        return pools_sentence(split, lang);
     }
-    let names = list(&count.named, more(count), lang);
+    let names = marked(list_of(&count.named, more(count), lang), count);
     if names.is_empty() {
         format!("{have} {counted}{tail}.")
     } else {
@@ -872,54 +946,73 @@ fn sentence(count: &Count) -> String {
     }
 }
 
-/// 0.5.6 (finding 4a): pools said apart, the user's and those in use
-/// first, then the empty ones AI Juggler keeps per project ("You haven't
-/// made any pools. AI Juggler keeps 82 empty project pools…").
-fn pools_sentence(count: &Count, lang: BotLang) -> String {
-    let empty = count.unlisted;
-    let shown = count.total.saturating_sub(empty);
-    let more = shown.saturating_sub(u32::try_from(count.named.len()).unwrap_or(u32::MAX));
-    let names = list(&count.named, more, lang);
-    let first = match (shown, lang) {
+/// 0.5.6 (finding 4a), 0.5.7 (class C, must-pass 4): pools said by who
+/// made them: the user's first ("You haven't made any pools." when none),
+/// then AI Juggler's project pools on Pools, then the empty ones Pools
+/// lists once a session joins, each part with its names.
+fn pools_sentence(split: &PoolSplit, lang: BotLang) -> String {
+    let [made, kept, hidden] = split.sizes();
+    let names = |list: &[String]| {
+        let shown: Vec<String> = list.iter().take(NAMED).cloned().collect();
+        let more = u32::try_from(list.len().saturating_sub(NAMED)).unwrap_or(u32::MAX);
+        list_of(&shown, more, lang)
+    };
+    let mut out = Vec::new();
+    out.push(match (made, lang) {
         (0, BotLang::En) => "You haven't made any pools.".to_owned(),
         (0, BotLang::De) => "Du hast noch keine Pools angelegt.".to_owned(),
-        (n, _) => {
-            let noun = noun(Of::Pools, None, n, lang);
-            let have = if lang == BotLang::De {
-                "Du hast"
-            } else {
-                "You have"
-            };
-            if names.is_empty() {
-                format!("{have} {n} {noun}.")
-            } else {
-                format!("{have} {n} {noun}: {names}.")
-            }
-        }
-    };
-    let (also, kept) = match lang {
-        BotLang::En if shown == 0 => ("", "AI Juggler keeps"),
-        BotLang::En => (" also", "AI Juggler"),
-        BotLang::De if shown == 0 => ("", "AI Juggler hält"),
-        BotLang::De => (" außerdem", "AI Juggler hält"),
-    };
-    let rest = match lang {
-        BotLang::En => {
-            let pools = if empty == 1 { "pool" } else { "pools" };
-            let keeps = if shown == 0 {
-                kept.to_owned()
-            } else {
-                format!("{kept}{also} keeps")
-            };
-            format!(
-                "{keeps} {empty} empty project {pools} (one per project); they show on Pools once a session joins."
-            )
-        }
-        BotLang::De => format!(
-            "{kept}{also} {empty} leere Projekt-Pools (einen pro Projekt); sie erscheinen unter Pools, sobald eine Sitzung beitritt."
+        (n, BotLang::En) => format!(
+            "You made {n} {}: {}.",
+            noun(Of::Pools, None, n, lang),
+            names(&split.made)
         ),
-    };
-    format!("{first} {rest}")
+        (n, BotLang::De) => format!(
+            "Du hast {n} {} angelegt: {}.",
+            noun(Of::Pools, None, n, lang),
+            names(&split.made)
+        ),
+    });
+    let also = made > 0;
+    if kept > 0 {
+        out.push(match lang {
+            BotLang::En => format!(
+                "AI Juggler{} made {kept} project {} automatically, on Pools: {}.",
+                if also { " also" } else { "" },
+                if kept == 1 { "pool" } else { "pools" },
+                names(&split.kept)
+            ),
+            BotLang::De => format!(
+                "AI Juggler hat{} {kept} Projekt-Pools automatisch angelegt, unter Pools: {}.",
+                if also { " außerdem" } else { "" },
+                names(&split.kept)
+            ),
+        });
+    }
+    if hidden > 0 {
+        out.push(match (kept > 0, lang) {
+            (true, BotLang::En) => format!(
+                "{hidden} more {} empty, so Pools doesn't list {} yet: {}.",
+                if hidden == 1 { "is" } else { "are" },
+                if hidden == 1 { "it" } else { "them" },
+                names(&split.hidden)
+            ),
+            (true, BotLang::De) => format!(
+                "{hidden} weitere sind leer, darum zeigt Pools sie noch nicht: {}.",
+                names(&split.hidden)
+            ),
+            (false, BotLang::En) => format!(
+                "AI Juggler{} made {hidden} empty project {} automatically, which Pools lists once work joins {}.",
+                if also { " also" } else { "" },
+                if hidden == 1 { "pool" } else { "pools" },
+                if hidden == 1 { "it" } else { "them" }
+            ),
+            (false, BotLang::De) => format!(
+                "AI Juggler hat{} {hidden} leere Projekt-Pools automatisch angelegt; Pools zeigt sie, sobald Arbeit dazukommt.",
+                if also { " außerdem" } else { "" }
+            ),
+        });
+    }
+    out.join(" ")
 }
 
 /// Plain words a reply saying a count may add to the sentence's own.
@@ -986,10 +1079,22 @@ const GRAMMAR: &[&str] = &[
 fn allowed(count: &Count, says_more: bool, named: usize, question: &str) -> Vec<u64> {
     let mut out = vec![u64::from(count.total)];
     out.extend(count.by_kind.iter().map(|(_, n)| u64::from(*n)));
+    // Pools by who made them: each part is code's figure.
+    if let Some(split) = &count.pools {
+        out.extend(split.sizes().map(u64::from));
+    }
     if says_more && named > 0 {
         out.push(u64::from(count.total).saturating_sub(u64::try_from(named).unwrap_or(u64::MAX)));
     }
     out.extend(numbers_in(question));
+    // 0.5.7 (must 7): the times in an Account's sign-in mark are code's.
+    out.extend(
+        count
+            .rows
+            .iter()
+            .filter_map(|row| row.sign_in.as_deref())
+            .flat_map(numbers_in),
+    );
     // A sentence that names nothing states only code's own figures ("7 of
     // your 12 processes are stuck or left behind"): saying them is never
     // a made-up number. (One that names things says "and 7 more", which a
@@ -1102,6 +1207,13 @@ pub fn check(
         says_none || said.contains(&0)
     } else {
         said.contains(&total)
+            || count.pools.as_ref().is_some_and(|split| {
+                split
+                    .sizes()
+                    .iter()
+                    .filter(|n| **n > 0)
+                    .all(|n| said.contains(&u64::from(*n)))
+            })
             || (count.by_kind.len() > 1
                 && count
                     .by_kind

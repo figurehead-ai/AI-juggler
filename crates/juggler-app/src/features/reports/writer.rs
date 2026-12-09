@@ -69,13 +69,52 @@ pub fn write(
     };
     let dropped = drop_codes(last.as_ref());
     let Some((draft, verdict)) = last.filter(|(_, verdict)| verdict.posted) else {
+        // D-182 for reports: the model's two drafts didn't check out, so
+        // code's own lines (true of their records by construction) are
+        // posted, with no model named; a gap only when there's no news.
+        if let Some((draft, verdict)) = code_lines(seed, zone, &rules) {
+            return post(store, seed, id, &draft, &verdict, tries, now_ms);
+        }
         return refuse(store, id, "check", tries, &dropped, now_ms);
     };
     post(store, seed, id, &draft, &verdict, tries, now_ms)
 }
 
-/// What the newest posted report told, as `(record id, its state then)`:
-/// its needs lines and its cited records.
+/// The report in code's words alone: one line a news record (the
+/// single-call drafter's lines, D-172), checked like any draft; `None`
+/// when there's no news or (never by construction) they don't pass.
+fn code_lines(seed: &Seed, zone: &TimeZone, rules: &Rules<'_>) -> Option<(Draft, Verdict)> {
+    let news = super::single::records(seed);
+    if news.is_empty() {
+        return None;
+    }
+    let sentences: Vec<check::Sentence> = super::single::lines(seed, &news, zone)
+        .iter()
+        .map(|line| check::Sentence {
+            text: line.text.clone(),
+            rows: super::single::rows_of(&line.cites, &news),
+        })
+        .collect();
+    let mut verdict = check::check(&sentences, rules);
+    if !verdict.posted || verdict.kept.is_empty() || !verdict.dropped.is_empty() {
+        return None;
+    }
+    verdict.fell_back = sentences.len();
+    let draft = Draft {
+        records_checked: u32::try_from(news.len()).unwrap_or(u32::MAX),
+        sentences,
+        ..Draft::default()
+    };
+    Some((draft, verdict))
+}
+
+/// How far back a told item counts as told (0.5.7, found on Dev: "“Desktop
+/// Jive GUI” looks stuck" was told at 7:35, then again at 7:50, as only
+/// the newest report was read).
+pub const TOLD_FOR_MS: i64 = 2 * 3_600_000;
+
+/// What the reports posted in the last [`TOLD_FOR_MS`] told, as `(record
+/// id, its state then)`: their needs lines and their cited records.
 ///
 /// # Errors
 ///
@@ -83,25 +122,26 @@ pub fn write(
 pub fn previous(store: &dyn Store, now_ms: i64) -> Result<Vec<(String, String)>, CoreError> {
     let mut out = Vec::new();
     store.with(&mut |storage| {
-        let newest = storage
+        let recent = storage
             .bot_reports()
             .page(None, now_ms, 20)?
             .into_iter()
-            .filter(|row| row.state == "posted")
-            .max_by_key(|row| row.window_end_ms);
-        let Some(newest) = newest else {
-            return Ok(());
-        };
-        let needs: Vec<NeedLine> = serde_json::from_str(&newest.needs).unwrap_or_default();
-        let cites: Vec<ReportCite> = serde_json::from_str(&newest.cites).unwrap_or_default();
-        out = needs
-            .into_iter()
-            .filter(|n| n.key != "working")
-            .map(|n| (n.session_id, n.key))
-            .chain(cites.into_iter().filter_map(|c| Some((c.id, c.state?))))
-            .collect();
+            .filter(|row| row.state == "posted" && row.window_end_ms >= now_ms - TOLD_FOR_MS);
+        for row in recent {
+            let needs: Vec<NeedLine> = serde_json::from_str(&row.needs).unwrap_or_default();
+            let cites: Vec<ReportCite> = serde_json::from_str(&row.cites).unwrap_or_default();
+            out.extend(
+                needs
+                    .into_iter()
+                    .filter(|n| n.key != "working")
+                    .map(|n| (n.session_id, n.key))
+                    .chain(cites.into_iter().filter_map(|c| Some((c.id, c.state?)))),
+            );
+        }
         Ok(())
     })?;
+    out.sort();
+    out.dedup();
     Ok(out)
 }
 
@@ -263,6 +303,10 @@ fn post(
             storage,
             "posted",
             serde_json::json!({
+                // 0.5.7: which report, and whether the model wrote it or
+                // code's lines stood in (D-182; `fell_back`: how many).
+                "report": id,
+                "by": if draft.model.is_some() { "model" } else { "code" },
                 "drafts": tries,
                 "kept": verdict.kept.len(),
                 "dropped": verdict.dropped.len(),
@@ -293,7 +337,7 @@ fn refuse(
         log(
             storage,
             "refused",
-            serde_json::json!({ "code": code, "drafts": tries, "drop_codes": dropped }),
+            serde_json::json!({ "report": id, "code": code, "drafts": tries, "drop_codes": dropped }),
             now_ms,
         );
         Ok(())

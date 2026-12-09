@@ -372,7 +372,7 @@ struct IssuedKept {
 }
 
 /// A kept ref kind as a result row's kind.
-const fn row_kind(kind: RefKind) -> Option<super::dto::BotRowKind> {
+pub(crate) const fn row_kind(kind: RefKind) -> Option<super::dto::BotRowKind> {
     use super::dto::BotRowKind;
     Some(match kind {
         RefKind::Session => BotRowKind::Session,
@@ -550,8 +550,10 @@ pub fn slice(state: &Arc<AppState>, job_id: &str, model: &dyn BotModel, now: i64
         lang: super::question::read(&job.goal).lang,
         chips: carried.refs.chips().to_vec(),
         conversation: Vec::new(),
+        thread: crate::features::bot::talked::Thread::default(),
         here: Vec::new(),
         place: super::agent::Place::default(),
+        context: Vec::new(),
     };
     {
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
@@ -794,15 +796,24 @@ fn interrupted(state: &Arc<AppState>, job: &BotJobRow, why: Ended, now: i64) -> 
             .collect::<String>(),
         why.why()
     );
-    let meta = Meta {
+    // 0.5.7: said as Bot's own sentence (never the "didn't check out"
+    // box it showed before).
+    let mut meta = Meta {
         lang: super::question::read(&job.goal).lang,
-        unknown: Some(super::dto::BotUnknown::Unverified),
         ..Meta::default()
     };
+    meta.answered_by(
+        None,
+        Some(&super::dto::BotGeneral {
+            text: sentence.clone(),
+            model_name: job.model.clone().unwrap_or_default(),
+            off_topic: false,
+        }),
+    );
     post(
         state,
         job,
-        BotOutcome::DontKnow,
+        BotOutcome::General,
         Some(&sentence),
         &[],
         &meta,

@@ -2,7 +2,7 @@
  * E14 vitest — Home's Needs you for a heavy session (AJ-E1404), the rail's heavy note and the
  * session header's resources (AJ-E1405). Calm until it matters: nothing
  * before the first sample, colour and Needs-you entries only when heavy
- * or under pressure, and a tool AI Juggler didn't start offers nothing to
+ * or under pressure, and an observed tool offers nothing to
  * click (D-08).
  */
 import { needsFor } from "../test/needs-kit";
@@ -216,6 +216,18 @@ describe("overload alerts and recommendations (AJ-E1408, AJ-E1409)", () => {
     ...overrides,
   });
 
+  // 2026-12-06 ruling: a session in the user's own terminal is told of by
+  // its own name, and closed where it runs (AI Juggler stops only what
+  // runs in its own terminal).
+  it("names a session in the user's terminal and says to close it there", async () => {
+    const { alertSubject } = await import("../lib/machine");
+    const inTerminal: import("../lib/machine").OverloadAlertInfo = alert({ session_id: "conversation:acct-work:c-1", place: "terminal", subject_name: "Tidy the build script" });
+    const own: import("../lib/machine").OverloadAlertInfo = alert({});
+    expect(alertSubject(inTerminal, () => "A session")).toBe("Tidy the build script is using 3.0 GB of memory");
+    expect(alertNextStep(inTerminal, () => "A session")).toMatch(/^If you don't need Tidy the build script now, close it in its terminal\./);
+    expect(alertNextStep(own, (id) => id)).toMatch(/^If you don't need busy-one now, stop it from its page\./);
+  });
+
   it("names an app's windows without doubling its article (0.3.2: \"Close the The Claude app…\")", () => {
     const words = alertNextStep(alert({ kind: "cpu", session_id: null, place: "desktop", subject_name: "The Claude app" }) as never, () => null);
     expect(words).toMatch(/^Close the Claude app windows you aren't using\./);
@@ -246,7 +258,7 @@ describe("overload alerts and recommendations (AJ-E1408, AJ-E1409)", () => {
     expect(item.textContent).toContain("▲");
   });
 
-  it("says a tool we didn't start uses about its memory, since that sum is an estimate", async () => {
+  it("says an observed tool uses about its memory, since that sum is an estimate", async () => {
     const { alertSubject } = await import("../lib/machine");
     const theirs = alert({ session_id: null, place: "claude-app", subject_name: "The Claude app", subject_bytes: 2_000_000_000, subject_estimate: true });
     expect(alertSubject(theirs, () => null)).toBe("The Claude app is using about 1.9 GB of memory");

@@ -142,6 +142,43 @@ pub fn asked(
         .count()
 }
 
+/// 0.5.7: a session or a project opened from the rail (`rail`), or a
+/// session gone to in its app (`goto`), or pinned to the rail or unpinned
+/// (`signal`): one act about it, and one about its project, so what the
+/// user works on is learned (§7.1). Ids only. How many were recorded.
+pub fn record_entity(
+    storage: &Storage,
+    signal: &str,
+    surface: &str,
+    (kind, id): (&str, &str),
+    project: Option<&str>,
+    now_ms: i64,
+) -> usize {
+    let mut about = vec![(kind, id)];
+    if let Some(project) = project.filter(|p| kind != "project" || *p != id) {
+        about.push(("project", project));
+    }
+    about
+        .into_iter()
+        .filter(|(kind, id)| {
+            !id.is_empty()
+                && id.len() <= 128
+                && record_in(
+                    storage,
+                    &Act {
+                        signal,
+                        surface,
+                        subject_kind: kind,
+                        subject_id: id,
+                        grp: None,
+                        report_id: None,
+                    },
+                    now_ms,
+                )
+        })
+        .count()
+}
+
 /// One act, as code records it.
 #[derive(Clone, Copy, Debug)]
 pub struct Act<'a> {
@@ -261,15 +298,26 @@ fn pass_keys(
     }
     let observations = storage.observations().since(0, READ_MAX)?;
     let derived = derive::derive(&observations, now_ms, offset_ms);
+    // 0.5.7 (class F, must 2 and 3: "You follow proj-7966…" was said to
+    // the user): a followed project is said by its name, never its id.
+    let names = crate::features::projects::names(storage);
     let memory = storage.memory();
     let io = |error: juggler_core::storage::memory::MemoryError| {
         juggler_core::error::CoreError::Io(error.to_string())
     };
     for one in &derived {
+        // One the projects don't hold keeps its id (never a project the
+        // user can open by name).
+        let name = names
+            .get(&one.subject_id)
+            .map_or(one.subject_id.as_str(), String::as_str);
         let key = one.key();
         let current = memory.current(&key).map_err(io)?;
         let same = current.as_ref().is_some_and(|record| {
-            record.payload.get("stance") == serde_json::to_value(one.stance).ok().as_ref()
+            // One written before its name was said (or since renamed) is
+            // written again.
+            record.text == derive::label(one, name)
+                && record.payload.get("stance") == serde_json::to_value(one.stance).ok().as_ref()
                 && record
                     .payload
                     .get("band")
@@ -280,7 +328,7 @@ fn pass_keys(
         if same {
             continue;
         }
-        let record = record_of(one, now_ms);
+        let record = record_of(one, name, now_ms);
         memory
             .remember(
                 writer,
@@ -334,9 +382,10 @@ fn writer(state: &AppState) -> Option<&'static KindWriter> {
 }
 
 /// A derived preference's memory record (§7.2): kind `observed`, by the
-/// app, its label and why code-written, ids, codes and numbers only.
+/// app, its label and why code-written, ids, codes and numbers only; a
+/// followed entity said by `name`.
 #[must_use]
-pub fn record_of(one: &derive::Derived, now_ms: i64) -> NewRecord {
+pub fn record_of(one: &derive::Derived, name: &str, now_ms: i64) -> NewRecord {
     let mut payload = serde_json::to_value(one).unwrap_or_default();
     if let Some(map) = payload.as_object_mut() {
         map.insert("band".into(), one.band().into());
@@ -355,7 +404,7 @@ pub fn record_of(one: &derive::Derived, now_ms: i64) -> NewRecord {
         confidence: one.confidence,
         as_of_ms: now_ms,
         source_rev: None,
-        text: RecordText::Trusted(derive::label(one, &one.subject_id)),
+        text: RecordText::Trusted(derive::label(one, name)),
         payload,
         expires_ms: None,
         entities: Vec::new(),
@@ -390,18 +439,48 @@ pub fn pass(state: &Arc<AppState>) -> Passed {
 /// (`ai::world::link`), so the Memory screen counts it as Noticed and the
 /// walk reaches it. The pass wrote unlinked, and the one-time link of
 /// older records had already run, so neither ever saw one.
+///
+/// 0.5.7 (ADR-0042 §7.2): its `memory` node is `about` its project, and
+/// what it says becomes world nodes beside it
+/// ([`crate::features::ai::world::link::observed_batch`]: the user's
+/// behaviour, preference or rule), each `derived_from` it so its forget
+/// takes them. A record written before 0.5.7 (no preference or rule node
+/// yet) is linked again on the next pass.
 fn link_written(state: &AppState, storage: &Storage, keys: &[String], now: i64) {
+    use crate::features::ai::world::link;
+    use juggler_core::storage::memory::world::observed_key;
     let (Some(graph), Some(writer)) = (state.world.graph(), state.world.writer(state)) else {
         return;
     };
-    if keys.is_empty() || !storage.world().installed() {
+    if !storage.world().installed() {
         return;
     }
+    let snap = graph.snapshot().ok();
+    let mut records: Vec<juggler_core::storage::memory::Record> = keys
+        .iter()
+        .filter_map(|key| storage.memory().current(key).ok().flatten())
+        .collect();
+    if let Some(snap) = snap.as_deref() {
+        let unlinked = storage
+            .memory()
+            .current_of_kind(Kind::Observed, None, 500)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|record| {
+                !keys.contains(&record.subject_key)
+                    && ["preference", "rule"].iter().all(|kind| {
+                        snap.id_of(&observed_key(kind, &record.subject_id))
+                            .is_none()
+                    })
+            });
+        records.extend(unlinked);
+    }
     let mut batch = gyrus::Batch::new();
-    for key in keys {
-        if let Ok(Some(record)) = storage.memory().current(key)
-            && let Some(part) = crate::features::ai::world::link::stored_batch(&record, &[])
-        {
+    for record in &records {
+        if let Some(part) = link::stored_batch(record, &link::observed_entities(record)) {
+            batch.ops.extend(part.ops);
+        }
+        if let Some(part) = link::observed_batch(record) {
             batch.ops.extend(part.ops);
         }
     }

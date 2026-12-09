@@ -1,4 +1,4 @@
-<!-- captures: 1990a9ad2109 -->
+<!-- captures: f627bb86c0c1 -->
 # 95-tasks: tasks on a pool, a session and in Needs you
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -75,3 +75,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Scores stand; the J33 inset framing this family's last section noted is fixed.
+
+## 0.5.7 round (2026-12-06)
+
+Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gated on formats) and D-176 (no "started by AI Juggler" words). Every changed capture was diffed against its HEAD image (a pixel diff, the changed box per capture); Opus opened old and new side by side for the most-changed ones.
+
+**What changed.** The pool header reads "1 session running" (it said "1 session running in AI Juggler"; D-176).
+
+Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.

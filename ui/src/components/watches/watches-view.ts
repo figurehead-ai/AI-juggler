@@ -41,7 +41,7 @@ function liveState(session: InstanceInfo): { open: boolean; word: string } {
   return { open: now.state !== "ended", word: now.word };
 }
 
-/** 0.5.2 G45: a session AI Juggler didn't start (one in the user's own
+/** 0.5.2 G45: a conversation-index session (one in the user's own
  * terminal, another app's), by the same rule and words as its rail row
  * (`conversationItem`): its word, and whether Open now lists it
  * (`openNow`). */
@@ -84,7 +84,7 @@ interface PoolLike {
 /** What the picker and the rows know about this Mac's targets. */
 export interface TargetSources {
   sessions: readonly InstanceInfo[];
-  /** 0.5.2 G45: the sessions AI Juggler didn't start, as the rail has
+  /** 0.5.2 G45: the conversation-index sessions, as the rail has
    * them (`useConversations`); none when left out. */
   conversations?: readonly ConversationInfo[];
   apps: readonly AppLike[];
@@ -143,7 +143,7 @@ export interface SeenSession {
 }
 
 /** 0.5.2 G45 (RW1 W1): every session this Mac sees, in one read: AI
- * Juggler's own and the ones it didn't start, as the rail lists them
+ * session-table ones and the conversation-index ones, as the rail lists them
  * (`itemsOf`: no AI Juggler session on it, not put away), each in its
  * rail state. The picker, a target's open sessions and its counts read
  * only this. */

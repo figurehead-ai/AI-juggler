@@ -12,6 +12,7 @@
 pub mod check;
 pub mod commands;
 pub mod model;
+pub mod next;
 pub mod outcome;
 pub mod outline;
 pub mod prefs;
@@ -21,6 +22,8 @@ pub mod slots;
 pub mod source;
 pub mod writer;
 
+#[cfg(test)]
+mod real_model_loop_tests;
 #[cfg(test)]
 mod real_model_tests;
 

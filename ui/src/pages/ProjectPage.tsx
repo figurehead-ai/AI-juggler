@@ -1,6 +1,6 @@
 /**
  * AJ-E1533 — a project's page (wireframe 03): its header facts, its body
- * (every session there, AI Juggler's and the ones it didn't start, live
+ * (every session there, in desktop apps and terminals alike, live
  * first) and its Overview (accounts, sessions ever, checkouts, which
  * account starts work here, how the work travelled).
  */
@@ -122,8 +122,7 @@ function RulesLine({ project }: { project: ProjectInfo }) {
   );
 }
 
-/** A project's body: its sessions, AI Juggler's and the ones it didn't
- * start, live first. */
+/** A project's body: its sessions, in every App, live first. */
 export function ProjectSessions(props: ProjectPanelProps) {
   const project = props.project;
   const host = useActionHost();

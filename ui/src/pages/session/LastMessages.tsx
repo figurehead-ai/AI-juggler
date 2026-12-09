@@ -178,8 +178,8 @@ function Foot({ chat, model, speaker, onGoTo }: { chat: FeedState; model: Sessio
     // sliver (22 px at 2000×1100 and 200 % zoom).
     <div className="flex min-h-0 shrink flex-col overflow-y-auto" data-testid="last-messages-foot">
       <Bottom chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />
-      {/* AJ-E3404: a session AI Juggler can't send to (one it didn't
-          start too) has its choice in the same spot. */}
+      {/* AJ-E3404: a session AI Juggler can't send to (a
+          conversation-index one too) has its choice in the same spot. */}
       <ReplyArea className="mx-auto w-full max-w-[800px] px-5 pb-4 pt-2" sessionId={model.sessionId} model={model} onGoTo={onGoTo} answeredAbove={answeredAbove} speaker={speaker} stateKey={`${model.live}:${model.state.working}:${model.state.asks}:${model.state.words}`} />
     </div>
   );

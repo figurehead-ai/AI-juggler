@@ -153,7 +153,7 @@ describe("step 19: the background job", () => {
     rows: [],
     total: 0,
     tallies: [],
-    unknown: "unverified",
+    unknown: null,
     shortcut: null,
     looked: { reach: "run", scope: null, memories: 0, run: "r1", steps: 7, records: 12 },
     written: null,

@@ -172,8 +172,9 @@ fn one_call_writes_a_checked_cited_report_of_outcomes() {
         "{}",
         kept.sentences
     );
-    // The model is kept as plain information for the expansion (D-172).
-    assert_eq!(kept.engine.as_deref(), Some("Apple's on-device model"));
+    // The model is kept by its id; the expansion shows its name (D-172;
+    // 0.5.7: one form in the column).
+    assert_eq!(kept.engine.as_deref(), Some("apple-on-device"));
     assert!(kept.cites.contains("\"finished\""), "{}", kept.cites);
     assert!(
         kept.needs.contains("\"working\"") && kept.needs.contains("\"count\":1"),
@@ -442,4 +443,54 @@ fn a_need_told_as_progress_alone_falls_back() {
         "{}",
         kept.sentences
     );
+}
+
+/// 0.5.7 (found on Dev): a two-line report told two asks and left out a
+/// session that had got stuck. Stopped work leads (failed, then stuck,
+/// then at its limit), and the most urgent need is always told, even past
+/// the length asked: it takes the last line's place.
+#[test]
+fn a_stuck_session_outranks_an_ask_and_the_most_urgent_need_is_always_told() {
+    let stuck = |name: &str| {
+        let (mut r, mut o) = session(name, "working", "books");
+        r.state = Some(BotState::Stuck);
+        o.state = "stuck".to_owned();
+        o.need_new = true;
+        (r, o)
+    };
+    let mut s = seed(
+        vec![
+            session("handover", "asks", "aij"),
+            session("aws", "asks", "booknyx"),
+            stuck("membership"),
+        ],
+        Vec::new(),
+    );
+    s.sentences = 2;
+    s.due.trigger = Trigger::Important;
+    let news = records(&s);
+    assert_eq!(news[0].1.title, "membership", "stuck leads the asks");
+    let told = lines(&s, &news, &TimeZone::UTC);
+    assert_eq!(told.len(), 2);
+    assert_eq!(told[0].cites, [1], "the stuck session is told");
+    assert!(told[0].text.contains("stuck"), "{}", told[0].text);
+
+    let mut s = seed(
+        vec![
+            session("api", "finished", "api"),
+            session("web", "finished", "web"),
+            session("handover", "asks", "aij"),
+        ],
+        Vec::new(),
+    );
+    s.sentences = 2;
+    s.due.trigger = Trigger::Returned;
+    let news = records(&s);
+    let told: Vec<u32> = lines(&s, &news, &TimeZone::UTC)
+        .iter()
+        .flat_map(|line| line.cites.clone())
+        .collect();
+    let ask = 1 + u32::try_from(news.iter().position(|(o, _)| o.state == "asks").unwrap()).unwrap();
+    assert_eq!(told.len(), 2);
+    assert!(told.contains(&ask), "the one need is told: {told:?}");
 }

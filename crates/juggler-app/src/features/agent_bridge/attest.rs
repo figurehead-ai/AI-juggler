@@ -1,6 +1,6 @@
 //! AJ-E3013 (D-116, ADR-0020's D-116 addendum): a keyless call, attested.
 //!
-//! A desktop app's session never holds a key: AI Juggler didn't start it.
+//! A desktop app's session never holds a key: no launch gave it one.
 //! When its bridge (AI Juggler's connector, added with the user's consent)
 //! calls with an empty key, the app works out who it is from the system,
 //! never from anything the caller says, on **every** call:

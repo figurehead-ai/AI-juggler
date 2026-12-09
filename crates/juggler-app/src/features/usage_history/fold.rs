@@ -38,7 +38,7 @@ pub struct SessionFacts {
     pub tool: Option<String>,
     /// Its title.
     pub title: Option<String>,
-    /// AI Juggler's session, when AI Juggler started it.
+    /// Its session id (the sessions table's), when it has one.
     pub juggler: Option<String>,
 }
 

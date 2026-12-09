@@ -111,16 +111,40 @@ pub fn every_from_now(name: &str, period: Duration, mut pass: impl FnMut() + Sen
 pub fn every_while(name: &str, period: Duration, mut pass: impl FnMut() -> bool + Send + 'static) {
     spawn(name, move || {
         std::thread::sleep(period);
-        catch_unwind(AssertUnwindSafe(&mut pass)).unwrap_or(true)
+        let started = Instant::now();
+        let go_on = catch_unwind(AssertUnwindSafe(&mut pass)).unwrap_or(true);
+        over_budget(started);
+        go_on
     });
 }
+
+/// A pass longer than this is logged by its tick's name, as a command
+/// over its budget is (0.5.7: every command waited ten seconds after a
+/// start and nothing named what held the store; a tick's pass now says).
+pub const PASS_BUDGET: Duration = Duration::from_secs(2);
 
 /// One pass; a panic in it ends the pass, not the tick.
 pub fn once(pass: &mut impl FnMut()) {
     // The state a pass reads is behind locks that each reader already
     // takes with `lock().ok()` or recovers, so a pass cut short leaves
     // nothing half-seen for the next one.
+    let started = Instant::now();
     let _ = catch_unwind(AssertUnwindSafe(pass));
+    over_budget(started);
+}
+
+/// Logs a pass that started at `started` and ran past [`PASS_BUDGET`],
+/// with its thread's (its tick's) name.
+fn over_budget(started: Instant) {
+    let took = started.elapsed();
+    if took > PASS_BUDGET {
+        tracing::warn!(
+            "tick {}: took {} ms, over its {} ms budget",
+            std::thread::current().name().unwrap_or("unnamed"),
+            took.as_millis(),
+            PASS_BUDGET.as_millis()
+        );
+    }
 }
 
 /// The tick's thread: `step` again while it says to go on.

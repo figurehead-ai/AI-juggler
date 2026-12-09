@@ -100,7 +100,8 @@ pub const SIGNALS: &[&str] = &[
     "unlearn",
 ];
 
-/// Where an act happened (§8).
+/// Where an act happened (§8). 0.5.7: `rail` (a pin, or an open, in the
+/// rail) and `goto` (Go to brought a session forward in its app).
 pub const SURFACES: &[&str] = &[
     "feed",
     "report",
@@ -108,6 +109,8 @@ pub const SURFACES: &[&str] = &[
     "notification",
     "memory",
     "settings",
+    "rail",
+    "goto",
 ];
 
 /// What an observation is about (§8).
@@ -429,15 +432,20 @@ impl BotReportsRepo<'_> {
         Ok(rows)
     }
 
-    /// The newest posted or refused report's window end: where the next
-    /// window starts after a restart.
+    /// Where the next report's window starts after a restart: the newest
+    /// posted report's end, as what came after it was never shown. With
+    /// none posted, the oldest refused report's start (a refused report
+    /// shows a gap line, never its words, so its window still waits to be
+    /// told); with neither, none.
     ///
     /// # Errors
     ///
     /// Storage.
-    pub fn last_window_end(&self) -> Result<Option<i64>, CoreError> {
+    pub fn shown_until(&self) -> Result<Option<i64>, CoreError> {
         Ok(self.conn.query_row(
-            "SELECT max(window_end_ms) FROM bot_reports WHERE state IN ('posted', 'refused')",
+            "SELECT coalesce(
+                 (SELECT max(window_end_ms) FROM bot_reports WHERE state = 'posted'),
+                 (SELECT min(window_start_ms) FROM bot_reports WHERE state = 'refused'))",
             [],
             |row| row.get(0),
         )?)

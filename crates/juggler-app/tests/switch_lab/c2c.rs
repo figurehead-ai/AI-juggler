@@ -376,7 +376,7 @@ pub fn journey() {
                 match moving::execute(
                     &state,
                     (session.as_str(), profile_b.as_str(), None),
-                    NotesChoice::KeepTarget,
+                    (NotesChoice::KeepTarget, false),
                     Box::new(|_| {}),
                 ) {
                     Ok(done) => {

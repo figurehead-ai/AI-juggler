@@ -19,7 +19,7 @@ pub const CALL_WAIT: Duration = Duration::from_secs(5);
 /// Why a call has no result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CallError {
-    /// The session wasn't started by AI Juggler with its agent tools.
+    /// The session has no key: no agent tools at its launch, no connector.
     NoKey,
     /// AI Juggler isn't running, or its socket isn't trustworthy.
     Unreachable(String),
@@ -34,7 +34,7 @@ impl CallError {
     #[must_use]
     pub fn words(&self) -> String {
         match self {
-            Self::NoKey => "This session wasn't started by AI Juggler with its agent tools, so it has no key. Continue it in AI Juggler to use them, or add AI Juggler's connector to its app.".to_owned(),
+            Self::NoKey => "This session has no AI Juggler key. Add AI Juggler's connector to its app, or continue it as CLI from AI Juggler.".to_owned(),
             Self::Unreachable(why) => format!("AI Juggler isn't answering: {why}. Is it running?"),
             Self::Refused(_, why) => why.clone(),
             Self::Garbled(why) => format!("AI Juggler's answer couldn't be read: {why}"),
@@ -70,8 +70,8 @@ impl Target {
     }
 
     /// AJ-E3013 (ADR-0020's D-116 addendum): as the connector in a
-    /// desktop app's session runs it. With a key (a session AI Juggler
-    /// started), as [`Self::from_env`]; with none but the socket AI
+    /// desktop app's session runs it. With a key (a session launched
+    /// with one), as [`Self::from_env`]; with none but the socket AI
     /// Juggler's connector named, a keyless target, which the app attests
     /// from the system on every call or refuses.
     ///

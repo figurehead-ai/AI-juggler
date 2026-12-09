@@ -655,12 +655,12 @@ const TURN_QUIET: std::time::Duration = std::time::Duration::from_secs(3);
 /// working (AJ-E1540).
 const TURN_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
 
-/// AJ-E1540: the freeze choice made real on a local switch. A session AI
-/// Juggler started and that is still running stops before its file is
+/// AJ-E1540: the freeze choice made real on a local switch. A hosted
+/// session that is still running stops before its file is
 /// read: at once for "Stop now", or once its turn has finished (its
 /// conversation file and its terminal quiet for [`TURN_QUIET`], the file's
-/// last line whole) for "Finish this turn". A session started outside AI
-/// Juggler isn't ours to stop: it keeps running, and the copy continues
+/// last line whole) for "Finish this turn". A session in a desktop app or
+/// another terminal can't be stopped from here: it keeps running, and the copy continues
 /// from what it has written so far (the switch screen says so).
 ///
 /// # Errors

@@ -12,6 +12,7 @@ use std::sync::{Arc, OnceLock};
 
 use crate::features::ai::tools::reads::{FeedAsk, FeedWindow, PoolBrief, Reads, TurnBrief};
 use crate::features::ai::tools::{RefKind, ToolError};
+use crate::features::bot::dto::BotRowInfo;
 use crate::features::bot::environment::{ClockEnv, MachineStatus, clock_env, machine_status};
 use crate::features::bot::world::{World, gather};
 use crate::features::feed::dto::{FeedFiltersInfo, FeedItemInfo};
@@ -32,11 +33,16 @@ pub struct AppReads {
 }
 
 impl AppReads {
-    /// The world model's context for `question` about `rows`.
+    /// The world model's context for `question` about `rows`, the
+    /// screen's record on top, seeded by `vector` too when there is one.
     fn assembled(
         &self,
         question: &str,
-        rows: &[crate::features::ai::tools::Row],
+        (rows, screen): (
+            &[crate::features::ai::tools::Row],
+            Option<&crate::features::ai::tools::Row>,
+        ),
+        vector: Option<&[f32]>,
         observed: bool,
     ) -> Result<crate::features::ai::world::assemble::WorldContext, ToolError> {
         let world = self.world()?;
@@ -46,6 +52,8 @@ impl AppReads {
                 question,
                 world: &world,
                 rows,
+                screen,
+                vector,
                 topic: None,
                 recent: &[],
                 observed,
@@ -108,6 +116,27 @@ impl AppReads {
         }
         Ok(())
     }
+
+    /// 0.5.7: what the user has of each kind now (this read's records),
+    /// what Bot's map of their work is said against; none when the
+    /// records can't be read.
+    fn totals(&self) -> Vec<(&'static str, usize)> {
+        self.world().map_or_else(
+            |_| Vec::new(),
+            |world| {
+                vec![
+                    ("account", world.accounts.len()),
+                    ("session", world.sessions.len()),
+                    ("project", world.projects.len()),
+                    ("pool", world.pools.len()),
+                    (
+                        "task",
+                        world.tasks.len() + usize::try_from(world.tasks_beyond).unwrap_or(0),
+                    ),
+                ]
+            },
+        )
+    }
 }
 
 /// Whether `item` is about `about`.
@@ -141,8 +170,8 @@ impl Reads for AppReads {
         id: &str,
     ) -> Result<Option<crate::features::ai::tools::Row>, ToolError> {
         // A session read alone, unless this run's snapshot is already read
-        // (then it is free) or it isn't a stored one (one AI Juggler didn't
-        // start is in the snapshot only).
+        // (then it is free) or it isn't a stored one (a conversation-index
+        // one is in the snapshot only).
         if self.world.get().is_none() {
             let alone = match kind {
                 RefKind::Session => crate::features::bot::world::session_one(&self.state, id),
@@ -269,6 +298,17 @@ impl Reads for AppReads {
         ))
     }
 
+    fn spend(
+        &self,
+        ask: &crate::features::ai::tools::reads::SpendAsk,
+    ) -> Result<Vec<String>, ToolError> {
+        Ok(crate::features::bot::cost::lines(
+            &self.state,
+            ask,
+            self.now_ms,
+        ))
+    }
+
     fn machine(&self) -> MachineStatus {
         machine_status(&self.state)
     }
@@ -310,6 +350,7 @@ impl Reads for AppReads {
         last: usize,
         words: bool,
     ) -> Result<Option<Vec<TurnBrief>>, ToolError> {
+        use crate::features::conversations::last_messages::{shown_turns, words_of};
         let path = {
             let storage = self
                 .state
@@ -323,39 +364,38 @@ impl Reads for AppReads {
                 .and_then(|record| record.transcript_ref)
                 .map(|transcript| transcript.path)
         };
+        // 0.5.7 (P2, must 5: calendar-sync's question in Rosa's Claude app
+        // never reached the needs line): a session in a Desktop app is
+        // addressed by its key, as one in a CLI app by its row; one rule
+        // for both.
+        let path = path.or_else(|| {
+            let row = crate::features::sessions::seen::outside_of(&self.state, [session])
+                .into_values()
+                .next()?;
+            self.state.conversations.path_of(&row.account_id, &row.id)
+        });
         let Some(path) = path else {
             return Ok(None);
         };
         // The conversation reader's own redaction (D-14), read now and
         // kept nowhere (D-37), as find-in-conversation reads.
-        let page = crate::features::conversations::last_messages::read(
-            Some(&path),
-            &crate::features::conversations::last_messages::Ask {
-                max: Some(last),
-                ..crate::features::conversations::last_messages::Ask::default()
-            },
-        );
-        if page.state != "shown" {
+        let Some(turns) = shown_turns(&path, last) else {
             return Ok(None);
-        }
+        };
         Ok(Some(
-            page.turns
+            turns
                 .into_iter()
                 .map(|turn| {
                     let calls: usize = turn.blocks.iter().map(|b| b.steps.len()).sum();
+                    let said = if words {
+                        words_of(&turn)
+                    } else {
+                        String::new()
+                    };
                     TurnBrief {
                         speaker: turn.speaker,
                         at_ms: turn.at_ms,
-                        words: if words {
-                            turn.blocks
-                                .iter()
-                                .filter(|b| b.kind == "text")
-                                .map(|b| b.text.as_str())
-                                .collect::<Vec<_>>()
-                                .join(" ")
-                        } else {
-                            String::new()
-                        },
+                        words: said,
                         steps: if words {
                             turn.blocks
                                 .iter()
@@ -422,19 +462,89 @@ impl Reads for AppReads {
         Ok((stated, noticed))
     }
 
-    fn smart_context(&self, question: &str, on_device: bool) -> Result<Vec<String>, ToolError> {
-        let context = self.assembled(question, &[], on_device)?;
-        let mut out: Vec<String> = context
+    fn smart_context(
+        &self,
+        ask: &crate::features::ai::tools::reads::SmartAsk<'_>,
+    ) -> Result<Vec<String>, ToolError> {
+        Ok(self
+            .smart_context_cited(ask)?
+            .into_iter()
+            .map(|(line, _)| line)
+            .collect())
+    }
+
+    fn smart_context_cited(
+        &self,
+        ask: &crate::features::ai::tools::reads::SmartAsk<'_>,
+    ) -> Result<Vec<(String, Option<BotRowInfo>)>, ToolError> {
+        use crate::features::ai::world::questions::{self, Questions};
+        let crate::features::ai::tools::reads::SmartAsk {
+            question,
+            on_device,
+            meaning,
+            ..
+        } = *ask;
+        let context = self.assembled(
+            question,
+            (ask.talked, ask.screen),
+            meaning.and_then(crate::features::bot::meaning::Meaning::vector),
+            on_device,
+        )?;
+        let world = self.world()?;
+        let mut out: Vec<(String, Option<BotRowInfo>)> = context
             .lines
             .iter()
             .zip(&context.items)
-            .map(|(line, item)| format!("{line} (why: {})", item.why))
+            .enumerate()
+            .map(|(at, (line, item))| {
+                let row = context
+                    .keys
+                    .get(at)
+                    .and_then(|key| crate::features::ai::world::resolve::row_of(&world, key))
+                    .cloned();
+                (format!("{line} (why: {})", item.why), row)
+            })
             .collect();
-        out.extend(crate::features::bot::about::retrieved(
-            &self.state,
-            question,
-            on_device,
-        ));
+        let bare = |line: String| (line, None);
+        // 0.5.7 (D-184, X4): the questions of the nodes that went in, which
+        // this read used to drop. D-186: the mode is how an engine on this
+        // computer gets them (the ablation measured Apple's): none, listed,
+        // numbered for its answer's `checks`, or answered in a call of
+        // their own before the draft (the loop takes those lines out).
+        // Other engines, unmeasured, keep them listed as D-184 shipped.
+        let mode = if on_device {
+            questions::questions_mode()
+        } else {
+            Questions::Passive
+        };
+        match mode {
+            Questions::Off => {}
+            Questions::Vetted => {
+                out.extend(context.asked.iter().map(questions::vet_line).map(bare));
+            }
+            Questions::Passive | Questions::Answered => {
+                out.extend(
+                    context
+                        .questions
+                        .iter()
+                        .enumerate()
+                        .map(|(at, q)| questions::question_line(at, q, mode == Questions::Answered))
+                        .map(bare),
+                );
+            }
+        }
+        out.extend(
+            crate::features::bot::about::retrieved(
+                &self.state,
+                question,
+                on_device,
+                self.now_ms,
+                &self.totals(),
+                meaning,
+            )
+            .into_iter()
+            .map(bare),
+        );
         Ok(out)
     }
 
@@ -443,6 +553,8 @@ impl Reads for AppReads {
             &self.state,
             topic,
             on_device,
+            self.now_ms,
+            &self.totals(),
         ))
     }
 
@@ -452,7 +564,7 @@ impl Reads for AppReads {
         about: &[crate::features::ai::tools::Row],
     ) -> Result<Vec<String>, ToolError> {
         Ok(self
-            .assembled(query, about, false)?
+            .assembled(query, (about, None), None, false)?
             .items
             .into_iter()
             .map(|item| format!("{} \u{201c}{}\u{201d}: {}", item.kind, item.name, item.why))

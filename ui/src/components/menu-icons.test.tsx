@@ -38,7 +38,7 @@ describe("menus carry an icon on every line (F60)", () => {
     const shown = lines("feed-menu");
     expect(shown.map((line) => line.words)).toEqual([
       "Include my actions✓",
-      "Mark all readClears the new dots in the feed",
+      "Mark all readMoves the “new since” line to now",
       "Mark all 3 reviewedMarks these finished sessions as looked at",
     ]);
     expect(shown.every((line) => line.icon)).toBe(true);

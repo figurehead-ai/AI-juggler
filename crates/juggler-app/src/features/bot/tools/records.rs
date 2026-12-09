@@ -31,7 +31,7 @@ fn page_of(mut rows: Vec<BotRowInfo>, limit: usize, line: StepLine) -> ToolOutpu
 
 /// Every session, task, Account and pool the world holds (0.5.5 J21:
 /// a pool is a record of its own).
-fn every_row(world: &World) -> impl Iterator<Item = &BotRowInfo> {
+pub(super) fn every_row(world: &World) -> impl Iterator<Item = &BotRowInfo> {
     world
         .sessions
         .iter()
@@ -232,67 +232,104 @@ impl TypedTool for GetRecord {
     }
 
     fn run(&self, args: RefArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        let issued = cx.resolve(&args.handle)?.clone();
-        let line = StepLine {
-            key: "read_record",
-            args: vec![line_quote(&issued.name)],
-        };
-        if issued.kind == RefKind::FeedItem {
-            return super::feed::item_output(&issued.id, cx);
-        }
-        // 0.5.5: one record by its id reads that record (the service reads
-        // it alone where it can), never every session.
-        let one = |kind: BotRowKind| -> Result<ToolOutput, ToolError> {
-            let row = cx.reads.record(issued.kind, &issued.id)?;
-            let row = row.unwrap_or_else(|| BotRowInfo {
-                gone: true,
-                ..empty_row(kind, issued.id.clone(), issued.name.clone())
-            });
-            Ok(page_of(vec![row], 1, line.clone()))
-        };
-        match issued.kind {
-            RefKind::Session => return one(BotRowKind::Session),
-            RefKind::Task => return one(BotRowKind::Task),
-            RefKind::Account => return one(BotRowKind::Account),
-            _ => {}
-        }
-        let world = cx.reads.world()?;
-        Ok(match issued.kind {
-            RefKind::Memory => {
-                let memories = cx.reads.memories("")?;
-                let row = memories
-                    .into_iter()
-                    .find(|row| row.id == issued.id)
-                    .unwrap_or_else(|| BotRowInfo {
-                        gone: true,
-                        ..empty_row(BotRowKind::Memory, issued.id.clone(), issued.name.clone())
-                    });
-                page_of(vec![row], 1, line)
+        match cx.resolve(&args.handle) {
+            Ok(issued) => read_one(&issued, cx),
+            // The G step audit (rosa 45: two sessions named
+            // "export-bookings"; rosa 41: a project and its own pool): a
+            // read on a name several records share reads each of them, a
+            // step the model would spend picking one. An act still names
+            // one record by its handle.
+            Err(ToolError::Candidates { of, .. }) => {
+                let mut out = ToolOutput::default();
+                for issued in &of {
+                    let one = read_one(issued, cx)?;
+                    out.line = one.line;
+                    for row in one.rows {
+                        if !out
+                            .rows
+                            .iter()
+                            .any(|r| r.kind == row.kind && r.id == row.id)
+                        {
+                            out.rows.push(row);
+                        }
+                    }
+                }
+                out.total = u32::try_from(out.rows.len()).unwrap_or(u32::MAX);
+                out.facts.insert(
+                    0,
+                    format!("that name is shared by {} records; each follows", of.len()),
+                );
+                Ok(out)
             }
-            RefKind::Project => page_of(
-                every_row(&world)
-                    .filter(|row| row.project_id.as_deref() == Some(issued.id.as_str()))
-                    .cloned()
-                    .collect(),
-                PAGE,
-                line,
-            ),
-            RefKind::App => page_of(
-                world
-                    .sessions
-                    .iter()
-                    .filter(|row| row.app_id.as_deref() == Some(issued.id.as_str()))
-                    .cloned()
-                    .collect(),
-                PAGE,
-                line,
-            ),
-            RefKind::Pool => pool_output(&world, &issued.id, &issued.name, PAGE, line),
-            RefKind::Session | RefKind::Task | RefKind::Account | RefKind::FeedItem => {
-                ToolOutput::default()
-            }
-        })
+            Err(other) => Err(other),
+        }
     }
+}
+
+/// One record read by its issued handle.
+fn read_one(
+    issued: &crate::features::ai::tools::refs::Issued,
+    cx: &ToolCx<'_>,
+) -> Result<ToolOutput, ToolError> {
+    let line = StepLine {
+        key: "read_record",
+        args: vec![line_quote(&issued.name)],
+    };
+    if issued.kind == RefKind::FeedItem {
+        return super::feed::item_output(&issued.id, cx);
+    }
+    // 0.5.5: one record by its id reads that record (the service reads
+    // it alone where it can), never every session.
+    let one = |kind: BotRowKind| -> Result<ToolOutput, ToolError> {
+        let row = cx.reads.record(issued.kind, &issued.id)?;
+        let row = row.unwrap_or_else(|| BotRowInfo {
+            gone: true,
+            ..empty_row(kind, issued.id.clone(), issued.name.clone())
+        });
+        Ok(page_of(vec![row], 1, line.clone()))
+    };
+    match issued.kind {
+        RefKind::Session => return one(BotRowKind::Session),
+        RefKind::Task => return one(BotRowKind::Task),
+        RefKind::Account => return one(BotRowKind::Account),
+        _ => {}
+    }
+    let world = cx.reads.world()?;
+    Ok(match issued.kind {
+        RefKind::Memory => {
+            let memories = cx.reads.memories("")?;
+            let row = memories
+                .into_iter()
+                .find(|row| row.id == issued.id)
+                .unwrap_or_else(|| BotRowInfo {
+                    gone: true,
+                    ..empty_row(BotRowKind::Memory, issued.id.clone(), issued.name.clone())
+                });
+            page_of(vec![row], 1, line)
+        }
+        RefKind::Project => page_of(
+            every_row(&world)
+                .filter(|row| row.project_id.as_deref() == Some(issued.id.as_str()))
+                .cloned()
+                .collect(),
+            PAGE,
+            line,
+        ),
+        RefKind::App => page_of(
+            world
+                .sessions
+                .iter()
+                .filter(|row| row.app_id.as_deref() == Some(issued.id.as_str()))
+                .cloned()
+                .collect(),
+            PAGE,
+            line,
+        ),
+        RefKind::Pool => pool_output(&world, &issued.id, &issued.name, PAGE, line),
+        RefKind::Session | RefKind::Task | RefKind::Account | RefKind::FeedItem => {
+            ToolOutput::default()
+        }
+    })
 }
 
 /// A pool's row first, then its tasks newest first.
@@ -443,7 +480,7 @@ impl TypedTool for Pools {
             args: Vec::new(),
         };
         if let Some(handle) = given(&args.pool) {
-            let issued = cx.resolve(handle)?.clone();
+            let issued = cx.resolve(handle)?;
             if issued.kind != RefKind::Pool {
                 return Err(ToolError::BadArgs {
                     field: "pool".to_owned(),

@@ -515,3 +515,18 @@ fn the_report_job_follows_the_digest_route() {
     super::with_report(&mut empty);
     assert!(empty.is_empty(), "no digest route, no report job");
 }
+
+/// 0.5.7 (item 1): a job asked for in the background before anyone
+/// opened Bot (a report slot, the feed's line) routes on the engine that
+/// can serve it: the first ask probes, as Bot's own status does. Before,
+/// the Apple card read "not asked yet" and the report slot wrote nothing.
+#[cfg(unix)]
+#[test]
+fn a_background_job_routes_before_anyone_opened_bot() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::bare_state(dir.path().join("app-data"));
+    let service = Service::new(apple_only(dir.path()));
+    let routed = super::route_on(&service, &state, Job::Digest)
+        .expect("the digest (Bot's reports) routes on a fresh launch");
+    assert_eq!(routed.card.model, builtin()[0].id);
+}

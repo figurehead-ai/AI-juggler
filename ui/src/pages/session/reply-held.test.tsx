@@ -116,11 +116,11 @@ describe("AJ-E3404 why it can't be answered here", () => {
     expect(heldOf({ ...window, places: [terminalPlace] }, "Claude Code", undefined).kind).toBe("terminal");
   });
 
-  it("tells another terminal and an ended session apart", () => {
+  it("tells a terminal and an ended session apart", () => {
     const outside = model({ places: [terminalPlace], owner: null });
-    expect(heldOf(outside, "Claude Code", undefined)).toMatchObject({ kind: "terminal", why: "It runs in a terminal AI Juggler didn't start, so answer it there." });
+    expect(heldOf(outside, "Claude Code", undefined)).toMatchObject({ kind: "terminal", why: "Its terminal doesn't take a reply from here, so answer it there." });
     expect(heldOf({ ...outside, sessionId: "s1" }, "Claude Code", undefined).why).toBe("Its terminal doesn't take a reply from here, so answer it there.");
-    expect(heldOf({ ...outside, live: false, places: [] }, "Claude Code", undefined)).toMatchObject({ kind: "ended", why: "It ended outside AI Juggler, so nothing here can send to it." });
+    expect(heldOf({ ...outside, live: false, places: [] }, "Claude Code", undefined)).toMatchObject({ kind: "ended", why: "It ended, so nothing here can send to it." });
     expect(heldOf({ ...outside, live: false, places: [], sessionId: "s1" }, "Claude Code", undefined).why).toBe("It ended, and its tool can't go on with it from here.");
     // Each says its consequence, an example and the way on (PAT-SER).
     for (const held of [heldOf(model(), "Claude app", undefined), heldOf(outside, "Claude Code", undefined)]) expect(held.tips).toHaveLength(3);
@@ -167,7 +167,7 @@ describe("AJ-E3404 the reply area's choice", () => {
     render(<ReplyArea sessionId={null} model={model({ live: false, places: [], startedIn: null, desktop: false, owner: null })} onGoTo={vi.fn()} speaker="Claude" stateKey="a" />);
     expect(screen.queryByTestId("reply-held-go-to")).toBeNull();
     expect(screen.queryByTestId("reply-held-continue")).toBeNull();
-    expect(screen.getByTestId("reply-held-why").textContent).toBe("It ended outside AI Juggler, so nothing here can send to it.");
+    expect(screen.getByTestId("reply-held-why").textContent).toBe("It ended, so nothing here can send to it.");
   });
 
   it("gives the composer for any route the caps name, with no per-app branch", async () => {

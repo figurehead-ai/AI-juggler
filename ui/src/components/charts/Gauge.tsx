@@ -68,6 +68,21 @@ export function Ring({ left, size = 60, color, onCredits = false }: { left: numb
   );
 }
 
+/** What a gauge says in place of a figure (`null`: it has one). */
+function statusWords(state: GaugeState | undefined, left: number | null): string | null {
+  if (state === "measuring") return "Measuring…";
+  if (state === "reading") return READING_SHORT;
+  if (state === "stale") return "Not read since its reset";
+  return left === null ? "Not measured yet" : null;
+}
+
+/** A measured gauge in words: its figure, then what follows it (its
+ * resets, and an old reading's note after its figure, D-181). */
+function figureSaid(name: string, shown: string, after: Array<string | null | undefined>): string {
+  const [resets, resetsIn, note] = after;
+  return `${name}: ${shown}${resets ? `, ${resets}` : ""}${resetsIn ? `, ${resetsIn}` : ""}${note ? `. ${note}` : ""}`;
+}
+
 /** One window: its ring, its name and its reset. */
 export function Gauge({
   name,
@@ -79,6 +94,7 @@ export function Gauge({
   testId,
   onCredits = false,
   level = 0,
+  figure,
 }: {
   name: string;
   /** Percent left; null when not measured. */
@@ -96,15 +112,17 @@ export function Gauge({
   /** D-117: the window's level (its room and the live work on its
    * Account): its words amber at L2, red at L3; calm otherwise. */
   level?: AttentionLevel;
+  /** D-181: the figure in words in place of "N% left": an old reading's
+   * ("29% left 1 day ago") or the estimate since one ("About 0% left now
+   * (estimated)"). */
+  figure?: string | null;
 }): JSX.Element {
   // The 0.2 walk (F18): "Not measured yet · Codex reports no five-hour
   // limit" said two things; a limit the plan hasn't is said once.
   const omitted = state === "omitted" && !!note;
-  const status = omitted ? note : state === "measuring" ? "Measuring…" : state === "reading" ? READING_SHORT : state === "stale" ? "Not read since its reset" : left === null ? "Not measured yet" : null;
-  const said =
-    status !== null
-      ? `${name}: ${status}${note && !omitted ? `. ${note}` : ""}`
-      : `${name}: ${Math.round(left!)}% left${resets ? `, ${resets}` : ""}${resetsIn ? `, ${resetsIn}` : ""}`;
+  const status = omitted ? note : statusWords(state, left);
+  const shown = figure ?? `${Math.round(left ?? 0)}% left`;
+  const said = status !== null ? `${name}: ${status}${note && !omitted ? `. ${note}` : ""}` : figureSaid(name, shown, [resets, resetsIn, figure ? note : null]);
   return (
     <div className="flex min-w-0 items-center gap-3" role="img" aria-label={said} data-testid={testId ?? "gauge"} data-state={state} data-level={status === null && level >= 2 ? level : undefined}>
       <Ring left={status === null ? left : null} onCredits={onCredits} />
@@ -115,7 +133,8 @@ export function Gauge({
         ) : (
           <>
             <span className={"text-label " + (level >= 2 ? `font-medium ${levelTone(level).text}` : "text-ink")} data-testid="gauge-left">
-              {Math.round(left!)}% left{resets && <span className="font-normal text-muted"> · {resets}</span>}
+              {shown}
+              {resets && <span className="font-normal text-muted"> · {resets}</span>}
             </span>
             {resetsIn && <span className="text-label text-muted">{resetsIn}</span>}
           </>

@@ -11,7 +11,7 @@
 //! ```
 //!
 //! `AIJ_LOOP_ONLY="question|question"` asks just those (each a new
-//! conversation, no screen); `AIJ_LOOP_SET=maintainer|questions|memory`
+//! conversation, no screen); `AIJ_LOOP_SET=maintainer|questions|memory|memory_ask`
 //! asks one set.
 
 #![allow(
@@ -65,6 +65,22 @@ pub const MEMORY: [(&str, Option<&str>, bool); 6] = [
 /// words; its words alone don't bring it in, and the model may read it.
 pub const FROM_HOME: [(&str, Option<&str>, bool); 1] =
     [("anything for me to look at?", Some("Home"), false)];
+
+/// 0.5.7 (the maintainer's "talking to Bot should feel like talking to a
+/// human assistant"): what Bot keeps, in three phrasings, each a new
+/// conversation; asked once with nothing told (an install's first days:
+/// only turn summaries) and once after two things told.
+pub const MEMORY_ASK: [&str; 3] = [
+    "What's in your memory?",
+    "What do you remember about me?",
+    "What have you learned about me?",
+];
+
+/// What the user told Bot before [`MEMORY_ASK`]'s second round.
+pub const TOLD: [&str; 2] = [
+    "I like short answers",
+    "the staging pool is only for experiments",
+];
 
 /// The gate's first five and the counts it asks, each a new conversation.
 pub const QUESTIONS: [&str; 8] = [
@@ -185,6 +201,38 @@ fn bot_answers_through_the_loop_on_the_real_model() {
         "loop: {answered} of {} answered (read each by hand)",
         questions.len()
     );
+}
+
+/// 0.5.7: what Bot keeps, asked as on a new install (two questions asked
+/// before, so it keeps their summaries; nothing told), then again after
+/// the user told it two things. One JSON line each, read by hand against
+/// the bar: "you", answer first, short, no recited zeros, linked rows.
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; 0.5.7's memory answers"]
+fn bot_says_what_it_keeps_on_the_real_model() {
+    let (_dir, state) = super::real_model_tests::count_state();
+    let service = super::real_model_tests::service();
+    super::real_model_tests::beta_on(&state.storage.lock().unwrap());
+    crate::features::ai::service::share_for_test(super::real_model_tests::service());
+    for warm in [
+        "what are my sessions",
+        "How many accounts are there in total?",
+    ] {
+        println!("warm: {}", ask(&state, &service, (warm, None, false)));
+    }
+    for question in MEMORY_ASK {
+        println!("untold: {}", ask(&state, &service, (question, None, false)));
+    }
+    let world = crate::features::bot::world::gather(&state).unwrap();
+    for (n, words) in TOLD.iter().enumerate() {
+        crate::features::bot::memory::remember(&state, &world, words, &format!("told-{n}"))
+            .unwrap()
+            .unwrap();
+    }
+    for question in MEMORY_ASK {
+        println!("told: {}", ask(&state, &service, (question, None, false)));
+    }
+    service.release();
 }
 
 /// The real-install check (0.5.6, the coordinator's): the maintainer's

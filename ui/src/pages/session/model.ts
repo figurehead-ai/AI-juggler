@@ -1,7 +1,7 @@
 /**
- * AJ-E2108 — one session, whichever started it: what its page says about
- * where it runs. A session AI Juggler started and one another app runs
- * read the same way here, so the header and the Overview are one
+ * AJ-E2108 — one session, in any App: what its page says about where it
+ * runs. A session-table session and a conversation-index one read the
+ * same way here, so the header and the Overview are one
  * component for both (ADR-0019: no copy per kind).
  */
 import type { ChipTone } from "../../components/primitives";
@@ -25,7 +25,7 @@ export type SessionModel = {
   profileLabel: string;
   /** The tool's id for its conversation, when it has one yet. */
   conversationId: string | null;
-  /** AI Juggler's session, when AI Juggler started it. */
+  /** Its session id (the sessions table's), when it has one. */
   sessionId: string | null;
   /** AJ-E2108: what a switch to another profile starts from: AI Juggler's
    * session, or the session another app runs (its key). */
@@ -41,7 +41,7 @@ export type SessionModel = {
   viewedMs: number | null;
   cwd: string | null;
   model: string | null;
-  /** AI Juggler started it in a tool's own desktop app (not a terminal). */
+  /** A session with a session id in a tool's own desktop app (not a terminal). */
   desktop?: boolean;
   /** AI Juggler drives it: it runs without a terminal, as AI Juggler's
    * own child (F-rc3g-2: in AI Juggler, whatever else is known). */
@@ -113,7 +113,7 @@ function asReported(c: ConversationInfo): SessionModel {
   };
 }
 
-/** A session AI Juggler started; `seen` is its conversation as the tools'
+/** A session-table session; `seen` is its conversation as the tools'
  * files show it (where it's open, when it was viewed), when found;
  * `reported`, the model its tool reports on the stream AI Juggler drives
  * it on (the driver card's), until its transcript says which runs. */

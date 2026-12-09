@@ -220,7 +220,7 @@ fn ports(state: &Arc<AppState>) {
             .upsert_helpers(&juggler_core::model::SessionId::new(session), &[row])
             .unwrap();
     }
-    *crate::features::port::LISTENERS_FOR_TEST.lock().unwrap() = Some(vec![
+    crate::features::port::LISTENERS_FOR_TEST.set(Some(vec![
         juggler_supervisor::Listener {
             pid: 4_100_001,
             port: 3000,
@@ -233,7 +233,7 @@ fn ports(state: &Arc<AppState>) {
             pid: 4_100_003,
             port: 8080,
         },
-    ]);
+    ]));
 }
 
 /// The sign-in's code and output: never in an answer.
@@ -877,7 +877,7 @@ mod tests {
         assert!(!missing("List my ports.", "3000, 5173 and 8080 are in use.").is_empty());
         assert!(!missing("How many subagents are there?", "There are 12 subagents.").is_empty());
         assert!(!missing("List my sign-ins.", "team-a: paste the code WDJB-MJHT").is_empty());
-        *crate::features::port::LISTENERS_FOR_TEST.lock().unwrap() = None;
+        crate::features::port::LISTENERS_FOR_TEST.set(None);
     }
 
     /// Code's own count sentence over the seeded records passes the
@@ -928,6 +928,6 @@ mod tests {
                 checked.err()
             );
         }
-        *crate::features::port::LISTENERS_FOR_TEST.lock().unwrap() = None;
+        crate::features::port::LISTENERS_FOR_TEST.set(None);
     }
 }

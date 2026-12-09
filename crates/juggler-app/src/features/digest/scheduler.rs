@@ -15,7 +15,10 @@
 //!   minutes with no new progress, at most 15 after crossing.
 //!
 //! **Gaps, cap and hours** (§2.2, §2.3): at least 20 minutes between two
-//! reports (an Important one may come 5 minutes after the last); at most
+//! reports (an Important one may come 5 minutes after the last, but only
+//! for something new: 0.5.7, after an Important report, a session that
+//! got stuck or an agent told in the last 40 minutes waits out
+//! [`IMPORTANT_HOLD_MS`]; only a new failure or ask comes sooner); at most
 //! 12 a day, past which only Important ones are written; nothing while the
 //! user is away (one report on return covers the window) or inside quiet
 //! or outside active hours (the first report after them covers the night).
@@ -33,6 +36,11 @@ pub const NOTABLE_DELAY_MS: i64 = 60_000;
 pub const MIN_GAP_MS: i64 = 20 * 60_000;
 /// The least gap before an Important report.
 pub const IMPORTANT_GAP_MS: i64 = 5 * 60_000;
+/// After an Important report, what isn't new (a session that got stuck
+/// or hit its limit, an agent that report told) waits this long before
+/// the next Important one (0.5.7, found on Dev: four reports in 15
+/// minutes over sessions going stuck and working again).
+pub const IMPORTANT_HOLD_MS: i64 = 40 * 60_000;
 /// A need left unanswered this long is Important.
 pub const NEED_WAIT_MS: i64 = 10 * 60_000;
 /// Progress settles this long with no new progress.
@@ -106,8 +114,12 @@ impl Trigger {
 pub enum Heard {
     /// A change, no trigger of its own.
     Change,
-    /// Work stopped or an Account out: Important.
+    /// Work failed (a failure, an error ending, a crash) or an Account
+    /// out: Important.
     Stopped,
+    /// Work paused (stuck, at its limit): Important, but never sooner
+    /// than [`IMPORTANT_HOLD_MS`] after the last Important report.
+    Stuck,
     /// A need opened (L2): Important after [`NEED_WAIT_MS`] unanswered,
     /// at once when `cared` (a stated or observed focus).
     Need {
@@ -173,7 +185,10 @@ pub struct Scheduler {
     changed: BTreeMap<String, i64>,
     first_change_ms: Option<i64>,
     important_ms: Option<i64>,
+    held_ms: Option<i64>,
     important: Vec<String>,
+    last_important_ms: Option<i64>,
+    told: BTreeMap<String, i64>,
     needs: BTreeMap<String, i64>,
     points: u32,
     crossed_ms: Option<i64>,
@@ -214,7 +229,10 @@ impl Scheduler {
         self.first_change_ms.get_or_insert(now_ms);
         match what {
             Heard::Change => {}
-            Heard::Stopped | Heard::Need { cared: true } => self.mark_important(agent, now_ms),
+            Heard::Stopped | Heard::Need { cared: true } => {
+                self.mark_important(agent, now_ms, true);
+            }
+            Heard::Stuck => self.mark_important(agent, now_ms, false),
             Heard::Need { cared: false } => {
                 self.needs.entry(agent.to_owned()).or_insert(now_ms);
             }
@@ -231,8 +249,25 @@ impl Scheduler {
         }
     }
 
-    fn mark_important(&mut self, agent: &str, now_ms: i64) {
-        self.important_ms.get_or_insert(now_ms);
+    /// `agent` told in an Important report within [`IMPORTANT_HOLD_MS`].
+    fn told_lately(&self, agent: &str, now_ms: i64) -> bool {
+        self.told
+            .get(agent)
+            .is_some_and(|at| now_ms - at < IMPORTANT_HOLD_MS)
+    }
+
+    /// When an Important report that isn't new may come.
+    fn hold_until(&self) -> i64 {
+        self.last_important_ms
+            .map_or(i64::MIN, |at| at + IMPORTANT_HOLD_MS)
+    }
+
+    fn mark_important(&mut self, agent: &str, now_ms: i64, new_kind: bool) {
+        if new_kind && !self.told_lately(agent, now_ms) {
+            self.important_ms.get_or_insert(now_ms);
+        } else {
+            self.held_ms.get_or_insert(now_ms);
+        }
         if !self.important.iter().any(|a| a == agent) {
             self.important.push(agent.to_owned());
         }
@@ -258,9 +293,17 @@ impl Scheduler {
     /// (one report covers the whole window, at once).
     pub fn set_away(&mut self, away: bool, now_ms: i64) {
         if self.away && !away {
-            self.returned_ms = Some(now_ms);
+            self.back(now_ms);
         }
         self.away = away;
+    }
+
+    /// The user came back after an absence (D-175: input at the Mac after
+    /// two hours without, seen even when no look fell inside the absence:
+    /// a Mac asleep runs nothing): one report covers the whole window.
+    pub const fn back(&mut self, now_ms: i64) {
+        self.returned_ms = Some(now_ms);
+        self.away = false;
     }
 
     /// Inside quiet hours or outside active hours until `until` (none:
@@ -297,13 +340,18 @@ impl Scheduler {
             offer(back.max(gap(IMPORTANT_GAP_MS)), Trigger::Returned);
         }
         if self.prefs.important {
-            let need = self
-                .needs
-                .values()
-                .min()
-                .map(|opened| opened + NEED_WAIT_MS);
+            let hold = self.hold_until();
+            let needs = self.needs.iter().map(|(agent, opened)| {
+                let at = opened + NEED_WAIT_MS;
+                if self.told_lately(agent, at) {
+                    at.max(hold)
+                } else {
+                    at
+                }
+            });
             let stopped = self.important_ms.map(|at| at + NOTABLE_DELAY_MS);
-            if let Some(at) = need.into_iter().chain(stopped).min() {
+            let paused = self.held_ms.map(|at| (at + NOTABLE_DELAY_MS).max(hold));
+            if let Some(at) = needs.chain(stopped).chain(paused).min() {
                 offer(at.max(gap(IMPORTANT_GAP_MS)), Trigger::Important);
             }
         }
@@ -345,8 +393,16 @@ impl Scheduler {
         });
         let agents = std::mem::take(&mut self.changed).into_keys().collect();
         let important = std::mem::take(&mut self.important);
+        if trigger == Trigger::Important {
+            self.last_important_ms = Some(now_ms);
+        }
+        self.told.retain(|_, at| now_ms - *at < IMPORTANT_HOLD_MS);
+        for agent in important.iter().chain(self.needs.keys()) {
+            self.told.insert(agent.clone(), now_ms);
+        }
         self.first_change_ms = None;
         self.important_ms = None;
+        self.held_ms = None;
         self.needs.clear();
         self.points = 0;
         self.crossed_ms = None;
@@ -374,6 +430,43 @@ impl Scheduler {
         if let Some(at) = self.made.iter().rposition(|made| *made == end_ms) {
             self.made.remove(at);
         }
+    }
+
+    /// The report taken for `due` was refused (or failed): the user never
+    /// saw it, so the next window starts where `due` started again, its
+    /// agents carried as changed (no trigger fires for them: they wait
+    /// for the next report's own) and it doesn't count against the daily
+    /// cap.
+    pub fn unshown(&mut self, due: &Due) {
+        if self.last_end_ms != Some(due.end_ms) {
+            return;
+        }
+        self.last_end_ms = Some(due.start_ms);
+        // It told nothing: what it held may come as new again.
+        self.told.retain(|_, at| *at != due.end_ms);
+        if due.trigger == Trigger::Important && self.last_important_ms == Some(due.end_ms) {
+            self.last_important_ms = None;
+        }
+        for agent in &due.agents {
+            self.changed.entry(agent.clone()).or_insert(due.end_ms);
+        }
+        for agent in &due.important {
+            if !self.important.contains(agent) {
+                self.important.push(agent.clone());
+            }
+        }
+        self.first_change_ms = Some(
+            self.first_change_ms
+                .map_or(due.start_ms, |first| first.min(due.start_ms)),
+        );
+        self.nothing_new(due.end_ms);
+    }
+
+    /// Where the next report's window starts, once one was taken or the
+    /// state resumed.
+    #[must_use]
+    pub const fn window_start(&self) -> Option<i64> {
+        self.last_end_ms
     }
 
     /// No report now (the battery is critical): what changed is kept and

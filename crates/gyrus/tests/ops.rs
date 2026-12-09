@@ -132,6 +132,109 @@ fn vectors_are_found_by_exact_cosine() {
     assert!((ops::cosine(&[1.0, 0.0], &[1.0, 0.0]) - 1.0).abs() < 1e-6);
 }
 
+/// 0.5.7: a node seeds by meaning only at the floor or nearer, and
+/// within the band of the nearest; and a host embeds what has no vector
+/// yet (newest first), past what it skips.
+#[test]
+fn meaning_seeds_over_the_floor_within_the_band_and_the_rest_wait_to_be_embedded() {
+    let db = db();
+    let graph = small_graph(&db);
+    let mut b = Batch::new();
+    b.node(NewNode {
+        vector: Some(vec![1.0, 0.0, 0.0]),
+        ..node("note", "note:near", "near")
+    })
+    .node(NewNode {
+        vector: Some(vec![0.8, 0.6, 0.0]),
+        ..node("note", "note:alike", "alike")
+    })
+    .node(NewNode {
+        vector: Some(vec![0.0, 0.0, 1.0]),
+        ..node("note", "note:far", "far")
+    })
+    .node(node("note", "note:bare", "bare"));
+    graph.write(&db.conn, &b, NOW).unwrap();
+    let snap = graph.snapshot().unwrap();
+    let by_meaning = |floor: Option<f32>, band: Option<f32>| -> Vec<String> {
+        let seeds = ops::seed(
+            &db.conn,
+            &snap,
+            graph.pack(),
+            &SeedQuery {
+                text: "",
+                vector: Some(&[1.0, 0.0, 0.0]),
+                near_floor: floor,
+                near_band: band,
+                k: 8,
+                ..SeedQuery::default()
+            },
+        )
+        .unwrap();
+        let mut found = keys(&snap, seeds.iter().map(|s| s.node));
+        found.sort();
+        found
+    };
+    // No floor: every stored vector seeds, the far one too.
+    assert_eq!(
+        by_meaning(None, None),
+        ["note:alike", "note:far", "note:near"]
+    );
+    // The floor drops the far one (cosine 0); the band the look-alike (0.8).
+    assert_eq!(by_meaning(Some(0.5), None), ["note:alike", "note:near"]);
+    assert_eq!(by_meaning(Some(0.5), Some(0.1)), ["note:near"]);
+    // Nothing near enough: nothing seeds by meaning.
+    assert_eq!(by_meaning(Some(1.1), None), Vec::<String>::new());
+    let skip = std::collections::HashSet::new();
+    let waiting = gyrus::store::by_vector(
+        &db.conn,
+        &["note"],
+        100,
+        &skip,
+        gyrus::store::Vectored::Missing,
+    )
+    .unwrap();
+    let waiting: Vec<&str> = waiting.iter().map(|(_, key)| key.as_str()).collect();
+    assert!(waiting.contains(&"note:bare"), "{waiting:?}");
+    assert!(!waiting.contains(&"note:near"), "{waiting:?}");
+    // The embedded ones are the rest (a host checks their words).
+    let have = gyrus::store::by_vector(
+        &db.conn,
+        &["note"],
+        100,
+        &skip,
+        gyrus::store::Vectored::Stored,
+    )
+    .unwrap();
+    let have: Vec<&str> = have.iter().map(|(_, key)| key.as_str()).collect();
+    assert!(
+        have.contains(&"note:near") && !have.contains(&"note:bare"),
+        "{have:?}"
+    );
+    let bare = snap.id_of("note:bare").unwrap();
+    let skip: std::collections::HashSet<_> = [bare].into_iter().collect();
+    let waiting = gyrus::store::by_vector(
+        &db.conn,
+        &["note"],
+        100,
+        &skip,
+        gyrus::store::Vectored::Missing,
+    )
+    .unwrap();
+    assert!(waiting.iter().all(|(id, _)| *id != bare));
+    assert!(
+        gyrus::store::by_vector(
+            &db.conn,
+            &["session"],
+            100,
+            &std::collections::HashSet::new(),
+            gyrus::store::Vectored::Missing,
+        )
+        .unwrap()
+        .iter()
+        .all(|(_, key)| key.starts_with("session:"))
+    );
+}
+
 #[test]
 fn a_walk_follows_the_kinds_rules_and_keeps_the_best_k_per_step() {
     let db = db();

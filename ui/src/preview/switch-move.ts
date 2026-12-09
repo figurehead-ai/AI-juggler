@@ -8,6 +8,9 @@ import type { MoveOfferInfo } from "../lib/ipc/switch-move";
 
 export const EXAMPLE_MOVE_OFFER: MoveOfferInfo = {
   applies: true,
+  not_here: null,
+  anyway: false,
+  unverified: [],
   blocks: [],
   holders: [],
   members: [

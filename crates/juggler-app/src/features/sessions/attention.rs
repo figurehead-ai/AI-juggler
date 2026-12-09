@@ -386,6 +386,11 @@ pub fn heuristic_tick(app: &tauri::AppHandle, state: &Arc<AppState>) -> AppResul
     for (session, status) in &entered {
         crate::features::notifications::session_status(state, session, status.as_str());
     }
+    // 0.5.7: the same rule for every session, in a desktop app or a
+    // terminal (the maintainer's ruling, 2026-12-06).
+    for (key, status) in conversations_tick(state, Timestamp::now().millis()) {
+        crate::features::notifications::session_status(state, &key, status);
+    }
     // 0.3: open sessions at their limit, and marks whose reset passed.
     let limits_changed = crate::features::sessions::limits::tick(state);
     crate::features::notifications::show_due(state);
@@ -393,6 +398,171 @@ pub fn heuristic_tick(app: &tauri::AppHandle, state: &Arc<AppState>) -> AppResul
         emit_sessions(app, state)?;
     }
     Ok(())
+}
+
+/// What the "probably stuck" rule (AJ-E405) reads of an open session the
+/// conversation index holds (a `claude` in the user's terminal, a Claude
+/// app or Codex session), by the rule a picked-up session is read by
+/// (AJ-E2312 item 8): its output isn't read, so its transcript's last
+/// write is its last sign of work; its tool's own state says whether a
+/// turn runs (anything but `working`: it waits for the person, or asks);
+/// `cpu_pct`, its process tree's CPU where the session has a process of
+/// its own (a CLI app's), else unsampled (a desktop app's sessions share
+/// the app's process), which never blocks the rule. `None` when it isn't
+/// open or has no activity on record.
+fn conversation_inputs(
+    row: &crate::features::conversations::dto::ConversationInfo,
+    cpu_pct: Option<f64>,
+    now_ms: i64,
+) -> Option<juggler_supervisor::HeuristicInputs> {
+    if !crate::features::sessions::seen::open(row) {
+        return None;
+    }
+    let last = row.last_activity_ms?;
+    Some(juggler_supervisor::HeuristicInputs {
+        last_output_ms: Some(last),
+        cpu_pct,
+        transcript_mtime_ms: Some(last),
+        prompt_alive: false,
+        turn_ended: row.state.as_deref() != Some("working"),
+        now_ms,
+    })
+}
+
+/// The CPU of each open CLI-app session's process tree, by the pid of the
+/// process running it (the collector's trees, measured for This Mac).
+fn cli_cpu(
+    state: &AppState,
+    rows: &[crate::features::conversations::dto::ConversationInfo],
+) -> std::collections::HashMap<u32, f64> {
+    let pids: Vec<u32> = rows
+        .iter()
+        .filter(|row| row.in_a_terminal())
+        .filter_map(|row| row.pid)
+        .collect();
+    if pids.is_empty() {
+        return std::collections::HashMap::new();
+    }
+    let Ok(collector) = state.resources.lock() else {
+        return std::collections::HashMap::new();
+    };
+    let trees: Vec<juggler_supervisor::ObservedTree> = collector
+        .observed_snapshot()
+        .into_values()
+        .chain(collector.observed_extra_snapshot().into_values())
+        .collect();
+    drop(collector);
+    pids.into_iter()
+        .filter_map(|pid| {
+            let tree = trees.iter().find(|tree| tree.pids.contains(&pid))?;
+            Some((pid, tree.stats.cpu_pct?))
+        })
+        .collect()
+}
+
+/// 0.5.7 (found on Dev): the CPU of each open session's own process tree
+/// as the process graph last measured it, by the session's key: its
+/// background builds and tests (cargo, rustc, a test runner) are its
+/// children, so a session waiting between turns on its own jobs reads as
+/// working, not stuck. A desktop app's session counts too when the app
+/// runs it in a process of its own (the Claude app's Code tab does);
+/// none for a session the graph doesn't hold.
+fn tree_cpu(
+    state: &AppState,
+    rows: &[crate::features::conversations::dto::ConversationInfo],
+) -> std::collections::HashMap<String, f64> {
+    use crate::features::sessions::seen;
+    let graph = state.processes.graph();
+    if graph.built_ms == 0 {
+        return std::collections::HashMap::new();
+    }
+    let by_id: std::collections::HashMap<(&str, &str), f64> = graph
+        .apps
+        .iter()
+        .flat_map(|app| &app.sessions)
+        .filter(|session| session.alive && !session.app_itself)
+        .filter_map(|session| {
+            Some((
+                (session.account_id.as_deref()?, session.session_id.as_str()),
+                session.rollup.cpu_pct,
+            ))
+        })
+        .collect();
+    rows.iter()
+        .filter_map(|row| {
+            let cpu = by_id.get(&(row.account_id.as_str(), row.id.as_str()))?;
+            Some((seen::key_of(row), *cpu))
+        })
+        .collect()
+}
+
+/// 0.5.7 (the maintainer's ruling, 2026-12-06: every session alike): one
+/// heuristic cycle over the open sessions the conversation index holds,
+/// on the engine and thresholds AI Juggler's terminal's sessions are
+/// judged by, each by its key. A confirmed state is kept by the engine
+/// itself ([`conversation_stuck`]); a stuck one whose transcript moves
+/// while its tool still says it works is working again, as a session
+/// whose output resumes is. Returns what to tell, `(key, status)`.
+fn conversations_tick(state: &Arc<AppState>, now_ms: i64) -> Vec<(String, &'static str)> {
+    use crate::features::sessions::seen;
+    let engine = &state.heuristics;
+    let rows = seen::outside_open(state);
+    let cpu = cli_cpu(state, &rows);
+    let trees = tree_cpu(state, &rows);
+    let mut told = Vec::new();
+    let mut open = std::collections::HashSet::new();
+    for row in &rows {
+        let key = seen::key_of(row);
+        let id = SessionId::new(key.as_str());
+        let was = engine.confirmed(&id).is_some();
+        let inputs = conversation_inputs(
+            row,
+            trees.get(&key).copied().or_else(|| {
+                row.pid
+                    .filter(|_| row.in_a_terminal())
+                    .and_then(|pid| cpu.get(&pid).copied())
+            }),
+            now_ms,
+        );
+        let Some(inputs) = inputs else {
+            engine.forget(&id);
+            continue;
+        };
+        open.insert(key.clone());
+        let provider_stuck_secs = state.provider_stuck_secs.get(row.tool.as_str()).copied();
+        if let Some(transition) = engine.evaluate_for(&id, &inputs, provider_stuck_secs) {
+            if transition.status == SessionStatus::Stuck {
+                told.push((key, "stuck"));
+            }
+        } else if was && engine.confirmed(&id).is_none() && !inputs.turn_ended {
+            // Its transcript moved and it still works: working again.
+            told.push((key, "running"));
+        }
+    }
+    // The ones that closed: their state goes with them (the engine holds
+    // AI Juggler's terminal's sessions too; only keys the index knows are
+    // looked at).
+    let tracked = engine.tracked();
+    let closed = seen::outside_of(
+        state,
+        tracked
+            .iter()
+            .map(SessionId::as_str)
+            .filter(|id| !open.contains(*id)),
+    );
+    for key in closed.keys() {
+        engine.forget(&SessionId::new(key.as_str()));
+    }
+    told
+}
+
+/// Whether the session the conversation index holds under `key` is
+/// "probably stuck" now, by `conversations_tick`'s last cycle: what a
+/// list of what needs the user (Needs you, the rail) reads for it, as it
+/// reads an AI Juggler session's status.
+#[must_use]
+pub fn conversation_stuck(state: &AppState, key: &str) -> bool {
+    state.heuristics.confirmed(&SessionId::new(key)) == Some(SessionStatus::Stuck)
 }
 
 /// Whether a session with no state reports waits for the person rather
@@ -581,5 +751,123 @@ mod tests {
         for minutes in [10, 11, 12, 30] {
             assert_eq!(engine.evaluate(&session, &quiet(minutes * 60_000)), None);
         }
+    }
+}
+
+#[cfg(test)]
+mod every_session_tests {
+    use super::*;
+    use crate::features::conversations::scan::State;
+    use crate::features::sessions::seen;
+
+    /// 0.5.7 (found on Dev: "0.5.1: finish the batch and ship to Nightly
+    /// looks stuck" while it waited between turns on its own builds). A
+    /// quiet session whose own process tree works (cargo, rustc, tests
+    /// are its children) is working, in a terminal or a desktop app; once
+    /// its tree goes quiet too, it can be stuck.
+    #[test]
+    fn a_session_busy_with_its_own_builds_is_never_stuck() {
+        use crate::features::processes::model::{AppNode, Graph, Rollup, tests_support};
+        let dir = tempfile::tempdir().unwrap();
+        let (state, _, now) = crate::test_support::with_own_session(dir.path(), 10 * 60_000);
+        crate::test_support::own_session_is(&state, "acct-work", State::Working);
+        let key = seen::source_key("acct-work", "c-1");
+        let graph = |cpu: f64, at: i64| Graph {
+            apps: vec![AppNode {
+                key: "a:claude".to_owned(),
+                app_id: None,
+                name: "Claude".to_owned(),
+                pid: None,
+                ours: false,
+                kind: Some("desktop".to_owned()),
+                sessions: vec![crate::features::processes::model::SessionNode {
+                    session_id: "c-1".to_owned(),
+                    account_id: Some("acct-work".to_owned()),
+                    rollup: Rollup {
+                        cpu_pct: cpu,
+                        ..Rollup::default()
+                    },
+                    ..tests_support::session("claude-code", "c-1", 990_201, true)
+                }],
+                rollup: Rollup::default(),
+            }],
+            built_ms: at,
+            ..Graph::default()
+        };
+        state.processes.set_graph_for_test(graph(180.0, now));
+        for later in [0, 31_000, 5 * 60_000] {
+            assert!(
+                conversations_tick(&state, now + later).is_empty(),
+                "its builds run: working"
+            );
+            assert!(!conversation_stuck(&state, &key));
+        }
+        state
+            .processes
+            .set_graph_for_test(graph(0.5, now + 6 * 60_000));
+        assert!(
+            conversations_tick(&state, now + 6 * 60_000).is_empty(),
+            "a candidate first"
+        );
+        assert_eq!(
+            conversations_tick(&state, now + 6 * 60_000 + 31_000),
+            [(key.clone(), "stuck")],
+            "quiet and idle: stuck"
+        );
+    }
+
+    /// 2026-12-06 ruling: "Probably stuck" for a session in the user's
+    /// own terminal or desktop app by the rule AI Juggler's terminal's
+    /// sessions are judged by: working, its transcript quiet past the
+    /// threshold, confirmed after the debounce gap, told once; its turn
+    /// ending clears it; nothing is kept once it closes.
+    #[test]
+    fn a_session_in_the_users_own_apps_can_be_probably_stuck() {
+        let dir = tempfile::tempdir().unwrap();
+        let (state, _, now) = crate::test_support::with_own_session(dir.path(), 10 * 60_000);
+        let look = |now: State| crate::test_support::own_session_is(&state, "acct-work", now);
+        let key = seen::source_key("acct-work", "c-1");
+        look(State::Working);
+        // A desktop app's session reads by the same rule: only its CPU is
+        // the app's, so unsampled.
+        let row = seen::outside_open(&state).remove(0);
+        let mut in_an_app = row.clone();
+        in_an_app.places[0].kind = Some("desktop".into());
+        assert!(!in_an_app.in_a_terminal());
+        assert_eq!(
+            conversation_inputs(&row, None, now),
+            conversation_inputs(&in_an_app, None, now)
+        );
+        assert!(conversation_inputs(&row, None, now).is_some_and(|inputs| !inputs.turn_ended));
+
+        assert!(
+            conversations_tick(&state, now).is_empty(),
+            "a candidate first"
+        );
+        assert!(!conversation_stuck(&state, &key));
+        assert_eq!(
+            conversations_tick(&state, now + 31_000),
+            [(key.clone(), "stuck")]
+        );
+        assert!(conversation_stuck(&state, &key));
+        assert!(
+            conversations_tick(&state, now + 60_000).is_empty(),
+            "told once"
+        );
+        // Its turn ends: it waits for the person, not stuck.
+        look(State::Idle);
+        assert!(conversations_tick(&state, now + 90_000).is_empty());
+        assert!(!conversation_stuck(&state, &key));
+        // It closes: nothing is kept for it.
+        look(State::Working);
+        let _ = conversations_tick(&state, now + 120_000);
+        crate::test_support::live_look(&state, &[]);
+        let _ = conversations_tick(&state, now + 150_000);
+        assert!(
+            !state
+                .heuristics
+                .tracked()
+                .contains(&SessionId::new(key.as_str()))
+        );
     }
 }

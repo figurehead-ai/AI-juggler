@@ -11,8 +11,8 @@ use crate::error::{Error, Refusal, Result};
 use crate::pack::Pack;
 use crate::schema::{bucket_of, fts_table};
 use crate::types::{
-    ALIAS_MAX, ALIASES_MAX, Authority, Batch, DIM_MAX, LABEL_MAX, LinkId, NewLink, NewNode, NodeId,
-    Op, PROPS_MAX, Tier, key_like, normalise,
+    ALIAS_MAX, ALIASES_MAX, Authority, Batch, DIM_MAX, LABEL_MAX, LinkId, MATTERS_MAX, NewLink,
+    NewNode, NodeId, Op, PROPS_MAX, TRIVIAL, Tier, key_like, normalise,
 };
 
 /// A node as stored (what the index is built from).
@@ -54,6 +54,16 @@ pub struct NodeRow {
     pub archived: bool,
     /// Its aliases, normalised.
     pub aliases: Vec<String>,
+    /// How much it matters (`None`: the kind's rule; the memory score).
+    pub importance: Option<f32>,
+    /// How strong its outcome was, 0..=1.
+    pub intensity: f32,
+    /// −1 a failure, 0 neither, +1 a success.
+    pub valence: i8,
+    /// The model's reason for its importance ('' until rated).
+    pub matters: String,
+    /// When the model rated it (`None`: by rule only).
+    pub rated: Option<i64>,
 }
 
 /// A link as stored.
@@ -114,7 +124,8 @@ impl Pending {
 }
 
 const NODE_COLUMNS: &str = "id, kind, key, label, untrusted, props, tier, priority, salience, \
-    confidence, authority, valid_from, valid_to, as_of, last_used, use_count, archived_at";
+    confidence, authority, valid_from, valid_to, as_of, last_used, use_count, archived_at, \
+    importance, intensity, valence, matters, rated";
 
 fn bad(column: usize, what: &str) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(
@@ -150,6 +161,11 @@ fn node_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<NodeRow> {
         use_count: row.get(15)?,
         archived: row.get::<_, Option<i64>>(16)?.is_some(),
         aliases: Vec::new(),
+        importance: row.get::<_, Option<f64>>(17)?.map(narrow),
+        intensity: narrow(row.get(18)?),
+        valence: i8::try_from(row.get::<_, i64>(19)?.clamp(-1, 1)).unwrap_or(0),
+        matters: row.get(20)?,
+        rated: row.get(21)?,
     })
 }
 
@@ -301,7 +317,13 @@ pub fn check_node(pack: &Pack, node: &NewNode) -> Result<()> {
     {
         return refuse(Refusal::Bounds);
     }
-    if node.priority > 3 || !unit(node.salience) || !unit(node.confidence) {
+    if node.priority > 3
+        || !unit(node.salience)
+        || !unit(node.confidence)
+        || !unit(node.intensity)
+        || !node.importance.is_none_or(unit)
+        || !(-1..=1).contains(&node.valence)
+    {
         return refuse(Refusal::Range);
     }
     // An agent's words are untrusted by type: an agent node with a
@@ -358,6 +380,23 @@ pub fn check(pack: &Pack, batch: &Batch) -> Result<()> {
                 }
                 if *priority > 3 || !unit(*salience) {
                     return refuse(Refusal::Range);
+                }
+            }
+            Op::Reinforce {
+                intensity, valence, ..
+            } => {
+                if !unit(*intensity) || !(-1..=1).contains(valence) {
+                    return refuse(Refusal::Range);
+                }
+            }
+            Op::Rate {
+                importance, reason, ..
+            } => {
+                if !unit(*importance) {
+                    return refuse(Refusal::Range);
+                }
+                if reason.chars().count() > MATTERS_MAX {
+                    return refuse(Refusal::Bounds);
                 }
             }
             Op::Unlink { .. }
@@ -528,6 +567,58 @@ pub fn put_vector(conn: &Connection, id: NodeId, v: &[f32]) -> Result<()> {
     write_block(conn, dim, block, &b)
 }
 
+/// Which nodes [`by_vector`] lists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Vectored {
+    /// No stored vector: what a host with an embedder embeds next (it
+    /// resolves each key to its own words: a pointer node has no label).
+    Missing,
+    /// A stored vector: what a host checks for words that changed since
+    /// it embedded them (a renamed record).
+    Stored,
+}
+
+/// Up to `limit` live nodes of `kinds` with (`Stored`) or without
+/// (`Missing`) a stored vector, newest first, with their keys; `skip`:
+/// the nodes the host already tried and got no vector for.
+///
+/// # Errors
+///
+/// SQLite errors.
+pub fn by_vector<S: std::hash::BuildHasher>(
+    conn: &Connection,
+    kinds: &[&str],
+    limit: usize,
+    skip: &std::collections::HashSet<NodeId, S>,
+    which: Vectored,
+) -> Result<Vec<(NodeId, String)>> {
+    let mut have = std::collections::HashSet::new();
+    let mut stmt = conn.prepare_cached("SELECT ids FROM gyrus_vectors")?;
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        let ids: Vec<u8> = row.get(0)?;
+        have.extend(ids_of(&ids));
+    }
+    let with = which == Vectored::Stored;
+    let mut stmt = conn.prepare_cached(
+        "SELECT id, kind, key FROM gyrus_nodes WHERE archived_at IS NULL
+         ORDER BY as_of DESC, id DESC",
+    )?;
+    let mut rows = stmt.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        if out.len() >= limit {
+            break;
+        }
+        let id: NodeId = row.get(0)?;
+        let kind: String = row.get(1)?;
+        if have.contains(&id) == with && !skip.contains(&id) && kinds.contains(&kind.as_str()) {
+            out.push((id, row.get(2)?));
+        }
+    }
+    Ok(out)
+}
+
 /// A node's stored vector (of length 1).
 ///
 /// # Errors
@@ -573,7 +664,11 @@ fn upsert(conn: &Connection, pack: &Pack, node: &NewNode, now: i64) -> Result<No
                      indexed = CASE WHEN ?4 THEN 1 WHEN indexed != 0 THEN 2 ELSE 0 END, props = ?5,
                      tier = ?6, priority = ?7, salience = MAX(salience, ?8), confidence = ?9,
                      authority = ?10, valid_from = ?11, valid_to = ?12, as_of = ?13,
-                     archived_at = NULL
+                     archived_at = NULL,
+                     importance = CASE WHEN rated IS NULL AND ?14 IS NOT NULL THEN ?14
+                         ELSE importance END,
+                     valence = CASE WHEN ?15 > intensity THEN ?16 ELSE valence END,
+                     intensity = MAX(intensity, ?15)
                  WHERE id = ?1",
             )?
             .execute(params![
@@ -590,6 +685,9 @@ fn upsert(conn: &Connection, pack: &Pack, node: &NewNode, now: i64) -> Result<No
                 node.valid_from,
                 node.valid_to,
                 old.as_of.max(node.as_of),
+                node.importance.map(f64::from),
+                f64::from(node.intensity),
+                node.valence,
             ])?;
             fts_delete(conn, old.id)?;
             old.id
@@ -598,8 +696,9 @@ fn upsert(conn: &Connection, pack: &Pack, node: &NewNode, now: i64) -> Result<No
             .prepare_cached(
                 "INSERT INTO gyrus_nodes (kind, key, label, untrusted, indexed, props, tier,
                      priority, salience, confidence, authority, valid_from, valid_to, as_of,
-                     created)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
+                     created, importance, intensity, valence)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
+                     ?16, ?17, ?18)
                  RETURNING id",
             )?
             .query_row(
@@ -619,10 +718,19 @@ fn upsert(conn: &Connection, pack: &Pack, node: &NewNode, now: i64) -> Result<No
                     node.valid_to,
                     node.as_of,
                     now,
+                    node.importance.map(f64::from),
+                    f64::from(node.intensity),
+                    node.valence,
                 ],
                 |row| row.get(0),
             )?,
     };
+    finish_upsert(conn, id, node, indexed)?;
+    Ok(id)
+}
+
+/// An upserted node's keyword entry, aliases and vector.
+fn finish_upsert(conn: &Connection, id: NodeId, node: &NewNode, indexed: bool) -> Result<()> {
     if indexed {
         fts_insert(conn, id, node.label.as_str())?;
     }
@@ -645,7 +753,7 @@ fn upsert(conn: &Connection, pack: &Pack, node: &NewNode, now: i64) -> Result<No
     if let Some(v) = &node.vector {
         put_vector(conn, id, v)?;
     }
-    Ok(id)
+    Ok(())
 }
 
 /// A node the user stated: its tier and priority (`None` for any other).
@@ -665,6 +773,29 @@ fn stated_stays(conn: &Connection, id: NodeId) -> Result<()> {
     if stated(conn, id)?.is_some() {
         return refuse(Refusal::LowerAuthority);
     }
+    Ok(())
+}
+
+/// [`Op::Reinforce`]: a repeat adds, `i + x × (1 − i)`; a trivial
+/// outcome only keeps the stronger. An outcome is news about the node: it
+/// is as of now (recency counts from it).
+/// Adds an outcome of strength `x` (already discounted to now) that
+/// happened `at`.
+fn reinforce(conn: &Connection, id: NodeId, x: f32, valence: i8, at: i64) -> Result<()> {
+    let was: f64 = conn
+        .prepare_cached("SELECT intensity FROM gyrus_nodes WHERE id = ?1")?
+        .query_row([id], |row| row.get(0))?;
+    let x = f64::from(x);
+    let (strength, valence) = if x >= f64::from(TRIVIAL) {
+        ((was + x * (1.0 - was)).clamp(0.0, 1.0), Some(valence))
+    } else {
+        (was.max(x), None)
+    };
+    conn.prepare_cached(
+        "UPDATE gyrus_nodes SET intensity = ?2, valence = COALESCE(?3, valence),
+             as_of = MAX(as_of, ?4) WHERE id = ?1",
+    )?
+    .execute(params![id, strength, valence, at])?;
     Ok(())
 }
 
@@ -892,6 +1023,37 @@ pub fn stage(conn: &Connection, pack: &Pack, batch: &Batch, now: i64) -> Result<
                     priority,
                     f64::from(*salience)
                 ])?;
+                nodes.insert(id);
+            }
+            Op::Reinforce {
+                key,
+                intensity,
+                valence,
+                at,
+            } => {
+                let id = need(conn, key)?;
+                let at = at.unwrap_or(now).min(now);
+                let half = pack
+                    .kind_index(&kind_of(conn, id)?)
+                    .and_then(|k| pack.kind(k))
+                    .map_or(30.0, |k| k.half_life_days);
+                let x = crate::score::as_of_now(*intensity, now - at, half);
+                reinforce(conn, id, x, *valence, at)?;
+                nodes.insert(id);
+            }
+            Op::Rate {
+                key,
+                importance,
+                reason,
+            } => {
+                let id = need(conn, key)?;
+                // What the user stated matters fully, always: no rating
+                // lowers it.
+                stated_stays(conn, id)?;
+                conn.prepare_cached(
+                    "UPDATE gyrus_nodes SET importance = ?2, matters = ?3, rated = ?4 WHERE id = ?1",
+                )?
+                .execute(params![id, f64::from(*importance), reason.trim(), now])?;
                 nodes.insert(id);
             }
             Op::Merge { from, into } => {

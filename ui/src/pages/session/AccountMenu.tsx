@@ -93,7 +93,7 @@ export function sessionAppMark(model: SessionFacts & Pick<SessionModel, "profile
     if (model.owner.startsWith("cli:")) return model.owner;
     if (recorded) return knownKey(recorded);
   }
-  // A desktop session AI Juggler started: its profile's key; with the
+  // A desktop session with a session id: its profile's key; with the
   // places read and none its own, its folder's CLI App (the backend's
   // order); before they're read, the rail's key for its app and folder.
   if (model.desktop) {

@@ -9,7 +9,7 @@ pub struct OutsideSearchInfo {
     /// The index's size on this Mac, bytes, while on.
     #[ts(type = "number | null")]
     pub size_bytes: Option<u64>,
-    /// Sessions started outside AI Juggler.
+    /// Conversation-index sessions.
     pub sessions: u32,
     /// How many of them are fully indexed.
     pub indexed: u32,
@@ -22,6 +22,6 @@ pub struct OutsideSearchEstimateInfo {
     /// The index's likely size, bytes.
     #[ts(type = "number")]
     pub size_bytes: u64,
-    /// Sessions started outside AI Juggler it would cover.
+    /// Conversation-index sessions it would cover.
     pub sessions: u32,
 }

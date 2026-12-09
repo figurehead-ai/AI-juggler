@@ -43,7 +43,7 @@ interface Item {
 function heldInApp(c: ConversationInfo, sessions: ReadonlyMap<string, InstanceInfo>): { ours: InstanceInfo; app: PlaceInfo; two: boolean } | null {
   if (!c.live || c.session_id === null) return null;
   const ours = sessions.get(c.session_id);
-  // A desktop session AI Juggler started is that app's row already.
+  // A desktop session with a session id is that app's row already.
   if (!ours || ours.kind === "desktop" || ours.went_on_in) return null;
   const places = c.places ?? [];
   const app = places.find((place) => place.kind === "desktop");

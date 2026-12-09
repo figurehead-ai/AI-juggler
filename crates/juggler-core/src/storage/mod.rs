@@ -848,13 +848,23 @@ const V57: &str = schedules::MIGRATION;
 /// attributes is kept, linked to no Account: `unlinked_at` (epoch ms) on its
 /// rows; `NULL` for every other reading. A columns-only step (H51).
 const V61: &str = "ALTER TABLE quota_samples ADD COLUMN unlinked_at INTEGER;";
+/// 0.5.7: the cost table's index ([`usage::COST_INDEX`]): every command
+/// waited on a full sort of the usage events after each start.
+const V62: &str = usage::COST_INDEX;
+/// 0.5.7 (ADR-0038, 2026-12-07 amendment): the memory score's columns on Bot's world
+/// model ([`memory::world::V63`]).
+const V63: &str = memory::world::V63;
+/// 0.5.7: the one-off repair of a development build's outcome nodes
+/// ([`memory::world::V64`]); changes nothing on a release's database.
+const V64: &str = memory::world::V64;
 
 /// The runner's list: a version is its index + 1. 0.5's `memory::V54` (the memory store and the AI
 /// log, ADR-0037 §1.7) follows 0.4.6's V53, its L1 pieces in place (`scripts/migration_clash.py`'s
 /// `V54_GATE`); V55 is AJ-E3210's per-App Account; V56 is Bot's world model (AJ-E3832); V57 is the
 /// scheduler's table (AJ-E2027); `feed::V58` the feed's (AJ-E3704); `memory::V59` Bot's runs;
 /// `memory::V60` Bot's reports and the observations it learns from (ADR-0042 §8); V61 the
-/// limit hits linked to no Account (D-171).
+/// limit hits linked to no Account (D-171); V62 the cost table's index; V63 the memory score
+/// (ADR-0038, 2026-12-07 amendment); V64 its one-off repair of a development build's outcome nodes.
 const MIGRATIONS: &[&str] = &[
     V1,
     V2,
@@ -917,6 +927,9 @@ const MIGRATIONS: &[&str] = &[
     memory::V59,
     memory::V60,
     V61,
+    V62,
+    V63,
+    V64,
 ];
 
 /// Owner-only (`0600`) on Unix: AI Juggler's data and its copies are no one

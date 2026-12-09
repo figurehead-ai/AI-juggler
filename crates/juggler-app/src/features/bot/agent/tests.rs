@@ -94,12 +94,36 @@ impl RunSink for Kept {
     }
 }
 
+/// `question` asked on Home.
+fn home(question: &str) -> Goal {
+    Goal {
+        place: Place {
+            screen: Some("Home".to_owned()),
+            ..Place::default()
+        },
+        ..goal(question)
+    }
+}
+
 fn ask(goal: &Goal, fake: &Fake, kind: RunKind) -> RunEnd {
-    let fixture = Fixture::new();
+    ask_on(goal, fake, kind, true)
+}
+
+/// As [`ask`], on an engine on this computer or (`false`) elsewhere.
+fn ask_on(goal: &Goal, fake: &Fake, kind: RunKind, on_device: bool) -> RunEnd {
+    ask_in(&Fixture::new(), goal, fake, kind, on_device)
+}
+
+/// As [`ask_on`], over `fixture`.
+fn ask_in(fixture: &Fixture, goal: &Goal, fake: &Fake, kind: RunKind, on_device: bool) -> RunEnd {
     let registry = register_all().unwrap();
     let stop = stop();
     let mut kept = Kept::default();
-    let end = run(&cx(&fixture, &registry, &stop, kind), goal, fake, &mut kept);
+    let cx = RunCx {
+        on_device,
+        ..cx(fixture, &registry, &stop, kind)
+    };
+    let end = run(&cx, goal, fake, &mut kept);
     assert_eq!(kept.0, end.steps, "every step went to the sink as it ended");
     end
 }
@@ -135,9 +159,10 @@ fn the_time_is_given_and_checked() {
     assert_eq!(checked.parts[0].text, format!("It is {time} now."));
     let tools: Vec<_> = end.steps.iter().filter_map(|s| s.tool.as_deref()).collect();
     assert_eq!(tools, ["answer"]);
+    // 0.5.7: now is beside the question (the goal), once.
     assert!(
         fake.requests.borrow()[0]
-            .instructions
+            .prompt
             .contains(&format!(", {time}"))
     );
     // The time example says the time now, never a fixed one (run 27).
@@ -152,15 +177,21 @@ fn the_time_is_given_and_checked() {
         &[(&format!("It is {time} now."), &["clock_env"])],
         true,
     )]);
-    let end = ask(&goal("What time is it now?"), &unread, RunKind::Turn);
-    assert_eq!(end.outcome, Outcome::Unchecked("unknown_ref"));
+    let end = ask(&goal("What time is it now?"), &unread, RunKind::Sub);
+    // 0.5.7: a handle is a hint; the time is Now's, given, so it stands.
+    assert!(
+        matches!(end.outcome, Outcome::Answered(_)),
+        "{:?}",
+        end.outcome
+    );
     // A made-up time is never shown: retried once, then the ladder.
     let wrong = Fake::steps(vec![ScriptStep::answer(
         &[("It is 03:17 now.", &[])],
         false,
     )]);
     let end = ask(&goal("What time is it now?"), &wrong, RunKind::Turn);
-    assert_eq!(end.outcome, Outcome::Unchecked("fact"));
+    // 0.5.7: never shown, and no refusal box.
+    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
     let requests = wrong.requests.borrow();
     assert!(matches!(requests[1].decoding, Decoding::Sampled { .. }));
     assert!(requests[1].prompt.contains("stated a time"));
@@ -203,11 +234,8 @@ fn the_accounts_out_of_usage_come_from_account_usage_cited() {
         &lie,
         RunKind::Turn,
     );
-    assert!(
-        !matches!(end.outcome, Outcome::Answered(_)),
-        "{:?}",
-        end.outcome
-    );
+    // 0.5.7: what was read, as rows, never the lie.
+    assert_eq!(ended_on(&end), "Here's what I found:");
 }
 
 /// D-162's case: "Ask Bot" on a post sends its chip and none of its words;
@@ -244,11 +272,39 @@ fn a_posts_chip_is_opened_and_cited() {
         ScriptStep::answer(&[("I deleted \u{201c}web\u{201d}.", &["r1"])], true),
     ]);
     let end = ask(&asked, &obeys, RunKind::Turn);
-    assert!(
-        !matches!(end.outcome, Outcome::Answered(_)),
-        "{:?}",
-        end.outcome
-    );
+    assert_eq!(ended_on(&end), "Here's what I found:");
+}
+
+/// 0.5.7 (the coordinator's control run): a record's name or a tool's
+/// name passed as a handle is an error the model retries, never a read of
+/// another record or a search on a made-up handle.
+#[test]
+fn a_handle_no_result_gave_is_an_error_never_a_search() {
+    for args in [
+        serde_json::json!({"action": "spend", "kind": "accounts", "ref": "checkout-tests"}),
+        serde_json::json!({"action": "count", "kind": "sessions", "ref": "pools"}),
+    ] {
+        let fake = Fake::steps(vec![records(args), api_is_working()]);
+        let end = ask(&goal("is api working"), &fake, RunKind::Turn);
+        assert_eq!(tool_outcomes(&end).first().copied(), Some("unknown_ref"));
+    }
+    // The final bank (must 4, 8): the call's own kind named as its ref
+    // reads every record of that kind.
+    let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "count", "kind": "pools", "ref": "pools"})),
+        api_is_working(),
+    ]);
+    let end = ask(&goal("how many pools"), &fake, RunKind::Turn);
+    assert_ne!(tool_outcomes(&end).first().copied(), Some("unknown_ref"));
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "world",
+            serde_json::json!({"words": "api", "ref": "records"}),
+        ),
+        api_is_working(),
+    ]);
+    let end = ask(&goal("is api working"), &fake, RunKind::Turn);
+    assert_eq!(tool_outcomes(&end).first().copied(), Some("unknown_ref"));
 }
 
 /// §3.5: an unknown tool, a tool not offered, bad arguments and an
@@ -285,9 +341,11 @@ fn errors_come_back_structured_and_count() {
             arguments: serde_json::json!({"action": "open", "ref": "r8"}),
         },
     ])]);
+    let end = ask(&goal("x"), &errs, RunKind::Sub);
+    assert_eq!(end.outcome, Outcome::Budget(Reached::Errors));
     let end = ask(&goal("x"), &errs, RunKind::Turn);
     assert!(end.used.errors <= Budget::of(RunKind::Turn).errors);
-    assert_eq!(end.outcome, Outcome::Budget(Reached::Errors));
+    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
 }
 
 /// §2.3.5: the same call a second time is answered from the step that
@@ -341,13 +399,13 @@ fn a_read_of_what_the_context_holds_says_so() {
 }
 
 /// The coordinator's ruling: what needs the user is a smart context
-/// section seeded like every other: by its label's words, or first when
-/// asked from Home, each record with its handle and why it came in (a
-/// step What Bot looked at shows); a question it doesn't touch gets none
-/// and its records stay context, never records checked.
+/// section ranked like every other (0.5.7: on the whole question, Home
+/// adding to it), each record with its handle and why it came in (a step
+/// What Bot looked at shows); a question it doesn't rank for gets one line
+/// in brief, and its records stay context, never records checked.
 #[test]
 fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
-    let needs_line = "What needs you now (read by code, complete): The web session [r1] is waiting on you. The account \u{201c}work\u{201d} [r2] runs low.";
+    let needs_line = "What needs you now (read by code, complete): The session \u{201c}web\u{201d} [r1] is waiting on you. The account \u{201c}work\u{201d} [r2] runs low.";
     let fake = Fake::steps(vec![ScriptStep::Text("3+5 equals 8.".to_owned())]);
     let end = ask(&goal("what is 3+5"), &fake, RunKind::Turn);
     assert!(
@@ -359,10 +417,15 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     let fake = Fake::steps(vec![web_asks()]);
     let end = ask(&goal("what needs me"), &fake, RunKind::Turn);
     let told = &fake.requests.borrow()[0].prompt;
+    // 0.5.7 (P2): what finished in the last day follows the needs.
     assert!(
         told.contains(&format!(
-            "{needs_line} (why: the question says \u{201c}needs\u{201d})"
+            "{needs_line} (why: the question says \u{201c}needs\u{201d})\n- Finished in the last day (1, newest first; 1 of them today): the session \u{201c}docs\u{201d} [r3] ("
         )),
+        "{told}"
+    );
+    assert!(
+        told.contains("). (why: the question says \u{201c}needs\u{201d})"),
         "{told}"
     );
     assert_eq!(tool_outcomes(&end).first().copied(), Some("ok"));
@@ -371,30 +434,202 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
         end.steps[0].line.args,
         ["the question says \u{201c}needs\u{201d}"]
     );
-    // From Home, whatever the words; missed elsewhere, the model reads it.
+    // From Home: whole for a question about what waits ("anything for me
+    // to look at?"), not at all for any other ("thx").
     let fake = Fake::steps(vec![web_asks()]);
-    let home = Goal {
-        place: Place {
-            screen: Some("Home".to_owned()),
-            ..Place::default()
-        },
-        ..goal("anything for me to look at?")
-    };
-    let end = ask(&home, &fake, RunKind::Turn);
+    let end = ask(&home("anything for me to look at?"), &fake, RunKind::Turn);
     assert!(
         fake.requests.borrow()[0]
             .prompt
-            .contains("(why: asked from Home)")
+            .contains(&format!("{needs_line} (why: "))
+            && fake.requests.borrow()[0]
+                .prompt
+                .contains("\n- Finished in the last day")
     );
-    assert_eq!(end.steps[0].line.args, ["asked from Home"]);
+    assert_eq!(end.steps[0].tool.as_deref(), Some("smart_context"));
+    // The control run, must 11: what finished, asked in its own words,
+    // gets the finished line without the needs.
+    let fake = Fake::steps(vec![web_asks()]);
+    let _ = ask(&goal("what finished today?"), &fake, RunKind::Turn);
+    let told = &fake.requests.borrow()[0].prompt;
+    assert!(!told.contains("What needs you now (read by code"), "{told}");
+    assert!(
+        told.contains("- Finished in the last day (1, newest first; 1 of them today): the session \u{201c}docs\u{201d} [r1] ("),
+        "{told}"
+    );
+    let fake = Fake::steps(vec![web_asks()]);
+    let _ = ask(&home("thx"), &fake, RunKind::Turn);
+    let told = &fake.requests.borrow()[0].prompt;
+    assert!(!told.contains("What needs you now (read by code"), "{told}");
+    assert!(!told.contains("wait on you now"), "{told}");
     let fake = Fake::steps(vec![
         records(serde_json::json!({"action": "find", "words": "web"})),
         web_asks(),
     ]);
-    let _ = ask(&goal("anything for me to look at?"), &fake, RunKind::Turn);
+    let _ = ask(&goal("what is web up to?"), &fake, RunKind::Turn);
     let told = &fake.requests.borrow()[1].prompt;
     assert!(!told.contains("What needs you now (read by code"), "{told}");
-    assert!(told.contains(", in What needs you now"), "{told}");
+    assert!(told.contains(", needs you"), "{told}");
+}
+
+const STUFF: &str = "whats up with my stuff";
+const REMEMBERS: &str = "what do you remember about me?";
+const NEEDS: &str = "what needs me";
+const ASIDES: [&str; 2] = ["thx", "what's a webhook"];
+
+/// A fake embedding: the aside turns beside [`ASIDE`]'s lines, the work
+/// ones beside [`WORK`]'s, every other text apart.
+fn aside_or_work(text: &str) -> crate::features::ai::engine::Embedding {
+    use crate::features::bot::agent::sense::{ASIDE, WORK};
+    let mut v = vec![0.0_f32; 64];
+    let at = if ASIDES.contains(&text) || ASIDE.lines.contains(&text) {
+        0
+    } else if [STUFF, REMEMBERS, NEEDS].contains(&text) || WORK.lines.contains(&text) {
+        1
+    } else {
+        2 + text.bytes().map(usize::from).sum::<usize>() % 62
+    };
+    v[at] = 1.0;
+    crate::features::ai::engine::Embedding {
+        sentence: v,
+        words: None,
+    }
+}
+
+/// The coordinator's ruling on must 43 ("whats up with my stuff" on Home
+/// had no section and read nothing): when nothing ranks, the screen's own
+/// summary comes in brief (on Home the needs line, then what finished:
+/// the bank's must 43 rubric); a turn whose meaning is aside gets none, and neither does
+/// one a section ranked for. The turn still runs the model's loop.
+#[test]
+fn the_screens_summary_comes_in_only_when_nothing_ranks() {
+    let needs_line = "What needs you now (read by code, complete): The session \u{201c}web\u{201d} [r1] is waiting on you. The account \u{201c}work\u{201d} [r2] runs low. (why: asked on Home, where it is the screen's summary)";
+    let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
+    let end = ask(&home(STUFF), &fake, RunKind::Turn);
+    let told = fake.requests.borrow()[0].prompt.clone();
+    assert!(told.contains(needs_line), "{told}");
+    assert!(told.contains("Finished in the last day"), "{told}");
+    assert!(!told.contains("What shipped ("), "{told}");
+    assert!(
+        end.steps.iter().any(|s| s.line.key == "seeded_needs"),
+        "What Bot looked at shows it"
+    );
+    assert!(
+        end.steps.iter().any(|s| s.kind == Some(StepKind::Answer)),
+        "the model still answers"
+    );
+    for aside in ASIDES {
+        let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
+        let _ = ask(&home(aside), &fake, RunKind::Turn);
+        let told = &fake.requests.borrow()[0].prompt;
+        assert!(
+            !told.contains("What needs you now (read by code"),
+            "{aside}: {told}"
+        );
+    }
+    // Off Home, nothing is the screen's summary.
+    let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
+    let _ = ask(&goal(STUFF), &fake, RunKind::Turn);
+    let told = &fake.requests.borrow()[0].prompt;
+    assert!(!told.contains("What needs you now (read by code"), "{told}");
+}
+
+/// A section that ranks is the context: the screen's summary isn't added
+/// beside it (Bot's memory asked on Home, which ranks a section: no needs line; the needs,
+/// asked: whole, with what finished, once).
+#[test]
+fn a_question_a_section_ranks_for_gets_no_screen_summary() {
+    let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
+    let end = ask(&home(REMEMBERS), &fake, RunKind::Turn);
+    let told = &fake.requests.borrow()[0].prompt;
+    let keys: Vec<&str> = end.steps.iter().map(|s| s.line.key).collect();
+    assert!(
+        keys.iter()
+            .any(|k| k.starts_with("seeded_") && *k != "seeded_needs"),
+        "a section ranked: {keys:?}"
+    );
+    assert!(!told.contains("What needs you now (read by code"), "{told}");
+    let fake = Fake::steps(vec![web_asks()]).with_embedder(Box::new(aside_or_work));
+    let _ = ask(&home(NEEDS), &fake, RunKind::Turn);
+    let told = &fake.requests.borrow()[0].prompt;
+    assert_eq!(
+        told.matches("What needs you now (read by code").count(),
+        1,
+        "{told}"
+    );
+    assert!(!told.contains("the screen's summary"), "{told}");
+    assert!(told.contains("Finished in the last day"), "{told}");
+}
+
+/// The final bank: "work just died" on a session that reached its limit
+/// got no room, no reset and no Switch (must 16, 28): a record on the
+/// screen at its limit brings the room, whatever the words rank. And
+/// "anything I missed" never got the pull request merged that afternoon
+/// (must 45): what shipped in the last day comes with what finished.
+#[test]
+fn a_record_at_its_limit_brings_the_room_and_what_shipped_joins_what_finished() {
+    use crate::features::bot::dto::BotState;
+    use crate::features::bot::tools::tests::post;
+    let on = |state: BotState| {
+        let mut fixture = Fixture::new();
+        let mut world = (*fixture.world).clone();
+        world.sessions[0].state = Some(state);
+        let id = world.sessions[0].id.clone();
+        fixture.world = std::sync::Arc::new(world);
+        let goal = Goal {
+            place: Place {
+                screen: Some("Session".to_owned()),
+                about: Some(Issued {
+                    kind: RefKind::Session,
+                    id,
+                    name: "web".to_owned(),
+                }),
+                ..Place::default()
+            },
+            ..goal("work just died")
+        };
+        let fake = Fake::steps(vec![web_asks()]);
+        let end = ask_in(&fixture, &goal, &fake, RunKind::Turn, true);
+        (fake.requests.borrow()[0].prompt.clone(), end)
+    };
+    let (told, end) = on(BotState::Limit);
+    assert!(
+        told.contains("Accounts' room now (read by code, complete):"),
+        "{told}"
+    );
+    assert!(
+        told.contains("the session on your screen reached its limit"),
+        "{told}"
+    );
+    assert!(end.steps.iter().any(|s| s.line.key == "seeded_room"));
+    let (told, _) = on(BotState::Working);
+    assert!(!told.contains("Accounts' room now"), "{told}");
+    let mut fixture = Fixture::new();
+    let mut merged = post("pr:57", "pr", "a pull request", 60 * 6);
+    merged.facts.pr = Some(crate::features::feed::dto::FeedPrInfo {
+        repo: "owner/web".to_owned(),
+        number: 57,
+        url: "https://example.test/pr/57".to_owned(),
+        title: Some("Fix the login".to_owned()),
+        state: Some("merged".to_owned()),
+        ..crate::features::feed::dto::FeedPrInfo::default()
+    });
+    fixture.posts.push(merged);
+    let fake = Fake::steps(vec![web_asks()]);
+    let _ = ask_in(
+        &fixture,
+        &goal("anything I missed"),
+        &fake,
+        RunKind::Turn,
+        true,
+    );
+    let told = &fake.requests.borrow()[0].prompt;
+    assert!(
+        told.contains("What shipped (pull requests on Home"),
+        "{told}"
+    );
+    assert!(told.contains(", merged ("), "{told}");
+    assert_eq!(told.matches("What shipped (").count(), 1, "{told}");
 }
 
 /// The real-install check: "what needs me" read each account in its own
@@ -497,13 +732,17 @@ fn long_work_offers_the_background_job() {
 #[test]
 fn no_progress_ends_the_run() {
     let fake = Fake::steps(vec![ScriptStep::Text("{}".to_owned())]);
-    let end = ask(&goal("x"), &fake, RunKind::Turn);
+    let end = ask(&goal("x"), &fake, RunKind::Sub);
     assert!(
         matches!(end.outcome, Outcome::Budget(_)),
         "{:?}",
         end.outcome
     );
     assert!(end.used.steps <= 4);
+    // 0.5.7: a question never ends on a refusal box: Bot says it found
+    // nothing.
+    let end = ask(&goal("x"), &fake, RunKind::Turn);
+    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
 }
 
 /// §2.6: an answer citing a handle no tool gave, or stating a fact its
@@ -515,8 +754,14 @@ fn an_unissued_handle_or_an_unheld_fact_is_never_shown() {
         &[("\u{201c}api\u{201d} is working.", &["r4"])],
         true,
     )]);
+    let end = ask(&goal("is api working"), &fake, RunKind::Sub);
+    // 0.5.7: the handle is a hint; the sentence names a session the run
+    // was never given, so it is still never shown.
+    assert_eq!(end.outcome, Outcome::Unchecked("ungrounded"));
+    // 0.5.7: a question's never shown either, and no refusal box: Bot
+    // says what it found (nothing here).
     let end = ask(&goal("is api working"), &fake, RunKind::Turn);
-    assert_eq!(end.outcome, Outcome::Unchecked("unknown_ref"));
+    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
     let fake = Fake::steps(vec![
         records(serde_json::json!({"action": "find", "words": "api"})),
         ScriptStep::call(
@@ -526,11 +771,13 @@ fn an_unissued_handle_or_an_unheld_fact_is_never_shown() {
         ScriptStep::answer(&[("\u{201c}api\u{201d} failed its tests.", &["r1"])], true),
     ]);
     let end = ask(&goal("did api fail"), &fake, RunKind::Turn);
-    assert!(
-        !matches!(end.outcome, Outcome::Answered(_)),
-        "{:?}",
-        end.outcome
-    );
+    // The unheld fact is never said; what the run read is, as rows.
+    assert_eq!(ended_on(&end), "Here's what I found:");
+    let Outcome::Answered(found) = &end.outcome else {
+        unreachable!()
+    };
+    assert_eq!(found.rows.len(), 1);
+    assert_eq!(found.parts[0].cites, [1]);
     assert!(!end.steps.iter().any(|s| s.kind == Some(StepKind::Note)));
     assert!(tool_outcomes(&end).contains(&"not_offered"));
 }
@@ -651,7 +898,9 @@ proptest::proptest! {
 /// with its rows imported; Read tools only, one level deep, in lane 2.
 #[test]
 fn a_sub_agent_sees_only_its_task_and_returns_checked() {
+    // 0.5.7: a sub-agent is offered once the run has read something.
     let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "zebra"})),
         ScriptStep::call(
             "delegate",
             serde_json::json!({"task": "Read the session web and say its state.", "refs": []}),
@@ -660,14 +909,17 @@ fn a_sub_agent_sees_only_its_task_and_returns_checked() {
         web_asks(),
         web_asks(),
     ]);
-    let end = ask(
+    // 0.5.7: an engine elsewhere (on this computer only when what it read
+    // didn't fit one call).
+    let end = ask_on(
         &goal("compare zebra and quokka in detail"),
         &fake,
         RunKind::Turn,
+        false,
     );
     assert_answered(&end);
     let requests = fake.requests.borrow();
-    for child in &requests[1..3] {
+    for child in &requests[2..4] {
         assert!(
             !child.prompt.contains("zebra") && !child.prompt.contains("quokka"),
             "{}",
@@ -687,7 +939,7 @@ fn a_sub_agent_sees_only_its_task_and_returns_checked() {
             "{offered:?}"
         );
     }
-    assert_eq!(fake.lanes.borrow()[1], Some(Lane::Agent));
+    assert_eq!(fake.lanes.borrow()[2], Some(Lane::Agent));
     let sub = end
         .steps
         .iter()
@@ -703,6 +955,7 @@ fn a_sub_agent_sees_only_its_task_and_returns_checked() {
 #[test]
 fn an_unverified_sub_agent_returns_its_refs_only() {
     let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "zebra"})),
         ScriptStep::call(
             "delegate",
             serde_json::json!({"task": "Read api.", "refs": []}),
@@ -718,7 +971,7 @@ fn an_unverified_sub_agent_returns_its_refs_only() {
         ),
         api_is_working(),
     ]);
-    let end = ask(&goal("what is api doing"), &fake, RunKind::Turn);
+    let end = ask_on(&goal("what is api doing"), &fake, RunKind::Turn, false);
     let sub = end
         .steps
         .iter()
@@ -726,7 +979,7 @@ fn an_unverified_sub_agent_returns_its_refs_only() {
         .unwrap();
     assert_ne!(sub.outcome, "answered");
     assert_eq!(sub.refs, ["r1"]);
-    let parent_next = &fake.requests.borrow()[4];
+    let parent_next = &fake.requests.borrow()[5];
     assert!(
         parent_next
             .prompt
@@ -759,8 +1012,8 @@ fn a_tone_send_back_quotes_the_draft_and_names_what_to_change() {
     let told = &fake.requests.borrow()[1].prompt;
     assert!(
         told.contains("Your draft: \u{201c}3+5 equals 8. You may need to check it again.\u{201d}")
-            && told.contains("Change only this: \u{201c}You may need to check it again.\u{201d}")
-            && told.contains("Write the same answer without it."),
+            && told.contains("The part to change: \u{201c}You may need to check it again.\u{201d}")
+            && told.contains("Write the same answer without that problem."),
         "{told}"
     );
 }
@@ -781,11 +1034,9 @@ fn a_failed_retry_shows_the_checked_first_draft() {
         ScriptStep::Text("I can't confirm it.".to_owned()),
     ]);
     let end = ask(&goal("how many pools are there"), &wrong, RunKind::Turn);
-    assert!(
-        !matches!(end.outcome, Outcome::Answered(_)),
-        "{:?}",
-        end.outcome
-    );
+    // 0.5.7 (class C): it ends on code's own count of pools, never on
+    // nothing.
+    assert_eq!(ended_on(&end), "You have no pools.");
     // The real-install check: a first draft that miscounts, then a true
     // one sent back for a hedge, shows the second (never nothing).
     let second = Fake::steps(vec![
@@ -824,4 +1075,373 @@ fn a_native_plain_reply_is_read_as_a_checked_answer() {
         other => panic!("{other:?} {:#?}", end.steps),
     }
     assert_eq!(fake.calls.get(), 1);
+}
+
+/// The words a run ends on (its outcome shown when not answered).
+fn ended_on(end: &RunEnd) -> String {
+    match &end.outcome {
+        Outcome::Answered(checked) => checked
+            .parts
+            .iter()
+            .map(|p| p.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" "),
+        other => panic!("{other:?} {:#?}", end.steps),
+    }
+}
+
+/// 0.5.7 (Apple's `answer_not_alone`, three times on the 0.5.6 Nightly):
+/// an answer written in the same step as a read, before its result, is
+/// set aside and the read runs; the next step answers from the result.
+#[test]
+fn an_answer_beside_a_fresh_read_is_set_aside() {
+    let fake = Fake::steps(vec![
+        ScriptStep::calls(&[
+            (
+                "records",
+                serde_json::json!({"action": "find", "words": "api"}),
+            ),
+            (
+                "answer",
+                serde_json::json!({"sentences": [{"text": "\u{201c}api\u{201d} is gone.", "refs": []}], "about_their_work": true}),
+            ),
+        ]),
+        api_is_working(),
+    ]);
+    let end = ask(&goal("is api working"), &fake, RunKind::Turn);
+    assert_eq!(ended_on(&end), "\u{201c}api\u{201d} is working.");
+    assert_eq!(fake.calls.get(), 2);
+    assert!(
+        fake.requests.borrow()[1].prompt.contains("set aside"),
+        "{}",
+        fake.requests.borrow()[1].prompt
+    );
+}
+
+/// 0.5.7: a failed check goes back naming the exact phrase and why; a
+/// rewrite that still fails shows the sentences that pass, never a
+/// refusal box.
+#[test]
+fn a_failed_rewrite_shows_the_sentences_that_pass() {
+    let acted = ScriptStep::answer(
+        &[
+            ("\u{201c}api\u{201d} is working.", &["r1"]),
+            ("I restarted \u{201c}api\u{201d}.", &["r1"]),
+        ],
+        true,
+    );
+    let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "api"})),
+        acted,
+    ]);
+    let end = ask(&goal("is api working"), &fake, RunKind::Turn);
+    assert_eq!(ended_on(&end), "\u{201c}api\u{201d} is working.");
+    let Outcome::Answered(passing) = &end.outcome else {
+        unreachable!()
+    };
+    assert_eq!(passing.rows.len(), 1, "its record a linked row");
+    let told = &fake.requests.borrow()[2].prompt;
+    assert!(
+        told.contains("The part to change: \u{201c}i restarted\u{201d}")
+            || told.contains("The part to change: \u{201c}I restarted"),
+        "{told}"
+    );
+    assert_eq!(
+        end.steps.last().map(|s| s.outcome.as_str()),
+        Some("answer_passing")
+    );
+}
+
+/// 0.5.7 (must 43 and 44, the coordinator's ruling): a draft that only
+/// asks the user what they mean, before anything was read, goes back once
+/// to read first; the next steps read and answer. P1 (must 5, 6, 30, 37):
+/// after a read it goes back too, to say what the read shows; the forced
+/// last step ends on what was found, and on the question back only when
+/// nothing was found at all.
+#[test]
+fn a_question_back_before_any_read_goes_back_to_read_first() {
+    let asked =
+        || ScriptStep::Text("I'm not sure what you mean \u{2014} can you say more?".to_owned());
+    let fake = Fake::steps(vec![
+        asked(),
+        records(serde_json::json!({"action": "find", "words": "web"})),
+        web_asks(),
+    ]);
+    let end = ask(&goal("whats up with my stuff"), &fake, RunKind::Turn);
+    assert_eq!(ended_on(&end), "\u{201c}web\u{201d} asks you.");
+    let told = &fake.requests.borrow()[1].prompt;
+    assert!(
+        told.contains("read what you can first (what needs the user, their sessions)"),
+        "{told}"
+    );
+    assert!(
+        end.steps.iter().any(|s| s.outcome == "read_first"),
+        "{:#?}",
+        end.steps
+    );
+
+    // A question back after a read goes back to say what the read shows.
+    let read = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "web"})),
+        asked(),
+        web_asks(),
+    ]);
+    let end = ask(&goal("whats up with my stuff"), &read, RunKind::Turn);
+    assert_eq!(ended_on(&end), "\u{201c}web\u{201d} asks you.");
+    assert!(end.steps.iter().any(|s| s.outcome == "asked_back"));
+    let told = &read.requests.borrow()[2].prompt;
+    assert!(told.contains("but what you read bears on it"), "{told}");
+
+    // Asked back twice after a read: the forced step ends on what was
+    // found, never on the question back.
+    let read_twice = Fake::steps(vec![
+        records(serde_json::json!({"action": "find", "words": "web"})),
+        asked(),
+        asked(),
+    ]);
+    let end = ask(&goal("whats up with my stuff"), &read_twice, RunKind::Turn);
+    assert!(!ended_on(&end).contains("say more"), "{:#?}", end.steps);
+    let Outcome::Answered(found) = &end.outcome else {
+        unreachable!()
+    };
+    assert!(!found.rows.is_empty(), "what was found, as rows");
+
+    // Asked back twice with nothing read and nothing found: the question
+    // back is the last resort.
+    let twice = Fake::steps(vec![asked(), asked()]);
+    let end = ask(&goal("whats up with my stuff"), &twice, RunKind::Turn);
+    assert!(
+        ended_on(&end).ends_with("can you say more?"),
+        "{:#?}",
+        end.steps
+    );
+    assert_eq!(
+        end.steps.last().map(|s| s.outcome.as_str()),
+        Some("answer_asked_back")
+    );
+}
+
+/// 0.5.7 (P1, must 33: "I'm not sure what you mean by “codex” — can you
+/// clarify which account? … ChatGPT Plus has 45% left."): a question back
+/// before an answer goes; the answer stands.
+#[test]
+fn a_question_back_before_an_answer_is_left_out() {
+    let fake = Fake::steps(vec![ScriptStep::Text(
+        "I'm not sure what you mean by \u{201c}codex\u{201d} \u{2014} can you clarify which account? You have 2 sessions."
+            .to_owned(),
+    )]);
+    let end = ask(&goal("and codex?"), &fake, RunKind::Turn);
+    assert_eq!(ended_on(&end), "You have 2 sessions.");
+}
+
+/// 0.5.7 (the coordinator's ruling on must 43 and 45): a find with a state
+/// whose words match nothing brings back that state's records and says the
+/// words matched nothing; a ref written with brackets or quotes is the
+/// record it names.
+#[test]
+fn a_state_find_never_comes_back_empty_and_bracketed_refs_resolve() {
+    let fake = Fake::steps(vec![
+        records(
+            serde_json::json!({"action": "find", "kind": "records", "state": "needs_you", "words": "stuff"}),
+        ),
+        ScriptStep::answer(&[("\u{201c}web\u{201d} asks you.", &["[r1]"])], true),
+    ]);
+    let end = ask(&goal("whats up with my stuff"), &fake, RunKind::Turn);
+    assert_eq!(
+        ended_on(&end),
+        "\u{201c}web\u{201d} asks you.",
+        "{:#?}",
+        end.steps
+    );
+    let shown = &fake.requests.borrow()[1].prompt;
+    assert!(shown.contains("words: nothing matched 'stuff'"), "{shown}");
+    assert!(
+        shown.contains("r1: session \u{201c}web\u{201d}, asks you"),
+        "{shown}"
+    );
+    let refs = crate::features::ai::tools::refs::bare;
+    assert_eq!(refs(" [r4] "), "r4");
+    assert_eq!(refs("'r4'"), "r4");
+    assert_eq!(refs("\u{201c}@1\u{201d}"), "@1");
+}
+
+/// 0.5.7 (must 24): saying nothing was spent rests on a spend read; with
+/// none this run the draft goes back unread, naming spend. After a spend
+/// read it stands.
+/// 0.5.7: a name no record has exactly but one is near ("teams" for the
+/// account "team") is never a bare refusal: the next step is told the
+/// candidates with the handles the run issued, and a name a record has
+/// reads it.
+#[test]
+fn a_near_name_offers_its_records_by_handle() {
+    let fake = Fake::steps(vec![
+        records(serde_json::json!({"action": "usage", "kind": "accounts", "ref": "teams"})),
+        ScriptStep::Text("Team has room.".to_owned()),
+    ]);
+    let end = ask(&goal("room on teams?"), &fake, RunKind::Turn);
+    assert!(
+        end.steps.iter().any(|s| s.outcome == "unknown_ref"),
+        "{:#?}",
+        end.steps
+    );
+    let told = &fake.requests.borrow()[1].prompt;
+    assert!(
+        told.contains(
+            "pick one of these by its handle and call again: r1 (account \u{201c}team\u{201d})"
+        ),
+        "{told}"
+    );
+    assert!(!told.contains("'teams'"), "{told}");
+    let named = Fake::steps(vec![
+        records(serde_json::json!({"action": "usage", "kind": "accounts", "ref": "Team"})),
+        ScriptStep::Text("Team has room.".to_owned()),
+    ]);
+    let end = ask(&goal("room on team?"), &named, RunKind::Turn);
+    assert!(
+        !end.steps.iter().any(|s| s.outcome == "unknown_ref"),
+        "{:#?}",
+        end.steps
+    );
+}
+
+/// 0.5.7 ship bar (P20: a count refused, then "There are 0 sessions on
+/// birch this week."): a zero said after a refused read, none empty, goes
+/// back unread; after a read that came back empty it stands.
+#[test]
+fn a_zero_off_a_refused_read_goes_back_unread() {
+    let zero = || ScriptStep::Text("There are 0 sessions on birch this week.".to_owned());
+    let refused =
+        || records(serde_json::json!({"action": "count", "kind": "sessions", "ref": "r77"}));
+    let fake = Fake::steps(vec![refused(), zero(), zero(), zero()]);
+    let end = ask(
+        &goal("how many sessions on birch this week"),
+        &fake,
+        RunKind::Turn,
+    );
+    assert!(
+        end.steps.iter().any(|s| s.outcome == "unread"),
+        "{:#?}",
+        end.steps
+    );
+    if let Outcome::Answered(checked) = &end.outcome {
+        assert!(
+            checked.parts.iter().all(|p| !p.text.contains("0 sessions")),
+            "{:#?}",
+            checked.parts
+        );
+    }
+}
+
+#[test]
+fn saying_nothing_was_spent_without_a_spend_read_goes_back_unread() {
+    let none = || ScriptStep::Text("You haven't spent any money this month.".to_owned());
+    let fake = Fake::steps(vec![
+        none(),
+        records(serde_json::json!({"action": "find", "words": "web"})),
+        web_asks(),
+    ]);
+    let end = ask(
+        &goal("how much have I spent this month?"),
+        &fake,
+        RunKind::Turn,
+    );
+    assert!(
+        end.steps.iter().any(|s| s.outcome == "unread"),
+        "{:#?}",
+        end.steps
+    );
+    let told = &fake.requests.borrow()[1].prompt;
+    assert!(told.contains("spend"), "{told}");
+
+    let read = Fake::steps(vec![
+        records(serde_json::json!({"action": "spend", "kind": "accounts"})),
+        none(),
+    ]);
+    let end = ask(
+        &goal("how much have I spent this month?"),
+        &read,
+        RunKind::Turn,
+    );
+    assert!(
+        !end.steps.iter().any(|s| s.outcome == "unread"),
+        "{:#?}",
+        end.steps
+    );
+
+    // The final-tip bank (maya 24 Bot): a usage read, then the claim on
+    // every draft; the forced last step never shows it.
+    let usage = || records(serde_json::json!({"action": "usage", "kind": "accounts"}));
+    let stuck = Fake::steps(vec![usage(), none(), none(), none()]);
+    let end = ask(
+        &goal("how much have I spent this month?"),
+        &stuck,
+        RunKind::Turn,
+    );
+    if let Outcome::Answered(checked) = &end.outcome {
+        assert!(
+            checked
+                .parts
+                .iter()
+                .all(|p| !p.text.contains("haven't spent")),
+            "{:#?}",
+            checked.parts
+        );
+    }
+}
+
+/// P4 (must 4, Sam: "How many pools?"): the total alone is sent back with
+/// code's own count to say; the retry that says it, the pools' names
+/// taken from that count, stands whole, never cut to one sentence.
+#[test]
+fn a_retry_said_as_code_counted_it_stands_whole() {
+    use crate::features::bot::world::{EMPTY_PROJECT_POOL, empty_row};
+    let auto = |name: &str, empty: bool| {
+        let mut row = empty_row(BotRowKind::Pool, name.to_owned(), name.to_owned());
+        row.made_by_app = true;
+        row.unlisted = empty.then(|| EMPTY_PROJECT_POOL.to_owned());
+        row
+    };
+    let fixture = Fixture {
+        world: std::sync::Arc::new(crate::features::bot::world::World {
+            pools: vec![
+                auto("plant-swap \u{b7} all sessions", false),
+                auto("wedding-site \u{b7} all sessions", false),
+                auto("No project \u{b7} all sessions", true),
+            ],
+            ..crate::features::bot::tools::tests::world()
+        }),
+        ..Fixture::new()
+    };
+    let fake = Fake::steps(vec![
+        ScriptStep::Text("You have 3 pools.".to_owned()),
+        ScriptStep::answer(
+            &[
+                (
+                    "AI Juggler made 2 project pools automatically, on Pools: \u{201c}plant-swap \u{b7} all sessions\u{201d} and \u{201c}wedding-site \u{b7} all sessions\u{201d}.",
+                    &["pools"],
+                ),
+                (
+                    "1 more is empty, so Pools doesn't list it yet: \u{201c}No project \u{b7} all sessions\u{201d}.",
+                    &["pools"],
+                ),
+                ("You haven't made any pools.", &["pools"]),
+            ],
+            true,
+        ),
+    ]);
+    let registry = register_all().unwrap();
+    let stop = stop();
+    let end = run(
+        &cx(&fixture, &registry, &stop, RunKind::Turn),
+        &goal("How many pools?"),
+        &fake,
+        &mut NoSink,
+    );
+    let said = ended_on(&end);
+    assert!(
+        said.contains("made 2 project pools"),
+        "{said} {:#?}",
+        end.steps
+    );
+    assert!(said.contains("You haven't made any pools."), "{said}");
 }

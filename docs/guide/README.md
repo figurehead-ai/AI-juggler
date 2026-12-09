@@ -41,7 +41,7 @@
   Archived, Replay and Delete.
 - [Usage and limits](usage-and-limits.md): what the numbers mean, "Not
   measured yet", Runway by account on Home, and measuring Claude limits for
-  sessions started elsewhere.
+  terminal sessions.
 - [Switch account](switching.md): carrying a conversation to
   another app or tool, what carries over, and switching back.
 - [Moves](moves.md): every move with Undo…, a move that stopped part way,

@@ -60,6 +60,7 @@ fn a_crossing_is_told_once_per_account_window_and_phase() {
             storage: &storage,
             emitted,
             open: &[],
+            others: &super::IndexedOpen::new(),
             now,
         }
         .crossings(&group);
@@ -104,6 +105,28 @@ fn a_crossing_is_told_once_per_account_window_and_phase() {
     assert!(storage.notices().earlier_kinds_since(0).unwrap().is_empty());
 }
 
+/// One pass over `group` hearing `emitted` (`others`: the conversation
+/// index's open sessions by folder), and the runway rows it left.
+fn crossed(
+    storage: &Storage,
+    group: &Group<'_>,
+    emitted: &[AlertEventInfo],
+    others: &super::IndexedOpen,
+) -> Vec<juggler_core::storage::feed::FeedNotice> {
+    AccountPass {
+        storage,
+        emitted,
+        open: &[],
+        others,
+        now: 1_000,
+    }
+    .crossings(group);
+    storage
+        .feed()
+        .notices(None, &FeedScope::default(), &["runway".to_owned()], &[], 5)
+        .unwrap()
+}
+
 #[test]
 fn a_crossing_carries_its_phase_window_and_reset_for_the_feed() {
     let storage = Storage::open_in_memory().unwrap();
@@ -115,17 +138,7 @@ fn a_crossing_carries_its_phase_window_and_reset_for_the_feed() {
     };
     let mut low = event("home", "actionable", 12.0, RESETS);
     low.quota.as_mut().unwrap().estimate = true;
-    AccountPass {
-        storage: &storage,
-        emitted: &[low],
-        open: &[],
-        now: 1_000,
-    }
-    .crossings(&group);
-    let rows = storage
-        .feed()
-        .notices(None, &FeedScope::default(), &["runway".to_owned()], &[], 5)
-        .unwrap();
+    let rows = crossed(&storage, &group, &[low], &super::IndexedOpen::new());
     let item = crate::features::feed::items::of_notice(&rows[0]).unwrap();
     assert_eq!(item.kind, "runway");
     assert_eq!(item.category, "switches");
@@ -144,6 +157,54 @@ fn a_crossing_carries_its_phase_window_and_reset_for_the_feed() {
         rows[0].notice.title,
         "home dropped to about 12% of its 5-hour window"
     );
+}
+
+/// 0.5.7 (D-176): every session is treated alike, however it started. A
+/// session open in the user's own app on the Account's folder (its Claude
+/// app profile, or a terminal) lives on it as one AI Juggler launched does.
+#[test]
+fn a_crossing_counts_every_open_session_on_the_account_however_it_started() {
+    let level = |launched: bool, others: &super::IndexedOpen| {
+        let storage = Storage::open_in_memory().unwrap();
+        let home = crate::test_support::account("home", "claude-code", "home", "/x/h".into());
+        storage.accounts().insert(&home).unwrap();
+        if launched {
+            storage
+                .profiles()
+                .insert(&crate::test_support::launch_settings("rec", "Main", "home"))
+                .unwrap();
+            storage
+                .sessions()
+                .insert(&crate::test_support::instance(
+                    "s-launched",
+                    "rec",
+                    juggler_core::model::SessionStatus::Running,
+                    "/x/w".into(),
+                ))
+                .unwrap();
+        }
+        let group = Group {
+            id: "home".to_owned(),
+            name: "home".to_owned(),
+            folders: vec![&home],
+        };
+        let emitted = [event("home", "actionable", 8.0, RESETS)];
+        let rows = crossed(&storage, &group, &emitted, others);
+        crate::features::feed::items::of_notice(&rows[0])
+            .unwrap()
+            .level
+    };
+    let none = level(false, &super::IndexedOpen::new());
+    let launched = level(true, &super::IndexedOpen::new());
+    assert_eq!(
+        (none, launched),
+        (1, 2),
+        "a live session raises the crossing"
+    );
+    // One open in the user's own app on the folder, Desktop or CLI alike
+    // (the conversation index's open rows, counted by folder).
+    let own: super::IndexedOpen = [("home".to_owned(), 1)].into();
+    assert_eq!(level(false, &own), launched);
 }
 
 #[test]

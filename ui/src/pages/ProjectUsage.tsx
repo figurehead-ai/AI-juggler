@@ -2,7 +2,7 @@
  * AJ-E1533, 0.1.5 — a project's Usage: the usage dashboard scoped to it
  * (its figures, over time by account, profile, tool or model, who did
  * the work, when, and its top sessions), from the same summaries the
- * Usage screen reads: AI Juggler's sessions and the ones it didn't start,
+ * Usage screen reads: every session, in desktop apps and terminals alike,
  * each message counted once. With none at all yet, the tab stays and
  * says so in one line (AJ-E2805 R2), not with empty charts; when its
  * sessions ran without recording tokens, a second line says who did the

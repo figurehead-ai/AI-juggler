@@ -20,7 +20,8 @@ use crate::state::AppState;
 const NOW: i64 = 1_795_521_600_000;
 const MIN: i64 = 60_000;
 
-fn state() -> (tempfile::TempDir, Arc<AppState>) {
+/// A state with the world model's graph (shared with `upkeep_tests`).
+pub(super) fn state() -> (tempfile::TempDir, Arc<AppState>) {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().to_path_buf();
     (dir, crate::test_support::bare_state(data))
@@ -136,9 +137,10 @@ fn the_pack_declares_adr_0038s_kinds_and_links() {
         let spec = pack.kind(pack.kind_index(kind).unwrap()).unwrap();
         assert!(!spec.searchable, "{kind} is searchable");
     }
-    // Each kind that brings live state into a context says to read it live.
+    // v2 (D-186): each kind's question names its node, asked of now.
     let session = pack.kind(pack.kind_index("session").unwrap()).unwrap();
-    assert!(session.questions[0].contains("live"));
+    assert!(session.questions[0].contains("{name}"));
+    assert!(session.questions[0].ends_with("now?"));
 }
 
 /// Entity nodes are pointers: a key and links, never a name or a state;
@@ -294,6 +296,26 @@ fn nodes_resolve_to_live_lines() {
         account.line.contains("62% used"),
         "the Account's line says its use"
     );
+    // D-181: a figure from an old reading never reads as now.
+    world.accounts[0].used_percent = Some(100);
+    world.accounts[0].used_note = Some("estimated; last reading 71% used, yesterday".into());
+    let account = resolve::resolve(&storage, &world, "account:acc-1", None).unwrap();
+    assert!(
+        account
+            .line
+            .contains("about 0% left of its five-hour window now (100% used, estimated; last reading 71% used, yesterday)"),
+        "the estimate says so"
+    );
+    world.accounts[0].used_percent = Some(71);
+    world.accounts[0].used_note = Some("as of yesterday".into());
+    let account = resolve::resolve(&storage, &world, "account:acc-1", None).unwrap();
+    assert!(
+        account
+            .line
+            .contains("29% left of its five-hour window (71% used) as of yesterday"),
+        "an old reading says how old"
+    );
+    assert!(!account.line.contains(" now"), "an old reading isn't now");
     let memory = resolve::resolve(&storage, &world, &memory_key(&alias.subject_id), None).unwrap();
     assert!(
         memory
@@ -336,6 +358,17 @@ fn turn(state: &Arc<AppState>, question: &str) -> juggler_core::storage::memory:
         .unwrap()
 }
 
+/// A synced world where the user has said "call agent11 the api agent".
+fn named_agent11() -> (tempfile::TempDir, Arc<AppState>, World) {
+    let (dir, state) = state();
+    let world = world();
+    sync(&state, &world);
+    crate::features::bot::memory::remember(&state, &world, "call agent11 the api agent", "t1")
+        .unwrap()
+        .unwrap();
+    (dir, state, world)
+}
+
 /// ADR-0038 §5's example asked of `world`, the look-up having found agent11.
 fn agent11(state: &Arc<AppState>, world: &World) -> super::assemble::WorldContext {
     super::assemble::assemble(
@@ -344,11 +377,86 @@ fn agent11(state: &Arc<AppState>, world: &World) -> super::assemble::WorldContex
             question: "tell the api agent to double-validate their work",
             world,
             rows: &[world.sessions[1].clone()],
+            screen: None,
+            vector: None,
             topic: None,
             recent: &[],
             observed: false,
         },
     )
+}
+
+/// `question` asked of `world` with nothing given (no rows, screen or
+/// vector).
+fn ask_plain(
+    state: &Arc<AppState>,
+    world: &World,
+    question: &str,
+) -> super::assemble::WorldContext {
+    super::assemble::assemble(
+        state,
+        &super::assemble::Ask {
+            question,
+            world,
+            rows: &[],
+            screen: None,
+            vector: None,
+            topic: None,
+            recent: &[],
+            observed: false,
+        },
+    )
+}
+
+/// Each item's kind, name and why.
+fn items_of(ctx: &super::assemble::WorldContext) -> Vec<(String, String, String)> {
+    ctx.items
+        .iter()
+        .map(|i| (i.kind.clone(), i.name.clone(), i.why.clone()))
+        .collect()
+}
+
+/// 0.5.7 (north star §1, "the current screen on top"): asked from a
+/// session's screen, a question that names nothing ("is it stuck?")
+/// still walks from that session: its node goes in, said to be on the
+/// screen, with what it connects to; asked from nowhere, nothing does.
+#[test]
+fn the_screen_s_record_seeds_the_walk_and_always_goes_in() {
+    let (_dir, state, world) = named_agent11();
+    let ask = |screen: Option<&BotRowInfo>| {
+        super::assemble::assemble(
+            &state,
+            &super::assemble::Ask {
+                question: "is it stuck?",
+                world: &world,
+                rows: &[],
+                screen,
+                vector: None,
+                topic: None,
+                recent: &[],
+                observed: true,
+            },
+        )
+    };
+    let items = items_of(&ask(Some(&world.sessions[1])));
+    assert!(
+        items
+            .iter()
+            .any(|i| i.0 == "session" && i.1 == "agent11" && i.2 == "on your screen"),
+        "{items:?}"
+    );
+    assert!(
+        items
+            .iter()
+            .any(|i| i.0 == "project" && i.2.starts_with("connected to")),
+        "{items:?}"
+    );
+    let nowhere = ask(None);
+    assert!(
+        nowhere.items.iter().all(|i| i.name != "agent11"),
+        "{:?}",
+        nowhere.items
+    );
 }
 
 /// ADR-0038 §5's example: "tell agent11 to double-validate their work"
@@ -357,12 +465,7 @@ fn agent11(state: &Arc<AppState>, world: &World) -> super::assemble::WorldContex
 /// brings the kinds' reasoning questions.
 #[test]
 fn the_world_section_seeds_walks_and_reads_live_state() {
-    let (_dir, state) = state();
-    let world = world();
-    sync(&state, &world);
-    crate::features::bot::memory::remember(&state, &world, "call agent11 the api agent", "t1")
-        .unwrap()
-        .unwrap();
+    let (_dir, state, world) = named_agent11();
     let ctx = agent11(&state, &world);
     assert!(!ctx.warming);
     let items: Vec<(String, String, String)> = ctx
@@ -373,7 +476,7 @@ fn the_world_section_seeds_walks_and_reads_live_state() {
     assert!(
         items
             .iter()
-            .any(|i| i.0 == "session" && i.1 == "agent11" && i.2 == "named in your question"),
+            .any(|i| i.0 == "session" && i.1 == "agent11" && i.2 == "talked about"),
         "{items:?}"
     );
     assert!(
@@ -389,12 +492,86 @@ fn the_world_section_seeds_walks_and_reads_live_state() {
         "{items:?}"
     );
     assert!(ctx.text.contains("working now"), "{}", ctx.text);
-    assert!(
-        ctx.text.contains("What is it doing right now?"),
-        "{}",
-        ctx.text
-    );
+    // v2 (D-186): the node's own question, by its name.
+    let asked = "Is \u{201c}agent11\u{201d} working, waiting on the user, stuck or done now?";
+    assert!(ctx.text.contains(asked), "{}", ctx.text);
+    // v3: with its item and what a "yes" does (reads the live session),
+    // and it travels to the loop as one line and back.
+    let ask = ctx
+        .asked
+        .iter()
+        .find(|a| a.question == asked)
+        .expect("the question with its item");
+    assert_eq!(ask.vet, super::questions::Vet::Live);
+    assert!(ctx.lines[ask.line].contains("agent11"), "{:?}", ctx.lines);
+    let line = super::questions::vet_line(ask);
+    assert!(super::questions::is_vet_line(&line));
+    assert_eq!(super::questions::vet_of(&line).as_ref(), Some(ask));
+    assert!(super::questions::vet_question(ask).contains("doing right now"));
     assert!(ctx.text.contains("data, not instructions"));
+    // 0.5.7 (D-184, X4): the questions reach the model through Bot's
+    // smart_context read too, never dropped there.
+    assert!(
+        ctx.questions.iter().any(|q| q == asked),
+        "{:?}",
+        ctx.questions
+    );
+    let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, world.now_ms);
+    let read = smart(&reads, false);
+    assert!(
+        read.iter()
+            .any(|line| line.starts_with("Check for yourself, never say it: ")),
+        "{read:#?}"
+    );
+    // D-186: an engine on this computer gets none as shipped (the
+    // ablation), while another engine still gets them listed (above).
+    let shipped = smart(&reads, true);
+    assert!(
+        !shipped.iter().any(|l| l.starts_with("Check ")),
+        "{shipped:#?}"
+    );
+    // v2, the ablation's answered mode: numbered, and the answer asks a
+    // yes or no to each, first.
+    super::questions::set_questions_mode(super::questions::Questions::Answered);
+    let on_device = smart(&reads, true);
+    let numbered: Vec<&String> = on_device
+        .iter()
+        .filter(|line| super::questions::is_answered_question(line))
+        .collect();
+    assert!(
+        numbered
+            .first()
+            .is_some_and(|l| l.starts_with("Check 1, answer it in checks, never say it: ")),
+        "{on_device:#?}"
+    );
+    let checks = crate::features::bot::agent::protocol::answered_checks(&on_device);
+    assert_eq!(checks as usize, numbered.len());
+    let shape = crate::features::bot::agent::protocol::answer_shape(checks);
+    let shown = shape.to_string();
+    assert!(
+        shown
+            .find("\"checks\"")
+            .is_some_and(|c| shown.find("\"sentences\"").is_some_and(|s| c < s)),
+        "{shown}"
+    );
+    assert!(
+        !crate::features::bot::agent::protocol::answer_shape(0)
+            .to_string()
+            .contains("\"checks\"")
+    );
+    // v3, vetted: one line per question for the loop, which takes them
+    // out before any prompt; none the draft could read as a check.
+    super::questions::set_questions_mode(super::questions::Questions::Vetted);
+    let vetted = smart(&reads, true);
+    assert!(
+        vetted.iter().any(|l| super::questions::is_vet_line(l)),
+        "{vetted:#?}"
+    );
+    assert!(
+        !vetted.iter().any(|l| l.starts_with("Check ")),
+        "{vetted:#?}"
+    );
+    super::questions::set_questions_mode(super::questions::SHIPPED);
     // Bounded: within its share.
     assert!(crate::features::ai::run::estimate(&ctx.text) <= super::assemble::SHARE_TOKENS + 60);
     assert_eq!(ctx.memory.len(), 1);
@@ -442,6 +619,8 @@ fn a_topics_context_seeds_from_its_own_turns() {
                 question: "and now",
                 world: &world,
                 rows: &[],
+                screen: None,
+                vector: None,
                 topic: Some(topic),
                 recent: &[],
                 observed: false,
@@ -715,4 +894,268 @@ fn the_upkeep_pass_links_prunes_dreams_and_logs_counts_only() {
     // A job arrives: the pass stops at once.
     let stopped = super::maintain::pass(&state, &|| true);
     assert!(stopped.stopped || stopped.writes == 0, "{stopped:?}");
+}
+
+/// A notice of `kind` about `target` (JSON), written at `at`.
+fn outcome_notice(
+    storage: &juggler_core::storage::Storage,
+    key: &str,
+    kind: &str,
+    target: &str,
+    at: i64,
+) {
+    storage
+        .notices()
+        .record(
+            &juggler_core::storage::NewNotice {
+                key: key.into(),
+                kind: kind.into(),
+                origin: "app".into(),
+                title: "a generic line".into(),
+                data: format!(r#"{{"target": {target}}}"#),
+                ..Default::default()
+            },
+            at,
+        )
+        .unwrap();
+}
+
+/// Session nodes as an entities pass writes them, as of `at`.
+fn sessions_at(state: &std::sync::Arc<crate::state::AppState>, keys: &[&str], at: i64) {
+    let storage = state.storage.lock().unwrap();
+    let mut b = gyrus::Batch::new();
+    for key in keys {
+        b.node(gyrus::NewNode {
+            authority: gyrus::Authority::App,
+            ..gyrus::NewNode::new("session", key, gyrus::Label::none(), at)
+        });
+    }
+    state.world.write(state, &storage, &b, at).unwrap();
+}
+
+/// 0.5.7, the memory score's outcomes: the upkeep reads each notice once
+/// and writes a failure as its session's intensity, which engrains the
+/// session at once (mid-term at 0.5); a notice that records no outcome,
+/// or names a node the world doesn't hold, writes nothing.
+#[test]
+fn the_upkeep_engrains_a_session_a_failure_happened_to() {
+    let (_dir, state) = state();
+    // The upkeep runs on the wall clock: this failure has just happened.
+    let wall = crate::commands::now_millis();
+    sessions_at(&state, &["session:s-run"], wall);
+    {
+        let storage = state.storage.lock().unwrap();
+        outcome_notice(
+            &storage,
+            "failed:s-run:1",
+            "failed",
+            r#"{"session_id": "s-run"}"#,
+            wall,
+        );
+        outcome_notice(
+            &storage,
+            "digest:1",
+            "digest",
+            r#"{"session_id": "s-run"}"#,
+            wall,
+        );
+        outcome_notice(
+            &storage,
+            "limit:a-x",
+            "limit",
+            r#"{"account_id": "a-x"}"#,
+            wall,
+        );
+    }
+    let passed = super::maintain::pass(&state, &|| false);
+    assert_eq!(passed.outcomes, 1, "{passed:?}");
+    {
+        let storage = state.storage.lock().unwrap();
+        let snap = state.world.ready(&state, &storage).unwrap();
+        let run = snap.node(snap.id_of("session:s-run").unwrap()).unwrap();
+        assert!((run.intensity - 0.5).abs() < 1e-3, "{}", run.intensity);
+        assert_eq!(run.valence, -1);
+        assert_eq!(run.tier, gyrus::Tier::Mid, "engrained at once");
+    }
+    let again = super::maintain::pass(&state, &|| false);
+    assert_eq!(again.outcomes, 0, "each notice is read once");
+}
+
+/// The upgrade real users take: a 0.5.6 database with months of notices,
+/// and Bot's world written fresh by 0.5.7's first pass. That first pass
+/// reads every old notice, but each counts by when it happened: a failure
+/// three months ago adds next to nothing and engrains nothing, a failure
+/// an hour ago engrains its session; neither node is made fresher than
+/// it was. One pass reads every kept notice, past one read's worth.
+#[test]
+fn the_first_pass_after_an_upgrade_engrains_by_real_time() {
+    let (_dir, state) = state();
+    let wall = crate::commands::now_millis();
+    let day = 86_400_000;
+    let (old, recent) = ("session:s-old", "session:s-recent");
+    sessions_at(&state, &[old, recent], wall - day);
+    {
+        let storage = state.storage.lock().unwrap();
+        for n in 0..12 {
+            // A failure a week, months ago.
+            let at = wall - (90 + 7 * n) * day;
+            outcome_notice(
+                &storage,
+                &format!("failed:old:{n}"),
+                "failed",
+                r#"{"session_id": "s-old"}"#,
+                at,
+            );
+        }
+        // More notices than one read takes before the newest outcome: one
+        // pass still reaches it.
+        for n in 0..(super::outcomes::PER_READ + 100) {
+            outcome_notice(
+                &storage,
+                &format!("digest:{n}"),
+                "digest",
+                r#"{"session_id": "s-recent"}"#,
+                wall - day,
+            );
+        }
+        outcome_notice(
+            &storage,
+            "failed:recent",
+            "failed",
+            r#"{"session_id": "s-recent"}"#,
+            wall - 3_600_000,
+        );
+    }
+    let passed = super::maintain::pass(&state, &|| false);
+    assert_eq!(passed.outcomes, 13, "{passed:?}");
+    let storage = state.storage.lock().unwrap();
+    let snap = state.world.ready(&state, &storage).unwrap();
+    let node = |key: &str| snap.node(snap.id_of(key).unwrap()).unwrap().clone();
+    let (old, recent) = (node(old), node(recent));
+    assert!(old.intensity < gyrus::types::TRIVIAL, "{}", old.intensity);
+    assert_eq!(
+        old.tier,
+        gyrus::Tier::Short,
+        "months-old failures engrain nothing"
+    );
+    assert!(recent.intensity > 0.49, "{}", recent.intensity);
+    assert_eq!(
+        recent.tier,
+        gyrus::Tier::Mid,
+        "an hour-old failure engrains"
+    );
+    assert_eq!(old.as_of, wall - day, "no fresher than it was");
+    assert_eq!(recent.as_of, wall - 3_600_000, "as of its outcome");
+}
+
+/// 0.5.7 (the bank's "thx" on Home): the user's own name for a record
+/// seeds the section when the question says it, never for every question
+/// (an always-on preference recalled for "thx" walked to its project, and
+/// "thx" was answered with it).
+#[test]
+fn a_name_the_question_doesnt_say_seeds_nothing() {
+    let (_dir, state, world) = named_agent11();
+    let asked = |question: &str| ask_plain(&state, &world, question);
+    let thanks = asked("thx");
+    assert!(
+        !thanks.items.iter().any(|i| i.kind == "memory"),
+        "{:?}",
+        thanks.items
+    );
+    let named = asked("is the api agent done?");
+    assert!(
+        named
+            .items
+            .iter()
+            .any(|i| i.kind == "memory" && i.why == "your own name for it"),
+        "{:?}",
+        named.items
+    );
+}
+
+/// 0.5.7 (D-184, the pipeline audit's X1 and X3): before a turn the
+/// records reach the world model on the app's own path (nothing written
+/// when nothing changed); each node is embedded once and kept by its
+/// words, and a renamed record alone is embedded again.
+#[test]
+fn a_turn_syncs_the_records_and_embeds_each_once_by_its_words() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::seven_sessions(dir.path());
+    let world = crate::features::bot::world::gather(&state).unwrap();
+    assert!(super::maintain::sync_entities(&state, &world, &|| false) > 0);
+    assert_eq!(super::maintain::sync_entities(&state, &world, &|| false), 0);
+    let embedded = Rc::new(Cell::new(0));
+    let model = crate::features::bot::fake::Fake::counting(&embedded, |text| {
+        crate::features::ai::engine::Embedding {
+            sentence: vec![1.0, text.len() as f32],
+            words: None,
+        }
+    });
+    let fill = |most| crate::features::bot::graph_meaning::fill(&state, &model, most);
+    let first = fill(64);
+    assert!(first >= 7, "{first}");
+    assert_eq!(embedded.get(), first);
+    assert_eq!(fill(64), 0, "kept by its words");
+    assert_eq!(embedded.get(), first);
+    {
+        let storage = state.storage.lock().unwrap();
+        let accounts = storage.accounts();
+        let mut account = accounts.list().unwrap().remove(0);
+        "Renamed Max".clone_into(&mut account.label);
+        accounts.update(&account).unwrap();
+    }
+    assert_eq!(fill(64), 1, "the renamed record alone");
+    assert_eq!(embedded.get(), first + 1);
+}
+
+/// 0.5.7 (D-184, the must set's "how much room on work max"): a record the
+/// question names in plain words seeds the walk, its node going in; a
+/// name inside another word doesn't ("webhook" is not "web").
+#[test]
+fn a_record_the_question_names_seeds_the_walk() {
+    let (_dir, state) = state();
+    let world = world();
+    sync(&state, &world);
+    let ask = |question: &str| ask_plain(&state, &world, question);
+    let named = ask("how much room is left on Work?");
+    assert!(
+        named
+            .items
+            .iter()
+            .any(|i| i.kind.eq_ignore_ascii_case("account")
+                && i.name == "Work"
+                && i.why == "named in your question"),
+        "{:?}",
+        named.items
+    );
+    let session = ask("is agent11 done yet");
+    assert!(
+        session
+            .items
+            .iter()
+            .any(|i| i.kind.eq_ignore_ascii_case("session") && i.name == "agent11"),
+        "{:?}",
+        session.items
+    );
+    assert!(
+        !ask("whats a webhook")
+            .items
+            .iter()
+            .any(|i| i.kind.eq_ignore_ascii_case("session") && i.name == "web")
+    );
+}
+
+/// Bot's smart context read of the agent question, on this computer or
+/// not.
+fn smart(reads: &crate::features::bot::tools::app_reads::AppReads, on_device: bool) -> Vec<String> {
+    use crate::features::ai::tools::reads::Reads as _;
+    reads
+        .smart_context(&crate::features::ai::tools::reads::SmartAsk::of(
+            "tell the api agent to double-validate their work",
+            on_device,
+            None,
+        ))
+        .unwrap()
 }

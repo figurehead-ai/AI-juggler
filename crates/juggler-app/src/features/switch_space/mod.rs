@@ -101,23 +101,26 @@ fn about(bytes: u64) -> String {
 }
 
 /// The words for `room` with `free` bytes free on the target's disk.
+///
+/// D-178: one size figure, the disk space the copy uses, said with what
+/// it counts (never the conversation's size beside it: two figures read
+/// as a contradiction).
 #[must_use]
 pub fn space(room: SwitchRoom, free: Option<u64>) -> SwitchSpaceInfo {
-    let size = bytes_words(room.carried);
     let uses = if room.writes == 0 {
-        "it's copied as a clone, so it takes almost no disk space".to_owned()
+        "The copy is a clone of the original's files, so it uses almost no disk space".to_owned()
     } else if room.unpacks {
         format!(
-            "the copy unpacks to its full size as it's made (at least {})",
+            "The copy uses at least {} of disk space: it unpacks to its full size as it's made",
             bytes_words(room.writes)
         )
     } else {
-        format!("the copy takes {} of disk space", about(room.writes))
+        format!("The copy uses {} of disk space", about(room.writes))
     };
     let free_words = free.map_or_else(String::new, |free| format!(" ({} free)", bytes_words(free)));
     let mut info = SwitchSpaceInfo {
         kind: "plenty".to_owned(),
-        words: format!("This conversation is {size}; {uses}{free_words}."),
+        words: format!("{uses}{free_words}."),
         advice: None,
         carried_bytes: room.carried,
         writes_bytes: room.writes,
@@ -181,13 +184,25 @@ mod tests {
         }
     }
 
+    /// D-178: one size figure, what the copy uses (the conversation's own
+    /// size beside it read as a contradiction, 4.8 GB against 34 MB).
+    #[test]
+    fn it_says_one_size_the_space_the_copy_uses() {
+        let info = space(room(4_800_000_000, 34_000_000, false), Some(49 * GB));
+        assert_eq!(
+            info.words,
+            "The copy uses about 34 MB of disk space (49 GB free)."
+        );
+        assert!(!info.words.contains("4.8 GB"), "{}", info.words);
+    }
+
     #[test]
     fn a_clone_says_it_takes_almost_nothing() {
         let info = space(room(8 * GB, 0, false), Some(49 * GB));
         assert_eq!(info.kind, "plenty");
         assert_eq!(
             info.words,
-            "This conversation is 8.0 GB; it's copied as a clone, so it takes almost no disk space (49 GB free)."
+            "The copy is a clone of the original's files, so it uses almost no disk space (49 GB free)."
         );
         assert_eq!(info.advice, None);
     }
@@ -198,7 +213,7 @@ mod tests {
         assert_eq!(info.kind, "plenty");
         assert!(
             info.words
-                .contains("the copy takes about 800 MB of disk space (49 GB free)"),
+                .contains("The copy uses about 800 MB of disk space (49 GB free)"),
             "{}",
             info.words
         );
@@ -210,7 +225,7 @@ mod tests {
         let info = space(room(300_000, 300_000, false), Some(49 * GB));
         assert_eq!(
             info.words,
-            "This conversation is under 1 MB; the copy takes under 1 MB of disk space (49 GB free)."
+            "The copy uses under 1 MB of disk space (49 GB free)."
         );
     }
 
@@ -251,7 +266,7 @@ mod tests {
         let info = space(room(500_000_000, 500_000_000, true), Some(49 * GB));
         assert!(
             info.words
-                .contains("unpacks to its full size as it's made (at least 500 MB)"),
+                .contains("The copy uses at least 500 MB of disk space: it unpacks to its full size as it's made"),
             "{}",
             info.words
         );

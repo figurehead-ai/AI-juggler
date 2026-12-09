@@ -58,9 +58,13 @@ pub enum MoveBlockKind {
     /// in to, room to free. Move is shown, waiting, with the how.
     UserCanClear,
     /// The user can't (the tool's data in a shape the move doesn't know,
-    /// the disks, the kinds of the two sides, one folder for both): Move
-    /// isn't shown, and Copy is the switch.
+    /// the disks, one folder for both): Move is shown disabled with the
+    /// reason (D-178), and Copy is picked.
     Setup,
+    /// D-179 / 1h: the app keeps its conversations in a format AI Juggler
+    /// doesn't know yet. Move is shown disabled with the reason; "Move
+    /// anyway" is offered when it is the only block (`anyway`).
+    Drift,
 }
 
 /// One thing in Move's way.
@@ -80,6 +84,7 @@ impl From<Refusal> for MoveBlockInfo {
             kind: match refusal.kind {
                 RefusalKind::UserCanClear => MoveBlockKind::UserCanClear,
                 RefusalKind::Setup => MoveBlockKind::Setup,
+                RefusalKind::Drift => MoveBlockKind::Drift,
             },
             words: refusal.words,
         }
@@ -92,8 +97,22 @@ impl From<Refusal> for MoveBlockInfo {
 pub struct MoveOfferInfo {
     /// The tool can plan a move between these two accounts at all.
     pub applies: bool,
+    /// D-178 (amends D-127): why Move never runs between these two sides,
+    /// in plain words with what happens instead ("Moving works only
+    /// between accounts of the same app. Codex gets a copy."). The sheet
+    /// still shows Move, disabled, with these words; `None` when it can.
+    pub not_here: Option<String>,
+    /// D-179 / 1h: "Move anyway" is offered: the only blocks are a format
+    /// AI Juggler doesn't know (a backup is taken first, Undo restores it
+    /// exactly). Never with anything else in the way (an unreadable or
+    /// damaged source, no room for the backup, work running).
+    pub anyway: bool,
+    /// With `anyway`: what AI Juggler doesn't know, in words (no paths), for
+    /// the alert that asks before moving anyway.
+    pub unverified: Vec<String>,
     /// What stands in the way now (empty: Move can happen, the default).
-    /// A `setup` one hides Move; one the user can clear shows it waiting.
+    /// Move stays shown, disabled, with each one's words (D-178); one the
+    /// user can clear says how.
     pub blocks: Vec<MoveBlockInfo>,
     /// 0.5.1 F72: what holds the files while one the user can clear
     /// stands in the way, each with its door (AJ-E2319's holders).

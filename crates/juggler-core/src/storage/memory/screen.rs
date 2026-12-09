@@ -33,8 +33,24 @@ pub const ITEM_KINDS: &[&str] = &[
     "turn_summary",
 ];
 
-const KINDS_SQL: &str =
-    "('memory', 'fact', 'rule', 'question', 'preference', 'behaviour', 'turn_summary')";
+/// 0.5.7, the memory score: an entity of the user's work (a session, an
+/// Account, a project, a task, a pool, an App) is listed, as a fact, while
+/// the score keeps it for what happened in it: its intensity is at this
+/// line, the score's engrain line (`gyrus::score::ENGRAIN_MID`, pinned by
+/// a test; the SQL below spells it). Every other entity is a pointer Bot
+/// keeps to read the record live, never an item.
+pub const OUTCOME_LINE: f32 = 0.45;
+
+/// What the screen lists: the memory kinds, and the entities kept for an
+/// outcome ([`OUTCOME_SQL`]).
+const LISTED_SQL: &str = "(kind IN ('memory', 'fact', 'rule', 'question', 'preference', \
+     'behaviour', 'turn_summary') OR (kind IN ('session', 'account', 'project', 'task', \
+     'pool', 'app') AND intensity >= 0.45))";
+
+/// 0.5.7: what was learned with an `observed` record (its preference,
+/// behaviour or rule nodes, props `of: observed`) is the record's own
+/// structure: the record is listed once, its nodes are on its map.
+const SHOWN_SQL: &str = "COALESCE(json_extract(props, '$.of'), '') <> 'observed'";
 
 /// Where an item came from, as the screen groups it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,7 +115,11 @@ impl Source {
                 "((kind = 'memory' AND json_extract(props, '$.record') IN ('asked', 'answer')) \
                  OR kind = 'turn_summary')"
             }
-            Self::Facts => "kind IN ('fact', 'rule', 'question', 'preference')",
+            Self::Facts => {
+                "(kind IN ('fact', 'rule', 'question', 'preference') \
+                 OR (kind IN ('session', 'account', 'project', 'task', 'pool', 'app') \
+                 AND intensity >= 0.45))"
+            }
         }
     }
 }
@@ -183,6 +203,17 @@ pub struct ItemRow {
     pub archived_at: Option<i64>,
     /// When the node was made.
     pub created: i64,
+    /// 0.5.7, the memory score: how much it matters (0..=1), when set
+    /// (the model's rating or a writer's rule); `None` keeps the kind's.
+    pub importance: Option<f64>,
+    /// How strong the outcome it records was (0..=1).
+    pub intensity: f64,
+    /// That outcome's sign: -1 went wrong, 1 went well, 0 neither.
+    pub valence: i64,
+    /// The model's reason for its rating, a few words (may be empty).
+    pub matters: String,
+    /// When the model rated it, if it has.
+    pub rated: Option<i64>,
 }
 
 impl ItemRow {
@@ -200,7 +231,8 @@ impl ItemRow {
 }
 
 const ITEM_COLUMNS: &str = "id, key, kind, json_extract(props, '$.record'), label, untrusted, \
-     tier, priority, authority, as_of, last_used, use_count, archived_at, created";
+     tier, priority, authority, as_of, last_used, use_count, archived_at, created, \
+     importance, intensity, valence, matters, rated";
 
 const RANK_SQL: &str = "MAX(COALESCE(last_used, as_of), as_of)";
 
@@ -220,6 +252,11 @@ fn item_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ItemRow> {
         use_count: row.get(11)?,
         archived_at: row.get(12)?,
         created: row.get(13)?,
+        importance: row.get(14)?,
+        intensity: row.get(15)?,
+        valence: row.get(16)?,
+        matters: row.get(17)?,
+        rated: row.get(18)?,
     })
 }
 
@@ -314,6 +351,30 @@ impl<'c> MemoryScreen<'c> {
         Self { conn }
     }
 
+    /// 0.5.7: how many of the user's records the world model holds, by
+    /// kind (`account`, `session`, …), the ones the upkeep put away left
+    /// out; kinds with none are absent. Bot says these when asked what it
+    /// knows ("my map of your work holds 8 of your 13 accounts").
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn record_nodes(&self) -> Result<Vec<(String, u64)>, MemoryError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT kind, COUNT(*) FROM gyrus_nodes
+             WHERE archived_at IS NULL
+               AND kind IN ('account', 'session', 'project', 'task', 'pool', 'app')
+             GROUP BY kind ORDER BY kind",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                u64::try_from(row.get::<_, i64>(1)?).unwrap_or(0),
+            ))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// The tiles' and segments' counts.
     ///
     /// # Errors
@@ -330,7 +391,7 @@ impl<'c> MemoryScreen<'c> {
                 COALESCE(SUM(archived_at IS NULL AND {noticed}), 0),
                 COALESCE(SUM(archived_at IS NULL AND {asked}), 0),
                 COALESCE(SUM(archived_at IS NULL AND {facts}), 0)
-             FROM gyrus_nodes WHERE kind IN {KINDS_SQL}",
+             FROM gyrus_nodes WHERE {LISTED_SQL} AND {SHOWN_SQL}",
             told = Source::Told.sql(),
             noticed = Source::Noticed.sql(),
             asked = Source::Asked.sql(),
@@ -353,7 +414,7 @@ impl<'c> MemoryScreen<'c> {
 
     fn filter_sql(filter: &ScreenFilter<'_>) -> String {
         format!(
-            "kind IN {KINDS_SQL} AND {} AND {} AND {WORDS_SQL}",
+            "{LISTED_SQL} AND {SHOWN_SQL} AND {} AND {} AND {WORDS_SQL}",
             filter.tier.map_or("archived_at IS NULL", ScreenTier::sql),
             filter.source.map_or("1", Source::sql),
         )
@@ -537,7 +598,7 @@ impl<'c> MemoryScreen<'c> {
         limit: u32,
     ) -> Result<(Vec<ItemRow>, u64), MemoryError> {
         let window = format!(
-            "kind IN {KINDS_SQL} AND archived_at IS NOT NULL
+            "{LISTED_SQL} AND {SHOWN_SQL} AND archived_at IS NOT NULL
              AND (?1 IS NULL OR archived_at > ?1) AND archived_at <= ?2"
         );
         let mut stmt = self.conn.prepare(&format!(

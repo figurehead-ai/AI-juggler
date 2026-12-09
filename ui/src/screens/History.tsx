@@ -132,8 +132,8 @@ export function History({
   const [searching, setSearching] = useState(false);
   const [found, setFound] = useState<number | null>(null);
   const [counts, setCounts] = useState<SessionsCountsInfo | null>(null);
-  // AJ-E1538: whether outside sessions' words are searched (opt-in).
-  const [everyWord, setEveryWord] = useState(false);
+  // AJ-E1538: every session's words are searched unless turned off (0.5.7).
+  const [everyWord, setEveryWord] = useState(true);
   useEffect(() => void outsideSearchStatus().then((info) => setEveryWord(info.enabled), () => null), []);
   // Filters (the review of 0.1.4; F-K2-5): a project, an App, a tool,
   // each offering what the others' choices leave, with its count.
@@ -326,7 +326,7 @@ export function History({
             0.1.4: a four-line paragraph headed the page). */}
         {query.trim() && (
           <p className="text-meta text-ink-2" data-testid="history-scope">
-            {everyWord ? "Words are searched in every session." : "Words are searched in AI Juggler's sessions; Settings › Privacy turns it on for the rest."}
+            {everyWord ? "Words are searched in every session." : "Searching what was said is turned off; Settings › Privacy turns it back on."}
           </p>
         )}
       </div>
@@ -346,7 +346,7 @@ export function History({
             if (live) setSearching(false);
           }}
           empty={
-            query.trim() ? <EmptyList empty={<>Nothing matches “{query.trim()}”{searching ? " yet — still searching transcripts" : ""}.{!everyWord && <> Words said in sessions started outside AI Juggler aren&apos;t searched (<OutsideSearchLink />).</>}</>} />
+            query.trim() ? <EmptyList empty={<>Nothing matches “{query.trim()}”{searching ? " yet — still searching transcripts" : ""}.{!everyWord && <> Searching what was said is turned off (<OutsideSearchLink />).</>}</>} />
               : list === "archived"
                 ? "Nothing archived. Archive an ended session to tidy the rail — nothing is deleted."
                 : "No ended sessions yet."

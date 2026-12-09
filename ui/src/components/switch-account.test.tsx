@@ -122,7 +122,7 @@ describe("a conversation's page (the maintainer's report: Claude app · personal
     await waitFor(() => expect(screen.getByTestId("session-lead").style.paddingRight).toBe("13px"));
   });
 
-  it("out of room: Switch account… is the one filled primary; Continue in AI Juggler steps down", async () => {
+  it("out of room: Switch account… is the one filled primary; Continue as CLI steps down", async () => {
     room(0);
     render(page());
     await waitFor(() => expect(screen.getByTestId("switch-account").hasAttribute("data-primary")).toBe(true));
@@ -130,7 +130,7 @@ describe("a conversation's page (the maintainer's report: Claude app · personal
     expect(document.querySelectorAll("[data-primary]")).toHaveLength(1);
   });
 
-  it("with room: Continue in AI Juggler stays the primary; Switch account… is accented, still one click", async () => {
+  it("with room: Continue as CLI stays the primary; Switch account… is accented, still one click", async () => {
     render(page());
     const button = await screen.findByTestId("switch-account");
     expect(button.hasAttribute("data-primary")).toBe(false);

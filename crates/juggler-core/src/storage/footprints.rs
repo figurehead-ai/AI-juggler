@@ -1,7 +1,7 @@
 //! Footprints (AJ-E1406, schema v29): how heavy each kind of session really
 //! is on this Mac — peak tree memory, p95 tree CPU, peak helpers, how long
-//! it ran — keyed by launch setting (`recipe:<id>`) or, for the AI tools AI
-//! Juggler didn't start, by place (`observed:desktop`,
+//! it ran — keyed by launch setting (`recipe:<id>`) or, for observed AI
+//! tools, by place (`observed:desktop`,
 //! `observed:terminal`). Never a command line, folder or name.
 //!
 //! One row per session, updated in place while it runs (so a crash still

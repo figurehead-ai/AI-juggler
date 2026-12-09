@@ -813,7 +813,7 @@ fn a_conversations_turns_reach_the_session_pages_panel() {
     assert!(!said.is_empty(), "the thread's turns");
 }
 
-/// AJ-E3006 R2, rc19: Continue in AI Juggler on a conversation in the
+/// AJ-E3006 R2, rc19: Continue as CLI on a conversation in the
 /// second of two Apps (the Lab App first, aij-test second, one
 /// subscription) resumes it in aij-test's own folder, in its folder, by
 /// Claude's own id for it; a copy an older build forked as
@@ -872,7 +872,7 @@ fn continue_resumes_in_the_conversations_own_app_by_its_own_id() {
 
 /// rc21: aij-test's copy `<id>-fork-…` (an older build's id) is refused
 /// by the one check every door that resumes asks, in its tool's words:
-/// Continue in AI Juggler, Copy the resume command (a conversation's and
+/// Continue as CLI, Copy the resume command (a conversation's and
 /// a session's: no command handed out), an ended session's Resume (no
 /// session row made), and every resume launch built (an epoch's Resume,
 /// a restart, Run in AI Juggler, a switch back). The rows carry the same
@@ -910,7 +910,7 @@ fn every_door_that_resumes_refuses_an_id_its_tool_wont_open() {
     conversations::tick_with(&state, std::time::Duration::ZERO, &|| {}).unwrap();
 
     // The switch that made `old_fork` (the Lab App's conversation copied
-    // into aij-test), and the session Continue in AI Juggler ran on it.
+    // into aij-test), and the session Continue as CLI ran on it.
     let (account, profile) = {
         let storage = state.storage.lock().unwrap();
         let account = storage
@@ -997,7 +997,7 @@ fn every_door_that_resumes_refuses_an_id_its_tool_wont_open() {
         );
     };
 
-    // Continue in AI Juggler.
+    // Continue as CLI.
     refused(
         "continue",
         conversations::continue_impl(&state, &aij_id, &old_fork).unwrap_err(),

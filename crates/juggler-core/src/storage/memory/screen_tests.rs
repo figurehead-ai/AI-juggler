@@ -118,6 +118,28 @@ fn counts_hold_each_tier_and_source_and_leave_pointers_out() {
     );
 }
 
+/// 0.5.7: the records the world model holds, by kind, what the upkeep
+/// put away left out (Bot says them when asked what it knows).
+#[test]
+fn record_nodes_count_each_kind_still_held() {
+    let storage = seeded();
+    for (key, archived) in [("session:s2", None), ("session:s3", Some(NOW))] {
+        node(&storage, "session", key, None, "", "long", NOW, archived);
+    }
+    node(
+        &storage,
+        "account",
+        "account:a1",
+        None,
+        "",
+        "long",
+        NOW,
+        None,
+    );
+    let held = storage.memory_screen().record_nodes().unwrap();
+    assert_eq!(held, [("account".to_owned(), 1), ("session".to_owned(), 2)]);
+}
+
 #[test]
 fn a_page_is_newest_use_first_and_the_cursor_never_repeats_a_row() {
     let storage = seeded();

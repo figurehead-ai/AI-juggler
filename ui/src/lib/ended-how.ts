@@ -4,10 +4,10 @@
  * user's Stop: `features/sessions/read_model.rs`, `with_endings`), never
  * a guess. Nothing said: only "Ended".
  *
- * Per adapter: every session AI Juggler runs (Claude Code, Codex and any
- * tool in its terminal, driven or not) has its process's exit and the
- * user's Stop; a session another app runs (the Claude app, Codex's app, a
- * CLI outside AI Juggler) has neither: its reader sees it close, never
+ * Per adapter: every session in AI Juggler's terminal or driven by it
+ * (Claude Code, Codex and any tool, driven or not) has its process's exit
+ * and the user's Stop; a session in a desktop app or another terminal
+ * (the Claude app, Codex's app, a CLI) has neither: its reader sees it close, never
  * how, so it reads "Ended".
  */
 const WORDS: Record<string, string> = {

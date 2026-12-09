@@ -19,7 +19,7 @@ use juggler_core::agent_access::{AccessLevel, AgentAction, Decision};
 use juggler_core::model::SessionId;
 use juggler_core::storage::{PoolRole, Storage};
 
-use super::{AccessInfo, AgentRuleInfo, PoolsInfo, pools_info};
+use super::{AccessInfo, AgentRuleInfo, PoolsInfo, listed};
 use crate::commands::lock_storage_arc;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -116,7 +116,7 @@ pub fn set_level_impl(
         .agent_access()
         .set_level(pool_id, level, &custom)
         .map_err(|_| AppError::Refused("That pool isn't there any more".to_owned()))?;
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// D-29: the user sets a pool's hop limit and its delivery stop-all.
@@ -140,7 +140,7 @@ pub fn set_delivery_impl(
             }
             _ => AppError::Refused("That pool isn't there any more".to_owned()),
         })?;
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// The user takes back an "always allow" rule.
@@ -154,7 +154,7 @@ pub fn revoke_impl(state: &Arc<AppState>, rule_id: i64) -> AppResult<PoolsInfo> 
         .agent_access()
         .revoke(rule_id)
         .map_err(|_| AppError::Refused("That rule isn't there any more".to_owned()))?;
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// The user's answer to an agent's ask: `once` (counted: the next
@@ -192,7 +192,7 @@ pub fn answer_impl(
             });
         }
     }
-    pools_info(&storage)
+    listed(state, storage)
 }
 
 /// The one decision point for an agent's request (D-28): may the agent in

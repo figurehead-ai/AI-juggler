@@ -378,3 +378,44 @@ fn needs_you_only_when_something_does() {
     };
     assert_eq!(sentence_ok(&said(text, rows), &one), Ok(()));
 }
+
+/// 0.5.7 (found on Dev): a posted report read "“AI Juggler E306 flows
+/// handover” is waiting on you with a question —.". A sentence that
+/// breaks off before its stop, has a space before it or quotes nothing is
+/// dropped, never posted.
+#[test]
+fn a_sentence_that_breaks_off_is_dropped() {
+    let web = session("web", BotState::AsksYou, "web");
+    for text in [
+        "\u{201c}web\u{201d} is waiting on you with a question \u{2014}.",
+        "\u{201c}web\u{201d} is waiting on you with a question\u{2014}.",
+        "\u{201c}web\u{201d} is waiting on your answer \u{2013}.",
+        "\u{201c}web\u{201d} is waiting on your answer, .",
+        "\u{201c}web\u{201d} is waiting on your answer,.",
+        "\u{201c}web\u{201d} is waiting on your answer:",
+        "\u{201c}web\u{201d} is waiting on your answer; .",
+        "\u{201c}web\u{201d} is waiting on your answer - .",
+        "\u{201c}web\u{201d} is waiting on your answer .",
+        "\u{201c}web\u{201d} asks \u{201c}\u{201d}.",
+        "\u{201c}web\u{201d} is waiting on \u{201c}.",
+        ".",
+    ] {
+        assert_eq!(
+            one(&said(text, std::slice::from_ref(&web))),
+            Err(Dropped::Broken),
+            "{text}"
+        );
+    }
+    for text in [
+        "\u{201c}web\u{201d} is waiting on your answer.",
+        "\u{201c}web\u{201d} asks: \u{201c}Ship it now?\u{201d}",
+        "\u{201c}web\u{201d}, in \u{201c}shop\u{201d}, is waiting on your answer.",
+        "Since 9:00 AM, \u{201c}web\u{201d} is waiting on your answer!",
+    ] {
+        assert_eq!(
+            one(&said(text, std::slice::from_ref(&web))),
+            Ok(()),
+            "{text}"
+        );
+    }
+}

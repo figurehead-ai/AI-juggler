@@ -1,7 +1,7 @@
 /**
  * D-100 (the 0.4.2 review): where a CLI App was last used, when the
  * sessions the window has read say nothing of it (an older terminal
- * session AI Juggler started: acme-max's read "No sessions yet" while
+ * session with a session id: acme-max's read "No sessions yet" while
  * it had one). One row of the backend's own list for that App (the same
  * attribution as its counts), newest first.
  */

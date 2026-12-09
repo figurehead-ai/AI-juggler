@@ -155,11 +155,14 @@ function Thumb({ image, feed }: { image: TurnImageInfo; feed: FeedRef | null }):
   }, [feed, image.line, image.nth, round]);
   useSeen(node, load, loaded === null && feed !== null);
   const width = thumbWidth(image.width, image.height);
-  const box = { width: `min(100%, ${width}px)`, height: THUMB_HEIGHT };
+  // 0.5.7 (item 1e): a definite width, capped by the column. `min(100%,
+  // W)` inside your turn (sized by what it holds) gave WebKit, the app's
+  // engine, nothing to size it from: a 2 px line 160 px tall.
+  const box = { width, maxWidth: "100%", height: THUMB_HEIGHT };
   const frame = "relative block shrink-0 overflow-hidden rounded-xl border border-frame bg-surface-2";
   if (loaded && "why" in loaded) {
     return (
-      <span ref={setNode} style={{ width: `min(100%, ${Math.max(width, THUMB_UNKNOWN)}px)` }} className="flex flex-col items-start gap-1 rounded-xl border border-hairline bg-surface-2 px-3 py-2.5 text-meta text-ink-2" data-testid="conversation-image" data-state={loaded.why} role="note">
+      <span ref={setNode} style={{ width: Math.max(width, THUMB_UNKNOWN), maxWidth: "100%" }} className="flex flex-col items-start gap-1 rounded-xl border border-hairline bg-surface-2 px-3 py-2.5 text-meta text-ink-2" data-testid="conversation-image" data-state={loaded.why} role="note">
         {REFUSED[loaded.why] ?? REFUSED.unreadable}
         {loaded.why === "unreadable" && (
           <button type="button" className="font-medium text-ink underline decoration-hairline underline-offset-2 hover:decoration-ink" onClick={() => (setLoaded(null), setRound((n) => n + 1))}>

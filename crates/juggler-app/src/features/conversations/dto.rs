@@ -1,7 +1,7 @@
 //! The conversations feature's wire types.
 
-/// One conversation on one of the user's accounts: started by AI Juggler
-/// or not (AJ-E1529).
+/// One conversation on one of the user's accounts, in any App
+/// (AJ-E1529).
 #[allow(clippy::struct_excessive_bools)] // wire DTO: each flag is its own fact the rail shows
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
@@ -48,8 +48,8 @@ pub struct ConversationInfo {
     pub tokens: Option<crate::features::sessions::dto::TokenCountsInfo>,
     /// A running session of its tool is on it now.
     pub live: bool,
-    /// The AI Juggler session this conversation is, when AI Juggler
-    /// started it (the rail shows that session instead).
+    /// The session id this conversation has, when it has one (the rail
+    /// shows that session instead).
     pub session_id: Option<String>,
     /// AJ-E2101: where it is open now, one place per process running it
     /// (open in two apps: two places, one row). Empty when it isn't open.
@@ -82,7 +82,7 @@ pub struct ConversationInfo {
     pub archived_here: bool,
     /// 0.4.3: its App is a desktop app whose own records no longer list
     /// it (deleted in the app, or never in its sidebar), or (D-102) it's a
-    /// script's run (`claude -p`, `codex exec`) AI Juggler didn't start:
+    /// script's run (`claude -p`, `codex exec`) with no session id:
     /// it's left out of every App's lists and counts; History still has it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]

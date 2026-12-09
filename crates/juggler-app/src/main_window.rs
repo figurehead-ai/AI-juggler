@@ -482,7 +482,12 @@ pub fn on_window_event<R: tauri::Runtime>(window: &tauri::Window<R>, event: &tau
         tauri::WindowEvent::Focused(focused) => {
             let state = window.state::<Arc<AppState>>();
             state.notifier.set_in_front(*focused);
-            // AJ-E3712: back from away, the digest covers the whole window.
+            // D-175: AI Juggler coming to the front is input at the Mac; a
+            // return from away makes one report cover the window.
+            let now = crate::commands::now_millis();
+            if *focused && state.notifier.presence().input(now, 0) {
+                crate::features::digest::runtime::returned(&state, now);
+            }
             crate::features::digest::runtime::presence_changed(&state);
         }
         _ => {}

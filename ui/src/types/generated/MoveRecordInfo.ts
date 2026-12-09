@@ -28,6 +28,11 @@ repair: boolean,
  */
 repair_watches?: number | null, 
 /**
+ * D-179 / 1h: moved anyway, over a format AI Juggler didn't know (a
+ * backup was taken first; Undo restores it exactly).
+ */
+anyway: boolean, 
+/**
  * Where it moved from: the App's name, else its folder.
  */
 from: string, 

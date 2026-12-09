@@ -1,6 +1,6 @@
 /**
  * AJ-E2404 — the Processes page: every app, session and process on this
- * Mac that AI Juggler started or sees in a session another app runs, what
+ * Mac that are in the spawn ledger or seen in any session, what
  * needs you first. It replaces Cleanup (its Needs attention view is what
  * was left behind); the top bar's count and This Mac lead here.
  *

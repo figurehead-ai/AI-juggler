@@ -341,6 +341,46 @@
         "60+"
       ]
     },
+    "moves.format_check": {
+      "type": "counter",
+      "dims": {
+        "provider": "provider",
+        "app_kind": [
+          "desktop",
+          "cli"
+        ],
+        "verdict": [
+          "fits",
+          "drift"
+        ],
+        "format": [
+          "none",
+          "records",
+          "worktrees",
+          "notes",
+          "history"
+        ],
+        "override": [
+          "none",
+          "move_anyway"
+        ]
+      }
+    },
+    "moves.format_check_version": {
+      "type": "gauge",
+      "dims": {
+        "provider": "provider",
+        "app_kind": [
+          "desktop",
+          "cli"
+        ],
+        "verdict": [
+          "fits",
+          "drift"
+        ]
+      },
+      "pattern": "^(\\d{1,4}\\.\\d{1,5}|other)$"
+    },
     "pack.size_kb": {
       "type": "histogram",
       "dims": {},

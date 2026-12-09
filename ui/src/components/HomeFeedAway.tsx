@@ -6,8 +6,9 @@
  * counts by kind and the three most important things, "Show all" in
  * place and "Mark all seen". It replaces the morning summary card.
  *
- * Seen (not read): the boundary moves on "Mark all seen", or once Home
- * has been in front 10 s with the digest on screen. The card stays for
+ * Seen (not read): the boundary moves on "Mark all seen", once Home
+ * has been in front 10 s with the digest on screen, or (no digest) once
+ * Home has been in front 10 s at all ([`useLookedAt`]). The card stays for
  * this visit; the next one starts from the new boundary.
  */
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
@@ -37,6 +38,31 @@ export function useLastLook(): LastLook | null {
 
 function markSeen(): void {
   void overnightSummarySeen().catch(() => undefined);
+}
+
+/** 0.5.7 (D-176): Home looked at with no away card keeps the look too:
+ * in front (focused, not just open behind the user's apps) this long.
+ * Only the card kept it before, and the card needs a kept look to show,
+ * so none ever showed (the maintainer's Nightly had never kept one). */
+export function useLookedAt(active: boolean): void {
+  useEffect(() => {
+    if (!active) return undefined;
+    let timer = 0;
+    const arm = (): void => {
+      window.clearTimeout(timer);
+      if (document.visibilityState === "visible" && document.hasFocus()) timer = window.setTimeout(markSeen, SEEN_AFTER_MS);
+    };
+    arm();
+    window.addEventListener("focus", arm);
+    window.addEventListener("blur", arm);
+    document.addEventListener("visibilitychange", arm);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", arm);
+      window.removeEventListener("blur", arm);
+      document.removeEventListener("visibilitychange", arm);
+    };
+  }, [active]);
 }
 
 /** The divider's words: "While you were away · since 9:12 PM". */

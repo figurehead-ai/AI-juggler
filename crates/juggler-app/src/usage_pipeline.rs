@@ -81,7 +81,7 @@ pub const CREDITS_KEY_PREFIX: &str = "credits:";
 /// made per call with its own tier.
 ///
 /// 8 = 0.3.8: a call is counted once across a tool's accounts. A
-/// conversation copied into another account outside AI Juggler (no switch
+/// conversation copied into another account by other means (no switch
 /// recorded, so P19 can't tell) counted under both; now the original keeps
 /// the shared history and the copy its own new messages. The standings are
 /// counted afresh and, once the files are read, the copies whose files are

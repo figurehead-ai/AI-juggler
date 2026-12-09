@@ -228,7 +228,7 @@ mod tests {
     use crate::features::ai::tools::registry::register_all;
     use crate::features::bot::agent::budget::RunKind;
     use crate::features::bot::agent::{Goal, NoSink, RunCx, run};
-    use crate::features::bot::fake::{Fake, ScriptStep};
+    use crate::features::bot::fake::Fake;
     use crate::features::bot::tools::tests::{Fixture, NOW, stop};
 
     /// A run is kept with its steps, its resume text emptied; a run that
@@ -258,13 +258,7 @@ mod tests {
             question: "is api working".to_owned(),
             ..Goal::default()
         };
-        let fake = Fake::steps(vec![
-            ScriptStep::call(
-                "records",
-                serde_json::json!({"action": "find", "words": "api"}),
-            ),
-            ScriptStep::answer(&[("\u{201c}api\u{201d} is working.", &["r1"])], true),
-        ]);
+        let fake = Fake::finds_api();
         let cx = RunCx {
             reads: &fixture,
             registry: &registry,

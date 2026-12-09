@@ -230,3 +230,91 @@ fn a_notifications_level_comes_from_its_own_facts() {
     assert_eq!(level(due(Kind::Failed, Target::Session("s1".into()))), 3);
     assert_eq!(level(due(Kind::Waiting, Target::Session("s1".into()))), 2);
 }
+
+/// 0.5.7 (D-176): a session in the user's own apps (a terminal, a Claude
+/// app profile) that asks, or whose turn ends, is told as one AI Juggler
+/// runs, under the same switches: once, by its row's name; an Account
+/// left out holds it; closed, nothing more.
+#[test]
+fn a_session_in_the_users_own_app_is_told_like_any() {
+    use crate::features::observe::{EndKind, Observed, SessionState};
+    let dir = tempfile::tempdir().unwrap();
+    let state = lab(dir.path());
+    let base = at_noon(&state);
+    crate::test_support::own_app_sessions(&state, dir.path(), dir.path(), base - 30_000);
+    let [(cli, cli_id), (desk, desk_id)] = crate::test_support::OWN_APP_SESSIONS;
+    let told = |account: &str, id: &str, events: &[Observed]| {
+        let key = crate::features::sessions::seen::source_key(account, id);
+        let row = crate::features::conversations::commands::rows_by_key(
+            &state,
+            &[(account.to_owned(), id.to_owned())],
+        )
+        .unwrap()
+        .into_iter()
+        .next();
+        super::conversation_moved(&state, &key, row.as_ref(), events);
+        key
+    };
+    let entered = |state| [Observed::StateEntered { state }];
+    let list = sink(&state);
+    // It asks: told at once, as an own session's wait is.
+    told(cli, cli_id, &entered(SessionState::Working));
+    let key = told(cli, cli_id, &entered(SessionState::AsksYou));
+    show_due_at(&state, base);
+    let sent = list.lock().unwrap().clone();
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert!(
+        sent[0].title.contains(cli_id),
+        "by its row's name: {sent:?}"
+    );
+    assert!(sent[0].body.contains("Waiting for your reply"), "{sent:?}");
+    assert_eq!(
+        state.notifier.target_of(sent[0].id),
+        Some(Opens::Target(super::Target::Session(key)))
+    );
+    // Asking still: told once.
+    told(cli, cli_id, &entered(SessionState::AsksYou));
+    show_due_at(&state, base + BATCH_MS);
+    assert_eq!(list.lock().unwrap().len(), 1, "once per ask");
+    // An Account left out of notifications holds the Claude app's too.
+    let mutes = |accounts: &str| {
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .app_settings()
+            .set(crate::features::alerts::ALERT_MUTES_KEY, accounts)
+            .unwrap();
+    };
+    mutes(&format!("[\"{desk}\"]"));
+    told(desk, desk_id, &entered(SessionState::Working));
+    told(desk, desk_id, &entered(SessionState::AsksYou));
+    show_due_at(&state, base + 2 * BATCH_MS);
+    assert_eq!(list.lock().unwrap().len(), 1, "left out");
+    // Its turn ends (working, then idle): finished, as an own session's.
+    mutes("[]");
+    told(desk, desk_id, &entered(SessionState::Working));
+    told(desk, desk_id, &entered(SessionState::Idle));
+    show_due_at(&state, base + 3 * BATCH_MS);
+    show_due_at(&state, base + 4 * BATCH_MS);
+    let sent = list.lock().unwrap().clone();
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    assert!(sent[1].title.contains(desk_id), "{sent:?}");
+    assert!(
+        sent[1].title.contains("finished") || sent[1].body.contains("Finished"),
+        "{sent:?}"
+    );
+    // Idle with no turn before it isn't a finish; closed, nothing more.
+    told(cli, cli_id, &entered(SessionState::Idle));
+    let key = told(
+        cli,
+        cli_id,
+        &[Observed::Ended {
+            how: EndKind::Clean,
+        }],
+    );
+    show_due_at(&state, base + 5 * BATCH_MS);
+    show_due_at(&state, base + 6 * BATCH_MS);
+    assert_eq!(list.lock().unwrap().len(), 2);
+    assert!(!state.notifier.keyed.lock().unwrap().contains_key(&key));
+}

@@ -32,24 +32,27 @@ pub struct OverloadAlertInfo {
     pub detail: String,
     /// The biggest contributor, when there is one: a session id …
     pub session_id: Option<String>,
-    /// … or a tool AI Juggler didn't start: its This Mac group (an app's
-    /// id, `terminal:<tool>`, or `app:<app>:<tool>` for another app's
-    /// sessions the Processes view found, AJ-E2407).
+    /// … or an app's tree: its This Mac group (an app's id,
+    /// `terminal:<tool>`, or `app:<app>:<tool>` for another app's sessions
+    /// the Processes view found, AJ-E2407). With a session id: where that
+    /// session runs when AI Juggler's terminal doesn't run it (`terminal`,
+    /// `editor`), so the next step says to close it there.
     pub place: Option<String>,
-    /// That tool, named as the alert says it ("The Claude app",
+    /// That app, named as the alert says it ("The Claude app",
     /// `ChatGPT (Codex)`, "claude in a terminal", `ChatGPT`), from its
-    /// adapter or the Processes graph.
+    /// adapter or the Processes graph; or that session's name, when This
+    /// Mac names it (a CLI app's session in the user's terminal).
     pub subject_name: Option<String>,
     /// The contributor's memory, bytes — only when memory is what's high.
     #[ts(type = "number | null")]
     pub subject_bytes: Option<u64>,
-    /// Whether `subject_bytes` is an estimate (a tool AI Juggler didn't
-    /// start: its helpers share memory the sum counts more than once).
+    /// Whether `subject_bytes` is an estimate (a tree measured from
+    /// outside: its helpers share memory the sum counts more than once).
     pub subject_estimate: bool,
     /// The contributor's CPU, percent of one core — only when CPU is
     /// what's high.
     pub subject_cpu: Option<f64>,
-    /// For a tool AI Juggler didn't start: how many windows (trees) the
+    /// For an app's group: how many windows (trees) the
     /// figure sums — "the Claude app is using about 16 GB across 3
     /// windows" (the 0.0.12 report: one window's figure read as the app's).
     pub subject_windows: Option<u32>,
@@ -94,7 +97,7 @@ const CPU_STAY_PCT: f64 = 80.0;
 const CPU_STAY_WINDOW_MS: i64 = 30_000;
 /// An alert clears only after its condition has been gone this long.
 const CLEAR_AFTER_MS: i64 = 45_000;
-/// A tool AI Juggler didn't start sums memory its helpers share, so it's
+/// A tree measured from outside sums memory its helpers share, so it's
 /// blamed for memory only when it's still the largest at this share of
 /// its sum.
 const ESTIMATE_DISCOUNT: f64 = 0.5;
@@ -158,8 +161,8 @@ pub struct AlertEngine {
     active: Vec<OverloadAlertInfo>,
 }
 
-/// The tree to name for memory: measured memory first. A tool AI Juggler
-/// didn't start is named only when it's still the largest at half its
+/// The tree to name for memory: measured memory first. A tree measured
+/// from outside is named only when it's still the largest at half its
 /// summed size.
 #[allow(clippy::cast_precision_loss)]
 fn by_memory(mac: &ThisMacInfo) -> Option<ToolTreeInfo> {
@@ -199,8 +202,9 @@ fn by_cpu(mac: &ThisMacInfo) -> Option<ToolTreeInfo> {
         })
 }
 
-/// Who an alert may name: each session of ours, and each tool AI Juggler
-/// didn't start as a whole ("The Claude app" is all its windows — the
+/// Who an alert may name: each session (a CLI app's, in AI Juggler's
+/// terminal or the user's own), and each app as a whole ("The Claude app"
+/// is all its windows: a desktop app's sessions share its process — the
 /// figure its This Mac line and menu-bar line show, never one window
 /// worded as the app). A group's tool is its trees' (from the adapters).
 fn candidates(mac: &ThisMacInfo) -> Vec<ToolTreeInfo> {
@@ -397,11 +401,11 @@ fn disk_conditions(mac: &ThisMacInfo, out: &mut Vec<Condition>) {
     }
 }
 
-/// A session AI Juggler started that's working the Mac hard.
+/// A session that's working the Mac hard, in any terminal.
 fn heavy_conditions(mac: &ThisMacInfo, out: &mut Vec<Condition>) {
     for tree in &mac.heavy {
         let Some(session) = tree.session_id.as_deref() else {
-            continue; // tools AI Juggler didn't start: This Mac shows them
+            continue; // an app's windows: This Mac shows them
         };
         let note = tree.heavy_note.as_deref().unwrap_or_default();
         out.push(Condition {
@@ -446,7 +450,7 @@ impl AlertEngine {
             if now_ms - since < condition.hold_ms {
                 continue;
             }
-            // A tool AI Juggler didn't start: its This Mac group.
+            // An app's tree: its This Mac group.
             let group = condition
                 .subject
                 .as_ref()
@@ -467,7 +471,15 @@ impl AlertEngine {
                     .as_ref()
                     .and_then(|s| s.session_id.clone()),
                 place: condition.subject.as_ref().and_then(|s| s.place.clone()),
-                subject_name: group.and_then(|group| group.who.clone()),
+                // A session This Mac names itself (a CLI app's session in
+                // the user's terminal) carries its name; an app, its words.
+                subject_name: group.and_then(|group| group.who.clone()).or_else(|| {
+                    condition
+                        .subject
+                        .as_ref()
+                        .filter(|s| s.session_id.is_some())
+                        .and_then(|s| s.title.clone())
+                }),
                 subject_bytes: condition
                     .subject
                     .as_ref()

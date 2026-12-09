@@ -116,6 +116,22 @@ pub const BACKGROUND: Budget = Budget {
     errors: 20,
 };
 
+/// 0.5.7 (item 1): a Bot report's run on a model on this Mac (Apple's
+/// 4,096-token window): its records are given, so it answers within three
+/// steps instead of reading on until the window is spent (the real-engine
+/// test: tool reads crowded the report's lines out and it wrote "I
+/// couldn't find any records").
+pub const REPORT_ON_DEVICE: Budget = Budget {
+    steps: 3,
+    tools: 3,
+    subs: 0,
+    subs_at_once: 0,
+    wall_ms: 2 * 60 * 1000,
+    tokens_small: 16_000,
+    tokens_large: 20_000,
+    errors: 3,
+};
+
 /// ADR-0042 §4.1: a Bot report's run (a background run's kind, its own
 /// row): 24 model steps, 40 tool calls, 6 sub-agents (2 at once), 5
 /// minutes of work, 60,000 tokens, 6 errors.
@@ -190,14 +206,14 @@ impl Used {
 
 #[cfg(test)]
 mod tests {
-    use super::{BACKGROUND, Budget, REPORT, RunKind, SUB, TURN};
+    use super::{BACKGROUND, Budget, REPORT, REPORT_ON_DEVICE, RunKind, SUB, TURN};
 
     /// ADR-0040 §2.2's build-time check: each row holds at least two full
     /// steps of its window and no more steps than its tokens can pay for;
     /// a sub-agent starts none of its own.
     #[test]
     fn each_budget_row_fits_its_windows() {
-        for budget in [TURN, SUB, BACKGROUND, REPORT] {
+        for budget in [TURN, SUB, BACKGROUND, REPORT, REPORT_ON_DEVICE] {
             for window in [4096, 8192] {
                 let tokens = budget.tokens(window);
                 assert!(tokens >= 2 * window, "{budget:?} {window}");

@@ -14,6 +14,7 @@
  */
 import { MeasureLimits } from "./MeasureLimits";
 import { LOW_LEFT } from "../lib/room";
+import { REFRESHING } from "../lib/quotaWindow";
 import { RUNWAY_FILL, runwayState, runwayWidth } from "../lib/runway-look";
 import { roomMarkFrom } from "../lib/room-mark";
 import { RoomChip } from "./RoomChip";
@@ -80,6 +81,10 @@ export interface RunwayLine {
   credits?: CreditsCover | null;
   /** How old its reading is, when it's old (F-rc3c-1). */
   age?: string | null;
+  /** D-181: the figure is the estimate since an old reading. */
+  estimated?: boolean;
+  /** D-181: an old reading's age, said with the figure ("1 day ago"). */
+  ago?: string | null;
 }
 
 /** An Account's one runway: its newest measured window over every folder
@@ -143,7 +148,10 @@ export function runwayFacts(row: RunwayLine, live: number): string {
   // Without a reset, the runway's words less the figure the row shows
   // ("58% left, from its latest session" → "from its latest session").
   // F-rc3c-1: with a reset, an old reading says how old after it.
-  const when = row.resets ? runwayDetail(row) : (row.words.replace(/^\d+% left,?\s*/, "") || null);
+  // D-181: an old reading's age is said with the figure, not again here.
+  // While this start's first read runs, "refreshing…" stays.
+  const shown = row.ago && !row.estimated ? { ...row, age: row.age?.endsWith(REFRESHING) ? REFRESHING : null } : row;
+  const when = row.resets ? runwayDetail(shown) : (row.words.replace(/^\d+% left,?\s*/, "") || null);
   const lower = (part: string) => part.charAt(0).toLowerCase() + part.slice(1);
   const line = [low ? "low" : null, when && lower(when), sessions].filter(Boolean).join(" · ");
   return line.charAt(0).toUpperCase() + line.slice(1);
@@ -167,7 +175,15 @@ export function outChipBrief(row: Pick<RunwayLine, "resets">): boolean {
 function RunwayFigure({ row, out, credits, level, live }: { row: RunwayLine; out: boolean; credits: boolean; level: AttentionLevel; live: number }): JSX.Element | null {
   if (out) return <RoomChip mark={roomMarkFrom(0, row.resetsAtMs ?? null, false, undefined, row.age ?? null)} brief={outChipBrief(row)} live={live} testId="home-runway-out" />;
   if (!credits && row.left === null) return null;
-  return <span className={"shrink-0 text-body font-semibold tabular-nums " + LEVEL_TEXT[level]}>{credits ? "On credits" : `${row.left}% left`}</span>;
+  // D-181: an estimate says "About"; an old reading says its age, never a
+  // bare figure that reads as current.
+  const figure = credits ? "On credits" : `${row.estimated ? "About " : ""}${row.left}% left`;
+  return (
+    <span className={"shrink-0 text-body font-semibold tabular-nums " + LEVEL_TEXT[level]} data-testid="home-runway-figure">
+      {figure}
+      {!credits && row.ago && !row.estimated && <span className="font-normal text-muted"> {row.ago}</span>}
+    </span>
+  );
 }
 
 /** A runway row's meter, its colour by the room's state (PAT-COLOR,
@@ -194,7 +210,8 @@ const RunwayAccount = memo(function RunwayAccount({ group, row, live, apps, quot
   const level = runwayLevel(row.left, live);
   // 0.3.2: used up, but its credits carry its work on.
   const credits = row.credits != null;
-  const out = !credits && row.left !== null && row.left <= 0;
+  // D-181: an estimate at 0 is "About 0% left", never the vendor's Out.
+  const out = !credits && row.left !== null && row.left <= 0 && row.estimated !== true;
   const named = [group.detail, apps].filter(Boolean).join(" · ");
   return (
     <div className="flex flex-col gap-1.5 py-2" data-testid="home-runway-account" data-level={level}>

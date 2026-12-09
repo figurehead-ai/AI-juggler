@@ -46,6 +46,94 @@ fn the_ref_table_issues_stable_handles_and_resolves_nothing_else() {
     );
 }
 
+/// 0.5.7 ship bar: a record's exact name (any case, its whole title or
+/// its first part) names it when exactly one record has it; a name shared
+/// by several, a handle's shape, or no match names none.
+#[test]
+fn a_name_that_is_one_record_s_names_it() {
+    use super::refs::{ByName, by_name};
+    use crate::features::bot::world::{Named, World};
+    let mut account = row(BotRowKind::Account, "Work Max", None);
+    account.id = "acc-work".to_owned();
+    let mut shop_a = row(BotRowKind::Session, "shop", Some(BotState::Idle));
+    shop_a.id = "s-1".to_owned();
+    let mut shop_b = row(BotRowKind::Session, "shop", Some(BotState::Idle));
+    shop_b.id = "s-2".to_owned();
+    let mut birch = row(BotRowKind::Account, "Birch \u{b7} Claude", None);
+    birch.id = "acc-birch".to_owned();
+    let world = World {
+        accounts: vec![account, birch],
+        sessions: vec![shop_a, shop_b],
+        projects: vec![Named {
+            id: "p-api".to_owned(),
+            name: "birch-mobile-api".to_owned(),
+        }],
+        ..World::default()
+    };
+    let one = |said: &str, aliases: &[crate::features::bot::dto::BotRowInfo]| match by_name(
+        &world, aliases, said,
+    ) {
+        ByName::One(i) => Some((i.kind, i.id)),
+        _ => None,
+    };
+    let several = |said: &str| match by_name(&world, &[], said) {
+        ByName::Several(of) => of.into_iter().map(|i| i.id).collect::<Vec<_>>(),
+        _ => Vec::new(),
+    };
+    assert_eq!(
+        one("work max", &[]),
+        Some((RefKind::Account, "acc-work".to_owned()))
+    );
+    assert_eq!(
+        one("\u{201c}Birch\u{201d}", &[]),
+        Some((RefKind::Account, "acc-birch".to_owned()))
+    );
+    assert_eq!(
+        one("birch-mobile-api", &[]),
+        Some((RefKind::Project, "p-api".to_owned()))
+    );
+    // Several with the name: both offered, none picked.
+    assert_eq!(several("shop"), ["s-1", "s-2"]);
+    // Near a name (the error's cut handle copied back): offered, the name
+    // holding it first.
+    assert_eq!(several("birchmobilea"), ["p-api", "acc-birch"]);
+    // A name the user gave names its record.
+    let mut alias = crate::features::bot::world::empty_row(
+        BotRowKind::Memory,
+        "m1".to_owned(),
+        "the work one".to_owned(),
+    );
+    alias.memory_key = Some("alias:account:acc-work".to_owned());
+    alias.about = Some("Work Max".to_owned());
+    assert_eq!(
+        one("the work one", std::slice::from_ref(&alias)),
+        Some((RefKind::Account, "acc-work".to_owned()))
+    );
+    for none in ["r4", "@1", "", "nothing like it", "ab"] {
+        assert_eq!(by_name(&world, &[], none), ByName::Unknown, "{none}");
+    }
+}
+
+/// The control run, must 39: a name ending in brackets ("Alder · Claude
+/// (old)") names its record, never both Alder accounts.
+#[test]
+fn a_name_in_brackets_names_its_record() {
+    use super::refs::{ByName, by_name};
+    use crate::features::bot::world::World;
+    let mut alder = row(BotRowKind::Account, "Alder \u{b7} Claude", None);
+    alder.id = "acc-alder".to_owned();
+    let mut old = row(BotRowKind::Account, "Alder \u{b7} Claude (old)", None);
+    old.id = "acc-old".to_owned();
+    let world = World {
+        accounts: vec![alder, old],
+        ..World::default()
+    };
+    let ByName::One(found) = by_name(&world, &[], "Alder \u{b7} Claude (old)") else {
+        unreachable!("not one")
+    };
+    assert_eq!(found.id, "acc-old");
+}
+
 /// An unknown handle is said back cut and as handle characters only: an
 /// error can't carry the model's text into the next prompt.
 #[test]
@@ -54,7 +142,7 @@ fn an_unknown_handle_is_said_back_without_the_models_text() {
     assert_eq!(shown_handle("@3"), "@3");
     assert_eq!(
         ToolError::UnknownRef(shown_handle("r77")).told(),
-        "unknown_ref: `r77` was not given in this conversation; use only handles a result gave, or leave the argument blank"
+        "unknown_ref: that argument isn't a handle given in this conversation or a record's exact name; use a handle a result gave or a record's exact name, or leave it blank"
     );
 }
 

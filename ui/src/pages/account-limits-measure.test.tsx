@@ -48,7 +48,7 @@ it("with nothing read, Measure its limits measures here and the reading shows wh
   probeIs(true);
   const run = vi.spyOn(probe, "probeRun").mockImplementation(async () => {
     displays.mockResolvedValue(read());
-    return { offered: true, state: "on", last_run_ms: NOW, last_outcome: "ran" };
+    return { offered: true, state: "on", last_run_ms: NOW, last_outcome: "refreshed" };
   });
   render(<AccountLimits account={folder} now={NOW} measure />);
   fireEvent.click(await screen.findByTestId("measure-limits-run"));

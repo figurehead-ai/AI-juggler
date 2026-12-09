@@ -12,6 +12,7 @@ import { showToast } from "./Toast";
 import { showGoTo } from "../lib/go-to";
 import type { ActionHost } from "../lib/actions";
 import { desktopFocus } from "../lib/ipc/desktop";
+import { learningOpenedRecord } from "../lib/ipc/learning";
 import { errorText } from "../lib/bridge";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
@@ -136,13 +137,15 @@ export function AppActions({
       openHistory: (row) => selectSession(row.id),
       // A desktop session's own window; a terminal one's terminal here.
       focusSession: async (row) => {
+        // 0.5.7: Go to it is something Bot learns from (ADR-0042 §7.1).
+        learningOpenedRecord("session", row.id, row.project_id, "goto");
         if (row.kind === "desktop") await desktopFocus(row.id).finally(refresh);
         selectSession(row.id);
       },
       continueSession: carry,
       continueHistory: carry,
       copyResumeCommand: (row) => copyResume(row.resume_refusal, () => sessionsResumeCommand(row.id)),
-      // AJ-E1529: conversations started outside AI Juggler.
+      // AJ-E1529: conversation-index sessions.
       // AJ-E2107: opening or going to it is looking at it (the seen mark).
       openConversation: (c) => {
         markSeen(c.account_id, c.id);
@@ -156,6 +159,7 @@ export function AppActions({
       // AJ-E2102: feedback at once, then what really happened.
       goToConversation: async (c) => {
         markSeen(c.account_id, c.id);
+        learningOpenedRecord("session", switchSourceOf(c), c.project_id, "goto");
         showToast({ id: "go-to", message: "Going to it…" });
         try {
           showGoTo(await conversationsGoTo(c.account_id, c.id), () => conversationsGoTo(c.account_id, c.id, null, true));

@@ -58,6 +58,38 @@ pub trait BotModel {
     fn runs_steps(&self) -> bool {
         false
     }
+
+    /// 0.5.7 (smart context's whole-prompt search, [`super::meaning`]):
+    /// `texts`' embeddings in `language` from the engine Bot runs on, on
+    /// this Mac; why not, in words for the one log line, when it has none
+    /// now. None by default.
+    ///
+    /// # Errors
+    ///
+    /// Why there are none.
+    fn embed(
+        &self,
+        texts: &[String],
+        language: &str,
+    ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
+        let _ = (texts, language);
+        Err("this model has no embeddings".to_owned())
+    }
+
+    /// 0.5.7 (the reply's language, the question's): `texts`' languages
+    /// from the engine Bot runs on, on this Mac; why not, in words for the
+    /// one log line, when it has no recognizer now. None by default.
+    ///
+    /// # Errors
+    ///
+    /// Why there is none.
+    fn languages(
+        &self,
+        texts: &[String],
+    ) -> Result<Vec<crate::features::ai::engine::LanguageGuess>, String> {
+        let _ = texts;
+        Err("this model has no language recognizer".to_owned())
+    }
 }
 
 /// A model that wraps another (`self.$inner`) answers as it does on the
@@ -76,6 +108,21 @@ macro_rules! inner_model_answers {
         fn runs_steps(&self) -> bool {
             self.$inner.runs_steps()
         }
+
+        fn embed(
+            &self,
+            texts: &[String],
+            language: &str,
+        ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
+            self.$inner.embed(texts, language)
+        }
+
+        fn languages(
+            &self,
+            texts: &[String],
+        ) -> Result<Vec<crate::features::ai::engine::LanguageGuess>, String> {
+            self.$inner.languages(texts)
+        }
     };
 }
 pub(crate) use inner_model_answers;
@@ -92,6 +139,10 @@ pub struct Live<'a> {
     /// This question's owner key in the broker.
     owner: String,
 }
+
+/// The longest a question's embedding may take, the helper's start
+/// included (the step after it would start the helper anyway).
+const EMBED_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
 
 /// Each question's owner key.
 static QUESTIONS: AtomicU64 = AtomicU64::new(1);
@@ -127,6 +178,39 @@ impl BotModel for Live<'_> {
     /// a generation to a guided shape.
     fn runs_steps(&self) -> bool {
         true
+    }
+
+    /// Outside the broker: an engine busy with a generation says so at
+    /// once and the turn ranks by words (`EMBED_WAIT` at most).
+    fn embed(
+        &self,
+        texts: &[String],
+        language: &str,
+    ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
+        crate::features::ai::service::embed_on(
+            self.service,
+            self.state,
+            AiJob::Bot.job(),
+            texts,
+            language,
+            &Stop::at(std::time::Instant::now() + EMBED_WAIT),
+        )
+        .map_err(|(why, engine)| format!("{why:?} on {engine:?}"))
+    }
+
+    /// Outside the broker, as [`Self::embed`].
+    fn languages(
+        &self,
+        texts: &[String],
+    ) -> Result<Vec<crate::features::ai::engine::LanguageGuess>, String> {
+        crate::features::ai::service::languages_on(
+            self.service,
+            self.state,
+            AiJob::Bot.job(),
+            texts,
+            &Stop::at(std::time::Instant::now() + EMBED_WAIT),
+        )
+        .map_err(|(why, engine)| format!("{why:?} on {engine:?}"))
     }
 
     fn generate_in(
@@ -184,15 +268,20 @@ pub fn ask_for_check(
         },
         &live,
     )?;
-    let model_name = turn
-        .written
-        .as_ref()
-        .map(|w| w.model_name.clone())
-        .or_else(|| turn.general.as_ref().map(|g| g.model_name.clone()))
-        .or_else(|| turn.details.as_ref().map(|d| d.model_name.clone()));
+    let model_name =
+        words_model(&turn).or_else(|| turn.details.as_ref().map(|d| d.model_name.clone()));
     Ok(CheckedTurn {
         outcome: turn.outcome.code(),
         model_name,
         turn,
     })
+}
+
+/// The model that wrote a turn's words: its written answer's, else its
+/// general reply's.
+pub(crate) fn words_model(turn: &super::dto::BotTurnInfo) -> Option<String> {
+    turn.written
+        .as_ref()
+        .map(|w| w.model_name.clone())
+        .or_else(|| turn.general.as_ref().map(|g| g.model_name.clone()))
 }

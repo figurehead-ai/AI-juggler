@@ -77,7 +77,12 @@ Your plan's 5-hour and weekly limits, as the tool itself reports them.
   percentage is that reading, exactly as the tool reported it.
 - **"Estimated 30% left now"** appears when you've worked since the
   reading: AI Juggler's estimate from your use since then, shown apart
-  from the reading and never instead of it.
+  from the reading.
+- **A reading over an hour old never reads as current.** Its figure says
+  how old it is: "29% left 1 day ago, from the Claude app". If you've
+  worked since, and the estimate is lower, the estimate comes first and
+  sets the colour and the meter: "About 0% left now (estimated) · last
+  reading 29% left, from the Claude app, 1 day ago".
 - **"Not measured since the reset"** means the limit has reset and nothing
   newer has been measured.
 - A reset time is shown only when the tool reported one.
@@ -93,15 +98,23 @@ balance. It shows only the limits Codex reports for your plan.
 AI Juggler reads Claude's limits from Claude's own records on your Mac,
 with nothing to set up:
 
-- **The Claude app's meter.** While the Claude app is open on an account,
-  it records the 5-hour and weekly use about every 15 minutes. A reading
-  shows where it came from and how old it is: "60% left · from the Claude
-  app, 12 min ago".
+- **The Claude app's meter.** The Claude app records the 5-hour and
+  weekly use each time it checks its usage. A reading shows where it came
+  from and how old it is: "60% left · from the Claude app, 12 min ago".
+  The app checks in the background only if you've opened its menu-bar
+  icon in the last day, so its meter can go quiet for days while you work.
 - **Limit hits.** When Claude Code hits a limit, it records which limit it
   was and when it resets: "Hit its limit at 2:02 PM · resets 7:00 PM".
 - **Claude Code's last `/usage`.** When you run `/usage`, Claude Code keeps
   its answer, with both windows and their resets, and any weekly limit on
-  one model only.
+  one model only. While an app is in use and its reading is older than 15
+  minutes, AI Juggler runs Claude Code's `/usage` there itself (its CLI
+  app's page, Settings: **Ask Claude Code for its limits**). It says how
+  the last ask went: a newer reading came in, nothing newer came in, or
+  Claude Code's own sign-in there has ended. A Claude Code sign-in lasts
+  about a month, and a profile you only use through the Claude app keeps
+  one that ends (the app signs its own sessions in, so they still work).
+  **Sign in again…** there fixes it.
 
 A 5-hour reading older than five hours says nothing about now, so it shows
 as history: "Last reading 13 h ago: 40% used; that window has reset since".
@@ -116,8 +129,8 @@ says so ("Fable: 8% left this week"). The Claude app's meter shows only the
 all-models windows, so until Claude Code's `/usage` has run, the week says
 that the meter shows no all-models week and when the rest will show.
 
-Sessions AI Juggler starts report their limits through Claude Code's status
-line. For sessions you start with `claude` in a terminal, there's an option
+Sessions you start from AI Juggler report their limits through Claude
+Code's status line. For sessions you start with `claude` in a terminal, there's an option
 per app, off by default. The Claude app never runs a status line, so its
 sessions don't need it:
 
@@ -134,9 +147,9 @@ file since, it removes only AI Juggler's part.
 Because a limit belongs to the account, one measured session counts for
 every app signed in to that account.
 
-### Sessions AI Juggler runs
+### Sessions driven without a terminal
 
-A session AI Juggler runs itself (Codex, and Claude Code without a
+A session driven without a terminal (Codex, and Claude Code without a
 terminal, a Beta) tells AI Juggler its account's limits as it works. Each
 new reading counts for the account at once, so the account's runway, its
 Out mark and its notices show it, named by where it came from: "64% left
@@ -152,9 +165,13 @@ left at a glance: its name, the room left in the tighter of its windows
 to one account share one row; point at its name for its plan and its
 apps.
 
-- **The line under the meter** says when it resets, how old the reading
-  is when it isn't fresh, and how many sessions use it now: "Low · resets
-  3:13 PM · 2 sessions on it". **Low** means 25% or less is left.
+- **The line under the meter** says when it resets and how many sessions
+  use it now: "Low · resets 3:13 PM · 2 sessions on it". **Low** means 25%
+  or less is left.
+- **An old reading says so in the figure**: "29% left 1 day ago". When
+  you've worked since and the estimate is lower, the figure is the
+  estimate, "About 0% left", and the line under it names the reading:
+  "last reading 29% left, from the Claude app, 1 day ago".
 - **On credits** means its window is used up and its credits carry the
   work on.
 - **Not measured yet**, with **Measure its limits ›**, means the tool

@@ -4,8 +4,8 @@
  * the sessions a click away), and each Account's cost with its top
  * project and how sure its price is. From the backend's cuts of the same
  * summary as the charts (`usage_history_cuts`): every estimate wears "~",
- * an unknown is words, never $0. A finished task (D-77) is a session AI
- * Juggler ran that ended on its own as finished.
+ * an unknown is words, never $0. A finished task (D-77) is a session
+ * that ended on its own as finished.
  */
 import { useMemo, useState, type JSX } from "react";
 import { useActionHost } from "../ItemMenu";
@@ -64,8 +64,8 @@ export function CostCutTiles({ data, input, projects, labels }: { data: UsageCos
         unit="usd"
         note={
           finished && finished.count > 0
-            ? `${short(tokens ?? 0, "tokens")} tokens a task · ${finished.count} finished${data && data.unknown_endings > 0 ? ` · not counting ${data.unknown_endings} ${data.unknown_endings === 1 ? "session" : "sessions"} other apps ran` : ""}`
-            : "A session AI Juggler ran that ended on its own as finished"
+            ? `${short(tokens ?? 0, "tokens")} tokens a task · ${finished.count} finished${data && data.unknown_endings > 0 ? ` · not counting ${data.unknown_endings} ${data.unknown_endings === 1 ? "session" : "sessions"} with no known ending` : ""}`
+            : "A session that ended on its own as finished"
         }
         holdSpace={data === null}
         testId="tile-per-task"

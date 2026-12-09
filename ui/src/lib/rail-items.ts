@@ -78,7 +78,7 @@ export function cliPlace(tool: string, accountId: string | null, folder: string,
 }
 
 /** A session's App, by the key its rail row and every mark of it use (a
- * desktop session AI Juggler started: its app on its folder; else its
+ * desktop session with a session id: its app on its folder; else its
  * tool's CLI App on its folder). */
 export function sessionAppKey(row: Pick<InstanceInfo, "kind" | "provider" | "account_id" | "account_label">): string {
   return row.kind === "desktop"
@@ -318,7 +318,7 @@ export interface ItemInputs {
   needOf?: ReadonlyMap<string, Need> & { readonly probably?: ReadonlySet<string> };
 }
 
-/** Every item: AI Juggler's sessions, then the sessions it didn't start. */
+/** Every item: the session-table sessions, then the conversation-index ones. */
 export function itemsOf({ sessions, conversations, projects, seen, snoozed = () => false, pins, needOf }: ItemInputs): RailItem[] {
   const names = new Map(projects.map((p) => [p.id, p.name]));
   const projectName = (id: string | null) => (id === null ? null : (names.get(id) ?? null));

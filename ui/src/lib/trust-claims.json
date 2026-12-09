@@ -56,7 +56,7 @@
         },
         {
           "id": "limit-records",
-          "text": "For a Claude account's limits in sessions it didn't start, it reads three of Claude's own records, on your Mac: the Claude app's plan-usage-history.json (percent used and when), the limit-hit lines in Claude Code's transcripts (which limit and when it resets, never the message) and cachedUsageUtilization in Claude Code's .claude.json (percent used and resets). It keeps no other field and logs none of it.",
+          "text": "For a Claude account's limits, it reads three of Claude's own records, on your Mac: the Claude app's plan-usage-history.json (percent used and when), the limit-hit lines in Claude Code's transcripts (which limit and when it resets, never the message) and cachedUsageUtilization in Claude Code's .claude.json (percent used and resets). It keeps no other field and logs none of it.",
           "tests": [
             "crates/juggler-adapters/src/claude_limits/tests.rs::nothing_but_the_ids_and_the_numbers_is_kept",
             "crates/juggler-adapters/src/claude_limits/tests.rs::a_transcripts_hits_are_read_line_by_line_and_its_words_never_kept",
@@ -162,7 +162,7 @@
         },
         {
           "id": "runtime-held",
-          "text": "For a session it runs without a terminal, what the page shows comes from the tool as it works. AI Juggler holds only the latest part, in memory, and never writes it down; the tool keeps its own transcript as it always does.",
+          "text": "For a session driven without a terminal, what the page shows comes from the tool as it works. AI Juggler holds only the latest part, in memory, and never writes it down; the tool keeps its own transcript as it always does.",
           "tests": [
             "crates/juggler-app/src/features/runtime/driver.rs::the_conversation_is_held_in_memory_and_bounded",
             "crates/juggler-app/tests/runtime.rs::a_driven_session_is_exact_and_answered_only_by_the_user"
@@ -170,7 +170,7 @@
         },
         {
           "id": "process-sightings",
-          "text": "For sessions other apps run, it keeps each of their processes' program name, start time, the session it was in and a hash of its command line, on your Mac only, for 7 days, so a process left behind can be named by its session. Never its environment, and never the command line itself.",
+          "text": "For a session in a desktop app or another terminal, it keeps each of its processes' program name, start time, the session it was in and a hash of its command line, on your Mac only, for 7 days, so a process left behind can be named by its session. Never its environment, and never the command line itself.",
           "tests": [
             "crates/juggler-core/tests/sightings_storage.rs::a_sighting_never_holds_the_environment_or_the_command_line",
             "crates/juggler-core/tests/sightings_storage.rs::a_sighting_is_forgotten_seven_days_after_it_was_last_seen",
@@ -315,7 +315,7 @@
         },
         {
           "id": "agent-tools",
-          "text": "Once you say yes, sessions it starts get its agent tools, added to that launch only and never written into your setup: who they are, who's in their pool, what each says it's doing, their own status line, messages and shared documents with their pool, and the pool's tasks. You can switch them off for a project or an app.",
+          "text": "Once you say yes, sessions opened with Open or New session get its agent tools, added to that launch only and never written into your setup: who they are, who's in their pool, what each says it's doing, their own status line, messages and shared documents with their pool, and the pool's tasks. You can switch them off for a project or an app.",
           "tests": [
             "crates/juggler-agentbridge/tests/bridge.rs::nothing_is_added_before_the_question_is_answered",
             "crates/juggler-agentbridge/tests/bridge.rs::the_key_is_in_the_environment_only_and_nothing_lands_in_the_account_folder",
@@ -373,7 +373,7 @@
         },
         {
           "id": "runtime-launch",
-          "text": "Sessions it starts run your own installed tool, unmodified: Codex through its own app-server, and Claude Code in its terminal, with Claude Code's own hooks added to that launch only so it can say what the session is doing. Nothing is written into your setup. Running Claude Code without a terminal is a Beta you pick for one session at a time.",
+          "text": "Sessions opened with Open or New session run your own installed tool, unmodified: Codex through its own app-server, and Claude Code in its terminal, with Claude Code's own hooks added to that launch only so it can say what the session is doing. Nothing is written into your setup. Running Claude Code without a terminal is a Beta you pick for one session at a time.",
           "tests": [
             "crates/juggler-app/tests/runtime.rs::codex_runs_through_its_own_app_server_by_default",
             "crates/juggler-agentbridge/tests/reports.rs::the_tools_own_hooks_make_the_state_exact",
@@ -384,7 +384,7 @@
         },
         {
           "id": "observed-stop",
-          "text": "It stops a process another app's session left running only when you ask, only after that session has ended, and only once it has checked it is the same process it saw. Never the app or the session itself, and no automatic rule ever does it. Each stop is in Cleanup history.",
+          "text": "It stops a process left running by a session in a desktop app or another terminal only when you ask, only after that session has ended, and only once it has checked it is the same process it saw. Never the app or the session itself, and no automatic rule ever does it. Each stop is in Cleanup history.",
           "tests": [
             "crates/juggler-app/tests/observed_stop.rs::no_automatic_rule_ever_stops_another_apps_leftover",
             "crates/juggler-app/tests/observed_stop.rs::every_refusal_sends_zero_signals",

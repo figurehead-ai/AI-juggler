@@ -20,7 +20,7 @@ use crate::features::ai::tools::{
 };
 
 /// What `about_bot` may be asked about.
-pub const TOPICS: [&str; 4] = ["memory", "reports", "model", "all"];
+pub const TOPICS: [&str; 5] = ["memory", "reports", "privacy", "model", "all"];
 
 /// `about_bot`'s arguments.
 #[derive(Debug, Deserialize)]
@@ -30,13 +30,20 @@ pub struct AboutArgs {
     pub topic: String,
 }
 
+/// The most told memories a memory read returns as rows.
+const TOLD_ROWS: usize = 5;
+
 const ABOUT: ToolSpec = ToolSpec::read(
     "about_bot",
-    "About Bot itself: its memory (what it keeps and how much), its reports (when, what triggers one, how one is built), or the model it runs on.",
+    "About you, Bot: memory, reports (when, how built, last and next), privacy (what you read, keep, send) or your model.",
     || {
         shape::object(
             "AboutBot",
-            &[("topic", "What about Bot.", shape::one_of("Topic", &TOPICS))],
+            &[(
+                "topic",
+                "memory, reports, privacy, model, or all.",
+                shape::one_of("Topic", &TOPICS),
+            )],
         )
     },
     Cost::Cheap,
@@ -57,14 +64,14 @@ impl TypedTool for AboutBot {
         if !TOPICS.contains(&args.topic.as_str()) {
             return Err(ToolError::BadArgs {
                 field: "topic".to_owned(),
-                why: "memory, reports, model or all",
+                why: "memory, reports, privacy, model or all",
             });
         }
         let mut facts = Vec::new();
         // The model this answer runs on, ahead of what the settings say.
         if let Some(model) = cx
             .model
-            .filter(|_| matches!(args.topic.as_str(), "model" | "all"))
+            .filter(|_| matches!(args.topic.as_str(), "model" | "privacy" | "all"))
         {
             facts.push(format!(
                 "- This answer runs on: {model}{}.",
@@ -85,12 +92,22 @@ impl TypedTool for AboutBot {
                 .into_iter()
                 .filter(|line| Some(line) != same.as_ref()),
         );
+        // 0.5.7: what the user told Bot, as rows the answer links (the
+        // newest first): the memory's own words, never a summary of them.
+        let mut rows = if matches!(args.topic.as_str(), "memory" | "all") {
+            cx.reads.memories("").unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        rows.sort_by_key(|row| std::cmp::Reverse(row.at_ms));
+        rows.truncate(TOLD_ROWS);
         Ok(ToolOutput {
-            total: u32::try_from(facts.len()).unwrap_or(u32::MAX),
+            total: u32::try_from(facts.len() + rows.len()).unwrap_or(u32::MAX),
             facts,
+            rows,
             line: StepLine {
                 key: "read_about_bot",
-                args: Vec::new(),
+                args: vec![args.topic.clone()],
             },
             ..ToolOutput::default()
         })

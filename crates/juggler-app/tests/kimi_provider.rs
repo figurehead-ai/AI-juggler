@@ -179,7 +179,7 @@ fn measure_now_reads_the_windows_from_kimi_web_labelled_experimental() {
 
     let status = juggler_app::features::quota::probe::run_now_impl(&state, &created.id).unwrap();
     assert!(status.offered);
-    assert_eq!(status.last_outcome.as_deref(), Some("ran"));
+    assert_eq!(status.last_outcome.as_deref(), Some("refreshed"));
     let seen = server.join().unwrap();
     assert!(seen[1].contains("Authorization: Bearer made-up-server-token\r\n"));
 

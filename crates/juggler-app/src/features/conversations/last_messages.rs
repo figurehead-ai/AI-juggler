@@ -328,6 +328,32 @@ fn read_stored(path: &Path, ask: &Ask, lines: Lines) -> LastMessagesInfo {
     }
 }
 
+/// A transcript's last `max` turns as its page shows them (the same
+/// redaction), for a read that uses them now and keeps them nowhere;
+/// `None` when they can't be shown.
+#[must_use]
+pub fn shown_turns(path: &Path, max: usize) -> Option<Vec<TurnInfo>> {
+    let page = read(
+        Some(path),
+        &Ask {
+            max: Some(max),
+            ..Ask::default()
+        },
+    );
+    (page.state == "shown").then_some(page.turns)
+}
+
+/// A turn's words: its text blocks, joined.
+#[must_use]
+pub fn words_of(turn: &TurnInfo) -> String {
+    turn.blocks
+        .iter()
+        .filter(|b| b.kind == "text")
+        .map(|b| b.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

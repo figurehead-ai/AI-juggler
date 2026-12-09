@@ -37,6 +37,15 @@ read.
 - **Switches, limits and this Mac:** a switch, an account out of room or
   with room again, a crash AI Juggler restarted, an update.
 
+**What's new:** a quiet line, **↑ New since 2:41 PM**, sits under the
+posts that came after the last ones you saw. It stays put while you read.
+Once Home has been in front for 10 seconds, those posts count as seen: the
+next time you open Home, or come back to its window, the line sits under
+what came after them.
+**Mark all read** in ⋯ moves it to now. When nothing is new there is no
+line. After a long time away, the **While you were away** line and its
+summary mark where you left off instead.
+
 ## A post's actions
 
 Hover a post, or move to it with **J** and **K**:
@@ -49,7 +58,8 @@ Hover a post, or move to it with **J** and **K**:
 - **Remind me:** a reminder about it later. See [Reminders](reminders.md).
 - **Follow:** a [watch](watches.md) on what the post is about, for what it
   can report. **Following** opens its watches.
-- **Ask Bot:** opens [Bot](bot.md) about this post.
+- **Ask Bot:** opens [Bot](bot.md) about this post. Before Bot is set up
+  it stays where it is, dimmed, and opens Bot's setup.
 - **This is wrong** beside a line a model wrote tells AI Juggler so. Your
   mark stays on this Mac.
 
@@ -69,7 +79,8 @@ The row above the feed chooses what it shows. Your choice is remembered.
 - **Showing:** one app, account, project or pool. The ones in your feed
   most come first; **Every app** shows them all again.
 - **⋯:** **Include my actions** (what you did yourself), **Mark all read**
-  (clears the new dots), and under Sessions **Mark all reviewed**.
+  (moves the **New since** line to now), and under Sessions **Mark all
+  reviewed**.
 
 Without AI on this Mac, Bot doesn't write reports: there is no Bot reports
 filter, and the feed opens on All.
@@ -80,8 +91,8 @@ filter, and the feed opens on All.
 
 A Bot report is one post that sums up, across every account, app and
 project, what happened since the last one: what needs you, what stopped,
-what finished, what moved. Seven agents and three accounts are one report,
-not ten posts.
+what finished, what moved. It covers every session, in desktop apps and
+terminals alike. Seven agents and three accounts are one report, not ten posts.
 
 **When a report is written:** whichever comes first:
 
@@ -97,6 +108,15 @@ not ten posts.
 There are at least 20 minutes between two reports (5 for something
 important), and at most 12 a day. No reports are written in your quiet
 hours or while you're away: the first one after covers the whole time.
+Away means away from your Mac: no keyboard or mouse for two hours, the
+screen locked, or the Mac asleep. AI Juggler sitting behind your other
+apps isn't away.
+
+**Before the first report**, Bot reports says when the next one comes and
+what it waits for, for example "No report yet. The next one comes at
+6:00 PM, once something changes." When none can come, it says why
+(reports turned off, the battery low, the model still getting ready) with
+a button to the setting that changes it.
 
 **What a report says:** first what needs you, in AI Juggler's own words
 ("web-app asks you: which migration to keep"). Then Bot's sentences, each
@@ -112,8 +132,10 @@ nothing new isn't posted.
 Every name, number and state Bot writes is checked against your records;
 a sentence that doesn't match is said in AI Juggler's own words instead.
 Its status line ("✓ checked · 23 records") opens what Bot read and the
-model that wrote it. If a report can't be checked at all, a quiet line
-says "No report for 1:00 PM · what happened is under All".
+model that wrote it. If none of Bot's sentences check out, the report
+says what happened in AI Juggler's own words, one line a session, with no
+model named. Only when there's nothing it can say, a quiet line says "No
+report for 1:00 PM · what happened is under All".
 
 **Its actions:** **Useful**, **Not useful**, **Less like this**, **Pin**
 (keeps it on top of Bot reports until you unpin it), **This is wrong** on

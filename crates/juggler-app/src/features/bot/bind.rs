@@ -108,9 +108,12 @@ fn figures(text: &str) -> Vec<(u64, usize, usize)> {
 }
 
 /// The measured figures of a row.
-fn held(row: &BotRowInfo) -> [Option<u64>; 2] {
+fn held(row: &BotRowInfo) -> [Option<u64>; 3] {
     [
         row.used_percent.map(u64::from),
+        // 0.5.7 (class D): the share left of that window, as Bot says room.
+        row.used_percent
+            .map(|u| u64::from(100_u32.saturating_sub(u))),
         row.files_changed.map(u64::from),
     ]
 }

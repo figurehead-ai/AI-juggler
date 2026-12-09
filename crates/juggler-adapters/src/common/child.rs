@@ -77,7 +77,7 @@ impl Reaped {
             let until = Instant::now() + STOP_GRACE;
             while self.running() && Instant::now() < until {
                 // poll: the process ending after SIGTERM, bounded by the
-                // grace (3 s), once per process AI Juggler started.
+                // grace (3 s), once per process AI Juggler spawned.
                 std::thread::sleep(Duration::from_millis(50));
             }
         }

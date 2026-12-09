@@ -256,9 +256,11 @@ fn a_session_and_what_it_leaves_behind_on_the_one_model() {
     });
     let graph = state.processes.graph();
     assert!(graph.counts.to_clean >= 1);
+    // 0.5.6 finding 6: an outsized process elsewhere on this Mac is to
+    // clean up but listed on its own, not as left behind.
     assert_eq!(
         state.processes.leftovers().map(|(n, _)| n),
-        Some(graph.counts.to_clean)
+        Some(graph.counts.to_clean - graph.counts.outsized)
     );
     let page = pc::page_impl(
         &state,

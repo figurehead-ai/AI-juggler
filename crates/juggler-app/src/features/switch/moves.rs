@@ -50,6 +50,7 @@ pub async fn switch_move_execute(
     target_profile_id: String,
     target_place_id: Option<String>,
     take_notes: Option<bool>,
+    anyway: Option<bool>,
 ) -> AppResult<MoveDoneInfo> {
     let notes = if take_notes == Some(true) {
         NotesChoice::TakeSource
@@ -68,7 +69,8 @@ pub async fn switch_move_execute(
             target_profile_id.as_str(),
             target_place_id.as_deref(),
         );
-        let done = execute(state, target, notes, tell)?;
+        // D-179 / 1h: "Move anyway", the person's informed choice.
+        let done = execute(state, target, (notes, anyway == Some(true)), tell)?;
         let _ = crate::features::sessions::read_model::emit_sessions(&app, state);
         Ok(done)
     })

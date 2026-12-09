@@ -92,7 +92,7 @@ describe("History's search that finds nothing", () => {
       </ConversationsProvider>,
     );
     const link = await view.findByTestId("history-privacy-link");
-    expect(view.getByTestId("page-sessions-empty").textContent).toContain("aren't searched (Settings › Privacy).");
+    expect(view.getByTestId("page-sessions-empty").textContent).toContain("Searching what was said is turned off (Settings › Privacy).");
     fireEvent.click(link);
     expect(opened).toEqual([{ section: "search" }]);
     expect(Reflect.get(window, "__AIJ_OUTSIDE_SEARCH_CALLS__")).toBeUndefined();
@@ -113,6 +113,6 @@ describe("History's search that finds nothing", () => {
     await waitFor(() => expect(view.getByTestId("privacy-outside-search")).toBeTruthy());
     const row = matchedRow(view.container.querySelector("section")!, words);
     expect(row?.dataset["testid"]).toBe("privacy-outside-search");
-    expect(row?.textContent).toContain("Off by default; turning it off deletes the index.");
+    expect(row?.textContent).toContain("Turning it off deletes the index.");
   });
 });

@@ -22,15 +22,17 @@ import type { PreflightInfoData } from "../lib/ipc/switch-preflight";
 export type FreezeChoice = "finish-turn" | "stop-now";
 
 /** Where a session another app runs stays, and where it continues, in
- * words: "The original stays open in Claude app, untouched. It continues in
- * Claude app · Personal." `where` is the choice in words
+ * words: "The original stays open in Claude app · Work, untouched. The copy
+ * continues in Claude app · Personal." `where` is the choice in words
  * (`whereWords`); without it, where it continues is chosen later. */
 export function outsideWords(app: string | null | undefined, live: boolean, target: string, where?: string | null): string {
   const stays = outsideStays(app, live);
   // 0.3.2 (the maintainer's walk: it moved to a terminal unannounced):
   // where the work goes on is said before the switch, plainly; AJ-E213:
   // it is the App picked in the list.
-  return where ? `${stays} It continues ${where}.` : `${stays} It continues on ${target}, in the app you picked.`;
+  // D-178: "the copy", never "it" (beside "the original", "it continues"
+  // read as the original going on in the other App).
+  return where ? `${stays} The copy continues ${where}.` : `${stays} The copy continues on ${target}, in the app you picked.`;
 }
 
 /** "The original stays open in Claude, untouched." */
@@ -90,6 +92,9 @@ export function originalWords({
     : "The original stops now (an unfinished reply is marked as cut off), then stays as it was. You can switch back to it any time.";
 }
 
+/** Why there's nothing to choose while the original isn't running. */
+const AT_REST = "It isn't running now, so there's nothing to stop: it stays as it is.";
+
 export function SwitchFreezeChoice({
   sourceLive,
   keepsRunning = false,
@@ -120,25 +125,28 @@ export function SwitchFreezeChoice({
       </p>
     );
   }
-  // At rest, there is nothing to choose (the summary says it stays).
+  // D-178: at rest the choice stays in place, greyed with why (it was
+  // left out, so the sheet changed shape by whether the original ran).
   // 0.3.5: one line each; the examples are under "What does this mean?".
-  if (!sourceLive) return null;
+  const off = sourceLive ? undefined : AT_REST;
   return (
     <Section title="When to stop the original" testId="switch-freeze">
-      <RadioCards label="When to stop the original" value={value} onChange={(next) => onChange(next === "stop-now" ? "stop-now" : "finish-turn")} columns={2}>
+      <RadioCards label="When to stop the original" value={off ? null : value} onChange={(next) => onChange(next === "stop-now" ? "stop-now" : "finish-turn")} columns={2}>
         <RadioCard align="start"
           value="finish-turn"
-          logo={<LogoTile icon={IconClock} size={32} on={value === "finish-turn"} />}
+          logo={<LogoTile icon={IconClock} size={32} on={!off && value === "finish-turn"} />}
           title={
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
               Let it finish its reply, then switch
-              <RecommendedTag />
+              {!off && <RecommendedTag />}
             </span>
           }
           sub="Nothing it was writing is cut off."
+          disabled={off !== undefined}
         />
-        <RadioCard align="start" value="stop-now" logo={<LogoTile icon={IconStop} size={32} on={value === "stop-now"} />} title="Stop it now and switch" sub="An unfinished reply is marked as cut off." />
+        <RadioCard align="start" value="stop-now" logo={<LogoTile icon={IconStop} size={32} on={!off && value === "stop-now"} />} title="Stop it now and switch" sub="An unfinished reply is marked as cut off." disabled={off !== undefined} />
       </RadioCards>
+      {off && <p className="text-meta text-ink-2" data-testid="switch-freeze-at-rest">{off}</p>}
       <Explain
         guide={GUIDE.original}
         testId="switch-freeze-explain"
@@ -147,7 +155,7 @@ export function SwitchFreezeChoice({
           "Let it finish: if it's writing a test, the test is finished first.",
           "Stop it now: an unfinished reply is marked as cut off, so the new session knows to pick it up again.",
           "Either way the original stays: you can switch back to it any time.",
-          "AI Juggler can stop only sessions it started; others keep going in their app.",
+          "A session in a desktop app or another terminal keeps going there: stop it in that app.",
         ]}
       />
     </Section>

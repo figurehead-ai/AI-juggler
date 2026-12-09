@@ -208,7 +208,7 @@ describe("the Pools screen's words", () => {
     expect(cardWords(1, 0, 0)).toBe("1 session · quiet");
     expect(cardWords(0, 0, 0)).toBe("0 sessions");
     // The card and the header count the same thing, in the same word.
-    expect(cardWords(2, 0, 0).split(" ")[1]).toBe(poolCountWords(2, 2, 0).split(" ")[1]);
+    expect(cardWords(2, 0, 0).split(" ")[1]).toBe(poolCountWords(2, 2).split(" ")[1]);
   });
 });
 

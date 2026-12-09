@@ -154,11 +154,35 @@ pub(super) fn shown(end: &RunEnd, model_name: String) -> Shown {
             out.failure = Some(*failure);
             out.rows = checked_rows();
         }
-        // The ladder (§2.3): no answer it could check, said so, with what
-        // it checked.
-        Outcome::Unchecked(_) | Outcome::Budget(_) | Outcome::OfferJob => {
-            out.unknown = Some(BotUnknown::Unverified);
-            out.rows = checked_rows();
+        // ADR-0040 §2.3: long work offers the background job (its card
+        // says so), with what was read so far.
+        Outcome::OfferJob => out.rows = checked_rows(),
+        // 0.5.7: no refusal box. A question's loop ends on what checks or
+        // on what it found (`agent::ending`); a background job's result
+        // that didn't check says what it found the same way.
+        Outcome::Unchecked(_) | Outcome::Budget(_) => {
+            let rows = checked_rows();
+            if rows.is_empty() {
+                out.outcome = BotOutcome::General;
+                out.general = Some(BotGeneral {
+                    text: "I couldn't find anything on that.".to_owned(),
+                    model_name,
+                    off_topic: false,
+                });
+            } else {
+                out.outcome = BotOutcome::Answered;
+                out.written = Some(BotWritten {
+                    parts: vec![super::dto::BotWrittenPart {
+                        text: "Here's what I found:".to_owned(),
+                        cites: (1..=rows.len())
+                            .filter_map(|n| u32::try_from(n).ok())
+                            .collect(),
+                    }],
+                    model_name,
+                    on_this_mac: true,
+                });
+                out.rows = rows;
+            }
         }
         Outcome::Stopped | Outcome::NoRow | Outcome::Sliced | Outcome::Paused => {}
     }
@@ -181,11 +205,22 @@ pub(super) fn card_of(end: &RunEnd) -> Option<super::dto::BotCard> {
 
 /// 0.5.6 (the coordinator's ruling: the link, never the words): an answer
 /// that read what Bot keeps or how it reports links that screen under it.
-fn about_bot_link(end: &RunEnd) -> Option<super::dto::BotShortcut> {
+fn about_bot_link(end: &RunEnd, general: bool) -> Option<super::dto::BotShortcut> {
     let topic = end
         .steps
         .iter()
-        .filter(|s| s.tool.as_deref() == Some("about_bot") && s.outcome == "ok")
+        // 0.5.7: read by the model, or brought in by the smart context.
+        // An answer that cites no record (the bank's "whats a webhook",
+        // after the model read the memory topic on its own) links only a
+        // topic the question itself brought in.
+        .filter(|s| {
+            let tools: &[&str] = if general {
+                &["smart_context"]
+            } else {
+                &["about_bot", "smart_context"]
+            };
+            s.tool.as_deref().is_some_and(|t| tools.contains(&t)) && s.outcome == "ok"
+        })
         .filter_map(|s| s.args.as_deref())
         .filter_map(|args| serde_json::from_str::<serde_json::Value>(args).ok())
         .filter_map(|args| args["topic"].as_str().map(str::to_owned))
@@ -195,6 +230,35 @@ fn about_bot_link(end: &RunEnd) -> Option<super::dto::BotShortcut> {
         "reports" => Some(super::dto::BotShortcut::HowReports),
         _ => None,
     }
+}
+
+/// The screen's lines, its records issued as chips; 0.5.7: the record the
+/// screen is about said with its state now, when the world holds it.
+fn screen_lines(
+    ask: &Ask<'_>,
+    chips: &mut Vec<crate::features::ai::tools::Issued>,
+    on_device: bool,
+) -> Vec<String> {
+    let Some(here) = ask.here.as_ref() else {
+        return Vec::new();
+    };
+    let world = ask.world;
+    let about = here.about.as_ref().and_then(|about| {
+        let kind = super::background::row_kind(about.kind)?;
+        world
+            .sessions
+            .iter()
+            .chain(&world.tasks)
+            .chain(&world.accounts)
+            .chain(&world.pools)
+            .find(|row| row.kind == kind && row.id == about.id)
+    });
+    super::agent::given::here_lines_live(
+        here,
+        chips,
+        on_device,
+        about.map(|row| (row, world.now_ms, world.offset_hours)),
+    )
 }
 
 /// Answers `ask` through the loop (0.5.6: Bot's only path): the turn as
@@ -215,22 +279,33 @@ pub fn answer(
     let status = model.status();
     let mut chips: Vec<_> = ask.refs.iter().map(BotRef::issued).collect();
     // 0.5.6: the screen first; its records are chips a tool may open.
-    let here = ask.here.as_ref().map_or_else(Vec::new, |here| {
-        super::agent::given::here_lines(here, &mut chips, status.on_this_computer())
-    });
+    let here = screen_lines(&ask, &mut chips, status.on_this_computer());
+    let turns = super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default();
     let goal = Goal {
         question: ask.asked.trim().chars().take(GOAL_MAX).collect(),
-        lang: ask.meta.lang,
+        // 0.5.7: the engine's language recognizer when it is sure; the
+        // question's own reading otherwise.
+        lang: super::agent::sense::question_lang(model, ask.asked.trim(), ask.meta.lang),
         chips,
         // AJ-E3819 R1: ADR-0037 §5.4's ledger, built by code from the
         // topic's kept turns; 0.5.6: on every question (the short-term
-        // tier), never gated by the question's words.
-        conversation: super::ledger::lines(
-            &super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default(),
-        ),
+        // tier), never gated by the question's words. 0.5.7: the turns
+        // before the thread's recent ones.
+        conversation: super::ledger::older(&turns, super::talked::RECENT),
+        // 0.5.7: the last exchanges and the records talked about, above
+        // the screen (the coordinator's ruling on follow-ups).
+        thread: super::talked::thread(&turns, Some(ask.world)),
         here,
         place: super::agent::Place::of(ask.here.as_ref()),
+        context: Vec::new(),
     };
+    // 0.5.7 (D-184): the records as they relate now, in the world model
+    // before the walk (nothing written when nothing changed), so a first
+    // question on a fresh install walks the user's records.
+    crate::features::ai::world::maintain::sync_entities(state, ask.world, &|| false);
+    // 0.5.7 (north star §1): the world model's labels embedded a few at
+    // a time, so the question's meaning seeds the walk beside its words.
+    super::graph_meaning::fill(state, model, super::graph_meaning::FILL_PER_TURN);
     let reads_now = super::tools::app_reads::AppReads::new(state, now);
     let registry = crate::features::ai::tools::registry::shared();
     let cx = RunCx {
@@ -252,7 +327,10 @@ pub fn answer(
         Some((ask_id, topic)) => run(&cx, &goal, model, &mut AskSink { ask: ask_id, topic }),
         None => run(&cx, &goal, model, &mut NoSink),
     };
-    if end.outcome == Outcome::NoRow {
+    if matches!(
+        end.outcome,
+        Outcome::NoRow | Outcome::Unchecked("core_overflow")
+    ) {
         end.outcome = Outcome::Failed(crate::features::ai::run::AiFailure::TooLong);
     }
     if end.outcome == Outcome::Stopped || stop.stopped() {
@@ -298,7 +376,7 @@ pub fn answer(
     meta.answered_by(shown.written.as_ref(), shown.general.as_ref());
     meta.card = card_of(&end);
     if shown.unknown.is_none() {
-        meta.shortcut = about_bot_link(&end);
+        meta.shortcut = about_bot_link(&end, shown.general.is_some());
     }
     // 0.5.6: the memory the user asked to keep is named by the turn as it
     // is kept (one write), then written from it.
@@ -462,7 +540,7 @@ fn keep(state: &Arc<AppState>, turn_id: &str, goal: &Goal, end: &RunEnd) {
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
 
-    use crate::features::bot::dto::{BotAskInput, BotOutcome, BotUnknown};
+    use crate::features::bot::dto::{BotAskInput, BotOutcome};
     use crate::features::bot::fake::{Fake, ScriptStep};
 
     fn input(question: &str) -> BotAskInput {
@@ -473,6 +551,28 @@ mod tests {
             refs: Vec::new(),
             here: None,
         }
+    }
+
+    /// 0.5.7 (the bank's "whats a webhook"): a general answer after the
+    /// model read Bot's memory topic on its own carries no Memory link.
+    #[test]
+    fn a_general_answer_links_no_topic_the_model_only_read() {
+        let (_dir, state) = crate::features::bot::tests::state();
+        let fake = Fake::steps(vec![
+            ScriptStep::call("about_bot", serde_json::json!({"topic": "memory"})),
+            ScriptStep::answer(
+                &[(
+                    "A webhook is a message one system sends another when something happens.",
+                    &[],
+                )],
+                false,
+            ),
+        ]);
+        let turn =
+            crate::features::bot::commands::bot_ask_with(&state, &input("whats a webhook"), &fake)
+                .unwrap();
+        assert_eq!(turn.outcome, BotOutcome::General, "{turn:?}");
+        assert_eq!(turn.shortcut, None, "{turn:?}");
     }
 
     /// Step 15: a question goes through the loop on an engine that runs
@@ -514,8 +614,9 @@ mod tests {
         assert_eq!(meta.looked.unwrap().run.as_deref(), Some(run.as_str()));
     }
 
-    /// The ladder (§2.3): an answer that cites a record the run never
-    /// issued fails its check, once more, and is never shown.
+    /// The ladder (§2.3, 0.5.7): an answer that cites a record the run
+    /// never issued fails its check, once more, and is never shown; nor
+    /// is a refusal box: Bot says what it found (here, nothing).
     #[test]
     fn an_answer_it_cant_check_is_never_shown() {
         let (_dir, state) = crate::features::bot::tests::state();
@@ -526,9 +627,13 @@ mod tests {
         let turn =
             crate::features::bot::commands::bot_ask_with(&state, &input("did api finish"), &fake)
                 .unwrap();
-        assert_eq!(turn.outcome, BotOutcome::DontKnow, "{turn:?}");
-        assert_eq!(turn.unknown, Some(BotUnknown::Unverified));
-        assert!(turn.written.is_none() && turn.general.is_none());
+        assert_eq!(turn.outcome, BotOutcome::General, "{turn:?}");
+        assert_eq!(turn.unknown, None);
+        assert!(turn.written.is_none());
+        assert_eq!(
+            turn.general.as_ref().map(|g| g.text.as_str()),
+            Some("I couldn't find anything on that.")
+        );
         assert_eq!(fake.calls.get(), 2, "the answer and its one retry");
     }
 

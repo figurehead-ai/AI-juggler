@@ -166,7 +166,7 @@ pub fn run(event: &str, words: Option<&str>, stdin: impl Read) -> Option<String>
     let token = std::env::var(REPORT_TOKEN_ENV).unwrap_or_default();
     let socket = std::env::var_os(SOCKET_ENV).map(PathBuf::from)?;
     if token.is_empty() {
-        return None; // not a session AI Juggler started with reports on
+        return None; // not a session launched with reports on
     }
     let words = words.and_then(|pointer| words_at(&input, pointer));
     exchange(event, hook, words, &socket, &token)
@@ -209,7 +209,7 @@ fn exchange(
 }
 
 /// AJ-E3013: AI Juggler's connector's hook in a desktop app's session
-/// (`hook <event> --connector`). In a session AI Juggler started (its key
+/// (`hook <event> --connector`). In a session launched with a key (its key
 /// or report key in the environment) it does nothing: the launch's own
 /// hooks report. Elsewhere it sends the report with no key to the socket
 /// the connector named; the app attests the caller from the system and,

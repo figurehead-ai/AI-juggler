@@ -56,6 +56,8 @@ pub fn handlers() -> registry::Registry {
 pub fn transient(state: &Arc<AppState>, key: &'static str) {
     if key == crate::features::digest::runtime::TRANSIENT {
         crate::features::digest::runtime::due_now(state);
+    } else if key == crate::features::ai::world::maintain::SYNC {
+        crate::features::ai::world::maintain::sync_soon(state);
     }
 }
 
@@ -66,4 +68,11 @@ pub fn start(state: &Arc<AppState>) {
     upkeep::ensure_all(state, &registry);
     crate::features::reports::slots::ensure_from_prefs(state, &registry);
     service::start(state, registry);
+    // 0.5.7 (D-184): Bot's world model gets the user's records soon after
+    // launch, not an idle hour later.
+    let first = crate::features::ai::world::maintain::FIRST_AFTER.as_millis();
+    state.schedules.set_transient(
+        crate::features::ai::world::maintain::SYNC,
+        Some(crate::commands::now_millis() + i64::try_from(first).unwrap_or(i64::MAX)),
+    );
 }

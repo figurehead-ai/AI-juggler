@@ -329,7 +329,8 @@ fn a_count_is_answered_through_the_model_with_code_s_number() {
     let words = turn.written.as_ref().unwrap().parts[0].text.clone();
     assert_eq!(words, "You have 10 accounts.");
     assert_eq!(turn.looked.reach, "run");
-    // A model that counts for itself is never shown.
+    // A model that counts for itself is never shown (0.5.7: nor a
+    // refusal box: what it read, as rows).
     let adds = counts("You have 8 accounts.");
     let turn = bot_ask_with(
         &state,
@@ -337,8 +338,10 @@ fn a_count_is_answered_through_the_model_with_code_s_number() {
         &adds,
     )
     .unwrap();
-    assert_ne!(turn.outcome, BotOutcome::Answered, "{turn:?}");
-    assert!(turn.written.is_none(), "{turn:?}");
+    let words = turn.written.as_ref().unwrap().parts[0].text.clone();
+    // 0.5.7 (class C): code's own count, never the model's 8.
+    assert!(words.starts_with("You have 10 accounts"), "{turn:?}");
+    assert!(!turn.rows.is_empty());
 }
 
 /// The gate's run (2026-12-03): "how many watches do I have" and "how
@@ -528,7 +531,7 @@ fn empty_project_pools_are_said_apart_from_the_users() {
     assert!(c.cites.is_empty(), "no empty pool is named as the user's");
     assert_eq!(
         c.sentence,
-        "You haven't made any pools. AI Juggler keeps 2 empty project pools (one per project); they show on Pools once a session joins."
+        "You haven't made any pools. AI Juggler made 2 empty project pools automatically, which Pools lists once work joins them."
     );
     world.pools.push(row(BotRowKind::Pool, "Release", None));
     let c = counted(Of::Pools, Said::Any, &world);
@@ -536,6 +539,71 @@ fn empty_project_pools_are_said_apart_from_the_users() {
     assert_eq!(c.cites, [1]);
     assert_eq!(
         c.sentence,
-        "You have 1 pool: \u{201c}Release\u{201d}. AI Juggler also keeps 2 empty project pools (one per project); they show on Pools once a session joins."
+        "You made 1 pool: \u{201c}Release\u{201d}. AI Juggler also made 2 empty project pools automatically, which Pools lists once work joins them."
+    );
+    // 0.5.7 (class C, must-pass 4, Devon): the user's pool, AI Juggler's
+    // project pools on Pools and its empty one, each said with its names.
+    let kept = |name: &str| BotRowInfo {
+        made_by_app: true,
+        ..row(BotRowKind::Pool, name, None)
+    };
+    let devon = World {
+        pools: vec![
+            row(BotRowKind::Pool, "Release 3.2", None),
+            kept("api \u{b7} all sessions"),
+            kept("web \u{b7} all sessions"),
+            empty("No project \u{b7} all sessions"),
+        ],
+        ..World::default()
+    };
+    let c = counted(Of::Pools, Said::Any, &devon);
+    assert_eq!(
+        c.sentence,
+        "You made 1 pool: \u{201c}Release 3.2\u{201d}. AI Juggler also made 2 project pools automatically, on Pools: \u{201c}api \u{b7} all sessions\u{201d} and \u{201c}web \u{b7} all sessions\u{201d}. 1 more is empty, so Pools doesn't list it yet: \u{201c}No project \u{b7} all sessions\u{201d}."
+    );
+    let says = |text: &str| {
+        vec![BotWrittenPart {
+            text: text.to_owned(),
+            cites: Vec::new(),
+        }]
+    };
+    let checked = check(&says(&c.sentence), &c, "How many pools?", &[]);
+    assert!(checked.is_ok(), "{checked:?}");
+}
+
+/// The final bank, must 4 and 8: the card said "1 made by you" and the
+/// answer never named "Release 3.2". The user's own pools are named on
+/// the card (up to three); a hidden name never is.
+#[test]
+fn the_card_names_the_users_own_pools() {
+    use crate::features::bot::tools::count::pools_beside;
+    let kept = |name: &str| BotRowInfo {
+        made_by_app: true,
+        ..row(BotRowKind::Pool, name, None)
+    };
+    let mut world = World {
+        pools: vec![
+            row(BotRowKind::Pool, "Release 3.2", None),
+            kept("api \u{b7} all sessions"),
+        ],
+        ..World::default()
+    };
+    assert_eq!(
+        pools_beside(&world).as_deref(),
+        Some(
+            " (1 made by the user: \u{201c}Release 3.2\u{201d}; 1 project pool made automatically, on Pools)"
+        )
+    );
+    world.pools.push(row(BotRowKind::Pool, "Hotfix", None));
+    assert_eq!(
+        pools_beside(&world).as_deref(),
+        Some(
+            " (2 made by the user: \u{201c}Release 3.2\u{201d} and \u{201c}Hotfix\u{201d}; 1 project pool made automatically, on Pools)"
+        )
+    );
+    world.pools[2].name_hidden = true;
+    assert_eq!(
+        pools_beside(&world).as_deref(),
+        Some(" (2 made by the user; 1 project pool made automatically, on Pools)")
     );
 }

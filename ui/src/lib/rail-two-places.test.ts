@@ -74,7 +74,7 @@ describe("a conversation only AI Juggler's session runs", () => {
     expect(items[0]!.twoPlaces ?? null).toBeNull();
   });
 
-  it("a desktop session AI Juggler started in the app is not shown twice", () => {
+  it("a desktop session with a session id in the app is not shown twice", () => {
     const desktop = { ...RUN, kind: "desktop" as const };
     const { items } = rail([held([CHILD])], [desktop]);
     expect(items.map((item) => item.key)).toEqual(["s:sess-echo"]);

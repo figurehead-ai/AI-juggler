@@ -9,7 +9,7 @@ export type TranscriptHitInfo = {
  */
 session_id: string | null, 
 /**
- * AJ-E1538: the account of a session started outside AI Juggler (the
+ * AJ-E1538: the account of a conversation-index session (the
  * opt-in index), with the tool's id for it.
  */
 account_id: string | null, 

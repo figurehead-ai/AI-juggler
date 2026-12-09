@@ -21,7 +21,7 @@ function row(session: Partial<NonNullable<ProcessGraphRowInfo["session"]>>, proc
     has_children: processes > 0,
     state: "working",
     origin: "theirs",
-    owner_words: "In a session Desk App runs",
+    owner_words: "In a session in Desk App",
     cpu_pct: 223,
     rss_bytes: 800_000_000,
     ports: [],
@@ -59,12 +59,12 @@ describe("Processes' session rows", () => {
 
   // D1 on rc29: the Claude app at 15 GB on This Mac, while Everything
   // running said no session ran a process. An AI app's tree no session
-  // holds is listed as the app itself, not started by AI Juggler.
+  // holds is listed as the app itself, not in any session.
   it("lists an AI app's own tree that no session holds as the app itself", () => {
     const own = row({ shared_by: 0, app_itself: true, session_id: "", root_pid: null });
     expect(sessionTitle(own, NOW)).toBe("The app itself");
     const view = render(<NameCell row={own} open={false} onToggle={() => {}} />);
-    expect(view.container.textContent).toContain("Not started by AI Juggler · 3 processes");
+    expect(view.container.textContent).toContain("Not in any session · 3 processes");
     // A tool in a terminal goes by its words.
     expect(sessionTitle(row({ app_itself: true, session_id: "", title: "claude in a terminal" }), NOW)).toBe("claude in a terminal");
   });

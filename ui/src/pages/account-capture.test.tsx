@@ -1,6 +1,6 @@
 /**
  * AJ-E1530 Req.1 (ADR-0018 amendment, opt-in): an account used where it
- * is offers to measure its sessions started elsewhere; the exact change
+ * is offers to measure its terminal sessions; the exact change
  * shows first; it turns off from the same place; a changed status line is
  * the user's.
  */
@@ -14,7 +14,7 @@ afterEach(() => {
   delete w().__AIJ_CAPTURE__;
 });
 
-describe("AJ-E1530 measuring limits for sessions started elsewhere", () => {
+describe("AJ-E1530 measuring limits for terminal sessions", () => {
   it("shows the exact change first, turns on, and off again from the same place", async () => {
     const view = render(<AccountCapture accountId="a1" />);
     await waitFor(() => expect(view.getByTestId("account-capture-words").textContent).toContain("in a terminal"));

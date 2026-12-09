@@ -37,6 +37,16 @@ def variant(value: str) -> str:
     return name
 
 
+# A version gauge's pattern names the type that writes it: each holds
+# numbers only, cut to the digits its pattern allows.
+VERSION_TYPES = {
+    r"^(\d{1,4}\.\d{1,4}|other)$": "crate::CliVersion",
+    # D-183: a desktop app's own version (the Claude app's minor runs to
+    # five digits: 18.35363).
+    r"^(\d{1,4}\.\d{1,5}|other)$": "crate::AppVersion",
+}
+
+
 def main() -> int:
     schema = json.loads(SCHEMA.read_text())
     enums = schema["enums"]
@@ -92,10 +102,22 @@ def main() -> int:
     for key, values in enums.items():
         enum(pascal(key), values, f"Schema enum `{key}`.")
 
+    # A dimension another metric already lists under the same name with
+    # the same values is that metric's type again, under its own name (an
+    # alias), so the generated file doesn't repeat a whole enum.
+    inline_dims: dict[tuple[str, tuple[str, ...]], tuple[str, str]] = {}
+
     def dim_type(metric: str, dim: str, spec) -> str:
         if isinstance(spec, str):
             return pascal(spec)
         name = pascal(metric) + pascal(dim)
+        first = inline_dims.setdefault((dim, tuple(spec)), (name, metric))
+        if first[0] != name and name not in defined:
+            defined[name] = spec
+            w(f"/// `{dim}` of `{metric}`: the same values as `{first[1]}`'s.")
+            w(f"pub type {name} = {first[0]};")
+            w("")
+            return name
         enum(name, spec, f"`{dim}` of `{metric}`.")
         return name
 
@@ -112,14 +134,16 @@ def main() -> int:
         if metric["type"] == "gauge":
             if "values" in metric:
                 value_kind = "count" if metric["values"] == "count_bucket" else gauge_type(name, metric["values"])
+            elif metric.get("pattern") in VERSION_TYPES:
+                value_kind = VERSION_TYPES[metric["pattern"]]
             else:
-                value_kind = "version"
+                raise SystemExit(f"{name}: a gauge pattern needs its version type in VERSION_TYPES")
             gauges.append((name, metric, dims, value_kind))
         else:
             events.append((name, metric, dims))
 
     def field(d: str) -> str:
-        return {"type": "kind"}.get(d, d)
+        return {"type": "kind", "override": "overridden"}.get(d, d)
 
     # --- StatEvent ---------------------------------------------------------
     w("/// One countable thing that happened (a counter or histogram metric).")
@@ -211,8 +235,8 @@ def main() -> int:
         fields = [f"{field(d)}: {t}" for d, t in dims]
         if value_kind == "count":
             fields.append("count: u64")
-        elif value_kind == "version":
-            fields.append("version: crate::CliVersion")
+        elif value_kind in VERSION_TYPES.values():
+            fields.append(f"version: {value_kind}")
         else:
             fields.append(f"value: {value_kind}")
         w(f"    /// `{name}`")
@@ -252,8 +276,8 @@ def main() -> int:
         fields = [f"{field(d)}: {t}::ALL[0]" for d, t in dims]
         if value_kind == "count":
             fields.append("count: 0")
-        elif value_kind == "version":
-            fields.append("version: crate::CliVersion::Other")
+        elif value_kind in VERSION_TYPES.values():
+            fields.append(f"version: {value_kind}::Other")
         else:
             fields.append(f"value: {value_kind}::ALL[0]")
         w(f"            Self::{pascal(name)} {{ {', '.join(fields)} }},")
@@ -267,7 +291,7 @@ def main() -> int:
     for name, metric, dims, value_kind in gauges:
         if value_kind == "count":
             w(f"            Self::{pascal(name)} {{ count, .. }} => CountBucket::of(*count).wire().to_owned(),")
-        elif value_kind == "version":
+        elif value_kind in VERSION_TYPES.values():
             w(f"            Self::{pascal(name)} {{ version, .. }} => version.wire(),")
         else:
             w(f"            Self::{pascal(name)} {{ value, .. }} => value.wire().to_owned(),")

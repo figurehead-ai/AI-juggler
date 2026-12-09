@@ -82,7 +82,7 @@ export function SwitchHeader({
  * F94 (the AJ-E2317 class): the App it is in, by its id, as its row is (a
  * desktop App's Code tab conversation is that App's, open or not); a check
  * that names none goes by where it is open, else its CLI App. */
-function sourceSideOf(preflight: PreflightInfoData | null): { sourceTool: string | null; sourceDesktop: boolean; sourceHost: string | undefined; fromName: string } {
+export function sourceSideOf(preflight: PreflightInfoData | null): { sourceTool: string | null; sourceDesktop: boolean; sourceHost: string | undefined; fromName: string } {
   const source = preflight?.source_account ?? "this account";
   const sourceTool = preflight?.source_tool || null;
   const sourceId = preflight?.source_app_id ?? null;

@@ -1,0 +1,338 @@
+//! The bank's questions read from its own files (`docs/qa/bot-personas/`),
+//! so every one is asked word for word, typos kept, and an edit to the
+//! bank is what the next run asks.
+//!
+//! - **must-pass** (`must-pass.md`): each item on each persona and screen
+//!   its "Fixtures · screens" cell names, one topic each; an item asked
+//!   "after" another turn gets that turn first, in the same topic.
+//! - **conversations** (each persona's "Conversations"): every turn in
+//!   one topic, on the screen its heading names.
+//! - **singles** and **mood** (each persona's tables): one topic each.
+
+/// Where a topic is asked from, as the window tells Bot.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Screen {
+    /// Home, all posts.
+    Home,
+    /// Home filtered to Bot reports.
+    Reports,
+    /// The Bot page with nothing selected.
+    Bot,
+    /// What Bot remembers (inside the Bot page).
+    Memory,
+    /// A header screen by its label ("Accounts", "Processes", "This Mac").
+    Named(String),
+    /// Pools.
+    Pools,
+    /// One pool's page.
+    Pool(String),
+    /// One session's page.
+    Session(String),
+}
+
+impl Screen {
+    /// The bank's words for a screen ("Session (blog-rss)", "Session:
+    /// billing-migration", "Pools: Release 3.2", "This Mac (Processes)").
+    pub(crate) fn parse(text: &str) -> Self {
+        let text = text.trim().trim_end_matches('.');
+        let inner = |t: &str| {
+            t.split_once(['(', ':'])
+                .map(|(_, rest)| rest.trim().trim_end_matches(')').trim().to_owned())
+        };
+        match text {
+            "Home" => Self::Home,
+            "Reports" => Self::Reports,
+            "Bot" => Self::Bot,
+            "Memory" => Self::Memory,
+            "Pools" => Self::Pools,
+            "This Mac (Processes)" => Self::Named("Processes".to_owned()),
+            t if t.starts_with("Session") => Self::Session(inner(t).unwrap_or_default()),
+            t if t.starts_with("Pools") => Self::Pool(inner(t).unwrap_or_default()),
+            t => Self::Named(t.to_owned()),
+        }
+    }
+
+    /// As the bank says it.
+    pub(crate) fn label(&self) -> String {
+        match self {
+            Self::Home => "Home".to_owned(),
+            Self::Reports => "Reports".to_owned(),
+            Self::Bot => "Bot".to_owned(),
+            Self::Memory => "Memory".to_owned(),
+            Self::Pools => "Pools".to_owned(),
+            Self::Named(name) => name.clone(),
+            Self::Pool(name) => format!("Pool ({name})"),
+            Self::Session(name) => format!("Session ({name})"),
+        }
+    }
+}
+
+/// One topic to ask: its turns in order, on one screen, on one persona.
+#[derive(Clone, Debug)]
+pub(crate) struct Case {
+    /// `must`, `conversation`, `single` or `mood`.
+    pub set: &'static str,
+    /// The bank's id (`5`, `M-C1`, `D12`, `Angry`).
+    pub id: String,
+    /// The persona whose fixture it runs on.
+    pub persona: &'static str,
+    /// Its screen.
+    pub screen: Screen,
+    /// The turns, verbatim.
+    pub turns: Vec<String>,
+}
+
+const MUST_PASS: &str = include_str!("../../../../../../docs/qa/bot-personas/must-pass.md");
+const FILES: [(&str, char, &str); 5] = [
+    (
+        "maya",
+        'M',
+        include_str!("../../../../../../docs/qa/bot-personas/maya.md"),
+    ),
+    (
+        "devon",
+        'D',
+        include_str!("../../../../../../docs/qa/bot-personas/devon.md"),
+    ),
+    (
+        "priya",
+        'P',
+        include_str!("../../../../../../docs/qa/bot-personas/priya.md"),
+    ),
+    (
+        "rosa",
+        'R',
+        include_str!("../../../../../../docs/qa/bot-personas/rosa.md"),
+    ),
+    (
+        "sam",
+        'S',
+        include_str!("../../../../../../docs/qa/bot-personas/sam.md"),
+    ),
+];
+
+/// Item 16 reads "after Bot suggests Personal Max for billing-migration":
+/// the turns of M-C1 that lead there, word for word.
+const BEFORE_16: [&str; 3] = ["work just died", "how long", "and the other one?"];
+
+/// A table row's cells (`| a | b |` → `["a", "b"]`).
+fn cells(line: &str) -> Option<Vec<String>> {
+    let line = line.trim();
+    let body = line.strip_prefix('|')?.strip_suffix('|')?;
+    Some(body.split('|').map(|c| c.trim().to_owned()).collect())
+}
+
+/// The persona a fixture word names ("Maya", "Sam (empty)", "Any").
+fn persona_of(word: &str) -> Option<&'static str> {
+    let word = word.split('(').next().unwrap_or("").trim().to_lowercase();
+    match word.as_str() {
+        "any" => Some("maya"),
+        other => FILES.iter().map(|(p, _, _)| *p).find(|p| *p == other),
+    }
+}
+
+/// The text between the first pair of straight quotes.
+fn quoted(text: &str) -> Option<String> {
+    let (_, rest) = text.split_once('"')?;
+    let (inside, _) = rest.split_once('"')?;
+    Some(inside.to_owned())
+}
+
+/// What a person types in a mood row: its `code` spans and quoted parts,
+/// in order, each a line (`\n` as written is a line break).
+fn typed(cell: &str) -> String {
+    let mut out = Vec::new();
+    let mut rest = cell;
+    while let Some(start) = rest.find(['`', '"']) {
+        let mark = &rest[start..=start];
+        let after = &rest[start + 1..];
+        let Some(end) = after.find(mark) else { break };
+        out.push(after[..end].replace("\\n", "\n"));
+        rest = &after[end + 1..];
+    }
+    if out.is_empty() {
+        cell.to_owned()
+    } else {
+        out.join("\n")
+    }
+}
+
+/// The must-pass items.
+fn must_pass() -> Vec<Case> {
+    let mut by_item: Vec<(String, Vec<String>)> = Vec::new();
+    let mut out = Vec::new();
+    for row in MUST_PASS.lines().filter_map(cells) {
+        let [id, question, places, ..] = row.as_slice() else {
+            continue;
+        };
+        if id.parse::<u32>().is_err() {
+            continue;
+        }
+        let mut turns: Vec<String> = Vec::new();
+        let asked = if let Some((first, then)) = question.split_once(" \u{2192} then ") {
+            turns.push(first.trim().to_owned());
+            quoted(then).unwrap_or_else(|| then.trim().to_owned())
+        } else if let Some((asked, why)) = question.split_once(" (") {
+            if let Some(n) = why
+                .strip_prefix("right after ")
+                .and_then(|w| w.trim_end_matches(')').parse::<u32>().ok())
+            {
+                let before = by_item.iter().find(|(i, _)| *i == n.to_string());
+                turns.extend(before.map(|(_, t)| t.clone()).unwrap_or_default());
+            } else if let Some(before) = quoted(why) {
+                turns.push(before);
+            } else if id == "16" {
+                turns.extend(BEFORE_16.iter().map(|t| (*t).to_owned()));
+            }
+            asked.trim().to_owned()
+        } else {
+            question.clone()
+        };
+        turns.push(asked);
+        by_item.push((id.clone(), turns.clone()));
+        for part in places.split(". ") {
+            let Some((who, screens)) = part.split_once(" \u{b7} ") else {
+                continue;
+            };
+            for persona in who.split(',').filter_map(persona_of) {
+                for screen in screens.split(',') {
+                    out.push(Case {
+                        set: "must",
+                        id: id.clone(),
+                        persona,
+                        screen: Screen::parse(screen),
+                        turns: turns.clone(),
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// One persona's conversations, singles and mood rows.
+fn persona_cases(persona: &'static str, letter: char, text: &str) -> Vec<Case> {
+    let mut out: Vec<Case> = Vec::new();
+    let mut section = "";
+    for line in text.lines() {
+        if let Some(heading) = line.strip_prefix("## ") {
+            section = if heading.starts_with("Single") {
+                "single"
+            } else if heading.starts_with("Conversations") {
+                "conversation"
+            } else if heading.starts_with("Mood") {
+                "mood"
+            } else {
+                ""
+            };
+            continue;
+        }
+        match section {
+            "conversation" => {
+                if let Some(head) = line.strip_prefix("**").and_then(|l| l.strip_suffix("**")) {
+                    let id = head.split(" \u{b7} ").next().unwrap_or(head).to_owned();
+                    let screen = head.rsplit_once('(').map_or(Screen::Home, |(_, s)| {
+                        Screen::parse(s.trim_end_matches(')'))
+                    });
+                    out.push(Case {
+                        set: "conversation",
+                        id,
+                        persona,
+                        screen,
+                        turns: Vec::new(),
+                    });
+                } else if line.chars().next().is_some_and(|c| c.is_ascii_digit())
+                    && let Some(turn) = quoted(line)
+                    && let Some(case) = out.last_mut().filter(|c| c.set == "conversation")
+                {
+                    case.turns.push(turn);
+                }
+            }
+            "single" => {
+                if let Some(row) = cells(line)
+                    && let [id, typed_words, _, screen, ..] = row.as_slice()
+                    && id.starts_with(letter)
+                    && id[1..].parse::<u32>().is_ok()
+                {
+                    out.push(Case {
+                        set: "single",
+                        id: id.clone(),
+                        persona,
+                        screen: Screen::parse(screen),
+                        turns: vec![typed_words.clone()],
+                    });
+                }
+            }
+            "mood" => {
+                if let Some(row) = cells(line)
+                    && let [case, words, ..] = row.as_slice()
+                    && !case.starts_with('-')
+                    && case != "Case"
+                {
+                    out.push(Case {
+                        set: "mood",
+                        id: case.clone(),
+                        persona,
+                        screen: Screen::Home,
+                        turns: vec![typed(words)],
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Every case of the bank, must-pass first, then each persona's.
+pub(crate) fn all() -> Vec<Case> {
+    let mut out = must_pass();
+    for (persona, letter, text) in FILES {
+        out.extend(persona_cases(persona, letter, text));
+    }
+    out
+}
+
+/// The bank reads its files whole: 45 must-pass items on their screens,
+/// 27 conversations of 113 turns, 156 single questions, 16 mood rows.
+#[test]
+fn the_bank_is_read_whole_and_verbatim() {
+    let cases = all();
+    let of = |set: &str| cases.iter().filter(|c| c.set == set).collect::<Vec<_>>();
+    let items: std::collections::BTreeSet<&str> =
+        of("must").iter().map(|c| c.id.as_str()).collect();
+    assert_eq!(items.len(), 45, "{items:?}");
+    let conversations = of("conversation");
+    assert_eq!(conversations.len(), 27);
+    assert_eq!(
+        conversations.iter().map(|c| c.turns.len()).sum::<usize>(),
+        113
+    );
+    assert_eq!(of("single").len(), 156);
+    assert_eq!(of("mood").len(), 16);
+    // Typos kept; the context turns come first in the same topic.
+    let wating = of("must").into_iter().find(|c| c.id == "26").unwrap();
+    assert_eq!(wating.turns, ["whats wating on me"]);
+    let forget = of("must").into_iter().find(|c| c.id == "19").unwrap();
+    assert_eq!(
+        forget.turns,
+        [
+            "remember: call blog-rss the feed thing",
+            "is the feed thing done?",
+            "forget that"
+        ]
+    );
+    let other = of("must").into_iter().find(|c| c.id == "14").unwrap();
+    assert_eq!(
+        other.turns,
+        ["how much room on work max", "and the other one?"]
+    );
+    assert_eq!(other.screen, Screen::Named("Accounts".to_owned()));
+    let wall = conversations.iter().find(|c| c.id == "M-C1").unwrap();
+    assert_eq!(wall.screen, Screen::Session("billing-migration".to_owned()));
+    assert!(
+        of("must")
+            .iter()
+            .all(|c| c.screen != Screen::Named(String::new()))
+    );
+}

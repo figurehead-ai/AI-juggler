@@ -17,11 +17,17 @@
 pub mod assemble;
 pub mod link;
 pub mod maintain;
+pub mod outcome_reason;
+pub mod outcomes;
 pub mod pack;
+pub mod questions;
+pub mod rate;
 pub mod resolve;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod upkeep_tests;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -44,6 +50,15 @@ pub struct WorldModel {
     graph: Option<Graph>,
     writer: OnceLock<Option<KindWriter>>,
     warming: AtomicBool,
+    /// 0.5.7: the nodes the engine gave no embedding for (or whose record
+    /// has no words), so they aren't asked again
+    /// ([`crate::features::bot::graph_meaning`]).
+    unembeddable: std::sync::Mutex<std::collections::HashSet<gyrus::NodeId>>,
+    /// 0.5.7: each node's vector keyed by the words it was embedded from
+    /// (their hash), so a renamed record is embedded again; in memory, so
+    /// after a launch each record's vector is checked once
+    /// ([`crate::features::bot::graph_meaning`]).
+    embedded_as: std::sync::Mutex<std::collections::HashMap<gyrus::NodeId, u64>>,
 }
 
 impl std::fmt::Debug for WorldModel {
@@ -68,6 +83,41 @@ impl WorldModel {
             graph: pack::pack().ok().map(Graph::new),
             writer: OnceLock::new(),
             warming: AtomicBool::new(false),
+            unembeddable: std::sync::Mutex::default(),
+            embedded_as: std::sync::Mutex::default(),
+        }
+    }
+
+    /// The words each node's vector was embedded from this launch (their
+    /// hash; see [`Self::embedded_as`]'s field).
+    #[must_use]
+    pub fn embedded_as(&self) -> std::collections::HashMap<gyrus::NodeId, u64> {
+        self.embedded_as
+            .lock()
+            .map(|m| m.clone())
+            .unwrap_or_default()
+    }
+
+    /// Notes the words these nodes' vectors were embedded from.
+    pub fn mark_embedded(&self, keyed: impl IntoIterator<Item = (gyrus::NodeId, u64)>) {
+        if let Ok(mut map) = self.embedded_as.lock() {
+            map.extend(keyed);
+        }
+    }
+
+    /// The nodes not to embed again (see [`Self::unembeddable`]'s field).
+    #[must_use]
+    pub fn unembeddable(&self) -> std::collections::HashSet<gyrus::NodeId> {
+        self.unembeddable
+            .lock()
+            .map(|s| s.clone())
+            .unwrap_or_default()
+    }
+
+    /// Notes nodes not to embed again.
+    pub fn not_embeddable(&self, ids: impl IntoIterator<Item = gyrus::NodeId>) {
+        if let Ok(mut set) = self.unembeddable.lock() {
+            set.extend(ids);
         }
     }
 
@@ -148,6 +198,31 @@ impl WorldModel {
             .write_world(writer, &RedactionSecrets, graph, batch, now_ms)
             .map_err(memory_error)?;
         Ok(true)
+    }
+
+    /// [`Self::write`], counted: how many of the batch's writes were stored
+    /// and how many refused (0.5.7: a bad write is refused alone, never
+    /// its batch).
+    pub fn write_counted(
+        &self,
+        state: &AppState,
+        storage: &Storage,
+        batch: &gyrus::Batch,
+        now_ms: i64,
+    ) -> (usize, usize) {
+        let (Some(graph), Some(writer)) = (self.graph.as_ref(), self.writer(state)) else {
+            return (0, 0);
+        };
+        if batch.is_empty() {
+            return (0, 0);
+        }
+        match storage
+            .memory()
+            .write_world(writer, &RedactionSecrets, graph, batch, now_ms)
+        {
+            Ok(written) => (written.accepted, written.refused),
+            Err(_) => (0, batch.ops.len()),
+        }
     }
 
     /// Applies the uses Bot's contexts queued (ADR-0038's `touch`), in this

@@ -16,7 +16,7 @@ key: string,
  */
 session: InstanceInfo | null, 
 /**
- * A conversation started outside AI Juggler.
+ * A conversation-index session.
  */
 conversation: ConversationInfo | null, 
 /**

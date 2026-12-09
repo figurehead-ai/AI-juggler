@@ -157,7 +157,7 @@ export function appKeyOf(item: RailItem, byConversation: ReadonlyMap<string, str
   const filed = own ? filedKey(item, own, byFolder) : undefined;
   if (filed) return filed;
   // A row without the backend's answer (a preview's, a test's): a desktop
-  // session AI Juggler started is the profile it was launched in, else the
+  // session with a session id is the profile it was launched in, else the
   // one profile on its folder, else its folder's CLI App.
   if (own && item.place.kind === "own" && item.place.key.startsWith("app|") && item.accountId) {
     return (own.app_id ? byFolder.get(`@${own.app_id}`) : undefined) ?? byFolder.get(`|${item.accountId}`) ?? cliAppKey(own.provider, item.accountId, own.account_label);

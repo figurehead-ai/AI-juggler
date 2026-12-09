@@ -29,8 +29,9 @@ import { IconRead } from "./icons-menu";
 import { cliAppName } from "../lib/app-name";
 import { MARK_HINTS } from "../lib/feed-words";
 import { STATES, TABS, tabsOf, type StateChip, type Tab } from "../lib/feed-chips";
-import type { ReportsState } from "../lib/bot-reports";
-import { openBot } from "../lib/bot-store";
+import { REPORT_JOB, type ReportsState } from "../lib/bot-reports";
+import { useAiJobs } from "../lib/ai-availability";
+import { checkedWords, nextReportWords, reportsStatusWords, useReportsNext } from "../lib/reports-next";
 import type { FeedFiltersInfo } from "../lib/ipc/feed";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
@@ -124,25 +125,39 @@ interface ReportsChoice {
 }
 
 /** 0.5.5 (D-169): Bot reports with none written yet: the way to what
- * happened (All). */
+ * happened (All). D-175: and when the next report comes and what it waits
+ * for, or why none comes and where that is changed. */
 export function ReportsEmpty({ onShowAll }: { onShowAll: () => void }): JSX.Element {
+  const job = useAiJobs()?.find((info) => info.job === REPORT_JOB);
+  const info = useReportsNext();
+  const { line, fix } = nextReportWords(info, job);
+  const said = ["No report yet.", checkedWords(info), line].filter((part) => part !== "").join(" ");
   return (
     <div className="flex flex-wrap items-center gap-2 py-3" data-testid="feed-empty" data-reports="yes">
-      <p className="text-body text-ink-2">No report yet. What happened is under All.</p>
-      <Button size="sm" variant="secondary" onClick={onShowAll} data-testid="feed-show-all">Show All</Button>
+      <p className="min-w-0 flex-1 basis-64 text-body text-ink-2" data-testid="feed-reports-next">{said}</p>
+      {fix && (
+        <Button size="sm" variant="secondary" onClick={() => window.dispatchEvent(new CustomEvent("aij:open-settings", { detail: { section: fix.section } }))} data-testid="feed-reports-fix">{fix.label}</Button>
+      )}
+      <Button size="sm" variant={fix ? "ghost" : "secondary"} onClick={onShowAll} data-testid="feed-show-all">Show All</Button>
     </div>
   );
 }
 
 /** Under Bot reports: when reports come, and (once reports are written)
- * the way to change that in Bot. */
-function ReportsHelp({ on }: { on: boolean }): JSX.Element {
+ * the way to their switch (Settings › Notifications; 0.5.7: it read
+ * "Change in Bot", and Bot has no report setting). While reports are
+ * listed, 0.5.7: the last check and when the next one comes (the empty
+ * line says them when none is). */
+function ReportsHelp({ on, listed }: { on: boolean; listed: boolean }): JSX.Element {
+  const job = useAiJobs()?.find((info) => info.job === REPORT_JOB);
+  const status = reportsStatusWords(useReportsNext(), job);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted" data-testid="feed-reports-help">
+      {listed && status !== "" && <p className="w-full text-ink-2" data-testid="feed-reports-status">{status}</p>}
       <p className="min-w-0 flex-1 basis-64">Bot writes one report across your accounts at your times, sooner when something breaks or a lot gets done.</p>
       {on && (
-        <button type="button" onClick={() => openBot()} className="inline-flex shrink-0 items-center gap-1 rounded-md px-0.5 font-medium text-accent-hi outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-reports-change">
-          Change in Bot
+        <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("aij:open-settings", { detail: { section: "notifications" } }))} className="inline-flex shrink-0 items-center gap-1 rounded-md px-0.5 font-medium text-accent-hi outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-reports-change">
+          Report settings
           <IconChevronRight width={14} height={14} aria-hidden="true" />
         </button>
       )}
@@ -150,10 +165,13 @@ function ReportsHelp({ on }: { on: boolean }): JSX.Element {
   );
 }
 
-export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), counts = NO_COUNTS, toReview, onReviewAll, onReadAll, reports }: {
+export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), counts = NO_COUNTS, toReview, onReviewAll, onReadAll, reports, reportsListed = false }: {
   filters: FeedFiltersInfo;
   /** The Bot reports filter (`lib/bot-reports`); none: not offered. */
   reports?: ReportsChoice;
+  /** 0.5.7: the feed lists reports now (the status line shows above
+   * them; with none, the empty line says it). */
+  reportsListed?: boolean;
   onChange: (next: FeedFiltersInfo) => void;
   facets: Facets;
   seen?: Seen;
@@ -217,7 +235,7 @@ export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), c
           </RowMenu>
         )}
       </div>
-      {onReports && <ReportsHelp on={reports?.state.on ?? false} />}
+      {onReports && <ReportsHelp on={reports?.state.on ?? false} listed={reportsListed} />}
       {!onReports && (
         <div className="flex flex-wrap items-center gap-1.5" data-testid="feed-states">
           {STATES.map((one) => {

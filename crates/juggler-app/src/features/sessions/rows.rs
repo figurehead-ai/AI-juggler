@@ -86,7 +86,7 @@ pub struct SessionRowInfo {
     pub key: String,
     /// AI Juggler's session.
     pub session: Option<InstanceInfo>,
-    /// A conversation started outside AI Juggler.
+    /// A conversation-index session.
     pub conversation: Option<ConversationInfo>,
     /// The search's words in context, when its transcript matched.
     pub snippet: Option<String>,

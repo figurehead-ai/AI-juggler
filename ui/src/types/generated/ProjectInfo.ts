@@ -40,7 +40,7 @@ instance_count: number,
  */
 history_sessions: number, 
 /**
- * When the user last worked here outside AI Juggler (the newest
+ * When the user last worked here in any session (the newest
  * imported transcript's write time), epoch ms.
  */
 history_last_used_ms: number | null, 

@@ -30,7 +30,7 @@ export async function probeStatus(accountId: string): Promise<ProbeStatusInfo> {
 
 /** Turns it on for the profile (and asks once). */
 export async function probeTurnOn(accountId: string): Promise<ProbeStatusInfo> {
-  if (!hasLiveBackend()) return mock(accountId, { state: "on", last_run_ms: Date.now(), last_outcome: "ran" });
+  if (!hasLiveBackend()) return mock(accountId, { state: "on", last_run_ms: Date.now(), last_outcome: "refreshed" });
   return call("quota_probe_turn_on", { accountId });
 }
 
@@ -42,6 +42,6 @@ export async function probeTurnOff(accountId: string): Promise<ProbeStatusInfo> 
 
 /** Asks now ("Measure now"). */
 export async function probeRun(accountId: string): Promise<ProbeStatusInfo> {
-  if (!hasLiveBackend()) return mock(accountId, { last_run_ms: Date.now(), last_outcome: "ran" });
+  if (!hasLiveBackend()) return mock(accountId, { last_run_ms: Date.now(), last_outcome: "refreshed" });
   return call("quota_probe_run", { accountId });
 }

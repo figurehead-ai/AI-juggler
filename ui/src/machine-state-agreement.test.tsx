@@ -25,7 +25,7 @@ import type { AccountInfo } from "./types/generated/AccountInfo";
 const NOW = 1_728_800_000_000;
 const ACCOUNTS = [{ id: "work", provider: "claude-code", label: "Work Max", plan: null, login_state: "logged_in" }] as AccountInfo[];
 
-// Three Claude app windows AI Juggler didn't start: the alert names them
+// Three observed Claude app windows: the alert names them
 // as one tool, with their total.
 const appWindow = (rss: number, pid: number): ToolTreeInfo => ({
   root_pid: pid,

@@ -1,4 +1,4 @@
-<!-- captures: cdc5634a4162 -->
+<!-- captures: d085ea2551b3 -->
 # 11-renewal: an account's page, meant to show its renewal date in each state (countdown, warning, danger, date only, unknown), the editor, and the chip on the accounts list
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -54,3 +54,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The account header says "3 sessions" (was "3 open"); Its apps' row reads "5 sessions · 3 running" (was "3 open · 5 in all"); How sessions went has recoloured labels.
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.7 round (2026-12-06)
+
+Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gated on formats) and D-176 (no "started by AI Juggler" words). Every changed capture was diffed against its HEAD image (a pixel diff, the changed box per capture); Opus opened old and new side by side for the most-changed ones.
+
+**What changed.** How its sessions went reads "the last 7 days, 14 sessions, read from each session's own files when it ended" (it said "14 sessions AI Juggler ran"), and its Probably stuck row, counted only from AI Juggler's own records, is gone (D-176). Its apps and the cards under it move up.
+
+Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.

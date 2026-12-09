@@ -1,6 +1,5 @@
-//! 0.5.2 G45 (RW1 W1, W3): what the live look sees a session AI Juggler
-//! didn't start do (one started in the user's own terminal, or one another
-//! app runs), told on the observation bus as a session AI Juggler runs
+//! 0.5.2 G45 (RW1 W1, W3): what the live look sees a conversation-index
+//! session do (one in the user's own terminal, or in a desktop app), told on the observation bus as a session AI Juggler runs
 //! tells its own (`notifications::session_status`), so a watch on it, on
 //! its App or project, or on any session hears it: the same engine, no
 //! second rule (ADR-0036 §2.3, the transitions `ToolObserves::backed_by`
@@ -103,16 +102,29 @@ pub fn tell(state: &Arc<AppState>, changes: Vec<(Live, Vec<Observed>)>, at_ms: i
         };
     for ((account, tool, id), events) in changes {
         let live = state.conversations.live_entry(&account, &tool, &id);
+        // 0.5.7: a switch's original handed over while open rests once it
+        // closes, and is back in the lists if it opens again.
+        if events
+            .iter()
+            .any(|event| matches!(event, Observed::Ended { .. }))
+        {
+            crate::features::switch::rest::on_closed(state, &account, &id);
+        }
+        if events.contains(&Observed::Started) {
+            crate::features::switch::rest::on_opened(state, &account, &id);
+        }
         let run = links.get(&(account.clone(), id.clone()));
         if super::commands::stands_for(run, live.as_ref()).is_some() {
             continue;
         }
-        crate::features::observe::publish_for_session(
-            state,
-            &super::switch_source::source_key(&account, &id),
-            events,
-            at_ms,
-        );
+        let key = super::switch_source::source_key(&account, &id);
+        // 0.5.7 (D-176): its system notifications, as every session's.
+        let row = super::commands::rows_by_key(state, &[(account.clone(), id.clone())])
+            .unwrap_or_default()
+            .into_iter()
+            .next();
+        crate::features::notifications::conversation_moved(state, &key, row.as_ref(), &events);
+        crate::features::observe::publish_for_session(state, &key, events, at_ms);
     }
 }
 

@@ -54,9 +54,9 @@ export function appProjects(items: readonly RailItem[]): AppProject[] {
  * the projects the window's sample missed added (walk K1: an App with
  * 334 sessions said "35 sessions" and "33 sessions" from its newest few
  * hundred). Their last activity is the project's own when not sampled:
- * when it was last worked in (`lastWorked`), outside AI Juggler too (the
- * 0.4.6 rc2 walk: a project only other apps worked in has no AI Juggler
- * session's time, and read "20773 d ago"). */
+ * when it was last worked in (`lastWorked`), by any session (the 0.4.6
+ * rc2 walk: a project worked in only by conversation-index sessions has
+ * no session-table time, and read "20773 d ago"). */
 export function withProjectCounts(base: readonly AppProject[], counts: ReadonlyMap<string, number> | undefined, projects: readonly ProjectInfo[]): AppProject[] {
   if (!counts) return [...base];
   const byId = new Map(base.map((row) => [row.id, { ...row }]));

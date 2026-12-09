@@ -43,7 +43,7 @@ Each pane, and what it holds:
 
 ## Sessions
 
-- **Sessions AI Juggler starts:** how they're launched, restarting crashed
+- **Sessions you start here:** how they're launched, restarting crashed
   sessions, keeping the Mac awake. See
   [Sessions and the terminal](sessions-and-the-terminal.md) and
   [Keep work going](keep-work-going.md).

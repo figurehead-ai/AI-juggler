@@ -4,7 +4,7 @@
 //!
 //! Before it, a transcript seen in two folders (a conversation moved by an
 //! AI Juggler whose journal this one doesn't read, moved by hand, or a
-//! folder copied outside AI Juggler) had each hit in it read and filed in
+//! folder copied by other means) had each hit in it read and filed in
 //! every folder it sat in, so an Account's card could show another
 //! Account's hits. D-171 (the maintainer's option B): such a hit stays on
 //! the folder the move journals (every edition's) say it was spent on,

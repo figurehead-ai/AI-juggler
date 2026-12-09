@@ -67,7 +67,7 @@ fn usage_is_read_from_every_window() {
     assert_eq!(
         said(&out),
         [
-            "\u{201c}work\u{201d} is out of usage: 100% of its weekly window is used, and it resets on Tuesday at 7:00 PM."
+            "\u{201c}work\u{201d} is out of usage: 0% of its weekly window is left, 100% used, and it resets on Tuesday at 7:00 PM."
         ]
     );
     assert_eq!(out.rows.len(), 1);
@@ -80,7 +80,7 @@ fn usage_is_read_from_every_window() {
         ["work", "team-a"]
     );
     assert!(
-        said(&near)[1].starts_with("\u{201c}team-a\u{201d} is near its limit: 85%"),
+        said(&near)[1].starts_with("\u{201c}team-a\u{201d} is near its limit: 15% of its five-hour window is left, 85% used"),
         "{:?}",
         said(&near)
     );
@@ -93,7 +93,7 @@ fn usage_is_read_from_every_window() {
     assert_eq!(
         said(&most),
         [
-            "\u{201c}personal\u{201d} has the most room: 12% of its weekly window is used, and it resets on Friday at 3:45 PM."
+            "\u{201c}personal\u{201d} has the most room: 88% of its weekly window is left, 12% used, and it resets on Friday at 3:45 PM."
         ]
     );
     let weekly = account_usage(
@@ -381,4 +381,42 @@ fn a_cite_written_into_the_sentence_is_its_cite() {
     );
     assert!(checked.is_ok(), "{checked:?}");
     assert!(!checked.unwrap()[0].text.contains("record"));
+}
+
+/// 0.5.7 (the coordinator's control run, on-device step 1: one named
+/// Account's usage was read as every Account's, and the answer credited
+/// another): `records` usage with an Account's handle reads that Account
+/// alone, what is left and what is used; blank, each, fullest first.
+#[test]
+fn one_account_s_usage_is_read_alone() {
+    use crate::features::bot::tools::facts::{Ask, UsageArgs};
+    use crate::features::bot::tools::fixed::usage_args;
+    let args = usage_args(&serde_json::json!({"action": "usage", "kind": "accounts", "ref": "r2"}))
+        .unwrap();
+    let args: UsageArgs = serde_json::from_value(args).unwrap();
+    assert_eq!((args.account.as_str(), args.ask), ("r2", Ask::Left));
+    let env = sunday();
+    let rows = accounts(&env);
+    let one: Vec<BotRowInfo> = rows
+        .iter()
+        .filter(|r| r.title == "team-a")
+        .cloned()
+        .collect();
+    let out = account_usage(args.ask.usage(), BotLang::En, &one, &env.clock);
+    assert_eq!(out.rows.len(), 1);
+    assert!(
+        said(&out)[0].starts_with(
+            "\u{201c}team-a\u{201d} is near its limit: 15% of its five-hour window is left, 85% used"
+        ),
+        "{:?}",
+        said(&out)
+    );
+    let each = account_usage(Usage::Left, BotLang::En, &rows, &env.clock);
+    assert_eq!(
+        each.rows
+            .iter()
+            .map(|r| r.title.as_str())
+            .collect::<Vec<_>>(),
+        ["work", "team-a", "personal"]
+    );
 }

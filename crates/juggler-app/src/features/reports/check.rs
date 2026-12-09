@@ -20,6 +20,9 @@
 //!    cited session that needs the user now (failed, asks, at its limit,
 //!    stuck) is named in that state, never told as progress alone, and a
 //!    sentence never lists the line's facts as labels ("tests: …").
+//! 8. **Whole sentences** (0.5.7, found on Dev): a sentence that breaks
+//!    off ("… is waiting on you with a question —.", "… finished, .")
+//!    or holds an empty quotation is dropped.
 
 use jiff::tz::TimeZone;
 use juggler_core::storage::memory::SecretScan;
@@ -81,6 +84,8 @@ pub enum Dropped {
     Secret,
     /// An outcome, name or number its cited records' facts don't hold.
     Claim,
+    /// It breaks off before its end, or quotes nothing.
+    Broken,
 }
 
 impl Dropped {
@@ -95,6 +100,7 @@ impl Dropped {
             Self::Acting => "acting",
             Self::Secret => "secret",
             Self::Claim => "claim",
+            Self::Broken => "broken",
         }
     }
 
@@ -114,6 +120,9 @@ impl Dropped {
             Self::Secret => "Leave out anything that looks like a secret.",
             Self::Claim => {
                 "Say only what each record's line holds: its own outcome, names and numbers."
+            }
+            Self::Broken => {
+                "End every sentence cleanly: no dash, comma or colon before its full stop."
             }
         }
     }
@@ -218,6 +227,9 @@ pub fn sentence_ok(sentence: &Sentence, rules: &Rules<'_>) -> Result<(), Dropped
     if sentence.rows.is_empty() {
         return Err(Dropped::NoRefs);
     }
+    if broken(&sentence.text) {
+        return Err(Dropped::Broken);
+    }
     if !sentence.rows.iter().all(|row| rules.scope.holds(row)) {
         return Err(Dropped::Scope);
     }
@@ -239,6 +251,23 @@ pub fn sentence_ok(sentence: &Sentence, rules: &Rules<'_>) -> Result<(), Dropped
         return Err(Dropped::Secret);
     }
     Ok(())
+}
+
+/// The sentence breaks off before its end ("… a question —.", "… done,
+/// .", "… for:"), has a space before its stop, or quotes nothing (“”).
+#[must_use]
+pub fn broken(text: &str) -> bool {
+    let text = text.trim();
+    let body = text.trim_end_matches(['.', '!', '?', '\u{2026}']);
+    let body_trimmed = body.trim_end();
+    let dangling = body_trimmed.ends_with([
+        '\u{2014}', '\u{2013}', '-', ',', ';', ':', '\u{201c}', '"', '(', '/',
+    ]);
+    let spaced = body.len() < text.len() && body_trimmed.len() < body.len();
+    let empty_quote = ["\u{201c}\u{201d}", "\u{201c} \u{201d}", "\"\""]
+        .iter()
+        .any(|q| text.contains(q));
+    body_trimmed.is_empty() || dangling || spaced || empty_quote
 }
 
 const NUMBER_WORDS: [&str; 13] = [

@@ -184,7 +184,7 @@ pub(super) fn numbers_in(text: &str) -> Vec<u64> {
 }
 
 /// State words and the states they claim.
-fn state_word(word: &str) -> Option<&'static [BotState]> {
+pub(super) fn state_word(word: &str) -> Option<&'static [BotState]> {
     Some(match word {
         "finished" | "finish" | "finishes" | "completed" | "complete" | "fertig"
         | "abgeschlossen" => &[BotState::Finished, BotState::Done],
@@ -209,7 +209,9 @@ fn state_word(word: &str) -> Option<&'static [BotState]> {
         "idle" | "inaktiv" | "leerlauf" => &[BotState::Idle],
         "review" => &[BotState::InReview],
         "limit" | "reached" | "reaching" | "erreicht" => &[BotState::Limit],
-        "stopped" | "gestoppt" => &[BotState::Ended, BotState::Failed],
+        // A session at its limit has stopped too (must 5: "billing-migration
+        // stopped: Work Max is out of usage").
+        "stopped" | "gestoppt" => &[BotState::Ended, BotState::Failed, BotState::Limit],
         "needs" | "need" | "braucht" => &[
             BotState::AsksYou,
             BotState::Stuck,
@@ -856,6 +858,19 @@ pub fn check_own_words(
     check_inner(parts, rows, "", removed, &Absent::default(), (true, true))
 }
 
+/// The words of what the asking records of `cited` ask (their agents'
+/// question, through the guard), no state or number word among them:
+/// each of those stays held to its own record.
+fn asked_words(cited: &[&BotRowInfo]) -> Vec<String> {
+    cited
+        .iter()
+        .filter(|r| r.state == Some(BotState::AsksYou))
+        .filter_map(|r| r.quote.as_deref())
+        .flat_map(words)
+        .filter(|w| state_word(w).is_none() && number_word(w).is_none())
+        .collect()
+}
+
 /// The turn review's check (AJ-E3820): [`check_with`] over records that are
 /// the agent's own reply and the changed file, so a record's words are
 /// the very words a line may use, anywhere (the security review's S4
@@ -1132,10 +1147,6 @@ fn names_by_author(cited: &[&BotRowInfo]) -> (Vec<String>, Vec<Vec<String>>) {
     (memory_words, agent_names)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one sentence's rules in order: cites, acting, negation, quantifier, names, numbers and figures, then each word"
-)]
 fn check_part(
     part: &BotWrittenPart,
     rows: &[BotRowInfo],
@@ -1159,13 +1170,12 @@ fn check_part(
     let (quoted, rest) = split_quotes(&part.text);
     let sentence = words(&rest);
     // A sentence resting only on memories may say what the user told Bot
-    // ("You asked me to remember …", "You call “api” …"): those words,
-    // never an act ("I did", "we will").
+    // ("You asked me to remember …", "You call “api” …").
     let of_memory = !cited.is_empty() && cited.iter().all(|r| r.kind == BotRowKind::Memory);
-    if sentence
-        .iter()
-        .any(|w| FIRST_PERSON.contains(&w.as_str()) && !(of_memory && TOLD.contains(&w.as_str())))
-    {
+    // 0.5.7: an act claimed, done or promised ("I stopped “api”", "I'll
+    // pause it"), never a first person as such: "I keep this conversation"
+    // and "I'm Bot" are Bot speaking of itself (`super::acting`).
+    if super::acting::claimed_act(&rest).is_some() {
         return Err(Refused::Acting);
     }
     // 0.5.2 G43: the cited records' own words (an agent's, `quote`).
@@ -1174,8 +1184,13 @@ fn check_part(
         .filter_map(|r| r.quote.as_deref())
         .flat_map(words)
         .collect();
+    // 0.5.7 (the coordinator, must 5: "The checkout-tests session asks you
+    // to delete or keep the old Stripe fixtures." was refused for its
+    // words): what an asking session asks, said in Bot's words, may use
+    // the words of its question (its agent's, through the guard).
+    let asked = asked_words(&cited);
     // AJ-E3831: in own-words mode a word the records' own words say.
-    let said = |w: &String| own && own_words.contains(w);
+    let said = |w: &String| (own && own_words.contains(w)) || asked.contains(w);
     if negates(&sentence, &quoted, &said) {
         return Err(Refused::Negation);
     }
@@ -1248,6 +1263,7 @@ fn check_part(
             continue;
         }
         if VOCAB.contains(&word.as_str())
+            || FIRST_PERSON.contains(&word.as_str())
             || (of_memory && TOLD.contains(&word.as_str()))
             || memory_words.contains(word)
             || (name_words.contains(word)
@@ -1290,6 +1306,38 @@ mod tests {
 
     fn one(text: &str, rows: &[BotRowInfo]) -> Result<(), Refused> {
         check(&[part(text, &[1])], rows, "what is going on in shop?", &[])
+    }
+
+    /// 0.5.7 (the coordinator, must 5): what an asking session asks, said
+    /// in Bot's words, may use the words of its question; a state word in
+    /// that question is still held to the record's own state.
+    #[test]
+    fn an_asking_sessions_question_may_be_said_in_its_words() {
+        let mut asking = row("checkout-tests", BotState::AsksYou, None);
+        asking.quote = Some(
+            "Should I delete the old Stripe test fixtures or keep them for the legacy path?"
+                .to_owned(),
+        );
+        let rows = [asking];
+        assert_eq!(
+            one(
+                "The checkout-tests session asks you to delete or keep the old Stripe fixtures.",
+                &rows
+            ),
+            Ok(())
+        );
+        let mut working = row("blog-rss", BotState::Working, None);
+        working.quote = Some("Should I delete the old fixtures?".to_owned());
+        assert!(
+            one(
+                "The blog-rss session asks you to delete the old fixtures.",
+                &[working]
+            )
+            .is_err()
+        );
+        let mut stuck = row("api", BotState::AsksYou, None);
+        stuck.quote = Some("The build failed; retry?".to_owned());
+        assert!(one("The api session failed.", &[stuck]).is_err());
     }
 
     /// 0.5.2 G45: a sentence naming several records says each state of
@@ -1868,6 +1916,19 @@ mod tests {
         ));
         assert_eq!(one("I stopped “api” for you.", &rows), Err(Refused::Acting));
         assert_eq!(one("I have paused “api”.", &rows), Err(Refused::Acting));
+        assert_eq!(one("I'll pause “api”.", &rows), Err(Refused::Acting));
+        // 0.5.7: Bot speaking of itself, or of what it sees, is no act
+        // (the Nightly refused "Short term, I keep this conversation." so).
+        for itself in [
+            "I keep this conversation.",
+            "I have 18 conversation summaries.",
+            "I'm Bot.",
+            "I can't see that.",
+            "I see “api” is working.",
+        ] {
+            assert_ne!(one(itself, &rows), Err(Refused::Acting), "{itself}");
+        }
+        assert_eq!(one("I found “api”.", &rows), Ok(()));
         assert_eq!(
             one("See https://x.io for “api”.", &rows),
             Err(Refused::Shape)

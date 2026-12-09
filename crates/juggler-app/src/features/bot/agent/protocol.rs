@@ -8,8 +8,8 @@
 //! It holds the same calls as `{"calls": [{"name", "arguments"}]}`, every
 //! engine with guided output can be held to it (the Apple helper's
 //! protocol 2 unchanged, the local helper's grammar), and a name outside
-//! the offer can't be written. At most [`PARALLEL_CALLS`] calls are run;
-//! `answer` must be the only call of its step.
+//! the offer can't be written. At most [`PARALLEL_CALLS`] reads are run;
+//! an `answer` beside them waits until they have run (`super::Run::calls`).
 //!
 //! **Native** (Apple's `Tool`, a GGUF template's tools): the calls come
 //! back in [`Draft::calls`]; [`parse`] reads either.
@@ -34,38 +34,46 @@ pub const ANSWER: &str = "answer";
 /// The Draft tool that offers a background job (§3.3).
 pub const START_JOB: &str = "start_background_job";
 
-/// The `answer` tool's arguments' shape.
+/// The `answer` tool's arguments' shape; with `checks`, a yes or no to
+/// each numbered question first (v2, D-186: guided output writes the
+/// properties in order, so the model answers them before it writes).
 #[must_use]
-pub fn answer_shape() -> Value {
-    shape::object(
-        "Answer",
-        &[
-            (
-                "sentences",
-                "One to three short sentences, each with the handles of the records it rests on.",
-                shape::list(
-                    shape::object(
-                        "Sentence",
-                        &[
-                            ("text", "The sentence, plain text.", shape::text()),
-                            (
-                                "refs",
-                                "Handles it rests on (r1, @1); empty for none.",
-                                shape::list(shape::text(), 0, 4),
-                            ),
-                        ],
-                    ),
-                    1,
-                    3,
+pub fn answer_shape(checks: u32) -> Value {
+    let mut fields = Vec::new();
+    if checks > 0 {
+        fields.push((
+            "checks",
+            "Your yes or no to each Check, in order, before you write; never said.",
+            shape::list(shape::yes_no(), checks, checks),
+        ));
+    }
+    fields.extend([
+        (
+            "sentences",
+            "One to three short sentences, each with the handles of the records it rests on.",
+            shape::list(
+                shape::object(
+                    "Sentence",
+                    &[
+                        ("text", "The sentence, plain text.", shape::text()),
+                        (
+                            "refs",
+                            "Handles it rests on (r1, @1); empty for none.",
+                            shape::list(shape::text(), 0, 4),
+                        ),
+                    ],
                 ),
+                1,
+                3,
             ),
-            (
-                "about_their_work",
-                "True when the answer is about the user's sessions, tasks, accounts or other work.",
-                shape::yes_no(),
-            ),
-        ],
-    )
+        ),
+        (
+            "about_their_work",
+            "True when the answer is about the user's sessions, tasks, accounts or other work.",
+            shape::yes_no(),
+        ),
+    ]);
+    shape::object("Answer", &fields)
 }
 
 fn delegate_shape() -> Value {
@@ -136,6 +144,22 @@ pub struct Holds {
     /// `note` is offered: a background job's working notes, which its
     /// next slice resumes from (§6.3); a question's run has none.
     pub note: bool,
+    /// v2 (D-186): the reasoning questions the smart context numbered
+    /// for this engine to answer ([`answered_checks`]); `answer` then asks
+    /// a yes or no to each, before its sentences.
+    pub checks: u32,
+}
+
+/// The questions in the smart context (`world`) the model answers in its
+/// answer's `checks` (v2, D-186), at most 3.
+#[must_use]
+pub fn answered_checks(world: &[String]) -> u32 {
+    let n = world
+        .iter()
+        .filter(|line| crate::features::ai::world::questions::is_answered_question(line))
+        .count()
+        .min(3);
+    u32::try_from(n).unwrap_or(3)
 }
 
 fn note_shape() -> Value {
@@ -204,7 +228,7 @@ pub fn offer(registry: &ToolRegistry, holds: Holds, out: &[String]) -> Vec<Offer
     offered.push(Offered {
         name: ANSWER,
         summary: "Give the final answer, citing the handles of the records each sentence rests on.",
-        args: answer_shape(),
+        args: answer_shape(holds.checks),
     });
     offered
 }
@@ -265,8 +289,6 @@ pub enum Malformed {
     Shape,
     /// No call at all.
     Empty,
-    /// `answer` beside other calls.
-    AnswerNotAlone,
 }
 
 impl Malformed {
@@ -276,7 +298,6 @@ impl Malformed {
         match self {
             Self::Shape => "malformed",
             Self::Empty => "no_call",
-            Self::AnswerNotAlone => "answer_not_alone",
         }
     }
 }
@@ -327,7 +348,9 @@ pub fn as_reply(calls: Vec<ToolCallDraft>) -> Vec<ToolCallDraft> {
                     if closed.ends_with(['.', '!', '?']) {
                         t.to_owned()
                     } else {
-                        format!("{t}.")
+                        // The control run, must 6: "… went out;" ends
+                        // as a sentence does, never ";.".
+                        format!("{}.", t.trim_end_matches([';', ',']).trim_end())
                     }
                 })
                 .collect();
@@ -354,6 +377,22 @@ pub fn as_reply(calls: Vec<ToolCallDraft>) -> Vec<ToolCallDraft> {
 ///
 /// [`Malformed`]: the model's output gave no call to run.
 pub fn parse(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, Malformed> {
+    parse_ranked(draft, offered, &[])
+}
+
+/// [`parse`], the calls on a record in `first` (what needs the user, in
+/// the order its line says them) kept ahead of the rest before the cut.
+/// The final bank (must 9, 15, 44: six reads asked, the first three run):
+/// login-flow, the needs line's first item, was the read dropped.
+///
+/// # Errors
+///
+/// As [`parse`].
+pub fn parse_ranked(
+    draft: &Draft,
+    offered: &[Offered],
+    first: &[String],
+) -> Result<Vec<ToolCallDraft>, Malformed> {
     let mut calls = if draft.calls.is_empty() {
         let Ok(value) = serde_json::from_str::<Value>(draft.text.trim()) else {
             return replied(draft, offered);
@@ -405,15 +444,85 @@ pub fn parse(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, M
     if calls.is_empty() {
         return Err(Malformed::Empty);
     }
-    if calls.len() > 1 && calls.iter().any(|c| c.name == ANSWER) {
-        return Err(Malformed::AnswerNotAlone);
-    }
+    // 0.5.7: `answer` beside reads is no malformed step (a guided object
+    // has every tool's key, and Apple's model filled `answer` with a read
+    // three times on the Nightly, each step lost: 26 s). The answer is
+    // kept last, past the cut, for the loop to weigh against the reads.
+    let answer = calls
+        .iter()
+        .position(|c| c.name == ANSWER)
+        .map(|at| calls.remove(at));
+    calls.sort_by_key(|call| {
+        call.arguments["ref"]
+            .as_str()
+            .and_then(|handle| first.iter().position(|f| f == handle.trim()))
+            .unwrap_or(usize::MAX)
+    });
     calls.truncate(PARALLEL_CALLS);
+    calls.extend(answer);
     Ok(calls)
+}
+
+/// [`parse_ranked`], ahead the reads on what the `prompt`'s needs line
+/// names.
+///
+/// # Errors
+///
+/// As [`parse`].
+pub fn parse_for(
+    draft: &Draft,
+    offered: &[Offered],
+    prompt: &str,
+) -> Result<Vec<ToolCallDraft>, Malformed> {
+    parse_ranked(draft, offered, &needs_handles(prompt))
+}
+
+/// The handles the needs line gives, in its order ("The session
+/// “login-flow” \[r4\] asks … The session “e2e-flake” \[r1\] …" → r4,
+/// r1).
+#[must_use]
+pub fn needs_handles(prompt: &str) -> Vec<String> {
+    let Some(line) = prompt
+        .lines()
+        .find(|l| l.contains("What needs you now (read by code"))
+    else {
+        return Vec::new();
+    };
+    line.split('[')
+        .skip(1)
+        .filter_map(|part| part.split_once(']').map(|(h, _)| h))
+        .filter(|h| {
+            h.len() >= 2 && h.starts_with('r') && h[1..].chars().all(|c| c.is_ascii_digit())
+        })
+        .map(str::to_owned)
+        .collect()
 }
 
 #[cfg(test)]
 mod parse_tests {
+    #[test]
+    fn needs_reads_are_kept_first_within_the_cut() {
+        let prompt = "- What needs you now (read by code, complete): The session \u{201c}login-flow\u{201d} [r4] asks: \u{201c}Redis?\u{201d} The session \u{201c}e2e-flake\u{201d} [r1] is out of usage. (why: the question says \u{201c}happened\u{201d})";
+        let first = needs_handles(prompt);
+        assert_eq!(first, ["r4", "r1"]);
+        let calls: Vec<serde_json::Value> = ["r1", "r2", "r3", "r4"]
+            .iter()
+            .map(|h| json!({"name": "records", "arguments": {"action": "open", "kind": "sessions", "ref": h}}))
+            .collect();
+        let draft = draft(&serde_json::to_string(&calls).unwrap());
+        let offered = [Offered {
+            name: "records",
+            summary: "",
+            args: json!({}),
+        }];
+        let kept: Vec<String> = parse_ranked(&draft, &offered, &first)
+            .unwrap()
+            .iter()
+            .map(|c| c.arguments["ref"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(kept, ["r4", "r1", "r2"]);
+    }
+
     use super::*;
     use crate::features::ai::engine::{Draft, Finish};
 

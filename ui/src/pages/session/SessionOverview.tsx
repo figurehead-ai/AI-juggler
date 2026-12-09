@@ -31,14 +31,14 @@ export type OverviewProps = {
   visible: boolean;
   /** A paired Mac's session: its messages stay there. */
   remoteMac?: string | null;
-  /** Started outside AI Juggler: said once, quietly, under where it runs. */
+  /** A conversation-index session: said once, quietly, under where it runs. */
   outside?: boolean;
   onGoTo?: () => void;
   /** Opens the switch screen from this session (AI Juggler's or another
    * app's alike, AJ-E2108). */
   onPick?: PickTarget;
   onCarryIn?: () => void;
-  /** rc21: why Continue in AI Juggler can't run (its tool won't open it
+  /** rc21: why Continue as CLI can't run (its tool won't open it
    * by its id), or null. */
   carryInWhy?: string | null;
   switchBack?: SwitchBackSuggestionData | null;

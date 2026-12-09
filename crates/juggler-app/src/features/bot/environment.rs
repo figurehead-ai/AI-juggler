@@ -75,6 +75,15 @@ pub struct MachineStatus {
     pub room: Option<String>,
     /// The disks in use.
     pub disks: Vec<DiskStatus>,
+    /// 0.5.7: the system's thermal state (`nominal`, `fair`, `serious`,
+    /// `critical`), where it says.
+    pub thermal: Option<String>,
+    /// 0.5.7: the processes on the Processes page using the most CPU now,
+    /// the most first: each name and its percent of one core.
+    pub heaviest: Vec<(String, f64)>,
+    /// 0.5.7 (final bank, must 37): the processes left behind, by the
+    /// session that left them: its name, how many, and their memory.
+    pub left_behind: Vec<(String, u32, u64)>,
 }
 
 /// The facts of now and this computer, as one request carries them.
@@ -142,11 +151,21 @@ pub fn room_line(words: &str, cause: Option<&str>) -> String {
 /// and disks from AI Juggler's own monitor, as This Mac shows them.
 #[must_use]
 pub fn machine_status(state: &Arc<AppState>) -> MachineStatus {
+    // The final bank (must 37: "fans are going nuts" ranked This Mac's
+    // load, and its line was empty): the Processes page's facts are
+    // known before the health monitor's first sample (right after
+    // launch, and in the harness), so they never wait on it.
+    let graph = state.processes.graph();
+    let processes = MachineStatus {
+        heaviest: heaviest(&graph),
+        left_behind: left_behind(&graph),
+        ..MachineStatus::default()
+    };
     let Some(health) = crate::machine_health::machine_health_impl(state)
         .ok()
         .filter(|h| h.sampled)
     else {
-        return MachineStatus::default();
+        return processes;
     };
     MachineStatus {
         cpu_pct: health.cpu_pct,
@@ -165,7 +184,54 @@ pub fn machine_status(state: &Arc<AppState>) -> MachineStatus {
                 available_bytes: v.available_bytes,
             })
             .collect(),
+        thermal: health.thermal,
+        ..processes
     }
+}
+
+/// The processes left behind (closed sessions' still running), by the
+/// session that left them, the most memory first.
+fn left_behind(graph: &crate::features::processes::model::Graph) -> Vec<(String, u32, u64)> {
+    use crate::features::processes::model::ProcState;
+    let mut out: Vec<(String, u32, u64)> = graph
+        .apps
+        .iter()
+        .flat_map(|app| app.sessions.iter())
+        .filter_map(|session| {
+            let left: Vec<_> = session
+                .processes
+                .iter()
+                .filter(|p| !p.role.ours_internal())
+                .filter(|p| matches!(p.state, ProcState::LeftBehind | ProcState::LeftBehindClosed))
+                .collect();
+            let count = u32::try_from(left.len()).ok().filter(|n| *n > 0)?;
+            Some((
+                session.title.clone(),
+                count,
+                left.iter().map(|p| p.rss_bytes).sum(),
+            ))
+        })
+        .collect();
+    out.sort_by_key(|(_, _, bytes)| std::cmp::Reverse(*bytes));
+    out
+}
+
+/// How many of the heaviest processes are named.
+const HEAVIEST: usize = 3;
+
+/// The Processes page's processes using the most CPU now (AI Juggler's
+/// own helpers left out), the most first, those using any.
+fn heaviest(graph: &crate::features::processes::model::Graph) -> Vec<(String, f64)> {
+    let mut all: Vec<(String, f64)> = super::world::shown_processes(graph)
+        .filter_map(|node| {
+            node.cpu_pct
+                .filter(|c| *c >= 1.0)
+                .map(|c| (node.name.clone(), c))
+        })
+        .collect();
+    all.sort_by(|a, b| b.1.total_cmp(&a.1));
+    all.truncate(HEAVIEST);
+    all
 }
 
 impl Environment {
@@ -459,17 +525,12 @@ pub fn time_words(at_ms: i64, now_ms: i64) -> String {
     match days {
         0 => format!("{clock} today"),
         1 => format!("{clock} yesterday"),
-        _ => format!("{clock} on {} {}", at.day(), month_short(at.month())),
+        _ => format!(
+            "{clock} on {} {}",
+            at.day(),
+            crate::features::ai::world::outcome_reason::month_short(at.month())
+        ),
     }
-}
-
-fn month_short(m: i8) -> &'static str {
-    [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ]
-    .get(usize::try_from(m - 1).unwrap_or(0))
-    .copied()
-    .unwrap_or("")
 }
 
 /// A weekday's name in `lang`.

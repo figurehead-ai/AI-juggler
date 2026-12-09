@@ -26,5 +26,5 @@ Checked against GitHub by the coordinating session on 2026-11-30:
 
 ## Open
 
-- V1's captures (`28-switch/move-hidden-*`) and their critique stamp, in the baseline round.
+- V1's captures: `28-switch/move-setup-*` (D-178: a move the remote compat list turns off is shown disabled with its reason, never hidden; it replaces `move-hidden`), with their critique stamp.
 - The lab-Mac compatibility run that feeds compat entries is AJ-E819's.

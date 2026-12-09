@@ -202,10 +202,11 @@ fn the_paired_mac_places_its_own_sessions_and_its_seal_holds() {
         "the rules and the owner's roster"
     );
     let remote = remote_pool(&peer, OWNER, &pool_id).unwrap().unwrap();
-    let placed: Vec<String> = places(&peer, PEER, &remote)
+    let facts = super::own_facts(&peer, PEER).unwrap();
+    let placed: Vec<String> = places(&peer, &remote, &facts)
         .unwrap()
         .into_iter()
-        .map(|(facts, place)| format!("{}:{}", facts.session.as_str(), place.role.as_str()))
+        .map(|(at, place)| format!("{}:{}", facts[at].session.as_str(), place.role.as_str()))
         .collect();
     assert_eq!(placed, ["b-tests:member"]);
 
@@ -486,4 +487,67 @@ fn a_message_from_another_mac_is_decided_where_its_recipient_runs() {
         spec::access_of(&rules("newer-level", Vec::new())).level,
         Some(AccessLevel::Read)
     );
+}
+
+/// 0.5.7 (D-176): every session is a pool member however it started. A
+/// session in the user's own terminal that a spanning pool names is in
+/// the roster the other Macs see, by its conversation and its rail name;
+/// AI Juggler's tools don't reach it (no connector holds it), which the
+/// roster says, as a capability.
+#[test]
+fn a_session_in_the_users_own_app_is_in_the_roster_other_macs_see() {
+    let (dir, state) = crate::test_support::temp_state();
+    let [(folder, id), _] = crate::test_support::OWN_APP_SESSIONS;
+    crate::test_support::own_app_sessions(
+        &state,
+        dir.path(),
+        dir.path(),
+        crate::commands::now_millis(),
+    );
+    let pool = {
+        let storage = state.storage.lock().unwrap();
+        let pool = storage
+            .pools()
+            .create_scoped("Team", &Scope::Every)
+            .unwrap();
+        let member = MemberRef::Conversation {
+            folder: folder.into(),
+            id: id.into(),
+        };
+        storage
+            .pools()
+            .join(&pool.id, &member, &[], PoolRole::Member, None)
+            .unwrap();
+        storage.pools().set_spans_macs(&pool.id, true).unwrap();
+        pool.id
+    };
+    let this_mac = crate::commands::local_machine_id(&state).to_string();
+    let shown = Shown::read(&state);
+    let sent = sync_with(
+        &state.storage.lock().unwrap(),
+        &this_mac,
+        &shown,
+        Some(&state),
+    )
+    .unwrap();
+    let rosters: Vec<proto::PoolRoster> = sent
+        .into_iter()
+        .filter_map(|delta| match delta.payload {
+            Some(proto::telemetry_delta::Payload::Pool(proto::PoolDelta {
+                pool_id,
+                item: Some(proto::pool_delta::Item::Roster(roster)),
+                ..
+            })) if pool_id == pool => Some(roster),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rosters.len(), 1, "{rosters:?}");
+    let members = &rosters[0].members;
+    assert_eq!(members.len(), 1, "only the one it names: {members:?}");
+    let one = &members[0];
+    assert_eq!(one.member_ref, format!("conversation:{folder}/{id}"));
+    assert_eq!(one.via_ref, one.member_ref);
+    assert!(one.name.contains(id), "its rail name: {one:?}");
+    assert_eq!(one.account_label, crate::test_support::OWN_CLI_LABEL);
+    assert!(!one.agent_tools);
 }

@@ -31,9 +31,9 @@ use std::path::{Path, PathBuf};
 use juggler_adapter::compat::{CompatFeature, Gate, Span};
 use juggler_adapter::error::AdapterError;
 use juggler_adapter::moving::{
-    Appended, Carried, HoldWhy, InPlaceMove, LeftWatching, MemberSide, MoveCheck, MoveMember,
-    MovePlan, MoveRequest, MoveStep, Moved, NotesChoice, ProcView, Refusal, Retained, Split,
-    Tidied, Writer,
+    Appended, Carried, FormatDrift, FormatPart, HoldWhy, InPlaceMove, LeftWatching, MemberSide,
+    MoveCheck, MoveMember, MovePlan, MoveRequest, MoveStep, Moved, NotesChoice, ProcView, Refusal,
+    Retained, Split, Tidied, Writer,
 };
 
 mod monitors;
@@ -365,7 +365,7 @@ struct Builder<'a> {
 }
 
 impl Builder<'_> {
-    /// A refusal the user can't clear (D-127: Move isn't shown).
+    /// A refusal the user can't clear (D-178: Move shown disabled, why).
     fn refuse(&mut self, why: impl Into<String>) {
         self.push(Refusal::setup(why));
     }
@@ -383,14 +383,15 @@ impl Builder<'_> {
     }
 
     /// D-128: what a move relies on isn't shaped as it knows it; named for
-    /// the gate watch, and Move isn't shown.
+    /// the gate watch. D-179: Move shows disabled with the words, and the
+    /// person may move anyway (backup first, Undo restores it exactly).
     fn mismatch(&mut self, what: String) {
         if !self.plan.shape.contains(&what) {
             self.plan.shape.push(what);
         }
-        self.refuse(
-            "this version of the Claude app keeps its sessions in a way AI Juggler doesn't know yet",
-        );
+        self.push(Refusal::drift(
+            "the Claude app now keeps its conversations in a way AI Juggler doesn't know yet, so moving waits for an AI Juggler update",
+        ));
     }
 
     fn note(&mut self, what: impl Into<String>) {
@@ -673,7 +674,7 @@ impl InPlaceMove for ClaudeMove {
         match juggler_adapter::transfer::same_device(&source.tool_dir, &target.tool_dir) {
             Ok(true) => {}
             Ok(false) => b.refuse(
-                "the two accounts' folders are on different disks, and a move never copies gigabytes in its place: Copy carries it",
+                "the two apps' folders are on different disks, and a move never copies gigabytes: Copy carries it",
             ),
             Err(error) => b.refuse(format!("AI Juggler couldn't tell which disk the folders are on: {error}")),
         }
@@ -686,15 +687,11 @@ impl InPlaceMove for ClaudeMove {
         for why in compat_refusals(&juggler_adapter::compat::current(), request) {
             b.refuse(why);
         }
-        // AJ-E2328 req 1/9: the Claude app's version must be one the known
-        // formats were checked on (`known_formats.json`).
-        for side in [source, target] {
-            if side.host_dir.is_some()
-                && let Some(why) = worktrees::version_refusal(side.version.as_deref(), "Move")
-            {
-                b.refuse(why);
-            }
-        }
+        // D-179: no gate on the Claude app's version number. What a move
+        // relies on is checked as it is on disk, on whatever version runs
+        // (the shape checks above, the worktree file's below); only real
+        // drift stops it (the version gate switched Move off on an update
+        // whose formats hadn't changed, 2026-12-04).
 
         // The family, by app records (an app side) or the one conversation.
         let mut odd = Vec::new();
@@ -1362,8 +1359,22 @@ impl InPlaceMove for ClaudeMove {
         worktrees::also_tidied(hosts)
     }
 
-    fn moves_checked(&self, version: Option<&str>) -> Option<bool> {
-        Some(worktrees::moves_checked(version))
+    fn formats_drift(&self, host: &Path) -> Option<Vec<FormatDrift>> {
+        let mut drift: Vec<FormatDrift> = shape::app_mismatches(host)
+            .into_iter()
+            .map(|words| FormatDrift {
+                part: FormatPart::Records,
+                words,
+            })
+            .collect();
+        // A damaged file isn't a new format: each move refuses it in words.
+        if let worktrees::Worktrees::Unknown(words) = worktrees::read(host) {
+            drift.push(FormatDrift {
+                part: FormatPart::Worktrees,
+                words,
+            });
+        }
+        Some(drift)
     }
 
     // AJ-E2318: its pid files and `--resume` (`writers`).

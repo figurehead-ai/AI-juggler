@@ -8,10 +8,12 @@
  *   <App>", the conversation and where it is now, and a from → to strip
  *   with both Apps' logos (the one picture of what happens). A wizard's
  *   step marks sit under it.
- * - `MoveChoice`, first in the body ("How it continues"): Move and Copy
- *   as RadioCards with icons and tags; one accent "Recommended" on Move
- *   when nothing blocks it. Blocked by what the user can clear (D-127):
- *   Move faded, how it clears said under it, and Check again.
+ * - `HowChoice`, first in the body of every switch ("How it continues"):
+ *   Move and Copy as RadioCards, always both, in the same place (D-178,
+ *   amending D-127). One accent "Recommended" on Move when it can run;
+ *   when it can't, Move is disabled with the reason in plain words (what
+ *   stands in the way and the step that clears it, why it never runs
+ *   here, or that the check failed), with Check again.
  * - `MoveBody`: a needs-you Alert that the Apps restart (true whenever
  *   they do); "What happens" as a summary panel of four fact rows (icon,
  *   label, value), and "Also moves" when the conversation's worktree or
@@ -60,11 +62,6 @@ function size(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
 }
 
-/** What the user can clear before Move can happen, each saying how. */
-function waits(offer: MoveOfferInfo): string[] {
-  return offer.blocks.filter((block) => block.kind === "user_can_clear").map((block) => block.words);
-}
-
 /** The header: icon tile, title, where it is now, from → to, step marks. */
 export function MoveHeader({
   offer,
@@ -101,43 +98,72 @@ export function MoveHeader({
   );
 }
 
-/** "How it continues": Move or Copy, first in the body. */
-export function MoveChoice({
-  offer,
+/** The Move offer as read: still checking, the read failed, or read. */
+export type MoveRead = { kind: "checking" } | { kind: "failed" } | { kind: "read"; offer: MoveOfferInfo };
+
+/** Move can run now: read, it exists here, and nothing stands in its way. */
+export function canMove(read: MoveRead): boolean {
+  return read.kind === "read" && read.offer.applies && !read.offer.not_here && read.offer.blocks.length === 0;
+}
+
+/** Why Move can't run now, each in plain words (empty: it can). */
+function whyNot(read: MoveRead): string[] {
+  if (read.kind === "checking") return ["Checking whether this can move…"];
+  if (read.kind === "failed") return ["Couldn't check whether this can move."];
+  if (read.offer.not_here) return [sentence(read.offer.not_here)];
+  if (!read.offer.applies) return ["This app can't move a conversation between its accounts, so the other account gets a copy."];
+  return read.offer.blocks.map((block) => sentence(block.words));
+}
+
+/**
+ * D-178 (amends D-127): "How it continues", first in the body of every
+ * switch: Move and Copy, always both. Move is the default when it can
+ * run; otherwise it is disabled, saying why and how to clear it, with
+ * Check again wherever checking again can change it.
+ */
+export function HowChoice({
+  read,
   value,
   onChange,
   target,
   source,
   onCheckAgain,
+  onAnyway,
 }: {
-  offer: MoveOfferInfo;
+  read: MoveRead;
   value: How;
   onChange: (how: How) => void;
   target: string;
   source: string;
-  /** Reads the offer again (Move waits on something that may be done now). */
-  onCheckAgain?: () => void;
+  /** Reads the offer again (what held Move may be done now). */
+  onCheckAgain: () => void;
+  /** D-179 / 1h: asks before moving anyway (offered with `anyway`). */
+  onAnyway?: () => void;
 }): JSX.Element {
-  const ready = offer.blocks.length === 0;
-  const why = waits(offer);
+  const ready = canMove(read);
+  const why = whyNot(read);
+  const offer = read.kind === "read" ? read.offer : null;
+  // Check again where it can change the answer: a failed read, something
+  // in the way now (never for a pair that can never move).
+  const recheck = read.kind === "failed" || (offer !== null && !offer.not_here && offer.applies && !ready);
   return (
     <Section title="How it continues" testId="switch-how">
-      <RadioCards label="How it continues" value={value} onChange={(how) => onChange(how === "move" ? "move" : "copy")} columns={2} testId="switch-how-cards">
-        <RadioCard align="start"
+      <RadioCards label="How it continues" value={ready ? value : "copy"} onChange={(how) => onChange(how === "move" ? "move" : "copy")} columns={2} testId="switch-how-cards">
+        <RadioCard
+          align="start"
           value="move"
-          logo={<LogoTile icon={IconMove} size={32} on={value === "move"} />}
+          logo={<LogoTile icon={IconMove} size={32} on={ready && value === "move"} />}
           title={
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
               Move
               {ready && <RecommendedTag />}
             </span>
           }
-          sub={`The same conversation continues on ${target}. ${source} no longer lists it.`}
+          sub={`The same conversation moves to ${target}. ${source} no longer lists it.`}
           disabled={!ready}
-          reason={why[0] && sentence(why[0])}
+          reason={why[0]}
           testId="switch-how-move"
         >
-          {/* Not ready: the card says why under its sub-line (RC-6). */}
           {ready && (
             // Under the check mark's corner, the tags may use the card's width.
             <span className="mt-1.5 -mr-7 flex flex-wrap gap-1.5">
@@ -146,35 +172,39 @@ export function MoveChoice({
             </span>
           )}
         </RadioCard>
-        <RadioCard align="start"
+        <RadioCard
+          align="start"
           value="copy"
-          logo={<LogoTile icon={IconCopy} size={32} on={value === "copy"} />}
+          logo={<LogoTile icon={IconCopy} size={32} on={!ready || value === "copy"} />}
           title="Copy"
-          // 0.4.1 (the rc6 walk): the original is said once, by the copy's
-          // own screen below, so this says only where the copy goes.
-          sub={`A copy continues on ${target}.`}
+          sub={`Makes a copy on ${target} · the original stays on ${source}, untouched`}
           testId="switch-how-copy"
-        >
-          <span className="mt-1.5 flex flex-wrap gap-1.5">
-            <Pill tone="neutral">Uses {size(offer.bytes)}</Pill>
-          </span>
-        </RadioCard>
+        />
       </RadioCards>
-      {!ready && why.length > 1 && (
+      {why.length > 1 && (
         <ul className="ml-4 list-disc text-meta text-ink-2" data-testid="switch-how-why">
           {why.slice(1).map((line) => (
-            <li key={line}>{sentence(line)}</li>
+            <li key={line}>{line}</li>
           ))}
         </ul>
       )}
-      {/* 0.5.1 F72: what holds the files, each with its door (the
-          reason above names it), as a stop names them (AJ-E2319). */}
-      {!ready && <HolderDoors holders={offer.holders ?? []} testId="switch-how-holders" />}
-      {!ready && onCheckAgain && (
-        <button type="button" onClick={onCheckAgain} className="w-fit text-meta font-medium text-accent-hi underline-offset-2 hover:underline" data-testid="switch-how-again">
-          Check again
-        </button>
-      )}
+      {/* 0.5.1 F72: what holds the files, each with its door (the reason
+          above names it), as a stop names them (AJ-E2319). */}
+      {offer && !ready && <HolderDoors holders={offer.holders ?? []} testId="switch-how-holders" />}
+      <span className="flex flex-wrap gap-x-4 gap-y-1">
+        {recheck && (
+          <button type="button" onClick={onCheckAgain} className="w-fit text-meta font-medium text-accent-hi underline-offset-2 hover:underline" data-testid="switch-how-again">
+            Check again
+          </button>
+        )}
+        {/* D-179 / 1h: the one step past a format AI Juggler doesn't know
+            yet, behind an alert that says what it risks. */}
+        {offer?.anyway && onAnyway && (
+          <button type="button" onClick={onAnyway} className="w-fit text-meta font-medium text-accent-hi underline-offset-2 hover:underline" data-testid="switch-how-anyway">
+            Move anyway…
+          </button>
+        )}
+      </span>
     </Section>
   );
 }
@@ -190,7 +220,6 @@ function tags(member: MoveOfferInfo["members"][number], target: string): string[
 
 const TIPS = [
   "Move: the conversation itself goes to the other App, with every message and sub-session. Nothing is copied, and Undo puts both back.",
-  "Copy: a new copy continues there and the original stays where it is.",
   "Both Apps quit and reopen during a move, so anything running in them stops.",
 ];
 
@@ -226,7 +255,7 @@ export function MoveBody({
         <FactPanel label="What happens">
           <Fact icon={IconMessage} label="Moves" testId="switch-move-what">
             <span>
-              {others > 0 ? `The conversation and its ${others} ${plural(others, "session", "sessions")}` : "The conversation"} · {size(offer.bytes)}, with every message, sub-session and rewind point
+              {others > 0 ? `The conversation and its ${others} ${plural(others, "session", "sessions")}` : "The conversation"}, with every message, sub-session and rewind point · {size(offer.bytes)}, moved, not copied, so it uses no extra disk space
             </span>
             {archived > 0 && <Pill tone="neutral">{archived} archived</Pill>}
             {gone > 0 && <Pill tone="neutral">{gone} folder{gone === 1 ? "" : "s"} gone</Pill>}
@@ -258,7 +287,7 @@ export function MoveBody({
             </Fact>
           )}
           <Fact icon={IconHistory} label="Original" testId="switch-move-original">
-            {source} no longer lists it; {target} does, as the same conversation. Undo puts both back exactly.
+            Moves to {target}: {source} won&apos;t list it any more. Undo puts it back exactly.
           </Fact>
           {restarts && (
             <Fact icon={IconReplay} label="Restarts" testId="switch-move-restarts">

@@ -603,3 +603,12 @@ For the coordinating session: ADR-0036's seams (§1.2's `memory` section, §1.9'
 - The Memory screen marks what the user told Bot as **Permanent**: the item's tier mark, with the tip "You told Bot this. It stays until you change or forget it." Its detail says so. Edit and Forget stay where they were.
 
 Test: `what_the_user_stated_only_the_user_changes_or_forgets`. The world model's side is ADR-0038's amendment of the same day.
+
+## Amendment (2026-12-07): Bot's loop carries the conversation's thread (D-TBD, 0.5.7)
+
+§1.6 promised follow-ups the recent turns beside the ledger; Bot's agent loop got only §5.4's ledger, as a droppable section at the bottom of each step (drop order 1, 150 tokens on 4,096). On the persona bank's real-engine run, "and the other one?", "is it done yet?" and "the first one" lost the thread: the model had the questions and none of the answers or the records they named. Now every step of a question starts with a core `thread` section (`features/bot/talked.rs`, built by code from the kept turns and the world, like the ledger):
+- **The last three exchanges** (two before the coordinator's control run, the same day): the question and what Bot said, cut to 45 words, under a heading that says what was said then may have changed.
+- **Talked about, newest first:** the records the last answers named (by where in the answer, then the question, then their cites), at most 6, each with its handle and its state **now**, read from the world at assembly; a record no longer found keeps only its kind and name. "It", "that" and "the first one" resolve against these.
+- **The others of their kinds** (a kind with at most five records), for "the other one".
+
+It ranks above the screen (`here`). It fits by priority within its share (330 tokens on 4,096, 500 on 8,192): the newest exchange, the first two records, the older exchange, the others, the rest. §5.4's ledger keeps the turns before the three recent ones, and its "Records in play" line moves to the thread. The ledger still holds no states and no answer words; the thread's states are read live, never carried from then. Tests: `a_follow_up_carries_the_last_exchanges_and_what_they_talked_about`, `what_was_said_then_never_passes_as_now`, `a_follow_up_is_given_its_thread_above_the_screen`, `the_ledger_fits_its_share_in_every_row`.

@@ -1,4 +1,4 @@
-<!-- captures: 80fd8d0bd5d7 -->
+<!-- captures: cdb720434d47 -->
 # 99-keep-alive: Open starts an app that isn't running, and Keep alive (0.3.3)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at 0.3.3 from its captures.
@@ -64,3 +64,19 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 | 19 | Rich-mode colour | 4 | Unchanged. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.7 round (2026-12-06)
+
+Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gated on formats) and D-176 (no "started by AI Juggler" words). Every changed capture was diffed against its HEAD image (a pixel diff, the changed box per capture); Opus opened old and new side by side for the most-changed ones.
+
+**What changed.**
+- Settings › Desktop apps' Moving conversations row adds when the formats were last checked ("Formats checked just now.").
+- Its footer says the formats are checked at every start, after every update of the app, whenever the page opens and before each move (D-179).
+- After an update with drift, the row adds that Move anyway… on the switch screen takes a backup first.
+- session-open-in's rail follows D-176's words.
+
+Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | The settings rows keep their tone and app icons; the moves row's "Not yet" pill is the neutral chip, its words plain ink. |

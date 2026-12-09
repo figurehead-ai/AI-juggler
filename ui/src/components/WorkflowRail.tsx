@@ -331,7 +331,7 @@ export function InstanceBoard({
   const isNeed = (row: InstanceInfo) => needOf.has(`s:${row.id}`);
   const effectiveGroup: GroupBy = "project";
   const sessionGroups = groupSessions(sorted, effectiveGroup, projects);
-  // AJ-E1529: sessions started outside AI Juggler show under their project.
+  // AJ-E1529: conversation-index sessions show under their project.
   const scope = outsideScope(filters, parsed.text);
   // AJ-E2103: the default view reads Needs you, Open now, then "Also:".
   // AJ-E2104: the Project lens with Show › Ended on is the whole board,

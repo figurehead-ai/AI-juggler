@@ -1,4 +1,4 @@
-<!-- captures: 08c31147868b -->
+<!-- captures: cbb43e542bd8 -->
 # 28-switch: switching a conversation to another account: the "Continue on another account" list, the 3-step switch dialog's Confirm step in its variants, the running and failed states, and the notes and switch-anyway prompts
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -148,3 +148,21 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 | 12 | Words | 4 | Back to 4: title, chip and button agree (J36 fixed). |
 
 The other lines are as the sections above scored them.
+
+## 0.5.7 round (2026-12-06)
+
+Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gated on formats) and D-176 (no "started by AI Juggler" words). Every changed capture was diffed against its HEAD image (a pixel diff, the changed box per capture); Opus opened old and new side by side for the most-changed ones.
+
+**What changed.**
+- How it continues always shows Move and Copy (D-178). New captures for each reason Move is disabled:
+  - move-setup: the two folders on different disks;
+  - move-other-app: "Moving works only between accounts of the same app. Codex gets a copy.";
+  - move-check-failed: "Couldn't check whether this can move." with Check again;
+  - move-drift: a format AI Juggler doesn't know yet, with Check again and Move anyway…;
+  - move-anyway: the alert listing what isn't checked, the backup and Undo, what may not open, and what restarts (D-179).
+- The copy screens (notes-*, switch-anyway, targets-out-of-room) show the How cards above "Ready to switch", with Copy picked. The stop choice is greyed at rest with one line "It isn't running now, so there's nothing to stop: it stays as it is." The F2/F3 badge reads "Same conversation, another account".
+- move, move-end and move-waits: Move's card carries its "No extra space" and "Undo available" pills, and Copy's card says "Makes a copy on Personal · the original stays on Work, untouched".
+
+**Weak.** The gallery has no App-to-App preflight fixture, so the Move-disabled captures show CLI chips while the drift words name the Claude app. This is a fixture gap, logged for 0.5.8; the real offer only drifts on the Claude app's own records.
+
+Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.

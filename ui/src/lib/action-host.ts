@@ -99,7 +99,7 @@ export interface ActionHost {
   openAccountById?: (id: string) => void;
   /** Home (AI Juggler's own place in the list). */
   openHome?: () => void;
-  // Conversations started outside AI Juggler (AJ-E1529)
+  // Conversation-index sessions (AJ-E1529)
   openConversation?: (conversation: ConversationInfo) => void;
   /** AJ-E3104: one by its ids, loaded or not (a notice's). */
   openConversationById?: (accountId: string, id: string, projectId: string | null) => void;

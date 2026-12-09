@@ -2146,7 +2146,7 @@
       }
     },
     {
-      "dialog": "Move or Copy to account",
+      "dialog": "Move to account",
       "size": "1024x680",
       "theme": "dark",
       "pass": true,
@@ -2169,7 +2169,7 @@
           "bottom": 591,
           "left": 173,
           "right": 851,
-          "scrollHeight": 866,
+          "scrollHeight": 869,
           "clientHeight": 438,
           "scrollTop": 0
         },
@@ -2199,9 +2199,9 @@
           "bottom": 591,
           "left": 173,
           "right": 851,
-          "scrollHeight": 866,
+          "scrollHeight": 869,
           "clientHeight": 438,
-          "scrollTop": 428
+          "scrollTop": 431
         },
         "footer": {
           "top": 591,
@@ -2213,7 +2213,7 @@
       }
     },
     {
-      "dialog": "Move or Copy to account",
+      "dialog": "Move to account",
       "size": "1024x680",
       "theme": "light",
       "pass": true,
@@ -2236,7 +2236,7 @@
           "bottom": 591,
           "left": 173,
           "right": 851,
-          "scrollHeight": 866,
+          "scrollHeight": 869,
           "clientHeight": 438,
           "scrollTop": 0
         },
@@ -2266,9 +2266,9 @@
           "bottom": 591,
           "left": 173,
           "right": 851,
-          "scrollHeight": 866,
+          "scrollHeight": 869,
           "clientHeight": 438,
-          "scrollTop": 428
+          "scrollTop": 431
         },
         "footer": {
           "top": 591,
@@ -2280,7 +2280,7 @@
       }
     },
     {
-      "dialog": "Move or Copy to account",
+      "dialog": "Move to account",
       "size": "1280x800",
       "theme": "dark",
       "pass": true,
@@ -2303,7 +2303,7 @@
           "bottom": 706,
           "left": 301,
           "right": 979,
-          "scrollHeight": 866,
+          "scrollHeight": 869,
           "clientHeight": 548,
           "scrollTop": 0
         },
@@ -2333,9 +2333,9 @@
           "bottom": 706,
           "left": 301,
           "right": 979,
-          "scrollHeight": 866,
+          "scrollHeight": 869,
           "clientHeight": 548,
-          "scrollTop": 318
+          "scrollTop": 321
         },
         "footer": {
           "top": 706,
@@ -2347,7 +2347,7 @@
       }
     },
     {
-      "dialog": "Move or Copy to account",
+      "dialog": "Move to account",
       "size": "1280x800",
       "theme": "light",
       "pass": true,
@@ -2370,7 +2370,7 @@
           "bottom": 706,
           "left": 301,
           "right": 979,
-          "scrollHeight": 866,
+          "scrollHeight": 869,
           "clientHeight": 548,
           "scrollTop": 0
         },
@@ -2400,9 +2400,9 @@
           "bottom": 706,
           "left": 301,
           "right": 979,
-          "scrollHeight": 866,
+          "scrollHeight": 869,
           "clientHeight": 548,
-          "scrollTop": 318
+          "scrollTop": 321
         },
         "footer": {
           "top": 706,
@@ -5653,7 +5653,7 @@
           "bottom": 591,
           "left": 173,
           "right": 851,
-          "scrollHeight": 824,
+          "scrollHeight": 845,
           "clientHeight": 406,
           "scrollTop": 0
         },
@@ -5683,9 +5683,9 @@
           "bottom": 591,
           "left": 173,
           "right": 851,
-          "scrollHeight": 824,
+          "scrollHeight": 845,
           "clientHeight": 406,
-          "scrollTop": 418
+          "scrollTop": 439
         },
         "footer": {
           "top": 591,
@@ -5720,7 +5720,7 @@
           "bottom": 591,
           "left": 173,
           "right": 851,
-          "scrollHeight": 824,
+          "scrollHeight": 845,
           "clientHeight": 406,
           "scrollTop": 0
         },
@@ -5750,9 +5750,9 @@
           "bottom": 591,
           "left": 173,
           "right": 851,
-          "scrollHeight": 824,
+          "scrollHeight": 845,
           "clientHeight": 406,
-          "scrollTop": 418
+          "scrollTop": 439
         },
         "footer": {
           "top": 591,
@@ -5787,7 +5787,7 @@
           "bottom": 706,
           "left": 301,
           "right": 979,
-          "scrollHeight": 824,
+          "scrollHeight": 845,
           "clientHeight": 516,
           "scrollTop": 0
         },
@@ -5817,9 +5817,9 @@
           "bottom": 706,
           "left": 301,
           "right": 979,
-          "scrollHeight": 824,
+          "scrollHeight": 845,
           "clientHeight": 516,
-          "scrollTop": 308
+          "scrollTop": 329
         },
         "footer": {
           "top": 706,
@@ -5854,7 +5854,7 @@
           "bottom": 706,
           "left": 301,
           "right": 979,
-          "scrollHeight": 824,
+          "scrollHeight": 845,
           "clientHeight": 516,
           "scrollTop": 0
         },
@@ -5884,9 +5884,9 @@
           "bottom": 706,
           "left": 301,
           "right": 979,
-          "scrollHeight": 824,
+          "scrollHeight": 845,
           "clientHeight": 516,
-          "scrollTop": 308
+          "scrollTop": 329
         },
         "footer": {
           "top": 706,
@@ -6189,7 +6189,7 @@
           "bottom": 591,
           "left": 173,
           "right": 851,
-          "scrollHeight": 497,
+          "scrollHeight": 721,
           "clientHeight": 406,
           "scrollTop": 0
         },
@@ -6219,9 +6219,9 @@
           "bottom": 591,
           "left": 173,
           "right": 851,
-          "scrollHeight": 497,
+          "scrollHeight": 721,
           "clientHeight": 406,
-          "scrollTop": 91
+          "scrollTop": 315
         },
         "footer": {
           "top": 591,
@@ -6256,7 +6256,7 @@
           "bottom": 591,
           "left": 173,
           "right": 851,
-          "scrollHeight": 497,
+          "scrollHeight": 721,
           "clientHeight": 406,
           "scrollTop": 0
         },
@@ -6286,9 +6286,9 @@
           "bottom": 591,
           "left": 173,
           "right": 851,
-          "scrollHeight": 497,
+          "scrollHeight": 721,
           "clientHeight": 406,
-          "scrollTop": 91
+          "scrollTop": 315
         },
         "footer": {
           "top": 591,
@@ -6307,29 +6307,29 @@
       "problems": [],
       "open": {
         "dialog": {
-          "top": 41,
-          "bottom": 759,
+          "top": 32,
+          "bottom": 768,
           "left": 300,
           "right": 980
         },
         "header": {
-          "top": 42,
-          "bottom": 200,
+          "top": 33,
+          "bottom": 190,
           "left": 301,
           "right": 979
         },
         "body": {
-          "top": 200,
-          "bottom": 697,
+          "top": 190,
+          "bottom": 706,
           "left": 301,
           "right": 979,
-          "scrollHeight": 497,
-          "clientHeight": 497,
+          "scrollHeight": 721,
+          "clientHeight": 516,
           "scrollTop": 0
         },
         "footer": {
-          "top": 697,
-          "bottom": 758,
+          "top": 706,
+          "bottom": 767,
           "left": 301,
           "right": 979
         },
@@ -6337,29 +6337,29 @@
       },
       "end": {
         "dialog": {
-          "top": 41,
-          "bottom": 759,
+          "top": 32,
+          "bottom": 768,
           "left": 300,
           "right": 980
         },
         "header": {
-          "top": 42,
-          "bottom": 200,
+          "top": 33,
+          "bottom": 190,
           "left": 301,
           "right": 979
         },
         "body": {
-          "top": 200,
-          "bottom": 697,
+          "top": 190,
+          "bottom": 706,
           "left": 301,
           "right": 979,
-          "scrollHeight": 497,
-          "clientHeight": 497,
-          "scrollTop": 0
+          "scrollHeight": 721,
+          "clientHeight": 516,
+          "scrollTop": 205
         },
         "footer": {
-          "top": 697,
-          "bottom": 758,
+          "top": 706,
+          "bottom": 767,
           "left": 301,
           "right": 979
         },
@@ -6374,29 +6374,29 @@
       "problems": [],
       "open": {
         "dialog": {
-          "top": 41,
-          "bottom": 759,
+          "top": 32,
+          "bottom": 768,
           "left": 300,
           "right": 980
         },
         "header": {
-          "top": 42,
-          "bottom": 200,
+          "top": 33,
+          "bottom": 190,
           "left": 301,
           "right": 979
         },
         "body": {
-          "top": 200,
-          "bottom": 697,
+          "top": 190,
+          "bottom": 706,
           "left": 301,
           "right": 979,
-          "scrollHeight": 497,
-          "clientHeight": 497,
+          "scrollHeight": 721,
+          "clientHeight": 516,
           "scrollTop": 0
         },
         "footer": {
-          "top": 697,
-          "bottom": 758,
+          "top": 706,
+          "bottom": 767,
           "left": 301,
           "right": 979
         },
@@ -6404,29 +6404,29 @@
       },
       "end": {
         "dialog": {
-          "top": 41,
-          "bottom": 759,
+          "top": 32,
+          "bottom": 768,
           "left": 300,
           "right": 980
         },
         "header": {
-          "top": 42,
-          "bottom": 200,
+          "top": 33,
+          "bottom": 190,
           "left": 301,
           "right": 979
         },
         "body": {
-          "top": 200,
-          "bottom": 697,
+          "top": 190,
+          "bottom": 706,
           "left": 301,
           "right": 979,
-          "scrollHeight": 497,
-          "clientHeight": 497,
-          "scrollTop": 0
+          "scrollHeight": 721,
+          "clientHeight": 516,
+          "scrollTop": 205
         },
         "footer": {
-          "top": 697,
-          "bottom": 758,
+          "top": 706,
+          "bottom": 767,
           "left": 301,
           "right": 979
         },

@@ -1,7 +1,9 @@
 /**
  * ADR-0031 (D-93): Move to account, a switch by move (one thin file per
  * feature). In the preview, the seams `__AIJ_MOVE_OFFER__` (the offer;
- * none by default, so the switch screens the gallery shows stay Copy),
+ * by default one that can't run for a reason true of any two accounts, so
+ * the switch screens the gallery shows are Copy, with Move shown disabled
+ * beside it: D-178),
  * `__AIJ_MOVE_DONE__` / `__AIJ_MOVE_ERROR__` (what a move returns),
  * `__AIJ_MOVE_PROGRESS__` (how it goes, told before it returns),
  * `__AIJ_MOVE_HOLD__` (it never returns) and `__AIJ_MOVE_UNDONE__` stand
@@ -28,6 +30,8 @@ const MOVE_PROGRESS = "move://progress";
 declare global {
   interface Window {
     __AIJ_MOVE_OFFER__?: MoveOfferInfo | null;
+    /** The offer's read fails with these words (the preview's failed check). */
+    __AIJ_MOVE_OFFER_ERROR__?: string;
     __AIJ_MOVE_DONE__?: MoveDoneInfo;
     __AIJ_MOVE_ERROR__?: string | { code: string; retryable: boolean; user_message: string; detail?: string; stop?: MoveStopInfo };
     __AIJ_MOVE_PROGRESS__?: MoveProgressInfo[];
@@ -44,11 +48,37 @@ declare global {
 /** Whether and how this conversation can be moved to the target (reads
  * only); null where moving doesn't apply. What stands in its way says
  * whether the user can clear it (D-127; the switch screen decides). */
-export async function switchMoveOffer(sessionId: string, targetProfileId: string, targetPlaceId: string | null = null): Promise<MoveOfferInfo | null> {
-  if (!hasLiveBackend()) return window.__AIJ_MOVE_OFFER__ ?? null;
-  const offer = await call("switch_move_offer", { sessionId, targetProfileId, targetPlaceId });
-  return offer.applies ? offer : null;
+export async function switchMoveOffer(sessionId: string, targetProfileId: string, targetPlaceId: string | null = null): Promise<MoveOfferInfo> {
+  if (!hasLiveBackend()) {
+    if (window.__AIJ_MOVE_OFFER_ERROR__) throw new Error(window.__AIJ_MOVE_OFFER_ERROR__);
+    return window.__AIJ_MOVE_OFFER__ ?? PREVIEW_NEVER;
+  }
+  // D-178: the offer as it is, always (Move shown disabled with its
+  // reason where it can't run; never dropped).
+  return call("switch_move_offer", { sessionId, targetProfileId, targetPlaceId });
 }
+
+/** The preview's default offer: Move can't run here, for a reason any
+ * two accounts may have (said plainly, never a tool's own limit). */
+const PREVIEW_NEVER: MoveOfferInfo = {
+  applies: true,
+  not_here: null,
+  anyway: false,
+  unverified: [],
+  blocks: [{ kind: "setup", words: "the two apps' folders are on different disks, and a move never copies gigabytes: Copy carries it" }],
+  holders: [],
+  members: [],
+  restarts: [],
+  notes: [],
+  notes_conflict: null,
+  kept_outputs: 0,
+  bytes: 0,
+  app: false,
+  prompts: [],
+  prompts_app: null,
+  carried: [],
+  stays: [],
+};
 
 /** The preview's listener (no backend to tell it). */
 let previewProgress: ((progress: MoveProgressInfo) => void) | null = null;
@@ -79,11 +109,13 @@ export function onMoveProgress(handler: (progress: MoveProgressInfo) => void): (
 
 /** Moves the conversation and its family (the user's click) into the App
  * picked (AJ-E2317: its place id, end to end; none: a terminal's folder). */
-export function switchMoveExecute(sessionId: string, targetProfileId: string, takeNotes: boolean, targetPlaceId: string | null = null): Promise<MoveDoneInfo> {
-  return changingBackups(moveCall(sessionId, targetProfileId, takeNotes, targetPlaceId));
+export function switchMoveExecute(sessionId: string, targetProfileId: string, takeNotes: boolean, targetPlaceId: string | null = null, anyway = false): Promise<MoveDoneInfo> {
+  return changingBackups(moveCall(sessionId, targetProfileId, takeNotes, targetPlaceId, anyway));
 }
 
-async function moveCall(sessionId: string, targetProfileId: string, takeNotes: boolean, targetPlaceId: string | null): Promise<MoveDoneInfo> {
+/** D-179 / 1h: "Move anyway" (the person's informed choice over a format
+ * AI Juggler doesn't know: a backup first, Undo restores it exactly). */
+async function moveCall(sessionId: string, targetProfileId: string, takeNotes: boolean, targetPlaceId: string | null, anyway: boolean): Promise<MoveDoneInfo> {
   if (!hasLiveBackend()) {
     for (const step of window.__AIJ_MOVE_PROGRESS__ ?? []) previewProgress?.(step);
     if (window.__AIJ_MOVE_HOLD__) return new Promise<MoveDoneInfo>(() => {});
@@ -93,7 +125,7 @@ async function moveCall(sessionId: string, targetProfileId: string, takeNotes: b
     if (!done) throw "No move in the preview";
     return done;
   }
-  return call("switch_move_execute", { sessionId, targetProfileId, targetPlaceId, takeNotes });
+  return call("switch_move_execute", { sessionId, targetProfileId, targetPlaceId, takeNotes, anyway });
 }
 
 /** 0.5.1 F93 (PAT-OSP): a move's (or its Undo's) system prompts, the

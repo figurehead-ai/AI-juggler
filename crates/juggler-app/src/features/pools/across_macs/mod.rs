@@ -185,15 +185,17 @@ pub fn own_facts(storage: &Storage, this_mac: &str) -> AppResult<Vec<SessionFact
 /// decided here: the owner's member rules, read with this Mac's own pools
 /// beside them, so a seal on either side holds (a session one of this
 /// Mac's sealed pools holds isn't in the peer's, and the other way).
+/// `facts`: this Mac's sessions, however each started; the answer holds
+/// each one's place in `facts`.
 ///
 /// # Errors
 ///
 /// Storage failures.
 pub fn places(
     storage: &Storage,
-    this_mac: &str,
     pool: &RemotePool,
-) -> AppResult<Vec<(SessionFacts, Placement)>> {
+    facts: &[SessionFacts],
+) -> AppResult<Vec<(usize, Placement)>> {
     let digests = projects_by_digest(storage)?;
     let (peer_pool, peer_members) = spec::as_local(pool, &digests);
     let mut pools = storage.pools().list()?;
@@ -202,11 +204,12 @@ pub fn places(
     members.extend(peer_members);
     let resolver = Memberships::new(&pools, &members, storage.switch_graph().works_by_session()?);
     let id = local_id(&pool.owner, &pool.pool_id);
-    Ok(own_facts(storage, this_mac)?
-        .into_iter()
-        .filter_map(|facts| {
-            let place = resolver.resolve(&facts).in_pool(&id).cloned()?;
-            Some((facts, place))
+    Ok(facts
+        .iter()
+        .enumerate()
+        .filter_map(|(at, facts)| {
+            let place = resolver.resolve(facts).in_pool(&id).cloned()?;
+            Some((at, place))
         })
         .collect())
 }

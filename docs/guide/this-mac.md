@@ -23,21 +23,21 @@ in the list on the left, or from More › This Mac.
     busy.
   - A desktop app's memory is an estimate: the sum of its helpers, so
     memory they share is counted more than once.
-- **What's using it:** each AI tool, with its sessions or windows: the
-  sessions AI Juggler started, then each tool's desktop app (the Claude
+- **What's using it:** each AI tool, with its sessions or windows: its
+  CLI app sessions, then each tool's desktop app (the Claude
   app; the Codex app, which comes inside ChatGPT and is listed as
   "ChatGPT (Codex)"), then each tool you run in a terminal ("claude in a
   terminal", "codex in a terminal"), then any other app's AI sessions
   the Processes page finds, grouped by the app they run in and each by its
   title. A tool's own helpers count with it, such as the command-line
-  `codex` the Codex app runs. Sessions AI Juggler didn't start are marked
-  "not started by AI Juggler". AI
+  `codex` the Codex app runs. AI
   Juggler itself is listed too, with its crash watchdog. Last, folded,
   **Other apps and macOS** lists the biggest apps that aren't AI tools, by
   name only (never their folders or how they were started). AI Juggler
   only reads these, and never stops them.
 - **Working your Mac hard:** each session or window using a lot right now.
-  A session AI Juggler started links to its page.
+  Each session links to its page (a desktop app's windows are one entry,
+  the app).
 - **Alerts and advice:** recent alerts and what to do about them. When
   your Mac is short of memory, an alert names what holds most of it: an
   AI tool only while the AI tools hold a third or more of what's in use,

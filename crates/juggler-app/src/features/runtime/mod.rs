@@ -56,7 +56,7 @@ struct Awaiting {
 /// Event: driven sessions' runtimes changed (payload: their ids).
 pub const EVENT_CHANGED: &str = AppEvent::RuntimeChanged.name();
 
-/// The runtimes of the sessions AI Juggler started.
+/// The runtimes of the hosted sessions.
 #[derive(Default)]
 pub struct Runtimes {
     drivers: Mutex<HashMap<String, Arc<Driver>>>,

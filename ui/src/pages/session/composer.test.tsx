@@ -86,10 +86,10 @@ describe("AJ-E3403 the composer", () => {
   });
 
   it("greys the picture button with why when the route takes none", () => {
-    render(<Composer sessionId="s1" caps={caps({ route: "terminal", images: null, images_why: "Pictures go only to sessions AI Juggler runs without a terminal" })} speaker="Claude" />);
+    render(<Composer sessionId="s1" caps={caps({ route: "terminal", images: null, images_why: "Pictures can't be sent into a terminal session" })} speaker="Claude" />);
     const add = screen.getByTestId<HTMLButtonElement>("composer-add-picture");
     expect(add.disabled).toBe(true);
-    expect(add.title).toBe("Pictures go only to sessions AI Juggler runs without a terminal");
+    expect(add.title).toBe("Pictures can't be sent into a terminal session");
   });
 
   it("offers the tool's commands after `/`, used ones first, and puts the pick in", async () => {

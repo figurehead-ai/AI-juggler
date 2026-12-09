@@ -249,7 +249,7 @@ impl Lab {
                 ),
             );
         }
-        // "Continue in AI Juggler" ran it in a terminal; Stop ended it.
+        // "Continue as CLI" ran it in a terminal; Stop ended it.
         let machine = juggler_app::commands::local_machine_id(&state);
         {
             let storage = state.storage.lock().unwrap();

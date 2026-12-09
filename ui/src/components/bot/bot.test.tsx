@@ -142,17 +142,17 @@ describe("every state of the mock-up", () => {
     await waitFor(() => expect(window.__AIJ_BOT__?.calls?.some(([c]) => c === "bot_wrong")).toBe(true));
   });
 
-  it("D-144 in full (AJ-E3825), an answer the AI couldn't check: said so, and no record stands in as the answer", async () => {
+  it("0.5.7, never a refusal box: a turn kept as unverified says what Bot found, or that it found nothing", async () => {
     seed("beta");
-    window.__AIJ_BOT__ = {
-      ...window.__AIJ_BOT__,
-      turns: [{ ...window.__AIJ_BOT__!.turns![0]!, outcome: "dont_know", unknown: "unverified", written: null }],
-    };
+    const first = { ...window.__AIJ_BOT__!.turns![0]!, outcome: "dont_know" as const, unknown: "unverified" as const, written: null };
+    window.__AIJ_BOT__ = { ...window.__AIJ_BOT__, turns: [{ ...first, rows: [] }] };
     panel();
-    const said = await screen.findByTestId("bot-lead");
-    expect(said.textContent).toBe("Bot’s answer didn’t check out against your records, so it isn’t shown. Try asking another way.");
-    expect(screen.queryByRole("list", { name: "What I checked" })).toBeNull();
-    expect(screen.queryAllByTestId("bot-row")).toHaveLength(0);
+    expect((await screen.findByTestId("bot-lead")).textContent).toBe("I found nothing that matches right now.");
+    [cleanup, resetBot].forEach((reset) => reset());
+    window.__AIJ_BOT__ = { ...window.__AIJ_BOT__, turns: [{ ...first, rows: [R.web, R.task] }] };
+    panel();
+    expect((await screen.findByTestId("bot-lead")).textContent).toBe("Here’s what I found:");
+    expect(screen.queryAllByTestId("bot-row").length).toBe(2);
   });
 
   for (const name of ["nomodel", "setupoff", "setupblocked", "setupready"] as const) {

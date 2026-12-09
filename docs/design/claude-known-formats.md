@@ -127,6 +127,10 @@ app never names a tool.
 
 ## When the Claude app ships a new version
 
+A daily CI watch opens an issue, "Claude <app|Code> <version>: verify
+formats", with these steps as a checklist
+([claude-version-watch.md](claude-version-watch.md)).
+
 1. Install the new version, open each profile once, and run
    `python3 scripts/claude_compat_check.py`. It is read-only, makes no
    network call and reads no process's environment; it prints a short JSON
@@ -155,3 +159,23 @@ app never names a tool.
    there to check this time). On drift, re-read how a resume treats the
    line before adding the version to `verified_on_code`; the move adds no
    line to a history whose watch lines it doesn't know, and says so.
+6. Usage readings (D-181, not part of the move's manifest, but checked on
+   the same update): AI Juggler's limits come from the app's meter
+   (`plan-usage-history.json`) and from Claude Code's `/usage` cache
+   (`cachedUsageUtilization` in each folder's `.claude.json`).
+   - The meter gets a sample only after the app's own usage check. Since
+     its December 2026 versions the app pauses that check unless its
+     menu-bar icon was opened within a limit Anthropic sets remotely
+     (the log in `~/Library/Logs/Claude/main*.log` says "[plan-usage]
+     config: poll requires tray open within 86400000ms" and "background
+     poll paused: tray not opened recently"). Re-read those lines on each
+     update: if the gate tightens, goes away or the meter's shape changes,
+     update `claude_limits.rs` and the reading-age words (`READING_OLD_MS`).
+   - `/usage` refreshes the cache only with Claude Code's own sign-in in
+     that folder, which ends a month after it was made whatever renews it
+     ("this login reached its time limit and cannot be renewed"); a folder
+     used only through the app keeps one that ends, and the probe's outcome
+     reads `signed_out`. On the aij-test lab, run the probe's command
+     (`claude -p /usage` with its folder) and check the cache's
+     `fetchedAtMs` moves; check its error words still match
+     `SIGNED_OUT_WORDS` in `claude_limits.rs`.

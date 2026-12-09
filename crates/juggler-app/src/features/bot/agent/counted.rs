@@ -1,0 +1,390 @@
+//! The counts an answer says ("You have 3 pools.") read off its words,
+//! and what they say against the counts code made: a kind's total said
+//! as if every record were listed ([`unlisted_said`]), and the count of
+//! the kind a failed draft counted ([`count_spoken`]). Split from
+//! `answer.rs` (the size budget); keyed on the counts code made, never
+//! the question's words.
+
+use crate::features::bot::count;
+use crate::features::bot::dto::BotRowKind;
+
+/// The lead of a send-back's count to say, code's own words (the answer's
+/// check holds them as given, P4).
+pub(super) const SAY_AS_COUNTED: &str = "Say it as AI Juggler counted it: ";
+
+/// A record kind's noun ("tasks", "session").
+pub(super) fn kind_of_noun(word: &str) -> Option<BotRowKind> {
+    let word = word.trim_end_matches(|c: char| !c.is_alphanumeric());
+    Some(match word {
+        "session" | "sessions" => BotRowKind::Session,
+        "task" | "tasks" => BotRowKind::Task,
+        "account" | "accounts" => BotRowKind::Account,
+        "pool" | "pools" => BotRowKind::Pool,
+        "app" | "apps" => BotRowKind::App,
+        "project" | "projects" => BotRowKind::Project,
+        _ => return None,
+    })
+}
+
+/// 0.5.6 (the coordinator's checker bug): a number said of a record kind
+/// ("2 blocked tasks", "You have 5 pools") against the rows shown of that
+/// kind (those in a state the sentence names, when any): a mismatch is
+/// sent back as a step. A list the result cut short isn't counted here.
+/// The counts `text` says: each number and the kind of record it counts
+/// ("2 accounts").
+pub(super) fn counts_said(words: &[String]) -> Vec<(usize, BotRowKind)> {
+    counted_nouns(words)
+        .into_iter()
+        .map(|(said, kind, _)| (said, kind))
+        .collect()
+}
+
+/// [`counts_said`] with the noun said ("accounts").
+pub(super) fn counted_nouns(words: &[String]) -> Vec<(usize, BotRowKind, String)> {
+    words
+        .iter()
+        .enumerate()
+        .filter_map(|(at, word)| {
+            let said = word.parse::<usize>().ok()?;
+            let (kind, noun) = words
+                .iter()
+                .skip(at + 1)
+                .take(2)
+                .find_map(|w| kind_of_noun(w).map(|k| (k, w.clone())))?;
+            Some((said, kind, noun))
+        })
+        .collect()
+}
+
+/// Whether the counts line the step was given says `said` for `noun`'s
+/// kind ("accounts 13"): a total counted by code, not the rows' count
+/// (the real-install check: "You have 13 accounts." beside two cited
+/// accounts that run low was refused, and nothing was shown).
+pub(super) fn a_code_total(given: &str, noun: &str, said: usize) -> bool {
+    let stem = noun
+        .trim_end_matches(|c: char| !c.is_alphanumeric())
+        .trim_end_matches('s');
+    let key = format!("{stem}s {said}");
+    given
+        .split(['\n', '\u{b7}'])
+        .any(|part| part.trim().starts_with(&key))
+}
+
+/// A bare account total ("You have 4 accounts.", "There are 4 accounts in
+/// total.") said with another number than the `held` accounts on record,
+/// said with the record's: the number right before the noun, the noun
+/// last or followed only by a total's words. "2 accounts run low" or
+/// "4 Claude accounts" count a part, and stand.
+pub(super) fn account_total_said(text: &str, held: usize) -> Option<String> {
+    const TOTAL: [&str; 6] = ["", "in total", "total", "altogether", "in all", "set up"];
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let at = words.iter().position(|w| {
+        matches!(
+            w.trim_end_matches(|c: char| !c.is_alphanumeric()),
+            "account" | "accounts"
+        )
+    })?;
+    let said: usize = words.get(at.checked_sub(1)?)?.parse().ok()?;
+    let tail = words[at + 1..]
+        .join(" ")
+        .trim_end_matches(|c: char| !c.is_alphanumeric())
+        .to_lowercase();
+    if said == held || !TOTAL.contains(&tail.as_str()) {
+        return None;
+    }
+    let noun = if held == 1 { "account" } else { "accounts" };
+    let end = words[at].trim_start_matches(|c: char| c.is_alphanumeric());
+    let mut out: Vec<String> = words.iter().map(|w| (*w).to_owned()).collect();
+    out[at - 1] = held.to_string();
+    out[at] = format!("{noun}{end}");
+    Some(out.join(" "))
+}
+
+/// 0.5.7 ship bar: whether `words` claim none of a record kind ("0
+/// sessions", "no reminders", "zero tasks"): the number or "no" right
+/// before the noun.
+pub(super) fn claims_zero(words: &[String]) -> bool {
+    words.windows(2).any(|pair| {
+        let noun = pair[1].trim_end_matches(|c: char| !c.is_alphanumeric());
+        matches!(pair[0].as_str(), "0" | "no" | "zero")
+            && (kind_of_noun(noun).is_some()
+                || matches!(
+                    noun,
+                    "reminder" | "reminders" | "watch" | "watches" | "records"
+                ))
+    })
+}
+
+/// 0.5.7: what a "none" claim in a reply may rest on this run.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Grounds {
+    /// (must 24) a spend read ran (`spend`, or `records` reading spend): a
+    /// reply saying nothing was spent rests on one.
+    pub spend: bool,
+    /// (ship bar, P20: "There are 0 sessions on birch this week." off a
+    /// refused count) a read was refused and none came back empty, so a
+    /// zero claimed rests on nothing read.
+    pub zero_unread: bool,
+}
+
+/// Whether a draft claims a none it doesn't rest on (0.5.7, fact checks,
+/// so on every path, the forced last step's too):
+/// - (must 24: "You haven't spent any money this month" after a usage
+///   read; the final-tip bank's forced step kept "You haven't spent
+///   anything this month" while this was a tone check) nothing spent,
+///   with no spend read this run;
+/// - (ship bar, P20) "0 sessions" or "no reminders" after a refused read,
+///   with no read that came back empty.
+pub(super) fn none_unread(
+    sentences: &[(String, Vec<String>)],
+    cx: &super::answer::CheckCx<'_>,
+) -> bool {
+    (!cx.grounds.spend && sentences.iter().any(|(t, _)| cx.sense.spent_none(t)))
+        || (cx.grounds.zero_unread
+            && sentences
+                .iter()
+                .any(|(t, _)| claims_zero(&crate::features::bot::check::words(t))))
+}
+
+/// 0.5.7 ship bar (priya 7: "You have 4 accounts." citing nothing, five on
+/// record): each bare account total that cites no record says the
+/// record's own count (`held`; none held: left alone).
+pub(super) fn with_account_totals(sentences: &mut [(String, Vec<String>)], held: usize) {
+    if held == 0 {
+        return;
+    }
+    for (text, cites) in sentences {
+        if cites.is_empty()
+            && let Some(fixed) = account_total_said(text, held)
+        {
+            *text = fixed;
+        }
+    }
+}
+
+/// D-184 (bank4, devon 8 in both runs: the send-back quoted the whole
+/// pools count, and the redraft "6 pools in total … You made 1 … 4
+/// project pools" dropped the empty one, its "1" passing for both 1s): an
+/// answer saying a pools total by who made them that never names an empty
+/// pool Pools doesn't list gets code's own sentence for it.
+pub(super) fn with_hidden_pools(
+    sentences: &mut Vec<(String, Vec<String>)>,
+    counts: &[count::Count],
+) {
+    let all: String = sentences
+        .iter()
+        .map(|(t, _)| t.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let said = counted_nouns(&crate::features::bot::check::words(&all));
+    for count in counts {
+        let Some(split) = count.pools.as_ref() else {
+            continue;
+        };
+        let Some(first) = split.hidden.first() else {
+            continue;
+        };
+        let total = usize::try_from(count.total).ok();
+        let says_total = said
+            .iter()
+            .any(|(n, kind, _)| *kind == BotRowKind::Pool && Some(*n) == total);
+        let lower = all.to_lowercase();
+        if !says_total
+            || split.hidden.iter().any(|name| all.contains(name.as_str()))
+            || lower.contains("empty")
+        {
+            continue;
+        }
+        if let Some(line) = super::given::sentences(&count.sentence)
+            .into_iter()
+            .find(|line| line.contains(first.as_str()))
+        {
+            let cites = sentences.last().map(|(_, c)| c.clone()).unwrap_or_default();
+            sentences.push((line, cites));
+        }
+    }
+}
+
+/// The whole counts of `kind` this run made that have a listed/hidden
+/// split: `(total, listed)`.
+pub(super) fn split_counts(
+    counts: &[count::Count],
+    kind: BotRowKind,
+) -> impl Iterator<Item = (u32, u32)> + '_ {
+    use crate::features::bot::count::Of;
+    counts.iter().filter_map(move |c| {
+        let of = match kind {
+            BotRowKind::Pool => Of::Pools,
+            BotRowKind::Session => Of::Sessions,
+            BotRowKind::Task => Of::Tasks,
+            _ => return None,
+        };
+        (c.ask.of == of).then_some(())?;
+        Some((
+            c.total,
+            c.split
+                .as_ref()
+                .map(|s| s.listed)
+                .filter(|l| *l < c.total)?,
+        ))
+    })
+}
+
+/// 0.5.6 (north star §6; the maintainer's own complaint, word for word:
+/// "You have 82 pools." while Pools lists none): a kind's total said as
+/// a bare count, when its screen lists fewer, and the answer doesn't
+/// also say how many it lists. Keyed on the counts code made, never the
+/// question's words. The send-back: how many are listed, how many not,
+/// and why, from the records' own words.
+#[must_use]
+pub fn unlisted_said(text: &str, counts: &[count::Count]) -> Option<String> {
+    let words = crate::features::bot::check::words(text);
+    let said = counted_nouns(&words);
+    said.iter().find_map(|(n, kind, noun)| {
+        let (total, listed) =
+            split_counts(counts, *kind).find(|(total, _)| usize::try_from(*total).ok() == Some(*n))?;
+        // Said apart: the listed part and the rest each said, as a digit
+        // or a word, of whatever noun ("You have 3 pools. Two are on
+        // Pools, and one is an empty project pool."; class C: that was
+        // sent back for its "Two are", and the run ended on a fragment).
+        let numbers: Vec<u64> = words
+            .iter()
+            .filter_map(|w| {
+                w.parse::<u64>()
+                    .ok()
+                    .or_else(|| crate::features::bot::check::number_word(w))
+            })
+            .collect();
+        let apart = listed > 0
+            && numbers.contains(&u64::from(listed))
+            && numbers.contains(&u64::from(total - listed));
+        let of = counts
+            .iter()
+            .find(|c| c.total == total && c.split.as_ref().is_some_and(|s| s.listed == listed));
+        // 0.5.7 ship bar (must 4 on Home, 3 of 3 runs over 10 s: "You have
+        // 6 pools: 1 made by you, 4 project pools made automatically, and 1
+        // empty one not on Pools." sent back): pools said by who made them,
+        // every part's size said, are said apart.
+        // A split all in one part says nothing by the total alone.
+        let by_maker = of.and_then(|c| c.pools.as_ref()).is_some_and(|split| {
+            let parts: Vec<u32> = split.sizes().into_iter().filter(|n| *n > 0).collect();
+            parts.len() > 1 && parts.iter().all(|n| numbers.contains(&u64::from(*n)))
+        });
+        if apart || by_maker {
+            return None;
+        }
+        let noun = noun.trim_end_matches(|c: char| !c.is_alphanumeric());
+        // Class C (devon: "There are 5 pools listed… the sixth is empty"
+        // where 1 is the user's and 4 automatic): pools are said by who
+        // made them, as code's count says it, not as listed or not.
+        if let Some(count) = of.filter(|c| c.pools.is_some()) {
+            return Some(format!(
+                "Your answer said {total} {noun} without who made them. {SAY_AS_COUNTED}\u{201c}{}\u{201d}",
+                count.sentence
+            ));
+        }
+        let why = of
+            .and_then(|c| c.split.as_ref().map(|s| s.why.clone()))
+            .unwrap_or_default();
+        Some(format!(
+            "Your answer said {total} {noun} as if all were listed. Its screen lists {listed} of them; the other {} aren't listed ({why}). Say both: how many are listed, and the {} that aren't and why.",
+            total - listed,
+            total - listed
+        ))
+    })
+}
+
+/// Class C (sam, on Bot: "You have 3 pools." sent back, and the run
+/// ended on "I couldn't find anything on that."): the count code made of
+/// the kind a draft counted ("3 pools"), whose own sentence a failed run
+/// shows rather than nothing. Keyed on the draft's own count, never the
+/// question's words.
+#[must_use]
+pub fn count_spoken<'c>(text: &str, counts: &'c [count::Count]) -> Option<&'c count::Count> {
+    use crate::features::bot::count::Of;
+    let words = crate::features::bot::check::words(text);
+    counted_nouns(&words).into_iter().find_map(|(_, kind, _)| {
+        let of = match kind {
+            // Kinds without states only: "3 sessions failed" is no
+            // count of every session.
+            BotRowKind::Pool => Of::Pools,
+            BotRowKind::Account => Of::Accounts,
+            BotRowKind::Project => Of::Projects,
+            BotRowKind::App => Of::Apps,
+            _ => return None,
+        };
+        counts
+            .iter()
+            .find(|c| c.ask.of == of && c.scope.is_none() && !c.sentence.is_empty())
+    })
+}
+
+/// `text` without its numbered list's marks ("1. Account …"): a mark is
+/// never a count (the control run, must 39: "1. Account “Alder · Claude”
+/// 2. Account …" was held as "1 account" against two, and went back).
+pub(super) fn without_list_marks(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.char_indices().peekable();
+    let mut after_break = true;
+    while let Some((at, c)) = chars.next() {
+        if after_break && c.is_ascii_digit() {
+            let digits: String = text[at..]
+                .chars()
+                .take_while(char::is_ascii_digit)
+                .collect();
+            let rest = &text[at + digits.len()..];
+            if digits.len() <= 2
+                && rest.starts_with(". ")
+                && rest[2..]
+                    .chars()
+                    .next()
+                    .is_some_and(|n| n.is_uppercase() || n == '\u{201c}')
+            {
+                for _ in 1..digits.len() + 2 {
+                    chars.next();
+                }
+                after_break = true;
+                continue;
+            }
+        }
+        out.push(c);
+        after_break = matches!(c, '\n' | ':') || (c == ' ' && out.trim_end().ends_with(['.', ':']));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{account_total_said, claims_zero};
+
+    /// 0.5.7 ship bar (priya 7): a bare account total says the record's
+    /// count; a part counted, a list after it, or the right number stand.
+    #[test]
+    fn a_bare_account_total_says_the_record_s_count() {
+        assert_eq!(
+            account_total_said("You have 4 accounts.", 5).as_deref(),
+            Some("You have 5 accounts.")
+        );
+        assert_eq!(
+            account_total_said("There are 2 accounts in total.", 1).as_deref(),
+            Some("There are 1 account in total.")
+        );
+        assert_eq!(account_total_said("You have 5 accounts.", 5), None);
+        assert_eq!(account_total_said("2 accounts run low.", 5), None);
+        assert_eq!(account_total_said("You have 4 Claude accounts.", 5), None);
+        assert_eq!(
+            account_total_said("You have 4 accounts: work, home, lab and spare.", 5),
+            None
+        );
+    }
+
+    /// A none of a record kind is read; other "no" is not.
+    #[test]
+    fn a_zero_of_a_kind_is_read() {
+        let said = |t: &str| claims_zero(&crate::features::bot::check::words(t));
+        assert!(said("There are 0 sessions on birch this week."));
+        assert!(said("There are no reminders set."));
+        assert!(!said("Work Max has no room left."));
+        assert!(!said("You have 3 sessions."));
+    }
+}

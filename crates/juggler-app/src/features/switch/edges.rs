@@ -78,10 +78,10 @@ pub(crate) fn make_launch_hook<'a>(
     }
 }
 
-/// AJ-E2108: the source's own session row, when it has one. A session
-/// another app runs has none: the graph keeps it by its account and the
-/// tool's id for it, and nothing marks it handed over (it isn't AI
-/// Juggler's to mark).
+/// AJ-E2108: the source's own session row, when it has one. A
+/// conversation the index holds has none: the graph keeps it by its
+/// account and the tool's id for it, and it rests by AI Juggler's own
+/// archive (`rest::rest_original`).
 pub(crate) fn source_row(source: &juggler_core::model::InstanceRecord) -> Option<&SessionId> {
     (!crate::features::conversations::switch_source::is_source_key(source.id.as_str()))
         .then_some(&source.id)
@@ -260,6 +260,9 @@ pub(crate) fn record_edge_succeeded(
         .unwrap_or_default();
     let storage = lock_storage_arc(state)?;
     land(&storage, source, ctx, target, Some(native_id))?;
+    drop(storage);
+    super::rest::rest_original(state, source);
+    let storage = lock_storage_arc(state)?;
     let graph = storage.switch_graph();
     // D-76: a compacted source or a left-out start lowers what it reached.
     graph.set_fidelity_reached(&ctx.edge, &record.fidelity_label)?;
@@ -277,6 +280,7 @@ pub(crate) fn record_edge_succeeded(
 /// A switch that reached its target: the source rests (`HandedOver`) when
 /// it has a row, the target epoch starts on `target` (with the native id
 /// when the vendor gave one already), and the edge launches and confirms.
+/// A conversation the index holds rests after (`rest::rest_original`).
 ///
 /// # Errors
 ///

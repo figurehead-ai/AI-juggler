@@ -49,23 +49,49 @@ pub fn plan(
     }
 }
 
-/// Sessions on this Mac: (working, supervised).
+/// Sessions on this Mac: (working, supervised). Every session counts the
+/// same, in a desktop app or a terminal (the maintainer's ruling,
+/// 2026-12-06): the conversation index's open rows (a `claude` in a
+/// terminal, a Claude app or Codex session) by the state its tool
+/// records, next to the sessions read model's own. A conversation an AI
+/// Juggler session runs is that session's row (`seen::outside_open`
+/// leaves it out), so it counts once.
 fn counts(state: &Arc<AppState>) -> (u32, u32) {
     let here = crate::commands::local_machine_id(state);
+    // Read before the storage lock: the index takes it for a moment.
+    let open = crate::features::sessions::seen::outside_open(state);
     let Ok(storage) = state.storage.lock() else {
         return (0, 0);
     };
     let sessions = storage.sessions().list(None).unwrap_or_default();
-    let mine = sessions.iter().filter(|record| record.machine == here);
+    drop(storage);
+    let statuses = sessions
+        .iter()
+        .filter(|record| record.machine == here)
+        .map(|record| record.status);
+    tally(statuses, open.iter().map(|row| row.state.as_deref()))
+}
+
+/// Pure: (working, supervised) from the sessions read model's statuses
+/// and each open conversation's state. Supervised = open (followed, so no
+/// App Nap); working = running or starting, or a conversation its tool
+/// says is `working` (not waiting for the user, idle or at a limit).
+fn tally<'a>(
+    statuses: impl Iterator<Item = SessionStatus>,
+    open: impl Iterator<Item = Option<&'a str>>,
+) -> (u32, u32) {
     let (mut working, mut supervised) = (0_u32, 0_u32);
-    for record in mine {
-        if crate::features::sessions::read_model::is_active(record.status) {
+    for status in statuses {
+        if crate::features::sessions::read_model::is_active(status) {
             supervised = supervised.saturating_add(1);
         }
-        if matches!(
-            record.status,
-            SessionStatus::Running | SessionStatus::Starting
-        ) {
+        if matches!(status, SessionStatus::Running | SessionStatus::Starting) {
+            working = working.saturating_add(1);
+        }
+    }
+    for state in open {
+        supervised = supervised.saturating_add(1);
+        if state == Some("working") {
             working = working.saturating_add(1);
         }
     }
@@ -128,5 +154,48 @@ mod tests {
             !plan(&never, true, 2, 2).keep_awake,
             "battery too needs the main switch"
         );
+    }
+
+    /// 2026-12-06 ruling: a session working in the user's own terminal or
+    /// desktop app keeps the Mac awake exactly as one in AI Juggler's
+    /// terminal: both count as working, both as followed.
+    #[test]
+    fn every_working_session_counts_the_same() {
+        let running = [SessionStatus::Running];
+        assert_eq!(tally(running.into_iter(), std::iter::empty()), (1, 1));
+        assert_eq!(
+            tally(std::iter::empty(), [Some("working")].into_iter()),
+            (1, 1)
+        );
+        // Waiting for the user: followed, not working, on both sides.
+        assert_eq!(
+            tally([SessionStatus::WaitingUser].into_iter(), std::iter::empty()),
+            tally(std::iter::empty(), [Some("asks_you")].into_iter()),
+        );
+        assert_eq!(
+            tally(std::iter::empty(), [Some("idle"), None].into_iter()),
+            (0, 2)
+        );
+        assert_eq!(
+            tally(
+                running.into_iter(),
+                [Some("working"), Some("idle")].into_iter()
+            ),
+            (2, 3)
+        );
+    }
+
+    /// The same through the conversation index: a `claude` working in
+    /// the user's own terminal (no AI Juggler session on it) is counted.
+    #[test]
+    fn a_session_in_the_users_own_terminal_keeps_the_mac_awake() {
+        use crate::features::conversations::scan::State;
+        let dir = tempfile::tempdir().unwrap();
+        let (state, _, _) = crate::test_support::with_own_session(dir.path(), 5_000);
+        assert_eq!(counts(&state), (0, 0));
+        crate::test_support::own_session_is(&state, "acct-work", State::Working);
+        assert_eq!(counts(&state), (1, 1));
+        crate::test_support::own_session_is(&state, "acct-work", State::Idle);
+        assert_eq!(counts(&state), (0, 1));
     }
 }

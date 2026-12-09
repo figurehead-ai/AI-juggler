@@ -20,7 +20,9 @@ use std::collections::BTreeSet;
 
 use gyrus::{Authority as GAuthority, Batch, Label, NewLink, NewNode, Snapshot, Tier as GTier};
 use juggler_core::storage::Storage;
-use juggler_core::storage::memory::world::{memory_key, topic_key, turn_key};
+use juggler_core::storage::memory::world::{
+    self as stored, memory_key, observed_key, topic_key, turn_key,
+};
 use juggler_core::storage::memory::{Authority, EntityKind, EntityRef, Kind, Record, Tier};
 
 use crate::features::bot::dto::{BotRowInfo, BotRowKind};
@@ -31,17 +33,21 @@ pub const LINKED_SETTING: &str = "world.linked_v1";
 /// The most records one batch of the one-time pass links (one short hold).
 pub const LINK_BATCH: u32 = 100;
 
-/// An entity's node key.
+/// An entity's node key ([`stored::entity_key`], the one encoding).
 #[must_use]
 pub fn entity_key(kind: EntityKind, id: &str) -> String {
-    format!("{}:{id}", kind.as_str())
+    stored::entity_key(kind.as_str(), id)
 }
 
-/// A pointer node (no label, no state).
-fn pointer(kind: &str, key: &str, now: i64) -> NewNode {
+/// A pointer node (no label, no state) for entity `kind` `id`, keyed by
+/// [`stored::entity_key`]; a hashed key's node keeps the real id in its
+/// props. (Where an embedding would go, `vector` stays `None`: no
+/// on-device embedder yet, ADR-0038 §3.)
+fn pointer(kind: &str, id: &str, now: i64) -> NewNode {
     NewNode {
         tier: GTier::Long,
-        ..NewNode::new(kind, key, Label::none(), now)
+        props: stored::entity_props(kind, id),
+        ..NewNode::new(kind, &stored::entity_key(kind, id), Label::none(), now)
     }
 }
 
@@ -119,7 +125,7 @@ pub fn record_batch(facts: &MemoryFacts<'_>) -> Option<Batch> {
             continue;
         }
         batch
-            .node(pointer(entity.kind.as_str(), &node, as_of_ms))
+            .node(pointer(entity.kind.as_str(), &entity.id, as_of_ms))
             .link(NewLink::new(&key, "about", &node, "record"));
     }
     Some(batch)
@@ -156,7 +162,9 @@ fn has_link(snap: Option<&Snapshot>, pack: &gyrus::Pack, src: &str, link: &str, 
 
 /// The entities the records hold now and how they relate, as the writes
 /// the index lacks (nothing for what it already has, so a pass over an
-/// unchanged world writes nothing).
+/// unchanged world writes nothing). 0.5.7: every project and pool the
+/// records know too, not only those a session or a task reaches; every
+/// key through [`stored::entity_key`], so no id is ever refused.
 #[must_use]
 pub fn entities_batch(
     world: &World,
@@ -166,14 +174,25 @@ pub fn entities_batch(
 ) -> Batch {
     let mut batch = Batch::new();
     let mut nodes: BTreeSet<String> = BTreeSet::new();
-    let mut node = |batch: &mut Batch, kind: &str, key: String| {
+    let mut node = |batch: &mut Batch, kind: &str, id: &str| {
+        let key = stored::entity_key(kind, id);
         let known = snap.is_some_and(|s| s.id_of(&key).is_some());
         if !known && nodes.insert(key.clone()) {
-            batch.node(pointer(kind, &key, now));
+            batch.node(pointer(kind, id, now));
         }
         key
     };
     let mut links: Vec<(String, &str, String)> = Vec::new();
+    for project in &world.projects {
+        node(&mut batch, "project", &project.id);
+    }
+    for pool in &world.pools {
+        let own = node(&mut batch, "pool", &pool.id);
+        if let Some(project) = &pool.project_id {
+            let p = node(&mut batch, "project", project);
+            links.push((own, "part_of", p));
+        }
+    }
     let rows: Vec<&BotRowInfo> = world
         .sessions
         .iter()
@@ -182,10 +201,10 @@ pub fn entities_batch(
         .collect();
     for row in rows {
         let own = match row.kind {
-            BotRowKind::Session => node(&mut batch, "session", format!("session:{}", row.id)),
-            BotRowKind::Task => node(&mut batch, "task", format!("task:{}", row.id)),
+            BotRowKind::Session => node(&mut batch, "session", &row.id),
+            BotRowKind::Task => node(&mut batch, "task", &row.id),
             BotRowKind::Account => {
-                node(&mut batch, "account", format!("account:{}", row.id));
+                node(&mut batch, "account", &row.id);
                 continue;
             }
             // A feed post or a pool read by an agent's tool isn't one of
@@ -197,19 +216,19 @@ pub fn entities_batch(
             | BotRowKind::Project => continue,
         };
         if let Some(project) = &row.project_id {
-            let p = node(&mut batch, "project", format!("project:{project}"));
+            let p = node(&mut batch, "project", project);
             links.push((own.clone(), "part_of", p));
         }
         if row.kind == BotRowKind::Session
             && let Some(app) = &row.app_id
         {
-            let a = node(&mut batch, "app", format!("app:{app}"));
+            let a = node(&mut batch, "app", app);
             links.push((own.clone(), "runs_in", a));
         }
         if row.kind == BotRowKind::Task
             && let Some(pool) = &row.pool_id
         {
-            let p = node(&mut batch, "pool", format!("pool:{pool}"));
+            let p = node(&mut batch, "pool", pool);
             links.push((own.clone(), "part_of", p));
         }
     }
@@ -221,6 +240,122 @@ pub fn entities_batch(
         }
     }
     batch
+}
+
+/// A confidence of 0..=1 as gyrus keeps it.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "clamped to 0..=1 first: f32 holds it"
+)]
+fn unit(x: f64) -> f32 {
+    x.clamp(0.0, 1.0) as f32
+}
+
+/// The `user` node's key: the one user of this Mac's AI Juggler.
+pub const USER_KEY: &str = "user:me";
+
+/// ADR-0042 §7.2 (0.5.7): what an `observed` record says, as world nodes
+/// beside its `memory` node: a `behaviour` node (the aggregate: score,
+/// counts, days), `behaves` from the user and `about` its project; a
+/// `preference` node (its stance) `prefers` from the user and `about` its
+/// project, or for the timing rule a `rule` node `prefers` from the user;
+/// each `derived_from` the record's `memory` node, so forgetting the
+/// record forgets them in the same transaction. Ids, codes and numbers
+/// only (no label: they resolve to the record's words, read now). `None`
+/// for any other record.
+#[must_use]
+pub fn observed_batch(record: &Record) -> Option<Batch> {
+    use crate::features::learning::derive::{Derived, Stance};
+    if record.kind != Kind::Observed {
+        return None;
+    }
+    let derived: Derived = serde_json::from_value(record.payload.clone()).ok()?;
+    let memory = memory_key(&record.subject_id);
+    let at = record.as_of_ms;
+    let tier = tier_of(record.tier);
+    let learned = |kind: &str, props: serde_json::Value| NewNode {
+        tier,
+        authority: GAuthority::App,
+        confidence: unit(derived.confidence),
+        props,
+        ..NewNode::new(
+            kind,
+            &observed_key(kind, &record.subject_id),
+            Label::none(),
+            at,
+        )
+    };
+    let stance = serde_json::to_value(derived.stance).ok()?;
+    let behaviour = observed_key("behaviour", &record.subject_id);
+    let stated = if derived.stance == Stance::Rule {
+        "rule"
+    } else {
+        "preference"
+    };
+    let preference = observed_key(stated, &record.subject_id);
+    let mut batch = Batch::new();
+    batch
+        .node(NewNode {
+            tier: GTier::Long,
+            authority: GAuthority::App,
+            ..NewNode::new("user", USER_KEY, Label::none(), at)
+        })
+        .node(learned(
+            "behaviour",
+            serde_json::json!({
+                "of": "observed",
+                "score": derived.score,
+                "counts": derived.counts,
+                "days": derived.days,
+                "first": derived.first_ms,
+                "last": derived.last_ms,
+            }),
+        ))
+        .node(learned(
+            stated,
+            serde_json::json!({ "of": "observed", "stance": stance, "part": derived.part }),
+        ))
+        .link(NewLink::new(USER_KEY, "behaves", &behaviour, "observed"))
+        .link(NewLink::new(USER_KEY, "prefers", &preference, "observed"))
+        .link(NewLink::new(
+            &behaviour,
+            "derived_from",
+            &memory,
+            "observed",
+        ))
+        .link(NewLink::new(
+            &preference,
+            "derived_from",
+            &memory,
+            "observed",
+        ));
+    if derived.subject_kind == "project" {
+        let project = stored::entity_key("project", &derived.subject_id);
+        batch
+            .node(pointer("project", &derived.subject_id, at))
+            .link(NewLink::new(&behaviour, "about", &project, "observed"))
+            .link(NewLink::new(&preference, "about", &project, "observed"));
+    }
+    Some(batch)
+}
+
+/// The entities an `observed` record is about, for its `memory` node's
+/// `about` link: its project.
+#[must_use]
+pub fn observed_entities(record: &Record) -> Vec<EntityRef> {
+    let Ok(derived) = serde_json::from_value::<crate::features::learning::derive::Derived>(
+        record.payload.clone(),
+    ) else {
+        return Vec::new();
+    };
+    if derived.subject_kind == "project" {
+        vec![EntityRef {
+            kind: EntityKind::Project,
+            id: derived.subject_id,
+        }]
+    } else {
+        Vec::new()
+    }
 }
 
 /// A Chat turn's nodes: the turn, its topic, and what it was about (the
@@ -244,19 +379,20 @@ pub fn turn_batch(
         .link(NewLink::new(&turn, "part_of", &topic, "turn"));
     let mut seen = BTreeSet::new();
     for (kind, id) in about.iter().take(8) {
-        let (kind, key) = match kind {
-            BotRowKind::Session => ("session", format!("session:{id}")),
-            BotRowKind::Task => ("task", format!("task:{id}")),
-            BotRowKind::Account => ("account", format!("account:{id}")),
+        let kind = match kind {
+            BotRowKind::Session => "session",
+            BotRowKind::Task => "task",
+            BotRowKind::Account => "account",
             // 0.5.5 J22: an App or a project an answer cited.
-            BotRowKind::App => ("app", format!("app:{id}")),
-            BotRowKind::Project => ("project", format!("project:{id}")),
+            BotRowKind::App => "app",
+            BotRowKind::Project => "project",
             // A memory's own node is the user's (written with its record);
             // a turn never writes it, and its link waits for the upkeep.
             BotRowKind::Memory | BotRowKind::FeedItem | BotRowKind::Pool => continue,
         };
+        let key = stored::entity_key(kind, id);
         if seen.insert(key.clone()) {
-            batch.node(pointer(kind, &key, now)).link(NewLink::new(
+            batch.node(pointer(kind, id, now)).link(NewLink::new(
                 &turn,
                 "asked_about",
                 &key,

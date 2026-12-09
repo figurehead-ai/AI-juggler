@@ -531,7 +531,7 @@ impl ToolLaunch for HermesAdapter {
     /// as its sessions run, started before the first so their clients dial
     /// it (and don't start Hermes' own launchd one). None for the user's
     /// own home (`~/.hermes`, used in place: their gateway is theirs), and
-    /// none while a gateway AI Juggler didn't start already serves the
+    /// none while a gateway AI Juggler didn't spawn already serves the
     /// home (its clients dial that one; it is never stopped from here).
     fn session_host(
         &self,

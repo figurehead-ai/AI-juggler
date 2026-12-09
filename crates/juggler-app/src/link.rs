@@ -416,6 +416,7 @@ impl ReplayStore for SettingsReplayStore {
 
 /// What a paired machine asks this Mac to do (AJ-E707, AJ-E711): split
 /// from this file (the size budget).
+mod conversations;
 mod here;
 mod listener;
 use listener::bind_listener;
@@ -698,9 +699,10 @@ fn sync_epoch(state: &Arc<AppState>) -> String {
     epoch
 }
 
-/// One sync pass: every Instance whose durable state changed is appended
+/// One sync pass: every session whose durable state changed is appended
 /// to the outbox (and returned, sequenced); live numbers are returned
-/// unsequenced.
+/// unsequenced. 0.5.7: every session, the ones in the user's own Desktop
+/// and CLI apps too (`conversations::durable`).
 fn sync_instances(
     state: &Arc<AppState>,
 ) -> (Vec<proto::TelemetryDelta>, Vec<proto::TelemetryDelta>) {
@@ -717,19 +719,25 @@ fn sync_instances(
         .lock()
         .map(|map| map.clone())
         .unwrap_or_default();
-    for row in &rows {
-        let durable = durable_delta(row);
+    let every = rows
+        .iter()
+        .map(durable_delta)
+        .chain(conversations::durable(state, now_ms()));
+    for durable in every {
         let bytes = durable.encode_to_vec();
-        if synced.get(&row.id) != Some(&bytes) {
-            if let Some(seq) = record_change(state, &row.id, &bytes) {
+        if synced.get(&durable.instance_id) != Some(&bytes) {
+            let id = durable.instance_id.clone();
+            if let Some(seq) = record_change(state, &id, &bytes) {
                 changed.push(delta(
                     &origin,
                     seq,
                     proto::telemetry_delta::Payload::Session(durable),
                 ));
             }
-            synced.insert(row.id.clone(), bytes);
+            synced.insert(id, bytes);
         }
+    }
+    for row in &rows {
         if let Some(numbers) = live_delta(row) {
             live.push(delta(
                 &origin,
@@ -929,6 +937,14 @@ impl NodeHandler for AppNode {
         match action {
             proto::control_command::Action::StopInstance(stop) => {
                 let known = here::session_row(&state, &stop.instance_id).is_some();
+                // 0.5.7: a session in the user's own app runs in that app,
+                // which AI Juggler doesn't stop from outside.
+                if !known && here::in_own_app(&state, &stop.instance_id).is_some() {
+                    return Err(reject(
+                        "runs_in_its_app",
+                        "It runs in its own app on that computer: stop it there. Nothing was stopped.",
+                    ));
+                }
                 if !known {
                     return Err(reject(
                         "unknown_record",

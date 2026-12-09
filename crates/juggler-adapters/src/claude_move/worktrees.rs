@@ -37,9 +37,11 @@
 //! rewritten whole by the engine, backed up first, so Undo restores them
 //! byte for byte. No file inside a worktree is ever written.
 //!
-//! The gate (AJ-E2328 req 1 and 9): the Claude app's version must be one
-//! `known_formats.json` accepts, and each worktree file must be the
-//! schema it names, or the move and the repair refuse, in words.
+//! The gate (AJ-E2328 req 1; D-179 dropped req 9's version-number gate):
+//! each worktree file must be the schema `known_formats.json` names, or
+//! the move and the repair refuse, in words. The manifest's versions say
+//! where its formats were read (the version watch's record), never what
+//! may move.
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -111,8 +113,9 @@ pub fn checked_versions() -> Vec<String> {
     known().map(|k| k.checked.clone()).unwrap_or_default()
 }
 
-/// Whether the Claude app `version` is one moves were checked on (the
-/// manifest's accepted range).
+/// Whether the Claude app `version` is one the manifest's formats were
+/// read on (its accepted range): the version watch's record, never a gate
+/// (D-179).
 #[must_use]
 pub fn moves_checked(version: Option<&str>) -> bool {
     let (Some(known), Some(version)) = (known(), version.and_then(parse_tool_version)) else {
@@ -124,36 +127,18 @@ pub fn moves_checked(version: Option<&str>) -> bool {
         .any(|(min, below)| version >= *min && below.as_ref().is_none_or(|b| version < *b))
 }
 
-/// Why `action` (Move, Repair) refuses the Claude app `version`, in words
-/// with what to do; `None`: it is one the manifest accepts.
-pub(super) fn version_refusal(version: Option<&str>, action: &str) -> Option<String> {
-    if moves_checked(version) {
-        return None;
-    }
-    let checked = checked_versions().join(", ");
-    let copy = if action == "Move" {
-        ". Copy still works"
-    } else {
-        ""
-    };
-    Some(match version.map(str::trim).filter(|v| !v.is_empty()) {
-        Some(version) => format!(
-            "AI Juggler hasn't checked moves on the Claude app {version} yet (checked: {checked}); update AI Juggler, and {action} becomes available{copy}"
-        ),
-        None => format!(
-            "AI Juggler couldn't read the Claude app's version, so it can't tell whether moves are checked on it{copy}"
-        ),
-    })
-}
-
 /// A profile's worktree file as read.
 pub(super) enum Worktrees {
     /// The profile has none (it made no worktree yet).
     Absent,
     /// In the format the manifest names.
     Known(Value),
-    /// In another format: what didn't fit, in words.
+    /// In another format (D-179: drift, which "Move anyway" may pass
+    /// over): what didn't fit, in words.
     Unknown(String),
+    /// Not readable as a worktree file at all (not a plain file, not JSON,
+    /// or AI Juggler's own list unreadable): never moved over, in words.
+    Damaged(String),
 }
 
 /// Reads `host`'s worktree file. Reads only.
@@ -163,14 +148,17 @@ pub(super) fn read(host: &Path) -> Worktrees {
         return Worktrees::Absent;
     };
     if !meta.is_file() || meta.len() > super::RECORD_MAX {
-        return Worktrees::Unknown(format!("{FILE} isn't a plain file of a known size"));
+        return Worktrees::Damaged(format!("{FILE} isn't a plain file of a known size"));
     }
     let Some(value) = std::fs::read(&path)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
     else {
-        return Worktrees::Unknown(format!("{FILE} isn't JSON"));
+        return Worktrees::Damaged(format!("{FILE} isn't JSON"));
     };
+    if known().is_none() {
+        return Worktrees::Damaged("AI Juggler's own list of formats can't be read".to_owned());
+    }
     match shape_of(&value) {
         Ok(()) => Worktrees::Known(value),
         Err(what) => Worktrees::Unknown(what),
@@ -438,26 +426,35 @@ pub(super) fn carry(b: &mut Builder<'_>, members: &[&Record], family: &BTreeSet<
         return fixes;
     };
     let in_worktree = members.iter().any(|r| names_worktree(r));
-    let (mut src, tgt) = match (read(&source), read(&target)) {
+    let (src, tgt) = (read(&source), read(&target));
+    // D-179: a new format is drift ("Move anyway" may pass over it, backup
+    // first); a file that can't be read is never moved over.
+    let (damaged, unknown) = match (&src, &tgt) {
+        (Worktrees::Damaged(what), _) | (_, Worktrees::Damaged(what)) => (true, Some(what.clone())),
         (Worktrees::Unknown(what), _) | (_, Worktrees::Unknown(what)) => {
+            (false, Some(what.clone()))
+        }
+        _ => (false, None),
+    };
+    let (mut src, tgt) = match (src, tgt, unknown) {
+        (_, _, Some(what)) => {
             let holds = in_worktree
                 || std::fs::read(source.join(FILE)).is_ok_and(|bytes| {
                     family
                         .iter()
                         .any(|id| memchr::memmem::find(&bytes, id.as_bytes()).is_some())
                 });
-            if holds {
-                if !b.plan.shape.contains(&what) {
-                    b.plan.shape.push(what.clone());
-                }
+            if holds && damaged {
                 b.refuse(format!(
-                    "the Claude app keeps its worktrees in a format AI Juggler doesn't know yet ({what}); update AI Juggler, and Move becomes available. Copy still works"
+                    "the Claude app's worktree file can't be read ({what}), so this conversation can't move safely. Copy still works"
                 ));
+            } else if holds {
+                b.mismatch(what);
             }
             return fixes;
         }
-        (Worktrees::Absent, _) => return fixes,
-        (Worktrees::Known(src), tgt) => (src, tgt),
+        (Worktrees::Known(src), tgt, None) => (src, tgt),
+        _ => return fixes,
     };
     let schema = known().map_or(2, |k| k.schema);
     let mut tgt = match tgt {
@@ -680,7 +677,7 @@ fn known_files(hosts: &[PathBuf]) -> Result<Vec<(&PathBuf, Value)>, String> {
         match read(host) {
             Worktrees::Absent => {}
             Worktrees::Known(value) => files.push((host, value)),
-            Worktrees::Unknown(what) => {
+            Worktrees::Unknown(what) | Worktrees::Damaged(what) => {
                 return Err(format!(
                     "{} keeps its worktrees in a format AI Juggler doesn't know yet ({what})",
                     profile_name(host)
@@ -847,10 +844,9 @@ pub(super) fn repair(split: &Split, version: Option<&str>) -> MovePlan {
             plan.refusals.push(refusal);
         }
     };
-    if let Some(why) = version_refusal(version, "Repair") {
-        refuse(&mut plan, Refusal::setup(why));
-        return plan;
-    }
+    // D-179: no gate on the version number; the worktree files' shape is
+    // checked as read below.
+    let _ = version;
     let now = match splits(&[split.owner.clone(), split.holder.clone()]) {
         Ok(found) => found.into_iter().find(|s| s.key == split.key),
         Err(why) => {
@@ -933,11 +929,11 @@ pub(super) fn repair(split: &Split, version: Option<&str>) -> MovePlan {
         let mut holder = match holder {
             Worktrees::Known(value) => value,
             Worktrees::Absent => fresh(known().map_or(2, |k| k.schema)),
-            Worktrees::Unknown(what) => {
+            Worktrees::Unknown(what) | Worktrees::Damaged(what) => {
                 refuse(
                     &mut plan,
                     Refusal::setup(format!(
-                        "{} keeps its worktrees in a format AI Juggler doesn't know yet ({what}); update AI Juggler, and Repair becomes available",
+                        "{} keeps its worktrees in a format AI Juggler doesn't know yet ({what}), so Repair waits for an AI Juggler update",
                         profile_name(&now.holder)
                     )),
                 );
@@ -1025,18 +1021,6 @@ mod tests {
         );
         assert!(!moves_checked(Some("4.16336.0")));
         assert!(!moves_checked(None));
-        let words = version_refusal(Some("5.11610.2"), "Move").unwrap();
-        assert!(
-            words.contains("5.11610.2") && words.contains("update AI Juggler"),
-            "{words}"
-        );
-        assert!(words.ends_with("Copy still works"), "{words}");
-        let repair = version_refusal(None, "Repair").unwrap();
-        assert!(
-            repair.contains("couldn't read") && !repair.contains("Copy"),
-            "{repair}"
-        );
-        assert!(version_refusal(Some("5.11492.5"), "Move").is_none());
     }
 
     #[test]

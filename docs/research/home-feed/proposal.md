@@ -74,7 +74,7 @@
 
 | Part | Treatment |
 |---|---|
-| Unread dot | A 6 px `ink-2` dot in the left gutter: neutral, never accent. It clears when the item is read (opened or acted on). |
+| Unread dot | *Superseded in 0.5.7 (D-177): no dot on each post; one quiet "New since 2:41 PM" line under the new posts (AJ-E37 requirement 9).* Was: a 6 px `ink-2` dot in the left gutter: neutral, never accent. It clears when the item is read (opened or acted on). |
 | Avatar slot (20 px) | The App icon in the **app tone**: muted at rest, full colour at L2/L3, selected, hovered or focused (§c2). A pool agent gets a lettered disc, the narrator (AI Juggler) its own mark (muted), and an Account its round avatar (D-69). |
 | Author line | Author in `ink-2` medium, then place in muted, then the time right-aligned in muted (absolute time in the tooltip and for screen readers). |
 | Sentence | `ink` at 13.5 px. The object's name, which is the value, is semibold and is the link. One or two sentences. |
@@ -106,7 +106,7 @@
 ## 4. "Since you were away", seen and read
 
 - **Seen:** Home visible means that page's items are *seen*. The away boundary moves on "Mark all seen", or after Home has been in front for 10 s with the digest on screen.
-- **Read:** opening or acting on an item marks it *read* (the unread dot clears). Needs clear when they resolve, as today.
+- **Read:** opening or acting on an item marks it *read* (the unread dot clears; 0.5.7: there is no dot, what's new is one "New since" line in the feed). Needs clear when they resolve, as today.
 - **No surprise moves.** New items while you're scrolled down appear behind a **"3 new updates"** pill at the top of the feed. Clicking it scrolls up. At the top, a new item fades in once over 600 ms. Nothing loops, and reduced motion turns the fade off.
 
 ## 5. Filters

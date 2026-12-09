@@ -1,12 +1,12 @@
 /**
  * AJ-E1528 — the This Mac page: what Home's panel summarises, in full.
  * The Mac's state in words and meters; what's using it, grouped by tool
- * and then by session or window, with the tools AI Juggler didn't start
- * marked; what's working it hard, with links; and recent alerts and
- * advice. From the read model Home already has (`ThisMacContext`):
- * nothing new is measured. Controls only for what AI Juggler owns (D-08);
- * the same rows, meters and type as Home's panel, detail behind each
- * tool's disclosure (D-25).
+ * and then by session (a CLI app's, in any terminal: each its own row,
+ * with its page) or by window (a desktop app's sessions share its
+ * process: one entry per app); what's working it hard, with links; and
+ * recent alerts and advice. From the read model Home already has
+ * (`ThisMacContext`): nothing new is measured. The same rows, meters and
+ * type as Home's panel, detail behind each tool's disclosure (D-25).
  *
  * Readability (the maintainer's bar): title 22 px, section titles 15 px
  * semibold in ink, body 14 px, meta 13 px, nothing under 12 px; secondary
@@ -28,8 +28,9 @@ import { thisMac } from "../lib/ipc/this-mac";
 import { alertNextStep, alertSubject, bytesWords, reasonLevel, ThisMacContext, type ThisMacInfo, type ToolTreeInfo } from "../lib/machine";
 import type { ToolGroupInfo } from "../types/generated/ToolGroupInfo";
 
-/** A group's trees, as the backend grouped them: our sessions of that
- * tool, or the windows of a tool AI Juggler didn't start. */
+/** A group's trees, as the backend grouped them: the sessions of that
+ * tool (`ours`: each tree a session, in any terminal), or an app's
+ * windows. */
 export function treesOf(group: ToolGroupInfo, info: ThisMacInfo): ToolTreeInfo[] {
   return [...info.top, ...info.others].filter((tree) => (tree.session_id !== null) === group.ours && tree.group === group.tool);
 }
@@ -105,10 +106,10 @@ function ToolGroup({
   onOpenSession: (id: string) => void;
 }): JSX.Element {
   const trees = treesOf(group, info);
-  // Another tool's windows: its trees say which tool they are.
+  // An app's windows: its trees say which tool they are.
   const mark = group.ours ? group.tool : trees.find((tree) => tree.tool)?.tool;
   const memory = `${group.totals.memory_estimate ? "about " : ""}${bytesWords(group.totals.rss_bytes)}`;
-  // Ours and another app's (AJ-E2407) are sessions; the Claude tools' are windows.
+  // A tool's sessions and another app's (AJ-E2407) are sessions; a desktop app's are its windows.
   const sessions = group.ours || trees.some((tree) => !!tree.title);
   return (
     <div data-testid="this-mac-group" data-ours={group.ours ? "true" : "false"}>
@@ -124,7 +125,6 @@ function ToolGroup({
               <span className="shrink-0">{group.label}</span>
               <span className="min-w-0 truncate text-meta font-normal text-muted">
                 {trees.length === 1 ? "1" : trees.length} {sessions ? (trees.length === 1 ? "session" : "sessions") : trees.length === 1 ? "window" : "windows"}
-                {group.ours ? "" : " · not started by AI Juggler"}
               </span>
             </span>
             <span className="ml-auto flex shrink-0 flex-col items-end gap-0.5 tabular-nums">
@@ -191,6 +191,9 @@ function useThisMacRead() {
 export function ThisMacOverview({ nameOf, onOpenSession, onOpenCleanup }: OverviewProps): JSX.Element {
   const { info, measured, tools, retry } = useThisMacRead();
   const machine = info?.machine;
+  // A session This Mac names itself (a CLI app's in the user's terminal)
+  // goes by that name; the rest by the window's.
+  const named = (id: string) => [...(info?.top ?? []), ...(info?.others ?? []), ...(info?.heavy ?? [])].find((tree) => tree.session_id === id)?.title ?? nameOf(id);
   return (
     <>
       {/* 0.4.7 walk V2: a reading from before the first sample drew an
@@ -285,7 +288,7 @@ export function ThisMacOverview({ nameOf, onOpenSession, onOpenCleanup }: Overvi
             )}
             <div className="flex flex-col">
               {info.by_tool.map((group) => (
-                <ToolGroup key={`${group.ours ? "ours" : "theirs"}-${group.tool}`} group={group} info={info} nameOf={nameOf} onOpenSession={onOpenSession} />
+                <ToolGroup key={`${group.ours ? "sessions" : "app"}-${group.tool}`} group={group} info={info} nameOf={named} onOpenSession={onOpenSession} />
               ))}
               {/* The 0.1.4 review: what else is using the memory, folded. */}
               <OtherAppsGroup info={info} />
@@ -296,7 +299,7 @@ export function ThisMacOverview({ nameOf, onOpenSession, onOpenCleanup }: Overvi
             <Section id="this-mac-heavy" title="Working your Mac hard">
               <ul className="flex flex-col">
                 {info.heavy.map((tree) => (
-                  <TreeRow key={tree.root_pid !== null ? `pid-${tree.root_pid}` : (tree.session_id ?? `${tree.place}-${tree.rss_bytes}`)} tree={tree} nameOf={nameOf} onOpenSession={onOpenSession} loud />
+                  <TreeRow key={tree.root_pid !== null ? `pid-${tree.root_pid}` : (tree.session_id ?? `${tree.place}-${tree.rss_bytes}`)} tree={tree} nameOf={named} onOpenSession={onOpenSession} loud />
                 ))}
               </ul>
             </Section>
@@ -316,9 +319,9 @@ export function ThisMacOverview({ nameOf, onOpenSession, onOpenCleanup }: Overvi
                   {info.alerts.map((alert) => (
                     <li key={alert.key} className="flex flex-col gap-1" data-testid="this-mac-alert">
                       <span className="text-body font-medium text-ink">{alert.title}</span>
-                      <span className="text-meta text-muted">{[alert.detail, alertSubject(alert, nameOf)].filter(Boolean).join(". ")}</span>
+                      <span className="text-meta text-muted">{[alert.detail, alertSubject(alert, named)].filter(Boolean).join(". ")}</span>
                       {/* The 0.2 walk (F13): every alert says what to do. */}
-                      <span className="text-meta text-ink" data-testid="this-mac-alert-next">{alertNextStep(alert, nameOf)}.</span>
+                      <span className="text-meta text-ink" data-testid="this-mac-alert-next">{alertNextStep(alert, named)}.</span>
                       {alert.kind !== "disk" && (
                         <Button size="sm" variant="secondary" className="w-fit" onClick={() => seeWhatsUsingIt()} data-testid="this-mac-alert-using">
                           See what's using it

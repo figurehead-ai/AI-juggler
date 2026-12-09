@@ -111,13 +111,14 @@ impl PartKind {
                 Source::Places,
             ],
             // Which conversations are AI Juggler's (the sessions' links),
-            // their projects, Accounts and desktop Apps.
+            // their projects, Accounts, desktop Apps and (0.5.7) pools.
             Self::Outside => &[
                 Source::Sessions,
                 Source::Folders,
                 Source::Projects,
                 Source::Conversations,
                 Source::Places,
+                Source::Pools,
             ],
         }
     }
@@ -327,7 +328,7 @@ pub(crate) fn stored_now(state: &AppState) -> AppResult<StoredStamps> {
 
 fn lock_storage(
     state: &AppState,
-) -> AppResult<std::sync::MutexGuard<'_, juggler_core::storage::Storage>> {
+) -> AppResult<crate::held::HeldGuard<'_, juggler_core::storage::Storage>> {
     state.storage.lock().map_err(|_| AppError::StatePoisoned)
 }
 
@@ -482,6 +483,28 @@ pub fn related(
 /// Storage errors; a poisoned lock.
 pub fn counts(state: &Arc<AppState>, entity: &EntityRef) -> AppResult<RelationCountsInfo> {
     Ok(answer(&current(state)?, entity))
+}
+
+/// 0.5.7: how many sessions in the user's own apps (the conversation
+/// index), archived ones apart, each of `pool_ids` holds by the one
+/// resolver: what a pool's stored members leave out. From the cache.
+///
+/// # Errors
+///
+/// Storage errors; a poisoned lock.
+pub fn outside_pool_members(
+    state: &Arc<AppState>,
+    pool_ids: &[&str],
+) -> AppResult<HashMap<String, u32>> {
+    let [_, outside] = current(state)?;
+    Ok(pool_ids
+        .iter()
+        .filter_map(|id| {
+            let tally = outside.tally(EntityKind::Pool, id)?;
+            let held = tally.sessions.all.saturating_sub(tally.sessions.archived);
+            Some(((*id).to_owned(), u32::try_from(held).unwrap_or(u32::MAX)))
+        })
+        .collect())
 }
 
 /// Each of `entities`' counts (at most [`MAX_ASKED`]), in order, from one

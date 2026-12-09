@@ -65,7 +65,7 @@ pub fn open_in(state: &Arc<AppState>, account_id: &str, tool: &str, id: &str) ->
 
 /// `account_id`'s conversation `id` as a switch's source: the row the
 /// switch reads, built from the index and never stored. Its launch
-/// settings are the account's first (as "Continue in AI Juggler" takes);
+/// settings are the account's first (as "Continue as CLI" takes);
 /// it is `Running` while a process has it open, so the switch screen says
 /// it keeps going there. `for_the_switch` is the switch itself running:
 /// only then is its folder required and its project recorded (a look at
@@ -239,7 +239,7 @@ mod tests {
         assert!(preflight.source_outside && preflight.source_live);
         assert!(
             preflight.source_keeps_running,
-            "AI Juggler never stops another app's session"
+            "AI Juggler never stops a session in a desktop app"
         );
         assert_eq!(preflight.source_app.as_deref(), Some("Claude app"));
 
@@ -269,3 +269,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "source_key_guard_tests.rs"]
+mod source_key_guard;

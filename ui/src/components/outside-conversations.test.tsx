@@ -1,7 +1,7 @@
 /**
- * AJ-E1529 — sessions started outside AI Juggler: in the rail under their
+ * AJ-E1529 — conversation-index sessions: in the rail under their
  * project (live ones always, then the newest few), on a page of their own
- * with "Continue in AI Juggler" and "Copy the resume command", counted as
+ * with "Continue as CLI" and "Copy the resume command", counted as
  * running on Accounts, and in the go-to palette. Read-only otherwise (D-08).
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -91,11 +91,11 @@ describe("AJ-E1529 the rail's share of outside conversations", () => {
     expect(groups.map((g) => g.id)).toEqual(["p1", "p2"]);
   });
 
-  it("a row says it's outside AI Juggler, names its account to a screen reader, and opens its page", () => {
+  it("a row names its app and account to a screen reader, and opens its page", () => {
     const open = vi.fn();
     render(withFixture([], <ConversationRow conversation={conversation("c", { live: true })} selected={false} density="comfortable" now={NOW} onOpen={open} />));
     const row = screen.getByTestId("rail-outside");
-    expect(row.textContent).toContain("outside AI Juggler");
+    expect(row.textContent).not.toContain("outside");
     expect(row.textContent).toContain("on Work Max");
     // Its tool, in words: the mark beside it is hidden from screen readers
     // (QA, walk 21).
@@ -185,8 +185,8 @@ describe("AJ-E1529 the rail's share of outside conversations", () => {
     render(withFixture([], <ConversationRow conversation={conversation("c", { live: true })} selected={false} density="comfortable" now={NOW} onOpen={() => {}} />, host));
     fireEvent.click(screen.getByRole("button", { name: /^Conversation actions for / }));
     const names = screen.getAllByRole("menuitem").map((item) => item.querySelector("[data-label]")?.textContent);
-    expect(names).toEqual(["Open its page", "Show its project", "Continue in AI Juggler", "Copy the resume command"]);
-    const carry = screen.getByRole("menuitem", { name: "Continue in AI Juggler" }) as HTMLButtonElement;
+    expect(names).toEqual(["Open its page", "Show its project", "Continue as CLI", "Copy the resume command"]);
+    const carry = screen.getByRole("menuitem", { name: "Continue as CLI" }) as HTMLButtonElement;
     expect(carry.disabled).toBe(true);
     expect(carry.title).toBe("It's open in another session now: close it there first, then continue here");
     expect(names).not.toContain("Stop");
@@ -198,8 +198,7 @@ describe("AJ-E1529 a conversation's page", () => {
     const host: ActionHost = { continueConversation: vi.fn(), copyConversationResume: vi.fn() };
     render(withFixture([conversation("c")], <ConversationPage accountId="a1" id="c" now={NOW} />, host));
     await waitFor(() => expect(screen.getByTestId("conversation-page")).toBeTruthy());
-    expect((await screen.findByTestId("outside-chip")).textContent).toBe("outside AI Juggler");
-    expect(screen.getByTestId("conversation-page").textContent).toContain("/w/app");
+    await waitFor(() => expect(screen.getByTestId("conversation-page").textContent).toContain("/w/app"));
     fireEvent.click(screen.getByTestId("conversation-continue"));
     fireEvent.click(screen.getByTestId("conversation-copy-resume"));
     expect(host.continueConversation).toHaveBeenCalledTimes(1);

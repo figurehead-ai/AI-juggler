@@ -98,7 +98,7 @@ impl Watches {
 pub struct Facts<'a> {
     storage: &'a Storage,
     state: &'a AppState,
-    /// 0.5.2 G45: the sessions AI Juggler didn't start that this hold
+    /// 0.5.2 G45: the conversation-index sessions that this hold
     /// knows, by key (`sessions::seen`), read before the store's lock.
     outside: std::collections::HashMap<String, ConversationInfo>,
 }
@@ -114,9 +114,9 @@ impl<'a> Facts<'a> {
         }
     }
 
-    /// 0.5.2 G45: with the sessions AI Juggler didn't start that the
+    /// 0.5.2 G45: with the conversation-index sessions that the
     /// caller read (`sessions::seen`, before taking the store's lock):
-    /// they are open, observed and named here as AI Juggler's own are.
+    /// they are open, observed and named here as every stored session is.
     #[must_use]
     pub fn with_outside(mut self, rows: impl IntoIterator<Item = ConversationInfo>) -> Self {
         self.outside
@@ -124,7 +124,7 @@ impl<'a> Facts<'a> {
         self
     }
 
-    /// What an observation about a session AI Juggler didn't start is
+    /// What an observation about a conversation-index session is
     /// about: the key, its App (presence's, ADR-0032), project, account
     /// and the pools naming it, its App, account or tool.
     fn outside_subject(&self, key: &str, row: &ConversationInfo) -> Subject {
@@ -197,6 +197,18 @@ impl<'a> Facts<'a> {
     }
 
     /// The pools whose members name this session, its App, account or tool.
+    /// The key of the session an attested desktop id stands for (its
+    /// folder and conversation, `storage.attested()`), with its facts; none
+    /// for any other id.
+    fn attested_key(&self, session: &str) -> Option<(String, juggler_core::pools::SessionFacts)> {
+        if !juggler_core::storage::attested::is_desktop_id(session) {
+            return None;
+        }
+        let facts = self.storage.attested().get(&SessionId::new(session))?;
+        let (folder, id) = facts.conversation.as_ref()?;
+        Some((seen::source_key(folder, id), facts))
+    }
+
     fn pools_of(
         &self,
         session: &str,
@@ -234,7 +246,22 @@ impl<'a> Facts<'a> {
     /// account and pools.
     #[must_use]
     pub fn session_subject(&self, session: &str) -> Subject {
-        // 0.5.2 G45: a session AI Juggler didn't start, by its key.
+        // 0.5.7 (D-176): a desktop session acting through AI Juggler's
+        // connector (a pool message it sent, a task it moved) is the
+        // session in its App, by its key: a watch on it hears what it does
+        // in its pools, as a watch on any session does.
+        if let Some((key, facts)) = self.attested_key(session) {
+            let mut subject = self.session_subject(&key);
+            // What its attestation knows, where the index row isn't read.
+            if subject.apps.is_empty() {
+                subject.apps.extend(facts.app);
+            }
+            if subject.project.is_none() {
+                subject.project = facts.project.map(|p| p.as_str().to_owned());
+            }
+            return subject;
+        }
+        // 0.5.2 G45: a session in the user's own app, by its key.
         if let Some((account, _)) = seen::parse_source_key(session) {
             return self.outside.get(session).map_or_else(
                 || Subject {
@@ -344,9 +371,10 @@ impl<'a> Facts<'a> {
     /// Juggler's own.
     #[must_use]
     pub fn observes(&self, target: &WatchTarget) -> Observes {
-        // 0.5.2 G45: a session AI Juggler didn't start reports what the
-        // live look sees of it (its tool's, `ToolObserves::seen_by`), and
-        // none of AI Juggler's own (it runs no pool or task of it).
+        // 0.5.2 G45: a session in the user's own app reports what the
+        // live look sees of it (its tool's, `ToolObserves::seen_by`).
+        // 0.5.7 (D-176): and its pool and task facts, as every session's:
+        // it can be a pool member and hold tasks.
         if let WatchTarget::Session(session) = target
             && let Some((account, _)) = seen::parse_source_key(session)
         {
@@ -366,8 +394,9 @@ impl<'a> Facts<'a> {
                         .registry
                         .get(&juggler_core::model::HarnessId::new(tool))
                 })
-                .map_or_else(Observes::empty, |adapter| {
-                    juggler_adapter::ToolObserves::seen_by(adapter.capabilities())
+                .map_or(Observes::AI_JUGGLER_OWN, |adapter| {
+                    Observes::AI_JUGGLER_OWN
+                        | juggler_adapter::ToolObserves::seen_by(adapter.capabilities())
                 });
         }
         let tools: Vec<String> = match target {
@@ -411,10 +440,10 @@ impl<'a> Facts<'a> {
     /// App, project, account and pools), so a group target's open members
     /// can be found by `engine::covers`.
     ///
-    /// 0.5.2 G45: and the sessions AI Juggler didn't start that the caller
+    /// 0.5.2 G45: and the conversation-index sessions that the caller
     /// read open ([`Self::with_outside`] of `sessions::seen::outside_open`):
-    /// one started in the user's own terminal is open in its project and
-    /// App as AI Juggler's own are.
+    /// one in the user's own terminal is open in its project and App as
+    /// every stored session is.
     #[must_use]
     pub fn open_subjects(&self) -> Vec<Subject> {
         let mut open: Vec<Subject> = self
@@ -448,7 +477,7 @@ impl<'a> Facts<'a> {
             Err(_) => None,
         };
         match target {
-            // 0.5.2 G45: a session AI Juggler didn't start is there while
+            // 0.5.2 G45: a conversation-index session is there while
             // the index holds it; before the index is read whole, unknown.
             WatchTarget::Session(id) if seen::parse_source_key(id).is_some() => {
                 let (account, conversation) = seen::parse_source_key(id)?;
@@ -698,7 +727,7 @@ fn run(shared: &Shared, state: &Weak<AppState>) {
 /// One step: the queued observations resolved and heard, in order, then
 /// what fell due by now.
 fn step(state: &Arc<AppState>, batch: Vec<Pending>) {
-    // 0.5.2 G45: the sessions AI Juggler didn't start that the batch is
+    // 0.5.2 G45: the conversation-index sessions that the batch is
     // about, read before the store's lock.
     let outside = seen::outside_of(
         state,

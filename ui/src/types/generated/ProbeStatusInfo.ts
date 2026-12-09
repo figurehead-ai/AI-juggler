@@ -17,6 +17,8 @@ state: string,
  */
 last_run_ms: number | null, 
 /**
- * How that run ended: `ran`, `failed`, `timed_out`, `not_started`.
+ * How that run ended (D-181): `refreshed` (a newer reading came in),
+ * `no_change` (it ran and left none), `signed_out` (the tool's own
+ * sign-in here has ended), `failed`, `timed_out`, `not_started`.
  */
 last_outcome: string | null, };

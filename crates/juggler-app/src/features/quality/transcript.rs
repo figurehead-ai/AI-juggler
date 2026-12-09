@@ -120,6 +120,18 @@ pub(crate) struct TranscriptScan {
 /// Fixture-compatible shapes; Claude transcripts carry `timestamp` +
 /// `usage` on assistant lines.
 pub(crate) fn scan_transcript(record: &SessionRecord, now: i64) -> TranscriptScan {
+    scan_file(
+        record
+            .transcript_ref
+            .as_ref()
+            .map(|transcript| transcript.path.as_path()),
+        now,
+    )
+}
+
+/// [`scan_transcript`] of the transcript at `path` (0.5.7: a session in
+/// any app, by its conversation's file); empty when there is none.
+pub(crate) fn scan_file(path: Option<&std::path::Path>, now: i64) -> TranscriptScan {
     let mut scan = TranscriptScan {
         events: Vec::new(),
         errors: 0,
@@ -130,10 +142,7 @@ pub(crate) fn scan_transcript(record: &SessionRecord, now: i64) -> TranscriptSca
     };
     // A line at a time: the session page asks often, and a transcript can
     // be gigabytes.
-    let lines = record
-        .transcript_ref
-        .as_ref()
-        .and_then(|transcript| juggler_adapters::session_lines(&transcript.path).ok());
+    let lines = path.and_then(|path| juggler_adapters::session_lines(path).ok());
     let Some(lines) = lines else {
         return scan;
     };

@@ -1,4 +1,4 @@
-<!-- captures: bd894c1c80cb -->
+<!-- captures: f86736d6c052 -->
 # 41-policy: a profile's launch settings, its keys and passwords choice, and deleting launch settings
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), Settings' cards (98-local-cache) and the remove-account sheet. The baseline note says what changed on purpose; this says whether it is good. First critique of this family: its captures were last taken at 0.1 and were re-rendered for 0.3.1 (D-60).
@@ -102,3 +102,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** A few pixels behind the Delete these settings dialogs (0.6 % at most); the dialogs are unchanged.
 
 Scores stand.
+
+## 0.5.7 round (2026-12-06)
+
+Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gated on formats) and D-176 (no "started by AI Juggler" words). Every changed capture was diffed against its HEAD image (a pixel diff, the changed box per capture); Opus opened old and new side by side for the most-changed ones.
+
+**What changed.** The Claude Max 20x row's "Last 7 days, new tokens" figure counts every session on the account (D-176), so the number on that line changed. Nothing else moved.
+
+Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.

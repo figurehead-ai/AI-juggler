@@ -158,6 +158,32 @@ INSERT INTO gyrus_fts_30(gyrus_fts_30, rank) VALUES ('secure-delete', 1);
 INSERT INTO gyrus_fts_31(gyrus_fts_31, rank) VALUES ('secure-delete', 1);
 ";
 
+/// gyrus's second schema (0.5.7, the memory score; ADR-0038, 2026-12-07 amendment):
+/// per node how much it matters and how strong the outcome it records was.
+/// Columns only (`ADD COLUMN` with a constant default rewrites no row):
+///
+/// - `importance`: 0..=1, how much it matters to the user's work. `NULL`
+///   until something sets it: the kind's rule stands in.
+/// - `intensity`: 0..=1, how strong its outcome was (unsigned); it
+///   stretches how slowly the node fades and can engrain it at once.
+/// - `valence`: −1 a failure, 0 neither, +1 a success (for questions, never
+///   for ranking).
+/// - `matters`: the model's short reason for its importance ('' until it
+///   rated it).
+/// - `rated`: when the model rated it (epoch ms; `NULL`: by rule only).
+///
+/// Columns only, so a host's migration runner can add each one only when
+/// it's missing (SQLite has no `ADD COLUMN IF NOT EXISTS`); [`install`]
+/// does the same for a database of gyrus's own. The `importance` column
+/// is the mark that V2 is in (`gyrus_meta`'s schema number stays 1).
+pub const SCHEMA_V2: &str = r"
+ALTER TABLE gyrus_nodes ADD COLUMN importance REAL;
+ALTER TABLE gyrus_nodes ADD COLUMN intensity REAL NOT NULL DEFAULT 0;
+ALTER TABLE gyrus_nodes ADD COLUMN valence INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE gyrus_nodes ADD COLUMN matters TEXT NOT NULL DEFAULT '';
+ALTER TABLE gyrus_nodes ADD COLUMN rated INTEGER;
+";
+
 /// The keyword-index table of a bucket.
 #[must_use]
 pub fn fts_table(bucket: i64) -> String {
@@ -170,14 +196,23 @@ pub const fn bucket_of(id: crate::NodeId) -> i64 {
     id.rem_euclid(FTS_BUCKETS)
 }
 
-/// Applies [`SCHEMA_V1`] (for a database of gyrus's own; a host applies
-/// it as one of its own migrations instead).
+/// Applies [`SCHEMA_V1`] and [`SCHEMA_V2`] (for a database of gyrus's
+/// own; a host applies each as one of its own migrations instead). Safe to
+/// run again: V2 runs only on a database without its columns.
 ///
 /// # Errors
 ///
 /// SQLite errors.
 pub fn install(conn: &rusqlite::Connection) -> crate::Result<()> {
     conn.execute_batch(SCHEMA_V1)?;
+    let has_v2: bool = conn.query_row(
+        "SELECT COUNT(*) > 0 FROM pragma_table_info('gyrus_nodes') WHERE name = 'importance'",
+        [],
+        |row| row.get(0),
+    )?;
+    if !has_v2 {
+        conn.execute_batch(SCHEMA_V2)?;
+    }
     Ok(())
 }
 

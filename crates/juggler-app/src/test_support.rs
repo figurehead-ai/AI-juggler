@@ -477,6 +477,88 @@ pub(crate) fn work_and_home_switching(root: &std::path::Path, native: &str) -> W
     lab
 }
 
+/// 0.5.7 (D-176): the user's own apps' sessions, one of each App kind:
+/// `(folder, conversation)` of a terminal session on CLI App folder
+/// `acct-cli`, and of a Claude app profile's session on folder `acct-desk`
+/// (its desktop App added); both Claude Code, run in `cwd`, last active at
+/// `last_ms`, in the index with no AI Juggler session on them. A test of a
+/// read that must treat every session alike checks both beside one AI
+/// Juggler launched.
+pub(crate) const OWN_APP_SESSIONS: [(&str, &str); 2] =
+    [("acct-cli", "c-own-cli"), ("acct-desk", "c-own-desk")];
+
+/// The label of [`OWN_APP_SESSIONS`]' CLI folder.
+pub(crate) const OWN_CLI_LABEL: &str = "terminal";
+
+/// 0.5.7 (D-176): project "docs" (a git folder under `dir`) with a Codex
+/// session AI Juggler launched running in it (`s-launched`, launch
+/// settings `rec` on folder `acct-codex`): `(its folder, its project)`.
+/// [`own_app_sessions`] in that folder puts the user's own beside it.
+pub(crate) fn launched_in_docs(
+    state: &std::sync::Arc<crate::state::AppState>,
+    dir: &std::path::Path,
+) -> (std::path::PathBuf, juggler_core::model::ProjectId) {
+    let docs = dir.join("repos/docs");
+    std::fs::create_dir_all(docs.join(".git")).unwrap();
+    let docs = docs.canonicalize().unwrap();
+    let storage = state.storage.lock().unwrap();
+    let project = storage.projects().ensure(&docs).unwrap().id;
+    let codex = account("acct-codex", "codex", "codex", dir.join("codex"));
+    storage.accounts().insert(&codex).unwrap();
+    storage
+        .profiles()
+        .insert(&launch_settings("rec", "Main", "acct-codex"))
+        .unwrap();
+    let mut launched = instance(
+        "s-launched",
+        "rec",
+        juggler_core::model::SessionStatus::Running,
+        docs.clone(),
+    );
+    launched.project = Some(project.clone());
+    storage.sessions().insert(&launched).unwrap();
+    (docs, project)
+}
+
+/// Puts [`OWN_APP_SESSIONS`] in `state` (their folders under `dir`).
+pub(crate) fn own_app_sessions(
+    state: &std::sync::Arc<crate::state::AppState>,
+    dir: &std::path::Path,
+    cwd: &std::path::Path,
+    last_ms: i64,
+) {
+    let [(cli, cli_id), (desk, desk_id)] = OWN_APP_SESSIONS;
+    {
+        let storage = state.storage.lock().unwrap();
+        storage
+            .accounts()
+            .insert(&account(
+                cli,
+                juggler_adapters::CLAUDE_CODE_ID,
+                OWN_CLI_LABEL,
+                dir.join(cli),
+            ))
+            .unwrap();
+        desktop_app(
+            &storage,
+            desk,
+            "desk",
+            dir.join(desk),
+            &dir.join("desk-app"),
+        );
+    }
+    for (folder, id) in [(cli, cli_id), (desk, desk_id)] {
+        outside_conversation(
+            state,
+            (folder, juggler_adapters::CLAUDE_CODE_ID),
+            id,
+            &format!("Session {id}"),
+            cwd,
+            last_ms,
+        );
+    }
+}
+
 /// 0.5.2 G45: conversation `id` of `tool` on `account`'s folder in the
 /// index of `state`, as a pass reads it from its file, run in `cwd` and
 /// last active at `last_ms` (a minute after it started); no AI Juggler
@@ -506,6 +588,90 @@ pub(crate) fn outside_conversation(
             path: cwd.join(".lab-transcripts").join(format!("{id}.jsonl")),
             folder: Some(cwd.to_path_buf()),
         });
+}
+
+/// 0.5.7 (the 2026-12-06 ruling's tests: every session alike): an app
+/// state with Claude Code registered (no binary on disk), and Account
+/// "work" (`acct-work`, its files under `dir/work`) unless `with_account`
+/// is false.
+pub(crate) fn claude_state(
+    dir: &std::path::Path,
+    with_account: bool,
+) -> std::sync::Arc<crate::state::AppState> {
+    let mut registry = juggler_adapter::AdapterRegistry::new();
+    registry.register(std::sync::Arc::new(
+        juggler_adapters::ClaudeCodeAdapter::with_bin(dir.join("no-claude")),
+    ));
+    let state = std::sync::Arc::new(
+        crate::state::AppState::init_with_registry(dir.join("data"), registry)
+            .expect("an app state"),
+    );
+    if with_account {
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .accounts()
+            .insert(&account(
+                "acct-work",
+                juggler_adapters::CLAUDE_CODE_ID,
+                "work",
+                dir.join("work"),
+            ))
+            .unwrap();
+    }
+    state
+}
+
+/// 0.5.7: a session in the user's own CLI app: Claude Code conversation
+/// `c-1` ("Tidy the build script") on `account`, run in `cwd`, last active
+/// at `last_ms`, closed until [`own_session_is`] opens it.
+pub(crate) fn own_session(
+    state: &std::sync::Arc<crate::state::AppState>,
+    account: &str,
+    cwd: &std::path::Path,
+    last_ms: i64,
+) {
+    outside_conversation(
+        state,
+        (account, juggler_adapters::CLAUDE_CODE_ID),
+        "c-1",
+        "Tidy the build script",
+        cwd,
+        last_ms,
+    );
+}
+
+/// 0.5.7: [`claude_state`] with Account "work", and [`own_session`] on it
+/// in `dir/repo`, last active `ago_ms` before now. Returns the state, the
+/// repo folder and now.
+pub(crate) fn with_own_session(
+    dir: &std::path::Path,
+    ago_ms: i64,
+) -> (
+    std::sync::Arc<crate::state::AppState>,
+    std::path::PathBuf,
+    i64,
+) {
+    let state = claude_state(dir, true);
+    let repo = dir.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    let now = crate::commands::now_millis();
+    own_session(&state, "acct-work", &repo, now - ago_ms);
+    (state, repo, now)
+}
+
+/// 0.5.7: [`own_session`] open in the user's terminal, in `now` (a live
+/// look with it alone open).
+pub(crate) fn own_session_is(
+    state: &std::sync::Arc<crate::state::AppState>,
+    account: &str,
+    now: crate::features::conversations::scan::State,
+) {
+    live_look(
+        state,
+        &[(account, juggler_adapters::CLAUDE_CODE_ID, "c-1", now)],
+    );
 }
 
 /// 0.5.2 G45: one live look, as the live thread makes one: these

@@ -284,6 +284,15 @@ pub enum ToolError {
     },
     /// A handle this run never issued.
     UnknownRef(String),
+    /// 0.5.7: a name several records have, or near some: the records it
+    /// may be ([`refs::CANDIDATES`] at most), for the model to pick by
+    /// the handles the run then issues.
+    Candidates {
+        /// The name, as a handle is said back.
+        said: String,
+        /// The records it may be.
+        of: Vec<Issued>,
+    },
     /// The tool isn't offered in this step.
     NotOffered,
     /// It took longer than its timeout.
@@ -301,7 +310,7 @@ impl ToolError {
         match self {
             Self::UnknownTool => "unknown_tool",
             Self::BadArgs { .. } => "bad_args",
-            Self::UnknownRef(_) => "unknown_ref",
+            Self::UnknownRef(_) | Self::Candidates { .. } => "unknown_ref",
             Self::NotOffered => "not_offered",
             Self::TimedOut => "timed_out",
             Self::Refused(_) => "refused",
@@ -314,9 +323,17 @@ impl ToolError {
     pub fn told(&self) -> String {
         match self {
             Self::BadArgs { field, why } => format!("bad_args: `{field}` {why}"),
-            Self::UnknownRef(handle) => {
+            // 0.5.7 (the bank: "The term 'macs' does not appear in any
+            // existing record."): the words the model passed aren't said
+            // back, nor is anything a reply could repeat as a fact; only
+            // what to do next.
+            Self::UnknownRef(_) => "unknown_ref: that argument isn't a handle given in this conversation or a record's exact name; use a handle a result gave or a record's exact name, or leave it blank".to_owned(),
+            Self::Candidates { of, .. } => {
+                let kinds: Vec<&str> = of.iter().map(|i| i.kind.word()).collect();
                 format!(
-                    "unknown_ref: `{handle}` was not given in this conversation; use only handles a result gave, or leave the argument blank"
+                    "unknown_ref: pick one of {} records ({}) by its handle and call again",
+                    of.len(),
+                    kinds.join(", ")
                 )
             }
             Self::Refused(why) | Self::Failed(why) => format!("{}: {why}", self.code()),
@@ -353,15 +370,33 @@ pub struct ToolCx<'a> {
 }
 
 impl ToolCx<'_> {
-    /// The record a handle names, or [`ToolError::UnknownRef`].
+    /// The record a handle names, or [`ToolError::UnknownRef`]. 0.5.7 ship
+    /// bar (the final-tip bank: 144 of 381 turns had a read refused, the
+    /// model having passed a record's name, "Work Max" or
+    /// "birch-mobile-api", as its handle, and answers then said "0
+    /// sessions" off the failed read): a name that is exactly one record's
+    /// names that record.
     ///
     /// # Errors
     ///
-    /// A handle this run never issued.
-    pub fn resolve(&self, handle: &str) -> Result<&Issued, ToolError> {
-        self.refs
-            .get(handle)
-            .ok_or_else(|| ToolError::UnknownRef(refs::shown_handle(handle)))
+    /// A handle this run never issued that names no record, or several.
+    pub fn resolve(&self, handle: &str) -> Result<Issued, ToolError> {
+        if let Some(issued) = self.refs.get(handle) {
+            return Ok(issued.clone());
+        }
+        let unknown = || ToolError::UnknownRef(refs::shown_handle(handle));
+        let Ok(world) = self.reads.world() else {
+            return Err(unknown());
+        };
+        let aliases = self.reads.memories(refs::bare(handle)).unwrap_or_default();
+        match refs::by_name(&world, &aliases, handle) {
+            refs::ByName::One(issued) => Ok(issued),
+            refs::ByName::Several(of) => Err(ToolError::Candidates {
+                said: refs::shown_handle(handle),
+                of,
+            }),
+            refs::ByName::Unknown => Err(unknown()),
+        }
     }
 }
 

@@ -96,7 +96,7 @@ pub struct NewNotice {
 }
 
 /// One notice as kept.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Notice {
     /// Row id (newer rows have larger ids).
     pub id: i64,
@@ -468,6 +468,58 @@ impl NoticesRepo<'_> {
                 notice,
             )
             .optional()
+            .map_err(CoreError::Storage)
+    }
+
+    /// Up to `limit` notices after the row id `after`, oldest first (a
+    /// reader that goes through every notice once, by its cursor: the
+    /// memory score's outcomes, 0.5.7).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn after(&self, after: i64, limit: usize) -> Result<Vec<Notice>, CoreError> {
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let mut stmt = self.conn.prepare_cached(&format!(
+            "SELECT {COLUMNS} FROM notices WHERE id > ?1 ORDER BY id LIMIT ?2"
+        ))?;
+        let rows = stmt.query_map(params![after, limit], notice)?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(CoreError::Storage)
+    }
+
+    /// Up to `limit` notices of `kinds` written since `since`, newest
+    /// first: the outcomes behind a memory item's reason (0.5.7, the
+    /// Memory screen names what happened).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn of_kinds_since(
+        &self,
+        kinds: &[&str],
+        since: i64,
+        limit: usize,
+    ) -> Result<Vec<Notice>, CoreError> {
+        if kinds.is_empty() {
+            return Ok(Vec::new());
+        }
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let marks = vec!["?"; kinds.len()].join(", ");
+        let mut stmt = self.conn.prepare_cached(&format!(
+            "SELECT {COLUMNS} FROM notices WHERE created_at >= ? AND kind IN ({marks}) \
+             ORDER BY created_at DESC, id DESC LIMIT ?"
+        ))?;
+        let mut values: Vec<rusqlite::types::Value> = Vec::with_capacity(kinds.len() + 2);
+        values.push(since.into());
+        values.extend(
+            kinds
+                .iter()
+                .map(|k| rusqlite::types::Value::from((*k).to_owned())),
+        );
+        values.push(limit.into());
+        let rows = stmt.query_map(rusqlite::params_from_iter(values), notice)?;
+        rows.collect::<Result<Vec<_>, _>>()
             .map_err(CoreError::Storage)
     }
 

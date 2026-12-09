@@ -17,6 +17,10 @@
 //!   ("Usage by day"), emptied by Clear cache.
 //! - **Bounded.** A page walks at most [`HORIZON_DAYS`] days back (the
 //!   notices' horizon) and gives at most its limit of days with usage.
+//!   It is read after the other journals and stops at the page's floor
+//!   (0.5.7): a day older than the page's last item can't make the page,
+//!   so it isn't summed (Dev: 30 days summed at each start held storage
+//!   for 7.6 s).
 //! - **Where.** The unfiltered feed and an Account's (its folders only);
 //!   a chip, a project or a pool leaves it out, as the digests' source
 //!   does.
@@ -54,6 +58,58 @@ const CACHE_ID: &str = "usage-days";
 /// summed.
 type Kept = HashMap<(i64, i64, Option<Vec<String>>), Entry>;
 
+/// Each store's kept days, by its token, with when it was last used
+/// (0.5.7: one map for every store was cleared whole when full, so one
+/// store's days could empty another's; a test's parallel neighbour did).
+/// A store's size cap and its clear touch only its own days.
+#[derive(Default)]
+struct Stores {
+    by_token: HashMap<i64, (u64, Kept)>,
+    used: u64,
+}
+
+/// The most stores kept at once; the one used longest ago goes first (a
+/// restored store starts afresh with a new token).
+const STORES_KEPT: usize = 64;
+
+impl Stores {
+    /// `token`'s kept days, made if new; marks them used.
+    fn of(&mut self, token: i64) -> &mut Kept {
+        self.used += 1;
+        if !self.by_token.contains_key(&token) && self.by_token.len() >= STORES_KEPT {
+            let oldest = self
+                .by_token
+                .iter()
+                .min_by_key(|(_, (used, _))| *used)
+                .map(|(token, _)| *token);
+            if let Some(oldest) = oldest {
+                self.by_token.remove(&oldest);
+            }
+        }
+        let used = self.used;
+        let (at, kept) = self.by_token.entry(token).or_default();
+        *at = used;
+        kept
+    }
+
+    /// The days kept for `token`.
+    fn len_of(&self, token: i64) -> usize {
+        self.by_token.get(&token).map_or(0, |(_, kept)| kept.len())
+    }
+}
+
+/// The token of `state`'s store (`None` once the state is gone or its
+/// store can't say).
+fn token_of(state: &std::sync::Weak<AppState>) -> Option<i64> {
+    let state = state.upgrade()?;
+    let storage = state.storage.lock().ok()?;
+    storage
+        .usage_history()
+        .settled_stamp()
+        .ok()
+        .map(|(token, _)| token)
+}
+
 /// One kept day.
 #[derive(Clone, Debug)]
 struct Entry {
@@ -62,7 +118,7 @@ struct Entry {
     usage: Option<DayUsage>,
 }
 
-static KEPT: LazyLock<Mutex<Kept>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static KEPT: LazyLock<Mutex<Stores>> = LazyLock::new(|| Mutex::new(Stores::default()));
 
 thread_local! {
     /// Days this thread summed from the store (the tests hold a page to
@@ -130,7 +186,10 @@ fn usage(storage: &Storage, day: Day, folders: Option<&[String]>, now: i64) -> O
         day.start_ms,
         folders.map(<[String]>::to_vec),
     );
-    let kept = KEPT.lock().ok().and_then(|kept| kept.get(&key).cloned());
+    let kept = KEPT
+        .lock()
+        .ok()
+        .and_then(|mut stores| stores.of(key.0).get(&key).cloned());
     if settled
         && let (Some(stamp), Some(entry)) = (stamp, kept.as_ref())
         && entry.stamp == stamp
@@ -153,8 +212,9 @@ fn usage(storage: &Storage, day: Day, folders: Option<&[String]>, now: i64) -> O
     };
     if settled
         && let (Some(stamp), Some(print)) = (stamp, print)
-        && let Ok(mut kept) = KEPT.lock()
+        && let Ok(mut stores) = KEPT.lock()
     {
+        let kept = stores.of(key.0);
         if kept.len() >= HORIZON_DAYS * 8 {
             kept.clear();
         }
@@ -242,6 +302,7 @@ impl UsageDays {
     pub fn read_at(
         storage: &Storage,
         before: Option<FeedKey>,
+        floor: Option<FeedKey>,
         ask: &Ask,
         limit: usize,
         now: i64,
@@ -258,12 +319,19 @@ impl UsageDays {
         };
         let mut items = Vec::new();
         let mut at = today.start_ms - 1;
+        let mut cut = false;
         for _ in 0..HORIZON_DAYS {
             let Some(day) = day_of(at, zone) else { break };
             at = day.start_ms - 1;
             let key = key_of(day);
             if before.is_some_and(|before| key >= before) {
                 continue;
+            }
+            // Below the page's floor: this day and every older one can't
+            // make the page; the cursor comes back for them.
+            if floor.is_some_and(|floor| key < floor) {
+                cut = true;
+                break;
             }
             if let Some(usage) = usage(storage, day, folders, now) {
                 items.push((key, item_of(storage, day, &usage)));
@@ -273,7 +341,7 @@ impl UsageDays {
             }
         }
         Ok(Read {
-            full: items.len() >= limit,
+            full: items.len() >= limit || cut,
             items,
         })
     }
@@ -287,9 +355,25 @@ impl FeedSource for UsageDays {
         ask: &Ask,
         limit: usize,
     ) -> AppResult<Read> {
+        self.read_above(storage, before, None, ask, limit)
+    }
+
+    fn last(&self) -> bool {
+        true
+    }
+
+    fn read_above(
+        &self,
+        storage: &Storage,
+        before: Option<FeedKey>,
+        floor: Option<FeedKey>,
+        ask: &Ask,
+        limit: usize,
+    ) -> AppResult<Read> {
         Self::read_at(
             storage,
             before,
+            floor,
             ask,
             limit,
             crate::commands::now_millis(),
@@ -324,6 +408,10 @@ pub fn name_accounts(state: &Arc<AppState>, items: &mut [FeedItemInfo]) {
 /// The kept days, as one of D-58's caches (in memory only).
 #[must_use]
 pub fn local_cache(state: &Arc<AppState>) -> Arc<dyn LocalCache> {
+    // Weak: the cache lives in the state's own registry. Its size and its
+    // clear are this state's store's days only.
+    let sized = Arc::downgrade(state);
+    let cleared = Arc::downgrade(state);
     Arc::new(InMemory::new(
         About {
             id: CACHE_ID,
@@ -336,23 +424,25 @@ pub fn local_cache(state: &Arc<AppState>) -> Arc<dyn LocalCache> {
             shaped_by: &[],
         },
         state.data_dir.clone(),
-        Box::new(|| {
-            let kept = KEPT.lock().ok()?;
-            if kept.is_empty() {
+        Box::new(move || {
+            let token = token_of(&sized)?;
+            let kept = KEPT.lock().ok()?.len_of(token);
+            if kept == 0 {
                 return None;
             }
             // About a hundred bytes a day.
-            let bytes = u64::try_from(kept.len())
-                .unwrap_or(u64::MAX)
-                .saturating_mul(128);
+            let bytes = u64::try_from(kept).unwrap_or(u64::MAX).saturating_mul(128);
             Some((bytes, std::time::SystemTime::now()))
         }),
-        Box::new(|| {
-            KEPT.lock().map_or(0, |mut kept| {
-                let bytes = u64::try_from(kept.len())
+        Box::new(move || {
+            let Some(token) = token_of(&cleared) else {
+                return 0;
+            };
+            KEPT.lock().map_or(0, |mut stores| {
+                let bytes = u64::try_from(stores.len_of(token))
                     .unwrap_or(u64::MAX)
                     .saturating_mul(128);
-                kept.clear();
+                stores.by_token.remove(&token);
                 bytes
             })
         }),

@@ -577,6 +577,7 @@ fn lab() -> Lab {
         source_live: false,
         accounts: vec!["acct-a".into(), "acct-b".into()],
         stop: None,
+        anyway: false,
     };
     Lab {
         _tmp: tmp,
@@ -701,6 +702,7 @@ fn moved_back(lab: &Lab) -> Sides {
         source_live: false,
         accounts: lab.sides.accounts.clone(),
         stop: None,
+        anyway: false,
     }
 }
 
@@ -1155,21 +1157,37 @@ fn a_new_major_whose_records_fit_is_offered() {
     );
 }
 
-/// D-127/D-128: records of a shape the move doesn't know are a block the
-/// user can't clear (the switch screen hides Move), and what didn't fit is
-/// kept with the app's version for the gate watch.
+/// D-128/D-179: records of a shape the move doesn't know are drift (Move
+/// shown disabled with the reason, D-178), "Move anyway" is offered when
+/// that is all in the way, saying what isn't checked, and what didn't fit
+/// is kept with the app's version for the gate watch.
 #[test]
-fn records_the_move_doesnt_know_hide_it_and_are_kept_for_the_gate_watch() {
+fn records_the_move_doesnt_know_are_drift_and_are_kept_for_the_gate_watch() {
     let mut lab = lab();
     lab.sides.request.source.version = Some("6.0.1".into());
     lab.sides.request.target.version = Some("6.0.1".into());
     std::fs::write(lab.b_folder.join("sessions.db"), b"").unwrap();
     let offer = offer_of(&lab.state, &lab.sides, &Scripted::default());
     assert!(
-        offer.blocks.iter().any(|b| b.kind == MoveBlockKind::Setup),
+        offer.blocks.iter().any(|b| b.kind == MoveBlockKind::Drift),
         "{:?}",
         offer.blocks
     );
+    if clones() {
+        assert!(offer.anyway, "{:?}", offer.blocks);
+        assert!(
+            offer.unverified.iter().any(|w| w.contains("sessions.db")),
+            "{:?}",
+            offer.unverified
+        );
+    }
+    for block in &offer.blocks {
+        assert!(
+            !block.words.contains("6.0.1"),
+            "no version in a reason: {}",
+            block.words
+        );
+    }
     let kept: serde_json::Value =
         serde_json::from_slice(&std::fs::read(lab.state.data_dir.join(SHAPE_FILE)).unwrap())
             .unwrap();

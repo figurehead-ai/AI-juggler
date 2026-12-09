@@ -1,4 +1,4 @@
-<!-- captures: 5c247eb2c975 -->
+<!-- captures: 6da8e3e79a1f -->
 # 75-feedback: loading states, the quit check, and undo toasts
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -65,3 +65,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The toasts and the quit sheet are unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.7 round (2026-12-06)
+
+Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gated on formats) and D-176 (no "started by AI Juggler" words). Every changed capture was diffed against its HEAD image (a pixel diff, the changed box per capture); Opus opened old and new side by side for the most-changed ones.
+
+**What changed.** The reviewed post's actions end with Ask Bot's dimmed bubble (D-178).
+
+Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.

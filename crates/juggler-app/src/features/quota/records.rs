@@ -1,5 +1,5 @@
-//! Claude's limits from its own records, for sessions AI Juggler didn't
-//! start (the maintainer's third report). The usage pipeline calls this
+//! Claude's limits from its own records, for every session
+//! (the maintainer's third report). The usage pipeline calls this
 //! for each Claude profile; the formats and what is read are in
 //! `juggler_adapters::claude_limits`. Here: which app instances to look
 //! in, and reading each record only when it changed.
@@ -340,7 +340,8 @@ pub(crate) fn read_claude_records(
         return;
     };
     // The sign-in comes from the same file: read it when the file or any
-    // meter changed (a meter changes about every 15 minutes).
+    // meter changed (a meter changes after each of the app's own usage
+    // checks, which it may pause for days: D-181).
     let meters: Vec<(PathBuf, String, i64)> = instances
         .iter()
         .filter_map(|dir| {

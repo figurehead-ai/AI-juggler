@@ -7,17 +7,32 @@ name: tool-versions
 # labelled `tool-update`, so the shape checks and the fidelity register get
 # re-checked. Only version metadata is fetched, never a tool. The last seen
 # versions live in the Actions cache; nothing here changes the repository.
+#
+# Item 1h (0.5.7): the Claude app and Claude Code have their own job. A new
+# version opens "Claude <app|Code> <version>: verify formats" with the move
+# and usage checklist (docs/design/claude-version-watch.md); the issues are
+# its only state. A manual run is a dry run unless `dry_run` is unticked:
+# both jobs then print the issues they would open and keep no state.
 
 on:
   schedule:
     - cron: "43 5 * * *"
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the issues instead of opening them"
+        type: boolean
+        default: true
 
 permissions: {}
 
 concurrency:
   group: tool-versions
   cancel-in-progress: false
+
+env:
+  # Scheduled runs are never dry; a manual run is, unless unticked.
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '' }}
 
 jobs:
   watch:
@@ -43,9 +58,30 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: python3 scripts/tool_versions.py --state tool-versions-state.json
+        run: python3 scripts/tool_versions.py --state tool-versions-state.json ${DRY_RUN:+--dry-run}
       - name: Save the last seen versions
+        # A dry run opened nothing, so it must not move the last seen versions on.
+        if: env.DRY_RUN != '1'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: tool-versions-state.json
           key: tool-versions-${{ github.run_id }}
+
+  claude:
+    name: watch Claude versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Self-test on recorded sources
+        run: python3 scripts/claude_version_watch.py --selftest
+      - name: Compare and open or rename the verify-formats issues
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/claude_version_watch.py ${DRY_RUN:+--dry-run}

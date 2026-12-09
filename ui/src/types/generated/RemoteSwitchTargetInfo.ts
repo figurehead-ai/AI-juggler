@@ -51,7 +51,7 @@ blockers: Array<string>,
  */
 fidelity: string, 
 /**
- * The badge text (`Same conversation, another app · Beta`) — never
+ * The badge text (`Same conversation, another account · Beta`) — never
  * colour alone, never "proven" (D-127).
  */
 badge: string, 

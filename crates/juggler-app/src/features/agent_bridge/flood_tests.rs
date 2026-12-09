@@ -87,13 +87,21 @@ fn forty_connectors_and_a_hostile_loop_stay_bounded_and_members_still_wake() {
         })
     };
     let wait = wait_of(3);
+    // Member 7 waits long enough that only its message ends its wait: on
+    // a loaded machine the hostile loop below outlasted a 3 s wait, and
+    // member 7 timed out before its message came (a race, not the rule).
+    let woken_wait = wait_of(30);
     let look = Duration::from_millis(50);
     tauri::async_runtime::block_on(async {
         let waiting: Vec<_> = (1000..1040)
             .map(|pid| {
                 tauri::async_runtime::spawn(super::desktop::wait_with(
                     Arc::clone(&state),
-                    wait.clone(),
+                    if pid == 1007 {
+                        woken_wait.clone()
+                    } else {
+                        wait.clone()
+                    },
                     peer(pid),
                     Arc::clone(&attestor),
                     look,

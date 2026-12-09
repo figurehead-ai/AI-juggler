@@ -55,8 +55,7 @@ const CONTINUE_WAIT: Duration = Duration::from_secs(90);
 const ASKS_WORDS: &str = "It's asking something: answer it in its terminal first";
 const STARTING_WORDS: &str = "It's starting: Send works once it's ready";
 const DRIVEN_ASKS_WORDS: &str = "It's asking something: answer it above first";
-const NO_PICTURES_TERMINAL: &str =
-    "Pictures go only to sessions AI Juggler runs without a terminal";
+const NO_PICTURES_TERMINAL: &str = "Pictures can't be sent into a terminal session";
 
 /// One session's route now.
 struct Route {

@@ -5,6 +5,7 @@
 use crate::features::ai::tools::{Issued, StepLine};
 
 use super::budget::RunKind;
+
 use super::{Run, RunSink, StepKind, StepRecord};
 
 /// Where a question was asked from, for the smart context's seeding.
@@ -33,11 +34,51 @@ impl Place {
 }
 
 impl Run<'_, '_> {
+    /// 0.5.7: the thread (the last exchanges and the records talked
+    /// about, as they are now), each record issued its handle so an
+    /// answer cites it without a read ("and the other one?" needs no
+    /// search). Context, not records checked, until a tool returns them.
+    pub(super) fn give_thread(&mut self) {
+        if self.cx.kind == RunKind::Sub {
+            return;
+        }
+        let world = self.cx.reads.world().ok();
+        let offset = self.offset_with(world.as_deref());
+        let now = self.cx.now_ms;
+        let thread = &self.goal.thread;
+        let mut lines = super::given::ThreadLines {
+            recent: thread
+                .recent
+                .iter()
+                .map(|(q, a)| super::given::exchange_line(q, a))
+                .collect(),
+            ..super::given::ThreadLines::default()
+        };
+        for (rows, out) in [
+            (&thread.talked, &mut lines.talked),
+            (&thread.others, &mut lines.others),
+        ] {
+            for row in rows {
+                let handle = self.refs.issue(row);
+                out.push(format!(
+                    "- {}",
+                    super::prompt::row_line(&handle, row, now, offset)
+                ));
+                if !self.pre_issued.contains(&handle) {
+                    self.pre_issued.push(handle);
+                }
+            }
+        }
+        self.thread = lines;
+    }
+
     /// What needs the user, read by code, as a smart context section
-    /// seeded like every other ([`crate::features::bot::seed`]: its
-    /// label's words, or Home and a selected record of it ranking it
-    /// first), each record with its handle so an answer cites it without a
-    /// read. What brought it in is a step, so What Bot looked at shows it.
+    /// ranked like every other ([`crate::features::bot::seed`]: the whole
+    /// question against its label, Home and a selected record of it
+    /// adding to that, 0.5.7 its meaning too): whole and first when it
+    /// ranks, else not at all; each record with its handle so an answer
+    /// cites it without a read. What brought it in whole is a step, so What Bot looked at
+    /// shows it.
     /// The coordinator's ruling: context only; the rows under an answer
     /// are what it cites or the model read, and when the seeding misses
     /// the model has `records(state: needs_you)`. A sub-agent sees only
@@ -60,46 +101,526 @@ impl Run<'_, '_> {
                 })
             }),
         };
-        let Some(why) =
-            crate::features::bot::seed::seeded(&count::NEEDS_SECTION, &self.goal.question, here)
+        // 0.5.7 (the coordinator's ruling): needs are context, ranked like
+        // any item on the whole question (its meaning and its words),
+        // never on one word. A question they rank for ("anything for me to
+        // look at?", "anything blocking me") gets them whole, first; any
+        // other doesn't get them ("thx", "what's a webhook"): the control
+        // run's Apple copied their handles into unrelated reads, and a
+        // line in brief beside every question was recited on 19 of 30
+        // questions about something else.
+        let ranked = crate::features::bot::seed::seeded_by(
+            &count::NEEDS_SECTION,
+            &self.goal.question,
+            here,
+            self.meaning.as_ref(),
+        );
+        if let Some(why) = ranked {
+            self.needs_in(sink, &needs, here, &why.said(), false);
+        }
+    }
+
+    /// The current screen's own summary, in brief, when nothing else came
+    /// in (the coordinator's ruling on must 43, north star §1's "current
+    /// screen on top": "whats up with my stuff" on Home had no section and
+    /// read nothing): on Home the needs line without what finished, on the
+    /// Accounts the room, on This computer its load. Never beside a
+    /// section that ranked, the thread's records, or a turn whose meaning
+    /// is aside (thanks, small talk, general knowledge,
+    /// [`super::sense::about_work`]; no embeddings: no floor). It only
+    /// adds context: the turn runs the model's loop as every turn does.
+    pub(super) fn give_floor(&mut self, sink: &mut dyn RunSink) {
+        use crate::features::bot::{ready, seed, tools::count};
+        let cx = self.cx;
+        if cx.kind == RunKind::Sub
+            || !self.goal.context.is_empty()
+            || !self.world.is_empty()
+            || !self.goal.thread.talked.is_empty()
+            || cx.reads.world().is_err()
+        {
+            return;
+        }
+        let Some(screen) = self.goal.place.screen.clone() else {
+            return;
+        };
+        let here = seed::Here {
+            screen: Some(&screen),
+            filter: None,
+            holds_selected: false,
+        };
+        let Some(own) = seed::sections()
+            .into_iter()
+            .find(|s| s.screens.iter().any(|on| on.eq_ignore_ascii_case(&screen)))
         else {
             return;
         };
-        let handles: Vec<String> = needs
+        if !super::sense::about_work(self.model, &self.goal.question, self.goal.lang)
+            .is_some_and(|(work, _)| work)
+        {
+            return;
+        }
+        let why = format!("asked on {screen}, where it is the screen's summary");
+        if own.key == count::NEEDS_SECTION.key {
+            let needs = count::needing(cx.reads, cx.last_messages);
+            self.needs_in(sink, &needs, here, &why, true);
+        } else if own.key == ready::ACCOUNTS.key {
+            self.room_in(sink, &why);
+        } else if own.key == ready::MAC.key
+            && let Some(line) = ready::load_line(&cx.reads.machine(), &why)
+        {
+            self.world.insert(0, line);
+            self.seeded_step(sink, "seeded_load", &why, &[]);
+        }
+    }
+
+    /// The needs line and what finished lately (and, unless `brief`, what
+    /// shipped and a finished question's own line) brought
+    /// in for `why`, first, its records handled.
+    fn needs_in(
+        &mut self,
+        sink: &mut dyn RunSink,
+        needs: &[crate::features::bot::dto::BotRowInfo],
+        here: crate::features::bot::seed::Here<'_>,
+        why: &str,
+        brief: bool,
+    ) {
+        use crate::features::bot::tools::count;
+        let cx = self.cx;
+        {
+            // 0.5.7 (the control run, must 11: "what finished today?" read
+            // the needs first and answered "two finished today or
+            // yesterday"): a question the finished section matches by its
+            // own words, and the needs alone don't, gets what finished,
+            // without the needs line.
+            let direct = !brief && self.finished_is_direct(here);
+            let picked: Vec<crate::features::bot::dto::BotRowInfo> = if direct {
+                Vec::new()
+            } else {
+                needs.iter().take(count::NEEDS_HANDLED).cloned().collect()
+            };
+            let mut handles: Vec<String> = picked.iter().map(|row| self.refs.issue(row)).collect();
+            let world = cx.reads.world().ok();
+            let now_ms = world.as_ref().map_or(0, |w| w.now_ms);
+            // The screen's summary in brief still says what finished (the
+            // bank, must 43 on Home: "her needs first, then one line on
+            // what's working or finished"); what shipped stays out.
+            let mut finished = world
+                .as_deref()
+                .map(count::finished_lately)
+                .unwrap_or_default();
+            for row in finished.iter_mut().take(count::FINISHED_NAMED) {
+                use crate::features::bot::dto::BotState;
+                if row.quote.is_none() {
+                    row.quote = count::said_in(
+                        cx.reads,
+                        row,
+                        cx.last_messages,
+                        &[BotState::Finished, BotState::Done],
+                    );
+                }
+            }
+            let finished_handles: Vec<String> = finished
+                .iter()
+                .take(count::FINISHED_NAMED)
+                .map(|row| self.refs.issue(row))
+                .collect();
+            // Why it came in, beside it, as What Bot looked at shows it
+            // (the accepted gate, runs 51 to 54; without it Apple's greedy
+            // step asked "what needs me" back, runs 57 and 58).
+            let said = count::needs_line_of(needs, &handles, now_ms);
+            // 0.5.7 (the control run, must 11: the finished clause, last
+            // in the needs line after three needs, was read past): what
+            // finished is a line of its own, right after the needs.
+            // The final bank (must 45: "anything I missed" got the needs
+            // and the tasks that finished, never "PR #57 merged at 5:10
+            // PM"): what shipped in the last day comes with what finished.
+            if !brief && let Some((line, shipped)) = self.shipped(now_ms, 1, why) {
+                self.world.insert(0, line);
+                handles.extend(shipped);
+            }
+            match count::finished_line_of(&finished, &finished_handles, now_ms) {
+                Some(done) => self.world.insert(0, format!("{done} (why: {why})")),
+                // Asked what finished, "nothing" is the answer.
+                None if direct => self.world.insert(
+                    0,
+                    format!("Nothing finished in the last day (read by code; why: {why})."),
+                ),
+                None => {}
+            }
+            handles.extend(finished_handles);
+            if !direct {
+                let line = format!("{said} (why: {why})");
+                self.world.insert(0, line);
+            }
+            self.record(
+                sink,
+                StepRecord {
+                    kind: Some(StepKind::Tool),
+                    tool: Some("smart_context".to_owned()),
+                    outcome: "ok".to_owned(),
+                    refs: handles.clone(),
+                    count: u32::try_from(picked.len()).ok(),
+                    line: StepLine {
+                        key: "seeded_needs",
+                        args: vec![why.to_owned()],
+                    },
+                    ..StepRecord::default()
+                },
+            );
+            for handle in handles {
+                if !self.pre_issued.contains(&handle) {
+                    self.pre_issued.push(handle);
+                }
+            }
+        }
+    }
+
+    /// Whether the question asks what finished in its own words, and the
+    /// needs alone don't match it ([`count::FINISHED_SECTION`]).
+    fn finished_is_direct(&self, here: crate::features::bot::seed::Here<'_>) -> bool {
+        use crate::features::bot::tools::count;
+        let by_words = |section| {
+            matches!(
+                crate::features::bot::seed::seeded_by(
+                    section,
+                    &self.goal.question,
+                    here,
+                    self.meaning.as_ref()
+                ),
+                Some(crate::features::bot::seed::Why::Word(_))
+            )
+        };
+        by_words(&count::FINISHED_SECTION) && !by_words(&count::NEEDS_ONLY)
+    }
+
+    /// 0.5.7 (P3): the actions the question touches, from the app's own
+    /// registry ([`crate::features::bot::abilities`]), each with where it
+    /// is and whether Bot can do it; nothing when it touches none. The
+    /// user's record names count as covered words ("stop blog-rss").
+    pub(super) fn give_abilities(&mut self, sink: &mut dyn RunSink) {
+        use crate::features::bot::abilities;
+        let cx = self.cx;
+        if cx.kind == RunKind::Sub {
+            return;
+        }
+        let names = cx
+            .reads
+            .world()
+            .ok()
+            .map(|w| record_words(&w))
+            .unwrap_or_default();
+        let kinds = cx
+            .reads
+            .world()
+            .ok()
+            .map(|w| named_kinds(&w, &self.goal.question))
+            .unwrap_or_default();
+        let touched = abilities::fitting(
+            abilities::touched(self.model, &self.goal.question, self.goal.lang, &names),
+            &kinds,
+        );
+        if let Some(mut line) = abilities::line(&touched) {
+            // 0.5.7 (the control run, must 39: "hide alder" had "Showing:"
+            // with nothing to pick in the request): its choices, with
+            // handles, the ones the question names left out.
+            if touched.iter().any(|(a, _)| a.key == "screen.home-showing")
+                && let Ok(world) = cx.reads.world()
+                && let Some((choices, handles)) =
+                    showing_choices(&world, &self.goal.question, &mut self.refs)
+            {
+                line.push_str(&choices);
+                // Context, never records read.
+                for handle in handles {
+                    if !self.pre_issued.contains(&handle) {
+                        self.pre_issued.push(handle);
+                    }
+                }
+            }
+            // 0.5.7 (the control run, must 39: "hide alder" read the two
+            // Alder accounts first and answered with one's sign-in): an
+            // action the question names by its own word is the answer, so
+            // it leads; one found only by meaning follows the facts.
+            let by_its_word = touched
+                .iter()
+                .any(|(_, why)| matches!(why, crate::features::bot::seed::Why::Word(_)));
+            if by_its_word {
+                self.world.insert(0, line);
+            } else {
+                self.world.push(line);
+            }
+            let why: Vec<String> = touched.iter().map(|(a, _)| a.label.to_owned()).collect();
+            self.seeded_step(sink, "seeded_abilities", &why.join(", "), &[]);
+        }
+    }
+
+    /// 0.5.7 answer-ready facts ([`crate::features::bot::ready`]): the
+    /// Accounts' room and This Mac's load, each when it ranks for the
+    /// question like every section; the room's Accounts with their
+    /// handles, and kept as the run's usage verdict (D-160) as a read's.
+    pub(super) fn give_ready(&mut self, sink: &mut dyn RunSink) {
+        use crate::features::bot::{ready, seed};
+        let cx = self.cx;
+        if cx.kind == RunKind::Sub {
+            return;
+        }
+        let question = self.goal.question.clone();
+        let meaning = self.meaning.clone();
+        let screen = self.goal.place.screen.clone();
+        let filter = self.goal.place.filter.clone();
+        let on_account = self
+            .goal
+            .place
+            .about
+            .as_ref()
+            .is_some_and(|about| about.kind == crate::features::ai::tools::RefKind::Account);
+        let here = |holds_selected: bool| seed::Here {
+            screen: screen.as_deref(),
+            filter: filter.as_deref(),
+            holds_selected,
+        };
+        let world = cx.reads.world().ok();
+        let names = world
+            .as_ref()
+            .map(|w| ready::names_of(&w.accounts))
+            .unwrap_or_default();
+        // The final bank (must 16 and 28: "work just died" on a session
+        // that reached its limit got no room, no reset, no Switch): a
+        // record on the screen at its limit brings the room with it, a
+        // rule of the world model's, whatever the words rank.
+        let at_limit = self.goal.place.about.as_ref().and_then(|about| {
+            world.as_ref().and_then(|w| {
+                w.sessions
+                    .iter()
+                    .chain(&w.accounts)
+                    .find(|r| {
+                        r.id == about.id
+                            && crate::features::ai::tools::RefKind::of_row(r.kind) == about.kind
+                            && r.state == Some(crate::features::bot::dto::BotState::Limit)
+                    })
+                    .map(|r| {
+                        format!(
+                            "the {} on your screen reached its limit",
+                            crate::features::bot::tools::count::kind_noun(r.kind)
+                        )
+                    })
+            })
+        });
+        if let Some(why) = seed::seeded_naming(
+            &ready::ACCOUNTS,
+            &question,
+            here(on_account),
+            meaning.as_ref(),
+            &names,
+        )
+        .map(|why| why.said())
+        .or(at_limit)
+        .or_else(|| {
+            // D-184 (bank4, maya 14: "and the other one?" after Work Max
+            // had only Work Max, so "the other one" had nothing to be and
+            // its room went unchecked): an Account talked about brings its
+            // kind's room, a rule of the world model's.
+            self.goal
+                .thread
+                .talked
+                .iter()
+                .any(|r| r.kind == crate::features::bot::dto::BotRowKind::Account)
+                .then(|| "an account was talked about".to_owned())
+        }) {
+            self.room_in(sink, &why);
+        }
+        let shipped_in = self.world.iter().any(|l| l.starts_with("What shipped ("));
+        if !shipped_in
+            && let Some(why) =
+                seed::seeded_by(&ready::SHIPPED, &question, here(false), meaning.as_ref())
+            && let Some((line, handles)) = self.shipped(cx.now_ms, 7, &why.said())
+        {
+            self.world.insert(0, line);
+            self.seeded_step(sink, "seeded_shipped", &why.said(), &handles);
+        }
+        if let Some(why) = seed::seeded_by(&ready::SPEND, &question, here(false), meaning.as_ref())
+        {
+            self.spend_in(sink, &why.said());
+        }
+        if let Some(why) = seed::seeded_by(&ready::MAC, &question, here(false), meaning.as_ref())
+            && let Some(line) = ready::load_line(&cx.reads.machine(), &why.said())
+        {
+            self.world.insert(0, line);
+            self.seeded_step(sink, "seeded_load", &why.said(), &[]);
+        }
+    }
+
+    /// What the user pays and spends, brought in for `why`; the account
+    /// talked about last (or on the screen) first, on its own.
+    fn spend_in(&mut self, sink: &mut dyn RunSink, why: &str) {
+        use crate::features::bot::ready;
+        let cx = self.cx;
+        if let Some(line) = cx
+            .reads
+            .spend(&crate::features::ai::tools::reads::SpendAsk::default())
+            .ok()
+            .and_then(|facts| ready::spend_line(&facts, why))
+        {
+            self.world.insert(0, line);
+            // The final bank (must 34: "and what did that cost?" after a
+            // turn about Birch · Claude got every account's sum, and the
+            // answer gave $500 for all): the account talked about last, or
+            // on the screen, is said first, on its own.
+            let about = self
+                .goal
+                .thread
+                .talked
+                .first()
+                .filter(|r| r.kind == crate::features::bot::dto::BotRowKind::Account)
+                .map(|r| (r.id.clone(), r.title.clone()))
+                .or_else(|| {
+                    self.goal
+                        .place
+                        .about
+                        .as_ref()
+                        .filter(|a| a.kind == crate::features::ai::tools::RefKind::Account)
+                        .map(|a| (a.id.clone(), a.name.clone()))
+                });
+            if let Some((id, name)) = about
+                && let Some(line) = cx
+                    .reads
+                    .spend(&crate::features::ai::tools::reads::SpendAsk {
+                        account: Some(id),
+                        ..crate::features::ai::tools::reads::SpendAsk::default()
+                    })
+                    .ok()
+                    .and_then(|facts| ready::spend_line_for(&facts, &name, why))
+            {
+                self.world.insert(0, line);
+            }
+            self.seeded_step(sink, "seeded_spend", why, &[]);
+        }
+    }
+
+    /// What shipped in the last `days`, its pull requests handled (feed
+    /// items), with the handles issued.
+    fn shipped(&mut self, now_ms: i64, days: i64, why: &str) -> Option<(String, Vec<String>)> {
+        use crate::features::ai::tools::{Issued, RefKind};
+        let ask = crate::features::ai::tools::reads::FeedAsk {
+            since_ms: now_ms.saturating_sub(days * 24 * 3_600_000),
+            until_ms: now_ms,
+            about: None,
+            category: None,
+            page: 0,
+        };
+        let window = self.cx.reads.feed_window(&ask).ok()?;
+        let mut handles = Vec::new();
+        let refs = &mut self.refs;
+        let line = crate::features::bot::ready::shipped_line(
+            &window.items,
+            now_ms,
+            why,
+            &mut |item, name| {
+                let handle = refs.issue_named(&Issued {
+                    kind: RefKind::FeedItem,
+                    id: item.id.clone(),
+                    name: name.to_owned(),
+                });
+                handles.push(handle.clone());
+                Some(handle)
+            },
+        )?;
+        Some((line, handles))
+    }
+
+    /// The Accounts' room brought in for `why`, its Accounts handled, and
+    /// kept as the run's usage verdict (D-160).
+    fn room_in(&mut self, sink: &mut dyn RunSink, why: &str) {
+        use crate::features::bot::{ready, usage};
+        let cx = self.cx;
+        let Ok(world) = cx.reads.world() else {
+            return;
+        };
+        let verdict = usage::room(self.goal.lang, &world.accounts, &cx.reads.clock());
+        let handles: Vec<String> = verdict
+            .rows
             .iter()
-            .take(8)
             .map(|row| self.refs.issue(row))
             .collect();
-        // Why it came in, beside it, as What Bot looked at shows it (the
-        // accepted gate, runs 51 to 54; without it Apple's greedy step
-        // asked "what needs me" back, runs 57 and 58).
-        let line = format!(
-            "{} (why: {})",
-            count::needs_line_of(&needs, &handles),
-            why.said()
-        );
-        if why.ranks_first() {
-            self.world.insert(0, line.clone());
-        } else {
-            self.world.push(line.clone());
+        if let Some(line) = ready::room_line(&verdict, &handles, why) {
+            self.world.insert(0, line);
+            self.seeded_step(sink, "seeded_room", why, &handles);
+            if self.usage.is_none() {
+                self.usage = Some(verdict);
+            }
         }
-        self.needs = Some(line);
+    }
+
+    /// A smart context section brought in: a step, so What Bot looked at
+    /// shows it; its handles are given before any read.
+    pub(super) fn seeded_step(
+        &mut self,
+        sink: &mut dyn RunSink,
+        key: &'static str,
+        why: &str,
+        handles: &[String],
+    ) {
         self.record(
             sink,
             StepRecord {
                 kind: Some(StepKind::Tool),
                 tool: Some("smart_context".to_owned()),
                 outcome: "ok".to_owned(),
-                refs: handles.clone(),
-                count: u32::try_from(needs.len()).ok(),
+                refs: handles.to_vec(),
+                count: u32::try_from(handles.len()).ok().filter(|n| *n > 0),
                 line: StepLine {
-                    key: "seeded_needs",
-                    args: vec![why.said()],
+                    key,
+                    args: vec![why.to_owned()],
                 },
                 ..StepRecord::default()
             },
         );
-        self.pre_issued = handles;
+        for handle in handles {
+            if !self.pre_issued.contains(handle) {
+                self.pre_issued.push(handle.clone());
+            }
+        }
+    }
+
+    /// 0.5.7: what the smart context brought in about Bot itself (its
+    /// memory, its reports, its model) is a step, so What Bot looked at
+    /// shows it and the answer links its screen; its lines are what Bot
+    /// read about itself, said when nothing else checks.
+    pub(super) fn give_about(&mut self, sink: &mut dyn RunSink) {
+        let mut topics: Vec<String> = Vec::new();
+        for line in &self.world {
+            // "You told Bot (memory): …", "About you, Bot (reports), in your
+            // own words: …".
+            let Some((topic, said)) = crate::features::bot::about::LABELS
+                .iter()
+                .find_map(|label| line.strip_prefix(label)?.strip_prefix(" ("))
+                .and_then(|r| {
+                    let own = format!("){}: ", crate::features::bot::about::OWN_WORDS);
+                    r.split_once(own.as_str()).or_else(|| r.split_once("): "))
+                })
+            else {
+                continue;
+            };
+            self.about_facts.push(said.trim().to_owned());
+            if !topics.iter().any(|t| t == topic) {
+                topics.push(topic.to_owned());
+            }
+        }
+        for topic in topics {
+            self.record(
+                sink,
+                StepRecord {
+                    kind: Some(StepKind::Tool),
+                    tool: Some("smart_context".to_owned()),
+                    args: Some(serde_json::json!({ "topic": topic }).to_string()),
+                    outcome: "ok".to_owned(),
+                    line: StepLine {
+                        key: "seeded_about",
+                        args: vec![topic],
+                    },
+                    ..StepRecord::default()
+                },
+            );
+        }
     }
 
     /// After a second failed check, the draft shown: the first, checked
@@ -113,9 +634,307 @@ impl Run<'_, '_> {
         if let Some(first) = self.fallback.take() {
             return Some((first, "answer_first_draft"));
         }
-        self.with_cx(false, true, |cx| super::answer::check(args, cx))
-            .ok()
+        let (second, asks_back) = self.with_cx(false, true, |cx| {
+            let second = super::answer::check(args, cx).ok();
+            let asks_back = second.as_ref().is_some_and(|c| {
+                super::answer::asks_back_only(c.parts.iter().map(|p| p.text.as_str()), cx.sense)
+            });
+            (second, asks_back)
+        });
+        // 0.5.7 (P1): a second question back waits as the last resort.
+        if asks_back {
+            if self.asked_back.is_none() {
+                self.asked_back = second;
+            }
+            return None;
+        }
+        second
             .filter(|c| c.parts.iter().any(|p| !super::answer::hedges(&p.text)))
             .map(|second| (second, "answer_second_draft"))
+    }
+}
+
+/// 0.5.7: the most records talked about that seed the smart context's
+/// world model (the screen's record comes first, beside them).
+const TALKED_SEEDS: usize = 5;
+
+/// The words the user's own records are known by: each session's, Account's
+/// and pool's name (a session's without its pasted detail) and tool, and
+/// each project's name; lower case, once each.
+/// The most choices the "Showing:" line names: all of them up to this
+/// many (the coordinator, must 39: "and 5 more" hid the one to pick).
+const SHOWING_NAMED: usize = 8;
+
+/// What Home's "Showing:" can show, each with its handle, as the line's
+/// tail: what the question names left out and said so ("hide alder":
+/// "leaving out “Alder · Claude” …"), then the projects the user works in
+/// most first (the most marked), then the Accounts and pools; `None` when
+/// there is none.
+fn showing_choices(
+    world: &crate::features::bot::world::World,
+    question: &str,
+    refs: &mut crate::features::ai::tools::refs::RefTable,
+) -> Option<(String, Vec<String>)> {
+    use crate::features::ai::tools::refs::{Issued, RefKind};
+    enum Choice<'w> {
+        Project(&'w crate::features::bot::world::Named),
+        Row(&'w crate::features::bot::dto::BotRowInfo, &'static str),
+    }
+    let asked = crate::features::bot::check::words(question);
+    let named = |name: &str| {
+        let first = name.split(" \u{b7} ").next().unwrap_or(name);
+        crate::features::bot::check::words(first)
+            .iter()
+            .any(|w| w.len() > 2 && asked.contains(w))
+    };
+    // Pickers: most used first (the sessions in each project).
+    let used = |id: &str| {
+        world
+            .sessions
+            .iter()
+            .filter(|s| s.project_id.as_deref() == Some(id))
+            .count()
+    };
+    let mut projects: Vec<&crate::features::bot::world::Named> =
+        world.projects.iter().filter(|p| !named(&p.name)).collect();
+    projects.sort_by_key(|p| std::cmp::Reverse(used(&p.id)));
+    let most = match projects.as_slice() {
+        [first, second, ..] if used(&first.id) > used(&second.id) => Some(first.id.clone()),
+        [first] if used(&first.id) > 0 => Some(first.id.clone()),
+        _ => None,
+    };
+    let left_out = left_out(world, &named);
+    let choices: Vec<Choice<'_>> = projects
+        .into_iter()
+        .map(Choice::Project)
+        .chain(
+            [(&world.accounts, "account"), (&world.pools, "pool")]
+                .into_iter()
+                .flat_map(|(rows, noun)| {
+                    rows.iter()
+                        .filter(|r| !r.name_hidden && !r.gone && !named(&r.title))
+                        .map(move |r| Choice::Row(r, noun))
+                }),
+        )
+        .collect();
+    if choices.is_empty() {
+        return None;
+    }
+    let more = choices.len().saturating_sub(SHOWING_NAMED);
+    let mut handles = Vec::new();
+    let said: Vec<String> = choices
+        .into_iter()
+        .take(SHOWING_NAMED)
+        .map(|choice| match choice {
+            Choice::Project(project) => {
+                let handle = refs.issue_named(&Issued {
+                    kind: RefKind::Project,
+                    id: project.id.clone(),
+                    name: project.name.clone(),
+                });
+                let mark = if most.as_deref() == Some(project.id.as_str()) {
+                    " (you work in it most)"
+                } else {
+                    ""
+                };
+                let said = format!("project \u{201c}{}\u{201d} [{handle}]{mark}", project.name);
+                handles.push(handle);
+                said
+            }
+            Choice::Row(row, noun) => {
+                let handle = refs.issue(row);
+                let said = format!("{noun} \u{201c}{}\u{201d} [{handle}]", row.title);
+                handles.push(handle);
+                said
+            }
+        })
+        .collect();
+    let mut out = match left_out.split_last() {
+        None => "; it can show: ".to_owned(),
+        Some((last, [])) => format!("; leaving out {last}, it can show: "),
+        Some((last, head)) => format!(
+            "; leaving out {} and {last}, it can show: ",
+            head.join(", ")
+        ),
+    };
+    out.push_str(&said.join(", "));
+    if more > 0 {
+        out.push_str(" and ");
+        out.push_str(&more.to_string());
+        out.push_str(" more");
+    }
+    Some((out, handles))
+}
+
+/// What Showing's line leaves out: the projects, Accounts and pools the
+/// question names, quoted.
+fn left_out(
+    world: &crate::features::bot::world::World,
+    named: &dyn Fn(&str) -> bool,
+) -> Vec<String> {
+    world
+        .projects
+        .iter()
+        .map(|p| &p.name)
+        .chain(
+            [&world.accounts, &world.pools]
+                .into_iter()
+                .flatten()
+                .filter(|r| !r.name_hidden && !r.gone)
+                .map(|r| &r.title),
+        )
+        .filter(|name| named(name))
+        .map(|name| format!("\u{201c}{name}\u{201d}"))
+        .collect()
+}
+
+/// The control run, must 39: "hide alder" offers what Showing can show,
+/// the Alder accounts left out, each with its handle.
+#[cfg(test)]
+#[test]
+fn showing_offers_its_choices_without_the_named() {
+    use crate::features::bot::dto::BotRowKind;
+    use crate::features::bot::world::{Named, World, tests_support::row};
+    let mut alder = row(BotRowKind::Account, "Alder \u{b7} Claude", None);
+    alder.id = "a1".to_owned();
+    let mut birch = row(BotRowKind::Account, "Birch \u{b7} Claude", None);
+    birch.id = "a2".to_owned();
+    let project = |id: &str, name: &str| Named {
+        id: id.to_owned(),
+        name: name.to_owned(),
+    };
+    let mut session = row(BotRowKind::Session, "push-notifs", None);
+    session.project_id = Some("p1".to_owned());
+    let world = World {
+        accounts: vec![alder, birch],
+        projects: vec![
+            project("p0", "cedar-site"),
+            project("p1", "birch-mobile-api"),
+        ],
+        sessions: vec![session],
+        ..World::default()
+    };
+    let mut refs = crate::features::ai::tools::refs::RefTable::default();
+    let (said, handles) = showing_choices(&world, "hide alder", &mut refs).unwrap_or_default();
+    assert_eq!(
+        said,
+        "; leaving out \u{201c}Alder \u{b7} Claude\u{201d}, it can show: project \u{201c}birch-mobile-api\u{201d} [r1] (you work in it most), project \u{201c}cedar-site\u{201d} [r2], account \u{201c}Birch \u{b7} Claude\u{201d} [r3]"
+    );
+    assert_eq!(handles, ["r1", "r2", "r3"]);
+}
+
+/// The kinds of the records `question` names by their whole name (an
+/// Account "Team B" in "move login to team B"): "account", "pool".
+fn named_kinds(world: &crate::features::bot::world::World, question: &str) -> Vec<&'static str> {
+    let asked = format!(
+        " {} ",
+        question.to_lowercase().replace(['?', '!', ','], " ")
+    );
+    let mut kinds = Vec::new();
+    for (rows, kind) in [(&world.accounts, "account"), (&world.pools, "pool")] {
+        let named = rows.iter().any(|row| {
+            let name = row
+                .title
+                .split(" \u{b7} ")
+                .next()
+                .unwrap_or(&row.title)
+                .to_lowercase();
+            !name.is_empty() && asked.contains(&format!(" {name} "))
+        });
+        if named {
+            kinds.push(kind);
+        }
+    }
+    kinds
+}
+
+fn record_words(world: &crate::features::bot::world::World) -> Vec<String> {
+    let mut rows: Vec<crate::features::bot::dto::BotRowInfo> = world
+        .sessions
+        .iter()
+        .chain(&world.accounts)
+        .chain(&world.pools)
+        .cloned()
+        .collect();
+    for row in &mut rows {
+        if let Some((name, _)) = row.title.split_once(" \u{b7} ") {
+            row.title = name.to_owned();
+        }
+    }
+    let mut known = crate::features::bot::ready::names_of(&rows);
+    for project in &world.projects {
+        for part in project.name.split(|c: char| !c.is_alphanumeric()) {
+            let lower = part.to_lowercase();
+            if !lower.is_empty() && !known.contains(&lower) {
+                known.push(lower);
+            }
+        }
+    }
+    known
+}
+
+/// The smart context read before the first step (north star §1): the
+/// screen's record on top and the records talked about seed the world
+/// model beside the question's words and meaning.
+pub(super) fn smart_context(
+    cx: &super::RunCx<'_>,
+    goal: &super::Goal,
+    meaning: Option<&crate::features::bot::meaning::Meaning>,
+    refs: &mut crate::features::ai::tools::refs::RefTable,
+) -> Vec<String> {
+    let screen = goal.place.about.as_ref().map(|about| {
+        crate::features::bot::world::empty_row(
+            about.kind.row_kind(),
+            about.id.clone(),
+            about.name.clone(),
+        )
+    });
+    let talked = &goal.thread.talked[..goal.thread.talked.len().min(TALKED_SEEDS)];
+    cx.reads
+        .smart_context_cited(&crate::features::ai::tools::reads::SmartAsk {
+            question: &goal.question,
+            screen: screen.as_ref(),
+            talked,
+            on_device: cx.on_device,
+            meaning,
+        })
+        .unwrap_or_default()
+        .into_iter()
+        // 0.5.7 (the control run, must 38): each line naming a record
+        // carries its handle, as every other section's does, so an answer
+        // cites it instead of making one up.
+        .map(|(line, row)| match row {
+            Some(row) => cited_line(&line, &refs.issue(&row)),
+            None => line,
+        })
+        .collect()
+}
+
+/// `line` with its record's `handle` after the record's quoted name ("session
+/// “login-flow” [r2], asks you …"), else before its why, else at its end.
+pub(super) fn cited_line(line: &str, handle: &str) -> String {
+    let at = line
+        .find('\u{201d}')
+        .map(|at| at + '\u{201d}'.len_utf8())
+        .or_else(|| line.find(" (why: "))
+        .unwrap_or(line.len());
+    format!("{} [{handle}]{}", &line[..at], &line[at..])
+}
+
+#[cfg(test)]
+mod cited_tests {
+    #[test]
+    fn a_handle_follows_the_name() {
+        assert_eq!(
+            super::cited_line(
+                "session \u{201c}login-flow\u{201d}, asks you now (why: close in meaning)",
+                "r2"
+            ),
+            "session \u{201c}login-flow\u{201d} [r2], asks you now (why: close in meaning)"
+        );
+        assert_eq!(
+            super::cited_line("note x (why: matches your words)", "r1"),
+            "note x [r1] (why: matches your words)"
+        );
     }
 }

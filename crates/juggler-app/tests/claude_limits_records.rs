@@ -456,18 +456,17 @@ fn asking_claude_code_is_on_by_default_and_off_everywhere_when_turned_off() {
     assert!(probe::run_now_impl(&setup.state, &setup.account).is_err());
 }
 
-#[test]
-fn once_ruled_on_the_probe_runs_claude_codes_usage_in_the_profile_and_keeps_no_output() {
+/// A profile with a stand-in `claude` running `body` (after recording its
+/// arguments and config folder), the probe ruled on: the state, the
+/// account's id, the profile and the record file.
+fn probe_lab(root: &Path, body: &str) -> (Arc<AppState>, String, PathBuf, PathBuf) {
     use juggler_app::features::quota::probe;
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    // A stand-in `claude` that records its arguments and its config folder.
     let record = root.join("record.txt");
     let bin = root.join("claude");
     std::fs::write(
         &bin,
         format!(
-            "#!/bin/sh\necho \"$* | $CLAUDE_CONFIG_DIR\" >> '{}'\necho SECRET-OUTPUT\n",
+            "#!/bin/sh\necho \"$* | $CLAUDE_CONFIG_DIR\" >> '{}'\necho SECRET-OUTPUT\n{body}\n",
             record.display()
         ),
     )
@@ -506,13 +505,28 @@ fn once_ruled_on_the_probe_runs_claude_codes_usage_in_the_profile_and_keeps_no_o
         .app_settings()
         .set(probe::ALLOWED_KEY, "on")
         .unwrap();
+    (state, account, profile, record)
+}
+
+/// What Claude Code's `/usage` leaves in the profile's state file: the
+/// sign-in and a reading fetched now (the shell's clock).
+const WRITES_A_READING: &str = r#"MS=$(($(date +%s) * 1000 + 999))
+printf '{"oauthAccount":{"accountUuid":"a-1","organizationUuid":"o-1"},"cachedUsageUtilization":{"fetchedAtMs":%s,"accountUuid":"a-1","utilization":{"five_hour":{"utilization":12,"resets_at":null},"seven_day":{"utilization":97,"resets_at":null}}}}' "$MS" > "$CLAUDE_CONFIG_DIR/.claude.json""#;
+
+#[test]
+fn once_ruled_on_the_probe_runs_claude_codes_usage_in_the_profile_and_keeps_no_output() {
+    use juggler_app::features::quota::probe;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let (state, account, profile, record) = probe_lab(root, WRITES_A_READING);
     // A read changes nothing: the probe's own folder isn't made yet.
     let probe_dir = root.join("app-data/overlays/limits-probe");
     assert!(probe::status_impl(&state, &account).unwrap().offered);
     assert!(!probe_dir.exists(), "a read made the probe's folder");
     let status = probe::turn_on_impl(&state, &account).unwrap();
     assert_eq!(status.state, "on");
-    assert_eq!(status.last_outcome.as_deref(), Some("ran"));
+    // D-181: it says a newer reading came in, not only that it ran.
+    assert_eq!(status.last_outcome.as_deref(), Some("refreshed"));
     assert!(probe_dir.is_dir(), "the run makes its folder");
     let ran = std::fs::read_to_string(&record).unwrap();
     assert!(
@@ -523,9 +537,68 @@ fn once_ruled_on_the_probe_runs_claude_codes_usage_in_the_profile_and_keeps_no_o
         ran.trim_end().ends_with(profile.to_str().unwrap()),
         "in the profile: {ran}"
     );
+    // The same reading again: it ran, and nothing newer came in.
+    std::fs::write(
+        root.join("claude"),
+        format!(
+            "#!/bin/sh\necho \"$* | $CLAUDE_CONFIG_DIR\" >> '{}'\n",
+            record.display()
+        ),
+    )
+    .unwrap();
+    let again = probe::run_now_impl(&state, &account).unwrap();
+    assert_eq!(again.last_outcome.as_deref(), Some("no_change"));
     // Off: nothing more runs.
     probe::turn_off_impl(&state, &account).unwrap();
     assert!(probe::run_now_impl(&state, &account).is_err());
+}
+
+#[test]
+fn d181_a_run_whose_sign_in_has_ended_says_so_and_one_that_leaves_nothing_says_no_change() {
+    use juggler_app::features::quota::probe;
+    // Claude Code 2.1.333's own words when the folder's sign-in reached
+    // its time limit (the maintainer's app-only profiles: a month after
+    // their CLI sign-in, `/usage` measured nothing, every 15 minutes).
+    let dir = tempfile::tempdir().unwrap();
+    let ended = "echo 'Warning: this sign-in may have ended between 2026-10-26 and 2026-10-29. If requests are refused, run claude auth login, or use claude setup-token for unattended jobs.' >&2\necho 'Failed to authenticate: this login reached its time limit and cannot be renewed.' >&2\nexit 1";
+    let (state, account, _, _) = probe_lab(dir.path(), ended);
+    let status = probe::turn_on_impl(&state, &account).unwrap();
+    assert_eq!(status.last_outcome.as_deref(), Some("signed_out"));
+
+    // A clean exit that leaves no reading: no change, never "answered".
+    let dir = tempfile::tempdir().unwrap();
+    let (state, account, _, _) = probe_lab(dir.path(), "exit 0");
+    let status = probe::turn_on_impl(&state, &account).unwrap();
+    assert_eq!(status.last_outcome.as_deref(), Some("no_change"));
+
+    // A reading that comes in wins over a warning that the sign-in *will*
+    // end (aij-test's, 2026-12-06).
+    let dir = tempfile::tempdir().unwrap();
+    let soon = format!(
+        "echo 'Warning: this sign-in ends between 2026-12-13 and 2026-12-16 (in 6 days at the earliest). Renewing it does not move those dates. Run claude auth login before then, or use claude setup-token for unattended jobs.' >&2\n{WRITES_A_READING}"
+    );
+    let (state, account, _, _) = probe_lab(dir.path(), &soon);
+    let status = probe::turn_on_impl(&state, &account).unwrap();
+    assert_eq!(status.last_outcome.as_deref(), Some("refreshed"));
+}
+
+#[test]
+fn d181_command_outcome_from_the_exit_the_readings_and_the_sign_in() {
+    use juggler_app::features::quota::probe::command_outcome;
+    assert_eq!(command_outcome("ran", Some(1), Some(2), false), "refreshed");
+    assert_eq!(command_outcome("ran", None, Some(2), true), "refreshed");
+    assert_eq!(command_outcome("ran", Some(2), Some(2), false), "no_change");
+    assert_eq!(command_outcome("ran", None, None, false), "no_change");
+    assert_eq!(
+        command_outcome("failed", Some(2), Some(2), true),
+        "signed_out"
+    );
+    assert_eq!(command_outcome("failed", None, None, false), "failed");
+    assert_eq!(command_outcome("timed_out", None, None, false), "timed_out");
+    assert_eq!(
+        command_outcome("not_started", None, None, false),
+        "not_started"
+    );
 }
 
 // ---------------------------------------------------------------------

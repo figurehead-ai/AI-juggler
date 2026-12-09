@@ -1,6 +1,6 @@
-//! 0.5.2 G45 (RW1 W1): a session AI Juggler didn't start (a `claude` in
-//! the user's own terminal, on an App they added) is watchable as one AI
-//! Juggler runs: it is open in its project and App (so "Is idle for" is
+//! 0.5.2 G45 (RW1 W1): a conversation-index session (a `claude` in
+//! the user's own terminal, on an App they added) is watchable as any
+//! session: it is open in its project and App (so "Is idle for" is
 //! offered there, G32's rule), it is a target of its own by its key, and
 //! what the live look sees it do reaches a watch on it and is told.
 
@@ -141,6 +141,45 @@ fn a_session_started_outside_is_open_in_its_project_and_app_and_a_target_of_its_
         facts.exists(&WatchTarget::Session(seen::source_key(ACCOUNT, "gone"))),
         Some(false)
     );
+}
+
+/// 0.5.7 (D-176): every session is treated alike, however it started. A
+/// session in the user's own app can be a pool member and hold tasks, so
+/// AI Juggler observes its pool messages and task moves as it does a
+/// launched session's; and what it does in a pool through AI Juggler's
+/// connector (its attested id) is about it, by its key.
+#[test]
+fn a_session_in_the_users_own_app_is_observed_in_its_pools_like_any() {
+    let dir = tempfile::tempdir().unwrap();
+    let (state, project) = lab(dir.path());
+    look(&state, Some(State::Idle));
+    {
+        let storage = state.storage.lock().unwrap();
+        let observes = Facts::new(&storage, &state).observes(&WatchTarget::Session(key()));
+        assert!(
+            observes.contains(juggler_adapter::Observes::AI_JUGGLER_OWN),
+            "{observes:?}"
+        );
+    }
+    {
+        let storage = state.storage.lock().unwrap();
+        storage.attested().put(crate::test_support::desktop_facts(
+            &juggler_core::storage::cli_app_id(ACCOUNT),
+            ACCOUNT,
+            CONVERSATION,
+        ));
+    }
+    let open = seen::outside_open(&state);
+    let storage = state.storage.lock().unwrap();
+    let facts = Facts::new(&storage, &state).with_outside(open);
+    let attested = juggler_core::storage::attested::desktop_id(ACCOUNT, CONVERSATION);
+    let subject = facts.session_subject(attested.as_str());
+    assert_eq!(subject.session.as_deref(), Some(key().as_str()));
+    assert_eq!(subject.project.as_deref(), Some(project.as_str()));
+    assert!(super::super::engine::covers(
+        &WatchTarget::Session(key()),
+        &subject
+    ));
 }
 
 #[test]

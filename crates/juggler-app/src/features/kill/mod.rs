@@ -543,7 +543,7 @@ pub fn kill_execute_as(
     // ADR-0010 verify-or-refuse, per MEMBER, the last thing before the
     // first signal: every other process the scope names passes the same
     // identity check as the target, or is left alone and reported (a
-    // reused pid, a process AI Juggler didn't start).
+    // reused pid, a process not in the spawn ledger).
     let (members, left_alone) = verified_members(&rows, pid, candidates, |row| {
         verify_kill_target(state, &session, row)
     });
@@ -749,9 +749,9 @@ fn scope_members(
     }
 }
 
-/// A stop's outcome for a group member AI Juggler didn't start: never
+/// A stop's outcome for a group member not in the spawn ledger: never
 /// signalled (ADR-0010: not in the ledger, never touched).
-pub const LEFT_NOT_OURS: &str = "left alone: not started by AI Juggler";
+pub const LEFT_NOT_OURS: &str = "left alone: not verified safe to stop";
 
 /// A stop's outcome for a member whose record no longer matches a live
 /// process it can confirm (start time, program, boot): never signalled.

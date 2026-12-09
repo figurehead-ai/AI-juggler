@@ -5,6 +5,7 @@
 //! quit or started).
 
 use super::*;
+use crate::features::handover::moving::kind::{NotHere, SidesShape};
 use crate::features::places::handoff::apps_on;
 
 /// Two Accounts, each with two Claude app profiles, and a terminal
@@ -397,4 +398,78 @@ fn move_from_a_profile_row_of_the_switch_list_reads_that_profile() {
     let cli = rows.iter().find(|row| row.place_id.is_none()).unwrap();
     let sides = sides(&two.state, "s-1", &cli.recipe_id, None).unwrap();
     assert!(sides.target_place.is_none());
+}
+
+/// D-178 (amends D-127): when Move never runs between two sides, the
+/// offer says why in plain words (the sheet shows Move disabled with
+/// them); everything else can move, or says its block.
+#[test]
+fn move_that_never_runs_here_says_why() {
+    let shape = |moves_in_place, sides| SidesShape {
+        moves_in_place,
+        sides,
+    };
+    let codex = not_here(Some("Codex".to_owned()), None).unwrap();
+    assert_eq!(
+        codex.words(),
+        "Moving works only between accounts of the same app. Codex gets a copy."
+    );
+    assert_eq!(
+        not_here(
+            Some("Codex".to_owned()),
+            Some(shape(true, Some((true, true))))
+        ),
+        Some(codex.clone())
+    );
+    // The same tool, before the sides are read: it may move.
+    assert_eq!(not_here(None, None), None);
+    // App profile to app profile, terminal to terminal: it moves.
+    assert_eq!(not_here(None, Some(shape(true, Some((true, true))))), None);
+    assert_eq!(
+        not_here(None, Some(shape(true, Some((false, false))))),
+        None
+    );
+    // An app on one side, a terminal on the other: no move exists.
+    let into_cli = not_here(None, Some(shape(true, Some((true, false))))).unwrap();
+    assert!(
+        into_cli.words().ends_with("The terminal gets a copy."),
+        "{}",
+        into_cli.words()
+    );
+    let into_app = not_here(None, Some(shape(true, Some((false, true))))).unwrap();
+    assert!(
+        into_app.words().ends_with("The app gets a copy."),
+        "{}",
+        into_app.words()
+    );
+    // A tool that only copies.
+    assert_eq!(
+        not_here(None, Some(shape(false, Some((true, true))))),
+        Some(NotHere::CopiesOnly)
+    );
+    // Sides that couldn't be told may move, said as its block.
+    assert_eq!(not_here(None, Some(shape(true, None))), None);
+    // The offer carries the words and doesn't apply.
+    let offer = never(&codex);
+    assert!(!offer.applies);
+    assert_eq!(offer.not_here.as_deref(), Some(codex.words().as_str()));
+    // No engineering text in any reason.
+    for why in [codex, into_cli, into_app, NotHere::CopiesOnly] {
+        let words = why.words();
+        assert!(!words.chars().any(|c| c.is_ascii_digit()), "{words}");
+    }
+}
+
+/// D-178: what stops reading the sides is Move's block, in words (the
+/// switch screen says it; never a silent Copy).
+#[test]
+fn a_move_that_cannot_run_is_said_as_blocked() {
+    let offer = blocked("AI Juggler couldn't tell which conversation this is".to_owned());
+    assert!(offer.applies);
+    assert_eq!(offer.blocks.len(), 1);
+    assert_eq!(offer.blocks[0].kind, MoveBlockKind::Setup);
+    assert_eq!(
+        offer.blocks[0].words,
+        "AI Juggler couldn't tell which conversation this is"
+    );
 }

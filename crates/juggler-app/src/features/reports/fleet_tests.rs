@@ -253,3 +253,79 @@ fn a_day_of_one_opener_fails_the_opener_check() {
     .collect();
     assert_eq!(opener_overused(&turned), None, "{:?}", openers(&turned));
 }
+
+/// 0.5.7 (D-175, the coordinator's away case): the user leaves the Mac at
+/// 9:30 AM and comes back at 5:30 PM while the agents work on: the three
+/// Important events, the 1:00 PM time of day, two sessions finishing and
+/// a merge all fall in the absence. Nothing is written for no one; on the
+/// return one report, at once, covers the whole absence (its window opens
+/// where the last report before it closed), cites the records that
+/// changed while the user was away, and is not followed by a second one
+/// slicing the same span.
+#[test]
+fn coming_back_after_hours_away_is_one_report_spanning_the_absence() {
+    use crate::features::digest::scheduler::MIN_GAP_MS;
+    let storage = Storage::open_in_memory().unwrap();
+    let (from, back) = (9 * 60 + 30, 17 * 60 + 30);
+    let day = Day {
+        away: Some((from, back)),
+        ..Day::default()
+    };
+    let made = replay(&storage, &Example, &day);
+    let times: Vec<i64> = made.iter().map(hhmm).collect();
+    assert!(
+        !times.iter().any(|t| (from..back).contains(t)),
+        "nothing written while away: {times:?}"
+    );
+    let before = made.iter().rfind(|m| hhmm(m) < from);
+    let report = made
+        .iter()
+        .find(|m| hhmm(m) >= back)
+        .expect("a report on the return");
+    assert_eq!(hhmm(report), back, "at once on the return: {times:?}");
+    // Its trigger is the earliest that fired meanwhile (the 1:00 PM time
+    // of day, an Important event or the return itself): any is one report.
+    // The whole absence, from where the last report closed.
+    let start = before.map_or(DAY + 7 * HOUR, |m| m.seed.due.end_ms);
+    assert_eq!(report.seed.due.start_ms, start, "the window isn't cut");
+    assert!(report.seed.due.start_ms <= DAY + from * MIN);
+    // Every agent that did something while away is in it.
+    let away_agents: std::collections::BTreeSet<&str> = timeline()
+        .into_iter()
+        .filter(|(m, ..)| (from..back).contains(m))
+        .map(|(_, i, _)| AGENTS[i].0)
+        .collect();
+    for agent in &away_agents {
+        assert!(
+            report.seed.due.agents.iter().any(|a| a == agent),
+            "{agent} changed while away and is in the report"
+        );
+    }
+    // Posted, and it cites the away period's records: the failure at
+    // 10:40, the question at 2:10 PM, the Account out at 3:05 PM.
+    assert!(
+        matches!(report.written, Written::Posted(_)),
+        "{:?}",
+        report.written
+    );
+    let cited = cited_states(&storage, &report.id).unwrap();
+    for (agent, state) in [("a1", "failed"), ("a2", "asks"), ("a7", "limit")] {
+        assert!(
+            cited.iter().any(|(id, s)| id == agent && s == state),
+            "{agent} cited as {state}: {cited:?}"
+        );
+    }
+    assert!(cites_outside(&storage, &made).is_empty());
+    // One report, not a dozen: the next waits the usual gap at least.
+    if let Some(next) = made.iter().find(|m| hhmm(m) > back) {
+        assert!(
+            next.seed.due.end_ms - report.seed.due.end_ms >= MIN_GAP_MS,
+            "a second report slicing the return: {times:?}"
+        );
+    }
+    let in_span = made
+        .iter()
+        .filter(|m| (from..=back).contains(&hhmm(m)))
+        .count();
+    assert_eq!(in_span, 1, "{times:?}");
+}

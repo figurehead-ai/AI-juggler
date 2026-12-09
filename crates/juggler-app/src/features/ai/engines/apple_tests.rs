@@ -415,7 +415,8 @@ fn native_tools_go_to_a_protocol_three_helper_and_end_the_step_at_its_calls() {
 /// at the call and the helper never runs a tool.
 #[test]
 fn the_helper_ends_the_step_at_a_call_and_runs_no_tool() {
-    assert!(SOURCE.contains("let protocolVersion = 3"));
+    // Protocol 4 (0.5.7) added `embed`; 3's native tools are unchanged.
+    assert!(SOURCE.contains("let protocolVersion = 5"));
     assert!(SOURCE.contains("struct OfferedTool: Tool"));
     assert!(
         SOURCE
@@ -462,16 +463,25 @@ fn a_missing_helper_says_so() {
 }
 
 /// ADR-0033 §4.1: the helper may import only Foundation,
-/// FoundationModels and Network (for `NWPathMonitor` alone: AJ-E3813's
-/// pause on a metered link), uses the on-device model only, and opens no
-/// connection, file or process.
+/// FoundationModels, NaturalLanguage (0.5.7: `embed`, the embeddings
+/// macOS ships, never an asset request) and Network (for `NWPathMonitor`
+/// alone: AJ-E3813's pause on a metered link), uses the on-device model
+/// only, and opens no connection, file or process.
 #[test]
 fn the_apple_helper_never_names_private_cloud_compute() {
     let imports: Vec<&str> = SOURCE
         .lines()
         .filter_map(|line| line.trim().strip_prefix("import "))
         .collect();
-    assert_eq!(imports, ["Foundation", "FoundationModels", "Network"]);
+    assert_eq!(
+        imports,
+        [
+            "Foundation",
+            "FoundationModels",
+            "NaturalLanguage",
+            "Network"
+        ]
+    );
     let code: String = SOURCE
         .lines()
         .filter(|line| !line.trim_start().starts_with("//"))
@@ -490,6 +500,9 @@ fn the_apple_helper_never_names_private_cloud_compute() {
         "FileHandle(forWriting",
         "Process(",
         "contentsOf:",
+        "requestAssets",
+        // 0.5.7: a contextual embedding loads an asset on demand.
+        "NLContextualEmbedding",
     ] {
         assert!(!code.contains(banned), "the helper names {banned}");
     }

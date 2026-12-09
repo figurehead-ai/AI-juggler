@@ -349,14 +349,38 @@ pub fn excerpt(section: &Section, query: &str) -> String {
         .nth(EXTRA_WORDS)
         .map_or(section.text.len(), |(at, _)| at);
     if score == 0 || to <= read {
-        return start;
+        return at_a_sentence_end(&start, section.text.chars().count() > SECTION_CHARS);
     }
     let heading = section.text.lines().next().unwrap_or_default();
     let rest = section.text.get(from..).unwrap_or_default();
-    format!("{heading}\n\n{rest}")
-        .chars()
-        .take(SECTION_CHARS)
-        .collect()
+    let whole = format!("{heading}\n\n{rest}");
+    let cut = whole.chars().count() > SECTION_CHARS;
+    at_a_sentence_end(&whole.chars().take(SECTION_CHARS).collect::<String>(), cut)
+}
+
+/// `text` ended at its last sentence end or line end when it was `cut`
+/// (0.5.7, the control run, must 23: the pairing steps ended "turns
+/// pairing off after"), never mid-sentence; whole otherwise.
+fn at_a_sentence_end(text: &str, cut: bool) -> String {
+    if !cut {
+        return text.to_owned();
+    }
+    let end = text
+        .char_indices()
+        .filter(|(at, c)| {
+            *c == '\n'
+                || (matches!(c, '.' | '!' | '?')
+                    && text[at + c.len_utf8()..]
+                        .chars()
+                        .next()
+                        .is_none_or(char::is_whitespace))
+        })
+        .map(|(at, c)| at + c.len_utf8())
+        .next_back();
+    match end {
+        Some(end) => text[..end].trim_end().to_owned(),
+        None => text.to_owned(),
+    }
 }
 
 /// The sections that best answer `query`, best first, at most `n`
@@ -620,7 +644,35 @@ mod tests {
             let read: String = excerpt(first, query).chars().take(EXTRA_WORDS).collect();
             assert!(read.contains(said), "{query}: {read}");
             assert!(excerpt(first, query).chars().count() <= SECTION_CHARS);
+            // The control run, must 23: never cut mid-sentence.
+            let said = excerpt(first, query);
+            assert!(
+                said.ends_with(['.', '!', '?', ':', ')', '`', '*'])
+                    || said.chars().count() < SECTION_CHARS,
+                "{query}: …{}",
+                said.chars()
+                    .rev()
+                    .take(60)
+                    .collect::<String>()
+                    .chars()
+                    .rev()
+                    .collect::<String>()
+            );
         }
+    }
+
+    /// The control run, must 23: a cut text ends at a sentence end.
+    #[test]
+    fn a_cut_ends_at_a_sentence() {
+        assert_eq!(
+            super::at_a_sentence_end("Pair them. A code shows. It turns pairing off after", true),
+            "Pair them. A code shows."
+        );
+        assert_eq!(super::at_a_sentence_end("Whole text", false), "Whole text");
+        assert_eq!(
+            super::at_a_sentence_end("v1.2 is out\nand more", true),
+            "v1.2 is out"
+        );
     }
 
     /// J22's follow-up: each how-to of the capability matrix finds the

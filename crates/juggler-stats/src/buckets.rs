@@ -37,29 +37,79 @@ pub enum CliVersion {
     Other,
 }
 
+/// The first two numeric parts of a version string (`v` and anything
+/// after the minor's digits dropped): the major at most four digits, the
+/// minor at most `minor_digits`; `None` for anything else.
+fn major_minor(raw: &str, minor_digits: usize) -> Option<(u16, u32)> {
+    let raw = raw.trim().trim_start_matches('v');
+    let mut parts = raw.split('.');
+    let (major, minor) = (parts.next()?, parts.next()?);
+    let minor = minor
+        .split(|c: char| !c.is_ascii_digit())
+        .next()
+        .unwrap_or_default();
+    let digits = |part: &str, most: usize| {
+        (!part.is_empty() && part.len() <= most && part.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| part.parse::<u32>().ok())
+            .flatten()
+    };
+    Some((
+        u16::try_from(digits(major, 4)?).ok()?,
+        digits(minor, minor_digits)?,
+    ))
+}
+
 impl CliVersion {
     /// Reads a version string such as `2.1.37` or `v0.46`; keeps only the
     /// first two numeric parts, each at most four digits.
     #[must_use]
     pub fn parse(raw: &str) -> Self {
-        let raw = raw.trim().trim_start_matches('v');
-        let mut parts = raw.split('.');
-        let (Some(major), Some(minor)) = (parts.next(), parts.next()) else {
-            return Self::Other;
-        };
-        let minor = minor
-            .split(|c: char| !c.is_ascii_digit())
-            .next()
-            .unwrap_or_default();
-        let digits = |part: &str| {
-            (!part.is_empty() && part.len() <= 4 && part.bytes().all(|b| b.is_ascii_digit()))
-                .then(|| part.parse::<u16>().ok())
-                .flatten()
-        };
-        match (digits(major), digits(minor)) {
-            (Some(major), Some(minor)) => Self::Known { major, minor },
-            _ => Self::Other,
+        match major_minor(raw, 4) {
+            Some((major, minor)) => Self::Known {
+                major,
+                minor: u16::try_from(minor).unwrap_or(u16::MAX),
+            },
+            None => Self::Other,
         }
+    }
+
+    /// The value the report carries, written as an [`AppVersion`]'s.
+    #[must_use]
+    pub fn wire(self) -> String {
+        let app = match self {
+            Self::Known { major, minor } => AppVersion::Known {
+                major,
+                minor: minor.into(),
+            },
+            Self::Other => AppVersion::Other,
+        };
+        app.wire()
+    }
+}
+
+/// D-183: a desktop app's own version as the report may carry it:
+/// `major.minor`, the major up to four digits and the minor up to five
+/// (the Claude app's run to five: `18.35363.2` is `18.35363`), or
+/// `other`. Numbers only, so no text from the app reaches a report.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppVersion {
+    /// `major.minor`.
+    Known {
+        /// Major version.
+        major: u16,
+        /// Minor version.
+        minor: u32,
+    },
+    /// Anything that isn't a plain `major.minor` (or wasn't read).
+    Other,
+}
+
+impl AppVersion {
+    /// Reads a version string such as `18.35363.2`; keeps only the first
+    /// two numeric parts.
+    #[must_use]
+    pub fn parse(raw: &str) -> Self {
+        major_minor(raw, 5).map_or(Self::Other, |(major, minor)| Self::Known { major, minor })
     }
 
     /// The value the report carries.
@@ -133,6 +183,24 @@ mod tests {
         assert_eq!(CliVersion::parse("12345.1").wire(), "other");
         assert_eq!(CliVersion::parse("claude 2.1 (my-build)").wire(), "other");
         assert_eq!(CliVersion::parse("").wire(), "other");
+        assert_eq!(
+            CliVersion::parse("18.35363.2").wire(),
+            "other",
+            "CLI minors stop at four digits"
+        );
+    }
+
+    /// D-183: an app's version keeps `major.minor`, the minor up to five
+    /// digits; anything else is `other`.
+    #[test]
+    fn app_versions_keep_major_and_a_five_digit_minor() {
+        assert_eq!(AppVersion::parse("18.35363.2").wire(), "18.35363");
+        assert_eq!(AppVersion::parse("5.11492.5").wire(), "5.11492");
+        assert_eq!(AppVersion::parse("v1.2").wire(), "1.2");
+        assert_eq!(AppVersion::parse("18.123456").wire(), "other");
+        assert_eq!(AppVersion::parse("18.1-beta x").wire(), "18.1");
+        assert_eq!(AppVersion::parse("beta").wire(), "other");
+        assert_eq!(AppVersion::parse("").wire(), "other");
     }
 
     #[test]

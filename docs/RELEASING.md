@@ -390,6 +390,16 @@ commits, with task IDs and PR numbers removed). To build now, run
 **Nightly** by hand (`workflow_dispatch`): it builds whatever changed, and
 only the very commit of the last nightly needs `force`.
 
+**A release that adds usage-statistics metrics** (D-183, from 0.5.7):
+the stats service refuses a whole weekly report holding a metric its
+deployed copy of the schema doesn't list, and Nightly builds by itself
+once the change is on `main`. So such a release goes into `main` (and
+nothing is dispatched) only after the service accepts the new metrics:
+the website's schema change merged and deployed by the maintainer, and the
+deploy noted in the release's PR with the metrics it adds. A scripted probe
+can't stand in for this: the service's bot protection refuses scripted
+clients.
+
 **A security fix** (D-161): run Nightly or Promote by hand with `severity`
 set to `security`. The feed then carries `"severity": "security"`, and the
 app's update mark at the foot of the rail turns amber with "Security fix:

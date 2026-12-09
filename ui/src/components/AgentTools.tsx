@@ -1,5 +1,7 @@
 /**
- * AJ-E1704, D-30 — AI Juggler's agent tools in the sessions it starts.
+ * AJ-E1704, D-30 — AI Juggler's agent tools in sessions opened with Open
+ * or New session (added at launch; 0.5.8 delivers them through each CLI
+ * app's own config, so every new session gets them).
  *
  * - The one-time question (TeamToolsQuestion, AJ-E3011 round 4: one
  *   component on the pool page, as New pool's step and here) until it's
@@ -52,8 +54,8 @@ export function AgentToolsSettings(): JSX.Element {
     <Card className="flex flex-col gap-3 p-5" data-testid="settings-agent-tools">
       <SettingSwitch icon={IconTools}
         id="agent-tools"
-        label="Agent tools in the sessions AI Juggler starts"
-        hint="Who's in their pool, what each is doing, and their own status line. Sessions get them, or lose them, when they next start or continue in AI Juggler."
+        label="Agent tools in sessions opened with Open or New session"
+        hint="Who's in their pool, what each is doing, and their own status line. Added as the session starts; one already running gets them, or loses them, after it restarts. A desktop app's sessions get them through its connector (Settings › Desktop apps)."
         checked={info.on}
         // Never a way to turn on what can't run (AJ-E3013).
         disabled={busy || (!info.on && !info.available)}

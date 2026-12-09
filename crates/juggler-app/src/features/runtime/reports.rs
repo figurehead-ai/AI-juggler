@@ -90,7 +90,7 @@ pub const WAITS_IN_TERMINAL: &str = "It waits in its terminal: answer it there";
 
 /// What a session whose first report is overdue is taken to be: waiting
 /// for the person in its terminal, never working (the rc19 walk: Continue
-/// in AI Juggler's resume sat in Claude's Resume picker, "No sessions
+/// as CLI's resume sat in Claude's Resume picker, "No sessions
 /// match", and read Working). `question`: what its tool's own screen asks
 /// ([`screen_question`]), its words (the rc29 persona walks: the row
 /// read "It waits on its own screen…", not "Choose the text style…").

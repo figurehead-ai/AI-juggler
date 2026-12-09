@@ -154,7 +154,11 @@ fn a_report_is_posted_or_refused_and_a_refusal_keeps_no_words() {
         .page(Some((page[0].posted_ms.unwrap(), "r2")), 11 * DAY, 10)
         .unwrap();
     assert_eq!(next.len(), 1);
-    assert_eq!(repo.last_window_end().unwrap(), Some(11 * DAY));
+    assert_eq!(
+        repo.shown_until().unwrap(),
+        Some(10 * DAY),
+        "the refused report's window was never shown"
+    );
     assert_eq!(repo.posted_since(10 * DAY).unwrap(), 1);
 
     assert!(repo.react("r1", Some("bravo"), 0).is_err());
@@ -390,4 +394,37 @@ pub(crate) fn assert_empty(conn: &Connection, tables: &[&str]) {
             .unwrap();
         assert_eq!(n, 0, "{table}");
     }
+}
+
+/// 0.5.7 (found on Dev): after a restart the next window starts where the
+/// user last saw a report. A refused report shows a gap line, never its
+/// words, so its window still waits: with none posted, the window starts
+/// at the oldest refused one's start; once one is posted, at its end.
+#[test]
+fn the_next_window_starts_where_the_last_shown_report_ended() {
+    let storage = Storage::open_in_memory().unwrap();
+    let topic = storage.chat().reports_topic(0).unwrap();
+    let repo = storage.bot_reports();
+    assert_eq!(repo.shown_until().unwrap(), None, "nothing written yet");
+    repo.insert_writing(&writing("evening", &topic, DAY))
+        .unwrap();
+    assert!(repo.refuse("evening", "check", DAY).unwrap());
+    assert_eq!(
+        repo.shown_until().unwrap(),
+        Some(DAY - 3_600_000),
+        "refused before the absence: its window is told next"
+    );
+    repo.insert_writing(&writing("late", &topic, DAY + 7_200_000))
+        .unwrap();
+    assert!(repo.refuse("late", "check", DAY + 7_200_000).unwrap());
+    assert_eq!(repo.shown_until().unwrap(), Some(DAY - 3_600_000));
+    repo.insert_writing(&writing("morning", &topic, 2 * DAY))
+        .unwrap();
+    assert_eq!(
+        repo.shown_until().unwrap(),
+        Some(DAY - 3_600_000),
+        "a report still writing was never shown"
+    );
+    assert!(repo.post("morning", &posted(2 * DAY)).unwrap());
+    assert_eq!(repo.shown_until().unwrap(), Some(2 * DAY));
 }

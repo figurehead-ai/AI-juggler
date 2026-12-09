@@ -764,6 +764,49 @@ fn remember_and_forget_are_the_models_calls() {
     );
 }
 
+/// The final bank (must 19): "forget that" ran `forget`, and "Done, I've
+/// forgotten it." went back as an act Bot can't do yet (the project
+/// menu's "Forget…" matched by its word). A turn where Bot drafted its
+/// own card acted: the answer stands.
+#[test]
+fn a_forget_bot_did_is_never_a_cant_yet() {
+    use super::fake::{Fake, ScriptStep};
+    let (_dir, state) = state();
+    let _ = told(
+        &state,
+        "Note that the release goes out on fridays",
+        "the release goes out on fridays",
+    );
+    let fake = Fake::steps(vec![
+        ScriptStep::call("forget", serde_json::json!({"words": "release"})),
+        ScriptStep::answer(&[("Done, I\u{2019}ve forgotten it.", &[])], true),
+    ]);
+    let gone = super::commands::bot_ask_with(
+        &state,
+        &BotAskInput {
+            question: "forget that".into(),
+            scope: None,
+            again: None,
+            refs: Vec::new(),
+            here: None,
+        },
+        &fake,
+    )
+    .unwrap();
+    let shown = serde_json::to_string(&gone).unwrap();
+    assert!(shown.contains("forgotten it"), "{shown}");
+    let prompts: Vec<String> = fake
+        .requests
+        .borrow()
+        .iter()
+        .map(|r| r.prompt.clone())
+        .collect();
+    assert!(
+        prompts.iter().all(|p| !p.contains("and you can't yet")),
+        "{prompts:#?}"
+    );
+}
+
 /// The 0.5.6 Apple gate's three: a stray sentence in a link the model
 /// adds doesn't cost what the user asked to keep; `forget` finds the
 /// memory from the user's words (no handle); and an answer saying it
@@ -1088,8 +1131,33 @@ fn what_are_my_sessions_names_the_open_ones_first_then_the_recent_ones() {
     );
 }
 
-/// 0.5.2 G45 (RW1 W3): Bot's records hold the sessions AI Juggler didn't
-/// start (one in the user's own terminal, open and idle; two closed Codex
+/// 0.5.7 (D-176): one rule for every session in Bot's records: a session
+/// in the user's own app (Desktop or CLI) from a month ago is known, as a
+/// session AI Juggler launched a month ago is (never only this week's).
+#[test]
+fn the_records_hold_every_session_however_old_and_however_it_started() {
+    let (dir, state) = crate::test_support::temp_state();
+    let month_ago = crate::commands::now_millis() - 30 * 24 * 60 * MIN;
+    seed_session(&state, dir.path(), "s-web", "web", "main");
+    crate::test_support::own_app_sessions(&state, dir.path(), dir.path(), month_ago);
+    let world = super::world::gather(&state).unwrap();
+    assert!(world.sessions.iter().any(|r| r.id == "s-web"));
+    for (folder, id) in crate::test_support::OWN_APP_SESSIONS {
+        let key = crate::features::sessions::seen::source_key(folder, id);
+        let row = world.sessions.iter().find(|r| r.id == key);
+        assert_eq!(
+            row.map(|r| r.state),
+            Some(Some(BotState::Ended)),
+            // CodeQL (rust/cleartext-logging): a session's key names its
+            // Account, so the message doesn't carry it.
+            "an own app's session isn't among Bot's {} sessions, ended",
+            world.sessions.len()
+        );
+    }
+}
+
+/// 0.5.2 G45 (RW1 W3): Bot's records hold the conversation-index sessions
+/// (one in the user's own terminal, open and idle; two closed Codex
 /// threads), each by its key where a session id goes, in its rail state
 /// and project, beside AI Juggler's own; an own session between turns
 /// reads Idle by its tool's own word, never "working" by its status.

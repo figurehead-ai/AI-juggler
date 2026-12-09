@@ -662,10 +662,17 @@ fn retrieval_ranks_by_words_priority_and_recency() {
     );
     // Quoted words are never FTS syntax.
     assert_eq!(
-        fts_query("a \"b\" OR c*").as_deref(),
-        Some("\"a\" OR \"b\" OR \"OR\" OR \"c\"")
+        fts_query("ab \"cd\" OR ef*").as_deref(),
+        Some("\"ab\" OR \"cd\" OR \"OR\" OR \"ef\"")
     );
     assert_eq!(fts_query(" \"* "), None);
+    // 0.5.7 (the control run, must 23): one-letter and common words
+    // recall nothing.
+    assert_eq!(
+        fts_query("how do I pair another Mac?").as_deref(),
+        Some("\"pair\" OR \"another\" OR \"Mac\"")
+    );
+    assert_eq!(fts_query("what is it"), None);
 }
 
 /// The forget path and the backups, raw bytes and all (ADR-0037 §1.5, §1.8).

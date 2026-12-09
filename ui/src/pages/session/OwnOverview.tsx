@@ -1,5 +1,5 @@
 /**
- * AJ-E2108 — the Overview of a session AI Juggler started: the same
+ * AJ-E2108 — the Overview of a session with a session id: the same
  * Overview as any session's, with its conversation as the tools' files
  * show it (where it's open, when it was viewed) and the switch screen
  * behind Continue on another account. Go to it from its question card

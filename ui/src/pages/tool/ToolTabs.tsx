@@ -113,7 +113,7 @@ export function ToolTab(props: ToolProps & { tab: PageTabId }): JSX.Element | nu
       return (
         <RelatedPools
           pools={pools}
-          teach={{ title: `No pools hold ${name} sessions yet`, body: `A ${name} session AI Juggler starts joins its project's own pool and shows here.` }}
+          teach={{ title: `No pools hold ${name} sessions yet`, body: `A ${name} session you start from AI Juggler joins its project's own pool and shows here.` }}
         />
       );
     default:

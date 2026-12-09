@@ -1,5 +1,5 @@
 /**
- * 0.1.5 — the Usage tab of a session AI Juggler started: the same tab as
+ * 0.1.5 — the Usage tab of a session with a session id: the same tab as
  * any session's (`UsagePanel`: the charts once its tool has named its
  * conversation, its account's window beside them), never a page of its
  * own design.

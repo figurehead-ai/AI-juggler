@@ -44,7 +44,7 @@ fn remember(state: &Arc<AppState>, words: &str) {
 fn first_page(state: &Arc<AppState>, tier: Option<&str>) -> Page<BotMemoryItemInfo> {
     let storage = state.storage.lock().unwrap();
     let filter = filter_of(tier, None, None).unwrap();
-    page(&storage, &filter, &PageRequest::first(PAGE)).unwrap()
+    page(&storage, &filter, &PageRequest::first(PAGE), None).unwrap()
 }
 
 /// What the user told Bot is listed with its tier and its words, counted
@@ -89,7 +89,7 @@ fn a_told_memory_is_listed_counted_and_opened() {
     let web = map.nodes.iter().find(|n| n.key == "session:s-web").unwrap();
     assert_eq!((web.name.as_str(), web.hop, web.item), ("web", 1, false));
     assert_eq!(map.edges[0].words, "about");
-    let opened = detail(&storage, Some(graph.pack()), &alias.key, map)
+    let opened = detail(&storage, Some(graph.pack()), &alias.key, map, None)
         .unwrap()
         .unwrap();
     assert!(opened.why_kept.starts_with("You asked Bot to remember it"));
@@ -206,4 +206,202 @@ fn forget_everything_empties_the_tiles() {
     let storage = state.storage.lock().unwrap();
     let counts = summary(&storage).unwrap();
     assert_eq!((counts.told, counts.long), (0, 0));
+}
+
+/// 0.5.7, the memory score: the list says first why an item is kept
+/// (`important`, `failed hard`), and the opened item gives the model's
+/// rating with its reason and how much slower its outcome makes it fade.
+/// What the user told Bot needs no reason: permanent says it all.
+#[test]
+fn the_list_and_the_item_say_why_the_score_keeps_it() {
+    let (_dir, state) = state();
+    remember(&state, "the release goes out on fridays");
+    let storage = state.storage.lock().unwrap();
+    let key = "behaviour:b-limit".to_owned();
+    let mut batch = gyrus::Batch::new();
+    batch.node(gyrus::NewNode {
+        authority: gyrus::Authority::App,
+        ..gyrus::NewNode::new(
+            "behaviour",
+            &key,
+            gyrus::Label::Trusted("You run the api agent on the Work account".into()),
+            NOW - 10,
+        )
+    });
+    batch.op(gyrus::Op::Reinforce {
+        key: key.clone(),
+        intensity: 0.8,
+        valence: -1,
+        at: None,
+    });
+    batch.op(gyrus::Op::Rate {
+        key: key.clone(),
+        importance: 0.8,
+        reason: "the limit stopped a release".into(),
+    });
+    state.world.write(&state, &storage, &batch, NOW).unwrap();
+    let filter = filter_of(None, None, None).unwrap();
+    let listed = page(&storage, &filter, &PageRequest::first(PAGE), None).unwrap();
+    let scored = listed.items.iter().find(|i| i.key == key).unwrap();
+    assert_eq!(scored.kept, vec!["important", "failed hard"]);
+    let told = listed.items.iter().find(|i| i.permanent).unwrap();
+    assert!(told.kept.is_empty(), "{:?}", told.kept);
+    let graph = state.world.graph().unwrap();
+    let opened = detail(
+        &storage,
+        Some(graph.pack()),
+        &key,
+        BotMemoryMapInfo::default(),
+        None,
+    )
+    .unwrap()
+    .unwrap();
+    assert!(
+        opened
+            .why_kept
+            .contains("Bot rates it 8 of 10 for your work: the limit stopped a release."),
+        "{}",
+        opened.why_kept
+    );
+    assert!(
+        opened
+            .why_kept
+            .contains("It failed hard, so it fades 2.6\u{d7} slower."),
+        "{}",
+        opened.why_kept
+    );
+    let told = detail(
+        &storage,
+        Some(graph.pack()),
+        &told.key,
+        BotMemoryMapInfo::default(),
+        None,
+    )
+    .unwrap()
+    .unwrap();
+    assert!(!told.why_kept.contains("rates"), "{}", told.why_kept);
+}
+
+/// Session nodes of the user's work, each struck by a failure of the
+/// given intensity at `NOW`.
+fn failed(state: &Arc<AppState>, storage: &Storage, sessions: &[(&str, f32)]) {
+    let mut batch = gyrus::Batch::new();
+    for &(key, x) in sessions {
+        batch.node(gyrus::NewNode {
+            authority: gyrus::Authority::App,
+            ..gyrus::NewNode::new("session", key, gyrus::Label::none(), NOW)
+        });
+        batch.op(gyrus::Op::Reinforce {
+            key: key.to_owned(),
+            intensity: x,
+            valence: -1,
+            at: None,
+        });
+    }
+    state.world.write(state, storage, &batch, NOW).unwrap();
+}
+
+/// The detail of the `web` session's node, named from `world`.
+fn web_detail(state: &Arc<AppState>, storage: &Storage, world: &World) -> BotMemoryDetailInfo {
+    let graph = state.world.graph().unwrap();
+    detail(
+        storage,
+        Some(graph.pack()),
+        "session:s-web",
+        BotMemoryMapInfo::default(),
+        Some(world),
+    )
+    .unwrap()
+    .unwrap()
+}
+
+/// 0.5.7: an entity of the user's work is listed while the score keeps it
+/// for what happened in it (at the engrain line), named from the records,
+/// with why ("failed hard"); one with a slight outcome stays a pointer.
+#[test]
+fn an_entity_kept_for_an_outcome_is_listed_by_name_with_why() {
+    let (_dir, state) = state();
+    let storage = state.storage.lock().unwrap();
+    failed(
+        &state,
+        &storage,
+        &[("session:s-web", 0.8), ("session:s-calm", 0.3)],
+    );
+    let filter = filter_of(None, None, None).unwrap();
+    let world = world();
+    let listed = page(&storage, &filter, &PageRequest::first(PAGE), Some(&world)).unwrap();
+    assert_eq!(listed.total, Some(1), "only the one kept for its outcome");
+    let web = &listed.items[0];
+    assert_eq!(web.text, "Session \u{201c}web\u{201d}");
+    assert_eq!(
+        (web.source.as_str(), web.kept.clone()),
+        ("facts", vec!["failed hard".to_owned()])
+    );
+    assert!(named_live(web));
+    // Without the records it is named by kind (never dropped).
+    let plain = page(&storage, &filter, &PageRequest::first(PAGE), None).unwrap();
+    assert_eq!(plain.items[0].text, "A session");
+    let opened = web_detail(&state, &storage, &world);
+    assert!(
+        opened
+            .why_kept
+            .starts_with("Bot keeps this for what happened in it."),
+        "{}",
+        opened.why_kept
+    );
+    assert!(
+        opened
+            .why_kept
+            .contains("It failed hard, so it fades 2.6\u{d7} slower."),
+        "{}",
+        opened.why_kept
+    );
+}
+
+/// 0.5.7: the reason names what happened, from the notices behind it:
+/// the outcome, how often or when, and the node, in place of the general
+/// word; the detail says it too.
+#[test]
+fn an_entity_kept_for_an_outcome_says_what_happened_in_plain_words() {
+    let (_dir, state) = state();
+    let storage = state.storage.lock().unwrap();
+    failed(&state, &storage, &[("session:s-web", 0.8)]);
+    let day = 86_400_000;
+    for (key, at) in [("failed:1", NOW - day), ("failed:2", NOW - 2 * day)] {
+        storage
+            .notices()
+            .record(
+                &juggler_core::storage::NewNotice {
+                    key: key.to_owned(),
+                    kind: "failed".to_owned(),
+                    origin: "app".to_owned(),
+                    title: "A session stopped with an error".to_owned(),
+                    data: r#"{"target": {"session_id": "s-web"}}"#.to_owned(),
+                    ..juggler_core::storage::NewNotice::default()
+                },
+                at,
+            )
+            .unwrap();
+    }
+    let filter = filter_of(None, None, None).unwrap();
+    let world = world();
+    let listed = page(&storage, &filter, &PageRequest::first(PAGE), Some(&world)).unwrap();
+    let web = &listed.items[0];
+    assert_eq!(web.text, "Session \u{201c}web\u{201d}");
+    let reason = web.kept.last().unwrap();
+    assert!(reason.starts_with("web failed 2 times"), "{reason}");
+    assert!(reason.chars().count() <= 60, "{reason}");
+    assert!(
+        !web.kept.iter().any(|w| w == "failed hard"),
+        "{:?}",
+        web.kept
+    );
+    let opened = web_detail(&state, &storage, &world);
+    assert!(
+        opened.why_kept.starts_with(&format!(
+            "Bot keeps this for what happened in it: {reason}."
+        )),
+        "{}",
+        opened.why_kept
+    );
 }

@@ -13,8 +13,9 @@ import { agoWords } from "../lib/quotaWindow";
 import { probeRun, probeStatus, probeTurnOff, probeTurnOn, type ProbeStatusInfo } from "../lib/ipc/probe";
 import { probeOutcome } from "../components/MeasureLimits";
 import { IconGauge } from "../components/bot/bot-icons";
+import { signInFolder } from "../lib/sign-in-folder";
 
-export function AccountProbe({ accountId }: { accountId: string }): JSX.Element | null {
+export function AccountProbe({ accountId, label }: { accountId: string; label?: string }): JSX.Element | null {
   const [status, setStatus] = useState<ProbeStatusInfo | null>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,6 +38,10 @@ export function AccountProbe({ accountId }: { accountId: string }): JSX.Element 
   };
   const last =
     status.last_run_ms != null ? `Last asked ${agoWords(status.last_run_ms)}: ${probeOutcome(status.last_outcome, "Claude Code")}.` : null;
+  // D-181 (item 1g): a Claude Code sign-in lasts about a month whatever
+  // renews it, so a profile used only through the Claude app (which signs
+  // its own sessions in) keeps one that ends. Its fix, here.
+  const signedOut = status.state === "on" && status.last_outcome === "signed_out";
 
   return (
     <Card className="flex flex-col gap-2 p-4" data-testid="account-probe">
@@ -47,6 +52,11 @@ export function AccountProbe({ accountId }: { accountId: string }): JSX.Element 
           : "When the Claude app isn't open on its account, its meter goes old. AI Juggler can run Claude Code's own usage check here instead."}
         {last && ` ${last}`}
       </p>
+      {signedOut && (
+        <p className="text-label text-ink" data-testid="account-probe-signed-out">
+          The Claude app's sessions here still work: the app signs them in itself. Sign Claude Code in here again to measure this account while the app's meter is quiet.
+        </p>
+      )}
       {problem && (
         <p className="text-meta text-warning" role="alert">
           {problem}
@@ -55,6 +65,15 @@ export function AccountProbe({ accountId }: { accountId: string }): JSX.Element 
       <div className="flex gap-2">
         {status.state === "on" ? (
           <>
+            {/* Always here while on (D-127 as amended), leading once the sign-in ended. */}
+            <Button
+              size="sm"
+              variant={signedOut ? "primary" : "secondary"}
+              onClick={() => signInFolder(accountId, label ?? "Claude Code")}
+              data-testid="account-probe-sign-in"
+            >
+              Sign in again…
+            </Button>
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => void act(() => probeRun(accountId), "Asked Claude Code for its limits.")} data-testid="account-probe-run">
               Measure now
             </Button>

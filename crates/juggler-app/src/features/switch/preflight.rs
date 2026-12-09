@@ -70,6 +70,8 @@ pub(crate) fn preflight_with(
 
     // Target quota gate + the usual-account test (one storage pass).
     let now = Timestamp::now().millis();
+    // 0.5.7 (D-176): every session in the project counts (read unlocked).
+    let indexed = indexed_project_counts(state, source.project.as_ref());
     let storage = lock_storage_arc(state)?;
     let (exhausted, tight) = quota_gate_of(&storage, &account_b, now);
     // AJ-E206 §8: the "usual account" test — the project's dominant
@@ -77,7 +79,7 @@ pub(crate) fn preflight_with(
     let usual_account = source
         .project
         .as_ref()
-        .is_some_and(|project| usual_account_for_project(&storage, project, &account_b));
+        .is_some_and(|project| usual_account_for_project(&storage, project, &indexed, &account_b));
     drop(storage);
 
     // One disposition pass feeds both the fidelity engine and the
@@ -358,9 +360,10 @@ fn move_copy(
 fn usual_account_for_project(
     storage: &Storage,
     project: &juggler_core::model::ProjectId,
+    indexed: &ProjectCounts,
     target: &Account,
 ) -> bool {
-    let counts = project_account_counts(storage, project);
+    let counts = project_account_counts(storage, project, indexed);
     let Some(target_count) = counts.get(&target.id).copied().filter(|count| *count > 0) else {
         return false;
     };
@@ -373,15 +376,51 @@ fn usual_account_for_project(
     target_count > others_max
 }
 
-/// How often each account ran in `project`: its session records, plus one
+/// Sessions counted by the account (folder) they ran on.
+pub(crate) type ProjectCounts = std::collections::BTreeMap<juggler_core::model::AccountId, u64>;
+
+/// 0.5.7 (D-176): the sessions each folder ran in `project` that the
+/// conversation index holds (the user's own apps, Desktop and CLI; the ones
+/// an AI Juggler session runs are its session records, counted there), from
+/// the relation counts' cached index. Takes the storage lock for a moment;
+/// the caller holds none. Empty with no project, or when it can't be read.
+pub(crate) fn indexed_project_counts(
+    state: &Arc<AppState>,
+    project: Option<&juggler_core::model::ProjectId>,
+) -> ProjectCounts {
+    project
+        .and_then(|project| {
+            crate::features::relations::conversation_index(state)
+                .ok()
+                .map(|index| project_counts_in(&index, project.as_str()))
+        })
+        .unwrap_or_default()
+}
+
+/// [`indexed_project_counts`] from an index already read.
+pub(crate) fn project_counts_in(
+    index: &crate::features::conversations::by_relation::ByRelation,
+    project: &str,
+) -> ProjectCounts {
+    let mut counts = ProjectCounts::new();
+    for facet in index.of_project(project) {
+        *counts
+            .entry(juggler_core::model::AccountId::new(facet.folder.as_str()))
+            .or_default() += 1;
+    }
+    counts
+}
+
+/// How often each account ran in `project`, however each session started:
+/// its session records, `indexed` ([`indexed_project_counts`]), plus one
 /// per imported-history label. The one count behind "used most here" in
 /// the rankings and the usual-account test.
 pub(crate) fn project_account_counts(
     storage: &Storage,
     project: &juggler_core::model::ProjectId,
-) -> std::collections::BTreeMap<juggler_core::model::AccountId, u64> {
-    let mut counts: std::collections::BTreeMap<juggler_core::model::AccountId, u64> =
-        std::collections::BTreeMap::new();
+    indexed: &ProjectCounts,
+) -> ProjectCounts {
+    let mut counts = indexed.clone();
     let sessions = storage.sessions().list(None).unwrap_or_default();
     for record in sessions
         .iter()
@@ -506,5 +545,59 @@ fn record_door_counter(state: &Arc<AppState>, door: &juggler_handover::door::Doo
     *counters.entry(door.telemetry_kind()).or_insert(0) += 1;
     if let Ok(blob) = serde_json::to_string(&counters) {
         let _ = settings.set(SWITCH_DOOR_COUNTERS_KEY, &blob);
+    }
+}
+
+#[cfg(test)]
+mod every_session_tests {
+    use juggler_core::model::AccountId;
+
+    /// 0.5.7 (D-176): "used most here" (the rankings) and the usual-account
+    /// test count every session in the project, however it started: two in
+    /// the user's own terminal outweigh one AI Juggler launched, and a
+    /// session open there is one of its Account's active ones.
+    #[test]
+    fn the_projects_counts_hold_every_session_however_it_started() {
+        let (dir, state) = crate::test_support::temp_state();
+        let (docs, project) = crate::test_support::launched_in_docs(&state, dir.path());
+        let now = crate::commands::now_millis();
+        crate::test_support::own_app_sessions(&state, dir.path(), &docs, now);
+        let [(cli, cli_id), (desk, _)] = crate::test_support::OWN_APP_SESSIONS;
+        let tool = juggler_adapters::CLAUDE_CODE_ID;
+        crate::test_support::outside_conversation(
+            &state,
+            (cli, tool),
+            "c-own-cli-2",
+            "Session 2",
+            &docs,
+            now,
+        );
+        let indexed = super::indexed_project_counts(&state, Some(&project));
+        {
+            let storage = state.storage.lock().unwrap();
+            let counts = super::project_account_counts(&storage, &project, &indexed);
+            let of = |id: &str| counts.get(&AccountId::new(id)).copied();
+            assert_eq!(
+                (of("acct-codex"), of(cli), of(desk)),
+                (Some(1), Some(2), Some(1))
+            );
+            let usual = |id: &str| {
+                let account = storage.accounts().get(&AccountId::new(id)).unwrap();
+                super::usual_account_for_project(&storage, &project, &indexed, &account)
+            };
+            assert!(usual(cli), "the terminal's Account is the usual one here");
+            assert!(!usual("acct-codex"));
+        }
+        crate::test_support::live_look(
+            &state,
+            &[(
+                cli,
+                tool,
+                cli_id,
+                crate::features::conversations::scan::State::Working,
+            )],
+        );
+        let open = crate::features::sessions::seen::open_by_folder(&state);
+        assert_eq!(open.get(cli), Some(&1), "{open:?}");
     }
 }

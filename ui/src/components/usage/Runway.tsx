@@ -6,7 +6,7 @@
  * measured, and never measured (which still shows the tokens used).
  */
 import type { JSX } from "react";
-import { asOfWords, limitWindows, measured, tokenWords, usedTokensWords } from "../../lib/quotaWindow";
+import { asOfWords, headline, limitWindows, measured, tokenWords, usedTokensWords } from "../../lib/quotaWindow";
 import { useCached } from "../../lib/usage/cached";
 import { daysBetween } from "../../lib/usage/range";
 import { usageLimits } from "../../lib/ipc/usageHistory";
@@ -51,6 +51,15 @@ export function windowLevel(left: number, live: number | null | undefined, credi
   return outSaid && level === 3 ? 1 : level;
 }
 
+/** D-181: an old reading's gauge, which never reads as current: the worse
+ * estimate since leads (ring, figure and level) with the reading after it;
+ * with none, the figure says its age. `null` for a fresh or used-up one. */
+function oldGauge(name: string, window: WindowDisplay, now: number, at: { resets: string | null; until: string | null }, levelOf: (left: number) => AttentionLevel): JSX.Element | null {
+  const head = measured(window) && window.percentage < 100 ? headline(window, now) : null;
+  if (!head?.old) return null;
+  return <Gauge name={name} left={head.left} figure={head.figure} resets={at.resets} resetsIn={at.until} note={head.last} level={levelOf(head.left)} testId="window-gauge" />;
+}
+
 /** One window's gauge, from the engine's display of it. */
 function WindowGauge({ name, window, omitted, now, credits = false, live = null, outSaid = false }: { name: string; window: WindowDisplay | null | undefined; omitted?: string | null; now: number; credits?: boolean; live?: number | null; outSaid?: boolean }): JSX.Element {
   if (!window) return <Gauge name={name} left={null} state={omitted ? "omitted" : "unmeasured"} note={omitted ?? null} testId="window-gauge" />;
@@ -63,6 +72,8 @@ function WindowGauge({ name, window, omitted, now, credits = false, live = null,
   }
   const resets = window.resets_at_ms != null ? resetsWords(window.resets_at_ms, now) : null;
   const until = window.resets_at_ms != null ? inWords(window.resets_at_ms, now) : null;
+  const old = oldGauge(name, window, now, { resets, until }, (left) => windowLevel(left, live, false, outSaid));
+  if (old) return old;
   if (window.state === "exhausted" || (measured(window) && window.percentage >= 100)) {
     // 0.3.2: credits carry the work on: used up, not a stop.
     const hit = credits ? "Used up, on credits" : "Limit hit";

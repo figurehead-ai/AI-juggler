@@ -6,7 +6,7 @@
  * - A desktop app is named by its app and its instance (the profile it
  *   runs in). Its name on screen is the adapter's (`PlaceInfo.shown`:
  *   "Claude app", so it never reads as the tool Claude Code). Without one
- *   (an older reader, or a session AI Juggler started in the app), the
+ *   (an older reader, or a desktop session with a session id), the
  *   same rule from the tool's spec: its desktop app gets "app" when the
  *   tool's own name starts with it. Never a branch on a tool's id.
  * - A CLI App is its tool plus its folder. The terminal or editor it runs
@@ -105,7 +105,7 @@ export function desktopAppKey(appId: string | null, app: string, instance: strin
   return `app|${appId ?? app}|${instance ?? ""}`;
 }
 
-/** A desktop session AI Juggler started: keyed by its app and the folder
+/** A desktop session with a session id: keyed by its app and the folder
  * it runs on, the key a remembered profile on that folder is learnt by
  * too (lib/marks, lib/rail-apps), so it wears that App's colour and sits
  * in its group. Without a folder, by the folder's name. */

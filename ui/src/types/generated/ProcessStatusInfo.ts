@@ -18,7 +18,7 @@ counts: ProcessCountsInfo,
  */
 built_ms: number, 
 /**
- * The ledger can't be written: what AI Juggler started can be shown
+ * The ledger can't be written: ledger processes can be shown
  * but not stopped until it restarts.
  */
 ledger_degraded: boolean, };

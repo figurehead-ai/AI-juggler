@@ -126,7 +126,7 @@ export function withFolderMarks(folders: AccountInfo[]): AccountInfo[] {
 export function learnPlaces(places: readonly KnownPlaceInfo[]): void {
   let moved = false;
   const folders = new Set<string>();
-  // Newest first: a session AI Juggler started in a desktop app wears the
+  // Newest first: a desktop session with a session id wears the
   // profile last seen on its folder (as lib/rail-apps groups it).
   for (const place of [...places].sort((a, b) => b.seen_ms - a.seen_ms)) {
     if (place.colour_slot == null) continue;
@@ -163,8 +163,8 @@ export function useMarks(): number {
 /** An App: its stored slot, else its id or the rail's key for it. */
 export type AppMark = number | string;
 
-/** The slot stored for `key`, else, for a desktop session AI Juggler
- * started on a folder (`app|<host>|folder:<id>`) with no desktop App
+/** The slot stored for `key`, else, for a desktop session with a
+ * session id on a folder (`app|<host>|folder:<id>`) with no desktop App
  * remembered there, its folder's App's: the App every list names it by
  * (the 0.4 review: one App, one colour on every screen). */
 function storedSlot(key: string): number | undefined {

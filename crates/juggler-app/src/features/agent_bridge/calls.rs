@@ -168,7 +168,7 @@ fn caller_of(
         .ok_or_else(|| {
             Response::refused(
                 Refusal::Unknown,
-                "This session's key isn't current: it ended, moved to another session, or wasn't started by AI Juggler. Continue it in AI Juggler to use these tools.",
+                "This session's key isn't current: it ended, moved to another session, or it has none. Add AI Juggler's connector to its app, or continue it as CLI from AI Juggler.",
             )
         })
 }

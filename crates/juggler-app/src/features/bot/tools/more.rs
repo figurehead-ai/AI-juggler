@@ -104,7 +104,13 @@ impl TypedTool for SessionTurns {
             } else {
                 String::new()
             };
-            facts.push(format!("- a {} turn{calls}", turn.speaker));
+            // The feed names the user's turns "you" (the conversation
+            // feed's word); "user" is kept for older briefs.
+            let mine = matches!(turn.speaker.as_str(), "you" | "user");
+            facts.push(format!(
+                "- {} turn{calls}",
+                if mine { "a user" } else { "an agent" }
+            ));
             if !cx.last_messages {
                 continue;
             }
@@ -113,11 +119,10 @@ impl TypedTool for SessionTurns {
                 text.push_str(" Steps: ");
                 text.push_str(&turn.steps.join("; "));
             }
-            let by = if turn.speaker == "user" {
-                "user"
-            } else {
-                "agent"
-            };
+            // Must 38: the user's own prompt was quoted as the agent's
+            // words, and Bot said login-flow "asks to fix the session
+            // refresh".
+            let by = if mine { "user" } else { "agent" };
             quoted.extend(super::quote(&text, by, TURN_WORDS, &mut removed));
         }
         Ok(super::quoted_output(row, quoted, facts, removed, line))
@@ -350,23 +355,29 @@ fn draft_out(card: ConfirmDraft, key: &'static str, name: &str) -> ToolOutput {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct WatchArgs {
-    /// The session's handle.
+    /// The session's or Account's handle.
     pub target: String,
     /// What to watch for, in the user's words.
     pub condition: String,
 }
 
-/// `draft_watch`: the Watches confirm card for an issued session.
+/// `draft_watch`: the Watches confirm card for an issued session or
+/// (0.5.7, class H: "remind me when it's back" about an Account out of
+/// usage) Account, as the Watches card itself offers both.
 pub struct DraftWatch;
 
 const WATCH: ToolSpec = ToolSpec::draft(
     "draft_watch",
-    "Offer the user a watch on a session (they confirm it); the condition in their own words.",
+    "Offer the user a watch on a session or account (they confirm it); the condition in their own words.",
     || {
         shape::object(
             "DraftWatch",
             &[
-                ("target", "The session's handle.", handle_shape()),
+                (
+                    "target",
+                    "The session's or account's handle.",
+                    handle_shape(),
+                ),
                 (
                     "condition",
                     "What to watch for, in the user's words.",
@@ -385,11 +396,11 @@ impl TypedTool for DraftWatch {
     }
 
     fn run(&self, args: WatchArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        let target = cx.resolve(&args.target)?.clone();
-        if target.kind != RefKind::Session {
+        let target = cx.resolve(&args.target)?;
+        if !matches!(target.kind, RefKind::Session | RefKind::Account) {
             return Err(ToolError::BadArgs {
                 field: "target".to_owned(),
-                why: "must be a session's handle",
+                why: "must be a session's or an account's handle",
             });
         }
         if !from_the_user(&args.condition, cx) {
@@ -463,9 +474,7 @@ impl TypedTool for DraftReminder {
                 "what to remind of isn't the user's words",
             ));
         }
-        let about = given(&args.about)
-            .map(|h| cx.resolve(h).cloned())
-            .transpose()?;
+        let about = given(&args.about).map(|h| cx.resolve(h)).transpose()?;
         let name = about.as_ref().map_or_else(String::new, |a| a.name.clone());
         Ok(draft_out(
             ConfirmDraft::Reminder {
@@ -516,6 +525,23 @@ const REMEMBER: ToolSpec = ToolSpec::draft(
     },
 );
 
+/// The message asks to forget something ("forget that …", "stop
+/// remembering …", "delete the memory …").
+fn asks_to_forget(text: &str) -> bool {
+    let lower = text.trim().to_lowercase();
+    [
+        "forget ",
+        "stop remembering",
+        "don't remember",
+        "do not remember",
+        "delete the memory",
+        "remove the memory",
+        "unremember",
+    ]
+    .iter()
+    .any(|lead| lower.starts_with(lead))
+}
+
 /// What the secret pass leaves in place of a key or password.
 const MASKED: &str = "\u{2022}\u{2022}\u{2022}";
 
@@ -534,13 +560,21 @@ impl TypedTool for Remember {
             return Err(ToolError::Refused("the words aren't the user's"));
         }
         if is_the_whole_message(&args.text, cx) {
+            // 0.5.7 (the bank's "forget that shop matters most", sent to
+            // remember): a request to forget is pointed at forget, never
+            // left with nothing to go on.
+            if asks_to_forget(&args.text) {
+                return Err(ToolError::Refused(
+                    "this asks to forget, not to keep: call forget with the words the user wants forgotten",
+                ));
+            }
             // What the model is told to do instead (it narrated "I forgot
             // the words you gave me" after a bare refusal).
             return Err(ToolError::Refused(
                 "not a request to keep anything: answer the question from what you were given, and say nothing about remembering",
             ));
         }
-        let about = given(&args.about).and_then(|h| cx.resolve(h).ok().cloned());
+        let about = given(&args.about).and_then(|h| cx.resolve(h).ok());
         // The fact, in Bot's words to the user: "keep in mind that I like
         // short answers" keeps "You like short answers".
         let world = cx.reads.world()?;
@@ -554,8 +588,10 @@ impl TypedTool for Remember {
                 about,
             },
             "remembered",
+            // 0.5.7 (control run, must 19: "I'll remember that call blog-rss
+            // the feed thing"): the kept words after a colon, never "that".
             format!(
-                "- Kept: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Got it, I'll remember that {}.",
+                "- Kept: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Got it, I'll remember: {}.",
                 lowered(&text)
             ),
             &text,
@@ -612,7 +648,7 @@ impl TypedTool for Forget {
         });
         let (key, text) = match by_handle {
             Some(found) => found,
-            None => best_memory(&args.words, cx)?.ok_or(ToolError::Refused(FORGET_NONE))?,
+            None => found_memory(&args, cx)?.ok_or(ToolError::Refused(FORGET_NONE))?,
         };
         Ok(kept_out(
             ConfirmDraft::Forget {
@@ -621,7 +657,7 @@ impl TypedTool for Forget {
             },
             "forgot",
             format!(
-                "- Forgotten: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Done, I've forgotten that {}.",
+                "- Forgotten: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Done, I've forgotten about {}.",
                 lowered(&text)
             ),
             &text,
@@ -633,13 +669,71 @@ impl TypedTool for Forget {
 /// forget" asks (the gate: the model took it for forget).
 pub(super) const FORGET_NONE: &str = "no memory the user gave matches those words; \"don't forget X\" asks you to keep X: call remember with their words";
 
+/// The memory `forget` means when no handle named one: by the user's
+/// words, else by the name passed as a handle ("blog-rss"), else, when
+/// the words only point ("forget that"), by what the user said before,
+/// newest first. 0.5.7 (P3 run, must 19: "forget that", right after
+/// "remember: call blog-rss the feed thing", was refused: the model
+/// passed the session's name, and "forget that" shares no word with it).
+fn found_memory(args: &ForgetArgs, cx: &ToolCx<'_>) -> Result<Option<(String, String)>, ToolError> {
+    if let Some(found) = best_memory(&args.words, cx)? {
+        return Ok(Some(found));
+    }
+    if let Some(name) = given(&args.handle)
+        && let Some(found) = best_memory(name, cx)?
+    {
+        return Ok(Some(found));
+    }
+    if !only_points(&args.words) {
+        return Ok(None);
+    }
+    for said in cx.user_words.iter().rev().skip(1) {
+        if let Some(found) = best_memory(said, cx)? {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether a request to forget names nothing of its own ("forget that",
+/// "please forget it").
+fn only_points(words: &str) -> bool {
+    const POINTING: [&str; 14] = [
+        "forget",
+        "remove",
+        "stop",
+        "remembering",
+        "that",
+        "this",
+        "it",
+        "those",
+        "these",
+        "them",
+        "please",
+        "the",
+        "last",
+        "one",
+    ];
+    words
+        .split(|c: char| !c.is_alphanumeric() && c != '\'')
+        .filter(|w| !w.is_empty())
+        .all(|w| POINTING.contains(&w.to_lowercase().as_str()))
+}
+
 /// The user's own memory (key and words) sharing the most words with
 /// `words` (the first read on a tie); `None` when none shares one.
 fn best_memory(words: &str, cx: &ToolCx<'_>) -> Result<Option<(String, String)>, ToolError> {
+    // 0.5.7 (the ablation run: "forget that" after "remember: call blog-rss
+    // the feed thing" forgot "the stripe one", sharing "the"): whole
+    // words, and none of the little ones every note has.
+    const LITTLE: [&str; 12] = [
+        "the", "and", "for", "that", "this", "with", "you", "your", "call", "remember", "forget",
+        "about",
+    ];
     let wanted: Vec<String> = words
         .split(|c: char| !c.is_alphanumeric())
         .map(str::to_lowercase)
-        .filter(|w| w.chars().count() > 2)
+        .filter(|w| w.chars().count() > 2 && !LITTLE.contains(&w.as_str()))
         .collect();
     if wanted.is_empty() {
         return Ok(None);
@@ -652,8 +746,12 @@ fn best_memory(words: &str, cx: &ToolCx<'_>) -> Result<Option<(String, String)>,
         if !crate::features::bot::memory::forgettable(&key) {
             continue;
         }
-        let title = row.title.to_lowercase();
-        let shared = wanted.iter().filter(|w| title.contains(w.as_str())).count();
+        let title: Vec<String> = row
+            .title
+            .split(|c: char| !c.is_alphanumeric())
+            .map(str::to_lowercase)
+            .collect();
+        let shared = wanted.iter().filter(|w| title.contains(w)).count();
         if shared > 0 && best.as_ref().is_none_or(|(most, ..)| shared > *most) {
             best = Some((shared, key, row.title.clone()));
         }

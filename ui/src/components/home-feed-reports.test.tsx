@@ -13,6 +13,7 @@ import { forgetFeedState, keptFilters, showInFeed } from "../lib/feed-state";
 import { forgetSharedReads } from "../lib/shared-read";
 import { onReports, REPORT_JOB, reportsFilters, reportsState, type JobAnswer } from "../lib/bot-reports";
 import type { FeedItemInfo } from "../lib/ipc/feed";
+import { clock } from "../lib/time-words";
 
 const NOW = (() => {
   const noon = new Date();
@@ -123,7 +124,10 @@ describe("the filter bar", () => {
     expect(screen.queryByTestId("feed-facet")).toBeNull();
     const empty = await screen.findByTestId("feed-empty");
     expect(empty.dataset["reports"]).toBe("yes");
-    expect(empty.textContent).toContain("No report yet. What happened is under All.");
+    // D-175: why none comes, and where that's changed (Bot's switch for
+    // reports is off in AI settings).
+    expect(screen.getByTestId("feed-reports-next").textContent).toBe("No report yet. Bot's reports are turned off in AI settings; AI Juggler's summary shows under All.");
+    expect(screen.getByTestId("feed-reports-fix").textContent).toBe("AI settings");
     expect(screen.queryAllByTestId("feed-card")).toHaveLength(0);
     // Never remembered: the reader's filters are as they were.
     expect(keptFilters().category ?? null).toBeNull();
@@ -133,11 +137,18 @@ describe("the filter bar", () => {
     expect(await screen.findAllByTestId("feed-card")).toHaveLength(2);
   });
 
-  it("with reports written it is Home's default; Change in Bot is there; All and every other filter stay", async () => {
+  it("with reports written it is Home's default; Report settings is there; All and every other filter stay", async () => {
     seedJobs([CHAT, REPORT]);
     feed();
     await waitFor(() => expect(pressed()).toBe("reports"));
-    expect(screen.getByTestId("feed-reports-change").textContent).toBe("Change in Bot");
+    expect(screen.getByTestId("feed-reports-change").textContent).toBe("Report settings");
+    // It opens the reports' own switch (Bot has no report setting).
+    const opened: unknown[] = [];
+    const onOpen = (event: Event) => opened.push(event instanceof CustomEvent ? event.detail : null);
+    window.addEventListener("aij:open-settings", onOpen);
+    fireEvent.click(screen.getByTestId("feed-reports-change"));
+    window.removeEventListener("aij:open-settings", onOpen);
+    expect(opened).toEqual([{ section: "notifications" }]);
     expect(screen.queryByTestId("feed-states")).toBeNull();
     fireEvent.click(screen.getByTestId("feed-chip-all"));
     await waitFor(() => expect(pressed()).toBe("all"));
@@ -149,6 +160,28 @@ describe("the filter bar", () => {
     await waitFor(() => expect(pressed()).toBe("reports"));
     // The remembered filter is the reader's last own one.
     expect(keptFilters().category).toBe("sessions");
+  });
+
+  it("0.5.7: the last check beside the next report: above reports listed, in the empty line with none", async () => {
+    const checked = { at_ms: NOW - 5 * MIN, found: "nothing_new", why: null, since_ms: NOW - 95 * MIN };
+    Reflect.set(window, "__AIJ_REPORTS_NEXT__", { state: "on", next_ms: NOW + 6 * 60 * MIN, waits: "change", changed: 0, checked });
+    const posted = feedItem({ id: "r:r1", at_ms: NOW - 95 * MIN, kind: "bot_report", category: "reports", level: 1 });
+    seed([posted, done("a", NOW - 9 * MIN)]);
+    seedJobs([CHAT, REPORT]);
+    feed();
+    await waitFor(() => expect(pressed()).toBe("reports"));
+    const status = await screen.findByTestId("feed-reports-status");
+    expect(status.textContent).toBe(`Checked at ${clock(NOW - 5 * MIN)}: nothing new since the ${clock(NOW - 95 * MIN)} report. The next one comes at ${clock(NOW + 6 * 60 * MIN)}, once something changes.`);
+    cleanup();
+    forgetSharedReads();
+    // None listed: the empty line says it once; no status line above it.
+    seed([done("a", NOW - 9 * MIN)]);
+    feed();
+    await waitFor(() => expect(pressed()).toBe("reports"));
+    await screen.findByTestId("feed-reports-next");
+    await waitFor(() => expect(screen.getByTestId("feed-reports-next").textContent).toBe(`No report yet. Checked at ${clock(NOW - 5 * MIN)}: nothing new since the ${clock(NOW - 95 * MIN)} report. The next one comes at ${clock(NOW + 6 * 60 * MIN)}, once something changes.`));
+    expect(screen.queryByTestId("feed-reports-status")).toBeNull();
+    Reflect.deleteProperty(window, "__AIJ_REPORTS_NEXT__");
   });
 
   it("a filter set from elsewhere on Home (its counts line) leaves the default", async () => {

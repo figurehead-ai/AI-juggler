@@ -696,7 +696,7 @@ fn the_command_line_reads_the_key_from_its_environment_only() {
     assert_eq!(me["session_id"], "s-1");
     let without = run(&["whoami"], false);
     assert_eq!(without.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&without.stderr).contains("no key"));
+    assert!(String::from_utf8_lossy(&without.stderr).contains("has no AI Juggler key"));
     let passed = run(&["whoami", "--token", &token(&spec)], false);
     assert_eq!(passed.status.code(), Some(64), "no option takes a key");
     let pool = juggler_core::storage::default_pool_id(Some(&world.project));

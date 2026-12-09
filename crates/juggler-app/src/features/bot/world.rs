@@ -1,6 +1,6 @@
 //! What Bot looks things up in (ADR-0034 §6.2): AI Juggler's own read
 //! models, read once per question into rows: sessions (AI Juggler's, their
-//! state as the rail reads it; and, 0.5.2 G45, the ones it didn't start,
+//! state as the rail reads it; and, 0.5.2 G45, the conversation-index ones,
 //! from the conversation index, `sessions::seen`), tasks (the tasks store, with their pools)
 //! and Accounts (the room the usage pipeline shows). Read-only: nothing
 //! here writes, sends, switches or stops anything, and no transcript is
@@ -26,7 +26,7 @@ pub struct World {
     /// Local time minus UTC, hours.
     pub offset_hours: i64,
     /// Every session the sessions read model holds, then (0.5.2 G45) the
-    /// sessions AI Juggler didn't start that the window's working set
+    /// conversation-index sessions that the window's working set
     /// holds (`sessions::seen::outside`).
     pub sessions: Vec<BotRowInfo>,
     /// The tasks, newest first (the newest [`TASKS_READ`]).
@@ -194,6 +194,8 @@ pub(crate) fn empty_row(kind: BotRowKind, id: String, title: String) -> BotRowIn
         memory_key: None,
         need: None,
         windows: Vec::new(),
+        used_note: None,
+        sign_in: None,
     }
 }
 
@@ -386,7 +388,7 @@ pub fn task_one(state: &Arc<AppState>, id: &str) -> Option<BotRowInfo> {
 /// session's row by its id, read alone through the session list's own
 /// read (`sessions::list::instances_of`: its joins, its runtime's words,
 /// its title) and named by [`session_row`]. `None`: no stored session has
-/// that id (a session AI Juggler didn't start is in the snapshot only).
+/// that id (a conversation-index session is in the snapshot only).
 #[must_use]
 pub fn session_one(state: &Arc<AppState>, id: &str) -> Option<BotRowInfo> {
     let now_ms = state.notifier.clock().now;
@@ -407,7 +409,7 @@ pub fn session_one(state: &Arc<AppState>, id: &str) -> Option<BotRowInfo> {
         .map(|row| session_row(row, &projects, now_ms, &mut removed))
 }
 
-/// 0.5.2 G45 (RW1 W3): a session AI Juggler didn't start (`sessions::seen`:
+/// 0.5.2 G45 (RW1 W3): a conversation-index session (`sessions::seen`:
 /// one started in the user's own terminal, a Codex thread, a Claude app's
 /// session), by its key where a session id goes, named and in the state
 /// its rail row says: open, working, idle or asking (its need, Home's
@@ -543,13 +545,37 @@ fn pool_rows<S: BuildHasher>(
                 name_hidden,
                 made_by_app: p.kind == juggler_core::storage::PoolKind::Default,
                 unlisted: (!listed.contains(&p.id)).then(|| EMPTY_PROJECT_POOL.to_owned()),
-                at_ms: Some(p.created_at),
+                // A pool kept from the start has no time of its own (0): none
+                // is said ("20795 days ago", the persona bank).
+                at_ms: (p.created_at > 0).then_some(p.created_at),
                 project: project_id.as_ref().and_then(|id| projects.get(id).cloned()),
                 project_id,
                 ..empty_row(BotRowKind::Pool, p.id.clone(), name)
             }
         })
         .collect()
+}
+
+/// Every session the conversation index holds that the window lists as a
+/// row of its own (`sessions::seen::listed`), open ones first, then the
+/// newest. The first read after a start reads the tools' files itself,
+/// unless the background pass already is. Takes the storage lock for a
+/// moment; the caller holds none.
+fn all_listed(state: &Arc<AppState>) -> Vec<crate::features::conversations::dto::ConversationInfo> {
+    use crate::features::sessions::seen;
+    let _ = crate::features::conversations::read_if_cold(state);
+    let mut rows: Vec<_> = crate::features::conversations::commands::list_indexed(state)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(seen::listed)
+        .collect();
+    rows.sort_by_key(|row| {
+        (
+            std::cmp::Reverse(seen::open(row)),
+            std::cmp::Reverse(row.last_activity_ms.or(row.started_ms).unwrap_or(0)),
+        )
+    });
+    rows
 }
 
 /// Reads the records now.
@@ -570,9 +596,12 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
     // "working" by its stored status while the rail read it Idle.
     let rows = crate::features::runtime::described(state, rows);
     let rows = crate::features::conversations::titled(state, rows).unwrap_or_default();
-    // 0.5.2 G45: and the sessions AI Juggler didn't start (the window's
-    // other list), read before the store's lock below.
-    let outside = crate::features::sessions::seen::outside(state, now_ms);
+    // 0.5.2 G45: and the sessions in the user's own apps (the window's
+    // other list), read before the store's lock below. 0.5.7 (D-176): one
+    // rule for every session: each one the Mac holds, as every stored one
+    // is, never only this week's (the ones an AI Juggler session runs are
+    // its row above).
+    let outside = all_listed(state);
     // 0.5.2 G37: a task's need by Home's one rule (its Needs you:
     // a task in review, an agent's change or new session held for the
     // user), never Bot's own waiting states.
@@ -630,13 +659,26 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
         .into_iter()
         .map(|task| task_row(&task, (&pools, &projects), &task_needs, &mut removed))
         .collect();
-    let accounts = accounts
+    let mut accounts: Vec<BotRowInfo> = accounts
         .into_iter()
         .map(|row| BotRowInfo {
             title: guarded_into(&row.title, &mut removed).0,
             ..row
         })
         .collect();
+    mark_sign_ins(state, &mut accounts, &rows, now_ms);
+    // 0.5.7 (P2, must 5 and 10: "billing-migration out until 3:10 PM"):
+    // a session out of usage is back when its Account's fullest window
+    // resets.
+    for (session, row) in sessions.iter_mut().zip(&rows) {
+        if session.state == Some(BotState::Limit) {
+            session.resets_at_ms = row
+                .account_id
+                .as_deref()
+                .and_then(|id| accounts.iter().find(|a| a.id == id))
+                .and_then(|account| back_at(account, now_ms));
+        }
+    }
     Ok(World {
         now_ms,
         offset_hours: clock.utc_offset_hours.unwrap_or(0),
@@ -649,6 +691,18 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
         pools: pool_rows,
         listed: None,
     })
+}
+
+/// When an Account at its limit has room again: the reset of its fullest
+/// window still ahead (`None` when no window says).
+fn back_at(account: &BotRowInfo, now_ms: i64) -> Option<i64> {
+    account
+        .windows
+        .iter()
+        .filter(|w| w.resets_at_ms.is_some_and(|at| at > now_ms))
+        .max_by_key(|w| (w.used_percent, w.resets_at_ms))
+        .and_then(|w| w.resets_at_ms)
+        .or(account.resets_at_ms.filter(|at| *at > now_ms))
 }
 
 /// 0.5.5 J16, J21: what `of` counts beyond the records, read now from
@@ -838,22 +892,30 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
     })
 }
 
-/// The Processes page's processes (AI Juggler's own helpers left out, as
-/// its count leaves them), each "program · state".
-fn process_names(graph: &crate::features::processes::model::Graph) -> Vec<String> {
-    use crate::features::processes::model::ProcState;
+/// The Processes page's processes, AI Juggler's own helpers left out (as
+/// its count leaves them).
+pub(super) fn shown_processes(
+    graph: &crate::features::processes::model::Graph,
+) -> impl Iterator<Item = &crate::features::processes::model::ProcNode> {
     graph
         .apps
         .iter()
         .flat_map(|app| app.sessions.iter())
         .flat_map(|session| session.processes.iter())
         .filter(|node| !node.role.ours_internal())
+}
+
+/// The Processes page's processes ([`shown_processes`]), each
+/// "program · state".
+fn process_names(graph: &crate::features::processes::model::Graph) -> Vec<String> {
+    use crate::features::processes::model::ProcState;
+    shown_processes(graph)
         .map(|node| {
             let state = match node.state {
                 ProcState::LeftBehind | ProcState::LeftBehindClosed => "left behind",
                 ProcState::DidntStop => "didn't stop",
                 ProcState::Zombie => "finished, not collected",
-                ProcState::WontTouch => "not started by AI Juggler",
+                ProcState::WontTouch => "left alone: not verified safe to stop",
                 ProcState::Ended => "ended",
                 ProcState::Idle => "idle",
                 ProcState::Working | ProcState::PickedUp => "running",
@@ -913,15 +975,19 @@ fn accounts(
                 let tracking = |w: &Option<crate::features::quota::WindowDisplay>| {
                     w.as_ref().filter(|w| w.percentage.is_some()).cloned()
                 };
-                tracking(&d.five_hour).map_or_else(
-                    || {
-                        (
-                            tracking(&d.weekly).map(|_| "weekly".to_owned()),
-                            tracking(&d.weekly),
-                        )
-                    },
-                    |w| (Some("five_hour".to_owned()), Some(w)),
-                )
+                // 0.5.7 (the control run, must 10): the row shows the
+                // window that limits it, the one the room line reads ("62%
+                // of its weekly window left"), never the five-hour one
+                // beside it (the model said "62% left (22% used)").
+                let used = |w: &crate::features::quota::WindowDisplay| {
+                    w.headline(now_ms).map_or(0.0, |h| h.used)
+                };
+                let (five, week) = (tracking(&d.five_hour), tracking(&d.weekly));
+                match limiting(five.as_ref().map(used), week.as_ref().map(used)) {
+                    Some("weekly") => (Some("weekly".to_owned()), week),
+                    Some(name) => (Some(name.to_owned()), five),
+                    None => (None, None),
+                }
             });
             // AJ-E3829: every tracked window, for the usage reading (a
             // weekly window at its limit counts while the five-hour one has
@@ -935,16 +1001,22 @@ fn accounts(
                             let w = w.as_ref()?;
                             Some(super::dto::BotWindow {
                                 window: name,
-                                used_percent: whole_percent(w.percentage?),
+                                // D-181: an old reading's worse estimate leads.
+                                used_percent: whole_percent(w.headline(now_ms)?.used),
                                 resets_at_ms: w.resets_at_ms,
                             })
                         })
                         .collect()
                 })
                 .unwrap_or_default();
+            let head = shown.as_ref().and_then(|w| w.headline(now_ms));
             BotRowInfo {
                 windows,
-                used_percent: shown.as_ref().and_then(|w| w.percentage).map(whole_percent),
+                // 0.5.7 (class E): the tool it signs in to, so "my claude"
+                // or `codex` finds it (the look-up's names).
+                provider: Some(account.harness.as_str().to_owned()),
+                used_percent: head.map(|h| whole_percent(h.used)),
+                used_note: head.and_then(|h| used_note(&h, now_ms)),
                 resets_at_ms: shown.and_then(|w| w.resets_at_ms),
                 window,
                 ..empty_row(
@@ -955,6 +1027,135 @@ fn accounts(
             }
         })
         .collect()
+}
+
+/// The window that limits an Account, by the share used of each tracked
+/// one: the weekly window when it is fuller, else the five-hour one.
+fn limiting(five_hour: Option<f64>, weekly: Option<f64>) -> Option<&'static str> {
+    match (five_hour, weekly) {
+        (Some(five), Some(week)) if week > five => Some("weekly"),
+        (Some(_), _) => Some("five_hour"),
+        (None, Some(_)) => Some("weekly"),
+        (None, None) => None,
+    }
+}
+
+/// The control run, must 10: the window an Account's row shows is the one
+/// that limits it.
+#[cfg(test)]
+#[test]
+fn the_row_shows_the_limiting_window() {
+    assert_eq!(limiting(Some(22.0), Some(38.0)), Some("weekly"));
+    assert_eq!(limiting(Some(96.0), Some(40.0)), Some("five_hour"));
+    assert_eq!(limiting(None, Some(10.0)), Some("weekly"));
+    assert_eq!(limiting(None, None), None);
+}
+
+/// 0.5.7 (must 7, "How many accounts": each one that can't run marked):
+/// each Account's sign-in, in code's words, when it can't run for it. Its
+/// folder first, as its tool's adapter reads it, the same check Home's
+/// Needs you reuses: no sign-in there is "signed out", one that didn't
+/// finish "needs a sign-in" (a folder a desktop App signs its own
+/// sessions in through is neither, Needs you's rule; nor is one whose
+/// tool has no adapter here to read it). A folder whose
+/// sign-in reads as there (Claude Code's expiry can't be told from it,
+/// ADR-0003) needs one again when its newest session stopped on its
+/// tool's own sign-in error ([`stopped_on_sign_in`]).
+fn mark_sign_ins(
+    state: &Arc<AppState>,
+    accounts: &mut [BotRowInfo],
+    rows: &[crate::features::sessions::dto::InstanceInfo],
+    now_ms: i64,
+) {
+    let read = state.notifier.sign_ins(
+        crate::commands::now_millis(),
+        crate::features::notifications::needs::SIGN_INS_FRESH_MS,
+        || crate::features::account::accounts_info(state).unwrap_or_default(),
+    );
+    let through_app = crate::features::places::handoff::folders_signed_in_through_apps(state);
+    let reads_words = crate::features::conversations::last_messages::enabled(state);
+    for account in accounts.iter_mut() {
+        let folder = read
+            .iter()
+            .find(|a| a.id == account.id)
+            .map(|a| a.login_state.as_str())
+            .filter(|_| !through_app.contains(&account.id))
+            // A tool with no adapter here can't be read: never "signed out".
+            .filter(|_| {
+                account.provider.as_deref().is_some_and(|tool| {
+                    state
+                        .registry
+                        .get(&juggler_core::model::HarnessId::new(tool.to_owned()))
+                        .is_some()
+                })
+            });
+        match folder {
+            Some("logged_out") => account.sign_in = Some("signed out".to_owned()),
+            Some("partial" | "expired" | "sso_pending") => {
+                account.sign_in = Some("needs a sign-in".to_owned());
+            }
+            _ if reads_words => {
+                if let Some(at) = stopped_on_sign_in(state, rows, &account.id) {
+                    account.sign_in = Some(format!(
+                        "needs a sign-in since {}",
+                        super::environment::time_words(at, now_ms)
+                    ));
+                    account.at_ms = Some(at);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// When `account`'s newest session stopped, when it stopped with an error
+/// and its last turn says its sign-in ended, by the
+/// supervisor's own sign-in signature (the words a crash is never
+/// restarted on). Read only while Last messages is on, only to tell that:
+/// none of its words are kept or said.
+fn stopped_on_sign_in(
+    state: &Arc<AppState>,
+    rows: &[crate::features::sessions::dto::InstanceInfo],
+    account: &str,
+) -> Option<i64> {
+    use crate::features::conversations::last_messages;
+    let newest = rows
+        .iter()
+        .filter(|row| row.account_id.as_deref() == Some(account))
+        .max_by_key(|row| row.last_activity_ms.unwrap_or(row.started_at_ms))?;
+    if crate::features::notifications::needs::session_kind(newest) != Some("failed") {
+        return None;
+    }
+    let path = state
+        .storage
+        .lock()
+        .ok()?
+        .sessions()
+        .get(&juggler_core::model::SessionId::new(newest.id.clone()))
+        .ok()?
+        .transcript_ref?
+        .path;
+    let said = last_messages::words_of(last_messages::shown_turns(&path, 1)?.last()?);
+    if !juggler_supervisor::signin_signature(&said) {
+        return None;
+    }
+    newest.lifecycle_at_ms.or(newest.last_activity_ms)
+}
+
+/// D-181: the words after an Account's figure when it comes from an old
+/// reading: the estimate since it says so and names the reading ("estimated;
+/// last reading 71% used, yesterday"), an old reading says how old ("as of
+/// yesterday"). `None` for a fresh one.
+pub(crate) fn used_note(head: &crate::features::quota::Headline, now_ms: i64) -> Option<String> {
+    let ago = crate::features::ai::world::resolve::age_words(now_ms, head.old_at_ms?);
+    Some(if head.estimated {
+        format!(
+            "estimated; last reading {}% used, {ago}",
+            whole_percent(head.read)
+        )
+    } else {
+        format!("as of {ago}")
+    })
 }
 
 /// A share as a whole percent, 0 to 100.
@@ -969,7 +1170,7 @@ fn whole_percent(p: f64) -> u32 {
     whole
 }
 
-/// Rows for tests.
+/// Rows and kept turns for tests.
 #[cfg(test)]
 pub mod tests_support {
     use super::{BotRowInfo, BotRowKind, BotState, empty_row};
@@ -1000,6 +1201,31 @@ pub mod tests_support {
         BotRowInfo {
             used_percent: Some(used_percent),
             ..row(BotRowKind::Account, title, None)
+        }
+    }
+
+    /// A kept turn in `topic-1`, newest first by `n` (a minute apart): its
+    /// question, outcome code, the rows it cited and the words it showed.
+    #[must_use]
+    #[allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+    pub fn kept_turn(
+        n: usize,
+        question: &str,
+        outcome: &str,
+        rows: &[BotRowInfo],
+        shown: &str,
+    ) -> juggler_core::storage::memory::Turn {
+        juggler_core::storage::memory::Turn {
+            id: format!("t{n}"),
+            topic: "topic-1".into(),
+            at_ms: 1_800_000_000_000 - i64::try_from(n).unwrap() * 60_000,
+            question: question.into(),
+            outcome: outcome.into(),
+            shown: Some(shown.into()),
+            cites: crate::features::bot::history::cites_json(rows),
+            entities: "{}".into(),
+            has_agent_words: false,
+            redacted: false,
         }
     }
 }

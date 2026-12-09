@@ -24,6 +24,42 @@ pub struct FeedWindow {
     pub more: bool,
 }
 
+/// What the smart context is read for (0.5.7: the north star's "with
+/// the current screen on top", and its whole-prompt search).
+#[derive(Clone, Copy)]
+pub struct SmartAsk<'a> {
+    /// The question (the user's words).
+    pub question: &'a str,
+    /// The record the screen is about: it seeds the world model, and
+    /// its own node always goes in.
+    pub screen: Option<&'a Row>,
+    /// The records the conversation talked about, newest first: they
+    /// seed the world model too.
+    pub talked: &'a [Row],
+    /// The engine runs on this computer (what Bot noticed joins).
+    pub on_device: bool,
+    /// The question's meaning, when the engine has embeddings.
+    pub meaning: Option<&'a crate::features::bot::meaning::Meaning>,
+}
+
+impl<'a> SmartAsk<'a> {
+    /// `question` alone: no screen record, nothing talked about.
+    #[must_use]
+    pub const fn of(
+        question: &'a str,
+        on_device: bool,
+        meaning: Option<&'a crate::features::bot::meaning::Meaning>,
+    ) -> Self {
+        Self {
+            question,
+            screen: None,
+            talked: &[],
+            on_device,
+            meaning,
+        }
+    }
+}
+
 /// What a window of the feed is narrowed to.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FeedAsk {
@@ -65,6 +101,66 @@ pub struct TurnBrief {
     pub steps: Vec<String>,
     /// How many tool calls it made.
     pub calls: u32,
+}
+
+/// 0.5.7 (class E): what a spending read covers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SpendPeriod {
+    /// Since midnight.
+    Today,
+    /// Yesterday, whole.
+    Yesterday,
+    /// Since Monday.
+    ThisWeek,
+    /// Since the 1st (the default).
+    #[default]
+    ThisMonth,
+    /// Last month, whole.
+    LastMonth,
+    /// Everything recorded.
+    All,
+}
+
+impl SpendPeriod {
+    /// Every period by the one value the tool's schema offers (a closed
+    /// list the model picks from, read exactly: never words matched).
+    pub const NAMES: [&'static str; 6] = [
+        "today",
+        "yesterday",
+        "this_week",
+        "this_month",
+        "last_month",
+        "all",
+    ];
+
+    /// The period `name` is, exactly one of [`Self::NAMES`]; `None` for
+    /// anything else (the tool's error, which the model can retry).
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "today" => Self::Today,
+            "yesterday" => Self::Yesterday,
+            "this_week" => Self::ThisWeek,
+            "this_month" => Self::ThisMonth,
+            "last_month" => Self::LastMonth,
+            "all" => Self::All,
+            _ => return None,
+        })
+    }
+}
+
+/// 0.5.7 (class E): a spending read's subject: one Account or every one,
+/// one project or none, the period, and whether to say it by project.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SpendAsk {
+    /// One Account's id, or every Account.
+    pub account: Option<String>,
+    /// One project's id.
+    pub project: Option<String>,
+    /// The period.
+    pub period: SpendPeriod,
+    /// Say the usage by project too.
+    pub by_project: bool,
 }
 
 /// The services (ADR-0040 §3.1's `Reads`).
@@ -228,6 +324,18 @@ pub trait Reads: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// 0.5.7 (class E): what the user pays for their plans and what their
+    /// usage is worth at list prices for `ask`, one code-written line
+    /// each (`bot::cost::lines`). None by default.
+    ///
+    /// # Errors
+    ///
+    /// It can't be read.
+    fn spend(&self, ask: &SpendAsk) -> Result<Vec<String>, ToolError> {
+        let _ = ask;
+        Ok(Vec::new())
+    }
+
     /// 0.5.6 `about_bot`: what Bot itself is on `topic` (`memory`,
     /// `reports`, `model` or `all`), one code-written line each, read
     /// from the app now; what Bot noticed only `on_device`. None by
@@ -242,17 +350,38 @@ pub trait Reads: Send + Sync {
     }
 
     /// 0.5.6 smart context (`docs/design/bot-north-star.md` §2): what
-    /// the world model, the memories (stated, and noticed `on_device`)
-    /// and Bot's own facts connect to `question`, one line each ending
-    /// with why it came in (the matcher). Read once a run, sent on every
-    /// step beside the tools' results. None by default.
+    /// the world model, the memories (stated, and noticed on this
+    /// computer) and Bot's own facts connect to the question, one line
+    /// each ending with why it came in (the matcher). Read once a run,
+    /// sent on every step beside the tools' results. 0.5.7: the meaning
+    /// ranks Bot's own topics with their words and seeds the world model
+    /// by the question's embedding; the screen's record and the records
+    /// talked about seed it too ([`SmartAsk`]). None by default.
     ///
     /// # Errors
     ///
     /// It can't be read.
-    fn smart_context(&self, question: &str, on_device: bool) -> Result<Vec<String>, ToolError> {
-        let _ = (question, on_device);
+    fn smart_context(&self, ask: &SmartAsk<'_>) -> Result<Vec<String>, ToolError> {
+        let _ = ask;
         Ok(Vec::new())
+    }
+
+    /// [`Self::smart_context`]'s lines, each with the record it names
+    /// when it names one (0.5.7, the control run, must 38: the loop cites
+    /// it with a handle, as every other section does).
+    ///
+    /// # Errors
+    ///
+    /// It can't be read.
+    fn smart_context_cited(
+        &self,
+        ask: &SmartAsk<'_>,
+    ) -> Result<Vec<(String, Option<crate::features::bot::dto::BotRowInfo>)>, ToolError> {
+        Ok(self
+            .smart_context(ask)?
+            .into_iter()
+            .map(|line| (line, None))
+            .collect())
     }
 
     /// What the world model connects to `query` and the records `about`

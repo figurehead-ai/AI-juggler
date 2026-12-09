@@ -12,8 +12,28 @@ export type MoveOfferInfo = {
  */
 applies: boolean, 
 /**
+ * D-178 (amends D-127): why Move never runs between these two sides,
+ * in plain words with what happens instead ("Moving works only
+ * between accounts of the same app. Codex gets a copy."). The sheet
+ * still shows Move, disabled, with these words; `None` when it can.
+ */
+not_here: string | null, 
+/**
+ * D-179 / 1h: "Move anyway" is offered: the only blocks are a format
+ * AI Juggler doesn't know (a backup is taken first, Undo restores it
+ * exactly). Never with anything else in the way (an unreadable or
+ * damaged source, no room for the backup, work running).
+ */
+anyway: boolean, 
+/**
+ * With `anyway`: what AI Juggler doesn't know, in words (no paths), for
+ * the alert that asks before moving anyway.
+ */
+unverified: Array<string>, 
+/**
  * What stands in the way now (empty: Move can happen, the default).
- * A `setup` one hides Move; one the user can clear shows it waiting.
+ * Move stays shown, disabled, with each one's words (D-178); one the
+ * user can clear says how.
  */
 blocks: Array<MoveBlockInfo>, 
 /**

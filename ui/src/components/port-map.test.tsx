@@ -73,10 +73,10 @@ describe("PortInventoryList (AJ-E505)", () => {
     expect(screen.getByTestId("port-class-5173").textContent ?? "").toMatch(/⚑/);
     expect((screen.getByTestId("port-row-3000")).textContent ?? "").toContain("Running in a session");
     expect((screen.getByTestId("port-row-8080")).textContent ?? "").toContain("Picked up after restart");
-    expect((screen.getByTestId("port-row-8000")).textContent ?? "").toContain("Not from AI Juggler");
+    expect((screen.getByTestId("port-row-8000")).textContent ?? "").toContain("Not in a session");
     // Unmanaged rows say WHY they are muted — icon+text, not colour.
     expect((screen.getByTestId("port-row-8000")).textContent ?? "").toContain(
-      "Not started by AI Juggler, so it is only shown",
+      "Shown only: not verified safe to stop",
     );
     // The port is the headline; the PID is evidence (Nielsen H2).
     expect((screen.getByTestId("port-row-5173")).textContent ?? "").toContain(":5173");

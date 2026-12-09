@@ -1051,9 +1051,8 @@ pub mod enabled {
     /// a project or a machine.
     pub fn gauges(state: &Arc<AppState>) -> Vec<juggler_stats::StatGauge> {
         use juggler_stats::{
-            CleanupTierTier, CliVersion, CrashReportsSettingValue, FleetRoleValue,
-            PackRedactionPolicyValue, Provider, StatGauge, UpdateAutoCheckValue,
-            UpdateChannelValue, WorktreeIsolationEnabledValue,
+            CleanupTierTier, CrashReportsSettingValue, FleetRoleValue, PackRedactionPolicyValue,
+            StatGauge, UpdateAutoCheckValue, UpdateChannelValue, WorktreeIsolationEnabledValue,
         };
         let mut out = Vec::new();
         let Ok(storage) = state.storage.lock() else {
@@ -1136,6 +1135,13 @@ pub mod enabled {
         if let Some(value) = CrashReportsSettingValue::from_wire(&crate::crash::effective(state)) {
             out.push(StatGauge::CrashReportsSetting { value });
         }
+        version_gauges(state, &mut out);
+        out
+    }
+
+    /// The tools' and Apps' versions, `major.minor` only.
+    fn version_gauges(state: &Arc<AppState>, out: &mut Vec<juggler_stats::StatGauge>) {
+        use juggler_stats::{CliVersion, Provider, StatGauge};
         // One `--version` per Provider, once a week, on this low-priority
         // thread; only `major.minor` (or `other`) is kept.
         for install in
@@ -1151,7 +1157,10 @@ pub mod enabled {
                 });
             }
         }
-        out
+        // D-183: each checked App's version, by whether its formats fit.
+        out.extend(crate::features::handover::moving::repair::watch::gauges(
+            state,
+        ));
     }
 
     /// One tick of the weekly cycle (close weeks, upload at most one).
@@ -1831,6 +1840,14 @@ pub const SITES: &[(&str, Site)] = &[
         Site::Backend("features::switch::execute::switch_execute_core"),
     ),
     (
+        "moves.format_check",
+        Site::Backend("the format watch's checks, and each Move anyway"),
+    ),
+    (
+        "moves.format_check_version",
+        Site::Gauge("each checked App's version, `major.minor` only"),
+    ),
+    (
         "pack.size_kb",
         Site::Backend("features::packs::export::pack_export_impl"),
     ),
@@ -2280,6 +2297,17 @@ mod tests {
         delete_local(&state).unwrap();
     }
 
+    /// The overview after one tick of the weekly cycle at `now` (nothing
+    /// sent: a recording transport).
+    #[cfg(feature = "stats")]
+    fn ticked(state: &Arc<AppState>, now: i64) -> UsageStatsOverview {
+        let release = juggler_stats::Environment::default();
+        let transport =
+            enabled::StatsTransport(Arc::new(juggler_account::RecordingTransport::default()));
+        enabled::tick(state, &release, &enabled::envelope(), &transport, now).unwrap();
+        usage_stats_overview_impl(state).unwrap()
+    }
+
     /// AJ-E1105: the overview lists this week, the reports with plain
     /// reasons, reads exact JSON, and "Delete local stats" empties it
     /// while keeping the mode.
@@ -2302,11 +2330,7 @@ mod tests {
             .unwrap()
             .add(&last, "app.launch", "{}", 2)
             .unwrap();
-        let release = juggler_stats::Environment::default();
-        let transport =
-            enabled::StatsTransport(Arc::new(juggler_account::RecordingTransport::default()));
-        enabled::tick(&state, &release, &enabled::envelope(), &transport, now).unwrap();
-        let overview = usage_stats_overview_impl(&state).unwrap();
+        let overview = ticked(&state, now);
         let launch = overview
             .rows
             .iter()
@@ -2612,6 +2636,63 @@ mod tests {
             table.push(format!("| `{metric}` | {site:?} |"));
         }
         println!("{}", table.join("\n"));
+    }
+
+    /// D-183: `moves.format_check` counts nothing while stats are off,
+    /// then exactly its schema words once on; the week's version gauge
+    /// carries `major.minor` only.
+    #[cfg(feature = "stats")]
+    #[test]
+    fn a_format_check_is_counted_only_while_stats_are_on() {
+        use crate::features::handover::moving::repair::watch;
+        let _serial = serial();
+        let (_dir, state) = state();
+        let check = watch::Checked {
+            version: Some("18.35363.2".to_owned()),
+            at_ms: 1,
+            drift: vec!["a worktree file it doesn't know".to_owned()],
+            parts: vec!["worktrees".to_owned()],
+            provider: "claude-code".to_owned(),
+        };
+        watch::counted(&check, false);
+        assert!(
+            !stats_dir(&state).exists(),
+            "off: nothing counted, no folder"
+        );
+        usage_stats_set_impl(&state, "local").unwrap();
+        watch::counted(&check, true);
+        let overview = ticked(&state, juggler_core::model::Timestamp::now().millis());
+        let rows: Vec<&UsageStatRow> = overview
+            .rows
+            .iter()
+            .filter(|r| r.metric == "moves.format_check")
+            .collect();
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert_eq!(rows[0].value, "1", "only the count made while on");
+        for word in [
+            "claude-code",
+            "desktop",
+            "drift",
+            "worktrees",
+            "move_anyway",
+        ] {
+            assert!(rows[0].dims.contains(word), "{}", rows[0].dims);
+        }
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .app_settings()
+            .set(
+                "moves.format_checks",
+                &serde_json::json!({ "app-x": check }).to_string(),
+            )
+            .unwrap();
+        let gauges = watch::gauges(&state);
+        assert_eq!(gauges.len(), 1);
+        assert_eq!(gauges[0].value(), "18.35363");
+        assert_eq!(gauges[0].metric(), "moves.format_check_version");
+        delete_local(&state).unwrap();
     }
 
     /// Off and local make zero stats requests, whatever is pending.

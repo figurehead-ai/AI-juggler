@@ -11,14 +11,14 @@
 import { sharedRead, useSharedRead } from "./shared-read";
 import { osPromptRequest } from "./ipc/os-prompts";
 import { watchCatalogue, watchCreate, watchesPage, type WatchInfo } from "./ipc/watch-view";
-import { scheduleRemind, schedulesSummary } from "./ipc/schedules";
+import { scheduleRemind } from "./ipc/schedules";
 import { switchSourceOf } from "./ipc/conversations";
 import type { FeedItemInfo } from "./ipc/feed";
 import type { WatchTarget } from "../types/generated/WatchTarget";
 
 /** What following a post watches: its session, else its pool, its
- * project, its Account, its App. 0.5.2 G57 (RW1 F-RW2-1): a conversation
- * AI Juggler didn't start (a Codex thread) is a session too, by its key
+ * project, its Account, its App. 0.5.2 G57 (RW1 F-RW2-1): a
+ * conversation-index session (a Codex thread) is a session too, by its key
  * where a session id goes (0.5.2 G45): a Remind me on its post was about
  * its project ("About web"), the toast about the thread. */
 export function followTarget(item: FeedItemInfo): Exclude<WatchTarget, { kind: "any" }> | null {
@@ -87,13 +87,6 @@ function remindTitle(name: string): string {
 /** The live watches (at most 50), shared by every post. */
 const LIVE = sharedRead(async () => (await watchesPage("live", { cursor: null, limit: 50 })).items, "the live watches");
 
-/** Whether reminders can be set (D-127: Remind me shows only then): the
- * scheduler answers; read once for every post. */
-const REMIND_OFFERED = sharedRead(async () => {
-  await schedulesSummary();
-  return true;
-}, "the reminder's offer");
-
 /** A followed target, and the watch that follows it. */
 export interface Followed {
   target: WatchTarget;
@@ -111,7 +104,3 @@ export function useFollowing(target: WatchTarget | null): Followed | null {
   return watch ? { target, watch } : null;
 }
 
-/** Whether Remind me can be offered. */
-export function useRemindOffered(): boolean {
-  return useSharedRead(REMIND_OFFERED, { maxAgeMs: 5 * 60_000 }) === true;
-}

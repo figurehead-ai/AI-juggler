@@ -108,6 +108,15 @@ type Args = readonly (string | undefined)[];
 const searchedIn = (kind: string | undefined) => KIND_PLURAL[kind ?? ""] ?? "records";
 
 /** Each step key's words from its arguments. */
+/** What Bot read about itself, by `about_bot`'s topic. */
+const ABOUT_BOT: Record<string, string> = {
+  memory: "what Bot remembers",
+  reports: "how Bot’s reports work",
+  privacy: "what Bot reads, keeps and sends",
+  model: "which model Bot runs on",
+  all: "what Bot keeps and how it works",
+};
+
 const STEP_WORDS: Record<string, (args: Args) => string> = {
   searched: ([query, kind]) => (query ? `Searched for ${quoted(query)} in ${searchedIn(kind)}` : `Looked through the ${searchedIn(kind)}`),
   read_record: ([name]) => `Read ${quoted(name)}`,
@@ -125,10 +134,26 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   read_clock: () => "Checked the time",
   read_machine: () => `Read how ${THIS_MACHINE_IN_TEXT} is doing`,
   read_usage: () => "Read the accounts’ usage",
+  // 0.5.7: what the user pays and spends, for a period.
+  read_spend: ([period]) => (period ? `Read what you spent ${period}` : "Read what you spent"),
   read_world: ([query]) => `Looked up what connects to ${quoted(query)}`,
   // 0.5.6: a smart context section seeded, and why (the coordinator's (d)).
   seeded_needs: ([why]) => (why ? `Brought in what needs you (${why})` : "Brought in what needs you"),
+  // 0.5.7: answer-ready facts, seeded like every section.
+  seeded_room: ([why]) => (why ? `Brought in the accounts’ room (${why})` : "Brought in the accounts’ room"),
+  seeded_load: ([why]) =>
+    why ? `Brought in how ${THIS_MACHINE_IN_TEXT} is doing (${why})` : `Brought in how ${THIS_MACHINE_IN_TEXT} is doing`,
+  // P7: what the user pays and spends, read by code.
+  seeded_spend: ([why]) => (why ? `Brought in what you pay and spend (${why})` : "Brought in what you pay and spend"),
+  seeded_shipped: ([why]) => (why ? `Brought in what shipped (${why})` : "Brought in what shipped"),
+  // 0.5.7 (P3): the actions the question touches, from the app's menus.
+  // D-186 v3: the reasoning questions answered before the draft.
+  seeded_vetted: ([why]) => (why ? `Checked what came in (${why})` : "Checked what came in"),
+  seeded_abilities: ([why]) => (why ? `Brought in where you do it (${why})` : "Brought in where you do it"),
   read_memory: ([query]) => `Read what Bot remembers about ${quoted(query)}`,
+  // 0.5.7: what Bot read about itself, or the smart context brought in.
+  read_about_bot: ([topic]) => `Read ${ABOUT_BOT[topic ?? ""] ?? ABOUT_BOT.all}`,
+  seeded_about: ([topic]) => `Brought in ${ABOUT_BOT[topic ?? ""] ?? ABOUT_BOT.all}`,
   counted: ([of]) => `Counted the ${(of ?? "records").replaceAll("_", " ")}`,
   drafted_watch: ([name]) => `Drafted a watch for ${quoted(name)}`,
   drafted_reminder: ([name]) => `Drafted a reminder for ${quoted(name)}`,

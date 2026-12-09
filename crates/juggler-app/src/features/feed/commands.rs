@@ -27,14 +27,22 @@ pub fn feed_page_impl(
     let before = request.cursor.as_deref().map(page::key_of).transpose()?;
     // AJ-E3713 R5: Running keeps the items of the sessions running now
     // (the read model's rows, read before the storage lock below).
+    // 0.5.7 (D-176): every session working now, in the user's own apps
+    // too (by its key), as the rail reads them.
     let mut ask = Ask::of(filters);
     if ask.state.as_deref() == Some("running") {
+        use crate::features::sessions::seen;
         let rows = crate::features::sessions::list::instances_shared_snapshot(state)?;
+        let others = seen::outside_open(state)
+            .into_iter()
+            .filter(|row| row.state.as_deref() == Some("working"))
+            .map(|row| seen::key_of(&row));
         ask = ask.with_running(
             // 0.5.2 G73: working as the rail reads it, never by status alone.
             rows.into_iter()
                 .filter(crate::features::sessions::read_model::working_now)
-                .map(|row| row.id),
+                .map(|row| row.id)
+                .chain(others),
         );
     }
     // The conversation index first, with no storage lock held: it takes

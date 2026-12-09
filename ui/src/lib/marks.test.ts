@@ -60,7 +60,7 @@ describe("AJ-E3206 the hues", () => {
 });
 
 describe("AJ-E3206 an App's colour", () => {
-  it("a desktop session AI Juggler started wears its folder's App colour until a desktop App is remembered there", () => {
+  it("a desktop session with a session id wears its folder's App colour until a desktop App is remembered there", () => {
     learnFolders([folder("fake-desk", "Fake Desk", { app_colour_slot: 2 })]);
     const own = ownDesktopAppKey("dev.example.fake", "Fake Desk", "fake-desk", "Fake Desk");
     expect(appSlot(own)).toBe(2);
@@ -111,7 +111,7 @@ describe("AJ-E3206 an App's colour", () => {
     }
   });
 
-  it("a desktop session AI Juggler started wears the profile last seen on its folder", () => {
+  it("a desktop session with a session id wears the profile last seen on its folder", () => {
     learnPlaces([{ ...place("app:claude-app:/p/old", "old", 2), account_id: "f-1", seen_ms: 1 }, { ...place("app:claude-app:/p/new", "new", 6), account_id: "f-1", seen_ms: 2 }]);
     expect(appSlot(ownDesktopAppKey("claude-app", "Claude", "f-1", "Work"))).toBe(6);
   });

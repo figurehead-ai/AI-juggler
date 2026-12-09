@@ -257,8 +257,9 @@ impl TypedTool for History {
             .bounds(cx.now_ms, world.offset_hours)
             .unwrap_or((cx.now_ms, cx.now_ms));
         let about = given(&args.about)
-            .map(|handle| cx.resolve(handle).cloned())
+            .map(|handle| cx.resolve(handle))
             .transpose()?;
+        let named = about.clone();
         let read = cx.reads.feed_window(&FeedAsk {
             since_ms,
             until_ms,
@@ -267,14 +268,31 @@ impl TypedTool for History {
             page: args.page,
         })?;
         let mut removed = Vec::new();
-        let rows: Vec<BotRowInfo> = read
+        let mut rows: Vec<BotRowInfo> = read
             .items
             .iter()
             .take(PAGE)
             .map(|item| row_of(item, &mut removed))
             .collect();
+        // 0.5.7 (control run, must 11: "invoice-pdf" finished today, but
+        // its history read a bare "Nothing found." that overrode the
+        // finished line): no posts about a named record say so, and the
+        // record comes as it is now.
+        let mut facts = Vec::new();
+        if rows.is_empty()
+            && let Some(named) = &named
+            && let Some(row) = super::records::every_row(&world)
+                .find(|row| row.id == named.id)
+                .cloned()
+        {
+            facts.push(format!(
+                "- No posts about \u{201c}{}\u{201d} in that window; it as it is now:",
+                row.title
+            ));
+            rows.push(row);
+        }
         let facts = if read.counts.is_empty() {
-            Vec::new()
+            facts
         } else {
             vec![format!(
                 "- Posts in the window by kind: {}",
@@ -285,10 +303,13 @@ impl TypedTool for History {
                     .join(", ")
             )]
         };
+        let total = read
+            .total
+            .max(u32::try_from(rows.len()).unwrap_or(u32::MAX));
         Ok(ToolOutput {
             rows,
             removed,
-            total: read.total,
+            total,
             more: read.more,
             facts,
             line: StepLine {

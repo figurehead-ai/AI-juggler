@@ -430,10 +430,13 @@ fn the_confirm_card_is_on_by_default_and_saves_nothing_without_a_click() {
             ),
             ScriptStep::call(
                 "draft",
-                serde_json::json!({"what": "watch", "ref": "r1", "words": "finishes"}),
+                // The smart context's lines take the first handles (0.5.7,
+                // the control run, must 38): the pool "api" is r1, the
+                // session r2.
+                serde_json::json!({"what": "watch", "ref": "r2", "words": "finishes"}),
             ),
             ScriptStep::answer(
-                &[("I drafted a watch on \u{201c}api\u{201d}.", &["r1"])],
+                &[("I drafted a watch on \u{201c}api\u{201d}.", &["r2"])],
                 true,
             ),
         ]);

@@ -24,7 +24,7 @@
 //! a timer: the reads ride the page, the places pass and a session's end.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::Arc;
 
 use juggler_adapter::shipped::{PrState, PullRequest};
 use juggler_core::storage::{NOTICE_KEEP_MS, NewNotice};
@@ -86,14 +86,19 @@ pub fn pr_card(pr: &FeedPrInfo) -> String {
     format!("pr:{}/{}#{}", pr.host, pr.repo, pr.number)
 }
 
-/// The keys written (or found written) this run: a page's turns are read
-/// again and again, and are told once.
-static TOLD: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
-
-/// The state each record's pull request was seen in this run: a change
-/// from open is told; the first sight is the baseline.
-static SEEN: LazyLock<Mutex<HashMap<String, PrState>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+/// What this run told and saw of pull requests, held by the app's state
+/// ([`crate::state::AppState::shipped`]), never the process: 0.5.7 (the
+/// coordinator's flake: two app states in one test binary shared it, and
+/// the second seeded fewer notices).
+#[derive(Debug, Default)]
+pub struct Memory {
+    /// The keys written (or found written) this run: a page's turns are
+    /// read again and again, and are told once.
+    told: HashSet<String>,
+    /// The state each record's pull request was seen in this run: a
+    /// change from open is told; the first sight is the baseline.
+    seen: HashMap<String, PrState>,
+}
 
 /// The plain line the bell's Earlier list shows (the feed words its own).
 fn pr_line(pr: &FeedPrInfo, state: &str) -> String {
@@ -141,12 +146,12 @@ fn pr_note(
 /// in one storage lock; a key written this run is passed over unread.
 fn write(state: &AppState, notes: Vec<PrNote>, now: i64) {
     let fresh: Vec<PrNote> = {
-        let Ok(told) = TOLD.lock() else {
+        let Ok(memory) = state.shipped.lock() else {
             return;
         };
         notes
             .into_iter()
-            .filter(|note| !told.contains(&note.key) && note.at_ms > now - NOTICE_KEEP_MS)
+            .filter(|note| !memory.told.contains(&note.key) && note.at_ms > now - NOTICE_KEEP_MS)
             .collect()
     };
     if fresh.is_empty() {
@@ -166,9 +171,9 @@ fn write(state: &AppState, notes: Vec<PrNote>, now: i64) {
             ..NewNotice::default()
         };
         if repo.record(&notice, note.at_ms).is_ok()
-            && let Ok(mut told) = TOLD.lock()
+            && let Ok(mut memory) = state.shipped.lock()
         {
-            told.insert(note.key);
+            memory.told.insert(note.key);
         }
     }
 }
@@ -226,12 +231,31 @@ pub fn records_seen(
     folder: Option<&str>,
     records: &[juggler_adapter::live::HostRecord],
 ) {
-    let now = crate::commands::now_millis();
+    records_seen_at(
+        state,
+        harness,
+        folder,
+        records,
+        crate::commands::now_millis(),
+    );
+}
+
+/// [`records_seen`] at `now` (epoch ms), the time a change is seen: the
+/// persona bank's fixtures see a merge at their own clock (0.5.7: the
+/// run's clock said every merge happened "now").
+pub fn records_seen_at(
+    state: &AppState,
+    harness: &str,
+    folder: Option<&str>,
+    records: &[juggler_adapter::live::HostRecord],
+    now: i64,
+) {
     let mut notes = Vec::new();
     {
-        let Ok(mut seen) = SEEN.lock() else {
+        let Ok(mut memory) = state.shipped.lock() else {
             return;
         };
+        let seen = &mut memory.seen;
         for record in records {
             for held in &record.prs {
                 let pr = FeedPrInfo {
@@ -265,17 +289,6 @@ pub fn records_seen(
     }
     if !notes.is_empty() {
         write(state, notes, now);
-    }
-}
-
-/// Forgets the states seen (a test's fresh start).
-#[cfg(test)]
-pub(crate) fn forget() {
-    if let Ok(mut seen) = SEEN.lock() {
-        seen.clear();
-    }
-    if let Ok(mut told) = TOLD.lock() {
-        told.clear();
     }
 }
 

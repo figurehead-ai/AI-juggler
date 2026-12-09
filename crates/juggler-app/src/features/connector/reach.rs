@@ -28,7 +28,7 @@ use crate::state::AppState;
 
 /// What a Watched member's state says, for agents.
 pub(crate) const WATCHED_WORDS: &str =
-    "watched: can't reply until it's continued in AI Juggler (its app has no AI Juggler connector)";
+    "watched: can't reply until it's continued as CLI (its app has no AI Juggler connector)";
 /// What a connected member's state says when a new message wakes it.
 pub(crate) const WAKES_WORDS: &str = "wakes on new messages";
 /// What a connected member's state says when it reads at its next turn.
@@ -126,7 +126,7 @@ fn place_of(state: &Arc<AppState>, app: &App) -> String {
 
 /// Whether a session of `app` can be woken (D-119: its tool's adapter has
 /// a way in).
-fn can_wake(state: &Arc<AppState>, app: &App) -> bool {
+pub(crate) fn can_wake(state: &Arc<AppState>, app: &App) -> bool {
     state
         .registry
         .get(&HarnessId::new(app.tool.as_str()))

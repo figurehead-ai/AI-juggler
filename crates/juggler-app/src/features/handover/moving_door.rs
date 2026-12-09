@@ -35,6 +35,9 @@ pub struct MoveRecordInfo {
     /// `None` for a worktree's ownership repair or a move.
     #[ts(optional = nullable)]
     pub repair_watches: Option<u32>,
+    /// D-179 / 1h: moved anyway, over a format AI Juggler didn't know (a
+    /// backup was taken first; Undo restores it exactly).
+    pub anyway: bool,
     /// Where it moved from: the App's name, else its folder.
     pub from: String,
     /// Where it moved to.
@@ -152,6 +155,58 @@ fn side_name(state: &Arc<AppState>, txn: &Transaction, host: Option<&Path>, tool
     named.unwrap_or_else(|| shown(host.unwrap_or(tool)))
 }
 
+/// 0.5.7: each conversation's title as the conversations index shows it,
+/// by its id (a move keeps the id), with any key hidden: what a move names
+/// a conversation its app keeps no title for (a terminal folder's, as the
+/// live move from aij-test to Lab showed: its record had none).
+pub(super) fn index_titles(state: &Arc<AppState>) -> std::collections::HashMap<String, String> {
+    state
+        .conversations
+        .all()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|conversation| {
+            let title = conversation.summary.title?;
+            (!title.trim().is_empty()).then(|| {
+                (
+                    conversation.summary.id,
+                    juggler_handover::redaction::hidden(&title),
+                )
+            })
+        })
+        .collect()
+}
+
+/// The title a move shows for `conversation`: its app's own, else the
+/// index's, any key hidden either way; `None` when neither has one.
+pub(super) fn shown_title(
+    app: Option<&str>,
+    conversation: &str,
+    index: &std::collections::HashMap<String, String>,
+) -> Option<String> {
+    app.map(str::trim)
+        .filter(|title| !title.is_empty())
+        .map(juggler_handover::redaction::hidden)
+        .or_else(|| index.get(conversation).cloned())
+}
+
+/// A move record's title: its conversation's ([`shown_title`]), else a
+/// repair's own.
+fn record_title(
+    txn: &Transaction,
+    titles: &std::collections::HashMap<String, String>,
+) -> Option<String> {
+    let request = &txn.manifest.request;
+    let app = txn
+        .manifest
+        .plan
+        .members
+        .iter()
+        .find(|m| m.conversation == request.conversation)
+        .and_then(|m| m.title.as_deref());
+    shown_title(app, &request.conversation, titles).or_else(|| super::repair::repair_title(txn))
+}
+
 /// Whether `txn` is committed with its backups there.
 pub(super) fn committed_backup(txn: &Transaction) -> bool {
     txn.manifest.phase == Phase::Committed
@@ -164,6 +219,7 @@ pub(super) fn committed_backup(txn: &Transaction) -> bool {
 #[must_use]
 pub fn moves(state: &Arc<AppState>) -> Vec<MoveRecordInfo> {
     let all = hold::all_moves(&state.data_dir);
+    let titles = index_titles(state);
     let unprimed = super::prompts::unprimed_now(state, true);
     // 0.5.4 H24: each known App's app (its prompts' sheet names it).
     let apps: std::collections::HashMap<String, String> =
@@ -200,15 +256,10 @@ pub fn moves(state: &Arc<AppState>) -> Vec<MoveRecordInfo> {
             MoveRecordInfo {
                 move_id: manifest.id.clone(),
                 conversation: request.conversation.clone(),
-                title: manifest
-                    .plan
-                    .members
-                    .iter()
-                    .find(|m| m.conversation == request.conversation)
-                    .and_then(|m| m.title.clone())
-                    .or_else(|| super::repair::repair_title(txn)),
+                title: record_title(txn, &titles),
                 repair,
                 repair_watches: super::repair::repair_watches(txn),
+                anyway: manifest.plan.moved_anyway(),
                 from: side_name(
                     state,
                     txn,
@@ -275,5 +326,59 @@ pub(super) fn shown(path: &Path) -> String {
     }) {
         Some(rest) => format!("~/{}", rest.display()),
         None => path.display().to_string(),
+    }
+}
+
+#[cfg(test)]
+mod title_tests {
+    #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+
+    use super::{index_titles, shown_title};
+
+    /// 0.5.7, the live move from aij-test to Lab: a terminal folder's
+    /// conversation has no app record, so its move record had no title.
+    /// It is named by the index's title now (moves keep the id), any key
+    /// hidden; the app's own title still comes first.
+    #[test]
+    fn a_terminal_folders_conversation_is_named_by_the_index() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::test_support::bare_state(dir.path().join("data"));
+        let id = "b008f83b-e034-47f8-a838-f5c8b021a9e3";
+        crate::test_support::outside_conversation(
+            &state,
+            ("acc-test", "claude-code"),
+            id,
+            "Fix the login redirect",
+            dir.path(),
+            1,
+        );
+        crate::test_support::outside_conversation(
+            &state,
+            ("acc-test", "claude-code"),
+            "c-key",
+            "deploy with sk-canary12345678 ok",
+            dir.path(),
+            1,
+        );
+        let titles = index_titles(&state);
+        assert_eq!(
+            shown_title(None, id, &titles).as_deref(),
+            Some("Fix the login redirect")
+        );
+        assert_eq!(
+            shown_title(None, "c-key", &titles).as_deref(),
+            Some("deploy with sk-••• ok"),
+            "a key in a title stays hidden"
+        );
+        assert_eq!(
+            shown_title(Some("The app's title"), id, &titles).as_deref(),
+            Some("The app's title")
+        );
+        assert_eq!(
+            shown_title(Some("  "), id, &titles).as_deref(),
+            Some("Fix the login redirect"),
+            "a blank app title is none"
+        );
+        assert_eq!(shown_title(None, "unknown", &titles), None);
     }
 }

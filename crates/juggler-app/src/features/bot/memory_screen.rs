@@ -100,6 +100,10 @@ pub struct BotMemoryItemInfo {
     /// The user told Bot this: permanent, only the user changes or forgets
     /// it (the maintainer's rule, 2026-12-06; dreaming never moves it).
     pub permanent: bool,
+    /// 0.5.7, the memory score: why it is kept, in a word or two each
+    /// (`important`, `failed hard`), shown before its uses and age; empty
+    /// for what the user told Bot (permanent says it all).
+    pub kept: Vec<String>,
 }
 
 /// A turn a memory came from or was used in.
@@ -222,9 +226,127 @@ fn is_told(record: &Record) -> bool {
 }
 
 /// A stored row as the list shows it; `None` when what it points at is
-/// gone or holds another agent's words (never shown as Bot's memory).
+/// gone or holds another agent's words (never shown as Bot's memory). An
+/// entity kept for an outcome is named by kind only (see [`item_named`]).
 #[must_use]
 pub fn item_of(storage: &Storage, row: &ItemRow) -> Option<BotMemoryItemInfo> {
+    item_named(storage, row, None)
+}
+
+/// An item whose name is read live from the records (an entity kept for
+/// an outcome): the page command reads them only when a page holds one.
+#[must_use]
+pub fn named_live(item: &BotMemoryItemInfo) -> bool {
+    OUTCOME_KINDS.contains(&item.kind.as_str())
+}
+
+/// The entity kinds the list shows while the score keeps one for an
+/// outcome (`juggler_core`'s screen lists them).
+const OUTCOME_KINDS: [&str; 6] = ["session", "account", "project", "task", "pool", "app"];
+
+/// An entity's name, read live from the records (`world`).
+fn entity_name(
+    storage: &Storage,
+    world: Option<&super::world::World>,
+    row: &ItemRow,
+) -> Option<String> {
+    world
+        .and_then(|w| crate::features::ai::world::resolve::resolve(storage, w, &row.key, None))
+        .map(|r| r.name)
+        .filter(|n| !n.trim().is_empty())
+}
+
+/// An entity kept for an outcome, as the list says it: "Account “Work”",
+/// or by kind alone without its name.
+fn entity_text(row: &ItemRow, name: Option<&str>) -> Option<String> {
+    let kind = match row.kind.as_str() {
+        "session" => "Session",
+        "account" => "Account",
+        "project" => "Project",
+        "task" => "Task",
+        "pool" => "Pool",
+        "app" => "App",
+        _ => return None,
+    };
+    Some(name.map_or_else(
+        || format!("A {}", kind.to_lowercase()),
+        |name| {
+            format!(
+                "{kind} {}",
+                crate::features::ai::world::resolve::quoted(name)
+            )
+        },
+    ))
+}
+
+/// The world model's pack, for its kinds' half-lives (built once).
+fn world_pack() -> Option<&'static gyrus::Pack> {
+    static PACK: std::sync::OnceLock<Option<gyrus::Pack>> = std::sync::OnceLock::new();
+    PACK.get_or_init(|| crate::features::ai::world::pack::pack().ok())
+        .as_ref()
+}
+
+/// Notices read for one reason, at most.
+const REASON_READS: usize = 500;
+
+/// What happened to an entity kept for an outcome, specific and short
+/// ("Lab hit its limit 3 times this week"), from the notices of the last
+/// two half-lives of its kind (at most a year); see
+/// [`crate::features::ai::world::outcome_reason`].
+fn outcome_reason(
+    storage: &Storage,
+    world: &super::world::World,
+    row: &ItemRow,
+    name: &str,
+) -> Option<String> {
+    use crate::features::ai::world::outcome_reason as words;
+    let half = world_pack()
+        .and_then(|p| p.kind(p.kind_index(&row.kind)?))
+        .map_or(30.0, |k| k.half_life_days);
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "at most a year in ms fits an i64"
+    )]
+    let window_ms = ((half * 2.0).min(365.0) * 86_400_000.0) as i64;
+    let notices = storage
+        .notices()
+        .of_kinds_since(
+            &words::KINDS,
+            world.now_ms.saturating_sub(window_ms),
+            REASON_READS,
+        )
+        .ok()?;
+    words::reason(
+        &row.key,
+        &row.kind,
+        name,
+        &notices,
+        world.now_ms,
+        half,
+        &crate::features::schedule::zone::local(),
+    )
+}
+
+/// [`item_of`], with the records (`world`) that name an entity kept for an
+/// outcome.
+#[must_use]
+pub fn item_named(
+    storage: &Storage,
+    row: &ItemRow,
+    world: Option<&super::world::World>,
+) -> Option<BotMemoryItemInfo> {
+    item_with_reason(storage, row, world).map(|(item, _)| item)
+}
+
+/// [`item_named`], and what happened to an entity kept for an outcome in
+/// its specific words (which its `kept` then holds in place of the
+/// general one).
+fn item_with_reason(
+    storage: &Storage,
+    row: &ItemRow,
+    world: Option<&super::world::World>,
+) -> Option<(BotMemoryItemInfo, Option<String>)> {
+    let mut reason = None;
     let mut item = BotMemoryItemInfo {
         key: row.key.clone(),
         source: row.source().as_str().to_owned(),
@@ -239,6 +361,7 @@ pub fn item_of(storage: &Storage, row: &ItemRow) -> Option<BotMemoryItemInfo> {
         noticed_key: None,
         why: None,
         permanent: row.authority == "user",
+        kept: kept_words(row),
     };
     let (prefix, id) = row.key.split_once(':')?;
     match (row.kind.as_str(), prefix) {
@@ -272,6 +395,18 @@ pub fn item_of(storage: &Storage, row: &ItemRow) -> Option<BotMemoryItemInfo> {
             item.text = turn.question;
             item.at_ms = turn.at_ms;
         }
+        (kind, _) if OUTCOME_KINDS.contains(&kind) && row.label.trim().is_empty() => {
+            let name = entity_name(storage, world, row);
+            item.text = entity_text(row, name.as_deref())?;
+            reason = world
+                .zip(name.as_deref())
+                .and_then(|(world, name)| outcome_reason(storage, world, row, name));
+            if let Some(words) = &reason {
+                let general = outcome_words(row);
+                item.kept.retain(|w| Some(w.as_str()) != general);
+                item.kept.push(words.clone());
+            }
+        }
         _ => {
             if row.untrusted || row.label.trim().is_empty() {
                 return None;
@@ -279,7 +414,7 @@ pub fn item_of(storage: &Storage, row: &ItemRow) -> Option<BotMemoryItemInfo> {
             item.text.clone_from(&row.label);
         }
     }
-    Some(item)
+    Some((item, reason))
 }
 
 /// One page of the list, newest use first.
@@ -291,6 +426,7 @@ pub fn page(
     storage: &Storage,
     filter: &ScreenFilter<'_>,
     request: &PageRequest,
+    world: Option<&super::world::World>,
 ) -> AppResult<Page<BotMemoryItemInfo>> {
     if !storage.world().installed() {
         return Ok(Page::empty());
@@ -320,7 +456,7 @@ pub fn page(
     Ok(Page {
         items: rows
             .iter()
-            .filter_map(|row| item_of(storage, row))
+            .filter_map(|row| item_named(storage, row, world))
             .collect(),
         next_cursor,
         total: Some(total),
@@ -393,7 +529,88 @@ pub fn moves_words(pack: Option<&gyrus::Pack>, row: &ItemRow) -> String {
     format!("In {}.{up}{down}", tier_word(&row.tier))
 }
 
-fn why_kept(row: &ItemRow, record: Option<&Record>) -> String {
+/// The outcome an item records, in words: `None` below the score's
+/// engrain-mid line (an outcome too slight to keep it on its own); hard
+/// from the engrain-long line.
+fn outcome_words(row: &ItemRow) -> Option<&'static str> {
+    if row.intensity < f64::from(gyrus::score::ENGRAIN_MID) {
+        return None;
+    }
+    let hard = row.intensity >= f64::from(gyrus::score::ENGRAIN_LONG);
+    Some(match (row.valence.signum(), hard) {
+        (-1, true) => "failed hard",
+        (-1, false) => "went wrong",
+        (1, true) => "went very well",
+        (1, false) => "went well",
+        (_, true) => "a strong outcome",
+        (_, false) => "an outcome",
+    })
+}
+
+/// Why the memory score keeps an item, a word or two each (see
+/// [`BotMemoryItemInfo::kept`]): how much it matters, then the outcome it
+/// records. Uses and age the list shows already.
+#[must_use]
+pub fn kept_words(row: &ItemRow) -> Vec<String> {
+    if row.authority == "user" {
+        return Vec::new();
+    }
+    let mut kept = Vec::new();
+    if row
+        .importance
+        .is_some_and(|i| i >= f64::from(gyrus::score::IMPORTANT))
+    {
+        kept.push("important".to_owned());
+    }
+    if let Some(words) = outcome_words(row) {
+        kept.push(words.to_owned());
+    }
+    kept
+}
+
+/// The score's part of why an item is kept: the model's rating and its
+/// reason, and how much slower its outcome makes it fade.
+fn score_words(row: &ItemRow) -> String {
+    use std::fmt::Write as _;
+    let mut words = String::new();
+    if row.authority == "user" {
+        return words;
+    }
+    if let (Some(_), Some(importance)) = (row.rated, row.importance) {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "0..=1 as 1..=10"
+        )]
+        let of_ten = (importance * 10.0).round().clamp(1.0, 10.0) as u8;
+        let _ = write!(words, " Bot rates it {of_ten} of 10 for your work");
+        let reason = row.matters.trim();
+        if reason.is_empty() {
+            words.push('.');
+        } else {
+            let _ = write!(words, ": {reason}.");
+        }
+    }
+    if let Some(outcome) = outcome_words(row) {
+        let slower = 1.0 + gyrus::score::STRETCH * row.intensity.clamp(0.0, 1.0);
+        let what = match outcome {
+            "an outcome" | "a strong outcome" => "records an outcome",
+            other => other,
+        };
+        let _ = write!(words, " It {what}, so it fades {slower:.1}× slower.");
+    }
+    words
+}
+
+fn why_kept(row: &ItemRow, record: Option<&Record>, reason: Option<&str>) -> String {
+    format!(
+        "{}{}",
+        why_kept_by_source(row, record, reason),
+        score_words(row)
+    )
+}
+
+fn why_kept_by_source(row: &ItemRow, record: Option<&Record>, reason: Option<&str>) -> String {
     match (row.source(), record.map(|r| r.kind)) {
         (Source::Told, Some(Kind::Preference | Kind::Note)) => {
             "You asked Bot to remember it. Kept until you forget it.".to_owned()
@@ -407,6 +624,14 @@ fn why_kept(row: &ItemRow, record: Option<&Record>) -> String {
             "One of your questions, kept so Bot can follow the conversation and what it was about."
                 .to_owned()
         }
+        (Source::Facts, _) if OUTCOME_KINDS.contains(&row.kind.as_str()) => match reason {
+            Some(reason) => format!(
+                "Bot keeps this for what happened in it: {reason}. It fades as that grows old."
+            ),
+            None => {
+                "Bot keeps this for what happened in it. It fades as that grows old.".to_owned()
+            }
+        },
         (Source::Facts, _) => {
             "A link between your records Bot keeps. It changes when they change.".to_owned()
         }
@@ -463,6 +688,7 @@ pub fn detail(
     pack: Option<&gyrus::Pack>,
     key: &str,
     map: BotMemoryMapInfo,
+    world: Option<&super::world::World>,
 ) -> AppResult<Option<BotMemoryDetailInfo>> {
     if !storage.world().installed() {
         return Ok(None);
@@ -471,7 +697,7 @@ pub fn detail(
     let Some(row) = screen.item(key).map_err(storage_error)? else {
         return Ok(None);
     };
-    let Some(item) = item_of(storage, &row) else {
+    let Some((item, reason)) = item_with_reason(storage, &row, world) else {
         return Ok(None);
     };
     let subject = key.strip_prefix("memory:");
@@ -513,7 +739,7 @@ pub fn detail(
         .collect();
     Ok(Some(BotMemoryDetailInfo {
         from_words: from_words(&row, record.as_ref()),
-        why_kept: why_kept(&row, record.as_ref()),
+        why_kept: why_kept(&row, record.as_ref(), reason.as_deref()),
         moves: moves_words(pack, &row),
         item,
         from,

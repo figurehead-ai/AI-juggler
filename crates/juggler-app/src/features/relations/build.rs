@@ -3,8 +3,9 @@
 //! a session AI Juggler ran is on its launch settings' folder and that
 //! folder's CLI App and Account; one another app started is on the
 //! folder whose files hold it, the desktop App it was last seen in (else
-//! its folder's CLI App), and the project its folder is in. Only AI
-//! Juggler's sessions are in a pool (AJ-E3104).
+//! its folder's CLI App), and the project its folder is in. Every session
+//! is in the pools the one resolver puts it in (D-62; 0.5.7, D-176:
+//! however it started).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -90,16 +91,10 @@ fn own(state: &Arc<AppState>) -> AppResult<Part> {
         let archived = lifecycle
             .get(&facet.id)
             .is_some_and(|(event, _)| event == "archived");
-        // Its first pool, as the pools' lists show it (D-62: the
-        // resolver over its member rules).
-        let mut placed = pool_facts
-            .get(&juggler_core::model::SessionId::new(facet.id.clone()))
-            .map(|facts| pools.resolve(facts).placements)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|place| place.pool_id);
-        let pool = placed.next();
-        let more_pools: Vec<String> = placed.collect();
+        let (pool, more_pools) = pools_of(
+            &pools,
+            pool_facts.get(&juggler_core::model::SessionId::new(facet.id.clone())),
+        );
         let mut out = row(
             [
                 (EntityKind::Project, facet.project),
@@ -138,19 +133,61 @@ fn own(state: &Arc<AppState>) -> AppResult<Part> {
     Ok(Part::of(rows, events, stored))
 }
 
-/// The conversations other apps started, from the conversation index as
-/// it stands, indexed by project, App and tool. Like the lists, the first
+/// A session's first pool, as the pools' lists show it, and the rest
+/// (D-62: the resolver over its member rules); none without `facts`.
+fn pools_of(
+    pools: &juggler_core::pools::Memberships,
+    facts: Option<&juggler_core::pools::SessionFacts>,
+) -> (Option<String>, Vec<String>) {
+    let mut placed = facts
+        .map(|facts| pools.resolve(facts).placements)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|place| place.pool_id);
+    (placed.next(), placed.collect())
+}
+
+/// What the pools' resolver reads of a session in the conversation index
+/// (its project, App, Account, Tool, this Mac and its conversation), as it
+/// reads a stored session's own row. Its id is its key
+/// (`sessions::seen::source_key`): no stored session has one.
+pub(crate) fn facts_of(
+    facet: &crate::features::conversations::by_relation::Facet,
+    account: Option<String>,
+    machine: &str,
+) -> juggler_core::pools::SessionFacts {
+    juggler_core::pools::SessionFacts {
+        session: juggler_core::model::SessionId::new(crate::features::sessions::seen::source_key(
+            &facet.folder,
+            &facet.id,
+        )),
+        work: None,
+        project: facet
+            .project
+            .as_deref()
+            .map(juggler_core::model::ProjectId::new),
+        app: facet.app.clone(),
+        account,
+        tool: Some(facet.tool.clone()),
+        mac: Some(machine.to_owned()),
+        conversation: Some((facet.folder.clone(), facet.id.clone())),
+    }
+}
+
+/// The sessions in the conversation index (the user's own apps, Desktop
+/// and CLI), indexed by project, App and tool. Like the lists, the first
 /// ask after a start reads the files itself unless the background pass
 /// already is (then it counts what's read so far, and the pass's changes
 /// make it stale as it goes).
 fn outside(state: &Arc<AppState>) -> AppResult<Part> {
     crate::features::conversations::read_if_cold(state)?;
     let events = state.relations.snapshot();
-    let (stored, signed_in) = {
+    let (stored, signed_in, pools) = {
         let storage = lock_storage_arc(state)?;
         (
             storage.relations().stamps()?,
             accounts_of_folders(&storage)?,
+            crate::features::pools::members::memberships(&storage)?,
         )
     };
     // They're files on this Mac.
@@ -161,25 +198,30 @@ fn outside(state: &Arc<AppState>) -> AppResult<Part> {
         &desktop,
     );
     let rows = index.facets().iter().map(|facet| {
-        row(
+        let account = signed_in.get(&facet.folder).cloned();
+        // 0.5.7 (D-176): its pools by the one resolver every session's
+        // go by (D-62): its project's own pool, a pool naming it, its App,
+        // Account or Tool.
+        let (pool, more_pools) =
+            pools_of(&pools, Some(&facts_of(facet, account.clone(), &machine)));
+        let mut out = row(
             [
                 (EntityKind::Project, facet.project.clone()),
                 (EntityKind::Folder, Some(facet.folder.clone())),
                 // 0.4.3: none for one its desktop App's records don't list.
                 (EntityKind::App, facet.app.clone()),
-                (
-                    EntityKind::Subscription,
-                    signed_in.get(&facet.folder).cloned(),
-                ),
+                (EntityKind::Subscription, account),
                 (EntityKind::Tool, Some(facet.tool.clone())),
                 (EntityKind::Machine, Some(machine.clone())),
                 (EntityKind::LaunchSettings, None),
-                (EntityKind::Pool, None),
+                (EntityKind::Pool, pool),
             ],
             facet.live,
             // The rc8 walk: "Archived (0)" over a list of one archived here.
             facet.archived,
-        )
+        );
+        out.more_pools = more_pools;
+        out
     });
     let mut part = Part::of(rows, events, stored);
     part.conversations = Some(Arc::new(index));

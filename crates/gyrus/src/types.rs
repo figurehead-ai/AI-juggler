@@ -20,6 +20,12 @@ pub const ALIAS_MAX: usize = 80;
 pub const ALIASES_MAX: usize = 16;
 /// The largest vector, in dimensions.
 pub const DIM_MAX: usize = 4096;
+/// An outcome weaker than this is trivial: a repeat never adds to a
+/// node's intensity ([`Op::Reinforce`]).
+pub const TRIVIAL: f32 = 0.2;
+/// The longest reason the model gives for a node's importance, in
+/// characters (the Memory screen shows it beside the item).
+pub const MATTERS_MAX: usize = 60;
 
 /// How long a node lives, and how it is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -184,6 +190,17 @@ pub struct NewNode {
     pub salience: f32,
     /// How sure, 0..=1.
     pub confidence: f32,
+    /// How much it matters to the user's work, 0..=1 (the memory score,
+    /// ADR-0038, 2026-12-07 amendment); `None`: the kind's rule. A later write never
+    /// replaces what the model rated.
+    pub importance: Option<f32>,
+    /// How strong the outcome it records was, 0..=1 (unsigned); a later
+    /// write keeps the stronger. A repeat of the outcome is
+    /// [`Op::Reinforce`], not a write.
+    pub intensity: f32,
+    /// −1 a failure, 0 neither, +1 a success (kept with the strongest
+    /// outcome; for questions, never for ranking).
+    pub valence: i8,
     /// Whose words or judgement.
     pub authority: Authority,
     /// Valid from (epoch ms), `None` for always.
@@ -213,6 +230,9 @@ impl NewNode {
             priority: 1,
             salience: 0.5,
             confidence: 1.0,
+            importance: None,
+            intensity: 0.0,
+            valence: 0,
             authority: Authority::App,
             valid_from: None,
             valid_to: None,
@@ -309,6 +329,36 @@ pub enum Op {
         /// The new salience.
         salience: f32,
     },
+    /// One more occurrence of an outcome about a node (the memory score):
+    /// its strength adds to the node's intensity, `i + x × (1 − i)`, so a
+    /// repeat of the same outcome engrains it further; an outcome below
+    /// [`TRIVIAL`] never adds (only the stronger stays), so many trivial
+    /// clicks stay trivial. The valence is the latest non-trivial one's.
+    /// The node is as of the outcome (an outcome is news about it).
+    Reinforce {
+        /// The node's key.
+        key: String,
+        /// The outcome's strength, 0..=1.
+        intensity: f32,
+        /// −1 a failure, 0 neither, +1 a success.
+        valence: i8,
+        /// When the outcome happened, epoch ms (`None`: the write's time).
+        /// An old outcome read late never makes its node look fresh, and
+        /// its strength is discounted by its age over the kind's half-life
+        /// ([`crate::score::as_of_now`]), so it engrains by real time.
+        at: Option<i64>,
+    },
+    /// The model's judgement of how much a node matters, while dreaming
+    /// (never on a request's clock), with its short reason. Refused for a
+    /// node the user stated (it matters fully, always).
+    Rate {
+        /// The node's key.
+        key: String,
+        /// How much it matters, 0..=1.
+        importance: f32,
+        /// Why, in a few words (at most [`MATTERS_MAX`] characters).
+        reason: String,
+    },
     /// Folds a child into its parent (the idle pass's fold: a turn into its
     /// topic): the child is archived, the parent's `folded` count goes up.
     Fold {
@@ -381,6 +431,7 @@ impl Batch {
                     strings(&link.props, &mut out);
                     out.push(link.provenance.clone());
                 }
+                Op::Rate { reason, .. } => out.push(reason.clone()),
                 _ => {}
             }
         }

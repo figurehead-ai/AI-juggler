@@ -10,8 +10,8 @@ use crate::state::AppState;
 
 /// Every account's conversations, newest first: each with its account,
 /// project (worktrees folded into their repository), title, tokens,
-/// whether a running session is on it, and the AI Juggler session it is
-/// when AI Juggler started it.
+/// whether a running session is on it, and its session id when it has
+/// one.
 ///
 /// # Errors
 ///
@@ -774,7 +774,7 @@ pub fn working(all: Vec<ConversationInfo>, now_ms: i64) -> Vec<ConversationInfo>
         .collect()
 }
 
-/// The copyable resume line for a conversation started outside AI Juggler
+/// The copyable resume line for a conversation-index session
 /// (its account's and its own ids; nothing else from the UI).
 ///
 /// # Errors
@@ -792,7 +792,7 @@ pub async fn conversations_resume_command(
     .await
 }
 
-/// "Continue in AI Juggler" on a conversation started outside it.
+/// "Continue as CLI" on a conversation started outside it.
 ///
 /// # Errors
 ///

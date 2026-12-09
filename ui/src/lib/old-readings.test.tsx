@@ -80,9 +80,10 @@ describe("an old reading says how old", () => {
     const starting = runwayOf(lab(week(66, 2 * DAY), { refreshing: true }));
     expect(starting.words).toBe("34% left this week · as of 2 days ago, refreshing…");
     expect(runwayDetail(starting)).toBe(`Week ${resetsWords(RESET, NOW)} · as of 2 days ago, refreshing…`);
-    // The window lines (the Accounts and Usage cards) say it after their own age.
+    // The window lines (the Accounts and Usage cards) say it after their
+    // own age, which the figure carries (D-181: never a bare figure).
     const line = runwayLines(lab(week(66, 2 * DAY), { refreshing: true }), [], NOW).find((one) => one.label === "This week")!;
-    expect(line.words).toBe(`34% left · ${resetsWords(RESET, NOW)} · from the Claude app, 2 days ago, refreshing…`);
+    expect(line.words).toBe(`34% left 2 days ago, from the Claude app, refreshing… · ${resetsWords(RESET, NOW)}`);
     // The first read done, no newer reading: the age stays, refreshing goes.
     expect(runwayOf(lab(week(66, 2 * DAY), { refreshing: false })).words).toBe("34% left this week · as of 2 days ago");
     // A fresh reading: both go.
@@ -105,12 +106,14 @@ describe("an old reading says how old", () => {
     expect(roomMarkOf(lab(week(100, 5 * MIN)), [], NOW)!.label).toBe(`Out · resets ${whenWords(RESET, NOW)}`);
   });
 
-  it("on Home's Runway by account, under the figure", async () => {
+  it("on Home's Runway by account, with the figure", async () => {
     const folder = { id: "lab", provider: "claude-code", label: "Lab", plan: null, login_state: "logged_in", cleanup_opt_in: false, renewal_date: null, preview_opt_in: false, in_place: false } as AccountInfo;
     render(<HomeRunway accounts={[folder]} quota={[lab(week(66, 2 * DAY), { refreshing: true })]} sessions={[]} />);
     const row = (await screen.findAllByTestId("home-runway-account"))[0]!;
-    expect(row.textContent).toContain("34% left");
-    expect(within(row).getByTestId("home-runway-facts").textContent).toBe(`Week ${resetsWords(RESET, NOW)} · as of 2 days ago, refreshing…`);
+    // D-181: the figure says its age itself; the line under it, the reset
+    // and that a newer reading may be on its way.
+    expect(within(row).getByTestId("home-runway-figure").textContent).toBe("34% left 2 days ago");
+    expect(within(row).getByTestId("home-runway-facts").textContent).toBe(`Week ${resetsWords(RESET, NOW)} · refreshing…`);
   });
 });
 
@@ -121,7 +124,7 @@ describe("Continue on another account", () => {
       provider: "claude-code",
       account_id: "lab",
       account_label: "Lab",
-      badge: "Same conversation, another app · Beta",
+      badge: "Same conversation, another account · Beta",
       validated: false,
       cross_provider: false,
       drops: [],

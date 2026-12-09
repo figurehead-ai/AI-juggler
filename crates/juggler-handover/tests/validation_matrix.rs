@@ -281,17 +281,20 @@ fn dogfood_cells_drive_the_advertised_badge_per_the_rules() {
     // With the register deciding every area live (Claude → Claude since
     // the c2c suite, 2026-11-18, D-127), the pair is offered, no Beta.
     assert!(validated.validated());
-    assert_eq!(validated.badge(), "Same conversation, another app");
+    assert_eq!(validated.badge(), "Same conversation, another account");
     assert_eq!(
         advertised_badge("claude-code", "claude-code", Some(&pass)),
-        "Same conversation, another app"
+        "Same conversation, another account"
     );
 
     // The SAME pass on a fake-only row never validates it.
     let codex = pair_cell("codex", "codex").unwrap();
     let still_beta = with_dogfood(codex.clone(), pass);
     assert!(!still_beta.validated());
-    assert_eq!(still_beta.badge(), "Same conversation, another app · Beta");
+    assert_eq!(
+        still_beta.badge(),
+        "Same conversation, another account · Beta"
+    );
 
     // A FAIL on the real-CI row lowers the ceiling one level.
     let mut fail = DogfoodCell {
@@ -306,12 +309,12 @@ fn dogfood_cells_drive_the_advertised_badge_per_the_rules() {
     let lowered = with_dogfood(claude, fail.clone());
     assert_eq!(
         lowered.badge(),
-        "Same conversation, another app (a check failed) · Beta",
+        "Same conversation, another account (a check failed) · Beta",
         "F3 lowered one level (AJ-E1543)"
     );
     assert_eq!(
         advertised_badge("claude-code", "claude-code", Some(&fail)),
-        "Same conversation, another app (a check failed) · Beta"
+        "Same conversation, another account (a check failed) · Beta"
     );
 
     // A later PASS replaces the fail (fixed and re-run): the ceiling
@@ -322,6 +325,6 @@ fn dogfood_cells_drive_the_advertised_badge_per_the_rules() {
     fail.at = "2026-10-17".to_owned();
     assert_eq!(
         advertised_badge("claude-code", "claude-code", Some(&fail)),
-        "Same conversation, another app"
+        "Same conversation, another account"
     );
 }

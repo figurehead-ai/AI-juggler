@@ -24,7 +24,7 @@ const conversation = (overrides: Partial<ConversationInfo> = {}): ConversationIn
   ({ id: "c-1", tool: "claude-code", account_id: "f", account_label: "Account F", project_id: null, live: true, session_id: null, started_ms: 1, last_activity_ms: 10, places: [] , ...overrides }) as unknown as ConversationInfo;
 
 describe("F8 the row menu of another app's session", () => {
-  it("offers Switch account… with ⌘⇧H, before Continue in AI Juggler", () => {
+  it("offers Switch account… with ⌘⇧H, before Continue as CLI", () => {
     const host: ActionHost = { continueConversationElsewhere: vi.fn(), continueConversation: vi.fn() };
     const actions = resolveActions("conversation", conversation(), host);
     const ids = actions.map((action) => action.id);

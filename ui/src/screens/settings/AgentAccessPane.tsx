@@ -48,7 +48,7 @@ export function AgentAccessPane({ anchor }: { anchor?: string }): JSX.Element {
       <PaneSection
         id="agent-tools"
         title="Agent tools in sessions"
-        footer="Added to each launch only, never written into your setup. Sessions started outside AI Juggler get them once you continue them here."
+        footer="Added to each launch only, never written into your setup. A desktop app's sessions get them through AI Juggler's connector; any other session gets them once you continue it as CLI."
         card
       >
         <AgentToolsSettings />

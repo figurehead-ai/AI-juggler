@@ -1,8 +1,9 @@
 /**
- * AJ-E1538 — Settings › Privacy: search the words of every session,
- * including the ones started outside AI Juggler. Off by default; the size
- * of the index it would build is said before it's turned on, and the
- * index's real size while it's on. Turning it off deletes the index.
+ * AJ-E1538 — Settings › Privacy: search the words of every session. On
+ * by default (0.5.7, D-176: every session is treated alike, however it
+ * started); the size of the index it would build is said before it's
+ * turned back on, and the index's real size while it's on. Turning it
+ * off deletes the index.
  */
 import { useEffect, useState, type JSX } from "react";
 import { errorText } from "../lib/bridge";
@@ -21,7 +22,7 @@ import { IconSearch } from "./bot/bot-icons";
 export function indexWords(info: OutsideSearchInfo, estimate: OutsideSearchEstimateInfo | null): string {
   if (!info.enabled) {
     if (!estimate) return "Working out how big its index would be…";
-    if (estimate.sessions === 0) return "There are no sessions started outside AI Juggler to index yet.";
+    if (estimate.sessions === 0) return "There are no sessions to index yet.";
     return `Its index would take about ${byteSize(estimate.size_bytes)} on this computer, for ${estimate.sessions} sessions.`;
   }
   const size = byteSize(info.size_bytes ?? 0);
@@ -93,9 +94,8 @@ export function OutsideSearchSetting(): JSX.Element | null {
         />
       </label>
       <p className="pl-[42px] text-label text-muted">
-        History can find what was said in sessions started outside AI Juggler too. For that, AI Juggler keeps an index
-        of their words on this computer, read from the tools&apos; own files, which it never changes. Off by default; turning
-        it off deletes the index.
+        History finds what was said in every session. For that, AI Juggler keeps an index of their words on this
+        computer, read from the tools&apos; own files, which it never changes. Turning it off deletes the index.
       </p>
       <p className="pl-[42px] text-label text-ink" data-testid="outside-search-size" aria-live="polite">
         {indexWords(info, estimate)}

@@ -246,6 +246,9 @@ pub struct Day {
     pub dislikes: Vec<String>,
     /// The day, as days after [`DAY`].
     pub day: i64,
+    /// The user away from the Mac over these minutes of the day (from,
+    /// back), when set: no input, so nothing is written for no one.
+    pub away: Option<(i64, i64)>,
 }
 
 fn rows(agents: &[String], states: &BTreeMap<usize, (BotState, i64)>, scope: &Scope) -> Vec<Row> {
@@ -341,6 +344,11 @@ pub fn replay(storage: &Storage, drafter: &dyn Drafter, day: &Day) -> Vec<Made> 
             day.not_before_hour
                 .filter(|h| minute < h * 60)
                 .map(|h| base + h * HOUR),
+        );
+        scheduler.set_away(
+            day.away
+                .is_some_and(|(from, back)| (from..back).contains(&minute)),
+            now,
         );
         if [9 * 60, 13 * 60, 18 * 60].contains(&minute) {
             scheduler.slot(now);

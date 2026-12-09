@@ -6,6 +6,7 @@
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import type { ActionSpec } from "./action-types";
 import { has } from "./action-specs";
+import { signedIn } from "./bridge";
 
 const FOLDER_GONE = (p: ProjectInfo) => (p.missing ? "Its folder isn't there any more" : null);
 
@@ -48,7 +49,9 @@ export const PROJECT: ActionSpec<"project">[] = [
     icon: "relocate",
     group: "work",
     rank: 15,
-    applies: (p, h) => has(h.relocateProject) && p.missing === true,
+    // D-178: always in place; greyed with why while its folder is there.
+    applies: (_, h) => has(h.relocateProject),
+    blocked: (p) => (p.missing === true ? null : "Its folder is where AI Juggler last saw it"),
     run: (p, h) => h.relocateProject!(p),
   },
   { id: "copy-path", label: "Copy path", icon: "copy", group: "work", rank: 20, applies: (_, h) => has(h.copyProjectPath), run: (p, h) => h.copyProjectPath!(p) },
@@ -106,7 +109,17 @@ export const ACCOUNT: ActionSpec<"account">[] = [
     blocked: (a, h) => h.startBlockedWhy?.(a) ?? null,
     run: (a, h) => h.startSessionOn!(a),
   },
-  { id: "sign-in", label: "Sign in…", icon: "sign-in", group: "work", rank: 20, applies: (_, h) => has(h.signIn), run: (a, h) => h.signIn!(a) },
+  // D-178: always in place (a sign-in can end any day): "Sign in again…"
+  // while it's signed in.
+  {
+    id: "sign-in",
+    label: (a) => (signedIn(a.login_state) ? "Sign in again…" : "Sign in…"),
+    icon: "sign-in",
+    group: "work",
+    rank: 20,
+    applies: (_, h) => has(h.signIn),
+    run: (a, h) => h.signIn!(a),
+  },
   {
     id: "launch-settings",
     label: "Edit launch settings",
@@ -151,9 +164,13 @@ export const ACCOUNT: ActionSpec<"account">[] = [
 ];
 
 /** An Account (a subscription), on its card: its page and its own name. */
+/** An Account whose sign-in couldn't be read has no page or name yet. */
+const UNREAD_ACCOUNT = (s: { account_id?: string | null }) => (s.account_id ? null : "Its sign-in couldn't be read yet: signing in again fixes it");
+
 export const SUBSCRIPTION: ActionSpec<"subscription">[] = [
-  { id: "open", label: "Open its page", icon: "page", group: "go", rank: 10, applies: (s, h) => has(h.openSubscription) && !!s.account_id, run: (s, h) => h.openSubscription!(s) },
-  { id: "rename", label: "Rename account…", icon: "rename", group: "work", rank: 10, applies: (s, h) => has(h.renameSubscription) && !!s.account_id, run: (s, h) => h.renameSubscription!(s) },
+  // D-178: in place even before its sign-in could be read, greyed with why.
+  { id: "open", label: "Open its page", icon: "page", group: "go", rank: 10, applies: (_, h) => has(h.openSubscription), blocked: UNREAD_ACCOUNT, run: (s, h) => h.openSubscription!(s) },
+  { id: "rename", label: "Rename account…", icon: "rename", group: "work", rank: 10, applies: (_, h) => has(h.renameSubscription), blocked: UNREAD_ACCOUNT, run: (s, h) => h.renameSubscription!(s) },
 ];
 
 export const TOOL: ActionSpec<"tool">[] = [
@@ -177,18 +194,18 @@ export const THIS_MAC: ActionSpec<"this-mac">[] = [
     icon: "page",
     group: "go",
     rank: 10,
-    // A tool AI Juggler didn't start has no actions (D-08).
+    // An observed tool has no actions (D-08).
     applies: (tree, h) => has(h.openSessionById) && tree.session_id !== null,
     run: (tree, h) => h.openSessionById!(tree.session_id!),
   },
   {
     id: "not-ours",
-    label: "Not started by AI Juggler",
+    label: "Can't be stopped from here",
     icon: "info",
     group: "go",
     rank: 20,
     applies: (tree) => tree.session_id === null,
-    blocked: () => "AI Juggler only acts on sessions it started",
+    blocked: () => "Close it in its app",
     run: () => {},
   },
 ];

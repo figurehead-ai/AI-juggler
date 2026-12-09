@@ -188,6 +188,21 @@ fn run(lab: &Lab, request: &MoveRequest, id: &str) -> (Transaction, MovePlan) {
     (txn, plan)
 }
 
+/// A plan that moves, with one exception: on a disk that makes no clones
+/// (CI's Linux runners), the plan adds its own Setup refusal for the Undo
+/// backups, and that one is set aside. Any other refusal still fails.
+fn assert_moves(plan: &MovePlan) {
+    if clones() {
+        assert!(plan.can_move(), "{:?}", plan.refusals);
+    } else {
+        assert!(
+            plan.refusals.iter().all(|r| r.kind == RefusalKind::Setup),
+            "only the disk's own Setup refusal may stand: {:?}",
+            plan.refusals
+        );
+    }
+}
+
 macro_rules! needs_clones {
     () => {
         if !clones() {
@@ -517,12 +532,12 @@ fn row09_unsupported_shape_link_and_device() {
     let cwd = lab.cwd();
     record(&a, "local_main", "main", None, false, &cwd);
     let main = history(&a, SLUG, "main", 2, "a");
-    // A records layout it doesn't know, on the version that was proven:
-    // refused, and named for the gate watch.
+    // A records layout it doesn't know: refused as drift (D-179: the
+    // person may move anyway), and named for the gate watch.
     std::fs::write(b.folder.join("sessions.db"), b"").unwrap();
     let plan = ClaudeMove.plan(&lab.request(&a, &b, "main")).unwrap();
     assert!(
-        plan.refusals.iter().any(|r| r.kind == RefusalKind::Setup),
+        plan.refusals.iter().any(|r| r.kind == RefusalKind::Drift),
         "{:?}",
         plan.refusals
     );
@@ -761,6 +776,72 @@ fn row13_undo_after_more_work() {
         found.1 |= bytes == later_child;
     }
     assert_eq!(found, (true, true), "the newer work is kept apart");
+}
+
+/// D-179 / 1h ("Move anyway"): a records layout the move doesn't know is
+/// drift, the only refusal; moved anyway it is noted in the plan (the move
+/// record says so), and Undo puts both accounts back byte for byte even
+/// after the target app wrote to the moved files. Never past an unreadable
+/// record of the family.
+#[test]
+fn moved_anyway_over_drift_is_noted_and_undone_exactly() {
+    needs_clones!();
+    let lab = Lab::new();
+    let (a, b) = (lab.account("a"), lab.account("b"));
+    let cwd = lab.cwd();
+    record(&a, "local_main", "main", None, false, &cwd);
+    record(&b, "local_main", "main", None, false, &cwd);
+    let a_main = std::fs::read(history(&a, SLUG, "main", 4, "a")).unwrap();
+    let b_main = std::fs::read(history(&b, SLUG, "main", 3, "b")).unwrap();
+    std::fs::write(b.folder.join("sessions.db"), b"newer app").unwrap();
+    let request = lab.request(&a, &b, "main");
+    let plan = ClaudeMove.plan(&request).unwrap();
+    assert!(!plan.can_move());
+    assert!(
+        plan.refusals.iter().all(|r| r.kind == RefusalKind::Drift),
+        "{:?}",
+        plan.refusals
+    );
+    let plan = plan.anyway();
+    assert!(plan.can_move(), "{:?}", plan.refusals);
+    assert!(plan.moved_anyway());
+    let mut txn =
+        Transaction::begin(&lab.moves, "anyway", "claude-code", request, plan, None, 1).unwrap();
+    assert!(txn.manifest.plan.moved_anyway(), "kept in the journal");
+    let stopped = Stopped::checked();
+    txn.back_up(&stopped).unwrap();
+    txn.apply(&stopped, 0).unwrap();
+    // The target app writes to what was moved, as an app that started.
+    let moved = b.code.join("projects").join(SLUG).join("main.jsonl");
+    let mut bytes = std::fs::read(&moved).unwrap();
+    bytes.extend_from_slice(b"{\"type\":\"assistant\",\"later\":true}\n");
+    std::fs::write(&moved, bytes).unwrap();
+    txn.undo(&Stopped::checked(), 7).unwrap();
+    assert_eq!(
+        std::fs::read(a.code.join("projects").join(SLUG).join("main.jsonl")).unwrap(),
+        a_main
+    );
+    assert_eq!(
+        std::fs::read(&moved).unwrap(),
+        b_main,
+        "the target's own is back"
+    );
+    assert_eq!(
+        std::fs::read(b.folder.join("sessions.db")).unwrap(),
+        b"newer app"
+    );
+    // An unreadable record of the family stays a refusal, anyway or not.
+    std::fs::write(
+        a.folder.join("local_odd.json"),
+        r#"{"spawnedFrom":{"sessionId":"local_main"},"#,
+    )
+    .unwrap();
+    let plan = ClaudeMove
+        .plan(&lab.request(&a, &b, "main"))
+        .unwrap()
+        .anyway();
+    assert!(!plan.can_move(), "never past an unreadable source");
+    assert!(!plan.moved_anyway());
 }
 
 /// Row 14: moved on to a third account, then back to the first: the
@@ -1067,7 +1148,9 @@ fn a_record_linked_by_a_field_the_move_doesnt_know_refuses() {
     let plan = ClaudeMove.plan(&lab.request(&a, &b, "main")).unwrap();
     assert!(!plan.can_move(), "the child would be left behind");
     assert!(
-        plan.refusals.iter().all(|r| r.kind == RefusalKind::Setup),
+        plan.refusals
+            .iter()
+            .all(|r| matches!(r.kind, RefusalKind::Setup | RefusalKind::Drift)),
         "{:?}",
         plan.refusals
     );
@@ -1509,12 +1592,12 @@ fn e2328_undo_restores_both_leases() {
     );
 }
 
-/// R8/R1/R9: a worktree file of a schema it doesn't know, or a Claude app
-/// version the known formats weren't checked on, refuses the move before
-/// anything, in words that say to update AI Juggler (never a half-carried
-/// move).
+/// R8/R1 (D-179 dropped R9's version gate): a worktree file of a schema it
+/// doesn't know refuses the move before anything, in words that say to
+/// update AI Juggler (never a half-carried move); a new Claude app version
+/// whose formats still fit moves.
 #[test]
-fn e2328_the_format_gate_refuses_an_unknown_schema_and_version() {
+fn e2328_the_format_gate_refuses_an_unknown_schema_not_a_new_version() {
     let lab = Lab::new();
     let (a, b) = (lab.account("a"), lab.account("b"));
     let wt = worktree(&lab, "wt-6", "claude/wt-6");
@@ -1528,9 +1611,17 @@ fn e2328_the_format_gate_refuses_an_unknown_schema_and_version() {
     let plan = ClaudeMove.plan(&lab.request(&a, &b, "main")).unwrap();
     assert!(!plan.can_move());
     assert!(
-        plan.refusals.iter().any(|r| r.kind == RefusalKind::Setup
-            && r.words.contains("worktrees")
-            && r.words.contains("update AI Juggler")),
+        // D-179: a schema it doesn't know is drift (Move anyway can take
+        // it, backed up), said as waiting for an update. A disk that can't
+        // make clones (CI's Linux runner) adds its own Setup refusal.
+        plan.refusals
+            .iter()
+            .filter(|r| r.kind != RefusalKind::Setup)
+            .all(|r| r.kind == RefusalKind::Drift)
+            && plan
+                .refusals
+                .iter()
+                .any(|r| r.words.contains("waits for an AI Juggler update")),
         "{:?}",
         plan.refusals
     );
@@ -1542,18 +1633,21 @@ fn e2328_the_format_gate_refuses_an_unknown_schema_and_version() {
             .any(|s| matches!(s, MoveStep::WriteAppFile { .. })),
         "nothing of the worktree carried"
     );
-    // A version the formats weren't checked on.
+    // D-179 regression (the 0.5.6 Move that vanished): a Claude app
+    // version nobody checked, whose formats haven't changed, moves. Only
+    // the formats on disk gate a move, never the version number.
     std::fs::remove_file(a.host.join("git-worktrees.json")).unwrap();
     let mut request = lab.request(&a, &b, "main");
-    request.target.version = Some("5.11610.2".into());
+    request.source.version = Some("18.35363.2".into());
+    request.target.version = Some("18.35363.2".into());
     let plan = ClaudeMove.plan(&request).unwrap();
+    assert_moves(&plan);
     assert!(
-        plan.refusals
-            .iter()
-            .any(|r| r.words.contains("5.11610.2") && r.words.contains("update AI Juggler")),
-        "{:?}",
+        !plan.refusals.iter().any(|r| r.words.contains("18.35363.2")),
+        "no version number in any reason: {:?}",
         plan.refusals
     );
+    assert_eq!(ClaudeMove.formats_drift(&a.host), Some(Vec::new()));
 }
 
 /// R8/R7: a session a 0.4.x move left split (its record in profile B, its
@@ -1586,14 +1680,9 @@ fn e2328_the_repair_puts_a_04x_split_right() {
     assert_eq!(split.conversation, "main");
     assert!(split.branch_differs);
     assert_eq!(split.branch.as_deref(), Some("release/0.5.1"));
-    // The repair refuses an unchecked version, plainly.
-    let refused = ClaudeMove.repair(split, Some("5.11610.2"));
-    assert!(!refused.can_move());
-    assert!(
-        refused.refusals[0]
-            .words
-            .contains("Repair becomes available")
-    );
+    // D-179: a version nobody checked, formats unchanged, repairs.
+    let unchecked = ClaudeMove.repair(split, Some("18.35363.2"));
+    assert!(unchecked.can_move(), "{:?}", unchecked.refusals);
     let plan = ClaudeMove.repair(split, Some("5.11492.5"));
     assert!(plan.can_move(), "{:?}", plan.refusals);
     for step in &plan.steps {
@@ -1681,7 +1770,7 @@ fn e2328_the_repair_keeps_a_conversations_two_worktrees() {
     assert_eq!(found[0].worktree, "wt-old");
     assert_eq!(found[0].other_worktree.as_deref(), Some("wt-new"));
     let plan = ClaudeMove.repair(&found[0], Some("5.11492.5"));
-    assert!(plan.can_move(), "{:?}", plan.refusals);
+    assert_moves(&plan);
     assert!(
         plan.notes
             .iter()
@@ -1726,8 +1815,8 @@ fn e2328_a_worktree_another_profile_tidies_is_told() {
     assert_eq!(tidied[0].worktree, "wt-seen");
     assert_eq!(tidied[0].owner, b.host);
     assert_eq!(tidied[0].by, vec![a.host.clone()]);
-    assert_eq!(ClaudeMove.moves_checked(Some("5.11492.5")), Some(true));
-    assert_eq!(ClaudeMove.moves_checked(Some("5.11610.2")), Some(false));
+    // D-179: the gate is the formats on disk, never the version number.
+    assert_eq!(ClaudeMove.formats_drift(&a.host), Some(Vec::new()));
 }
 
 /// AJ-E2329: a watch line of Claude Code's (`artifact-comment-monitor`).

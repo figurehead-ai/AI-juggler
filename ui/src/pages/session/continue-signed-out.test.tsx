@@ -76,7 +76,7 @@ const target = (account_id: string, extra: Partial<bridge.SwitchTargetData> = {}
   provider: "claude-code",
   account_id,
   account_label: `App ${account_id}`,
-  badge: "Same conversation, another app · Beta",
+  badge: "Same conversation, another account · Beta",
   validated: false,
   cross_provider: false,
   drops: [],

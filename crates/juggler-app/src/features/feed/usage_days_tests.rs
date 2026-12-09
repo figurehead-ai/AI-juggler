@@ -11,7 +11,7 @@
 
 use jiff::tz::TimeZone;
 use juggler_core::storage::Storage;
-use juggler_core::storage::feed::FeedScope;
+use juggler_core::storage::feed::{FeedKey, FeedScope};
 use rusqlite::params;
 
 use super::{HORIZON_DAYS, UsageDays, day_of, summed};
@@ -66,7 +66,7 @@ fn call(storage: &Storage, folder: &str, conv: &str, at: i64, tokens: i64) {
 }
 
 fn read(storage: &Storage, ask: &Ask, now: i64) -> Vec<super::FeedItemInfo> {
-    UsageDays::read_at(storage, None, ask, 30, now, &zone())
+    UsageDays::read_at(storage, None, None, ask, 30, now, &zone())
         .unwrap()
         .items
         .into_iter()
@@ -168,8 +168,16 @@ fn the_walk_is_bounded() {
     let items = read(&storage, &Ask::default(), noon(6, 10));
     assert!(items.len() <= HORIZON_DAYS);
     // A page's limit holds too.
-    let page =
-        UsageDays::read_at(&storage, None, &Ask::default(), 5, noon(6, 10), &zone()).unwrap();
+    let page = UsageDays::read_at(
+        &storage,
+        None,
+        None,
+        &Ask::default(),
+        5,
+        noon(6, 10),
+        &zone(),
+    )
+    .unwrap();
     assert_eq!(page.items.len(), 5);
     assert!(page.full);
     // The next page starts after the last day given.
@@ -177,6 +185,7 @@ fn the_walk_is_bounded() {
     let next = UsageDays::read_at(
         &storage,
         Some(last),
+        None,
         &Ask::default(),
         5,
         noon(6, 10),
@@ -250,4 +259,39 @@ fn a_day_is_summed_within_its_budget() {
     // a test build on a shared machine gets room.
     eprintln!("a 5,000-call day summed in {took:?}");
     assert!(took < std::time::Duration::from_millis(250), "{took:?}");
+}
+
+/// 0.5.7: read below the page's floor (the other journals filled the page
+/// down to it), a day older than the floor isn't summed, and the read says
+/// it's full so the cursor comes back for it (Dev: 30 days summed at each
+/// start held storage for 7.6 s).
+#[test]
+fn a_page_floor_stops_the_walk_before_any_older_day_is_summed() {
+    let storage = store();
+    for day in 1..=9 {
+        call(&storage, "work", "conv-web", noon(6, day), 1_000);
+    }
+    let now = noon(6, 10);
+    // Another journal's item at noon on the 8th is the page's last.
+    let floor = FeedKey {
+        at_ms: noon(6, 8),
+        source: 0,
+        rowid: 1,
+    };
+    let before = summed();
+    let page = UsageDays::read_at(
+        &storage,
+        None,
+        Some(floor),
+        &Ask::default(),
+        30,
+        now,
+        &zone(),
+    )
+    .unwrap();
+    let days: Vec<i64> = page.items.iter().map(|(key, _)| key.rowid).collect();
+    assert_eq!(days.len(), 2, "the 9th and the 8th only: {days:?}");
+    assert!(page.items.iter().all(|(key, _)| *key > floor));
+    assert!(page.full, "more below the floor: the cursor goes on");
+    assert_eq!(summed() - before, 2, "no older day summed");
 }

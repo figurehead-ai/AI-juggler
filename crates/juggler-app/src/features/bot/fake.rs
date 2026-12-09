@@ -31,7 +31,21 @@ pub struct Fake {
     /// The lane each agent step asked for, in order (`None`: the
     /// question's own rule).
     pub lanes: RefCell<Vec<Option<crate::features::ai::broker::Lane>>>,
+    /// 0.5.7: a fake embedder (none: no embeddings, the words rank
+    /// alone).
+    pub embedder: Option<Embedder>,
+    /// 0.5.7: a fake language recognizer (none: the words read the
+    /// language).
+    pub recognizer: Option<Recognizer>,
+    /// The engine it says it runs on.
+    engine: String,
 }
+
+/// A fake embedder: a text's embedding.
+pub type Embedder = Box<dyn Fn(&str) -> crate::features::ai::engine::Embedding>;
+
+/// A fake language recognizer: a text's guess.
+pub type Recognizer = Box<dyn Fn(&str) -> crate::features::ai::engine::LanguageGuess>;
 
 /// The default rule: the loop's `answer` saying "8." and citing nothing.
 pub fn default_rule(_request: &Request) -> Result<String, AiFailure> {
@@ -57,6 +71,9 @@ impl Fake {
             calls: Cell::new(0),
             requests: RefCell::new(Vec::new()),
             lanes: RefCell::new(Vec::new()),
+            embedder: None,
+            recognizer: None,
+            engine: "apple_builtin".to_owned(),
         }
     }
 
@@ -67,6 +84,56 @@ impl Fake {
         Self {
             script,
             ..Self::with(Box::new(default_rule))
+        }
+    }
+
+    /// The same fake with an embedder: its engine is named apart from
+    /// every other fake's, so the descriptions' vectors each keeps
+    /// ([`super::meaning`]) are its own.
+    #[must_use]
+    pub fn with_embedder(self, embedder: Embedder) -> Self {
+        static EMBEDDERS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+        let n = EMBEDDERS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Self {
+            embedder: Some(embedder),
+            engine: format!("apple_builtin (fake embedder {n})"),
+            ..self
+        }
+    }
+
+    /// A run that finds "api" in the records, then answers that api is
+    /// working, citing `r1`.
+    #[must_use]
+    pub fn finds_api() -> Self {
+        Self::steps(vec![
+            ScriptStep::call(
+                "records",
+                serde_json::json!({"action": "find", "words": "api"}),
+            ),
+            ScriptStep::answer(&[("\u{201c}api\u{201d} is working.", &["r1"])], true),
+        ])
+    }
+
+    /// The fake embedding each text by `embed`, counting each embedding
+    /// into `embedded`.
+    #[must_use]
+    pub fn counting(
+        embedded: &std::rc::Rc<Cell<usize>>,
+        embed: fn(&str) -> crate::features::ai::engine::Embedding,
+    ) -> Self {
+        let embedded = std::rc::Rc::clone(embedded);
+        Self::new().with_embedder(Box::new(move |text| {
+            embedded.set(embedded.get() + 1);
+            embed(text)
+        }))
+    }
+
+    /// The same fake with a language recognizer.
+    #[must_use]
+    pub fn with_recognizer(self, recognizer: Recognizer) -> Self {
+        Self {
+            recognizer: Some(recognizer),
+            ..self
         }
     }
 
@@ -90,7 +157,7 @@ impl BotModel for Fake {
             model_id: Some("apple-on-device".to_owned()),
             model_name: Some("Apple's on-device model".to_owned()),
             short_name: Some("Apple on-device".to_owned()),
-            engine: Some("apple_builtin".to_owned()),
+            engine: Some(self.engine.clone()),
             version: Some("26.1".to_owned()),
             context_tokens: Some(self.window),
             ..AiEngineStatusInfo::default()
@@ -105,6 +172,23 @@ impl BotModel for Fake {
 
     fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
         crate::features::ai::engine::ToolProtocol::Json
+    }
+
+    fn embed(
+        &self,
+        texts: &[String],
+        _language: &str,
+    ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
+        let embedder = self.embedder.as_ref().ok_or("no embeddings")?;
+        Ok(texts.iter().map(|t| embedder(t)).collect())
+    }
+
+    fn languages(
+        &self,
+        texts: &[String],
+    ) -> Result<Vec<crate::features::ai::engine::LanguageGuess>, String> {
+        let recognizer = self.recognizer.as_ref().ok_or("no recognizer")?;
+        Ok(texts.iter().map(|t| recognizer(t)).collect())
     }
 
     fn generate_in(
@@ -147,5 +231,81 @@ impl BotModel for Fake {
             context_tokens: self.window,
             ms: 5,
         })
+    }
+}
+
+/// Apple's embeddings (and, when it `recognizes`, its language
+/// recognizer) through the built helper `AIJ_APPLE_AI_HELPER` names, as
+/// Bot's turn asks them: the checks run by hand on a Mac with the helper.
+pub struct AppleHelper {
+    apple: crate::features::ai::engines::apple::Apple,
+    /// The engine it says it runs on: each check's own name, so the
+    /// vectors the fakes keep stay under theirs.
+    engine: &'static str,
+    recognizes: bool,
+}
+
+impl AppleHelper {
+    /// The helper `AIJ_APPLE_AI_HELPER` names, probed.
+    ///
+    /// # Panics
+    ///
+    /// When `AIJ_APPLE_AI_HELPER` names none.
+    #[must_use]
+    #[allow(clippy::expect_used, reason = "a test: no helper fails the check")]
+    pub fn probed(engine: &'static str, recognizes: bool) -> Self {
+        use crate::features::ai::engine::AiEngine;
+        let helper = std::env::var_os("AIJ_APPLE_AI_HELPER")
+            .map(std::path::PathBuf::from)
+            .expect("AIJ_APPLE_AI_HELPER names the built helper");
+        let model = Self {
+            apple: crate::features::ai::engines::apple::Apple::with_program(Some(helper)),
+            engine,
+            recognizes,
+        };
+        model.apple.probe();
+        model
+    }
+
+    fn stop() -> Stop {
+        Stop::at(std::time::Instant::now() + std::time::Duration::from_secs(5))
+    }
+}
+
+impl BotModel for AppleHelper {
+    fn status(&self) -> AiEngineStatusInfo {
+        AiEngineStatusInfo {
+            state: AiEngineState::Running,
+            engine: Some(self.engine.to_owned()),
+            ..AiEngineStatusInfo::default()
+        }
+    }
+
+    fn generate(&self, _request: &Request, _stop: &Stop) -> Result<Generated, AiFailure> {
+        Err(AiFailure::TimedOut)
+    }
+
+    fn embed(
+        &self,
+        texts: &[String],
+        language: &str,
+    ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
+        use crate::features::ai::engine::AiEngine;
+        self.apple
+            .embed(texts, language, &Self::stop())
+            .map_err(|e| format!("{e:?}"))
+    }
+
+    fn languages(
+        &self,
+        texts: &[String],
+    ) -> Result<Vec<crate::features::ai::engine::LanguageGuess>, String> {
+        use crate::features::ai::engine::AiEngine;
+        if !self.recognizes {
+            return Err("this model has no language recognizer".to_owned());
+        }
+        self.apple
+            .languages(texts, &Self::stop())
+            .map_err(|e| format!("{e:?}"))
     }
 }

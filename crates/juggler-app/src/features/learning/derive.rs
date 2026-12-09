@@ -4,16 +4,19 @@
 //!
 //! - **Engagement per (subject, group):** each signal's compiled weight
 //!   ([`weight`]), decayed with a 21-day half-life.
-//! - **A preference, sooner, then firmed up** (D-173): 3 acts about the
-//!   same thing on one day make it, **short** tier and low confidence (at
-//!   most Early sign); acts on 3 different days make it **long**. One not
-//!   reinforced is lowered and then archived by dreaming, under its node
-//!   kind's tier rules (ADR-0038 §4); nothing here times it out. Its
-//!   |score| is at least 2.5 (three acts of weight 1). Its stance: **likes** or
-//!   **dislikes** a feed group (its sign), **cares about** an entity (a
-//!   positive score with `asked` among its signals), or a timing **rule**
-//!   (70 % of `opened` in one part of the day over at least 10 days).
-//! - **Confidence** from the count and the consistency, at most 0.9: Clear
+//! - **A preference, sooner, then firmed up** (D-173): evidence of weight
+//!   3 about the same thing on one day makes it (three opens, or one pin;
+//!   0.5.7 counts the acts' weights, not the acts), **short** tier and low
+//!   confidence (at most Early sign); evidence on 3 different days makes
+//!   it **long**. One not reinforced is lowered and then archived by
+//!   dreaming, under its node kind's tier rules (ADR-0038 §4); nothing
+//!   here times it out. Its |score| is at least 2.5 (three acts of weight
+//!   1). Its stance: **likes** or **dislikes** a feed group (its sign),
+//!   **cares about** a project (0.5.7: a positive score from any of its
+//!   acts: pins, opens and questions all say the user follows it), or a
+//!   timing **rule** (70 % of `opened` in one part of the day over at
+//!   least 10 days).
+//! - **Confidence** from the weighted evidence and the consistency, at most 0.9: Clear
 //!   pattern from 0.75, Early sign from 0.6; below 0.6 nothing is written;
 //!   one that falls below 0.45 is forgotten.
 //! - **Unlearned:** a subject and group the user forgot isn't learned
@@ -29,9 +32,10 @@ pub const HALF_LIFE_DAYS: f64 = 21.0;
 /// The least |score| for a preference: three acts of weight 1, a few
 /// days' decay allowed.
 pub const SCORE_MIN: f64 = 2.5;
-/// D-173: the fewest acts about one thing on one day for a short-tier
-/// preference (and the fewest in all for any).
-pub const SIGNALS_MIN: usize = 3;
+/// D-173, by weight since 0.5.7: the least evidence (the acts' weights,
+/// undecayed: three opens or questions, or one pin) about one thing on one
+/// day for a short-tier preference, and in all for any.
+pub const EVIDENCE_MIN: f64 = 3.0;
 /// D-173: the different days that make it long (promoted from short).
 pub const DAYS_MIN: usize = 3;
 /// D-173: the most confidence a short-tier preference has (Early sign).
@@ -54,7 +58,9 @@ pub const RULE_SHARE: f64 = 0.7;
 const DAY_MS: i64 = 24 * 3_600_000;
 
 /// A signal's compiled weight (§7.2); a signal that isn't engagement
-/// (`unpinned`, `pref_saved`, `pref_removed`, `unlearn`) weighs nothing.
+/// (`pref_saved`, `pref_removed`, `unlearn`) weighs nothing. 0.5.7:
+/// `unpinned` takes its pin back (−3), so a pin that alone makes an Early
+/// sign also undoes it.
 #[must_use]
 pub fn weight(signal: &str) -> f64 {
     match signal {
@@ -64,10 +70,15 @@ pub fn weight(signal: &str) -> f64 {
         "dismissed" => -1.0,
         "ignored" => -0.5,
         "not_useful" => -2.0,
-        "less_like" => -3.0,
+        "less_like" | "unpinned" => -3.0,
         _ => 0.0,
     }
 }
+
+/// 0.5.7: the entity kinds a preference is learned about. A session is
+/// short-lived (its acts count for its project too), and an App, a pool or
+/// an Account would be shown by its id until its label names it.
+pub const LEARNED_ABOUT: &[&str] = &["project"];
 
 /// What a preference says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -144,12 +155,25 @@ impl Derived {
 struct Aggregate {
     score: f64,
     counts: BTreeMap<String, u32>,
-    /// Acts per local day.
-    days: BTreeMap<i64, u32>,
+    /// Evidence (the acts' weights, undecayed) per local day.
+    days: BTreeMap<i64, f64>,
     first: i64,
     last: i64,
+    /// The acts' signed weights, undecayed.
     agreeing: f64,
+    /// The acts' weights, undecayed: the evidence.
+    evidence: f64,
     signals: u32,
+}
+
+impl Aggregate {
+    /// How much its acts agree with its sign, 0..=1.
+    fn consistency(&self) -> f64 {
+        if self.evidence <= 0.0 {
+            return 0.0;
+        }
+        (self.agreeing * self.score.signum()).max(0.0) / self.evidence
+    }
 }
 
 /// The local day number of `at_ms` with `offset_ms` added.
@@ -157,10 +181,10 @@ const fn day_of(at_ms: i64, offset_ms: i64) -> i64 {
     (at_ms + offset_ms).div_euclid(DAY_MS)
 }
 
-/// The confidence of an aggregate: its count and how consistent its signs
-/// are, at most [`CONFIDENCE_MAX`].
-fn confidence(signals: u32, consistency: f64) -> f64 {
-    let n = f64::from(signals.min(10));
+/// The confidence of an aggregate: its evidence (weighted, at most 10)
+/// and how consistent its signs are, at most [`CONFIDENCE_MAX`].
+fn confidence(evidence: f64, consistency: f64) -> f64 {
+    let n = evidence.clamp(0.0, 10.0);
     (consistency * (0.5 + 0.04 * n)).min(CONFIDENCE_MAX)
 }
 
@@ -191,9 +215,10 @@ fn aggregates(
         }
         agg.score += decayed;
         agg.signals += 1;
-        agg.agreeing += w.signum();
+        agg.agreeing += w;
+        agg.evidence += w.abs();
         *agg.counts.entry(obs.signal.clone()).or_default() += 1;
-        *agg.days.entry(day_of(obs.at_ms, offset_ms)).or_default() += 1;
+        *agg.days.entry(day_of(obs.at_ms, offset_ms)).or_default() += w.abs();
         agg.first = agg.first.min(obs.at_ms);
         agg.last = agg.last.max(obs.at_ms);
     }
@@ -239,11 +264,11 @@ pub fn derive(observations: &[Observation], now_ms: i64, offset_ms: i64) -> Vec<
         if forgotten.contains(&(kind.clone(), id.clone(), grp.clone())) {
             continue;
         }
-        // D-173: a busy day makes it (short); acts on enough days, however
-        // few a day, make it too (long).
-        let busiest = agg.days.values().copied().max().unwrap_or(0) as usize;
-        let enough = (agg.signals as usize) >= SIGNALS_MIN
-            && (busiest >= SIGNALS_MIN || agg.days.len() >= DAYS_MIN);
+        // D-173: a busy day makes it (short); evidence on enough days,
+        // however little a day, makes it too (long). 0.5.7: by weight.
+        let busiest = agg.days.values().copied().fold(0.0, f64::max);
+        let enough =
+            agg.evidence >= EVIDENCE_MIN && (busiest >= EVIDENCE_MIN || agg.days.len() >= DAYS_MIN);
         if agg.score.abs() < SCORE_MIN || !enough {
             continue;
         }
@@ -254,13 +279,12 @@ pub fn derive(observations: &[Observation], now_ms: i64, offset_ms: i64) -> Vec<
             } else {
                 Stance::Dislikes
             }
-        } else if agg.score > 0.0 && agg.counts.contains_key("asked") {
+        } else if agg.score > 0.0 && LEARNED_ABOUT.contains(&kind.as_str()) {
             Stance::CaresAbout
         } else {
             continue;
         };
-        let consistency = (agg.agreeing * agg.score.signum()).max(0.0) / f64::from(agg.signals);
-        let mut confidence = confidence(agg.signals, consistency);
+        let mut confidence = confidence(agg.evidence, agg.consistency());
         if confidence < EARLY {
             continue;
         }
@@ -337,7 +361,7 @@ fn timing_rule(
         subject_id: key.1,
         grp: key.2,
         score: f64::from(n),
-        confidence: (confidence(total, share) * 100.0).round() / 100.0,
+        confidence: (confidence(f64::from(total), share) * 100.0).round() / 100.0,
         counts: BTreeMap::from([("opened".to_owned(), total)]),
         days: u32::try_from(days.len()).unwrap_or(u32::MAX),
         first_ms: opens.iter().map(|o| o.at_ms).min().unwrap_or(0),
@@ -358,8 +382,7 @@ pub fn confidence_now(
 ) -> Option<f64> {
     let aggs = aggregates(observations, now_ms, offset_ms);
     let agg = aggs.get(key)?;
-    let consistency = (agg.agreeing * agg.score.signum()).max(0.0) / f64::from(agg.signals);
-    Some(confidence(agg.signals, consistency))
+    Some(confidence(agg.evidence, agg.consistency()))
 }
 
 /// The code-written label (§7.2's examples), at most 280 characters, no
@@ -385,6 +408,7 @@ pub fn label(derived: &Derived, name: &str) -> String {
 pub fn why(derived: &Derived) -> String {
     let verbs = [
         ("pinned", "pinned"),
+        ("unpinned", "unpinned"),
         ("opened", "opened"),
         ("useful", "marked useful"),
         ("asked", "asked about"),

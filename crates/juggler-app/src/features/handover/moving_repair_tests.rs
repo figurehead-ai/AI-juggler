@@ -252,24 +252,37 @@ fn the_check_names_a_split_conversation_the_profiles_repair_quits_and_the_app_ve
     }
 }
 
+/// D-179: a version nobody checked, whose formats fit, is ready: the row
+/// says so, with when it was checked; the version number gates nothing.
 #[test]
-fn nothing_to_repair_shows_no_finding_and_an_unchecked_version_says_so() {
+fn nothing_to_repair_shows_no_finding_and_a_new_version_whose_formats_fit_is_ready() {
     let lab = lab();
     // Put right by hand: B owns it, A forgot it.
     wt_file(&lab.a.1, &[], &[]);
     wt_file(&lab.b.1, &[("wt-7", &lab.wt, "local_main")], &[]);
     std::fs::write(
         lab.root.join("Claude.app/Contents/Info.plist"),
-        "<?xml version=\"1.0\"?><plist><dict><key>CFBundleShortVersionString</key><string>5.11610.2</string></dict></plist>",
+        "<?xml version=\"1.0\"?><plist><dict><key>CFBundleShortVersionString</key><string>18.35363.2</string></dict></plist>",
     )
     .unwrap();
     let info = findings(&lab.state, &Fake::default());
     assert!(info.findings.is_empty(), "{:?}", info.findings);
     assert!(info.tidied.is_empty(), "{:?}", info.tidied);
-    assert!(!info.apps[0].checked);
+    assert!(info.apps[0].checked, "{:?}", info.apps[0]);
+    assert!(info.apps[0].drift.is_empty());
+    assert!(info.apps[0].checked_at_ms.is_some());
     // Repair of a key that holds no more refuses, in words.
     let err = resolve(&lab.state, "wt-7@lab-a").err().unwrap();
     assert!(err.to_string().contains("nothing to repair"), "{err}");
+    // A worktree file of a shape it doesn't know: paused, said.
+    std::fs::write(
+        lab.b.1.join("git-worktrees.json"),
+        br#"{"schemaVersion": 99, "leases": {}}"#,
+    )
+    .unwrap();
+    let info = findings(&lab.state, &Fake::default());
+    assert!(!info.apps[0].checked, "{:?}", info.apps);
+    assert!(!info.apps[0].drift.is_empty());
 }
 
 #[test]
@@ -329,16 +342,6 @@ fn a_busy_profile_refuses_the_repair_before_anything_is_quit() {
         read(&lab.a.1.join("git-worktrees.json"))["worktrees"]["wt-7"]["leasedBy"],
         "local_main"
     );
-}
-
-#[test]
-fn an_unchecked_app_version_refuses_the_repair_in_words() {
-    let lab = lab();
-    let fake = both_running(&lab);
-    let key = findings(&lab.state, &fake).findings[0].key.clone();
-    let mut repairing = resolve(&lab.state, &key).unwrap();
-    repairing.version = Some("5.11610.2".into());
-    refused_before_any_quit(&lab, &repairing, &fake);
 }
 
 #[test]

@@ -176,7 +176,7 @@ fn preflight_opens_the_wizard_until_the_pair_is_proven_then_one_click() {
     // QA P23: the screen says what a transplant does, as the list does;
     // "not proven" is its own reason, never an F-number.
     assert_eq!(info.mechanism, "transplant");
-    assert_eq!(info.fidelity_words, "Same conversation, another app");
+    assert_eq!(info.fidelity_words, "Same conversation, another account");
     assert!(
         info.wizard_reasons
             .iter()

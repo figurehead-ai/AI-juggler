@@ -13,6 +13,7 @@ import { agoWords, windowView } from "./quotaWindow";
 import { runwayOf } from "../components/AccountRunway";
 import { unmeasuredWords } from "../components/MeasureLimits";
 import { AccountProbe } from "../pages/AccountProbe";
+import { SIGN_IN_FOLDER } from "./sign-in-folder";
 import { setToolsForTests } from "./tools";
 import { PREVIEW_TOOLS } from "../preview/tools";
 
@@ -125,5 +126,39 @@ describe("D-39: ask Claude Code (on by default; offered when the backend says so
       fireEvent.click(view.getByTestId("account-probe-off"));
     });
     await waitFor(() => expect(view.getByTestId("account-probe-open")).toBeTruthy());
+  });
+});
+
+describe("D-181: the probe says whether a reading came in, and offers the fix for an ended sign-in", () => {
+  it("a run with a newer reading says so", async () => {
+    w().__AIJ_PROBE__ = { a1: { offered: true, state: "on", last_run_ms: NOW - 2 * MIN, last_outcome: "refreshed" } };
+    const view = render(<AccountProbe accountId="a1" label="Work" />);
+    expect((await view.findByTestId("account-probe-words")).textContent).toContain("Last asked 2 min ago: a newer reading came in.");
+    expect(view.queryByTestId("account-probe-signed-out")).toBeNull();
+    // Always in the same place while on; it leads only when needed.
+    expect(view.getByTestId("account-probe-sign-in").textContent).toBe("Sign in again…");
+  });
+
+  it("an ended sign-in says what still works, and Sign in again opens its sign-in", async () => {
+    w().__AIJ_PROBE__ = { a1: { offered: true, state: "on", last_run_ms: NOW - 2 * MIN, last_outcome: "signed_out" } };
+    const asked: unknown[] = [];
+    const listen = (event: Event) => asked.push(event instanceof CustomEvent ? event.detail : null);
+    window.addEventListener(SIGN_IN_FOLDER, listen);
+    const view = render(<AccountProbe accountId="a1" label="Work" />);
+    expect((await view.findByTestId("account-probe-words")).textContent).toContain(
+      "Claude Code's own sign-in here has ended, so it can't measure until it's signed in again.",
+    );
+    expect(view.getByTestId("account-probe-signed-out").textContent).toContain("The Claude app's sessions here still work");
+    fireEvent.click(view.getByTestId("account-probe-sign-in"));
+    window.removeEventListener(SIGN_IN_FOLDER, listen);
+    expect(asked).toEqual([{ id: "a1", label: "Work" }]);
+  });
+
+  it("a run that left no newer reading says so, never that it answered", async () => {
+    w().__AIJ_PROBE__ = { a1: { offered: true, state: "on", last_run_ms: NOW - 2 * MIN, last_outcome: "no_change" } };
+    const view = render(<AccountProbe accountId="a1" />);
+    const words = (await view.findByTestId("account-probe-words")).textContent ?? "";
+    expect(words).toContain("Claude Code ran, but no newer reading came in.");
+    expect(words).not.toContain("answered");
   });
 });

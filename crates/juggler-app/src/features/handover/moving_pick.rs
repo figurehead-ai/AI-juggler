@@ -211,6 +211,7 @@ pub(super) fn sides(
             account_b.id.as_str().to_owned(),
         ],
         stop,
+        anyway: false,
     })
 }
 

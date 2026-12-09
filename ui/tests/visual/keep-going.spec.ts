@@ -40,7 +40,7 @@ for (const theme of ["dark", "light"] as const) {
     await open(page, theme);
     await goTo(page, "This Mac");
     const line = page.getByTestId("this-mac-page").getByTestId("this-mac-awake");
-    await expect(line).toContainText("Kept awake while 1 AI Juggler session works");
+    await expect(line).toContainText("Kept awake while 1 session works"); // D-176: no "AI Juggler session"
     await expect(page.getByTestId("this-mac-own")).toContainText("with its crash watchdog");
     // The capture shows what it's named for: the line sat below the fold
     // at 1280x800 (0.5.1 critique), so the page's own scroller brings it

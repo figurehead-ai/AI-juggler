@@ -21,9 +21,10 @@ use super::*;
 use crate::features::feed::dto::{FeedFiltersInfo, FeedShippedInfo, FeedTurnInfo};
 use crate::paging::PageRequest;
 use crate::test_support::{account, instance, launch_settings, state_with};
+use std::sync::Mutex;
 
-/// The tests that read and write this module's memory (what was told and
-/// seen this run) take turns.
+/// The tests here take turns (each has its own app state, and so its own
+/// memory of what was told and seen).
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 fn pr(number: u64) -> PullRequest {
@@ -116,10 +117,31 @@ fn keys(state: &crate::state::AppState, kind: &str) -> Vec<String> {
         .unwrap()
 }
 
+/// 0.5.7 (the coordinator's flake: the capability fixture seeded 4 to 7
+/// notices of 9 whenever another test had seeded the same pull requests
+/// first, even one thread at a time): what one app state saw and told is
+/// never another's, so a second state sees the same pull request open
+/// for the first time and tells it.
+#[test]
+fn each_app_state_keeps_its_own_memory_of_what_it_saw() {
+    let _one = ONE_AT_A_TIME.lock().unwrap();
+    let active = Some(crate::commands::now_millis() - 60_000);
+    for _ in 0..2 {
+        let dir = tempfile::tempdir().unwrap();
+        let state = state(dir.path());
+        records_seen(
+            &state,
+            "claude-code",
+            Some("work"),
+            &[record("c-1", active, vec![(142, PrState::Open)])],
+        );
+        assert_eq!(keys(&state, PR), ["pr:github.com/acme/web-app#142:opened"]);
+    }
+}
+
 #[test]
 fn a_records_pull_request_is_told_opened_then_merged_once_as_seen() {
     let _one = ONE_AT_A_TIME.lock().unwrap();
-    forget();
     let dir = tempfile::tempdir().unwrap();
     let state = state(dir.path());
     let now = crate::commands::now_millis();
@@ -181,7 +203,6 @@ fn a_records_pull_request_is_told_opened_then_merged_once_as_seen() {
 #[test]
 fn a_turns_pull_request_gets_its_card_once_at_the_turns_time() {
     let _one = ONE_AT_A_TIME.lock().unwrap();
-    forget();
     let dir = tempfile::tempdir().unwrap();
     let state = state(dir.path());
     let at = crate::commands::now_millis() - 3_600_000;
@@ -381,7 +402,6 @@ fn fake_gh(dir: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
 #[test]
 fn gh_never_runs_by_itself_only_on_the_users_click() {
     let _one = ONE_AT_A_TIME.lock().unwrap();
-    forget();
     let dir = tempfile::tempdir().unwrap();
     let state = state(dir.path());
     // The stand-in sits beside the test binary: a folder only its owner

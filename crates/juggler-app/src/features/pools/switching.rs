@@ -14,7 +14,7 @@
 //! member (D-62 decision 15). It stays in every pool the original is in,
 //! as a Watched member with the original's role and level
 //! ([`keep_watched`]), and the line says so: watched, with no tools and no
-//! rules until it's continued in AI Juggler.
+//! rules until it's continued as CLI.
 
 use std::sync::Arc;
 
@@ -149,7 +149,7 @@ fn watched_line(
         pool_id: place.pool_id.clone(),
         kind: "watched".to_owned(),
         words: format!(
-            "Stays in “{}”, watched: it runs in {app}, so the pool's tools and rules reach it once it's continued in AI Juggler.",
+            "Stays in “{}”, watched: it runs in {app}, so the pool's tools and rules reach it once it's continued as CLI.",
             name.unwrap_or("a pool")
         ),
         confirm: false,

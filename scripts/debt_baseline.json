@@ -426,7 +426,7 @@
   "jscpd:lines": 12
  },
  "crates/juggler-app/src/history.rs": {
-  "jscpd:lines": 40
+  "jscpd:lines": 31
  },
  "crates/juggler-app/src/lifecycle.rs": {
   "jscpd:lines": 24
@@ -445,9 +445,6 @@
  },
  "crates/juggler-app/src/manage.rs": {
   "jscpd:lines": 14
- },
- "crates/juggler-app/src/overnight.rs": {
-  "jscpd:lines": 9
  },
  "crates/juggler-app/src/preview.rs": {
   "jscpd:lines": 33

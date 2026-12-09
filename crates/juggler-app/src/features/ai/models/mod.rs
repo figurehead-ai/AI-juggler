@@ -129,6 +129,18 @@ impl Engine {
         }
     }
 
+    /// The tool protocol its agent steps use when its entry names none
+    /// (or one this build doesn't have): Apple's helper takes native tools
+    /// (its framework's own tool calling, ADR-0040 §4.2); the local helper
+    /// holds a step to its guided JSON shape.
+    #[must_use]
+    pub const fn tools(self) -> ToolProtocol {
+        match self {
+            Self::AppleBuiltin => ToolProtocol::Native,
+            Self::GgufLocal => ToolProtocol::Json,
+        }
+    }
+
     /// It runs a file AI Juggler downloaded (a missing one is "not
     /// downloaded").
     #[must_use]
@@ -603,11 +615,15 @@ pub fn entry(item: &Item) -> Result<ModelEntry, String> {
         verdicts,
         withdrawn: item.flag("withdrawn").unwrap_or(false),
         // 0.5.6 (the maintainer's ruling: model reasoning on every
-        // engine): the entry's protocol, else the guided-JSON steps every
-        // engine with guided output runs.
+        // engine): the entry's protocol, else its engine's own. 0.5.7: the
+        // Nightly's published list still said 0.5.5's `tools: planned`,
+        // which this build drops, and Apple's model fell back to guided
+        // JSON steps (answer beside reads three times, 38 s for "Whats in
+        // your memory?"); an entry naming none now gets its engine's.
         tools: match item.choice("tools") {
             Some(word) if word == TOOLS[0] => ToolProtocol::Native,
-            _ => ToolProtocol::Json,
+            Some(word) if word == TOOLS[1] => ToolProtocol::Json,
+            _ => engine.tools(),
         },
     })
 }
@@ -701,6 +717,17 @@ pub fn read_raw(raw: &Value, facts: &Facts) -> Option<Vec<ModelEntry>> {
     let sections = BTreeMap::from([(SECTION.to_owned(), raw.clone())]);
     let (mut lists, _) = registry.resolve_lists(&sections, facts);
     lists.remove(SECTION).map(|items| entries(&items))
+}
+
+/// The display name of the model `id`: the built-in list's, else an
+/// installed copy's; none for an id neither holds.
+#[must_use]
+pub fn name_of(id: &str) -> Option<String> {
+    builtin()
+        .into_iter()
+        .chain(store::shared_installed().into_iter().map(|copy| copy.entry))
+        .find(|entry| entry.id == id)
+        .map(|entry| entry.name)
 }
 
 /// The built-in list (§11.6): Apple's model only. It carries no

@@ -1,5 +1,5 @@
-//! AJ-E1529: every account's conversations, the ones AI Juggler started
-//! and the ones it didn't, read from each tool's own files through its
+//! AJ-E1529: every account's conversations, with a session id or
+//! without, read from each tool's own files through its
 //! adapter (`conversation_files`, `read_conversation`) and kept in memory.
 //!
 //! The index is keyed by file: a refresh lists each account's files, and
@@ -1079,7 +1079,7 @@ fn update_live(state: &Arc<AppState>) -> AppResult<bool> {
         asks::apply(&mut now, &all, &mut tails, &say, SystemTime::now());
     }
     let idle = live::inactive_ids(&all, &model);
-    // 0.5.2 G45: what the sessions AI Juggler didn't start did since the
+    // 0.5.2 G45: what the conversation-index sessions did since the
     // last look, once a look has been made over the whole index.
     let tells = state.conversations.told.swap(
         state.conversations.first_pass_done(),
@@ -1304,7 +1304,7 @@ fn find(state: &Arc<AppState>, account_id: &str, id: &str) -> AppResult<Conversa
 
 /// AJ-E1540: the file that holds `account`'s conversation `id`, for a
 /// session that knows which conversation it is (one picked up with
-/// "Continue in AI Juggler", or recorded from outside) but has no
+/// "Continue as CLI", or recorded from outside) but has no
 /// transcript link yet. The index first; then the tool's own files, those
 /// whose name carries the id checked first, each confirmed by reading its
 /// id (never by its name alone). Files in `taken` belong to other sessions

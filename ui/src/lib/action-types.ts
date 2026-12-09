@@ -21,7 +21,7 @@ export interface ItemOf {
   tool: ToolSpecInfo;
   history: InstanceInfo;
   "this-mac": ToolTreeInfo;
-  /** AJ-E1529: a conversation AI Juggler didn't start. */
+  /** AJ-E1529: a conversation-index session. */
   conversation: ConversationInfo;
   /** AJ-E2807: a pool (its card on the Pools screen). */
   pool: PoolInfo;

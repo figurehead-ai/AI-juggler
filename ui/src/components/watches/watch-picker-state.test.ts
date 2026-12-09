@@ -54,12 +54,12 @@ describe("the form's default condition", () => {
   });
 });
 
-/** 0.5.2 G45 (RW1 W1): a session started outside AI Juggler (in the
+/** 0.5.2 G45 (RW1 W1): a conversation-index session (in the
  * user's own terminal, on an App they added) is in Open now, so the
  * picker finds it by its name, its project and App count it as open,
  * and it is a target of its own by its key; a closed one is listed but
  * not open, and one put away isn't listed. */
-describe("the watch picker and a session AI Juggler didn't start", () => {
+describe("the watch picker and a conversation-index session", () => {
   const T = 1_800_000_000_000;
   const outside = (over: Partial<ConversationInfo> = {}): ConversationInfo => ({ id: "c-1", tool: "claude-code", account_id: "acct-work", account_label: "work", project_id: "p-docs", cwd: "/lab/docs", title: "Update the summary cell in the report notebook", git_branch: null, app: "cli:acct-work", started_ms: T - 120_000, last_activity_ms: T - 60_000, tokens: null, live: true, session_id: null, places: [], pid: 4242, state: "idle", probably: false, viewed_ms: null, background: false, inactive: false, subtask_count: null, ...over });
   const apps = [{ id: "cli:acct-work", kind: "cli" as const, name: "cc-work", tool: "claude-code", folder: { id: "acct-work" } }];

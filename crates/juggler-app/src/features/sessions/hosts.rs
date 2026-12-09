@@ -11,7 +11,7 @@
 //! ended, but only after the process table shows the same process (pid,
 //! start time to the microsecond, program name; never its environment,
 //! D-37). A pid reused by another process, or a host AI Juggler didn't
-//! start, is never signalled. The process ledger (`process_ledger`) isn't
+//! spawn, is never signalled. The process ledger (`process_ledger`) isn't
 //! used: its rows are a session's tree, which its reconciler adopts,
 //! offers in the Cleanup Centre and verifies by its own rules; a host
 //! belongs to an account and outlives each session.

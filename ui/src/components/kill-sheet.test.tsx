@@ -100,7 +100,7 @@ describe("KillSheet (AJ-E507)", () => {
     expect(text).toContain(":5173");
     // One plain proof line; the facts behind "Details".
     expect(view.getByTestId("kill-proof-8123").textContent).toBe(
-      "the process AI Juggler started (same start time and program) · stopping frees :5173",
+      "the same process (same start time and program) · stopping frees :5173",
     );
     expect(view.getByTestId("kill-details-8123").textContent ?? "").toContain("folder");
     // AJ-E3619 rank 15 (ALR-1): a member's unsaved state is said once the
@@ -314,7 +314,7 @@ describe("KillSheet (AJ-E507)", () => {
     view.unmount();
   });
 
-  it("a group member AI Juggler didn't start is named as left running and never ticked", async () => {
+  it("a group member not verified safe to stop is named as left running and never ticked", async () => {
     const b = bridge({
       verify: () =>
         Promise.resolve(
@@ -330,7 +330,7 @@ describe("KillSheet (AJ-E507)", () => {
     });
     const view = render(<KillSheet session="sess-kill" pid={8123} bridge={b} onClose={() => {}} />);
     await waitFor(() => expect(view.getByTestId("kill-member-8125")).toBeTruthy());
-    expect(view.getByTestId("kill-member-8125").textContent ?? "").toContain("not started by AI Juggler: left running");
+    expect(view.getByTestId("kill-member-8125").textContent ?? "").toContain("left running: not verified safe to stop");
     // Its warning is moot: it won't be stopped.
     expect(view.queryByTestId("kill-unsaved-8125")).toBeNull();
     fireEvent.click(view.getByTestId("kill-scope-pgid-8123"));
@@ -349,7 +349,7 @@ describe("KillSheet (AJ-E507)", () => {
             members: [
               { pid: 8123, outcome: "exited on TERM" },
               { pid: 8130, outcome: "already gone" },
-              { pid: 8131, outcome: "left alone: not started by AI Juggler" },
+              { pid: 8131, outcome: "left alone: not verified safe to stop" },
             ],
           }),
         ),
@@ -361,9 +361,9 @@ describe("KillSheet (AJ-E507)", () => {
     await waitFor(() => expect(view.getByTestId("kill-report-8123")).toBeTruthy());
     expect(view.getByRole("dialog").getAttribute("aria-label")).toBe("Stopped");
     expect(view.getByTestId("kill-outcome-8123").textContent).toBe("PID 8123 — Stopped when asked");
-    expect(view.getByTestId("kill-outcome-8131").textContent).toBe("PID 8131 — Left running: AI Juggler didn't start it");
+    expect(view.getByTestId("kill-outcome-8131").textContent).toBe("PID 8131 — Left running: not verified safe to stop");
     expect(view.getByTestId("kill-left-alone").textContent).toBe(
-      "1 process had already ended. 1 process left running: not confirmed as one AI Juggler started.",
+      "1 process had already ended. 1 process left running: not verified safe to stop.",
     );
     // No developer words in the report.
     expect(view.getByTestId("kill-report-8123").textContent ?? "").not.toMatch(/SIGKILL|TERM|KILL|Terminat/);

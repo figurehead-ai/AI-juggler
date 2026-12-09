@@ -134,7 +134,9 @@ impl Outcome {
         Some(match (self.state.as_str(), after) {
             ("failed", false) => "stopped with an error",
             ("failed", true) => "is now stopped with an error",
-            ("asks", false) => "is waiting on you with a question",
+            // 0.5.7: never "with a question": the model went on to quote
+            // one it was never given ("… with a question —.").
+            ("asks", false) => "is waiting on your answer",
             ("asks", true) => "is now waiting on your answer",
             ("limit", false) => "reached its usage limit",
             ("limit", true) => "is now at its usage limit",

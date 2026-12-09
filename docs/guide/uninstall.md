@@ -2,7 +2,7 @@
 
 1. **In AI Juggler, open Settings › Advanced › Before you uninstall** and
    choose **Prepare to uninstall**. It turns off measuring Claude limits for
-   sessions started elsewhere in every app where it's on, which takes
+   terminal sessions in every app where it's on, which takes
    AI Juggler's line out of each app's `settings.json` (any edits you
    made since stay), and lists what's left for you to remove.
 2. **Optional: undo what you set up through AI Juggler.** MCP servers,

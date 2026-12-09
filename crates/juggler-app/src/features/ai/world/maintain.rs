@@ -1,7 +1,8 @@
 //! The world model's upkeep inside ADR-0037's maintenance (§2.3), run by
-//! the one scheduler ([`crate::features::schedule::upkeep`]: two minutes
-//! after the first paint, then hourly), never while an AI job is starting
-//! or answering; each batch at most [`BATCH`] writes in one short
+//! the one scheduler ([`crate::features::schedule::upkeep`]: at an idle
+//! moment an hour after the last; the entities alone also two minutes
+//! after launch and before each Bot turn, [`sync_entities`]), never while
+//! an AI job is starting or answering; each batch at most [`BATCH`] writes in one short
 //! writer hold, at most [`PASS`] a pass, stopping as soon as a job
 //! arrives (the next pass carries on from its cursor). One
 //! `memory.maintained` event per pass, counts only.
@@ -11,7 +12,9 @@
 //! records ([`super::link::link_existing`]); the entities as the records
 //! relate them now; the `memory` nodes whose record is gone, forgotten;
 //! then the idle pass ("dreaming": tiers, decay, archive, duplicates,
-//! folds, weak links; [`gyrus::dream`]).
+//! folds, weak links; [`gyrus::dream`]); then, when Bot has AI, the
+//! memory score's rating of new items ([`super::rate`], 0.5.7), logged as
+//! its own `memory.rated` event, counts only.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -44,10 +47,17 @@ pub struct Passed {
     pub entities: usize,
     /// Memory nodes whose record was gone, forgotten.
     pub dangling: usize,
+    /// 0.5.7: outcomes written as intensity (the memory score).
+    pub outcomes: usize,
     /// The idle pass's counts.
     pub dreamed: DreamCounts,
-    /// Writes in all.
+    /// Writes in all (tried).
     pub writes: usize,
+    /// 0.5.7: of them, the writes stored.
+    pub accepted: usize,
+    /// 0.5.7: of them, the writes the gate refused (each alone: a bad
+    /// write never takes its batch with it).
+    pub refused: usize,
     /// It stopped early for a job.
     pub stopped: bool,
 }
@@ -63,6 +73,72 @@ fn chunks(batch: &gyrus::Batch) -> Vec<gyrus::Batch> {
 /// One pass (see the module). `busy` says a job arrived: the pass stops
 /// at the next batch.
 pub fn pass(state: &Arc<AppState>, busy: &dyn Fn() -> bool) -> Passed {
+    let out = pass_over(state, busy, &|| {
+        crate::features::bot::world::gather(state).ok()
+    });
+    if !out.stopped && !busy() {
+        rate_new(state, busy);
+    }
+    out
+}
+
+/// The memory score's second step, on Bot's own engine, when Bot has AI
+/// (no AI for Bot: nothing is asked).
+fn rate_new(state: &Arc<AppState>, busy: &dyn Fn() -> bool) {
+    use crate::features::ai::service;
+    let routed = service::route_on(
+        service::shared(),
+        state,
+        crate::features::ai::dto::AiJob::Bot.job(),
+    );
+    if routed.is_err() {
+        return;
+    }
+    let Ok(world) = crate::features::bot::world::gather(state) else {
+        return;
+    };
+    let model = crate::features::bot::model::Live::new(service::shared(), state);
+    let rated = super::rate::pass(state, &model, &world, busy);
+    if rated == super::rate::Rated::default() {
+        return;
+    }
+    if let Ok(storage) = state.storage.lock() {
+        let mut event = NewEvent::new(
+            state.notifier.clock().now,
+            Stream::Memory,
+            "rated",
+            Actor::App,
+        );
+        event.payload = serde_json::json!({
+            "asked": rated.asked,
+            "rated": rated.rated,
+            "gone": rated.gone,
+            "failed": rated.failed,
+            "stopped": rated.stopped,
+        });
+        let _ = storage.ai_log().append(&event, None);
+    }
+}
+
+/// Writes `batch` through the gate, adding its counts to the pass's.
+fn counted(
+    out: &mut Passed,
+    state: &AppState,
+    storage: &juggler_core::storage::Storage,
+    batch: &gyrus::Batch,
+    now_ms: i64,
+) {
+    let (accepted, refused) = state.world.write_counted(state, storage, batch, now_ms);
+    out.accepted += accepted;
+    out.refused += refused;
+}
+
+/// [`pass`] over the records `world` reads (a test gives its own).
+pub fn pass_over(
+    state: &Arc<AppState>,
+    busy: &dyn Fn() -> bool,
+    world: &dyn Fn() -> Option<crate::features::bot::world::World>,
+) -> Passed {
     let mut out = Passed::default();
     let Some(graph) = state.world.graph() else {
         return out;
@@ -106,22 +182,15 @@ pub fn pass(state: &Arc<AppState>, busy: &dyn Fn() -> bool) -> Passed {
         out.writes += 1;
     }
     // The entities as the records relate them now.
-    if let Ok(world) = crate::features::bot::world::gather(state) {
-        let snap = graph.snapshot().ok();
-        let batch = link::entities_batch(&world, snap.as_deref(), graph.pack(), now());
-        for part in chunks(&batch) {
-            if busy() || out.writes >= PASS {
-                out.stopped = busy();
-                return finish(state, out);
-            }
-            let Ok(storage) = state.storage.lock() else {
-                return out;
-            };
-            out.entities += part.ops.len();
-            out.writes += part.ops.len();
-            let _ = state.world.write(state, &storage, &part, now());
-        }
+    if let Some(world) = world()
+        && !entities_into(state, graph, &world, busy, &mut out)
+    {
+        return finish(state, out);
     }
+    // 0.5.7: what happened since the last pass, as the intensity of the
+    // nodes it happened to (before dreaming, so a strong outcome engrains
+    // its node in this pass).
+    outcomes(state, graph, &mut out, busy, now());
     // A memory node whose record is gone (cleared another way) goes.
     if let Ok(storage) = state.storage.lock() {
         out.dangling = storage
@@ -153,7 +222,7 @@ pub fn pass(state: &Arc<AppState>, busy: &dyn Fn() -> bool) -> Passed {
         add(&mut out.dreamed, planned.counts);
         out.writes += planned.batch.ops.len();
         if !planned.batch.is_empty() {
-            let _ = state.world.write(state, &storage, &planned.batch, now());
+            counted(&mut out, state, &storage, &planned.batch, now());
         }
         match planned.next {
             Some(next) => after = next,
@@ -161,6 +230,159 @@ pub fn pass(state: &Arc<AppState>, busy: &dyn Fn() -> bool) -> Passed {
         }
     }
     finish(state, out)
+}
+
+/// Writes the entities as `world`'s records relate them now (only what
+/// the index lacks, [`link::entities_batch`]), batch by batch, adding to
+/// `out`; `false` when it stopped (a job arrived, or the pass's cap).
+fn entities_into(
+    state: &Arc<AppState>,
+    graph: &gyrus::Graph,
+    world: &crate::features::bot::world::World,
+    busy: &dyn Fn() -> bool,
+    out: &mut Passed,
+) -> bool {
+    let now = || state.notifier.clock().now;
+    let snap = graph.snapshot().ok();
+    let batch = link::entities_batch(world, snap.as_deref(), graph.pack(), now());
+    drop(snap);
+    for part in chunks(&batch) {
+        if busy() || out.writes >= PASS {
+            out.stopped = busy();
+            return false;
+        }
+        let Ok(storage) = state.storage.lock() else {
+            return false;
+        };
+        out.entities += part.ops.len();
+        out.writes += part.ops.len();
+        counted(out, state, &storage, &part, now());
+    }
+    true
+}
+
+/// The scheduler's transient key for the first sync after launch.
+pub const SYNC: &str = "world.sync";
+
+/// 0.5.7 (D-184, the pipeline audit's X1: the upkeep first runs an idle
+/// hour after the app starts, so on a fresh install Bot's world model
+/// held no session, account, pool or project for that hour): the index
+/// built if it isn't, the one-time linking of older records, then the
+/// entities as `world`'s records relate them now, the same writes as
+/// [`pass_over`]'s (nothing else: no dreaming, no rating). Run [`FIRST_AFTER`] after launch through the one scheduler
+/// ([`SYNC`]) and before each Bot turn, so the first question already
+/// walks the user's records; when nothing changed it writes nothing.
+/// Returns the entity writes.
+pub fn sync_entities(
+    state: &Arc<AppState>,
+    world: &crate::features::bot::world::World,
+    busy: &dyn Fn() -> bool,
+) -> usize {
+    let mut out = Passed::default();
+    let Some(graph) = state.world.graph() else {
+        return 0;
+    };
+    {
+        let Ok(storage) = state.storage.lock() else {
+            return 0;
+        };
+        let reader = storage.world();
+        if !reader.installed() {
+            return 0;
+        }
+        out.built = reader.ensure(graph).unwrap_or(false);
+    }
+    // The records written before this version linked once (an upgraded
+    // install's watches and memories to their records), as the pass does.
+    if !super::link_records(state) {
+        return 0;
+    }
+    entities_into(state, graph, world, busy, &mut out);
+    out.entities
+}
+
+/// The most batches the first sync embeds (2,048 nodes; the rest a
+/// turn at a time).
+const SYNC_BATCHES: usize = 32;
+
+/// The first sync after launch ([`SYNC`] came due), off the scheduler's
+/// thread: the entities, then, when Bot has AI, every node due its
+/// embedding by Bot's own engine
+/// ([`crate::features::bot::graph_meaning::fill_all`]), so a turn rarely
+/// embeds.
+pub fn sync_soon(state: &Arc<AppState>) {
+    use crate::features::ai::service;
+    let state = Arc::clone(state);
+    let _ = std::thread::Builder::new()
+        .name("world-sync".to_owned())
+        .spawn(move || {
+            let Ok(world) = crate::features::bot::world::gather(&state) else {
+                return;
+            };
+            let _ = sync_entities(&state, &world, &|| false);
+            let routed = service::route_on(
+                service::shared(),
+                &state,
+                crate::features::ai::dto::AiJob::Bot.job(),
+            );
+            if routed.is_ok() {
+                let model = crate::features::bot::model::Live::new(service::shared(), &state);
+                let _ = crate::features::bot::graph_meaning::fill_all(&state, &model, SYNC_BATCHES);
+            }
+        });
+}
+
+/// The notices since the cursor, as reinforcements (see
+/// [`super::outcomes`]); the cursor moves past what was read.
+fn outcomes(
+    state: &Arc<AppState>,
+    graph: &gyrus::Graph,
+    out: &mut Passed,
+    busy: &dyn Fn() -> bool,
+    now_ms: i64,
+) {
+    // Read by chunks until caught up (the first pass after an upgrade
+    // reads every kept notice; Dev had 1,342), the lock let go between
+    // chunks; a question, or the pass's write budget, stops it, and the
+    // cursor keeps the place for the next pass.
+    loop {
+        if busy() || out.writes >= PASS {
+            out.stopped |= busy();
+            return;
+        }
+        let Ok(storage) = state.storage.lock() else {
+            return;
+        };
+        let after = storage
+            .app_settings()
+            .get(super::outcomes::AFTER)
+            .ok()
+            .flatten()
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(0);
+        let Ok(notices) = storage.notices().after(after, super::outcomes::PER_READ) else {
+            return;
+        };
+        let Ok(snap) = graph.snapshot() else {
+            return;
+        };
+        let (batch, last) = super::outcomes::batch(&notices, &snap);
+        drop(snap);
+        if !batch.is_empty() {
+            out.outcomes += batch.ops.len();
+            out.writes += batch.ops.len();
+            counted(out, state, &storage, &batch, now_ms);
+        }
+        let Some(last) = last else {
+            return;
+        };
+        let _ = storage
+            .app_settings()
+            .set(super::outcomes::AFTER, &last.to_string());
+        if notices.len() < super::outcomes::PER_READ {
+            return;
+        }
+    }
 }
 
 const fn add(total: &mut DreamCounts, more: DreamCounts) {
@@ -173,6 +395,7 @@ const fn add(total: &mut DreamCounts, more: DreamCounts) {
     total.proposed += more.proposed;
     total.merged += more.merged;
     total.pruned += more.pruned;
+    total.engrained += more.engrained;
 }
 
 /// The pass's one log event, counts only.
@@ -191,6 +414,7 @@ fn finish(state: &Arc<AppState>, out: Passed) -> Passed {
                 "uses": out.uses,
                 "entities": out.entities,
                 "dangling": out.dangling,
+                "outcomes": out.outcomes,
                 "promoted": d.promoted,
                 "decayed": d.decayed,
                 "salience": d.salience,
@@ -199,7 +423,10 @@ fn finish(state: &Arc<AppState>, out: Passed) -> Passed {
                 "proposed": d.proposed,
                 "merged": d.merged,
                 "pruned": d.pruned,
+                "engrained": d.engrained,
                 "writes": out.writes,
+                "accepted": out.accepted,
+                "refused": out.refused,
                 "stopped": out.stopped,
             }
         });

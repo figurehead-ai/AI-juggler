@@ -48,6 +48,14 @@ pub struct NodeEntry {
     pub rule: Option<RuleOverride>,
     /// Folded children (the idle pass's count).
     pub folded: u32,
+    /// How much it matters (`None`: the kind's rule; the memory score).
+    pub importance: Option<f32>,
+    /// How strong its outcome was, 0..=1.
+    pub intensity: f32,
+    /// −1 a failure, 0 neither, +1 a success.
+    pub valence: i8,
+    /// The model rated its importance.
+    pub rated: bool,
 }
 
 impl NodeEntry {
@@ -180,6 +188,10 @@ fn entry(pack: &Pack, row: &NodeRow) -> Option<NodeEntry> {
         fact,
         rule,
         folded,
+        importance: row.importance,
+        intensity: row.intensity,
+        valence: row.valence,
+        rated: row.rated.is_some(),
     })
 }
 
@@ -450,7 +462,7 @@ impl Snapshot {
             .values()
             .map(|n| {
                 format!(
-                    "n {} k{} {} p{} s{:.3} c{:.3} {} u{} a{} l{:?} f{:?}-{:?} x{}",
+                    "n {} k{} {} p{} s{:.3} c{:.3} {} u{} a{} l{:?} f{:?}-{:?} x{} i{:?} n{:.3} v{} r{}",
                     n.key,
                     n.kind,
                     n.tier.as_str(),
@@ -463,7 +475,11 @@ impl Snapshot {
                     n.last_used,
                     n.valid_from,
                     n.valid_to,
-                    n.archived
+                    n.archived,
+                    n.importance,
+                    n.intensity,
+                    n.valence,
+                    n.rated
                 )
             })
             .collect();

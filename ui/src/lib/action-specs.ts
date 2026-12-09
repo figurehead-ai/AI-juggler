@@ -46,9 +46,19 @@ export const HISTORY: ActionSpec<"history">[] = [
 const HISTORY_SPECS = HISTORY as unknown as ActionSpec<"session">[];
 
 export const SESSION: ActionSpec<"session">[] = [
-  // Getting there. D-37: the app's own window, or (one AI Juggler runs)
-  // its terminal here. An ended session has nowhere to go: left out.
-  { id: "focus", label: "Go to it", icon: "go-to", group: "go", rank: 10, shortcut: "row-go-to", applies: (row, h) => has(h.focusSession) && isLive(row), run: (row, h) => h.focusSession!(row) },
+  // Getting there. D-37: the app's own window, or its terminal here.
+  // D-178: an ended session keeps it in place, greyed with why.
+  {
+    id: "focus",
+    label: "Go to it",
+    icon: "go-to",
+    group: "go",
+    rank: 10,
+    shortcut: "row-go-to",
+    applies: (_, h) => has(h.focusSession),
+    blocked: (row) => (isLive(row) ? null : "It has ended, so it isn't open anywhere"),
+    run: (row, h) => h.focusSession!(row),
+  },
   { id: "open", label: "Open its page", icon: "page", group: "go", rank: 20, shortcut: "row-open", applies: (_, h) => has(h.openSession), run: (row, h) => h.openSession!(row) },
   {
     id: "reveal-project",
@@ -56,7 +66,8 @@ export const SESSION: ActionSpec<"session">[] = [
     icon: "project",
     group: "go",
     rank: 30,
-    applies: (row, h) => has(h.revealSessionProject) && row.project_id !== null,
+    applies: (_, h) => has(h.revealSessionProject),
+    blocked: (row) => (row.project_id !== null ? null : "It isn't in a project"),
     run: (row, h) => h.revealSessionProject!(row),
   },
   // Working on it. D-05's switch, named "Switch account…" (D-62).
@@ -73,7 +84,16 @@ export const SESSION: ActionSpec<"session">[] = [
   },
   { id: "rename", label: "Rename…", icon: "rename", group: "work", rank: 30, applies: (_, h) => has(h.renameSession), run: (row, h) => h.renameSession!(row) },
   // AJ-E3816 (ADR-0036 §2.6): the Watches form with this session picked.
-  { id: "watch", label: "Watch…", icon: "watch", group: "work", rank: 32, applies: (row, h) => has(h.watchSession) && isLive(row), run: (row, h) => h.watchSession!(row) },
+  {
+    id: "watch",
+    label: "Watch…",
+    icon: "watch",
+    group: "work",
+    rank: 32,
+    applies: (_, h) => has(h.watchSession),
+    blocked: (row) => (isLive(row) ? null : "It has ended, so there's nothing left to watch"),
+    run: (row, h) => h.watchSession!(row),
+  },
   // AJ-E1702: its pool (the pool sheet; with no pool of yours yet, it makes one).
   { id: "pool", label: "Move to pool…", icon: "pool", group: "work", rank: 35, applies: (_, h) => has(h.moveSessionToPool), run: (row, h) => h.moveSessionToPool!(row) },
   // Shows instead of the snoozes, where they would be.
@@ -147,7 +167,8 @@ export const SESSION: ActionSpec<"session">[] = [
     if (id === "archive") {
       return { ...spec, rank: 80, blocked: (row) => (isLive(row) ? "It's still running: stop it first, then archive it" : null) };
     }
-    return { ...spec, rank: 70, applies: (row, h) => !isLive(row) && spec.applies(row, h) };
+    // D-178: a running one keeps Replay in place, greyed with why.
+    return { ...spec, rank: 70, blocked: (row) => (isLive(row) ? "It's still running: Replay plays a session back once it has ended" : null) };
   }),
   {
     id: "copy-id",
@@ -155,11 +176,12 @@ export const SESSION: ActionSpec<"session">[] = [
     icon: "copy",
     group: "work",
     rank: 55,
-    applies: (row, h) => has(h.copyConversationId) && !isLive(row),
+    applies: (_, h) => has(h.copyConversationId),
     blocked: (row) => (row.conversation_id ? null : "It has no conversation yet"),
     run: (row, h) => h.copyConversationId!(row),
   },
-  // Stopping. D-08: only a live session AI Juggler started has Stop.
+  // Stopping. D-08: only a live session can be stopped; D-178: an ended
+  // one keeps Stop in place, greyed with why.
   {
     id: "stop",
     label: "Stop this session",
@@ -167,18 +189,29 @@ export const SESSION: ActionSpec<"session">[] = [
     group: "stop",
     rank: 10,
     shortcut: "stop",
-    applies: (row, h) => has(h.stopSession) && isLive(row),
+    applies: (_, h) => has(h.stopSession),
+    blocked: (row) => (isLive(row) ? null : "It has already ended"),
     run: (row, h) => h.stopSession!(row),
   },
 ];
 
 
 
-// D-08: one AI Juggler didn't start is read-only; it can be carried in
-// ("Continue in AI Juggler"), never stopped or tidied from here.
+// D-08: a conversation-index session is read-only; it can be carried in
+// ("Continue as CLI"), never stopped or tidied from here.
 export const CONVERSATION: ActionSpec<"conversation">[] = [
   // AJ-E2102: getting there first, while it's open somewhere.
-  { id: "go-to", label: "Go to it", icon: "go-to", group: "go", rank: 10, shortcut: "row-go-to", applies: (c, h) => has(h.goToConversation) && c.live, run: (c, h) => h.goToConversation!(c) },
+  {
+    id: "go-to",
+    label: "Go to it",
+    icon: "go-to",
+    group: "go",
+    rank: 10,
+    shortcut: "row-go-to",
+    applies: (_, h) => has(h.goToConversation),
+    blocked: (c) => (c.live ? null : "It isn't open in its app now"),
+    run: (c, h) => h.goToConversation!(c),
+  },
   { id: "open", label: "Open its page", icon: "page", group: "go", rank: 20, shortcut: "row-open", applies: (_, h) => has(h.openConversation), run: (c, h) => h.openConversation!(c) },
   {
     id: "reveal-project",
@@ -186,7 +219,8 @@ export const CONVERSATION: ActionSpec<"conversation">[] = [
     icon: "project",
     group: "go",
     rank: 30,
-    applies: (c, h) => has(h.openProjectById) && c.project_id !== null,
+    applies: (_, h) => has(h.openProjectById),
+    blocked: (c) => (c.project_id !== null ? null : "It isn't in a project"),
     run: (c, h) => h.openProjectById!(c.project_id!),
   },
   // F8 (the 0.2 walk): the switch, as on AI Juggler's own sessions (D-05's
@@ -204,7 +238,7 @@ export const CONVERSATION: ActionSpec<"conversation">[] = [
   },
   {
     id: "continue",
-    label: "Continue in AI Juggler",
+    label: "Continue as CLI",
     icon: "carry-in",
     group: "work",
     rank: 15,

@@ -520,7 +520,7 @@ pub trait ToolLaunch: ToolIdentity {
     /// session AI Juggler runs on the account and ended after its last
     /// ([`SessionHost`]). `Ok(None)`: the tool has none (the default), the
     /// account is the user's own folder (their helper is never started or
-    /// stopped), or one AI Juggler didn't start already serves it (never
+    /// stopped), or one AI Juggler didn't spawn already serves it (never
     /// touched).
     ///
     /// # Errors
@@ -536,7 +536,7 @@ pub trait ToolLaunch: ToolIdentity {
     }
 }
 
-/// AJ-E1607: a helper process AI Juggler started for one account's
+/// AJ-E1607: a helper process AI Juggler spawned for one account's
 /// sessions ([`ToolLaunch::session_host`]), and owns: ending it (or
 /// dropping it) ends it and everything it started.
 pub trait SessionHost: Send {
@@ -1067,8 +1067,8 @@ pub trait ToolTranscripts: ToolIdentity {
 /// AJ-E2016: Usage and limits: what the tool spent, its limits and when one was hit.
 pub trait ToolQuota: ToolIdentity {
     /// AJ-E1530 Req.1 (ADR-0018 amendment, opt-in): the one change this
-    /// tool's own settings take so that its sessions started outside AI
-    /// Juggler report their limits too: a top-level key of a settings
+    /// tool's own settings take so that its terminal sessions
+    /// report their limits too: a top-level key of a settings
     /// file under the account's folder. `None` when the tool reports its
     /// limits some other way (Codex: in its rollouts), or not at all.
     #[must_use]
@@ -1101,6 +1101,24 @@ pub trait ToolQuota: ToolIdentity {
     fn limits_probe_spec(&self, state_dir: &Path) -> Option<LaunchSpec> {
         let _ = state_dir;
         None
+    }
+    /// D-181: when the reading [`Self::limits_probe_spec`]'s command leaves
+    /// in the tool's records was taken (epoch ms), read before and after a
+    /// run, so a run that left no newer reading says so ("no change")
+    /// instead of "it answered". `None`: no such reading there.
+    #[must_use]
+    fn limits_probe_reading_at(&self, state_dir: &Path) -> Option<i64> {
+        let _ = state_dir;
+        None
+    }
+    /// D-181: whether the probe command's error output (`stderr`, read
+    /// only to tell this and never kept or logged) says the tool's own
+    /// sign-in in that folder has ended, so the run can't measure until
+    /// the user signs it in again.
+    #[must_use]
+    fn limits_probe_signed_out(&self, stderr: &str) -> bool {
+        let _ = stderr;
+        false
     }
     /// AJ-E1602 (ADR-0019 §2, the quota-source building block): usage from
     /// a tool that keeps it in a store queried by time (a database), not in

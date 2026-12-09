@@ -48,7 +48,7 @@ pub mod refusal {
     /// AI Juggler's own.
     pub const OWN: &str = "This is part of AI Juggler.";
     /// The ledger's (use its stop).
-    pub const LEDGER: &str = "AI Juggler started this one: stop it from its own session.";
+    pub const LEDGER: &str = "This one belongs to a session: stop it from that session's page.";
     /// A zombie.
     pub const ZOMBIE: &str =
         "It has already finished and waits for its parent; only the parent can clear it.";

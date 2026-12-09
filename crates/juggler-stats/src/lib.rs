@@ -45,7 +45,7 @@ use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-pub use buckets::CliVersion;
+pub use buckets::{AppVersion, CliVersion};
 pub use generated::*;
 pub use mode::{EffectiveMode, Environment, Mode, Override, effective};
 pub use store::{Store, StoreError};

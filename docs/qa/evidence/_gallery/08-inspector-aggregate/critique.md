@@ -1,4 +1,4 @@
-<!-- captures: 62417e20e800 -->
+<!-- captures: f6e81232f9bf -->
 # 08-inspector-aggregate: an account's overview (limits and usage), a signed-out account, and a project's overview
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -51,3 +51,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The app page's tab row and a few row details moved by a pixel or two; the signed-out banner, Open now, Last used and Projects read as before.
 
 Scores stand.
+
+## 0.5.7 round (2026-12-06)
+
+Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gated on formats) and D-176 (no "started by AI Juggler" words). Every changed capture was diffed against its HEAD image (a pixel diff, the changed box per capture); Opus opened old and new side by side for the most-changed ones.
+
+**What changed.** The app page's Running card heading and the signed-out account's matching line lose the "in AI Juggler" words (D-176): sessions are counted the same however they started.
+
+Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.

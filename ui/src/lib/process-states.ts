@@ -130,7 +130,7 @@ export function cpuWords(cpu: number | null | undefined): string {
 
 /** Who stopped it, in the history's words. */
 export function actorWords(actor: string): string {
-  if (actor === "user:observed") return "You (another app's session)";
+  if (actor === "user:observed") return "You (a leftover)";
   if (actor.startsWith("user:")) return "You";
   if (actor === "auto:tier-1") return "Automatic: tidy left-behind dev servers";
   if (actor === "auto:tier-2") return "Automatic: tidy after a crash";
@@ -148,7 +148,7 @@ export function outcomeWords(outcome: string): string {
   if (said.includes("outcome unknown")) return "Asked to stop; not known how it ended";
   if (said.includes("couldn't signal")) return "Couldn't be stopped from here; it may still be running";
   // Never signalled (ADR-0010): a wider stop leaves these running.
-  if (said.includes("not started by AI Juggler")) return "Left running: AI Juggler didn't start it";
+  if (said.includes("not verified safe to stop")) return "Left running: not verified safe to stop";
   if (said.includes("couldn't confirm it")) return "Left running: not confirmed as the same process";
   return said;
 }
@@ -158,7 +158,7 @@ export function outcomeWords(outcome: string): string {
 export function checkedWords(observed: boolean): string {
   return observed
     ? "Checked: the process AI Juggler saw in this session (same start time, program and boot)"
-    : "Checked: the process AI Juggler started (same start time and program)";
+    : "Checked: the same process (same start time and program)";
 }
 
 /** The stop sheet's one proof line: what was checked, that its session

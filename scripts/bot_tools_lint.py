@@ -42,6 +42,15 @@ READER = APP + "features/bot/tools/app_reads.rs"
 EXEMPT_SUFFIXES = ("/tests.rs", "_tests.rs")
 
 ALLOWED = (
+    # 0.5.7 (D-184, must 24): what the spend lines said, read back from
+    # the step's own context by the answer check (a pure parser).
+    "crate::features::bot::cost::usage_said",
+    # 0.5.7 (D-184, the bank's rosa 2 and 3): the labels the smart
+    # context gives Bot's own facts, read back by the loop (constants).
+    "crate::features::bot::about::LABELS",
+    # 0.5.7 (D-184, the bank3 ablation): what a topic line's label ends
+    # with, read back by the loop beside LABELS (a constant).
+    "crate::features::bot::about::OWN_WORDS",
     "crate::features::ai::tools",
     "crate::features::ai::engine",
     "crate::features::ai::context",
@@ -66,6 +75,9 @@ ALLOWED = (
     "crate::features::bot::clean",
     "crate::features::bot::guard",
     "crate::features::bot::check",
+    # 0.5.7: the answer check's act rules (`claimed_act`, `not_yet`), pure
+    # text reads like `check`.
+    "crate::features::bot::acting",
     "crate::features::bot::claims",
     "crate::features::bot::clause",
     "crate::features::bot::written",
@@ -93,8 +105,24 @@ ALLOWED = (
     # 0.5.6: the smart context's seeding: a section's label against the
     # question's words and where the user is (pure, no read).
     "crate::features::bot::seed",
+    # 0.5.7: the conversation's thread a question carries in (plain data,
+    # built before the loop from the kept turns and the world).
+    "crate::features::bot::talked::Thread",
+    # 0.5.7: the question's meaning against the smart context's sections
+    # (the engine's embeddings on this Mac; no record read or written) and
+    # the answer-ready facts' sections and lines (pure, from read data).
+    "crate::features::bot::meaning",
+    "crate::features::bot::ready",
+    # 0.5.7 (P3): the app's actions as data (a fixed table, held to the
+    # UI's registry by tests), ranked against the question (pure).
+    "crate::features::bot::abilities",
+    # D-186: the reasoning questions' mode and lines (pure text).
+    "crate::features::ai::world::questions",
     # 0.5.6: a text's plain words (pure), shared with the review lines.
     "crate::features::review::lines::plain_words",
+    # 0.5.7 (class E, must 27): whether a reply is in German (pure words).
+    "crate::features::bot::reply_lang::in_german",
+    "crate::features::bot::reply_lang::unquoted",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
@@ -103,6 +131,12 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::feed::page::FEED_PAGE",
     "crate::features::conversations::last_messages::read",
     "crate::features::conversations::last_messages::Ask",
+    "crate::features::conversations::last_messages::shown_turns",
+    "crate::features::conversations::last_messages::words_of",
+    "crate::features::ai::world::resolve::row_of",
+    # 0.5.7 (P2): a Desktop app session's row by its key (a read of the
+    # conversations index), its transcript then found by `path_of`.
+    "crate::features::sessions::seen::outside_of",
     "crate::features::ai::world::assemble::assemble",
     "crate::features::ai::world::assemble::Ask",
     "crate::features::ai::world::assemble::WorldContext",
@@ -124,6 +158,9 @@ READER_ALLOWED = ALLOWED + (
     # context's about-Bot retrieval), read-only.
     "crate::features::bot::about::lines",
     "crate::features::bot::about::retrieved",
+    # 0.5.7 (class E): what the user pays and spends, from the plan
+    # prices and the usage tables (`features/bot/cost.rs`, read-only).
+    "crate::features::bot::cost::lines",
 )
 
 WRITES = re.compile(

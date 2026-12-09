@@ -167,7 +167,7 @@ export function ThisMacPage({ sessions, projects, accounts, now, onOpenSession, 
               return (
                 <RelatedPools
                   pools={pools}
-                  teach={{ title: `No pools hold ${THIS_MACHINE_IN_TEXT}'s sessions yet`, body: "A session AI Juggler starts joins its project's own pool and shows here; ones an app started itself aren't in pools." }}
+                  teach={{ title: `No pools hold ${THIS_MACHINE_IN_TEXT}'s sessions yet`, body: "A session you start from AI Juggler joins its project's own pool and shows here." }}
                 />
               );
             case "processes":

@@ -204,6 +204,105 @@ fn a_skip_keeps_what_changed_for_the_next_report() {
     assert_eq!(due.agents, ["a", "b"]);
 }
 
+/// 0.5.7 (found on Dev): the evening's report was refused, the user left
+/// and came back the next morning. The report on the return spans from
+/// the refused report's start (the last window the user saw ended
+/// there), with the evening's agents and the night's, never only the
+/// last hour; and the refusal didn't count against the daily cap.
+#[test]
+fn a_refused_report_before_an_absence_leaves_its_window_to_the_next() {
+    let evening = 18 * HOUR;
+    let mut s = Scheduler::new(Prefs {
+        daily_cap: 1,
+        ..Prefs::default()
+    });
+    s.resume_from(Some(evening));
+    s.heard("a", Heard::Stopped, evening + 30 * MIN);
+    let refused = s.take(evening + HOUR, 0).unwrap();
+    assert_eq!(refused.start_ms, evening);
+    s.unshown(&refused);
+    assert_eq!(s.window_start(), Some(evening));
+    assert_eq!(s.due_at(0), None, "a refusal fires nothing again by itself");
+    s.set_away(true, evening + 2 * HOUR);
+    s.heard("b", Heard::Progress(POINTS_TURN), 26 * HOUR);
+    s.set_away(false, 31 * HOUR);
+    let due = s.take(31 * HOUR, 24 * HOUR).unwrap();
+    assert_eq!(due.start_ms, evening, "from the last window shown");
+    assert_eq!(due.agents, ["a", "b"]);
+    assert_eq!(due.important, ["a"]);
+    let mut capped = Scheduler::new(Prefs {
+        daily_cap: 1,
+        important: false,
+        ..Prefs::default()
+    });
+    capped.resume_from(Some(0));
+    capped.heard("a", Heard::Change, HOUR);
+    capped.slot(2 * HOUR);
+    let refused = capped.take(2 * HOUR, 0).unwrap();
+    capped.unshown(&refused);
+    capped.heard("b", Heard::Change, 3 * HOUR);
+    capped.slot(4 * HOUR);
+    assert!(
+        capped.take(4 * HOUR, 0).is_some(),
+        "the refused one didn't use the day's one report"
+    );
+}
+
+/// 0.5.7 (found on Dev: Important reports at 7:35, 7:40, 7:45 and 7:50
+/// over sessions going stuck and working again). Twenty minutes of
+/// sessions getting stuck and finishing is one report; the next Important
+/// one comes sooner than [`IMPORTANT_HOLD_MS`] only for a new failure or
+/// a new ask, never for another stuck session or an agent just told.
+#[test]
+fn stuck_sessions_make_one_important_report_and_only_a_new_failure_or_ask_another() {
+    let mut s = Scheduler::new(Prefs {
+        progress: false,
+        scheduled: false,
+        ..Prefs::default()
+    });
+    s.resume_from(Some(0));
+    type Made = Vec<(i64, Trigger, Vec<String>)>;
+    let mut made: Made = Vec::new();
+    let tick = |s: &mut Scheduler, made: &mut Made, now: i64| {
+        if let Some(due) = s.take(now, 0) {
+            made.push((due.end_ms, due.trigger, due.important.clone()));
+        }
+    };
+    for minute in 0..20 {
+        let now = HOUR + minute * MIN;
+        let agent = ["jive-cli", "jive-gui", "nightly"][usize::try_from(minute % 3).unwrap()];
+        if minute % 2 == 0 {
+            s.heard(agent, Heard::Stuck, now);
+        } else {
+            s.heard(agent, Heard::Progress(POINTS_TURN), now);
+        }
+        tick(&mut s, &mut made, now);
+    }
+    assert_eq!(made.len(), 1, "one report for the stuck run: {made:?}");
+    assert_eq!(made[0].1, Trigger::Important);
+    let first = made[0].0;
+    // An agent told in it gets stuck again, and fails: nothing new yet.
+    s.heard("jive-cli", Heard::Stopped, HOUR + 25 * MIN);
+    tick(&mut s, &mut made, HOUR + 30 * MIN);
+    assert_eq!(made.len(), 1, "an agent just told waits");
+    // A new failure comes at once (after its minute and the 5-minute gap).
+    s.heard("billing", Heard::Stopped, HOUR + 31 * MIN);
+    tick(&mut s, &mut made, HOUR + 32 * MIN);
+    assert_eq!(made.len(), 2, "a new failure: {made:?}");
+    assert!(made[1].2.contains(&"billing".to_owned()));
+    // Another stuck session waits out the hold after that report.
+    s.heard("docs", Heard::Stuck, HOUR + 33 * MIN);
+    tick(&mut s, &mut made, HOUR + 50 * MIN);
+    assert_eq!(made.len(), 2, "stuck waits out the hold");
+    tick(&mut s, &mut made, HOUR + 32 * MIN + IMPORTANT_HOLD_MS);
+    assert_eq!(made.len(), 3, "then it is told");
+    // A new ask, unanswered ten minutes, comes without waiting the hold.
+    s.heard("checkout", Heard::Need { cared: false }, HOUR + 80 * MIN);
+    tick(&mut s, &mut made, HOUR + 90 * MIN);
+    assert_eq!(made.len(), 4, "a new ask: {made:?}");
+    assert!(first < made[1].0);
+}
+
 #[derive(Clone, Debug)]
 enum Op {
     Heard(u8, u8),
@@ -217,7 +316,7 @@ fn op() -> impl Strategy<Value = (u16, Op)> {
     (
         0u16..90,
         prop_oneof![
-            4 => (0u8..4, 0u8..6).prop_map(|(a, k)| Op::Heard(a, k)),
+            4 => (0u8..4, 0u8..7).prop_map(|(a, k)| Op::Heard(a, k)),
             1 => Just(Op::Slot),
             1 => any::<bool>().prop_map(Op::Away),
             1 => proptest::option::of(0u8..120).prop_map(Op::Quiet),
@@ -233,6 +332,7 @@ fn heard_of(kind: u8) -> Heard {
         2 => Heard::Need { cared: false },
         3 => Heard::Need { cared: true },
         4 => Heard::Answered,
+        5 => Heard::Stuck,
         _ => Heard::Progress(3),
     }
 }
@@ -289,4 +389,56 @@ proptest! {
             prop_assert!(within <= cap as usize, "the cap holds for calm reports");
         }
     }
+}
+
+/// 0.5.7 (D-175): the night as the maintainer works. The last report
+/// closes at 11:26 PM; the user leaves; agents work all night (a failure
+/// at 2 AM among them) and the 9:00 time of day fires while they are
+/// still away. Back at 6:30, inside quiet hours: the one report waits for
+/// 7:00. Back at 9:40: it comes at once. Either way it is one report from
+/// 11:26 PM to the return, with every agent of the night, and the next
+/// waits for something new.
+#[test]
+fn a_night_away_is_one_report_from_the_last_one_to_the_return() {
+    let night = |back: i64, quiet_until: Option<i64>| {
+        let last = 23 * HOUR + 26 * MIN;
+        let mut s = Scheduler::default();
+        s.resume_from(Some(last));
+        s.set_away(true, last + 30 * MIN);
+        for (n, agent) in ["a", "b", "c", "d"].iter().enumerate() {
+            let at = last + HOUR + i64::try_from(n).unwrap() * HOUR;
+            s.heard(agent, Heard::Progress(POINTS_TURN), at);
+        }
+        s.heard("e", Heard::Stopped, 26 * HOUR);
+        if back > 33 * HOUR {
+            s.slot(33 * HOUR);
+        }
+        assert_eq!(s.due_at(24 * HOUR), None, "nothing written for no one");
+        s.set_quiet(quiet_until.filter(|until| back < *until));
+        s.set_away(false, back);
+        let (due_at, trigger) = s.due_at(24 * HOUR).unwrap();
+        // The runtime fires a due time already past at once.
+        let at = due_at.max(back);
+        assert_eq!(at, quiet_until.map_or(back, |until| back.max(until)));
+        assert!(matches!(
+            trigger,
+            Trigger::Returned | Trigger::Important | Trigger::Scheduled
+        ));
+        if at > back {
+            assert_eq!(s.take(back, 24 * HOUR), None, "quiet hours hold it");
+        }
+        let due = s.take(at, 24 * HOUR).unwrap();
+        assert_eq!(due.start_ms, last, "from the last report on");
+        assert_eq!(due.end_ms, at);
+        assert_eq!(
+            due.agents,
+            ["a", "b", "c", "d", "e"],
+            "the whole night in one"
+        );
+        assert_eq!(due.important, ["e"]);
+        s.set_quiet(None);
+        assert_eq!(s.due_at(24 * HOUR), None, "one report, not a dozen");
+    };
+    night(30 * HOUR + 30 * MIN, Some(31 * HOUR));
+    night(33 * HOUR + 40 * MIN, Some(31 * HOUR));
 }

@@ -72,13 +72,14 @@ export function otherAppWords(app: OtherAppInfo): string {
  * AI tool (the 0.1.4 review). */
 export function alertSubject(alert: OverloadAlertInfo, nameOf: (sessionId: string) => string | null): string | null {
   if (alert.other_apps.length > 0) return `Other apps are using most of the memory: ${alert.other_apps.map(otherAppWords).join(", ")}`;
-  // A tool AI Juggler didn't start: named in its adapter's words.
-  const who = alert.session_id ? (nameOf(alert.session_id) ?? "a session") : alert.place ? (alert.subject_name ?? null) : null;
+  // A session This Mac names itself (one in the user's terminal) carries
+  // its name; an app is named in its adapter's words.
+  const who = alert.session_id ? (alert.subject_name ?? nameOf(alert.session_id) ?? "a session") : alert.place ? (alert.subject_name ?? null) : null;
   if (!who) return null;
   const figures = [
     alert.subject_cpu !== null ? `CPU ${Math.round(alert.subject_cpu)}%` : null,
     alert.subject_bytes !== null
-      ? // A tool AI Juggler didn't start: its helpers share memory the
+      ? // A tree measured from outside: its helpers share memory the
         // sum counts more than once (AJ-E1402).
         // "of memory": the figure says what it measures (the go sitting
         // read "node about 14 GB" as nothing in particular).
@@ -87,7 +88,7 @@ export function alertSubject(alert: OverloadAlertInfo, nameOf: (sessionId: strin
   ].filter((figure): figure is string => figure !== null);
   if (figures.length === 0) return null;
   const what = figures.join(" and ");
-  // A tool AI Juggler didn't start is named as a whole: its windows'
+  // An app is named as a whole: its windows'
   // figure, and how many it sums (the 0.0.12 report).
   // Another app's group sums its sessions (AJ-E2407).
   // (its key is `app:<app>:<tool>`, the backend's group for them).
@@ -106,7 +107,10 @@ export function alertNextStep(alert: OverloadAlertInfo, nameOf: (sessionId: stri
   const slower = "Nothing is blocked, but everything is slower until it eases";
   const memory = alert.kind === "memory_pressure" || alert.kind === "swap";
   if (memory && alert.other_apps.length > 0) return `To make room, quit ${alert.other_apps[0]!.name} or another app you aren't using. ${slower}`;
-  const session = alert.session_id ? nameOf(alert.session_id) : null;
+  const session = alert.session_id ? (alert.subject_name ?? nameOf(alert.session_id)) : null;
+  // A session in another terminal or an editor is closed there: AI
+  // Juggler stops only what runs in its own terminal.
+  if (session && alert.place) return `If you don't need ${session} now, close it in its ${alert.place === "editor" ? "editor" : "terminal"}. ${slower}`;
   if (session) return `If you don't need ${session} now, stop it from its page. ${slower}`;
   // "The Claude app" names itself with its article: never "Close the The…".
   if (alert.place && alert.subject_name) return `Close the ${alert.subject_name.replace(/^the\s+/i, "")} windows you aren't using. ${slower}`;

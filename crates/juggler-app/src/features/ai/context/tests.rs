@@ -43,15 +43,60 @@ fn the_bot_step_rows_fit_their_windows() {
     assert_eq!(row_for(&BOT_STEP, 32768).unwrap().window, 8192);
 }
 
-/// A core section is never cut: past its share it is `CoreOverflow`.
+/// A core section is never cut: past the whole window it is
+/// `CoreOverflow`.
 #[test]
-fn a_core_section_past_its_share_overflows() {
+fn a_core_section_past_the_window_overflows() {
     let row = row_for(&BOT_STEP, 4096).unwrap();
-    let long = "word ".repeat(400);
+    let long = "word ".repeat(4000);
     let error = assemble(row, &[piece("goal", &[&long])]).unwrap_err();
     assert_eq!(error.section, "goal");
     assert_eq!(error.share, 200);
     assert!(assemble(row, &[piece("goal", &["What time is it now?"])]).is_ok());
+}
+
+/// 0.5.7 (three must-pass turns failed `TooLong` with no words): a core
+/// section a little past its share takes the room the other core
+/// sections leave, then the droppable sections' tails, the lowest drop
+/// order first; the question is still asked.
+#[test]
+fn a_core_section_past_its_share_takes_the_droppable_tail() {
+    let row = row_for(&BOT_STEP, 4096).unwrap();
+    let share = |s: &str| row.share(s).unwrap().tokens as usize;
+    // Every core section full to its share, the instructions 40 past it.
+    // Seven letters estimate as two tokens.
+    let full = |s: &str, extra: usize| "abcdefg".repeat((share(s) + extra) / 2);
+    let world: Vec<String> = (0..80)
+        .map(|i| format!("{i} · a world line, ranked"))
+        .collect();
+    let conversation: Vec<String> = (0..40)
+        .map(|i| format!("{i} · an earlier question"))
+        .collect();
+    let world_refs: Vec<&str> = world.iter().map(String::as_str).collect();
+    let conversation_refs: Vec<&str> = conversation.iter().map(String::as_str).collect();
+    let mut pieces: Vec<super::Piece> = row
+        .shares
+        .iter()
+        .filter(|s| s.core)
+        .map(|s| {
+            let extra = if s.section == "instructions" { 40 } else { 0 };
+            piece(s.section, &[&full(s.section, extra)])
+        })
+        .collect();
+    pieces.push(piece("world", &world_refs));
+    pieces.push(piece("conversation", &conversation_refs));
+    let out = assemble(row, &pieces).unwrap();
+    assert!(out.section("instructions").is_some());
+    // The conversation (drop order 1) gave its room first: its tail went.
+    let said = out.section("conversation").map_or(0, |t| t.lines().count());
+    assert!(said < 40, "{said}");
+    // The world kept its head.
+    assert!(out.section("world").unwrap().starts_with("0 · "));
+    assert!(
+        out.tokens <= row.window - row.output - row.margin,
+        "{}",
+        out.tokens
+    );
 }
 
 /// Droppable sections take items newest first within their share and

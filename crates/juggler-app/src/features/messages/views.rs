@@ -465,15 +465,16 @@ pub(crate) fn held_words(state: ThreadState) -> &'static str {
 /// [`AppError::Refused`] for a session that isn't run from AI Juggler.
 pub fn deliver_waiting(state: &Arc<AppState>, session_id: &str) -> AppResult<u32> {
     let session = SessionId::new(session_id);
-    if !super::reachable(state, &*lock_storage_arc(state)?, &session) {
-        return Err(AppError::Refused(
-            "That session isn't run from AI Juggler: it reads its messages on its next turn"
-                .to_owned(),
-        ));
-    }
     let (count, pools) = {
         let storage = lock_storage_arc(state)?;
-        let refs = refs_of(&storage, &session);
+        // 0.5.7 (D-176): any session the user's Deliver can reach now,
+        // however it started (a desktop one is woken by its queued copy).
+        let Some(refs) = super::needs::waiting_refs(state, &storage, session_id) else {
+            return Err(AppError::Refused(
+                "That session can't take a message from here now: it reads its messages on its next turn"
+                    .to_owned(),
+            ));
+        };
         let repo = storage.messages();
         let mut rows = repo.inbox(&refs, &[RecipientState::Unread], None, None, MESSAGES_PAGE)?;
         // A message with an open ask (a paused chain) goes by that ask's
@@ -497,7 +498,11 @@ pub fn deliver_waiting(state: &Arc<AppState>, session_id: &str) -> AppResult<u32
         )?;
         (u32::try_from(moved).unwrap_or(u32::MAX), pools)
     };
-    super::delivery::kick(state, &session);
+    // A desktop session's queued copy wakes it through its connector; the
+    // delivery worker types into the sessions AI Juggler hosts.
+    if !juggler_core::storage::attested::is_desktop_id(session_id) {
+        super::delivery::kick(state, &session);
+    }
     for pool in pools {
         state.messages.notify(&pool);
     }

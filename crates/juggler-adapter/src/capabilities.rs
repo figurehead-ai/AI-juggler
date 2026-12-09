@@ -55,8 +55,8 @@ bitflags::bitflags! {
         /// per-session file or lock naming its pid
         /// (`crate::ToolLive::live_sessions`), or the files a running
         /// session process holds open (`crate::ToolLive::held_sessions`).
-        /// Without it, nothing tells a session AI Juggler started from one
-        /// the user started in their own terminal on the same account, so
+        /// Without it, nothing tells a hosted session from one in a
+        /// terminal of the user's on the same account, so
         /// an account used in place is never linked by its launch alone.
         const SESSION_PROCESS_RECORDED = 1 << 15;
         /// 0.3: its transcripts record the usage limit a turn stopped at,

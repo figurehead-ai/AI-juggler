@@ -800,6 +800,18 @@ pub fn session_set_pinned_impl(
     let storage = lock_storage_arc(state)?;
     let session = known_session(&storage, session_id)?;
     storage.sessions().set_pinned(&session.id, pinned)?;
+    // 0.5.7 (ADR-0042 §7.1): a pin is the clearest thing Bot learns from.
+    crate::features::learning::record_entity(
+        &storage,
+        if pinned { "pinned" } else { "unpinned" },
+        "rail",
+        ("session", session.id.as_str()),
+        session
+            .project
+            .as_ref()
+            .map(juggler_core::model::ProjectId::as_str),
+        crate::commands::now_millis(),
+    );
     Ok(())
 }
 
@@ -844,12 +856,21 @@ pub fn project_set_pinned_impl(
     let storage = lock_storage_arc(state)?;
     let project = known_project(&storage, project_id)?;
     storage.projects().set_pinned(&project.id, pinned)?;
+    // 0.5.7 (ADR-0042 §7.1): a pin is the clearest thing Bot learns from.
+    crate::features::learning::record_entity(
+        &storage,
+        if pinned { "pinned" } else { "unpinned" },
+        "rail",
+        ("project", project.id.as_str()),
+        None,
+        crate::commands::now_millis(),
+    );
     Ok(())
 }
 
 /// Forgets a project — hidden from the rail and New session until it is
-/// used again (a session started there, or work there outside AI
-/// Juggler) — or brings it back. Nothing on disk changes; its sessions
+/// used again (a session started there, or work there in any
+/// App) — or brings it back. Nothing on disk changes; its sessions
 /// stay in History. Refused while a session there is open, naming it.
 ///
 /// # Errors
@@ -893,7 +914,7 @@ pub fn project_forget_impl(
 }
 
 /// Whether a project is forgotten now: forgotten, and not worked in
-/// since (outside AI Juggler, by its imported history).
+/// since (by any session, by its imported history).
 #[must_use]
 pub fn is_forgotten(project: &juggler_core::model::ProjectRecord) -> bool {
     project.forgotten_at.is_some_and(|at| {

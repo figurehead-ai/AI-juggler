@@ -45,9 +45,11 @@ pub fn desktop_apps(state: &Arc<AppState>) -> bool {
 }
 
 /// Opening at login is possible for this build (an installed, signed app).
+/// Through the app's one read (cached a minute; a test build never asks
+/// the system, whose XPC to smd may never answer).
 #[must_use]
 pub fn login_item(_state: &Arc<AppState>) -> bool {
-    juggler_platform::os_prompt::login_item_status() != juggler_login_item::LoginItem::Unavailable
+    crate::features::app::login_item::status() != juggler_login_item::LoginItem::Unavailable
 }
 
 /// A registered tool can show a live preview.

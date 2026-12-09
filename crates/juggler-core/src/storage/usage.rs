@@ -3,7 +3,7 @@
 //! `reset_queue` for AJ-E611), with `UNIQUE(account, msg_uuid)`
 //! dedupe so resumed transcript files can never double-count, and (0.3.8)
 //! one row per keyed call across accounts: a conversation copied into
-//! another account's folder outside AI Juggler (a Dev build's switch, a
+//! another account's folder by other means (a Dev build's switch, a
 //! folder copied by hand, another Mac) repeats the vendor's own call keys,
 //! and the call was billed once. The
 //! engine's maths (§Q3) lives in [`crate::quota`] as pure functions;
@@ -1199,6 +1199,17 @@ BEGIN
 END;
 ";
 
+/// V62 (0.5.7): the cost table's session days in order
+/// ([`UsageRepo::cost_days_page`]), each event's UTC day (negated: newest
+/// first), its session and its account. Without it every page, and the
+/// page's count, read all of `usage_events` and sorted it, under the
+/// storage lock: on a year of heavy use (1.3 M events) every command waited
+/// about ten seconds after a start. An index only (about 1.5 s to build on
+/// that store, no row rewritten); `IF NOT EXISTS`, since 0.5.7's
+/// development builds made it on open.
+pub(crate) const COST_INDEX: &str = "CREATE INDEX IF NOT EXISTS idx_usage_day_session
+    ON usage_events(-(ts / 86400000), COALESCE(session, ''), account);";
+
 /// Stores `events`, then settles what removing sessions left (see
 /// [`Removed`]).
 #[allow(clippy::too_many_lines)] // one pass: each call inserted or raised, its holders and detail kept
@@ -1232,7 +1243,7 @@ fn store_in(
     for event in events {
         let shared = !unshared.contains(&event.account);
         // 0.3.8: a key another account of the tool holds is the same call
-        // (a copy of the conversation made outside AI Juggler), so its row
+        // (a copy of the conversation made by other means), so its row
         // is found there. A shared account's holders say where; the row is
         // settled onto one keeper below. An unshared account's keys name
         // their own thread, so a copy repeats the thread too: the account

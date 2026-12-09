@@ -162,9 +162,9 @@ export function SwitchFlow({
     if (preflight === null || started.current) return;
     started.current = true;
     setHolding(false);
-    // AJ-E2108: a session another app runs has nothing here to undo to (it
-    // stayed as it was), nor one on Desktop: the done step says so instead.
-    const oneClick = preflight.door === "one-click" && !preflight.source_outside;
+    // 0.5.7: the undo window for any original at rest, whichever app; one
+    // still running in its app (not stoppable here) ends on the done step.
+    const oneClick = preflight.door === "one-click" && !preflight.source_keeps_running;
     const choice = keysChoice(preflight, answer);
     runningRef.current = true;
     setPhase({ kind: "executing", startedAt: Date.now(), app: destination === "desktop" ? toolSpec(preflight.target_tool).desktop_app : null });
@@ -392,7 +392,7 @@ export function showSwitchUndoToast({
         const result = await switchUndo(edgeId);
         onUndone(result.session_id);
       },
-      undoing: "Undoing — stopping the new session and resuming the original…",
+      undoing: "Undoing — stopping the new session and going back to the original…",
       done: "Undone — back on the original session.",
       failed: (cause) => `${cause} — the new session keeps running; try again or stop it from its page.`,
     },

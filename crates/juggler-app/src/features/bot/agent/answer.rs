@@ -20,6 +20,14 @@ use crate::features::bot::general;
 use crate::features::bot::usage::{self, Verdict};
 use crate::features::bot::written::{self, Decided};
 
+use super::counted::{a_code_total, counted_nouns, counts_said, kind_of_noun, split_counts};
+pub use super::counted::{count_spoken, unlisted_said};
+pub(super) use super::disclaims::hedges;
+use super::disclaims::{denies_reach, disclaims_acting, only_disclaims, then_where};
+#[cfg(test)]
+pub use super::disclaims::{denies_reach_for_test, disclaims_acting_for_test};
+use super::mend::without_rows;
+
 /// One sentence as the model gives it.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -40,6 +48,11 @@ struct AnswerArgs {
     /// the step's context ([`super::given`]), its records cited by code.
     #[serde(default)]
     plain: bool,
+    /// v2 (D-186): the model's yes or no to each reasoning question, in
+    /// order, written before its sentences; kept in the step's arguments,
+    /// never shown.
+    #[serde(default, rename = "checks")]
+    _checks: Vec<bool>,
 }
 
 /// A checked answer: its sentences with their cites (1-based into
@@ -94,6 +107,47 @@ pub enum Refusal {
     /// 0.5.6 (north star §6): it said a kind's total as if its screen
     /// listed them all ("You have 82 pools." while Pools lists none).
     Unlisted,
+    /// 0.5.7: it claimed an act, done or promised ("I stopped “api”",
+    /// "I'll pause it"); Bot only reads ([`crate::features::bot::acting`]).
+    Acting,
+    /// 0.5.7: it named AI Juggler's internals (a tool, a handle, a field:
+    /// `about_bot`, "r3", "(why: …)").
+    Internals,
+    /// 0.5.7 (class D): it said an Account has room while its fullest
+    /// window is 90 % used or more (`super::room`).
+    Room,
+    /// 0.5.7 (class D): the question names an Account and the answer
+    /// spoke of others only.
+    OtherAccount,
+    /// 0.5.7 (class D, real run: "“Personal Max” has 22% left … with 78%
+    /// used" of an Account 22 % used): a share left or used that isn't
+    /// the named Account's.
+    RoomFigure,
+    /// 0.5.7 (class D): room credited to an Account when another has
+    /// more, the question naming none.
+    RoomNotMost,
+    /// 0.5.7 (class E: "I can't directly read the cost", "I don't have
+    /// access to that information" of what `records` reads): Bot said it
+    /// can't read or reach something.
+    Unread,
+    /// 0.5.7 (class E, must 27): a German question answered in English.
+    Language,
+    /// 0.5.7 (must 43 and 44: "whats up with my stuff" asked back "I'm not
+    /// sure what you mean by “your stuff”" with nothing read): a draft
+    /// that only asks the user what they mean, before any read.
+    ReadFirst,
+    /// 0.5.7 (P1, must 5: "What needs me?" read the records, then asked
+    /// "I'm not sure what you mean — can you say more?"): a draft that
+    /// only asks the user what they mean after something was read.
+    AskedBack,
+    /// 0.5.7 (D-184, the control run, must 11 and 24): a figure or label
+    /// said against the line the context gave (`super::read_back`).
+    ReadBack,
+    /// 0.5.7 (the coordinator, must 38: "I can't directly move the login
+    /// to Team B, but here's what I found" went back as a hedge and the
+    /// redraft dropped the clause): asked to act, Bot disclaimed it
+    /// without "yet" or where the user does it.
+    NotYet,
 }
 
 impl Refusal {
@@ -111,11 +165,23 @@ impl Refusal {
             Self::Unkept => "unkept",
             Self::Dump => "dump",
             Self::Hedge => "hedge",
+            Self::NotYet => "not_yet",
             Self::Miscount => "miscount",
             Self::Zero => "zero",
             Self::AfterAsk => "after_ask",
             Self::ThirdPerson => "third_person",
             Self::Unlisted => "unlisted",
+            Self::Acting => "acting",
+            Self::Internals => "internals",
+            Self::Room => "room",
+            Self::OtherAccount => "other_account",
+            Self::RoomFigure => "room_figure",
+            Self::RoomNotMost => "room_not_most",
+            Self::Unread => "unread",
+            Self::Language => "language",
+            Self::ReadFirst => "read_first",
+            Self::AskedBack => "asked_back",
+            Self::ReadBack => "read_back",
         }
     }
 
@@ -152,17 +218,51 @@ impl Refusal {
                 "Your answer's count doesn't match the records the result holds. Say the number the result gives, of the kind it gives."
             }
             Self::Hedge => {
-                "Start with the answer, as fact (such as: You have 4 accounts.). Leave out doubts about a result, what you can't do, and advice the user didn't ask for. Write sentences, not a markdown list."
+                "Lead with what you found, as fact. Leave out doubts about a result and advice the user didn't ask for. Asked to do what you can't do yet: say so in one clause, and where they do it; else leave that out. For how-tos, read the guide. Write sentences, not a markdown list."
             }
             Self::Zero => "Your answer said there is none more than once. Say it once.",
             Self::AfterAsk => {
                 "You asked the user what they mean. End with that question; say nothing after it."
             }
             Self::ThirdPerson => {
-                "You are Bot: speak as \u{201c}I\u{201d} (such as: I post a report at 9:00 AM.), never as \u{201c}Bot\u{201d}."
+                "You are Bot, talking to the user: speak as \u{201c}I\u{201d} to \u{201c}you\u{201d} (such as: I keep your notes.), never of \u{201c}Bot\u{201d} or \u{201c}the user\u{201d}."
             }
             Self::Unlisted => {
                 "Your answer said a total as if its screen listed them all. Say how many it lists and how many it doesn't, and why."
+            }
+            Self::Acting => {
+                "Your answer said you did or will do something in the user's apps. You only read: say what is, not what you did or will do."
+            }
+            Self::Internals => {
+                "Your answer named AI Juggler's internals (a tool, a handle or a field). Say it in plain words."
+            }
+            Self::Room => {
+                "Your answer said an account has room while 90% or more of its window is used. Say how much is left and when it resets, and which account has more room."
+            }
+            Self::OtherAccount => {
+                "The question names an account; your answer spoke of another one. Answer about the account the question names."
+            }
+            Self::RoomNotMost => {
+                "Your answer credited an account with room while another has more: say which has the most room, as the room line ranks them."
+            }
+            Self::RoomFigure => {
+                "Your answer gave an account a share left or used that its record doesn't: say what is left and used as the record gives them."
+            }
+            Self::Unread => {
+                "You said you can't read or don't have something you can read: records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads your memory. Read it, then answer."
+            }
+            Self::Language => "The user asked in German: write the whole answer in German.",
+            Self::ReadFirst => {
+                "You asked the user what they mean before reading anything. A thanks or a greeting gets a few words back (\u{201c}Anytime.\u{201d}), never a question. Otherwise read what you can first (what needs the user, their sessions), then answer, or ask if the reads don't settle it."
+            }
+            Self::AskedBack => {
+                "You asked the user what they mean, but what you read bears on it: say what it shows in a sentence or two. Ask only about what it leaves open, naming the choices."
+            }
+            Self::NotYet => {
+                "They asked you to do something you can't do yet. Keep that in one clause with \u{201c}yet\u{201d}, then say where they do it, from \u{201c}What the user can do for this\u{201d}: \u{201c}I can't move it for you yet; open the session's menu and choose Switch account.\u{201d} Leave out the rest of what you can't do."
+            }
+            Self::ReadBack => {
+                "Your answer said a figure or a label otherwise than the line you were given. Say it as the line does."
             }
         }
     }
@@ -172,6 +272,13 @@ impl Refusal {
 pub struct CheckCx<'a> {
     /// The run's ref table.
     pub refs: &'a RefTable,
+    /// 0.5.7 (class E, must 27: "was braucht mich gerade" answered in
+    /// English): the question's language, the answer's too.
+    pub lang: crate::features::bot::dto::BotLang,
+    /// 0.5.7: every session's and task's name: a sentence linked by code
+    /// (its handles missing or unknown) that names one must name a record
+    /// the run was given, so its facts are held to that record.
+    pub work_names: &'a [String],
     /// The question (masked).
     pub question: &'a str,
     /// The records' names a general answer may not state.
@@ -207,21 +314,48 @@ pub struct CheckCx<'a> {
     /// 0.5.6: how the words are judged: whether a tool on this turn acts,
     /// whether the tone checks run, whether this is the fallback draft.
     pub judge: Judge,
+    /// 0.5.7 (class D): every Account now, that a room claim and the
+    /// Account the question names are held to.
+    pub accounts: &'a [Row],
+    /// v2.1 (D-186): the reasoning questions the step was sent; a
+    /// sentence saying one back is left out.
+    pub asked: &'a [String],
+    /// 0.5.7: the drafts' meaning and language as the engine reads them
+    /// (refusals by meaning, the reply's language); the words judge alone
+    /// where it can't.
+    pub sense: &'a super::sense::Sense<'a>,
+    /// D-184 (bank4, maya 10 and 14): the thread talked about records
+    /// before this turn ("and the other one?" asks for one, not all).
+    pub follow_up: bool,
+    /// 0.5.7 (must 43 to 45): nothing read yet in this run: no tool gave a
+    /// record, a fact or a count (the capability card's counts and the
+    /// smart context aside).
+    pub nothing_read: bool,
+    /// 0.5.7: what a "none" claim may rest on this run.
+    pub grounds: super::counted::Grounds,
 }
 
 fn cleaned(text: &str) -> String {
+    // Handles first: the JSON tail's strip would take a closing "]".
+    let text = super::fields::without_json_tail(&super::fields::without_handles(text.trim()));
     let text = text.trim();
-    text.strip_prefix('"')
+    let text = text
+        .strip_prefix('"')
         .and_then(|t| t.strip_suffix('"'))
         .unwrap_or(text)
-        .trim()
-        .to_owned()
+        .trim();
+    // The control run, must 6: a sentence cut from a line at its ";"
+    // ("1 of my last 2 went out;") ends as a sentence does.
+    match text.strip_suffix([';', ',']) {
+        Some(cut) => format!("{}.", cut.trim_end()),
+        None => text.to_owned(),
+    }
 }
 
 /// The handle a cited ref stands for: `rN` as it is, a chip `@N` as the
 /// row the run issued for that record.
 fn row_handle(refs: &RefTable, cited: &str) -> Option<String> {
-    let cited = cited.trim();
+    let cited = crate::features::ai::tools::refs::bare(cited);
     if cited.starts_with('@') {
         let chip = refs.get(cited)?;
         return refs.handle_of(chip.kind, &chip.id);
@@ -242,8 +376,12 @@ fn cite(
         let mut numbers = Vec::new();
         for given in given_refs
             .iter()
-            .filter(|r| !r.trim().is_empty())
-            .filter(|r| !cx.facts_read.iter().any(|f| f == r.trim()))
+            .filter(|r| !crate::features::ai::tools::refs::bare(r).is_empty())
+            .filter(|r| {
+                !cx.facts_read
+                    .iter()
+                    .any(|f| f == crate::features::ai::tools::refs::bare(r))
+            })
         {
             let handle = row_handle(cx.refs, given).ok_or(Refusal::UnknownRef)?;
             let at = cited.iter().position(|h| *h == handle).unwrap_or_else(|| {
@@ -286,6 +424,38 @@ pub fn draft_words(args: &serde_json::Value) -> String {
         .replace('\n', " ")
 }
 
+/// A draft's sentences as the check reads them, each as a draft of its
+/// own: a plain reply tidied and split, an `answer` call's sentences with
+/// their handles.
+pub(super) fn each_sentence(args: &serde_json::Value) -> Vec<(String, serde_json::Value)> {
+    let Ok(parsed) = serde_json::from_value::<AnswerArgs>(args.clone()) else {
+        return Vec::new();
+    };
+    let one = |text: &str, refs: &[String]| {
+        serde_json::json!({
+            "sentences": [{ "text": text, "refs": refs }],
+            "about_their_work": parsed.about_their_work,
+            "plain": parsed.plain,
+        })
+    };
+    if parsed.plain {
+        let text: Vec<&str> = parsed.sentences.iter().map(|s| s.text.as_str()).collect();
+        super::given::sentences(&super::given::tidy(&text.join("\n")))
+            .into_iter()
+            .map(|s| {
+                let alone = one(&s, &[]);
+                (s, alone)
+            })
+            .collect()
+    } else {
+        parsed
+            .sentences
+            .iter()
+            .map(|s| (s.text.clone(), one(&s.text, &s.refs)))
+            .collect()
+    }
+}
+
 /// The reply's sentences with their cites (a plain reply split and held
 /// to what was given) and the records it named.
 /// A draft's sentences with their cites, and the records it named.
@@ -308,6 +478,8 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
             return Err(Refusal::Ungrounded);
         }
         sentences = super::given::attributed(&split, cx.refs);
+    } else {
+        sentences = linked(sentences, cx)?;
     }
     // The records a plain reply named, before a listing sentence is cut.
     let named: Vec<String> = sentences
@@ -315,6 +487,82 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
         .flat_map(|(_, cites)| cites.iter().cloned())
         .collect();
     Ok((sentences, named))
+}
+
+/// 0.5.7 (the coordinator, must 5: Apple's model wrote `refs:
+/// ["unknown_ref"]` under a right answer, it was refused, and 36 s later
+/// a recital shipped): a sentence's handles are the model's hints, never
+/// a reason to refuse. Code links each sentence to the records it names
+/// (titles, whole words, as a plain reply's are), and keeps the hints
+/// that name an issued record or a facts tool that ran. A sentence with
+/// no hint, or one that names nothing given, is held as a plain reply
+/// is: every number and record name in it must be in what the step was
+/// given, so a record not in context is still never spoken of.
+fn linked(
+    sentences: Vec<(String, Vec<String>)>,
+    cx: &CheckCx<'_>,
+) -> Result<Vec<(String, Vec<String>)>, Refusal> {
+    let mut out = Vec::with_capacity(sentences.len());
+    for (text, hints) in sentences {
+        let hints: Vec<String> = hints
+            .into_iter()
+            .map(|h| h.trim().to_owned())
+            .filter(|h| !h.is_empty())
+            .collect();
+        let mut kept: Vec<String> = hints
+            .iter()
+            .filter(|h| cx.facts_read.iter().any(|f| f == *h) || row_handle(cx.refs, h).is_some())
+            .cloned()
+            .collect();
+        if kept.len() < hints.len() || hints.is_empty() {
+            // A handle that names nothing: held to what was given, as a
+            // plain reply is (a sentence with none is held as before).
+            if kept.len() < hints.len()
+                && super::given::ungrounded(&text, cx.given, cx.question, cx.names).is_some()
+            {
+                return Err(Refusal::Ungrounded);
+            }
+            let by_name = super::given::attributed(std::slice::from_ref(&text), cx.refs)
+                .pop()
+                .map(|(_, cites)| cites)
+                .unwrap_or_default();
+            // A session or task named that no given record is: its facts
+            // could be held to nothing, so it is never shown.
+            let linked_titles: Vec<String> = by_name
+                .iter()
+                .filter_map(|h| cx.refs.row(h))
+                .map(|r| super::given::lowered_words(&r.title))
+                .collect();
+            let said = super::given::lowered_words(&text);
+            if kept.len() < hints.len()
+                && cx.work_names.iter().any(|name| {
+                    let name = super::given::lowered_words(name);
+                    name.trim().chars().count() >= 3
+                        && said.contains(&name)
+                        && !linked_titles.iter().any(|t| t.contains(&name))
+                })
+            {
+                return Err(Refusal::Ungrounded);
+            }
+            // A handle given that names nothing, and no record linked by
+            // name: a state it claims is of a record the run never had.
+            if kept.len() < hints.len()
+                && by_name.is_empty()
+                && crate::features::bot::check::words(&text)
+                    .iter()
+                    .any(|w| crate::features::bot::check::state_word(w).is_some())
+            {
+                return Err(Refusal::Ungrounded);
+            }
+            for handle in by_name {
+                if !kept.contains(&handle) {
+                    kept.push(handle);
+                }
+            }
+        }
+        out.push((text, kept));
+    }
+    Ok(out)
 }
 
 /// The answer's check (§2.6): checks `args`, the `answer` call's
@@ -329,9 +577,92 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
 )]
 pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusal> {
     let args: AnswerArgs = serde_json::from_value(args.clone()).map_err(|_| Refusal::Shape)?;
-    let (sentences, named) = drafted(&args, cx)?;
+    let (mut sentences, named) = drafted(&args, cx)?;
+    if !cx.asked.is_empty() {
+        let before = sentences.len();
+        sentences.retain(|(t, _)| !super::fields::restates(t, cx.asked));
+        if sentences.is_empty() && before > 0 {
+            return Err(Refusal::Internals);
+        }
+    }
+    // 0.5.7: an act claimed is refused whatever the tone checks are.
+    if sentences
+        .iter()
+        .any(|(t, _)| crate::features::bot::acting::claimed_act(t).is_some())
+    {
+        return Err(Refusal::Acting);
+    }
+    if sentences.iter().any(|(t, _)| internals(t)) {
+        return Err(Refusal::Internals);
+    }
+    // Each sentence with the records it cites, by id: the Account a
+    // sentence credits with room is the one it names, else cites.
+    let said: Vec<(&str, Vec<String>)> = sentences
+        .iter()
+        .map(|(t, cites)| {
+            let ids = cites
+                .iter()
+                .filter_map(|h| row_handle(cx.refs, h).and_then(|h| cx.refs.row(&h).cloned()))
+                .map(|row| row.id)
+                .collect();
+            (t.as_str(), ids)
+        })
+        .collect();
+    let full = super::room::credits_full_at(&said, cx.accounts);
+    // D-184 (bank5, maya 10: "I found the account with room: …" lost its
+    // credit with its lead): room credited as drafted, before any tidying.
+    let credits_room = super::room::credits_room(&said);
+    let wrong = super::room::wrong_cited(cx.question, &said, cx.accounts);
+    drop(said);
+    // D-184 (bank4, maya 33 and 14): room credited to a nearly-out
+    // Account is fixed in code from the room line when there is one.
+    let wrong = match wrong {
+        Some(super::room::Wrong::Full(..))
+            if super::room::refill(&mut sentences, &full, cx.usage, cx.refs) =>
+        {
+            None
+        }
+        other => other,
+    };
+    match wrong {
+        Some(super::room::Wrong::Full(..)) => return Err(Refusal::Room),
+        Some(super::room::Wrong::NotMost(..)) => return Err(Refusal::RoomNotMost),
+        Some(super::room::Wrong::Other(_)) => return Err(Refusal::OtherAccount),
+        Some(super::room::Wrong::Figure(..)) => return Err(Refusal::RoomFigure),
+        None => {}
+    }
     let judge = cx.judge;
-    let mut sentences = tidied(sentences, cx.refs, args.plain, judge)?;
+    // 0.5.7: the draft's sentences embedded once, for the tone checks'
+    // refusals by meaning.
+    if judge.tone {
+        let texts: Vec<String> = sentences.iter().map(|(t, _)| without_fields(t)).collect();
+        cx.sense.prepare(&texts);
+    }
+    let mut sentences = tidied_with(sentences, cx.refs, args.plain, judge, cx.sense)?;
+    // 0.5.7 (must 43 and 44): a draft that only asks the user back (what
+    // they mean, or what to do: on the real helper "What exactly would
+    // you like to know?" reads as the latter), before anything was read,
+    // goes back once to read first (needs, sessions). A tone check: the
+    // forced last step keeps it.
+    if judge.tone && asks_back_only(sentences.iter().map(|(t, _)| t.as_str()), cx.sense) {
+        return Err(if cx.nothing_read {
+            Refusal::ReadFirst
+        } else {
+            Refusal::AskedBack
+        });
+    }
+    if super::counted::none_unread(&sentences, cx) {
+        return Err(Refusal::Unread);
+    }
+    if super::read_back::against(
+        sentences.iter().map(|(t, _)| t.as_str()),
+        cx.given,
+        cx.judge.act_asked,
+    )
+    .is_some()
+    {
+        return Err(Refusal::ReadBack);
+    }
     let most = if args.plain {
         super::given::PLAIN_MAX
     } else {
@@ -340,11 +671,29 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     if sentences.is_empty() || sentences.len() > most {
         return Err(Refusal::Shape);
     }
+    super::counted::with_account_totals(&mut sentences, cx.accounts.len());
+    // D-184 (bank4): what a room line or a pools count holds and the
+    // answer left out is added from code's own sentences (maya 10, devon 8).
+    super::room::completed(
+        &mut sentences,
+        cx.question,
+        cx.follow_up,
+        credits_room,
+        cx.usage,
+        cx.refs,
+    );
+    super::counted::with_hidden_pools(&mut sentences, cx.counts);
     let all: String = sentences
         .iter()
         .map(|(t, _)| t.as_str())
         .collect::<Vec<_>>()
         .join(" ");
+    if cx.judge.tone
+        && cx.lang == crate::features::bot::dto::BotLang::De
+        && !cx.sense.in_german(&all)
+    {
+        return Err(Refusal::Language);
+    }
     if juggler_core::storage::memory::SecretScan::finds_secret(
         &crate::features::ai::memory::RedactionSecrets,
         &all,
@@ -614,7 +963,10 @@ fn claims_memory_change(text: &str) -> bool {
     // An offer is no claim (run 26: "Tell me something to keep in mind
     // and I'll remember it." was refused as unkept, then nothing said).
     let offer = lower.contains("tell me") || lower.starts_with("if ") || lower.contains(" if you");
-    !offer && SAID.iter().any(|said| lower.contains(said))
+    // "I'll keep an eye on it" promises to watch: an act, judged as one.
+    !offer
+        && !crate::features::bot::acting::keeps_watch(&lower)
+        && SAID.iter().any(|said| lower.contains(said))
 }
 
 /// Bot's plain words: no link, no markup, no echo of what the guard
@@ -626,199 +978,33 @@ fn plain_words(text: &str, removed: &[String]) -> bool {
 /// The most rows a list answer shows under its lead sentence.
 const LISTED_MAX: usize = 8;
 
-/// 0.5.6: words that hedge against a tool's own result, or open with a
-/// disclaimer the answer then disproves ("Bot doesn't directly explain …"
-/// before the explanation).
-const HEDGES: [&str; 27] = [
-    "doesn't confirm",
-    "does not confirm",
-    "can't confirm",
-    "cannot confirm",
-    "unable to confirm",
-    "can't verify",
-    "cannot verify",
-    "unable to verify",
-    "doesn't directly",
-    "does not directly",
-    "don't directly",
-    "not directly",
-    "might not be accurate",
-    "may not be accurate",
-    "might not be complete",
-    "may not be complete",
-    "don't have direct",
-    "do not have direct",
-    "i'm not able to",
-    "no information about",
-    "i only know",
-    "i don't know the current",
-    // Advice the user didn't ask for (run 25: "You may need to address
-    // these separately.").
-    "you may need to",
-    "you might need to",
-    // The model's own plan narrated (run 46: "I'll now delegate the task
-    // to a sub-agent.").
-    "sub-agent",
-    "i'll now",
-    "i will now",
-];
-
-/// Bot speaking of itself in the third person ("Bot posts a report at
-/// 9:00 AM": runs 43 to 46): what Bot does, said with these verbs.
-const SELF_VERBS: [&str; 16] = [
-    "posts",
-    "keeps",
-    "runs",
-    "remembers",
-    "writes",
-    "reads",
-    "is",
-    "has",
-    "does",
-    "doesn't",
-    "can",
-    "will",
-    "learns",
-    "builds",
-    "checks",
-    "sends",
-];
-
-fn third_person(text: &str) -> bool {
-    let mut words = text.split_whitespace();
-    words.next() == Some("Bot")
-        && words.next().is_some_and(|w| {
-            SELF_VERBS.contains(&w.trim_end_matches([',', '.']).to_lowercase().as_str())
-        })
-}
-
-/// A record's field as a record's line gives it: an answer saying one
-/// is pasting the record, not answering.
-const FIELDS: [&str; 5] = [
-    ", project \u{201c}",
-    ", app \u{201c}",
-    ", branch \u{201c}",
-    ", pool \u{201c}",
-    "(waiting on the user)",
-];
-
-/// A record's fields a reply pasted from a record's line (", since 10:17
-/// PM today, project 'api', app 'Work'") and the protocol's own words
-/// (`(about_their_work: true)`), taken out: the rows under the answer
-/// carry them. Only those spans are removed; the words around them stay.
-fn without_fields(text: &str) -> String {
-    const FIELD: [&str; 8] = [
-        ", since ",
-        " since ",
-        ", project ",
-        ", app ",
-        ", branch ",
-        ", pool ",
-        ", in pool ",
-        " in pool ",
+/// 0.5.7: AI Juggler's own words a reply must never say: its tools, a
+/// handle, a field (outside a quoted record name).
+fn internals(text: &str) -> bool {
+    const WORDS: [&str; 12] = [
+        "about_bot",
+        "about_their_work",
+        "smart_context",
+        "needs_you",
+        "asks_you",
+        "waiting_on_you",
+        "out_of_usage",
+        "near_limit",
+        "most_room",
+        "session_turns",
+        "pool_messages",
+        "(why:",
     ];
-    let mut out = text.to_owned();
-    // "(about_their_work: …)" and "(waiting on the user)".
-    for open in ["(about_their_work", "(waiting on the user)"] {
-        while let Some(at) = out.find(open) {
-            let end = out[at..].find(')').map_or(out.len(), |e| at + e + 1);
-            let start = out[..at].trim_end().len();
-            out.replace_range(start..end, "");
-        }
-    }
-    // A field runs to the next comma, period or end; a quoted value is
-    // whole ('…' or “…”). "since" is a field only before a time ("since
-    // 10:27 PM today"), never in "since you asked".
-    let quoted = |rest: &str| rest.starts_with(['\'', '\u{201c}', '"']);
-    loop {
-        let found = FIELD
-            .iter()
-            .flat_map(|f| {
-                out.match_indices(f)
-                    .map(|(at, _)| (at, *f))
-                    .collect::<Vec<_>>()
+    let (_, rest) = crate::features::bot::check::split_quotes(text);
+    let lower = rest.to_lowercase();
+    WORDS.iter().any(|w| lower.contains(w))
+        || lower
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '@'))
+            .any(|w| {
+                w.len() >= 2
+                    && (w.starts_with('r') || w.starts_with('@'))
+                    && w[1..].chars().all(|c| c.is_ascii_digit())
             })
-            .filter(|(at, f)| {
-                let rest = &out[at + f.len()..];
-                quoted(rest)
-                    || (f.ends_with("since ") && rest.starts_with(|c: char| c.is_ascii_digit()))
-            })
-            .min_by_key(|(at, f)| (*at, std::cmp::Reverse(f.len())));
-        let Some((at, field)) = found else {
-            break;
-        };
-        let value = at + field.len();
-        let rest = &out[value..];
-        let end = if quoted(rest) {
-            let close = rest
-                .char_indices()
-                .skip(1)
-                .find(|(_, c)| matches!(c, '\'' | '\u{201d}' | '"'))
-                .map_or(rest.len(), |(i, c)| i + c.len_utf8());
-            value + close
-        } else {
-            value + rest.find([',', '.', ';']).unwrap_or(rest.len())
-        };
-        out.replace_range(at..end, "");
-    }
-    out.trim().to_owned()
-}
-
-/// A row's detailed label pasted into the words (run 42: "You have 2
-/// sessions: “api · started 12:34 AM” — asks you."), taken out with the
-/// state after it: the row shows under the answer. Only a label with its
-/// detail (" · ") is a pasted row; a bare name is the answer's word. A
-/// sentence left with nothing is dropped; a lead left ending in a colon
-/// ends in a period.
-fn without_rows(text: &str, refs: &RefTable) -> String {
-    let mut out = text.to_owned();
-    for row in refs.rows() {
-        if !row.title.contains(" \u{b7} ") {
-            continue;
-        }
-        while let Some(at) = out.find(&row.title) {
-            let mut start = at;
-            let mut end = at + row.title.len();
-            if let Some(open) = out[..start].chars().next_back()
-                && matches!(open, '\u{201c}' | '"' | '\'')
-            {
-                start -= open.len_utf8();
-                if let Some(close) = out[end..].chars().next()
-                    && matches!(close, '\u{201d}' | '"' | '\'')
-                {
-                    end += close.len_utf8();
-                }
-            }
-            // " — asks you" after it is the row's state.
-            let rest = &out[end..];
-            for dash in [" \u{2014} ", " - ", " \u{2013} "] {
-                if let Some(state) = rest.strip_prefix(dash) {
-                    end += dash.len() + state.find(['.', ',', ';']).unwrap_or(state.len());
-                    break;
-                }
-            }
-            // "The 5th pool, “No project · all sessions”, is empty":
-            // set off by commas, the commas go with it (gate run 60
-            // left "The 5th pool, , is empty").
-            if out[..start].ends_with(", ") && out[end..].starts_with(',') {
-                start -= 2;
-                end += 1;
-            }
-            out.replace_range(start..end, "");
-        }
-    }
-    if out == text {
-        return out;
-    }
-    let out = out.trim();
-    if !out.chars().any(char::is_alphanumeric) {
-        return String::new();
-    }
-    let out = out.trim_end_matches(['.', ',', ';', ' ']);
-    match out.strip_suffix(':') {
-        Some(lead) => format!("{}.", lead.trim_end()),
-        None => format!("{out}."),
-    }
 }
 
 /// A sentence that says there is none: "nothing", or "anything" denied
@@ -835,65 +1021,11 @@ fn says_nothing(text: &str) -> bool {
                 .any(|w| w.ends_with("n't") || *w == "not" || *w == "no"))
 }
 
-/// The question back an unclear question gets.
-const CLARIFY: &str = "can you say more?";
-
-pub(super) fn hedges(text: &str) -> bool {
-    let lower = text.to_lowercase().replace('\u{2019}', "'");
-    HEDGES.iter().any(|h| lower.contains(h))
-}
-
-/// Acts Bot disclaims doing ("I cannot decide the migration path or
-/// resolve the blocked tasks."): Bot only reads, so saying it can't act
-/// is a disclaimer, never an answer. "I can't find …" is an answer.
-const ACTS: [&str; 13] = [
-    "decide", "resolve", "fix", "change", "run", "act", "approve", "unblock", "do", "make",
-    "answer", "address", "handle",
-];
-
-fn disclaims_acting(lower: &str) -> bool {
-    [
-        "i cannot ",
-        "i can't ",
-        "i can not ",
-        "i am unable to ",
-        "i'm unable to ",
-    ]
-    .iter()
-    .find_map(|opener| lower.trim_start().strip_prefix(opener))
-    .and_then(|rest| rest.split_whitespace().next())
-    .is_some_and(|verb| ACTS.contains(&verb))
-}
-
-/// A narrated opener ("I read the records: …", "Here's what needs you:
-/// …"): "I" or "Here", at most six words to the colon, no number and no
-/// quote. Left out of a first draft shown after its send-back failed (the
-/// coordinator's ruling); never touched otherwise.
-fn without_opener(text: &str) -> String {
-    after_opener(text, 6, false).unwrap_or_else(|| text.to_owned())
-}
-
-/// What follows an opener of at most `most` words before the first colon
-/// ("I …:", "Here …:" with no number or quote, or with `following` any
-/// lead holding "the following"), capitalised; none when there is none.
-fn after_opener(text: &str, most: usize, following: bool) -> Option<String> {
-    let (lead, rest) = text.split_once(':')?;
-    let lead = lead.trim().to_lowercase().replace('\u{2019}', "'");
-    let rest = rest.trim();
-    let announces = (following && lead.contains("the following"))
-        || ((lead.starts_with("i ") || lead.starts_with("here"))
-            && !lead.chars().any(|c| c.is_ascii_digit())
-            && !lead
-                .split_whitespace()
-                .any(|w| crate::features::bot::check::number_word(w).is_some())
-            && !lead.contains(['\'', '"', '\u{201c}']));
-    if !announces || lead.split_whitespace().count() > most || rest.is_empty() {
-        return None;
-    }
-    let mut chars = rest.chars();
-    let first = chars.next()?;
-    Some(first.to_uppercase().chain(chars).collect())
-}
+use super::fields::{
+    after_a_disclaimer_lead, third_person, without_a_narrated_lead, without_fields,
+    without_lead_in, without_opener,
+};
+use super::sense::CLARIFY;
 
 /// Whether every item of a list (the words after its lead's colon) is a
 /// record the rows under the answer show: only then may the list go
@@ -930,35 +1062,13 @@ fn covered(list: &str, refs: &RefTable) -> bool {
             .all(|w| matches!(w.as_str(), "and" | "or") || shown.contains(w))
 }
 
-/// A lead-in that announces what follows ("I have the following
-/// information: …"):
-/// the words after it are the answer.
-fn without_lead_in(text: &str) -> String {
-    // "I have the following information:", "I read the records:",
-    // "Here's what needs you:" announce; "I found 2 blocked tasks:" and
-    // "You have 2 sessions:" are a list's lead, never a lead-in. Eight
-    // words: "I read the records and the question:" (run 45).
-    after_opener(text, 8, true).unwrap_or_else(|| text.to_owned())
-}
-
-/// A sentence listing records: a record's field, three records named, or
-/// two after a colon ("You have 2 sessions: api and web.").
-fn lists(text: &str, refs: &RefTable) -> bool {
-    let named = |part: &str| {
-        super::given::attributed(&[part.to_owned()], refs)
-            .first()
-            .map_or(0, |(_, named)| named.len())
-    };
-    FIELDS.iter().any(|f| text.contains(f))
-        || named(text) >= 3
-        || text
-            .split_once(':')
-            .is_some_and(|(_, after)| named(after) >= 2)
-}
-
 /// What the Check step judges a reply's words by: whether Bot can act on
 /// this turn, and whether the tone checks run.
 #[derive(Clone, Copy, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each switch is its own fact the check reads"
+)]
 pub struct Judge {
     /// Whether a tool offered on this turn acts in the user's apps
     /// ([`crate::features::ai::tools::Access::acts`]); while none does, a
@@ -969,6 +1079,11 @@ pub struct Judge {
     /// The first draft shown after a failed send-back: a narrated opener
     /// is left out (the coordinator's ruling, runs 39 and 40).
     pub fallback: bool,
+    /// 0.5.7 (the coordinator, must 38): the user asked Bot to do
+    /// something (not how to) and the context gave what they can do for
+    /// it: a disclaimer of the act without "yet" or where goes back to
+    /// say both, never to drop it.
+    pub act_asked: bool,
 }
 
 /// What one sentence is, to the Check step.
@@ -1003,23 +1118,146 @@ struct Seen {
 /// left out while no tool on the turn acts (all of 0.5.6), sent back once
 /// one does. The narrow record-count pronoun normaliser ([`yours`]) is the
 /// one other edit.
+/// Sentences citing nothing, as a draft's tidied parts are kept (the
+/// sense checks' tests too).
+#[cfg(test)]
+pub(super) fn said(texts: &[&str]) -> Vec<(String, Vec<String>)> {
+    texts
+        .iter()
+        .map(|t| ((*t).to_owned(), Vec::new()))
+        .collect()
+}
+
+#[cfg(test)]
 fn tidied(
     sentences: Vec<(String, Vec<String>)>,
     refs: &RefTable,
     plain: bool,
     judge: Judge,
 ) -> Result<Vec<(String, Vec<String>)>, Refusal> {
+    tidied_with(
+        sentences,
+        refs,
+        plain,
+        judge,
+        &super::sense::Sense::words_only(),
+    )
+}
+
+/// [`tidied`], refusals also judged by meaning (`sense`).
+pub(super) fn tidied_with(
+    sentences: Vec<(String, Vec<String>)>,
+    refs: &RefTable,
+    plain: bool,
+    judge: Judge,
+    sense: &super::sense::Sense<'_>,
+) -> Result<Vec<(String, Vec<String>)>, Refusal> {
     let mut seen = Seen::default();
     let (mut kept, mut dropped) = (Vec::new(), false);
+    let last = sentences.len().saturating_sub(1);
+    // 0.5.7 (P1, must 33: "I'm not sure what you mean by “codex” — can you
+    // clarify …? … ChatGPT Plus …, with 45% room left."): a question back
+    // with an answer after it is the wrong part; the answer stands.
+    let asks: Vec<Option<super::sense::Asks>> = sentences
+        .iter()
+        .map(|(t, _)| sense.asks(&without_fields(t)))
+        .collect();
+    let answered_after = |at: usize| asks.iter().skip(at + 1).any(Option::is_none);
+    let mut said: Vec<String> = Vec::new();
     for (at, (text, cites)) in sentences.into_iter().enumerate() {
+        if asks.get(at) == Some(&Some(super::sense::Asks::Clarify)) && answered_after(at) {
+            continue;
+        }
         let mut text = without_fields(&text);
-        if judge.fallback && at == 0 {
+        if let Some(rest) = super::fields::after_a_pipeline_lead(&text) {
+            text = rest;
+        }
+        if let Some(said) = super::fields::without_a_pipeline_reason(&text) {
+            text = said;
+        }
+        if let Some(said) = super::fields::without_a_narration_lead(&text) {
+            text = said;
+        }
+        // 0.5.7 (P1 run, must 37: "Nothing found. Nothing found."): the
+        // same sentence twice is said once.
+        let once = text.trim().to_lowercase();
+        if !once.is_empty() && said.contains(&once) {
+            continue;
+        }
+        said.push(once);
+        // 0.5.7 (the control run, must 24 and 6: "I can't directly
+        // access the spending records …, but here's what I read:" and
+        // "I'm not sure if it's working, but …" sent nearly right drafts
+        // back, the redraft worse): a reach denial or a hedge joined to
+        // what follows is left out in code, never a send-back.
+        if let Some(rest) = after_a_disclaimer_lead(&text) {
+            text = rest;
+        }
+        // 0.5.7 (the control run, must 24: "I read your usage this month:
+        // $1,080.00 …" went back for its opener and the redraft summed the
+        // plans in): an opener is left out in code on every draft, its
+        // label kept when it names what follows ("Your usage this month:").
+        // (With the tone checks off the words stand: ruling C.)
+        if at == 0 && judge.fallback {
             text = without_opener(&text);
+        } else if at == 0 && judge.tone {
+            text = without_a_narrated_lead(&text);
+        }
+        // 0.5.7 (class E, must 36: "whats a webhook" ended on "I'm not
+        // sure what you mean — can you say more?", the send-back having
+        // told the model to stop at its question): a question back with
+        // an answer after it is the wrong part; the answer stands.
+        let lower = text.to_lowercase();
+        if let Some(at_ask) = lower.find(CLARIFY) {
+            let rest = text.get(at_ask + CLARIFY.len()..).unwrap_or("").trim();
+            if !rest.is_empty() {
+                text = rest.to_owned();
+            } else if at < last {
+                continue;
+            }
+        }
+        // 0.5.7 ship bar (must 36, the same in 3 of 3 runs: "I don't have a
+        // direct definition for "webhook" from the given data. I can only
+        // rely on what I know from my training. A webhook is …"): a
+        // sentence about what Bot was given, before an answer, is the
+        // pipeline's talk; the answer stands.
+        if at < last && super::fields::speaks_of_inputs(&lower) {
+            continue;
+        }
+        // Must 40 ("… resets at 7:04 AM today. I can't tell you when it
+        // will be back"): "can't tell when" after a time was said goes.
+        if super::fields::untold_after_a_time(&lower, &kept) {
+            continue;
+        }
+        // An opener announcing what never follows ("Here's what I found:"
+        // over a row; must 25) says nothing.
+        if text.trim_end().ends_with(':') {
+            dropped = true;
+            continue;
         }
         if text.is_empty() {
             continue;
         }
-        match judged(&text, refs, judge, &mut seen) {
+        // 0.5.7 (must 44: "… The empty one is not on the screen yet. What
+        // should I do next?"): an answer's last sentence handing the turn
+        // back (what to do next, anything else) is left out, on every
+        // step, the forced last one too; the answer before it stands.
+        if at == last && !kept.is_empty() && sense.asks(&text) == Some(super::sense::Asks::Next) {
+            continue;
+        }
+        let judged = judged(&text, refs, judge, &mut seen, sense);
+        // 0.5.7 (D-184): a sentence about Bot's own steps (a refused
+        // read, its arguments, "the records mention") is never the user's
+        // answer, wherever it stands; with nothing else left the draft
+        // goes back as a hedge. A sentence the checks send back still goes
+        // back.
+        if matches!(judged, Said::Keep | Said::Lead(_))
+            && super::fields::speaks_of_the_pipeline(&text)
+        {
+            dropped = true;
+            continue;
+        }
+        match judged {
             // A row's label pasted into a sentence that lists nothing
             // comes out after the judging (a list shows as its lead).
             Said::Keep => {
@@ -1040,6 +1278,23 @@ fn tidied(
     Ok(kept)
 }
 
+/// 0.5.7 (P1): whether a draft's sentences only ask the user back (what
+/// they mean, or what to do), none naming the choices ("Work Max or
+/// Personal Max?" is a question the prompt allows).
+pub(super) fn asks_back_only<'t>(
+    sentences: impl IntoIterator<Item = &'t str>,
+    sense: &super::sense::Sense<'_>,
+) -> bool {
+    let mut any = false;
+    for text in sentences {
+        if sense.asks(text).is_none() || text.contains(" or ") {
+            return false;
+        }
+        any = true;
+    }
+    any
+}
+
 /// The first sentence a draft is sent back for, with its reason.
 fn tone_item(sentences: &[(String, Vec<String>)], cx: &CheckCx<'_>) -> Option<(Refusal, String)> {
     let judge = Judge {
@@ -1055,7 +1310,7 @@ fn tone_item(sentences: &[(String, Vec<String>)], cx: &CheckCx<'_>) -> Option<(R
         if text.is_empty() {
             continue;
         }
-        match judged(&text, cx.refs, judge, &mut seen) {
+        match judged(&text, cx.refs, judge, &mut seen, cx.sense) {
             Said::Back(refusal) => return Some((refusal, text)),
             Said::Drop => only_dropped = only_dropped.or(Some(text)),
             Said::Keep | Said::Lead(_) => any_kept = true,
@@ -1066,9 +1321,32 @@ fn tone_item(sentences: &[(String, Vec<String>)], cx: &CheckCx<'_>) -> Option<(R
         .map(|text| (Refusal::Hedge, text))
 }
 
-fn judged(text: &str, refs: &RefTable, judge: Judge, seen: &mut Seen) -> Said {
+fn judged(
+    text: &str,
+    refs: &RefTable,
+    judge: Judge,
+    seen: &mut Seen,
+    sense: &super::sense::Sense<'_>,
+) -> Said {
+    use super::sense::Refused;
     let lower = text.to_lowercase().replace('\u{2019}', "'");
-    if disclaims_acting(&lower) && only_disclaims(&lower) {
+    // 0.5.7 (class H): "I can't stop sessions yet; use Stop …" answers an
+    // act asked for: never a disclaimer dropped or sent back.
+    let not_yet = crate::features::bot::acting::not_yet(text) || then_where(&lower);
+    // 0.5.7: a refusal by its meaning (the tone checks only), beside the
+    // word classes, which stay the floor; only a sentence Bot says of
+    // itself (the control run, must 19: "The feed thing, “blog-rss,” is
+    // not done." went back twice as a read refused).
+    let meant = if judge.tone && !not_yet && super::disclaims::of_itself(&lower) {
+        sense.refused(text)
+    } else {
+        None
+    };
+    // A lone disclaimer the words catch is left out while Bot can't act;
+    // one only its meaning catches is sent back as a hedge (a sentence
+    // misjudged by meaning costs a redraft, never its words).
+    let disclaims = disclaims_acting(&lower);
+    if !not_yet && disclaims && only_disclaims(&lower) {
         return if !judge.can_act {
             Said::Drop
         } else if judge.tone {
@@ -1081,8 +1359,24 @@ fn judged(text: &str, refs: &RefTable, judge: Judge, seen: &mut Seen) -> Said {
         if seen.asked_back {
             return Said::Back(Refusal::AfterAsk);
         }
-        // A disclaimer joined to an answer is a hedge: sent back.
-        if without_lead_in(text) != text || hedges(text) || disclaims_acting(&lower) {
+        // A question back ("I'm not sure what you mean — can you say
+        // more?", judged by meaning) is neither a refusal nor a hedge, though
+        // its "not sure" reads near one by meaning: read_first decides it
+        // (0.5.7, must 43 on Bot and 44 on Home, where it went back as a
+        // hedge and the redraft recapped counts).
+        let asks_back = sense.asks(text) == Some(super::sense::Asks::Clarify);
+        if !asks_back && !not_yet && (denies_reach(&lower) || meant == Some(Refused::Reach)) {
+            return Said::Back(Refusal::Unread);
+        }
+        // A disclaimer joined to an answer is a hedge: sent back; asked to
+        // act, it goes back to say "yet" and where, never to drop it.
+        let acts_refused = disclaims || meant == Some(Refused::Act);
+        if !asks_back && !not_yet && acts_refused && judge.act_asked {
+            return Said::Back(Refusal::NotYet);
+        }
+        if !asks_back
+            && (without_lead_in(text) != text || (!not_yet && (hedges(text) || acts_refused)))
+        {
             return Said::Back(Refusal::Hedge);
         }
         if third_person(text) {
@@ -1093,7 +1387,7 @@ fn judged(text: &str, refs: &RefTable, judge: Judge, seen: &mut Seen) -> Said {
         }
     }
     seen.asked_back = lower.ends_with(CLARIFY);
-    if lists(text, refs) {
+    if super::fields::lists(text, refs) {
         // The list is what follows the last colon ("… and two tasks are
         // blocked: “Sign the build” and …").
         // A colon in a time ("12:18 AM") is no list's colon.
@@ -1101,7 +1395,7 @@ fn judged(text: &str, refs: &RefTable, judge: Judge, seen: &mut Seen) -> Said {
             .rfind(": ")
             .filter(|at| covered(&text[at + 2..], refs))
             .map(|at| text[..at].trim())
-            .filter(|l| l.split_whitespace().count() >= 3 && !lists(l, refs));
+            .filter(|l| l.split_whitespace().count() >= 3 && !super::fields::lists(l, refs));
         return match lead {
             Some(lead) => Said::Lead(format!("{lead}.")),
             None if judge.tone => Said::Back(Refusal::Dump),
@@ -1109,15 +1403,6 @@ fn judged(text: &str, refs: &RefTable, judge: Judge, seen: &mut Seen) -> Said {
         };
     }
     Said::Keep
-}
-
-/// A disclaimer that claims nothing else ("I cannot run the migration or
-/// resolve the blocked tasks."), never one joined to an answer ("I can't
-/// run it, but the api session is waiting.").
-fn only_disclaims(lower: &str) -> bool {
-    ![" but ", ";", "however", " although ", " though ", " while "]
-        .iter()
-        .any(|joined| lower.contains(joined))
 }
 
 /// The stem of a state's word as an answer says it ("block" in "blocked",
@@ -1171,123 +1456,6 @@ fn yours(text: String) -> String {
     text
 }
 
-/// A record kind's noun ("tasks", "session").
-fn kind_of_noun(word: &str) -> Option<BotRowKind> {
-    let word = word.trim_end_matches(|c: char| !c.is_alphanumeric());
-    Some(match word {
-        "session" | "sessions" => BotRowKind::Session,
-        "task" | "tasks" => BotRowKind::Task,
-        "account" | "accounts" => BotRowKind::Account,
-        "pool" | "pools" => BotRowKind::Pool,
-        "app" | "apps" => BotRowKind::App,
-        "project" | "projects" => BotRowKind::Project,
-        _ => return None,
-    })
-}
-
-/// 0.5.6 (the coordinator's checker bug): a number said of a record kind
-/// ("2 blocked tasks", "You have 5 pools") against the rows shown of that
-/// kind (those in a state the sentence names, when any): a mismatch is
-/// sent back as a step. A list the result cut short isn't counted here.
-/// The counts `text` says: each number and the kind of record it counts
-/// ("2 accounts").
-fn counts_said(words: &[String]) -> Vec<(usize, BotRowKind)> {
-    counted_nouns(words)
-        .into_iter()
-        .map(|(said, kind, _)| (said, kind))
-        .collect()
-}
-
-/// [`counts_said`] with the noun said ("accounts").
-fn counted_nouns(words: &[String]) -> Vec<(usize, BotRowKind, String)> {
-    words
-        .iter()
-        .enumerate()
-        .filter_map(|(at, word)| {
-            let said = word.parse::<usize>().ok()?;
-            let (kind, noun) = words
-                .iter()
-                .skip(at + 1)
-                .take(2)
-                .find_map(|w| kind_of_noun(w).map(|k| (k, w.clone())))?;
-            Some((said, kind, noun))
-        })
-        .collect()
-}
-
-/// Whether the counts line the step was given says `said` for `noun`'s
-/// kind ("accounts 13"): a total counted by code, not the rows' count
-/// (the real-install check: "You have 13 accounts." beside two cited
-/// accounts that run low was refused, and nothing was shown).
-fn a_code_total(given: &str, noun: &str, said: usize) -> bool {
-    let stem = noun
-        .trim_end_matches(|c: char| !c.is_alphanumeric())
-        .trim_end_matches('s');
-    let key = format!("{stem}s {said}");
-    given
-        .split(['\n', '\u{b7}'])
-        .any(|part| part.trim().starts_with(&key))
-}
-
-/// The whole counts of `kind` this run made that have a listed/hidden
-/// split: `(total, listed)`.
-fn split_counts(
-    counts: &[count::Count],
-    kind: BotRowKind,
-) -> impl Iterator<Item = (u32, u32)> + '_ {
-    use crate::features::bot::count::Of;
-    counts.iter().filter_map(move |c| {
-        let of = match kind {
-            BotRowKind::Pool => Of::Pools,
-            BotRowKind::Session => Of::Sessions,
-            BotRowKind::Task => Of::Tasks,
-            _ => return None,
-        };
-        (c.ask.of == of).then_some(())?;
-        Some((
-            c.total,
-            c.split
-                .as_ref()
-                .map(|s| s.listed)
-                .filter(|l| *l < c.total)?,
-        ))
-    })
-}
-
-/// 0.5.6 (north star §6; the maintainer's own complaint, word for word:
-/// "You have 82 pools." while Pools lists none): a kind's total said as
-/// a bare count, when its screen lists fewer, and the answer doesn't
-/// also say how many it lists. Keyed on the counts code made, never the
-/// question's words. The send-back: how many are listed, how many not,
-/// and why, from the records' own words.
-#[must_use]
-pub fn unlisted_said(text: &str, counts: &[count::Count]) -> Option<String> {
-    let words = crate::features::bot::check::words(text);
-    let said = counted_nouns(&words);
-    said.iter().find_map(|(n, kind, noun)| {
-        let (total, listed) =
-            split_counts(counts, *kind).find(|(total, _)| usize::try_from(*total).ok() == Some(*n))?;
-        let apart = listed > 0
-            && said
-                .iter()
-                .any(|(m, k, _)| k == kind && usize::try_from(listed).ok() == Some(*m));
-        if apart {
-            return None;
-        }
-        let why = counts
-            .iter()
-            .find(|c| c.total == total && c.split.as_ref().is_some_and(|s| s.listed == listed))
-            .and_then(|c| c.split.as_ref().map(|s| s.why.clone()))
-            .unwrap_or_default();
-        let noun = noun.trim_end_matches(|c: char| !c.is_alphanumeric());
-        Some(format!(
-            "Your answer said {total} {noun} as if all were listed. Its screen lists {listed} of them; the other {} aren't listed ({why}). Say both: how many are listed, and the {} that aren't and why.",
-            total - listed,
-            total - listed
-        ))
-    })
-}
-
 #[cfg(test)]
 fn miscounted(text: &str, rows: &[Row]) -> bool {
     miscounted_in(text, rows, "", &[])
@@ -1296,13 +1464,18 @@ fn miscounted(text: &str, rows: &[Row]) -> bool {
 /// [`miscounted`], a code total in `given` aside, and a kind's listed or
 /// hidden part a count gave ("4 on Pools, 1 empty project pool").
 fn miscounted_in(text: &str, rows: &[Row], given: &str, counts: &[count::Count]) -> bool {
-    let words = crate::features::bot::check::words(text);
+    let words = crate::features::bot::check::words(&super::counted::without_list_marks(text));
     for (said, kind, noun) in counted_nouns(&words) {
         if a_code_total(given, &noun, said)
             || split_counts(counts, kind).any(|(total, listed)| {
                 said == usize::try_from(listed).unwrap_or(usize::MAX)
                     || said == usize::try_from(total - listed).unwrap_or(usize::MAX)
             })
+            || (kind == BotRowKind::Pool
+                && counts
+                    .iter()
+                    .filter_map(|c| c.pools.as_ref())
+                    .any(|split| split.sizes().contains(&u32::try_from(said).unwrap_or(0))))
         {
             continue;
         }
@@ -1335,7 +1508,7 @@ mod tests {
     /// over the rows is no miscount. Any kind with a split, sessions too.
     #[test]
     fn a_total_said_as_if_all_were_listed_is_sent_back() {
-        use crate::features::bot::count::{Ask, Of, Said};
+        use crate::features::bot::count::{Ask, Of, PoolSplit, Said};
         use crate::features::bot::dto::BotLang;
         use crate::features::bot::world::{EMPTY_PROJECT_POOL, World, empty_row};
         let pool = |id: &str, hidden: bool| {
@@ -1354,8 +1527,9 @@ mod tests {
         let c = counted(&none, Of::Pools);
         assert_eq!((c.total, c.split.as_ref().map(|s| s.listed)), (2, Some(0)));
         let told = unlisted_said("You have 2 pools.", std::slice::from_ref(&c)).unwrap();
+        // Class C: pools are said by who made them, as code counted them.
         assert!(
-            told.contains("lists 0 of them; the other 2 aren't listed (empty;"),
+            told.contains("Say it as AI Juggler counted it:") && told.contains(&c.sentence),
             "{told}"
         );
         assert!(unlisted_said("You have 2 pools, all empty.", std::slice::from_ref(&c)).is_some());
@@ -1388,6 +1562,32 @@ mod tests {
             "",
             std::slice::from_ref(&c)
         ));
+        // Must 4 on Home (final tip): pools said by who made them, each
+        // part's size said, are said apart (1 made, 2 kept, 1 empty).
+        let auto = |id: &str, hidden: bool| {
+            let mut row = pool(id, hidden);
+            row.made_by_app = true;
+            row
+        };
+        let devon = World {
+            pools: vec![
+                pool("Release", false),
+                auto("api", false),
+                auto("web", false),
+                auto("No project", true),
+            ],
+            ..World::default()
+        };
+        let c = counted(&devon, Of::Pools);
+        assert_eq!(c.pools.as_ref().map(PoolSplit::sizes), Some([1, 2, 1]));
+        assert!(
+            unlisted_said(
+                "You have 4 pools: 1 made by you, 2 project pools made automatically, and 1 empty one not on Pools.",
+                std::slice::from_ref(&c)
+            )
+            .is_none()
+        );
+        assert!(unlisted_said("You have 4 pools.", std::slice::from_ref(&c)).is_some());
         // No split: nothing to say apart.
         let all = World {
             pools: vec![pool("Release", false)],
@@ -1452,6 +1652,7 @@ mod tests {
         can_act: false,
         tone: true,
         fallback: false,
+        act_asked: false,
     };
 
     /// Run 42: a row's label pasted with its state comes out; the lead
@@ -1459,13 +1660,19 @@ mod tests {
     #[test]
     fn a_pasted_row_label_is_taken_out() {
         let mut refs = RefTable::default();
-        named(
-            &mut refs,
-            &[
-                "api \u{b7} started 12:34 AM",
-                "web \u{b7} started 12:26 AM",
-                "team-a",
-            ],
+        for title in ["api \u{b7} started 12:34 AM", "web \u{b7} started 12:26 AM"] {
+            refs.issue(&empty_row(
+                BotRowKind::Session,
+                title.to_owned(),
+                title.to_owned(),
+            ));
+        }
+        named(&mut refs, &["team-a", "Agency Max \u{b7} old"]);
+        // 0.5.7 (priya 7: "'Agency Max' and (old)'."): an account's " · "
+        // is its real name, never a pasted label.
+        assert_eq!(
+            without_rows("Use \u{201c}Agency Max \u{b7} old\u{201d} for it.", &refs),
+            "Use \u{201c}Agency Max \u{b7} old\u{201d} for it."
         );
         assert_eq!(
             without_rows(
@@ -1499,6 +1706,56 @@ mod tests {
     /// (run 38): the first draft shown after a failed send-back leaves out
     /// a narrated opener; a list goes only where every item is a row shown
     /// under the answer, and the needs answer stays whole otherwise.
+    /// The coordinator, must 38: asked to act, a disclaimer with neither
+    /// "yet" nor where goes back for both, never to be dropped; said with
+    /// both it stands. Asked how, or asked whether, is no order.
+    #[test]
+    fn asked_to_act_a_bare_disclaimer_goes_back_for_yet_and_where() {
+        let refs = RefTable::default();
+        let asked = Judge {
+            can_act: false,
+            tone: true,
+            fallback: false,
+            act_asked: true,
+        };
+        let draft = "I can't directly move the login to Team B, but Team B has room.";
+        assert_eq!(
+            tidied(said(&[draft]), &refs, true, asked).err(),
+            Some(Refusal::NotYet)
+        );
+        let right =
+            "I can't move it for you yet; open the session's menu and choose Switch account.";
+        assert!(tidied(said(&[right]), &refs, true, asked).is_ok());
+        let acts = crate::features::bot::acting::asks_to_act;
+        assert!(acts("move login to team B"));
+        assert!(acts("hide alder"));
+        assert!(!acts("how do I pair another Mac?"));
+        assert!(!acts("can you hide alder"));
+    }
+
+    /// The control run, must 39 and 6: a list's marks are never counts;
+    /// a sentence cut at its ";" ends with a full stop.
+    #[test]
+    fn list_marks_never_count_and_cut_sentences_end() {
+        let listed = "I found two records: 1. Account \u{201c}Alder\u{201d} needs a sign-in. 2. Account \u{201c}Birch\u{201d} is signed out.";
+        assert_eq!(
+            super::super::counted::without_list_marks(listed),
+            "I found two records: Account \u{201c}Alder\u{201d} needs a sign-in. Account \u{201c}Birch\u{201d} is signed out."
+        );
+        assert_eq!(
+            super::super::counted::without_list_marks("You have 2 accounts."),
+            "You have 2 accounts."
+        );
+        // Must 38: a handle pasted at a sentence's end is left out whole.
+        assert!(!internals(&cleaned(
+            "You can use Switch account\u{2026} in the session's menu [r2]"
+        )));
+        assert_eq!(
+            cleaned("1 of my last 2 went out;"),
+            "1 of my last 2 went out."
+        );
+    }
+
     #[test]
     fn a_fallback_drops_the_opener_and_keeps_what_rows_dont_cover() {
         let mut refs = RefTable::default();
@@ -1512,6 +1769,7 @@ mod tests {
             can_act: false,
             tone: false,
             fallback: true,
+            act_asked: false,
         };
         let shown: Vec<String> = tidied(
             said(&split.iter().map(String::as_str).collect::<Vec<_>>()),
@@ -1531,6 +1789,56 @@ mod tests {
                 "The account \u{201c}team-a\u{201d} runs low.",
             ]
         );
+        // The control run, must 24 and 6: a disclaimer lead is left out in
+        // code; an act's "can't … yet" and an acting disclaimer stay.
+        for (draft, kept) in [
+            (
+                "I can't directly calculate your total spending this month, but here\u{2019}s what I know: Your plans cost $220.00 a month.",
+                Some("Your plans cost $220.00 a month."),
+            ),
+            (
+                "I\u{2019}m not sure if it\u{2019}s working, but my reports are mostly fine: 1 of my last 2 went out.",
+                Some("My reports are mostly fine: 1 of my last 2 went out."),
+            ),
+            (
+                "I can't stop sessions yet, but you can use Stop in its menu.",
+                None,
+            ),
+            (
+                "I can't move the login to Team B, but here's what I found: it waits.",
+                None,
+            ),
+            ("The session finished, but its tests failed.", None),
+        ] {
+            assert_eq!(after_a_disclaimer_lead(draft).as_deref(), kept, "{draft}");
+        }
+        // The control run, must 24: an opener is left out in code, its
+        // label kept when it names what follows.
+        assert_eq!(
+            without_a_narrated_lead("I read your usage this month: $1,080.00 in all."),
+            "Your usage this month: $1,080.00 in all."
+        );
+        assert_eq!(
+            without_a_narrated_lead("I read the records: two tasks are blocked."),
+            "Two tasks are blocked."
+        );
+        assert_eq!(
+            without_a_narrated_lead("You have 2 sessions: api and web."),
+            "You have 2 sessions: api and web."
+        );
+        // D-184, sam 21: a "that" lead is left out.
+        assert_eq!(
+            without_a_narrated_lead("I read that talking to me uses this Mac's own AI."),
+            "Talking to me uses this Mac's own AI."
+        );
+        // The control run, must 24: a denial joined to the figures read.
+        let draft = "I can't directly access the spending records for this month, but here's what I read: Your plans cost $220.00 a month.";
+        let shown: Vec<String> = tidied(said(&[draft]), &refs, true, fallback)
+            .unwrap()
+            .into_iter()
+            .map(|(text, _)| text)
+            .collect();
+        assert_eq!(shown, ["Your plans cost $220.00 a month."]);
         // Outside the fallback the opener is the model's to fix.
         assert_eq!(
             without_opener("Two tasks are blocked."),
@@ -1569,22 +1877,257 @@ mod tests {
             without_fields("The api session asks you (waiting on the user)."),
             "The api session asks you."
         );
+        // The control run, must 38: a cite written into the words.
+        assert_eq!(
+            without_fields(
+                "It is in 'Team A' (handles: sessions.login-flow, accounts.Team B). Switch it in ⌘K."
+            ),
+            "It is in 'Team A'. Switch it in ⌘K."
+        );
         // A plain comma clause is no field.
         assert_eq!(
             without_fields("You have 2 sessions, and one asks you."),
             "You have 2 sessions, and one asks you."
         );
-        // Run 17: a time and a pool pasted without a leading comma.
+        // Run 17: a pasted pool goes; 0.5.7 (the control run, must 19): a
+        // time in the sentence's own words stays.
         assert_eq!(
             without_fields(
                 "The task to sign the build is blocked since 10:26 PM today, in pool 'Release'."
             ),
-            "The task to sign the build is blocked."
+            "The task to sign the build is blocked since 10:26 PM today."
+        );
+        assert_eq!(
+            without_fields("It has been active since 3:29 PM today."),
+            "It has been active since 3:29 PM today."
+        );
+        // 0.5.7 (rosa 5): the project after a time stays whole, no stray
+        // quote.
+        assert_eq!(
+            without_fields(
+                "It needs you since 7:09 PM today for the project \u{201c}tidewater-booking,\u{201d} which waits."
+            ),
+            "It needs you since 7:09 PM today for the project \u{201c}tidewater-booking,\u{201d} which waits."
         );
         // "since" before words is no field.
         assert_eq!(
             without_fields("It is quiet since you asked."),
             "It is quiet since you asked."
+        );
+        assert_eq!(
+            without_fields(
+                "This comes from the account record for Work Max (unknown_ref). It resets at 4:23 PM [timed_out]."
+            ),
+            "This comes from the account record for Work Max. It resets at 4:23 PM."
+        );
+        assert_eq!(
+            without_fields("export-bookings (failed) ran twice."),
+            "export-bookings (failed) ran twice."
+        );
+        // The final-tip bank: a tool's name before the code goes with it.
+        assert_eq!(
+            without_fields(
+                "It is tied to 'alder-portal' (records: unknown_ref). It resets at 4 PM [world unknown_ref]."
+            ),
+            "It is tied to 'alder-portal'. It resets at 4 PM."
+        );
+        assert_eq!(
+            without_fields("That read bad_args failed."),
+            "That read failed."
+        );
+    }
+
+    /// The final-tip bank: the protocol's JSON run on at a sentence's end
+    /// comes off; a quote the words opened stays closed.
+    #[test]
+    fn a_json_tail_comes_off_a_sentence() {
+        use super::super::fields::without_json_tail;
+        assert_eq!(
+            without_json_tail("An empty pool, 'No project', is not listed yet'},."),
+            "An empty pool, 'No project', is not listed yet."
+        );
+        assert_eq!(
+            without_json_tail("It resets on Friday at 4:52 PM\u{201d}}, {."),
+            "It resets on Friday at 4:52 PM."
+        );
+        assert_eq!(
+            without_json_tail("It is in \u{201c}shop\u{201d}}]"),
+            "It is in \u{201c}shop\u{201d}."
+        );
+        assert_eq!(
+            without_json_tail("It is in \u{201c}shop.\u{201d}"),
+            "It is in \u{201c}shop.\u{201d}"
+        );
+    }
+
+    /// Must 36 (final tip): a sentence about what Bot was given goes when
+    /// an answer follows it; alone it is left to the other checks.
+    #[test]
+    fn talk_of_what_bot_was_given_goes_before_an_answer() {
+        let refs = RefTable::default();
+        assert_eq!(
+            tidied(
+                said(&[
+                    "I don't have a direct definition for \"webhook\" from the given data.",
+                    "I can only rely on what I know from my training.",
+                    "A webhook is a message one server sends another when something happens.",
+                ]),
+                &refs,
+                true,
+                TODAY
+            )
+            .unwrap(),
+            said(&["A webhook is a message one server sends another when something happens."])
+        );
+        assert!(!super::super::fields::speaks_of_inputs(
+            "the context window of web is full."
+        ));
+    }
+
+    /// v2.1 (D-186, the ablation's replies): a sentence saying back a
+    /// question the step was sent goes; an answer using its words stays.
+    #[test]
+    fn a_question_said_back_is_left_out() {
+        let asked = [
+            "Does \u{201c}the stripe one\u{201d} change your answer?".to_owned(),
+            "Is \u{201c}login-flow\u{201d} working, waiting on the user, stuck or done now?"
+                .to_owned(),
+        ];
+        let asked = [
+            asked[0].clone(),
+            asked[1].clone(),
+            "Does \u{201c}Tell you when an account has\u{2026}\u{201d} change your answer?"
+                .to_owned(),
+        ];
+        for back in [
+            "Does \u{201c}Tell you when an account has room again.",
+            "Does \u{201c}the stripe one\u{201d} change my answer?",
+            "Is \u{201c}login-flow\u{201d} working, waiting on you, stuck, or done now?",
+        ] {
+            assert!(super::super::fields::restates(back, &asked), "{back}");
+        }
+        for answer in [
+            "login-flow is waiting on you: it asks whether to keep the old tokens.",
+            "blog-rss is working now.",
+            "The stripe one finished at 9:12 AM.",
+        ] {
+            assert!(!super::super::fields::restates(answer, &asked), "{answer}");
+        }
+    }
+
+    /// 0.5.7 (D-184, the bank on af0793dc9): a sentence about Bot's own
+    /// steps goes wherever it stands, the answer beside it stays; alone,
+    /// the draft goes back; a record's quoted words never count.
+    #[test]
+    fn a_sentence_about_bot_s_own_steps_is_left_out() {
+        let refs = RefTable::default();
+        for step in [
+            "There was an error in the arguments.",
+            "The forget action was refused.",
+            "The records mention two sessions.",
+            "Macs may be one of the two possible references.",
+            "The term \u{2018}macs\u{2019} does not appear in any of your things.",
+            // P1 run 2.
+            "The question was about \u{201c}codex,\u{201d} so I checked \u{201c}ChatGPT Plus.\u{201d}",
+            "The phrase \u{201c}fans are going nuts\u{201d} matches a task named \u{201c}logout everywhere.\u{201d}",
+            "The session \u{2018}billing-migration\u{2019} is failing due to bad arguments involving \u{2018}area\u{2019}.",
+            "No sessions from project \u{2018}shop\u{2019} are currently working (records: today).",
+            "The question about last month's numbers doesn't match any records.",
+            "What needs you now?",
+            "I read the checkout-tests session and the billing-migration session.",
+        ] {
+            assert_eq!(
+                tidied(said(&[step, "You have 2 sessions."]), &refs, true, TODAY).unwrap(),
+                said(&["You have 2 sessions."]),
+                "{step}"
+            );
+            assert_eq!(
+                tidied(said(&["You have 2 sessions.", step]), &refs, true, TODAY).unwrap(),
+                said(&["You have 2 sessions."]),
+                "{step}"
+            );
+            assert!(matches!(
+                tidied(said(&[step]), &refs, true, TODAY),
+                Err(Refusal::Hedge)
+            ));
+        }
+        // P1 run: a narrated lead before the answer goes, the answer
+        // stays; narrating a check, or the same sentence twice, goes.
+        assert_eq!(
+            tidied(
+                said(&[
+                    "I've read the live usage for the accounts: you have 2 sessions.",
+                    "The question is about what it's doing right now.",
+                    "Nothing found.",
+                    "Nothing found.",
+                ]),
+                &refs,
+                true,
+                TODAY
+            )
+            .unwrap(),
+            said(&["You have 2 sessions.", "Nothing found."])
+        );
+        // P4 run, must 28: Bot's looking at a record goes, what the record
+        // does stays.
+        assert_eq!(
+            tidied(
+                said(&["I\u{2019}m looking at the session \u{201c}billing-migration,\u{201d} which hit its limit, and it\u{2019}s tied to project \u{201c}shop\u{201d}."]),
+                &refs,
+                true,
+                TODAY
+            )
+            .unwrap(),
+            said(&["The session \u{201c}billing-migration\u{201d} hit its limit, and it\u{2019}s tied to project \u{201c}shop\u{201d}."])
+        );
+        // P3 run: a reason about Bot's steps goes, what it says stays.
+        assert_eq!(
+            tidied(
+                said(&["I can't move it to Team B yet because the tool for switching accounts isn't available."]),
+                &refs,
+                true,
+                TODAY
+            )
+            .unwrap(),
+            said(&["I can't move it to Team B yet."])
+        );
+        for answer in [
+            "You have 2 sessions.",
+            "The session \u{201c}fix the records page\u{201d} is done.",
+            "Your account record for Work Max resets at 4 PM.",
+        ] {
+            assert!(
+                !super::super::fields::speaks_of_the_pipeline(answer),
+                "{answer}"
+            );
+        }
+    }
+
+    /// The protocol's "the user" reads as "you" in a reply; a sentence
+    /// glossing its own field goes; a name's words stay.
+    #[test]
+    fn a_reply_speaks_to_the_user_never_of_them() {
+        assert_eq!(
+            without_fields("That session is waiting on the user and needs you."),
+            "That session is waiting on you and needs you."
+        );
+        assert_eq!(
+            without_fields("This means the user has reached a usage cap for Claude."),
+            "This means you have reached a usage cap for Claude."
+        );
+        assert_eq!(
+            without_fields("The user\u{2019}s account runs low."),
+            "Your account runs low."
+        );
+        assert_eq!(
+            without_fields(
+                "This is about the user's work, as it concerns the app 'Work Max' and its usage."
+            ),
+            ""
+        );
+        assert_eq!(
+            without_fields("The api session asks whether to migrate the users table."),
+            "The api session asks whether to migrate the users table."
         );
     }
 
@@ -1646,13 +2189,6 @@ mod tests {
         }
     }
 
-    fn said(texts: &[&str]) -> Vec<(String, Vec<String>)> {
-        texts
-            .iter()
-            .map(|t| ((*t).to_owned(), Vec::new()))
-            .collect()
-    }
-
     /// 0.5.6 (the coordinator's rulings, runs 24, 25, 35, 36): an
     /// announcing lead-in, unasked advice and a hedge are sent back; a
     /// sentence that only disclaims acting is left out while Bot can't
@@ -1667,8 +2203,7 @@ mod tests {
             "Bot doesn't directly explain how reports are built.",
             "The records show 4 accounts, but the data doesn't confirm it.",
             "I can't run the migration, but the api session is waiting.",
-            // Run 45: an eight-word opener; run 46: a plan narrated.
-            "I read the records and the question: the api session asks you.",
+            // Run 46: a plan narrated.
             "I'll now delegate the task to a sub-agent.",
         ] {
             assert_eq!(
@@ -1677,6 +2212,24 @@ mod tests {
                 "{words}"
             );
         }
+        // Run 45's opener about Bot's own steps is left out before its
+        // colon (0.5.7, P1); the answer after it stands, with no step back.
+        assert_eq!(
+            tidied(
+                said(&[
+                    "Two tasks are blocked.",
+                    "I read the records and the question: the api session asks you."
+                ]),
+                &refs,
+                true,
+                TODAY
+            )
+            .map(|kept| kept.into_iter().map(|(t, _)| t).collect::<Vec<_>>()),
+            Ok(vec![
+                "Two tasks are blocked.".to_owned(),
+                "The api session asks you.".to_owned()
+            ])
+        );
         let disclaimer = "I cannot run the migration or resolve the blocked tasks.";
         assert_eq!(
             tidied(
@@ -1693,6 +2246,7 @@ mod tests {
             can_act: true,
             tone: true,
             fallback: false,
+            act_asked: false,
         };
         assert_eq!(
             tidied(
@@ -1722,6 +2276,22 @@ mod tests {
         );
         assert!(!third_person("Bot reports are built from what changed."));
         assert!(third_person("Bot keeps this conversation short term."));
+        // 0.5.7 (the 0.5.6 Nightly's memory answer): Bot's things as
+        // Bot's, and the user as "the user", are third person; a record's
+        // "waiting on the user" is not.
+        assert!(third_person("Bot's memory includes 18 summaries."));
+        assert!(third_person("I keep what the user told me."));
+        assert!(!third_person("“api” is waiting on the user."));
+        assert!(!third_person(
+            "The api session asks: \u{201c}I drafted the migration for the users table.\u{201d}"
+        ));
+        assert!(!third_person("I keep what you told me."));
+        // Its tools, handles and fields are never said; a quoted name is.
+        assert!(internals("I read about_bot for that."));
+        assert!(internals("Your session r2 is running."));
+        assert!(internals("It came in (why: Home)."));
+        assert!(!internals("“r2 api” is running."));
+        assert!(!internals("You have 2 sessions."));
         // Run 39: a time's colon is no list's.
         let mut named_refs = RefTable::default();
         named(
@@ -1738,7 +2308,8 @@ mod tests {
             .unwrap(),
             said(&["You have 2 sessions."])
         );
-        // Run 37: a narrated opener announces too; a list's lead doesn't.
+        // Run 37: a narrated opener is left out before its colon (0.5.7,
+        // P1), the answer after it stands; a list's lead stays.
         assert_eq!(
             tidied(
                 said(&["I read the records: the api session asks you."]),
@@ -1746,7 +2317,7 @@ mod tests {
                 true,
                 TODAY
             ),
-            Err(Refusal::Hedge)
+            Ok(said(&["The api session asks you."]))
         );
         assert_eq!(
             without_lead_in("I found 2 blocked tasks: A and B."),
@@ -1773,6 +2344,7 @@ mod tests {
             can_act: false,
             tone: false,
             fallback: false,
+            act_asked: false,
         };
         let words = said(&[
             "I have the following: The api session asks you.",
@@ -1798,6 +2370,9 @@ mod tests {
             "Tell me something to keep in mind and I'll remember it."
         ));
         assert!(!claims_memory_change("If you tell me, I'll remember it."));
+        // The control run, must 6: a promise to watch keeps no memory.
+        assert!(!claims_memory_change("I'll keep an eye on it."));
+        assert!(claims_memory_change("I'll keep that in mind."));
         assert!(claims_memory_change(
             "Got it, I'll remember that you like short answers."
         ));
@@ -1840,23 +2415,94 @@ mod tests {
     }
 
     /// 0.5.6 (runs 17, 18): words after a question back are sent back.
+    /// Class E (must 36, "whats a webhook"): a question back with an
+    /// answer after it, in its own sentence or the same one, shows the
+    /// answer; a question back alone stands.
     #[test]
-    fn words_after_a_question_back_are_sent_back() {
+    fn a_question_back_with_an_answer_after_it_shows_the_answer() {
         let refs = RefTable::default();
         let ask = "I'm not sure what you mean \u{2014} can you say more?";
+        let answer = "A webhook is a message one app sends another when something happens.";
         assert_eq!(
-            tidied(
-                said(&[ask, "The phrase doesn't match any data I know."]),
-                &refs,
-                true,
-                TODAY
-            ),
-            Err(Refusal::AfterAsk)
+            tidied(said(&[ask, answer]), &refs, true, TODAY).unwrap(),
+            said(&[answer])
+        );
+        assert_eq!(
+            tidied(said(&[&format!("{ask} {answer}")]), &refs, true, TODAY).unwrap(),
+            said(&[answer])
         );
         assert_eq!(
             tidied(said(&[ask]), &refs, true, TODAY).unwrap(),
             said(&[ask])
         );
+    }
+
+    /// The final bank (must 44): each record said with its own state is a
+    /// summary, kept; the same names standing bare are still a list.
+    #[test]
+    fn records_said_with_their_states_are_no_list() {
+        let mut refs = RefTable::default();
+        named(&mut refs, &["e2e-flake", "login-flow", "retry-backoff"]);
+        let summary = "Things are a bit unstable: the session \u{201c}e2e-flake\u{201d} is out of usage until 2:58 AM, the session \u{201c}login-flow\u{201d} is waiting on you, and the session \u{201c}retry-backoff\u{201d} failed.";
+        assert_eq!(
+            tidied(said(&[summary]), &refs, true, TODAY).unwrap(),
+            said(&[summary])
+        );
+        assert_eq!(
+            tidied(
+                said(&["e2e-flake, login-flow and retry-backoff."]),
+                &refs,
+                true,
+                TODAY
+            ),
+            Err(Refusal::Dump)
+        );
+        // The G step audit, maya 1: memories said back are no list.
+        let mut kept = RefTable::default();
+        for title in ["the stripe one", "I review PRs", "shop matters most"] {
+            kept.issue(&empty_row(
+                BotRowKind::Memory,
+                title.to_owned(),
+                title.to_owned(),
+            ));
+        }
+        let told = "I keep three things: \u{201c}the stripe one\u{201d}, \u{201c}I review PRs\u{201d} and \u{201c}shop matters most\u{201d}.";
+        assert_eq!(
+            tidied(said(&[told]), &kept, true, TODAY).unwrap(),
+            said(&[told])
+        );
+    }
+
+    /// The bank (must 13, 40, rosa 2): the question said back and the old
+    /// memory label echoed are narration; "can't tell you when" goes only
+    /// after the same answer said a time.
+    #[test]
+    fn the_question_said_back_and_a_contradicted_cant_are_left_out() {
+        let refs = RefTable::default();
+        let state = "It is asking whether to delete the old fixtures.";
+        assert_eq!(
+            tidied(
+                said(&[
+                    "The question \u{201c}is it stuck?\u{201d} refers to the session's state.",
+                    state
+                ]),
+                &refs,
+                true,
+                TODAY
+            )
+            .unwrap(),
+            said(&[state])
+        );
+        let reset = "Fernleaf Pro has 0% left and resets at 7:04 AM today.";
+        let untold = "I can't tell you when it will be back.";
+        assert_eq!(
+            tidied(said(&[reset, untold]), &refs, true, TODAY).unwrap(),
+            said(&[reset])
+        );
+        assert!(!super::super::fields::untold_after_a_time(
+            &untold.to_lowercase(),
+            &[("Fernleaf Pro has no usage reading.".to_owned(), ())]
+        ));
     }
 
     /// Presentation (runs 33, 34): a list after its lead shows as the lead,
@@ -1880,6 +2526,13 @@ mod tests {
             tidied(said(&["work, home and lab."]), &refs, true, TODAY),
             Err(Refusal::Dump)
         );
+        // The control run, must 24: a figure beside each name is a
+        // breakdown.
+        let breakdown = "You pay $100.00 for work, $20.00 for home and $5.00 for lab.";
+        assert_eq!(
+            tidied(said(&[breakdown]), &refs, true, TODAY).unwrap(),
+            said(&[breakdown])
+        );
         assert_eq!(
             tidied(
                 said(&[
@@ -1890,7 +2543,7 @@ mod tests {
                 TODAY
             )
             .unwrap(),
-            said(&["The task to sign the build is blocked."])
+            said(&["The task to sign the build is blocked since 10:26 PM today."])
         );
         // Two named is an answer, not a list; "You have" stays the user's.
         assert_eq!(

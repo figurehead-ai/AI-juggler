@@ -13,7 +13,7 @@ profile: string,
  */
 id: string, 
 /**
- * AI Juggler's session, when AI Juggler started it.
+ * Its session id (the sessions table's), when it has one.
  */
 session_id: string | null, 
 /**

@@ -83,7 +83,7 @@ describe("F98 Quit… is beside Restart… wherever Restart… is", () => {
     expect(screen.getByTestId("rail-idle-menu-quit").textContent).toContain("Quit…");
   });
 
-  it("Accounts › Apps' ⋯, only while it runs", () => {
+  it("Accounts › Apps' ⋯, greyed with why while it isn't running (D-178)", () => {
     const app = (place: KnownPlaceInfo): AppModel => ({
       id: place.id, kind: "desktop", tool: "claude-code", appId: "claude-app", app: "Claude app", profile: "work", name: "Claude app · work", defaultName: "Claude app · work", named: false, railKey: place.id, folder: null, accountId: null, place, slot: 0,
     });
@@ -93,7 +93,9 @@ describe("F98 Quit… is beside Restart… wherever Restart… is", () => {
     cleanup();
     render(<AppsSection apps={[app({ ...PLACE, app_pid: null })]} subscriptions={[]} sessions={[]} conversations={[]} now={0} />);
     fireEvent.click(screen.getByTestId("accounts-app-menu"));
-    expect(screen.queryByTestId("accounts-app-quit")).toBeNull();
+    const quit = screen.getByTestId("accounts-app-quit");
+    expect(quit.hasAttribute("disabled")).toBe(true);
+    expect(quit.getAttribute("title")).toBe("It isn't running now: Start opens it");
   });
 
   it("Settings › Desktop apps' ⋯", async () => {

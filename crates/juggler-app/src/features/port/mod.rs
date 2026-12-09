@@ -30,18 +30,22 @@ fn human_age(ms: i64) -> String {
     }
 }
 
-/// A test's listeners in place of this computer's (`None`: the real
-/// probe).
 #[cfg(test)]
-pub(crate) static LISTENERS_FOR_TEST: std::sync::Mutex<Option<Vec<juggler_supervisor::Listener>>> =
-    std::sync::Mutex::new(None);
+thread_local! {
+    /// A test's listeners in place of this computer's (`None`: the real
+    /// probe), its own thread's: 0.5.7 (the coordinator's flake: a
+    /// process-wide one was cleared by one capability test while another
+    /// read its ports).
+    pub(crate) static LISTENERS_FOR_TEST: std::cell::RefCell<Option<Vec<juggler_supervisor::Listener>>> =
+        const { std::cell::RefCell::new(None) };
+}
 
 /// The real probe for THIS platform (query-time freshness; the tick
 /// join stores the durable view).
 pub(crate) fn os_listeners() -> Result<Vec<juggler_supervisor::Listener>, String> {
     use juggler_supervisor::PortProbe as _;
     #[cfg(test)]
-    if let Some(listeners) = LISTENERS_FOR_TEST.lock().ok().and_then(|kept| kept.clone()) {
+    if let Some(listeners) = LISTENERS_FOR_TEST.with_borrow(Clone::clone) {
         return Ok(listeners);
     }
     #[cfg(unix)]

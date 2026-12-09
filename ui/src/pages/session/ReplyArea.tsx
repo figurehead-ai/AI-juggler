@@ -3,8 +3,8 @@
  * be, the composer for a session AI Juggler can answer (driven, its own
  * terminal, or continued here), whatever route its caps name: a route an
  * adapter declares for a desktop app (D-66) arrives the same way, with no
- * branch per app here. AJ-E3404: any other session (`route: null`, or one
- * AI Juggler didn't start) gets its choice in this same spot
+ * branch per app here. AJ-E3404: any other session (`route: null`, or a
+ * conversation-index one) gets its choice in this same spot
  * (`ReplyHeld`: why, Go to, Continue here…). AJ-E3405's quick-reply sheet
  * holds this same area: one composer, one answer path.
  *

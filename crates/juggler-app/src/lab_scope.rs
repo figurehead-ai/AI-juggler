@@ -88,7 +88,7 @@ pub fn keep(table: &mut Table) {
 ///
 /// AJ-E2315 (the review's E12): a process is the lab's by evidence the
 /// system gives, never by an argument's value: it is this app or runs
-/// below it (what the lab's AI Juggler started), its program is inside the
+/// below it (what the lab's AI Juggler spawned), its program is inside the
 /// lab, it is a process of a known app whose instance (its instance flag,
 /// from the registry, read strictly, else the lock it holds) is inside the
 /// lab, or a wrapper of a known app's bundle whose program (the one after

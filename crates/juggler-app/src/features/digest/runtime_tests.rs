@@ -243,6 +243,15 @@ fn the_digest_has_no_clock_of_its_own_its_due_time_is_the_schedulers() {
     // digest when it fires, and nothing before.
     let dir = tempfile::tempdir().unwrap();
     let state = crate::test_support::seven_sessions(dir.path());
+    // No quiet hours (as 3f17f31d8 did for its siblings): after 10 PM the
+    // next due time is quiet hours' end, so it failed by the hour it ran.
+    state
+        .storage
+        .lock()
+        .unwrap()
+        .app_settings()
+        .set("alert_quiet_hours", "0-0")
+        .unwrap();
     let now = crate::commands::now_millis();
     let obs = Observation {
         at_ms: now,
@@ -268,4 +277,243 @@ fn the_digest_has_no_clock_of_its_own_its_due_time_is_the_schedulers() {
     super::due_now_at(&state, due);
     assert_eq!(state.digests.due_at(), None, "taken: nothing changed since");
     assert_eq!(state.schedules.transient_due(super::TRANSIENT), None);
+}
+
+/// D-175 tests: a state whose sessions are all in the user's own apps
+/// (as the maintainer works), no quiet hours, and one observation's maker.
+fn own_apps(dir: &std::path::Path) -> (Arc<AppState>, impl Fn(&str, Observed) -> Observation) {
+    use crate::features::conversations::scan::State;
+    let state = crate::test_support::bare_state(dir.join("data"));
+    state
+        .storage
+        .lock()
+        .unwrap()
+        .app_settings()
+        .set("alert_quiet_hours", "0-0")
+        .unwrap();
+    let docs = dir.join("docs");
+    std::fs::create_dir_all(&docs).unwrap();
+    let now = crate::commands::now_millis();
+    for (id, title) in [
+        ("c-docs", "Update the summary cell in the report notebook"),
+        ("c-api", "Add a retry helper to the API client"),
+    ] {
+        crate::test_support::outside_conversation(
+            &state,
+            ("acc-1", "claude-code"),
+            id,
+            title,
+            &docs,
+            now - 60_000,
+        );
+    }
+    crate::test_support::live_look(
+        &state,
+        &[
+            ("acc-1", "claude-code", "c-docs", State::Working),
+            ("acc-1", "claude-code", "c-api", State::Idle),
+        ],
+    );
+    let obs = move |session: &str, event: Observed| Observation {
+        at_ms: now,
+        subject: crate::features::observe::Subject {
+            session: Some(session.into()),
+            ..Default::default()
+        },
+        event,
+        replayed: false,
+    };
+    (state, obs)
+}
+
+#[test]
+fn sessions_in_the_users_own_apps_mark_changed_and_a_time_of_day_makes_a_report_due() {
+    let dir = tempfile::tempdir().unwrap();
+    let (state, obs) = own_apps(dir.path());
+    let key = crate::features::sessions::seen::source_key("acc-1", "c-docs");
+    heard(
+        &state,
+        &[obs(
+            &key,
+            Observed::TurnEnded {
+                outcome: crate::features::observe::TurnOutcome::Completed,
+            },
+        )],
+    );
+    assert_eq!(
+        state.digests.changed(),
+        1,
+        "a session in the user's own app counts"
+    );
+    assert_eq!(
+        state.digests.due_at(),
+        None,
+        "one finished turn alone isn't due yet"
+    );
+    // The 6 PM time of day runs (its `Calendar` row): a report is due now.
+    let now = crate::commands::now_millis();
+    state.digests.shared.lock().unwrap().scheduler.slot(now);
+    publish(&state);
+    assert_eq!(state.digests.due_at(), Some(now), "due at the time of day");
+    assert_eq!(state.schedules.transient_due(super::TRANSIENT), Some(now));
+    // Its facts name the session as the rail does, by its app and account.
+    let day = super::super::clock::day_start(now, &crate::features::schedule::zone::local());
+    let (due, events) = {
+        let mut inner = state.digests.shared.lock().unwrap();
+        let due = inner.scheduler.take(now, day).unwrap();
+        let events = std::mem::take(&mut inner.window);
+        (due, events)
+    };
+    assert_eq!(due.agents, vec![key.clone()]);
+    let (agents, quiet) = gather(
+        &state,
+        events,
+        Window {
+            start_ms: due.start_ms,
+            end_ms: due.end_ms,
+        },
+    );
+    assert_eq!(agents.len(), 1);
+    assert_eq!(agents[0].session, key);
+    assert_eq!(
+        agents[0].name,
+        "Update the summary cell in the report notebook"
+    );
+    assert_eq!(agents[0].author.provider.as_deref(), Some("claude-code"));
+    assert_eq!(agents[0].author.folder.as_deref(), Some("acc-1"));
+    assert_eq!(quiet, 1, "the other open session in the user's app, quiet");
+    let writers = Writers::for_tests();
+    let mut window = BTreeMap::new();
+    window.insert(key.clone(), finished(now - 30_000));
+    assert!(
+        make_with(&state, &writers.digest, &due, window),
+        "the report is written"
+    );
+    let shown = digests_in_feed(&state, &FeedFiltersInfo::default());
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0].lines[0].session_id, key);
+    assert_eq!(
+        shown[0].lines[0].name,
+        "Update the summary cell in the report notebook"
+    );
+}
+
+#[test]
+fn coming_back_to_the_mac_makes_one_report_covering_the_time_away() {
+    let dir = tempfile::tempdir().unwrap();
+    let (state, obs) = own_apps(dir.path());
+    let now = crate::commands::now_millis();
+    // No input for three hours: away. What happens meanwhile is kept.
+    state
+        .notifier
+        .presence()
+        .set_last_input_for_test(now - 3 * 3_600_000);
+    let key = crate::features::sessions::seen::source_key("acc-1", "c-docs");
+    heard(
+        &state,
+        &[obs(
+            &key,
+            Observed::Ended {
+                how: EndKind::Error,
+            },
+        )],
+    );
+    state.digests.shared.lock().unwrap().scheduler.slot(now);
+    publish(&state);
+    assert_eq!(state.digests.changed(), 1);
+    assert_eq!(
+        state.digests.due_at(),
+        None,
+        "away: nothing written for no one"
+    );
+    // Input again: the return, once.
+    assert!(state.notifier.presence().input(now, 0));
+    returned(&state, now);
+    assert_eq!(state.digests.due_at(), Some(now), "one report at once");
+    let day = super::super::clock::day_start(now, &crate::features::schedule::zone::local());
+    let due = state
+        .digests
+        .shared
+        .lock()
+        .unwrap()
+        .scheduler
+        .take(now, day)
+        .unwrap();
+    assert_eq!(due.trigger, super::super::scheduler::Trigger::Returned);
+    assert_eq!(due.agents, vec![key]);
+    publish(&state);
+    assert_eq!(
+        state.digests.due_at(),
+        None,
+        "one report, not one per trigger"
+    );
+}
+
+/// 0.5.7 (found on Dev: the 7:00 report's window started at 6:01:42, 27 s
+/// after the app launched): AI Juggler restarts mid-absence (an update)
+/// with the evening's report posted and a later one refused. The next
+/// report's window starts at the posted report's end, never at the
+/// launch, and the sessions active since then are carried for it.
+#[test]
+fn after_a_restart_mid_absence_the_next_report_spans_from_the_last_posted_one() {
+    use juggler_core::storage::memory::reports::{NewReport, PostedReport};
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::seven_sessions(dir.path());
+    let now = crate::commands::now_millis();
+    let evening = now - 11 * 3_600_000;
+    {
+        let storage = state.storage.lock().unwrap();
+        let topic = storage.chat().reports_topic(0).unwrap();
+        for (id, end) in [("evening", evening), ("late", evening + 3_600_000)] {
+            storage
+                .bot_reports()
+                .insert_writing(&NewReport {
+                    id,
+                    conversation_id: &topic,
+                    trigger: "important",
+                    trigger_ids: "[]",
+                    window_start_ms: end - 3_600_000,
+                    window_end_ms: end,
+                    prompt_version: 1,
+                    now_ms: end,
+                    ..NewReport::default()
+                })
+                .unwrap();
+        }
+        let repo = storage.bot_reports();
+        repo.post(
+            "evening",
+            &PostedReport {
+                needs: "[]",
+                sentences: r#"[{"text":"x.","cites":[0]}]"#,
+                cites: "[]",
+                now_ms: evening,
+                ..PostedReport::default()
+            },
+        )
+        .unwrap();
+        repo.refuse("late", "check", evening + 3_600_000).unwrap();
+    }
+    // The first thing the restarted app hears.
+    heard(
+        &state,
+        &[Observation {
+            at_ms: now,
+            subject: crate::features::observe::Subject {
+                session: Some("s1".into()),
+                ..Default::default()
+            },
+            event: Observed::StateEntered {
+                state: SessionState::Stuck,
+            },
+            replayed: false,
+        }],
+    );
+    let inner = state.digests.shared.lock().unwrap();
+    assert_eq!(
+        inner.scheduler.window_start(),
+        Some(evening),
+        "from the last posted report, past the refused one and the launch"
+    );
+    assert!(inner.scheduler.changed() >= 1);
 }

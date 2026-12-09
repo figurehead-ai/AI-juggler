@@ -27,7 +27,7 @@ import { IconArrowRight, IconBookmark, IconBot, IconCheckCircle, IconGauge, Icon
 import { IconCalendar } from "../icons-controls";
 import { IconTerminal } from "../icons";
 import { LogoTile } from "../ToolLogo";
-import { HELP, OUT_OF_SCOPE, SHORTCUTS, WORDS, lead, nearestWords, unknownWords, type Piece } from "../../lib/bot-words";
+import { HELP, OUT_OF_SCOPE, SHORTCUTS, WORDS, foundLead, lead, nearestWords, unknownWords, type Piece } from "../../lib/bot-words";
 import { clock, dayWords } from "../../lib/time-words";
 import { ask, attachRef, openBot, type BotPending } from "../../lib/bot-store";
 import { useBroker, useNowWhile } from "../../lib/ai-broker";
@@ -156,6 +156,16 @@ function Stopped({ turn }: { turn: BotTurnInfo }): JSX.Element {
 }
 
 function Unknown({ turn, now, find, onWatch }: { turn: BotTurnInfo; now: number; find?: string; onWatch?: (row: BotRowInfo) => void }): JSX.Element {
+  if (turn.unknown === "unverified") {
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="text-body leading-normal text-ink-2" data-testid="bot-lead">
+          {foundLead(turn.lang, turn.rows.length > 0)}
+        </p>
+        <BotRowsPaged rows={turn.rows} now={now} find={find} onWatch={onWatch} label="What Bot found" />
+      </div>
+    );
+  }
   const words = unknownWords(turn.unknown ?? "nothing_found");
   const nearest = turn.rows[0];
   return (
@@ -164,9 +174,8 @@ function Unknown({ turn, now, find, onWatch }: { turn: BotTurnInfo; now: number;
         <b className="font-semibold text-ink">{words.strong}</b>
         {words.rest}
       </p>
-      {/* D-144 in full: an answer that didn't check out is said so; no
-          record stands in as the answer. Nothing found: Search is row 3. */}
-      {turn.unknown !== "unverified" && nearest && turn.unknown && turn.unknown !== "nothing_found" ? (
+      {/* Nothing found: Search is row 3. */}
+      {nearest && turn.unknown && turn.unknown !== "nothing_found" ? (
         <>
           <span className="text-meta text-muted">
             {nearestWords(turn.unknown, nearest).lead}
@@ -176,7 +185,7 @@ function Unknown({ turn, now, find, onWatch }: { turn: BotTurnInfo; now: number;
           <BotRows rows={[nearest]} now={now} find={find} onWatch={onWatch} label="The nearest record" />
         </>
       ) : (
-        turn.unknown && turn.unknown !== "nothing_found" && turn.unknown !== "unverified" && turn.shortcut && <Shortcut shortcut={turn.shortcut} />
+        turn.unknown && turn.unknown !== "nothing_found" && turn.shortcut && <Shortcut shortcut={turn.shortcut} />
       )}
     </div>
   );

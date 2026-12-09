@@ -56,14 +56,17 @@ function estimated(window: WindowDisplay | undefined, sessions: readonly Instanc
 export function roomMarkOf(display: QuotaDisplayData | undefined, sessions: readonly InstanceInfo[] = [], now: number = Date.now()): RoomMark | null {
   const run = runwayOf(display, [...sessions], now);
   if (run.left === null || run.credits) return null;
-  return roomMarkFrom(run.left, run.resetsAtMs ?? null, estimated(run.window, sessions), now, run.age ?? null);
+  const sinceOld = run.estimated === true;
+  return roomMarkFrom(run.left, run.resetsAtMs ?? null, estimated(run.window, sessions) || sinceOld, now, run.age ?? null, sinceOld);
 }
 
 /** The mark for `left` % left (resetting at `resetsAtMs`), `about` when
  * that's an estimate, `age` how old its reading is when it's old
- * (`runwayOf`'s); `null` with room. */
-export function roomMarkFrom(left: number, resetsAtMs: number | null, about = false, now: number = Date.now(), age: string | null = null): RoomMark | null {
-  const kind = left <= 0 ? "out" : left <= LOW_LEFT ? "low" : null;
+ * (`runwayOf`'s); `null` with room. D-181: `sinceOld`, the figure is the
+ * estimate since an old reading: at 0 it's Low ("about 0% left"), never
+ * the vendor's Out. */
+export function roomMarkFrom(left: number, resetsAtMs: number | null, about = false, now: number = Date.now(), age: string | null = null, sinceOld = false): RoomMark | null {
+  const kind = left <= 0 && !sinceOld ? "out" : left <= LOW_LEFT ? "low" : null;
   if (kind === null) return null;
   const when = resetsAtMs !== null && resetsAtMs > now ? `${about ? "about " : ""}${whenWords(resetsAtMs, now)}` : null;
   const aged = (words: string) => (age ? `${words} · ${age}` : words);

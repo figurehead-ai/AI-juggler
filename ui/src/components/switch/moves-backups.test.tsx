@@ -19,6 +19,7 @@ const row: MoveRecordInfo = {
   at_ms: 1,
   detail: null,
   can_undo: true,
+  anyway: false,
   undo_why: null,
   can_finish: false,
   has_backup: true,

@@ -41,11 +41,25 @@ export function unmeasuredWords(tool: string): string {
  * card's fold): whether it's open, and the toggle. */
 type HowShown = { open: boolean; onToggle: () => void };
 
-/** How an ask ended, in words (`ProbeStatusInfo.last_outcome`). */
+/** A newer reading came in (D-181). A `ran` kept from before 0.5.7 only
+ * says the check ended well, so it doesn't count. */
+function probeRefreshed(outcome: string | null): boolean {
+  return outcome === "refreshed";
+}
+
+/** How an ask ended, in words (`ProbeStatusInfo.last_outcome`). D-181:
+ * whether a newer reading came in, not only whether it ran (item 1g: five
+ * weeks of "it answered" with no reading). */
 export function probeOutcome(outcome: string | null, tool: string): string {
   switch (outcome) {
+    case "refreshed":
+      return "a newer reading came in";
     case "ran":
       return "it answered";
+    case "no_change":
+      return `${tool} ran, but no newer reading came in`;
+    case "signed_out":
+      return `${tool}'s own sign-in here has ended, so it can't measure until it's signed in again`;
     case "failed":
       return `${tool} couldn't check (signed out, or offline)`;
     case "timed_out":
@@ -137,7 +151,7 @@ export function MeasureLimits({
       const after = await probeRun(door.folder);
       if (!alive.current) return;
       setDoor({ ...door, status: after });
-      if (after.last_outcome !== "ran") {
+      if (!probeRefreshed(after.last_outcome)) {
         setSaid({ words: `Couldn't measure: ${probeOutcome(after.last_outcome, toolName)}.`, problem: true });
         return;
       }

@@ -220,6 +220,7 @@ import type { ReplyImageInput } from "./ReplyImageInput";
 import type { ReplySentInfo } from "./ReplySentInfo";
 import type { ReportPrefChange } from "./ReportPrefChange";
 import type { ReportPrefInfo } from "./ReportPrefInfo";
+import type { ReportsNextInfo } from "./ReportsNextInfo";
 import type { ResetQueueInfo } from "./ResetQueueInfo";
 import type { RestorePlanInfo } from "./RestorePlanInfo";
 import type { RestoreResultInfo } from "./RestoreResultInfo";
@@ -830,6 +831,8 @@ export interface Commands {
   learning_get: { args: Record<string, never>; result: LearningInfo };
   /** Write features::learning::commands::learning_opened */
   learning_opened: { args: { kind: string; project?: string | null }; result: boolean };
+  /** Write features::learning::commands::learning_opened_record */
+  learning_opened_record: { args: { kind: string; id: string; project?: string | null; surface: string }; result: number };
   /** Write features::learning::commands::learning_set */
   learning_set: { args: { on: boolean; forget: boolean }; result: LearningInfo };
   /** Write link::link_set_enabled */
@@ -929,7 +932,7 @@ export interface Commands {
   /** Read features::outside_search::commands::outside_search_status */
   outside_search_status: { args: Record<string, never>; result: OutsideSearchInfo };
   /** Read overnight::overnight_summary */
-  overnight_summary: { args: { sinceMs?: number | null; page?: PageRequest | null }; result: OvernightSummaryInfo };
+  overnight_summary: { args: { sinceMs?: number | null }; result: OvernightSummaryInfo };
   /** Write overnight::overnight_summary_seen */
   overnight_summary_seen: { args: Record<string, never>; result: void };
   /** Write features::packs::commands::pack_export */
@@ -1186,6 +1189,8 @@ export interface Commands {
   reply_files: { args: { sessionId: string; query: string }; result: FileHitInfo[] };
   /** Write features::reply::commands::reply_send */
   reply_send: { args: { sessionId: string; text: string; images: ReplyImageInput[] }; result: ReplySentInfo };
+  /** Read features::reports::next::reports_next */
+  reports_next: { args: Record<string, never>; result: ReportsNextInfo };
   /** Write features::reports::commands::reports_opened */
   reports_opened: { args: { id: string; kind: string; record: string }; result: boolean };
   /** Write features::reports::commands::reports_pin */
@@ -1349,7 +1354,7 @@ export interface Commands {
   /** Write features::switch::moves::switch_move_delete_backup */
   switch_move_delete_backup: { args: { moveId: string }; result: string };
   /** Write features::switch::moves::switch_move_execute */
-  switch_move_execute: { args: { sessionId: string; targetProfileId: string; targetPlaceId?: string | null; takeNotes?: boolean | null }; result: MoveDoneInfo };
+  switch_move_execute: { args: { sessionId: string; targetProfileId: string; targetPlaceId?: string | null; takeNotes?: boolean | null; anyway?: boolean | null }; result: MoveDoneInfo };
   /** Write features::switch::moves::switch_move_finish */
   switch_move_finish: { args: { moveId: string }; result: MoveFinishedInfo };
   /** Read features::switch::moves::switch_move_offer */

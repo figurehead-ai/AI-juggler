@@ -8,8 +8,8 @@
  *   there, or the backend names that App as its owner). An ended one is
  *   still the app's: the app can open it again.
  * - `terminal`: it runs in a terminal that doesn't take a reply from here.
- * - `ended`: it ended, and nothing here can go on with it (AI Juggler's
- *   own, its tool keeps nothing to resume; another's, never ran here).
+ * - `ended`: it ended, and nothing here can go on with it (with a session
+ *   id, its tool keeps nothing to resume; without, nothing here reaches it).
  */
 import type { KnownPlaceInfo } from "../../types/generated/KnownPlaceInfo";
 import { heldByDesktopApp, picksInSidebar, type SessionModel } from "./model";
@@ -51,9 +51,9 @@ export function heldOf(model: HeldFacts, app: string, record: Pick<KnownPlaceInf
   if (model.live) {
     return {
       kind: "terminal",
-      why: model.sessionId ? "Its terminal doesn't take a reply from here, so answer it there." : "It runs in a terminal AI Juggler didn't start, so answer it there.",
+      why: "Its terminal doesn't take a reply from here, so answer it there.",
       tips: [
-        "AI Juggler types only into the terminals it runs itself, and only while the tool waits at its prompt, so a key never answers something you didn't read.",
+        "AI Juggler types only into a terminal shown in its own window, and only while the tool waits at its prompt, so a key never answers something you didn't read.",
         "For example: Go to it brings its terminal forward on this session, with what you typed copied.",
         continueTip,
       ],
@@ -61,13 +61,13 @@ export function heldOf(model: HeldFacts, app: string, record: Pick<KnownPlaceInf
   }
   return {
     kind: "ended",
-    // AI Juggler's own: its tool keeps nothing to resume (else its route
-    // would be Continue here). Another's: AI Juggler never ran it.
-    why: model.sessionId ? "It ended, and its tool can't go on with it from here." : "It ended outside AI Juggler, so nothing here can send to it.",
+    // With a session id: its tool keeps nothing to resume (else its route
+    // would be Continue here). Without: nothing here can reach it.
+    why: model.sessionId ? "It ended, and its tool can't go on with it from here." : "It ended, so nothing here can send to it.",
     tips: [
       model.sessionId
         ? "Its tool has no way to pick this conversation up again from AI Juggler, so a message here would go nowhere."
-        : "AI Juggler sends only to sessions it runs itself. This one ran somewhere else and has stopped.",
+        : "AI Juggler sends only to a running session that takes a reply from here. This one has stopped.",
       "For example: Continue here… on a Claude Code session that ended in your own terminal picks it up in a CLI App, with its conversation.",
       continueTip,
     ],

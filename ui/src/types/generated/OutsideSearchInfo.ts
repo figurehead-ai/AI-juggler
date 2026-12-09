@@ -13,7 +13,7 @@ enabled: boolean,
  */
 size_bytes: number | null, 
 /**
- * Sessions started outside AI Juggler.
+ * Conversation-index sessions.
  */
 sessions: number, 
 /**

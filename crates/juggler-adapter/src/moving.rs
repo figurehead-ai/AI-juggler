@@ -217,6 +217,42 @@ pub struct Retained {
     pub why: String,
 }
 
+/// D-183: the part of an app's formats a move relies on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormatPart {
+    /// The app's session records.
+    Records,
+    /// Its worktree file.
+    Worktrees,
+    /// Its notes.
+    Notes,
+    /// Its file history.
+    History,
+}
+
+impl FormatPart {
+    /// The part as usage statistics name it.
+    #[must_use]
+    pub const fn wire(self) -> &'static str {
+        match self {
+            Self::Records => "records",
+            Self::Worktrees => "worktrees",
+            Self::Notes => "notes",
+            Self::History => "history",
+        }
+    }
+}
+
+/// One thing in an app's formats a move doesn't know (D-179), with its
+/// part (D-183).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FormatDrift {
+    /// Where it is.
+    pub part: FormatPart,
+    /// What doesn't fit, in words.
+    pub words: String,
+}
+
 /// Whether the user can clear a refusal themselves (D-127). The switch
 /// screen hides a move refused for a reason the user can't clear, and
 /// shows it waiting, with the how, only for one they can.
@@ -227,10 +263,16 @@ pub enum RefusalKind {
     /// running in a profile, a session open elsewhere, a full disk): the
     /// words say what, and that the move is there once it's done.
     UserCanClear,
-    /// The setup can't move (the tool's version, the disks, the kinds of
-    /// the two sides, one folder for both, records the adapter can't read
-    /// exactly): the move isn't offered at all.
+    /// The setup can't move (the disks, the kinds of the two sides, one
+    /// folder for both, records the adapter can't read exactly): Move is
+    /// shown disabled with the words (D-178).
     Setup,
+    /// D-179 / 1h: what a move relies on is in a format the adapter
+    /// doesn't know (a newer app). Move is shown disabled with the words,
+    /// and the person may "Move anyway" ([`MovePlan::anyway`]): a backup
+    /// first, Undo restores it exactly. Never for an unreadable or damaged
+    /// source (those are [`RefusalKind::Setup`]).
+    Drift,
 }
 
 /// Why a plan can't be applied, and whether the user can clear it.
@@ -248,6 +290,16 @@ impl Refusal {
     pub fn setup(words: impl Into<String>) -> Self {
         Self {
             kind: RefusalKind::Setup,
+            words: words.into(),
+        }
+    }
+
+    /// D-179: a format the adapter doesn't know (the person may move
+    /// anyway).
+    #[must_use]
+    pub fn drift(words: impl Into<String>) -> Self {
+        Self {
+            kind: RefusalKind::Drift,
             words: words.into(),
         }
     }
@@ -357,7 +409,32 @@ pub enum Carried {
     },
 }
 
+/// D-179 / 1h: the note a plan moved anyway carries (kept in its journal,
+/// so the move's record says so).
+pub const ANYWAY_NOTE: &str = "moved anyway, though the app keeps its conversations in a way AI Juggler doesn't know yet: a backup was taken first, and Undo puts everything back exactly";
+
 impl MovePlan {
+    /// D-179 / 1h ("Move anyway"): the plan with its format-drift
+    /// refusals passed over, when they are its only ones, noted as such;
+    /// unchanged when anything else refuses (an unreadable or damaged
+    /// source, room for the backup, work running).
+    #[must_use]
+    pub fn anyway(mut self) -> Self {
+        if !self.refusals.is_empty() && self.refusals.iter().all(|r| r.kind == RefusalKind::Drift) {
+            self.refusals.clear();
+            if !self.notes.iter().any(|n| n == ANYWAY_NOTE) {
+                self.notes.push(ANYWAY_NOTE.to_owned());
+            }
+        }
+        self
+    }
+
+    /// Whether this plan was moved anyway ([`MovePlan::anyway`]).
+    #[must_use]
+    pub fn moved_anyway(&self) -> bool {
+        self.notes.iter().any(|n| n == ANYWAY_NOTE)
+    }
+
     /// Whether the plan can be applied.
     #[must_use]
     pub fn can_move(&self) -> bool {
@@ -645,11 +722,12 @@ pub trait InPlaceMove: Send + Sync {
         Ok(Vec::new())
     }
 
-    /// AJ-E2328 req 9: whether moves (and the repair) were checked on the
-    /// app's installed `version`; `None`: this tool's moves have no such
-    /// gate.
-    fn moves_checked(&self, version: Option<&str>) -> Option<bool> {
-        let _ = version;
+    /// D-179: what in app profile `host` doesn't have the shape a move
+    /// (and the repair) rely on, read now on whatever version runs (empty:
+    /// it fits), each with the part it's in (D-183); `None`: this tool's
+    /// moves have no app-side formats. Reads only.
+    fn formats_drift(&self, host: &std::path::Path) -> Option<Vec<FormatDrift>> {
+        let _ = host;
         None
     }
 

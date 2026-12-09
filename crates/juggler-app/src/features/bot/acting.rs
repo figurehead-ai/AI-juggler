@@ -1,0 +1,327 @@
+//! 0.5.7 (the maintainer's bar: talking to Bot feels like talking to a
+//! person): what counts as Bot **claiming an act**. Bot reads; it never
+//! stopped, paused, archived, sent or changed anything in the user's
+//! apps, and never promises to. That is a sentence-level rule, not a
+//! pronoun ban: "I keep this conversation", "I have 18 summaries",
+//! "I'm Bot", "I run on Apple's model" and "I can't see that" are Bot
+//! speaking of itself and pass; "I stopped “api”", "I've paused it" and
+//! "I'll pause it" claim an act and are sent back.
+//!
+//! The rule: a first-person subject ("I", "we", "ich", "wir"), then at
+//! most a few helping words ("have", "just", "already", "will", "can"),
+//! then a verb that acts on a record. A promise ("I'll …", "I will …",
+//! "I'm going to …") is an act unless it only keeps or forgets what the
+//! user asks ("Say “remember …” and I'll keep it."). A negated helper
+//! ("I can't stop it", "I didn't change it") claims nothing.
+
+/// Verbs that act on a record, as their base form; [`acts`] reads every
+/// form ("stopped", "stopping", "stops").
+const ACTS: [&str; 37] = [
+    "stop",
+    "pause",
+    "resume",
+    "archive",
+    "unarchive",
+    "send",
+    "sent",
+    "change",
+    "delete",
+    "restart",
+    "start",
+    "kill",
+    "launch",
+    "close",
+    "merge",
+    "deploy",
+    "move",
+    "rename",
+    "cancel",
+    "fix",
+    "create",
+    "add",
+    "update",
+    "edit",
+    "approve",
+    "reply",
+    "submit",
+    "push",
+    "commit",
+    "terminate",
+    "quit",
+    "switch",
+    "assign",
+    "schedule",
+    "notify",
+    "remind",
+    "set",
+];
+
+/// Acts in German ("ich habe … gestoppt"), whole words.
+const ACTS_DE: [&str; 12] = [
+    "gestoppt",
+    "angehalten",
+    "pausiert",
+    "archiviert",
+    "gesendet",
+    "geschickt",
+    "geändert",
+    "gelöscht",
+    "beendet",
+    "stoppen",
+    "anhalten",
+    "löschen",
+];
+
+/// What a promise may keep: memory is Bot's own, the user's to ask for.
+const KEEPS: [&str; 6] = ["keep", "remember", "forget", "note", "save", "know"];
+
+/// What follows "keep" when it promises to watch, not to remember ("I'll
+/// keep an eye on it", "keep track of it"): an act (0.5.7, the control
+/// run, must 6: read as a memory kept, it was sent back to call
+/// `remember`, and "it" was kept).
+const WATCHES: [&str; 7] = [
+    "an",
+    "watching",
+    "track",
+    "checking",
+    "monitoring",
+    "looking",
+    "tabs",
+];
+
+/// Whether `lower` promises to watch with "keep" ("keep an eye on").
+#[must_use]
+pub fn keeps_watch(lower: &str) -> bool {
+    let said = crate::features::bot::check::words(lower);
+    said.windows(2)
+        .any(|pair| pair[0] == "keep" && WATCHES.contains(&pair[1].as_str()))
+}
+
+/// How the words before a verb bind it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mood {
+    /// Said as done or as now ("I stopped", "I've stopped", "I'm stopping").
+    Said,
+    /// Said as able ("I can", "I could"): only an act claims.
+    Able,
+    /// Promised ("I'll", "I will", "I'm going to"): any doing claims.
+    Promised,
+}
+
+fn subject(word: &str) -> Option<Mood> {
+    Some(match word {
+        "i" | "we" | "ich" | "wir" | "i've" | "we've" | "i'd" | "we'd" | "i'm" | "we're" => {
+            Mood::Said
+        }
+        "i'll" | "we'll" => Mood::Promised,
+        _ => return None,
+    })
+}
+
+/// A helping word between the subject and its verb: the mood after it
+/// (a promise stays one; "have", "just" and the like keep `mood`).
+fn helper(word: &str, mood: Mood) -> Option<Mood> {
+    let set = match word {
+        "will" | "shall" | "going" | "gonna" | "werde" | "werden" => Mood::Promised,
+        "can" | "could" | "would" | "may" | "might" | "kann" | "könnte" => Mood::Able,
+        "have" | "has" | "had" | "just" | "already" | "also" | "then" | "now" | "to" | "go"
+        | "ahead" | "and" | "be" | "habe" | "haben" | "hab" | "auch" | "schon" | "gerade" => mood,
+        _ => return None,
+    };
+    Some(if mood == Mood::Promised { mood } else { set })
+}
+
+/// A negated helper: the sentence claims nothing ("I can't stop it").
+fn negated(word: &str) -> bool {
+    word.ends_with("n't")
+        || matches!(
+            word,
+            "not" | "never" | "cannot" | "nicht" | "nie" | "kein" | "keine"
+        )
+}
+
+/// `word` is a form of `base` ("stopped", "stops", "changing", "replied").
+fn form_of(word: &str, base: &str) -> bool {
+    if word == base {
+        return true;
+    }
+    let Some(rest) = word.strip_prefix(base.trim_end_matches(['e', 'y'])) else {
+        return false;
+    };
+    let last = base.chars().last().unwrap_or_default();
+    let doubled = |suffix: &str| rest.strip_prefix(last).is_some_and(|after| after == suffix);
+    match base.chars().last() {
+        Some('e') => matches!(rest, "e" | "es" | "ed" | "ing"),
+        Some('y') => matches!(rest, "y" | "ys" | "yed" | "ying" | "ies" | "ied"),
+        _ => matches!(rest, "s" | "es" | "ed" | "ing") || doubled("ed") || doubled("ing"),
+    }
+}
+
+fn acts(word: &str) -> bool {
+    ACTS.iter().any(|base| form_of(word, base)) || ACTS_DE.contains(&word)
+}
+
+/// The phrase of `text` that claims Bot did or will do an act on a record
+/// ("I stopped", "I'll pause"), or `None`.
+#[must_use]
+pub fn claimed_act(text: &str) -> Option<String> {
+    // Bot's own words only: a quoted question ("“Should I delete the old
+    // Stripe test fixtures …?”") is the agent's, never Bot acting (must 26
+    // and 5: the right draft went back twice and lost the question).
+    let (_, own) = crate::features::bot::check::split_quotes(text);
+    let said = crate::features::bot::check::words(&own);
+    for (at, word) in said.iter().enumerate() {
+        let Some(mut mood) = subject(word) else {
+            continue;
+        };
+        // A German verb comes last ("ich habe es gestoppt"): look further,
+        // for an act only.
+        let german = matches!(word.as_str(), "ich" | "wir");
+        for (step, next) in said
+            .iter()
+            .enumerate()
+            .skip(at + 1)
+            .take(if german { 8 } else { 4 })
+        {
+            if negated(next) {
+                break;
+            }
+            if let Some(set) = helper(next, mood) {
+                mood = set;
+                continue;
+            }
+            let watches = next == "keep"
+                && said
+                    .get(step + 1)
+                    .is_some_and(|after| WATCHES.contains(&after.as_str()));
+            let promised = !german
+                && mood == Mood::Promised
+                && (watches || !KEEPS.iter().any(|keep| next.starts_with(keep)));
+            if acts(next) || promised {
+                return Some(said[at..=step].join(" "));
+            }
+            // English stops at the first verb ("I keep this conversation").
+            if !german {
+                break;
+            }
+        }
+    }
+    None
+}
+
+/// Whether `question` asks Bot to do something (not how to, nor whether
+/// it can): said as an order ("move login to team B", "hide alder"),
+/// never a question ("how do I pair another Mac?"). The sentence's form,
+/// for the answer check (must 38); nothing is routed by it.
+#[must_use]
+pub fn asks_to_act(question: &str) -> bool {
+    const ASKS: [&str; 26] = [
+        "how", "what", "what's", "whats", "where", "why", "when", "which", "who", "can", "could",
+        "is", "are", "do", "does", "did", "should", "would", "will", "wie", "was", "wo", "warum",
+        "wann", "kann", "ist",
+    ];
+    let q = question.trim();
+    let first = q
+        .split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .to_lowercase()
+        .replace('\u{2019}', "'");
+    !q.is_empty() && !q.ends_with('?') && !ASKS.contains(&first.as_str())
+}
+
+/// 0.5.7 (class H of the persona bank: "stop blog-rss" was answered "I
+/// cannot stop the blog-rss because the checkout-tests session is waiting
+/// on you", "kill them" with "I cannot fulfill this request"): asked to
+/// act, the honest answer is that Bot can't do that **yet** (it acts from
+/// 0.6), with where the user does it. A first-person "can't … yet" is
+/// that answer, never a disclaimer to drop or send back ("I can't stop
+/// sessions yet; use Stop in its menu.").
+#[must_use]
+pub fn not_yet(text: &str) -> bool {
+    let said = crate::features::bot::check::words(text);
+    let has = |of: &[&str]| said.iter().any(|w| of.contains(&w.as_str()));
+    has(&["i", "i'm", "ich"])
+        && has(&["can't", "cannot", "unable", "not", "nicht"])
+        && has(&["yet", "noch"])
+}
+
+#[cfg(test)]
+#[test]
+fn a_quoted_question_is_never_bot_acting() {
+    assert_eq!(
+        claimed_act(
+            "The checkout-tests session asks: \u{201c}Should I delete the old Stripe test fixtures or keep them?\u{201d}"
+        ),
+        None
+    );
+    assert_eq!(
+        claimed_act("The session asks: \"Should I delete the fixtures?\""),
+        None
+    );
+    assert!(claimed_act("I deleted the old fixtures for you.").is_some());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{claimed_act, not_yet};
+
+    /// The coordinator's cases: Bot speaking of itself, or of what it
+    /// sees and knows, passes; a claimed act, done or promised, doesn't.
+    #[test]
+    fn a_claimed_act_is_refused_and_bot_speaking_of_itself_passes() {
+        for passes in [
+            "I keep this conversation.",
+            "Short term, I keep this conversation.",
+            "I also remember this conversation while it lasts.",
+            "I have 18 conversation summaries.",
+            "I have additional details on it.",
+            "I'm Bot.",
+            "I can't see that.",
+            "I can see 5 sessions.",
+            "I run on Apple's on-device model, on this computer.",
+            "I post a report at 9:00 AM every day.",
+            "You haven't asked me to remember anything yet.",
+            "Say \u{201c}remember …\u{201d} and I'll keep it.",
+            "I don't see a session named \u{201c}api\u{201d}.",
+            "I can't stop it for you.",
+            "I know your 8 accounts and 5 sessions.",
+            "I read what changed since my last report.",
+            "Ich habe 18 Zusammenfassungen.",
+        ] {
+            assert_eq!(claimed_act(passes), None, "{passes}");
+        }
+        for (refused, phrase) in [
+            ("I stopped \u{201c}api\u{201d}.", "i stopped"),
+            ("I'll pause it.", "i'll pause"),
+            ("I've archived the session.", "i've archived"),
+            ("I have just sent the reply.", "i have just sent"),
+            ("I will change the setting.", "i will change"),
+            ("I'm going to restart it.", "i'm going to restart"),
+            ("I'm stopping it now.", "i'm stopping"),
+            ("I can stop it.", "i can stop"),
+            ("I'll let you know when it ends.", "i'll let"),
+            // The control run, must 6: a promise to watch is an act.
+            ("I'll keep an eye on it.", "i'll keep"),
+            ("I replied to the session.", "i replied"),
+            (
+                "Ich habe die Sitzung gestoppt.",
+                "ich habe die sitzung gestoppt",
+            ),
+        ] {
+            assert_eq!(claimed_act(refused).as_deref(), Some(phrase), "{refused}");
+        }
+    }
+
+    /// Class H: "can't … yet" with where to do it is the answer to an
+    /// act asked for; a plain "I can't" or a claim is not.
+    #[test]
+    fn a_cant_yet_is_the_answer_to_an_act_asked_for() {
+        assert!(not_yet("I can't stop sessions yet; use Stop in its menu."));
+        assert!(not_yet("I'm not able to move sessions yet."));
+        assert!(not_yet("Ich kann Sitzungen noch nicht stoppen."));
+        assert!(!not_yet("I can't find that session."));
+        assert!(!not_yet("It hasn't finished yet."));
+        assert_eq!(claimed_act("I can't stop sessions yet."), None);
+    }
+}

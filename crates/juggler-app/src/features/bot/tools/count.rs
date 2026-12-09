@@ -144,7 +144,8 @@ impl TypedTool for CountTool {
 /// start and given with every step: each kind the registry holds with its
 /// live count (sessions open, tasks blocked beside them), so "How many
 /// pools are there?" is read off the card, never a tool the model must
-/// find. Counts only, no names. A count that couldn't be read says so,
+/// find. Counts only, no names (but the user's own pools, up to three,
+/// and none hidden). A count that couldn't be read says so,
 /// never 0. Each count is also returned, so an answer saying it is checked
 /// against it as a `count` result is.
 #[must_use]
@@ -182,16 +183,8 @@ pub fn card(
             Of::Tasks => counted(of, Said::Blocked, &world).map(|n| format!(" ({n} blocked)")),
             // 0.5.6: the pools the screen lists apart from the empty ones
             // AI Juggler keeps per project.
-            Of::Pools => {
-                let empty = world.pools.iter().filter(|p| p.unlisted.is_some()).count();
-                (empty > 0).then(|| {
-                    format!(
-                        " ({} on Pools, {empty} empty project pool{})",
-                        world.pools.len() - empty,
-                        if empty == 1 { "" } else { "s" }
-                    )
-                })
-            }
+            // 0.5.7 (class C): and who made them.
+            Of::Pools => pools_beside(&world),
             _ => None,
         };
         said.push(format!(
@@ -204,22 +197,109 @@ pub fn card(
     (lines, counts)
 }
 
+/// The card's pools beside their total: who made them, the user's own
+/// named (up to three, none hidden: the final bank, must 4 and 8, said
+/// "1 made by you" and never "Release 3.2"); `None` when every pool is
+/// the user's.
+pub(crate) fn pools_beside(world: &crate::features::bot::world::World) -> Option<String> {
+    let empty = world.pools.iter().filter(|p| p.unlisted.is_some()).count();
+    let mine: Vec<&str> = world
+        .pools
+        .iter()
+        .filter(|p| !p.made_by_app && p.unlisted.is_none())
+        .map(|p| (!p.name_hidden).then_some(p.title.as_str()))
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default();
+    let made = world
+        .pools
+        .iter()
+        .filter(|p| !p.made_by_app && p.unlisted.is_none())
+        .count();
+    let kept = world.pools.len() - empty - made;
+    (empty + kept > 0).then(|| {
+        let named = if (1..=3).contains(&mine.len()) {
+            let quoted: Vec<String> = mine
+                .iter()
+                .map(|t| format!("\u{201c}{t}\u{201d}"))
+                .collect();
+            match quoted.split_last() {
+                Some((last, [])) => format!(": {last}"),
+                Some((last, rest)) => format!(": {} and {last}", rest.join(", ")),
+                None => String::new(),
+            }
+        } else {
+            String::new()
+        };
+        let mut parts = vec![format!("{made} made by the user{named}")];
+        if kept > 0 {
+            parts.push(format!(
+                "{kept} project pool{} made automatically, on Pools",
+                if kept == 1 { "" } else { "s" }
+            ));
+        }
+        if empty > 0 {
+            parts.push(format!(
+                "{empty} empty automatic one{} not on Pools",
+                if empty == 1 { "" } else { "s" }
+            ));
+        }
+        format!(" ({})", parts.join("; "))
+    })
+}
+
 /// What needs the user, as a smart context section (the coordinator's
 /// ruling: seeded like every section, never by a word list of its own):
 /// its label's words, and Home, where Needs you is, ranking it first.
 pub const NEEDS_SECTION: crate::features::bot::seed::Section =
     crate::features::bot::seed::Section {
         key: "needs",
-        label: "What needs you: asking, waiting, blocked, stuck, failed, running low, attention",
+        // 0.5.7: the section's own description, which the whole question
+        // is ranked against (`seed::relevance`), never a list of triggers.
+        // 0.5.7 (P2): and what finished lately, which its line says
+        // after the needs ("what happened overnight", "anything I missed",
+        // "how are things": must 9, 44, 45).
+        label: "What needs you: what is waiting on you, anything you should look at, answer or do; what asks you, is blocked or stuck; what failed, ran out or runs low; what happened or finished lately, anything missed, how things are; attention; overnight (was braucht oder wartet)",
         screens: &["Home"],
     };
 
-/// The most records the needs line names.
-const NEEDS_NAMED: usize = 4;
+/// The needs alone, without what finished: a question this ranks for
+/// keeps the needs line beside what finished.
+pub const NEEDS_ONLY: crate::features::bot::seed::Section = crate::features::bot::seed::Section {
+    key: "needs-only",
+    label: "What needs you: what is waiting on you, anything you should look at, answer or do; what asks you, is blocked or stuck; what failed, ran out or runs low; anything missed, how things are; attention; overnight (was braucht oder wartet)",
+    screens: &[],
+};
+
+/// What finished lately: a question this ranks for by its own words, and
+/// [`NEEDS_ONLY`] doesn't, gets the finished line alone.
+pub const FINISHED_SECTION: crate::features::bot::seed::Section =
+    crate::features::bot::seed::Section {
+        key: "finished",
+        label: "What finished: what finished, got done or completed lately, today or yesterday (was fertig ist)",
+        screens: &[],
+    };
+
+/// The most records of one state the needs line names; the rest of that
+/// state are counted in its sentence ("4 sessions failed: “a”, “b”, “c”
+/// and 1 more.").
+const NEEDS_NAMED: usize = 3;
+
+/// The most records the needs line names in all; a state past them is
+/// said by kind and count ("Also, 2 tasks are blocked.").
+const NEEDS_TOLD: usize = 4;
+
+/// The most needs given handles when they are seeded whole.
+pub const NEEDS_HANDLED: usize = 8;
 
 /// A needs-line group: (noun, its state for one, for many) and the
 /// titles in that state.
-type NeedsGroup<'a> = ((&'a str, &'a str, &'a str), Vec<String>);
+type NeedsGroup<'a> = ((&'a str, String, String), Vec<String>);
+
+/// The most finished records the needs section names.
+pub const FINISHED_NAMED: usize = 3;
+
+/// How far back the needs section's "finished" reaches: a day.
+const FINISHED_SINCE_MS: i64 = 24 * 3_600_000;
 
 /// 0.5.6 ("what needs me" in one step, under ~8 s): what needs the user
 /// now, read by code from the world (sessions, tasks, Accounts, pools in
@@ -234,16 +314,185 @@ pub fn needs_line(
     reads: &dyn crate::features::ai::tools::reads::Reads,
     last_messages: bool,
 ) -> Option<String> {
-    reads.world().ok()?;
-    Some(needs_line_of(&needing(reads, last_messages), &[]))
+    let now_ms = reads.world().ok()?.now_ms;
+    Some(needs_line_of(&needing(reads, last_messages), &[], now_ms))
+}
+
+/// A need's state in the needs line's words: (for one, for many). 0.5.7
+/// (P2, must 5 and 10: "billing-migration out until 3:10 PM" was never
+/// in the prompt): a session out of usage says until when, its
+/// Account's window resetting then.
+fn need_words(row: &crate::features::bot::dto::BotRowInfo, now_ms: i64) -> (String, String) {
+    use crate::features::bot::dto::{BotRowKind, BotState};
+    let (one, many) = match row.state {
+        Some(BotState::AsksYou) => ("is waiting on you", "are waiting on you"),
+        Some(BotState::Stuck) => ("looks stuck", "look stuck"),
+        Some(BotState::Limit) => match row.resets_at_ms.filter(|at| *at > now_ms) {
+            Some(at) => {
+                let when = crate::features::bot::environment::time_words(at, now_ms);
+                return (
+                    format!("is out of usage until {when}"),
+                    format!("are out of usage until {when}"),
+                );
+            }
+            None => ("reached its limit", "reached their limit"),
+        },
+        Some(BotState::Failed) => ("failed", "failed"),
+        _ if row.kind == BotRowKind::Account => ("runs low", "run low"),
+        _ => ("is blocked", "are blocked"),
+    };
+    (one.to_owned(), many.to_owned())
+}
+
+/// 0.5.7 (P2, must 9 and 45: "what happened overnight" and "anything I
+/// missed" want what finished as well as what needs the user; it was
+/// never in the prompt): the sessions and tasks that finished in the
+/// last day, newest first.
+#[must_use]
+pub fn finished_lately(
+    world: &crate::features::bot::world::World,
+) -> Vec<crate::features::bot::dto::BotRowInfo> {
+    use crate::features::bot::dto::BotState;
+    let since = world.now_ms - FINISHED_SINCE_MS;
+    let mut rows: Vec<_> = world
+        .sessions
+        .iter()
+        .chain(&world.tasks)
+        .filter(|row| matches!(row.state, Some(BotState::Finished | BotState::Done)))
+        .filter(|row| {
+            row.at_ms
+                .is_some_and(|at| at >= since && at <= world.now_ms)
+        })
+        .cloned()
+        .collect();
+    rows.sort_by_key(|row| std::cmp::Reverse(row.at_ms));
+    rows
+}
+
+/// The most characters of a finished record's last words said.
+const FINISHED_WORDS: usize = 90;
+
+/// What finished, after the needs: the first few of `rows` (newest
+/// first) named with their handles from `handles`, when, and the agent's
+/// last words (P6, must 11: "14 tests pass" never reached the prompt;
+/// only while Last messages is on), the rest counted, and how many of
+/// them today ("only one" today, beside yesterday's); `None` when none
+/// finished.
+#[must_use]
+pub fn finished_line_of(
+    rows: &[crate::features::bot::dto::BotRowInfo],
+    handles: &[String],
+    now_ms: i64,
+) -> Option<String> {
+    let named: Vec<String> = rows
+        .iter()
+        .take(FINISHED_NAMED)
+        .enumerate()
+        .map(|(at, row)| {
+            let cite = handles.get(at).map_or(String::new(), |h| format!(" [{h}]"));
+            let name = row.title.split(" \u{b7} ").next().unwrap_or(&row.title);
+            let title: String = name.chars().take(48).collect();
+            let when = row.at_ms.map_or(String::new(), |at| {
+                format!(
+                    " ({})",
+                    crate::features::bot::environment::time_words(at, now_ms)
+                )
+            });
+            let words = row.quote.as_deref().map_or(String::new(), |q| {
+                let q: String = q.chars().take(FINISHED_WORDS).collect();
+                format!(": \u{201c}{}\u{201d}", q.trim())
+            });
+            format!(
+                "the {} \u{201c}{title}\u{201d}{cite}{when}{words}",
+                kind_noun(row.kind)
+            )
+        })
+        .collect();
+    if named.is_empty() {
+        return None;
+    }
+    let joined = |names: &[String], more: usize| -> String {
+        let Some((last, head)) = names.split_last() else {
+            return format!("{more} more");
+        };
+        match (head.is_empty(), more) {
+            (true, 0) => last.clone(),
+            (true, _) => format!("{last} and {more} more"),
+            (false, 0) => format!("{} and {last}", head.join(", ")),
+            (false, _) => format!("{}, {last} and {more} more", head.join(", ")),
+        }
+    };
+    let all = rows.len();
+    let today = rows
+        .iter()
+        .filter(|row| {
+            row.at_ms.is_some_and(|at| {
+                crate::features::bot::environment::time_words(at, now_ms).ends_with("today")
+            })
+        })
+        .count();
+    let rest = all - named.len();
+    // 0.5.7 (the control run, must 11: "1 of them today" in brackets was
+    // answered "two sessions finished today or yesterday"): some today and
+    // some before, each said apart, newest first.
+    if today > 0 && today < all && today <= named.len() {
+        let (on_day, before) = named.split_at(today);
+        let today_words = if today == 1 {
+            "only one".to_owned()
+        } else {
+            today.to_string()
+        };
+        return Some(format!(
+            "Finished in the last day ({all}, newest first). Today {today_words}: {}. Before today: {}.",
+            joined(on_day, 0),
+            joined(before, rest)
+        ));
+    }
+    let said = joined(&named, rest);
+    Some(format!(
+        "Finished in the last day ({all}, newest first; {today} of them today): {said}."
+    ))
+}
+
+/// The counts [`finished_line_of`]'s line in `given` says: (finished in
+/// the last day, of them today). The answer check holds "N finished
+/// today" to the second (the control run, must 11: "I found two finished
+/// sessions today" over "Today only one").
+#[must_use]
+pub fn finished_counts(given: &str) -> Option<(u64, u64)> {
+    const HEAD: &str = "Finished in the last day (";
+    let rest = &given[given.find(HEAD)? + HEAD.len()..];
+    let line = rest.lines().next()?;
+    let lead = |text: &str| -> Option<u64> {
+        text.split(|c: char| !c.is_ascii_digit())
+            .next()?
+            .parse()
+            .ok()
+    };
+    let all = lead(line)?;
+    let today = if line.contains("). Today only one:") {
+        1
+    } else if let Some(at) = line.find("). Today ") {
+        lead(&line[at + "). Today ".len()..])?
+    } else {
+        let at = line.find("newest first; ")?;
+        lead(&line[at + "newest first; ".len()..])?
+    };
+    Some((all, today))
 }
 
 /// The needs line of `needs`, each named record with its handle from
-/// `handles` (in the same order) so an answer cites it without a read.
+/// `handles` (in the same order; a record past them is named without
+/// one) so an answer cites it without a read. 0.5.7: each state says its
+/// exact count in one sentence (the control run: "what failed?" got "…
+/// failed. And 3 more." and read again), and nothing is a bare number
+/// (class D: "And 3 more." came back as "3 more sessions failed" where
+/// one had): a state past the named ones is said by kind and count.
 #[must_use]
 pub fn needs_line_of(
     needs: &[crate::features::bot::dto::BotRowInfo],
     handles: &[String],
+    now_ms: i64,
 ) -> String {
     use crate::features::bot::dto::BotState;
     if needs.is_empty() {
@@ -253,8 +502,11 @@ pub fn needs_line_of(
     // with what it asks, alike states grouped ("2 tasks are blocked: …"),
     // no record field (no time, no pool) to paste.
     let mut said: Vec<String> = Vec::new();
+    let mut told = 0_usize;
+    let mut asks_named = 0_usize;
+    let mut asks_rest: Vec<&str> = Vec::new();
     let mut groups: Vec<NeedsGroup<'_>> = Vec::new();
-    for (at, row) in needs.iter().take(NEEDS_NAMED).enumerate() {
+    for (at, row) in needs.iter().enumerate() {
         let cite = handles.get(at).map_or(String::new(), |h| format!(" [{h}]"));
         // The name alone: a row's title carries its detail after " · "
         // ("api · started 10:21 PM"), which the model then pasted.
@@ -262,47 +514,93 @@ pub fn needs_line_of(
         let title: String = name.chars().take(48).collect();
         let noun = kind_noun(row.kind);
         if row.state == Some(BotState::AsksYou) {
+            if told >= NEEDS_TOLD || asks_named >= NEEDS_NAMED {
+                asks_rest.push(noun);
+                continue;
+            }
+            told += 1;
+            asks_named += 1;
             said.push(row.quote.as_deref().map_or_else(
-                || format!("The {title} {noun}{cite} is waiting on you."),
-                |quote| format!("The {title} {noun}{cite} asks: \u{201c}{quote}\u{201d}"),
+                // Named as every other item is ("The session “e2e-flake”
+                // [r1] …"): the final bank, must 9 and 15, "The login-flow
+                // session [r4] asks" was the one item left out.
+                || format!("The {noun} \u{201c}{title}\u{201d}{cite} is waiting on you."),
+                |quote| {
+                    format!(
+                        "The {noun} \u{201c}{title}\u{201d}{cite} asks: \u{201c}{quote}\u{201d}"
+                    )
+                },
             ));
             continue;
         }
-        let (one, many) = match row.state {
-            Some(BotState::Stuck) => ("looks stuck", "look stuck"),
-            Some(BotState::Limit) => ("reached its limit", "reached their limit"),
-            Some(BotState::Failed) => ("failed", "failed"),
-            _ if row.kind == crate::features::bot::dto::BotRowKind::Account => {
-                ("runs low", "run low")
-            }
-            _ => ("is blocked", "are blocked"),
-        };
+        let (one, many) = need_words(row, now_ms);
         let key = (noun, one, many);
         match groups.iter_mut().find(|(k, _)| *k == key) {
             Some((_, titles)) => titles.push(format!("{title}\u{201d}{cite}")),
             None => groups.push((key, vec![format!("{title}\u{201d}{cite}")])),
         }
     }
-    for ((noun, one, many), titles) in groups {
-        let quoted: Vec<String> = titles.iter().map(|t| format!("\u{201c}{t}")).collect();
-        said.push(match quoted.as_slice() {
-            [only] => format!("The {noun} {only} {one}."),
-            [head @ .., last] => format!(
-                "{} {noun}s {many}: {} and {last}.",
-                quoted.len(),
-                head.join(", ")
-            ),
-            [] => continue,
+    let mut also: Vec<String> = Vec::new();
+    for noun in kinds_in_order(&asks_rest) {
+        let n = asks_rest.iter().filter(|k| **k == noun).count();
+        let more = if asks_named > 0 { " more" } else { "" };
+        also.push(if n == 1 {
+            format!("1{more} {noun} is waiting on you")
+        } else {
+            format!("{n}{more} {noun}s are waiting on you")
         });
     }
-    let more = needs.len().saturating_sub(NEEDS_NAMED);
-    if more > 0 {
-        said.push(format!("And {more} more."));
+    for ((noun, one, many), titles) in groups {
+        let all = titles.len();
+        let room = NEEDS_NAMED.min(NEEDS_TOLD.saturating_sub(told));
+        if room == 0 {
+            also.push(if all == 1 {
+                format!("1 {noun} {one}")
+            } else {
+                format!("{all} {noun}s {many}")
+            });
+            continue;
+        }
+        let quoted: Vec<String> = titles
+            .iter()
+            .take(room)
+            .map(|t| format!("\u{201c}{t}"))
+            .collect();
+        told += quoted.len();
+        let rest = all - quoted.len();
+        said.push(match (quoted.as_slice(), rest) {
+            ([only], 0) => format!("The {noun} {only} {one}."),
+            ([head @ .., last], 0) => {
+                format!("{all} {noun}s {many}: {} and {last}.", head.join(", "))
+            }
+            (named, _) => format!(
+                "{all} {noun}s {many}: {} and {rest} more.",
+                named.join(", ")
+            ),
+        });
+    }
+    if let Some((last, head)) = also.split_last() {
+        said.push(if head.is_empty() {
+            format!("Also, {last}.")
+        } else {
+            format!("Also, {} and {last}.", head.join(", "))
+        });
     }
     format!(
         "What needs you now (read by code, complete): {}",
         said.join(" ")
     )
+}
+
+/// The distinct nouns of `nouns`, first seen first.
+fn kinds_in_order<'a>(nouns: &[&'a str]) -> Vec<&'a str> {
+    let mut out: Vec<&str> = Vec::new();
+    for noun in nouns {
+        if !out.contains(noun) {
+            out.push(noun);
+        }
+    }
+    out
 }
 
 /// What needs the user now (the needs line's records, at most 8): the
@@ -357,11 +655,33 @@ pub fn waiting_on(
     row: &crate::features::bot::dto::BotRowInfo,
     last_messages: bool,
 ) -> Option<String> {
-    use crate::features::bot::dto::{BotRowKind, BotState};
-    if !last_messages || row.kind != BotRowKind::Session || row.state != Some(BotState::AsksYou) {
+    use crate::features::bot::dto::BotState;
+    said_in(reads, row, last_messages, &[BotState::AsksYou])
+}
+
+/// A session's last words while it is in one of `states` and Last
+/// messages is on: what an asking one asks ([`waiting_on`]), what a
+/// finished one said last (0.5.7, the control run, must 11: the finished
+/// line had no words, so "14 tests pass" never reached the prompt).
+#[must_use]
+pub fn said_in(
+    reads: &dyn crate::features::ai::tools::reads::Reads,
+    row: &crate::features::bot::dto::BotRowInfo,
+    last_messages: bool,
+    states: &[crate::features::bot::dto::BotState],
+) -> Option<String> {
+    let session = row.kind == crate::features::bot::dto::BotRowKind::Session;
+    if !last_messages || !session || !row.state.is_some_and(|s| states.contains(&s)) {
         return None;
     }
-    let turns = reads.session_turns(&row.id, 2, true).ok().flatten()?;
+    last_said(reads, &row.id)
+}
+
+/// A session's agent's last turn, guarded: the question it ends on, else
+/// its last sentence, with the one before when both fit; none when the
+/// guard removed anything (agent words are quoted data, never an order).
+fn last_said(reads: &dyn crate::features::ai::tools::reads::Reads, id: &str) -> Option<String> {
+    let turns = reads.session_turns(id, 2, true).ok().flatten()?;
     let said = turns
         .iter()
         .rev()
@@ -407,7 +727,8 @@ pub fn waiting_on(
     (!short.is_empty()).then_some(short)
 }
 
-fn kind_noun(kind: crate::features::bot::dto::BotRowKind) -> &'static str {
+/// A record kind's noun in Bot's words ("session", "account").
+pub(crate) fn kind_noun(kind: crate::features::bot::dto::BotRowKind) -> &'static str {
     use crate::features::bot::dto::BotRowKind;
     match kind {
         BotRowKind::Session => "session",

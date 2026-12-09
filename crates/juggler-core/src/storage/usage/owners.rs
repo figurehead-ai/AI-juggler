@@ -35,7 +35,7 @@ impl Span {
     /// 4. The smaller id, then (0.3.8) the smaller account.
     ///
     /// 0.3.8: the holders are every account's. A conversation copied into
-    /// another account outside AI Juggler is a resumed copy for this rule:
+    /// another account by other means is a resumed copy for this rule:
     /// the original keeps the history, the copy its own new messages.
     ///
     /// None of these moves as a session grows past its own start, so a

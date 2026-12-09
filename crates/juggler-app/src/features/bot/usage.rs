@@ -34,6 +34,8 @@ enum Status {
     Out,
     Near,
     Room,
+    /// No usage reading to judge by (no claim about it holds).
+    Unread,
 }
 
 /// What code decided: the rows (numbered from 1 as cited) and the
@@ -49,6 +51,15 @@ pub struct Verdict {
     pub also: Also,
     /// Per row: its status and whether it has the most room.
     marks: Vec<(Status, bool)>,
+}
+
+impl Verdict {
+    /// D-184 (bank4, maya 33 and 14): the row with the most room, by its
+    /// index in [`Self::rows`], when one has it.
+    #[must_use]
+    pub fn most_room(&self) -> Option<usize> {
+        self.marks.iter().position(|(_, most)| *most)
+    }
 }
 
 /// An Account's windows: its tracked ones, else the one the row shows.
@@ -150,17 +161,32 @@ fn row_sentence(
     also: &mut Also,
 ) -> String {
     let name = super::written::neutral(&row.title);
+    // 0.5.7 (must 7): an Account that can't run for its sign-in says that
+    // first, never "has room" ("needs a sign-in since 10:05 AM today"),
+    // its time noted for the facts check.
+    let lead = match &row.sign_in {
+        Some(sign_in) => {
+            if let Some(at) = row.at_ms {
+                let _ = when_words(at, env, lang, also);
+            }
+            sign_in.as_str()
+        }
+        None => lead,
+    };
+    // 0.5.7 (class D): room said as what is left, the share used beside.
+    let left = 100_u32.saturating_sub(window.used_percent);
     also.percents.push(window.used_percent);
+    also.percents.push(left);
     let mut out = match lang {
         BotLang::En => format!(
-            "\u{201c}{name}\u{201d} {lead}: {}% of its {} is used",
-            window.used_percent,
-            window_words(window.window, lang)
+            "\u{201c}{name}\u{201d} {lead}: {left}% of its {} is left, {}% used",
+            window_words(window.window, lang),
+            window.used_percent
         ),
         BotLang::De => format!(
-            "\u{201e}{name}\u{201c} {lead}: {} % seines {}s sind genutzt",
-            window.used_percent,
-            window_words(window.window, lang)
+            "\u{201e}{name}\u{201c} {lead}: {left} % seines {}s sind frei, {} % genutzt",
+            window_words(window.window, lang),
+            window.used_percent
         ),
     };
     if let Some(when) = window
@@ -186,6 +212,8 @@ fn lead(status: Status, most_room: bool, lang: BotLang) -> &'static str {
         (Status::Near, _, BotLang::De) => "ist nah am Limit",
         (Status::Room, _, BotLang::En) => "has room",
         (Status::Room, _, BotLang::De) => "hat Platz",
+        (Status::Unread, _, BotLang::En) => "has no usage reading",
+        (Status::Unread, _, BotLang::De) => "hat keinen Nutzungswert",
     }
 }
 
@@ -275,8 +303,13 @@ pub fn account_usage(
             }
         }
         Usage::MostRoom => {
-            if let Some((row, window)) = known.last() {
-                add(&mut out, row, window, true);
+            if let Some((row, window)) = most_room(&known) {
+                add(&mut out, row, window, row.sign_in.is_none());
+            }
+        }
+        Usage::Left => {
+            for (row, window) in known.iter().take(MOST) {
+                add(&mut out, row, window, false);
             }
         }
         Usage::Resets(asked) => {
@@ -301,6 +334,92 @@ pub fn account_usage(
         }
     }
     out
+}
+
+/// The Account with the most room of `known` (fullest first): never one
+/// that can't run for its sign-in (must 7), unless every one is such.
+fn most_room<'r>(
+    known: &'r [(&'r BotRowInfo, BotWindow)],
+) -> Option<&'r (&'r BotRowInfo, BotWindow)> {
+    known
+        .iter()
+        .rev()
+        .find(|(row, _)| row.sign_in.is_none())
+        .or_else(|| known.last())
+}
+
+/// 0.5.7 (answer-ready facts, the coordinator's control run): every
+/// Account's room by its fullest window, the most room first: each one's
+/// share used and when it resets, the first "has the most room", the
+/// rest as they stand ("is near its limit", "is out of usage"). The
+/// smart context gives it when a question is about Accounts, so "which
+/// account has room" is answered without a read; the run keeps it as its
+/// usage verdict (D-160), as a read's.
+#[must_use]
+pub fn room(lang: BotLang, accounts: &[BotRowInfo], clock: &ClockEnv) -> Verdict {
+    let mut known: Vec<(&BotRowInfo, BotWindow)> = accounts
+        .iter()
+        .filter_map(|row| fullest(row).map(|w| (row, w)))
+        .collect();
+    // 0.5.7 (must 7): one that can't run for its sign-in comes last.
+    known.sort_by_key(|(row, w)| {
+        (
+            row.sign_in.is_some(),
+            w.used_percent,
+            row.title.to_lowercase(),
+        )
+    });
+    let mut out = Verdict::default();
+    let many = known.len() > 1;
+    for (at, (row, window)) in known.iter().enumerate() {
+        let status = status(window.used_percent);
+        let most_room = many && at == 0 && status == Status::Room && row.sign_in.is_none();
+        let sentence = row_sentence(
+            row,
+            window,
+            lead(status, most_room, lang),
+            clock,
+            lang,
+            &mut out.also,
+        );
+        out.rows.push((*row).clone());
+        out.marks.push((status, most_room));
+        let n = u32::try_from(out.rows.len()).unwrap_or(u32::MAX);
+        out.sentences.push((sentence, vec![n]));
+    }
+    unread(&mut out, accounts, clock, lang);
+    out
+}
+
+/// 0.5.7 (the control run, must 7 and 10: the room line said "complete"
+/// yet left out the Accounts with no reading, so the answer dropped
+/// them): each Account with no usage reading says so, with its sign-in
+/// when it has one, after the read ones.
+fn unread(out: &mut Verdict, accounts: &[BotRowInfo], clock: &ClockEnv, lang: BotLang) {
+    for row in accounts.iter().filter(|row| fullest(row).is_none()) {
+        let name = super::written::neutral(&row.title);
+        let lead = lead(Status::Unread, false, lang);
+        let sentence = match (&row.sign_in, lang) {
+            (Some(sign_in), BotLang::En) => {
+                if let Some(at) = row.at_ms {
+                    let _ = when_words(at, clock, lang, &mut out.also);
+                }
+                format!("\u{201c}{name}\u{201d} {sign_in}, and {lead}.")
+            }
+            (Some(sign_in), BotLang::De) => {
+                if let Some(at) = row.at_ms {
+                    let _ = when_words(at, clock, lang, &mut out.also);
+                }
+                format!("\u{201e}{name}\u{201c} {sign_in}, und {lead}.")
+            }
+            (None, BotLang::En) => format!("\u{201c}{name}\u{201d} {lead}."),
+            (None, BotLang::De) => format!("\u{201e}{name}\u{201c} {lead}."),
+        };
+        out.rows.push(row.clone());
+        out.marks.push((Status::Unread, false));
+        let n = u32::try_from(out.rows.len()).unwrap_or(u32::MAX);
+        out.sentences.push((sentence, vec![n]));
+    }
 }
 
 /// The Accounts of `known` not in `said`: each one says it has no `name`
@@ -393,6 +512,8 @@ const GRAMMAR: &[&str] = &[
     "usage",
     "used",
     "use",
+    "left",
+    "frei",
     "limit",
     "limits",
     "percent",

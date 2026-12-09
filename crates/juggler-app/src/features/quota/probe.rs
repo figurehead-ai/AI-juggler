@@ -13,7 +13,14 @@
 //! - While on, it runs at most every [`EVERY_MS`] per profile, only while
 //!   the profile is in use (usage in the last hour) and its newest reading
 //!   is older than that; or once when asked ("Measure now").
-//! - A run's output is never kept or logged: only whether it ran.
+//! - A run's output is never kept or logged: only how it ended. D-181
+//!   (item 1g: a profile's `/usage` ran every 15 minutes for five weeks
+//!   and said "it answered" while no reading came in): the outcome says
+//!   whether a newer reading arrived (`refreshed`), the run left none
+//!   (`no_change`), or the tool's own sign-in in the folder has ended
+//!   (`signed_out`, from its error output, read only to tell that), beside
+//!   `failed`, `timed_out` and `not_started`. It shows on the profile's
+//!   page, and each change of a profile's outcome is one log line.
 //! - D-106 (AJ-E1603 R3): a tool with no usage command but a service of
 //!   its own that reports the plan (Kimi Code's `kimi web`,
 //!   [`juggler_adapter::ToolQuota::plan_usage`]) is asked the same way, on
@@ -55,7 +62,9 @@ pub struct ProbeStatusInfo {
     /// When it last ran here, epoch ms (this run of AI Juggler).
     #[ts(type = "number | null")]
     pub last_run_ms: Option<i64>,
-    /// How that run ended: `ran`, `failed`, `timed_out`, `not_started`.
+    /// How that run ended (D-181): `refreshed` (a newer reading came in),
+    /// `no_change` (it ran and left none), `signed_out` (the tool's own
+    /// sign-in here has ended), `failed`, `timed_out`, `not_started`.
     pub last_outcome: Option<String>,
 }
 
@@ -79,8 +88,12 @@ fn setting_on(state: &Arc<AppState>, key: &str) -> AppResult<bool> {
 /// How a tool is asked for an account's limits.
 enum Ask {
     /// Its own usage command, run headless; the answer lands in its
-    /// records.
-    Command(juggler_adapter::LaunchSpec),
+    /// records (in `state_dir`, whose reading time the adapter tells).
+    Command {
+        spec: juggler_adapter::LaunchSpec,
+        adapter: juggler_adapter::SharedAdapter,
+        state_dir: std::path::PathBuf,
+    },
     /// D-106: its own service, asked by its adapter; the answer comes back.
     Service(juggler_adapter::SharedAdapter, juggler_core::model::Account),
 }
@@ -97,17 +110,31 @@ fn spec_for(state: &Arc<AppState>, account_id: &str) -> AppResult<Option<Ask>> {
         return Ok(None);
     };
     if let Some(spec) = adapter.limits_probe_spec(&account.state_dir) {
-        return Ok(Some(Ask::Command(spec)));
+        return Ok(Some(Ask::Command {
+            spec,
+            adapter,
+            state_dir: account.state_dir,
+        }));
     }
     Ok(adapter
         .plan_usage_offered(&account.state_dir)
         .then(|| Ask::Service(adapter, account)))
 }
 
-/// Asks once: `ran`, `failed`, `timed_out` or `not_started`.
+/// Asks once: the outcome ([`ProbeStatusInfo::last_outcome`]).
 fn perform(state: &Arc<AppState>, ask: &Ask) -> &'static str {
     match ask {
-        Ask::Command(spec) => run(spec, TIMEOUT),
+        Ask::Command {
+            spec,
+            adapter,
+            state_dir,
+        } => {
+            let before = adapter.limits_probe_reading_at(state_dir);
+            let end = run(spec, TIMEOUT);
+            let after = adapter.limits_probe_reading_at(state_dir);
+            let signed_out = adapter.limits_probe_signed_out(&end.stderr);
+            command_outcome(end.ended, before, after, signed_out)
+        }
         Ask::Service(adapter, account) => match adapter.plan_usage(account) {
             Some(Ok(reading)) => keep(state, account.id.as_str(), &reading),
             // Why, in words, is the adapter's; only that it failed is kept.
@@ -147,7 +174,33 @@ fn keep(
         }
         storage.usage().insert_sourced_samples(&rows).is_ok()
     });
-    if kept { "ran" } else { "failed" }
+    if kept { "refreshed" } else { "failed" }
+}
+
+/// D-181: how a run of the tool's usage command ended, from its exit
+/// (`ended`, [`run`]'s), the reading time in its records before and after
+/// it, and whether its error output said its sign-in has ended: a newer
+/// reading is `refreshed` whatever else it printed (a warning that the
+/// sign-in *will* end is no failure); otherwise an ended sign-in is
+/// `signed_out`, a clean exit that left nothing new `no_change`, and any
+/// other end as it ended.
+#[must_use]
+pub fn command_outcome(
+    ended: &'static str,
+    before: Option<i64>,
+    after: Option<i64>,
+    signed_out: bool,
+) -> &'static str {
+    if after.is_some_and(|after| before.is_none_or(|before| after > before)) {
+        return "refreshed";
+    }
+    if signed_out {
+        return "signed_out";
+    }
+    match ended {
+        "ran" => "no_change",
+        other => other,
+    }
 }
 
 /// Where the account's probe stands (read-only).
@@ -220,26 +273,48 @@ pub fn run_now_impl(state: &Arc<AppState>, account_id: &str) -> AppResult<ProbeS
 fn record(account_id: &str, outcome: &'static str) {
     // Its answer is in the tool's own state file: read at the next pass,
     // so a "Measure its limits" click shows it where the button was.
-    if outcome == "ran" {
+    if outcome == "refreshed" {
         super::records::read_soon();
     }
     if let Ok(mut runs) = runs().lock() {
-        runs.insert(
+        let before = runs.insert(
             account_id.to_owned(),
             (juggler_core::model::Timestamp::now().millis(), outcome),
         );
+        // D-181: one line when a profile's outcome changes (the first run
+        // included), never one per run: a quiet probe is seen in the log.
+        if before.is_none_or(|(_, was)| was != outcome) {
+            super::probe_note::outcome_changed(account_id, outcome);
+        }
     }
 }
 
-/// Runs one probe and waits at most `timeout`: `ran` (it exited 0),
-/// `failed`, `timed_out` (stopped) or `not_started`. Its output goes
-/// nowhere: never kept, never logged.
+/// How one probe run ended ([`run`]): `ran` (it exited 0), `failed`,
+/// `timed_out` (stopped) or `not_started`, and the start of its error
+/// output (at most [`STDERR_MAX`] bytes), read only to tell an ended
+/// sign-in apart and never kept or logged.
+#[derive(Debug)]
+pub struct RunEnd {
+    /// How it ended.
+    pub ended: &'static str,
+    /// Its error output, cut at [`STDERR_MAX`].
+    pub stderr: String,
+}
+
+/// The most error output read from one run (Claude Code's warnings are a
+/// line or two).
+pub const STDERR_MAX: u64 = 8 * 1024;
+
+/// Runs one probe and waits at most `timeout` ([`RunEnd`]). Its standard
+/// output goes nowhere; its error output is read only to tell how it
+/// ended: never kept, never logged.
 #[must_use]
-pub fn run(spec: &juggler_adapter::LaunchSpec, timeout: Duration) -> &'static str {
+pub fn run(spec: &juggler_adapter::LaunchSpec, timeout: Duration) -> RunEnd {
+    let ended = |ended: &'static str, stderr: String| RunEnd { ended, stderr };
     // The adapter names a folder of AI Juggler's own; it is made only now,
     // so a read of the probe's status leaves nothing behind.
     if std::fs::create_dir_all(&spec.cwd).is_err() {
-        return "not_started";
+        return ended("not_started", String::new());
     }
     let mut command = std::process::Command::new(&spec.program);
     command
@@ -247,15 +322,37 @@ pub fn run(spec: &juggler_adapter::LaunchSpec, timeout: Duration) -> &'static st
         .current_dir(&spec.cwd)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
+        .stderr(std::process::Stdio::piped());
     juggler_adapter::launch::apply_env(&mut command, &spec.env);
     let Ok(mut child) = command.spawn() else {
-        return "not_started";
+        return ended("not_started", String::new());
+    };
+    // Read on its own thread, the rest drained, so a chatty run never
+    // blocks on a full pipe. Its words are waited for a moment only: a
+    // process the run left behind may hold the pipe open, and then the
+    // run ends without them (the thread ends with that process).
+    let (sent, reader) = std::sync::mpsc::channel::<String>();
+    if let Some(mut pipe) = child.stderr.take() {
+        std::thread::spawn(move || {
+            use std::io::Read as _;
+            let mut kept = Vec::new();
+            let _ = (&mut pipe).take(STDERR_MAX).read_to_end(&mut kept);
+            let _ = sent.send(String::from_utf8_lossy(&kept).into_owned());
+            let _ = std::io::copy(&mut pipe, &mut std::io::sink());
+        });
+    }
+    let said = |reader: std::sync::mpsc::Receiver<String>| {
+        reader
+            .recv_timeout(Duration::from_secs(2))
+            .unwrap_or_default()
     };
     let started = std::time::Instant::now();
     loop {
         match child.try_wait() {
-            Ok(Some(status)) => return if status.success() { "ran" } else { "failed" },
+            Ok(Some(status)) => {
+                let how = if status.success() { "ran" } else { "failed" };
+                return ended(how, said(reader));
+            }
             Ok(None) if started.elapsed() < timeout => {
                 // poll: Claude Code's /usage exiting (a child has no exit
                 // event to wait on without a thread per run); bounded by
@@ -265,7 +362,7 @@ pub fn run(spec: &juggler_adapter::LaunchSpec, timeout: Duration) -> &'static st
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return "timed_out";
+                return ended("timed_out", said(reader));
             }
         }
     }

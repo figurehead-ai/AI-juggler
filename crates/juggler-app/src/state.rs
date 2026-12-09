@@ -21,7 +21,7 @@ pub struct AppState {
     /// App data directory (databases, managed accounts, packs).
     pub data_dir: PathBuf,
     /// SQLite persistence (accounts, profiles, sessions).
-    pub storage: Mutex<Storage>,
+    pub storage: crate::held::Held<Storage>,
     /// Registered harness adapters.
     pub registry: AdapterRegistry,
     /// Process supervisor owning launched sessions.
@@ -32,7 +32,7 @@ pub struct AppState {
     pub resources: Mutex<LiveStatsCollector>,
     /// The machine's own signals (AJ-E1401): CPU, memory and pressure,
     /// swap, disks in use, power, thermal — sampled on the same 2 s tick —
-    /// and the AI tools AI Juggler did not start (AJ-E1402).
+    /// and the observed AI tools (AJ-E1402).
     /// Lock ordering: never held together with `resources` or `storage`;
     /// held only for the cheap part of a tick (the disk work, the storage
     /// read and the running-tools scan run outside it).
@@ -55,6 +55,10 @@ pub struct AppState {
     /// detection (AJ-E412): how many bytes each tail-scan has consumed,
     /// so the 2 s tick only ever parses NEW lines.
     pub model_offsets: Mutex<std::collections::HashMap<SessionId, u64>>,
+    /// What this run told and saw of pull requests (the feed's shipped
+    /// notices). Lock ordering: may be taken while `storage` is held;
+    /// `storage` is never taken while it is.
+    pub shipped: Mutex<crate::features::feed::shipped::Memory>,
     /// AJ-E1520 (0.2): each session's subagent reader, shared by its
     /// Subagents tab (the pages opened last) and the rail's count (the
     /// live sessions), and the count each live session last read.
@@ -65,7 +69,7 @@ pub struct AppState {
     /// AJ-E1704: the agent bridge — the sessions' keys (as hashes), the
     /// agents' status lines, and its socket once served.
     pub agent_bridge: crate::features::agent_bridge::Bridge,
-    /// AJ-E2302 (D-40): the runtimes of the sessions AI Juggler started —
+    /// AJ-E2302 (D-40): the runtimes of the hosted sessions —
     /// the drivers of driven sessions, and why a session fell back to the
     /// terminal. Held in memory only.
     pub runtime: crate::features::runtime::Runtimes,
@@ -501,10 +505,11 @@ impl AppState {
             supervisor,
             ledger,
             registry,
-            storage: Mutex::new(storage),
+            storage: crate::held::Held::new(storage),
             resources: Mutex::new(LiveStatsCollector::new()),
             machine: Mutex::new(crate::machine_health::MachineWatch::default()),
             model_offsets: Mutex::new(std::collections::HashMap::new()),
+            shipped: Mutex::new(crate::features::feed::shipped::Memory::default()),
             subagents: crate::features::subagents::Readers::default(),
             pool_activity: crate::features::pools::cards::Activity::default(),
             agent_bridge: crate::features::agent_bridge::Bridge::default(),

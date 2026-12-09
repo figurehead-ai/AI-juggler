@@ -195,6 +195,8 @@ describe("AJ-E1502 the project row's menu", () => {
         "Open its page",
         "Open in Finder",
         "New session here",
+        // D-178: in place, greyed with why, while its folder is there.
+        "Relocate…",
         "Copy path",
         "Rename…",
         "Pin to top",

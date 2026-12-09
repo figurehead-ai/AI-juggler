@@ -117,6 +117,12 @@ pub struct KindSpec {
     pub mergeable: bool,
     /// Its label is put in the keyword index (trusted labels only).
     pub searchable: bool,
+    /// How much a node of it matters until something sets it, 0..=1 (the
+    /// memory score's rule per kind; 0.3 unless declared).
+    pub importance: f32,
+    /// Dreaming asks the model how much a node of it matters (its words or
+    /// what it points at can be read for the question).
+    pub rated: bool,
 }
 
 impl KindSpec {
@@ -132,7 +138,23 @@ impl KindSpec {
             tiers: TierRules::default(),
             mergeable: false,
             searchable: true,
+            importance: 0.3,
+            rated: false,
         }
+    }
+
+    /// With this importance until something sets it (the kind's rule).
+    #[must_use]
+    pub const fn importance(mut self, importance: f32) -> Self {
+        self.importance = importance;
+        self
+    }
+
+    /// Rated by the model while dreaming.
+    #[must_use]
+    pub const fn rated(mut self) -> Self {
+        self.rated = true;
+        self
     }
 
     /// With a half-life.
@@ -183,6 +205,17 @@ impl KindSpec {
         self.searchable = false;
         self
     }
+}
+
+/// What is wrong with a kind's numbers, if anything.
+fn kind_numbers_wrong(kind: &KindSpec) -> Option<&'static str> {
+    if !kind.half_life_days.is_finite() || kind.half_life_days <= 0.0 {
+        return Some("has no half-life");
+    }
+    if !(0.0..=1.0).contains(&kind.importance) {
+        return Some("has an importance out of 0..=1");
+    }
+    None
 }
 
 /// A link kind and its allowed ends.
@@ -316,8 +349,8 @@ impl PackBuilder {
             if kind.name.is_empty() || kind_ix.insert(kind.name.clone(), i).is_some() {
                 return bad(format!("kind {} declared twice or empty", kind.name));
             }
-            if !kind.half_life_days.is_finite() || kind.half_life_days <= 0.0 {
-                return bad(format!("kind {} has no half-life", kind.name));
+            if let Some(wrong) = kind_numbers_wrong(kind) {
+                return bad(format!("kind {} {wrong}", kind.name));
             }
         }
         let mut link_ix = HashMap::new();

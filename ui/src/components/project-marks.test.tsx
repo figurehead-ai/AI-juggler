@@ -192,7 +192,7 @@ describe("account avatars", () => {
 });
 
 describe("the accounts that worked in a project", () => {
-  it("come from its sessions, the conversations outside AI Juggler and its history; live first, then the newest", () => {
+  it("come from its sessions, its conversation-index sessions and its history; live first, then the newest", () => {
     const p1 = project("p1", "acme-web", { accounts_used: ["Old Pro", "Work Max"] });
     const accounts = projectAccounts(
       p1,

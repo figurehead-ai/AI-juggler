@@ -159,6 +159,8 @@ Each sentence passes ADR-0040 §2.6's check (`written::decide_with` over the cit
 
 - **The ladder:** a failed draft is retried once, sampled, with the reasons in plain words (D-149). Sentences that still fail are dropped: never shown, never rewritten by code. A group line that fails is left out of "Show more".
 - **The report is not posted** when no summary sentence passes, when more than half of them were dropped, or when the engine fails. **An unchecked report is never posted, and no partial report is passed off as complete.**
+- **Amended (D-182, 2026-12-06):** when the model's drafts fail but the window has news, the report is posted in code's own words instead: one line a news record, each citing it, true of its records by construction and checked like any draft, with no model named. The gap line stays for a window with nothing code can say. (The real engine on Dev dropped both drafts for `no_refs` and `claim`, and the user got only the gap line.)
+- **Amended (D-182 item 6, 2026-12-06): the retry is the model's single call.** The loop drafts first on every engine (D-175). When it gives nothing to check, or its draft fails the check, the retry is the single-shot writer on the same model: one call that writes a sentence for each of the report's lines (D-172). Code's own lines come only after that. Why: on Apple's model the loop wrote 0 of 11 reports. Its prompt can't hold the report's lines where the model reads them first (the goal keeps 600 characters, and `here` about 150 tokens), so it called tools and answered "I couldn't find any records". With the retry, the model wrote 11 of 11. The loop's first step now also gives the lines with each record's handle (`runtime::report_lines`); before, it showed raw session ids, which the answer can't cite. The lines are the run's smart context (`Goal::context`, sent in the `world` section), and a run on this Mac has three steps (`budget::REPORT_ON_DEVICE`). On Apple's model the loop then wrote 6 of 11 reports and the single call 5.
 - **The window carries forward:** the next report covers it.
 - **Under the Bot reports filter, a quiet gap line** written by code, not by Bot, stands in its place: "No report for 1:00 PM · what happened is under All", linking to All for that window. It has no AI label: it states a fact.
 - **Logged:** the refusal goes to the AI log (`report.refused`, with codes and counts) and is counted in the accuracy round (D-157).
@@ -547,3 +549,85 @@ ADR-0040's 0.5.6 amendment makes the loop the only path on every engine and remo
    - **Seen on 3 different days** (`DAYS_MIN`), it is **promoted to long**. The pass writes a new version when the tier changes. Acts spread over 3 days, however few on each day, make a long item directly, as the old rule's cases did.
    - **Not reinforced, dreaming lowers it and then archives it** under the `memory` node kind's existing tier rules (ADR-0038 §4, `ASKED`): priority one step down after 30 idle days, archived after 60. No new timer or mechanism. A later act re-states the record, and gyrus's upsert brings the node back and never lowers its tier.
    - Tests: `three_acts_on_one_day_are_a_short_low_confidence_preference`, `recurring_on_three_days_promotes_it_to_long`, `without_recurrence_it_stays_short_and_fades`, and `a_busy_day_is_noticed_at_once_then_firmed_up_or_let_go` (short, lowered, archived, promoted back on the app's own graph). The item still reaches the Memory screen and the next on-device answer (`acts_become_an_observed_item_on_the_memory_screen_and_in_the_next_answer`).
+
+## Amendment (2026-12-06): every session, away from the Mac, and an empty Bot reports that says why (0.5.7, D-175)
+
+**Why.** Nightly 0.5.5 and 0.5.6 wrote no report in a day of the maintainer's use: `bot_reports` was empty, and the `bot_report` times of day ran and found nothing changed. D-175 records the three causes and the ruling.
+
+1. **§1, amended: one report covers every session.** The trigger state no longer skips a session AI Juggler didn't start (0.5.2 G45 had kept those to the feed's conversation items, which stay as they are). `digest::outside` gives such a session's facts from the conversation index:
+   - its rail name;
+   - its app and account;
+   - its turns ended in the window, behind the same gates as AI Juggler's own (Last messages, turn ends declared);
+   - the open ones that didn't change, counted quiet.
+
+   The report's cites carry its account for the App facet.
+2. **§2, amended: away is away from the Mac.** It was AI Juggler's window out of the front for two hours. It is now no input for two hours (`notifications::presence`):
+   - `HIDIdleTime` read through `ioreg` on the app's 30 s tick, which needs no permission and causes no prompt;
+   - input counted only on an unlocked screen;
+   - AI Juggler's window coming to the front counted as input.
+
+   A Mac asleep or locked becomes away once the gap reaches two hours. The first input after the gap is the return: `Scheduler::back`, so one report covers the window. The return is seen even when no look fell inside the absence.
+3. **§10, amended: Bot reports with none yet says when and why.** `reports_next` reads:
+   - the user's switch;
+   - the battery;
+   - presence;
+   - quiet hours;
+   - the trigger state's due time and changed count;
+   - the next live `bot_report` time.
+
+   The empty row says, for example, "The next one comes at 6:00 PM, once something changes". When none can come it says why, with a button to the setting where there is one. It also reads the router's report job, for "Bot's reports are turned off in AI settings" and "the model is getting ready".
+4. **§3.1, restated:** the rollup is posted instead of Bot's report only when no engine routes the report job: none set up, the user's switch off, or the model's verdict. Nothing compiled, and no flag, turns the loop off.
+5. **Tests:**
+   - `sessions_in_the_users_own_apps_mark_changed_and_a_time_of_day_makes_a_report_due`;
+   - `coming_back_to_the_mac_makes_one_report_covering_the_time_away`;
+   - `the_user_at_the_mac_with_ai_juggler_behind_is_not_away`;
+   - `two_idle_hours_are_away_and_the_first_input_after_is_one_return`;
+   - `the_next_time_of_day_and_what_it_waits_for` and `why_no_report_comes_off_away`;
+   - the UI's `reports-next.test.ts`.
+
+## Amendment (2026-12-06): the world model writes, and what Bot notices becomes world nodes (0.5.7, D-180)
+
+**Why.** An audit of the maintainer's Nightly found two features that silently produced nothing:
+
+- **The world model never wrote.** A Claude Desktop app's id is its folder (`…/Application Support/Claude`), with a space. Its node key `app:<id>` failed gyrus's key check, and the write gate refused the whole chunk with it: every hourly pass logged `entities 189, writes 189` and 189 refusals (223 `memory.refused {"kind":"world","reason":"key"}` in all). gyrus held 8 Accounts, 5 sessions, 2 topics and 18 turns, written by Bot's turns; no App, project, task or pool; Bot's `world` tool returned nothing.
+- **Observed memory never stored anything.** 14 observations in two days, at most 2 about any one thing: the only acts recorded were questions (`asked`) and two feed opens. Pins in the rail, opens from the rail and Go to it were never recorded, and the derivation's floor (3 acts on one day) was never reached. No code wrote `preference`, `behaviour` or `rule` nodes: they were only declared in the pack.
+
+**1. One entity key, never refused (amends ADR-0038 §2).** `juggler_core::storage::memory::world::entity_key(kind, id)` is the only place an entity's node key is made; the upkeep, Bot's turns, the context's look-up, the resolvers and learning all call it, and `entity_matches` reads one back.
+
+- An id that is already a code (no whitespace or control character, the key within gyrus's 256 bytes, not starting with `~`) stays as it was: `session:conversation:…`, `account:claude-code-…`. Every node stored before 0.5.7 keeps its key; there is no migration.
+- Any other id is keyed `kind:~<32 hex>`, the first 128 bits of its SHA-256, and its node keeps the real id in its props (`{"id": …}`). A Desktop app with a space, and a profile folder long enough to pass 256 bytes, both get one.
+
+**2. A bad write is refused alone (amends ADR-0037 §1.3's gate for world batches).** `MemoryStore::write_world` checks each write by itself (the pack, the bounds, the D-14 secret pass). A refused node takes only the links to and from it. The rest is staged in one transaction; if the transaction refuses one (a lower authority, a missing node), each write is staged again alone, in a savepoint, and only the refused ones are rolled back. Refusals are logged one event per reason with their count (`{"kind":"world","reason":…,"ops":n}`), never the words. The whole batch is refused only when the writer isn't the world model's or nothing in it could be stored. A record and its own node (`remember_linked`) still commit together. The upkeep's `memory.maintained` adds `accepted` and `refused` beside `writes`, and the upkeep now writes every project and pool the records know, not only those a session or task reaches.
+
+**3. More of what the user does is observed (amends §7.1).** Recorded before 0.5.7: `asked`; `opened` from a feed post, a report's cite and a notification; `dismissed` from a notification; a report's `pinned`, `unpinned`, `useful`, `not_useful` and `wrong`; `more_like` and `less_like`; `pref_saved`, `pref_removed`; `ignored`; `unlearn`. Added:
+
+- `pinned` and `unpinned` when a session or a project is pinned to the rail, about it (and a session's project);
+- `opened` when a session or a project is opened from the rail (`surface` `rail`), and when Go to it brings a session forward in its app (`goto`), about the session and its project.
+
+§8's surfaces gain `rail` and `goto` (the store refuses any surface it doesn't list).
+
+Still not recorded, and why: the Bot answer's and a feed or digest line's This is wrong (about the model's words, not an entity of the user's); an App opened from Apps (its place id isn't the App's id; a later release maps it).
+
+**4. §7.2's thresholds, recounted by weight (amends D-173's).** The floor counted acts, so a pin (weight 3, the clearest act there is) counted as one, and two pins on a project made nothing. Evidence is now the acts' weights: **3 on one day** makes a short, Early-sign item (three opens, or one pin), **3 over 3 different days** makes a long one, and confidence grows with the weighted evidence. |score| ≥ 2.5 is unchanged. `unpinned` weighs −3, so a pin taken back undoes itself and the item decays away. **Cares about** no longer needs a question among its acts: pins, opens and questions about a project all say the user follows it. It is learned for **projects** only: a session is short-lived (its acts count for its project too), and an App, pool or Account would be shown by its id until its label names it. At the maintainer's Nightly's rate (two questions a day about the same few projects) plus a dozen rail opens, the projects worked on become Early signs on the first day and firm up on the third.
+
+**5. Observed items become world nodes (amends §7.2 and the 2026-12-03 "built differently" note).** For each `observed` record the learning pass writes, through the world model's writer and the same `write_world`:
+
+- its `memory` node, now `about` its project;
+- a `behaviour` node (`behaviour:<subject id>`: the score, the counts, the days), `behaves` from the `user` node and `about` the project;
+- a `preference` node (`preference:<subject id>`, its stance) `prefers` from `user` and `about` the project, or for the timing rule a `rule` node (`rule:<subject id>`) `prefers` from `user`;
+- each `derived_from` the record's `memory` node.
+
+They hold ids, codes and numbers only (no label), and resolve to the record's words read now. **One forget path holds:** forgetting the record (one item's Forget, Forget what Bot learned, the decay, the switch off with its box) removes every node `derived_from` its memory node in the same transaction (`forget_in`); a memory node whose record went another way takes its derived nodes with it (`forget_dangling_world`). Records written before 0.5.7 get their nodes on the next pass. The Memory screen lists the record once (Noticed); its derived nodes are shown on its map, not as more items. With Learn from what I do off, nothing is recorded or derived and Bot's context leaves every observed node out (`assemble`), as it already left them out for an engine off the Mac.
+
+**Not in this change:** embeddings. `NewNode.vector` stays `None` and `gyrus_vectors` empty; a vector would be set where `link::pointer` and `link::observed_batch` build their nodes, once an on-device embedder exists (ADR-0038 §3's `Via::Vector`).
+
+**Amended (0.5.7, found on Dev's report of 2026-12-07): the window, whole sentences, the most urgent need.**
+- **The window starts where the user last saw a report.** After a restart the scheduler resumes from `BotReportsRepo::shown_until`: the newest posted report's end, or, with none posted, the oldest refused report's start (a gap line shows no words, so its window still waits to be told). A report refused or failed in a run rewinds the window to its own start (`Scheduler::unshown`). Its agents and events carry over, it fires nothing by itself, and it doesn't count against the daily cap. The sessions active since that start, in AI Juggler and in the user's own apps alike, are carried as changed, since what the bus heard before a restart is gone. Before, every restart started the window at the first change heard, so a night away came back as one hour (06:01 to 07:00), and the evening's refused report was lost.
+- **Whole sentences** (check rule 8, `broken`). A sentence that breaks off before its stop ("—.", ", .", ":", "-."), has a space before its stop, or quotes nothing (“”) is dropped. The ask's words are now "is waiting on your answer": with "with a question", Apple's model went on to quote a question it was never given.
+- **Stopped work leads, then the most urgent need is always told.** A record that stopped (failed, then stuck, then at its limit) leads the report, ahead of the cared-about project. The most urgent new need takes the last line's place when the length asked would leave it out. Dev's two-line report had told two asks and left out a session that had just got stuck.
+- **Important reports are rare and new** (Dev's 7:35, 7:40, 7:45 and 7:50 reports over sessions going stuck and working again). A session that got stuck or hit its limit (`Heard::Stuck`) is Important, but after an Important report it waits out `IMPORTANT_HOLD_MS` (40 minutes). So does any agent that report told. Only a new failure or a new ask comes sooner, at the 5-minute gap. The writer counts as told what every report posted in the last two hours told (`writer::TOLD_FOR_MS`), not only the newest report.
+- **"Probably stuck" reads the session's own process tree.** A quiet session whose tree works (its builds and tests are its children: cargo, rustc, a test runner) is working. This holds in a terminal or in a desktop app that runs the session in a process of its own (the Claude app's Code tab), by the process graph's per-session CPU. The app's own process is never read as the session's.
+
+## Amendment (2026-12-07): the embedder exists; `NewNode.vector` still stays None (0.5.7, D-184)
+
+The note above said a vector would be set once an on-device embedder exists. One exists now: the Apple helper's `embed` (ADR-0038's amendment of this date). In 0.5.7 it ranks only the smart context's sections for a turn. Observed nodes and pointers get no vector. When vectors are added, `link::pointer` and `link::observed_batch` will set them during the idle upkeep (never on a request's clock), and only on an engine with embeddings. Until then, `NewNode.vector` stays `None`.

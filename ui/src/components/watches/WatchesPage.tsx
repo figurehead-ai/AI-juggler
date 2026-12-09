@@ -254,7 +254,7 @@ export function WatchesPage({ sources, onGoTo, onAskBot, onQuietHours }: { sourc
   const acts = useWatchActions({ refresh, book, onGoTo, openNew, setView: go });
   if (view.kind === "form") return <FormView view={view} book={book} quiet={quiet} count={count} limit={limit} now={now} onClose={() => go({ kind: "list" })} onSaved={refresh} remove={acts.remove} />;
   const appOf = (sessionId: string) => {
-    // 0.5.2 G45: one AI Juggler didn't start too.
+    // 0.5.2 G45: a conversation-index one too.
     const app = seenSessions(sources).find((s) => s.id === sessionId)?.app ?? null;
     return app ? { id: app.id, name: app.name } : null;
   };

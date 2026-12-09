@@ -209,6 +209,8 @@ describe("AJ-E1537 the registry: each type's menu", () => {
       "Switch account…", "Rename…", "Watch…", "Move to pool…", "Snooze for an hour",
       "For 15 minutes", "Until the limit resets (No known reset time for this quota window)", "Mute this session",
       "Copy the resume command", "Pin to top",
+      // D-178: Replay stays in place while it runs, greyed with why.
+      "Replay (It's still running: Replay plays a session back once it has ended)",
       // AJ-E2910 R4: Archive stays in the menu while it runs, greyed with why.
       "Archive (It's still running: stop it first, then archive it)",
       "Stop this session",
@@ -227,26 +229,27 @@ describe("AJ-E1537 the registry: each type's menu", () => {
     // Not possible right now: greyed, with the reason.
     expect(ended).toContain("Switch account… (It has no conversation to carry over yet)");
     expect(ended).toContain("Copy the resume command (It has no conversation to resume yet)");
-    // Never possible for it: left out.
-    expect(ended).not.toContain("Stop this session");
-    expect(ended).not.toContain("Go to it");
+    // D-178: nothing leaves its place once it ended; greyed with why.
+    expect(ended).toContain("Stop this session (It has already ended)");
+    expect(ended).toContain("Go to it (It has ended, so it isn't open anywhere)");
   });
 
-  it("D-08: a session another app started has no Stop at all", () => {
+  it("D-08: a conversation-index session has no Stop at all", () => {
     expect(labels("conversation", conversation, everyHost())).toEqual([
-      "Open its page", "Show its project", "Continue in AI Juggler", "Copy the resume command",
+      "Open its page", "Show its project", "Continue as CLI", "Copy the resume command",
     ]);
     expect(labels("conversation", { ...conversation, live: true }, everyHost())).toContain(
-      "Continue in AI Juggler (It's open in another session now: close it there first, then continue here)",
+      "Continue as CLI (It's open in another session now: close it there first, then continue here)",
     );
   });
 
   it("a project, and a moved one", () => {
     expect(labels("project", project)).toEqual([
-      "Open its page", "Open in Zed", "Show in Finder", "New session here", "Copy path", "Rename…", "Pin to top", "Set its app…", "Forget…",
+      "Open its page", "Open in Zed", "Show in Finder", "New session here", "Relocate… (Its folder is where AI Juggler last saw it)", "Copy path", "Rename…", "Pin to top", "Set its app…", "Forget…",
     ]);
     expect(labels("project", { ...project, missing: true })).toContain("Relocate…");
     expect(labels("project", { ...project, missing: true })).toContain("New session here (Its folder isn't there any more)");
+    // D-178: Relocate stays in place, greyed with why, while the folder is there.
     expect(labels("project", project)).not.toContain("Relocate…");
   });
 
@@ -256,15 +259,17 @@ describe("AJ-E1537 the registry: each type's menu", () => {
     ]);
     // An Account (a subscription) renames itself, said so (the 0.4.1 persona walk).
     expect(labels("subscription", subscription)).toEqual(["Open its page", "Rename account…"]);
-    expect(labels("subscription", { ...subscription, account_id: null })).toEqual([]);
+    // D-178: in place before its sign-in could be read, greyed with why.
+    const unread = "Its sign-in couldn't be read yet: signing in again fixes it";
+    expect(labels("subscription", { ...subscription, account_id: null })).toEqual([`Open its page (${unread})`, `Rename account… (${unread})`]);
     const tool = PREVIEW_TOOLS.find((spec) => spec.install_command !== null)!;
     expect(labels("tool", tool)).toEqual(["Open its page", "Its apps", "Copy update command"]);
     expect(labels("history", session({ status: "finished" }))).toEqual([
       "Open its page", "Switch account…", "Replay", "Archive", "Delete…",
     ]);
     expect(labels("this-mac", { ...tree, session_id: "s1" })).toEqual(["Open the session's page"]);
-    // D-08: a tool AI Juggler didn't start says so, and offers nothing.
-    expect(labels("this-mac", tree)).toEqual(["Not started by AI Juggler (AI Juggler only acts on sessions it started)"]);
+    // D-08: an observed tool says it can't be stopped here, and offers nothing.
+    expect(labels("this-mac", tree)).toEqual(["Can't be stopped from here (Close it in its app)"]);
   });
 
   it("destructive actions come last, in their own group, for every type", () => {

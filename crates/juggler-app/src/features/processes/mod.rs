@@ -1,6 +1,6 @@
 //! AJ-E2401..E2406 (D-41, ADR-0019): the Processes view's one model of
-//! every app, session, process and subprocess on this Mac that AI Juggler
-//! started or sees in a session another app runs.
+//! every app, session, process and subprocess on this Mac that is in the
+//! spawn ledger or seen in any session.
 //!
 //! - **One source of truth.** The graph is built on the existing 2 s tick
 //!   from what the tick already holds ([`observe`]): the spawn ledger, the

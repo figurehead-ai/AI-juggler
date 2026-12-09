@@ -22,6 +22,7 @@ mod consolidation_tests;
 pub mod engine;
 pub mod needs;
 pub mod prefs;
+pub mod presence;
 pub mod runway;
 pub mod sources;
 pub mod tray;
@@ -31,7 +32,7 @@ pub mod watch_alerts;
 
 use crate::events::{AppEvent, EmitEvent as _};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use engine::{Due, Engine, Gate, Kind, Target};
@@ -88,8 +89,8 @@ type Told = (String, String, u8);
 /// item, the window).
 type OnChange = Box<dyn Fn() + Send + Sync>;
 
-/// AJ-E3712: away after AI Juggler's window has been out of the front
-/// this long (D-118's two hours).
+/// AJ-E3712: away after no input at this Mac this long (D-118's two
+/// hours; D-175: input at the Mac, not AI Juggler's window in front).
 pub const AWAY_MS: i64 = 2 * 3_600_000;
 
 /// No offset known yet (the UI tells it within its first tick).
@@ -112,8 +113,8 @@ pub struct Notifier {
     next_id: AtomicI32,
     /// AI Juggler's main window has focus.
     in_front: AtomicBool,
-    /// When it last left the front (0: in front, or never left).
-    left_front_ms: AtomicI64,
+    /// Whether the user is at this Mac (D-175).
+    presence: presence::Presence,
     /// Local time minus UTC, in whole hours (the webview knows the
     /// local hour; the backend keeps no time zone).
     utc_offset_hours: AtomicI32,
@@ -124,6 +125,9 @@ pub struct Notifier {
     mac_critical: AtomicBool,
     /// AJ-E2405: how many processes each session left running, as told.
     left: Mutex<HashMap<String, u32>>,
+    /// 0.5.7 (D-176): what a session in the user's own apps is to the
+    /// switches, by its key ([`conversation_moved`]).
+    keyed: Mutex<HashMap<String, Keyed>>,
     /// AJ-E2501: the model's own words for what it tells (an account
     /// almost out of room, a crash restarted, a reset), and (AJ-E3615)
     /// the notice's attention level from its own facts.
@@ -161,11 +165,12 @@ impl Default for Notifier {
             flush_at: Mutex::new(None),
             next_id: AtomicI32::new(1),
             in_front: AtomicBool::new(false),
-            left_front_ms: AtomicI64::new(0),
+            presence: presence::Presence::new(crate::commands::now_millis()),
             utc_offset_hours: AtomicI32::new(UNKNOWN_OFFSET),
             mac_words: Mutex::new(None),
             mac_critical: AtomicBool::new(false),
             left: Mutex::new(HashMap::new()),
+            keyed: Mutex::new(HashMap::new()),
             told: Mutex::new(HashMap::new()),
             on_change: OnceLock::new(),
             open_now: Mutex::new(views::OpenNowInput::default()),
@@ -323,24 +328,21 @@ impl Notifier {
 
     /// AI Juggler's main window gained or lost focus.
     pub fn set_in_front(&self, in_front: bool) {
-        let was = self.in_front.swap(in_front, Ordering::Relaxed);
-        if was && !in_front {
-            self.left_front_ms
-                .store(crate::commands::now_millis(), Ordering::Relaxed);
-        }
-        if in_front {
-            self.left_front_ms.store(0, Ordering::Relaxed);
-        }
+        self.in_front.store(in_front, Ordering::Relaxed);
     }
 
-    /// AJ-E3712 (ADR-0036 §1.6): the user is away: AI Juggler's window
-    /// left the front [`AWAY_MS`] ago or more and hasn't come back. Its
-    /// window's focus is the presence the app knows; a window never in
-    /// front since start isn't counted away.
+    /// Whether the user is at this Mac ([`presence`], D-175).
+    #[must_use]
+    pub const fn presence(&self) -> &presence::Presence {
+        &self.presence
+    }
+
+    /// AJ-E3712 (ADR-0036 §1.6), D-175: the user is away from this Mac: no
+    /// input for [`AWAY_MS`], the screen locked or the Mac asleep
+    /// ([`presence`]); never just AI Juggler's window behind others.
     #[must_use]
     pub fn away(&self, now_ms: i64) -> bool {
-        let left = self.left_front_ms.load(Ordering::Relaxed);
-        !self.in_front.load(Ordering::Relaxed) && left > 0 && now_ms - left >= AWAY_MS
+        self.presence.away(now_ms)
     }
 
     /// The UI's local hour, as it ticks: the offset from UTC follows.
@@ -404,6 +406,85 @@ pub fn session_status(state: &Arc<AppState>, session_id: &str, status: &str) {
         Target::Session(session_id.to_owned()),
         Kind::of_status(status),
     );
+}
+
+/// 0.5.7 (D-176): a session in the user's own apps (Desktop or CLI), by
+/// its key, as the switches read it: what a stored session's own record
+/// gives for one AI Juggler runs (its Account, its project), its Needs-you
+/// subject (snoozing it there holds its notification too) and whether a
+/// turn is under way (working, then idle, is the turn's end).
+#[derive(Clone, Debug, Default)]
+struct Keyed {
+    account: String,
+    project: Option<String>,
+    subject: String,
+    working: bool,
+}
+
+/// 0.5.7 (D-176): what the live look saw a session in the user's own
+/// apps do (`row`, its index row; `None` once nothing lists it), told as
+/// [`session_status`] tells every other session: the same kinds, under
+/// the same switches (the kind on, its Account not left out, its project
+/// not muted, its need not snoozed, quiet hours, AI Juggler not in
+/// front). It asks: "Waiting for your reply"; its turn ended (working,
+/// then idle): "Finished". Needs you lists both already; this is the
+/// system notification only, one per event (a conversation an AI
+/// Juggler session runs is told by that session, never here).
+pub fn conversation_moved(
+    state: &Arc<AppState>,
+    key: &str,
+    row: Option<&crate::features::conversations::dto::ConversationInfo>,
+    events: &[crate::features::observe::Observed],
+) {
+    use crate::features::observe::{Observed, SessionState};
+    let row = row.filter(|row| crate::features::sessions::seen::listed(row));
+    let mut told: Option<Option<Kind>> = None;
+    if let Ok(mut keyed) = state.notifier.keyed.lock() {
+        let Some(row) = row else {
+            keyed.remove(key);
+            drop(keyed);
+            observe(state, Target::Session(key.to_owned()), None);
+            return;
+        };
+        let mine = keyed.entry(key.to_owned()).or_default();
+        mine.account.clone_from(&row.account_id);
+        mine.project.clone_from(&row.project_id);
+        mine.subject = format!("c:{}/{}", row.account_id, row.id);
+        let mut ended = false;
+        for event in events {
+            match event {
+                Observed::StateEntered {
+                    state: SessionState::Working,
+                } => {
+                    mine.working = true;
+                    told = Some(None);
+                }
+                Observed::StateEntered {
+                    state: SessionState::AsksYou,
+                } => {
+                    mine.working = false;
+                    told = Some(Some(Kind::Waiting));
+                }
+                Observed::StateEntered {
+                    state: SessionState::Idle,
+                } => {
+                    told = Some(mine.working.then_some(Kind::Finished));
+                    mine.working = false;
+                }
+                Observed::Ended { .. } => {
+                    ended = true;
+                    told = Some(None);
+                }
+                _ => {}
+            }
+        }
+        if ended {
+            keyed.remove(key);
+        }
+    }
+    if let Some(kind) = told {
+        observe(state, Target::Session(key.to_owned()), kind);
+    }
 }
 
 /// This Mac's room now (its summary: `plenty` | `tight` | `pressure`).
@@ -605,11 +686,27 @@ pub(crate) fn show_due_at(state: &Arc<AppState>, now: i64) -> Option<i64> {
         };
         // AJ-E2501: nor does a snoozed need or a muted project (the
         // model's marks; the count still holds them).
+        // 0.5.7 (D-176): a session in the user's own apps by what its row
+        // says, as a stored session by its record.
+        let keyed = notifier
+            .keyed
+            .lock()
+            .map(|keyed| keyed.clone())
+            .unwrap_or_default();
         let muted = |target: &Target| match target {
             Target::Session(id) => {
-                account_of(&storage, id).is_some_and(|account| left_out.contains(&account))
+                let mine = keyed.get(id);
+                let account = mine.map_or_else(
+                    || account_of(&storage, id),
+                    |mine| Some(mine.account.clone()),
+                );
+                let project =
+                    mine.map_or_else(|| project_of(&storage, id), |mine| mine.project.clone());
+                account.is_some_and(|account| left_out.contains(&account))
                     || centre::session_snoozed(&storage, id, now)
-                    || !centre::may_interrupt(&storage, "", project_of(&storage, id).as_deref())
+                    || mine
+                        .is_some_and(|mine| centre::subject_snoozed(&storage, &mine.subject, now))
+                    || !centre::may_interrupt(&storage, "", project.as_deref())
             }
             Target::ThisMac | Target::Centre | Target::Feed => false,
             Target::Account(id) => left_out.contains(id),
@@ -910,7 +1007,7 @@ pub(super) struct About {
 /// "in <folder>" (unless its name, by its facts, holds the folder
 /// already), and on which account.
 pub(super) fn describe(state: &Arc<AppState>, session_id: &str) -> About {
-    // 0.5.2 G45: a session AI Juggler didn't start, by its key, named as
+    // 0.5.2 G45: a conversation-index session, by its key, named as
     // its rail row names it.
     if crate::features::sessions::seen::parse_source_key(session_id).is_some() {
         let row = crate::features::sessions::seen::outside_of(state, [session_id])
@@ -1021,7 +1118,7 @@ pub(crate) fn renamed(state: &Arc<AppState>, rows: &mut [centre::NoticeInfo]) {
             continue;
         }
         let rest = rest.to_owned();
-        if row.kind == "finished" && row.target.session_id.is_some() {
+        if row.kind == "finished" {
             let about = describe(state, &id);
             row.title = format!("“{}” {rest}", about.name);
             row.detail = [about.place, about.account]
@@ -1052,12 +1149,27 @@ pub fn clicked<R: tauri::Runtime>(app: &tauri::AppHandle<R>, state: &Arc<AppStat
         // AJ-E3405: `reply`, a notification's own click: the UI opens the
         // quick-reply sheet while the session still waits on the user with
         // no open ask (its page otherwise, as before).
-        Some(batch::Opens::Target(Target::Session(session_id))) => Some(OpenRequest {
-            session_id: Some(session_id),
-            page: Some("reply".to_owned()),
-            machine_id: None,
-            id: None,
-        }),
+        // 0.5.7 (D-176): one in the user's own apps, by its key, opens its
+        // page as the centre's notices about it do.
+        Some(batch::Opens::Target(Target::Session(session_id))) => Some(
+            crate::features::sessions::seen::outside_of(state, [session_id.as_str()])
+                .into_values()
+                .next()
+                .map_or_else(
+                    || OpenRequest {
+                        session_id: Some(session_id.clone()),
+                        page: Some("reply".to_owned()),
+                        machine_id: None,
+                        id: None,
+                    },
+                    |row| OpenRequest {
+                        session_id: None,
+                        page: Some("conversation".to_owned()),
+                        machine_id: None,
+                        id: Some(format!("c:{}/{}", row.account_id, row.id)),
+                    },
+                ),
+        ),
         Some(batch::Opens::Target(Target::ThisMac)) => Some(page("this_mac")),
         // AJ-E2501: an account's notice opens the notification centre,
         // where its banner and its actions are; so does a consolidated

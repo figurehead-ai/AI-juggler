@@ -100,8 +100,8 @@ impl Search {
 #[must_use]
 pub fn owner_words(origin: Origin, app: &str) -> String {
     match origin {
-        Origin::Ours => "Started by AI Juggler".to_owned(),
-        Origin::Theirs => format!("In a session {app} runs"),
+        Origin::Ours => "In a CLI app session".to_owned(),
+        Origin::Theirs => format!("In a session in {app}"),
     }
 }
 
@@ -125,7 +125,7 @@ pub fn likely_words(session: &SessionNode) -> Option<&'static str> {
 
 /// The owner words of an app's own processes (not a session's), as This
 /// Mac says them.
-pub const NOT_OURS: &str = "Not started by AI Juggler";
+pub const NOT_OURS: &str = "Not in any session";
 
 /// Whose a row in `session` is: an app's own processes are the app's, not
 /// "in a session" (D1 on rc29).
@@ -282,11 +282,11 @@ fn app_row(app: &AppNode, rollup: &Rollup, sessions: u32) -> ProcessGraphRowInfo
         state: rollup.worst.map_or("idle", ProcState::word).into(),
         origin: if app.ours { "ours" } else { "theirs" }.into(),
         owner_words: if app.ours {
-            "Started by AI Juggler".to_owned()
+            "CLI app sessions".to_owned()
         } else if sessions == 0 {
             NOT_OURS.to_owned()
         } else {
-            format!("Sessions {} runs", app.name)
+            format!("Sessions in {}", app.name)
         },
         cpu_pct: Some(rollup.cpu_pct),
         rss_bytes: rollup.rss_bytes,

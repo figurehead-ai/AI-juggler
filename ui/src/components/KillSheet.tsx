@@ -124,8 +124,8 @@ export const defaultKillBridge: KillBridge = {
 
 export const KILL_SCOPES: { id: KillScope; label: string; hint: string }[] = [
   { id: "pid", label: "This process only", hint: "The narrowest choice" },
-  // ADR-0010: a helper AI Juggler didn't start is never stopped.
-  { id: "pgid", label: "This process and its helpers", hint: "The ones AI Juggler started" },
+  // ADR-0010: a helper not in the spawn ledger is never stopped.
+  { id: "pgid", label: "This process and its helpers", hint: "The ones AI Juggler can verify" },
   { id: "tree", label: "Whole session tree", hint: "Every process of this session still running" },
 ];
 
@@ -351,7 +351,7 @@ export function KillSheet(props: {
   // The target's own warning (an MCP server, a shell, a database): shown
   // whatever the scope and however many processes share its group.
   const targetWarning = verify?.members.find((member) => member.pid === verify.pid)?.unsaved_state_warning ?? null;
-  // Never signalled, so not ticked: a group member AI Juggler didn't start.
+  // Never signalled, so not ticked: a group member not in the spawn ledger.
   const stopping = (data: KillVerifyData): number[] =>
     scope === "pid" ? [props.pid] : scope === "pgid" ? data.members.filter((member) => member.from_ledger).map((member) => member.pid) : data.tree_pids;
 
@@ -482,7 +482,7 @@ export function KillSheet(props: {
                     {left.map((member, index) => (
                       <span key={member.pid} data-testid={`kill-member-${member.pid}`}>
                         <span className="font-mono">{member.exe}</span> <span className="text-ink-2">PID {member.pid}</span>
-                        <span className="text-muted"> · not started by AI Juggler: left running</span>
+                        <span className="text-muted"> · left running: not verified safe to stop</span>
                         {index < left.length - 1 && ", "}
                       </span>
                     ))}

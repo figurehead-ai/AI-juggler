@@ -1,5 +1,5 @@
 /**
- * AJ-E3006 R2 (the rc19 walk): Continue in AI Juggler says a new process
+ * AJ-E3006 R2 (the rc19 walk): Continue as CLI says a new process
  * resumes the conversation here once it has started, and the reason in
  * words when it was refused (nothing started).
  */
@@ -24,7 +24,7 @@ function ContinueButton({ conversation }: { conversation: ConversationInfo }) {
   const host = useActionHost();
   return (
     <button type="button" onClick={() => void host.continueConversation?.(conversation)}>
-      Continue in AI Juggler
+      Continue as CLI
     </button>
   );
 }
@@ -43,7 +43,7 @@ it("says a new process resumes it here, and opens its session", async () => {
   vi.spyOn(conversations, "conversationsContinue").mockResolvedValue({ session_id: "sess-new", pid: 42 });
   const selectSession = vi.fn();
   renderIt(selectSession);
-  fireEvent.click(screen.getByRole("button", { name: "Continue in AI Juggler" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue as CLI" }));
   await waitFor(() => expect(screen.getByTestId("toast-stack").textContent).toContain(CONTINUED_HERE));
   expect(CONTINUED_HERE).toMatch(/new process/);
   expect(selectSession).toHaveBeenCalledWith("sess-new");
@@ -53,7 +53,7 @@ it("a refusal says why, and nothing opens", async () => {
   vi.spyOn(conversations, "conversationsContinue").mockRejectedValue(new Error("Claude Code can't open this copy by its id"));
   const selectSession = vi.fn();
   renderIt(selectSession);
-  fireEvent.click(screen.getByRole("button", { name: "Continue in AI Juggler" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue as CLI" }));
   await waitFor(() => expect(screen.getByTestId("toast-stack").textContent).toContain("Couldn't continue it here"));
   expect(screen.getByTestId("toast-stack").textContent).toContain("can't open this copy");
   expect(selectSession).not.toHaveBeenCalled();
@@ -63,7 +63,7 @@ it("rc31: open in another session, it says so in place and starts nothing", asyn
   const started = vi.spyOn(conversations, "conversationsContinue");
   const selectSession = vi.fn();
   renderIt(selectSession, true);
-  fireEvent.click(screen.getByRole("button", { name: "Continue in AI Juggler" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue as CLI" }));
   await waitFor(() => expect(screen.getByTestId("toast-stack").textContent).toContain(OPEN_ELSEWHERE));
   expect(started).not.toHaveBeenCalled();
   expect(selectSession).not.toHaveBeenCalled();

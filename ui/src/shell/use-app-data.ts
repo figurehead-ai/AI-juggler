@@ -12,7 +12,10 @@ import { onConversationsChanged } from "../lib/ipc/conversations";
 import { instancesList, onSessionsUpdated } from "../lib/ipc/instances";
 import { launchRecipesList } from "../lib/ipc/launch";
 import { projectsBackfill, projectsList } from "../lib/ipc/project-folders";
-import { onTerminalExit } from "../lib/ipc/terminal-io";
+import { onTerminalExit, terminalSpawnLogin } from "../lib/ipc/terminal-io";
+import { SIGN_IN_FOLDER, type SignInFolder } from "../lib/sign-in-folder";
+import { showToast } from "../components/Toast";
+import { errorText } from "../lib/bridge";
 import { statsEvent } from "../lib/ipc/usage-stats";
 import { switchBackSuggestions, type SwitchBackSuggestionData } from "../lib/ipc/switchBack";
 import { backendAnswered, backendFailed } from "../lib/backend-health";
@@ -191,6 +194,22 @@ export function useAppData(selection: Selection, openPage: (next: Selection) => 
     if (options?.select === false) return; // Add account shows it in its own step
     openPage({ kind: "login", id }); // the panel must show the terminal, not stay on Accounts
   }, [openPage, opened]);
+
+  // D-181: a folder's CLI signed in again from where its ended sign-in
+  // shows (the limits probe's card), as Home's Sign in does.
+  useEffect(() => {
+    const signIn = (event: Event) => {
+      if (!(event instanceof CustomEvent)) return;
+      const folder: Partial<SignInFolder> | null = event.detail;
+      if (!folder?.id) return;
+      void terminalSpawnLogin(folder.id).then(
+        (terminal) => openLoginTerminal(terminal.id, `Sign in · ${folder.label}`, { account: folder.id }),
+        (cause) => showToast({ tone: "warning", message: `Couldn't start the sign-in: ${errorText(cause)}` }),
+      );
+    };
+    window.addEventListener(SIGN_IN_FOLDER, signIn);
+    return () => window.removeEventListener(SIGN_IN_FOLDER, signIn);
+  }, [openLoginTerminal]);
 
   return {
     info, projects, sessions, shownProjects, railSessions, accounts, profiles, loaded, freshness,

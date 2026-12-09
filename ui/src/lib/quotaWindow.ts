@@ -98,20 +98,24 @@ export function readingWords(window: WindowDisplay, now: number = Date.now(), re
  * was out, two read "Out" with room): a reading older than this says how
  * old it is wherever a runway line or an Out mark shows it.
  *
- * An hour: while AI Juggler runs and an account is in use, its reading
- * is never more than about a quarter of that old (the Claude app writes
- * its meter about every 15 minutes and it's read within 15 s; a status
- * line or a rollout brings one at every turn), so a younger one is
- * current and its age would only be noise. Older, AI Juggler wasn't
- * running or the account sat idle here, and use elsewhere (another Mac,
- * the web) may have moved it: a 5-hour window can be a fifth through.
- * It's also where "as of" stops counting minutes. */
+ * An hour: a younger reading is current enough that its age would only
+ * be noise. A reading can't be counted on to stay that young, though:
+ * the Claude app writes its meter only after its own usage check, which
+ * it pauses unless its menu-bar icon was opened in the last day (the
+ * maintainer's report on 0.5.6: a day-old "29% left" while the week was
+ * nearly used up); Claude Code's own `/usage`, asked every 15 minutes
+ * while a profile is in use, and a status line or a rollout at every
+ * turn bring newer ones when they can. Older, use since (here, another
+ * Mac, the web) may have moved it a long way: a 5-hour window can be a
+ * fifth through. So the figure says how old it is and, with an estimate
+ * of the calls since, leads with the estimate (D-181, `headline`). It's
+ * also where "as of" stops counting minutes. */
 export const READING_OLD_MS = 3_600_000;
 
 /** Said after an old reading's age while this start's first read of the
  * tools' records runs (`QuotaDisplayData.refreshing`): a newer reading
  * may be on its way. */
-const REFRESHING = "refreshing…";
+export const REFRESHING = "refreshing…";
 
 function isOld(measuredAtMs: number, now: number): boolean {
   return now - measuredAtMs >= READING_OLD_MS;
@@ -190,6 +194,48 @@ export function projectedWords(window: WindowDisplay): string | null {
   return `estimated ${Math.max(0, Math.round(100 - window.projected_pct))}% left now`;
 }
 
+/** What a window's figure leads with (D-181, `headline`). */
+export interface Headline {
+  /** Percent left to show, draw and rank by: the estimate when it leads. */
+  left: number;
+  /** The figure in words: "71% left", "About 0% left now (estimated)",
+   * "29% left 1 day ago". */
+  figure: string;
+  /** The reading behind an estimate ("last reading 29% left, from the
+   * Claude app, 1 day ago"), or an old reading's source ("from the Claude
+   * app"); `null` for a fresh reading. */
+  last: string | null;
+  /** The figure is the estimate since an old reading, not the reading. */
+  estimated: boolean;
+  /** The reading is old (`READING_OLD_MS`). */
+  old: boolean;
+}
+
+/** D-181 (the maintainer's report on 0.5.6: the Runway said "29% left"
+ * from a day-old reading while the week was nearly used up, and only a
+ * trailing "estimated 0% left now" hinted otherwise): a measured window's
+ * figure. A fresh reading leads as it is. An old one never reads as
+ * current: with an estimate of the calls since that's worse, the estimate
+ * leads (figure, tone and bar) and the reading follows as history, "About
+ * 0% left now (estimated) · last reading 29% left, from the Claude app, 1
+ * day ago"; without one, the figure carries its age, "29% left 1 day
+ * ago". */
+export function headline(window: WindowDisplay & { percentage: number }, now: number = Date.now(), refreshing = false): Headline {
+  const read = Math.max(0, Math.round(100 - window.percentage));
+  const at = window.measured_at_ms;
+  if (at == null || !isOld(at, now)) return { left: read, figure: `${read}% left`, last: null, estimated: false, old: false };
+  const ago = agoWords(at, now);
+  const more = refreshing ? `, ${REFRESHING}` : "";
+  const projected = window.projected_pct;
+  if (projected != null && Number.isFinite(projected) && projected > window.percentage) {
+    const left = Math.max(0, Math.round(100 - projected));
+    const from = window.source_words ? `from ${window.source_words}, ` : "";
+    return { left, figure: `About ${left}% left now (estimated)`, last: `last reading ${read}% left, ${from}${ago}${more}`, estimated: true, old: true };
+  }
+  const from = window.source_words ? `from ${window.source_words}${more}` : refreshing ? REFRESHING : null;
+  return { left: read, figure: `${read}% left ${ago}`, last: from, estimated: false, old: true };
+}
+
 /** True when the window carries a real percentage (never a default). */
 export function measured(window: WindowDisplay | null | undefined): window is WindowDisplay & { percentage: number } {
   return (
@@ -250,17 +296,19 @@ export function windowView(held: WindowDisplay | null | undefined, omitted?: str
     const when = window.state === "unknown" ? "" : resets ? ` · ${resets}` : "";
     return { left: null, words: `Not measured yet${used}${when}`, tone: "none", resets };
   }
-  const left = Math.max(0, Math.round(100 - window.percentage));
+  const head = headline(window, now, refreshing);
+  const left = head.left;
+  const tone: WindowTone = left === 0 ? "out" : left <= 25 ? "low" : "ok";
+  const reset = resets ? ` · ${resets}` : "";
+  // D-181: an estimate since an old reading leads; the reading follows.
+  if (head.estimated) return { left, words: `${head.figure} · ${head.last}${reset}`, tone, resets };
   if (left === 0) {
     return { left: 0, words: `Used up${window.resets_at_ms != null ? ` until ${whenWords(window.resets_at_ms, now)}` : ""}${asOf}`, tone: "out", resets };
   }
+  // D-181: an old reading's figure says its age ("29% left 1 day ago").
+  if (head.old) return { left, words: `${head.figure}${head.last ? `, ${head.last}` : ""}${reset}`, tone, resets };
   // The "as of" says how old a reading is; without one, stale says so.
   const stale = !asOf && window.state === "stale" ? " · last known" : "";
   const now_ = projectedWords(window);
-  return {
-    left,
-    words: `${left}% left${resets ? ` · ${resets}` : ""}${asOf}${stale}${now_ ? ` · ${now_}` : ""}`,
-    tone: left <= 25 ? "low" : "ok",
-    resets,
-  };
+  return { left, words: `${left}% left${reset}${asOf}${stale}${now_ ? ` · ${now_}` : ""}`, tone, resets };
 }

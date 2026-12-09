@@ -30,7 +30,7 @@ pub struct ValidationCellInfo {
     /// The advertised ceiling after validation gating (a FAILED live
     /// cell lowers it one level until fixed).
     pub advertised: String,
-    /// The wire badge ("Full story, fresh start · Beta" / "Same conversation, another app · Proven").
+    /// The wire badge ("Full story, fresh start · Beta" / "Same conversation, another account · Proven").
     pub badge: String,
     /// Validated = real-CI row green AND a passing live cell.
     pub validated: bool,

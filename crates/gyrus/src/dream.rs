@@ -13,16 +13,23 @@
 //! involving one are proposed as `same_as`, for the user to resolve; they
 //! are never merged. The store refuses those ops on a User node too.
 //!
-//! Per node, in id order from a cursor, until the batch holds `max_ops`:
-//! - **Promote** by use: short → mid after the kind's
-//!   `promote_short_after` uses; mid → long after `promote_mid_after`
-//!   (priority one step up, never to pinned).
-//! - **Decay** when idle `demote_after_days`: priority one step down (pinned
-//!   never decays); a long node not stated by the user goes to mid.
-//! - **Salience** recomputed: half recency (the kind's half-life), half use
-//!   (`ln(1 + uses) / ln(21)`, capped at 1); written when it moved by 0.05.
-//! - **Archive** a low-priority node idle `archive_after_days` (never a
-//!   long node the user stated).
+//! Per node, in id order from a cursor, until the batch holds `max_ops`
+//! (the score and its lines: [`crate::score`], 0.5.7):
+//! - **Engrain** by the strength of its outcome: intensity
+//!   [`ENGRAIN_MID`](crate::score::ENGRAIN_MID) puts a node in mid at once,
+//!   [`ENGRAIN_LONG`](crate::score::ENGRAIN_LONG) in long, while it is
+//!   within its stretched demote time.
+//! - **Promote** by the score: short → mid at `UP_MID` once used the kind's
+//!   `promote_short_after` times; mid → long at `UP_LONG` once used
+//!   `promote_mid_after` times (priority one step up, never to pinned).
+//! - **Decay** when idle past the demote time, stretched by its intensity
+//!   (× 1 + 2 × intensity) and doubled when it is important: priority one
+//!   step down (pinned never decays); long → mid below `DOWN_LONG`, mid →
+//!   short below `DOWN_MID` (the gap to the promote lines is the
+//!   hysteresis). Never what the user stated.
+//! - **Salience** is the score, written when it moved by 0.05.
+//! - **Archive** a low-priority node idle its archive time, stretched the
+//!   same way (never what the user stated).
 //! - **Fold** a child idle the fold's days into its parent.
 //! - **Duplicates** of a mergeable kind, both trusted and neither an
 //!   agent's: two nodes with the same neighbours (Jaccard ≥ 0.8) and the
@@ -41,7 +48,6 @@ use crate::ops::cosine;
 use crate::pack::Pack;
 use crate::types::{Authority, Batch, NewLink, NodeId, Op, Tier, normalise};
 
-const DAY_MS: f64 = 86_400_000.0;
 /// Neighbour overlap for a proposed duplicate.
 pub const SAME_NEIGHBOURS: f32 = 0.8;
 /// Vector similarity for a proposed duplicate.
@@ -98,6 +104,8 @@ pub struct DreamCounts {
     pub merged: usize,
     /// Weak links pruned.
     pub pruned: usize,
+    /// Of the promotions, by the strength of an outcome (the memory score).
+    pub engrained: usize,
 }
 
 /// A planned pass: the batch, where the next one starts (`None`: the
@@ -112,24 +120,9 @@ pub struct Dreamed {
     pub counts: DreamCounts,
 }
 
-fn idle_days(entry: &NodeEntry, now: i64) -> f64 {
-    let last = entry.last_used.unwrap_or(entry.as_of).max(entry.as_of);
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "ages in ms fit an f64 well enough"
-    )]
-    let days = (now.saturating_sub(last).max(0) as f64) / DAY_MS;
-    days
-}
-
-#[expect(clippy::cast_possible_truncation, reason = "0..=1")]
-fn salience(pack: &Pack, entry: &NodeEntry, now: i64) -> f32 {
-    let half = pack.kind(entry.kind).map_or(30.0, |k| k.half_life_days);
-    let recency = 0.5f64.powf(idle_days(entry, now) / half);
-    #[expect(clippy::cast_precision_loss, reason = "use counts are small")]
-    let uses = ((1.0 + entry.use_count.max(0) as f64).ln() / 21f64.ln()).min(1.0);
-    (0.5 * recency + 0.5 * uses).clamp(0.0, 1.0) as f32
-}
+use crate::score::{
+    DOWN_LONG, DOWN_MID, UP_LONG, UP_MID, engrained, hold_days, idle_days, score as salience,
+};
 
 /// Per kind, the highest salience of a node the user didn't state (its
 /// stored or its fresh one): a permanent node's salience never falls
@@ -238,29 +231,48 @@ pub fn plan(conn: &Connection, snap: &Snapshot, pack: &Pack, opts: &DreamOpts) -
             let (mut tier, mut priority) = (entry.tier, entry.priority);
             let permanent = entry.authority == Authority::User;
             let mut moved = false;
-            if (tier == Tier::Short && uses >= rules.promote_short_after)
-                || (tier == Tier::Mid && uses >= rules.promote_mid_after)
-            {
+            let score = salience(pack, entry, opts.now);
+            let holding = idle < hold_days(pack, entry, rules.demote_after_days);
+            // An outcome strong enough engrains its node while it holds.
+            let engrain = engrained(entry).filter(|to| holding && *to > tier);
+            let by_score =
+                (tier == Tier::Short && uses >= rules.promote_short_after && score >= UP_MID)
+                    || (tier == Tier::Mid && uses >= rules.promote_mid_after && score >= UP_LONG);
+            if let Some(to) = engrain {
+                tier = if by_score { to.max(tier.up()) } else { to };
+                if priority < 2 {
+                    priority += 1;
+                }
+                out.counts.promoted += 1;
+                out.counts.engrained += 1;
+                moved = true;
+            } else if by_score {
                 tier = tier.up();
                 if priority < 2 {
                     priority += 1;
                 }
                 out.counts.promoted += 1;
                 moved = true;
-            } else if idle >= rules.demote_after_days && !permanent {
+            } else if !holding && !permanent {
                 if (1..=2).contains(&priority) {
                     priority -= 1;
                     moved = true;
                 }
-                if tier == Tier::Long {
-                    tier = Tier::Mid;
+                if (tier == Tier::Long && score < DOWN_LONG)
+                    || (tier == Tier::Mid && score < DOWN_MID)
+                {
+                    tier = if tier == Tier::Long {
+                        Tier::Mid
+                    } else {
+                        Tier::Short
+                    };
                     moved = true;
                 }
                 if moved {
                     out.counts.decayed += 1;
                 }
             }
-            let mut fresh = salience(pack, entry, opts.now);
+            let mut fresh = score;
             if permanent {
                 fresh = fresh.max(floors.get(&entry.kind).copied().unwrap_or(0.0));
             }
@@ -277,7 +289,9 @@ pub fn plan(conn: &Connection, snap: &Snapshot, pack: &Pack, opts: &DreamOpts) -
             }
             if priority == 0
                 && !permanent
-                && rules.archive_after_days.is_some_and(|days| idle >= days)
+                && rules
+                    .archive_after_days
+                    .is_some_and(|days| idle >= hold_days(pack, entry, days))
             {
                 out.batch.op(Op::Archive { key: key.clone() });
                 out.counts.archived += 1;
@@ -416,4 +430,36 @@ fn overflow(
     out.batch.ops.truncate(start);
     out.counts = counts;
     Some(id - 1)
+}
+
+/// Up to `max` nodes for the model to rate while dreaming (the memory
+/// score's second step), after the node id `after`, in id order: of a
+/// kind the pack marks rated, never rated before, not archived, trusted,
+/// and neither the user's (they matter fully) nor an agent's. Returns
+/// them and where the next look starts (`None`: none left).
+#[must_use]
+pub fn to_rate(
+    snap: &Snapshot,
+    pack: &Pack,
+    after: NodeId,
+    max: usize,
+) -> (Vec<NodeId>, Option<NodeId>) {
+    let mut ids: Vec<NodeId> = snap
+        .ids()
+        .filter(|id| *id > after)
+        .filter(|id| {
+            snap.node(*id).is_some_and(|e| {
+                !e.rated
+                    && !e.archived
+                    && !e.untrusted
+                    && !matches!(e.authority, Authority::User | Authority::Agent)
+                    && pack.kind(e.kind).is_some_and(|k| k.rated)
+            })
+        })
+        .collect();
+    ids.sort_unstable();
+    let more = ids.len() > max;
+    ids.truncate(max);
+    let next = if more { ids.last().copied() } else { None };
+    (ids, next)
 }

@@ -14,7 +14,7 @@ import type { JSX } from "react";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { QuotaDisplayData, WindowDisplay } from "../lib/ipc/quota";
 import { READING_LIMITS } from "../lib/history-reading";
-import { asOfWords, limitWindows, measured, oldReadingWords, usedTokensWords, windowNow, windowView } from "../lib/quotaWindow";
+import { agoWords, asOfWords, headline, limitWindows, measured, oldReadingWords, usedTokensWords, windowNow, windowView } from "../lib/quotaWindow";
 import { resetsLead, resetsWords } from "../lib/time-words";
 import { LOW_LEFT, rankByRoom } from "../lib/room";
 import { usingCredits, usingCreditsWords, type CreditsCover } from "../lib/credits";
@@ -93,8 +93,12 @@ type Slot = { key: "five_hour" | "weekly"; label: string; phrase: string; window
 /** The runway's line, and the window its figure and reset come from.
  * `age` is how old its reading is, when it's old ("as of 2 days ago",
  * F-rc3c-1): already in `words`; a line that shows `resets` in their
- * place says it after them (`runwayDetail`). */
-export type Runway = { left: number | null; words: string; resets: string | null; resetsAtMs?: number | null; credits?: CreditsCover | null; window?: WindowDisplay; age?: string | null };
+ * place says it after them (`runwayDetail`). D-181: `estimated`, the
+ * figure is the estimate since an old reading (its `age` is then that
+ * reading, "last reading 29% left, from the Claude app, 1 day ago"); `ago`,
+ * an old reading's age for a figure shown on its own ("29% left 1 day
+ * ago"). */
+export type Runway = { left: number | null; words: string; resets: string | null; resetsAtMs?: number | null; credits?: CreditsCover | null; window?: WindowDisplay; age?: string | null; estimated?: boolean; ago?: string | null };
 
 /** The runway from the measured windows (`known`, at least one): the
  * tighter one's figure. 0.4.4: out on more than one window, it has room
@@ -105,8 +109,28 @@ export type Runway = { left: number | null; words: string; resets: string | null
  * F-rc3c-1: an old reading says how old (`oldReadingWords`), the older of
  * the two the line draws on. */
 function measuredRun(display: QuotaDisplayData | undefined, known: Array<Slot & { window: WindowDisplay & { percentage: number } }>, now: number): Runway {
-  const tightest = known.reduce((a, b) => (a.window.percentage >= b.window.percentage ? a : b));
-  const left = Math.max(0, Math.round(100 - tightest.window.percentage));
+  // D-181: each window by its headline (an old reading's worse estimate
+  // since leads), so the tighter one and its figure never come from a
+  // stale reading that reads as current.
+  const refreshing = display?.refreshing === true;
+  const heads = known.map((entry) => ({ entry, head: headline(entry.window, now, refreshing) }));
+  const tight = heads.reduce((a, b) => (a.head.left <= b.head.left ? a : b));
+  const tightest = tight.entry;
+  const left = tight.head.left;
+  if (tight.head.estimated && usingCredits(display) === null) {
+    const resetsAtMs = tightest.window.resets_at_ms ?? null;
+    const words = resetsAtMs != null ? resetsWords(resetsAtMs, now) : null;
+    return {
+      left,
+      words: `About ${left}% left ${tightest.phrase} now (estimated) · ${tight.head.last}${modelWeekNote(display, left, now)}`,
+      resets: words ? `${tightest.label} ${words}` : null,
+      resetsAtMs,
+      credits: null,
+      window: tightest.window,
+      age: tight.head.last,
+      estimated: true,
+    };
+  }
   const back = left === 0 ? display?.room_back : undefined;
   const backed = back ? known.find((entry) => entry.key === back.window) : undefined;
   const holding = backed ?? tightest;
@@ -115,6 +139,8 @@ function measuredRun(display: QuotaDisplayData | undefined, known: Array<Slot & 
   const credits = usingCredits(display);
   const read = [tightest, holding].map((entry) => entry.window.measured_at_ms).filter((ms): ms is number => ms != null);
   const age = credits || read.length === 0 ? null : oldReadingWords(Math.min(...read), display?.refreshing === true, now);
+  // D-181: a figure shown on its own ("29% left") carries the age too.
+  const ago = age ? agoWords(Math.min(...read), now) : null;
   return {
     left,
     words: credits ? usingCreditsWords(credits, display?.credits?.as_of_ms) : `${left}% left ${holding.phrase}${age ? ` · ${age}` : ""}${modelWeekNote(display, left, now)}`,
@@ -123,6 +149,7 @@ function measuredRun(display: QuotaDisplayData | undefined, known: Array<Slot & 
     credits,
     window: holding.window,
     age,
+    ago,
   };
 }
 

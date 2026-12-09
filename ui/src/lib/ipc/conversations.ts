@@ -1,5 +1,5 @@
 /**
- * AJ-E1529 — every account's conversations, the ones AI Juggler started
+ * AJ-E1529 — every account's conversations, the session-table ones
  * and the ones it didn't (ENGINEERING-GUIDE U3: the feature's calls). The
  * backend reads them from each tool's own files and says when they
  * change (`conversations://changed`).
@@ -68,7 +68,7 @@ function placesPreview(): boolean {
   }
 }
 
-/** The preview's conversations: two started outside AI Juggler (one
+/** The preview's conversations: two conversation-index ones (one
  * live); AJ-E2104's desktop with several places open when
  * `sessionStorage["aij.preview.places"]` is "1". A spec that seeds a fixture gets exactly its fixture's (none
  * unless it lists them), so the other captures stay as they were. */
@@ -187,7 +187,7 @@ export async function conversationsArchive(accountId: string, conversationId: st
   void needsMoved();
 }
 
-/** "Continue in AI Juggler": a resume launch on its account. */
+/** "Continue as CLI": a resume launch on its account. */
 export async function conversationsContinue(accountId: string, conversationId: string): Promise<LaunchResult> {
   if (!hasLiveBackend()) {
     const live = previewConversations().find((row) => row.id === conversationId)?.live;

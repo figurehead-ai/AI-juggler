@@ -1,15 +1,15 @@
 /**
  * The 0.4.6 rc3h walk: on a session AI Juggler drove, with no turn yet,
  * "Earlier turns are in its conversation. Show them" opened its
- * conversation's page, which read "Started outside AI Juggler: shown here
- * to read and follow. AI Juggler never stops or changes it.", with
+ * conversation's page, which said it was read-only and never stopped
+ * or changed, with
  * nothing to show and no way to write to it.
  *
  * - "Show them" is there only once its tool has written the conversation
  *   (it was resumed, or a turn began): before, there are no earlier turns.
  * - A conversation a session of AI Juggler's runs is AI Juggler's: its page
- *   never says it started outside, and leads to its session's page, where
- *   you write to it. One no session of AI Juggler's has still says so.
+ *   never says where to stop it, and leads to its session's page, where
+ *   you write to it. A live one with no session id says where to stop it.
  */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -117,7 +117,7 @@ describe("a conversation a session of AI Juggler's runs", () => {
     const host: ActionHost = { openSessionById: vi.fn(), goToConversation: vi.fn() };
     render(page(conversation(), host));
     await waitFor(() => expect(screen.getByTestId("where-it-runs")).toBeTruthy());
-    expect(screen.getByTestId("conversation-page").textContent).not.toContain("outside AI Juggler");
+    expect(screen.getByTestId("conversation-page").textContent).not.toContain("Stop or close it in");
     expect(screen.queryByTestId("where-outside")).toBeNull();
     // Its door is its session's page (Go to it would only bring AI
     // Juggler forward).
@@ -135,9 +135,9 @@ describe("a conversation a session of AI Juggler's runs", () => {
     expect(host.openSessionById).toHaveBeenCalledWith("sess-h");
   });
 
-  it("one no session of AI Juggler's has still says it started outside", async () => {
+  it("one with no session id, live, says where to stop it", async () => {
     render(page(conversation({ session_id: null }), { openSessionById: vi.fn(), goToConversation: vi.fn() }));
-    expect((await screen.findByTestId("outside-chip")).textContent).toBe("outside AI Juggler");
+    expect((await screen.findByTestId("where-outside")).textContent).toMatch(/^Stop or close it in .+\.$/);
     expect(screen.queryByTestId("conversation-open-session")).toBeNull();
     expect(screen.getByTestId("session-go-to")).toBeTruthy();
   });
