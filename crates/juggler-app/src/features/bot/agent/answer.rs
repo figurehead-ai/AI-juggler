@@ -1796,6 +1796,11 @@ mod tests {
             without_a_narrated_lead("You have 2 sessions: api and web."),
             "You have 2 sessions: api and web."
         );
+        // D-184, sam 21: a "that" lead is left out.
+        assert_eq!(
+            without_a_narrated_lead("I read that talking to me uses this Mac's own AI."),
+            "Talking to me uses this Mac's own AI."
+        );
         // The control run, must 24: a denial joined to the figures read.
         let draft = "I can't directly access the spending records for this month, but here's what I read: Your plans cost $220.00 a month.";
         let shown: Vec<String> = tidied(said(&[draft]), &refs, true, fallback)

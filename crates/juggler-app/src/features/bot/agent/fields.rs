@@ -657,6 +657,19 @@ pub(super) fn at_lead_colon(text: &str) -> Option<(&str, &str)> {
 /// follows ("I read your usage this month: $1,080.00" → "Your usage this
 /// month: $1,080.00").
 pub(super) fn without_a_narrated_lead(text: &str) -> String {
+    // D-184 (sam 21: "I read that talking to me uses this Mac's own AI"):
+    // a "that" lead narrates the read; what follows is the answer.
+    let lower = text.to_lowercase().replace('\u{2019}', "'");
+    if let Some(rest) = ["i read that ", "i found that ", "i see that "]
+        .iter()
+        .find(|lead| lower.starts_with(*lead))
+        .and_then(|lead| text.get(lead.len()..))
+    {
+        let mut chars = rest.chars();
+        if let Some(first) = chars.next() {
+            return first.to_uppercase().chain(chars).collect();
+        }
+    }
     let Some(rest) = after_opener(text, 8, true) else {
         return text.to_owned();
     };
