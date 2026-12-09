@@ -465,18 +465,19 @@ fn apple_sense_calibrates_spending() {
     );
 }
 
-/// Turns written for [`ASIDE_BY`]'s calibration, none from the bank:
+/// Turns written for [`ASIDE_BY`]'s calibration, none from the bank or
+/// the world model's near calibration (`personas::near_calibration`):
 /// thanks, greetings, small talk and general knowledge.
 const ASIDE_TURNS: [&str; 12] = [
     "thx",
-    "thanks so much",
-    "hello there",
-    "good morning!",
+    "thank you kindly",
+    "hey bot",
+    "evening!",
     "lol ok",
     "what's an idempotent request",
     "what is 17 + 25",
     "how do I center a div",
-    "recommend a good science fiction novel",
+    "suggest a movie for tonight",
     "who wrote pride and prejudice",
     "how are you doing",
     "cool, thank you",

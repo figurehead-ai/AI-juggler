@@ -186,7 +186,7 @@ pub const ASIDE: Anchors = Anchors {
         "Thanks!",
         "Thank you, that helps.",
         "Hi there.",
-        "Good morning!",
+        "Morning, how's it going?",
         "How are you today?",
         "Tell me a joke.",
         "What is a REST API?",
@@ -228,11 +228,13 @@ const TURN: [Anchors; 2] = [ASIDE, WORK];
 
 /// How much nearer to [`ASIDE`] than to [`WORK`] a turn is read as aside.
 /// Calibrated on macOS's embedding through the real helper (`sense_tests`,
-/// 12 aside and 12 vague work turns written for it, none from the bank):
-/// 20 of 24 read right at 0. Read wrong: "what's an idempotent request"
-/// (-0.04) and "how are you doing" (-0.06) as work; "how's everything
-/// going" (+0.11) and "where are we at" (+0.10) as aside. Moving the
-/// margin either way trades one side's misses for the other's.
+/// 12 aside and 12 vague work turns written for it, none from the bank or
+/// the near calibration's phrasings, nor are these lines): 19 of 24 read
+/// right at 0. Read wrong: "what's an idempotent request" (-0.04), "how
+/// are you doing" (-0.07) and "suggest a movie for tonight" (-0.01) as
+/// work; "how's everything going" (+0.14) and "where are we at" (+0.11)
+/// as aside. Moving the margin either way trades one side's misses for
+/// the other's.
 pub const ASIDE_BY: f32 = 0.0;
 
 /// Whether a turn is about the user's work by its meaning, with its
