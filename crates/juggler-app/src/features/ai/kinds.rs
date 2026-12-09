@@ -438,10 +438,30 @@ pub fn asked(question_words: &[String]) -> Vec<Kind> {
         .flat_map(|k| spec(*k).within.iter().copied())
         .collect();
     kinds.retain(|k| !within.contains(k));
-    if kinds.len() > 1 {
+    if kinds.len() > 1 || this_computer(question_words) {
         kinds.retain(|k| *k != Kind::Mac);
     }
     kinds
+}
+
+/// 0.5.8 (the gate: "how much memory this machine has" and "how busy is
+/// my Mac" read the paired computers, 0, and never this one): "this Mac",
+/// "my machine", "diesem Rechner" name the computer AI Juggler runs on,
+/// never the paired-computers kind.
+///
+/// Context seeding, not routing: it only decides which kinds' context the
+/// run starts with ("Asked about:", a listing). It routes no answer,
+/// action or loop path; meaning ranking runs beside it, and the This Mac
+/// line goes in with every question whatever this says.
+fn this_computer(question_words: &[String]) -> bool {
+    const OWN: [&str; 9] = [
+        "this", "my", "our", "dieser", "diesem", "diesen", "mein", "meinem", "meinen",
+    ];
+    // The one computer, never "my macs" or "my machines".
+    const ONE: [&str; 4] = ["mac", "machine", "computer", "rechner"];
+    question_words
+        .windows(2)
+        .any(|pair| OWN.contains(&pair[0].as_str()) && ONE.contains(&pair[1].as_str()))
 }
 
 /// The kinds the look-up reaches when a question names none.
@@ -492,6 +512,24 @@ mod tests {
         for s in KINDS {
             assert_eq!(spec(s.kind).kind, s.kind);
         }
+    }
+
+    /// 0.5.8: "this Mac", "my machine" and "diesem Rechner" are the
+    /// computer AI Juggler runs on, never the paired computers; "my Macs"
+    /// and "the machines" still are.
+    #[test]
+    fn this_computer_is_never_the_paired_ones() {
+        let words = |q: &str| crate::features::bot::check::words(q);
+        for q in [
+            "how much memory this machine has ?",
+            "how busy is my Mac",
+            "how much memory does this Mac have",
+            "Wie viel Speicher hat dieser Rechner?",
+        ] {
+            assert!(!asked(&words(q)).contains(&Kind::Mac), "{q}");
+        }
+        assert_eq!(asked(&words("How many macs are there?")), [Kind::Mac]);
+        assert_eq!(asked(&words("List my macs.")), [Kind::Mac]);
     }
 
     /// J21: pools are their own kind, never tasks.

@@ -8,6 +8,9 @@ only: nothing of anyone's own.
 its exact words. An answer passes when it answers what was asked, every
 fact it states is true to this sheet, every key fact in its row is there
 in any wording or language, and none of the row's "never" claims is made.
+The answer is what the user sees: the reply, and the records the Bot
+panel lists as linked rows under it ("Shown under it" on the blind sheet;
+0.5.8). A list's names may be in those rows rather than in the words.
 The example wordings below are examples, not required words. A count can
 be said as digits or a word. Names can be quoted or not. A list can come
 in any order.

@@ -42,6 +42,8 @@ mod vet;
 pub use seeded::Place;
 
 #[cfg(test)]
+mod seeding_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod thread_tests;
@@ -367,6 +369,8 @@ struct Run<'a, 'm> {
     /// start (counts after them are reads).
     card_counts: usize,
     card: Vec<String>,
+    /// 0.5.8: an aside turn ([`Run::card_aside`]).
+    aside: bool,
     /// 0.5.7: the thread's lines, the first section of every step.
     thread: given::ThreadLines,
     /// The handles the needs line was given before any step: context,
@@ -496,6 +500,7 @@ pub fn run_from(
         counts: Vec::new(),
         card_counts: 0,
         card: Vec::new(),
+        aside: false,
         thread: given::ThreadLines::default(),
         pre_issued: Vec::new(),
         crowded: std::cell::Cell::new(false),
@@ -592,6 +597,7 @@ impl Run<'_, '_> {
                 goal.lang,
             );
         }
+        self.card_aside();
         self.world = if goal.context.is_empty() {
             seeded::smart_context(cx, goal, self.meaning.as_ref(), &mut self.refs)
         } else {
@@ -601,6 +607,7 @@ impl Run<'_, '_> {
         self.give_thread();
         self.give_needs(sink);
         self.give_ready(sink);
+        self.give_listing(sink);
         self.give_about(sink);
         self.give_abilities(sink);
         self.give_floor(sink);
@@ -720,17 +727,6 @@ impl Run<'_, '_> {
         self.steps.push(step);
     }
 
-    /// The line of now: the clock's date, time and zone lines.
-    fn now_line(&self) -> String {
-        let env = self.environment();
-        env.clock_lines(self.goal.lang)
-            .lines()
-            .filter(|l| l.starts_with("- Now") || l.starts_with("- Time zone"))
-            .map(|l| l.trim_start_matches("- ").to_owned())
-            .collect::<Vec<_>>()
-            .join("; ")
-    }
-
     /// The hours records' times are given in: the clock's zone, else the
     /// world's.
     fn offset_with(&self, world: Option<&crate::features::bot::world::World>) -> i64 {
@@ -760,6 +756,7 @@ impl Run<'_, '_> {
         // misses "is it Friday?", "how long until my 6pm reset" and every
         // other language; about 15 tokens).
         goal.push(self.now_line());
+        goal.extend(self.this_computer_line());
         if let Some(told) = &self.retry {
             // 0.5.7: within what the goal's core share has left (a long
             // refused draft failed the question with no words).

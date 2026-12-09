@@ -355,7 +355,20 @@ pub(super) fn without_list_marks(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{account_total_said, claims_zero};
+    use super::{account_total_said, claims_zero, counted_nouns};
+
+    /// 0.5.8 (the coordinator: read-back corrected "4" in an answer to
+    /// 3+5 into an account count): only a number said of a kind is a
+    /// count; a bare arithmetic result never is, so nothing corrects or
+    /// replaces it with a record count.
+    #[test]
+    fn a_bare_arithmetic_result_is_never_a_count() {
+        let words = |t: &str| crate::features::bot::check::words(t);
+        for general in ["8.", "3 + 5 = 8.", "3+5 equals 8.", "It's 8.", "Acht."] {
+            assert!(counted_nouns(&words(general)).is_empty(), "{general}");
+        }
+        assert_eq!(counted_nouns(&words("You have 4 accounts.")).len(), 1);
+    }
 
     /// 0.5.7 ship bar (priya 7): a bare account total says the record's
     /// count; a part counted, a list after it, or the right number stand.

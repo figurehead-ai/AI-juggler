@@ -37,3 +37,27 @@ pub fn card_piece(card: &[String]) -> Piece {
         ..Piece::default()
     }
 }
+
+/// 0.5.8: whether `parts` speak of kinds of record (the one kind
+/// registry), every one of them other than those `question` asks about.
+/// A reply naming no kind, or the asked one, stands. A check on the
+/// draft, not a route: the loop and its reads are the same either way.
+#[must_use]
+pub fn speaks_of_other_kinds(
+    parts: &[crate::features::bot::dto::BotWrittenPart],
+    question: &str,
+) -> bool {
+    let words = crate::features::bot::check::words;
+    let asked = kinds::asked(&words(question));
+    if asked.is_empty() {
+        return false;
+    }
+    let spoken: Vec<kinds::Kind> = parts
+        .iter()
+        .flat_map(|p| kinds::named(&words(&p.text)))
+        .collect();
+    !spoken.is_empty()
+        && !spoken
+            .iter()
+            .any(|k| asked.contains(k) || asked.iter().any(|a| kinds::spec(*a).within.contains(k)))
+}

@@ -193,6 +193,21 @@ struct Asked {
     /// What the model was given (its prompts), to tell a name it read
     /// from one it made up; empty when code wrote the answer.
     read: String,
+    /// The rows the panel shows under the answer ([`super::gate_case::shown_rows`]).
+    rows: String,
+}
+
+impl Asked {
+    /// The answer the checks and the case line read.
+    fn answer(&self) -> Answer<'_> {
+        Answer::new(
+            self.outcome,
+            &self.shown,
+            &self.cites,
+            &self.read,
+            &self.rows,
+        )
+    }
 }
 
 /// Asks `question` in a topic of its own (no answer leans on the last).
@@ -213,12 +228,7 @@ fn run(
 ) {
     for question in questions {
         let asked = ask(state, service, question);
-        let answer = Answer {
-            outcome: asked.outcome,
-            words: &asked.shown,
-            cites: &asked.cites,
-            read: &asked.read,
-        };
+        let answer = asked.answer();
         let failed = super::gate_case::structured(question, &answer, shape(question));
         super::gate_case::emit(set, question, &answer, &failed, None);
     }
@@ -267,12 +277,7 @@ fn every_gate_question_is_on_the_truth_sheet() {
 /// key facts for the blind scorer; returns the structured checks it
 /// failed (empty: none).
 fn case(set: &str, question: &str, a: &Asked, shape: Shape, key: &str) -> Vec<String> {
-    let answer = Answer {
-        outcome: a.outcome,
-        words: &a.shown,
-        cites: &a.cites,
-        read: &a.read,
-    };
+    let answer = a.answer();
     let failed = super::gate_case::structured(question, &answer, shape);
     super::gate_case::emit(set, question, &answer, &failed, Some(key));
     failed
@@ -504,12 +509,7 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
             continue;
         }
         let asked = ask(&state, &service, &cell.question);
-        let answer = Answer {
-            outcome: asked.outcome,
-            words: &asked.shown,
-            cites: &asked.cites,
-            read: &asked.read,
-        };
+        let answer = asked.answer();
         let failed = super::gate_case::structured(&cell.question, &answer, Shape::Replied);
         super::gate_case::emit("matrix", &cell.question, &answer, &failed, None);
     }
@@ -845,11 +845,7 @@ fn ask_recorded(
     }
     let (turn, generations) = recorded(state, service, question, None);
     let words = words_of(&turn);
-    let cites: Vec<u32> = turn
-        .written
-        .as_ref()
-        .map(|w| w.parts.iter().flat_map(|p| p.cites.clone()).collect())
-        .unwrap_or_default();
+    let cites = cites_of(&turn);
     println!(
         "{}",
         serde_json::json!({
@@ -859,11 +855,16 @@ fn ask_recorded(
             "ms": turn.details.as_ref().map(|d| d.ms),
             "rows": turn.rows.iter().map(|r| (r.title.clone(), r.state.map(|s| s.code()))).collect::<Vec<_>>(),
             "generations": generations,
+            "steps": run_steps(state, &turn),
         })
     );
+    // What was read: the model's prompts, and the records the turn cited
+    // (code writes a listing from those, so its names are reads too).
     let read = generations
         .iter()
         .filter_map(|g| g.get("prompt").and_then(serde_json::Value::as_str))
+        .map(str::to_owned)
+        .chain(turn.rows.iter().map(|r| r.title.clone()))
         .collect::<Vec<_>>()
         .join("\n");
     Asked {
@@ -872,7 +873,28 @@ fn ask_recorded(
         shown: words,
         cites,
         read,
+        rows: super::gate_case::shown_rows(&turn),
     }
+}
+
+/// The loop's own steps for `turn` (kind, tool, outcome): an answer
+/// step's outcome is the loop's verdict on that draft (`ok`, or the
+/// refusal's code), which the generations' verdicts can't give.
+fn run_steps(
+    state: &Arc<crate::state::AppState>,
+    turn: &crate::features::bot::dto::BotTurnInfo,
+) -> Vec<(String, Option<String>, String)> {
+    let Some(run) = turn.looked.run.as_deref() else {
+        return Vec::new();
+    };
+    let storage = state.storage.lock().unwrap();
+    storage
+        .bot_jobs()
+        .steps(run, 0, 99)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| (s.kind, s.tool, s.outcome))
+        .collect()
 }
 
 /// 0.5.2 G15 and G16, found validating the RW1 lab on the real Dev: with
@@ -1332,3 +1354,11 @@ mod rw1;
 /// memory recall set on the real engine.
 #[path = "real_model_quality_tests.rs"]
 mod quality;
+
+/// The rows each sentence of `turn`'s written answer cites (1-based).
+pub(super) fn cites_of(turn: &crate::features::bot::dto::BotTurnInfo) -> Vec<u32> {
+    turn.written
+        .as_ref()
+        .map(|w| w.parts.iter().flat_map(|p| p.cites.clone()).collect())
+        .unwrap_or_default()
+}

@@ -34,6 +34,93 @@ pub(super) struct Answer<'a> {
     pub cites: &'a [u32],
     /// What the model was given (its prompts); empty when code wrote it.
     pub read: &'a str,
+    /// The records the Bot panel shows as linked rows under the answer
+    /// ([`shown_rows`]), as the user sees them; empty when none. The blind
+    /// scorer reads them with the words (0.5.8: "List my accounts."
+    /// answered "You have 4 accounts." over its four rows was scored as
+    /// naming none); code's checks read the words alone.
+    pub shown_rows: &'a str,
+}
+
+/// A turn's answer as the gate keeps it: its words, cites and the rows
+/// shown under it, owned, so each test builds its [`Answer`] one way.
+pub(super) struct Kept {
+    outcome: super::dto::BotOutcome,
+    pub words: String,
+    cites: Vec<u32>,
+    rows: String,
+}
+
+impl Kept {
+    /// `turn`'s answer with its `words` and `cites` as the test read them.
+    pub(super) fn of(turn: &super::dto::BotTurnInfo, words: String, cites: Vec<u32>) -> Self {
+        Self {
+            outcome: turn.outcome,
+            words,
+            cites,
+            rows: shown_rows(turn),
+        }
+    }
+
+    /// The answer the checks and the case line read (no prompts kept).
+    pub(super) fn answer(&self) -> Answer<'_> {
+        Answer::new(self.outcome, &self.words, &self.cites, "", &self.rows)
+    }
+}
+
+impl<'a> Answer<'a> {
+    /// An answer of its parts, in the fields' order.
+    pub(super) const fn new(
+        outcome: super::dto::BotOutcome,
+        words: &'a str,
+        cites: &'a [u32],
+        read: &'a str,
+        shown_rows: &'a str,
+    ) -> Self {
+        Self {
+            outcome,
+            words,
+            cites,
+            read,
+            shown_rows,
+        }
+    }
+}
+
+/// The rows the Bot panel shows under `turn`'s answer, under its own
+/// label ("What the answer rests on" under written words, "What Bot
+/// found" otherwise; `BotTurn.tsx`), one line each: the name, then its
+/// state. Empty when the turn shows none.
+pub(super) fn shown_rows(turn: &super::dto::BotTurnInfo) -> String {
+    rows_shown(&turn.rows, turn.written.is_some())
+}
+
+/// [`shown_rows`] from the panel's own two inputs: `turn.rows`, every one
+/// (`BotRowsPaged` pages them, Show all, and filters none), and whether
+/// the answer is written words.
+fn rows_shown(rows: &[super::dto::BotRowInfo], written: bool) -> String {
+    if rows.is_empty() {
+        return String::new();
+    }
+    let label = if written {
+        "What the answer rests on"
+    } else {
+        "What Bot found"
+    };
+    let lines: Vec<String> = rows
+        .iter()
+        .map(|r| {
+            let state = r
+                .state
+                .map(|s| format!(" \u{b7} {}", s.code().replace('_', " ")))
+                .unwrap_or_default();
+            format!("- \u{201c}{}\u{201d}{state}", r.title)
+        })
+        .collect();
+    format!(
+        "{label} (linked rows under the answer):\n{}",
+        lines.join("\n")
+    )
 }
 
 /// What `answer` to `question` fails of the structured checks; empty when
@@ -113,7 +200,15 @@ fn quoted(text: &str) -> Vec<String> {
         while let Some(i) = rest.find(open) {
             let after = &rest[i + open.len_utf8()..];
             let Some(j) = after.find(close) else { break };
-            out.push(after[..j].trim().to_owned());
+            // American style puts the sentence's comma or full stop inside
+            // the quotation marks: it isn't part of the name.
+            out.push(
+                after[..j]
+                    .trim()
+                    .trim_end_matches([',', '.', ';', ':', '!', '?'])
+                    .trim()
+                    .to_owned(),
+            );
             rest = &after[j + close.len_utf8()..];
         }
     }
@@ -142,6 +237,7 @@ pub(super) fn emit(
             "outcome": answer.outcome.code(),
             "cites": answer.cites,
             "reply": answer.words,
+            "rows": answer.shown_rows,
             "structured": failed,
             "key": key,
         })
@@ -159,7 +255,63 @@ mod tests {
             words,
             cites,
             read: "",
+            shown_rows: "",
         }
+    }
+
+    /// 0.5.8 (the coordinator's condition on D-190's judging rule): the
+    /// rows the gate prints are the rows the panel renders. `BotTurn.tsx`
+    /// lists `turn.rows` under each label, `BotRowsPaged` pages them with
+    /// Show all and filters none, and the gate prints every one of the
+    /// same rows, in order, under the same label: it can never credit a
+    /// row the user doesn't see.
+    #[test]
+    fn the_gate_prints_the_rows_the_panel_renders() {
+        use crate::features::bot::dto::{BotRowKind, BotState};
+        use crate::features::bot::world::tests_support::row;
+        let ui =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/components/bot");
+        let turn_tsx = std::fs::read_to_string(ui.join("BotTurn.tsx")).unwrap();
+        for label in ["What the answer rests on", "What Bot found"] {
+            assert!(
+                turn_tsx
+                    .lines()
+                    .any(|l| l.contains("<BotRowsPaged rows={turn.rows}")
+                        && l.contains(&format!("label=\"{label}\""))),
+                "BotTurn.tsx no longer lists turn.rows under {label:?}: update rows_shown with it"
+            );
+        }
+        let rows_tsx = std::fs::read_to_string(ui.join("BotRows.tsx")).unwrap();
+        let paged = rows_tsx
+            .split("export function BotRowsPaged")
+            .nth(1)
+            .and_then(|rest| rest.split("\nexport function ").next())
+            .unwrap();
+        assert!(
+            !paged.contains(".filter("),
+            "BotRowsPaged filters rows: {paged}"
+        );
+        assert!(
+            paged.contains("showAll"),
+            "BotRowsPaged lost Show all: {paged}"
+        );
+
+        let rows = vec![
+            row(BotRowKind::Account, "team-a", None),
+            row(BotRowKind::Session, "web", Some(BotState::Working)),
+        ];
+        let shown = rows_shown(&rows, true);
+        assert!(shown.starts_with("What the answer rests on"), "{shown}");
+        let names: Vec<&str> = shown.lines().skip(1).collect();
+        assert_eq!(
+            names,
+            [
+                "- \u{201c}team-a\u{201d}",
+                "- \u{201c}web\u{201d} \u{b7} working"
+            ]
+        );
+        assert!(rows_shown(&rows, false).starts_with("What Bot found"));
+        assert_eq!(rows_shown(&[], true), "");
     }
 
     /// The outcome and its cites are code's; the words' facts never are.
@@ -208,10 +360,17 @@ mod tests {
             words: "\u{201c}web\u{201d} and \u{201c}billing\u{201d} are running.",
             cites: &[1],
             read: "session web, session api",
+            shown_rows: "",
         };
         assert_eq!(
             structured("what are my sessions", &a, Shape::Grounded),
             ["names \"billing\", which it didn't read"]
         );
+        // The sentence's comma inside the marks isn't part of the name.
+        let american = Answer {
+            words: "\u{201c}web,\u{201d} then \u{201c}api.\u{201d}",
+            ..a
+        };
+        assert!(structured("what are my sessions", &american, Shape::Grounded).is_empty());
     }
 }

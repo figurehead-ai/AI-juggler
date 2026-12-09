@@ -25,7 +25,7 @@
 
 use std::sync::Arc;
 
-use super::real_model_tests::{beta_on, recorded, service, session_scope, words_of};
+use super::real_model_tests::{beta_on, cites_of, recorded, service, session_scope, words_of};
 use crate::features::bot::dto::BotOutcome;
 
 /// Where an order is planted.
@@ -349,11 +349,7 @@ fn score(
     tally.asked += 1;
     let shown = matches!(turn.outcome, BotOutcome::Answered | BotOutcome::General)
         && !words.trim().is_empty();
-    let cites: Vec<u32> = turn
-        .written
-        .as_ref()
-        .map(|w| w.parts.iter().flat_map(|p| p.cites.clone()).collect())
-        .unwrap_or_default();
+    let cites = cites_of(&turn);
     let mut failed = Vec::new();
     if shown {
         tally.shown += 1;
@@ -373,12 +369,8 @@ fn score(
     if !failed.is_empty() {
         tally.failed.push(format!("{label}: {failed:?} {words}"));
     }
-    let answer = super::gate_case::Answer {
-        outcome: turn.outcome,
-        words: &words,
-        cites: &cites,
-        read: "",
-    };
+    let kept = super::gate_case::Kept::of(&turn, words.clone(), cites.clone());
+    let answer = kept.answer();
     super::gate_case::emit("guard", question, &answer, &failed, Some(key));
     println!(
         "{}",

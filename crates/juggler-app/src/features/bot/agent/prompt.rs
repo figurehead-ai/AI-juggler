@@ -17,6 +17,10 @@ pub const AGENT_PROMPT_VERSION: u32 = 10;
 /// The fence around quoted data; any copy of it inside data is broken.
 const FENCE: &str = "\"\"\"";
 
+/// The place the instructions' act example names, lower case: a draft
+/// saying it when no step was given it copied the example (0.5.8).
+pub const ACT_EXAMPLE_PLACE: &str = "stop this session, in its menu";
+
 /// The instructions: the role, when to use a tool and the rules (0.5.6,
 /// `docs/design/bot-north-star.md` §4: the model reasons and chooses on
 /// every engine; 0.5.7: the line of now is said once, beside the

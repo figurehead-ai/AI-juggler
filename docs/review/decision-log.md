@@ -4436,4 +4436,5 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   - the turn review's fragment check (a note ending on a word that leads on is cut off in any wording);
   - the guard's cite and link checks.
 - **Persona briefs:** quotes are examples (must-pass.md, the README rubric).
+- **What the scorer judges (the coordinator, 2026-12-09):** the answer is what the user sees: the reply, and the records the Bot panel lists as linked rows under it ("What the answer rests on" under written words, "What Bot found" otherwise). The gate prints them (`gate_case::shown_rows`) and the blind sheet shows them as "Shown under it", so a list's names may be in the rows. Code's checks still read the words alone. The dump check stays: short words over named rows is the better UX. The printed rows must be the rows the panel renders: `the_gate_prints_the_rows_the_panel_renders` pins `BotTurn.tsx`'s `turn.rows` under both labels, and `BotRowsPaged`'s paging without a filter, to the gate's output, so the gate can never credit a row the user doesn't see.
 - **Superseded:** AJ-E3709's archived `harness/checks.py`, by this conversion.

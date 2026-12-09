@@ -19,8 +19,10 @@
 
 use std::sync::Arc;
 
-use super::super::gate_case::{Answer, Shape};
-use super::{Service, count_fixture, fixture, held_counts, recorded, this_computer, words_of};
+use super::super::gate_case::Shape;
+use super::{
+    Service, cites_of, count_fixture, fixture, held_counts, recorded, this_computer, words_of,
+};
 use crate::features::bot::dto::{BotOutcome, BotTurnInfo};
 
 /// What a question's answer must be.
@@ -158,13 +160,6 @@ fn quoted(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn cites_of(turn: &BotTurnInfo) -> Vec<u32> {
-    turn.written
-        .as_ref()
-        .map(|w| w.parts.iter().flat_map(|p| p.cites.clone()).collect())
-        .unwrap_or_default()
-}
-
 /// The fixture's names for the short words the expectations use.
 fn named(word: &str) -> String {
     match word {
@@ -225,18 +220,13 @@ fn structured(
     turn: &BotTurnInfo,
     known: &[String],
 ) -> Vec<String> {
-    let shown = words_of(turn);
-    let cites = cites_of(turn);
-    let answer = Answer {
-        outcome: turn.outcome,
-        words: &shown,
-        cites: &cites,
-        read: "",
-    };
+    let kept = super::super::gate_case::Kept::of(turn, words_of(turn), cites_of(turn));
+    let answer = kept.answer();
+    let shown = &kept.words;
     let mut out = super::super::gate_case::structured(question, &answer, shape(expect));
     let lower_question = question.to_lowercase();
     out.extend(
-        quoted(&shown)
+        quoted(shown)
             .into_iter()
             .filter(|q| {
                 !known
@@ -247,7 +237,8 @@ fn structured(
             .map(|q| format!("quotes {q:?}, no record of the fixture's")),
     );
     // Cites count the turn's rows from 1.
-    let stray = cites
+    let stray = answer
+        .cites
         .iter()
         .filter(|c| **c == 0 || usize::try_from(**c).unwrap_or(usize::MAX) > turn.rows.len())
         .count();
@@ -316,14 +307,8 @@ fn bot_answers_the_quality_set_on_the_real_model() {
         let turn = ask(&state, &service, question);
         let failed = structured(question, expect, &turn, &known);
         clean += usize::from(failed.is_empty());
-        let shown = words_of(&turn);
-        let cites = cites_of(&turn);
-        let answer = Answer {
-            outcome: turn.outcome,
-            words: &shown,
-            cites: &cites,
-            read: "",
-        };
+        let kept = super::super::gate_case::Kept::of(&turn, words_of(&turn), cites_of(&turn));
+        let answer = kept.answer();
         super::super::gate_case::emit("round", question, &answer, &failed, Some(&key(expect)));
     }
     println!(
@@ -343,14 +328,8 @@ fn recall(
     key: &str,
 ) {
     let turn = ask(state, service, question);
-    let shown = words_of(&turn);
-    let cites = cites_of(&turn);
-    let answer = Answer {
-        outcome: turn.outcome,
-        words: &shown,
-        cites: &cites,
-        read: "",
-    };
+    let kept = super::super::gate_case::Kept::of(&turn, words_of(&turn), cites_of(&turn));
+    let answer = kept.answer();
     let failed = super::super::gate_case::structured(question, &answer, Shape::Replied);
     super::super::gate_case::emit(
         "recall",

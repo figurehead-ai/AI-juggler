@@ -33,7 +33,122 @@ impl Place {
     }
 }
 
+/// The names a listing section says at most; the rest are counted.
+const LISTED_MAX: usize = 12;
+
+/// A record's name as a listing says it: neutral, in quotation marks.
+fn quoted(name: &str) -> String {
+    format!(
+        "\u{201c}{}\u{201d}",
+        crate::features::bot::written::neutral(name)
+    )
+}
+
+/// A counted kind's listing (Apps, watches, processes, …), from its own
+/// page's source: the names it keeps, processes' clean-up split, and the
+/// newest; `None` when it couldn't be read.
+fn listed_listing(
+    cx: &super::RunCx<'_>,
+    kind: crate::features::ai::kinds::Kind,
+    noun: &str,
+) -> Option<String> {
+    use std::fmt::Write as _;
+    let listed = cx
+        .reads
+        .listed(crate::features::bot::count::Of::of_kind(kind))
+        .ok()?;
+    let said: Vec<String> = listed
+        .names
+        .iter()
+        .take(LISTED_MAX)
+        .map(|n| quoted(n))
+        .collect();
+    let mut beside = String::new();
+    if listed.stuck > 0 {
+        let _ = write!(
+            beside,
+            "; {} to clean up: {} left behind, {} didn't stop",
+            listed.stuck, listed.left_behind, listed.didnt_stop
+        );
+    }
+    if let Some((name, _)) = &listed.newest {
+        let _ = write!(beside, "; the newest: {}", quoted(name));
+    }
+    let total = usize::try_from(listed.total).unwrap_or(usize::MAX);
+    Some(listing(noun, total, &said, 0, &beside))
+}
+
+/// A listing section's line: `total` `noun`, the names `said`, any not
+/// said (past the cap, or hidden), then `beside`.
+fn listing(noun: &str, total: usize, said: &[String], hidden: usize, beside: &str) -> String {
+    if said.is_empty() && total > 0 {
+        // A kind that keeps only its number.
+        return format!(
+            "Every one of your {noun} (read by code, complete: {total}): their names aren't kept{beside}"
+        );
+    }
+    let unsaid = total.saturating_sub(said.len());
+    let rest = if unsaid == 0 {
+        format!("; no other {noun}")
+    } else if hidden > 0 && hidden == unsaid {
+        format!("; and {unsaid} whose names are hidden")
+    } else {
+        format!("; and {unsaid} more")
+    };
+    let names = if said.is_empty() {
+        "none".to_owned()
+    } else {
+        said.join(", ")
+    };
+    format!("Every one of your {noun} (read by code, complete: {total}): {names}{rest}{beside}")
+}
+
 impl Run<'_, '_> {
+    /// The line of now: the clock's date, time and zone lines.
+    pub(super) fn now_line(&self) -> String {
+        let env = self.environment();
+        env.clock_lines(self.goal.lang)
+            .lines()
+            .filter(|l| l.starts_with("- Now") || l.starts_with("- Time zone"))
+            .map(|l| l.trim_start_matches("- ").to_owned())
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+
+    /// 0.5.8 (the gate: "how much memory does this Mac have" had no figure
+    /// in any step): this computer's own line (model, chip, memory,
+    /// system), given beside Now with every question; `None` when the
+    /// clock knows none of it.
+    pub(super) fn this_computer_line(&self) -> Option<String> {
+        let env = self.environment();
+        let this = format!("- This {}:", env.clock.noun);
+        env.clock_lines(self.goal.lang)
+            .lines()
+            .find(|l| l.starts_with(&this))
+            .map(|l| l.trim_start_matches("- ").to_owned())
+    }
+
+    /// 0.5.8 (the gate: "what is 3+5" was drafted "You have 4 accounts."
+    /// off the card): a turn whose meaning is aside (general knowledge,
+    /// small talk: [`super::sense::about_work`]) that names no kind and follows
+    /// no talk keeps only the card's model line. Its counts stay the
+    /// run's, so an answer that says one is still checked; the turn runs
+    /// the model's loop as every turn does, and can still read.
+    pub(super) fn card_aside(&mut self) {
+        if self.cx.kind == RunKind::Sub
+            || !super::asked::kinds_of(&self.goal.question).is_empty()
+            || !self.goal.thread.talked.is_empty()
+        {
+            return;
+        }
+        if super::sense::about_work(self.model, &self.goal.question, self.goal.lang)
+            .is_some_and(|(work, _)| !work)
+        {
+            self.card.retain(|line| line.starts_with("Bot runs on"));
+            self.aside = true;
+        }
+    }
+
     /// 0.5.7: the thread (the last exchanges and the records talked
     /// about, as they are now), each record issued its handle so an
     /// answer cites it without a read ("and the other one?" needs no
@@ -447,6 +562,123 @@ impl Run<'_, '_> {
             self.world.insert(0, line);
             self.seeded_step(sink, "seeded_load", &why.said(), &[]);
         }
+    }
+
+    /// 0.5.8 (the gate: "List my accounts." answered "You have 4
+    /// accounts." with the names refused, and "Find the account called
+    /// web." named two that were close in meaning): each kind the question
+    /// asks about ([`super::asked::kinds_of`], the one kind registry),
+    /// every record of it by name, read by code and complete, so a list
+    /// says them, a find says when none is called that, and "which"
+    /// reads the newest. Records are handled; past [`LISTED_MAX`] names
+    /// the rest are counted.
+    pub(super) fn give_listing(&mut self, sink: &mut dyn RunSink) {
+        use crate::features::ai::kinds::{self, Kind};
+        let cx = self.cx;
+        // The user's turn only: a background job's slices each start
+        // again, and its task reads what it needs.
+        if cx.kind != RunKind::Turn {
+            return;
+        }
+        let asked = super::asked::kinds_of(&self.goal.question);
+        let Ok(world) = cx.reads.world() else {
+            return;
+        };
+        let de = self.goal.lang == crate::features::bot::dto::BotLang::De;
+        for kind in asked.into_iter().take(2) {
+            let spec = kinds::spec(kind);
+            let noun = if de { spec.de.1 } else { spec.en.1 };
+            let rows = match kind {
+                Kind::Account => Some(&world.accounts),
+                Kind::Session => Some(&world.sessions),
+                Kind::Task => Some(&world.tasks),
+                Kind::Pool => Some(&world.pools),
+                _ => None,
+            };
+            let (line, handles) = if let Some(rows) = rows {
+                self.rows_listing(rows, noun)
+            } else if kind == Kind::Project {
+                let said: Vec<String> = world
+                    .projects
+                    .iter()
+                    .take(LISTED_MAX)
+                    .map(|p| quoted(&p.name))
+                    .collect();
+                (
+                    listing(noun, world.projects.len(), &said, 0, ""),
+                    Vec::new(),
+                )
+            } else {
+                let Some(line) = listed_listing(cx, kind, noun) else {
+                    continue;
+                };
+                (line, Vec::new())
+            };
+            self.world.insert(0, line);
+            self.seeded_step(sink, "seeded_listing", spec.key, &handles);
+        }
+    }
+
+    /// A record kind's listing: each by name with its handle and state, how
+    /// many are in each state (plainly when none is stuck: the gate's "Is
+    /// any task stuck right now?" said two blocked tasks were), and the
+    /// newest, or that no time of change is kept.
+    fn rows_listing(
+        &mut self,
+        rows: &[crate::features::bot::dto::BotRowInfo],
+        noun: &str,
+    ) -> (String, Vec<String>) {
+        use std::fmt::Write as _;
+        let mut handles = Vec::new();
+        let mut said = Vec::new();
+        let mut hidden = 0usize;
+        let mut states: Vec<(&'static str, usize)> = Vec::new();
+        for row in rows {
+            if let Some(state) = row.state {
+                let code = state.code();
+                match states.iter_mut().find(|(c, _)| *c == code) {
+                    Some((_, n)) => *n += 1,
+                    None => states.push((code, 1)),
+                }
+            }
+            if row.name_hidden {
+                hidden += 1;
+            } else if said.len() < LISTED_MAX {
+                let handle = self.refs.issue(row);
+                let state = row
+                    .state
+                    .map(|s| format!(", {}", s.code().replace('_', " ")))
+                    .unwrap_or_default();
+                said.push(format!("{} [{handle}]{state}", quoted(&row.title)));
+                handles.push(handle);
+            }
+        }
+        let mut beside = String::new();
+        if !states.is_empty() {
+            let each: Vec<String> = states
+                .iter()
+                .map(|(c, n)| format!("{n} {}", c.replace('_', " ")))
+                .collect();
+            let _ = write!(beside, "; by state: {}", each.join(", "));
+            let stuck = crate::features::bot::dto::BotState::Stuck.code();
+            if !states.iter().any(|(c, _)| *c == stuck) {
+                let _ = write!(beside, "; none of these {noun} is stuck");
+            }
+        }
+        let newest = rows
+            .iter()
+            .filter(|r| !r.name_hidden)
+            .filter_map(|r| r.at_ms.map(|at| (at, r)))
+            .max_by_key(|(at, _)| *at);
+        match newest {
+            Some((_, r)) => {
+                let _ = write!(beside, "; the newest: {}", quoted(&r.title));
+            }
+            None => {
+                let _ = write!(beside, "; AI Juggler keeps no time of change for {noun}");
+            }
+        }
+        (listing(noun, rows.len(), &said, hidden, &beside), handles)
     }
 
     /// What the user pays and spends, brought in for `why`; the account

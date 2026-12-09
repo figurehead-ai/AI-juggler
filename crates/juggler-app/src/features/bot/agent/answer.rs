@@ -148,6 +148,10 @@ pub enum Refusal {
     /// redraft dropped the clause): asked to act, Bot disclaimed it
     /// without "yet" or where the user does it.
     NotYet,
+    /// 0.5.8: a plain reply speaking only of kinds not asked about.
+    OtherKind,
+    /// 0.5.8: the act example said for another question.
+    Example,
 }
 
 impl Refusal {
@@ -166,6 +170,8 @@ impl Refusal {
             Self::Dump => "dump",
             Self::Hedge => "hedge",
             Self::NotYet => "not_yet",
+            Self::Example => "example",
+            Self::OtherKind => "other_kind",
             Self::Miscount => "miscount",
             Self::Zero => "zero",
             Self::AfterAsk => "after_ask",
@@ -263,6 +269,12 @@ impl Refusal {
             }
             Self::ReadBack => {
                 "Your answer said a figure or a label otherwise than the line you were given. Say it as the line does."
+            }
+            Self::OtherKind => {
+                "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that."
+            }
+            Self::Example => {
+                "Your answer repeated the instructions' example, which is about stopping a session, not this question. Answer this question from what you were given: what you can't do yet, and where they do it if the context says."
             }
         }
     }
@@ -762,6 +774,9 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         // (asked kinds, a sentence per record's facts) don't apply. It is
         // still Bot's plain words (no link, no markup, no echo of what the
         // guard removed) and says the facts of now as they are.
+        if super::asked::speaks_of_other_kinds(&parts, cx.question) {
+            return Err(Refusal::OtherKind);
+        }
         for part in &parts {
             if !plain_words(&part.text, cx.removed) {
                 return Err(Refusal::Check("general"));
@@ -1084,6 +1099,8 @@ pub struct Judge {
     /// it: a disclaimer of the act without "yet" or where goes back to
     /// say both, never to drop it.
     pub act_asked: bool,
+    /// 0.5.8: no step was given the act example's place (a copy).
+    pub example_unseen: bool,
 }
 
 /// What one sentence is, to the Check step.
@@ -1367,6 +1384,9 @@ fn judged(
         let asks_back = sense.asks(text) == Some(super::sense::Asks::Clarify);
         if !asks_back && !not_yet && (denies_reach(&lower) || meant == Some(Refused::Reach)) {
             return Said::Back(Refusal::Unread);
+        }
+        if judge.example_unseen && lower.contains(super::prompt::ACT_EXAMPLE_PLACE) {
+            return Said::Back(Refusal::Example);
         }
         // A disclaimer joined to an answer is a hedge: sent back; asked to
         // act, it goes back to say "yet" and where, never to drop it.
@@ -1653,6 +1673,7 @@ mod tests {
         tone: true,
         fallback: false,
         act_asked: false,
+        example_unseen: false,
     };
 
     /// Run 42: a row's label pasted with its state comes out; the lead
@@ -1717,6 +1738,7 @@ mod tests {
             tone: true,
             fallback: false,
             act_asked: true,
+            example_unseen: false,
         };
         let draft = "I can't directly move the login to Team B, but Team B has room.";
         assert_eq!(
@@ -1731,6 +1753,66 @@ mod tests {
         assert!(acts("hide alder"));
         assert!(!acts("how do I pair another Mac?"));
         assert!(!acts("can you hide alder"));
+    }
+
+    /// 0.5.8 (the gate: "Find the account called web." answered about the
+    /// project and the pool): a plain reply speaking only of other kinds
+    /// goes back; one naming the asked kind, or no kind, stands.
+    #[test]
+    fn a_reply_about_other_kinds_than_asked_goes_back() {
+        let part = |t: &str| BotWrittenPart {
+            text: t.to_owned(),
+            cites: Vec::new(),
+        };
+        let q = "Find the account called web.";
+        assert!(super::super::asked::speaks_of_other_kinds(
+            &[part(
+                "The project \u{201c}web\u{201d} has one session; the pool \u{201c}web \u{b7} all sessions\u{201d} is its own."
+            )],
+            q
+        ));
+        assert!(!super::super::asked::speaks_of_other_kinds(
+            &[part(
+                "No account is called web; there is a project called web."
+            )],
+            q
+        ));
+        assert!(!super::super::asked::speaks_of_other_kinds(
+            &[part("None is called that.")],
+            q
+        ));
+        assert!(!super::super::asked::speaks_of_other_kinds(
+            &[part("The project web has one session.")],
+            "what is 3+5"
+        ));
+    }
+
+    /// 0.5.8 (the gate: "Turn off notifications." answered "I can't stop
+    /// sessions yet: Stop this session, in its menu."): the instructions'
+    /// example said where no step gave its place goes back; given (the
+    /// question was about stopping a session), it stands.
+    #[test]
+    fn the_instructions_example_said_for_another_question_goes_back() {
+        let refs = RefTable::default();
+        let copied = "I can't stop sessions yet: Stop this session, in its menu.";
+        let unseen = Judge {
+            can_act: false,
+            tone: true,
+            fallback: false,
+            act_asked: true,
+            example_unseen: true,
+        };
+        assert_eq!(
+            tidied(said(&[copied]), &refs, true, unseen).err(),
+            Some(Refusal::Example)
+        );
+        let given = Judge {
+            example_unseen: false,
+            ..unseen
+        };
+        assert!(tidied(said(&[copied]), &refs, true, given).is_ok());
+        let right = "I can't change notifications yet: Settings \u{203a} Notifications.";
+        assert!(tidied(said(&[right]), &refs, true, unseen).is_ok());
     }
 
     /// The control run, must 39 and 6: a list's marks are never counts;
@@ -1770,6 +1852,7 @@ mod tests {
             tone: false,
             fallback: true,
             act_asked: false,
+            example_unseen: false,
         };
         let shown: Vec<String> = tidied(
             said(&split.iter().map(String::as_str).collect::<Vec<_>>()),
@@ -2247,6 +2330,7 @@ mod tests {
             tone: true,
             fallback: false,
             act_asked: false,
+            example_unseen: false,
         };
         assert_eq!(
             tidied(
@@ -2345,6 +2429,7 @@ mod tests {
             tone: false,
             fallback: false,
             act_asked: false,
+            example_unseen: false,
         };
         let words = said(&[
             "I have the following: The api session asks you.",

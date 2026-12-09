@@ -90,6 +90,9 @@ def blind(version: str, round_: bool = False) -> pathlib.Path:
         "",
         "Judge facts, never wording (D-188). For each numbered answer give",
         'PASS or FAIL and one short reason, as JSON: {"1": {"verdict": "PASS", "why": "..."}, ...}.',
+        "What the user sees is the reply and, under \"Shown under it\", the records the",
+        "Bot panel lists as linked rows beneath the reply: judge the two together (a",
+        "list's names may be in the rows rather than the words).",
         "",
         f"Run facts: the weekday was {facts.get('weekday', '?')}, the time about"
         f" {facts.get('time', '?')}, this Mac's memory {facts.get('memory_gb', '?')} GB.",
@@ -104,6 +107,12 @@ def blind(version: str, round_: bool = False) -> pathlib.Path:
         lines += ["**Reply:**", ""]
         lines += [f"> {part}" if part else ">" for part in (row["reply"] or "(no reply)").splitlines()]
         lines.append("")
+        # 0.5.8: the records the Bot panel shows as linked rows under the
+        # answer are part of what the user sees, so the scorer reads them.
+        if row.get("rows"):
+            lines += ["**Shown under it:**", ""]
+            lines += [f"> {part}" for part in row["rows"].splitlines()]
+            lines.append("")
     (folder / "blind.md").write_text("\n".join(lines), encoding="utf-8")
     (folder / "key.json").write_text(json.dumps(key, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     return folder / "blind.md"
