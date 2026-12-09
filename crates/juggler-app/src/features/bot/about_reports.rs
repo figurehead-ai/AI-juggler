@@ -190,15 +190,27 @@ fn next_words(state: &Arc<AppState>, now_ms: i64, time: &dyn Fn(i64) -> String) 
     }
 }
 
-/// Where this answer runs, and what Bot reads, keeps and sends.
+/// Where this answer runs, and what Bot reads, keeps and sends, one short
+/// line each (D-184, sam 21 in every bank3 variant: from one long clause
+/// chain Apple's model took only "uses none of your … plans" and dropped
+/// that Bot runs on this Mac's own AI).
 pub fn privacy_lines(state: &Arc<AppState>, on_device: bool, out: &mut Vec<String>) {
     // The vendor's noun for this computer ("Mac" on macOS; D-52's seam).
     let here = juggler_platform::system::computer_noun().0;
-    out.push(if on_device {
-        format!("- This answer runs on this {here}: what you ask me and what I read are not sent anywhere, and talking to me uses none of your Claude, ChatGPT or other plans.")
+    if on_device {
+        out.push(format!(
+            "- Talking to me uses this {here}'s own AI, none of your Claude, ChatGPT or other plans."
+        ));
+        out.push("- What you ask me and what I read are never sent anywhere.".to_owned());
     } else {
-        format!("- This answer runs on the AI service set in Settings, not on this {here}: what I read to answer is sent to it, and it counts toward that service's plan or bill.")
-    });
+        out.push(format!(
+            "- I run on the AI service set in Settings, not on this {here}."
+        ));
+        out.push(
+            "- What I read to answer is sent to it, and it counts toward that service's plan or bill."
+                .to_owned(),
+        );
+    }
     let last_messages = crate::features::conversations::last_messages::enabled(state);
     out.push(if last_messages {
         "- I read your sessions' records (names, states, times, their questions) and their last messages, because Last messages is on in Settings.".to_owned()
@@ -210,13 +222,15 @@ pub fn privacy_lines(state: &Arc<AppState>, on_device: bool, out: &mut Vec<Strin
         .lock()
         .is_ok_and(|storage| crate::features::learning::enabled(&storage));
     out.push(format!(
-        "- I keep only what you tell me to remember{}, on this {here}, and never anything that looks like a password or key; you can see or forget all of it on What Bot remembers.",
+        "- I keep only what you tell me to remember{}, on this {here}.",
         if learning {
             " and what I notice from what you do"
         } else {
             ""
         }
     ));
+    out.push("- I never keep anything that looks like a password or key.".to_owned());
+    out.push("- You can see or forget all of it on What Bot remembers.".to_owned());
 }
 
 #[cfg(test)]
@@ -234,10 +248,11 @@ mod tests {
         assert!(out[1].starts_with("- "), "{out:?}");
         let mut out = Vec::new();
         privacy_lines(&state, true, &mut out);
-        assert!(out[0].contains("uses none of your Claude"), "{out:?}");
-        assert!(out[1].contains("Last messages"), "{out:?}");
+        assert!(out[0].contains("own AI, none of your Claude"), "{out:?}");
+        assert!(out[1].contains("never sent anywhere"), "{out:?}");
+        assert!(out[2].contains("Last messages"), "{out:?}");
         assert!(
-            out[2].contains("never anything that looks like a password"),
+            out[4].contains("never keep anything that looks like a password"),
             "{out:?}"
         );
     }
