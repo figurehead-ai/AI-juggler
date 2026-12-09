@@ -491,6 +491,14 @@ fn what_the_room_line_or_the_pools_count_holds_is_completed_in_code() {
         said.contains("ChatGPT Plus") && said.contains("Work Max"),
         "{said}"
     );
+    // Bank5, maya 10 run 1: the credit was in a lead tidied away.
+    let (said, _) = one_draft(
+        "maya",
+        "Accounts",
+        "which account has room",
+        "I found the account with room: \u{201c}Personal Max\u{201d} has 62% of its weekly window left, 38% used.",
+    );
+    assert!(said.contains("ChatGPT Plus"), "{said}");
     let (said, steps) = one_draft(
         "maya",
         "Accounts",

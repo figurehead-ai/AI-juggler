@@ -460,6 +460,16 @@ pub fn credits_full_at(sentences: &[(&str, Vec<String>)], accounts: &[Row]) -> V
     out
 }
 
+/// Whether a sentence of the draft, as written, credits something with
+/// room (a lead like "I found the account with room:" is tidied away
+/// later, its credit with it).
+#[must_use]
+pub fn credits_room(sentences: &[(&str, Vec<String>)]) -> bool {
+    sentences
+        .iter()
+        .any(|(t, _)| !t.trim_end().ends_with('?') && (claims_room(t) || credits(t)))
+}
+
 /// The room line's sentence for row `at` of `verdict`, with the handle of
 /// its Account (the run's ref table issued one when the line came in).
 fn line_sentence(
@@ -518,17 +528,18 @@ pub(super) fn refill(
 /// "“Personal Max” has 62% …" while the room line held three): a room
 /// answer naming fewer Accounts than the room line holds gets the line's
 /// sentences for the rest, in code. Only on a thread's first turn, when
-/// the question names no Account and the answer credits one with room
-/// ("and the other one?" asks for one).
+/// the question names no Account and the draft credited room (`credited`;
+/// "and the other one?" asks for one).
 pub(super) fn completed(
     sentences: &mut Vec<(String, Vec<String>)>,
     question: &str,
     follow_up: bool,
+    credited: bool,
     verdict: Option<&crate::features::bot::usage::Verdict>,
     refs: &crate::features::ai::tools::refs::RefTable,
 ) {
     let Some(verdict) = verdict else { return };
-    if follow_up || verdict.rows.iter().any(|r| names(question, &r.title)) {
+    if follow_up || !credited || verdict.rows.iter().any(|r| names(question, &r.title)) {
         return;
     }
     let all: String = sentences
@@ -537,10 +548,7 @@ pub(super) fn completed(
         .collect::<Vec<_>>()
         .join(" ");
     let named = |title: &str| names(&all, title);
-    let credits_one = sentences.iter().any(|(t, _)| {
-        (claims_room(t) || credits(t)) && verdict.rows.iter().any(|r| names(t, &r.title))
-    });
-    if !credits_one || !verdict.rows.iter().any(|r| named(&r.title)) {
+    if !verdict.rows.iter().any(|r| named(&r.title)) {
         return;
     }
     for (at, row) in verdict.rows.iter().enumerate() {

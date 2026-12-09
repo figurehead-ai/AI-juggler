@@ -609,6 +609,9 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         })
         .collect();
     let full = super::room::credits_full_at(&said, cx.accounts);
+    // D-184 (bank5, maya 10: "I found the account with room: …" lost its
+    // credit with its lead): room credited as drafted, before any tidying.
+    let credits_room = super::room::credits_room(&said);
     let wrong = super::room::wrong_cited(cx.question, &said, cx.accounts);
     drop(said);
     // D-184 (bank4, maya 33 and 14): room credited to a nearly-out
@@ -671,7 +674,14 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     super::counted::with_account_totals(&mut sentences, cx.accounts.len());
     // D-184 (bank4): what a room line or a pools count holds and the
     // answer left out is added from code's own sentences (maya 10, devon 8).
-    super::room::completed(&mut sentences, cx.question, cx.follow_up, cx.usage, cx.refs);
+    super::room::completed(
+        &mut sentences,
+        cx.question,
+        cx.follow_up,
+        credits_room,
+        cx.usage,
+        cx.refs,
+    );
     super::counted::with_hidden_pools(&mut sentences, cx.counts);
     let all: String = sentences
         .iter()
