@@ -162,6 +162,49 @@ pub(super) fn with_account_totals(sentences: &mut [(String, Vec<String>)], held:
     }
 }
 
+/// D-184 (bank4, devon 8 in both runs: the send-back quoted the whole
+/// pools count, and the redraft "6 pools in total … You made 1 … 4
+/// project pools" dropped the empty one, its "1" passing for both 1s): an
+/// answer saying a pools total by who made them that never names an empty
+/// pool Pools doesn't list gets code's own sentence for it.
+pub(super) fn with_hidden_pools(
+    sentences: &mut Vec<(String, Vec<String>)>,
+    counts: &[count::Count],
+) {
+    let all: String = sentences
+        .iter()
+        .map(|(t, _)| t.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let said = counted_nouns(&crate::features::bot::check::words(&all));
+    for count in counts {
+        let Some(split) = count.pools.as_ref() else {
+            continue;
+        };
+        let Some(first) = split.hidden.first() else {
+            continue;
+        };
+        let total = usize::try_from(count.total).ok();
+        let says_total = said
+            .iter()
+            .any(|(n, kind, _)| *kind == BotRowKind::Pool && Some(*n) == total);
+        let lower = all.to_lowercase();
+        if !says_total
+            || split.hidden.iter().any(|name| all.contains(name.as_str()))
+            || lower.contains("empty")
+        {
+            continue;
+        }
+        if let Some(line) = super::given::sentences(&count.sentence)
+            .into_iter()
+            .find(|line| line.contains(first.as_str()))
+        {
+            let cites = sentences.last().map(|(_, c)| c.clone()).unwrap_or_default();
+            sentences.push((line, cites));
+        }
+    }
+}
+
 /// The whole counts of `kind` this run made that have a listed/hidden
 /// split: `(total, listed)`.
 pub(super) fn split_counts(

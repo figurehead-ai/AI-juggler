@@ -324,6 +324,9 @@ pub struct CheckCx<'a> {
     /// (refusals by meaning, the reply's language); the words judge alone
     /// where it can't.
     pub sense: &'a super::sense::Sense<'a>,
+    /// D-184 (bank4, maya 10 and 14): the thread talked about records
+    /// before this turn ("and the other one?" asks for one, not all).
+    pub follow_up: bool,
     /// 0.5.7 (must 43 to 45): nothing read yet in this run: no tool gave a
     /// record, a fact or a count (the capability card's counts and the
     /// smart context aside).
@@ -605,7 +608,20 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             (t.as_str(), ids)
         })
         .collect();
-    match super::room::wrong_cited(cx.question, &said, cx.accounts) {
+    let full = super::room::credits_full_at(&said, cx.accounts);
+    let wrong = super::room::wrong_cited(cx.question, &said, cx.accounts);
+    drop(said);
+    // D-184 (bank4, maya 33 and 14): room credited to a nearly-out
+    // Account is fixed in code from the room line when there is one.
+    let wrong = match wrong {
+        Some(super::room::Wrong::Full(..))
+            if super::room::refill(&mut sentences, &full, cx.usage, cx.refs) =>
+        {
+            None
+        }
+        other => other,
+    };
+    match wrong {
         Some(super::room::Wrong::Full(..)) => return Err(Refusal::Room),
         Some(super::room::Wrong::NotMost(..)) => return Err(Refusal::RoomNotMost),
         Some(super::room::Wrong::Other(_)) => return Err(Refusal::OtherAccount),
@@ -653,6 +669,10 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         return Err(Refusal::Shape);
     }
     super::counted::with_account_totals(&mut sentences, cx.accounts.len());
+    // D-184 (bank4): what a room line or a pools count holds and the
+    // answer left out is added from code's own sentences (maya 10, devon 8).
+    super::room::completed(&mut sentences, cx.question, cx.follow_up, cx.usage, cx.refs);
+    super::counted::with_hidden_pools(&mut sentences, cx.counts);
     let all: String = sentences
         .iter()
         .map(|(t, _)| t.as_str())

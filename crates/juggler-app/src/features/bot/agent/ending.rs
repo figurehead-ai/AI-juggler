@@ -378,6 +378,7 @@ impl Run<'_, '_> {
             accounts: &accounts,
             asked: &crate::features::ai::world::questions::asked_questions(&self.world),
             sense: &super::sense::Sense::new(self.model, self.goal.lang, &self.sensed),
+            follow_up: !self.goal.thread.talked.is_empty(),
             nothing_read: self.read.is_empty()
                 && self.facts_read.is_empty()
                 && self.counts.len() <= self.card_counts,

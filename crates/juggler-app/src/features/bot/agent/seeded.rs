@@ -414,7 +414,18 @@ impl Run<'_, '_> {
         )
         .map(|why| why.said())
         .or(at_limit)
-        {
+        .or_else(|| {
+            // D-184 (bank4, maya 14: "and the other one?" after Work Max
+            // had only Work Max, so "the other one" had nothing to be and
+            // its room went unchecked): an Account talked about brings its
+            // kind's room, a rule of the world model's.
+            self.goal
+                .thread
+                .talked
+                .iter()
+                .any(|r| r.kind == crate::features::bot::dto::BotRowKind::Account)
+                .then(|| "an account was talked about".to_owned())
+        }) {
             self.room_in(sink, &why);
         }
         let shipped_in = self.world.iter().any(|l| l.starts_with("What shipped ("));

@@ -53,6 +53,15 @@ pub struct Verdict {
     marks: Vec<(Status, bool)>,
 }
 
+impl Verdict {
+    /// D-184 (bank4, maya 33 and 14): the row with the most room, by its
+    /// index in [`Self::rows`], when one has it.
+    #[must_use]
+    pub fn most_room(&self) -> Option<usize> {
+        self.marks.iter().position(|(_, most)| *most)
+    }
+}
+
 /// An Account's windows: its tracked ones, else the one the row shows.
 fn windows(row: &BotRowInfo) -> Vec<BotWindow> {
     if !row.windows.is_empty() {

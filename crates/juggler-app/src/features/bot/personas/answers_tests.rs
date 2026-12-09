@@ -57,6 +57,19 @@ fn words(turn: &BotTurnInfo) -> String {
         .unwrap_or_default()
 }
 
+/// What the turn shows: its written answer, else its general reply.
+fn shown(turn: &BotTurnInfo) -> String {
+    let written = words(turn);
+    if written.is_empty() {
+        turn.general
+            .as_ref()
+            .map(|g| g.text.clone())
+            .unwrap_or_default()
+    } else {
+        written
+    }
+}
+
 /// Must 5 (Maya, Home; the coordinator's first fix): Apple's model
 /// answered as a human assistant would, citing `unknown_ref`; the answer
 /// was refused and a recital shipped 36 s later. The handles are hints:
@@ -449,4 +462,75 @@ fn must_7_the_accounts_count_marks_each_one_that_cant_run_for_its_sign_in() {
         !counted.contains("'Birch \u{b7} Claude' (") && !counted.contains("'Agency ChatGPT Pro' ("),
         "a signed-in Account, or one no adapter here reads, carries no mark: {counted}"
     );
+}
+
+/// One scripted draft, asked on `screen`: what the turn shows, and how
+/// many steps the model was asked for.
+fn one_draft(who: &str, screen: &str, question: &str, draft: &str) -> (String, usize) {
+    let fx = super::fixture(who).unwrap();
+    let model = Fake::steps(vec![ScriptStep::Text(draft.to_owned())]);
+    let turn = asked(&fx, screen, question, &model);
+    let steps = model.requests.borrow().len();
+    (shown(&turn), steps)
+}
+
+/// D-184 (bank4): what a room line or a pools count holds and a draft left
+/// out or got wrong is fixed in code, with no step: maya 10 (one Account
+/// named of three), maya 33 (room credited to Work Max at 96 % used),
+/// devon 8 (the empty pool dropped, its "1" passing for both 1s).
+#[test]
+fn what_the_room_line_or_the_pools_count_holds_is_completed_in_code() {
+    let (said, steps) = one_draft(
+        "maya",
+        "Accounts",
+        "which account has room",
+        "\u{201c}Personal Max\u{201d} has the most room: 62% of its weekly window is left.",
+    );
+    assert_eq!(steps, 1, "{said}");
+    assert!(
+        said.contains("ChatGPT Plus") && said.contains("Work Max"),
+        "{said}"
+    );
+    let (said, steps) = one_draft(
+        "maya",
+        "Accounts",
+        "how much room on max",
+        "\u{201c}Work Max\u{201d} has 4% of its five-hour window left, 96% used. That\u{2019}s the account with room left.",
+    );
+    assert_eq!(steps, 1, "{said}");
+    assert!(
+        said.contains("4%") && said.contains("Personal Max"),
+        "{said}"
+    );
+    assert!(!said.contains("with room left"), "{said}");
+    let (said, _) = one_draft(
+        "devon",
+        "Pools",
+        "How many pools are there?",
+        "There are 6 pools in total. You made 1 pool: \u{201c}Release 3.2\u{201d}. AI Juggler also made 4 project pools automatically.",
+    );
+    assert!(said.contains("No project"), "{said}");
+}
+
+/// D-184 (bank4, maya 14 in both runs): "and the other one?" after Work
+/// Max had no room line, and "two accounts with room left: Work Max …
+/// and Personal Max …" stood; the Account talked about brings the room
+/// line, and the room credited to Work Max is left out.
+#[test]
+fn the_other_account_after_one_talked_about_gets_the_room_line() {
+    let fx = super::fixture("maya").unwrap();
+    let first = Fake::steps(vec![ScriptStep::Text(
+        "\u{201c}Work Max\u{201d} has 4% of its five-hour window left, 96% used.".to_owned(),
+    )]);
+    let _ = asked(&fx, "Accounts", "how much room on work max", &first);
+    let model = Fake::steps(vec![ScriptStep::Text(
+        "I found two accounts with room left: \u{201c}Work Max\u{201d} (4% of its five-hour window left) and \u{201c}Personal Max\u{201d} (62% of its weekly window left)."
+            .to_owned(),
+    )]);
+    let turn = asked(&fx, "Accounts", "and the other one?", &model);
+    let said = words(&turn);
+    let told = model.requests.borrow()[0].prompt.clone();
+    assert!(told.contains("Accounts' room now"), "{told}");
+    assert!(said.contains("Personal Max"), "{said}");
+    assert!(!said.contains("Work Max"), "{said}");
 }

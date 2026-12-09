@@ -277,6 +277,10 @@ fn claims_room(text: &str) -> bool {
         "has space",
         "has capacity",
         "room to spare",
+        // D-184 (bank4, maya 14: "two accounts with room left: “Work Max”
+        // (4% …) and “Personal Max” …").
+        "with room",
+        "room left",
         "most room",
         "has the most",
         "hat platz",
@@ -366,38 +370,10 @@ fn credited(question: &str, sentences: &[(&str, Vec<String>)], accounts: &[&Row]
     let ranking = ranked(accounts.iter().copied());
     let top = ranking.first()?;
     let asked = accounts.iter().any(|r| names(question, &r.title));
-    let mut subject: Option<&Row> = None;
-    let mut credited: Vec<&Row> = Vec::new();
-    for (text, cites) in sentences {
-        let named: Vec<&Row> = accounts
-            .iter()
-            .copied()
-            .filter(|r| names(text, &r.title))
-            .collect();
-        let about: Vec<&Row> = if named.is_empty() {
-            accounts
-                .iter()
-                .copied()
-                .filter(|r| cites.contains(&r.id))
-                .collect()
-        } else {
-            named
-        };
-        let this = match about.as_slice() {
-            [one] => Some(*one),
-            [] => subject,
-            _ => None,
-        };
-        subject = this;
-        // 0.5.7 (the control run, must 38: "Would you like me to proceed
-        // with the account switch?" credited the App named the line
-        // before, nearly out, and a right draft went back): a question
-        // back credits nothing.
-        let asks = text.trim_end().ends_with('?');
-        if let Some(row) = this.filter(|_| !asks && (claims_room(text) || credits(text))) {
-            credited.push(row);
-        }
-    }
+    let credited: Vec<&Row> = crediting(sentences, accounts)
+        .into_iter()
+        .map(|(_, row)| row)
+        .collect();
     for row in &credited {
         let Some(room) = ranking.iter().find(|r| r.row.id == row.id) else {
             continue;
@@ -417,6 +393,163 @@ fn credited(question: &str, sentences: &[(&str, Vec<String>)], accounts: &[&Row]
     credited
         .first()
         .map(|row| Wrong::NotMost(row.title.clone(), top.row.title.clone()))
+}
+
+/// Each sentence of `sentences` that credits an Account with room, by its
+/// index, with that Account: the one it names, else the one it cites, else
+/// the one the sentence before it was about.
+fn crediting<'r>(sentences: &[(&str, Vec<String>)], accounts: &[&'r Row]) -> Vec<(usize, &'r Row)> {
+    let mut subject: Option<&Row> = None;
+    let mut out = Vec::new();
+    for (at, (text, cites)) in sentences.iter().enumerate() {
+        let named: Vec<&Row> = accounts
+            .iter()
+            .copied()
+            .filter(|r| names(text, &r.title))
+            .collect();
+        let about: Vec<&Row> = if named.is_empty() {
+            accounts
+                .iter()
+                .copied()
+                .filter(|r| cites.contains(&r.id))
+                .collect()
+        } else {
+            named.clone()
+        };
+        let this = match about.as_slice() {
+            [one] => Some(*one),
+            [] => subject,
+            _ => None,
+        };
+        subject = this;
+        // 0.5.7 (the control run, must 38: "Would you like me to proceed
+        // with the account switch?" credited the App named the line
+        // before, nearly out, and a right draft went back): a question
+        // back credits nothing.
+        let asks = text.trim_end().ends_with('?');
+        if asks || !(claims_room(text) || credits(text)) {
+            continue;
+        }
+        if let Some(row) = this {
+            out.push((at, row));
+        } else if claims_room(text) {
+            // "Two accounts have room: “Work Max” … and “Personal Max” …":
+            // each named one is credited.
+            out.extend(named.into_iter().map(|row| (at, row)));
+        }
+    }
+    out
+}
+
+/// D-184 (bank4, maya 33 and 14: a room answer crediting an Account at
+/// 96 % went back, a step, or the follow-up's "two accounts with room
+/// left: Work Max … and Personal Max …" stood): the sentences that credit
+/// a nearly-out Account with room, by index, so code can leave them out.
+#[must_use]
+pub fn credits_full_at(sentences: &[(&str, Vec<String>)], accounts: &[Row]) -> Vec<usize> {
+    let accounts: Vec<&Row> = accounts
+        .iter()
+        .filter(|r| r.kind == BotRowKind::Account && !r.name_hidden)
+        .collect();
+    let mut out: Vec<usize> = crediting(sentences, &accounts)
+        .into_iter()
+        .filter(|(_, row)| fullest(row).is_some_and(|u| u >= FULL))
+        .map(|(at, _)| at)
+        .collect();
+    out.dedup();
+    out
+}
+
+/// The room line's sentence for row `at` of `verdict`, with the handle of
+/// its Account (the run's ref table issued one when the line came in).
+fn line_sentence(
+    verdict: &crate::features::bot::usage::Verdict,
+    at: usize,
+    refs: &crate::features::ai::tools::refs::RefTable,
+) -> Option<(String, Vec<String>)> {
+    let n = u32::try_from(at + 1).ok()?;
+    let (sentence, _) = verdict.sentences.iter().find(|(_, cites)| cites == &[n])?;
+    let row = verdict.rows.get(at)?;
+    let handle = refs.handle_of(crate::features::ai::tools::RefKind::Account, &row.id);
+    Some((sentence.clone(), handle.into_iter().collect()))
+}
+
+/// D-184 (bank4, maya 33 and 14): a room answer that credited a
+/// nearly-out Account, fixed in code instead of a send-back (a step):
+/// those sentences left out, and the room line's sentence for the Account
+/// with the most room added when the rest doesn't name it. `false` when
+/// it can't (no room line this run, or nothing would be left), and the
+/// send-back stands.
+pub(super) fn refill(
+    sentences: &mut Vec<(String, Vec<String>)>,
+    full: &[usize],
+    verdict: Option<&crate::features::bot::usage::Verdict>,
+    refs: &crate::features::ai::tools::refs::RefTable,
+) -> bool {
+    let Some(verdict) = verdict else {
+        return false;
+    };
+    let top = verdict.most_room().and_then(|at| {
+        Some((
+            verdict.rows.get(at)?.title.clone(),
+            line_sentence(verdict, at, refs)?,
+        ))
+    });
+    let kept: Vec<(String, Vec<String>)> = sentences
+        .iter()
+        .enumerate()
+        .filter(|(at, _)| !full.contains(at))
+        .map(|(_, s)| s.clone())
+        .collect();
+    let mut kept = kept;
+    if let Some((title, line)) = top
+        && !kept.iter().any(|(t, _)| names(t, &title))
+    {
+        kept.push(line);
+    }
+    if kept.is_empty() || kept.len() == sentences.len() && full.is_empty() {
+        return false;
+    }
+    *sentences = kept;
+    true
+}
+
+/// D-184 (bank4, maya 10 in both runs: "which account has room" said only
+/// "“Personal Max” has 62% …" while the room line held three): a room
+/// answer naming fewer Accounts than the room line holds gets the line's
+/// sentences for the rest, in code. Only on a thread's first turn, when
+/// the question names no Account and the answer credits one with room
+/// ("and the other one?" asks for one).
+pub(super) fn completed(
+    sentences: &mut Vec<(String, Vec<String>)>,
+    question: &str,
+    follow_up: bool,
+    verdict: Option<&crate::features::bot::usage::Verdict>,
+    refs: &crate::features::ai::tools::refs::RefTable,
+) {
+    let Some(verdict) = verdict else { return };
+    if follow_up || verdict.rows.iter().any(|r| names(question, &r.title)) {
+        return;
+    }
+    let all: String = sentences
+        .iter()
+        .map(|(t, _)| t.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let named = |title: &str| names(&all, title);
+    let credits_one = sentences.iter().any(|(t, _)| {
+        (claims_room(t) || credits(t)) && verdict.rows.iter().any(|r| names(t, &r.title))
+    });
+    if !credits_one || !verdict.rows.iter().any(|r| named(&r.title)) {
+        return;
+    }
+    for (at, row) in verdict.rows.iter().enumerate() {
+        if !named(&row.title)
+            && let Some(line) = line_sentence(verdict, at, refs)
+        {
+            sentences.push(line);
+        }
+    }
 }
 
 #[cfg(test)]
