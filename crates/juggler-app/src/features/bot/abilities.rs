@@ -557,6 +557,12 @@ const POINTING: [&str; 7] = ["it", "them", "that", "this", "those", "these", "on
 pub const NEAR_FLOOR: f32 = 0.45;
 /// How far under the nearest an action still comes in.
 pub const NEAR_BAND: f32 = 0.06;
+/// The nearness an action's meaning alone needs, when the question shares
+/// no word of the action's own and names no record: the control run (must
+/// 24: "how much have I spent this month?" brought in "Snooze for an
+/// hour" at 0.503 on Apple's embedder; `tests::calibrate` with the bank's
+/// must questions as negatives).
+pub const MEANING_ONLY_FLOOR: f32 = 0.55;
 
 /// The actions `question` touches, nearest first, each with why: its
 /// meaning (when the engine has embeddings on this Mac) near one of its
@@ -593,6 +599,10 @@ pub fn touched(
         .cloned()
         .chain(POINTING.iter().map(|w| (*w).to_owned()))
         .collect();
+    // Whether the question names one of the user's records (a word of it
+    // whole: "hide alder").
+    let asked_words = crate::features::bot::check::words(question);
+    let names_one = names.iter().any(|name| asked_words.contains(name));
     let mut found: Vec<(f32, &'static Ability, super::seed::Why)> = Vec::new();
     for ability in &ABILITIES {
         let words = ability.words.join(", ");
@@ -606,10 +616,15 @@ pub fn touched(
             })
         );
         let by_words = super::seed::relevance_in(&words, question, &covered).filter(|_| own_word);
+        let floor = if own_word || names_one {
+            NEAR_FLOOR
+        } else {
+            MEANING_ONLY_FLOOR
+        };
         let by_meaning = near
             .get(ability.key)
             .copied()
-            .filter(|n| *n >= NEAR_FLOOR && *n >= best - NEAR_BAND);
+            .filter(|n| *n >= floor && *n >= best - NEAR_BAND);
         let why = match (&by_words, by_meaning) {
             (Some(m), _) if m.score >= WORDS_COVER => Some((m.score, m.why.clone())),
             (_, Some(n)) => Some((n, super::seed::Why::Like(ability.words[0].to_owned()))),
@@ -875,7 +890,7 @@ mod tests {
 
     /// Phrasings written for the calibration (none from the bank), each
     /// with the action it should bring (`*.x`: any menu's `x`), or none.
-    const CALIBRATION: [(&str, Option<&str>); 36] = [
+    const CALIBRATION: [(&str, Option<&str>); 41] = [
         ("make blog-rss stop", Some("session.stop")),
         ("end that agent now", Some("session.stop")),
         ("shut down the api session", Some("session.stop")),
@@ -936,6 +951,12 @@ mod tests {
         ("how many sessions are working", None),
         ("is the feed thing done yet?", None),
         ("what's a webhook", None),
+        // The control run's must questions (Snooze came in on "spent").
+        ("how much have I spent this month?", None),
+        ("which account has room", None),
+        ("is it working or what?", None),
+        ("How many accounts are there in total?", None),
+        ("how do I pair another Mac?", Some("screen.pair")),
         ("write me a limerick", None),
         ("why is my mac so slow", None),
         ("what did the last report say", None),

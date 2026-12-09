@@ -33,48 +33,77 @@ pub(crate) fn why_not(code: Option<&str>) -> &'static str {
     }
 }
 
-/// Whether reports are working, by code, from the last ones posted or
-/// not (`posted`, newest first): the control run, must 6 ("is it working
-/// or what?" was answered "I'm unsure if it's working" from per-report
-/// lines alone).
-fn verdict(posted: &[bool]) -> String {
-    let (went, all) = (posted.iter().filter(|p| **p).count(), posted.len());
-    if all == 1 {
-        return if went == 1 {
-            "- My reports are working: my last one went out.".to_owned()
-        } else {
-            "- My reports aren't going out: my last one didn't.".to_owned()
-        };
-    }
-    if went == all {
-        format!("- My reports are working: my last {all} went out.")
-    } else if went == 0 {
-        format!("- My reports aren't going out: none of my last {all} went out.")
-    } else if posted.first() == Some(&false) {
-        format!(
-            "- My reports are mostly working: {went} of my last {all} went out, but the newest didn't."
-        )
+/// One report, as the verdict reads it: whether it posted, when, and
+/// why not.
+struct Sent {
+    posted: bool,
+    at: String,
+    why: &'static str,
+}
+
+/// Whether reports are working, by code, in one line with the newest's
+/// time, why it didn't post, and when the next can come (`next`): the
+/// control run, must 6 ("is it working or what?" was answered "I'm unsure
+/// if it's working", then "the newest hasn't been sent yet… a delay"
+/// when the line left the reason out).
+fn verdict(sent: &[Sent], next: &str) -> String {
+    let (went, all) = (sent.iter().filter(|s| s.posted).count(), sent.len());
+    let Some(newest) = sent.first() else {
+        return String::new();
+    };
+    let newest_said = if newest.posted {
+        format!("the newest ({}) went out", newest.at)
     } else {
-        format!(
-            "- My reports are mostly working: {went} of my last {all} went out, the newest too."
-        )
-    }
+        format!("the newest ({}) didn't go out: {}", newest.at, newest.why)
+    };
+    let head = if all == 1 {
+        if newest.posted {
+            format!(
+                "My reports are working: my last report ({}) went out",
+                newest.at
+            )
+        } else {
+            format!(
+                "My reports aren't going out: my last report ({}) didn't go out: {}",
+                newest.at, newest.why
+            )
+        }
+    } else if went == all {
+        format!("My reports are working: my last {all} went out; {newest_said}")
+    } else if went == 0 {
+        format!("My reports aren't going out: none of my last {all} went out; {newest_said}")
+    } else {
+        format!("My reports are mostly working: {went} of my last {all} went out; {newest_said}")
+    };
+    format!("- {head}. {next}")
 }
 
 #[cfg(test)]
 #[test]
-fn the_verdict_says_whether_reports_work() {
+fn the_verdict_says_whether_reports_work_why_and_when_next() {
+    let sent = |posted: bool, at: &str| Sent {
+        posted,
+        at: at.to_owned(),
+        why: why_not(Some("check")),
+    };
+    let next = "The next report can come at 9:00 AM on 9 Dec.";
     assert_eq!(
-        verdict(&[true, true]),
-        "- My reports are working: my last 2 went out."
+        verdict(
+            &[sent(false, "1:59 PM today"), sent(true, "9:36 AM today")],
+            next
+        ),
+        "- My reports are mostly working: 1 of my last 2 went out; the newest (1:59 PM today) didn't go out: one of its facts didn't match what AI Juggler knows. The next report can come at 9:00 AM on 9 Dec."
     );
     assert_eq!(
-        verdict(&[false, true]),
-        "- My reports are mostly working: 1 of my last 2 went out, but the newest didn't."
+        verdict(&[sent(true, "9:36 AM today")], next),
+        "- My reports are working: my last report (9:36 AM today) went out. The next report can come at 9:00 AM on 9 Dec."
     );
     assert_eq!(
-        verdict(&[false]),
-        "- My reports aren't going out: my last one didn't."
+        verdict(
+            &[sent(false, "9:36 AM today"), sent(false, "7:00 AM today")],
+            next
+        ),
+        "- My reports aren't going out: none of my last 2 went out; the newest (9:36 AM today) didn't go out: one of its facts didn't match what AI Juggler knows. The next report can come at 9:00 AM on 9 Dec."
     );
 }
 
@@ -90,9 +119,15 @@ pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) 
     if rows.is_empty() {
         out.push("- I haven't posted a report yet.".to_owned());
     } else {
-        out.push(verdict(
-            &rows.iter().map(|r| r.state == "posted").collect::<Vec<_>>(),
-        ));
+        let sent: Vec<Sent> = rows
+            .iter()
+            .map(|r| Sent {
+                posted: r.state == "posted",
+                at: time(r.posted_ms.unwrap_or(r.created_ms)),
+                why: why_not(r.refusal.as_deref()),
+            })
+            .collect();
+        out.push(verdict(&sent, &next_words(state, now_ms, &time)));
         // Oldest first, as the day went; one line each (the control run,
         // must 6: "7:21 AM: posted; 11:21 AM: not posted" read back as
         // one report that "didn't go out").
@@ -125,26 +160,34 @@ pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) 
             }
         }
     }
+    // With reports, the verdict says when the next comes.
+    if rows.is_empty() {
+        out.push(format!("- {}", next_words(state, now_ms, &time)));
+    }
+}
+
+/// When the next report can come, in one sentence.
+fn next_words(state: &Arc<AppState>, now_ms: i64, time: &dyn Fn(i64) -> String) -> String {
     let next = crate::features::reports::next::next(state, now_ms);
     let at = next.next_ms.map(time).unwrap_or_default();
-    out.push(match (next.state.as_str(), next.waits.as_str()) {
+    match (next.state.as_str(), next.waits.as_str()) {
         ("off", _) => {
-            "- My reports are switched off, so no report comes until you turn them on.".to_owned()
+            "My reports are switched off, so no report comes until you turn them on.".to_owned()
         }
-        ("battery", _) => "- The next report waits: the battery is low.".to_owned(),
+        ("battery", _) => "The next report waits: the battery is low.".to_owned(),
         ("away", _) => format!(
-            "- The next report comes when you're back at the {}, covering what you missed.",
+            "The next report comes when you're back at the {}, covering what you missed.",
             juggler_platform::system::computer_noun().0
         ),
         ("quiet", _) if !at.is_empty() => {
-            format!("- The next report comes after quiet hours end ({at}).")
+            format!("The next report comes after quiet hours end ({at}).")
         }
         (_, "change") if !at.is_empty() => {
-            format!("- The next report can come at {at}, if something changes by then.")
+            format!("The next report can come at {at}, if something changes by then.")
         }
-        (_, _) if !at.is_empty() => format!("- The next report comes at {at}."),
-        _ => "- The next report comes when something breaks or a lot gets done.".to_owned(),
-    });
+        (_, _) if !at.is_empty() => format!("The next report comes at {at}."),
+        _ => "The next report comes when something breaks or a lot gets done.".to_owned(),
+    }
 }
 
 /// Where this answer runs, and what Bot reads, keeps and sends.

@@ -116,8 +116,17 @@ impl Run<'_, '_> {
             self.meaning.as_ref(),
         );
         if let Some(why) = ranked {
-            let picked: Vec<crate::features::bot::dto::BotRowInfo> =
-                needs.iter().take(count::NEEDS_HANDLED).cloned().collect();
+            // 0.5.7 (the control run, must 11: "what finished today?" read
+            // the needs first and answered "two finished today or
+            // yesterday"): a question the finished section matches by its
+            // own words, and the needs alone don't, gets what finished,
+            // without the needs line.
+            let direct = self.finished_is_direct(here);
+            let picked: Vec<crate::features::bot::dto::BotRowInfo> = if direct {
+                Vec::new()
+            } else {
+                needs.iter().take(count::NEEDS_HANDLED).cloned().collect()
+            };
             let mut handles: Vec<String> = picked.iter().map(|row| self.refs.issue(row)).collect();
             let world = cx.reads.world().ok();
             let now_ms = world.as_ref().map_or(0, |w| w.now_ms);
@@ -148,13 +157,25 @@ impl Run<'_, '_> {
             // 0.5.7 (the control run, must 11: the finished clause, last
             // in the needs line after three needs, was read past): what
             // finished is a line of its own, right after the needs.
-            if let Some(done) = count::finished_line_of(&finished, &finished_handles, now_ms) {
-                self.world
-                    .insert(0, format!("{done} (why: {})", why.said()));
+            match count::finished_line_of(&finished, &finished_handles, now_ms) {
+                Some(done) => self
+                    .world
+                    .insert(0, format!("{done} (why: {})", why.said())),
+                // Asked what finished, "nothing" is the answer.
+                None if direct => self.world.insert(
+                    0,
+                    format!(
+                        "Nothing finished in the last day (read by code; why: {}).",
+                        why.said()
+                    ),
+                ),
+                None => {}
             }
             handles.extend(finished_handles);
-            let line = format!("{said} (why: {})", why.said());
-            self.world.insert(0, line);
+            if !direct {
+                let line = format!("{said} (why: {})", why.said());
+                self.world.insert(0, line);
+            }
             self.record(
                 sink,
                 StepRecord {
@@ -176,6 +197,24 @@ impl Run<'_, '_> {
                 }
             }
         }
+    }
+
+    /// Whether the question asks what finished in its own words, and the
+    /// needs alone don't match it ([`count::FINISHED_SECTION`]).
+    fn finished_is_direct(&self, here: crate::features::bot::seed::Here<'_>) -> bool {
+        use crate::features::bot::tools::count;
+        let by_words = |section| {
+            matches!(
+                crate::features::bot::seed::seeded_by(
+                    section,
+                    &self.goal.question,
+                    here,
+                    self.meaning.as_ref()
+                ),
+                Some(crate::features::bot::seed::Why::Word(_))
+            )
+        };
+        by_words(&count::FINISHED_SECTION) && !by_words(&count::NEEDS_ONLY)
     }
 
     /// 0.5.7 (P3): the actions the question touches, from the app's own
@@ -204,7 +243,24 @@ impl Run<'_, '_> {
             abilities::touched(self.model, &self.goal.question, self.goal.lang, &names),
             &kinds,
         );
-        if let Some(line) = abilities::line(&touched) {
+        if let Some(mut line) = abilities::line(&touched) {
+            // 0.5.7 (the control run, must 39: "hide alder" had "Showing:"
+            // with nothing to pick in the request): its choices, with
+            // handles, the ones the question names left out.
+            if touched.iter().any(|(a, _)| a.key == "screen.home-showing")
+                && let Ok(world) = cx.reads.world()
+                && let Some((choices, handles)) =
+                    showing_choices(&world, &self.goal.question, &mut self.refs)
+            {
+                line.push_str("; it can show: ");
+                line.push_str(&choices);
+                // Context, never records read.
+                for handle in handles {
+                    if !self.pre_issued.contains(&handle) {
+                        self.pre_issued.push(handle);
+                    }
+                }
+            }
             // 0.5.7 (the control run, must 39: "hide alder" read the two
             // Alder accounts first and answered with one's sign-in): an
             // action the question names by its own word is the answer, so
@@ -418,6 +474,108 @@ const TALKED_SEEDS: usize = 5;
 /// The words the user's own records are known by: each session's, Account's
 /// and pool's name (a session's without its pasted detail) and tool, and
 /// each project's name; lower case, once each.
+/// The most choices the "Showing:" line names.
+const SHOWING_NAMED: usize = 6;
+
+/// What Home's "Showing:" can show, each with its handle: the projects,
+/// then the Accounts and pools, none the question names ("hide alder"
+/// leaves out both Alder accounts); `None` when there is none.
+fn showing_choices(
+    world: &crate::features::bot::world::World,
+    question: &str,
+    refs: &mut crate::features::ai::tools::refs::RefTable,
+) -> Option<(String, Vec<String>)> {
+    use crate::features::ai::tools::refs::{Issued, RefKind};
+    enum Choice<'w> {
+        Project(&'w crate::features::bot::world::Named),
+        Row(&'w crate::features::bot::dto::BotRowInfo, &'static str),
+    }
+    let asked = crate::features::bot::check::words(question);
+    let named = |name: &str| {
+        let first = name.split(" \u{b7} ").next().unwrap_or(name);
+        crate::features::bot::check::words(first)
+            .iter()
+            .any(|w| w.len() > 2 && asked.contains(w))
+    };
+    let choices: Vec<Choice<'_>> = world
+        .projects
+        .iter()
+        .filter(|p| !named(&p.name))
+        .map(Choice::Project)
+        .chain(
+            [(&world.accounts, "account"), (&world.pools, "pool")]
+                .into_iter()
+                .flat_map(|(rows, noun)| {
+                    rows.iter()
+                        .filter(|r| !r.name_hidden && !r.gone && !named(&r.title))
+                        .map(move |r| Choice::Row(r, noun))
+                }),
+        )
+        .collect();
+    if choices.is_empty() {
+        return None;
+    }
+    let more = choices.len().saturating_sub(SHOWING_NAMED);
+    let mut handles = Vec::new();
+    let said: Vec<String> = choices
+        .into_iter()
+        .take(SHOWING_NAMED)
+        .map(|choice| match choice {
+            Choice::Project(project) => {
+                let handle = refs.issue_named(&Issued {
+                    kind: RefKind::Project,
+                    id: project.id.clone(),
+                    name: project.name.clone(),
+                });
+                let said = format!("project \u{201c}{}\u{201d} [{handle}]", project.name);
+                handles.push(handle);
+                said
+            }
+            Choice::Row(row, noun) => {
+                let handle = refs.issue(row);
+                let said = format!("{noun} \u{201c}{}\u{201d} [{handle}]", row.title);
+                handles.push(handle);
+                said
+            }
+        })
+        .collect();
+    let mut out = said.join(", ");
+    if more > 0 {
+        out.push_str(" and ");
+        out.push_str(&more.to_string());
+        out.push_str(" more");
+    }
+    Some((out, handles))
+}
+
+/// The control run, must 39: "hide alder" offers what Showing can show,
+/// the Alder accounts left out, each with its handle.
+#[cfg(test)]
+#[test]
+fn showing_offers_its_choices_without_the_named() {
+    use crate::features::bot::dto::BotRowKind;
+    use crate::features::bot::world::{Named, World, tests_support::row};
+    let mut alder = row(BotRowKind::Account, "Alder \u{b7} Claude", None);
+    alder.id = "a1".to_owned();
+    let mut birch = row(BotRowKind::Account, "Birch \u{b7} Claude", None);
+    birch.id = "a2".to_owned();
+    let world = World {
+        accounts: vec![alder, birch],
+        projects: vec![Named {
+            id: "p1".to_owned(),
+            name: "birch-mobile-api".to_owned(),
+        }],
+        ..World::default()
+    };
+    let mut refs = crate::features::ai::tools::refs::RefTable::default();
+    let (said, handles) = showing_choices(&world, "hide alder", &mut refs).unwrap_or_default();
+    assert_eq!(
+        said,
+        "project \u{201c}birch-mobile-api\u{201d} [r1], account \u{201c}Birch \u{b7} Claude\u{201d} [r2]"
+    );
+    assert_eq!(handles, ["r1", "r2"]);
+}
+
 /// The kinds of the records `question` names by their whole name (an
 /// Account "Team B" in "move login to team B"): "account", "pool".
 fn named_kinds(world: &crate::features::bot::world::World, question: &str) -> Vec<&'static str> {

@@ -235,6 +235,23 @@ pub const NEEDS_SECTION: crate::features::bot::seed::Section =
         screens: &["Home"],
     };
 
+/// The needs alone, without what finished: a question this ranks for
+/// keeps the needs line beside what finished.
+pub const NEEDS_ONLY: crate::features::bot::seed::Section = crate::features::bot::seed::Section {
+    key: "needs-only",
+    label: "What needs you: what is waiting on you, anything you should look at, answer or do; what asks you, is blocked or stuck; what failed, ran out or runs low; anything missed, how things are; attention; overnight (was braucht oder wartet)",
+    screens: &[],
+};
+
+/// What finished lately: a question this ranks for by its own words, and
+/// [`NEEDS_ONLY`] doesn't, gets the finished line alone.
+pub const FINISHED_SECTION: crate::features::bot::seed::Section =
+    crate::features::bot::seed::Section {
+        key: "finished",
+        label: "What finished: what finished, got done or completed lately, today or yesterday (was fertig ist)",
+        screens: &[],
+    };
+
 /// The most records of one state the needs line names; the rest of that
 /// state are counted in its sentence ("4 sessions failed: “a”, “b”, “c”
 /// and 1 more.").

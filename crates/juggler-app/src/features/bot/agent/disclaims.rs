@@ -8,7 +8,7 @@
 /// 0.5.6: words that hedge against a tool's own result, or open with a
 /// disclaimer the answer then disproves ("Bot doesn't directly explain …"
 /// before the explanation).
-const HEDGES: [&str; 27] = [
+const HEDGES: [&str; 33] = [
     "doesn't confirm",
     "does not confirm",
     "can't confirm",
@@ -21,6 +21,15 @@ const HEDGES: [&str; 27] = [
     "does not directly",
     "don't directly",
     "not directly",
+    // The control run, must 24: "I can't directly calculate your total".
+    "can't directly",
+    "cannot directly",
+    // Must 6: "I'm not sure if it's working, but my reports are mostly
+    // fine" (a question back is judged before this).
+    "not sure if",
+    "not sure whether",
+    "unsure if",
+    "unsure whether",
     "might not be accurate",
     "may not be accurate",
     "might not be complete",
@@ -127,7 +136,7 @@ pub(super) fn denies_reach(lower: &str) -> bool {
 /// …" is an answer, a reach word is [`denies_reach`]'s, and a hedge is
 /// [`HEDGES`]'. Every other verb is an act: Bot only reads, so saying it
 /// can't act is a disclaimer, never an answer.
-const NOT_ACTS: [&str; 20] = [
+const NOT_ACTS: [&str; 24] = [
     "find",
     "see",
     "tell",
@@ -148,6 +157,12 @@ const NOT_ACTS: [&str; 20] = [
     "show",
     "confirm",
     "verify",
+    // The control run, must 24: "I can't directly calculate your total
+    // spending" is about a figure, not an act on a record.
+    "calculate",
+    "compute",
+    "combine",
+    "total",
 ];
 
 /// Words between "I can't" and its verb ("I can't directly pair …").

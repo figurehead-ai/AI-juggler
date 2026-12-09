@@ -181,8 +181,6 @@ fn needs_rank_on_the_whole_question() {
         "whats wating on me",
         "anything I should do",
         "what's waiting",
-        // 0.5.7 (P2): the needs' line says what finished too.
-        "what finished today",
     ] {
         let fake = Fake::new();
         ask(&on_home(asked), &fake);
@@ -200,6 +198,17 @@ fn needs_rank_on_the_whole_question() {
         );
         assert!(!prompt.contains("In brief"), "{asked}: {prompt}");
     }
+    // The control run, must 11: what finished, asked in its own words,
+    // gets what finished (here nothing), never the needs.
+    let fake = Fake::new();
+    ask(&on_home("what finished today"), &fake);
+    let prompt = first_prompt(&fake);
+    assert!(!prompt.contains(whole), "{prompt}");
+    assert!(
+        prompt.contains("Finished in the last day")
+            || prompt.contains("Nothing finished in the last day"),
+        "{prompt}"
+    );
     for asked in ["thx", "is the feed thing done?"] {
         let fake = Fake::new();
         ask(&on_home(asked), &fake);

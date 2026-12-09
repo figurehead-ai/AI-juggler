@@ -972,6 +972,29 @@ fn says_nothing(text: &str) -> bool {
 use super::fields::{third_person, without_fields};
 use super::sense::CLARIFY;
 
+/// What follows a reach denial or a hedge joined by ", but" ("I can't
+/// directly access the records, but here's what I read: …" → "…"), its
+/// opener left out and capitalised; none when the lead is no such thing,
+/// says "can't … yet" or where (the answer to an act asked for), or
+/// disclaims acting.
+fn after_a_disclaimer_lead(text: &str) -> Option<String> {
+    let at_but = text.find(", but ")?;
+    let lead = text.get(..at_but)?;
+    let lower = lead.to_lowercase().replace('\u{2019}', "'");
+    if crate::features::bot::acting::not_yet(lead) || then_where(&lower) || disclaims_acting(&lower)
+    {
+        return None;
+    }
+    if !(denies_reach(&lower) || hedges(lead)) {
+        return None;
+    }
+    let rest = text.get(at_but + ", but ".len()..)?.trim();
+    let rest = after_opener(rest, 8, false).unwrap_or_else(|| rest.to_owned());
+    let mut chars = rest.chars();
+    let first = chars.next()?;
+    Some(first.to_uppercase().chain(chars).collect())
+}
+
 /// A narrated opener ("I read the records: …", "Here's what needs you:
 /// …"): "I" or "Here", at most six words to the colon, no number and no
 /// quote. Left out of a first draft shown after its send-back failed (the
@@ -1192,21 +1215,15 @@ pub(super) fn tidied_with(
             continue;
         }
         said.push(once);
+        // 0.5.7 (the control run, must 24 and 6: "I can't directly
+        // access the spending records …, but here's what I read:" and
+        // "I'm not sure if it's working, but …" sent nearly right drafts
+        // back, the redraft worse): a reach denial or a hedge joined to
+        // what follows is left out in code, never a send-back.
+        if let Some(rest) = after_a_disclaimer_lead(&text) {
+            text = rest;
+        }
         if judge.fallback && at == 0 {
-            // 0.5.7 (the control run, must 24: the fallback showed "I can't
-            // directly access the spending records for this month, but
-            // here's what I read:" above the figures it had read): a
-            // denial joined to what follows is left out.
-            let lower = text.to_lowercase().replace('\u{2019}', "'");
-            if let Some(at_but) = lower.find(", but ")
-                && denies_reach(&lower[..at_but])
-            {
-                text = text
-                    .get(at_but + ", but ".len()..)
-                    .unwrap_or("")
-                    .trim()
-                    .to_owned();
-            }
             text = without_opener(&text);
         }
         // 0.5.7 (class E, must 36: "whats a webhook" ended on "I'm not
@@ -1734,6 +1751,29 @@ mod tests {
                 "The account \u{201c}team-a\u{201d} runs low.",
             ]
         );
+        // The control run, must 24 and 6: a disclaimer lead is left out in
+        // code; an act's "can't … yet" and an acting disclaimer stay.
+        for (draft, kept) in [
+            (
+                "I can't directly calculate your total spending this month, but here\u{2019}s what I know: Your plans cost $220.00 a month.",
+                Some("Your plans cost $220.00 a month."),
+            ),
+            (
+                "I\u{2019}m not sure if it\u{2019}s working, but my reports are mostly fine: 1 of my last 2 went out.",
+                Some("My reports are mostly fine: 1 of my last 2 went out."),
+            ),
+            (
+                "I can't stop sessions yet, but you can use Stop in its menu.",
+                None,
+            ),
+            (
+                "I can't move the login to Team B, but here's what I found: it waits.",
+                None,
+            ),
+            ("The session finished, but its tests failed.", None),
+        ] {
+            assert_eq!(after_a_disclaimer_lead(draft).as_deref(), kept, "{draft}");
+        }
         // The control run, must 24: a denial joined to the figures read.
         let draft = "I can't directly access the spending records for this month, but here's what I read: Your plans cost $220.00 a month.";
         let shown: Vec<String> = tidied(said(&[draft]), &refs, true, fallback)
