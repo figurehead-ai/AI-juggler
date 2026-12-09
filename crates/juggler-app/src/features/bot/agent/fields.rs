@@ -641,7 +641,15 @@ pub(super) fn without_opener(text: &str) -> String {
 /// lead holding "the following"), capitalised; none when there is none.
 pub(super) fn after_opener(text: &str, most: usize, following: bool) -> Option<String> {
     let (lead, rest) = at_lead_colon(text)?;
+    // "I can't stop them yet: …" is the answer, never an opener (must 37
+    // and 14: it was cut to "Stop this session, in its menu.").
+    if crate::features::bot::acting::not_yet(lead) {
+        return None;
+    }
     let lead = lead.trim().to_lowercase().replace('\u{2019}', "'");
+    if then_where(&lead) || disclaims_acting(&lead) {
+        return None;
+    }
     let rest = rest.trim();
     let announces = (following && lead.contains("the following"))
         || ((lead.starts_with("i ") || lead.starts_with("here"))
@@ -671,6 +679,31 @@ pub(super) fn without_lead_in(text: &str) -> String {
     // "You have 2 sessions:" are a list's lead, never a lead-in. Eight
     // words: "I read the records and the question:" (run 45).
     after_opener(text, 8, true).unwrap_or_else(|| text.to_owned())
+}
+
+#[cfg(test)]
+#[test]
+fn a_cant_yet_lead_is_never_an_opener() {
+    assert_eq!(
+        after_opener(
+            "I can't stop them yet: Stop this session, in its menu.",
+            8,
+            false
+        ),
+        None
+    );
+    assert_eq!(
+        after_opener(
+            "I can't stop sessions for you: use Stop in its menu.",
+            8,
+            false
+        ),
+        None
+    );
+    assert_eq!(
+        after_opener("I read the records: two sessions wait.", 8, false).as_deref(),
+        Some("Two sessions wait.")
+    );
 }
 
 #[cfg(test)]
