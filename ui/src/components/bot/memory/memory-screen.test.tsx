@@ -100,7 +100,7 @@ describe("the memory screen", () => {
     render(<BotMemories />);
     await waitFor(() => expect(rows().length).toBeGreaterThan(2));
     const noticed = rows().find((r) => r.textContent?.includes("Seen 4 times this month"))!;
-    const meta = noticed.textContent!;
+    const meta = noticed.textContent;
     expect(meta).toContain("important");
     expect(meta.indexOf("important")).toBeLessThan(meta.indexOf("failed hard"));
     expect(meta.indexOf("failed hard")).toBeLessThan(meta.indexOf("Bot noticed"));

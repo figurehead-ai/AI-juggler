@@ -178,8 +178,8 @@ function Posted({ item, report, when, pos, rowKey, onOpen, seenRef }: {
           ))}
           {working && <p className="text-muted" data-testid="report-working">{REPORT.stillWorking(working.count ?? 0)}</p>}
         </div>
-        {/* Row 2: one status line; open, how the report was made. Its words are its name (label in name); what it does is its description. */}
-        <button type="button" aria-expanded={open} aria-controls={panel} aria-description={REPORT.statusLabel} title={REPORT.statusLabel} onClick={() => setOpen((was) => !was)} className="mt-0.5 inline-flex items-center gap-1.5 self-start rounded text-label text-muted outline-none hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="report-status">
+        {/* Row 2: one status line; open, how the report was made. Its words are its name (label in name); what it does is its description (its title: a button's own aria-description isn't supported for its role). */}
+        <button type="button" aria-expanded={open} aria-controls={panel} title={REPORT.statusLabel} onClick={() => setOpen((was) => !was)} className="mt-0.5 inline-flex items-center gap-1.5 self-start rounded text-label text-muted outline-none hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="report-status">
           <FoldChevron open={open} />
           <span className="inline-flex items-center gap-1"><IconCheckCircle width={12} height={12} className="text-success" />{REPORT.checked}</span>
           <span aria-hidden="true">·</span>
