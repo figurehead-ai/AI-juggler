@@ -946,12 +946,38 @@ pub(super) fn without_handles(text: &str) -> String {
         }
     }
     out.push_str(rest);
-    out
+    without_handle_notes(&out)
+}
+
+/// D-184 (bank5, devon 4: "… made by the user: \"Release 3.2\" (handle:
+/// Pools)." was dropped whole as internals): a "(handle: …)" or
+/// "(handles: …)" note the model wrote into a sentence, left out.
+fn without_handle_notes(text: &str) -> String {
+    let mut out = text.to_owned();
+    loop {
+        let lower = out.to_lowercase();
+        let Some(open) = ["(handle:", "(handles:"]
+            .iter()
+            .filter_map(|lead| lower.find(lead))
+            .min()
+        else {
+            return out;
+        };
+        let Some(close) = out[open..].find(')').map(|c| open + c) else {
+            return out;
+        };
+        let before = out[..open].trim_end_matches(' ').len();
+        out.replace_range(before..=close, "");
+    }
 }
 
 #[cfg(test)]
 #[test]
 fn pasted_handles_are_left_out() {
+    assert_eq!(
+        without_handles("You made 1 pool: \"Release 3.2\" (handle: Pools). More (handles: a, b)."),
+        "You made 1 pool: \"Release 3.2\". More."
+    );
     assert_eq!(
         without_handles("Use Switch account\u{2026} in the session's menu [r2]."),
         "Use Switch account\u{2026} in the session's menu."
