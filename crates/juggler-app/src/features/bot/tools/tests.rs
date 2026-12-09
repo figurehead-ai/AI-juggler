@@ -1065,3 +1065,46 @@ fn forget_that_takes_the_note_just_given() {
         Err(ToolError::Refused(super::more::FORGET_NONE))
     );
 }
+
+/// The G step audit (rosa 45: two sessions named "export-bookings"): a
+/// read on a name several records share reads each of them, never an
+/// error the model spends a step on; a name nothing has stays an error.
+#[test]
+fn a_name_several_records_share_reads_each_of_them() {
+    let mut first = row(BotRowKind::Session, "export", Some(BotState::Failed));
+    first.id = "s-export-1".to_owned();
+    let mut second = row(BotRowKind::Session, "export", Some(BotState::Failed));
+    second.id = "s-export-2".to_owned();
+    let fixture = Fixture {
+        world: Arc::new(World {
+            sessions: vec![first, second],
+            ..world()
+        }),
+        ..Fixture::new()
+    };
+    let refs = RefTable::default();
+    let stop = stop();
+    let registry = registry();
+    let records = registry.get("records").unwrap();
+    for args in [
+        serde_json::json!({"action": "find", "kind": "sessions", "ref": "export"}),
+        serde_json::json!({"action": "open", "kind": "sessions", "ref": "export"}),
+    ] {
+        let out = records
+            .call(&args, &cx(&fixture, &refs, &stop, true))
+            .unwrap();
+        let ids: Vec<&str> = out.rows.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["s-export-1", "s-export-2"], "{args}");
+        assert!(
+            out.facts[0].contains("shared by 2 records"),
+            "{:?}",
+            out.facts
+        );
+    }
+    let missing =
+        serde_json::json!({"action": "find", "kind": "sessions", "ref": "nothing-like-it"});
+    assert!(matches!(
+        records.call(&missing, &cx(&fixture, &refs, &stop, true)),
+        Err(ToolError::UnknownRef(_))
+    ));
+}

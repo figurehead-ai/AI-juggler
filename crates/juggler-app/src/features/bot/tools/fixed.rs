@@ -202,7 +202,14 @@ impl Records {
         if handle.is_empty() {
             return Err(bad("ref", "open needs a record's handle"));
         }
-        let kind = cx.resolve(handle)?.kind;
+        // A name several records share reads each of them (`GetRecord`).
+        let kind = match cx.resolve(handle) {
+            Ok(issued) => issued.kind,
+            Err(ToolError::Candidates { .. }) => {
+                return super::records::GetRecord.call(&json!({ "ref": handle }), cx);
+            }
+            Err(other) => return Err(other),
+        };
         match kind {
             RefKind::Session => super::more::SessionTurns.call(&json!({ "ref": handle }), cx),
             RefKind::FeedItem => super::feed::FeedItem.call(&json!({ "ref": handle }), cx),
@@ -342,10 +349,15 @@ impl AgentTool for Records {
             // pool; any other name stays an error the model retries.
             let kind = args.kind.as_str();
             let a_kind = lower == kind || kind.strip_suffix('s') == Some(lower.as_str());
-            if !a_kind {
+            // A name several records share: find and open read each of
+            // them (`GetRecord`).
+            let shared = matches!(refused, ToolError::Candidates { .. })
+                && matches!(args.action.as_str(), "find" | "open");
+            if a_kind {
+                args.handle.clear();
+            } else if !shared {
                 return Err(refused);
             }
-            args.handle.clear();
         }
         match args.action.as_str() {
             "count" => Self::count(&args, cx),
@@ -436,9 +448,16 @@ impl AgentTool for World {
         // A handle no result gave (a tool's name, "pools") is an error the
         // model retries (0.5.7, the coordinator's control run), never a
         // search on a made-up handle.
-        let about = args.handle.trim();
+        let mut about = args.handle.trim();
         if !about.is_empty() {
-            cx.resolve(about)?;
+            match cx.resolve(about) {
+                Ok(_) => {}
+                // A name several records share (rosa 41: "Tidewater", a
+                // project, its pool and an account): the words search
+                // what each connects to.
+                Err(ToolError::Candidates { .. }) => about = "",
+                Err(other) => return Err(other),
+            }
         }
         let mut out = super::more::WorldTool
             .call(&json!({ "query": args.words.trim(), "about": about }), cx)?;
