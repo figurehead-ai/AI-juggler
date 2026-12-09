@@ -374,7 +374,7 @@ fn no_sign_in_file_is_read() {
         // test sees it present; `product` cuts only inline test modules.
         // Only when its parent declares it under `#[cfg(test)]`: a file
         // merely named like a test is checked like any other.
-        let test_file = declared_under_cfg_test(&file);
+        let test_file = declared_under_cfg_test(&file) || in_cfg_test_folder(&file);
         if !owner && !test_file && SIGN_IN_FILES.iter().any(|secret| code.contains(secret)) {
             found.push(format!(
                 "{name}: names a sign-in file (only {SIGN_IN_MODULE} may)"
@@ -485,6 +485,76 @@ fn declared_under_cfg_test(file: &Path) -> bool {
             names_it && block.contains("#[cfg(test)]")
         })
     })
+}
+
+/// 0.5.7: a file in a folder whose module is declared under `#[cfg(test)]`
+/// (the persona bank's `bot/personas/`, any file in it) never ships
+/// either. Each folder up to `src` is checked: its module declared by its
+/// parent (`mod.rs`, `lib.rs`, `main.rs`, or the folder's `.rs` beside it)
+/// with `#[cfg(test)]` among the attributes right above.
+fn in_cfg_test_folder(file: &Path) -> bool {
+    let mut dir = file.parent();
+    while let Some(folder) = dir {
+        let Some(name) = folder.file_name().and_then(|n| n.to_str()) else {
+            return false;
+        };
+        if name == "src" {
+            return false;
+        }
+        let Some(up) = folder.parent() else {
+            return false;
+        };
+        let mut parents: Vec<std::path::PathBuf> = ["mod.rs", "lib.rs", "main.rs"]
+            .iter()
+            .map(|f| up.join(f))
+            .collect();
+        parents.push(up.with_extension("rs"));
+        let declared = format!("mod {name};");
+        let under_test = parents.iter().any(|parent| {
+            let Ok(text) = std::fs::read_to_string(parent) else {
+                return false;
+            };
+            let lines: Vec<&str> = text.lines().collect();
+            lines.iter().enumerate().any(|(at, line)| {
+                let line = line.trim();
+                if !line.ends_with(&declared) {
+                    return false;
+                }
+                lines[..at]
+                    .iter()
+                    .rev()
+                    .map(|above| above.trim())
+                    .take_while(|above| above.starts_with("#["))
+                    .any(|above| above == "#[cfg(test)]")
+            })
+        });
+        if under_test {
+            return true;
+        }
+        dir = folder.parent();
+    }
+    false
+}
+
+/// A file in a folder declared under `#[cfg(test)]` is skipped; the same
+/// folder declared without it is checked.
+#[test]
+fn a_file_in_a_test_only_folder_is_skipped() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = dir.path().join("src");
+    std::fs::create_dir_all(src.join("fixtures")).unwrap();
+    std::fs::create_dir_all(src.join("shipped")).unwrap();
+    std::fs::write(
+        src.join("lib.rs"),
+        "#[cfg(test)]\nmod fixtures;\nmod shipped;\n",
+    )
+    .unwrap();
+    std::fs::write(src.join("fixtures/mod.rs"), "mod seed;\n").unwrap();
+    std::fs::write(src.join("fixtures/seed.rs"), "").unwrap();
+    std::fs::write(src.join("shipped/mod.rs"), "mod seed;\n").unwrap();
+    std::fs::write(src.join("shipped/seed.rs"), "").unwrap();
+    assert!(in_cfg_test_folder(&src.join("fixtures/seed.rs")));
+    assert!(!in_cfg_test_folder(&src.join("shipped/seed.rs")));
 }
 
 /// The skip above holds only for a file its parent declares under
