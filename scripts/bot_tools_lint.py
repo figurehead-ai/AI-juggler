@@ -42,6 +42,9 @@ READER = APP + "features/bot/tools/app_reads.rs"
 EXEMPT_SUFFIXES = ("/tests.rs", "_tests.rs")
 
 ALLOWED = (
+    # 0.5.7 (D-184, must 24): what the spend lines said, read back from
+    # the step's own context by the answer check (a pure parser).
+    "crate::features::bot::cost::usage_said",
     "crate::features::ai::tools",
     "crate::features::ai::engine",
     "crate::features::ai::context",

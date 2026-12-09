@@ -702,6 +702,9 @@ fn a_named_account_keeps_the_account_action() {
     assert_eq!(fitting(both, &[]).len(), 2);
 }
 
+/// How the smart context's line of actions begins.
+pub const LINE_HEAD: &str = "What you can do for this in AI Juggler";
+
 /// The smart context's line of `touched` actions, `None` for none.
 #[must_use]
 pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> {
@@ -729,7 +732,7 @@ pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> 
         })
         .collect();
     Some(format!(
-        "What you can do for this in AI Juggler (I only read so far): {}",
+        "{LINE_HEAD} (I only read so far): {}",
         said.join("; ")
     ))
 }

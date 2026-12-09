@@ -32,6 +32,7 @@ mod mend;
 mod partial;
 pub mod prompt;
 pub mod protocol;
+mod read_back;
 mod room;
 mod seeded;
 pub mod sense;

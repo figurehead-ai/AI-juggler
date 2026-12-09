@@ -321,6 +321,39 @@ fn usage_lines(spent: &[Spent], when: &str, out: &mut Vec<String>) {
     }
 }
 
+/// What the usage lines said in `given`: the usage estimate's total as
+/// written (`$1,080.00`) and the plans not measured, by name. The answer
+/// check holds a spend answer to them (the control run, must 24: the
+/// estimate said as a bare figure, "no price" for a plan not measured).
+#[must_use]
+pub fn usage_said(given: &str) -> (Option<String>, Vec<String>) {
+    const PRICED: &str = "not added to your plans): ";
+    let total = given.find(PRICED).and_then(|at| {
+        let rest = &given[at + PRICED.len()..];
+        // "$1,080.00 (…" ends at the space; the cents' dot stays.
+        let end = rest.find([' ', '\n']).unwrap_or(rest.len());
+        let figure = rest[..end].trim_end_matches(['.', ',']);
+        figure.starts_with('$').then(|| figure.to_owned())
+    });
+    let unmeasured = given
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim_start_matches([' ', '-']);
+            line.starts_with("Not measured ").then_some(line)?;
+            let names = line.split_once(": ")?.1;
+            Some(
+                names
+                    .split('\u{201c}')
+                    .skip(1)
+                    .filter_map(|n| n.split_once('\u{201d}').map(|(n, _)| n.to_owned()))
+                    .collect::<Vec<_>>(),
+            )
+        })
+        .flatten()
+        .collect();
+    (total, unmeasured)
+}
+
 #[cfg(test)]
 mod tests {
     use super::usd;

@@ -427,6 +427,33 @@ pub fn finished_line_of(
     ))
 }
 
+/// The counts [`finished_line_of`]'s line in `given` says: (finished in
+/// the last day, of them today). The answer check holds "N finished
+/// today" to the second (the control run, must 11: "I found two finished
+/// sessions today" over "Today only one").
+#[must_use]
+pub fn finished_counts(given: &str) -> Option<(u64, u64)> {
+    const HEAD: &str = "Finished in the last day (";
+    let rest = &given[given.find(HEAD)? + HEAD.len()..];
+    let line = rest.lines().next()?;
+    let lead = |text: &str| -> Option<u64> {
+        text.split(|c: char| !c.is_ascii_digit())
+            .next()?
+            .parse()
+            .ok()
+    };
+    let all = lead(line)?;
+    let today = if line.contains("). Today only one:") {
+        1
+    } else if let Some(at) = line.find("). Today ") {
+        lead(&line[at + "). Today ".len()..])?
+    } else {
+        let at = line.find("newest first; ")?;
+        lead(&line[at + "newest first; ".len()..])?
+    };
+    Some((all, today))
+}
+
 /// The needs line of `needs`, each named record with its handle from
 /// `handles` (in the same order; a record past them is named without
 /// one) so an answer cites it without a read. 0.5.7: each state says its

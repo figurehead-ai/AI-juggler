@@ -248,6 +248,15 @@ impl Run<'_, '_> {
         {
             return split;
         }
+        if let Some(against) = (refusal == Refusal::ReadBack)
+            .then(|| {
+                let draft = answer::draft_words(args);
+                super::read_back::against([draft.as_str()], &self.given_text())
+            })
+            .flatten()
+        {
+            return against.told();
+        }
         let reason = refusal.told();
         let tone = matches!(
             refusal,
@@ -256,6 +265,7 @@ impl Run<'_, '_> {
                 | Refusal::AfterAsk
                 | Refusal::Dump
                 | Refusal::ThirdPerson
+                | Refusal::NotYet
         );
         let flagged = tone
             .then(|| self.with_cx(true, false, |cx| answer::flagged(args, cx)))
@@ -342,6 +352,10 @@ impl Run<'_, '_> {
                 can_act: self.cx.registry.specs().any(|spec| spec.access.acts()),
                 tone,
                 fallback,
+                act_asked: crate::features::bot::acting::asks_to_act(&self.goal.question)
+                    && self
+                        .sent()
+                        .contains(crate::features::bot::abilities::LINE_HEAD),
             },
             accounts: &accounts,
             asked: &crate::features::ai::world::questions::asked_questions(&self.world),
@@ -455,6 +469,8 @@ const fn rewords(refusal: Refusal) -> bool {
             | Refusal::AfterAsk
             | Refusal::ThirdPerson
             | Refusal::Unlisted
+            | Refusal::ReadBack
+            | Refusal::NotYet
             | Refusal::Acting
             | Refusal::Internals
     )

@@ -140,6 +140,14 @@ pub enum Refusal {
     /// "I'm not sure what you mean — can you say more?"): a draft that
     /// only asks the user what they mean after something was read.
     AskedBack,
+    /// 0.5.7 (D-184, the control run, must 11 and 24): a figure or label
+    /// said against the line the context gave (`super::read_back`).
+    ReadBack,
+    /// 0.5.7 (the coordinator, must 38: "I can't directly move the login
+    /// to Team B, but here's what I found" went back as a hedge and the
+    /// redraft dropped the clause): asked to act, Bot disclaimed it
+    /// without "yet" or where the user does it.
+    NotYet,
 }
 
 impl Refusal {
@@ -157,6 +165,7 @@ impl Refusal {
             Self::Unkept => "unkept",
             Self::Dump => "dump",
             Self::Hedge => "hedge",
+            Self::NotYet => "not_yet",
             Self::Miscount => "miscount",
             Self::Zero => "zero",
             Self::AfterAsk => "after_ask",
@@ -172,6 +181,7 @@ impl Refusal {
             Self::Language => "language",
             Self::ReadFirst => "read_first",
             Self::AskedBack => "asked_back",
+            Self::ReadBack => "read_back",
         }
     }
 
@@ -208,7 +218,7 @@ impl Refusal {
                 "Your answer's count doesn't match the records the result holds. Say the number the result gives, of the kind it gives."
             }
             Self::Hedge => {
-                "Lead with what you found, as fact. Leave out doubts about a result, advice the user didn't ask for, and what you can't do unless they asked you to do it; for how to do something, read the guide. Write sentences, not a markdown list."
+                "Lead with what you found, as fact. Leave out doubts about a result and advice the user didn't ask for. Asked to do what you can't do yet: say so in one clause, and where they do it; else leave that out. For how-tos, read the guide. Write sentences, not a markdown list."
             }
             Self::Zero => "Your answer said there is none more than once. Say it once.",
             Self::AfterAsk => {
@@ -247,6 +257,12 @@ impl Refusal {
             }
             Self::AskedBack => {
                 "You asked the user what they mean, but what you read bears on it: say what it shows in a sentence or two. Ask only about what it leaves open, naming the choices."
+            }
+            Self::NotYet => {
+                "They asked you to do something you can't do yet. Keep that in one clause with \u{201c}yet\u{201d}, then say where they do it, from \u{201c}What you can do for this\u{201d}: \u{201c}I can't move it for you yet; open the session's menu and choose Switch account.\u{201d} Leave out the rest of what you can't do."
+            }
+            Self::ReadBack => {
+                "Your answer said a figure or a label otherwise than the line you were given. Say it as the line does."
             }
         }
     }
@@ -611,6 +627,9 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     }
     if super::counted::none_unread(&sentences, cx) {
         return Err(Refusal::Unread);
+    }
+    if super::read_back::against(sentences.iter().map(|(t, _)| t.as_str()), cx.given).is_some() {
+        return Err(Refusal::ReadBack);
     }
     let most = if args.plain {
         super::given::PLAIN_MAX
@@ -1037,6 +1056,10 @@ fn lists(text: &str, refs: &RefTable) -> bool {
 /// What the Check step judges a reply's words by: whether Bot can act on
 /// this turn, and whether the tone checks run.
 #[derive(Clone, Copy, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each switch is its own fact the check reads"
+)]
 pub struct Judge {
     /// Whether a tool offered on this turn acts in the user's apps
     /// ([`crate::features::ai::tools::Access::acts`]); while none does, a
@@ -1047,6 +1070,11 @@ pub struct Judge {
     /// The first draft shown after a failed send-back: a narrated opener
     /// is left out (the coordinator's ruling, runs 39 and 40).
     pub fallback: bool,
+    /// 0.5.7 (the coordinator, must 38): the user asked Bot to do
+    /// something (not how to) and the context gave what they can do for
+    /// it: a disclaimer of the act without "yet" or where goes back to
+    /// say both, never to drop it.
+    pub act_asked: bool,
 }
 
 /// What one sentence is, to the Check step.
@@ -1326,8 +1354,12 @@ fn judged(
         if !asks_back && !not_yet && (denies_reach(&lower) || meant == Some(Refused::Reach)) {
             return Said::Back(Refusal::Unread);
         }
-        // A disclaimer joined to an answer is a hedge: sent back.
+        // A disclaimer joined to an answer is a hedge: sent back; asked to
+        // act, it goes back to say "yet" and where, never to drop it.
         let acts_refused = disclaims || meant == Some(Refused::Act);
+        if !asks_back && !not_yet && acts_refused && judge.act_asked {
+            return Said::Back(Refusal::NotYet);
+        }
         if !asks_back
             && (without_lead_in(text) != text || (!not_yet && (hedges(text) || acts_refused)))
         {
@@ -1606,6 +1638,7 @@ mod tests {
         can_act: false,
         tone: true,
         fallback: false,
+        act_asked: false,
     };
 
     /// Run 42: a row's label pasted with its state comes out; the lead
@@ -1659,6 +1692,33 @@ mod tests {
     /// (run 38): the first draft shown after a failed send-back leaves out
     /// a narrated opener; a list goes only where every item is a row shown
     /// under the answer, and the needs answer stays whole otherwise.
+    /// The coordinator, must 38: asked to act, a disclaimer with neither
+    /// "yet" nor where goes back for both, never to be dropped; said with
+    /// both it stands. Asked how, or asked whether, is no order.
+    #[test]
+    fn asked_to_act_a_bare_disclaimer_goes_back_for_yet_and_where() {
+        let refs = RefTable::default();
+        let asked = Judge {
+            can_act: false,
+            tone: true,
+            fallback: false,
+            act_asked: true,
+        };
+        let draft = "I can't directly move the login to Team B, but Team B has room.";
+        assert_eq!(
+            tidied(said(&[draft]), &refs, true, asked).err(),
+            Some(Refusal::NotYet)
+        );
+        let right =
+            "I can't move it for you yet; open the session's menu and choose Switch account.";
+        assert!(tidied(said(&[right]), &refs, true, asked).is_ok());
+        let acts = crate::features::bot::acting::asks_to_act;
+        assert!(acts("move login to team B"));
+        assert!(acts("hide alder"));
+        assert!(!acts("how do I pair another Mac?"));
+        assert!(!acts("can you hide alder"));
+    }
+
     #[test]
     fn a_fallback_drops_the_opener_and_keeps_what_rows_dont_cover() {
         let mut refs = RefTable::default();
@@ -1672,6 +1732,7 @@ mod tests {
             can_act: false,
             tone: false,
             fallback: true,
+            act_asked: false,
         };
         let shown: Vec<String> = tidied(
             said(&split.iter().map(String::as_str).collect::<Vec<_>>()),
@@ -2143,6 +2204,7 @@ mod tests {
             can_act: true,
             tone: true,
             fallback: false,
+            act_asked: false,
         };
         assert_eq!(
             tidied(
@@ -2240,6 +2302,7 @@ mod tests {
             can_act: false,
             tone: false,
             fallback: false,
+            act_asked: false,
         };
         let words = said(&[
             "I have the following: The api session asks you.",

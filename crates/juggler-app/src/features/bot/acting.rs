@@ -205,6 +205,27 @@ pub fn claimed_act(text: &str) -> Option<String> {
     None
 }
 
+/// Whether `question` asks Bot to do something (not how to, nor whether
+/// it can): said as an order ("move login to team B", "hide alder"),
+/// never a question ("how do I pair another Mac?"). The sentence's form,
+/// for the answer check (must 38); nothing is routed by it.
+#[must_use]
+pub fn asks_to_act(question: &str) -> bool {
+    const ASKS: [&str; 26] = [
+        "how", "what", "what's", "whats", "where", "why", "when", "which", "who", "can", "could",
+        "is", "are", "do", "does", "did", "should", "would", "will", "wie", "was", "wo", "warum",
+        "wann", "kann", "ist",
+    ];
+    let q = question.trim();
+    let first = q
+        .split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .to_lowercase()
+        .replace('\u{2019}', "'");
+    !q.is_empty() && !q.ends_with('?') && !ASKS.contains(&first.as_str())
+}
+
 /// 0.5.7 (class H of the persona bank: "stop blog-rss" was answered "I
 /// cannot stop the blog-rss because the checkout-tests session is waiting
 /// on you", "kill them" with "I cannot fulfill this request"): asked to
