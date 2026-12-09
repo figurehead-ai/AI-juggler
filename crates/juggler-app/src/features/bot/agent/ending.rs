@@ -251,11 +251,19 @@ impl Run<'_, '_> {
         if let Some(against) = (refusal == Refusal::ReadBack)
             .then(|| {
                 let draft = answer::draft_words(args);
-                super::read_back::against([draft.as_str()], &self.given_text())
+                super::read_back::against(
+                    [draft.as_str()],
+                    &self.given_text(),
+                    self.with_cx(true, false, |cx| cx.judge.act_asked),
+                )
             })
             .flatten()
         {
-            return against.told();
+            let draft = answer::draft_words(args);
+            return format!(
+                "{} Your draft: \u{201c}{draft}\u{201d} Write the same answer, everything else kept, with only that changed.",
+                against.told()
+            );
         }
         let reason = refusal.told();
         let tone = matches!(
@@ -277,6 +285,11 @@ impl Run<'_, '_> {
             });
         let draft = answer::draft_words(args);
         match flagged {
+            // Asked to act: the disclaimer is kept and mended, never
+            // dropped (must 38: "without that problem" took it out).
+            Some((part, _)) if refusal == Refusal::NotYet => format!(
+                "{reason} Your draft: \u{201c}{draft}\u{201d} The part to mend, never drop: \u{201c}{part}\u{201d}. Say it with \u{201c}yet\u{201d}, then where they do it; keep the rest that answers."
+            ),
             Some((part, what)) => format!(
                 "{reason} Your draft: \u{201c}{draft}\u{201d} The part to change: \u{201c}{part}\u{201d}{}. Write the same answer without that problem.",
                 what.map(|w| format!(" \u{2014} {}", w.trim_end_matches('.')))

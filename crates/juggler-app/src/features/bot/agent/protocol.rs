@@ -348,7 +348,9 @@ pub fn as_reply(calls: Vec<ToolCallDraft>) -> Vec<ToolCallDraft> {
                     if closed.ends_with(['.', '!', '?']) {
                         t.to_owned()
                     } else {
-                        format!("{t}.")
+                        // The control run, must 6: "… went out;" ends
+                        // as a sentence does, never ";.".
+                        format!("{}.", t.trim_end_matches([';', ',']).trim_end())
                     }
                 })
                 .collect();

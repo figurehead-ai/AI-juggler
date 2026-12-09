@@ -333,13 +333,20 @@ pub struct CheckCx<'a> {
 }
 
 fn cleaned(text: &str) -> String {
-    let text = super::fields::without_json_tail(text.trim());
+    // Handles first: the JSON tail's strip would take a closing "]".
+    let text = super::fields::without_json_tail(&super::fields::without_handles(text.trim()));
     let text = text.trim();
-    text.strip_prefix('"')
+    let text = text
+        .strip_prefix('"')
         .and_then(|t| t.strip_suffix('"'))
         .unwrap_or(text)
-        .trim()
-        .to_owned()
+        .trim();
+    // The control run, must 6: a sentence cut from a line at its ";"
+    // ("1 of my last 2 went out;") ends as a sentence does.
+    match text.strip_suffix([';', ',']) {
+        Some(cut) => format!("{}.", cut.trim_end()),
+        None => text.to_owned(),
+    }
 }
 
 /// The handle a cited ref stands for: `rN` as it is, a chip `@N` as the
@@ -628,7 +635,13 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     if super::counted::none_unread(&sentences, cx) {
         return Err(Refusal::Unread);
     }
-    if super::read_back::against(sentences.iter().map(|(t, _)| t.as_str()), cx.given).is_some() {
+    if super::read_back::against(
+        sentences.iter().map(|(t, _)| t.as_str()),
+        cx.given,
+        cx.judge.act_asked,
+    )
+    .is_some()
+    {
         return Err(Refusal::ReadBack);
     }
     let most = if args.plain {
@@ -1450,7 +1463,7 @@ fn miscounted(text: &str, rows: &[Row]) -> bool {
 /// [`miscounted`], a code total in `given` aside, and a kind's listed or
 /// hidden part a count gave ("4 on Pools, 1 empty project pool").
 fn miscounted_in(text: &str, rows: &[Row], given: &str, counts: &[count::Count]) -> bool {
-    let words = crate::features::bot::check::words(text);
+    let words = crate::features::bot::check::words(&super::counted::without_list_marks(text));
     for (said, kind, noun) in counted_nouns(&words) {
         if a_code_total(given, &noun, said)
             || split_counts(counts, kind).any(|(total, listed)| {
@@ -1717,6 +1730,29 @@ mod tests {
         assert!(acts("hide alder"));
         assert!(!acts("how do I pair another Mac?"));
         assert!(!acts("can you hide alder"));
+    }
+
+    /// The control run, must 39 and 6: a list's marks are never counts;
+    /// a sentence cut at its ";" ends with a full stop.
+    #[test]
+    fn list_marks_never_count_and_cut_sentences_end() {
+        let listed = "I found two records: 1. Account \u{201c}Alder\u{201d} needs a sign-in. 2. Account \u{201c}Birch\u{201d} is signed out.";
+        assert_eq!(
+            super::super::counted::without_list_marks(listed),
+            "I found two records: Account \u{201c}Alder\u{201d} needs a sign-in. Account \u{201c}Birch\u{201d} is signed out."
+        );
+        assert_eq!(
+            super::super::counted::without_list_marks("You have 2 accounts."),
+            "You have 2 accounts."
+        );
+        // Must 38: a handle pasted at a sentence's end is left out whole.
+        assert!(!internals(&cleaned(
+            "You can use Switch account\u{2026} in the session's menu [r2]"
+        )));
+        assert_eq!(
+            cleaned("1 of my last 2 went out;"),
+            "1 of my last 2 went out."
+        );
     }
 
     #[test]

@@ -561,7 +561,13 @@ pub(super) fn restates(text: &str, asked: &[String]) -> bool {
 /// says "can't … yet" or where (the answer to an act asked for), or
 /// disclaims acting.
 pub(super) fn after_a_disclaimer_lead(text: &str) -> Option<String> {
-    let at_but = text.find(", but ")?;
+    // The coordinator, must 6 on Home: "I'm unsure if it's working, as my
+    // latest report didn't go out …" is a hedge lead too; left out in
+    // code, never sent back (the send-back swapped the verdict away).
+    let (at_but, join) = [", but ", ", as ", ", because ", ", since "]
+        .iter()
+        .filter_map(|join| text.find(join).map(|at| (at, join.len())))
+        .min_by_key(|(at, _)| *at)?;
     let lead = text.get(..at_but)?;
     let lower = lead.to_lowercase().replace('\u{2019}', "'");
     if crate::features::bot::acting::not_yet(lead) || then_where(&lower) || disclaims_acting(&lower)
@@ -571,7 +577,7 @@ pub(super) fn after_a_disclaimer_lead(text: &str) -> Option<String> {
     if !(denies_reach(&lower) || hedges(lead)) {
         return None;
     }
-    let rest = text.get(at_but + ", but ".len()..)?.trim();
+    let rest = text.get(at_but + join..)?.trim();
     let rest = after_opener(rest, 8, false).unwrap_or_else(|| rest.to_owned());
     let mut chars = rest.chars();
     let first = chars.next()?;
@@ -665,6 +671,63 @@ pub(super) fn without_lead_in(text: &str) -> String {
     // "You have 2 sessions:" are a list's lead, never a lead-in. Eight
     // words: "I read the records and the question:" (run 45).
     after_opener(text, 8, true).unwrap_or_else(|| text.to_owned())
+}
+
+#[cfg(test)]
+#[test]
+fn a_hedge_lead_before_as_is_left_out() {
+    assert_eq!(
+        after_a_disclaimer_lead(
+            "I\u{2019}m unsure if it\u{2019}s working, as my latest report didn\u{2019}t go out."
+        )
+        .as_deref(),
+        Some("My latest report didn\u{2019}t go out.")
+    );
+    assert_eq!(
+        after_a_disclaimer_lead("It finished, as planned, at 4 PM."),
+        None
+    );
+}
+
+/// `text` without the handles a model pasted into its words ("… in the
+/// session's menu [r2]"): the handles are the sentence's refs, never its
+/// words (the control run, must 38: the right redraft was refused as
+/// internals for its "[r2]").
+pub(super) fn without_handles(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        let after = &rest[open + 1..];
+        let close = after.find(']');
+        let handle = close.is_some_and(|c| {
+            let inner = &after[..c];
+            inner.len() >= 2
+                && (inner.starts_with('r') || inner.starts_with('@'))
+                && inner[1..].chars().all(|ch| ch.is_ascii_digit())
+        });
+        if let (true, Some(c)) = (handle, close) {
+            out.push_str(rest[..open].trim_end_matches(' '));
+            rest = &after[c + 1..];
+        } else {
+            out.push_str(&rest[..=open]);
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+#[cfg(test)]
+#[test]
+fn pasted_handles_are_left_out() {
+    assert_eq!(
+        without_handles("Use Switch account\u{2026} in the session's menu [r2]."),
+        "Use Switch account\u{2026} in the session's menu."
+    );
+    assert_eq!(
+        without_handles("A list [of] things [r]."),
+        "A list [of] things [r]."
+    );
 }
 
 #[cfg(test)]

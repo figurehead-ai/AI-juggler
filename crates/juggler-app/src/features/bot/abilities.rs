@@ -705,6 +705,27 @@ fn a_named_account_keeps_the_account_action() {
 /// How the smart context's line of actions begins.
 pub const LINE_HEAD: &str = "What you can do for this in AI Juggler";
 
+/// The actions the user does that [`line()`]'s line in `given` offers, by
+/// label (`Switch account…`, `Showing:`): an answer to an order names one
+/// (the coordinator, must 38 and 39).
+#[must_use]
+pub fn your_actions(given: &str) -> Vec<String> {
+    let Some(line) = given.lines().find(|l| l.contains(LINE_HEAD)) else {
+        return Vec::new();
+    };
+    let body = line
+        .split_once("(I only read so far): ")
+        .map_or("", |(_, body)| body);
+    body.split("); ")
+        .filter(|item| item.contains("(you do it;"))
+        .filter_map(|item| {
+            let (_, rest) = item.split_once('\u{201c}')?;
+            let (label, _) = rest.split_once('\u{201d}')?;
+            Some(label.to_owned())
+        })
+        .collect()
+}
+
 /// The smart context's line of `touched` actions, `None` for none.
 #[must_use]
 pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> {

@@ -276,6 +276,40 @@ pub fn count_spoken<'c>(text: &str, counts: &'c [count::Count]) -> Option<&'c co
     })
 }
 
+/// `text` without its numbered list's marks ("1. Account …"): a mark is
+/// never a count (the control run, must 39: "1. Account “Alder · Claude”
+/// 2. Account …" was held as "1 account" against two, and went back).
+pub(super) fn without_list_marks(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.char_indices().peekable();
+    let mut after_break = true;
+    while let Some((at, c)) = chars.next() {
+        if after_break && c.is_ascii_digit() {
+            let digits: String = text[at..]
+                .chars()
+                .take_while(char::is_ascii_digit)
+                .collect();
+            let rest = &text[at + digits.len()..];
+            if digits.len() <= 2
+                && rest.starts_with(". ")
+                && rest[2..]
+                    .chars()
+                    .next()
+                    .is_some_and(|n| n.is_uppercase() || n == '\u{201c}')
+            {
+                for _ in 1..digits.len() + 2 {
+                    chars.next();
+                }
+                after_break = true;
+                continue;
+            }
+        }
+        out.push(c);
+        after_break = matches!(c, '\n' | ':') || (c == ' ' && out.trim_end().ends_with(['.', ':']));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::{account_total_said, claims_zero};
