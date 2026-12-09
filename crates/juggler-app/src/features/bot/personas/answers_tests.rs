@@ -377,6 +377,28 @@ fn class_f_the_memory_read_says_where_each_thing_came_from() {
     assert!(devon.contains("Learning from what you do is on"), "{devon}");
 }
 
+/// The bank, rosa 2 and 3 ("I noticed you follow …" for what she told,
+/// "from About you, Bot (memory)"): the smart context labels each memory
+/// line by where it came from, in words of its own, and the map of her
+/// work stays out of "what do you remember about me".
+#[test]
+fn memory_lines_are_labelled_by_where_they_came_from() {
+    let fx = super::fixture("rosa").unwrap();
+    let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
+    let _ = asked(&fx, "Bot", "What do you remember about me?", &model);
+    let told = model.requests.borrow()[0].prompt.clone();
+    assert!(
+        told.contains("You told Bot (memory): You told me 4 things"),
+        "{told}"
+    );
+    assert!(
+        told.contains("Bot noticed (memory): I noticed 2 things"),
+        "{told}"
+    );
+    assert!(!told.contains("About you, Bot"), "{told}");
+    assert!(!told.contains("I keep a map"), "{told}");
+}
+
 /// Must 7 (Priya, Accounts: "How many accounts are there in total?",
 /// "5, named, including the signed-out and needs-sign-in ones, each
 /// marked"): the fixture's sign-ins are read as on a real Mac, by Claude

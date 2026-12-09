@@ -173,7 +173,8 @@ impl Run<'_, '_> {
         }
     }
 
-    /// The needs line (and, unless `brief`, what finished lately) brought
+    /// The needs line and what finished lately (and, unless `brief`, what
+    /// shipped and a finished question's own line) brought
     /// in for `why`, first, its records handled.
     fn needs_in(
         &mut self,
@@ -200,14 +201,13 @@ impl Run<'_, '_> {
             let mut handles: Vec<String> = picked.iter().map(|row| self.refs.issue(row)).collect();
             let world = cx.reads.world().ok();
             let now_ms = world.as_ref().map_or(0, |w| w.now_ms);
-            let mut finished = if brief {
-                Vec::new()
-            } else {
-                world
-                    .as_deref()
-                    .map(count::finished_lately)
-                    .unwrap_or_default()
-            };
+            // The screen's summary in brief still says what finished (the
+            // bank, must 43 on Home: "her needs first, then one line on
+            // what's working or finished"); what shipped stays out.
+            let mut finished = world
+                .as_deref()
+                .map(count::finished_lately)
+                .unwrap_or_default();
             for row in finished.iter_mut().take(count::FINISHED_NAMED) {
                 use crate::features::bot::dto::BotState;
                 if row.quote.is_none() {
@@ -575,11 +575,13 @@ impl Run<'_, '_> {
     /// shows it and the answer links its screen; its lines are what Bot
     /// read about itself, said when nothing else checks.
     pub(super) fn give_about(&mut self, sink: &mut dyn RunSink) {
-        const LEAD: &str = "About you, Bot (";
-        const SAID: &str = "), in your own words: ";
         let mut topics: Vec<String> = Vec::new();
         for line in &self.world {
-            let Some((topic, said)) = line.strip_prefix(LEAD).and_then(|r| r.split_once(SAID))
+            // "You told Bot (memory): …", "How Bot works (reports): …".
+            let Some((topic, said)) = crate::features::bot::about::LABELS
+                .iter()
+                .find_map(|label| line.strip_prefix(label)?.strip_prefix(" ("))
+                .and_then(|r| r.split_once("): "))
             else {
                 continue;
             };

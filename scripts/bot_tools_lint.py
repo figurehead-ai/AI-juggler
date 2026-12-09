@@ -45,6 +45,9 @@ ALLOWED = (
     # 0.5.7 (D-184, must 24): what the spend lines said, read back from
     # the step's own context by the answer check (a pure parser).
     "crate::features::bot::cost::usage_said",
+    # 0.5.7 (D-184, the bank's rosa 2 and 3): the labels the smart
+    # context gives Bot's own facts, read back by the loop (constants).
+    "crate::features::bot::about::LABELS",
     "crate::features::ai::tools",
     "crate::features::ai::engine",
     "crate::features::ai::context",

@@ -68,7 +68,7 @@ Examples:\n\
 - \u{201c}what's going on?\u{201d} or vague words (\u{201c}fans are going nuts\u{201d}) \u{2192} records(state needs_you) first, then answer; ask back only if nothing bears on it.\n\
 - \u{201c}how many pools?\u{201d} with the count given \u{2192} that count and what it says.\n\
 - \u{201c}what did the api session do last?\u{201d} \u{2192} records(action open) on that session, then reply.\n\
-- \u{201c}what's in your memory?\u{201d} or \u{201c}how are your reports made?\u{201d} \u{2192} reply from \u{201c}About you, Bot\u{201d} lines if given, else about_bot(topic memory or reports).\n\
+- \u{201c}what's in your memory?\u{201d} or \u{201c}how are your reports made?\u{201d} \u{2192} reply from the lines about Bot if given, else about_bot(topic memory or reports).\n\
 - \u{201c}what needs me?\u{201d} with \u{201c}What needs you now\u{201d} given \u{2192} what it names; no tool.\n\
 - \u{201c}note that / keep in mind / don't forget X\u{201d} \u{2192} remember(text X), then say what you kept. \u{201c}forget X\u{201d} \u{2192} forget(words X).\n\
 Rules:\n\

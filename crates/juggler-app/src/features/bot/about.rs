@@ -42,7 +42,9 @@ pub fn lines(
     let all = topic == "all";
     let mut out = Vec::new();
     if all || topic == "memory" {
-        memory_lines(state, on_device, totals, &mut out);
+        let mut tagged = Vec::new();
+        memory_lines(state, on_device, totals, &mut tagged);
+        out.extend(tagged.into_iter().map(|(_, line)| line));
     }
     if all || topic == "reports" {
         // 0.5.7 (the control run, must 6: "is it working or what?" had
@@ -85,6 +87,12 @@ fn map_line(held: &[(String, u64)], totals: &Totals) -> Option<String> {
         .iter()
         .filter_map(|(kind, one, many)| {
             let nodes = held.iter().find(|(k, _)| k == kind).map(|(_, n)| *n)?;
+            // Pools are said by whose they are, never as "your 7 pools"
+            // (the bank, rosa 2: that counted the automatic ones as hers,
+            // and the answer repeating it went back for who made them).
+            if *kind == "pool" {
+                return (nodes > 0).then(|| "the pools you and AI Juggler made".to_owned());
+            }
             let total = totals
                 .iter()
                 .find(|(k, _)| k == kind)
@@ -105,16 +113,55 @@ fn map_line(held: &[(String, u64)], totals: &Totals) -> Option<String> {
     })
 }
 
+/// Where a line of Bot's own facts came from, as the smart context labels
+/// it (the bank, rosa 2 and 3: under one shared "About you, Bot" label,
+/// told items were said back as noticed, "I noticed you follow …"): each
+/// source has words of its own, so the model can't merge them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// What the user told Bot (notes and preferences).
+    Told,
+    /// What Bot noticed from what the user does.
+    Noticed,
+    /// How Bot works and what it keeps besides.
+    Bot,
+    /// Bot's map of the user's work.
+    Map,
+}
+
+/// The label each source's lines carry, said of Bot in the third person.
+pub const LABELS: [&str; 3] = ["You told Bot", "Bot noticed", "How Bot works"];
+
+impl Source {
+    /// Its label.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Told => LABELS[0],
+            Self::Noticed => LABELS[1],
+            Self::Bot | Self::Map => LABELS[2],
+        }
+    }
+}
+
 /// 0.5.7 (the maintainer: "Whats in your memory?" got a generic line):
 /// what Bot actually keeps, by where it came from, in Bot's own words
 /// ("I" to "you"), most useful first, no zero recited: what the user told
 /// it (kept until they change or forget it, the newest quoted), what it
 /// noticed, the questions it keeps as short summaries, the facts it
 /// learned, its map of the user's work, then this conversation.
-fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals, out: &mut Vec<String>) {
+fn memory_lines(
+    state: &Arc<AppState>,
+    on_device: bool,
+    totals: &Totals,
+    out: &mut Vec<(Source, String)>,
+) {
     use juggler_core::storage::memory::Kind;
     let Ok(storage) = state.storage.lock() else {
-        out.push("- My memory couldn't be read just now.".to_owned());
+        out.push((
+            Source::Bot,
+            "- My memory couldn't be read just now.".to_owned(),
+        ));
         return;
     };
     let store = storage.memory();
@@ -136,13 +183,19 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals, out: &m
     // 0.5.7 (class F, must-pass 1): what Bot keeps, grouped by where it
     // came from, said to "you": what you told me, then what I noticed from
     // what you do; an empty memory says why, with one thing to try.
-    out.push(told_line(told, observed, learning, newest));
+    out.push((Source::Told, told_line(told, observed, learning, newest)));
     if learning {
         // 0.5.7 (class F, must 1 and 3: an empty memory without why, "what
         // have you learned" without how long): how long learning has run.
-        out.push(learning_line(&storage, crate::commands::now_millis()));
+        out.push((
+            Source::Noticed,
+            learning_line(&storage, crate::commands::now_millis()),
+        ));
     } else {
-        out.push("- I noticed: nothing, because learning from what you do is off.".to_owned());
+        out.push((
+            Source::Noticed,
+            "- I noticed: nothing, because learning from what you do is off.".to_owned(),
+        ));
     }
     if learning && observed > 0 {
         let mut line = format!(
@@ -157,51 +210,76 @@ fn memory_lines(state: &Arc<AppState>, on_device: bool, totals: &Totals, out: &m
             let _ = write!(line, ": {}", joined(&noticed));
         }
         line.push_str(". What you tell me always wins over what I notice.");
-        out.push(line);
+        out.push((Source::Noticed, line));
     }
     // The final bank, must 1: a reply of four sentences cut the pointer
     // when it came last; it follows what was told and noticed.
-    out.push("- You can see, change or forget all of it on What Bot remembers.".to_owned());
+    out.push((
+        Source::Bot,
+        "- You can see, change or forget all of it on What Bot remembers.".to_owned(),
+    ));
     let installed = storage.world().installed();
+    kept_lines(&storage, installed, out);
+    let held = if installed {
+        storage.memory_screen().record_nodes().unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    out.extend(map_line(&held, totals).map(|line| (Source::Map, line)));
+    let standing = count(Kind::StandingRequest);
+    if standing > 0 {
+        out.push((
+            Source::Bot,
+            format!(
+                "- I also keep {} you gave me.",
+                plural(
+                    standing,
+                    "watch or report wish",
+                    "watches and report wishes"
+                )
+            ),
+        ));
+    }
+    out.push((
+        Source::Bot,
+        "- I also remember this conversation while it lasts.".to_owned(),
+    ));
+}
+
+/// What Bot keeps of the memory screen: short summaries of earlier
+/// questions and the facts it learned.
+fn kept_lines(
+    storage: &juggler_core::storage::Storage,
+    installed: bool,
+    out: &mut Vec<(Source, String)>,
+) {
     let screen = if installed {
         storage.memory_screen().counts().unwrap_or_default()
     } else {
         juggler_core::storage::memory::screen::ScreenCounts::default()
     };
     if screen.asked > 0 {
-        out.push(if screen.asked == 1 {
-            "- I keep a short summary of 1 earlier question of yours.".to_owned()
-        } else {
-            format!(
-                "- I keep short summaries of {} of your earlier questions.",
-                screen.asked
-            )
-        });
+        out.push((
+            Source::Bot,
+            if screen.asked == 1 {
+                "- I keep a short summary of 1 earlier question of yours.".to_owned()
+            } else {
+                format!(
+                    "- I keep short summaries of {} of your earlier questions.",
+                    screen.asked
+                )
+            },
+        ));
     }
     if screen.facts > 0 {
-        out.push(format!(
-            "- I keep {} I learned about your work.",
-            plural(screen.facts, "fact", "facts and rules")
+        out.push((
+            Source::Bot,
+            format!(
+                "- I keep {} I learned about your work.",
+                plural(screen.facts, "fact", "facts and rules")
+            ),
         ));
     }
-    let held = if installed {
-        storage.memory_screen().record_nodes().unwrap_or_default()
-    } else {
-        Vec::new()
-    };
-    out.extend(map_line(&held, totals));
-    let standing = count(Kind::StandingRequest);
-    if standing > 0 {
-        out.push(format!(
-            "- I also keep {} you gave me.",
-            plural(
-                standing,
-                "watch or report wish",
-                "watches and report wishes"
-            )
-        ));
-    }
-    out.push("- I also remember this conversation while it lasts.".to_owned());
 }
 
 /// How long learning from what the user does has run: since the first act
@@ -427,12 +505,29 @@ pub fn retrieved(
     meaning: Option<&super::meaning::Meaning>,
 ) -> Vec<String> {
     let mut out = Vec::new();
-    for topic in topics_meant(question, meaning) {
-        for line in lines(state, topic, on_device, now_ms, totals) {
+    let topics = topics_meant(question, meaning);
+    // The map of the user's work comes in only when the question is about
+    // what Bot keeps (privacy's meaning, "what it reads and keeps"), not
+    // for "what do you remember about me" (the bank, rosa 2: "I keep a
+    // map …" padded the told and noticed lines).
+    let keeps = topics.contains(&"privacy");
+    for topic in topics {
+        let tagged: Vec<(Source, String)> = if topic == "memory" {
+            let mut tagged = Vec::new();
+            memory_lines(state, on_device, totals, &mut tagged);
+            tagged
+        } else {
+            lines(state, topic, on_device, now_ms, totals)
+                .into_iter()
+                .map(|line| (Source::Bot, line))
+                .collect()
+        };
+        for (source, line) in tagged {
+            if source == Source::Map && !keeps {
+                continue;
+            }
             let line = line.trim_start_matches("- ").trim();
-            out.push(format!(
-                "About you, Bot ({topic}), in your own words: {line}"
-            ));
+            out.push(format!("{} ({topic}): {line}", source.label()));
         }
     }
     out
@@ -441,6 +536,18 @@ pub fn retrieved(
 #[cfg(test)]
 mod tests {
     use super::topics_matched;
+
+    /// The bank, rosa 2: the map says whose the pools are, never "your 7
+    /// pools", which counted the automatic ones as the user's.
+    #[test]
+    fn the_map_says_whose_the_pools_are() {
+        let held = [("account".to_owned(), 5), ("pool".to_owned(), 7)];
+        let line = super::map_line(&held, &[("account", 5), ("pool", 7)]).unwrap();
+        assert_eq!(
+            line,
+            "- I keep a map of your 5 accounts and the pools you and AI Juggler made and how they connect, to bring the right ones into an answer."
+        );
+    }
 
     /// The maintainer's questions bring Bot's own facts in by their
     /// words; a question about records brings none.

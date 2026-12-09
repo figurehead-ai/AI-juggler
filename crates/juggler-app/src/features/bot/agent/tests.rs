@@ -498,8 +498,8 @@ fn aside_or_work(text: &str) -> crate::features::ai::engine::Embedding {
 
 /// The coordinator's ruling on must 43 ("whats up with my stuff" on Home
 /// had no section and read nothing): when nothing ranks, the screen's own
-/// summary comes in brief (on Home the needs line, without what
-/// finished); a turn whose meaning is aside gets none, and neither does
+/// summary comes in brief (on Home the needs line, then what finished:
+/// the bank's must 43 rubric); a turn whose meaning is aside gets none, and neither does
 /// one a section ranked for. The turn still runs the model's loop.
 #[test]
 fn the_screens_summary_comes_in_only_when_nothing_ranks() {
@@ -508,7 +508,8 @@ fn the_screens_summary_comes_in_only_when_nothing_ranks() {
     let end = ask(&home(STUFF), &fake, RunKind::Turn);
     let told = fake.requests.borrow()[0].prompt.clone();
     assert!(told.contains(needs_line), "{told}");
-    assert!(!told.contains("Finished in the last day"), "{told}");
+    assert!(told.contains("Finished in the last day"), "{told}");
+    assert!(!told.contains("What shipped ("), "{told}");
     assert!(
         end.steps.iter().any(|s| s.line.key == "seeded_needs"),
         "What Bot looked at shows it"
