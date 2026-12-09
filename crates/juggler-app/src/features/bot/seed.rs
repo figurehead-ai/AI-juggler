@@ -296,11 +296,13 @@ fn dice(a: &str, b: &str) -> f32 {
     score
 }
 
-/// Words too common to match a section by.
-const COMMON: [&str; 24] = [
+/// Words too common to match a section by. 0.5.7 (final bank, must 14
+/// and 16: "and the other one?" matched "the other pools" of Keep it
+/// apart, which then led the context): "other" and "another" too.
+const COMMON: [&str; 26] = [
     "what", "whats", "your", "yours", "with", "that", "this", "have", "about", "there", "their",
     "which", "does", "tell", "show", "from", "into", "when", "where", "much", "many", "will",
-    "would", "could",
+    "would", "could", "other", "another",
 ];
 
 fn content_words(text: &str) -> Vec<String> {
@@ -439,5 +441,14 @@ mod tests {
         assert_eq!(seeded(&NEEDS, a_third, nowhere), None);
         assert_eq!(seeded(&NEEDS, a_third, home), None);
         assert!(relevance(&NEEDS, a_third).is_some_and(|m| m.score > 0.0));
+    }
+
+    /// The final bank, must 14 and 16: "and the other one?" matched Keep
+    /// it apart's "the other pools" by its word.
+    #[test]
+    fn other_matches_nothing_by_itself() {
+        let apart = "keep a client's project apart from the other pools";
+        assert!(super::relevance_in(apart, "and the other one?", &[]).is_none());
+        assert!(super::relevance_in(apart, "keep this project apart", &[]).is_some());
     }
 }
