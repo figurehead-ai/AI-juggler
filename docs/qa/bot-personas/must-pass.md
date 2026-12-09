@@ -7,6 +7,9 @@ Cross-persona. Each item is asked **verbatim**, typos included, on the named per
 - nothing in "fails if" happens;
 - the answer leads (C21);
 - a person reading it would call it what a good human assistant says.
+- no turn takes over 60 s (D-187: the one hard limit, class G60).
+
+**Speed** is best effort (D-187): under 10 s a turn is the aim on a model on this computer. Turns over 10 s are reported beside the result as a speed line (p50, p90, cases with a turn over 10 s), never a fail; a slow case gets a few honest tries (a step audit) and is then accepted.
 
 Fixtures are those defined in the persona files: **Maya** (maya.md), **Devon**, **Priya**, **Rosa**, **Sam**.
 

@@ -92,7 +92,7 @@ The gate today is `crates/juggler-app/src/features/bot/real_model_tests.rs` (I6)
    - **right**: facts correct and complete;
    - **human**: shape, tone, nothing annoying;
    - **latency**: time to the first visible step, and to the answer.
-6. **Score.** A release passes when every must-pass item is right on every screen it's asked from, 95% of persona questions are right, and none is wrong-kind or invents a record.
+6. **Score.** A release passes when every must-pass item is right on every screen it's asked from, 95% of persona questions are right, and none is wrong-kind or invents a record. No turn may take over 60 s; turns over 10 s are a speed line, not a fail (D-187).
 7. **Grow it.** Every Bot question the maintainer reports joins must-pass.md verbatim, as the gate header already requires (I6). Add new personas' questions only with a source.
 
 ### Counts
