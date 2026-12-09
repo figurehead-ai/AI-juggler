@@ -165,7 +165,11 @@ fn acts(word: &str) -> bool {
 /// ("I stopped", "I'll pause"), or `None`.
 #[must_use]
 pub fn claimed_act(text: &str) -> Option<String> {
-    let said = crate::features::bot::check::words(text);
+    // Bot's own words only: a quoted question ("“Should I delete the old
+    // Stripe test fixtures …?”") is the agent's, never Bot acting (must 26
+    // and 5: the right draft went back twice and lost the question).
+    let (_, own) = crate::features::bot::check::split_quotes(text);
+    let said = crate::features::bot::check::words(&own);
     for (at, word) in said.iter().enumerate() {
         let Some(mut mood) = subject(word) else {
             continue;
@@ -240,6 +244,22 @@ pub fn not_yet(text: &str) -> bool {
     has(&["i", "i'm", "ich"])
         && has(&["can't", "cannot", "unable", "not", "nicht"])
         && has(&["yet", "noch"])
+}
+
+#[cfg(test)]
+#[test]
+fn a_quoted_question_is_never_bot_acting() {
+    assert_eq!(
+        claimed_act(
+            "The checkout-tests session asks: \u{201c}Should I delete the old Stripe test fixtures or keep them?\u{201d}"
+        ),
+        None
+    );
+    assert_eq!(
+        claimed_act("The session asks: \"Should I delete the fixtures?\""),
+        None
+    );
+    assert!(claimed_act("I deleted the old fixtures for you.").is_some());
 }
 
 #[cfg(test)]
