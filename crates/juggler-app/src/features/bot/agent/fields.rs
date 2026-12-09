@@ -306,7 +306,7 @@ pub(super) fn without_json_tail(text: &str) -> String {
 /// handed, a name's matches) rather than of the user's things. Quoted
 /// words are a record's own and never count.
 pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
-    const STEPS: [&str; 45] = [
+    const STEPS: [&str; 54] = [
         "the arguments",
         "an argument",
         "wrong type",
@@ -365,10 +365,48 @@ pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
         // checks: …").
         "your checks",
         "the checks",
+        // The final bank (audit5): the question said back ("The question
+        // asks about “room on max,” …"), filler closing an answer ("That's
+        // the information you asked for."), where a figure came from ("The
+        // counts come from the pools record").
+        "the question asks",
+        "the question says",
+        "the question is asking",
+        "information you asked for",
+        "i hope this helps",
+        "let me know if",
+        "come from the",
+        "comes from the",
+        "recorded in",
     ];
     let (_, rest) = crate::features::bot::check::split_quotes(text);
     let lower = rest.to_lowercase().replace('\u{2019}', "'");
-    STEPS.iter().any(|said| lower.contains(said))
+    // A record, a section, an unknown handle: the request's own nouns,
+    // never the user's things ("There are no records in the state
+    // section", "I've found two records tied to “Alder”").
+    // A record as a counted thing ("two records", "no records") or a
+    // sentence's last word ("… from the pools record") is the request's;
+    // "Your account record for Work Max resets at 4 PM" is the user's.
+    let words: Vec<&str> = lower
+        .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .filter(|w| !w.is_empty())
+        .collect();
+    let nouns = words.iter().enumerate().any(|(at, w)| match *w {
+        "section" | "sections" | "unknown_ref" | "bad_args" => true,
+        "record" | "records" => {
+            at + 1 == words.len()
+                || at
+                    .checked_sub(1)
+                    .and_then(|b| words.get(b))
+                    .is_some_and(|before| {
+                        matches!(*before, "no" | "any" | "these" | "those")
+                            || before.parse::<u32>().is_ok()
+                            || crate::features::bot::check::number_word(before).is_some()
+                    })
+        }
+        _ => false,
+    });
+    nouns || STEPS.iter().any(|said| lower.contains(said))
 }
 
 /// 0.5.7 (P1 run: "I've read the live usage for the accounts: “Personal
@@ -591,8 +629,16 @@ pub(super) fn after_a_disclaimer_lead(text: &str) -> Option<String> {
 /// "05 PM today, …" was left, and its facts went back as wrong.
 pub(super) fn at_lead_colon(text: &str) -> Option<(&str, &str)> {
     let bytes = text.as_bytes();
+    // Nor one inside brackets ("… working (records: today)").
+    let mut depth = 0_usize;
     let (at, _) = text.char_indices().find(|&(i, c)| {
+        match c {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
         c == ':'
+            && depth == 0
             && !(i > 0
                 && bytes[i - 1].is_ascii_digit()
                 && bytes.get(i + 1).is_some_and(u8::is_ascii_digit))
@@ -679,6 +725,28 @@ pub(super) fn without_lead_in(text: &str) -> String {
     // "You have 2 sessions:" are a list's lead, never a lead-in. Eight
     // words: "I read the records and the question:" (run 45).
     after_opener(text, 8, true).unwrap_or_else(|| text.to_owned())
+}
+
+#[cfg(test)]
+#[test]
+fn narration_of_the_request_is_the_pipelines() {
+    for said in [
+        "The question asks about \u{201c}room on max,\u{201d} and Work Max is near its limit.",
+        "That\u{2019}s the information you asked for.",
+        "There are no records in the state section.",
+        "The counts come from the pools record.",
+        "I've found two records tied to \u{201c}Alder\u{201d}.",
+        "Work Max has 4% left, as recorded in r1.",
+    ] {
+        assert!(speaks_of_the_pipeline(said), "{said}");
+    }
+    for said in [
+        "Work Max has 4% left of its 5-hour window.",
+        "The session \u{201c}records-sync\u{201d} is waiting on you.",
+        "Your last report went out at 9:00 AM.",
+    ] {
+        assert!(!speaks_of_the_pipeline(said), "{said}");
+    }
 }
 
 #[cfg(test)]
