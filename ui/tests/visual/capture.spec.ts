@@ -458,8 +458,9 @@ test("inspector — Instance Usage honest chart empties", async ({ page }) => {
 });
 
 // AJ-E1533: a session's actions live in its header and its ⋯ menu. An
-// ended session offers Relaunch, not Stop; an action that can't run now
-// is disabled with its reason (AJ-E1025); unbuilt actions aren't shown.
+// ended session offers Relaunch in its header; in the menu, an action
+// that can't run now is disabled with its reason (AJ-E1025, D-178);
+// unbuilt actions aren't shown.
 test("inspector — Session header actions, disabled-with-reason", async ({ page }) => {
   await seedInspectorPage(page, { width: 1440, height: 900 });
   await expectRail(page); // D-25: the list, or its icon column when narrow
@@ -467,7 +468,9 @@ test("inspector — Session header actions, disabled-with-reason", async ({ page
   await expect(page.getByTestId("header-relaunch")).toBeVisible();
   await expect(page.getByTestId("inspector-stop")).toHaveCount(0);
   await page.getByTestId("header-menu").click();
-  await expect(page.getByRole("menu").getByTestId("action-stop")).toHaveCount(0);
+  // D-178 (D-127 as amended): menus keep their items; Stop on an ended
+  // session is greyed, with its reason.
+  await expect(page.getByRole("menu").getByTestId("action-stop")).toBeDisabled();
   await expect(page.getByRole("menu").getByTestId("action-export-pack")).toHaveCount(0);
   await page.keyboard.press("Escape");
   // A session still starting has no conversation yet: resuming it is
@@ -1240,7 +1243,8 @@ for (const theme of THEMES) {
       await page.getByRole("tab", { name: "Ports", exact: true }).click();
       await expect(page.getByTestId("port-inventory")).toBeVisible();
       await expect(page.getByTestId("port-row-5173")).toContainText("Left running");
-      await expect(page.getByTestId("port-row-8000")).toContainText("Not from AI Juggler");
+      // D-176: no "started by AI Juggler" in the UI; a port no session holds.
+      await expect(page.getByTestId("port-row-8000")).toContainText("Not in a session");
       await page.screenshot({ path: resolve(GALLERY, `18-ports/inventory-${vp.name}-${theme}.png`) });
     });
   }

@@ -383,7 +383,9 @@ mod tests {
                 .as_ref()
                 .err()
                 .is_none_or(|error| !error.wire().user_message.contains("still open")),
-            "{after:?}"
+            // CodeQL (rust/cleartext-logging): the result names an
+            // Account, so the message doesn't carry it.
+            "using the original still says it is open after its app closed"
         );
     }
 }

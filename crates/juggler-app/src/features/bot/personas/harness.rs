@@ -513,15 +513,16 @@ fn the_persona_bank_on_the_real_engine() {
 }
 
 /// The fixtures build, and each holds what its persona's questions are
-/// about (read by code, no model). With `--nocapture` it prints each
-/// fixture as Bot reads it: the review file's heads, without a model.
+/// about (read by code, no model). The heads go to the review file (its
+/// writer above), never to the log: they name Accounts (CodeQL,
+/// rust/cleartext-logging).
 #[test]
 fn each_persona_fixture_builds_with_its_records() {
     for persona in PERSONAS {
         let fx = super::fixture(persona).unwrap();
         let mut head = String::new();
         fixture_head(&mut head, &fx);
-        println!("{head}");
+        assert!(!head.is_empty(), "{persona}: the fixture's head");
         let world = crate::features::bot::world::gather(&fx.state).unwrap();
         assert!(!world.accounts.is_empty(), "{persona}: accounts");
         assert!(!world.sessions.is_empty(), "{persona}: sessions");

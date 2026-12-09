@@ -315,7 +315,7 @@
         },
         {
           "id": "agent-tools",
-          "text": "Once you say yes, sessions you start from AI Juggler get its agent tools, added to that launch only and never written into your setup: who they are, who's in their pool, what each says it's doing, their own status line, messages and shared documents with their pool, and the pool's tasks. You can switch them off for a project or an app.",
+          "text": "Once you say yes, sessions opened with Open or New session get its agent tools, added to that launch only and never written into your setup: who they are, who's in their pool, what each says it's doing, their own status line, messages and shared documents with their pool, and the pool's tasks. You can switch them off for a project or an app.",
           "tests": [
             "crates/juggler-agentbridge/tests/bridge.rs::nothing_is_added_before_the_question_is_answered",
             "crates/juggler-agentbridge/tests/bridge.rs::the_key_is_in_the_environment_only_and_nothing_lands_in_the_account_folder",
@@ -373,7 +373,7 @@
         },
         {
           "id": "runtime-launch",
-          "text": "Sessions you start from AI Juggler run your own installed tool, unmodified: Codex through its own app-server, and Claude Code in its terminal, with Claude Code's own hooks added to that launch only so it can say what the session is doing. Nothing is written into your setup. Running Claude Code without a terminal is a Beta you pick for one session at a time.",
+          "text": "Sessions opened with Open or New session run your own installed tool, unmodified: Codex through its own app-server, and Claude Code in its terminal, with Claude Code's own hooks added to that launch only so it can say what the session is doing. Nothing is written into your setup. Running Claude Code without a terminal is a Beta you pick for one session at a time.",
           "tests": [
             "crates/juggler-app/tests/runtime.rs::codex_runs_through_its_own_app_server_by_default",
             "crates/juggler-agentbridge/tests/reports.rs::the_tools_own_hooks_make_the_state_exact",

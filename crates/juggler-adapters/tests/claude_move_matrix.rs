@@ -1597,8 +1597,12 @@ fn e2328_the_format_gate_refuses_an_unknown_schema_not_a_new_version() {
     assert!(!plan.can_move());
     assert!(
         // D-179: a schema it doesn't know is drift (Move anyway can take
-        // it, backed up), said as waiting for an update.
-        plan.refusals.iter().all(|r| r.kind == RefusalKind::Drift)
+        // it, backed up), said as waiting for an update. A disk that can't
+        // make clones (CI's Linux runner) adds its own Setup refusal.
+        plan.refusals
+            .iter()
+            .filter(|r| r.kind != RefusalKind::Setup)
+            .all(|r| r.kind == RefusalKind::Drift)
             && plan
                 .refusals
                 .iter()

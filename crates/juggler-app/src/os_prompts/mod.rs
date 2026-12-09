@@ -497,7 +497,9 @@ pub fn status_of(state: &Arc<AppState>, prompt: Prompt) -> Status {
         Kind::Automation(target) => {
             os_prompt::automation_status(target.bundle_id).unwrap_or(unknown)
         }
-        Kind::LoginItem => match os_prompt::login_item_status() {
+        // The app's one read (cached a minute; a test build never asks
+        // the system, whose XPC to smd may never answer).
+        Kind::LoginItem => match crate::features::app::login_item::status() {
             juggler_login_item::LoginItem::On => Status::Allowed,
             juggler_login_item::LoginItem::NeedsApproval => Status::NotAllowed,
             juggler_login_item::LoginItem::Off | juggler_login_item::LoginItem::Unavailable => {

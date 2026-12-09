@@ -1148,8 +1148,10 @@ fn the_records_hold_every_session_however_old_and_however_it_started() {
         assert_eq!(
             row.map(|r| r.state),
             Some(Some(BotState::Ended)),
-            "{key}: {:?}",
-            world.sessions.iter().map(|r| &r.id).collect::<Vec<_>>()
+            // CodeQL (rust/cleartext-logging): a session's key names its
+            // Account, so the message doesn't carry it.
+            "an own app's session isn't among Bot's {} sessions, ended",
+            world.sessions.len()
         );
     }
 }

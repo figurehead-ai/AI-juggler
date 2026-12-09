@@ -548,7 +548,9 @@ mod tests {
         assert_eq!(folder_of("s-1").as_deref(), Some("s-1"));
         let key = crate::features::sessions::seen::source_key("acct-work", "c-1");
         let folder = folder_of(&key).unwrap();
-        assert!(plain(&folder), "{folder}");
+        // CodeQL (rust/cleartext-logging): the folder comes from a key
+        // that names an Account, so the message doesn't carry it.
+        assert!(plain(&folder), "the folder isn't plain");
         assert_eq!(folder_of(&key), Some(folder.clone()), "the same each time");
         assert_ne!(
             folder_of(&crate::features::sessions::seen::source_key(
