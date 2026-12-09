@@ -377,6 +377,22 @@ pub fn as_reply(calls: Vec<ToolCallDraft>) -> Vec<ToolCallDraft> {
 ///
 /// [`Malformed`]: the model's output gave no call to run.
 pub fn parse(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, Malformed> {
+    parse_ranked(draft, offered, &[])
+}
+
+/// [`parse`], the calls on a record in `first` (what needs the user, in
+/// the order its line says them) kept ahead of the rest before the cut.
+/// The final bank (must 9, 15, 44: six reads asked, the first three run):
+/// login-flow, the needs line's first item, was the read dropped.
+///
+/// # Errors
+///
+/// As [`parse`].
+pub fn parse_ranked(
+    draft: &Draft,
+    offered: &[Offered],
+    first: &[String],
+) -> Result<Vec<ToolCallDraft>, Malformed> {
     let mut calls = if draft.calls.is_empty() {
         let Ok(value) = serde_json::from_str::<Value>(draft.text.trim()) else {
             return replied(draft, offered);
@@ -436,13 +452,77 @@ pub fn parse(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, M
         .iter()
         .position(|c| c.name == ANSWER)
         .map(|at| calls.remove(at));
+    calls.sort_by_key(|call| {
+        call.arguments["ref"]
+            .as_str()
+            .and_then(|handle| first.iter().position(|f| f == handle.trim()))
+            .unwrap_or(usize::MAX)
+    });
     calls.truncate(PARALLEL_CALLS);
     calls.extend(answer);
     Ok(calls)
 }
 
+/// [`parse_ranked`], ahead the reads on what the `prompt`'s needs line
+/// names.
+///
+/// # Errors
+///
+/// As [`parse`].
+pub fn parse_for(
+    draft: &Draft,
+    offered: &[Offered],
+    prompt: &str,
+) -> Result<Vec<ToolCallDraft>, Malformed> {
+    parse_ranked(draft, offered, &needs_handles(prompt))
+}
+
+/// The handles the needs line gives, in its order ("The session
+/// “login-flow” \[r4\] asks … The session “e2e-flake” \[r1\] …" → r4,
+/// r1).
+#[must_use]
+pub fn needs_handles(prompt: &str) -> Vec<String> {
+    let Some(line) = prompt
+        .lines()
+        .find(|l| l.contains("What needs you now (read by code"))
+    else {
+        return Vec::new();
+    };
+    line.split('[')
+        .skip(1)
+        .filter_map(|part| part.split_once(']').map(|(h, _)| h))
+        .filter(|h| {
+            h.len() >= 2 && h.starts_with('r') && h[1..].chars().all(|c| c.is_ascii_digit())
+        })
+        .map(str::to_owned)
+        .collect()
+}
+
 #[cfg(test)]
 mod parse_tests {
+    #[test]
+    fn needs_reads_are_kept_first_within_the_cut() {
+        let prompt = "- What needs you now (read by code, complete): The session \u{201c}login-flow\u{201d} [r4] asks: \u{201c}Redis?\u{201d} The session \u{201c}e2e-flake\u{201d} [r1] is out of usage. (why: the question says \u{201c}happened\u{201d})";
+        let first = needs_handles(prompt);
+        assert_eq!(first, ["r4", "r1"]);
+        let calls: Vec<serde_json::Value> = ["r1", "r2", "r3", "r4"]
+            .iter()
+            .map(|h| json!({"name": "records", "arguments": {"action": "open", "kind": "sessions", "ref": h}}))
+            .collect();
+        let draft = draft(&serde_json::to_string(&calls).unwrap());
+        let offered = [Offered {
+            name: "records",
+            summary: "",
+            args: json!({}),
+        }];
+        let kept: Vec<String> = parse_ranked(&draft, &offered, &first)
+            .unwrap()
+            .iter()
+            .map(|c| c.arguments["ref"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(kept, ["r4", "r1", "r2"]);
+    }
+
     use super::*;
     use crate::features::ai::engine::{Draft, Finish};
 
