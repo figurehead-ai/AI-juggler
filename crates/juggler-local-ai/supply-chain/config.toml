@@ -214,7 +214,7 @@ criteria = "safe-to-deploy"
 notes = "Exempted at this version in the app's own workspace (supply-chain/config.toml); the same crate, through llama-cpp-2 or the protocol crate."
 
 [[exemptions.serde_json]]
-version = "1.0.154"
+version = "1.0.157"
 criteria = "safe-to-deploy"
 notes = "Exempted at this version in the app's own workspace (supply-chain/config.toml); the same crate, through llama-cpp-2 or the protocol crate."
 
