@@ -381,6 +381,12 @@ pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
     ];
     let (_, rest) = crate::features::bot::check::split_quotes(text);
     let lower = rest.to_lowercase().replace('\u{2019}', "'");
+    // The bank (must 13, 25): the user's question said back, in any form
+    // ("The question “is it stuck?” refers to …"); the memory lines' old
+    // label echoed as a source ("from About you, Bot (memory)").
+    if lower.trim_start().starts_with("the question") || lower.contains("about you, bot") {
+        return true;
+    }
     // A record, a section, an unknown handle: the request's own nouns,
     // never the user's things ("There are no records in the state
     // section", "I've found two records tied to “Alder”").
@@ -807,6 +813,36 @@ fn own_words(part: &str) -> usize {
         .filter(|w| !(w.starts_with("[r") || w.starts_with("[@")))
         .filter(|w| w.chars().any(char::is_alphanumeric))
         .count()
+}
+
+/// Whether `lower` (a sentence, lowercased) says Bot can't tell when,
+/// after an earlier sentence of the same answer (`kept`) said a time: the
+/// bank's must 40, a contradiction. Without a time said it is the honest
+/// answer and stays.
+pub(super) fn untold_after_a_time<C>(lower: &str, kept: &[(String, C)]) -> bool {
+    let untold = [
+        "can't tell you when",
+        "cannot tell you when",
+        "can't say when",
+        "cannot say when",
+    ]
+    .iter()
+    .any(|p| lower.replace('\u{2019}', "'").contains(p));
+    let a_time = |t: &str| {
+        let t = t.to_lowercase();
+        t.contains(" am")
+            || t.contains(" pm")
+            || t.split_whitespace().any(|w| {
+                let w = w.trim_matches(|c: char| !c.is_ascii_digit() && c != ':');
+                w.split_once(':').is_some_and(|(h, m)| {
+                    !h.is_empty()
+                        && h.chars().all(|c| c.is_ascii_digit())
+                        && m.len() == 2
+                        && m.chars().all(|c| c.is_ascii_digit())
+                })
+            })
+    };
+    untold && kept.iter().any(|(t, _)| a_time(t))
 }
 
 #[cfg(test)]

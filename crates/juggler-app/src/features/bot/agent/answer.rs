@@ -1194,6 +1194,11 @@ pub(super) fn tidied_with(
         if at < last && super::fields::speaks_of_inputs(&lower) {
             continue;
         }
+        // Must 40 ("… resets at 7:04 AM today. I can't tell you when it
+        // will be back"): "can't tell when" after a time was said goes.
+        if super::fields::untold_after_a_time(&lower, &kept) {
+            continue;
+        }
         // An opener announcing what never follows ("Here's what I found:"
         // over a row; must 25) says nothing.
         if text.trim_end().ends_with(':') {
@@ -2431,6 +2436,38 @@ mod tests {
             tidied(said(&[told]), &kept, true, TODAY).unwrap(),
             said(&[told])
         );
+    }
+
+    /// The bank (must 13, 40, rosa 2): the question said back and the old
+    /// memory label echoed are narration; "can't tell you when" goes only
+    /// after the same answer said a time.
+    #[test]
+    fn the_question_said_back_and_a_contradicted_cant_are_left_out() {
+        let refs = RefTable::default();
+        let state = "It is asking whether to delete the old fixtures.";
+        assert_eq!(
+            tidied(
+                said(&[
+                    "The question \u{201c}is it stuck?\u{201d} refers to the session's state.",
+                    state
+                ]),
+                &refs,
+                true,
+                TODAY
+            )
+            .unwrap(),
+            said(&[state])
+        );
+        let reset = "Fernleaf Pro has 0% left and resets at 7:04 AM today.";
+        let untold = "I can't tell you when it will be back.";
+        assert_eq!(
+            tidied(said(&[reset, untold]), &refs, true, TODAY).unwrap(),
+            said(&[reset])
+        );
+        assert!(!super::super::fields::untold_after_a_time(
+            &untold.to_lowercase(),
+            &[("Fernleaf Pro has no usage reading.".to_owned(), ())]
+        ));
     }
 
     /// Presentation (runs 33, 34): a list after its lead shows as the lead,
