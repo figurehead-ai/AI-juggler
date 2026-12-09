@@ -42,13 +42,22 @@ L="$(scripts/ensure_swift_runtime.sh)"
 export RUSTFLAGS="${L#RUSTFLAGS=}" CARGO_INCREMENTAL=0 CARGO_NET_OFFLINE=true RUSTUP_AUTO_INSTALL=0
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
 scripts/build_apple_ai_helper.sh debug >/dev/null
-helper="$CARGO_TARGET_DIR/debug/juggler-apple-ai"
-[[ -x "$helper" ]] || { echo "the helper didn't build: $helper" >&2; exit 1; }
+built="$CARGO_TARGET_DIR/debug/juggler-apple-ai"
+[[ -x "$built" ]] || { echo "the helper didn't build: $built" >&2; exit 1; }
+# 0.5.7 (D-184): the app sandbox refuses to start the ad-hoc helper from
+# some build folders (a shared target under the home folder: SIGTRAP in
+# libsecinit before its hello, so every question failed `too_long` with
+# no model), so the run uses a copy in a fresh temporary folder.
+helper_dir="$(mktemp -d -t bot-real-model-helper)"
+cp -p "$built" "$helper_dir/juggler-apple-ai"
+helper="$helper_dir/juggler-apple-ai"
+hello="$(: | "$helper" 2>/dev/null | head -1 || true)"
+[[ "$hello" == *'"hello":true'* ]] || { echo "the helper didn't start: $helper" >&2; exit 1; }
 
 report="docs/qa/evidence/AJ-E3829/real-model-$version.txt"
 mkdir -p "$(dirname "$report")"
 log="$(mktemp -t bot-real-model-log)"
-trap 'rm -f "$log"' EXIT
+trap 'rm -f "$log"; rm -rf "$helper_dir"' EXIT
 if [[ "${2:-}" == "--round" ]]; then
   report="docs/qa/evidence/AJ-E3805/round-$version.txt"
   set +e
