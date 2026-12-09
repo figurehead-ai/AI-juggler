@@ -119,9 +119,24 @@ grep -oE '\{"(case|run_facts)":.*' "$log" >"$cases" || true
   grep -oE '\{"at":.*"report":.*' "$log" || true
   grep -oE '^case [0-9]+: .*' "$log" || true
   echo "cases: $(grep -c '"case":' "$cases") in $cases"
+  # D-187: every turn's wall time, measured by the harness; one over 60 s
+  # fails the run.
+  grep -oE '\{"timed":.*' "$log" | python3 -c '
+import json, sys
+t = [json.loads(l) for l in sys.stdin if l.strip()]
+ms = sorted((x["took_ms"], x["timed"]) for x in t)
+over = [q for m, q in ms if m > 60000]
+if ms:
+    print(f"D-187: {len(ms)} turns timed; median {ms[len(ms)//2][0]/1000:.1f} s; slowest {ms[-1][0]/1000:.1f} s ({ms[-1][1]!r}); over 10 s {sum(m > 10000 for m, _ in ms)}; over 60 s {len(over)}")
+for q in over:
+    print(f"D-187 FAIL: over 60 s: {q!r}")
+' || true
   # The reports' gate is code's (every sentence checked and cited inside
   # its window); the answers' facts are the blind scorer's.
-  if [[ $status -eq 0 ]] && grep -q 'test result: ok. 4 passed' "$log"; then
+  slow="$(grep -oE '"took_ms":[0-9]+' "$log" | awk -F: '$2 > 60000' | wc -l | tr -d ' ')"
+  if [[ "$slow" != 0 ]]; then
+    echo "FAIL the run: $slow turn(s) over 60 s (D-187)"
+  elif [[ $status -eq 0 ]] && grep -q 'test result: ok. 4 passed' "$log"; then
     echo "SCORING PENDING: scripts/qa/bot_real_model_facts.py blind $version, two blind runs against truth.md, then merge $version"
   else
     echo "FAIL the run: $(grep -m1 -A6 -E 'panicked|not real reports' "$log" | tr '\n' ' ' | cut -c1-400)"

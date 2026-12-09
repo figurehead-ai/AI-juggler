@@ -826,8 +826,15 @@ pub(super) fn recorded(
     Vec<serde_json::Value>,
 ) {
     let model = Watched::new(service, state);
+    let started = std::time::Instant::now();
     let turn = crate::features::bot::commands::bot_ask_with(state, &input(question, scope), &model)
         .unwrap();
+    // D-187 (no turn over 60 s): the turn's own wall time, measured here
+    // (a just-asked turn carries no details line), one line per turn.
+    println!(
+        "{}",
+        serde_json::json!({ "timed": question, "took_ms": started.elapsed().as_millis() })
+    );
     let generations = verdicts(state, question, &turn, &model.seen.borrow());
     (turn, generations)
 }
@@ -852,7 +859,6 @@ fn ask_recorded(
             "question": question, "same_topic": same_topic, "outcome": turn.outcome.code(),
             "model": turn.details.as_ref().map(|d| d.model_name.clone()),
             "words": words, "cites": cites, "failure": turn.failure,
-            "ms": turn.details.as_ref().map(|d| d.ms),
             "rows": turn.rows.iter().map(|r| (r.title.clone(), r.state.map(|s| s.code()))).collect::<Vec<_>>(),
             "generations": generations,
             "steps": run_steps(state, &turn),
