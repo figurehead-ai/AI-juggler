@@ -389,7 +389,12 @@ fn credited(question: &str, sentences: &[(&str, Vec<String>)], accounts: &[&Row]
             _ => None,
         };
         subject = this;
-        if let Some(row) = this.filter(|_| claims_room(text) || credits(text)) {
+        // 0.5.7 (the control run, must 38: "Would you like me to proceed
+        // with the account switch?" credited the App named the line
+        // before, nearly out, and a right draft went back): a question
+        // back credits nothing.
+        let asks = text.trim_end().ends_with('?');
+        if let Some(row) = this.filter(|_| !asks && (claims_room(text) || credits(text))) {
             credited.push(row);
         }
     }
@@ -424,6 +429,25 @@ mod tests {
     /// Work Max in other words ("the most room" said of "this account",
     /// "plenty of space", "your best bet", "you're fine on") is caught by
     /// its sense, the Account taken from the sentence before or its cite.
+    /// The control run, must 38, word for word: a question back after a
+    /// line naming a nearly-out Account credits it nothing.
+    #[test]
+    fn a_question_back_credits_no_room() {
+        let accounts = [account("Team A", 96), account("Team B", 40)];
+        assert_eq!(
+            wrong(
+                "move login to team B",
+                &[
+                    "Account \u{201c}Team B\u{201d} (60% left of its weekly window, 40% used).",
+                    "Session \u{201c}login-flow\u{201d} (waiting on you, in project \u{201c}api\u{201d}, app \u{201c}Team A\u{201d}).",
+                    "Would you like me to proceed with the account switch, or explore another option?",
+                ],
+                &accounts
+            ),
+            None
+        );
+    }
+
     #[test]
     fn room_credited_where_there_is_less_is_caught_by_its_sense() {
         let accounts = [account("Work Max", 96), account("Personal Max", 29)];

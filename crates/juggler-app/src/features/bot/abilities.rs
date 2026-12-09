@@ -635,6 +635,58 @@ pub fn touched(
     out
 }
 
+/// Of `touched`, the actions fitting the records the question names by
+/// their kind (`kinds`: "account", "pool"…): where several share the
+/// word that found them, those whose words name such a kind, when any
+/// do. 0.5.7 (the control run, must 38: "move login to team B" offered
+/// "Move to pool…" beside "Switch account…", both for "move", and the
+/// model picked the pool; "Team B" is an Account).
+#[must_use]
+pub fn fitting(
+    touched: Vec<(&'static Ability, super::seed::Why)>,
+    kinds: &[&str],
+) -> Vec<(&'static Ability, super::seed::Why)> {
+    if kinds.is_empty() {
+        return touched;
+    }
+    let fits = |a: &Ability| {
+        a.words
+            .iter()
+            .any(|w| w.split_whitespace().any(|word| kinds.contains(&word)))
+    };
+    let shared =
+        |why: &super::seed::Why| touched.iter().filter(|(_, other)| other == why).count() > 1;
+    let fitting_of =
+        |why: &super::seed::Why| touched.iter().any(|(a, other)| other == why && fits(a));
+    touched
+        .iter()
+        .filter(|(a, why)| {
+            !matches!(why, super::seed::Why::Word(_)) || !shared(why) || !fitting_of(why) || fits(a)
+        })
+        .cloned()
+        .collect()
+}
+
+#[cfg(test)]
+#[test]
+fn a_named_account_keeps_the_account_action() {
+    let of = |key: &str| {
+        ABILITIES
+            .iter()
+            .find(|a| a.key == key)
+            .unwrap_or_else(|| unreachable!())
+    };
+    let moved = super::seed::Why::Word("move".to_owned());
+    let both = vec![
+        (of("session.continue"), moved.clone()),
+        (of("session.pool"), moved.clone()),
+    ];
+    let kept = fitting(both.clone(), &["account"]);
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].0.key, "session.continue");
+    assert_eq!(fitting(both, &[]).len(), 2);
+}
+
 /// The smart context's line of `touched` actions, `None` for none.
 #[must_use]
 pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> {

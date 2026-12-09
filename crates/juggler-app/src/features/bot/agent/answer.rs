@@ -993,7 +993,11 @@ fn after_opener(text: &str, most: usize, following: bool) -> Option<String> {
             && !lead
                 .split_whitespace()
                 .any(|w| crate::features::bot::check::number_word(w).is_some())
-            && !lead.contains(['\'', '"', '\u{201c}']));
+            // A quote, never an apostrophe inside a word ("here's").
+            && !lead.contains(['"', '\u{201c}'])
+            && !lead
+                .split_whitespace()
+                .any(|w| w.starts_with('\'') || w.ends_with('\'')));
     if !announces || lead.split_whitespace().count() > most || rest.is_empty() {
         return None;
     }
@@ -1189,6 +1193,20 @@ pub(super) fn tidied_with(
         }
         said.push(once);
         if judge.fallback && at == 0 {
+            // 0.5.7 (the control run, must 24: the fallback showed "I can't
+            // directly access the spending records for this month, but
+            // here's what I read:" above the figures it had read): a
+            // denial joined to what follows is left out.
+            let lower = text.to_lowercase().replace('\u{2019}', "'");
+            if let Some(at_but) = lower.find(", but ")
+                && denies_reach(&lower[..at_but])
+            {
+                text = text
+                    .get(at_but + ", but ".len()..)
+                    .unwrap_or("")
+                    .trim()
+                    .to_owned();
+            }
             text = without_opener(&text);
         }
         // 0.5.7 (class E, must 36: "whats a webhook" ended on "I'm not
@@ -1716,6 +1734,14 @@ mod tests {
                 "The account \u{201c}team-a\u{201d} runs low.",
             ]
         );
+        // The control run, must 24: a denial joined to the figures read.
+        let draft = "I can't directly access the spending records for this month, but here's what I read: Your plans cost $220.00 a month.";
+        let shown: Vec<String> = tidied(said(&[draft]), &refs, true, fallback)
+            .unwrap()
+            .into_iter()
+            .map(|(text, _)| text)
+            .collect();
+        assert_eq!(shown, ["Your plans cost $220.00 a month."]);
         // Outside the fallback the opener is the model's to fix.
         assert_eq!(
             without_opener("Two tasks are blocked."),

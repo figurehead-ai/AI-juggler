@@ -194,7 +194,16 @@ impl Run<'_, '_> {
             .ok()
             .map(|w| record_words(&w))
             .unwrap_or_default();
-        let touched = abilities::touched(self.model, &self.goal.question, self.goal.lang, &names);
+        let kinds = cx
+            .reads
+            .world()
+            .ok()
+            .map(|w| named_kinds(&w, &self.goal.question))
+            .unwrap_or_default();
+        let touched = abilities::fitting(
+            abilities::touched(self.model, &self.goal.question, self.goal.lang, &names),
+            &kinds,
+        );
         if let Some(line) = abilities::line(&touched) {
             // 0.5.7 (the control run, must 39: "hide alder" read the two
             // Alder accounts first and answered with one's sign-in): an
@@ -409,6 +418,31 @@ const TALKED_SEEDS: usize = 5;
 /// The words the user's own records are known by: each session's, Account's
 /// and pool's name (a session's without its pasted detail) and tool, and
 /// each project's name; lower case, once each.
+/// The kinds of the records `question` names by their whole name (an
+/// Account "Team B" in "move login to team B"): "account", "pool".
+fn named_kinds(world: &crate::features::bot::world::World, question: &str) -> Vec<&'static str> {
+    let asked = format!(
+        " {} ",
+        question.to_lowercase().replace(['?', '!', ','], " ")
+    );
+    let mut kinds = Vec::new();
+    for (rows, kind) in [(&world.accounts, "account"), (&world.pools, "pool")] {
+        let named = rows.iter().any(|row| {
+            let name = row
+                .title
+                .split(" \u{b7} ")
+                .next()
+                .unwrap_or(&row.title)
+                .to_lowercase();
+            !name.is_empty() && asked.contains(&format!(" {name} "))
+        });
+        if named {
+            kinds.push(kind);
+        }
+    }
+    kinds
+}
+
 fn record_words(world: &crate::features::bot::world::World) -> Vec<String> {
     let mut rows: Vec<crate::features::bot::dto::BotRowInfo> = world
         .sessions
