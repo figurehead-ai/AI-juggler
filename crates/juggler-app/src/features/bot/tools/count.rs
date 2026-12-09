@@ -727,7 +727,8 @@ fn last_said(reads: &dyn crate::features::ai::tools::reads::Reads, id: &str) -> 
     (!short.is_empty()).then_some(short)
 }
 
-fn kind_noun(kind: crate::features::bot::dto::BotRowKind) -> &'static str {
+/// A record kind's noun in Bot's words ("session", "account").
+pub(crate) fn kind_noun(kind: crate::features::bot::dto::BotRowKind) -> &'static str {
     use crate::features::bot::dto::BotRowKind;
     match kind {
         BotRowKind::Session => "session",

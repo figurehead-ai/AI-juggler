@@ -60,6 +60,20 @@ pub const SPEND_MAX: usize = 8;
 /// and why it came in; `None` when it says nothing.
 #[must_use]
 pub fn spend_line(facts: &[String], why: &str) -> Option<String> {
+    spend_lines(facts, "What you pay and spend this month", why)
+}
+
+/// [`spend_line`] for one Account, `name`, the one talked about.
+#[must_use]
+pub fn spend_line_for(facts: &[String], name: &str, why: &str) -> Option<String> {
+    spend_lines(
+        facts,
+        &format!("What \u{201c}{name}\u{201d}, the account talked about, costs this month"),
+        why,
+    )
+}
+
+fn spend_lines(facts: &[String], head: &str, why: &str) -> Option<String> {
     if facts.is_empty() {
         return None;
     }
@@ -71,7 +85,7 @@ pub fn spend_line(facts: &[String], why: &str) -> Option<String> {
         .map(|fact| format!("  - {}", fact.trim_start_matches("- ")))
         .collect();
     Some(format!(
-        "What you pay and spend this month (read by code; why: {why}):\n{}",
+        "{head} (read by code; why: {why}):\n{}",
         said.join("\n")
     ))
 }
@@ -80,29 +94,34 @@ pub fn spend_line(facts: &[String], why: &str) -> Option<String> {
 pub const SHIPPED_MAX: usize = 6;
 
 /// What shipped's line: Home's pull requests in `items` (newest first),
-/// each with its state and when (`now_ms`'s clock), and why it came in;
-/// `None` when the feed holds none.
+/// each with its state and when (`now_ms`'s clock), and the handle
+/// `handle` gives it (the final bank, must 25: with none, the model looked
+/// "PR #112" up as a record's ref, twice, and was refused), and why it
+/// came in; `None` when the feed holds none.
 #[must_use]
 pub fn shipped_line(
     items: &[crate::features::feed::dto::FeedItemInfo],
     now_ms: i64,
     why: &str,
+    handle: &mut dyn FnMut(&crate::features::feed::dto::FeedItemInfo, &str) -> Option<String>,
 ) -> Option<String> {
     let mut seen: Vec<&str> = Vec::new();
     let said: Vec<String> = items
         .iter()
         .filter(|item| item.kind == "pr")
-        .filter_map(|item| item.facts.pr.as_ref().map(|pr| (item.at_ms, pr)))
+        .filter_map(|item| item.facts.pr.as_ref().map(|pr| (item, pr)))
         .filter(|(_, pr)| {
             let new = !seen.contains(&pr.url.as_str());
             seen.push(&pr.url);
             new
         })
         .take(SHIPPED_MAX)
-        .map(|(at_ms, pr)| {
+        .map(|(item, pr)| {
+            let name = super::written::neutral(&super::listed_more::pr_base_name(pr));
+            let cite = handle(item, &name).map_or(String::new(), |h| format!(" [{h}]"));
+            let at_ms = item.at_ms;
             format!(
-                "\u{201c}{}\u{201d}, {}",
-                super::written::neutral(&super::listed_more::pr_base_name(pr)),
+                "\u{201c}{name}\u{201d}{cite}, {}",
                 match pr.state.as_deref() {
                     Some("merged") => "merged",
                     Some("closed") => "closed without a merge",
@@ -318,7 +337,7 @@ mod tests {
             pr("n:3", 12, "open", 60),
             post("n:4", "turn_end", "web finished", 5),
         ];
-        let line = shipped_line(&items, NOW, "asked what shipped").unwrap();
+        let line = shipped_line(&items, NOW, "asked what shipped", &mut |_, _| None).unwrap();
         assert!(
             line.starts_with("What shipped (pull requests on Home, newest first): \u{201c}web PR 57 Fix the login\u{201d}, merged ("),
             "{line}"
@@ -329,7 +348,7 @@ mod tests {
             "{line}"
         );
         assert!(line.ends_with("(why: asked what shipped)"), "{line}");
-        assert_eq!(shipped_line(&items[3..], NOW, "x"), None);
+        assert_eq!(shipped_line(&items[3..], NOW, "x", &mut |_, _| None), None);
     }
 
     #[test]
@@ -348,5 +367,19 @@ mod tests {
             )
         );
         assert_eq!(load_line(&MachineStatus::default(), "x"), None);
+    }
+
+    /// The final bank, must 34: the account talked about is said on its
+    /// own, by name, as code's lines.
+    #[test]
+    fn the_account_talked_about_has_its_own_spend_line() {
+        let facts = ["- What you pay for “Birch · Claude”, a month: $100.00.".to_owned()];
+        assert_eq!(
+            spend_line_for(&facts, "Birch · Claude", "the question says “cost”").as_deref(),
+            Some(
+                "What “Birch · Claude”, the account talked about, costs this month (read by code; why: the question says “cost”):\n  - What you pay for “Birch · Claude”, a month: $100.00."
+            )
+        );
+        assert_eq!(spend_line_for(&[], "Birch · Claude", "x"), None);
     }
 }

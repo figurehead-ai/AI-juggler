@@ -111,13 +111,17 @@ fn ask(goal: &Goal, fake: &Fake, kind: RunKind) -> RunEnd {
 
 /// As [`ask`], on an engine on this computer or (`false`) elsewhere.
 fn ask_on(goal: &Goal, fake: &Fake, kind: RunKind, on_device: bool) -> RunEnd {
-    let fixture = Fixture::new();
+    ask_in(&Fixture::new(), goal, fake, kind, on_device)
+}
+
+/// As [`ask_on`], over `fixture`.
+fn ask_in(fixture: &Fixture, goal: &Goal, fake: &Fake, kind: RunKind, on_device: bool) -> RunEnd {
     let registry = register_all().unwrap();
     let stop = stop();
     let mut kept = Kept::default();
     let cx = RunCx {
         on_device,
-        ..cx(&fixture, &registry, &stop, kind)
+        ..cx(fixture, &registry, &stop, kind)
     };
     let end = run(&cx, goal, fake, &mut kept);
     assert_eq!(kept.0, end.steps, "every step went to the sink as it ended");
@@ -554,6 +558,77 @@ fn a_question_a_section_ranks_for_gets_no_screen_summary() {
     );
     assert!(!told.contains("the screen's summary"), "{told}");
     assert!(told.contains("Finished in the last day"), "{told}");
+}
+
+/// The final bank: "work just died" on a session that reached its limit
+/// got no room, no reset and no Switch (must 16, 28): a record on the
+/// screen at its limit brings the room, whatever the words rank. And
+/// "anything I missed" never got the pull request merged that afternoon
+/// (must 45): what shipped in the last day comes with what finished.
+#[test]
+fn a_record_at_its_limit_brings_the_room_and_what_shipped_joins_what_finished() {
+    use crate::features::bot::dto::BotState;
+    use crate::features::bot::tools::tests::post;
+    let on = |state: BotState| {
+        let mut fixture = Fixture::new();
+        let mut world = (*fixture.world).clone();
+        world.sessions[0].state = Some(state);
+        let id = world.sessions[0].id.clone();
+        fixture.world = std::sync::Arc::new(world);
+        let goal = Goal {
+            place: Place {
+                screen: Some("Session".to_owned()),
+                about: Some(Issued {
+                    kind: RefKind::Session,
+                    id,
+                    name: "web".to_owned(),
+                }),
+                ..Place::default()
+            },
+            ..goal("work just died")
+        };
+        let fake = Fake::steps(vec![web_asks()]);
+        let end = ask_in(&fixture, &goal, &fake, RunKind::Turn, true);
+        (fake.requests.borrow()[0].prompt.clone(), end)
+    };
+    let (told, end) = on(BotState::Limit);
+    assert!(
+        told.contains("Accounts' room now (read by code, complete):"),
+        "{told}"
+    );
+    assert!(
+        told.contains("the session on your screen reached its limit"),
+        "{told}"
+    );
+    assert!(end.steps.iter().any(|s| s.line.key == "seeded_room"));
+    let (told, _) = on(BotState::Working);
+    assert!(!told.contains("Accounts' room now"), "{told}");
+    let mut fixture = Fixture::new();
+    let mut merged = post("pr:57", "pr", "a pull request", 60 * 6);
+    merged.facts.pr = Some(crate::features::feed::dto::FeedPrInfo {
+        repo: "owner/web".to_owned(),
+        number: 57,
+        url: "https://example.test/pr/57".to_owned(),
+        title: Some("Fix the login".to_owned()),
+        state: Some("merged".to_owned()),
+        ..crate::features::feed::dto::FeedPrInfo::default()
+    });
+    fixture.posts.push(merged);
+    let fake = Fake::steps(vec![web_asks()]);
+    let _ = ask_in(
+        &fixture,
+        &goal("anything I missed"),
+        &fake,
+        RunKind::Turn,
+        true,
+    );
+    let told = &fake.requests.borrow()[0].prompt;
+    assert!(
+        told.contains("What shipped (pull requests on Home"),
+        "{told}"
+    );
+    assert!(told.contains(", merged ("), "{told}");
+    assert_eq!(told.matches("What shipped (").count(), 1, "{told}");
 }
 
 /// The real-install check: "what needs me" read each account in its own

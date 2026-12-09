@@ -231,6 +231,13 @@ impl Run<'_, '_> {
             // 0.5.7 (the control run, must 11: the finished clause, last
             // in the needs line after three needs, was read past): what
             // finished is a line of its own, right after the needs.
+            // The final bank (must 45: "anything I missed" got the needs
+            // and the tasks that finished, never "PR #57 merged at 5:10
+            // PM"): what shipped in the last day comes with what finished.
+            if !brief && let Some((line, shipped)) = self.shipped(now_ms, 1, why) {
+                self.world.insert(0, line);
+                handles.extend(shipped);
+            }
             match count::finished_line_of(&finished, &finished_handles, now_ms) {
                 Some(done) => self.world.insert(0, format!("{done} (why: {why})")),
                 // Asked what finished, "nothing" is the answer.
@@ -376,45 +383,52 @@ impl Run<'_, '_> {
             .as_ref()
             .map(|w| ready::names_of(&w.accounts))
             .unwrap_or_default();
+        // The final bank (must 16 and 28: "work just died" on a session
+        // that reached its limit got no room, no reset, no Switch): a
+        // record on the screen at its limit brings the room with it, a
+        // rule of the world model's, whatever the words rank.
+        let at_limit = self.goal.place.about.as_ref().and_then(|about| {
+            world.as_ref().and_then(|w| {
+                w.sessions
+                    .iter()
+                    .chain(&w.accounts)
+                    .find(|r| {
+                        r.id == about.id
+                            && crate::features::ai::tools::RefKind::of_row(r.kind) == about.kind
+                            && r.state == Some(crate::features::bot::dto::BotState::Limit)
+                    })
+                    .map(|r| {
+                        format!(
+                            "the {} on your screen reached its limit",
+                            crate::features::bot::tools::count::kind_noun(r.kind)
+                        )
+                    })
+            })
+        });
         if let Some(why) = seed::seeded_naming(
             &ready::ACCOUNTS,
             &question,
             here(on_account),
             meaning.as_ref(),
             &names,
-        ) {
-            self.room_in(sink, &why.said());
-        }
-        if let Some(why) =
-            seed::seeded_by(&ready::SHIPPED, &question, here(false), meaning.as_ref())
+        )
+        .map(|why| why.said())
+        .or(at_limit)
         {
-            let now = cx.now_ms;
-            let week = crate::features::ai::tools::reads::FeedAsk {
-                since_ms: now.saturating_sub(7 * 24 * 3_600_000),
-                until_ms: now,
-                about: None,
-                category: None,
-                page: 0,
-            };
-            if let Some(line) = cx
-                .reads
-                .feed_window(&week)
-                .ok()
-                .and_then(|w| ready::shipped_line(&w.items, now, &why.said()))
-            {
-                self.world.insert(0, line);
-                self.seeded_step(sink, "seeded_shipped", &why.said(), &[]);
-            }
+            self.room_in(sink, &why);
         }
-        if let Some(why) = seed::seeded_by(&ready::SPEND, &question, here(false), meaning.as_ref())
-            && let Some(line) = cx
-                .reads
-                .spend(&crate::features::ai::tools::reads::SpendAsk::default())
-                .ok()
-                .and_then(|facts| ready::spend_line(&facts, &why.said()))
+        let shipped_in = self.world.iter().any(|l| l.starts_with("What shipped ("));
+        if !shipped_in
+            && let Some(why) =
+                seed::seeded_by(&ready::SHIPPED, &question, here(false), meaning.as_ref())
+            && let Some((line, handles)) = self.shipped(cx.now_ms, 7, &why.said())
         {
             self.world.insert(0, line);
-            self.seeded_step(sink, "seeded_spend", &why.said(), &[]);
+            self.seeded_step(sink, "seeded_shipped", &why.said(), &handles);
+        }
+        if let Some(why) = seed::seeded_by(&ready::SPEND, &question, here(false), meaning.as_ref())
+        {
+            self.spend_in(sink, &why.said());
         }
         if let Some(why) = seed::seeded_by(&ready::MAC, &question, here(false), meaning.as_ref())
             && let Some(line) = ready::load_line(&cx.reads.machine(), &why.said())
@@ -422,6 +436,84 @@ impl Run<'_, '_> {
             self.world.insert(0, line);
             self.seeded_step(sink, "seeded_load", &why.said(), &[]);
         }
+    }
+
+    /// What the user pays and spends, brought in for `why`; the account
+    /// talked about last (or on the screen) first, on its own.
+    fn spend_in(&mut self, sink: &mut dyn RunSink, why: &str) {
+        use crate::features::bot::ready;
+        let cx = self.cx;
+        if let Some(line) = cx
+            .reads
+            .spend(&crate::features::ai::tools::reads::SpendAsk::default())
+            .ok()
+            .and_then(|facts| ready::spend_line(&facts, why))
+        {
+            self.world.insert(0, line);
+            // The final bank (must 34: "and what did that cost?" after a
+            // turn about Birch · Claude got every account's sum, and the
+            // answer gave $500 for all): the account talked about last, or
+            // on the screen, is said first, on its own.
+            let about = self
+                .goal
+                .thread
+                .talked
+                .first()
+                .filter(|r| r.kind == crate::features::bot::dto::BotRowKind::Account)
+                .map(|r| (r.id.clone(), r.title.clone()))
+                .or_else(|| {
+                    self.goal
+                        .place
+                        .about
+                        .as_ref()
+                        .filter(|a| a.kind == crate::features::ai::tools::RefKind::Account)
+                        .map(|a| (a.id.clone(), a.name.clone()))
+                });
+            if let Some((id, name)) = about
+                && let Some(line) = cx
+                    .reads
+                    .spend(&crate::features::ai::tools::reads::SpendAsk {
+                        account: Some(id),
+                        ..crate::features::ai::tools::reads::SpendAsk::default()
+                    })
+                    .ok()
+                    .and_then(|facts| ready::spend_line_for(&facts, &name, why))
+            {
+                self.world.insert(0, line);
+            }
+            self.seeded_step(sink, "seeded_spend", why, &[]);
+        }
+    }
+
+    /// What shipped in the last `days`, its pull requests handled (feed
+    /// items), with the handles issued.
+    fn shipped(&mut self, now_ms: i64, days: i64, why: &str) -> Option<(String, Vec<String>)> {
+        use crate::features::ai::tools::{Issued, RefKind};
+        let ask = crate::features::ai::tools::reads::FeedAsk {
+            since_ms: now_ms.saturating_sub(days * 24 * 3_600_000),
+            until_ms: now_ms,
+            about: None,
+            category: None,
+            page: 0,
+        };
+        let window = self.cx.reads.feed_window(&ask).ok()?;
+        let mut handles = Vec::new();
+        let refs = &mut self.refs;
+        let line = crate::features::bot::ready::shipped_line(
+            &window.items,
+            now_ms,
+            why,
+            &mut |item, name| {
+                let handle = refs.issue_named(&Issued {
+                    kind: RefKind::FeedItem,
+                    id: item.id.clone(),
+                    name: name.to_owned(),
+                });
+                handles.push(handle.clone());
+                Some(handle)
+            },
+        )?;
+        Some((line, handles))
     }
 
     /// The Accounts' room brought in for `why`, its Accounts handled, and
