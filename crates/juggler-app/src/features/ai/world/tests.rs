@@ -476,7 +476,7 @@ fn the_world_section_seeds_walks_and_reads_live_state() {
     assert!(
         items
             .iter()
-            .any(|i| i.0 == "session" && i.1 == "agent11" && i.2 == "named in your question"),
+            .any(|i| i.0 == "session" && i.1 == "agent11" && i.2 == "talked about"),
         "{items:?}"
     );
     assert!(

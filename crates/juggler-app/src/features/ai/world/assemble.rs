@@ -112,7 +112,9 @@ pub struct Ask<'a> {
     pub question: &'a str,
     /// The records now.
     pub world: &'a World,
-    /// The records the look-up found for it.
+    /// The records talked about: Bot's thread's, or those a
+    /// `world_model` call is about. They seed the walk, said "talked
+    /// about", never "named in your question".
     pub rows: &'a [BotRowInfo],
     /// 0.5.7 (north star §1, "the current screen on top"): the record the
     /// screen is about. It seeds the walk, and its own node always goes
@@ -294,9 +296,11 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         .map(|key| (key.clone(), 1.0))
         .chain(ask.rows.iter().take(6).map(|r| (row_key(r), 1.0)))
         .collect();
-    for key in named_in(ask.world, ask.question) {
-        if !given.iter().any(|(k, _)| *k == key) {
-            given.push((key, 1.0));
+    let in_question = named_in(ask.world, ask.question);
+    let talked: Vec<String> = ask.rows.iter().take(6).map(row_key).collect();
+    for key in &in_question {
+        if !given.iter().any(|(k, _)| k == key) {
+            given.push((key.clone(), 1.0));
         }
     }
     // 0.5.7: the user's own node, lightly, so what Bot learned of how they
@@ -453,6 +457,21 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         let mut it = item(&resolved, why_it, seed_name.as_deref());
         if is_screen {
             "on your screen".clone_into(&mut it.why);
+        } else if why_it.path.is_empty()
+            && matches!(why_it.via, Via::Given)
+            && !in_question.contains(&why_it.seed)
+        {
+            // The final bank (must 16, 32, 41): every record given was
+            // "named in your question", the ones talked about before, the
+            // user's own node and the topic's too; Bot said so back.
+            let from = if talked.contains(&why_it.seed) {
+                "talked about"
+            } else if why_it.seed == super::link::USER_KEY {
+                "about you"
+            } else {
+                "the current topic"
+            };
+            from.clone_into(&mut it.why);
         }
         out.items.push(it);
         if let Some((kind, key)) = resolved.record.clone() {
