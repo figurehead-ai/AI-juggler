@@ -164,3 +164,49 @@ fn the_room_summary_names_its_cause() {
         "Plenty of room"
     );
 }
+
+/// The final bank, must 37 ("fans are going nuts": This Mac's load ranked,
+/// its line empty), and the real install right after launch: before the
+/// health monitor's first sample, the Processes page's facts are still
+/// read, what was left behind among them.
+#[test]
+fn the_processes_are_read_before_the_first_health_sample() {
+    use crate::features::processes::model::{AppNode, Graph, ProcState, tests_support};
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+    let mut left = tests_support::session("claude-code", "snapshot-fix", 0, false);
+    left.processes = (0..3)
+        .map(|n| {
+            tests_support::process(
+                900 + n,
+                "vitest (worker)",
+                ProcState::LeftBehind,
+                1_200_000_000,
+            )
+        })
+        .collect();
+    state.processes.set_graph_for_test(Graph {
+        apps: vec![AppNode {
+            key: "a:claude-code".to_owned(),
+            name: "Claude Code".to_owned(),
+            kind: Some("terminal".to_owned()),
+            sessions: vec![left],
+            app_id: None,
+            pid: None,
+            ours: false,
+            rollup: crate::features::processes::model::Rollup::default(),
+        }],
+        ..Graph::default()
+    });
+    let machine = machine_status(&state);
+    assert_eq!(machine.cpu_pct, None, "no health sample yet");
+    assert_eq!(
+        machine.left_behind,
+        [("snapshot-fix".to_owned(), 3, 3_600_000_000)]
+    );
+    let line = crate::features::bot::ready::load_line(&machine, "x").unwrap();
+    assert!(
+        line.contains("3 processes of \u{201c}snapshot-fix\u{201d} (3.6 GB)"),
+        "{line}"
+    );
+}

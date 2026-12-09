@@ -1491,7 +1491,40 @@ fn tally(apps: &mut [AppNode]) -> Counts {
 /// Graph parts for tests.
 #[cfg(test)]
 pub mod tests_support {
-    use super::{Origin, Rollup, SessionNode};
+    use super::{Origin, ProcNode, ProcState, Rollup, SessionNode, StopPath};
+    use crate::features::processes::roles::Role;
+
+    /// A helper process of ours, `pid`, named `name`, in `state`, using
+    /// `rss_bytes` and no CPU.
+    #[must_use]
+    pub fn process(pid: u32, name: &str, state: ProcState, rss_bytes: u64) -> ProcNode {
+        ProcNode {
+            name: name.to_owned(),
+            state,
+            rss_bytes,
+            peak_rss: rss_bytes,
+            pid,
+            key: format!("p:{pid}:7"),
+            start_time: 7,
+            role: Role::Helper,
+            origin: Origin::Ours,
+            stop: StopPath::Ours,
+            parent_pid: None,
+            depth: 1,
+            label: None,
+            subagent: None,
+            cpu_pct: Some(0.0),
+            spark: Vec::new(),
+            ports: Vec::new(),
+            age_ms: 0,
+            cpu_time_ms: 0,
+            waits_for: None,
+            mark: None,
+            heavy: rss_bytes >= 1_200_000_000,
+            failed: None,
+            attention: matches!(state, ProcState::LeftBehind),
+        }
+    }
 
     /// Another app's session of `tool` titled `title`, its own process
     /// `root`: working while `alive`, else ended; no processes of its own.

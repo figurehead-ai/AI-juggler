@@ -239,35 +239,12 @@ pub(super) fn build() -> Fixture {
 /// GB), and 41 of live sessions (shown as the Processes page counts them).
 fn processes(s: &mut Seeder) {
     use crate::features::processes::model::{
-        AppNode, Counts, Graph, Origin, ProcNode, ProcState, Rollup, StopPath, tests_support,
+        AppNode, Counts, Graph, Origin, ProcNode, ProcState, Rollup, tests_support,
     };
-    use crate::features::processes::roles::Role;
     let gb = 1_200_000_000_u64;
     let proc = |pid: u32, name: &str, state: ProcState, rss_bytes: u64| ProcNode {
-        name: name.to_owned(),
-        state,
-        rss_bytes,
-        peak_rss: rss_bytes,
-        pid,
-        key: format!("p:{pid}:7"),
-        start_time: 7,
-        role: Role::Helper,
-        origin: Origin::Ours,
-        stop: StopPath::Ours,
-        parent_pid: None,
-        depth: 1,
-        label: None,
-        subagent: None,
-        cpu_pct: Some(0.0),
-        spark: Vec::new(),
-        ports: Vec::new(),
         age_ms: 14 * HOUR,
-        cpu_time_ms: 0,
-        waits_for: None,
-        mark: None,
-        heavy: rss_bytes >= gb,
-        failed: None,
-        attention: matches!(state, ProcState::LeftBehind),
+        ..tests_support::process(pid, name, state, rss_bytes)
     };
     let ids = s.fx.sessions.clone();
     let owned = |name: &str, procs: Vec<ProcNode>| {

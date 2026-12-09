@@ -228,6 +228,26 @@ pub fn load_line(machine: &MachineStatus, why: &str) -> Option<String> {
     if let Some(room) = &machine.room {
         now.push(format!("AI Juggler's summary: {room}"));
     }
+    if !machine.left_behind.is_empty() {
+        let left: Vec<String> = machine
+            .left_behind
+            .iter()
+            .take(3)
+            .map(|(session, count, bytes)| {
+                #[expect(clippy::cast_precision_loss, reason = "a size said in GB")]
+                let gb = *bytes as f64 / 1_000_000_000.0;
+                format!(
+                    "{count} process{} of \u{201c}{}\u{201d} ({gb:.1} GB)",
+                    if *count == 1 { "" } else { "es" },
+                    super::written::neutral(session)
+                )
+            })
+            .collect();
+        now.push(format!(
+            "left behind after their session closed: {}",
+            left.join(", ")
+        ));
+    }
     if !machine.heaviest.is_empty() {
         let heavy: Vec<String> = machine
             .heaviest
@@ -367,6 +387,18 @@ mod tests {
             )
         );
         assert_eq!(load_line(&MachineStatus::default(), "x"), None);
+        // The final bank, must 37: what was left behind is said, with
+        // whose it is and its size.
+        let left = MachineStatus {
+            left_behind: vec![("snapshot-fix".to_owned(), 3, 3_600_000_000)],
+            ..MachineStatus::default()
+        };
+        assert_eq!(
+            load_line(&left, "x").as_deref(),
+            Some(
+                "This Mac's load now (read by code): left behind after their session closed: 3 processes of \u{201c}snapshot-fix\u{201d} (3.6 GB). (why: x)"
+            )
+        );
     }
 
     /// The final bank, must 34: the account talked about is said on its
