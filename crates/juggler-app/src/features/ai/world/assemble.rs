@@ -205,6 +205,38 @@ fn named_in(world: &World, question: &str) -> Vec<String> {
             juggler_core::storage::memory::world::entity_key("project", &project.id),
         );
     }
+    // 0.5.7 (the coordinator, must 38: "move login to team B" had the
+    // session login-flow only "close in meaning", below three tasks): a
+    // session the question names by its name's head ("login" of
+    // "login-flow", four letters or more) is named, when no other session
+    // shares that head.
+    let head = |row: &crate::features::bot::dto::BotRowInfo| {
+        let name = words(row.title.split(" \u{b7} ").next().unwrap_or(&row.title));
+        let name = name.trim().to_owned();
+        let first = name
+            .split(['-', '_', ' '])
+            .next()
+            .unwrap_or_default()
+            .to_owned();
+        (first.chars().count() >= 4 && first != name).then_some(first)
+    };
+    let sessions: Vec<&crate::features::bot::dto::BotRowInfo> = world
+        .sessions
+        .iter()
+        .filter(|row| !row.name_hidden)
+        .collect();
+    for row in &sessions {
+        if let Some(first) = head(row)
+            && asked.contains(&format!(" {first} "))
+            && sessions
+                .iter()
+                .filter(|other| head(other).as_deref() == Some(first.as_str()))
+                .count()
+                == 1
+        {
+            found.push((first.len(), row_key(row)));
+        }
+    }
     found.sort_by_key(|(len, _)| std::cmp::Reverse(*len));
     let mut keys: Vec<String> = Vec::new();
     for (_, key) in found {
@@ -523,4 +555,30 @@ fn item(resolved: &Resolved, why_it: &ops::Why, seed: Option<&str>) -> BotWorldI
         ),
         memory: resolved.plain == Plain::Memory,
     }
+}
+
+/// The coordinator, must 38: "move login to team B" names the session
+/// login-flow by its head, unless another session shares it.
+#[cfg(test)]
+#[test]
+fn a_session_named_by_its_head_is_named() {
+    use crate::features::bot::dto::BotRowKind;
+    use crate::features::bot::world::tests_support::row;
+    let session = |id: &str, title: &str| {
+        let mut r = row(BotRowKind::Session, title, None);
+        r.id = id.to_owned();
+        r
+    };
+    let mut world = World {
+        sessions: vec![session("s1", "login-flow"), session("s2", "tf-cleanup")],
+        ..World::default()
+    };
+    let login = row_key(&world.sessions[0]);
+    assert_eq!(
+        named_in(&world, "move login to team B"),
+        std::slice::from_ref(&login)
+    );
+    assert!(named_in(&world, "move logins to team B").is_empty());
+    world.sessions.push(session("s3", "login-retry"));
+    assert!(!named_in(&world, "move login to team B").contains(&login));
 }
