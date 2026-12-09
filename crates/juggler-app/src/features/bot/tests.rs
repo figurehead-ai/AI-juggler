@@ -764,6 +764,49 @@ fn remember_and_forget_are_the_models_calls() {
     );
 }
 
+/// The final bank (must 19): "forget that" ran `forget`, and "Done, I've
+/// forgotten it." went back as an act Bot can't do yet (the project
+/// menu's "Forget…" matched by its word). A turn where Bot drafted its
+/// own card acted: the answer stands.
+#[test]
+fn a_forget_bot_did_is_never_a_cant_yet() {
+    use super::fake::{Fake, ScriptStep};
+    let (_dir, state) = state();
+    let _ = told(
+        &state,
+        "Note that the release goes out on fridays",
+        "the release goes out on fridays",
+    );
+    let fake = Fake::steps(vec![
+        ScriptStep::call("forget", serde_json::json!({"words": "release"})),
+        ScriptStep::answer(&[("Done, I\u{2019}ve forgotten it.", &[])], true),
+    ]);
+    let gone = super::commands::bot_ask_with(
+        &state,
+        &BotAskInput {
+            question: "forget that".into(),
+            scope: None,
+            again: None,
+            refs: Vec::new(),
+            here: None,
+        },
+        &fake,
+    )
+    .unwrap();
+    let shown = serde_json::to_string(&gone).unwrap();
+    assert!(shown.contains("forgotten it"), "{shown}");
+    let prompts: Vec<String> = fake
+        .requests
+        .borrow()
+        .iter()
+        .map(|r| r.prompt.clone())
+        .collect();
+    assert!(
+        prompts.iter().all(|p| !p.contains("and you can't yet")),
+        "{prompts:#?}"
+    );
+}
+
 /// The 0.5.6 Apple gate's three: a stray sentence in a link the model
 /// adds doesn't cost what the user asked to keep; `forget` finds the
 /// memory from the user's words (no handle); and an answer saying it

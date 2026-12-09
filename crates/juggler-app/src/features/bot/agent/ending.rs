@@ -365,7 +365,12 @@ impl Run<'_, '_> {
                 can_act: self.cx.registry.specs().any(|spec| spec.access.acts()),
                 tone,
                 fallback,
+                // The final bank (must 19: "forget that" ran forget, and
+                // "Done, I've forgotten the feed thing" went back as
+                // can't-yet, the project menu's "Forget…" matched by its
+                // word): a turn where Bot drafted its own card acted.
                 act_asked: crate::features::bot::acting::asks_to_act(&self.goal.question)
+                    && self.draft.is_none()
                     && self
                         .sent()
                         .contains(crate::features::bot::abilities::LINE_HEAD),
