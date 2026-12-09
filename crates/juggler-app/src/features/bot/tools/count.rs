@@ -144,7 +144,8 @@ impl TypedTool for CountTool {
 /// start and given with every step: each kind the registry holds with its
 /// live count (sessions open, tasks blocked beside them), so "How many
 /// pools are there?" is read off the card, never a tool the model must
-/// find. Counts only, no names. A count that couldn't be read says so,
+/// find. Counts only, no names (but the user's own pools, up to three,
+/// and none hidden). A count that couldn't be read says so,
 /// never 0. Each count is also returned, so an answer saying it is checked
 /// against it as a `count` result is.
 #[must_use]
@@ -183,31 +184,7 @@ pub fn card(
             // 0.5.6: the pools the screen lists apart from the empty ones
             // AI Juggler keeps per project.
             // 0.5.7 (class C): and who made them.
-            Of::Pools => {
-                let empty = world.pools.iter().filter(|p| p.unlisted.is_some()).count();
-                let made = world
-                    .pools
-                    .iter()
-                    .filter(|p| !p.made_by_app && p.unlisted.is_none())
-                    .count();
-                let kept = world.pools.len() - empty - made;
-                (empty + kept > 0).then(|| {
-                    let mut parts = vec![format!("{made} made by the user")];
-                    if kept > 0 {
-                        parts.push(format!(
-                            "{kept} project pool{} made automatically, on Pools",
-                            if kept == 1 { "" } else { "s" }
-                        ));
-                    }
-                    if empty > 0 {
-                        parts.push(format!(
-                            "{empty} empty automatic one{} not on Pools",
-                            if empty == 1 { "" } else { "s" }
-                        ));
-                    }
-                    format!(" ({})", parts.join(", "))
-                })
-            }
+            Of::Pools => pools_beside(&world),
             _ => None,
         };
         said.push(format!(
@@ -218,6 +195,56 @@ pub fn card(
     }
     let lines = said.chunks(4).map(|chunk| chunk.join(" \u{b7} ")).collect();
     (lines, counts)
+}
+
+/// The card's pools beside their total: who made them, the user's own
+/// named (up to three, none hidden: the final bank, must 4 and 8, said
+/// "1 made by you" and never "Release 3.2"); `None` when every pool is
+/// the user's.
+pub(crate) fn pools_beside(world: &crate::features::bot::world::World) -> Option<String> {
+    let empty = world.pools.iter().filter(|p| p.unlisted.is_some()).count();
+    let mine: Vec<&str> = world
+        .pools
+        .iter()
+        .filter(|p| !p.made_by_app && p.unlisted.is_none())
+        .map(|p| (!p.name_hidden).then_some(p.title.as_str()))
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default();
+    let made = world
+        .pools
+        .iter()
+        .filter(|p| !p.made_by_app && p.unlisted.is_none())
+        .count();
+    let kept = world.pools.len() - empty - made;
+    (empty + kept > 0).then(|| {
+        let named = if (1..=3).contains(&mine.len()) {
+            let quoted: Vec<String> = mine
+                .iter()
+                .map(|t| format!("\u{201c}{t}\u{201d}"))
+                .collect();
+            match quoted.split_last() {
+                Some((last, [])) => format!(": {last}"),
+                Some((last, rest)) => format!(": {} and {last}", rest.join(", ")),
+                None => String::new(),
+            }
+        } else {
+            String::new()
+        };
+        let mut parts = vec![format!("{made} made by the user{named}")];
+        if kept > 0 {
+            parts.push(format!(
+                "{kept} project pool{} made automatically, on Pools",
+                if kept == 1 { "" } else { "s" }
+            ));
+        }
+        if empty > 0 {
+            parts.push(format!(
+                "{empty} empty automatic one{} not on Pools",
+                if empty == 1 { "" } else { "s" }
+            ));
+        }
+        format!(" ({})", parts.join("; "))
+    })
 }
 
 /// What needs the user, as a smart context section (the coordinator's

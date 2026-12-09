@@ -570,3 +570,40 @@ fn empty_project_pools_are_said_apart_from_the_users() {
     let checked = check(&says(&c.sentence), &c, "How many pools?", &[]);
     assert!(checked.is_ok(), "{checked:?}");
 }
+
+/// The final bank, must 4 and 8: the card said "1 made by you" and the
+/// answer never named "Release 3.2". The user's own pools are named on
+/// the card (up to three); a hidden name never is.
+#[test]
+fn the_card_names_the_users_own_pools() {
+    use crate::features::bot::tools::count::pools_beside;
+    let kept = |name: &str| BotRowInfo {
+        made_by_app: true,
+        ..row(BotRowKind::Pool, name, None)
+    };
+    let mut world = World {
+        pools: vec![
+            row(BotRowKind::Pool, "Release 3.2", None),
+            kept("api \u{b7} all sessions"),
+        ],
+        ..World::default()
+    };
+    assert_eq!(
+        pools_beside(&world).as_deref(),
+        Some(
+            " (1 made by the user: \u{201c}Release 3.2\u{201d}; 1 project pool made automatically, on Pools)"
+        )
+    );
+    world.pools.push(row(BotRowKind::Pool, "Hotfix", None));
+    assert_eq!(
+        pools_beside(&world).as_deref(),
+        Some(
+            " (2 made by the user: \u{201c}Release 3.2\u{201d} and \u{201c}Hotfix\u{201d}; 1 project pool made automatically, on Pools)"
+        )
+    );
+    world.pools[2].name_hidden = true;
+    assert_eq!(
+        pools_beside(&world).as_deref(),
+        Some(" (2 made by the user; 1 project pool made automatically, on Pools)")
+    );
+}
