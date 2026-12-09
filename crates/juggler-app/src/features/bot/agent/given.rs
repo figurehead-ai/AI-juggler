@@ -442,10 +442,21 @@ pub fn sentences(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut current = String::new();
     let chars: Vec<char> = text.chars().collect();
+    // 0.5.7 (the G step audit: "It asks: “… calendar. Should I switch …?”"
+    // split inside the quote, and the agent's "I switch" read as Bot
+    // acting): a sentence never ends inside a curly quote; its closing
+    // mark after an end still ends it.
+    let mut quoted = false;
     for (i, c) in chars.iter().enumerate() {
         current.push(*c);
+        match c {
+            '\u{201c}' => quoted = true,
+            '\u{201d}' | '\n' => quoted = false,
+            _ => {}
+        }
         let next_free = chars.get(i + 1).is_none_or(|n| n.is_whitespace());
-        let ends = (matches!(c, '.' | '!' | '?')
+        let ends = (!quoted
+            && matches!(c, '.' | '!' | '?')
             && next_free
             // "3.5", "e.g." stay whole: a digit before and after isn't an end.
             && !(i > 0 && chars[i - 1].is_ascii_digit() && chars.get(i + 1).is_some_and(char::is_ascii_digit)))
@@ -647,6 +658,23 @@ mod tests {
                 "Two are blocked: \u{201c}A\u{201d} and \u{201c}B.\u{201d}",
                 "The account runs low."
             ]
+        );
+        // The G step audit: a quoted question's sentences stay inside
+        // its quote, so the agent's "Should I switch" is never Bot's.
+        let split = sentences(
+            "It asks: \u{201c}Calendar returns 403. Should I switch to a service account?\u{201d} Also, one is out.",
+        );
+        assert_eq!(
+            split,
+            [
+                "It asks: \u{201c}Calendar returns 403. Should I switch to a service account?\u{201d}",
+                "Also, one is out."
+            ]
+        );
+        assert!(
+            split
+                .iter()
+                .all(|s| crate::features::bot::acting::claimed_act(s).is_none())
         );
     }
 
