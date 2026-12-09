@@ -152,20 +152,38 @@ fn drafts(single: &SingleShot<'_>) {
 }
 
 /// After the sentences about needs, whether the first sentence of a
+/// Whether record `id` of `made`'s seed is a need (failed, asks you, out
+/// of usage, stuck).
+fn is_need(made: &Made, id: &str) -> bool {
+    made.seed.rows.iter().any(|r| {
+        r.id == id
+            && matches!(
+                r.state,
+                Some(BotState::Failed | BotState::AsksYou | BotState::Limit | BotState::Stuck)
+            )
+    })
+}
+
+/// D-188: a sentence of `row` citing an Account that isn't a need: the
+/// runway line (a usage post), whatever its words. An Account out of
+/// usage leads as a need, never as a usage post.
+fn has_usage_line(made: &Made, row: &juggler_core::storage::memory::reports::ReportRow) -> bool {
+    let sentences: Vec<ReportSentence> = serde_json::from_str(&row.sentences).unwrap_or_default();
+    let cites: Vec<ReportCite> = serde_json::from_str(&row.cites).unwrap_or_default();
+    sentences.iter().any(|s| {
+        s.cites
+            .iter()
+            .filter_map(|n| cites.get(*n as usize))
+            .any(|c| c.kind == "account" && !is_need(made, &c.id))
+    })
+}
+
 /// posted report cites web-app (none: every sentence is about a need).
 fn web_app_leads(storage: &Storage, made: &Made) -> Option<bool> {
     let row = storage.bot_reports().get(&made.id).unwrap()?;
     let sentences: Vec<ReportSentence> = serde_json::from_str(&row.sentences).ok()?;
     let cites: Vec<ReportCite> = serde_json::from_str(&row.cites).ok()?;
-    let need = |id: &str| {
-        made.seed.rows.iter().any(|r| {
-            r.id == id
-                && matches!(
-                    r.state,
-                    Some(BotState::Failed | BotState::AsksYou | BotState::Limit | BotState::Stuck)
-                )
-        })
-    };
+    let need = |id: &str| is_need(made, id);
     // The full shape's opening counts every record; the first line after
     // it is the first project's.
     let first = sentences
@@ -347,7 +365,7 @@ fn bot_writes_checked_reports_on_the_real_model() {
     );
     gate("10", &storage, &made, &mut fails);
     for (m, row) in posted_rows(&storage, &made) {
-        if row.sentences.contains("out of usage") || row.sentences.contains("running low") {
+        if has_usage_line(m, &row) {
             fails.push(format!("10: {} has a usage line the user skips", m.id));
         }
     }

@@ -1,8 +1,8 @@
-//! 0.5.6: the real-model gate's word checks (test-only), kept from the
-//! single-shot general answer they once guarded: whether a reply is in
-//! German, echoes a reply format, or names records it didn't read. The
-//! capability matrix's scorer ([`super::matrix_score`],
-//! [`super::matrix_facts`]) reads every loop answer with them.
+//! 0.5.6: the real-model gate's structural checks (test-only), kept from
+//! the single-shot general answer they once guarded: whether a reply is in
+//! German, or echoes the reply format. 0.5.8 (D-188): the gate's case
+//! check ([`super::gate_case`]) reads every answer with them; no fact is
+//! judged by its words.
 
 pub use super::reply_lang::in_german;
 
@@ -109,33 +109,6 @@ fn without_filler(sentence: &str) -> String {
 fn says_nothing(sentence: &str) -> bool {
     let lower = sentence.to_lowercase();
     SAYS_NOTHING.iter().any(|s| lower.contains(s))
-}
-
-/// J22's follow-up ("'web-app PR 7' and another one" merged, though only
-/// PR 7 was): a reply that speaks of a record it doesn't name ("another
-/// one", "one other", "and others", "and a few more", German "und
-/// weitere", "und ein weiterer"). A number of more ("and 6 more", code's
-/// own list) is the count check's: it holds its counts.
-#[must_use]
-pub fn names_unnamed(text: &str) -> bool {
-    let said = super::check::words(text);
-    let at = |i: usize| said.get(i).map_or("", String::as_str);
-    (0..said.len()).any(|i| {
-        let (a, b, c) = (at(i), at(i + 1), at(i + 2));
-        (a == "another" && matches!(b, "one" | ""))
-            || (a == "one" && b == "other")
-            || (a == "and" && matches!(b, "others" | "another"))
-            || (a == "and"
-                && matches!(b, "several" | "some" | "a" | "few")
-                && matches!(c, "more" | "others" | "few"))
-            || (matches!(a, "und" | "noch") && b == "weitere")
-            || (matches!(a, "und" | "noch")
-                && matches!(b, "ein" | "eine" | "einer")
-                && matches!(
-                    c,
-                    "weiterer" | "weitere" | "weiteres" | "anderer" | "andere"
-                ))
-    })
 }
 
 /// `text`'s sentences, each with its end mark and the space after it.

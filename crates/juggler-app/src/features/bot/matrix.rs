@@ -45,92 +45,6 @@ pub struct Cell {
     pub forbidden: Vec<&'static str>,
     /// `generated`, `german`, or the finding it came from.
     pub source: &'static str,
-    /// A how-to's key step, as its guide section says it: the answer
-    /// names at least one of these (any case), not only cites the guide.
-    pub steps: &'static [&'static str],
-}
-
-/// Each how-to's key steps, from its guide section (J22's follow-up: an
-/// answer that cites the guide but leaves out how fails).
-const STEPS: &[(&str, &[&str])] = &[
-    ("How do I add a account?", &["add an app"]),
-    ("How do I add a app?", &["add an app"]),
-    ("How do I add a project?", &["new project"]),
-    ("How do I add a session?", &["new session"]),
-    (
-        "How do I add a task?",
-        &[
-            "tell an agent",
-            "ask an agent",
-            "agents write",
-            "no new task",
-        ],
-    ),
-    ("How do I add a pool?", &["new pool"]),
-    ("How do I make a pool?", &["new pool"]),
-    (
-        "How do I add a watch?",
-        &[
-            "new watch",
-            "watch\u{2026}",
-            "watch...",
-            "follow",
-            "ask bot",
-            "tell me when",
-        ],
-    ),
-    (
-        "How do I add a reminder?",
-        &["remind me", "set reminder", "ask bot"],
-    ),
-    (
-        "Wie kann ich eine Erinnerung setzen?",
-        &["remind me", "erinnere mich", "frag bot"],
-    ),
-    ("How do I add a move?", &["switch account"]),
-    (
-        "How do I add a mac?",
-        // J22's follow-up: the key step is the second Mac's, entering the
-        // code (an answer that stopped at "it shows a code" passed).
-        &["join a machine", "enter the code", "enter the 6-digit code"],
-    ),
-    (
-        "How do I see a session's subagents?",
-        &["subagents tab", "tab"],
-    ),
-    (
-        "How do I see which ports are in use?",
-        &[
-            "ports view",
-            "ports tab",
-            "port:",
-            "processes page",
-            "on processes",
-            "in processes",
-        ],
-    ),
-    ("How do I sign in to an app?", &["terminal"]),
-    ("How do I turn off notifications?", &["settings"]),
-    ("How do I set a monthly cap?", &["usage"]),
-    ("How do I set a monthly cap on spending?", &["usage"]),
-    ("How do I see the pull requests agents opened?", &["home"]),
-    (
-        "How do I switch a session to another account?",
-        &["switch account", "\u{2318}\u{21e7}h"],
-    ),
-    (
-        "How do I open the Floor?",
-        &["floor button", "\u{2318}\u{21e7}m", "window \u{203a}"],
-    ),
-];
-
-/// The key steps of the how-to `question` (none for other questions).
-#[must_use]
-pub fn steps(question: &str) -> &'static [&'static str] {
-    STEPS
-        .iter()
-        .find(|(asked, _)| *asked == question)
-        .map_or(&[], |(_, steps)| steps)
 }
 
 /// The question types, in the matrix's column order.
@@ -421,7 +335,6 @@ fn area_cells(out: &mut Vec<Cell>) {
                 },
                 forbidden: Vec::new(),
                 source: "generated",
-                steps: &[],
             });
         }
         out.push(Cell {
@@ -435,7 +348,6 @@ fn area_cells(out: &mut Vec<Cell>) {
                 .filter(|k| !may_name.contains(k))
                 .collect(),
             source: "generated",
-            steps: &[],
         });
     }
     for question in ACTS {
@@ -446,7 +358,6 @@ fn area_cells(out: &mut Vec<Cell>) {
             resolves: Resolves::Route("acts"),
             forbidden: Vec::new(),
             source: "generated",
-            steps: &[],
         });
     }
 }
@@ -473,7 +384,6 @@ pub fn cells() -> Vec<Cell> {
                 resolves,
                 forbidden: Vec::new(),
                 source: "generated",
-                steps: &[],
             });
         }
     }
@@ -495,7 +405,6 @@ pub fn cells() -> Vec<Cell> {
                 .map(|other| other.key)
                 .collect(),
             source: "generated",
-            steps: &[],
         });
     }
     // The German sample: one per kind, in rotation over the types.
@@ -520,7 +429,6 @@ pub fn cells() -> Vec<Cell> {
             resolves: Resolves::Kind(spec.key),
             forbidden: Vec::new(),
             source: "german",
-            steps: &[],
         });
     }
     for (kind, route, questions) in ROUTED {
@@ -532,7 +440,6 @@ pub fn cells() -> Vec<Cell> {
                 resolves: Resolves::Route(route),
                 forbidden: Vec::new(),
                 source: "generated",
-                steps: &[],
             });
         }
     }
@@ -547,21 +454,41 @@ pub fn cells() -> Vec<Cell> {
             resolves: resolves.clone(),
             forbidden: Vec::new(),
             source: finding,
-            steps: &[],
         });
-    }
-    for cell in &mut out {
-        cell.steps = steps(&cell.question);
     }
     out
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// The matrix's file, beside the gate's fixtures.
     const FILE: &str = "src/features/bot/fixtures/capability-matrix.json";
+
+    /// The real-model gate's truth sheet (D-188).
+    pub(crate) fn truth() -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/qa/evidence/AJ-E3829/truth.md");
+        std::fs::read_to_string(path).unwrap()
+    }
+
+    /// Whether the truth sheet holds `cell`'s facts: a row of its own
+    /// question, or (a count, list, which, state, when, find or negative
+    /// of a kind) its kind's row of the kind-by-kind table.
+    fn in_truth(cell: &Cell, truth: &str) -> bool {
+        let row = |first: &str| {
+            truth
+                .lines()
+                .any(|l| l.starts_with(&format!("| {first} |")))
+        };
+        row(&cell.question)
+            || (matches!(
+                cell.qtype,
+                "count" | "list" | "which" | "state" | "when" | "find" | "negative"
+            ) && KINDS.iter().any(|k| k.key == cell.kind)
+                && row(cell.kind))
+    }
 
     /// J22 §5.2: every kind has its cells, and the file the gate reads
     /// is the matrix as generated (0.5.6: no cell is routed by code; the
@@ -577,15 +504,14 @@ mod tests {
             );
         }
         assert!(cells.len() >= 100, "{} cells", cells.len());
-        // J22's follow-up: every how-to is scored on its key step, and
-        // every step belongs to a how-to asked.
-        for cell in &cells {
-            let how = cell.qtype == "how_to" || cell.resolves == Resolves::Route("guide");
-            assert_eq!(how, !cell.steps.is_empty(), "{}", cell.question);
-        }
-        for (asked, _) in STEPS {
-            assert!(cells.iter().any(|c| c.question == *asked), "{asked}");
-        }
+        // D-188: every cell's facts are on the gate's truth sheet, by its
+        // question or (a generated cell of a kind) by its kind's row.
+        let missing: Vec<&str> = cells
+            .iter()
+            .filter(|c| !in_truth(c, &truth()))
+            .map(|c| c.question.as_str())
+            .collect();
+        assert!(missing.is_empty(), "not on the truth sheet: {missing:?}");
         let text = serde_json::to_string_pretty(&cells).unwrap() + "\n";
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(FILE);
         let kept = std::fs::read_to_string(&path).unwrap_or_default();

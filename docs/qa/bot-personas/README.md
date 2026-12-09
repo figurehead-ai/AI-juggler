@@ -45,6 +45,8 @@ The bar is the maintainer's: **"talking to Bot should feel like talking to a hum
 
 ### The answer rubric (applies to every row)
 
+Every example wording here and in must-pass.md is an example. Quotes are examples: judge the fact in any wording (D-188).
+
 Each rule comes from the research. A row's "Annoys" names only what's specific to it.
 
 1. **Answer first, in the first sentence (C21).** For example, "Two things need you." Then the rows. No preamble, no restating the question, no "Great question".

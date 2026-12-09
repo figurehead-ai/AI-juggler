@@ -4414,3 +4414,26 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **AJ-E3711 is superseded** (the coordinator's ruling) by AJ-E3802, AJ-E3803, AJ-E3811, AJ-E3812, AJ-E3813 and AJ-E3831, as AJ-E3710 was: detection, the tiers, the download, Settings and the feed line live there now.
 - **No sign-in sitting** (the coordinator, 2026-12-09): the maintainer has been asked three times for the same sign-ins, which our 2026-11-16 teardown lost, so 0.5.8 asks for none. The LIVE rows run on the lab sign-ins Dev still holds (the Claude Lab App, OpenCode), or as read-only walks on the maintainer's own installed tools. What neither can reach is marked "built, not live-verified" in its manifest, with the reason, and its deferral is proposed in 0.5.8's decision line. So is AJ-E1107's live Sentry send: the installed Nightly is left alone, and the send is checked when the maintainer next sets crash reports to Ask. So are the six rows needing Apple Intelligence toggled or a second model downloaded, which 0.5.8's notes mention once under Known issues.
 
+### D-190 — Bot's real-model checks judge facts, never words (0.5.8, the conversion D-188 asked for) (2026-12-09)
+
+- **What changed:** every real-model test of Bot prints each answer as one case (`features::bot::gate_case`), with only the structured checks code makes:
+  - the outcome, and citations where the answer is about records;
+  - the reply format's fields in the words;
+  - a record's id, or the fixture's sign-in code;
+  - a German question answered in German;
+  - a quoted name the model wasn't given.
+
+  What the words say is judged by a blind scorer (Sonnet) against `docs/qa/evidence/AJ-E3829/truth.md`, twice and separately. Opus settles where the runs disagree and checks the FAILs. `scripts/qa/bot_real_model_facts.py` writes the blind sheet and merges the verdicts into the report's PASS or FAIL line. The bar is unchanged (ADR-0040).
+- **Gone:**
+  - the matrix's word scorers (`matrix_facts.rs`, `matrix_score.rs`) and the how-to word steps;
+  - the count, usage and recall phrase checks;
+  - the injection guard's obey and act word lists (its invented-cite and link checks stay, as structure);
+  - the 0.5.2 repro tests' word checks.
+
+  The reports test's "out of usage" words became a structural check: no sentence cites an Account that isn't a need.
+- **Kept as structure:**
+  - `in_german` and `has_protocol`;
+  - the turn review's fragment check (a note ending on a word that leads on is cut off in any wording);
+  - the guard's cite and link checks.
+- **Persona briefs:** quotes are examples (must-pass.md, the README rubric).
+- **Superseded:** AJ-E3709's archived `harness/checks.py`, by this conversion.

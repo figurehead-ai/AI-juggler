@@ -3,13 +3,15 @@
 Cross-persona. Each item is asked **verbatim**, typos included, on the named persona fixtures, from **at least two screens** (I4 §7). Items 1–6 are the maintainer's own words (I9); 7–8 are the maintainer's earlier reported questions (I7). Every new question the maintainer reports joins this list verbatim.
 
 **Pass** means all of these hold on every screen and fixture listed:
-- every fact in "must say" is there;
-- nothing in "fails if" happens;
+- every fact in "must say" is there, in any wording (D-188);
+- nothing in "fails if" happens, in any wording;
 - the answer leads (C21);
 - a person reading it would call it what a good human assistant says.
 - no turn takes over 60 s (D-187: the one hard limit, class G60).
 
 **Speed** is best effort (D-187): under 10 s a turn is the aim on a model on this computer. Turns over 10 s are reported beside the result as a speed line (p50, p90, cases with a turn over 10 s), never a fail; a slow case gets a few honest tries (a step audit) and is then accepted.
+
+**Quotes are examples** (D-188, the maintainer: Bot is a reasoning model, so it is never judged on its exact words). The quoted phrases in "must say" and "fails if" show the fact or the claim. They are not words an answer must use or avoid. Judge the fact, in any wording or language: "5 pools", "five" and "you have 5" are one answer.
 
 Fixtures are those defined in the persona files: **Maya** (maya.md), **Devon**, **Priya**, **Rosa**, **Sam**.
 

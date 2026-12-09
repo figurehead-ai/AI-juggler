@@ -334,7 +334,9 @@ fn the_beta_lines_on_apples_model() {
             )
             .is_ok()
         );
-        // 0.5.2 G62: never a fragment ("moved the price sum out of").
+        // 0.5.2 G62: never a fragment ("moved the price sum out of"). Kept
+        // under D-188 as structure, not wording: a note that ends on a word
+        // that leads on is cut off in any wording, and judges no fact.
         for (name, says) in &written.notes {
             let last = says
                 .trim_end_matches(['.', ',', ' '])
