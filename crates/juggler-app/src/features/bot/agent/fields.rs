@@ -727,6 +727,83 @@ pub(super) fn without_lead_in(text: &str) -> String {
     after_opener(text, 8, true).unwrap_or_else(|| text.to_owned())
 }
 
+/// A record's field as a record's line gives it: an answer saying one
+/// is pasting the record, not answering.
+const FIELDS: [&str; 5] = [
+    ", project \u{201c}",
+    ", app \u{201c}",
+    ", branch \u{201c}",
+    ", pool \u{201c}",
+    "(waiting on the user)",
+];
+
+/// A sentence listing records: a record's field, three records named, or
+/// two after a colon ("You have 2 sessions: api and web.").
+pub(super) fn lists(text: &str, refs: &crate::features::ai::tools::refs::RefTable) -> bool {
+    let named = |part: &str| {
+        super::given::attributed(&[part.to_owned()], refs)
+            .first()
+            .map_or(0, |(_, named)| named.len())
+    };
+    // 0.5.7 (the control run, must 24: "$100.00 from “Work Max,” $100.00
+    // from “Personal Max” and $20.00 from “ChatGPT Plus”" went back as a
+    // list, and the note named the wrong problem): a figure beside each
+    // name is a breakdown, not a list.
+    let figures = text
+        .split_whitespace()
+        .filter(|w| {
+            (w.starts_with('$') || w.contains('%')) && w.chars().any(|c| c.is_ascii_digit())
+        })
+        .count();
+    let breakdown = |n: usize| n > 0 && figures >= n;
+    // The final bank (must 44, 45, 5): "the session “e2e-flake” is out of
+    // usage until 2:58 AM, “login-flow” is waiting on you, and
+    // “retry-backoff” failed" went back as a list. A list is names
+    // standing bare, joined by commas and "and"; a record said with its
+    // own words (its state) is a summary.
+    // A record by its name's head (a title carries its detail after
+    // " · ": "api · started 12:26 AM").
+    let heads: Vec<String> = refs
+        .rows()
+        .map(|row| row.title.split(" \u{b7} ").next().unwrap_or(&row.title))
+        .filter(|head| head.trim().chars().count() >= 3)
+        .map(super::given::lowered_words)
+        .collect();
+    let names_a_record = |part: &str| {
+        let said = super::given::lowered_words(part);
+        heads.iter().any(|head| said.contains(head.as_str()))
+    };
+    let bare = |part: &str| {
+        part.split([',', ';'])
+            .flat_map(|p| p.split(" and "))
+            .flat_map(|p| p.split(" or "))
+            .filter(|p| names_a_record(p) && own_words(p) <= 2)
+            .count()
+    };
+    FIELDS.iter().any(|f| text.contains(f))
+        || (bare(text) >= 3 && !breakdown(named(text)))
+        || super::fields::at_lead_colon(text).is_some_and(|(_, after)| bare(after) >= 2)
+}
+
+/// The words of `part` outside its quoted names and handles ("the
+/// session “web” [r1]": 2).
+fn own_words(part: &str) -> usize {
+    let mut out = String::new();
+    let mut quoted = false;
+    for c in part.chars() {
+        match c {
+            '\u{201c}' | '"' if !quoted => quoted = true,
+            '\u{201d}' | '"' if quoted => quoted = false,
+            _ if !quoted => out.push(c),
+            _ => {}
+        }
+    }
+    out.split_whitespace()
+        .filter(|w| !(w.starts_with("[r") || w.starts_with("[@")))
+        .filter(|w| w.chars().any(char::is_alphanumeric))
+        .count()
+}
+
 #[cfg(test)]
 #[test]
 fn narration_of_the_request_is_the_pipelines() {

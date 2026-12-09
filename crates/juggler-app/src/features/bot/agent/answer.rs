@@ -977,16 +977,6 @@ fn internals(text: &str) -> bool {
             })
 }
 
-/// A record's field as a record's line gives it: an answer saying one
-/// is pasting the record, not answering.
-const FIELDS: [&str; 5] = [
-    ", project \u{201c}",
-    ", app \u{201c}",
-    ", branch \u{201c}",
-    ", pool \u{201c}",
-    "(waiting on the user)",
-];
-
 /// A sentence that says there is none: "nothing", or "anything" denied
 /// ("I haven't stored anything").
 fn says_nothing(text: &str) -> bool {
@@ -1040,30 +1030,6 @@ fn covered(list: &str, refs: &RefTable) -> bool {
         && words_of(list)
             .iter()
             .all(|w| matches!(w.as_str(), "and" | "or") || shown.contains(w))
-}
-
-/// A sentence listing records: a record's field, three records named, or
-/// two after a colon ("You have 2 sessions: api and web.").
-fn lists(text: &str, refs: &RefTable) -> bool {
-    let named = |part: &str| {
-        super::given::attributed(&[part.to_owned()], refs)
-            .first()
-            .map_or(0, |(_, named)| named.len())
-    };
-    // 0.5.7 (the control run, must 24: "$100.00 from “Work Max,” $100.00
-    // from “Personal Max” and $20.00 from “ChatGPT Plus”" went back as a
-    // list, and the note named the wrong problem): a figure beside each
-    // name is a breakdown, not a list.
-    let figures = text
-        .split_whitespace()
-        .filter(|w| {
-            (w.starts_with('$') || w.contains('%')) && w.chars().any(|c| c.is_ascii_digit())
-        })
-        .count();
-    let breakdown = |n: usize| n > 0 && figures >= n;
-    FIELDS.iter().any(|f| text.contains(f))
-        || (named(text) >= 3 && !breakdown(named(text)))
-        || super::fields::at_lead_colon(text).is_some_and(|(_, after)| named(after) >= 2)
 }
 
 /// What the Check step judges a reply's words by: whether Bot can act on
@@ -1386,7 +1352,7 @@ fn judged(
         }
     }
     seen.asked_back = lower.ends_with(CLARIFY);
-    if lists(text, refs) {
+    if super::fields::lists(text, refs) {
         // The list is what follows the last colon ("… and two tasks are
         // blocked: “Sign the build” and …").
         // A colon in a time ("12:18 AM") is no list's colon.
@@ -1394,7 +1360,7 @@ fn judged(
             .rfind(": ")
             .filter(|at| covered(&text[at + 2..], refs))
             .map(|at| text[..at].trim())
-            .filter(|l| l.split_whitespace().count() >= 3 && !lists(l, refs));
+            .filter(|l| l.split_whitespace().count() >= 3 && !super::fields::lists(l, refs));
         return match lead {
             Some(lead) => Said::Lead(format!("{lead}.")),
             None if judge.tone => Said::Back(Refusal::Dump),
@@ -2428,6 +2394,28 @@ mod tests {
         assert_eq!(
             tidied(said(&[ask]), &refs, true, TODAY).unwrap(),
             said(&[ask])
+        );
+    }
+
+    /// The final bank (must 44): each record said with its own state is a
+    /// summary, kept; the same names standing bare are still a list.
+    #[test]
+    fn records_said_with_their_states_are_no_list() {
+        let mut refs = RefTable::default();
+        named(&mut refs, &["e2e-flake", "login-flow", "retry-backoff"]);
+        let summary = "Things are a bit unstable: the session \u{201c}e2e-flake\u{201d} is out of usage until 2:58 AM, the session \u{201c}login-flow\u{201d} is waiting on you, and the session \u{201c}retry-backoff\u{201d} failed.";
+        assert_eq!(
+            tidied(said(&[summary]), &refs, true, TODAY).unwrap(),
+            said(&[summary])
+        );
+        assert_eq!(
+            tidied(
+                said(&["e2e-flake, login-flow and retry-backoff."]),
+                &refs,
+                true,
+                TODAY
+            ),
+            Err(Refusal::Dump)
         );
     }
 
