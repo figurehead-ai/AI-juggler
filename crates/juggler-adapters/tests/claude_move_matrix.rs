@@ -188,6 +188,21 @@ fn run(lab: &Lab, request: &MoveRequest, id: &str) -> (Transaction, MovePlan) {
     (txn, plan)
 }
 
+/// A plan that moves, with one exception: on a disk that makes no clones
+/// (CI's Linux runners), the plan adds its own Setup refusal for the Undo
+/// backups, and that one is set aside. Any other refusal still fails.
+fn assert_moves(plan: &MovePlan) {
+    if clones() {
+        assert!(plan.can_move(), "{:?}", plan.refusals);
+    } else {
+        assert!(
+            plan.refusals.iter().all(|r| r.kind == RefusalKind::Setup),
+            "only the disk's own Setup refusal may stand: {:?}",
+            plan.refusals
+        );
+    }
+}
+
 macro_rules! needs_clones {
     () => {
         if !clones() {
@@ -1626,7 +1641,7 @@ fn e2328_the_format_gate_refuses_an_unknown_schema_not_a_new_version() {
     request.source.version = Some("18.35363.2".into());
     request.target.version = Some("18.35363.2".into());
     let plan = ClaudeMove.plan(&request).unwrap();
-    assert!(plan.can_move(), "{:?}", plan.refusals);
+    assert_moves(&plan);
     assert!(
         !plan.refusals.iter().any(|r| r.words.contains("18.35363.2")),
         "no version number in any reason: {:?}",
@@ -1755,7 +1770,7 @@ fn e2328_the_repair_keeps_a_conversations_two_worktrees() {
     assert_eq!(found[0].worktree, "wt-old");
     assert_eq!(found[0].other_worktree.as_deref(), Some("wt-new"));
     let plan = ClaudeMove.repair(&found[0], Some("5.11492.5"));
-    assert!(plan.can_move(), "{:?}", plan.refusals);
+    assert_moves(&plan);
     assert!(
         plan.notes
             .iter()
