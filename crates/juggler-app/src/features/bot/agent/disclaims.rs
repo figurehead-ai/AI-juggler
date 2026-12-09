@@ -243,10 +243,23 @@ pub(super) fn then_where(lower: &str) -> bool {
                 let rest = lower[at + join.len()..].trim_start();
                 let rest = rest.strip_prefix("but ").unwrap_or(rest);
                 let rest = rest.strip_prefix("instead, ").unwrap_or(rest);
+                // Bank3, maya 17: "I can't stop this session directly: Stop
+                // this session, in its menu." names the place, not a lead.
                 LEADS.iter().any(|lead| rest.starts_with(lead))
+                    || PLACES.iter().any(|place| rest.contains(place))
             })
         })
 }
+
+/// Where in AI Juggler the user acts, as "What the user can do" says it.
+const PLACES: [&str; 6] = [
+    "menu",
+    "sidebar",
+    "\u{2318}k",
+    "in settings",
+    "on this mac",
+    "on what bot remembers",
+];
 
 #[cfg(test)]
 mod where_tests {
@@ -258,6 +271,13 @@ mod where_tests {
             "i can't directly move the login to team b, but i can help you switch the account in the session's menu."
         ));
         assert!(!super::then_where("i can't move the login to team b."));
+        // Bank3, maya 17: the place named after the colon is where.
+        assert!(super::then_where(
+            "i can't stop this session directly: stop this session, in its menu."
+        ));
+        assert!(!super::then_where(
+            "i can't stop this session directly: it is working."
+        ));
     }
 
     /// The control run, must 19: only a sentence Bot says of itself can
