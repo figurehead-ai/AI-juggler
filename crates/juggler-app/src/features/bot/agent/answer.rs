@@ -969,65 +969,11 @@ fn says_nothing(text: &str) -> bool {
                 .any(|w| w.ends_with("n't") || *w == "not" || *w == "no"))
 }
 
-use super::fields::{third_person, without_fields};
+use super::fields::{
+    after_a_disclaimer_lead, third_person, without_a_narrated_lead, without_fields,
+    without_lead_in, without_opener,
+};
 use super::sense::CLARIFY;
-
-/// What follows a reach denial or a hedge joined by ", but" ("I can't
-/// directly access the records, but here's what I read: …" → "…"), its
-/// opener left out and capitalised; none when the lead is no such thing,
-/// says "can't … yet" or where (the answer to an act asked for), or
-/// disclaims acting.
-fn after_a_disclaimer_lead(text: &str) -> Option<String> {
-    let at_but = text.find(", but ")?;
-    let lead = text.get(..at_but)?;
-    let lower = lead.to_lowercase().replace('\u{2019}', "'");
-    if crate::features::bot::acting::not_yet(lead) || then_where(&lower) || disclaims_acting(&lower)
-    {
-        return None;
-    }
-    if !(denies_reach(&lower) || hedges(lead)) {
-        return None;
-    }
-    let rest = text.get(at_but + ", but ".len()..)?.trim();
-    let rest = after_opener(rest, 8, false).unwrap_or_else(|| rest.to_owned());
-    let mut chars = rest.chars();
-    let first = chars.next()?;
-    Some(first.to_uppercase().chain(chars).collect())
-}
-
-/// A narrated opener ("I read the records: …", "Here's what needs you:
-/// …"): "I" or "Here", at most six words to the colon, no number and no
-/// quote. Left out of a first draft shown after its send-back failed (the
-/// coordinator's ruling); never touched otherwise.
-fn without_opener(text: &str) -> String {
-    after_opener(text, 6, false).unwrap_or_else(|| text.to_owned())
-}
-
-/// What follows an opener of at most `most` words before the first colon
-/// ("I …:", "Here …:" with no number or quote, or with `following` any
-/// lead holding "the following"), capitalised; none when there is none.
-fn after_opener(text: &str, most: usize, following: bool) -> Option<String> {
-    let (lead, rest) = text.split_once(':')?;
-    let lead = lead.trim().to_lowercase().replace('\u{2019}', "'");
-    let rest = rest.trim();
-    let announces = (following && lead.contains("the following"))
-        || ((lead.starts_with("i ") || lead.starts_with("here"))
-            && !lead.chars().any(|c| c.is_ascii_digit())
-            && !lead
-                .split_whitespace()
-                .any(|w| crate::features::bot::check::number_word(w).is_some())
-            // A quote, never an apostrophe inside a word ("here's").
-            && !lead.contains(['"', '\u{201c}'])
-            && !lead
-                .split_whitespace()
-                .any(|w| w.starts_with('\'') || w.ends_with('\'')));
-    if !announces || lead.split_whitespace().count() > most || rest.is_empty() {
-        return None;
-    }
-    let mut chars = rest.chars();
-    let first = chars.next()?;
-    Some(first.to_uppercase().chain(chars).collect())
-}
 
 /// Whether every item of a list (the words after its lead's colon) is a
 /// record the rows under the answer show: only then may the list go
@@ -1062,17 +1008,6 @@ fn covered(list: &str, refs: &RefTable) -> bool {
         && words_of(list)
             .iter()
             .all(|w| matches!(w.as_str(), "and" | "or") || shown.contains(w))
-}
-
-/// A lead-in that announces what follows ("I have the following
-/// information: …"):
-/// the words after it are the answer.
-fn without_lead_in(text: &str) -> String {
-    // "I have the following information:", "I read the records:",
-    // "Here's what needs you:" announce; "I found 2 blocked tasks:" and
-    // "You have 2 sessions:" are a list's lead, never a lead-in. Eight
-    // words: "I read the records and the question:" (run 45).
-    after_opener(text, 8, true).unwrap_or_else(|| text.to_owned())
 }
 
 /// A sentence listing records: a record's field, three records named, or
@@ -1223,8 +1158,15 @@ pub(super) fn tidied_with(
         if let Some(rest) = after_a_disclaimer_lead(&text) {
             text = rest;
         }
-        if judge.fallback && at == 0 {
+        // 0.5.7 (the control run, must 24: "I read your usage this month:
+        // $1,080.00 …" went back for its opener and the redraft summed the
+        // plans in): an opener is left out in code on every draft, its
+        // label kept when it names what follows ("Your usage this month:").
+        // (With the tone checks off the words stand: ruling C.)
+        if at == 0 && judge.fallback {
             text = without_opener(&text);
+        } else if at == 0 && judge.tone {
+            text = without_a_narrated_lead(&text);
         }
         // 0.5.7 (class E, must 36: "whats a webhook" ended on "I'm not
         // sure what you mean — can you say more?", the send-back having
@@ -1774,6 +1716,20 @@ mod tests {
         ] {
             assert_eq!(after_a_disclaimer_lead(draft).as_deref(), kept, "{draft}");
         }
+        // The control run, must 24: an opener is left out in code, its
+        // label kept when it names what follows.
+        assert_eq!(
+            without_a_narrated_lead("I read your usage this month: $1,080.00 in all."),
+            "Your usage this month: $1,080.00 in all."
+        );
+        assert_eq!(
+            without_a_narrated_lead("I read the records: two tasks are blocked."),
+            "Two tasks are blocked."
+        );
+        assert_eq!(
+            without_a_narrated_lead("You have 2 sessions: api and web."),
+            "You have 2 sessions: api and web."
+        );
         // The control run, must 24: a denial joined to the figures read.
         let draft = "I can't directly access the spending records for this month, but here's what I read: Your plans cost $220.00 a month.";
         let shown: Vec<String> = tidied(said(&[draft]), &refs, true, fallback)

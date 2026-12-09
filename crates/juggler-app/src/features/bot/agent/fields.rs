@@ -3,6 +3,8 @@
 //! and a tool's error codes ([`without_fields`]). Split from `answer.rs`
 //! (the size budget); the answer check calls it on every sentence.
 
+use super::disclaims::{denies_reach, disclaims_acting, hedges, then_where};
+
 /// A record's fields a reply pasted from a record's line (", since 10:17
 /// PM today, project 'api', app 'Work'") and the protocol's own words
 /// (`(about_their_work: true)`), taken out: the rows under the answer
@@ -551,6 +553,102 @@ pub(super) fn restates(text: &str, asked: &[String]) -> bool {
         let found = own.iter().filter(|w| said.contains(w)).count();
         own.len() >= 3 && found * 5 >= own.len() * 3
     })
+}
+
+/// What follows a reach denial or a hedge joined by ", but" ("I can't
+/// directly access the records, but here's what I read: …" → "…"), its
+/// opener left out and capitalised; none when the lead is no such thing,
+/// says "can't … yet" or where (the answer to an act asked for), or
+/// disclaims acting.
+pub(super) fn after_a_disclaimer_lead(text: &str) -> Option<String> {
+    let at_but = text.find(", but ")?;
+    let lead = text.get(..at_but)?;
+    let lower = lead.to_lowercase().replace('\u{2019}', "'");
+    if crate::features::bot::acting::not_yet(lead) || then_where(&lower) || disclaims_acting(&lower)
+    {
+        return None;
+    }
+    if !(denies_reach(&lower) || hedges(lead)) {
+        return None;
+    }
+    let rest = text.get(at_but + ", but ".len()..)?.trim();
+    let rest = after_opener(rest, 8, false).unwrap_or_else(|| rest.to_owned());
+    let mut chars = rest.chars();
+    let first = chars.next()?;
+    Some(first.to_uppercase().chain(chars).collect())
+}
+
+/// `text` without a narrated lead-in ([`without_lead_in`]'s), the words
+/// after "I read" / "I found" / "I checked" kept when they name what
+/// follows ("I read your usage this month: $1,080.00" → "Your usage this
+/// month: $1,080.00").
+pub(super) fn without_a_narrated_lead(text: &str) -> String {
+    let Some(rest) = after_opener(text, 8, true) else {
+        return text.to_owned();
+    };
+    let lead = text.get(..text.find(':').unwrap_or(0)).unwrap_or("").trim();
+    let lower = lead.to_lowercase().replace('\u{2019}', "'");
+    let named = ["i read ", "i've read ", "i found ", "i checked "]
+        .iter()
+        .find_map(|verb| lower.strip_prefix(verb))
+        .filter(|after| after.starts_with("your "));
+    match named {
+        Some(after) => {
+            let label = lead.get(lead.len() - after.len()..).unwrap_or(after);
+            let mut chars = label.chars();
+            let first: String = chars
+                .next()
+                .map(|c| c.to_uppercase().collect())
+                .unwrap_or_default();
+            format!("{first}{}: {}", chars.as_str(), rest.trim_start())
+        }
+        None => rest,
+    }
+}
+
+/// A narrated opener ("I read the records: …", "Here's what needs you:
+/// …"): "I" or "Here", at most six words to the colon, no number and no
+/// quote. Left out of a first draft shown after its send-back failed (the
+/// coordinator's ruling); never touched otherwise.
+pub(super) fn without_opener(text: &str) -> String {
+    after_opener(text, 6, false).unwrap_or_else(|| text.to_owned())
+}
+
+/// What follows an opener of at most `most` words before the first colon
+/// ("I …:", "Here …:" with no number or quote, or with `following` any
+/// lead holding "the following"), capitalised; none when there is none.
+pub(super) fn after_opener(text: &str, most: usize, following: bool) -> Option<String> {
+    let (lead, rest) = text.split_once(':')?;
+    let lead = lead.trim().to_lowercase().replace('\u{2019}', "'");
+    let rest = rest.trim();
+    let announces = (following && lead.contains("the following"))
+        || ((lead.starts_with("i ") || lead.starts_with("here"))
+            && !lead.chars().any(|c| c.is_ascii_digit())
+            && !lead
+                .split_whitespace()
+                .any(|w| crate::features::bot::check::number_word(w).is_some())
+            // A quote, never an apostrophe inside a word ("here's").
+            && !lead.contains(['"', '\u{201c}'])
+            && !lead
+                .split_whitespace()
+                .any(|w| w.starts_with('\'') || w.ends_with('\'')));
+    if !announces || lead.split_whitespace().count() > most || rest.is_empty() {
+        return None;
+    }
+    let mut chars = rest.chars();
+    let first = chars.next()?;
+    Some(first.to_uppercase().chain(chars).collect())
+}
+
+/// A lead-in that announces what follows ("I have the following
+/// information: …"):
+/// the words after it are the answer.
+pub(super) fn without_lead_in(text: &str) -> String {
+    // "I have the following information:", "I read the records:",
+    // "Here's what needs you:" announce; "I found 2 blocked tasks:" and
+    // "You have 2 sessions:" are a list's lead, never a lead-in. Eight
+    // words: "I read the records and the question:" (run 45).
+    after_opener(text, 8, true).unwrap_or_else(|| text.to_owned())
 }
 
 #[cfg(test)]

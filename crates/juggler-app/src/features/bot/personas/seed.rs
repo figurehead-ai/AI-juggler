@@ -112,6 +112,79 @@ fn vendor_of(state: &Arc<AppState>, tool: &str) -> String {
         .map_or_else(|| tool.to_owned(), |adapter| adapter.sign_in_vendor())
 }
 
+/// [`Seeder::when`]'s placing: `ago` ms before the spec's now (`spec` ms
+/// after its midnight), in a run at `now` whose day began at `midnight`.
+fn placed(now: i64, midnight: i64, spec: i64, ago: i64) -> i64 {
+    if ago <= 0 {
+        return now - ago;
+    }
+    let run = now - midnight;
+    if ago <= spec {
+        return if run >= spec {
+            now - ago
+        } else {
+            midnight + (spec - ago) * run / spec.max(1)
+        };
+    }
+    if ago < DAY {
+        return if run >= spec {
+            midnight - (ago - spec) * (DAY - run) / (DAY - spec).max(1)
+        } else {
+            now - ago
+        };
+    }
+    let t = spec - ago;
+    let pinned = midnight + t.div_euclid(DAY) * DAY + t.rem_euclid(DAY);
+    pinned.min(now - ago)
+}
+
+/// The control run, must 11: a time keeps its day and order whatever the
+/// hour the bank runs at.
+#[cfg(test)]
+#[test]
+fn a_spec_time_keeps_its_day_at_any_hour() {
+    let spec = 13 * HOUR + 5 * MIN;
+    let midnight = 100 * DAY;
+    for run in [
+        30 * MIN,
+        9 * HOUR,
+        13 * HOUR + 5 * MIN,
+        19 * HOUR + 47 * MIN,
+        23 * HOUR + 50 * MIN,
+    ] {
+        let now = midnight + run;
+        let today = placed(now, midnight, spec, HOUR + 50 * MIN);
+        let earlier_today = placed(now, midnight, spec, 2 * HOUR + 35 * MIN);
+        let yesterday = placed(now, midnight, spec, 18 * HOUR + 45 * MIN);
+        let older = placed(now, midnight, spec, 5 * DAY + 3 * HOUR);
+        assert!((midnight..=now).contains(&today), "{run}");
+        assert!(earlier_today <= today && earlier_today >= midnight, "{run}");
+        assert!(yesterday < midnight && yesterday > now - DAY, "{run}");
+        assert!(older < yesterday, "{run}");
+        assert_eq!(placed(now, midnight, spec, -HOUR), now + HOUR);
+    }
+    assert_eq!(spec_clock("Tuesday 1:05 PM, Europe/Lisbon"), Some(spec));
+}
+
+/// The spec's now as ms since its midnight ("Tuesday 1:05 PM, …" →
+/// 13:05), `None` when it says no clock.
+fn spec_clock(spec_now: &str) -> Option<i64> {
+    let words: Vec<&str> = spec_now
+        .split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|w| !w.is_empty())
+        .collect();
+    let at = words.iter().position(|w| w.contains(':'))?;
+    let (h, m) = words[at].split_once(':')?;
+    let (h, m): (i64, i64) = (h.parse().ok()?, m.parse().ok()?);
+    let pm = words.get(at + 1).map(|w| w.to_ascii_uppercase());
+    let h = match pm.as_deref() {
+        Some("PM") if h < 12 => h + 12,
+        Some("AM") if h == 12 => 0,
+        _ => h,
+    };
+    Some(h * HOUR + m * MIN)
+}
+
 impl Seeder {
     /// A fresh data folder, Bot's Beta on, Apple's engine shared, the
     /// window's local hour known, reminders' scheduler installed. Claude
@@ -161,10 +234,40 @@ impl Seeder {
         self.fx._dir.path().to_path_buf()
     }
 
+    /// The time `ago` ms before the spec's now lands on in this run, on the
+    /// same day as in the spec (0.5.7, the control run, must 11: run in the
+    /// evening, "yesterday 6:20 PM" landed at 1:02 AM today and "only one
+    /// finished today" could not be true). Today's stay today (squeezed
+    /// into what of today has passed when the run is earlier in the day
+    /// than the spec's now), yesterday's within the last day stay
+    /// yesterday and within the last day, older ones keep the spec's clock
+    /// on their day; ahead is as far ahead.
+    pub(crate) fn when(&self, ago: i64) -> i64 {
+        let now = self.fx.now;
+        let Some(spec) = spec_clock(self.fx.spec_now) else {
+            return now - ago;
+        };
+        if ago <= 0 {
+            return now - ago;
+        }
+        let midnight = jiff::Timestamp::from_millisecond(now)
+            .ok()
+            .and_then(|t| {
+                t.to_zoned(crate::features::schedule::zone::local())
+                    .start_of_day()
+                    .ok()
+            })
+            .map_or(now - now.rem_euclid(DAY), |z| {
+                z.timestamp().as_millisecond()
+            });
+        placed(now, midnight, spec, ago)
+    }
+
     /// The time `spec` (the persona file's words) lands on: `ago` ms
-    /// before now (negative: ahead). Kept for the review's time map.
+    /// before now (negative: ahead), on its day ([`Self::when`]). Kept
+    /// for the review's time map.
     pub(crate) fn at(&mut self, spec: &str, ago: i64) -> i64 {
-        let at = self.fx.now - ago;
+        let at = self.when(ago);
         if !self.fx.anchors.iter().any(|(label, _)| label == spec) {
             self.fx.anchors.push((spec.to_owned(), at));
         }
@@ -377,7 +480,7 @@ impl Seeder {
         self.seq += 1;
         let id = format!("s-{}-{}", spec.name.replace(' ', "-"), self.seq);
         let (project, cwd) = self.project(spec.project);
-        let last = self.fx.now - spec.last_ago;
+        let last = self.when(spec.last_ago);
         let transcript =
             (!spec.turns.1.is_empty()).then(|| self.transcript(&id, &cwd, spec.turns, last));
         let (folder, app) = match spec.runs {
@@ -393,7 +496,7 @@ impl Seeder {
         } else {
             InstanceKind::Terminal
         };
-        record.started_at = Timestamp::from_millis(self.fx.now - spec.started_ago);
+        record.started_at = Timestamp::from_millis(self.when(spec.started_ago).min(last));
         record.last_activity = Some(Timestamp::from_millis(last));
         record.transcript_ref = transcript.map(|path| juggler_core::model::TranscriptRef {
             path,
@@ -449,7 +552,7 @@ impl Seeder {
         self.seq += 1;
         let id = format!("c-{}-{}", name.replace(' ', "-"), self.seq);
         let (_, cwd) = self.project(project);
-        let last = self.fx.now - last_ago;
+        let last = self.when(last_ago);
         crate::test_support::outside_conversation(
             &self.fx.state,
             (folder, tool),
