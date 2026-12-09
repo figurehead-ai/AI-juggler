@@ -28,6 +28,7 @@ mod disclaims;
 mod ending;
 mod fields;
 pub mod given;
+mod handed;
 mod mend;
 mod partial;
 pub mod prompt;
@@ -1104,8 +1105,7 @@ impl Run<'_, '_> {
         1
     }
 
-    /// One read tool call; whether it was the third repeat (the run then
-    /// forces its answer).
+    /// One read tool call; whether it was the third repeat (forcing the answer).
     fn tool(&mut self, call: &ToolCallDraft, sink: &mut dyn RunSink) -> bool {
         let key = serde_json::to_string(&call.arguments).unwrap_or_default();
         if let Some(third) = self.repeated(call, &key, sink) {
@@ -1129,7 +1129,7 @@ impl Run<'_, '_> {
                 user_words: self.cx.user_words,
                 model: self.engine_name.as_deref(),
             };
-            let result = tool.call(&call.arguments, &tcx);
+            let result = handed::call(tool, call, &tcx, &self.world);
             // D-160: a usage read's verdict is kept for the answer's check
             // (`records`' usage actions read it too, 0.5.6).
             let usage = if call.name == "account_usage" {
