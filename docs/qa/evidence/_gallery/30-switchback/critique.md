@@ -1,4 +1,4 @@
-<!-- captures: 2c6b0d97843a -->
+<!-- captures: 42d405a29ef4 -->
 # 30-switchback: switching back to the original account after a reset: the switch card, the review dialog with conflicts, the both-live warning, handover notes, and a return that could not complete
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -32,3 +32,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** "Return didn't complete": the title is in the plain heading colour and the message in a tinted error box with its × mark (was an amber-outlined box). The session page behind has its new header.
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The "About this session" panel's slim edge now carries a panel icon and "Hide" above the vertical title (cause 1: the shared side-panel toggle). The card's content (Where it runs, Account, Model, Project) is unchanged. The sf8-forked dialog ("Return didn't complete") shows no visible difference.
+
+Scores stand.

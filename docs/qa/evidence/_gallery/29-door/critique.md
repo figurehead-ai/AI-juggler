@@ -1,4 +1,4 @@
-<!-- captures: e86588037a5a -->
+<!-- captures: 4359c56faf34 -->
 # 29-door: the one-click door into a switch: the switch dialog from one click, the wizard's Target and What's carried steps (3- and 5-step), and the Undo toast after switching
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -77,3 +77,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 | 12 | Words | 4 | Back to 4: title and button agree (J36 fixed). |
 
 The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The one-click popover and the wizard's Target step show How it continues with Move and Copy cards (Copy picked, "Makes a copy on Personal · the original stays on Work, untouched"), Move's disabled reason, "Check again", then "Where it goes" with the badge "Same conversation, another account · Beta" (HEAD: "another app"). HEAD's door captures predate the 0.5.7 How it continues work, so they now show it; "Why it asks first" (the beta note) is pushed below the fold of the wizard's frame. Not one of 0.5.8's named causes (flagged for Opus: unattributed, 0.5.7 catch-up).
+
+**Weak.** In the wizard frame the Target step's "What happens" block is cut at the footer after its first row; the card is taller than HEAD's. Scores stand.

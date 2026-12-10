@@ -1,4 +1,4 @@
-<!-- captures: cf32b9aac458 -->
+<!-- captures: ec7aaaff6d2d -->
 # 68-home-feed: Home's two columns and its activity feed (D-118): pinned needs, the narrated stream with rollups and the away digest, Your apps and Runway by account, at 1024, 1280, 1440 and stacked, each section folded, empty and flooded
 
 Design critique (D-57, AJ-E2814), against the approved home-feed design (2026-11-14) and its mock (`AIJuggler-design-refs/calm-ui/home-feed/`).
@@ -294,3 +294,12 @@ The new axe pass over a report post caught two names that didn't contain their v
 
 - last-check: the status line runs the full width while the help line stops at Report settings, so it wraps at "once something changes." under the link's column. A narrower measure would match the help line.
 
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Every Home capture: Home's right column is one "Your apps" card (D-192): each App's row carries its Account's runway (bar and "58% left · resets at 3:13 AM", or an "Out · resets 4:13 AM" chip), the separate "Runway by account" card is gone and the column is taller. The keyboard line reads "S snooze the row" (was "S its snooze choices").
+
+Scores stand. Weak: with the runway inside each App's row, the account name shows twice in places ("Work Max", then "Work Max · Low · 12% left"). In the Your apps card a wrapped fact line starts with a stray "·" ("· Limits not measured yet", "· c…@example.com") where the separator lands at the line start; a nit, not a clip.
+
+**Opus check (2026-12-10).** a wrapped not-measured line in Your apps no longer starts with a stray “·”. The account under an App row is the Account's name or masked email, not a repeat of the profile.

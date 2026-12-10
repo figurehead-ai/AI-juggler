@@ -1,4 +1,4 @@
-<!-- captures: 6da8e3e79a1f -->
+<!-- captures: c19a131b1bed -->
 # 75-feedback: loading states, the quit check, and undo toasts
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -73,3 +73,11 @@ Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gate
 **What changed.** The reviewed post's actions end with Ask Bot's dimmed bubble (D-178).
 
 Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The quit sheet is unchanged; Home blurred behind it has the Your apps card (cause 2). `reviewed` likewise.
+
+Only the backdrop changed. Scores stand.

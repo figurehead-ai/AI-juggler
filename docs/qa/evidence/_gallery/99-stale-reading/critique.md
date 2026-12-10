@@ -1,4 +1,4 @@
-<!-- captures: cc4fbd459328 -->
+<!-- captures: 2d74c86dc7ef -->
 # 99-stale-reading: an old reading never reads as current (0.5.7, D-181)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at 0.5.7 from its captures.
@@ -21,3 +21,11 @@ Nothing broken (checked both themes; axe 0 critical/serious on each).
 
 - usage-*: the card says the same age two ways, "1 day ago" on the week's line and "26 h ago" in "Limits read from the Claude app 26 h ago". One unit for both would read as one fact.
 - home-estimate: the wrapped reading line makes Claude Max the one two-line row. That is right while it is the stale one, but the row is taller than its neighbours.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Home with an estimated account: Home's right column is one "Your apps" card (D-192): each App's row carries its Account's runway (bar and "58% left · resets at 3:13 AM", or an "Out · resets 4:13 AM" chip), the separate "Runway by account" card is gone and the column is taller; the estimate reads "About 0% left (estimated)" inside each App's row.
+
+Scores stand.

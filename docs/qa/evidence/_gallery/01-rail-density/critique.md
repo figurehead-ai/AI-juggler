@@ -1,4 +1,4 @@
-<!-- captures: ac4295c83ca5 -->
+<!-- captures: b8a9d4e0be6d -->
 # 01-rail-density: the session rail in its three densities (comfortable, compact, minimal icons), the minimal rail's tooltip, and a row marked stale
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -71,3 +71,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The rail's densities are unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Home behind the screen has one "Your apps" card in its right column (D-192): each App's row carries its Account's runway (a bar with "58% left · resets at 3:13 AM", or an "Out · resets 4:13 AM" chip that wraps inside the row), and the separate "Runway by account" card is gone, so the column is taller. The rail itself shows no visible change at rest. Comfortable, compact and minimal (with and without the tooltip) and the stale row keep their rows, marks and spacing; only Home's right column differs.
+
+Only the backdrop changed; the family's own screen did not. Scores stand.

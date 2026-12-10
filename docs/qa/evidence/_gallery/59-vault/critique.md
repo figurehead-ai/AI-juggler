@@ -1,4 +1,4 @@
-<!-- captures: 5e1a9dad85a4 -->
+<!-- captures: 599a16f23203 -->
 # 59-vault: the Cloud backup recovery code: saving it before backups start, and the waiting state in Settings
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -27,3 +27,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** "Save your recovery code": icon title with a subtitle, the amber "Keep it somewhere safe" note above the code, Copy · Save to a file… with "A password manager or a printed copy works.", the confirmation as a check row ("Start backups waits for this").
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The recovery-code and confirmed sheets are unchanged; only the Settings › Advanced page behind them differs (settings copy rewrite, cause 3: shorter and longer hints shift the rows).
+
+Only the backdrop changed. Scores stand.

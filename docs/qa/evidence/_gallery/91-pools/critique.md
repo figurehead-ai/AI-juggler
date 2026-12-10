@@ -1,4 +1,4 @@
-<!-- captures: c0fd24b6cb20 -->
+<!-- captures: c7161816e4ab -->
 # 91-pools: the rail's Pool grouping, Move to pool, Agent access
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -83,3 +83,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The Pool rail lens is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** `move-to-pool`: only Home behind it (cause 2). `settings-agent-access`: the Look only hint is longer ("They see who's in the pool, what each is working on, the tasks, their own messages and shared documents. Anything more waits for your OK in Needs you."; settings copy, cause 3).
+
+Scores stand.

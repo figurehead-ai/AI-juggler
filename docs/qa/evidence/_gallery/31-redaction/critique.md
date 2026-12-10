@@ -1,4 +1,4 @@
-<!-- captures: f07965d1736e -->
+<!-- captures: a1b6df21f3a6 -->
 # 31-redaction: the switch wizard's What's carried step when the target is another tool: keys and passwords found (hide or leave in), none found, and the same-tool case
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -50,3 +50,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The dialog is unchanged; only the session page's header behind the blur moved a few pixels (the new pane toggle).
 
 Only the backdrop changed; the family's own screen did not. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** No visible change: the redaction step ("3 go along · 1 stays behind", Goes along list, Project rules) in same-tool, another-tool-found and another-tool-none matches HEAD's capture (same-tool measured: no pixel over the diff threshold; render noise).
+
+Scores stand.

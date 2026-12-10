@@ -1,4 +1,4 @@
-<!-- captures: 531a937aafae -->
+<!-- captures: 9e79733e16dd -->
 # 46-fleet-board: Home with other Macs in view: the remote limit banner, the View menu's Mac filter, and the access sheet and "ask each time" prompt on Fleet
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -72,3 +72,13 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The Mac mini banner and the board are unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The access sheet ("What may Mac mini do on this Mac?") has longer option copy, e.g. "View + control, ask each time: Mac mini can ask to start, stop and switch sessions here, bring them forward and stop left-behind processes, using launch settings already on this Mac. It never reads your sign-ins. Each request waits for you to allow it." The sheet is taller and sits higher. All-machines, one-machine and the alert have Home's Your apps card behind them (D-192). The access-sheet copy is not one of 0.5.8's named causes (flagged for Opus: unattributed). The Fleet page behind the sheet still shows a "Find your Macs through your Figurehead account" chip with a Cloud tag (flagged for Opus against cause 4).
+
+Scores stand.
+
+**Opus check (2026-12-10).** the “Find your Macs through your Figurehead account” chip promoted Find my Macs, which is unshipped (#36/#37). It is removed from Fleet in this round, so no capture shows it.

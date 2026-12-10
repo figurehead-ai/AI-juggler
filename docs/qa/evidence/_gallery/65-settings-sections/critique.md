@@ -1,4 +1,4 @@
-<!-- captures: c62905380c8b -->
+<!-- captures: 3ceb01e37c89 -->
 # 65-settings-sections: every Settings section (General, Desktop apps, Accounts, Sessions, Switching, Agent access, Notifications, Privacy, Your Macs, Advanced)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -66,3 +66,19 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 | 19 | Rich-mode colour | 4 | Unchanged. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Advanced › Cleanup: the intro is one longer paragraph ("After a crash, tidying waits 5 minutes and shows one notice; 30 seconds later the programs stop, unless you choose Undo.") and each per-app switch says what On does in a sentence (settings copy, cause 3). Notifications: every switch hint says what the notification is and when it comes, with the switch names quoted ("restarted only while “Restart sessions that crash” is on, in Settings › Sessions"; cause 7).
+
+Scores stand, with two flags for Opus. (1) The Cleanup intro starts "AI Juggler tracks every process it starts.", wording that implies a process AI Juggler started (cause 5 rule). (2) The Settings list here still shows "Your Macs" (and the top bar "Fleet"), which cause 4 says is not shown while unshipped; probably this capture's fixture has Cloud on, but it is worth a check.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Unchanged. |
+
+The other lines are as the sections above scored them.
+
+**Opus check (2026-12-10).** Cleanup's intro said “AI Juggler tracks every process it starts.”; it now says “AI Juggler watches the programs every session runs.” (no started-by wording). The Notifications hints quote the switches they depend on. “Your Macs” and Fleet are the paired-Macs feature, which ships; only Find my Macs (Cloud) is unshipped.

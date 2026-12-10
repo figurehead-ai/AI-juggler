@@ -1,4 +1,4 @@
-<!-- captures: f7bd3af39c7a -->
+<!-- captures: c10935a44a30 -->
 # 23-alerts: alerts on the Processes page: a process using a lot of memory, an idle process, both at once, keyboard focus on an alerted row, and the stop sheet for the memory hog
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -28,5 +28,13 @@ Re-captured once on the release HEAD after the last fixes. What changed: Behind 
 Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
 
 **What changed.** The Won't stop it dialog has its icon at the title and a neutral note; the layout follows the dialog style.
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The Processes page behind keyboard-pass has Automatic cleanup in plain sentences (causes 3 and 5: "Only dev servers and watchers AI Juggler can verify ..."; each switch says what on does). The hog-staged captures' won't-stop dialog now reads "Payments API · payments · In a CLI app session" (HEAD: "Started by AI Juggler"; cause 5). Nothing is cut off. (Pre-existing: the same sheet says "Juggler will not touch it" and "What AI Juggler recorded", two names.)
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.

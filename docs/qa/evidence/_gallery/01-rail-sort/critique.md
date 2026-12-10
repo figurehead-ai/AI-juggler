@@ -1,4 +1,4 @@
-<!-- captures: 2f261ba9dec9 -->
+<!-- captures: b142de43259c -->
 # 01-rail-sort: the rail's sort and grouping options (needs me, by project, quota risk), a search with no match, a snoozed row and the rail's View menu
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -78,3 +78,11 @@ Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gate
 **What changed.** Behind the rail, each Home feed post's actions now end with Ask Bot's speech bubble, dimmed (Bot isn't set up in the fixture; its click opens the setup, D-178).
 
 Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Home behind the screen has one "Your apps" card in its right column (D-192): each App's row carries its Account's runway (a bar with "58% left · resets at 3:13 AM", or an "Out · resets 4:13 AM" chip that wraps inside the row), and the separate "Runway by account" card is gone, so the column is taller. The rail itself shows no visible change at rest. The View menu, the empty search ("No open or recent session matches ..."), snoozed, needs-me and group-by-project are drawn as before.
+
+Only the backdrop changed; the family's own screen did not. Scores stand.

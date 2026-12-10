@@ -1,4 +1,4 @@
-<!-- captures: 78e593645d0a -->
+<!-- captures: 57b325aefee6 -->
 # 18-ports: the Processes page's Ports tab (port inventory and automatic cleanup), and the sheet warning that a port is already held
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -34,3 +34,13 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The port warning sheet is unchanged. Behind it, the session page's reply area is one compact row (J32).
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The Ports inventory and Automatic cleanup read in plain sentences. The :8000 row now says "Not in a session" with "Shown only: not verified safe to stop" (HEAD: "Not from AI Juggler", "Not started by AI Juggler, so it is only shown"; cause 5). Automatic cleanup's heading says "Only dev servers and watchers AI Juggler can verify, after their session ended", and each switch says what on does: "When a session of this app ends normally, stops the dev servers and file watchers it left running, 1 minute later." and, for the crash switch, "5 minutes after a crash you get a notice. Its dev servers and file watchers stop 30 seconds later, unless you choose Undo." (cause 3). The right-hand cards are taller.
+
+**Weak.** At 1440x900 the capture ends inside the crash switch's hint ("... unless you choose Undo" is cut by the bottom edge); the hint is longer than the old one and the frame did not grow. Scores stand.
+
+**Opus check (2026-12-10).** the cut hint at the bottom is the viewport's edge, not clipping inside the card.

@@ -1,4 +1,4 @@
-<!-- captures: 6f5f4fff6fe7 -->
+<!-- captures: e2f1efcb2a45 -->
 # 20-kill: the "Stop vite?" sheet for a process AI Juggler started: choosing what to stop, the 5-second wait, the outcome, and when the PID now belongs to another program
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -36,3 +36,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | 14 | Consistency | 4 | The same dialog pieces as every other confirm. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The Stop dialog says what the target is instead of who started it: the subtitle reads "Payments API · payments · In a CLI app session" (HEAD: "Started by AI Juggler"); Checked reads "the same process (same start time and program) · its session has ended · stopping frees :5173" (HEAD: "the process AI Juggler started ..."); the middle choice's hint is "The ones AI Juggler can verify" (HEAD: "The ones AI Juggler started") (cause 5). The dialog is a little shorter and so sits a few pixels lower. Nothing is cut off.
+
+Scores stand.

@@ -1,4 +1,4 @@
-<!-- captures: f86736d6c052 -->
+<!-- captures: e4e4e905ba1f -->
 # 41-policy: a profile's launch settings, its keys and passwords choice, and deleting launch settings
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), Settings' cards (98-local-cache) and the remove-account sheet. The baseline note says what changed on purpose; this says whether it is good. First critique of this family: its captures were last taken at 0.1 and were re-rendered for 0.3.1 (D-60).
@@ -110,3 +110,11 @@ Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gate
 **What changed.** The Claude Max 20x row's "Last 7 days, new tokens" figure counts every session on the account (D-176), so the number on that line changed. Nothing else moved.
 
 Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Settings › Switching › Handovers and keys: "Ask on every switch" now ends "Messages agents send each other are hidden, as no one is there to ask.", and the line under the card reads "When a conversation moves to a different tool, keys and passwords in it are handled as chosen here." (cause 3). Because of the added line the Per tool block sits lower. The delete-launch-settings dialog ("Delete the launch settings “Quick fixes”?") is unchanged.
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

@@ -1,4 +1,4 @@
-<!-- captures: 173bd11ff80a -->
+<!-- captures: 8ba4883b6ff0 -->
 # 57-backup: Settings › Advanced backup and restore: writing a backup, the finished backup, the restore check, and a refused damaged file
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -28,3 +28,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** "Restore this backup?": icon title with "Made Oct 11, 2024 … every file checked", a "From Studio Mac." note, Brings back / Replaces rows, two plain bullets, Cancel · Restore it.
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Settings › Advanced › Data: backup & restore. Back up now reads "One file with AI Juggler's records, launch settings, history, and Bot's memory and conversations, saved where you choose. It isn't encrypted, and it never holds your sign-ins or secret values."; Restore says "Stop running sessions first, and restart AI Juggler after." The Restore this backup? sheet says "From Studio Mac. It brings that computer's records, but not its pairing in Your Macs. Pair this Mac with your other Macs again.", lists "912 status changes · 14 switches · 22 switch steps" (HEAD: "history events", "lineage steps"), says what it replaces ("A copy of what's here now, without Bot's memory and conversations, is kept for 24 hours."), and its button is "Replace with backup" (HEAD: "Restore it") (cause 3). Plan, refused, done and progress differ by these lines and the pane's scroll.
+
+Scores stand.

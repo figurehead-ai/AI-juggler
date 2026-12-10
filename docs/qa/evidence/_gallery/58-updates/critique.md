@@ -1,4 +1,4 @@
-<!-- captures: f0e92d76b9d9 -->
+<!-- captures: 4f9de66d339f -->
 # 58-updates: About & updates in Settings across every update state, and the update mark on Home
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -61,3 +61,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The update states on Home are unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** General › About & updates: the Update channel hint is a full sentence ("Moving to a steadier channel keeps this version until that channel has a newer one. It never installs an older version.") under its heading instead of a short note beside it, and the failed install reads "Not installed: the download failed its safety check" (was "Not installed — the download didn't check out"); the page sits lower so the scroll position differs (settings copy rewrite, cause 3). The rail differs only by its collapse toggle (cause 1).
+
+Scores stand: longer copy, same layout, nothing clipped.

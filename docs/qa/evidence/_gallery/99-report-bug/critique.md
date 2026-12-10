@@ -1,4 +1,4 @@
-<!-- captures: eaa694452c6d -->
+<!-- captures: 06e39c5df650 -->
 <!-- captures: pending -->
 # 99-report-bug: Report a bug
 
@@ -59,5 +59,13 @@ Scores stand.
 Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
 
 **What changed.** The Report a bug sheet is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The Report a bug sheet is unchanged; Home behind it has the Your apps card (cause 2).
 
 Only the backdrop changed. Scores stand.

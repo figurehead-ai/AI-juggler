@@ -1,4 +1,4 @@
-<!-- captures: 063fdd17c4c4 -->
+<!-- captures: 2b0491e7250b -->
 # 90-processes: the Processes page, what sessions and apps run and left behind, ports, cleanup history, automatic cleanup and stopping, at 1280, 1680 and 2000
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -30,3 +30,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The Stop dialog in the new style (as 20-kill: Checked / Stops / How rows, What to stop as icon cards, Details folded, "Stop vite and free :5173"); the process rows windowed (J20, J25).
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The Stop sheets say what the session is (cause 5): "In a CLI app session" (was "Started by AI Juggler"), "the same process (same start time and program)", "This process and its helpers: The ones AI Juggler can verify"; for another app's process, "In a session in ChatGPT" and "Leaves … left running: not verified safe to stop" (was "not started by AI Juggler: left running").
+
+Scores stand.

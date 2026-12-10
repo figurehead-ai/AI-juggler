@@ -1,4 +1,4 @@
-<!-- captures: eaeab1ccb37d -->
+<!-- captures: 17510a846b5f -->
 # 98-local-cache: Settings › Advanced › Local cache, and Privacy's line about it
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good. New family (ADR-0023, D-58).
@@ -93,6 +93,20 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 | # | Line | Score | Note |
 |---|---|---|---|
 | 7 | Colour | 4 | Amber kept for what needs you; the cache handles a full disk itself, so its note is neutral. |
+| 19 | Rich-mode colour | 4 | Icon rows and switches; the accent for on. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Advanced › Local cache hints say what On and Off do (cause 3): "Off: pages read your tools' files each time. The search index has its own switch and stays.", "Using 47 MB of 1.3 GB. Subagent lists and app icons open without re-reading files." The clear sheet reads "Frees 47 MB on this Mac" (was "this computer") and is shorter.
+
+Scores stand.
+
+| # | Line | Score | Note |
+|---|---|---|---|
 | 19 | Rich-mode colour | 4 | Icon rows and switches; the accent for on. |
 
 The other lines are as the sections above scored them.

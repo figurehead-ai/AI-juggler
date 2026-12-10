@@ -1,4 +1,4 @@
-<!-- captures: 4b0060327685 -->
+<!-- captures: eb8d89f13125 -->
 <!-- captures: pending -->
 # 99-carry-choice: the switch's "leave out the start" choice
 
@@ -80,5 +80,13 @@ Scores stand: the change follows the design system's patterns and opens no new w
 Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
 
 **What changed.** The confirm's button says "Switch to Personal", the title's target (was "Switch to CLI") (J36).
+
+Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The switch sheet is unchanged; only a few rows of the blurred backdrop differ (cause 1 or 8).
 
 Scores stand.

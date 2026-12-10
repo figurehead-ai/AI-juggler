@@ -1,4 +1,4 @@
-<!-- captures: be40834f7c0e -->
+<!-- captures: 8195140c4c0d -->
 # 40-login: the Sign in dialog for one account in each sign-in state
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -41,5 +41,13 @@ The other lines are as the sections above scored them.
 Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
 
 **What changed.** Nothing visible: the new PNGs are pixel-identical to the last round's.
+
+Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The sign-in card (signed in, API key, partial, at 390x844) shows no visible change; only the faint Home behind it differs (D-192) or is render noise.
 
 Scores stand.

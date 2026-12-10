@@ -1,4 +1,4 @@
-<!-- captures: 22c1cff0f7fc -->
+<!-- captures: 79fe857d4e8f -->
 # 63-consent: the "Usage statistics changed" dialog asking again over Home
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -34,3 +34,13 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The Usage statistics changed dialog is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The re-ask sheet lists the same everything-that-is-sent text as Privacy (consent v2, cause 4), so it is taller; Home behind it has the single Your apps card (cause 2): Home's right column is one "Your apps" card (D-192): each App's row carries its Account's runway (bar and "58% left · resets at 3:13 AM", or an "Out · resets 4:13 AM" chip), the separate "Runway by account" card is gone and the column is taller. The "Out" chip wraps to two lines ("Out · resets / 4:13 AM").
+
+Scores stand. Weak: In the Your apps card a wrapped fact line starts with a stray "·" ("· Limits not measured yet", "· c…@example.com") where the separator lands at the line start; a nit, not a clip.
+
+**Opus check (2026-12-10).** the Your apps rows behind the dialog showed a leading “·” where a not-measured line wrapped; that line is now clipped like the room line, and the final render has no stray dot.

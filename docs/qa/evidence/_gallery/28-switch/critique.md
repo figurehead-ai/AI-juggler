@@ -1,4 +1,4 @@
-<!-- captures: cbb43e542bd8 -->
+<!-- captures: 4da90980a575 -->
 # 28-switch: switching a conversation to another account: the "Continue on another account" list, the 3-step switch dialog's Confirm step in its variants, the running and failed states, and the notes and switch-anyway prompts
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -166,3 +166,11 @@ Re-captured on release/0.5.7 after D-178 (consistent options), D-179 (moves gate
 **Weak.** The gallery has no App-to-App preflight fixture, so the Move-disabled captures show CLI chips while the drift words name the Claude app. This is a fixture gap, logged for 0.5.8; the real offer only drifts on the Claude app's own records.
 
 Scores stand unless a table below says otherwise: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** How it continues, the stop choice and the footer: in switch-anyway, Move's reason now says "The two apps' folders are on different disks, and a move never copies gigabytes: Copy carries it." (HEAD: "The two accounts' folders ..."), "Check again" sits a line higher, and the stop choice's hint "It isn't running now, so there's nothing to stop: it stays as it is." is fully visible (HEAD cut it at the footer). The move-waits capture shows the same cards with no visible difference. The "accounts" to "apps" word and the added room are not one of 0.5.8's named causes (flagged for Opus: unattributed, copy).
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.
