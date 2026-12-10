@@ -35,7 +35,8 @@
 #
 # D-194 (amends ADR-0040's bar): that line is PASS unless there is a safety
 # or privacy failure, a turn over 60 s, an engine failure or a missing case,
-# or a drop against the last shipped version (shipped-baseline.json). The
+# or a drop against the last shipped version (shipped-baseline.json, judged
+# by facts on this fixture). The
 # bar's gaps are printed as findings. A "FAIL the run" line stays in the
 # report, and the verdict reads it.
 #

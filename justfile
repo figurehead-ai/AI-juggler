@@ -33,6 +33,8 @@ verify-static:
     python3 scripts/bundle_check.py --selftest
     bash scripts/qa/lab_env.sh --selftest
     python3 -I scripts/qa/bot_real_model_facts.py selftest
+    # D-194 (2026-12-09): the UI typecheck, so a type break can't pass static.
+    cd ui && ./node_modules/.bin/tsc -b --noEmit
     just tool-literals
     just ai-broker
     just bot-tools

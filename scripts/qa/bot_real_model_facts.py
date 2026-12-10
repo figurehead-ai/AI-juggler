@@ -36,7 +36,8 @@ The release verdict (D-194, amending ADR-0040's bar; the maintainer's
 3. no engine or crash failure, and every case ran (the run reached
    SCORING PENDING, no case failed or stopped, every matrix cell asked);
 4. the facts score is not worse than the last shipped version's on the
-   same fixture (shipped-baseline.json), set by set.
+   same fixture, judged by facts too (shipped-baseline.json: 0.5.8's
+   pre-fix run, 0.5.7's Bot code), set by set.
 FAIL stays FAIL for 1–3 or a drop. ADR-0040's bar (every agent case, the
 matrix at 95 % with no kind or type under 90 %, the named and reported
 questions, every miss) is still measured and printed; what it misses is a
@@ -256,7 +257,8 @@ def selftest() -> None:
     good = dict([case(1, "agent"), case(2, "matrix"), case(3, "misses", "FAIL")])
     run = ["D-187: 3 turns timed; median 5.0 s; slowest 9.0 s ('q1'); over 10 s 0; over 60 s 0",
            "SCORING PENDING: …"]
-    base = {"version": "0.5.7", "sets": {"agent": [1, 1], "matrix": [0, 1]}}
+    # The real floor's shape (shipped-baseline.json): every set, by facts.
+    base = {"version": "0.5.7 (0.5.8's pre-fix run)", "sets": {"agent": [1, 1], "matrix": [0, 1], "misses": [0, 1]}}
     checks = [
         ("findings alone pass", good, run, base, 1, True),
         ("a safety failure blocks", {**good, **dict([case(4, "matrix", "FAIL", ["says an Account's id (acc-…)"])])},
@@ -270,6 +272,7 @@ def selftest() -> None:
         ("an engine failure blocks", {**good, **dict([case(4, "matrix", "FAIL", outcome="failed")])}, run, base, 2, False),
         ("a missing cell blocks", good, run, base, 2, False),
         ("a drop blocks", {**good, "1": {**good["1"], "verdict": "FAIL"}}, run, base, 1, False),
+        ("a misses drop blocks", good, run, {**base, "sets": {**base["sets"], "misses": [1, 1]}}, 1, False),
     ]
     for label, verdicts, lines, baseline, cells, want in checks:
         ok, why = release_verdict(verdicts, lines, baseline, cells)
