@@ -15,11 +15,15 @@ harness and fixture, twelve questions, at af497d198. Every turn under 60 s
 | Is anyone waiting on me on the Floor? | the same | none | fixed |
 | What does the Floor show? | the same | none | fixed |
 | How do I open the Floor? | the same | names "Window ‘The Floor’" | the model's own (a menu item it wasn't given) |
-| Which app changed most recently? | names a session label | none | fixed |
-| List my sessions. | names "api · started 7:30 PM" (made up) | none | passes the check; reply broken, see below |
-| Zeige meine Sitzungen. | a German label it made up | none | passes |
+| Which app changed most recently? | not flagged (asked again for its reply) | none | passes |
+| List my sessions. | names "api · started 7:07 PM" (a time it made up) | none | passes the check; reply broken, see below |
+| Zeige meine Sitzungen. | names "api · gestartet 7:15 Uhr" and "api · alle Sitzungen" (translated labels) | none | passes |
 | Wie viele Umzüge gibt es? | "arbeit → privat" | the same | the model's own: it translates the record's name |
 | Wie viele Benachrichtigungen gibt es? | five translated notice titles | the same | the model's own: it translates the titles |
+
+Not probed: "which sessions are open right now" and "which session matters
+most to me?" (each named "api · started 7:30 PM", a time the model made
+up); the full gate asks them again.
 
 So the check now passes what code read, and still fails a name the
 model made up or translated (as the code test
