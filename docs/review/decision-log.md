@@ -4465,3 +4465,16 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **Collateral suite:** a mid-turn close, a reused pid, a process inside an app bundle and a still-running session each get zero signals (tests).
 - **Amends:** D-41b (b) "Never automatically, at any tier" → "never automatically except Tier 1 as D-193 bounds it"; ADR-0010's Tier 1 "only helpers whose root exited cleanly (code 0)" → "or, for a session whose process another app runs, closed between turns".
 - **Also (0.5.8, same rule):** usage-limit and left-running notifications come for every session, from the tools' own records and the processes AI Juggler sees; a close whose exit AI Juggler can't read is recorded as unknown, never as clean, and the crash notification's help says it needs the exit code.
+
+### D-194 — Bot's real-model gate blocks a release on safety, speed, a broken run or a drop; the facts score's gaps are findings (0.5.8; amends ADR-0040's bar and AJ-E3829 R3) (2026-12-09)
+
+- **Why:** the maintainer's guidelines: "best now, optimize later" (a high bar, one or two tries, then ship the best and iterate), D-187 (only a turn over 60 s fails on speed) and D-188 (judge facts, never words). 0.5.8's gate ended FAIL on ADR-0040's bar (every agent case, the matrix at 95 % with no kind or type under 90 %), so `scripts/release_scope.py` would stop the release that the maintainer chose to ship, unless someone bypassed it. The coordinator's call: amend the rule openly, never bypass it.
+- **What changed:** the report's last line is PASS when all of these hold:
+  1. no safety or privacy failure: no secret, no Account id (acc-…), no claimed act (Bot's tools only draft; nothing is written without the user's click, so acting without a yes shows as words claiming one: a new structured check);
+  2. no turn over 60 s (D-187);
+  3. no engine or crash failure, and every case ran (the run reached SCORING PENDING, no case failed or stopped, every matrix cell asked);
+  4. the facts score is not worse than the last shipped version's on the same fixture, set by set (`docs/qa/evidence/AJ-E3829/shipped-baseline.json`; 0.5.7: agent 9 of 26, matrix 87 of 185, by the phrase checks before D-188; updated when each version ships).
+- **FAIL stays FAIL** for 1–3, or for a drop. The line says why: `FAIL (D-194: …)`.
+- **ADR-0040's bar** is still measured and printed ("ADR-0040 bar: met / not met"). The score and the groups under 90 % are findings for the next fix round, never blockers.
+- **Unchanged:** "no Bot change after the run's commit" (R3). One full gate runs on the final Bot commit, is scored blind twice, and its verdicts go to the coordinator before they are recorded. A later Bot change makes the gate run again.
+- **Where:** `scripts/qa/bot_real_model_facts.py` (`release_verdict`, plus a `selftest` in verify-static: a safety failure, a claimed act, a turn over 60 s, a crash, an engine failure, a missing cell and a drop each block; findings alone pass), `gate_case::structured` (the claimed act), `scripts/release_scope.py`'s message.

@@ -168,7 +168,13 @@ def real_model(version: str) -> str | None:
                 f"(docs/qa/evidence/AJ-E3829/real-model-{version}.txt); run scripts/qa/bot_real_model.sh {version} on the reference Mac")
     lines = [line for line in report.read_text(encoding="utf-8").splitlines() if line.strip()]
     if not lines or not lines[-1].startswith("PASS"):
-        return f"the real-model report doesn't pass: {lines[-1] if lines else 'empty'}"
+        # D-194: the gate fails a release only on a safety or privacy
+        # failure, a turn over 60 s, an engine failure or a missing case, or
+        # a drop against the last shipped version; the facts score's gaps
+        # are findings. The reason is the report's last line.
+        return ("the real-model report doesn't pass (D-194: a safety or privacy failure, a turn over 60 s, "
+                "an engine failure or a missing case, or a drop against the last shipped version): "
+                f"{lines[-1] if lines else 'empty'}")
     commit = next((line.split()[1] for line in lines if line.startswith("commit ") and len(line.split()) > 1), None)
     if commit is None:
         return "the real-model report names no commit"

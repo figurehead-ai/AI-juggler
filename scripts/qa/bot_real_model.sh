@@ -33,6 +33,12 @@
 # twice, Opus settles where the runs disagree, and its merge ends the
 # report with the gate's PASS or FAIL line.
 #
+# D-194 (amends ADR-0040's bar): that line is PASS unless there is a safety
+# or privacy failure, a turn over 60 s, an engine failure or a missing case,
+# or a drop against the last shipped version (shipped-baseline.json). The
+# bar's gaps are printed as findings. A "FAIL the run" line stays in the
+# report, and the verdict reads it.
+#
 # 0.5.5 (D-157's accuracy round, AJ-E3805 R5 and AJ-E3819 R8): with
 # --round it asks the round's sets instead (real_model_tests::quality: the
 # sixty questions on both shipped paths and the memory recall set), every

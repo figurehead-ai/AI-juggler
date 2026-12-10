@@ -32,6 +32,7 @@ verify-static:
     python3 scripts/rust_tests.py --selftest
     python3 scripts/bundle_check.py --selftest
     bash scripts/qa/lab_env.sh --selftest
+    python3 -I scripts/qa/bot_real_model_facts.py selftest
     just tool-literals
     just ai-broker
     just bot-tools

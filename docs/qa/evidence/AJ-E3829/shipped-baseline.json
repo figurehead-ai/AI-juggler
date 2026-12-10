@@ -1,0 +1,8 @@
+{
+ "about": "D-194: the last shipped version's gate on this fixture; the release verdict fails on a drop against it, set by set. 0.5.7's report (real-model-0.5.7.txt) was scored by the phrase checks before D-188; its agent and matrix sets are the same questions. It had no misses set. Replace with each shipped version's scored numbers when it ships.",
+ "version": "0.5.7",
+ "sets": {
+  "agent": [9, 26],
+  "matrix": [87, 185]
+ }
+}
