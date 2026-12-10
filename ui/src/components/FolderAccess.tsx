@@ -43,6 +43,14 @@ export function diskWords(names: readonly string[]): string {
   return names.length === 1 ? last : `${names.slice(0, -1).join(", ")} and ${last}`;
 }
 
+/** A row's why. The other disk reads like its three siblings and names
+ * the disk; "{system} will ask once" is the section's footer here (the
+ * explanation sheet keeps the registry's whole why). */
+export function rowWhy(entry: OsPromptInfo): string {
+  if (entry.id !== OTHER_DISK) return entry.why;
+  return `Reads each project's branch, changes and icon for your projects on ${diskWords(entry.places)}. Nothing is changed or sent.`;
+}
+
 /** What a row says and offers, from the entry (pure: tested). */
 export interface AccessState {
   /** Its state, in words. */
@@ -188,7 +196,7 @@ function AccessRow({ entry }: { entry: OsPromptInfo }): JSX.Element {
         </span>
         <span className="flex min-w-0 flex-1 basis-60 flex-col">
           <span className="text-body font-medium text-ink">{entry.title}</span>
-          <span className="text-meta text-ink-2">{entry.why}</span>
+          <span className="text-meta text-ink-2">{rowWhy(entry)}</span>
         </span>
         <span className="flex shrink-0 items-center gap-2.5">
           <output className="flex items-center gap-1.5 text-meta text-ink" data-testid={`folder-access-${entry.id}-state`}>

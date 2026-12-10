@@ -1,4 +1,4 @@
-<!-- captures: 0a71fcc6c498 -->
+<!-- captures: 84c7f21785dd -->
 # 99-folder-access: Settings › Privacy › Folders and disks, and the note where projects are listed
 
 Design critique (D-57, AJ-E2814). First critique of this family, 0.5.8 RC (2026-12-10, Opus), written from its six captures opened at full size: rows (dark, light), the note on Home asking (dark, light), the note on Projects after a no (dark, light).
@@ -41,3 +41,7 @@ Design critique (D-57, AJ-E2814). First critique of this family, 0.5.8 RC (2026-
 **Usability (PAT-USE).** Who: anyone past setup, and the upgrading user with projects on another disk. What it solves: missing branches, changes and icons with no explanation and no fix. Where they meet it: the note where those projects show; Settings for the full list; ⌘K by name. What it costs: one calm line until answered. What a no means: said plainly, with the exact place to change it. What it never does: ask macOS without the explanation first.
 
 Lowest: 4.
+
+## 0.5.8 RC: the disk row's words (2026-12-10)
+
+rows-dark and rows-light re-captured (Opus opened both). The other-disk row now reads like its three siblings and names the disk: "Reads each project's branch, changes and icon for your projects on Dev. Nothing is changed or sent." It no longer repeats "macOS will ask once", which the footer says for all four. The explanation sheet keeps the registry's whole why. Scores stand.

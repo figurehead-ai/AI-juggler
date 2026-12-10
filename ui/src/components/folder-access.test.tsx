@@ -14,6 +14,7 @@ import {
   otherDiskCommandLabel,
   otherDiskNote,
   resetFolderEntriesForTests,
+  rowWhy,
   useOtherDiskCommand,
 } from "./FolderAccess";
 import type { OsPromptInfo } from "../lib/ipc/os-prompts";
@@ -92,6 +93,13 @@ describe("the words", () => {
     expect(diskWords(["Dev", "Work", "NAS"])).toBe("Dev, Work and NAS");
   });
 
+  it("the other disk's row reads like its siblings, names the disk, and leaves macOS's ask to the footer", () => {
+    const disk = entry("removable-volumes", { why: "… macOS will ask once.", places: ["Dev"] });
+    expect(rowWhy(disk)).toBe("Reads each project's branch, changes and icon for your projects on Dev. Nothing is changed or sent.");
+    expect(rowWhy(entry("removable-volumes", { places: [] }))).toContain("on another disk.");
+    expect(rowWhy(entry("documents", { why: "Documents' own why." }))).toBe("Documents' own why.");
+  });
+
   it("give each state its words and its one way forward", () => {
     expect(accessState(entry("documents", { status: "allowed" }))).toEqual({ words: "Allowed", action: null, disabledWhy: null });
     expect(accessState(entry("documents", { status: "not_allowed" }))).toEqual({ words: "Not allowed", action: "settings", disabledWhy: null });
@@ -133,7 +141,9 @@ describe("Settings › Privacy › Folders and disks", () => {
     expect(screen.getByTestId("folder-access-desktop-read")).toHaveProperty("disabled", true);
     expect(screen.getByTestId("folder-access-downloads-fix").textContent).toContain("Files and Folders");
     expect(screen.getByTestId("folder-access-removable-volumes-state").textContent).toBe("Not asked yet");
-    expect(screen.getByTestId("folder-access-removable-volumes").textContent).toContain("(Dev)");
+    // The disk named in its row; macOS's ask is the footer's, not the row's.
+    expect(screen.getByTestId("folder-access-removable-volumes").textContent).toContain("your projects on Dev.");
+    expect(screen.getByTestId("folder-access-removable-volumes").textContent).not.toContain("will ask once");
 
     fireEvent.click(screen.getByTestId("folder-access-removable-volumes-read"));
     await settle();
