@@ -576,8 +576,9 @@ pub fn mounts_from(
     out
 }
 
-/// How long the mount list is kept before it is read again (a disk
-/// plugged in is seen within this; reading it is one short command).
+/// How long the mount table is kept before it is read again (a disk
+/// plugged in is seen within this; reading it is one short command, about
+/// 4 ms).
 const MOUNTS_FOR: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Mounts a test sets in place of this Mac's ([`set_mounts_for_tests`]).
@@ -592,39 +593,162 @@ pub fn set_mounts_for_tests(mounts: Option<Mounts>) {
     }
 }
 
-/// This Mac's mounted volumes, read at most every [`MOUNTS_FOR`].
-fn mounts() -> Mounts {
-    static KEPT: std::sync::Mutex<Option<(std::time::Instant, Mounts)>> =
-        std::sync::Mutex::new(None);
-    if let Some(mounts) = MOUNTS_FOR_TESTS.lock().ok().and_then(|slot| slot.clone()) {
-        return mounts;
-    }
-    let Ok(mut kept) = KEPT.lock() else {
-        return read_mounts();
-    };
-    if let Some((at, mounts)) = kept.as_ref()
-        && at.elapsed() < MOUNTS_FOR
-    {
-        return mounts.clone();
-    }
-    let mounts = read_mounts();
-    *kept = Some((std::time::Instant::now(), mounts.clone()));
-    mounts
+/// The system's mount table: (mount point, local) per mount.
+type Table = Vec<(std::path::PathBuf, bool)>;
+
+/// The table as read, with the device ids of the start-up disk group's
+/// volumes (only theirs are looked up: this Mac's own disk, never a
+/// network share that may not answer).
+#[derive(Clone)]
+struct Read {
+    table: Table,
+    boot_devices: Vec<u64>,
 }
 
-fn read_mounts() -> Mounts {
-    let Ok(out) = crate::process::helper("/sbin/mount").output() else {
-        return Mounts::Unknown;
+/// When the table was last read, and what it said.
+static KEPT_TABLE: std::sync::Mutex<Option<(std::time::Instant, Option<Read>)>> =
+    std::sync::Mutex::new(None);
+
+/// The mount table, read at most every [`MOUNTS_FOR`]; `None` when it
+/// can't be read.
+fn table() -> Option<Read> {
+    let Ok(mut kept) = KEPT_TABLE.lock() else {
+        return read_table();
     };
-    if !out.status.success() {
-        return Mounts::Unknown;
+    if let Some((at, read)) = kept.as_ref()
+        && at.elapsed() < MOUNTS_FOR
+    {
+        return read.clone();
     }
-    let table: Vec<(std::path::PathBuf, bool)> = String::from_utf8_lossy(&out.stdout)
+    let read = read_table();
+    *kept = Some((std::time::Instant::now(), read.clone()));
+    read
+}
+
+/// Reads the table again on a thread of its own (a volume it didn't show
+/// was seen): the hot path never waits for it, and the read that found it
+/// is held meanwhile. At most one at a time, and not more than once a
+/// second.
+fn refresh_table_soon() {
+    static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let fresh = KEPT_TABLE.lock().is_ok_and(|kept| {
+        kept.as_ref()
+            .is_some_and(|(at, _)| at.elapsed() < std::time::Duration::from_secs(1))
+    });
+    if fresh || RUNNING.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        return;
+    }
+    let spawned = std::thread::Builder::new()
+        .name("mount-table".to_owned())
+        .spawn(|| {
+            let read = read_table();
+            if let Ok(mut kept) = KEPT_TABLE.lock() {
+                *kept = Some((std::time::Instant::now(), read));
+            }
+            RUNNING.store(false, std::sync::atomic::Ordering::Release);
+        });
+    if spawned.is_err() {
+        RUNNING.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
+fn read_table() -> Option<Read> {
+    let out = crate::process::helper("/sbin/mount").output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let table: Table = String::from_utf8_lossy(&out.stdout)
         .lines()
         .filter_map(mount_line)
         .collect();
     if table.is_empty() {
+        return None;
+    }
+    let boot_devices = table
+        .iter()
+        .filter(|(at, _)| boot_group(at))
+        .filter_map(|(at, _)| device_of(at))
+        .collect();
+    Some(Read {
+        table,
+        boot_devices,
+    })
+}
+
+/// The device id of `path`, or of its nearest folder that exists (one
+/// metadata look-up each, as `exists` makes: the system asks before an
+/// app reads a volume's files, not their metadata).
+fn device_of(path: &std::path::Path) -> Option<u64> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        path.ancestors()
+            .find_map(|dir| std::fs::metadata(dir).ok())
+            .map(|meta| meta.dev())
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+/// What the gate does with a path, from the table as last read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// On this Mac's own disk: read at once.
+    Read,
+    /// On a volume the system asks for.
+    Held(Mount),
+    /// On a volume the table as last read doesn't show (mounted since):
+    /// held, and the table is read again.
+    Unseen,
+}
+
+/// The gate's verdict for `path` (pure: the selftest). `device`: the
+/// path's device id (`None`: couldn't be looked up); `table` and
+/// `boot_devices`: the mount table as last read and the start-up disk
+/// group's device ids; `mounts`: the table's mounts described, asked only
+/// for a path off the start-up disk. The table says which mount a path
+/// is under by its words; a path under the start-up disk's group whose
+/// device isn't one of that group's is on a volume mounted since the
+/// table was read, never taken for this Mac's own disk.
+pub fn verdict(
+    path: &std::path::Path,
+    device: Option<u64>,
+    table: &[(std::path::PathBuf, bool)],
+    boot_devices: &[u64],
+    mounts: impl FnOnce() -> Mounts,
+) -> Verdict {
+    let under_boot = table
+        .iter()
+        .filter(|(at, _)| path.starts_with(at))
+        .max_by_key(|(at, _)| at.as_os_str().len())
+        .is_none_or(|(at, _)| boot_group(at));
+    if under_boot {
+        return match device {
+            Some(device) if boot_devices.contains(&device) => Verdict::Read,
+            _ => Verdict::Unseen,
+        };
+    }
+    held_mount(path, &mounts()).map_or(Verdict::Read, Verdict::Held)
+}
+
+/// The mounts of `table`, each local volume described by `sysinfo`
+/// (removable, ejectable or not internal). The description takes about
+/// 20 ms (200 ms the first time), so it is read again only when the
+/// table's mount points change: once per disk plugged in or out.
+fn described(table: &Table) -> Mounts {
+    static KEPT: std::sync::Mutex<Option<(Vec<std::path::PathBuf>, Vec<Mount>)>> =
+        std::sync::Mutex::new(None);
+    let points: Vec<std::path::PathBuf> = table.iter().map(|(at, _)| at.clone()).collect();
+    let Ok(mut kept) = KEPT.lock() else {
         return Mounts::Unknown;
+    };
+    if let Some((seen, mounts)) = kept.as_ref()
+        && *seen == points
+    {
+        return Mounts::Known(mounts.clone());
     }
     let described: Vec<(std::path::PathBuf, String, bool)> =
         sysinfo::Disks::new_with_refreshed_list()
@@ -638,18 +762,48 @@ fn read_mounts() -> Mounts {
                 )
             })
             .collect();
-    Mounts::Known(mounts_from(&table, &described))
+    let mounts = mounts_from(table, &described);
+    *kept = Some((points, mounts.clone()));
+    Mounts::Known(mounts)
 }
 
 /// The volume `path` is on when the system asks before reading it
 /// (removable, external or network; `None`: this Mac's own disk, or not
-/// on macOS).
+/// on macOS). A path on the start-up disk's group is told from the mount
+/// table and its device id alone, so the gate costs a hot path (an
+/// agent's call) nothing more; only a path on another mount needs its
+/// description. A volume mounted since the table was read is held until
+/// the table, read again off the hot path, shows it.
 #[must_use]
 pub fn held_volume(path: &std::path::Path) -> Option<Mount> {
     if !cfg!(target_os = "macos") {
         return None;
     }
-    held_mount(path, &mounts())
+    if let Some(mounts) = MOUNTS_FOR_TESTS.lock().ok().and_then(|slot| slot.clone()) {
+        return held_mount(path, &mounts);
+    }
+    let Some(read) = table() else {
+        return held_mount(path, &Mounts::Unknown);
+    };
+    match verdict(
+        path,
+        device_of(path),
+        &read.table,
+        &read.boot_devices,
+        || described(&read.table),
+    ) {
+        Verdict::Read => None,
+        Verdict::Held(mount) => Some(mount),
+        Verdict::Unseen => {
+            refresh_table_soon();
+            Some(Mount {
+                at: path.to_path_buf(),
+                name: String::new(),
+                held: true,
+                network: false,
+            })
+        }
+    }
 }
 
 /// Whether `path` is another app's data under `home` (its container),

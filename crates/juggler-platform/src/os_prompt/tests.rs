@@ -370,3 +370,90 @@ fn removable_external_and_network_volumes_are_held_and_this_macs_own_disk_never(
         "can't tell: held"
     );
 }
+
+/// 0.5.8 RC: a volume mounted after the table was read (an external
+/// drive plugged in, a share mounted, a disk that mounts itself at
+/// `~/Dev`) is never taken for this Mac's own disk: its path is under
+/// `/` by its words, but its device isn't the start-up disk's, so it is
+/// held until the table is read again, and then held as what it is.
+#[test]
+fn a_volume_mounted_after_the_table_was_read_is_held_until_primed() {
+    use std::path::PathBuf;
+    let boot = vec![
+        (PathBuf::from("/"), true),
+        (PathBuf::from("/System/Volumes/Data"), true),
+    ];
+    let boot_devices = [16_777_233, 16_777_234];
+    // A path on this Mac's own disk needs no description: an empty one
+    // would read anything off it as not held, so a wrong path shows.
+    let asked = std::cell::Cell::new(0);
+    let undescribed = || {
+        asked.set(asked.get() + 1);
+        Mounts::Known(Vec::new())
+    };
+    // This Mac's own disk: read at once, by the table and its device.
+    assert_eq!(
+        verdict(
+            Path::new("/Users/a/shop"),
+            Some(16_777_234),
+            &boot,
+            &boot_devices,
+            undescribed
+        ),
+        Verdict::Read
+    );
+    // Mounted since: the old table puts it under `/`; its device says not.
+    for path in ["/Volumes/USB/shop", "/Users/a/Dev/shop"] {
+        assert_eq!(
+            verdict(
+                Path::new(path),
+                Some(16_777_250),
+                &boot,
+                &boot_devices,
+                undescribed
+            ),
+            Verdict::Unseen,
+            "{path}"
+        );
+    }
+    assert_eq!(asked.get(), 0, "never described on the start-up disk");
+    // A device that can't be looked up: held (can't tell, so held).
+    assert_eq!(
+        verdict(
+            Path::new("/Users/a/shop"),
+            None,
+            &boot,
+            &boot_devices,
+            undescribed
+        ),
+        Verdict::Unseen
+    );
+    // The table read again shows it: held as the removable volume it is.
+    let mut fresh = boot.clone();
+    fresh.push((PathBuf::from("/Users/a/Dev"), true));
+    let described = || {
+        Mounts::Known(vec![Mount {
+            at: PathBuf::from("/Users/a/Dev"),
+            name: "Dev".to_owned(),
+            held: true,
+            network: false,
+        }])
+    };
+    assert_eq!(
+        verdict(
+            Path::new("/Users/a/Dev/shop"),
+            Some(16_777_250),
+            &fresh,
+            &boot_devices,
+            described
+        ),
+        Verdict::Held(Mount {
+            at: PathBuf::from("/Users/a/Dev"),
+            name: "Dev".to_owned(),
+            held: true,
+            network: false,
+        })
+    );
+    // Held either way, so `may_read` reads it only once primed
+    // (`held_volume(path).is_none() || primed`; the app's guard test).
+}
