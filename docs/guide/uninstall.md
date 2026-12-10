@@ -4,7 +4,11 @@
    choose **Prepare to uninstall**. It turns off measuring Claude limits for
    terminal sessions in every app where it's on, which takes
    AI Juggler's line out of each app's `settings.json` (any edits you
-   made since stay), and lists what's left for you to remove.
+   made since stay). It also takes AI Juggler's connector out of each
+   desktop app you added it to (in a Claude app, the `skills/ai-juggler`
+   folder); if you changed one of its files since, it leaves that app's
+   connector in place and says so, and **Remove** in Settings › Desktop
+   apps takes it out. Then it lists what's left for you to remove.
 2. **Optional: undo what you set up through AI Juggler.** MCP servers,
    skills and settings it copied into an app, and rules files it
    changed, were your choice and stay where they are. To take any out, use
@@ -20,9 +24,11 @@
    This holds the copies of setups you chose to copy, backups, settings and
    history.
 5. **Optional:** in Keychain Access, delete the items named
-   `ai.figurehead.juggler` and `ai.figurehead.juggler.vault` (and the
-   `.nightly` ones). They exist only if you linked a Figurehead account or
-   turned on cloud backup, in Settings › Advanced › Figurehead & Cloud.
+   `ai.figurehead.juggler`, `ai.figurehead.juggler.vault` and
+   `ai.figurehead.juggler.service-keys` (and the `.nightly` ones). The
+   first two exist only if you linked a Figurehead account or turned on
+   cloud backup, in Settings › Advanced › Figurehead & Cloud; the last
+   holds the key of each account you added with a key.
 6. **Optional:** AI Juggler may have created worktrees for parallel
    sessions, in a folder beside the project named `<project>.juggler`, on
    branches named `juggler/…`. They're kept on purpose, in case they hold

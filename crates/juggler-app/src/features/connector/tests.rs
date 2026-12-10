@@ -178,10 +178,42 @@ fn remove_refuses_on_a_changed_file_and_remove_anyway_takes_it_all() {
             .state,
         "changed"
     );
+    // 0.5.8 (the Settings audit's #38): "Prepare to uninstall" takes the
+    // connector out by Remove's own rules: the changed file keeps it all
+    // in place, named.
+    let prep = crate::features::app::uninstall::prepare_impl(&lab.state).unwrap();
+    assert_eq!(prep.connectors.len(), 1);
+    assert_eq!(prep.connectors[0].outcome, "failed");
+    assert!(
+        prep.connectors[0]
+            .problem
+            .as_deref()
+            .is_some_and(|why| why.contains("SKILL.md")),
+        "{:?}",
+        prep.connectors[0]
+    );
+    assert!(skill.exists(), "nothing taken out");
     let removal = super::remove_anyway_impl(&lab.state, &lab.claude_app).unwrap();
     assert!(removal.kept.is_empty());
     assert!(!lab.claude_config.join("skills/ai-juggler").exists());
     assert_eq!(removal.status.state, "absent");
+    // Added again as written, preparing takes it all out, lists the
+    // service keys, and run again finds nothing left.
+    super::add_impl(&lab.state, &lab.claude_app).unwrap();
+    let prep = crate::features::app::uninstall::prepare_impl(&lab.state).unwrap();
+    assert_eq!(
+        prep.connectors[0].outcome, "removed",
+        "{:?}",
+        prep.connectors[0]
+    );
+    assert!(!lab.claude_config.join("skills/ai-juggler").exists());
+    assert!(
+        prep.keychain_services
+            .iter()
+            .any(|s| s.ends_with("service-keys"))
+    );
+    let again = crate::features::app::uninstall::prepare_impl(&lab.state).unwrap();
+    assert!(again.connectors.is_empty(), "nothing left to take out");
 }
 
 /// The window words each reason from its code (`unavailable`), never from

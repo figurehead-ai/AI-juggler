@@ -473,7 +473,8 @@ fn preparing_to_uninstall_puts_status_lines_back_and_lists_whats_left() {
     );
     assert!(root.join("app-data").is_dir(), "nothing deleted");
     assert!(!prep.data_folder.is_empty());
-    assert_eq!(prep.keychain_services.len(), 2);
+    assert_eq!(prep.keychain_services.len(), 3, "the service keys too");
+    assert!(prep.connectors.is_empty(), "no connector was added");
     assert!(status_impl(&state, &account).is_ok());
 
     let again = juggler_app::features::app::uninstall::prepare_impl(&state).unwrap();

@@ -396,6 +396,23 @@ pub fn remove_anyway_impl(state: &Arc<AppState>, app_id: &str) -> AppResult<Conn
     remove_as(state, app_id, true)
 }
 
+/// "Prepare to uninstall" (D-191's audit row #38): the connector taken
+/// out of every App AI Juggler added it to, each all or nothing as
+/// [`remove_impl`] does (a file someone changed since is kept, named).
+/// Each App's name (its id when AI Juggler no longer knows it) and what
+/// happened.
+pub(crate) fn remove_everywhere(
+    state: &Arc<AppState>,
+) -> Vec<(String, AppResult<ConnectorRemovalInfo>)> {
+    load(state)
+        .into_keys()
+        .map(|app_id| {
+            let name = target(state, &app_id).map_or_else(|_| app_id.clone(), |t| t.label);
+            (name, remove_impl(state, &app_id))
+        })
+        .collect()
+}
+
 /// What a write to `target` starts from: its plan, then the one writer
 /// (held while the guard lives) and the records it reads under it.
 fn writing(

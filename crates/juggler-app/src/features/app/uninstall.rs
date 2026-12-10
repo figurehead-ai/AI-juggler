@@ -1,9 +1,11 @@
 //! "Prepare to uninstall" (Settings): before AI Juggler goes, everything
-//! it changed outside its own data is put back — today, the status lines
-//! of accounts measured for terminal sessions (AJ-E1530), by the same rules
-//! as turning that off — and what it leaves behind is listed: its data
-//! folder, its Keychain items and the worktrees it made. Nothing is
-//! deleted: the user decides, with the list in hand.
+//! it changed outside its own data is put back — the status lines of
+//! accounts measured for terminal sessions (AJ-E1530), by the same rules
+//! as turning that off, and (0.5.8) its connector in each desktop App it
+//! was added to, by the same rules as Remove — and what it leaves behind
+//! is listed: its data folder, its Keychain items (the service keys too)
+//! and the worktrees it made. Nothing of AI Juggler's own is deleted: the
+//! user decides, with the list in hand.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -27,6 +29,25 @@ pub struct StatusLineBackInfo {
     pub problem: Option<String>,
 }
 
+/// AI Juggler's connector in one desktop App, taken out.
+#[derive(Debug, Clone, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct ConnectorBackInfo {
+    /// The App's name.
+    pub app: String,
+    /// `removed` (all of it) or `failed` (nothing taken out: `problem`
+    /// says why, e.g. a file someone changed since, named; Settings ›
+    /// Desktop apps offers Remove anyway).
+    pub outcome: String,
+    /// The files AI Juggler's parts came out of (home-relative).
+    pub removed: Vec<String>,
+    /// The files changed since, left as they are.
+    pub kept: Vec<String>,
+    /// Why it failed, in words.
+    #[ts(optional)]
+    pub problem: Option<String>,
+}
+
 /// A worktree AI Juggler made.
 #[derive(Debug, Clone, serde::Serialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
@@ -45,6 +66,8 @@ pub struct WorktreeLeftInfo {
 pub struct UninstallPrepInfo {
     /// The status lines put back.
     pub status_lines: Vec<StatusLineBackInfo>,
+    /// The connector, taken out of each desktop App it was added to.
+    pub connectors: Vec<ConnectorBackInfo>,
     /// AI Juggler's data folder (home-relative): its database, backups,
     /// logs and the account copies it made.
     pub data_folder: String,
@@ -87,6 +110,25 @@ pub fn prepare_impl(state: &Arc<AppState>) -> AppResult<UninstallPrepInfo> {
             },
         })
         .collect();
+    let connectors = crate::features::connector::remove_everywhere(state)
+        .into_iter()
+        .map(|(app, outcome)| match outcome {
+            Ok(removal) => ConnectorBackInfo {
+                app,
+                outcome: "removed".into(),
+                removed: removal.removed,
+                kept: removal.kept,
+                problem: None,
+            },
+            Err(error) => ConnectorBackInfo {
+                app,
+                outcome: "failed".into(),
+                removed: Vec::new(),
+                kept: Vec::new(),
+                problem: Some(error.to_string()),
+            },
+        })
+        .collect();
     let edition = crate::edition::current();
     let worktrees = crate::worktree::created_worktrees(state)
         .into_iter()
@@ -98,10 +140,12 @@ pub fn prepare_impl(state: &Arc<AppState>) -> AppResult<UninstallPrepInfo> {
         .collect();
     Ok(UninstallPrepInfo {
         status_lines,
+        connectors,
         data_folder: home_relative(&state.data_dir),
         keychain_services: vec![
             edition.keychain().service().to_owned(),
             edition.vault_keychain().service().to_owned(),
+            edition.service_keys().service().to_owned(),
         ],
         worktrees,
     })
