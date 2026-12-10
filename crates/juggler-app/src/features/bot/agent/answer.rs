@@ -487,6 +487,7 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
         let text: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
         let text = super::given::tidy(&text.join("\n"));
         let mut split = super::given::sentences(&text);
+        super::counted::keep_a_total(&mut split, super::given::PLAIN_MAX);
         split.truncate(super::given::PLAIN_MAX);
         let text = split.join(" ");
         if super::given::ungrounded(&text, cx.given, cx.question, cx.names).is_some() {

@@ -183,3 +183,22 @@ fn a_count_of_work_brings_in_no_other_screens_status() {
         );
     }
 }
+
+/// 0.5.8 (the probe: "How many accounts are there?" ended its plain
+/// draft on "You have 4 accounts.", past the four sentences a plain reply
+/// keeps): the count answering the question survives the cut.
+#[test]
+fn a_count_after_a_long_list_is_still_said() {
+    let draft = "I read the accounts, and here\u{2019}s what I found:\n\n- One account has the most room left this week.\n- Another account is close to its limit for now.\n- A third account has run out of its usage.\n- The last account has no usage reading at all.\n\nYou have 2 accounts.";
+    let fake = Fake::steps(vec![
+        ScriptStep::Text(draft.to_owned()),
+        ScriptStep::Text(draft.to_owned()),
+    ])
+    .with_embedder(Box::new(aside_or_work));
+    let end = ask(&goal("How many accounts are there?"), &fake, RunKind::Turn);
+    assert!(
+        ended_on(&end).contains("You have 2 accounts."),
+        "the count went: {}",
+        ended_on(&end)
+    );
+}

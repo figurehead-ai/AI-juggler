@@ -100,6 +100,22 @@ pub(super) fn account_total_said(text: &str, held: usize) -> Option<String> {
     Some(out.join(" "))
 }
 
+/// 0.5.8 (the probe: "How many accounts are there?" listed each
+/// account's room and ended "You have 4 accounts.", which the plain cut to
+/// four sentences dropped): a reply's count of records is never what the
+/// cut takes. When only sentences past `most` say one, the first of them
+/// takes the last kept place.
+pub(super) fn keep_a_total(split: &mut [String], most: usize) {
+    let says_count =
+        |text: &str| !counted_nouns(&crate::features::bot::check::words(text)).is_empty();
+    if most == 0 || split.len() <= most || split[..most].iter().any(|t| says_count(t)) {
+        return;
+    }
+    if let Some(at) = split[most..].iter().position(|t| says_count(t)) {
+        split.swap(most - 1, most + at);
+    }
+}
+
 /// 0.5.7 ship bar: whether `words` claim none of a record kind ("0
 /// sessions", "no reminders", "zero tasks"): the number or "no" right
 /// before the noun.
@@ -405,6 +421,34 @@ mod tests {
 
     /// 0.5.7 ship bar (priya 7): a bare account total says the record's
     /// count; a part counted, a list after it, or the right number stand.
+    #[test]
+    fn a_count_past_the_cut_takes_the_last_place() {
+        let mut split: Vec<String> = [
+            "\u{201c}personal\u{201d} has the most room.",
+            "\u{201c}team-a\u{201d} is near its limit.",
+            "\u{201c}work\u{201d} is out of usage.",
+            "\u{201c}Work\u{201d} has no usage reading.",
+            "You have 4 accounts.",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        super::keep_a_total(&mut split, 4);
+        split.truncate(4);
+        assert_eq!(split[3], "You have 4 accounts.");
+        // A count already kept: nothing moves.
+        let mut kept: Vec<String> = [
+            "You have 2 sessions.",
+            "a.",
+            "b.",
+            "c.",
+            "You have 4 accounts.",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        super::keep_a_total(&mut kept, 4);
+        assert_eq!(kept[3], "c.");
+    }
+
     #[test]
     fn a_bare_account_total_says_the_record_s_count() {
         assert_eq!(
