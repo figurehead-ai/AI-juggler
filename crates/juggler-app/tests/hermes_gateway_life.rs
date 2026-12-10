@@ -150,6 +150,13 @@ fn pid_in(path: &Path) -> u32 {
         .unwrap()
 }
 
+/// The worker's pid once its file is written. The fake creates the file
+/// and then writes it, so under load a read can find it empty (0.5.8's
+/// preflight): an empty file is "not yet", never a pid.
+fn pid_if_written(path: &Path) -> Option<u32> {
+    std::fs::read_to_string(path).ok()?.trim().parse().ok()
+}
+
 fn starts(dir: &Path) -> usize {
     std::fs::read_to_string(dir.join(".gateway-starts"))
         .map(|text| text.lines().count())
@@ -174,7 +181,9 @@ fn one_gateway_serves_an_apps_sessions_and_ends_after_the_last_even_a_crash() {
         juggler_adapters::hermes_gateway::running(&dir),
         Some(gateway)
     );
-    wait_for("its worker", || dir.join(".worker.pid").is_file());
+    wait_for("its worker", || {
+        pid_if_written(&dir.join(".worker.pid")).is_some()
+    });
     let worker = pid_in(&dir.join(".worker.pid"));
 
     // The first ends (a crash): the gateway serves the second still.
@@ -220,7 +229,8 @@ fn a_gateway_ai_juggler_did_not_start_is_used_and_never_stopped() {
         .unwrap();
     theirs.wait().unwrap();
     wait_for("its worker gone", || {
-        !dir.join(".worker.pid").is_file() || !alive(pid_in(&dir.join(".worker.pid")))
+        let file = dir.join(".worker.pid");
+        !file.is_file() || pid_if_written(&file).is_some_and(|pid| !alive(pid))
     });
 }
 
@@ -233,7 +243,9 @@ fn a_gateway_that_crashed_is_started_again_for_the_next_session() {
         juggler_adapters::hermes_gateway::running(&dir).is_some()
     });
     let gateway = juggler_adapters::hermes_gateway::running(&dir).unwrap();
-    wait_for("its worker", || dir.join(".worker.pid").is_file());
+    wait_for("its worker", || {
+        pid_if_written(&dir.join(".worker.pid")).is_some()
+    });
     let worker = pid_in(&dir.join(".worker.pid"));
     std::fs::remove_file(dir.join(".worker.pid")).unwrap();
     // The gateway crashes mid-session (its worker left running).
@@ -284,7 +296,9 @@ fn a_gateway_left_by_a_crash_is_ended_at_the_next_start() {
         juggler_adapters::hermes_gateway::running(&dir).is_some()
     });
     let gateway = juggler_adapters::hermes_gateway::running(&dir).unwrap();
-    wait_for("its worker", || dir.join(".worker.pid").is_file());
+    wait_for("its worker", || {
+        pid_if_written(&dir.join(".worker.pid")).is_some()
+    });
     let worker = pid_in(&dir.join(".worker.pid"));
     let record = hosts::recorded(&kit.state.data_dir);
     assert_eq!(record.len(), 1);
@@ -385,6 +399,7 @@ fn a_gateway_the_user_started_is_untouched_at_a_start() {
         .unwrap();
     theirs.wait().unwrap();
     wait_for("its worker gone", || {
-        !dir.join(".worker.pid").is_file() || !alive(pid_in(&dir.join(".worker.pid")))
+        let file = dir.join(".worker.pid");
+        !file.is_file() || pid_if_written(&file).is_some_and(|pid| !alive(pid))
     });
 }
