@@ -100,6 +100,7 @@
 | AJ-E817 | Gate tests measure the work, not the clock: the other wall-clock bounds | E8-validation-visual-performance-quality.md | P1 | M | AJ-E805 |
 | AJ-E818 | A live validation route for switches through another service (the `+service` pairs) | E8-validation-visual-performance-quality.md | P2 | M | AJ-E808, AJ-E1601 |
 | AJ-E819 | The lab-Mac compatibility run: the adapters' suite on the installed tool versions | E8-validation-visual-performance-quality.md | P1 | M | AJ-E808, AJ-E2022 |
+| AJ-E820 | The qa scenario tests read an injected process table, never this Mac's (0.5.9) | E8-validation-visual-performance-quality.md | P1 | M | AJ-E3307, AJ-E2407 |
 | AJ-E901 | SPEC §3 domain-model rewrite (Provider/Instance/Switch Graph/ledger) | E9-docs-adrs-and-plan-rewrite.md | P0 | M | — |
 | AJ-E902 | SPEC §5 supervisor/ledger + §6 two-clock usage rewrite | E9-docs-adrs-and-plan-rewrite.md | P0 | M | AJ-E901 |
 | AJ-E903 | SPEC §7 Switching rewrite (Switch Graph, pack v2, divergence) | E9-docs-adrs-and-plan-rewrite.md | P0 | M | AJ-E901 |
@@ -576,5 +577,5 @@
 | AJ-E3867 | No bare "(." after a cut label (0.5.9, the 0.5.8 gate) | E38-chat.md | P1 | S | AJ-E3829 |
 | AJ-E3868 | The cite check reads a name with punctuation inside its quotes (0.5.9, the 0.5.8 gate) | E38-chat.md | P1 | S | AJ-E3829 |
 | AJ-E3869 | Context lines never echoed into a reply (0.5.9, the 0.5.8 gate) | E38-chat.md | P2 | S | AJ-E3829 |
-Total: 574 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+Total: 575 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

@@ -325,3 +325,22 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Files to touch**: `scripts/qa/`, `scripts/gate_watch.py`, `.github/workflows/`.
 **Research basis**: D-128 point 2; D-127.
 **Handover note**: AJ-E818 is the sibling for the `+service` pairs. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN, see the note above.
+
+### AJ-E820 The qa scenario tests read an injected process table, never this Mac's | Status: PLANNED (0.5.9) | Priority P1 | Effort M | Depends: AJ-E3307, AJ-E2407
+**Goal**: A scenario test's verdict depends only on its scenario, never on whatever else runs on the Mac (or runner) that runs it.
+**User story**: As the maintainer, a red qa_scenario test means the product broke, not that another project's process grew to 11 GB while the gate ran.
+**UI**: no (test harness)
+**Requirements**:
+1. The `qa_scenario_seed` tests (and every test that builds an `AppState` and ticks `features::processes`) SHALL read the process table from a source the test supplies: the scenario's own spawned processes plus any rows it seeds (an outsized idle process outside every session, a stray, a reused pid), never the real `ps` of the machine.
+2. The seam SHALL be a test-only constructor or feature (no switch in a shipped build), reaching the supervisor's table (`publish_table`, crate-private today and republished from the real table on every tick) and the machine sampler's limits.
+3. PD4's stopped-leftover test SHALL seed an outsized idle process outside every session and still see exactly its one leftover counted and listed (0.5.8 proved the arithmetic at the model level, `outsized_tests.rs`, and filtered the count; the seeded row proves it end to end).
+4. A guard SHALL fail a scenario test that reads the real table (for example, a sentinel row the injected table carries and the real one never does).
+**Why (2026-12-10, 0.5.8's RC preflight)**: `pd4s_stopped_leftover_leaves_every_count_at_the_next_tick` failed with (2, 2) for (1, 1): the graph read this Mac's table, and another project's idle 11 GB process, outside any session, is outsized, so it counted as one more to clean up (0.5.6 finding 6). 0.5.8 fixed the test's count (4164fcf1d) and pinned the invariant in `outsized_tests.rs`; a test that changes with what else runs is a gate that lies, so the harness is fixed here.
+**UI/UX reasoning**: n/a (test harness).
+**Performance budget**: no slower than today's scenario suite.
+**Quality gates**: the guard of R4 in the suite; the full suite passes with a large process running beside it.
+**Evidence/validation proof**: the scenario suite's run with a seeded outsized row and the guard's failing selftest.
+**Visual testing**: n/a.
+**Files to touch**: `crates/juggler-app/tests/qa_scenario_seed.rs`, `crates/juggler-supervisor/src/supervisor.rs`, `crates/juggler-app/src/features/processes/mod.rs`, test support.
+**Research basis**: the 0.5.8 RC preflight; AJ-E2407 (the reconciler's table); 0.5.6 finding 6 (outsized).
+**Handover note**: logged by the coordinator's call on 2026-12-10; 0.5.8 has the count filter and the model-level test only.

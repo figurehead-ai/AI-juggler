@@ -3745,7 +3745,13 @@ fn pd4s_stopped_leftover_leaves_every_count_at_the_next_tick() {
     let change = juggler_app::features::processes::tick(&app);
     assert_eq!(counts(&app), (0, 0), "nothing to clean up, nothing listed");
     let change = change.expect("the page and the counts hear of it");
-    assert_eq!(change.counts.to_clean, 0, "{change:?}");
+    // The top bar's count is this Mac's: only its outsized ones remain (none
+    // of the lab's), as `counts` above leaves them out.
+    assert_eq!(
+        change.counts.to_clean,
+        app.processes.graph().counts.outsized,
+        "{change:?}"
+    );
     // The same tick: the top bar's count moved, and Needs you (the rail,
     // the bell, Home) follows it, before This Mac's next sample.
     assert!(
