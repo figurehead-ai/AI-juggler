@@ -343,4 +343,21 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Visual testing**: n/a.
 **Files to touch**: `crates/juggler-app/tests/qa_scenario_seed.rs`, `crates/juggler-supervisor/src/supervisor.rs`, `crates/juggler-app/src/features/processes/mod.rs`, test support.
 **Research basis**: the 0.5.8 RC preflight; AJ-E2407 (the reconciler's table); 0.5.6 finding 6 (outsized).
+
+### AJ-E821 The walkers' window captures never raise a system dialog on the maintainer's screen | Status: PLANNED (0.5.9) | Priority P1 | Effort S | Depends: AJ-E3514, AJ-E3013, AJ-E1547
+**Goal**: A walk that captures AI Juggler's (or the Claude app's) window leaves no system dialog behind: the only dialogs on screen are the ones the walk is there to see.
+**User story**: As the maintainer, a walk on my Mac never leaves me a privacy prompt that our own tooling caused and that I have to work out and answer.
+**UI**: no (QA tooling)
+**Requirements**:
+1. `scripts/qa/floor_drive` and `scripts/qa/app_drive` SHALL capture a window through a route that raises no prompt on the maintainer's Mac, the one the earlier walks used without one, found and named first. If no such route exists, the walk's brief SHALL say so before it starts, naming the dialog and who answers it, and the walk SHALL capture nothing until the maintainer has answered.
+2. Every walker's capture SHALL be checked first against the on-screen system dialogs, and a dialog that appears in the same second as a capture SHALL be reported as the tool's own, never left unexplained.
+3. The walkers' docs (`docs/qa/claude-app-drive.md`, the Floor walk's) SHALL say which route captures, and what it needs from the Mac.
+**Why (2026-12-10, 0.5.8's upgrade-path walk)**: the first `floor_drive main shot` (it runs `/usr/sbin/screencapture` under the Claude app) raised "“Claude” is requesting to bypass the system private window picker and directly access your screen and audio." in the same second. It stayed on the maintainer's screen, beside the walk's own AI Juggler Dev alert, both left for the maintainer to answer.
+**UI/UX reasoning**: n/a (QA tooling); the rule it serves is PAT-OSP: no system dialog we cause appears unannounced, our tools included.
+**Performance budget**: a capture no slower than today's (about 200 ms).
+**Quality gates**: a walk run on the Mac with a window watcher (window ids) shows no new UserNotificationCenter or SecurityAgent window from a capture.
+**Evidence/validation proof**: the watcher's log of a capture-only run.
+**Visual testing**: n/a.
+**Files to touch**: `scripts/qa/floor_drive.swift`, `scripts/qa/app_drive.swift`, their docs.
+**Research basis**: the 0.5.8 dialog log (`docs/qa/evidence/os-prompts/0.5.8.md`, row 3's note); macOS's screen-capture consent for a process that captures through `screencapture`.
 **Handover note**: logged by the coordinator's call on 2026-12-10; 0.5.8 has the count filter and the model-level test only.
