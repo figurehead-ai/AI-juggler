@@ -83,7 +83,7 @@ Tokens, the type scale, icons and their meanings, radii, buttons, the one filled
 Classification from the 0.5 screen audit (AUDIT §1), with D-126's list.
 
 **Calm (monitoring):**
-- Home: Needs you, the feed, Your apps, Runway (D-118).
+- Home: Needs you, the feed, Your apps with each App's runway (D-118; one card since D-192).
 - The rail in every density, its sections, View menu results, the folded rail.
 - Open now, session lists, History, Archived, the Tasks board.
 - Session page tabs: Overview, Usage, Quality, Processes, Subagents, the conversation.
