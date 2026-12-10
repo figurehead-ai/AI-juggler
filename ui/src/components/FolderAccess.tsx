@@ -30,10 +30,10 @@ import { PROMPT_CHANGED, osPromptRequest, osPromptsList, type OsPromptInfo } fro
 import { liveBackend } from "../lib/ipc/transport";
 
 /** The other-disk entry's id (the registry's `removable-volumes`). */
-export const OTHER_DISK = "removable-volumes";
+const OTHER_DISK = "removable-volumes";
 
 /** The entries this lists, in this order: every one, always. */
-export const FOLDER_ENTRIES: readonly string[] = ["documents", "desktop", "downloads", OTHER_DISK];
+const FOLDER_ENTRIES: readonly string[] = ["documents", "desktop", "downloads", OTHER_DISK];
 
 /** Names in words: "Dev", "Dev and Work", "Dev, Work and NAS";
  * "another disk" with none. */
@@ -140,7 +140,7 @@ export function resetFolderEntriesForTests(): void {
  * that shows them, again when one changes, when the window comes back (an
  * answer in System Settings) and now and then while shown. `null` until
  * read. */
-export function useFolderEntries(): OsPromptInfo[] | null {
+function useFolderEntries(): OsPromptInfo[] | null {
   const [entries, setEntries] = useState<OsPromptInfo[] | null>(shared.entries);
   useEffect(() => {
     shared.listeners.add(setEntries);
@@ -165,17 +165,17 @@ export function useFolderEntries(): OsPromptInfo[] | null {
 }
 
 /** Read them…: the gate's explanation, then the system's dialog. */
-export function readThem(id: string): Promise<unknown> {
+function readThem(id: string): Promise<unknown> {
   return osPromptRequest(id, { fromSetting: true });
 }
 
 /** The fix after a no: System Settings at Files and Folders. */
-export function openFilesAndFolders(): Promise<void> {
+function openFilesAndFolders(): Promise<void> {
   return aiOpenSystemPage("files_and_folders");
 }
 
 /** The words that say where to fix it. */
-export function fixWords(entry: OsPromptInfo): string {
+function fixWords(entry: OsPromptInfo): string {
   return `${entry.if_declined} Allow AI Juggler in ${entry.change_later ?? "System Settings"}.`;
 }
 
