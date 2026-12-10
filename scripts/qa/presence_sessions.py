@@ -132,7 +132,11 @@ def parse_rail(lines: list[tuple[str, str, str]]) -> list[RailApp]:
         if m := re.match(r"^(Fold|Unfold) (.+)$", words):
             start(m.group(2), True, m.group(1) == "Unfold")
             continue
-        head = re.match(r"^(.+?), (nothing open|(\d+) open)(?:, \d+ need you)?(?:, (.*))?$", words) if section == "open" else None
+        # The head's words: "<name>, 3 sessions, 2 need you, <room>" since
+        # 0.5.3 H12 (a count says sessions, never "open"; PlaceHeader's
+        # sr-only label), "no sessions" for one running with none; builds
+        # before 0.5.3 said "3 open" and "nothing open".
+        head = re.match(r"^(.+?), (nothing open|no sessions|(\d+) (?:open|sessions?))(?:, \d+ needs? you)?(?:, (.*))?$", words) if section == "open" else None
         idle = re.match(r"^(.+?), (Desktop app|CLI app)(?:, (.*))?$", words) if section == "idle" else None
         folded_head = cur is not None and cur.folded and not cur.words and " · " in words and not ROW.match(words)
         if head or idle or folded_head:
@@ -140,7 +144,7 @@ def parse_rail(lines: list[tuple[str, str, str]]) -> list[RailApp]:
             app = cur if cur is not None and cur.name == name and not cur.words else start(name, False, False)
             app.words.append(words)
             app.out = "Out of room" in words
-            app.nothing_open = "nothing open" in words
+            app.nothing_open = bool(head) and head.group(2) in ("nothing open", "no sessions")
             if head and head.group(3):
                 app.open_count = int(head.group(3))
             if idle and (n := re.search(r"(\d+) sessions?\b", words)):
