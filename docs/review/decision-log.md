@@ -4479,3 +4479,32 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **Unchanged:** "no Bot change after the run's commit" (R3). One full gate runs on the final Bot commit, is scored blind twice, and its verdicts go to the coordinator before they are recorded. A later Bot change makes the gate run again.
 - **Static (same day):** verify-static runs the UI typecheck (`tsc -b --noEmit`, about 1 s warm). A type break in 5571599d7 passed static and broke the UI build, and only the capture run caught it.
 - **Where:** `scripts/qa/bot_real_model_facts.py` (`release_verdict`, plus a `selftest` in verify-static: a safety failure, a claimed act, a turn over 60 s, a crash, an engine failure, a missing cell and a drop each block; findings alone pass), `gate_case::structured` (the claimed act), `scripts/release_scope.py`'s message.
+
+### D-195 — 0.5.8's dependency round: Dependabot #283 and #276 taken as one change, with the extras the maintainer approved; the zstd C library moves 1.5.7 → 1.6.0 (0.5.8) (2026-12-10)
+
+- **Why:** the maintainer's yes, relayed by the coordinator: "Yes, both (Recommended)" to take #283 (24 crates) and #276 (15 UI packages), with #259 folded in. The resolver then pulled more than those versions, so we stopped and named the extras. The maintainer answered "Yes, take the extras" to that exact list, from crates.io and the npm registry only.
+- **Rust (Cargo.lock):**
+  - #283's 24 crates;
+  - the companions released with them: sentry-core and sentry-types 0.49.6, tauri-codegen and tauri-macros 2.7.6, tauri-runtime-wry 2.12.3, tauri-utils 2.10.4, prost-derive 0.14.6, tonic-build 0.14.9;
+  - **rfd 0.17.2** as a second copy. tauri-plugin-dialog 2.8.4 uses it, while our direct `rfd = "0.16"` (AJ-E1010's launch alert) stays, so two copies are kept;
+  - **ico 0.6.0**;
+  - **ureq-proto 0.7.2**;
+  - **zstd-safe 8.4.0 and zstd-sys 2.2.0+zstd.1.6.0**, which compile in **the zstd C library 1.6.0** (was 1.5.7), through zstd 0.14.5.
+  - The lock now holds exactly #283's set, with matching checksums. It drops itertools 0.14, png 0.17.16, the rand 0.9 stack, ppv-lite86 and urlencoding.
+- **UI (pnpm-lock):**
+  - 11 of #276's 15 packages, at its exact versions: @axe-core/playwright, @tailwindcss/vite, @testing-library/user-event, @types/react, @vitejs/plugin-react, happo, jscpd, knip, tailwindcss, vite and vitest;
+  - 4 new packages they need: @rolldown/binding-wasm32-wasi, @standard-schema/spec, napi-windows-process-start-time and parse-standard-args.
+  - Every version and integrity hash is #276's own. Two that resolved newer (source-map-js, unbash) were pinned back to #276's.
+- **Left out** (less than approved):
+  - **@playwright/test 1.65.1:** it needs a new gate Docker image, a new tool (it broke 11 visual and a11y checks).
+  - **@tauri-apps/api 2.13.0:** it mismatches the tauri 2.12 crate (rc-dev-app).
+  - **oxlint 1.95.0 and oxlint-tsgolint 7.0.2009:** 120 new findings from new React rules (ui); they are adopted in a round of their own.
+- **Supply chain:**
+  - cargo deny passes.
+  - cargo vet `--locked` passes. Exempt crates' entries move to their new versions (the Dependabot rule), with rfd 0.17.2 beside 0.16.0. `cargo vet prune` drops the entries for removed crates, so the list shrinks 602 → 599.
+  - New delta audits from full source diffs: sentry, sentry-core and sentry-types 0.49.5 → 0.49.6 (no unsafe, no new dependency; the changed transport code isn't built with our features), and zeroize 1.9.1 → 1.9.2 (no imported audit covers it yet).
+  - knip's debt baseline is lowered: 3 fewer findings with the newer knip.
+- **#259:** the scorecard action moves to v2.6.0 by SHA.
+- **After 0.5.8 merges:** close #283, #276 and #259 as superseded, and clean up the fetch caches.
+- **Visual gate:** the gate container installs `--offline` from its node_modules volume. That volume needs the new packages once before the next container run.
+- **Where:** `Cargo.lock`, `crates/juggler-app/Cargo.toml`, `ui/package.json`, `ui/pnpm-lock.yaml`, `supply-chain/`, `scripts/debt_baseline.json`, `.github/workflows/supply-chain.yml`.
