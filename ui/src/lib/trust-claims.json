@@ -375,7 +375,7 @@
         },
         {
           "id": "runtime-launch",
-          "text": "When AI Juggler starts a CLI app's session (Open, New session or Continue), it runs your own installed tool, unmodified: Codex through its own app-server, and Claude Code in its terminal, with Claude Code's own hooks added to that launch only so it can say what the session is doing. Nothing is written into your setup. Running Claude Code without a terminal is a Beta you pick for one session at a time.",
+          "text": "When you open a CLI app's session with Open, New session or Continue, AI Juggler runs your own installed tool, unmodified: Codex through its own app-server, and Claude Code in its terminal, with Claude Code's own hooks added to that launch only so it can say what the session is doing. Nothing is written into your setup. Running Claude Code without a terminal is a Beta you pick for one session at a time.",
           "tests": [
             "crates/juggler-app/tests/runtime.rs::codex_runs_through_its_own_app_server_by_default",
             "crates/juggler-agentbridge/tests/reports.rs::the_tools_own_hooks_make_the_state_exact",
@@ -386,9 +386,12 @@
         },
         {
           "id": "observed-stop",
-          "text": "It stops a process left running by a session in a desktop app or another terminal only when you ask, only after that session has ended, and only once it has checked it is the same process it saw. Never the app or the session itself, and no automatic rule ever does it. Each stop is in Cleanup history.",
+          "text": "It stops a process a session left running only after that session has ended, and only once it has checked it is the same process it saw: never an app, the session itself, or AI Juggler and its hooks. It does that when you ask or, if you turned on automatic cleanup for that account, after the grace period for a session that closed between turns, with a notice and Undo first. Each stop is in Cleanup history.",
           "tests": [
-            "crates/juggler-app/tests/observed_stop.rs::no_automatic_rule_ever_stops_another_apps_leftover",
+            "crates/juggler-app/tests/observed_stop.rs::no_rule_stops_a_leftover_without_a_close_between_turns",
+            "crates/juggler-app/src/features/cleanup/observed_tests.rs::a_leftover_of_a_session_closed_between_turns_is_tidied_at_tier_1",
+            "crates/juggler-app/src/features/cleanup/observed_tests.rs::the_notice_comes_first_and_keep_holds_it",
+            "crates/juggler-app/src/features/cleanup/observed_tests.rs::every_other_case_sends_zero_signals",
             "crates/juggler-app/tests/observed_stop.rs::every_refusal_sends_zero_signals",
             "crates/juggler-app/tests/observed_stop.rs::a_verified_leftover_of_an_ended_session_stops_and_is_audited",
             "crates/juggler-app/src/features/processes/stop.rs::the_identity_check_fails_closed_on_every_leg"
