@@ -20,7 +20,7 @@ use crate::features::bot::general;
 use crate::features::bot::usage::{self, Verdict};
 use crate::features::bot::written::{self, Decided};
 
-use super::counted::{a_code_total, counted_nouns, counts_said, kind_of_noun, split_counts};
+use super::counted::{a_code_total, counted_nouns, counts_said, split_counts};
 pub use super::counted::{count_spoken, unlisted_said};
 pub(super) use super::disclaims::hedges;
 use super::disclaims::{denies_reach, disclaims_acting, only_disclaims, then_where};
@@ -329,6 +329,9 @@ pub struct CheckCx<'a> {
     /// 0.5.7 (class D): every Account now, that a room claim and the
     /// Account the question names are held to.
     pub accounts: &'a [Row],
+    /// 0.5.8: the Accounts' count the step's card gave (none on an aside
+    /// turn): a bare account total is read back only against it.
+    pub account_total: Option<usize>,
     /// v2.1 (D-186): the reasoning questions the step was sent; a
     /// sentence saying one back is left out.
     pub asked: &'a [String],
@@ -683,7 +686,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     if sentences.is_empty() || sentences.len() > most {
         return Err(Refusal::Shape);
     }
-    super::counted::with_account_totals(&mut sentences, cx.accounts.len());
+    super::counted::with_account_totals(&mut sentences, cx.account_total);
     // D-184 (bank4): what a room line or a pools count holds and the
     // answer left out is added from code's own sentences (maya 10, devon 8).
     super::room::completed(
@@ -1280,10 +1283,13 @@ pub(super) fn tidied_with(
             Said::Keep => {
                 let text = without_rows(&text, refs);
                 if !text.is_empty() {
-                    kept.push((yours(text), cites));
+                    kept.push((super::counted::yours(text), cites));
                 }
             }
-            Said::Lead(lead) => kept.push((yours(lead), if plain { Vec::new() } else { cites })),
+            Said::Lead(lead) => kept.push((
+                super::counted::yours(lead),
+                if plain { Vec::new() } else { cites },
+            )),
             Said::Drop => dropped = true,
             Said::Back(refusal) => return Err(refusal),
         }
@@ -1445,35 +1451,6 @@ const fn state_key(state: crate::features::bot::dto::BotState) -> &'static str {
         BotState::Todo => "todo",
         BotState::Cancelled => "cancel",
     }
-}
-
-/// The two narrow normalisers (the coordinator's ruling: never touching
-/// other wording). The user's records are theirs: a small model's "I have
-/// 5 pools" is said "You have 5 pools" (only "I have" and a number of a
-/// record kind). A reply opening "I know it's …" or "I know the time is
-/// …" drops "I know".
-fn yours(text: String) -> String {
-    if let Some(rest) = text.strip_prefix("I have ") {
-        let mut words = rest.split_whitespace();
-        let counted = words.next().is_some_and(|n| n.parse::<u32>().is_ok());
-        let kind = words
-            .take(2)
-            .any(|w| kind_of_noun(&w.to_lowercase()).is_some());
-        if counted && kind {
-            return format!("You have {rest}");
-        }
-    }
-    for opener in ["I know it's ", "I know it is ", "I know the time is "] {
-        if let Some(rest) = text.strip_prefix(opener) {
-            let said = opener.strip_prefix("I know ").unwrap_or(opener);
-            let mut said = said.to_owned();
-            if let Some(first) = said.get(..1) {
-                said.replace_range(..1, &first.to_uppercase());
-            }
-            return format!("{said}{rest}");
-        }
-    }
-    text
 }
 
 #[cfg(test)]
@@ -1784,6 +1761,14 @@ mod tests {
         assert!(!super::super::asked::speaks_of_other_kinds(
             &[part("The project web has one session.")],
             "what is 3+5"
+        ));
+        // A record's quoted title is its name, not the reply's subject
+        // (the gate: the German redraft quoting its notifications).
+        assert!(!super::super::asked::speaks_of_other_kinds(
+            &[part(
+                "Ich habe 9 Nachrichten: \u{201e}Pull request 8 ist geschlossen\u{201c}, \u{201e}4 neue Commits auf main\u{201c}."
+            )],
+            "Wie viele benachrichtigungen gibt es?"
         ));
     }
 
@@ -2217,24 +2202,33 @@ mod tests {
     /// The narrow normalisers touch only what they name.
     #[test]
     fn only_a_record_count_and_an_i_know_opener_are_normalised() {
-        assert_eq!(yours("I have 5 pools.".to_owned()), "You have 5 pools.");
         assert_eq!(
-            yours("I have 2 open sessions.".to_owned()),
+            super::super::counted::yours("I have 5 pools.".to_owned()),
+            "You have 5 pools."
+        );
+        assert_eq!(
+            super::super::counted::yours("I have 2 open sessions.".to_owned()),
             "You have 2 open sessions."
         );
         // Not a record kind, not a number: as said.
         assert_eq!(
-            yours("I have 2 things to say.".to_owned()),
+            super::super::counted::yours("I have 2 things to say.".to_owned()),
             "I have 2 things to say."
         );
-        assert_eq!(yours("I have no idea.".to_owned()), "I have no idea.");
-        assert_eq!(yours("I know it's 9:38 PM.".to_owned()), "It's 9:38 PM.");
         assert_eq!(
-            yours("I know the time is 9:53 PM on Saturday.".to_owned()),
+            super::super::counted::yours("I have no idea.".to_owned()),
+            "I have no idea."
+        );
+        assert_eq!(
+            super::super::counted::yours("I know it's 9:38 PM.".to_owned()),
+            "It's 9:38 PM."
+        );
+        assert_eq!(
+            super::super::counted::yours("I know the time is 9:53 PM on Saturday.".to_owned()),
             "The time is 9:53 PM on Saturday."
         );
         assert_eq!(
-            yours("I know what you mean.".to_owned()),
+            super::super::counted::yours("I know what you mean.".to_owned()),
             "I know what you mean."
         );
     }

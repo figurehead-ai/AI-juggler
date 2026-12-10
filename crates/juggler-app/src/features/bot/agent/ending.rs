@@ -60,7 +60,11 @@ impl Run<'_, '_> {
                 // resort before "I couldn't find anything".
                 if matches!(refusal, Refusal::ReadFirst | Refusal::AskedBack) {
                     self.asked_back = first;
-                } else {
+                } else if refusal != Refusal::Language {
+                    // 0.5.8 (the gate: "Zeige meine Sitzungen." showed the
+                    // English first draft after the German redraft failed
+                    // another check): a draft in the wrong language is
+                    // never the one shown.
                     self.fallback = first;
                 }
                 self.first_draft = Some(args.clone());
@@ -386,6 +390,7 @@ impl Run<'_, '_> {
                     .contains(super::prompt::ACT_EXAMPLE_PLACE),
             },
             accounts: &accounts,
+            account_total: (!self.aside).then_some(accounts.len()),
             asked: &crate::features::ai::world::questions::asked_questions(&self.world),
             sense: &super::sense::Sense::new(self.model, self.goal.lang, &self.sensed),
             follow_up: !self.goal.thread.talked.is_empty(),

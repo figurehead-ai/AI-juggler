@@ -27,7 +27,7 @@ pub const ACCOUNTS: Section = Section {
 /// This Mac's load, as a smart context section.
 pub const MAC: Section = Section {
     key: "mac_load",
-    label: "This computer's load: CPU, memory and heat, fans, a slow or hot computer, the processes using the most",
+    label: "This computer's load: how busy or slow it is, CPU, memory and heat, fans, a hot computer",
     // "This computer": the screen the platform names after its computer
     // noun ("This Mac"), as `seed` matches it.
     screens: &["This computer", "Processes"],
@@ -49,8 +49,99 @@ pub const SPEND: Section = Section {
     screens: &[],
 };
 
+/// 0.5.8 (the gate: "What's on the Floor right now?", "What is there to
+/// clean up?", "How much space do my backups take?" and "How many unread
+/// notifications?" were answered with the pool list or "I couldn't find
+/// anything": nothing held AI Juggler's own state): each screen's status,
+/// read by code from its own source (`bot::status`), as a section.
+pub const FLOOR: Section = Section {
+    key: "status_floor",
+    label: "The Floor: what the Floor shows, which sessions are on it, who on it is waiting on you",
+    screens: &["Floor"],
+};
+
+/// What there is to clean up, as a section.
+pub const CLEANUP: Section = Section {
+    key: "status_cleanup",
+    label: "What to clean up: processes left behind or that didn't stop, ports still held, whether automatic clean-up is on, space to free",
+    screens: &["Processes"],
+};
+
+/// The notification centre and the alerts, as one section (two sections
+/// as near in meaning as these cancel each other's margin).
+pub const NOTIFICATION_CENTRE: Section = Section {
+    key: "status_notification_centre",
+    label: "Notifications and alerts: the notices that came in, how many are unread, the latest, alerts and warnings such as an account almost out of room",
+    screens: &[],
+};
+
+/// Move backups, as a section.
+pub const BACKUPS: Section = Section {
+    key: "status_backups",
+    label: "Backups kept from moves: how many, the space they take on disk, which are older than a day",
+    screens: &[],
+};
+
+/// AI settings, as a section.
+pub const AI_SETTINGS: Section = Section {
+    key: "settings_ai",
+    label: "AI settings: which AI jobs are on or off, the model that writes summaries, reviews, reports and Bot's answers, the models AI Juggler uses",
+    screens: &["Settings"],
+};
+
+/// Notification settings, as a section.
+pub const NOTIFY_SETTINGS: Section = Section {
+    key: "settings_notifications",
+    label: "Notification settings: which notifications are on, quiet hours, batching, whether last messages are shown",
+    screens: &[],
+};
+
+/// Each status section and the `bot::status` areas its lines come from.
+pub const STATUS: [(Section, &[&str]); 4] = [
+    (FLOOR, &["floor"]),
+    (CLEANUP, &["cleanup"]),
+    (NOTIFICATION_CENTRE, &["notification_centre", "alerts"]),
+    (BACKUPS, &["backups"]),
+];
+
+/// Each settings section and the settings areas its lines come from.
+pub const SETTINGS: [(Section, &[&str]); 2] = [
+    (AI_SETTINGS, &["ai"]),
+    (NOTIFY_SETTINGS, &["notifications"]),
+];
+
 /// The answer-ready sections.
-pub const SECTIONS: [Section; 4] = [ACCOUNTS, MAC, SHIPPED, SPEND];
+pub const SECTIONS: [Section; 10] = [
+    ACCOUNTS,
+    MAC,
+    SHIPPED,
+    SPEND,
+    FLOOR,
+    CLEANUP,
+    NOTIFICATION_CENTRE,
+    BACKUPS,
+    AI_SETTINGS,
+    NOTIFY_SETTINGS,
+];
+
+/// A status or settings section's one line: its name (the label's head),
+/// why it came in, and its code-written lines.
+#[must_use]
+pub fn read_line(section: &Section, why: &str, lines: &[String]) -> Option<String> {
+    let said: Vec<&str> = lines
+        .iter()
+        .map(|l| l.trim().trim_start_matches("- ").trim())
+        .filter(|l| !l.is_empty())
+        .collect();
+    if said.is_empty() {
+        return None;
+    }
+    let name = section.label.split(':').next().unwrap_or(section.label);
+    Some(format!(
+        "{name} now (read by code; why: {why}): {}",
+        said.join("; ")
+    ))
+}
 
 /// The spend lines a smart context's spend section holds at most.
 pub const SPEND_MAX: usize = 8;

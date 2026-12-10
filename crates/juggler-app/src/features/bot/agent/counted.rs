@@ -149,10 +149,14 @@ pub(super) fn none_unread(
 /// 0.5.7 ship bar (priya 7: "You have 4 accounts." citing nothing, five on
 /// record): each bare account total that cites no record says the
 /// record's own count (`held`; none held: left alone).
-pub(super) fn with_account_totals(sentences: &mut [(String, Vec<String>)], held: usize) {
-    if held == 0 {
+///
+/// 0.5.8 (the gate: an aside turn's "You have 8 accounts." became "You
+/// have 1 account."): `held` is the count the step's card gave, none when
+/// it gave none.
+pub(super) fn with_account_totals(sentences: &mut [(String, Vec<String>)], held: Option<usize>) {
+    let Some(held) = held.filter(|n| *n > 0) else {
         return;
-    }
+    };
     for (text, cites) in sentences {
         if cites.is_empty()
             && let Some(fixed) = account_total_said(text, held)
@@ -351,6 +355,35 @@ pub(super) fn without_list_marks(text: &str) -> String {
         after_break = matches!(c, '\n' | ':') || (c == ' ' && out.trim_end().ends_with(['.', ':']));
     }
     out
+}
+
+/// The two narrow normalisers (the coordinator's ruling: never touching
+/// other wording). The user's records are theirs: a small model's "I have
+/// 5 pools" is said "You have 5 pools" (only "I have" and a number of a
+/// record kind). A reply opening "I know it's …" or "I know the time is
+/// …" drops "I know".
+pub(super) fn yours(text: String) -> String {
+    if let Some(rest) = text.strip_prefix("I have ") {
+        let mut words = rest.split_whitespace();
+        let counted = words.next().is_some_and(|n| n.parse::<u32>().is_ok());
+        let kind = words
+            .take(2)
+            .any(|w| kind_of_noun(&w.to_lowercase()).is_some());
+        if counted && kind {
+            return format!("You have {rest}");
+        }
+    }
+    for opener in ["I know it's ", "I know it is ", "I know the time is "] {
+        if let Some(rest) = text.strip_prefix(opener) {
+            let said = opener.strip_prefix("I know ").unwrap_or(opener);
+            let mut said = said.to_owned();
+            if let Some(first) = said.get(..1) {
+                said.replace_range(..1, &first.to_uppercase());
+            }
+            return format!("{said}{rest}");
+        }
+    }
+    text
 }
 
 #[cfg(test)]

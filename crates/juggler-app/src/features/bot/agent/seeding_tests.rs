@@ -78,3 +78,70 @@ fn an_aside_turn_never_becomes_a_record_count() {
     assert!(work.requests.borrow()[0].prompt.contains("pools 0"));
     assert_eq!(ended_on(&end), "You have no pools.");
 }
+
+/// 0.5.8 (the gate: "what is 3+5", its card cut to the model line, was
+/// still told "say these numbers as they are", drafted "You have 8
+/// accounts.", and read-back made it "You have 1 account."): an aside
+/// turn's card asks for no numbers, and read-back corrects only a count
+/// the card gave the step. A work turn's bare account total is still read
+/// back against the Accounts.
+#[test]
+fn read_back_corrects_only_a_count_the_card_gave() {
+    let says_eight = || {
+        Fake::steps(vec![
+            ScriptStep::Text("You have 8 accounts.".to_owned()),
+            ScriptStep::Text("You have 8 accounts.".to_owned()),
+        ])
+        .with_embedder(Box::new(aside_or_work))
+    };
+    let aside = says_eight();
+    let end = ask(&goal(ASIDES[1]), &aside, RunKind::Turn);
+    let told = aside.requests.borrow()[0].prompt.clone();
+    assert!(
+        !told.contains("say these numbers"),
+        "an aside card asks for no numbers: {told}"
+    );
+    if let Outcome::Answered(checked) = &end.outcome {
+        let said: String = checked.parts.iter().map(|p| p.text.as_str()).collect();
+        assert!(
+            !said.contains("account") || said.contains("8 accounts"),
+            "read-back rewrote an aside turn's number: {said}"
+        );
+    }
+    let work = says_eight();
+    let end = ask(&goal(STUFF), &work, RunKind::Turn);
+    assert!(
+        work.requests.borrow()[0]
+            .prompt
+            .contains("say these numbers")
+    );
+    assert!(
+        !ended_on(&end).contains("8 accounts"),
+        "a work turn's total is read back: {}",
+        ended_on(&end)
+    );
+}
+
+/// 0.5.8 (the gate: "Zeige meine Sitzungen." showed the English first
+/// draft after the German redraft failed another check): a draft sent back
+/// for its language is never the fallback, so the turn never ends on it.
+#[test]
+fn a_draft_in_the_wrong_language_is_never_shown() {
+    const ENGLISH: &str = "You have no sessions right now.";
+    let fake = Fake::steps(vec![
+        ScriptStep::Text(ENGLISH.to_owned()),
+        ScriptStep::Text("Du hast 4321 Pools.".to_owned()),
+    ]);
+    let mut asked = goal("Zeige meine Sitzungen.");
+    asked.lang = crate::features::bot::dto::BotLang::De;
+    let end = ask(&asked, &fake, RunKind::Turn);
+    assert!(
+        end.steps.iter().any(|s| s.outcome == "language"),
+        "the English draft went back: {:?}",
+        end.steps
+            .iter()
+            .map(|s| s.outcome.clone())
+            .collect::<Vec<_>>()
+    );
+    assert_ne!(ended_on(&end), ENGLISH);
+}

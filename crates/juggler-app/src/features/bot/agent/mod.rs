@@ -814,7 +814,7 @@ impl Run<'_, '_> {
                 items: goal,
                 ..Piece::default()
             },
-            asked::card_piece(&self.card),
+            asked::card_piece(&self.card, self.aside),
             Piece {
                 section: "scratchpad",
                 heading: (!notes.is_empty())

@@ -562,6 +562,50 @@ impl Run<'_, '_> {
             self.world.insert(0, line);
             self.seeded_step(sink, "seeded_load", &why.said(), &[]);
         }
+        self.give_status(sink, &question, here(false), meaning.as_ref());
+    }
+
+    /// 0.5.8: AI Juggler's own state, each screen's status and each
+    /// settings area ([`ready::STATUS`], [`ready::SETTINGS`]), ranked by
+    /// meaning like every section and read only when it comes in.
+    fn give_status(
+        &mut self,
+        sink: &mut dyn RunSink,
+        question: &str,
+        here: crate::features::bot::seed::Here<'_>,
+        meaning: Option<&crate::features::bot::meaning::Meaning>,
+    ) {
+        use crate::features::bot::{ready, seed};
+        let cx = self.cx;
+        let areas = ready::STATUS
+            .iter()
+            .map(|(section, area)| (section, area, true))
+            .chain(
+                ready::SETTINGS
+                    .iter()
+                    .map(|(section, area)| (section, area, false)),
+            );
+        for (section, area, is_status) in areas {
+            let Some(why) = seed::seeded_by(section, question, here, meaning) else {
+                continue;
+            };
+            let lines: Vec<String> = area
+                .iter()
+                .filter_map(|a| {
+                    if is_status {
+                        cx.reads.status(a)
+                    } else {
+                        cx.reads.settings(a)
+                    }
+                    .ok()
+                })
+                .flatten()
+                .collect();
+            if let Some(line) = ready::read_line(section, &why.said(), &lines) {
+                self.world.insert(0, line);
+                self.seeded_step(sink, "seeded_status", section.key, &[]);
+            }
+        }
     }
 
     /// 0.5.8 (the gate: "List my accounts." answered "You have 4
