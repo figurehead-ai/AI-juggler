@@ -56,7 +56,9 @@ pub const SPEND: Section = Section {
 /// read by code from its own source (`bot::status`), as a section.
 pub const FLOOR: Section = Section {
     key: "status_floor",
-    label: "The Floor: what the Floor shows, which sessions are on it, who on it is waiting on you",
+    // 0.5.8: "which sessions are on it" seeded it on "how many sessions
+    // do I have"; the Floor's own name brings its questions in.
+    label: "The Floor: what the Floor window shows, who on it is waiting on you",
     screens: &["Floor"],
 };
 
@@ -71,7 +73,10 @@ pub const CLEANUP: Section = Section {
 /// as near in meaning as these cancel each other's margin).
 pub const NOTIFICATION_CENTRE: Section = Section {
     key: "status_notification_centre",
-    label: "Notifications and alerts: the notices that came in, how many are unread, the latest, alerts and warnings such as an account almost out of room",
+    // 0.5.8 (the gate on ac55ea2ad): "an account almost out of room" seeded
+    // it on "How many accounts are there?", and the reply read out the
+    // room instead of the count; a kind's name belongs to that kind.
+    label: "Notifications and alerts: the notices that came in, how many are unread, the latest, alerts and warnings that need you",
     screens: &[],
 };
 

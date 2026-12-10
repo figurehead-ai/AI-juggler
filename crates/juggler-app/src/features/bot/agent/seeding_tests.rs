@@ -145,3 +145,41 @@ fn a_draft_in_the_wrong_language_is_never_shown() {
     );
     assert_ne!(ended_on(&end), ENGLISH);
 }
+
+/// 0.5.8 (the gate on ac55ea2ad, agent 24 → 22: "How many accounts are
+/// there?" read out each account's room, no count): a count question
+/// about a kind of work brings in no other screen's status by that
+/// kind's name, so the card's count stays the answer; the notices'
+/// own questions still bring theirs in.
+#[test]
+fn a_count_of_work_brings_in_no_other_screens_status() {
+    use crate::features::bot::{ready, seed};
+    for asked in [
+        "How many accounts are there?",
+        "how many sessions do I have",
+        "how many apps do I have",
+    ] {
+        for (section, _) in ready::STATUS.iter().chain(ready::SETTINGS.iter()) {
+            assert!(
+                seed::seeded_by(section, asked, seed::Here::default(), None).is_none(),
+                "{asked:?} brought in {}",
+                section.key
+            );
+        }
+    }
+    for asked in [
+        "how many notifications are unread?",
+        "what alerts are there?",
+    ] {
+        assert!(
+            seed::seeded_by(
+                &ready::NOTIFICATION_CENTRE,
+                asked,
+                seed::Here::default(),
+                None
+            )
+            .is_some(),
+            "{asked:?}"
+        );
+    }
+}

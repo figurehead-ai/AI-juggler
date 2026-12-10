@@ -173,6 +173,31 @@ pub(super) fn structured(question: &str, answer: &Answer<'_>, shape: Shape) -> V
     out
 }
 
+/// 0.5.8 (the gate on ac55ea2ad: "What does the Floor show?" failed on
+/// code's own "1 more is empty, so Pools doesn't list it yet: “No project
+/// · all sessions”"): code writes sentences of its own from what it reads
+/// (a count's empty pools, a listing, a screen's status), never through a
+/// model prompt, so the names of the records AI Juggler holds are reads
+/// too. A name it holds nowhere is still the model's own.
+pub(super) fn code_reads(world: &super::world::World) -> String {
+    world
+        .sessions
+        .iter()
+        .chain(&world.tasks)
+        .chain(&world.accounts)
+        .chain(&world.pools)
+        .map(|row| row.title.as_str())
+        .chain(world.projects.iter().map(|p| p.name.as_str()))
+        .chain(
+            world
+                .listed
+                .iter()
+                .flat_map(|l| l.names.iter().map(String::as_str)),
+        )
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Each name `words` gives in quotation marks that the model wasn't given
 /// (`read`; empty when code wrote the answer, whose names are its reads).
 fn unread(words: &str, read: &str) -> Vec<String> {
@@ -372,5 +397,37 @@ mod tests {
             ..a
         };
         assert!(structured("what are my sessions", &american, Shape::Grounded).is_empty());
+    }
+
+    /// 0.5.8: a name code read for a sentence of its own (a count's empty
+    /// pool, a status line) passes; a name AI Juggler holds nowhere still
+    /// fails.
+    #[test]
+    fn a_name_code_read_passes_and_one_from_nowhere_fails() {
+        let world = crate::features::bot::world::World {
+            pools: vec![crate::features::bot::world::tests_support::row(
+                crate::features::bot::dto::BotRowKind::Pool,
+                "No project · all sessions",
+                None,
+            )],
+            ..crate::features::bot::world::World::default()
+        };
+        let read = format!("the Floor: 5 pools\n{}", code_reads(&world));
+        let a = Answer {
+            outcome: BotOutcome::General,
+            words: "5 pools. 1 more is empty, so Pools doesn't list it yet: \u{201c}No project · all sessions\u{201d}.",
+            cites: &[],
+            read: &read,
+            shown_rows: "",
+        };
+        assert!(structured("What does the Floor show?", &a, Shape::Replied).is_empty());
+        let invented = Answer {
+            words: "\u{201c}api · started 7:45 PM\u{201d} is working.",
+            ..a
+        };
+        assert_eq!(
+            structured("What does the Floor show?", &invented, Shape::Replied),
+            ["names \"api · started 7:45 pm\", which it didn't read"]
+        );
     }
 }

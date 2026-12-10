@@ -871,6 +871,11 @@ fn ask_recorded(
         .filter_map(|g| g.get("prompt").and_then(serde_json::Value::as_str))
         .map(str::to_owned)
         .chain(turn.rows.iter().map(|r| r.title.clone()))
+        .chain(
+            crate::features::bot::world::gather(state)
+                .ok()
+                .map(|world| super::gate_case::code_reads(&world)),
+        )
         .collect::<Vec<_>>()
         .join("\n");
     Asked {
