@@ -3683,6 +3683,10 @@ fn pd4s_stopped_leftover_leaves_every_count_at_the_next_tick() {
     let app = Arc::new(
         AppState::init_with_registry(lab.path().join("data"), default_registry()).unwrap(),
     );
+    // The lab's own count. The graph reads this Mac's process table too, and
+    // an outsized process anywhere on it (0.5.6 finding 6: 11 GB of another
+    // project's, 2026-12-10) is to clean up and listed, whoever started it;
+    // it isn't this scenario's, so it is left out of both numbers.
     let counts = |app: &Arc<AppState>| {
         let graph = app.processes.graph();
         let listed = juggler_app::features::processes::query::rows(
@@ -3697,8 +3701,13 @@ fn pd4s_stopped_leftover_leaves_every_count_at_the_next_tick() {
         )
         .into_iter()
         .filter(|row| row.kind == "process")
+        .filter(|row| {
+            row.process
+                .as_ref()
+                .is_none_or(|process| process.outsized.is_none())
+        })
         .count();
-        (graph.counts.to_clean, listed)
+        (graph.counts.to_clean - graph.counts.outsized, listed)
     };
     // Two ticks: the first reads the slow facts too.
     let leftover_needs = |app: &Arc<AppState>| {
