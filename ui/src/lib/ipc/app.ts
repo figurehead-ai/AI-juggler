@@ -16,8 +16,9 @@ export type { UninstallPrepInfo };
 
 const SAMPLE: UninstallPrepInfo = {
   status_lines: [{ account: "Work Max", outcome: "restored" }],
+  connectors: [{ app: "Claude", outcome: "removed", removed: ["skills/ai-juggler/SKILL.md"], kept: [] }],
   data_folder: "~/Library/Application Support/AI Juggler",
-  keychain_services: ["ai.figurehead.juggler", "ai.figurehead.juggler.vault"],
+  keychain_services: ["ai.figurehead.juggler", "ai.figurehead.juggler.vault", "ai.figurehead.juggler.service-keys"],
   worktrees: [{ path: "~/Dev/payments-api-juggler-fix", branch: "juggler/fix", exists: true }],
 };
 
