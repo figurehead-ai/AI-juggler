@@ -62,8 +62,9 @@ Cloud**.
 What Bot learned from what you do never goes in a Cloud backup.
 <!-- 0.5.5: lands with ADR-0042 -->
 
-The other Cloud features (**Find my Macs**, **Sync config across Macs**
-and the rest) each say what they send before you turn them on.
+Each Cloud feature says what it sends before you turn it on. Only
+**Cloud backup** and **Sync usage stats to my dashboard** are offered for
+now; features that aren't ready yet aren't shown and are never turned on.
 
 ## Local cache
 

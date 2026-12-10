@@ -179,8 +179,11 @@ describe("Privacy's door to it", () => {
     render(<PrivacyPane />);
     const row = screen.getByTestId("privacy-reads-cache");
     expect(row.textContent).toContain("A cache on this computer, never sent");
-    // ADR-0024: in memory while shown and a minute after, never written.
-    expect(screen.getByTestId("privacy-reads-last").textContent).toContain("held in memory until a minute after it closes, and never written down");
+    // 0.5.8 (#25): the page, Home's feed, Bot and Bot reports read it; Bot's runs that read it are kept.
+    const last = screen.getByTestId("privacy-reads-last").textContent;
+    expect(last).toContain("in the background for Home's feed, Bot and Bot reports");
+    expect(last).toContain("Bot's runs that read it are kept here");
+    expect(last).not.toContain("never written down");
     fireEvent.click(within(row).getByRole("button", { name: "Local cache…" }));
     expect((opened.mock.calls[0]![0] as CustomEvent).detail).toEqual({ section: "local-cache" });
     window.removeEventListener("aij:open-settings", opened);

@@ -10,15 +10,20 @@ import { IconCloud } from "./icons-menu";
  * equal weight — same size, same style, no default, none nudged — and
  * each says what it does in one sentence. `value === null` leaves every
  * radio unchecked; a caller that needs an answer blocks its own button
- * until one is picked. The titles and sentences are consent version 1:
- * change them only with a consent-version bump.
+ * until one is picked. The titles and sentences are a consent version:
+ * change them only with a consent-version bump. 0.5.8 (#27): the Share
+ * line now lists what the report really holds (juggler-stats METRICS:
+ * setup gauges such as accounts.configured, launch_settings.count,
+ * projects.count and provider.cli_version; session.tokens, rounded to two
+ * figures; reliability and speed); the bump is CONSENT_VERSION in
+ * crates/juggler-app/src/usage_stats.rs.
  */
 export const USAGE_STATS_OPTIONS: { value: UsageStatsMode; title: string; consequence: string }[] = [
   {
     value: "share",
     title: "Share weekly usage stats",
     consequence:
-      "Once a week, send Figurehead counts of which features you used. No code, prompts, paths, project, app or account names, and no ID.",
+      "Once a week, send Figurehead counts of the features you use, your setup (how many accounts, projects and launch settings, and each CLI's version), rounded totals of the tokens your sessions used per tool, and how well AI Juggler runs. No code, prompts, paths, project, app or account names, and no ID.",
   },
   {
     value: "local",

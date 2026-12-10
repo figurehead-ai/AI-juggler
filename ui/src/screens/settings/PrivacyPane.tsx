@@ -17,6 +17,7 @@ import { IconMessage } from "../../components/icons-canvas";
 import { IconSessions } from "../../components/icons";
 import { IconStorage } from "../../components/icons-settings";
 import { IconUpdate } from "../../components/icons-menu";
+import { THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
 
 const openSection = (section: string) => window.dispatchEvent(new CustomEvent("aij:open-settings", { detail: { section } }));
 
@@ -71,7 +72,7 @@ export function PrivacyPane({ anchor }: { anchor?: string }): JSX.Element {
         />
         <SettingRow icon={IconMessage}
           title="For Last messages"
-          description="The end of a session's transcript, read while its page is open, held in memory until a minute after it closes, and never written down. Off with one switch."
+          description={`The end of each session's transcript: for its page while it's open, and in the background for Home's feed, Bot and Bot reports. It never leaves ${THIS_MACHINE_IN_TEXT}. Bot's runs that read it are kept here; turning Last messages off stops all of it and deletes those runs.`}
           testId="privacy-reads-last"
           control={
             <Button size="sm" variant="ghost" onClick={() => openSection("last-messages")} data-testid="privacy-last-messages-switch">

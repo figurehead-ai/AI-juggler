@@ -1,8 +1,8 @@
 /**
  * AJ-E1203 vitest — Settings: Appearance stays in sync with ⌘⇧L; Account
  * & Cloud signed out (two paths, desktop never lesser), linking (code,
- * denied → Try again), the consent screen's defaults (backup + discovery
- * on, usage sync off and disabled), a paid-locked feature (disabled +
+ * denied → Try again), the consent screen's defaults (backup on, usage
+ * sync off and disabled; hidden features never consented), a paid-locked feature (disabled +
  * Upgrade), the unlinked notice, and an Unlink confirmation that names
  * what stays.
  */
@@ -95,12 +95,12 @@ describe("Settings — Account & Cloud", () => {
     expect(view.getByTestId("cloud-retry")).toBeTruthy();
   });
 
-  it("the consent screen defaults backup and discovery on; usage sync off here (it's set in Privacy)", async () => {
+  it("the consent screen defaults backup on; usage sync off here (it's set in Privacy)", async () => {
     w().__AIJ_FIGUREHEAD__ = { ...LINKED };
     const view = render(<SettingsScreen focusCloud />);
     await view.findByTestId("cloud-consent");
     expect(switchOf(view.container, "cloudBackup").getAttribute("aria-checked")).toBe("true");
-    // AJ-E1548 #18 (D-127): Find my Macs isn't built yet: hidden, its default kept and saved.
+    // AJ-E1548 #18 (D-127): Find my Macs isn't built yet: hidden, and (0.5.8 #37) never consented.
     expect(view.container.querySelector('[data-key="fleetDiscovery"]')).toBeNull();
     expect(view.container.textContent).not.toContain("Find my Macs");
     const usage = switchOf(view.container, "usageSync");
@@ -116,18 +116,20 @@ describe("Settings — Account & Cloud", () => {
       fireEvent.click(view.getByTestId("cloud-turn-on"));
     });
     await view.findByTestId("cloud-connected");
-    expect(w().__AIJ_FLEET_CALLS__).toContain("fh-choices:cloudBackup,fleetDiscovery");
+    expect(w().__AIJ_FLEET_CALLS__).toContain("fh-choices:cloudBackup");
+    expect(w().__AIJ_FLEET_CALLS__).not.toContain("fh-choices:cloudBackup,fleetDiscovery");
   });
 
   it("a paid feature the plan lacks is a disabled toggle with Upgrade", async () => {
     w().__AIJ_FIGUREHEAD__ = {
       ...LINKED,
       consent_version: 1,
-      features: [...LINKED.features, { key: "transcriptVault", access: "upgrade", tier: "paid", on: false }],
+      // 0.5.8: the transcript vault is unshipped and hidden, so a shown feature stands in.
+      features: LINKED.features.map((f) => (f.key === "cloudBackup" ? { ...f, access: "upgrade", tier: "paid" } : f)),
     };
     const view = render(<SettingsScreen focusCloud />);
     await view.findByTestId("cloud-connected");
-    expect(switchOf(view.container, "transcriptVault").disabled).toBe(true);
+    expect(switchOf(view.container, "cloudBackup").disabled).toBe(true);
     expect(view.getByText("Paid")).toBeTruthy();
     fireEvent.click(view.getByTestId("cloud-upgrade"));
     expect(w().__AIJ_FLEET_CALLS__).toContain("fh-open:upgrade");

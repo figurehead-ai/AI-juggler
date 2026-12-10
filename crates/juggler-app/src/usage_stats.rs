@@ -23,7 +23,11 @@ pub use commands::*;
 /// The setting key.
 pub const SETTING_KEY: &str = "usage_stats";
 /// The consent text's version (bump it to ask again — AJ-E1105).
-pub const CONSENT_VERSION: u32 = 1;
+///
+/// 2 (0.5.8, the Settings audit's #27): the text now lists all that is
+/// sent (setup counts, each CLI's version, rounded token totals per tool);
+/// a yes to the old text uploads nothing until it is given again.
+pub const CONSENT_VERSION: u32 = 2;
 
 /// The stored choice.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

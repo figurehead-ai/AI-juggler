@@ -133,7 +133,7 @@
         },
         {
           "id": "last-messages",
-          "text": "A session's last messages are read from its transcript on your Mac while its page is open, kept in memory only while it's open (and a minute after), and written nowhere, except the pictures in them, which the local cache keeps (below). One switch in Settings › Desktop apps turns them off.",
+          "text": "A session's last messages are read from its transcript on your Mac: for its page while it's open, where they're kept in memory only (and a minute after), and in the background for Home's feed, Bot and Bot reports, which read every session's recent turns. Nothing is sent. Bot's runs that read them are stored on your Mac, and so are the pictures in them, in the local cache (below). One switch in Settings › Desktop apps turns them off, and turning it off deletes those Bot runs.",
           "tests": [
             "ui/src/screens/settings/desktop-apps.test.tsx::Last messages are on until you turn them off, and only off is kept",
             "ui/src/pages/session/last-messages.test.tsx::is followed only while its page is shown: once, and let go when it isn't",
@@ -145,7 +145,9 @@
             "crates/juggler-app/src/features/conversations/last_messages.rs::an_api_key_in_a_turn_shows_redacted",
             "crates/juggler-app/src/features/conversations/last_messages.rs::a_private_key_block_is_taken_out_whole",
             "crates/juggler-app/src/features/conversations/last_messages.rs::nothing_is_kept_written_or_logged",
-            "crates/juggler-app/src/features/conversations/last_messages.rs::off_in_settings_no_transcript_is_looked_up_or_read"
+            "crates/juggler-app/src/features/conversations/last_messages.rs::off_in_settings_no_transcript_is_looked_up_or_read",
+            "crates/juggler-app/src/features/digest/turn_facts_tests.rs::with_last_messages_off_no_turn_is_read",
+            "crates/juggler-app/src/features/bot/jobs.rs::a_finished_run_is_kept_with_its_steps"
           ]
         },
         {
@@ -344,7 +346,7 @@
         },
         {
           "id": "agent-messages-stay",
-          "text": "Messages and shared documents stay in AI Juggler's own data on this computer, with secrets handled as you chose for handovers: anything but Leave them in replaces them with •••. Loops are capped: a chain of agent messages pauses after 6 in a row without you, across threads, and two agents answering each other pause the pool until you resume it. Nothing about messages goes over Fleet.",
+          "text": "Messages and shared documents stay in AI Juggler's own data on this computer, with secrets handled as you chose for handovers: anything but Leave them in replaces them with •••. Loops are capped: a chain of agent messages pauses after as many in a row without you as its pool allows (5 unless you change it, from 1 to 20), across threads, and two agents answering each other pause the pool until you resume it. Nothing about messages goes over Fleet.",
           "tests": [
             "crates/juggler-app/tests/messages.rs::shared_docs_are_redacted_content_addressed_and_only_the_pools",
             "crates/juggler-app/tests/messages.rs::a_ping_pong_between_two_fake_agents_stops_at_the_cap",
@@ -454,7 +456,7 @@
         },
         {
           "id": "stats",
-          "text": "Usage statistics are off until you choose. When on, they go to stats.figurehead.ai as counts only: never your words, files, paths or names.",
+          "text": "Usage statistics are off until you choose. When on, they go to stats.figurehead.ai once a week as counts only: the features you use, your setup (how many accounts, projects and launch settings, and each CLI's version), rounded totals of the tokens your sessions used per tool, and how well AI Juggler runs. Never your words, files, paths or names.",
           "tests": [
             "crates/juggler-app/tests/stats_guardrails.rs::without_a_choice_nothing_is_created_and_nothing_is_sent",
             "crates/juggler-app/tests/stats_guardrails.rs::nothing_the_user_owns_reaches_the_stats_store_or_a_report",
