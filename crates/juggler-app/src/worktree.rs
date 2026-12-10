@@ -69,7 +69,7 @@ pub fn parse_porcelain(text: &str) -> GitStatus {
 
 /// git, from the one place AI Juggler trusts it (C2), or the plain words
 /// for a Mac that has none.
-fn git_command() -> Result<Command, AppError> {
+pub(crate) fn git_command() -> Result<Command, AppError> {
     juggler_adapter::system_tools::git()
         .map(juggler_adapter::process::helper)
         .ok_or_else(|| AppError::Io {
@@ -342,7 +342,11 @@ pub(crate) fn cached_status(dir: &Path) -> Option<GitStatus> {
             let dir = dir.to_path_buf();
             std::thread::spawn(move || {
                 let status = read_status(&dir);
-                if let Ok(mut map) = cache().lock() {
+                // A read held by the gate isn't remembered: once its entry
+                // is primed the next read fills it in (PAT-OSP-3).
+                if crate::os_prompts::may_read(&dir)
+                    && let Ok(mut map) = cache().lock()
+                {
                     map.insert(dir.clone(), (Instant::now(), status));
                 }
                 if let Ok(mut set) = in_flight().lock() {
@@ -363,7 +367,9 @@ pub(crate) fn refresh_status(dir: &Path) -> Option<GitStatus> {
         return status.clone();
     }
     let status = read_status(dir);
-    if let Ok(mut map) = cache().lock() {
+    if crate::os_prompts::may_read(dir)
+        && let Ok(mut map) = cache().lock()
+    {
         map.insert(dir.to_path_buf(), (Instant::now(), status.clone()));
     }
     status

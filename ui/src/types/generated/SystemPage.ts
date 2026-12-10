@@ -5,4 +5,4 @@
  * links to (AJ-E3812's Models screen): opened through this seam, at a
  * fixed address per system, never a caller's URL.
  */
-export type SystemPage = "storage" | "apple_intelligence";
+export type SystemPage = "storage" | "apple_intelligence" | "files_and_folders";

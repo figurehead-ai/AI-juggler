@@ -46,6 +46,7 @@ const accessibility: OsPromptInfo = {
   background: "Waits: nothing asks until you've said go.",
   never_shown: false,
   dialog_follows: true,
+  places: [],
   dialog: {
     style: "alert",
     title: "“AI Juggler” would like to control this computer using accessibility features.",
@@ -154,6 +155,7 @@ describe("the sheet before a system prompt", () => {
       click: "",
       dialog: null,
       dialog_follows: false,
+      places: [],
     };
     await asked(helper);
     expect(screen.getByTestId("os-prompt-subtitle").textContent).toBe("macOS won’t ask anything. Here’s what it does.");

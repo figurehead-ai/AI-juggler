@@ -648,6 +648,17 @@ fn every_background_reader_of_a_project_on_another_disk_waits_for_its_entry() {
     let on_external = project_on(external.path());
     let on_network = project_on(network.path());
     let on_inside = project_on(inside.path());
+    // A real repository on the removable disk, for git's status.
+    let repo = external.path().join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    let init = crate::worktree::git_command()
+        .unwrap()
+        .arg("-C")
+        .arg(&repo)
+        .args(["init", "-q"])
+        .output()
+        .unwrap();
+    assert!(init.status.success(), "the fixture's git init runs");
     let mount = |at: &Path, name: &str, held: bool, network: bool| Mount {
         at: at.to_path_buf(),
         name: name.to_owned(),
@@ -667,6 +678,8 @@ fn every_background_reader_of_a_project_on_another_disk_waits_for_its_entry() {
         assert!(!may_read(project));
         assert_eq!(crate::worktree::repo_root(project), None, "git waits too");
     }
+    // git's status waits too, and the held answer isn't remembered.
+    assert_eq!(crate::worktree::refresh_status(&repo), None);
     // A second internal volume: read at once.
     assert_eq!(
         reads(&on_inside),
@@ -689,6 +702,12 @@ fn every_background_reader_of_a_project_on_another_disk_waits_for_its_entry() {
         assert!(may_read(project));
         assert_eq!(reads(project), read_all, "{}", project.display());
     }
+    // Without a restart: read again at once (within the 2 s a status is
+    // kept), the status is there, so the held one wasn't kept.
+    assert!(
+        crate::worktree::refresh_status(&repo).is_some(),
+        "primed: git's status fills in at once"
+    );
     set_mounts_for_tests(None);
 }
 

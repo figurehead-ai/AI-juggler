@@ -88,12 +88,13 @@ const prompt = (id: string, title: string, why: string, says: string, ifDeclined
   background: "waits",
   never_shown: false,
   dialog_follows: true,
+  places: [],
   dialog: { style: "alert", title: says, body: "Grant access to this application in Privacy & Security settings, located in System Settings.", buttons: ["Deny", "Open System Settings"], click: "Open System Settings" },
 });
 const ACCESSIBILITY = prompt("accessibility", "Jump to a session's own window", "Brings the right terminal window to the front when you open a session.", "“AI Juggler” would like to control this computer using accessibility features.", "Opening a session still brings its app forward; you pick the window yourself.");
 const SCREEN = prompt("screen-recording", "See a live preview of each session", "Shows a session's window inside AI Juggler, on this Mac only; nothing is recorded or sent.", "“AI Juggler” would like to record this computer's screen and audio.", "Sessions show without a live preview of their window.");
 /** Bot's helper, not set up yet: the first check's card is its announcement (PAT-OSP). */
-const HELPER = { id: "helper", title: "Start Bot's AI", why: "", system_says: "", click: "", if_declined: "", offered_again: "", needed: true, status: "not_asked", primed: false, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false };
+const HELPER = { id: "helper", title: "Start Bot's AI", why: "", system_says: "", click: "", if_declined: "", offered_again: "", needed: true, status: "not_asked", primed: false, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false, places: [] };
 
 /** Apple's AI not checked yet on a Mac that has it (H22's first check offered). */
 const AI_SEAMS = {

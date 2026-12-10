@@ -103,3 +103,88 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByTestId("privacy-claim").first()).toBeVisible();
   });
 }
+
+// 0.5.8 RC — 99-folder-access: the guarded folders and disks for anyone
+// past setup. Settings › Privacy › Folders and disks with every state (Allowed;
+// Not asked yet with Read them…, greyed with why when nothing is there; Not
+// allowed with the fix), and the calm note where projects are listed:
+// Read them… on Home, the fix after a no on Projects.
+const FOLDERS_OUT = resolve(process.cwd(), "../docs/qa/evidence/_gallery/99-folder-access");
+
+test.describe("folder access", () => {
+  test.beforeAll(() => mkdirSync(FOLDERS_OUT, { recursive: true }));
+
+  function entries(disk: "not_asked" | "not_allowed") {
+    const one = (id: string, title: string, why: string, over: Record<string, unknown>) => ({
+      id,
+      title,
+      why,
+      system_says: "",
+      click: "",
+      if_declined: "Those projects show without their branch, changes or icon.",
+      offered_again: "",
+      needed: true,
+      status: "not_asked",
+      primed: false,
+      change_later: "System Settings › Privacy & Security › Files and Folders",
+      background: "",
+      never_shown: false,
+      dialog: null,
+      dialog_follows: true,
+      places: [] as string[],
+      ...over,
+    });
+    const reads = "Nothing is changed or sent.";
+    return [
+      one("documents", "Read your projects in Documents", `Reads each project's branch, changes and icon for your projects in Documents. ${reads}`, { status: "allowed" }),
+      one("desktop", "Read your projects on the Desktop", `Reads each project's branch, changes and icon for your projects on the Desktop. ${reads}`, { needed: false }),
+      one("downloads", "Read your projects in Downloads", `Reads each project's branch, changes and icon for your projects in Downloads. ${reads}`, { status: "not_allowed" }),
+      one("removable-volumes", "Read your projects on another disk", `AI Juggler reads your projects on another disk (Dev): each one's branch, changes and icon. ${reads} macOS will ask once.`, {
+        status: disk,
+        places: ["Dev"],
+      }),
+    ];
+  }
+
+  async function openWith(page: Page, theme: "dark" | "light", disk: "not_asked" | "not_allowed") {
+    await page.addInitScript((prompts) => {
+      (window as unknown as Record<string, unknown>).__AIJ_OS_PROMPTS__ = prompts;
+    }, entries(disk));
+    await open(page, theme);
+  }
+
+  for (const theme of ["dark", "light"] as const) {
+    test(`Folders and disks, every state — ${theme}`, theme === "dark" ? gate("99-folder-access") : {}, async ({ page }) => {
+      await openWith(page, theme, "not_asked");
+      await goTo(page, "Settings");
+      await settingsPane(page, "Privacy");
+      const section = page.locator("#settings-folders");
+      await section.scrollIntoViewIfNeeded();
+      await expect(page.getByTestId("folder-access-documents-state")).toHaveText("Allowed");
+      await expect(page.getByTestId("folder-access-desktop-read")).toBeDisabled();
+      await expect(page.getByTestId("folder-access-downloads-fix")).toContainText("Files and Folders");
+      await expect(page.getByTestId("folder-access-removable-volumes-state")).toHaveText("Not asked yet");
+      await section.screenshot({ path: resolve(FOLDERS_OUT, `rows-${theme}.png`) });
+      await axeClean(page, "Settings › Privacy › Folders and disks");
+    });
+
+    test(`the note on Home: Read them… — ${theme}`, async ({ page }) => {
+      await openWith(page, theme, "not_asked");
+      const note = page.getByTestId("other-disk-note");
+      await expect(note).toHaveText(/Projects on Dev show without their branch, changes or icon\./);
+      await expect(page.getByTestId("other-disk-note-read")).toBeVisible();
+      await page.screenshot({ path: resolve(FOLDERS_OUT, `note-home-${theme}.png`) });
+      await axeClean(page, "Home with the other-disk note");
+    });
+
+    test(`the note on Projects after a no — ${theme}`, async ({ page }) => {
+      await openWith(page, theme, "not_allowed");
+      await goTo(page, "Projects");
+      const note = page.getByTestId("other-disk-note");
+      await expect(note).toHaveText(/^Not allowed\. Projects on Dev show without their branch, changes or icon\./);
+      await expect(page.getByTestId("other-disk-note-settings")).toBeVisible();
+      await page.screenshot({ path: resolve(FOLDERS_OUT, `note-projects-${theme}.png`) });
+      await axeClean(page, "Projects with the other-disk note after a no");
+    });
+  }
+});

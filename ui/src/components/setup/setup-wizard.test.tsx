@@ -40,6 +40,7 @@ const prompt = (id: string, status: string, over: Partial<OsPromptInfo> = {}): O
   background: "waits",
   never_shown: false,
   dialog_follows: true,
+  places: [],
   dialog: { style: "alert", title: "“AI Juggler” would like to control this computer", body: "Grant access in Privacy & Security.", buttons: ["Deny", "Open System Settings"], click: "Open System Settings" },
   ...over,
 });

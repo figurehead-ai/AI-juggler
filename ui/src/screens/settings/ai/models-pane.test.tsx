@@ -247,7 +247,7 @@ function walked(): ModelsState {
 
 /** Bot's AI helper's system-prompt entry: set up (primed) or not. */
 function helper(primed: boolean): void {
-  const entry: OsPromptInfo = { id: "helper", title: "Start Bot's AI", why: "", system_says: "", click: "", if_declined: "", offered_again: "", needed: true, status: primed ? "asked" : "not_asked", primed, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false };
+  const entry: OsPromptInfo = { id: "helper", title: "Start Bot's AI", why: "", system_says: "", click: "", if_declined: "", offered_again: "", needed: true, status: primed ? "asked" : "not_asked", primed, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false, places: [] };
   window.__AIJ_OS_PROMPTS__ = [entry];
 }
 

@@ -110,6 +110,7 @@ const prompt = (status: string): OsPromptInfo => ({
   background: "waits",
   never_shown: false,
   dialog_follows: true,
+  places: [],
   dialog: null,
 });
 

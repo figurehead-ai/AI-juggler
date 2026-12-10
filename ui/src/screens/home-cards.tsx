@@ -17,6 +17,7 @@
 import { Fragment, type ReactNode } from "react";
 import { CapNeedItems, type useCapNeeds } from "../components/BudgetNeeds";
 import { HomeApps } from "../components/HomeApps";
+import { OtherDiskNote } from "../components/FolderAccess";
 import { HomeNeeds } from "../components/HomeNeeds";
 import { HomeNext } from "../components/HomeNext";
 import { BuiltInAiHome } from "../components/ai/BuiltInAiCard";
@@ -135,6 +136,9 @@ const HOME_CARDS: readonly HomeCard[] = [
     area: "right",
     render: (ctx) => <HomeApps items={ctx.items} accounts={ctx.accounts} runway={{ subscriptions: ctx.subscriptions, quota: ctx.quota, quotaKnown: ctx.quotaKnown, sessions: ctx.sessions }} />,
   },
+  // 0.5.8 RC: projects on another disk wait for their explanation: a
+  // calm line under Your apps with Read them… (or the fix after a no).
+  { id: "other-disk", area: "right", render: () => <OtherDiskNote /> },
   // 0.5.4 B9: the announced first check of the Mac's built-in AI, once,
   // with the other setup (D-117: never above what needs you).
   { id: "built-in-ai", area: "right", render: () => <BuiltInAiHome /> },

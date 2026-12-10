@@ -82,6 +82,9 @@ pub struct OsPromptInfo {
     /// on disk changed since it last opened, `helper-changed`), so its
     /// sheet never says "macOS will ask next" and draws no dialog.
     pub dialog_follows: bool,
+    /// The places it is about, by name, for words that name them: the
+    /// other-disk entry's disks ("Dev"); empty for every other entry.
+    pub places: Vec<String>,
 }
 
 /// The system's dialog in its own words: what the picture is drawn from.
@@ -563,7 +566,7 @@ pub fn info(state: &Arc<AppState>, entry: &Entry) -> OsPromptInfo {
 pub fn info_of(state: &Arc<AppState>, entry: &Entry, prompt: Prompt) -> OsPromptInfo {
     let app = crate::edition::current().app_name();
     let dialog_follows = dialog_follows(entry);
-    let (kind, why) = disk_words(state, entry, prompt);
+    let (kind, why, places) = disk_words(state, entry, prompt);
     let dialog = os_prompt::dialog(kind, app).filter(|_| dialog_follows);
     let place = os_prompt::settings_place(kind);
     OsPromptInfo {
@@ -601,6 +604,7 @@ pub fn info_of(state: &Arc<AppState>, entry: &Entry, prompt: Prompt) -> OsPrompt
             click: dialog.click.to_owned(),
         }),
         dialog_follows,
+        places,
     }
 }
 
@@ -619,9 +623,9 @@ fn read_other_disks(state: &Arc<AppState>) -> Option<bool> {
 /// (Dev). macOS will ask once."), and its dialog is the network one when
 /// every disk it holds is a network volume (0.5.8 RC). Every other entry:
 /// its own kind and words.
-fn disk_words(state: &Arc<AppState>, entry: &Entry, prompt: Prompt) -> (Kind, String) {
+fn disk_words(state: &Arc<AppState>, entry: &Entry, prompt: Prompt) -> (Kind, String, Vec<String>) {
     if entry.prompt.id != registry::REMOVABLE_VOLUMES.id {
-        return (prompt.kind, entry.why.to_owned());
+        return (prompt.kind, entry.why.to_owned(), Vec::new());
     }
     let disks = needs::on_other_disks(state);
     let names: Vec<&str> = disks
@@ -634,7 +638,8 @@ fn disk_words(state: &Arc<AppState>, entry: &Entry, prompt: Prompt) -> (Kind, St
     } else {
         Kind::RemovableVolume
     };
-    (kind, disk_why(entry.why, &names))
+    let why = disk_why(entry.why, &names);
+    (kind, why, names.into_iter().map(str::to_owned).collect())
 }
 
 /// `why` with its disks named in place of " ({disks})", and the system's

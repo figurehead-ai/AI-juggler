@@ -29,6 +29,7 @@ import { openWatches } from "../lib/watches-open";
 import { expectArrival } from "../lib/arriving";
 import { setCentreOpen } from "../lib/notices-store";
 import { TourHost } from "../components/tour/TourHost";
+import { useOtherDiskCommand } from "../components/FolderAccess";
 import { AddProviderSheet, FirstRun, LimitDialog, SetupWizard, NewProjectSheet, NewSessionModal, PortWarningSheet, ShortcutSheet, SwitchBackFlow, SwitchFlow } from "../lazyParts";
 import type { Shell } from "./use-shell";
 
@@ -38,6 +39,8 @@ export function ShellOverlays({ shell }: { shell: Shell }): JSX.Element {
   const { portWarning, recovery, sessions, projects, accounts, refresh, selectSession, inspectRemote, switchFlow, limitFor, newSheet, selection } = shell;
   // F49: New session shows once its code is here, never behind Suspense's 300 ms reveal.
   const newSheetShown = usePartShown(NewSessionModal, newSheet.open);
+  // 0.5.8 RC: ⌘K finds "Read projects on Dev" while they wait.
+  const otherDisk = useOtherDiskCommand();
   // D-112: the toast the first close that hid the window owes.
   useEffect(() => watchCloseNote(), []);
   // F68: New project hands its folder to New session (flow (b)'s start).
@@ -115,6 +118,7 @@ export function ShellOverlays({ shell }: { shell: Shell }): JSX.Element {
           openPool: (id) => shell.openPage({ kind: "pool", id }), openAccount: (id) => shell.openPage({ kind: "app", id: cliAppId(id) }), watchSession: () => openWatches({ kind: "new" }),
           // F19 (0.5.1): ⌘K's add is Find my apps, as Accounts' and Usage's.
           findApps: () => shell.setFirstRun(true),
+          otherDisk,
         }}
         projects={projects} accounts={accounts}
         onChanged={() => void refresh()}

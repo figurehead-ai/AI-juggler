@@ -48,6 +48,9 @@ export interface AppDoings {
   /** F19 (0.5.1): Find my apps, the setup's Your apps (every Add's list:
    * running profiles not added, folders not brought in). */
   findApps?: () => void;
+  /** 0.5.8 RC: "Read projects on Dev" while projects on another disk
+   * wait for their explanation (or the fix after a no). */
+  otherDisk?: { label: string; run: () => void };
 }
 
 const SCREEN_ICON: Record<GlobalId | "home", PaletteCommandIcon> = {
@@ -109,6 +112,7 @@ export function appCommands(app: AppDoings): PaletteCommand[] {
       run: () => app.openScreen(id),
     })),
     ...(app.watchSession ? [{ id: "watch-session", label: WATCH_A_SESSION, icon: "bell" as const, words: "watch tell me when finishes asks notify alert", run: app.watchSession }] : []),
+    ...(app.otherDisk ? [{ id: "read-other-disk", label: app.otherDisk.label, icon: "privacy" as const, words: "disk external drive network volume read allow projects branch changes icon permission files", run: app.otherDisk.run }] : []),
     ...(app.findApps ? [{ id: "find-apps", label: "Find my apps…", icon: "accounts" as const, words: "add app apps profile desktop import bring in again", run: app.findApps }] : []),
     { id: "notifications", label: "Notifications", icon: "bell", words: "needs you alerts bell", keys: keysOf("notifications"), run: app.notifications },
     { id: "shortcuts", label: "Keyboard shortcuts", icon: "keyboard", words: "keys help", keys: keysOf("help"), run: app.shortcuts },

@@ -50,6 +50,7 @@ export const SETTINGS_INDEX: readonly IndexEntry[] = [
   { pane: "notifications", anchor: "notifications", title: "Tell me outside AI Juggler", words: "notify notification quiet hours digest bot reports waiting threshold quota warning running low running short stuck 80 95 send test sound alert alerts apps that notify you" },
   { pane: "notifications", anchor: "notification-mutes", title: "Muted", words: "mute muted unmute silence project kind snooze" },
   { pane: "privacy", anchor: "reads", title: "What AI Juggler reads", words: "privacy reads files transcripts what is read trust" },
+  { pane: "privacy", anchor: "folders", title: "Folders and disks", words: "permission allow documents desktop downloads disk external drive removable network volume files folders branch changes icon not allowed system settings" },
   { pane: "privacy", anchor: "config", title: "Configuration updates", words: "check for configuration updates remote config download signed file daily notices models" },
   { pane: "privacy", anchor: "stats", title: "Usage statistics, crash reports and search", words: "usage statistics telemetry crash reports search index words send share" },
   { pane: "macs", anchor: "fleet", title: "What your other Macs may do here", words: "fleet paired macs other computers access stop start" },

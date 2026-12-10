@@ -10,7 +10,7 @@ import { osPromptPrime } from "./ipc/os-prompts";
 
 const HELPER = (primed: boolean) => ({
   id: "helper", title: "Start Bot's AI", why: "", system_says: "", click: "", if_declined: "", offered_again: "", needed: true,
-  status: "not_asked", primed, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false,
+  status: "not_asked", primed, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false, places: [],
 });
 
 afterEach(() => Reflect.deleteProperty(window, "__AIJ_OS_PROMPTS__"));

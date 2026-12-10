@@ -13,6 +13,7 @@
  * each for the page shown) and the tokens (this week's usage summary,
  * read once) fill in as they come.
  */
+import { OtherDiskNote } from "../../components/FolderAccess";
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from "react";
 import { Page } from "../../components/Page";
 import { LoadingState } from "../../components/LoadingState";
@@ -138,6 +139,11 @@ export function ProjectsScreen({ projects, sessions, loading, now, onNewProject 
         </>
       }
     >
+      {/* 0.5.8 RC: projects on another disk wait for their explanation:
+          what's missing, and Read them… (or the fix after a no). */}
+      <div className="mb-3 empty:hidden">
+        <OtherDiskNote />
+      </div>
       <div className="@container flex flex-col">
         <ProjectRowsHead />
         {/* AJ-E1552: rows shaped like the list while the shell's first read
