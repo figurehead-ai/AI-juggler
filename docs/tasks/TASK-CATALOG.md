@@ -572,5 +572,9 @@
 | AJ-E3863 | The rest of the app's actions, batch 2: pools, watches, tasks, Accounts' and Apps' actions, and settings changes (0.6, D-165) | E38-chat.md | P1 | L | AJ-E3859, AJ-E3861, AJ-E3830 |
 | AJ-E3864 | The rest of the app's actions, batch 3: adding an Account or App and setting up a pool, as guided processes (0.6, D-165) | E38-chat.md | P1 | L | AJ-E3860, AJ-E3863, AJ-E3619 |
 | AJ-E3865 | The parity checklist: every UI action and its registry status, generated and kept current; 0.6 ships with no missing row (0.6, D-165) | E38-chat.md | P0 | M | AJ-E3859, AJ-E3860…AJ-E3864 |
-Total: 570 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3866 | A quoted name takes its cited row's own spelling (0.5.9, the 0.5.8 gate) | E38-chat.md | P1 | S | AJ-E3829 |
+| AJ-E3867 | No bare "(." after a cut label (0.5.9, the 0.5.8 gate) | E38-chat.md | P1 | S | AJ-E3829 |
+| AJ-E3868 | The cite check reads a name with punctuation inside its quotes (0.5.9, the 0.5.8 gate) | E38-chat.md | P1 | S | AJ-E3829 |
+| AJ-E3869 | Context lines never echoed into a reply (0.5.9, the 0.5.8 gate) | E38-chat.md | P2 | S | AJ-E3829 |
+Total: 574 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

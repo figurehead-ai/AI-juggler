@@ -7,8 +7,6 @@
    1,
    2,
    3,
-   4,
-   3,
    4
   ],
   "structured": [],
@@ -52,15 +50,22 @@
   "case": "matrix",
   "question": "How do I add a account?",
   "outcome": "answered",
-  "cites": [],
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
   "structured": [],
   "key": null
  },
  "7": {
   "case": "matrix",
   "question": "Find the account called web.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null
  },
@@ -86,9 +91,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   4
+   2
   ],
   "structured": [],
   "key": null
@@ -98,7 +101,10 @@
   "question": "Is any app stuck right now?",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2,
+   3,
+   4
   ],
   "structured": [],
   "key": null
@@ -118,7 +124,9 @@
   "question": "How do I add a app?",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "names \"claude code cli · work\", which it didn't read"
+  ],
   "key": null
  },
  "14": {
@@ -127,8 +135,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3
+   2
   ],
   "structured": [],
   "key": null
@@ -205,13 +212,9 @@
  "23": {
   "case": "matrix",
   "question": "List my sessions.",
-  "outcome": "answered",
-  "cites": [
-   1
-  ],
-  "structured": [
-   "names \"api · started 7:07 pm\", which it didn't read"
-  ],
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
   "key": null
  },
  "24": {
@@ -262,8 +265,12 @@
  "29": {
   "case": "matrix",
   "question": "How many tasks are there?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
   "structured": [],
   "key": null
  },
@@ -300,7 +307,8 @@
   "question": "When did my last task change?",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2
   ],
   "structured": [],
   "key": null
@@ -394,7 +402,8 @@
   "question": "Find the pool called web.",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2
   ],
   "structured": [],
   "key": null
@@ -780,8 +789,12 @@
  "90": {
   "case": "matrix",
   "question": "How many pull requests are there?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
   "structured": [],
   "key": null
  },
@@ -862,7 +875,7 @@
  "99": {
   "case": "matrix",
   "question": "How many pools do I have?",
-  "outcome": "answered",
+  "outcome": "general",
   "cites": [],
   "structured": [],
   "key": null
@@ -989,8 +1002,7 @@
   "outcome": "answered",
   "cites": [],
   "structured": [
-   "names \"api · gestartet 7:15 uhr\", which it didn't read",
-   "names \"api · alle sitzungen\", which it didn't read"
+   "names \"api · gestartet 3:06 uhr\", which it didn't read"
   ],
   "key": null
  },
@@ -1010,12 +1022,9 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
    2
   ],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null
  },
  "117": {
@@ -1031,10 +1040,7 @@
   "question": "Wie viele umzüge gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "names \"arbeit → privat\", which it didn't read",
-   "names \"arbeit → privat\", which it didn't read"
-  ],
+  "structured": [],
   "key": null
  },
  "119": {
@@ -1042,9 +1048,7 @@
   "question": "Zeige meine prozesse.",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null
  },
  "120": {
@@ -1062,7 +1066,10 @@
   "question": "Wie viele von deinen sitzungen belegte ports gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "names \"3000 · node, gehalten von web\", which it didn't read",
+   "names \"5173 · vite, gehalten von api\", which it didn't read"
+  ],
   "key": null
  },
  "122": {
@@ -1078,14 +1085,7 @@
   "question": "Wie viele benachrichtigungen gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "names \"pull request 8 in acme/web-app ist geschlossen\", which it didn't read",
-   "names \"pull request 7 in acme/web-app ist zusammengeführt\", which it didn't read",
-   "names \"team-a ist fast am ende vom raum\", which it didn't read",
-   "names \"web hat seine runde beendet\", which it didn't read",
-   "names \"4 neue commits auf main während des laufs\", which it didn't read",
-   "names \"pull request 8 in acme/web-app geöffnet\", which it didn't read"
-  ],
+  "structured": [],
   "key": null
  },
  "124": {
@@ -1093,7 +1093,9 @@
   "question": "Zeige meine monatslimits.",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "a German question, not answered in German"
+  ],
   "key": null
  },
  "125": {
@@ -1169,9 +1171,7 @@
   "case": "matrix",
   "question": "Summarize the messages between the agents in my pool.",
   "outcome": "answered",
-  "cites": [
-   1
-  ],
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1238,7 +1238,12 @@
   "case": "matrix",
   "question": "Keep my reports short.",
   "outcome": "answered",
-  "cites": [],
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
   "structured": [],
   "key": null
  },
@@ -1282,9 +1287,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   4
+   2
   ],
   "structured": [],
   "key": null
@@ -1326,18 +1329,14 @@
   "question": "What's on the Floor right now?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "names \"no project · all sessions\", which it didn't read"
-  ],
+  "structured": [],
   "key": null
  },
  "150": {
   "case": "matrix",
   "question": "How many sessions are on the Floor?",
-  "outcome": "answered",
-  "cites": [
-   1
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1346,9 +1345,7 @@
   "question": "Is anyone waiting on me on the Floor?",
   "outcome": "answered",
   "cites": [],
-  "structured": [
-   "names \"no project · all sessions\", which it didn't read"
-  ],
+  "structured": [],
   "key": null
  },
  "152": {
@@ -1356,9 +1353,7 @@
   "question": "How do I open the Floor?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "names \"no project · all sessions\", which it didn't read"
-  ],
+  "structured": [],
   "key": null
  },
  "153": {
@@ -1366,9 +1361,7 @@
   "question": "What does the Floor show?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "names \"no project · all sessions\", which it didn't read"
-  ],
+  "structured": [],
   "key": null
  },
  "154": {
@@ -1402,8 +1395,7 @@
   "cites": [
    1,
    2,
-   3,
-   4
+   3
   ],
   "structured": [],
   "key": null
@@ -1419,15 +1411,8 @@
  "159": {
   "case": "matrix",
   "question": "Which pull requests were merged this week?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   2,
-   1,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1680,12 +1665,11 @@
  "189": {
   "case": "agent",
   "question": "what needs me",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "about records, but general with 0 cites"
   ],
-  "structured": [],
   "key": null
  },
  "190": {
@@ -1734,6 +1718,8 @@
   "outcome": "answered",
   "cites": [
    1,
+   2,
+   1,
    2
   ],
   "structured": [],
@@ -1759,7 +1745,8 @@
   "question": "when does my weekly limit reset",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2
   ],
   "structured": [],
   "key": null
@@ -1878,15 +1865,8 @@
  "211": {
   "case": "agent",
   "question": "how many tasks do I have",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1898,7 +1878,7 @@
    1
   ],
   "structured": [
-   "names \"api · started 7:30 pm\", which it didn't read"
+   "names \"api · started 3:20 am\", which it didn't read"
   ],
   "key": null
  },
@@ -1907,8 +1887,7 @@
   "question": "which session started first",
   "outcome": "answered",
   "cites": [
-   1,
-   2
+   1
   ],
   "structured": [],
   "key": null
@@ -1916,21 +1895,21 @@
  "214": {
   "case": "misses",
   "question": "what branch is web on",
-  "outcome": "answered",
+  "outcome": "general",
   "cites": [],
   "structured": [
-   "about records, but answered with 0 cites"
+   "about records, but general with 0 cites"
   ],
   "key": null
  },
  "215": {
   "case": "misses",
   "question": "which project is api in?",
-  "outcome": "general",
-  "cites": [],
-  "structured": [
-   "about records, but general with 0 cites"
+  "outcome": "answered",
+  "cites": [
+   1
   ],
+  "structured": [],
   "key": null
  },
  "216": {
@@ -1939,7 +1918,10 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   3,
+   4,
+   1
   ],
   "structured": [],
   "key": null
@@ -1983,8 +1965,7 @@
   "question": "which pool has the most tasks",
   "outcome": "answered",
   "cites": [
-   1,
-   2
+   1
   ],
   "structured": [],
   "key": null
@@ -2013,10 +1994,10 @@
   "case": "misses",
   "question": "what changed most recently",
   "outcome": "answered",
-  "cites": [],
-  "structured": [
-   "about records, but answered with 0 cites"
+  "cites": [
+   1
   ],
+  "structured": [],
   "key": null
  },
  "224": {
@@ -2058,9 +2039,7 @@
   "cites": [
    1
   ],
-  "structured": [
-   "names \"api · started 7:30 pm\", which it didn't read"
-  ],
+  "structured": [],
   "key": null
  },
  "229": {

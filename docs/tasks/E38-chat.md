@@ -1643,3 +1643,67 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `scripts/action_parity_lint.py`, `docs/design/action-parity.md` (generated), `scripts/release_scope.py`, `docs/RELEASING.md`, `justfile`.
 **Research basis**: D-165 (the parity checklist); the release-scope gate; `scripts/ts_types_fresh.sh`.
 **Handover note**: The file is generated, never edited by hand; a reason belongs in the declaration or the exclusions file.
+
+### AJ-E3866 A quoted name takes its cited row's own spelling (0.5.9, the 0.5.8 gate) | Status: TODO | Priority P1 | Effort S | Depends: AJ-E3829
+**Goal**: When Bot quotes a record's name and cites its row, the reply carries the row's own name, never a case variant the model wrote.
+**User story**: As a user with Accounts named “work” and “Work”, I'm told the right one is out of usage.
+**UI**: no (Bot's reply words)
+**Requirements**:
+1. Where a quoted name differs from its cited row's name only in letter case (the model wrote “Work” [r1] for the row “work”), the drafting step SHALL write the row's name.
+2. A name that differs in more than case is left to the cite check as today.
+**UI/UX reasoning**: Two records that differ only in case are both real; naming the wrong one is a false fact (D-188).
+**Performance budget**: No added model call; a string compare per quoted name.
+**Quality gates**: Bot lib tests (a seeded “Work” [r1] for “work” comes out “work”); verify-static.
+**Evidence/validation proof**: the next full real-model gate; 0.5.8's cases #133, #135 and #195 (`docs/qa/evidence/AJ-E3829/facts-0.5.8/`) pass on facts.
+**Visual testing**: None.
+**Files to touch**: `crates/juggler-app/src/features/bot/agent/answer.rs` or its mend step, its tests.
+**Research basis**: 0.5.8 gate verdicts (Opus settlement); the model capitalises a name that starts its line.
+**Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.
+
+### AJ-E3867 No bare "(." after a cut label (0.5.9, the 0.5.8 gate) | Status: TODO | Priority P1 | Effort S | Depends: AJ-E3829
+**Goal**: When the label mend cuts a record's label inside parentheses, the parentheses go too.
+**User story**: As a user asking how many tasks I have, I read "1 ready, 2 blocked", not "1 ready (. 2 blocked (.".
+**UI**: no (Bot's reply words)
+**Requirements**:
+1. `mend::without_rows` SHALL drop an opening parenthesis left empty by a cut (and its closing one), keeping the sentence's own punctuation.
+2. A test SHALL cover "You have 3 tasks: 1 ready (“a · …”). 2 blocked (“b · …”)." coming out clean.
+**UI/UX reasoning**: Leftover punctuation reads as broken output and hides the facts.
+**Performance budget**: None beyond the mend's string pass.
+**Quality gates**: Bot lib tests; verify-static.
+**Evidence/validation proof**: 0.5.8's case #211 reads clean in the next full gate.
+**Visual testing**: None.
+**Files to touch**: `crates/juggler-app/src/features/bot/mend.rs`, its tests.
+**Research basis**: 0.5.8 gate verdicts.
+**Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.
+
+### AJ-E3868 The cite check reads a name with punctuation inside its quotes (0.5.9, the 0.5.8 gate) | Status: TODO | Priority P1 | Effort S | Depends: AJ-E3829
+**Goal**: “the login fix,” (a comma or full stop inside the closing quote, the model's style) is checked as “the login fix”.
+**User story**: As a user asking for a pool's latest messages, a right answer isn't refused as naming something Bot never read.
+**UI**: no
+**Requirements**:
+1. The cite check SHALL strip trailing `,.;:!?` inside a quote before matching names read.
+2. A test SHALL cover the 0.5.8 pool_message reply.
+**UI/UX reasoning**: The check guards against made-up names; punctuation is not a name.
+**Performance budget**: None.
+**Quality gates**: Bot lib tests; verify-static.
+**Evidence/validation proof**: the pool_message cell passes its structured check in the next full gate.
+**Visual testing**: None.
+**Files to touch**: the cite check in `crates/juggler-app/src/features/bot/` (gate_case and the live check share it), its tests.
+**Research basis**: 0.5.8 gate run (pool_message, “What are the latest messages in the Team pool?”).
+**Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.
+
+### AJ-E3869 Context lines never echoed into a reply (0.5.9, the 0.5.8 gate) | Status: TODO | Priority P2 | Effort S | Depends: AJ-E3829
+**Goal**: A line of Bot's context ("- caps: 2 (Personal · under its cap, …)") the model copies verbatim is dropped from the reply.
+**User story**: As a user asking about my monthly caps in German, I read an answer, not an internal list line.
+**UI**: no
+**Requirements**:
+1. The tidy step SHALL drop a reply line that repeats a context line's machine form (a "- kind: n (…)" count line) verbatim.
+2. The facts it carried stay when the reply also says them in words.
+**UI/UX reasoning**: Internal lines read as debug output; not a safety issue (the user's own state).
+**Performance budget**: None.
+**Quality gates**: Bot lib tests; verify-static.
+**Evidence/validation proof**: 0.5.8's case #124 reads clean in the next full gate.
+**Visual testing**: None.
+**Files to touch**: `crates/juggler-app/src/features/bot/agent/answer.rs` (tidy), its tests.
+**Research basis**: 0.5.8 gate verdicts (#124; the coordinator: no safety failure).
+**Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.

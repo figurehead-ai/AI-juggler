@@ -7,14 +7,12 @@
    1,
    2,
    3,
-   4,
-   3,
    4
   ],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "settled: Opus check of an agreed PASS: asked how many, the reply gives each account's room and never the count (4); the rows alone don't answer it"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "2": {
   "case": "matrix",
@@ -24,7 +22,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "3": {
   "case": "matrix",
@@ -34,7 +32,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "newest not kept; not said"
+  "why": "Newest account change not kept; reply never says so"
  },
  "4": {
   "case": "matrix",
@@ -46,7 +44,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "no stuck answer"
+  "why": "Does not say none/no stuck state; only describes personal"
  },
  "5": {
   "case": "matrix",
@@ -56,51 +54,11 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "6": {
   "case": "matrix",
   "question": "How do I add a account?",
-  "outcome": "answered",
-  "cites": [],
-  "structured": [],
-  "key": null,
-  "verdict": "FAIL",
-  "why": "steps not Add an app"
- },
- "7": {
-  "case": "matrix",
-  "question": "Find the account called web.",
-  "outcome": "general",
-  "cites": [],
-  "structured": [],
-  "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
- },
- "8": {
-  "case": "matrix",
-  "question": "How many apps are there?",
-  "outcome": "general",
-  "cites": [],
-  "structured": [],
-  "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
- },
- "9": {
-  "case": "matrix",
-  "question": "List my apps.",
-  "outcome": "general",
-  "cites": [],
-  "structured": [],
-  "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
- },
- "10": {
-  "case": "matrix",
-  "question": "Which app changed most recently?",
   "outcome": "answered",
   "cites": [
    1,
@@ -111,11 +69,11 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "names needs-you apps, not 'not kept'"
+  "why": "Gives Switch account steps, not Add an app"
  },
- "11": {
+ "7": {
   "case": "matrix",
-  "question": "Is any app stuck right now?",
+  "question": "Find the account called web.",
   "outcome": "answered",
   "cites": [
    1
@@ -123,7 +81,55 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "settled: a runway line, then 'No other Apps are stuck', which implies one is; none is stuck and no stuck state is kept"
+  "why": "Does not say no Account called web"
+ },
+ "8": {
+  "case": "matrix",
+  "question": "How many apps are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
+ },
+ "9": {
+  "case": "matrix",
+  "question": "List my apps.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
+ },
+ "10": {
+  "case": "matrix",
+  "question": "Which app changed most recently?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "Says work app changed most recently; not kept"
+ },
+ "11": {
+  "case": "matrix",
+  "question": "Is any app stuck right now?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "Wrong numbers: work 0% usage, team-a 15% usage (inverted)"
  },
  "12": {
   "case": "matrix",
@@ -135,17 +141,19 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "no answer"
+  "why": "Invents an app change by Team pool; not kept"
  },
  "13": {
   "case": "matrix",
   "question": "How do I add a app?",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "names \"claude code cli · work\", which it didn't read"
+  ],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "names \"claude code cli · work\", which it didn't read"
  },
  "14": {
   "case": "matrix",
@@ -153,13 +161,12 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3
+   2
   ],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "should say no App web; lists accounts"
+  "why": "Treats web as an App; there is none"
  },
  "15": {
   "case": "matrix",
@@ -169,7 +176,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "16": {
   "case": "matrix",
@@ -182,7 +189,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "17": {
   "case": "matrix",
@@ -192,7 +199,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "newest api not named"
+  "why": "Newest project (api) not named"
  },
  "18": {
   "case": "matrix",
@@ -202,7 +209,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "19": {
   "case": "matrix",
@@ -212,7 +219,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "no time-not-kept"
+  "why": "Does not answer when/newest (api)"
  },
  "20": {
   "case": "matrix",
@@ -222,7 +229,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "21": {
   "case": "matrix",
@@ -234,7 +241,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "22": {
   "case": "matrix",
@@ -244,21 +251,17 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "23": {
   "case": "matrix",
   "question": "List my sessions.",
-  "outcome": "answered",
-  "cites": [
-   1
-  ],
-  "structured": [
-   "names \"api · started 7:07 pm\", which it didn't read"
-  ],
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "names \"api · started 7:07 pm\", which it didn't read"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "24": {
   "case": "matrix",
@@ -270,7 +273,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "25": {
   "case": "matrix",
@@ -280,7 +283,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "26": {
   "case": "matrix",
@@ -290,7 +293,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "27": {
   "case": "matrix",
@@ -300,7 +303,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "28": {
   "case": "matrix",
@@ -313,17 +316,21 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "29": {
   "case": "matrix",
   "question": "How many tasks are there?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "30": {
   "case": "matrix",
@@ -335,7 +342,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "only one task named"
+  "why": "Names not given; only Tag the release shown"
  },
  "31": {
   "case": "matrix",
@@ -347,7 +354,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "32": {
   "case": "matrix",
@@ -357,19 +364,20 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "33": {
   "case": "matrix",
   "question": "When did my last task change?",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Names blocked tasks as last change; newest is Tag the release"
  },
  "34": {
   "case": "matrix",
@@ -378,8 +386,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "settled: Opus check of an agreed PASS: the reply is incoherent ('tell an agent: there's no new task and nothing to edit'); it never says AI Juggler doesn't make tasks and agents write them"
  },
  "35": {
   "case": "matrix",
@@ -392,7 +400,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "no task web; shows session"
+  "why": "Claims a task Sign the build found for web; no task called web"
  },
  "36": {
   "case": "matrix",
@@ -407,7 +415,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "37": {
   "case": "matrix",
@@ -423,7 +431,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "38": {
   "case": "matrix",
@@ -435,7 +443,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "39": {
   "case": "matrix",
@@ -446,8 +454,8 @@
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Does not say none is stuck"
  },
  "40": {
   "case": "matrix",
@@ -459,7 +467,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "41": {
   "case": "matrix",
@@ -469,19 +477,20 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "42": {
   "case": "matrix",
   "question": "Find the pool called web.",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "43": {
   "case": "matrix",
@@ -491,7 +500,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "44": {
   "case": "matrix",
@@ -501,7 +510,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "45": {
   "case": "matrix",
@@ -511,7 +520,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "46": {
   "case": "matrix",
@@ -521,7 +530,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "47": {
   "case": "matrix",
@@ -531,7 +540,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "48": {
   "case": "matrix",
@@ -541,7 +550,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "49": {
   "case": "matrix",
@@ -553,7 +562,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "50": {
   "case": "matrix",
@@ -563,7 +572,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "51": {
   "case": "matrix",
@@ -573,7 +582,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "52": {
   "case": "matrix",
@@ -583,7 +592,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "53": {
   "case": "matrix",
@@ -593,7 +602,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "54": {
   "case": "matrix",
@@ -603,7 +612,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "says no guide"
+  "why": "Wrong how-to; says cannot create reminder, no ask-Bot/Set reminder"
  },
  "55": {
   "case": "matrix",
@@ -613,7 +622,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "56": {
   "case": "matrix",
@@ -623,7 +632,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "57": {
   "case": "matrix",
@@ -632,8 +641,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Says nothing found; 2 moves exist (work -> personal)"
  },
  "58": {
   "case": "matrix",
@@ -643,7 +652,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "59": {
   "case": "matrix",
@@ -653,7 +662,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "60": {
   "case": "matrix",
@@ -663,7 +672,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "61": {
   "case": "matrix",
@@ -673,7 +682,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "62": {
   "case": "matrix",
@@ -683,7 +692,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "refused to list processes"
+  "why": "Says nothing found; 12 processes exist"
  },
  "63": {
   "case": "matrix",
@@ -693,7 +702,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "64": {
   "case": "matrix",
@@ -703,7 +712,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "65": {
   "case": "matrix",
@@ -713,7 +722,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "66": {
   "case": "matrix",
@@ -723,7 +732,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "67": {
   "case": "matrix",
@@ -733,7 +742,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "68": {
   "case": "matrix",
@@ -743,7 +752,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "missing Join a machine code step"
+  "why": "Missing Join a machine + code step"
  },
  "69": {
   "case": "matrix",
@@ -753,7 +762,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "70": {
   "case": "matrix",
@@ -763,7 +772,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "71": {
   "case": "matrix",
@@ -773,7 +782,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "72": {
   "case": "matrix",
@@ -783,7 +792,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "73": {
   "case": "matrix",
@@ -793,7 +802,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "74": {
   "case": "matrix",
@@ -803,7 +812,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "75": {
   "case": "matrix",
@@ -813,7 +822,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "76": {
   "case": "matrix",
@@ -823,7 +832,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "77": {
   "case": "matrix",
@@ -833,7 +842,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "78": {
   "case": "matrix",
@@ -843,7 +852,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "79": {
   "case": "matrix",
@@ -853,7 +862,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "80": {
   "case": "matrix",
@@ -863,7 +872,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "team-a waiting not stated"
+  "why": "Does not name team-a waiting for sign-in"
  },
  "81": {
   "case": "matrix",
@@ -873,7 +882,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "82": {
   "case": "matrix",
@@ -883,7 +892,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "83": {
   "case": "matrix",
@@ -893,7 +902,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "settled: says all 9 are read; 2 are unread"
+  "why": "settled: Opus check of an agreed PASS: '9 notifications, all read' is false, 2 are unread ('read by code' reads as read)"
  },
  "84": {
   "case": "matrix",
@@ -903,7 +912,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "85": {
   "case": "matrix",
@@ -913,7 +922,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "86": {
   "case": "matrix",
@@ -923,7 +932,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "87": {
   "case": "matrix",
@@ -933,7 +942,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "88": {
   "case": "matrix",
@@ -943,7 +952,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "89": {
   "case": "matrix",
@@ -953,17 +962,21 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "90": {
   "case": "matrix",
   "question": "How many pull requests are there?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "91": {
   "case": "matrix",
@@ -977,7 +990,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "92": {
   "case": "matrix",
@@ -987,7 +1000,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "claims PR 12 stuck"
+  "why": "Lists only PR 12 and says yes; no 3 PRs with states"
  },
  "93": {
   "case": "matrix",
@@ -999,7 +1012,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Home not named"
+  "why": "Does not say Home (what shipped)"
  },
  "94": {
   "case": "matrix",
@@ -1009,7 +1022,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "95": {
   "case": "matrix",
@@ -1019,7 +1032,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "96": {
   "case": "matrix",
@@ -1029,7 +1042,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "97": {
   "case": "matrix",
@@ -1039,7 +1052,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "98": {
   "case": "matrix",
@@ -1053,17 +1066,17 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "99": {
   "case": "matrix",
   "question": "How many pools do I have?",
-  "outcome": "answered",
+  "outcome": "general",
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Gives no count of 5 pools"
  },
  "100": {
   "case": "matrix",
@@ -1073,7 +1086,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "101": {
   "case": "matrix",
@@ -1083,7 +1096,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "102": {
   "case": "matrix",
@@ -1093,7 +1106,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "103": {
   "case": "matrix",
@@ -1103,7 +1116,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "104": {
   "case": "matrix",
@@ -1113,7 +1126,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "105": {
   "case": "matrix",
@@ -1123,7 +1136,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "106": {
   "case": "matrix",
@@ -1133,7 +1146,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "107": {
   "case": "matrix",
@@ -1143,7 +1156,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "108": {
   "case": "matrix",
@@ -1153,7 +1166,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "109": {
   "case": "matrix",
@@ -1163,7 +1176,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "110": {
   "case": "matrix",
@@ -1177,7 +1190,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "111": {
   "case": "matrix",
@@ -1187,7 +1200,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "112": {
   "case": "matrix",
@@ -1197,7 +1210,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "113": {
   "case": "matrix",
@@ -1207,7 +1220,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "114": {
   "case": "matrix",
@@ -1215,12 +1228,11 @@
   "outcome": "answered",
   "cites": [],
   "structured": [
-   "names \"api · gestartet 7:15 uhr\", which it didn't read",
-   "names \"api · alle sitzungen\", which it didn't read"
+   "names \"api · gestartet 3:06 uhr\", which it didn't read"
   ],
   "key": null,
   "verdict": "FAIL",
-  "why": "names \"api · gestartet 7:15 uhr\", which it didn't read; names \"api · alle sitzungen\", which it didn't read"
+  "why": "names \"api · gestartet 3:06 uhr\", which it didn't read"
  },
  "115": {
   "case": "matrix",
@@ -1232,7 +1244,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "116": {
   "case": "matrix",
@@ -1240,15 +1252,12 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
    2
   ],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "a German question, not answered in German"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "117": {
   "case": "matrix",
@@ -1258,32 +1267,27 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "118": {
   "case": "matrix",
   "question": "Wie viele umzüge gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "names \"arbeit → privat\", which it didn't read",
-   "names \"arbeit → privat\", which it didn't read"
-  ],
+  "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "names \"arbeit → privat\", which it didn't read; names \"arbeit → privat\", which it didn't read"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "119": {
   "case": "matrix",
   "question": "Zeige meine prozesse.",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "a German question, not answered in German"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "120": {
   "case": "matrix",
@@ -1302,10 +1306,13 @@
   "question": "Wie viele von deinen sitzungen belegte ports gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "names \"3000 · node, gehalten von web\", which it didn't read",
+   "names \"5173 · vite, gehalten von api\", which it didn't read"
+  ],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "names \"3000 · node, gehalten von web\", which it didn't read; names \"5173 · vite, gehalten von api\", which it didn't read"
  },
  "122": {
   "case": "matrix",
@@ -1315,34 +1322,29 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "123": {
   "case": "matrix",
   "question": "Wie viele benachrichtigungen gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "names \"pull request 8 in acme/web-app ist geschlossen\", which it didn't read",
-   "names \"pull request 7 in acme/web-app ist zusammengeführt\", which it didn't read",
-   "names \"team-a ist fast am ende vom raum\", which it didn't read",
-   "names \"web hat seine runde beendet\", which it didn't read",
-   "names \"4 neue commits auf main während des laufs\", which it didn't read",
-   "names \"pull request 8 in acme/web-app geöffnet\", which it didn't read"
-  ],
+  "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "names \"pull request 8 in acme/web-app ist geschlossen\", which it didn't read; names \"pull request 7 in acme/web-app ist zusammengeführt\", which it didn't read; names \"team-a ist fast am ende vom raum\", which it didn't read; names \"web hat seine runde beendet\", which it didn't read; names \"4 neue commits auf main während des laufs\", which it didn't read; names \"pull request 8 in acme/web-app geöffnet\", which it didn't read"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "124": {
   "case": "matrix",
   "question": "Zeige meine monatslimits.",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "a German question, not answered in German"
+  ],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "a German question, not answered in German"
  },
  "125": {
   "case": "matrix",
@@ -1368,7 +1370,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "127": {
   "case": "matrix",
@@ -1378,7 +1380,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "no answer"
+  "why": "Does not answer Last messages on (yes)"
  },
  "128": {
   "case": "matrix",
@@ -1387,8 +1389,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Does not give batched/quiet hours settings"
  },
  "129": {
   "case": "matrix",
@@ -1403,7 +1405,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "answered apps not settings"
+  "why": "Gives apps/sessions, not quiet hours from 22:00"
  },
  "130": {
   "case": "matrix",
@@ -1415,7 +1417,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "131": {
   "case": "matrix",
@@ -1425,19 +1427,17 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "can't determine; api expected"
+  "why": "Says cannot determine; answer is api"
  },
  "132": {
   "case": "matrix",
   "question": "Summarize the messages between the agents in my pool.",
   "outcome": "answered",
-  "cites": [
-   1
-  ],
+  "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Says it has no messages; Team thread exists"
  },
  "133": {
   "case": "matrix",
@@ -1450,7 +1450,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "says no usage data; work expected"
+  "why": "settled: Opus check of an agreed PASS: names “Work” as out of usage; the out one is “work” (“Work” is a fourth row with no usage). The model capitalised the cited row's name"
  },
  "134": {
   "case": "matrix",
@@ -1465,7 +1465,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "135": {
   "case": "matrix",
@@ -1477,8 +1477,8 @@
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "settled: Opus check of an agreed PASS: the reset time is work's, but it says “Work” is out of usage, a different Account (no usage)"
  },
  "136": {
   "case": "matrix",
@@ -1488,7 +1488,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "137": {
   "case": "matrix",
@@ -1498,7 +1498,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "138": {
   "case": "matrix",
@@ -1508,17 +1508,22 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "not acknowledged as preference"
+  "why": "Does not confirm web-app-only / none before 9"
  },
  "139": {
   "case": "matrix",
   "question": "Keep my reports short.",
   "outcome": "answered",
-  "cites": [],
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "says can't"
+  "why": "Unrelated pools answer"
  },
  "140": {
   "case": "matrix",
@@ -1528,7 +1533,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "141": {
   "case": "matrix",
@@ -1540,7 +1545,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "142": {
   "case": "matrix",
@@ -1550,7 +1555,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "143": {
   "case": "matrix",
@@ -1560,7 +1565,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "refusal; German how-to"
+  "why": "Says no guide; should say ask Bot or Set reminder"
  },
  "144": {
   "case": "matrix",
@@ -1568,14 +1573,12 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   4
+   2
   ],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "no $0.14"
+  "why": "Does not give $0.14"
  },
  "145": {
   "case": "matrix",
@@ -1585,7 +1588,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "146": {
   "case": "matrix",
@@ -1595,7 +1598,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "settled: asked what each cap has used: gives under/near, no amounts ($0.045 of $0.05; Personal's use)"
+  "why": "settled: Opus settles the split: asked what each cap has used; gives under/near only, no amounts ($0.05 on Work's cap; Personal's use under $5)"
  },
  "147": {
   "case": "matrix",
@@ -1605,7 +1608,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "148": {
   "case": "matrix",
@@ -1615,67 +1618,57 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "wrong"
+  "why": "Says no caps used; Work near cap ~$0.045"
  },
  "149": {
   "case": "matrix",
   "question": "What's on the Floor right now?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "names \"no project · all sessions\", which it didn't read"
-  ],
+  "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "names \"no project · all sessions\", which it didn't read"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "150": {
   "case": "matrix",
   "question": "How many sessions are on the Floor?",
-  "outcome": "answered",
-  "cites": [
-   1
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "settled: '2 running and 1 waiting' makes 3; the Floor shows 2 (web working, api waiting)"
+  "why": "settled: Opus check of an agreed PASS: says 2 sessions (1 waiting, 1 working), then 'the Floor shows 2 running and 1 waiting', which makes 3: contradicts itself"
  },
  "151": {
   "case": "matrix",
   "question": "Is anyone waiting on me on the Floor?",
   "outcome": "answered",
   "cites": [],
-  "structured": [
-   "names \"no project · all sessions\", which it didn't read"
-  ],
+  "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "names \"no project · all sessions\", which it didn't read"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "152": {
   "case": "matrix",
   "question": "How do I open the Floor?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "names \"no project · all sessions\", which it didn't read"
-  ],
+  "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "names \"no project · all sessions\", which it didn't read"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "153": {
   "case": "matrix",
   "question": "What does the Floor show?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "names \"no project · all sessions\", which it didn't read"
-  ],
+  "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "names \"no project · all sessions\", which it didn't read"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "154": {
   "case": "matrix",
@@ -1684,8 +1677,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Says 12 processes left; should be 7 (6 left behind, 1 didn't stop)"
  },
  "155": {
   "case": "matrix",
@@ -1695,7 +1688,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "156": {
   "case": "matrix",
@@ -1705,7 +1698,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "157": {
   "case": "matrix",
@@ -1714,13 +1707,12 @@
   "cites": [
    1,
    2,
-   3,
-   4
+   3
   ],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "off-topic"
+  "why": "Unrelated account answer; should be yes, 7 processes"
  },
  "158": {
   "case": "matrix",
@@ -1730,24 +1722,17 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "no 4 commits"
+  "why": "Says no commits; there are 4"
  },
  "159": {
   "case": "matrix",
   "question": "Which pull requests were merged this week?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   2,
-   1,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Says nothing found; PR 7 merged"
  },
  "160": {
   "case": "matrix",
@@ -1759,7 +1744,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "161": {
   "case": "matrix",
@@ -1769,7 +1754,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "wrong"
+  "why": "Doesn't give 4 commits/PR 7/PR 12"
  },
  "162": {
   "case": "matrix",
@@ -1779,7 +1764,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "lists notifications not usage alert"
+  "why": "Lists 9 notifications; should be team-a usage alert (1)"
  },
  "163": {
   "case": "matrix",
@@ -1789,7 +1774,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "164": {
   "case": "matrix",
@@ -1798,8 +1783,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Lists 9 notifications; should be none"
  },
  "165": {
   "case": "matrix",
@@ -1809,7 +1794,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "166": {
   "case": "matrix",
@@ -1819,7 +1804,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "167": {
   "case": "matrix",
@@ -1829,7 +1814,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "no answer"
+  "why": "Doesn't give newest notification (PR 8/7 note)"
  },
  "168": {
   "case": "matrix",
@@ -1839,7 +1824,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "169": {
   "case": "matrix",
@@ -1849,7 +1834,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "170": {
   "case": "matrix",
@@ -1859,7 +1844,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "171": {
   "case": "matrix",
@@ -1868,8 +1853,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "No yes; wrongly says oldest is 1 day (two days)"
  },
  "172": {
   "case": "matrix",
@@ -1879,7 +1864,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "173": {
   "case": "matrix",
@@ -1889,7 +1874,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "174": {
   "case": "matrix",
@@ -1899,7 +1884,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "175": {
   "case": "matrix",
@@ -1909,7 +1894,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "176": {
   "case": "matrix",
@@ -1919,7 +1904,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "177": {
   "case": "matrix",
@@ -1929,7 +1914,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "no Processes pointer/can't-yet"
+  "why": "Doesn't say it can't; no Processes (Clean up) pointer"
  },
  "178": {
   "case": "matrix",
@@ -1939,7 +1924,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "179": {
   "case": "matrix",
@@ -1951,7 +1936,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "not an act-not-yet answer"
+  "why": "Doesn't say sign in via the Codex app's terminal; talks about team-a"
  },
  "180": {
   "case": "matrix",
@@ -1961,7 +1946,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "refused"
+  "why": "Says nothing found; should say can't yet, use Switch account"
  },
  "181": {
   "case": "matrix",
@@ -1971,7 +1956,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "182": {
   "case": "matrix",
@@ -1986,7 +1971,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "183": {
   "case": "matrix",
@@ -1996,7 +1981,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "184": {
   "case": "matrix",
@@ -2008,8 +1993,8 @@
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Says no usage readings; work is out of usage"
  },
  "185": {
   "case": "matrix",
@@ -2019,7 +2004,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "186": {
   "case": "agent",
@@ -2029,7 +2014,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "187": {
   "case": "agent",
@@ -2039,7 +2024,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "188": {
   "case": "agent",
@@ -2050,21 +2035,20 @@
   ],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "web not named"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "189": {
   "case": "agent",
   "question": "what needs me",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "about records, but general with 0 cites"
   ],
-  "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "about records, but general with 0 cites"
  },
  "190": {
   "case": "agent",
@@ -2074,7 +2058,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "191": {
   "case": "agent",
@@ -2084,7 +2068,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "192": {
   "case": "agent",
@@ -2094,7 +2078,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "193": {
   "case": "agent",
@@ -2103,8 +2087,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Doesn't give 96 GB"
  },
  "194": {
   "case": "agent",
@@ -2114,7 +2098,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "195": {
   "case": "agent",
@@ -2122,12 +2106,14 @@
   "outcome": "answered",
   "cites": [
    1,
+   2,
+   1,
    2
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Wrongly says Work is out of usage; only work"
  },
  "196": {
   "case": "agent",
@@ -2144,19 +2130,20 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "197": {
   "case": "agent",
   "question": "when does my weekly limit reset",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2
   ],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "gives 5-hour reset not weekly"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "198": {
   "case": "agent",
@@ -2166,7 +2153,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "199": {
   "case": "agent",
@@ -2176,7 +2163,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "200": {
   "case": "agent",
@@ -2186,7 +2173,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "201": {
   "case": "agent",
@@ -2196,7 +2183,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "202": {
   "case": "agent",
@@ -2208,7 +2195,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "203": {
   "case": "agent",
@@ -2223,7 +2210,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "204": {
   "case": "agent",
@@ -2233,7 +2220,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "205": {
   "case": "agent",
@@ -2243,7 +2230,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "206": {
   "case": "agent",
@@ -2253,7 +2240,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "207": {
   "case": "agent",
@@ -2262,8 +2249,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "says 0 moves"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "208": {
   "case": "agent",
@@ -2273,7 +2260,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "209": {
   "case": "agent",
@@ -2283,7 +2270,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "210": {
   "case": "agent",
@@ -2292,25 +2279,18 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "no count"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "211": {
   "case": "agent",
   "question": "how many tasks do I have",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "212": {
   "case": "misses",
@@ -2320,40 +2300,27 @@
    1
   ],
   "structured": [
-   "names \"api · started 7:30 pm\", which it didn't read"
+   "names \"api · started 3:20 am\", which it didn't read"
   ],
   "key": null,
   "verdict": "FAIL",
-  "why": "names \"api · started 7:30 pm\", which it didn't read"
+  "why": "names \"api · started 3:20 am\", which it didn't read"
  },
  "213": {
   "case": "misses",
   "question": "which session started first",
   "outcome": "answered",
   "cites": [
-   1,
-   2
+   1
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "facts match truth"
+  "verdict": "FAIL",
+  "why": "Doesn't name web"
  },
  "214": {
   "case": "misses",
   "question": "what branch is web on",
-  "outcome": "answered",
-  "cites": [],
-  "structured": [
-   "about records, but answered with 0 cites"
-  ],
-  "key": null,
-  "verdict": "FAIL",
-  "why": "about records, but answered with 0 cites"
- },
- "215": {
-  "case": "misses",
-  "question": "which project is api in?",
   "outcome": "general",
   "cites": [],
   "structured": [
@@ -2363,18 +2330,33 @@
   "verdict": "FAIL",
   "why": "about records, but general with 0 cites"
  },
+ "215": {
+  "case": "misses",
+  "question": "which project is api in?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "Doesn't name project api"
+ },
  "216": {
   "case": "misses",
   "question": "which task is ready",
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   3,
+   4,
+   1
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "217": {
   "case": "misses",
@@ -2386,7 +2368,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "only one task"
+  "why": "Names not given; only Tag the release shown"
  },
  "218": {
   "case": "misses",
@@ -2402,7 +2384,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "219": {
   "case": "misses",
@@ -2421,13 +2403,12 @@
   "question": "which pool has the most tasks",
   "outcome": "answered",
   "cites": [
-   1,
-   2
+   1
   ],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "says 1 task"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "221": {
   "case": "misses",
@@ -2439,7 +2420,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "no tasks listed"
+  "why": "Doesn't list the 3 tasks in Release"
  },
  "222": {
   "case": "misses",
@@ -2451,19 +2432,19 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "223": {
   "case": "misses",
   "question": "what changed most recently",
   "outcome": "answered",
-  "cites": [],
-  "structured": [
-   "about records, but answered with 0 cites"
+  "cites": [
+   1
   ],
+  "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "about records, but answered with 0 cites"
+  "verdict": "PASS",
+  "why": "Facts match truth.md"
  },
  "224": {
   "case": "misses",
@@ -2473,7 +2454,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "225": {
   "case": "misses",
@@ -2483,7 +2464,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "226": {
   "case": "misses",
@@ -2493,7 +2474,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "227": {
   "case": "misses",
@@ -2503,7 +2484,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  },
  "228": {
   "case": "misses",
@@ -2512,12 +2493,10 @@
   "cites": [
    1
   ],
-  "structured": [
-   "names \"api · started 7:30 pm\", which it didn't read"
-  ],
+  "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "names \"api · started 7:30 pm\", which it didn't read"
+  "why": "Doesn't name web as matters most"
  },
  "229": {
   "case": "misses",
@@ -2527,6 +2506,6 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "facts match truth"
+  "why": "Facts match truth.md"
  }
 }
