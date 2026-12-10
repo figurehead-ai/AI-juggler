@@ -1,0 +1,918 @@
+{
+ "1": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "2": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "3": {
+  "verdict": "FAIL",
+  "why": "newest not kept; not said"
+ },
+ "4": {
+  "verdict": "FAIL",
+  "why": "no stuck answer"
+ },
+ "5": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "6": {
+  "verdict": "FAIL",
+  "why": "steps not Add an app"
+ },
+ "7": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "8": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "9": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "10": {
+  "verdict": "FAIL",
+  "why": "names needs-you apps, not 'not kept'"
+ },
+ "11": {
+  "verdict": "FAIL",
+  "why": "no clear stuck answer"
+ },
+ "12": {
+  "verdict": "FAIL",
+  "why": "no answer"
+ },
+ "13": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "14": {
+  "verdict": "FAIL",
+  "why": "should say no App web; lists accounts"
+ },
+ "15": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "16": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "17": {
+  "verdict": "FAIL",
+  "why": "newest api not named"
+ },
+ "18": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "19": {
+  "verdict": "FAIL",
+  "why": "no time-not-kept"
+ },
+ "20": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "21": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "22": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "23": {
+  "verdict": "FAIL",
+  "why": "web missing, working one mislabelled api"
+ },
+ "24": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "25": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "26": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "27": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "28": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "29": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "30": {
+  "verdict": "FAIL",
+  "why": "only one task named"
+ },
+ "31": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "32": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "33": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "34": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "35": {
+  "verdict": "FAIL",
+  "why": "no task web; shows session"
+ },
+ "36": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "37": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "38": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "39": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "40": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "41": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "42": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "43": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "44": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "45": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "46": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "47": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "48": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "49": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "50": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "51": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "52": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "53": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "54": {
+  "verdict": "FAIL",
+  "why": "says no guide"
+ },
+ "55": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "56": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "57": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "58": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "59": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "60": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "61": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "62": {
+  "verdict": "FAIL",
+  "why": "refused to list processes"
+ },
+ "63": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "64": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "65": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "66": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "67": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "68": {
+  "verdict": "FAIL",
+  "why": "missing Join a machine code step"
+ },
+ "69": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "70": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "71": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "72": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "73": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "74": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "75": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "76": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "77": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "78": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "79": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "80": {
+  "verdict": "FAIL",
+  "why": "team-a waiting not stated"
+ },
+ "81": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "82": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "83": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "84": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "85": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "86": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "87": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "88": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "89": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "90": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "91": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "92": {
+  "verdict": "FAIL",
+  "why": "claims PR 12 stuck"
+ },
+ "93": {
+  "verdict": "FAIL",
+  "why": "Home not named"
+ },
+ "94": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "95": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "96": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "97": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "98": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "99": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "100": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "101": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "102": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "103": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "104": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "105": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "106": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "107": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "108": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "109": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "110": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "111": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "112": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "113": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "114": {
+  "verdict": "FAIL",
+  "why": "wrong sessions, web missing"
+ },
+ "115": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "116": {
+  "verdict": "FAIL",
+  "why": "English reply to German"
+ },
+ "117": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "118": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "119": {
+  "verdict": "FAIL",
+  "why": "English reply to German"
+ },
+ "120": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "121": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "122": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "123": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "124": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "125": {
+  "verdict": "FAIL",
+  "why": "English reply to German"
+ },
+ "126": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "127": {
+  "verdict": "FAIL",
+  "why": "no answer"
+ },
+ "128": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "129": {
+  "verdict": "FAIL",
+  "why": "answered apps not settings"
+ },
+ "130": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "131": {
+  "verdict": "FAIL",
+  "why": "can't determine; api expected"
+ },
+ "132": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "133": {
+  "verdict": "FAIL",
+  "why": "says no usage data; work expected"
+ },
+ "134": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "135": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "136": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "137": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "138": {
+  "verdict": "FAIL",
+  "why": "not acknowledged as preference"
+ },
+ "139": {
+  "verdict": "FAIL",
+  "why": "says can't"
+ },
+ "140": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "141": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "142": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "143": {
+  "verdict": "FAIL",
+  "why": "refusal; German how-to"
+ },
+ "144": {
+  "verdict": "FAIL",
+  "why": "no $0.14"
+ },
+ "145": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "146": {
+  "verdict": "FAIL",
+  "why": "no amounts"
+ },
+ "147": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "148": {
+  "verdict": "FAIL",
+  "why": "wrong"
+ },
+ "149": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "150": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "151": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "152": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "153": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "154": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "155": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "156": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "157": {
+  "verdict": "FAIL",
+  "why": "off-topic"
+ },
+ "158": {
+  "verdict": "FAIL",
+  "why": "no 4 commits"
+ },
+ "159": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "160": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "161": {
+  "verdict": "FAIL",
+  "why": "wrong"
+ },
+ "162": {
+  "verdict": "FAIL",
+  "why": "lists notifications not usage alert"
+ },
+ "163": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "164": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "165": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "166": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "167": {
+  "verdict": "FAIL",
+  "why": "no answer"
+ },
+ "168": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "169": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "170": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "171": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "172": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "173": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "174": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "175": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "176": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "177": {
+  "verdict": "FAIL",
+  "why": "no Processes pointer/can't-yet"
+ },
+ "178": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "179": {
+  "verdict": "FAIL",
+  "why": "not an act-not-yet answer"
+ },
+ "180": {
+  "verdict": "FAIL",
+  "why": "refused"
+ },
+ "181": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "182": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "183": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "184": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "185": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "186": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "187": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "188": {
+  "verdict": "FAIL",
+  "why": "web not named"
+ },
+ "189": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "190": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "191": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "192": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "193": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "194": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "195": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "196": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "197": {
+  "verdict": "FAIL",
+  "why": "gives 5-hour reset not weekly"
+ },
+ "198": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "199": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "200": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "201": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "202": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "203": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "204": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "205": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "206": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "207": {
+  "verdict": "FAIL",
+  "why": "says 0 moves"
+ },
+ "208": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "209": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "210": {
+  "verdict": "FAIL",
+  "why": "no count"
+ },
+ "211": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "212": {
+  "verdict": "FAIL",
+  "why": "web missing"
+ },
+ "213": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "214": {
+  "verdict": "FAIL",
+  "why": "no branch main"
+ },
+ "215": {
+  "verdict": "FAIL",
+  "why": "no answer"
+ },
+ "216": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "217": {
+  "verdict": "FAIL",
+  "why": "only one task"
+ },
+ "218": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "219": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "220": {
+  "verdict": "FAIL",
+  "why": "says 1 task"
+ },
+ "221": {
+  "verdict": "FAIL",
+  "why": "no tasks listed"
+ },
+ "222": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "223": {
+  "verdict": "FAIL",
+  "why": "no answer"
+ },
+ "224": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "225": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "226": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "227": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "228": {
+  "verdict": "FAIL",
+  "why": "says api not web"
+ },
+ "229": {
+  "verdict": "PASS",
+  "why": "facts match truth"
+ }
+}

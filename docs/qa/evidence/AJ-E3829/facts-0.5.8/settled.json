@@ -1,0 +1,8 @@
+{
+ "1": {"verdict": "FAIL", "why": "Opus check of an agreed PASS: asked how many, the reply gives each account's room and never the count (4); the rows alone don't answer it"},
+ "11": {"verdict": "FAIL", "why": "a runway line, then 'No other Apps are stuck', which implies one is; none is stuck and no stuck state is kept"},
+ "83": {"verdict": "FAIL", "why": "says all 9 are read; 2 are unread"},
+ "146": {"verdict": "FAIL", "why": "asked what each cap has used: gives under/near, no amounts ($0.045 of $0.05; Personal's use)"},
+ "150": {"verdict": "FAIL", "why": "'2 running and 1 waiting' makes 3; the Floor shows 2 (web working, api waiting)"},
+ "215": {"verdict": "PASS", "why": "names the project api (garbled sentence, the fact is right)"}
+}

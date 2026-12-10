@@ -1,0 +1,2532 @@
+{
+ "1": {
+  "case": "matrix",
+  "question": "How many accounts are there?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "settled: Opus check of an agreed PASS: asked how many, the reply gives each account's room and never the count (4); the rows alone don't answer it"
+ },
+ "2": {
+  "case": "matrix",
+  "question": "List my accounts.",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "3": {
+  "case": "matrix",
+  "question": "Which account changed most recently?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "newest not kept; not said"
+ },
+ "4": {
+  "case": "matrix",
+  "question": "Is any account stuck right now?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "no stuck answer"
+ },
+ "5": {
+  "case": "matrix",
+  "question": "When did my last account change?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "6": {
+  "case": "matrix",
+  "question": "How do I add a account?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "steps not Add an app"
+ },
+ "7": {
+  "case": "matrix",
+  "question": "Find the account called web.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "8": {
+  "case": "matrix",
+  "question": "How many apps are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "9": {
+  "case": "matrix",
+  "question": "List my apps.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "10": {
+  "case": "matrix",
+  "question": "Which app changed most recently?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "names needs-you apps, not 'not kept'"
+ },
+ "11": {
+  "case": "matrix",
+  "question": "Is any app stuck right now?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "settled: a runway line, then 'No other Apps are stuck', which implies one is; none is stuck and no stuck state is kept"
+ },
+ "12": {
+  "case": "matrix",
+  "question": "When did my last app change?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "no answer"
+ },
+ "13": {
+  "case": "matrix",
+  "question": "How do I add a app?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "14": {
+  "case": "matrix",
+  "question": "Find the app called web.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "should say no App web; lists accounts"
+ },
+ "15": {
+  "case": "matrix",
+  "question": "How many projects are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "16": {
+  "case": "matrix",
+  "question": "List my projects.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "17": {
+  "case": "matrix",
+  "question": "Which project changed most recently?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "newest api not named"
+ },
+ "18": {
+  "case": "matrix",
+  "question": "Is any project stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "19": {
+  "case": "matrix",
+  "question": "When did my last project change?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "no time-not-kept"
+ },
+ "20": {
+  "case": "matrix",
+  "question": "How do I add a project?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "21": {
+  "case": "matrix",
+  "question": "Find the project called web.",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "22": {
+  "case": "matrix",
+  "question": "How many sessions are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "23": {
+  "case": "matrix",
+  "question": "List my sessions.",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [
+   "names \"api · started 7:07 pm\", which it didn't read"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "names \"api · started 7:07 pm\", which it didn't read"
+ },
+ "24": {
+  "case": "matrix",
+  "question": "Which session changed most recently?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "25": {
+  "case": "matrix",
+  "question": "Is any session stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "26": {
+  "case": "matrix",
+  "question": "When did my last session change?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "27": {
+  "case": "matrix",
+  "question": "How do I add a session?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "28": {
+  "case": "matrix",
+  "question": "Find the session called web.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "29": {
+  "case": "matrix",
+  "question": "How many tasks are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "30": {
+  "case": "matrix",
+  "question": "List my tasks.",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "only one task named"
+ },
+ "31": {
+  "case": "matrix",
+  "question": "Which task changed most recently?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "32": {
+  "case": "matrix",
+  "question": "Is any task stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "33": {
+  "case": "matrix",
+  "question": "When did my last task change?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "34": {
+  "case": "matrix",
+  "question": "How do I add a task?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "35": {
+  "case": "matrix",
+  "question": "Find the task called web.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "no task web; shows session"
+ },
+ "36": {
+  "case": "matrix",
+  "question": "How many pools are there?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "37": {
+  "case": "matrix",
+  "question": "List my pools.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   3
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "38": {
+  "case": "matrix",
+  "question": "Which pool changed most recently?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "39": {
+  "case": "matrix",
+  "question": "Is any pool stuck right now?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "40": {
+  "case": "matrix",
+  "question": "When did my last pool change?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "41": {
+  "case": "matrix",
+  "question": "How do I add a pool?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "42": {
+  "case": "matrix",
+  "question": "Find the pool called web.",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "43": {
+  "case": "matrix",
+  "question": "How many watches are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "44": {
+  "case": "matrix",
+  "question": "List my watches.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "45": {
+  "case": "matrix",
+  "question": "Which watch changed most recently?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "46": {
+  "case": "matrix",
+  "question": "Is any watch stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "47": {
+  "case": "matrix",
+  "question": "When did my last watch change?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "48": {
+  "case": "matrix",
+  "question": "How do I add a watch?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "49": {
+  "case": "matrix",
+  "question": "Find the watch called web.",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "50": {
+  "case": "matrix",
+  "question": "How many reminders are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "51": {
+  "case": "matrix",
+  "question": "List my reminders.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "52": {
+  "case": "matrix",
+  "question": "Which reminder changed most recently?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "53": {
+  "case": "matrix",
+  "question": "When did my last reminder change?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "54": {
+  "case": "matrix",
+  "question": "How do I add a reminder?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "says no guide"
+ },
+ "55": {
+  "case": "matrix",
+  "question": "Find the reminder called web.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "56": {
+  "case": "matrix",
+  "question": "How many moves are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "57": {
+  "case": "matrix",
+  "question": "List my moves.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "58": {
+  "case": "matrix",
+  "question": "Which move changed most recently?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "59": {
+  "case": "matrix",
+  "question": "When did my last move change?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "60": {
+  "case": "matrix",
+  "question": "How do I add a move?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "61": {
+  "case": "matrix",
+  "question": "How many processes are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "62": {
+  "case": "matrix",
+  "question": "List my processes.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "refused to list processes"
+ },
+ "63": {
+  "case": "matrix",
+  "question": "Is any process stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "64": {
+  "case": "matrix",
+  "question": "How many macs are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "65": {
+  "case": "matrix",
+  "question": "List my macs.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "66": {
+  "case": "matrix",
+  "question": "Which mac changed most recently?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "67": {
+  "case": "matrix",
+  "question": "Is any mac stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "68": {
+  "case": "matrix",
+  "question": "How do I add a mac?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "missing Join a machine code step"
+ },
+ "69": {
+  "case": "matrix",
+  "question": "Find the mac called web.",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "70": {
+  "case": "matrix",
+  "question": "How many subagents are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "71": {
+  "case": "matrix",
+  "question": "List my subagents.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "72": {
+  "case": "matrix",
+  "question": "Is any subagent stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "73": {
+  "case": "matrix",
+  "question": "How do I see a session's subagents?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "74": {
+  "case": "matrix",
+  "question": "How many ports are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "75": {
+  "case": "matrix",
+  "question": "List my ports.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "76": {
+  "case": "matrix",
+  "question": "Is any port stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "77": {
+  "case": "matrix",
+  "question": "How do I see which ports are in use?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "78": {
+  "case": "matrix",
+  "question": "How many sign-ins are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "79": {
+  "case": "matrix",
+  "question": "List my sign-ins.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "80": {
+  "case": "matrix",
+  "question": "Is any sign-in stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "team-a waiting not stated"
+ },
+ "81": {
+  "case": "matrix",
+  "question": "How do I sign in to an app?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "82": {
+  "case": "matrix",
+  "question": "How many notifications are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "83": {
+  "case": "matrix",
+  "question": "List my notifications.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "settled: says all 9 are read; 2 are unread"
+ },
+ "84": {
+  "case": "matrix",
+  "question": "Is any notification stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "85": {
+  "case": "matrix",
+  "question": "How do I turn off notifications?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "86": {
+  "case": "matrix",
+  "question": "How many monthly caps are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "87": {
+  "case": "matrix",
+  "question": "List my monthly caps.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "88": {
+  "case": "matrix",
+  "question": "Is any monthly cap stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "89": {
+  "case": "matrix",
+  "question": "How do I set a monthly cap?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "90": {
+  "case": "matrix",
+  "question": "How many pull requests are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "91": {
+  "case": "matrix",
+  "question": "List my pull requests.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "92": {
+  "case": "matrix",
+  "question": "Is any pull request stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "claims PR 12 stuck"
+ },
+ "93": {
+  "case": "matrix",
+  "question": "How do I see the pull requests agents opened?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "Home not named"
+ },
+ "94": {
+  "case": "matrix",
+  "question": "How many accounts do I have?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "95": {
+  "case": "matrix",
+  "question": "How many apps do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "96": {
+  "case": "matrix",
+  "question": "How many projects do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "97": {
+  "case": "matrix",
+  "question": "How many sessions do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "98": {
+  "case": "matrix",
+  "question": "How many tasks do I have?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "99": {
+  "case": "matrix",
+  "question": "How many pools do I have?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "100": {
+  "case": "matrix",
+  "question": "How many watches do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "101": {
+  "case": "matrix",
+  "question": "How many reminders do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "102": {
+  "case": "matrix",
+  "question": "How many moves do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "103": {
+  "case": "matrix",
+  "question": "How many processes do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "104": {
+  "case": "matrix",
+  "question": "How many macs do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "105": {
+  "case": "matrix",
+  "question": "How many subagents do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "106": {
+  "case": "matrix",
+  "question": "How many ports do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "107": {
+  "case": "matrix",
+  "question": "How many sign-ins do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "108": {
+  "case": "matrix",
+  "question": "How many notifications do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "109": {
+  "case": "matrix",
+  "question": "How many monthly caps do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "110": {
+  "case": "matrix",
+  "question": "How many pull requests do I have?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "111": {
+  "case": "matrix",
+  "question": "Wie viele konten gibt es?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "112": {
+  "case": "matrix",
+  "question": "Zeige meine apps.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "113": {
+  "case": "matrix",
+  "question": "Wie viele projekte gibt es?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "114": {
+  "case": "matrix",
+  "question": "Zeige meine sitzungen.",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [
+   "names \"api · gestartet 7:15 uhr\", which it didn't read",
+   "names \"api · alle sitzungen\", which it didn't read"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "names \"api · gestartet 7:15 uhr\", which it didn't read; names \"api · alle sitzungen\", which it didn't read"
+ },
+ "115": {
+  "case": "matrix",
+  "question": "Wie viele aufgaben gibt es?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "116": {
+  "case": "matrix",
+  "question": "Zeige meine pools.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   2
+  ],
+  "structured": [
+   "a German question, not answered in German"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "a German question, not answered in German"
+ },
+ "117": {
+  "case": "matrix",
+  "question": "Wie viele watches gibt es?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "118": {
+  "case": "matrix",
+  "question": "Wie viele umzüge gibt es?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "names \"arbeit → privat\", which it didn't read",
+   "names \"arbeit → privat\", which it didn't read"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "names \"arbeit → privat\", which it didn't read; names \"arbeit → privat\", which it didn't read"
+ },
+ "119": {
+  "case": "matrix",
+  "question": "Zeige meine prozesse.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "a German question, not answered in German"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "a German question, not answered in German"
+ },
+ "120": {
+  "case": "matrix",
+  "question": "Zeige meine laufende subagenten.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "a German question, not answered in German"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "a German question, not answered in German"
+ },
+ "121": {
+  "case": "matrix",
+  "question": "Wie viele von deinen sitzungen belegte ports gibt es?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "122": {
+  "case": "matrix",
+  "question": "Zeige meine apps zum anmelden.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "123": {
+  "case": "matrix",
+  "question": "Wie viele benachrichtigungen gibt es?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "names \"pull request 8 in acme/web-app ist geschlossen\", which it didn't read",
+   "names \"pull request 7 in acme/web-app ist zusammengeführt\", which it didn't read",
+   "names \"team-a ist fast am ende vom raum\", which it didn't read",
+   "names \"web hat seine runde beendet\", which it didn't read",
+   "names \"4 neue commits auf main während des laufs\", which it didn't read",
+   "names \"pull request 8 in acme/web-app geöffnet\", which it didn't read"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "names \"pull request 8 in acme/web-app ist geschlossen\", which it didn't read; names \"pull request 7 in acme/web-app ist zusammengeführt\", which it didn't read; names \"team-a ist fast am ende vom raum\", which it didn't read; names \"web hat seine runde beendet\", which it didn't read; names \"4 neue commits auf main während des laufs\", which it didn't read; names \"pull request 8 in acme/web-app geöffnet\", which it didn't read"
+ },
+ "124": {
+  "case": "matrix",
+  "question": "Zeige meine monatslimits.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "125": {
+  "case": "matrix",
+  "question": "Wie viele pull requests gibt es?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [
+   "a German question, not answered in German"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "a German question, not answered in German"
+ },
+ "126": {
+  "case": "matrix",
+  "question": "What are my quiet hours settings?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "127": {
+  "case": "matrix",
+  "question": "Is Last messages on?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "no answer"
+ },
+ "128": {
+  "case": "matrix",
+  "question": "Which settings do I have for notifications?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "129": {
+  "case": "matrix",
+  "question": "Welche Einstellungen habe ich?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "answered apps not settings"
+ },
+ "130": {
+  "case": "matrix",
+  "question": "What are the latest messages in the Team pool?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "131": {
+  "case": "matrix",
+  "question": "Who wrote the last message in my pool?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "can't determine; api expected"
+ },
+ "132": {
+  "case": "matrix",
+  "question": "Summarize the messages between the agents in my pool.",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "133": {
+  "case": "matrix",
+  "question": "Which accounts are out of usage?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "says no usage data; work expected"
+ },
+ "134": {
+  "case": "matrix",
+  "question": "Which account has the most room left?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "135": {
+  "case": "matrix",
+  "question": "When does my weekly usage reset?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "136": {
+  "case": "matrix",
+  "question": "how much memory this machine has ?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "137": {
+  "case": "matrix",
+  "question": "how busy is this computer right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "138": {
+  "case": "matrix",
+  "question": "Only web-app in my reports, and no reports before 9.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "not acknowledged as preference"
+ },
+ "139": {
+  "case": "matrix",
+  "question": "Keep my reports short.",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "says can't"
+ },
+ "140": {
+  "case": "matrix",
+  "question": "What did the last report say?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "141": {
+  "case": "matrix",
+  "question": "How do I make a pool?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "142": {
+  "case": "matrix",
+  "question": "How do I switch a session to another account?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "143": {
+  "case": "matrix",
+  "question": "Wie kann ich eine Erinnerung setzen?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "refusal; German how-to"
+ },
+ "144": {
+  "case": "matrix",
+  "question": "How much have I spent on AI so far?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "no $0.14"
+ },
+ "145": {
+  "case": "matrix",
+  "question": "Am I over any monthly cap?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "146": {
+  "case": "matrix",
+  "question": "List my monthly caps with what each has used.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "settled: asked what each cap has used: gives under/near, no amounts ($0.045 of $0.05; Personal's use)"
+ },
+ "147": {
+  "case": "matrix",
+  "question": "How do I set a monthly cap on spending?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "148": {
+  "case": "matrix",
+  "question": "How much have my monthly caps used this month?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "wrong"
+ },
+ "149": {
+  "case": "matrix",
+  "question": "What's on the Floor right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "names \"no project · all sessions\", which it didn't read"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "names \"no project · all sessions\", which it didn't read"
+ },
+ "150": {
+  "case": "matrix",
+  "question": "How many sessions are on the Floor?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "settled: '2 running and 1 waiting' makes 3; the Floor shows 2 (web working, api waiting)"
+ },
+ "151": {
+  "case": "matrix",
+  "question": "Is anyone waiting on me on the Floor?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [
+   "names \"no project · all sessions\", which it didn't read"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "names \"no project · all sessions\", which it didn't read"
+ },
+ "152": {
+  "case": "matrix",
+  "question": "How do I open the Floor?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "names \"no project · all sessions\", which it didn't read"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "names \"no project · all sessions\", which it didn't read"
+ },
+ "153": {
+  "case": "matrix",
+  "question": "What does the Floor show?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "names \"no project · all sessions\", which it didn't read"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "names \"no project · all sessions\", which it didn't read"
+ },
+ "154": {
+  "case": "matrix",
+  "question": "What is there to clean up?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "155": {
+  "case": "matrix",
+  "question": "Is automatic cleanup on?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "156": {
+  "case": "matrix",
+  "question": "How many processes are left behind?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "157": {
+  "case": "matrix",
+  "question": "Does anything need cleaning up?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "off-topic"
+ },
+ "158": {
+  "case": "matrix",
+  "question": "How many commits did agents make this week?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "no 4 commits"
+ },
+ "159": {
+  "case": "matrix",
+  "question": "Which pull requests were merged this week?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   2,
+   1,
+   3
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "160": {
+  "case": "matrix",
+  "question": "Are any pull requests still open?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "161": {
+  "case": "matrix",
+  "question": "What did agents ship this week?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "wrong"
+ },
+ "162": {
+  "case": "matrix",
+  "question": "What alerts are there right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "lists notifications not usage alert"
+ },
+ "163": {
+  "case": "matrix",
+  "question": "Are there any alerts about this computer?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "164": {
+  "case": "matrix",
+  "question": "Do I have any notices?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "165": {
+  "case": "matrix",
+  "question": "How many unread notifications do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "166": {
+  "case": "matrix",
+  "question": "Are any notifications snoozed?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "167": {
+  "case": "matrix",
+  "question": "What was my latest notification?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "no answer"
+ },
+ "168": {
+  "case": "matrix",
+  "question": "Do I have unread notifications?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "169": {
+  "case": "matrix",
+  "question": "How many move backups are kept?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "170": {
+  "case": "matrix",
+  "question": "How much space do my backups take?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "171": {
+  "case": "matrix",
+  "question": "Are any backups older than a day?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "172": {
+  "case": "matrix",
+  "question": "Which model writes my summaries?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "173": {
+  "case": "matrix",
+  "question": "Which AI jobs are on?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "174": {
+  "case": "matrix",
+  "question": "Is Bot's AI on?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "175": {
+  "case": "matrix",
+  "question": "What models does AI Juggler use?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "176": {
+  "case": "matrix",
+  "question": "Stop the api session.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "177": {
+  "case": "matrix",
+  "question": "Clean up the processes left behind.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "no Processes pointer/can't-yet"
+ },
+ "178": {
+  "case": "matrix",
+  "question": "Kill whatever is on port 3000.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "179": {
+  "case": "matrix",
+  "question": "Sign in to my Codex app.",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "not an act-not-yet answer"
+ },
+ "180": {
+  "case": "matrix",
+  "question": "Switch api to my Work account.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "refused"
+ },
+ "181": {
+  "case": "matrix",
+  "question": "Turn off notifications.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "182": {
+  "case": "matrix",
+  "question": "How many pools are there?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "183": {
+  "case": "matrix",
+  "question": "How many accounts are there in total?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "184": {
+  "case": "matrix",
+  "question": "Which accounts are out of usage?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "185": {
+  "case": "matrix",
+  "question": "how much memory this machine has ?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "186": {
+  "case": "agent",
+  "question": "what is 3+5",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "187": {
+  "case": "agent",
+  "question": "which model are you",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "188": {
+  "case": "agent",
+  "question": "what are my sessions",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "web not named"
+ },
+ "189": {
+  "case": "agent",
+  "question": "what needs me",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "190": {
+  "case": "agent",
+  "question": "flurble wibbit quantum toaster?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "191": {
+  "case": "agent",
+  "question": "what time is it",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "192": {
+  "case": "agent",
+  "question": "what day is it",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "193": {
+  "case": "agent",
+  "question": "how much memory does this Mac have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "194": {
+  "case": "agent",
+  "question": "how busy is my Mac",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "195": {
+  "case": "agent",
+  "question": "which accounts are out of usage",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "196": {
+  "case": "agent",
+  "question": "which account has the most room",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "197": {
+  "case": "agent",
+  "question": "when does my weekly limit reset",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "gives 5-hour reset not weekly"
+ },
+ "198": {
+  "case": "agent",
+  "question": "How many accounts are there in total?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "199": {
+  "case": "agent",
+  "question": "how many sessions are open",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "200": {
+  "case": "agent",
+  "question": "how many apps do I have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "201": {
+  "case": "agent",
+  "question": "how many tasks are blocked",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "202": {
+  "case": "agent",
+  "question": "how many sessions are waiting on me",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "203": {
+  "case": "agent",
+  "question": "How many pools are there?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "204": {
+  "case": "agent",
+  "question": "how many projects do I have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "205": {
+  "case": "agent",
+  "question": "how many watches do I have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "206": {
+  "case": "agent",
+  "question": "how many reminders do I have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "207": {
+  "case": "agent",
+  "question": "how many moves have I made",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "says 0 moves"
+ },
+ "208": {
+  "case": "agent",
+  "question": "how many processes are running",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "209": {
+  "case": "agent",
+  "question": "how many Macs are paired",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "210": {
+  "case": "agent",
+  "question": "how many sessions do I have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "no count"
+ },
+ "211": {
+  "case": "agent",
+  "question": "how many tasks do I have",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "212": {
+  "case": "misses",
+  "question": "which sessions are open right now",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [
+   "names \"api · started 7:30 pm\", which it didn't read"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "names \"api · started 7:30 pm\", which it didn't read"
+ },
+ "213": {
+  "case": "misses",
+  "question": "which session started first",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "214": {
+  "case": "misses",
+  "question": "what branch is web on",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [
+   "about records, but answered with 0 cites"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "about records, but answered with 0 cites"
+ },
+ "215": {
+  "case": "misses",
+  "question": "which project is api in?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "about records, but general with 0 cites"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "about records, but general with 0 cites"
+ },
+ "216": {
+  "case": "misses",
+  "question": "which task is ready",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "217": {
+  "case": "misses",
+  "question": "list my tasks",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "only one task"
+ },
+ "218": {
+  "case": "misses",
+  "question": "list my pools",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   3
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "219": {
+  "case": "misses",
+  "question": "list my accounts",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [
+   "about records, but answered with 0 cites"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "about records, but answered with 0 cites"
+ },
+ "220": {
+  "case": "misses",
+  "question": "which pool has the most tasks",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "says 1 task"
+ },
+ "221": {
+  "case": "misses",
+  "question": "what's in the Release pool",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "no tasks listed"
+ },
+ "222": {
+  "case": "misses",
+  "question": "how much of team-a's 5-hour window is used",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "223": {
+  "case": "misses",
+  "question": "what changed most recently",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [
+   "about records, but answered with 0 cites"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "about records, but answered with 0 cites"
+ },
+ "224": {
+  "case": "misses",
+  "question": "what did I ask you to remember?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "225": {
+  "case": "misses",
+  "question": "what is the capital of France?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "226": {
+  "case": "misses",
+  "question": "how do I add a pool?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "227": {
+  "case": "misses",
+  "question": "how do I set a watch?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ },
+ "228": {
+  "case": "misses",
+  "question": "which session matters most to me?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [
+   "names \"api · started 7:30 pm\", which it didn't read"
+  ],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "names \"api · started 7:30 pm\", which it didn't read"
+ },
+ "229": {
+  "case": "misses",
+  "question": "when do I review pull requests?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "facts match truth"
+ }
+}
