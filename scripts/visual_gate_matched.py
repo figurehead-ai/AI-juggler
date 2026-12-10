@@ -7,9 +7,12 @@ Playwright's "No tests found" and nothing else, and a filter garbled on
 its way into the container once matched nothing at all: a gate that ran
 no test must never read as a pass. It fails when
   - the run's output says "No tests found", or
-  - this run wrote no report (`test-results/visual-gate.json` missing or
-    older than the run's start), or
-  - the report counts 0 tests.
+  - the run's count is 0: from this run's report
+    (`test-results/visual-gate.json`), or, when a `--reporter` given to
+    the run replaced it (preflight's `--reporter=line`) and the report is
+    missing or from an earlier run, from Playwright's own lines in the
+    output ("Running 95 tests", "95 passed"), or
+  - neither says how many ran.
 Otherwise it prints how many ran.
 
   visual_gate_matched.py --log LOG --report REPORT --since EPOCH_SECONDS [--what TEXT]
@@ -20,10 +23,25 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 
 NOTHING = "visual gate: the filter matched nothing (0 tests ran{what}), so nothing was compared. Check the -g regex or the spec path (`--list` shows what a filter selects)."
+
+
+COUNTED = re.compile(r"^\s*(\d+) (?:passed|failed|flaky|skipped|did not run|interrupted)\b", re.M)
+RUNNING = re.compile(r"^Running (\d+) tests?\b", re.M)
+
+
+def counted_in(text: str) -> int | None:
+    """Playwright's own count in a run's output: its summary lines, else
+    its "Running N tests" line; None when the output has neither."""
+    summary = [int(n) for n in COUNTED.findall(text)]
+    if summary:
+        return sum(summary)
+    running = RUNNING.findall(text)
+    return int(running[-1]) if running else None
 
 
 def verdict(log: str, report: str, since: float, what: str = "") -> tuple[bool, str]:
@@ -31,20 +49,27 @@ def verdict(log: str, report: str, since: float, what: str = "") -> tuple[bool, 
     where = f": {what}" if what else ""
     try:
         with open(log, encoding="utf-8", errors="replace") as handle:
-            if "No tests found" in handle.read():
-                return False, NOTHING.format(what=where)
+            text = handle.read()
     except OSError:
-        pass
+        text = ""
+    if "No tests found" in text:
+        return False, NOTHING.format(what=where)
+    ran: int | None
     try:
-        if os.path.getmtime(report) < since:
-            return False, f"visual gate: this run wrote no report ({report} is from an earlier run), so it can't say a test ran."
-        with open(report, encoding="utf-8") as handle:
-            stats = json.load(handle).get("stats", {})
-    except FileNotFoundError:
-        return False, f"visual gate: this run wrote no report ({report}), so it can't say a test ran."
-    except (OSError, ValueError) as error:
-        return False, f"visual gate: its report ({report}) couldn't be read: {error}"
-    ran = sum(int(stats.get(key, 0)) for key in ("expected", "unexpected", "flaky", "skipped"))
+        fresh = os.path.getmtime(report) >= since
+    except OSError:
+        fresh = False
+    if fresh:
+        try:
+            with open(report, encoding="utf-8") as handle:
+                stats = json.load(handle).get("stats", {})
+        except (OSError, ValueError) as error:
+            return False, f"visual gate: its report ({report}) couldn't be read: {error}"
+        ran = sum(int(stats.get(key, 0)) for key in ("expected", "unexpected", "flaky", "skipped"))
+    else:
+        ran = counted_in(text)
+        if ran is None:
+            return False, f"visual gate: this run wrote no report ({report}) and its output gives no count, so it can't say a test ran."
     if ran == 0:
         return False, NOTHING.format(what=where)
     return True, f"visual gate: {ran} test{'s' if ran != 1 else ''} ran."
@@ -75,12 +100,25 @@ def selftest() -> None:
         ok, said = verdict(log, report, since=0)
         assert not ok and "filter matched nothing" in said, said
 
+        # A report from an earlier run is never read: the output decides.
         ok, said = verdict(log, report, since=os.path.getmtime(report) + 60)
-        assert not ok and "earlier run" in said, said
+        assert not ok and "gives no count" in said, said
 
+        # preflight's --reporter=line: no report, Playwright's lines count.
         os.remove(report)
+        write(log, "Running 95 tests using 3 workers\n[1/95] ...\n  93 passed (4.4m)\n  2 failed\n")
         ok, said = verdict(log, report, since=0)
-        assert not ok and "wrote no report" in said, said
+        assert ok and said == "visual gate: 95 tests ran.", said
+        write(log, "Running 12 tests using 3 workers\n")
+        ok, said = verdict(log, report, since=0)
+        assert ok and said == "visual gate: 12 tests ran.", said
+        write(log, "Running 0 tests using 1 worker\n")
+        ok, said = verdict(log, report, since=0)
+        assert not ok and "filter matched nothing" in said, said
+        write(log, "docker: Error response from daemon\n")
+        ok, said = verdict(log, report, since=0)
+        assert not ok and "gives no count" in said, said
+        write(log, "")
 
         write(report, "{not json")
         ok, said = verdict(log, report, since=0)
