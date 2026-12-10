@@ -99,7 +99,7 @@ describe("Home's Your apps rows draw it (0.5.8: each App with its Account's runw
     // and spoken name say until when.
     expect(chip.textContent).toMatch(/^Out · resets/);
     expect(chip.getAttribute("title")).toMatch(/^Out of room until \S/);
-    expect(chip.querySelector(".sr-only")?.textContent).toBe(chip.getAttribute("title"));
+    // 0.5.8: a plain fact line, read as it is shown (no chip's spoken name).
     expect(within(rows.Spent).queryByTestId("home-app-fact")).toBeNull();
   });
 

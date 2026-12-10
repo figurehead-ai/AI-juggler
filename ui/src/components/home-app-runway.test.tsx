@@ -113,7 +113,7 @@ describe("measured: the thin bar and one line", () => {
   });
 });
 
-describe("Out: the one Out chip and a full red bar", () => {
+describe("Out: the fact line says Out, under a full red bar (0.5.8: no pill)", () => {
   it("says 'Out · resets …' in place of 0% left; a quiet note (L1) with nothing running, the red chip (L3) under live work (H35)", () => {
     const resets = NOW + 12 * HOUR;
     const at = (sessions = [] as ReturnType<typeof instance>[]) => appRunway("cli:work", "work", reads({ accounts: [folder("work", "Work")], quota: [display("work", 100, resets)], sessions }), NOW);
@@ -123,7 +123,8 @@ describe("Out: the one Out chip and a full red bar", () => {
     expect(spaced(chip.textContent)).toContain(spaced(`Out · resets ${whenWords(resets, NOW)}`));
     expect(chip.dataset.level).toBe("1");
     expect(chip.className).not.toMatch(/text-danger|danger-soft/);
-    expect(within(chip).getByTestId("home-app-out-glyph").className).toContain("text-muted");
+    // 0.5.8: the fact line in words, no pill and no glyph.
+    expect(chip.className).not.toMatch(/rounded|border/);
     expect(within(row).getByTestId("home-app-runway-meter").firstElementChild!.getAttribute("data-state")).toBe("out");
     expect(within(row).queryByText("0% left", { exact: false })).toBeNull();
     cleanup();

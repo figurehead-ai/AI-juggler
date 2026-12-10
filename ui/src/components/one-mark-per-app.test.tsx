@@ -206,17 +206,18 @@ describe("AJ-E3206 a desktop App wears one colour on every surface", () => {
     expect(colorOf(head.getByTestId("session-mark-profile").querySelector("[data-testid=profile-badge]")!)).toBe(work);
   });
 
-  it("Home's tiles: an open App's and a remembered one's", async () => {
+  it("Home's tiles: one dot per row, its Account's; the profile is named in the title (0.5.8, the coordinator's eye check)", async () => {
     const conversations = placesConversations(NOW);
     seams().__AIJ_PLACES__ = { places: [WORK_APP, LAB_APP] };
     const items = itemsOf({ sessions: [], conversations, projects: [], seen: {}, snoozed: () => false, pins: new Set(), needOf: new Map() });
     render(<HomeApps items={items} />);
     const open = await screen.findAllByTestId("home-app-tile");
     const tile = open.find((one) => one.dataset.place === desktopAppKey("claude-app", "Claude", "Work"))!;
-    expect(badgeIn(tile)).toBe(work);
+    expect(within(tile).queryByTestId("profile-badge")).toBeNull();
+    expect(within(tile).getByTestId("home-app-profile").textContent).toBe("Work Max");
     const kept = await screen.findByTestId("home-app-closed");
     expect(kept.dataset.place).toBe(LAB_APP.id);
-    expect(badgeIn(kept)).toBe(appColor(1));
+    expect(within(kept).queryByTestId("profile-badge")).toBeNull();
   });
 
   it("the folded rail: an AI Juggler session's mark is its CLI App's", async () => {

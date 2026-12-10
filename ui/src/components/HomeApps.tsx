@@ -24,7 +24,6 @@
  */
 import { useId, useState, type JSX } from "react";
 import { AppIcon } from "./AppIcon";
-import { ProfileBadge } from "./ProfileBadge";
 import { HomeSection } from "./HomeSection";
 import { bringForward, NoApps, start, Strip } from "./HomeAppsParts";
 import { AppRunway, appRunway, type AppRunwayReads, type AppRunwayView } from "./HomeAppRunway";
@@ -79,18 +78,42 @@ function roomOf(reads: AppRunwayReads | undefined, appId: string | null, folder:
   return reads ? { view: appRunway(appId, folder, reads), id } : undefined;
 }
 
+/** The row's title (0.5.8, the coordinator's eye check): the App and its
+ * profile, "Claude Code CLI · Work Max", as the feed rows name them; the
+ * row's one dot is its Account's, on the account line below. Each part
+ * wraps whole and `.meta-line` draws the "·", so in a narrow column the
+ * profile drops to its own line with no separator left at a line's end. */
+function TitleWords({ app, profile }: { app: string; profile: string | null }): JSX.Element {
+  if (!profile) return <>{app}</>;
+  return (
+    <span className="block overflow-hidden">
+      <span className="meta-line">
+        <span>
+          {app}
+          {/* Read aloud with a pause: the "·" is drawn, not spoken. */}
+          <span className="sr-only">, </span>
+        </span>
+        <span className="whitespace-nowrap font-normal text-ink-2" data-testid="home-app-profile">
+          {profile}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 /** One row (D-118 R2, the approved mock): the App's name on the first
  * line; its profile (dot and name), what's open and kept alive (0.3.3) on
  * the second, wrapping as words do so nothing is cut at 320 px; the needs
  * mark (its level's dot and "n needs you") at the first line's end; the
  * ghost action on the right. Calm (D-117): muted words and the one needs mark, whose
  * loud copy is the pinned need's. The second line's tooltip says it all. */
-function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, level, broken, action, room, testId, place, lit, needsKnown }: {
+function Row({ id, icon, app, profile, line, long, kept = false, needs, level, broken, action, room, testId, place, lit, needsKnown }: {
   id: string | null;
   icon: JSX.Element;
   app: string;
   profile: string | null;
-  slot: string | number;
+  /** The profile's colour slot (unused since 0.5.8: one dot per row, its Account's). */
+  slot?: string | number;
   line: string;
   /** The line in full, for its tooltip, when `line` is a short form. */
   long?: string;
@@ -127,10 +150,12 @@ function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, le
             (85488fac0's rule at 320 px). */}
         <span className="flex min-w-0 flex-wrap items-center gap-x-2">
           {id === null ? (
-            <span className="min-w-0 break-words text-body font-semibold text-ink">{app}</span>
+            <span className="min-w-0 break-words text-body font-semibold text-ink">
+              <TitleWords app={app} profile={profile} />
+            </span>
           ) : (
             <button type="button" onClick={() => openApp(id)} title={`Open ${name}'s page`} aria-describedby={described} className="min-w-0 break-words rounded text-left text-body font-semibold text-ink outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="home-app-page">
-              {app}
+              <TitleWords app={app} profile={profile} />
               <span className="sr-only">, {name}'s page</span>
             </button>
           )}
@@ -151,12 +176,6 @@ function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, le
             a separator never ends a line, nor starts one. */}
         <span className="block min-w-0 overflow-hidden text-label text-muted">
           <span className="meta-line" title={full}>
-            {profile && (
-              <span className="whitespace-nowrap">
-                <ProfileBadge app={slot} name={profile} className="mr-1 inline-block align-middle" />
-                <span className="font-medium text-ink-2" data-testid="home-app-profile">{profile}</span>
-              </span>
-            )}
             <span className="whitespace-nowrap" data-testid="home-app-line">{line}</span>
             {kept && (
               <span className="whitespace-nowrap" data-testid="home-app-kept-mark" title="Kept alive: AI Juggler starts it again if it stops">kept alive</span>

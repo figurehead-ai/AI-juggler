@@ -5,13 +5,13 @@
  * second card, "Runway by account", that said much of what Your apps
  * said; now each App's row carries its Account's room, compact:
  *
- * - measured: the thin bar (its colour by the room, PAT-COLOR,
- *   `lib/runway-look`), then one line: the Account (its dot and name, its
- *   page), "31% left · resets Fri 7:00 AM", with "as of 4 h ago" when the
- *   reading is old; an estimate says "About 42% left (estimated)"; used up,
- *   a red bar and the one Out chip ("Out · resets 7:00 AM tomorrow",
- *   `RoomChip`);
- * - not measured: one plain line, no bar ("Limits not measured yet ·
+ * - measured (0.5.8 order): the Account (its dot and name, its page),
+ *   the thin bar (its colour by the room, PAT-COLOR, `lib/runway-look`),
+ *   then one fact line: "31% left · resets Fri 7:00 AM", with "as of 4 h
+ *   ago" when the reading is old; an estimate says "About 42% left
+ *   (estimated)"; used up, a red bar and the fact line in red ("Out ·
+ *   resets 7:00 AM tomorrow"), no pill;
+ * - not measured: the Account, then one plain line, no bar ("Limits not measured yet ·
  *   How it's measured ›", the one `MeasureLimits` control), or the tool's
  *   own reason ("Grok Build doesn't report its limits to AI Juggler yet");
  * - no Account known: "Sign-in not known yet" (a CLI App's Sign in
@@ -24,7 +24,6 @@
 import { memo, type JSX } from "react";
 import { AccountAvatar } from "./Avatar";
 import { MeasureLimits } from "./MeasureLimits";
-import { RoomChip } from "./RoomChip";
 import { runwayOf, type Runway } from "./AccountRunway";
 import { attentionLevel, type AttentionLevel } from "../lib/attention";
 import { signedIn } from "../lib/bridge";
@@ -173,8 +172,8 @@ function figureOf(run: Runway & { left: number }, credits: boolean): string {
 function factsOf(run: Runway, credits: boolean, now: number): string[] {
   const resets = run.resetsAtMs != null && run.resetsAtMs > now ? resetsWords(run.resetsAtMs, now) : null;
   const age = !credits && !run.estimated ? (run.age ?? null) : null;
-  const latest = !credits && run.window === undefined ? "from its latest session" : null;
-  return [resets, age, latest].filter((part): part is string => part !== null);
+  // 0.5.8: no "from its latest session" (jargon); an old reading says its age.
+  return [resets, age].filter((part): part is string => part !== null);
 }
 
 /** A measured runway, as the row draws it. */
@@ -288,46 +287,50 @@ export const AppRunway = memo(function AppRunway({ view, id }: { view: AppRunway
       </span>
     );
   }
+  // 0.5.8 (the coordinator's eye check): one record per row, in reading
+  // order: the Account (its one dot and its name, as the Accounts page
+  // names it), its bar, then one fact line. Out is that fact line in red
+  // with the red bar, no pill.
   if (view.kind === "unmeasured") {
     return (
-      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-label text-muted" data-testid="home-app-runway" data-kind="unmeasured">
-        {/* 0.5.8: clipped like the room line, so a wrapped part shows no
-            leading "·". */}
-        <span className="block min-w-0 overflow-hidden">
-          <span id={id} className="meta-line">
-            <AccountName account={view.account} />
-            <span>{view.words}</span>
-          </span>
+      <span id={id} className="flex min-w-0 flex-col gap-0.5 pt-1 text-label text-muted" data-testid="home-app-runway" data-kind="unmeasured">
+        <span className="block min-w-0">
+          <AccountName account={view.account} />
         </span>
-        {view.measure && <MeasureLimits folders={view.measure.folders} tool={view.measure.tool} name={view.account.name} />}
+        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span>{view.words}</span>
+          {view.measure && <MeasureLimits folders={view.measure.folders} tool={view.measure.tool} name={view.account.name} />}
+        </span>
       </span>
     );
   }
   return (
-    <span className="flex min-w-0 flex-col gap-1 pt-1" data-testid="home-app-runway" data-kind="room" data-level={view.level}>
+    <span id={id} className="flex min-w-0 flex-col gap-1 pt-1" data-testid="home-app-runway" data-kind="room" data-level={view.level}>
+      <span className="block min-w-0 text-label">
+        <AccountName account={view.account} />
+      </span>
       <RunwayMeter left={view.left} soft={view.credits || view.estimated} />
-      <span id={id} className="block min-w-0 overflow-hidden text-label text-muted">
-        <span className="meta-line" title={view.full}>
-          <AccountName account={view.account} />
-          {view.out && view.mark ? (
-            <span className="inline-flex max-w-full">
-              <RoomChip mark={view.mark} live={view.live} testId="home-app-out" />
+      <span className="block min-w-0 overflow-hidden text-label text-muted" title={view.full}>
+        {view.out && view.mark ? (
+          // H35 (calm attention): the word is red under live work (L3); with
+          // nothing running it is a quiet note, the red bar says Out.
+          <span className={"font-medium " + (view.level === 3 ? "text-danger" : "text-ink-2")} data-testid="home-app-out" data-kind={view.mark.kind} data-level={view.level} title={view.mark.title}>
+            {view.mark.label}
+          </span>
+        ) : (
+          <span className="meta-line">
+            <span className={"whitespace-nowrap font-medium tabular-nums " + LEVEL_TEXT[view.level]} data-testid="home-app-figure">
+              {view.figure}
             </span>
-          ) : (
-            <>
-              <span className={"whitespace-nowrap font-medium tabular-nums " + LEVEL_TEXT[view.level]} data-testid="home-app-figure">
-                {view.figure}
+            {view.facts.map((fact) => (
+              // A long fact ("resets at 10:00 AM tomorrow") wraps in a
+              // narrow column instead of being cut off.
+              <span key={fact} className="min-w-0" data-testid="home-app-fact">
+                {fact}
               </span>
-              {view.facts.map((fact) => (
-                // 0.5.8: a long fact ("resets at 10:00 AM tomorrow") wraps
-                // in a narrow column instead of being cut off.
-                <span key={fact} className="min-w-0" data-testid="home-app-fact">
-                  {fact}
-                </span>
-              ))}
-            </>
-          )}
-        </span>
+            ))}
+          </span>
+        )}
       </span>
     </span>
   );
