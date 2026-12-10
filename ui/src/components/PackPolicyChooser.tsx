@@ -40,7 +40,7 @@ export const PACK_POLICY_OPTIONS: {
   {
     value: "ask",
     title: "Ask on every switch",
-    consequence: "Each switch to another tool lists what was found, and you decide for that switch only.",
+    consequence: "Each switch to another tool lists what was found, and you decide for that switch. Messages agents send each other are hidden, as no one is there to ask.",
   },
   {
     value: "decide_later",

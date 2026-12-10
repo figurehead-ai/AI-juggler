@@ -14,8 +14,9 @@ import { listeners } from "./listeners";
 import { keep, readKept } from "./local-store";
 
 /** The page types with a side column (App, Account and Project pages have
- * none, so they have no toggle). */
-export type SidePage = "session" | "home" | "pool";
+ * none, so they have no toggle). "bot": the Bot page's column beside its
+ * conversation; "bot-map": the chosen node beside the memory map. */
+export type SidePage = "session" | "home" | "pool" | "bot" | "bot-map";
 
 interface PageState {
   /** The user hid it on this page type (remembered). */
@@ -37,6 +38,10 @@ export interface SideNow extends Readonly<PageState> {
 
 const key = (page: SidePage) => `aij.side.${page}`;
 const pages = new Map<SidePage, SideNow>();
+/** When each page type's column last came on screen (⌥⌘B's target is the
+ * newest: a page being replaced may count itself for a moment longer). */
+const shownSince = new Map<SidePage, number>();
+let mounts = 0;
 const { subscribe, notify } = listeners();
 
 function derive(state: PageState): SideNow {
@@ -71,6 +76,8 @@ export function useSide(page: SidePage): SideNow {
 /** A page drawing the column mounts (and unmounts): the toggles show only
  * while one does. Returns the cleanup. */
 export function sidePresent(page: SidePage): () => void {
+  mounts += 1;
+  shownSince.set(page, mounts);
   update(page, { present: now(page).present + 1 });
   return () => update(page, { present: Math.max(0, now(page).present - 1), open: false });
 }
@@ -107,14 +114,25 @@ export function dismissSide(page: SidePage): void {
 }
 
 /** ⌥⌘B's target: the page type whose column is drawn now (one page shows
- * at a time; `null` when none has a column). */
+ * at a time; `null` when none has a column). Never two at once: should two
+ * count themselves for a moment (one page replacing another), the one that
+ * came on screen last, the page in front, is the one. */
 export function sideInView(): SidePage | null {
-  for (const [page, at] of pages) if (at.present > 0) return page;
-  return null;
+  let best: SidePage | null = null;
+  let since = -1;
+  for (const [page, at] of pages) {
+    const when = shownSince.get(page) ?? 0;
+    if (at.present > 0 && when > since) {
+      best = page;
+      since = when;
+    }
+  }
+  return best;
 }
 
 /** Tests: forget every page's state (what's kept stays kept). */
 export function forgetSide(): void {
   pages.clear();
+  shownSince.clear();
   notify();
 }

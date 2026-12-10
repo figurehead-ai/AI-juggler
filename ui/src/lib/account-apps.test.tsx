@@ -1,7 +1,7 @@
 /**
  * rc22 (A3, the rc23 walk): an Account's Apps are one list on every
  * screen: its card on Accounts (its rows and "N apps share this
- * account"), its page, Usage's runway chips and Home's runway line. Each
+ * account"), its page and Usage's runway chips. Each
  * is the Apps list (`apps::users_apps`) narrowed to the Account, as
  * `fixtures/session-apps.json` says; the backend runs the same file
  * (`places::tests::every_accounts_apps_are_the_apps_list_on_its_folders`).
@@ -20,7 +20,6 @@ import { accountApps } from "./account-items";
 import { setToolsForTests } from "./tools";
 import { PREVIEW_TOOLS } from "../preview/tools";
 import { AccountCard } from "../screens/accounts/AccountCard";
-import { appsOn } from "../components/HomeRunway";
 import { runwayChips } from "../components/usage/RunwayCards";
 import cases from "./fixtures/session-apps.json";
 
@@ -55,15 +54,12 @@ function subscription(account: (typeof cases.accounts)[number]): SubscriptionInf
 }
 
 const sorted = (ids: readonly string[]) => [...ids].sort();
-const nameOf = (id: string) => apps.find((app) => app.id === id)?.name ?? id;
 
 describe("an Account's Apps, the same on every screen (rc22, A3)", () => {
-  it.each(cases.accounts)("$name: its page, Home's and Usage's runway list the Apps list's", (account) => {
+  it.each(cases.accounts)("$name: its page and Usage's runway list the Apps list's", (account) => {
     const sub = subscription(account);
     const on = new Set(account.folders);
-    const profiles = folders.filter((folder) => on.has(folder.id));
     expect(sorted(accountApps(apps, sub, on, [], new Map()).map((row) => row.app.id))).toEqual(account.apps);
-    expect(sorted(appsOn({ key: sub.key, name: account.name, detail: null, profiles, subscription: sub }, apps) ?? [])).toEqual(sorted(account.apps.map(nameOf)));
     expect(sorted((runwayChips(apps, sub, account.folders, new Map()) ?? []).map((chip) => chip.key))).toEqual(account.apps);
   });
 

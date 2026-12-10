@@ -84,7 +84,7 @@ The menu on Open now's header (**Your order ▾**) picks the order:
 | Order | What it does |
 | --- | --- |
 | **Your order** | Stays put. New ones join at the end. Drag or pin to arrange. |
-| **Latest activity** | Newest event first; holds still under the pointer. A quiet app folds, and an app shows its working sessions and the last 3. |
+| **Latest activity** | Most recently active first. Rows stay still while your pointer is over the list. A quiet app folds, and an app shows its working sessions and the last 3. |
 | **Name** | A to Z. |
 
 **Reset my order** puts sessions back in the order they opened and apps
@@ -175,9 +175,12 @@ bar; ⌘] or › goes forward again, as in a browser.
 
 A session's page shows its last two or three turns, so you can read what
 it's asking before you go to it. They're read from the session's
-transcript on this Mac when you open the page, with secrets hidden, and
-kept nowhere. Claude app chats show their title only, because those
-conversations aren't kept on your Mac.
+transcript on this Mac, with secrets hidden: for the page while it's open,
+and in the background for Home's feed, Bot and Bot reports, which read
+every session's recent turns. Nothing is sent. Bot's runs that read them
+are kept on this Mac, and the local cache keeps subagent lists and the
+conversation's pictures. Claude app chats show their title only, because
+those conversations aren't kept on your Mac.
 
 ## Subagents
 
@@ -220,15 +223,15 @@ too.
 ## Settings › Desktop apps
 
 - **Show sessions from:** one switch for each app (Claude app, Terminal,
-  Codex app, Cursor), each saying what it found. AI Juggler reads which
-  sessions each app has open from the tools' own files. It never types into
-  them.
+  Codex app, Cursor), each saying what it found. Off hides that app's
+  sessions from the rail, Home, App pages and Needs you. AI Juggler finds
+  them by reading the tools' own files and never types into them.
 - **Going to a session:**
   - **Bring the exact window to the front** needs the Accessibility
     permission. **Set up…** walks you through it.
   - **Select the right terminal tab** needs the Automation permission. Off
     until you turn it on.
-  - **Open AI Juggler from anywhere:** a keyboard shortcut you choose.
+  - **Jump to a session from any app:** a keyboard shortcut you choose.
     There's none until you pick one. ⌥Space isn't accepted, because ChatGPT
     uses it.
 - **Your apps:** every app AI Juggler has seen running. **Start** opens
@@ -238,8 +241,9 @@ too.
   says when it doesn't). **Forget** removes one you no longer use. A
   profile found beside another has no Forget: remove its folder, or turn
   off **Find profiles that aren't running** below the list.
-- **Last messages:** on by default. Turn it off and session pages don't
-  read transcripts.
+- **Last messages:** on by default. Turn it off and nothing reads
+  transcripts: not session pages, Home's feed, Bot or Bot reports. Bot's
+  runs that read them are deleted.
 
 AI Juggler never reads a running app's environment, key files or saved
 sign-ins to find out what's open. [What AI Juggler touches](trust.md) has

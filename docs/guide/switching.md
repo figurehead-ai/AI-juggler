@@ -15,7 +15,7 @@ Open the session, then do one of these:
 - In the panel on the right, open **Apps that can take it over** (it opens
   by itself when the account is out of room). It lists
   every app you can go to, ranked by how much room its account has left,
-  read the same way as Home's **Runway by account**: the most room first,
+  read the same way as Home's **Your apps**: the most room first,
   then accounts not measured yet, then low ones, then any out of room. The
   app with the most room (over 25% left) is marked **Suggested**, the one
   Home calls "Best for new work". Each account says its room ("75% left

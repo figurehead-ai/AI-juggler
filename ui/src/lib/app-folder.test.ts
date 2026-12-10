@@ -13,7 +13,7 @@ describe("AJ-E2327 an App's folder in words", () => {
   it("Add's confirmation names the folder brought in and what told", () => {
     const note = addedNote("Claude app · team-a", folder);
     expect(note.message).toBe("Added Claude app · team-a");
-    expect(note.detail).toBe("Also uses its Claude Code folder client-a, where it is, so its sessions show here (its open sessions write there).");
+    expect(note.detail).toBe("Linked to its Claude Code folder client-a (nothing copied), so its sessions show here (its open sessions write there).");
     expect(note.unlinked).toBe(false);
   });
 

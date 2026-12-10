@@ -21,7 +21,7 @@ import { useFolderAppName } from "../lib/apps";
 import { DialogFrame, DialogOverlay } from "./DialogFrame";
 
 const CHOICES: Array<{ value: string; label: string }> = [
-  { value: "forever", label: "Keep forever" },
+  { value: "forever", label: "Forever" },
   { value: "365", label: "1 year" },
   { value: "180", label: "6 months" },
   { value: "90", label: "90 days" },
@@ -44,8 +44,8 @@ export function StorageRetentionCard(): JSX.Element {
     <Card className="flex flex-col gap-3 p-5" data-testid="settings-storage">
       <CardTitle>Storage &amp; retention</CardTitle>
       <p className="text-label text-muted">
-        What AI Juggler keeps for each app. Retention only ever removes AI Juggler's own records, and only after you
-        review the list. The tools' own transcripts are theirs and stay where they are.
+        What AI Juggler keeps about each app's sessions. Picking a time removes nothing by itself: Review old records…
+        shows what would go, and you confirm. Your tools' own transcripts are never touched.
       </p>
       {error && (
         <p role="alert" className="text-label text-ink">
@@ -68,11 +68,12 @@ export function StorageRetentionCard(): JSX.Element {
             <span className="order-last w-full pl-[42px] text-muted" data-testid="storage-usage">
               {/* The 0.2 walk (F18): AI Juggler's own records, not the
                   sessions History lists from the tools' files. */}
-              AI Juggler's own records: {row.instances} {row.instances === 1 ? "session" : "sessions"} · {row.history_events.toLocaleString("en-US")} events ·{" "}
-              {row.index_lines.toLocaleString()} indexed lines · transcripts {byteSize(row.transcript_bytes)}
+              AI Juggler's records: {row.instances} {row.instances === 1 ? "session" : "sessions"} ·{" "}
+              {row.history_events.toLocaleString("en-US")} status changes · {row.index_lines.toLocaleString()} search-index lines. Your
+              tool's transcripts: {byteSize(row.transcript_bytes)}, never removed.
             </span>
             <div className="flex items-center gap-1.5 text-muted">
-              Keep
+              Keep records for
               <Picker choice
                 size="sm"
                 value={row.retention_days === null ? "forever" : String(row.retention_days)}
@@ -98,8 +99,9 @@ export function StorageRetentionCard(): JSX.Element {
                   .catch((cause) => setError(errorText(cause)))
               }
               data-testid="storage-review"
+              title={row.retention_days === null ? "Pick how long to keep records first." : undefined}
             >
-              Review cleanup…
+              Review old records…
             </Button>
           </li>
         ))}
@@ -155,7 +157,7 @@ function RetentionDryRun({
         footerClassName="px-5 pt-3 pb-5"
         header={
           <h3 id="dry-run-title" className="type-section">
-            Dry run — {label}, older than {preview.retention_days} days
+            Old records — {label}, inactive for {preview.retention_days}+ days
           </h3>
         }
         footer={
@@ -174,7 +176,7 @@ function RetentionDryRun({
                 }
                 data-testid="dry-run-apply"
               >
-                Remove {n} {n === 1 ? "record" : "records"}
+                Remove {n} {n === 1 ? "session's" : "sessions'"} records
               </Button>
             )}
           </div>
@@ -182,7 +184,7 @@ function RetentionDryRun({
       >
         {n === 0 ? (
           <p className="text-label text-ink" data-testid="dry-run-nothing">
-            Nothing to remove — no ended session is past the policy.
+            Nothing to remove: no ended session has been inactive for {preview.retention_days} days.
           </p>
         ) : (
           <div className="text-label text-ink">

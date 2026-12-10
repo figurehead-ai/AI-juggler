@@ -312,7 +312,7 @@ describe("AJ-E1007 retention", () => {
     };
     render(<StorageRetentionCard />);
     await waitFor(() => expect(document.body.querySelector("[data-testid='storage-row']")).not.toBeNull());
-    expect(document.body.querySelector("[data-testid='storage-usage']")!.textContent).toContain("transcripts 5 MB");
+    expect(document.body.querySelector("[data-testid='storage-usage']")!.textContent).toContain("Your tool's transcripts: 5 MB, never removed");
     expect((document.body.querySelector("[data-testid='storage-review']") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(document.body.querySelector("[data-testid='storage-retention']")!);
     await act(async () => {

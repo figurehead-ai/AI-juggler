@@ -54,7 +54,7 @@ describe("Local cache", () => {
     expect(rows.map((row) => row.querySelector("span")?.textContent)).toEqual(["Subagent lists", "App icons", "Search index"]);
     expect(rows[0]!.textContent).toContain("A session's Subagents tab opens at once");
     expect(within(rows[0]!).getByTestId("cache-row-size").textContent).toBe("45 MB · 126 items");
-    expect(rows[2]!.textContent).toContain("Kept whole, with its own switch in Privacy: Search the words of every session.");
+    expect(rows[2]!.textContent).toContain("It has its own switch, “Search the words of every session”, in Settings › Privacy, so turning the cache off keeps it.");
   });
 
   it("turned off, says so, keeps nothing and explains what is greyed", async () => {
@@ -62,9 +62,9 @@ describe("Local cache", () => {
     await act(async () => {
       fireEvent.click(within(row).getByRole("switch"));
     });
-    await waitFor(() => expect(row.textContent).toContain("Off: nothing is kept"));
+    await waitFor(() => expect(row.textContent).toContain("Off: pages read your tools' files each time. The search index has its own switch and stays."));
     expect(calls()).toEqual([{ on: false }]);
-    expect(row.textContent).toContain("Turned off. Its files were removed.");
+    expect(row.textContent).toContain("Turned off. Its files were removed, except the search index.");
     const limit = screen.getByRole("button", { name: /Size limit/ }) as HTMLButtonElement;
     expect(limit.disabled).toBe(true);
     expect(screen.getByTestId("cache-limit-row").textContent).toContain("Turn the cache on to set its limit.");
@@ -76,7 +76,7 @@ describe("Local cache", () => {
     await section();
     fireEvent.click(screen.getByTestId("cache-clear"));
     const sheet = await screen.findByTestId("cache-clear-sheet");
-    expect(sheet.textContent).toContain("Frees 47 MB on this computer. Nothing of yours is lost.");
+    expect(sheet.textContent).toContain("Frees 47 MB on this Mac. Nothing of yours is lost.");
     const slower = within(sheet).getByTestId("cache-clear-slower");
     // Only what's in the cache now: the search index is empty here.
     expect(slower.querySelectorAll("li")).toHaveLength(2);
@@ -93,6 +93,20 @@ describe("Local cache", () => {
     await waitFor(() => expect(screen.getByTestId("cache-switch-row").textContent).toContain("Cleared 47 MB."));
     expect(calls()).toEqual([{ clear: true }]);
     expect(screen.getByTestId("cache-switch-row").textContent).toContain("Empty for now. It fills as you use AI Juggler, up to 1.3 GB.");
+  });
+
+  it("Clear cache says Bot's conversation is deleted for good, in the row and in the sheet", async () => {
+    // 0.5.8 (#35): Clear also empties Bot's conversation, which nothing rebuilds.
+    seams().__AIJ_CACHE__ = {
+      ...SAMPLE_CACHE,
+      caches: [...SAMPLE_CACHE.caches, { ...SAMPLE_CACHE.caches[2]!, key: "bot-conversation", name: "Bot's conversation", on: true, bytes: 2_000_000, own_switch: "Bot", own_switch_pane: "AI" }],
+    };
+    await section();
+    expect(screen.getByTestId("cache-clear-row").textContent).toContain("This also deletes Bot's conversation for good");
+    fireEvent.click(screen.getByTestId("cache-clear"));
+    const sheet = await screen.findByTestId("cache-clear-sheet");
+    expect(sheet.textContent).toContain("Bot's conversation is deleted for good");
+    expect(sheet.textContent).not.toContain("Nothing of yours is lost");
   });
 
   it("a fixed limit is picked from the menu and said in plain words", async () => {
@@ -122,11 +136,17 @@ describe("Local cache", () => {
   });
 
   it("summarises off and on in one line", () => {
-    expect(cacheSummary({ ...SAMPLE_CACHE, on: false })).toBe("Off: nothing is kept, so pages read your tools' files each time they open.");
+    expect(cacheSummary({ ...SAMPLE_CACHE, on: false })).toBe("Off: pages read your tools' files each time. The search index has its own switch and stays.");
     // What gets faster, by name: the caches kept now (search is off here).
     expect(cacheSummary(SAMPLE_CACHE)).toBe("Using 47 MB of 1.3 GB. Subagent lists and app icons open without re-reading files.");
     const searchOn = { ...SAMPLE_CACHE, caches: SAMPLE_CACHE.caches.map((row) => ({ ...row, on: true })) };
     expect(cacheSummary(searchOn)).toBe("Using 47 MB of 1.3 GB. Subagent lists, app icons and search index open without re-reading files.");
+    // 0.5.8 (#34): Bot's conversation keeps its capital, isn't said to open from files, and stays when the cache is off.
+    const withBot = { ...SAMPLE_CACHE, caches: [...SAMPLE_CACHE.caches, { ...SAMPLE_CACHE.caches[2]!, key: "bot-conversation", name: "Bot's conversation", on: true, own_switch: "Bot", own_switch_pane: "AI" }] };
+    expect(cacheSummary(withBot)).toBe("Using 47 MB of 1.3 GB. Subagent lists and app icons open without re-reading files.");
+    expect(cacheSummary({ ...withBot, on: false })).toBe(
+      "Off: pages read your tools' files each time. The search index and Bot's conversation have their own switches and stay.",
+    );
     expect(cacheSummary({ ...SAMPLE_CACHE, caches: [{ ...SAMPLE_CACHE.caches[2]!, on: true }] })).toBe(
       "Using 47 MB of 1.3 GB. Search index opens without re-reading files.",
     );

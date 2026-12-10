@@ -2,7 +2,8 @@
  * AJ-E2105 — Home: one sentence about what needs you with the other
  * counts as links; "Your apps", one tile per running app and profile (at
  * most six, then "+n"); Needs you holding every kind, each with its own
- * primary; Runway by account with its profiles, or the way to measure it.
+ * primary; each App with its Account's runway, or the way to measure it
+ * (0.5.8: Runway by account folded into Your apps).
  */
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +12,6 @@ import { ActionHostProvider } from "../components/ItemMenu";
 import { ConversationsProvider } from "../lib/conversations";
 import { DEFAULT_VIEW, railView, resetRailViewCache, setRailView } from "../lib/rail-view";
 import { resetSeen } from "../lib/seen";
-import { loadSubscriptions } from "../lib/subscriptions";
 import { placesConversations, PREVIEW_PLACES } from "../preview/places";
 import { mockMachineHealth } from "../preview/machine";
 import { mockThisMac } from "../preview/this-mac";
@@ -215,45 +215,23 @@ describe("Home, desktop first", () => {
     reply.mockRestore();
   });
 
-  it("Runway by account: each with its profiles; the way to measure one that isn't", async () => {
+  it("each App carries its Account's runway; the way to measure one that isn't (0.5.8: no Runway by account card)", async () => {
     // 0.4.4: Measure its limits asks the tool here (D-39), when it's on.
-    seams().__AIJ_PROBE__ = { "claude-personal": { offered: true, state: "on", last_run_ms: null, last_outcome: null } };
+    seams().__AIJ_PROBE__ = { "claude-work": { offered: true, state: "on", last_run_ms: null, last_outcome: null } };
     const view = home([], []);
-    const rows = await view.findAllByTestId("home-runway-account");
-    expect(rows[0]!.textContent).toContain("Apps: Claude Code CLI · Work Max");
-    expect(rows[1]!.textContent).toContain("Not measured yet");
-    // Read again: the rows are drawn anew once the readings answer.
-    await waitFor(() => expect(within(view.getAllByTestId("home-runway-account")[1]!).getByRole("button", { name: /^Measure its limits/ })).toBeTruthy());
+    const card = await view.findByTestId("home-apps");
+    expect(view.queryByTestId("home-runway")).toBeNull();
+    expect(view.queryByText("Runway by account")).toBeNull();
+    await waitFor(() => expect(within(card).getAllByTestId("home-app-runway").length).toBeGreaterThanOrEqual(2));
+    const work = within(card).getAllByTestId("home-app-cli").find((row) => row.textContent?.includes("Work Max"))!;
+    expect(within(work).getByTestId("home-app-runway").textContent).toContain("Limits not measured yet");
+    await waitFor(() => expect(within(work).getByRole("button", { name: /^Measure its limits/ })).toBeTruthy());
+    // The preview's Personal isn't signed in: it says so, with Sign in, never a figure.
+    const personal = within(card).getAllByTestId("home-app-cli").find((row) => row.textContent?.includes("Personal"))!;
+    expect(within(personal).getByTestId("home-app-runway").textContent).toMatch(/^Not signed in/);
   });
 
-  it("Runway by account groups the profiles signed in to one account", async () => {
-    seams().__AIJ_FIXTURE__ = {
-      conversations: [],
-      subscriptions: [
-        { key: "acct-1", tool: "claude-code", state: "signed_in", email: "o@work.com", organisation: null, reason: null, plan: "Max", renewal_date: null, fee_usd: null, differs: [],
-          profiles: ["claude-work", "claude-personal"].map((id) => ({ id, label: id, folder: id, plan: "Max", renewal_date: null, fee_usd: null })) },
-      ],
-    };
-    await loadSubscriptions(true); // the list is cached for half a minute
-    const view = render(
-      <ConversationsProvider>
-        <HomeScreen sessions={[]} accounts={ACCOUNTS} projects={[]} now={NOW} onOpenSession={vi.fn()} onNewSession={vi.fn()} onAddAccounts={vi.fn()} />
-      </ConversationsProvider>,
-    );
-    await waitFor(() => expect(view.getAllByTestId("home-runway-account")).toHaveLength(1));
-    const row = view.getByTestId("home-runway-account");
-    expect(row.textContent).toContain("Apps: Claude Code CLI · Work Max, Claude Code CLI · Personal");
-    expect(row.textContent).toContain("o@work.com");
-  });
-
-  it("an App's room is Runway by account's alone (D-118): its row never repeats it", async () => {
-    seams().__AIJ_QUOTA_DISPLAY__ = [{ account: "claude-work", five_hour: { percentage: 40, state: "measured", resets_at_ms: null }, weekly: null }];
-    const measured = home([], placesConversations(NOW));
-    await waitFor(() => expect(within(measured.getByTestId("home-runway")).getByText("60% left")).toBeTruthy());
-    for (const row of measured.getAllByTestId("home-app-tile")) expect(row.textContent).not.toMatch(/% left|not measured/i);
-  });
-
-  it("the pinned zone and the feed share the left column; Apps and Runway the right (D-118 R1)", async () => {
+  it("the pinned zone and the feed share the left column; Your apps (with each App's runway) the right (D-118 R1)", async () => {
     const ended = own("done", { status: "finished", last_activity_ms: NOW - 60_000 });
     const view = home([own("f1", { status: "failed" }), ended], []);
     const main = await view.findByTestId("home-main");
@@ -262,7 +240,7 @@ describe("Home, desktop first", () => {
     const side = view.getByTestId("home-side");
     expect(side.tagName).toBe("ASIDE");
     expect(side.getAttribute("aria-label")).toBe("Apps and runway");
-    expect(side.contains(view.getByTestId("home-runway"))).toBe(true);
+    expect(side.contains(await view.findByTestId("home-apps"))).toBe(true);
     expect(view.queryByTestId("home-recent")).toBeNull();
   });
 
@@ -308,7 +286,7 @@ describe("Home, desktop first", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle);
     const float = await view.findByTestId("side-float");
-    expect(within(float).getByTestId("home-runway")).toBeTruthy();
+    expect(await within(float).findByTestId("home-apps")).toBeTruthy();
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(view.queryByTestId("side-float")).toBeNull());

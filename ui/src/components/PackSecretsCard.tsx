@@ -108,7 +108,7 @@ export function PackSecretsCard({ providers }: { providers: string[] }): JSX.Ele
                       onChange={(value) =>
                         void run(
                           () => redactionPolicySetOverride(provider, value || null),
-                          value ? `${name} now overrides the global choice.` : `${name} follows your global choice.`,
+                          value ? `${name} now has its own choice.` : `${name} uses your choice for every tool.`,
                         )
                       }
                       ariaLabel={`Keys and passwords for ${name}`}

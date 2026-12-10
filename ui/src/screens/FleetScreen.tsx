@@ -578,12 +578,12 @@ export function AccessSheet({
     {
       id: "ask",
       title: "View + control, ask each time",
-      body: `${peer.label} can ask to start or stop work here; each request waits for you to Allow it on this Mac.`,
+      body: `${peer.label} can ask to start, stop and switch sessions here, bring them forward and stop left-behind processes, using launch settings already on ${THIS_MACHINE_IN_TEXT}. It never reads your sign-ins. Each request waits for you to allow it here.`,
     },
     {
       id: "control",
       title: "View + control",
-      body: `${peer.label} can start and stop work here using Launch settings that already exist on this Mac — it can never read credentials.`,
+      body: `${peer.label} can start, stop and switch sessions here, bring them forward and stop left-behind processes, using launch settings already on ${THIS_MACHINE_IN_TEXT}. It never reads your sign-ins.`,
     },
   ];
   return (

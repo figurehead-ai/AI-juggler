@@ -76,7 +76,7 @@ export function versionNotAsked(row: InstallRow): boolean {
 }
 
 /** The words for a tool whose version wasn't asked. */
-const VERSION_NOT_KNOWN = "Installed; its version isn't known (this build doesn't start tools to ask)";
+const VERSION_NOT_KNOWN = "Installed; version not known";
 
 /** Found, but its version couldn't be read. */
 export function versionUnchecked(row: InstallRow): boolean {

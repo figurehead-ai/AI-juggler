@@ -95,13 +95,12 @@ function GoingBack({ appName }: { appName: string }): JSX.Element | null {
                 Go back to {name(option)}?
               </p>
               <p className="text-ink-2">
-                Your data goes back to how it was on {when(option.kept_at_ms)}, when {appName} was updated. What changed
-                since — accounts brought in, sessions, settings — isn't in it. The data as it is now is kept beside it in
-                the data folder. That copy leaves out Bot's memory and conversation history, which the older version
-                doesn't use; nothing else changes.
+                Your data goes back to how it was on {when(option.kept_at_ms)}. Accounts, sessions and settings added or
+                changed since then won't be in it. A copy of today's data stays in the data folder, but Bot's memory and
+                Bot conversations are deleted for good.
               </p>
               <p className="text-ink-2">
-                {appName} then quits. Install {name(option)} from the releases page and open it. Opening this version
+                {appName} then quits: install {name(option)} from the releases page and open it. Opening this version
                 again instead upgrades that data again.
               </p>
               <p>
@@ -338,7 +337,7 @@ export function UpdatesCard({ focus = false }: { focus?: boolean } = {}): JSX.El
             )}
           </div>
           {status.channels.length > 1 && (
-            <Section title="Update channel" help="A steadier channel never installs an older version" testId="update-channel">
+            <Section title="Update channel" help="Moving to a steadier channel keeps this version until that channel has a newer one. It never installs an older version." testId="update-channel">
               <RadioCards label="Update channel" value={status.channel} onChange={(id) => {
                   const picked = CHANNELS.find((option) => option.id === id)?.id;
                   if (picked && !working) void run(() => updateSetChannel(picked));

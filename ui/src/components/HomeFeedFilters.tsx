@@ -2,7 +2,7 @@
  * D-118, AJ-E3713 R5 — the feed's filters, as the story-feed mock draws
  * them: the tabs (All · Needs you · Sessions · Tasks · Pools · Switches &
  * limits · This Mac) with a ⋯ at the row's end ("Include my actions",
- * "Mark all read", and under Sessions "Mark all reviewed", "Pick up where
+ * and under Sessions "Mark all reviewed", "Pick up where
  * you left off" folded in, D-118 point 3); then the state chips (Running,
  * Finished, Failed, each in its own tint with its count today) and
  * "Showing:" one App, Account or project (the pickers rule: the ones in
@@ -25,7 +25,6 @@ import { FeedTabs, TAB_ICONS } from "./FeedTabs";
 import { IconProfiles, IconProjects, IconSessions } from "./icons";
 import { IconPool } from "./icons-actions";
 import { IconCheck, IconChevronDown, IconChevronRight } from "./icons-controls";
-import { IconRead } from "./icons-menu";
 import { cliAppName } from "../lib/app-name";
 import { MARK_HINTS } from "../lib/feed-words";
 import { STATES, TABS, tabsOf, type StateChip, type Tab } from "../lib/feed-chips";
@@ -165,7 +164,7 @@ function ReportsHelp({ on, listed }: { on: boolean; listed: boolean }): JSX.Elem
   );
 }
 
-export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), counts = NO_COUNTS, toReview, onReviewAll, onReadAll, reports, reportsListed = false }: {
+export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), counts = NO_COUNTS, toReview, onReviewAll, reports, reportsListed = false }: {
   filters: FeedFiltersInfo;
   /** The Bot reports filter (`lib/bot-reports`); none: not offered. */
   reports?: ReportsChoice;
@@ -181,7 +180,6 @@ export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), c
    * backend's count, `null` until it is read (F-K2-7a, 0.4.6). */
   toReview: number | null;
   onReviewAll: () => void;
-  onReadAll: () => void;
 }): JSX.Element {
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [hiddenTabs, setHiddenTabs] = useState<Tab[]>([]);
@@ -218,10 +216,7 @@ export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), c
             <MenuItem checked={filters.include_mine} onClick={() => onChange({ ...filters, include_mine: !filters.include_mine })} testId="feed-include-mine">
               <MenuLine icon={IconProfiles} label="Include my actions" tick={filters.include_mine} />
             </MenuItem>
-            {/* AJ-E1548 #19: each "mark all" says what it clears; done once chosen. */}
-            <MenuItem onClick={() => { onReadAll(); setMenu(null); }} testId="feed-read-all">
-              <MenuLine icon={IconRead} label="Mark all read" labelTestId="feed-read-all-label" note={MARK_HINTS.read} />
-            </MenuItem>
+            {/* AJ-E1548 #19: "mark all" says what it clears; done once chosen. */}
             {(tab === "sessions" || state === "finished") && (
               <MenuItem disabled={toReview === 0} onClick={() => { onReviewAll(); setMenu(null); }} testId="feed-review-all">
                 <MenuLine

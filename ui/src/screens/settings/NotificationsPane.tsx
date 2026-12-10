@@ -38,7 +38,7 @@ export function NotificationsPane({ anchor }: { anchor?: string }): JSX.Element 
         <NotificationSettingsCard accounts={accounts} />
       </div>
       {/* AJ-E2503: what the notification centre's ⋯ muted. */}
-      <PaneSection id="notification-mutes" title="Muted" footer="The notification centre keeps 30 days of history." card>
+      <PaneSection id="notification-mutes" title="Muted" footer="Muted items still show in the bell, which keeps 30 days." card>
         <NoticeMutes />
       </PaneSection>
     </Pane>

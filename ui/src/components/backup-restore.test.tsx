@@ -85,8 +85,12 @@ describe("AJ-E1009 backup", () => {
     });
     await waitFor(() => expect(document.body.querySelector("[data-testid='restore-plan']")).not.toBeNull());
     expect(document.body.querySelector("[data-testid='restore-other-machine']")!.textContent).toContain(
-      "never its identity",
+      "but not its pairing in Your Macs",
     );
+    // 0.5.8 (#32, #33): the kept copy is said as it is, and signing in again only from another Mac.
+    const plan = document.body.querySelector("[data-testid='restore-plan']")!.textContent;
+    expect(plan).toContain("without Bot's memory and conversations, is kept for 24 hours");
+    expect(document.body.querySelector("[data-testid='restore-notes']")!.textContent).toContain("On this Mac, sign in to each App again");
     // AJ-E3612 (COL-5): the consequence on the neutral tone, its ⚠ the amber mark, never an amber fill.
     const other = document.body.querySelector<HTMLElement>("[data-testid='restore-other-machine']")!;
     // AJ-E3619 rank 17: the kit's needs-you Alert, its amber a rule, never a fill.
@@ -99,6 +103,35 @@ describe("AJ-E1009 backup", () => {
     });
     expect(calls()).toEqual(["verify:/Users/dev/move.ajbackup", "restore:/Users/dev/move.ajbackup:tok-1"]);
     expect(document.body.querySelector("[data-testid='restore-done']")!.textContent).toContain("Restart AI Juggler");
+    expect(document.body.querySelector("[data-testid='restore-done']")!.textContent).toContain("sign in to each App again");
+  });
+
+  it("a backup from this same Mac never asks you to sign in again", async () => {
+    w().__AIJ_BACKUP_FILE__ = "/Users/dev/same.ajbackup";
+    w().__AIJ_RESTORE_PLAN__ = {
+      path: "",
+      manifest,
+      other_machine: false,
+      notes: ["Restoring replaces AI Juggler's data on this computer.", "Sign in to each Account again afterwards — sign-ins are never in a backup."],
+      token: "tok-2",
+    };
+    w().__AIJ_RESTORE_RESULT__ = {
+      counts: { accounts: 2 },
+      kept_before: [],
+      next_steps: ["Restart AI Juggler to finish.", "Sign in to each Account again."],
+    };
+    render(<BackupRestoreCard />);
+    await act(async () => {
+      fireEvent.click(document.body.querySelector("[data-testid='backup-restore']")!);
+    });
+    await waitFor(() => expect(document.body.querySelector("[data-testid='restore-plan']")).not.toBeNull());
+    expect(document.body.querySelector("[data-testid='restore-plan']")!.textContent).not.toMatch(/sign in/i);
+    await act(async () => {
+      fireEvent.click(document.body.querySelector("[data-testid='restore-go']")!);
+    });
+    const done = document.body.querySelector("[data-testid='restore-done']")!.textContent;
+    expect(done).toContain("Restart AI Juggler");
+    expect(done).not.toMatch(/sign in/i);
   });
 
   it("a refused backup names the file and the reason; cancel restores nothing", async () => {

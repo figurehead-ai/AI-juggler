@@ -21,7 +21,7 @@ const KEEPS: { value: KeepChoice; label: string }[] = [
   { value: "1", label: "1 day" },
   { value: "7", label: "7 days" },
   { value: "30", label: "30 days" },
-  { value: "forever", label: "Until I delete them" },
+  { value: "forever", label: "Until you delete them" },
 ];
 
 function KeepRow({ onChange }: { onChange: () => void }): JSX.Element {
@@ -39,7 +39,7 @@ function KeepRow({ onChange }: { onChange: () => void }): JSX.Element {
   return (
     <SettingRow icon={IconClock}
       title="Keep move backups for"
-      description="Undo restores a move from its backup. Moves AI Juggler stopped part way keep theirs until you finish or undo them."
+      description="Undo uses this backup. After this time it's deleted and the move can't be undone. Moves stopped part way keep theirs until you finish or undo them."
       testId="moves-keep"
       control={<Segmented label="Keep move backups for" value={keep} segments={KEEPS} onChange={choose} testId="moves-keep-choice" />}
     />

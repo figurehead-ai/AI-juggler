@@ -43,7 +43,7 @@ const FEATURE_COPY: Record<string, { title: string; does: string; sends: string;
     title: "Sync usage stats to my dashboard",
     does: "Shows your weekly usage statistics on figurehead.ai.",
     sends: "The weekly usage-statistics report, linked to your Figurehead account.",
-    locked: "Turn on in Settings › Privacy, while sharing usage stats",
+    locked: "Turn this on in Settings › Privacy, under usage statistics.",
   },
   alerts: {
     title: "Alerts when you're away",

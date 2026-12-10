@@ -18,7 +18,7 @@ export const SETUP = {
   title: "Set up Bot",
   lead: `Bot is your AI assistant for everything AI Juggler sees. It needs a small AI that writes its answers, here on ${THIS_MACHINE_IN_TEXT}.`,
   checking: `Checking what ${THIS_MACHINE_IN_TEXT} can do…`,
-  choose: "Choose the small AI that writes Bot’s answers",
+  choose: `Choose the AI that runs on ${THIS_MACHINE_IN_TEXT}`,
   recommended: "Recommended",
   inUse: "In use",
   checkAgain: "Check again",
@@ -35,8 +35,10 @@ export const RECOMMEND = {
   off: "Recommended: Turn on Apple Intelligence (free, nothing to download).",
   preparing: `Recommended: ${APPLE_NAME}. ${SYSTEM_NAME} is still downloading it, so there’s nothing for you to download.`,
   download: (name: string) => `Recommended: ${name}. ${APPLE_NAME} can’t run on ${THIS_MACHINE_IN_TEXT}.`,
+  // 0.5.8: said both before the first check (its card's button is Check
+  // this Mac) and after a check that failed (Check again).
   unknown: (name: string | null) =>
-    `AI Juggler couldn’t check ${APPLE_NAME} yet, so nothing is recommended. Check again first${name ? `; ${name} is the other choice` : ""}.`,
+    `AI Juggler doesn’t know yet whether ${APPLE_NAME} runs here, so nothing is recommended. Check it on its card first${name ? `; ${name} is the other choice` : ""}.`,
 };
 
 /** Apple's card: its state in plain words, and what to do. */
@@ -66,7 +68,9 @@ export const APPLE = {
   cantRunLine: `It needs Apple Intelligence, which ${THIS_MACHINE_IN_TEXT}’s chip or ${SYSTEM_NAME} version doesn’t offer.`,
   notSetUp: "Not checked yet",
   setUp: `Check ${THIS_MACHINE_IN_TEXT}`,
-  setUpLine: `AI Juggler checks whether ${THIS_MACHINE_IN_TEXT} can run it, with a small helper inside AI Juggler. The first time, ${SYSTEM_NAME} may ask about that helper: AI Juggler tells you first.`,
+  // 0.5.8: the helper's first start brings no system dialog (os_prompts
+  // `dialog_follows`).
+  setUpLine: `AI Juggler starts a small helper, part of AI Juggler, to see whether ${THIS_MACHINE_IN_TEXT} can run it. AI Juggler explains first; ${SYSTEM_NAME} asks nothing the first time.`,
   uncheckedLine: `AI Juggler couldn’t tell whether ${THIS_MACHINE_IN_TEXT} can run it. Check again; if it keeps happening, install AI Juggler again.`,
   noAnswerLine: `AI Juggler’s helper for it didn’t answer. If ${SYSTEM_NAME} is showing a message about AI Juggler, answer it, then check again.`,
   blockedLine: `${SYSTEM_NAME} stopped AI Juggler’s helper before it could check. If ${SYSTEM_NAME} asked about AI Juggler, allow it, then check again. If it keeps happening, install AI Juggler again.`,
@@ -80,7 +84,9 @@ export const DOWNLOADED = {
   /** H43: while it downloads (the progress below says how far). */
   downloading: (free: number) => `Downloading · ${gb(free)} free on ${THIS_MACHINE_IN_TEXT}`,
   here: `Downloaded, on ${THIS_MACHINE_IN_TEXT}`,
-  downloadLine: "Downloads once; Bot’s answers turn on when it’s ready.",
+  // 0.5.8: the feed, turn reviews and Bot reports run on any ready model
+  // too (router), so the line says so; "model" stays unsaid here.
+  downloadLine: "Downloads once. When it’s ready, Bot’s answers and every other job it can do use it; switch any off in Settings › AI.",
   adopt: (name: string) => `Use ${name}`,
   adoptLine: `It’s already on ${THIS_MACHINE_IN_TEXT}: nothing more to download.`,
   short: (size: number, needed: number, free: number) =>
@@ -91,15 +97,17 @@ export const DOWNLOADED = {
 /** Where its files are published, by host. */
 const HOSTS: Record<string, string> = { "huggingface.co": "Hugging Face" };
 
-/** The maker and the place a download comes from, read from its
- * licence's address (`https://<host>/<publisher>/…`, the list's own
- * data, never a name in code): `null` when it can't be told. */
+/** The place a download comes from, read from its licence's address
+ * (`https://<host>/<publisher>/…`, the list's own data, never a name in
+ * code): `null` when it can't be told. `maker` stays null until the list
+ * carries a maker's own name. */
 export function originOf(licenceUrl: string | null): { maker: string | null; host: string | null } {
   if (!licenceUrl) return { maker: null, host: null };
   try {
     const url = new URL(licenceUrl);
-    const org = url.pathname.split("/").filter(Boolean)[0] ?? null;
-    return { maker: org ? `the ${org} team` : null, host: HOSTS[url.hostname] ?? url.hostname };
+    // 0.5.8: the path's first part is a publisher's handle ("google",
+    // "ibm-granite"), not a maker's name, so no maker is said.
+    return { maker: null, host: HOSTS[url.hostname] ?? url.hostname };
   } catch {
     return { maker: null, host: null };
   }
@@ -108,11 +116,11 @@ export function originOf(licenceUrl: string | null): { maker: string | null; hos
 /** The "What is this?" disclosure. */
 export const WHAT = {
   summary: "What is this?",
-  what: `Bot’s answers are written by a small AI (a language model) that runs on ${THIS_MACHINE_IN_TEXT}. It reads the records Bot finds and writes a short answer that links to each one.`,
+  what: `Bot’s answers are written by a small AI (a language model) that runs on ${THIS_MACHINE_IN_TEXT}. It reads what Bot finds in your apps and sessions and writes a short answer that links to each item.`,
   kept: (name: string | null, size: number | null) =>
     `${APPLE_NAME} is part of ${SYSTEM_NAME}.${name && size ? ` ${name} is one ${gb(size)} file in AI Juggler’s own folder on ${THIS_MACHINE_IN_TEXT}.` : ""}`,
   from: (name: string | null, maker: string | null, host: string | null) =>
-    `Apple’s comes with ${SYSTEM_NAME}.${name ? ` ${name} is made by ${maker ?? "its publisher"} and downloaded${host ? ` from ${host}` : ""}: the exact file AI Juggler lists, checked before it’s used.` : ""}`,
+    `Apple’s comes with ${SYSTEM_NAME}.${name ? ` ${name} is ${maker ? `made by ${maker} and ` : ""}downloaded${host ? ` from ${host}` : ""}: the exact file AI Juggler lists, checked before it’s used.` : ""}`,
   private: `Nothing you ask leaves ${THIS_MACHINE_IN_TEXT}: neither AI sends your questions anywhere.`,
   remove: (name: string | null) =>
     `${name ? `Remove ${name} any time in Settings › AI › Models. ` : ""}${APPLE_NAME} goes when you turn Apple Intelligence off.`,

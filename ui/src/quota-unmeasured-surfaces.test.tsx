@@ -98,10 +98,11 @@ it("the one rule: no percentage, no '% left'; the tokens; no reset time", () => 
   expect(windowView(windowDisplay("tracking")).left).toBeNull();
 });
 
-it("Home's Runway and the Accounts cards", async () => {
+it("Home's Your apps card and the Accounts cards", async () => {
   const user = userEvent.setup();
   const view = render(<App />);
-  const runway = await view.findByText(/Not measured yet · used 12k new tokens/);
+  // D-192: Home's App rows say an unmeasured Account's room in one line.
+  const runway = await view.findByText(/Limits not measured yet/);
   expect(runway).toBeTruthy();
   expect(view.container.textContent).not.toMatch(PERCENT_LEFT);
 
@@ -129,7 +130,7 @@ it("serde's tracking-with-null payload: no '% left' on Home or Accounts", async 
   ];
   const user = userEvent.setup();
   const view = render(<App />);
-  expect(await view.findByText(/Not measured yet · used 9k new tokens/)).toBeTruthy();
+  expect(await view.findByText(/Limits not measured yet/)).toBeTruthy();
   expect(view.container.textContent).not.toMatch(PERCENT_LEFT);
   await user.click(await view.findByRole("button", { name: "Accounts" }));
   await view.findByTestId("account-runway");

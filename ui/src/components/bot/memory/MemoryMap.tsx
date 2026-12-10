@@ -7,18 +7,29 @@
  * Centre here steps out from it, and Find jumps to a node. Nodes are real
  * buttons over the drawn links (the pool canvas's way); the list holds
  * the same items as text. Loaded only when the Map is chosen.
+ *
+ * 0.5.8: the chosen node's column beside the map hides and shows like
+ * every page's side column (the Bot page header's toggle, ⌥⌘B, its slim
+ * edge; remembered for the map). Too narrow for it beside the map, it
+ * folds to the edge, and choosing a node floats it over the map.
  */
 import { useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 import { Segmented } from "../../controls";
 import { CanvasToolbar } from "../../../pages/pool/CanvasToolbar";
 import { memoryPage, worldNeighbourhood, type BotMemoryItemInfo, type BotMemoryMapInfo } from "../../../lib/ipc/bot-memory-screen";
+import type { BotMapNodeInfo } from "../../../types/generated/BotMapNodeInfo";
 import { neighbour, zoomAt, type View } from "../../../pages/pool/layout";
 import { BOX_H, BOX_W, FAMILY_HUE, familyFill, familyOf, fitMap, fitName, placeNodes, type Family } from "./map-layout";
 import { MemoryDetail } from "./MemoryDetail";
 import { KIND_WORDS, MEMORY } from "./memory-words";
 import { IconSearch } from "../bot-icons";
+import { SIDE_PANEL_ID, SideEdge, SideFloat, useSideColumn } from "../../SidePanelToggle";
+import { revealSide } from "../../../lib/side-panel";
 
 const HEIGHT = 520;
+/** Under this width of its own the map draws no column beside it. */
+const SIDE_FROM = 860;
+const SIDE_LABEL = "The chosen node";
 const PER_HOP = 6;
 const FAMILIES: { family: Family; words: string }[] = [
   { family: "memory", words: "Kept memories" },
@@ -74,6 +85,28 @@ function Find({ onPick }: { onPick: (key: string) => void }): JSX.Element {
   );
 }
 
+/** What the chosen node's column holds, beside the map or floated over it. */
+function ChosenNode({ chosen, focus, now, onFocus }: { chosen: BotMapNodeInfo | null; focus: string | undefined; now: number; onFocus: (key: string) => void }): JSX.Element {
+  return chosen ? (
+    <>
+      <div className="flex items-center gap-2">
+        <span className="size-2 rounded-full" style={{ background: FAMILY_HUE[familyOf(chosen.kind)] }} aria-hidden="true" />
+        <span className="text-label text-muted">{KIND_WORDS[chosen.kind] ?? chosen.kind}</span>
+        <span className="grow" />
+        {chosen.key !== focus && (
+          <button type="button" className="rounded text-meta font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60" onClick={() => onFocus(chosen.key)} data-testid="bot-map-centre">
+            Centre here
+          </button>
+        )}
+      </div>
+      <h3 className="text-section font-semibold text-ink">{chosen.name}</h3>
+      {chosen.item ? <MemoryDetail key={chosen.key} itemKey={chosen.key} now={now} onMap={onFocus} narrow /> : <p className="text-meta text-muted">One of your records, read fresh each time. {chosen.more > 0 ? `${chosen.more} more links: Centre here to see them.` : ""}</p>}
+    </>
+  ) : (
+    <p className="text-meta text-muted">Choose a node to see what it is.</p>
+  );
+}
+
 export default function MemoryMap({ start, now }: { start: string; now: number }): JSX.Element {
   // The middle: where the screen asked to start, until the map moves it
   // (adjusted while rendering, no effect: a new start wins).
@@ -90,6 +123,7 @@ export default function MemoryMap({ start, now }: { start: string; now: number }
   const [width, setWidth] = useState(800);
   const box = useRef<HTMLElement | null>(null);
   const drag = useRef<{ x: number; y: number; view: View } | null>(null);
+  const [own, side] = useSideColumn("bot-map", SIDE_FROM);
   useEffect(() => {
     let live = true;
     void worldNeighbourhood(focus, Number(hops), PER_HOP).then((m) => {
@@ -137,6 +171,7 @@ export default function MemoryMap({ start, now }: { start: string; now: number }
     else if (e.key === "-") zoom(1 / 1.2);
   };
   const chosen = map?.nodes.find((n) => n.key === picked) ?? null;
+  const chosenNode = <ChosenNode chosen={chosen} focus={map?.focus} now={now} onFocus={setFocus} />;
   return (
     <div className="flex flex-col gap-3" data-testid="bot-memory-map">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -152,7 +187,7 @@ export default function MemoryMap({ start, now }: { start: string; now: number }
         <span className="grow" />
         <Find onPick={setFocus} />
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_360px] gap-4 max-[1180px]:grid-cols-1">
+      <div ref={own} className={"relative grid " + (side.collapsed ? "grid-cols-[minmax(0,1fr)_auto] gap-x-3" : "grid-cols-[minmax(0,1fr)_360px] gap-4")} data-testid="bot-map-columns" data-side={side.collapsed ? "collapsed" : "shown"}>
         <figure
           ref={box}
           className="relative m-0 cursor-grab touch-none overflow-hidden rounded-[14px] bg-surface select-none inset-ring-1 inset-ring-hairline/75 active:cursor-grabbing"
@@ -205,7 +240,11 @@ export default function MemoryMap({ start, now }: { start: string; now: number }
                       aria-keyshortcuts="Enter ArrowUp ArrowDown ArrowLeft ArrowRight + -"
                       aria-label={`${KIND_WORDS[n.kind] ?? n.kind} ${n.name}${n.more > 0 ? `, ${n.more} more links` : ""}`}
                       title={n.name}
-                      onClick={() => setPicked(n.key)}
+                      onClick={() => {
+                        setPicked(n.key);
+                        // Too narrow for the column: it floats, so the choice is seen.
+                        revealSide("bot-map");
+                      }}
                       onDoubleClick={() => setFocus(n.key)}
                       onKeyDown={(e) => onNodeKey(e, n.key)}
                       className={"absolute flex items-center gap-2 rounded-[10px] px-2.5 text-label text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/60" + (n.away ? " opacity-60" : "")}
@@ -222,26 +261,20 @@ export default function MemoryMap({ start, now }: { start: string; now: number }
           )}
           <CanvasToolbar scale={v.scale} onZoom={zoom} onFit={() => setMoved(null)} label="Map view" atFull="" />
         </figure>
-        <aside className="flex min-h-0 flex-col gap-2.5 rounded-[14px] bg-surface p-3.5 inset-ring-1 inset-ring-hairline/75" aria-label="The chosen node">
-          {chosen ? (
-            <>
-              <div className="flex items-center gap-2">
-                <span className="size-2 rounded-full" style={{ background: FAMILY_HUE[familyOf(chosen.kind)] }} aria-hidden="true" />
-                <span className="text-label text-muted">{KIND_WORDS[chosen.kind] ?? chosen.kind}</span>
-                <span className="grow" />
-                {chosen.key !== map?.focus && (
-                  <button type="button" className="rounded text-meta font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60" onClick={() => setFocus(chosen.key)} data-testid="bot-map-centre">
-                    Centre here
-                  </button>
-                )}
-              </div>
-              <h3 className="text-section font-semibold text-ink">{chosen.name}</h3>
-              {chosen.item ? <MemoryDetail key={chosen.key} itemKey={chosen.key} now={now} onMap={setFocus} narrow /> : <p className="text-meta text-muted">One of your records, read fresh each time. {chosen.more > 0 ? `${chosen.more} more links: Centre here to see them.` : ""}</p>}
-            </>
-          ) : (
-            <p className="text-meta text-muted">Choose a node to see what it is.</p>
-          )}
-        </aside>
+        {side.collapsed ? (
+          <div className="flex" style={{ height: HEIGHT }}>
+            <SideEdge page="bot-map" label={SIDE_LABEL} />
+          </div>
+        ) : (
+          <aside id={SIDE_PANEL_ID("bot-map")} className="flex min-h-0 flex-col gap-2.5 rounded-[14px] bg-surface p-3.5 inset-ring-1 inset-ring-hairline/75" aria-label={SIDE_LABEL} data-testid="bot-map-side">
+            {chosenNode}
+          </aside>
+        )}
+        {side.collapsed && side.narrow && side.open && (
+          <SideFloat page="bot-map" label={SIDE_LABEL} className="right-[52px]">
+            <div className="flex flex-col gap-2.5 px-2">{chosenNode}</div>
+          </SideFloat>
+        )}
       </div>
     </div>
   );

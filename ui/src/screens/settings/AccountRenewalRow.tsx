@@ -54,10 +54,10 @@ export function AccountRenewalRow({ sub, onChanged, name: listed }: { sub: Subsc
               waits on it: a note (L1), its glyph quiet, never amber. */}
           <span className="flex items-center gap-1.5 text-label text-ink-2" data-level={1} data-testid="settings-renewal-differs">
             <IconInfo aria-hidden="true" width={14} height={14} className="shrink-0 text-muted" />
-            Its apps say different dates
+            Its apps have different dates
           </span>
           <Button size="sm" variant="secondary" onClick={() => openAccount(sub.account_id!, "settings")} data-testid="settings-renewal-choose">
-            Choose…{" "}<span className="sr-only">the renewal date for {name}</span>
+            Choose one…{" "}<span className="sr-only">the renewal date for {name}</span>
           </Button>
         </>
       ) : (

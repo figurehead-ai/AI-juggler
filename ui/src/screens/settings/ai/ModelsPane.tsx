@@ -55,7 +55,7 @@ function MacStrip({ catalog }: { catalog: ModelsCatalog | null }): JSX.Element {
           {dot}
           {chipWords(mac.apple_silicon, mac.chip)}
           {dot}
-          {memoryWords(mac.memory_bytes, mac.memory_gb)}
+          {PAGE.memory(memoryWords(mac.memory_bytes, mac.memory_gb))}
           {dot}
           {PAGE.free(mac.free_disk_bytes)}
         </>

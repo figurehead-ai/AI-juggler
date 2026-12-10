@@ -133,9 +133,10 @@ off until you turn it on, for each app:
 
 - **Tidy left-behind dev servers** stops dev servers and watchers AI
   Juggler can verify, after their session ended.
-- **Also after a crash** does the same for what a session left when its
-  tool crashed (its own process ended with an error or was killed), five
-  minutes later, after telling you, with a moment to undo. It is the only
+- **Tidy after a session crashes** does the same for what a session left
+  when its tool crashed (its own process ended with an error or was
+  killed): five minutes later you get one notice, and they stop 30 seconds
+  after it unless you choose **Undo** or **Keep**. It is the only
   rule that tidies what Claude Code leaves: Claude Code stops its own
   background tasks when a session ends normally, and starts each command
   in a process group of its own, which only this rule accepts, and only

@@ -72,7 +72,7 @@ export function stateLine(status: AiEngineStatusInfo | null, starting: boolean, 
     case "idle":
       return { words: join(BOT_AI.idle, answered ?? BOT_AI.idleHow), tone: "quiet" };
     case "failed": {
-      const failure = failureWords(status.failure ?? "unknown", modelName(status));
+      const failure = failureWords(status.failure ?? "unknown", modelName(status), true);
       return { words: `${BOT_AI.notRunning}: ${failure.line} ${failure.fix}`, tone: "warn" };
     }
     default:

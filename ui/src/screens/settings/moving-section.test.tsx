@@ -67,13 +67,13 @@ describe("Moving conversations", () => {
   // when its formats were last checked; no version number gates it.
   it("says a new version whose formats fit is ready, and when its formats were checked", async () => {
     expect(checkedWhen(null)).toBe("");
-    expect(checkedWhen(1_000_000, 1_000_000 + 20_000)).toBe(" Formats checked just now.");
-    expect(checkedWhen(1_000_000, 1_000_000 + 4 * 60_000)).toBe(" Formats checked 4 min ago.");
+    expect(checkedWhen(1_000_000, 1_000_000 + 20_000)).toBe(" Checked just now.");
+    expect(checkedWhen(1_000_000, 1_000_000 + 4 * 60_000)).toBe(" Checked 4 min ago.");
     seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "18.35363.2", checked: true, drift: [], checked_at_ms: Date.now() - 4 * 60_000 }], findings: [], tidied: [], watches: [], unreadable: null });
     render(<MovingSection />);
     const row = await screen.findByTestId("moving-app-claude-app");
     expect(row.textContent).toContain("Claude app 18.35363.2 · moves ready");
-    expect(row.textContent).toContain("Move and Repair are available. Formats checked 4 min ago.");
+    expect(row.textContent).toContain("Move and Repair are available. Checked 4 min ago.");
   });
 
   it("nothing to show: no section", async () => {

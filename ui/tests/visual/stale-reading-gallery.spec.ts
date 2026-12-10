@@ -7,7 +7,9 @@
  * - with an estimate of the use since (100% used): "About 0% left now
  *   (estimated) · last reading 29% left, from the Claude app, 1 day ago";
  * - with none: "29% left 1 day ago".
- * Usage's Runway card and Home's Runway by account, at 1280, dark and
+ * Usage's Runway card and Home's Your apps rows (0.5.8: each App with its
+ * Account's runway: "About 0% left (estimated)", "29% left · … · as of
+ * 1 day ago"), at 1280, dark and
  * light; axe 0 critical/serious on each.
  */
 import AxeBuilder from "@axe-core/playwright";
@@ -70,8 +72,8 @@ async function shoot(page: Page, name: string) {
 }
 
 const STATES = [
-  { key: "estimate", projected: 100, usage: "About 0% left now (estimated)", note: "last reading 29% left, from the Claude app, 1 day ago", home: "About 0% left" },
-  { key: "no-estimate", projected: null, usage: "29% left 1 day ago", note: "from the Claude app", home: "29% left 1 day ago" },
+  { key: "estimate", projected: 100, usage: "About 0% left now (estimated)", note: "last reading 29% left, from the Claude app, 1 day ago", home: "About 0% left (estimated)", age: null },
+  { key: "no-estimate", projected: null, usage: "29% left 1 day ago", note: "from the Claude app", home: "29% left", age: "as of 1 day ago" },
 ] as const;
 
 for (const state of STATES) {
@@ -88,11 +90,12 @@ for (const state of STATES) {
       await shoot(page, `usage-${state.key}-1280-${theme}`);
     });
 
-    test(`stale reading, ${state.key}: Home's Runway by account — ${theme}`, async ({ page }) => {
+    test(`stale reading, ${state.key}: Home's Your apps — ${theme}`, async ({ page }) => {
       await seed(page, theme, state.projected);
       await goTo(page, "Home");
-      const row = page.getByTestId("home-runway-account").filter({ hasText: "Max" }).first();
-      await expect(row.getByTestId("home-runway-figure")).toHaveText(state.home);
+      const row = page.getByTestId("home-app-runway").filter({ hasText: "Max" }).first();
+      await expect(row.getByTestId("home-app-figure")).toHaveText(state.home);
+      if (state.age) await expect(row).toContainText(state.age);
       // In the middle of its column, so the row and what's around it show.
       await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await shoot(page, `home-${state.key}-1280-${theme}`);

@@ -168,8 +168,7 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/components/HomeRunway.tsx": {
-  "eslint(no-shadow)": 1,
-  "jsx-a11y(prefer-tag-over-role)": 1
+  "eslint(no-shadow)": 1
  },
  "src/components/IsolationOfferDialog.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1

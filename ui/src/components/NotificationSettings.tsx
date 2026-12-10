@@ -1,8 +1,8 @@
 /**
  * Settings › Notifications: AJ-E611's anti-fatigue rules, now the user's
  * (quiet hours, which Apps the digest includes), and AJ-E1510's system
- * notifications — off until the user picks what may interrupt them. The
- * quiet hours and the Apps left out apply to both.
+ * notifications — off until the user picks what may interrupt them. Quiet
+ * hours hold both; an App left out sends no notifications.
  *
  * AJ-E3619 (D-126, the d126 `notif` mock): rich, on the kit. "Tell me
  * outside AI Juggler" with how many are on, its switches grouped
@@ -29,9 +29,11 @@ import { IconSnooze } from "./icons-actions";
 import { IconAsk } from "./icons-menu";
 import { IconSparkle } from "./bot/bot-icons";
 import { Section } from "./Section";
-import { KIND_GROUPS, KIND_IDS, KINDS, onCount, type NotifyKind } from "./notification-kinds";
+import { KIND_GROUPS, KIND_IDS, KINDS, kindHint, onCount, type NotifyKind } from "./notification-kinds";
+import { SESSION_PREFS_DEFAULT, sessionPrefsGet } from "../lib/ipc/session-prefs";
 import { NotificationPreview } from "./NotificationPreview";
 import { QuietHours } from "./QuietHours";
+import { THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 
 /** AJ-E2904: the choices, as the backend accepts them. */
 const WAITS = [0, 2, 5, 10, 15, 30];
@@ -45,9 +47,21 @@ type OnStatus = (status: string | null, error: string | null) => void;
 function SystemNotifications({ onStatus }: { onStatus: OnStatus }): JSX.Element {
   const [kinds, setKinds] = useState<SystemNotificationsInfo | null>(null);
   const [shown, setShown] = useState<NotifyKind | null>(null);
+  // 0.5.8: the stuck hint says the real Stuck after (Settings › Sessions).
+  const [stuckAfter, setStuckAfter] = useState(SESSION_PREFS_DEFAULT.stuck_after_minutes);
   useEffect(() => {
     void notificationsGet().then(setKinds, (cause) => onStatus(null, errorText(cause)));
   }, [onStatus]);
+  useEffect(() => {
+    let live = true;
+    void sessionPrefsGet().then(
+      (prefs) => live && setStuckAfter(prefs.stuck_after_minutes),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
   // The heading is there from the first frame: a link or a search lands
   // on it while the switches are still being read.
   if (!kinds) return <Section title="Tell me outside AI Juggler" titleId="settings-notifications-title" />;
@@ -79,7 +93,7 @@ function SystemNotifications({ onStatus }: { onStatus: OnStatus }): JSX.Element 
                 </p>
                 {group.kinds.map((id) => (
                   <div key={id} onFocus={() => setShown(id)}>
-                    <ToggleRow icon={KINDS[id].icon} title={KINDS[id].label} help={KINDS[id].hint} checked={kinds[id]} onChange={(on) => save(id, on)} testId={`pref-notify-${id}`} />
+                    <ToggleRow icon={KINDS[id].icon} title={KINDS[id].label} help={kindHint(id, stuckAfter)} checked={kinds[id]} onChange={(on) => save(id, on)} testId={`pref-notify-${id}`} />
                     {/* AJ-E3816: the watches themselves live on their own page. */}
                     {id === "watch" && <ManageWatches />}
                   </div>
@@ -92,7 +106,9 @@ function SystemNotifications({ onStatus }: { onStatus: OnStatus }): JSX.Element 
           </div>
         </div>
       </div>
-      <p className="px-1 text-meta text-muted">Each shows once and never while AI Juggler is in front; clicking it opens that session. Several within a minute come as one notification.</p>
+      <p className="px-1 text-meta text-muted">
+        None come while AI Juggler is the window in front: you see them there. Clicking one opens what it's about, and several within a minute arrive as one.
+      </p>
     </Section>
   );
 }
@@ -121,27 +137,27 @@ function ManageWatches(): JSX.Element {
 /** AJ-E2904: when a wait becomes news, and the two warnings for an
  * account running out. */
 function WhenToTell({ prefs, save }: { prefs: NotificationPrefsInfo; save: (next: NotificationPrefsInfo, done: string) => void }): JSX.Element {
-  const level = (pct: number) => ({ value: String(pct), label: `${pct} %` });
+  const level = (pct: number) => ({ value: String(pct), label: `${pct}%` });
   return (
-    <Section title="When to tell me" help="For Needs you, the bell and the notifications above" testId="when-to-tell">
+    <Section title="When to tell me" help="The wait applies to notifications; account warnings also show in Needs you and the bell" testId="when-to-tell">
       <RowList>
         <PickRow icon={IconAsk} on>
-          <span>Tell me when a session waits longer than</span>
+          <span>Notify me when a session has waited</span>
           <Picker choice
             size="sm"
-            ariaLabel="Tell me when a session waits longer than"
+            ariaLabel="Notify me when a session has waited"
             value={String(prefs.wait_after_min)}
             onChange={(value) => {
               const minutes = Number.parseInt(value, 10);
               save(
                 { ...prefs, wait_after_min: minutes },
-                minutes === 0 ? "A waiting session is told right away." : `A waiting session is told once it has waited ${minutes} minutes.`,
+                minutes === 0 ? "You'll get a notification as soon as a session waits." : `You'll get a notification once a session has waited ${minutes} minutes.`,
               );
             }}
             testId="wait-after"
             options={WAITS.map((minutes) => ({ value: String(minutes), label: waitLabel(minutes) }))}
           />
-          <span className="w-full text-meta text-muted">Needs you and the bell show a wait at once either way.</span>
+          <span className="w-full text-meta text-muted">Only with A session waits for you on. Needs you and the bell show a wait at once either way.</span>
         </PickRow>
         <PickRow icon={IconGaugeLow} on>
           <span>Warn when an account has used</span>
@@ -151,7 +167,7 @@ function WhenToTell({ prefs, save }: { prefs: NotificationPrefsInfo; save: (next
             value={String(prefs.quota_first_pct)}
             onChange={(value) => {
               const first = Number.parseInt(value, 10);
-              save({ ...prefs, quota_first_pct: first }, `The first warning comes at ${first} % used.`);
+              save({ ...prefs, quota_first_pct: first }, `The first warning comes at ${first}% used.`);
             }}
             testId="quota-first"
             options={LEVELS.filter((pct) => pct < prefs.quota_last_pct).map(level)}
@@ -163,12 +179,15 @@ function WhenToTell({ prefs, save }: { prefs: NotificationPrefsInfo; save: (next
             value={String(prefs.quota_last_pct)}
             onChange={(value) => {
               const last = Number.parseInt(value, 10);
-              save({ ...prefs, quota_last_pct: last }, `The last warning comes at ${last} % used.`);
+              save({ ...prefs, quota_last_pct: last }, `The last warning comes at ${last}% used.`);
             }}
             testId="quota-last"
             options={LEVELS.filter((pct) => pct > prefs.quota_first_pct).map(level)}
           />
-          <span className="w-full text-meta text-muted">Once each per 5-hour or weekly window. An estimate says "about".</span>
+          <span className="w-full text-meta text-muted">
+            Measured usage only; an estimate never triggers these. The second warning updates the first in Needs you and the bell; it isn't a second
+            notification.
+          </span>
         </PickRow>
       </RowList>
     </Section>
@@ -179,8 +198,11 @@ function WhenToTell({ prefs, save }: { prefs: NotificationPrefsInfo; save: (next
  * off, Home gets no digest item and the digest no notification. */
 const DIGEST_ON_KEY = "digest.on";
 
-/** The digest: its own switch, and (AJ-E611) the Apps in it and in the
- * notifications. */
+/** Bot reports' own switch (`digest.on`), then (AJ-E611) the Apps that may
+ * notify you. 0.5.8 (#24): leaving an App out stops its sessions' and its
+ * account's notifications and its usage-alert lines (notifications/mod.rs,
+ * features/alerts); Bot reports and Home never read it, so the two are
+ * their own sections. */
 function Digest({ prefs, accounts, save, onStatus }: { prefs: NotificationPrefsInfo; accounts: AccountInfo[]; save: (next: NotificationPrefsInfo, done: string) => void; onStatus: OnStatus }): JSX.Element {
   const accountName = useAccountName();
   const [on, setOn] = useState<boolean | null>(null);
@@ -189,59 +211,63 @@ function Digest({ prefs, accounts, save, onStatus }: { prefs: NotificationPrefsI
   }, []);
   const left = accounts.filter((account) => prefs.digest_muted_accounts.includes(account.id)).length;
   return (
-    <Section title="The digest and your apps" help={accounts.length === 0 ? undefined : left === 0 ? "Every app is in" : `${left} of ${accounts.length} left out`}>
-      {on !== null && (
-        <div data-testid="agent-digest">
-          <RowList>
-            <ToggleRow
-              icon={IconSparkle}
-              title="Write a digest of what your agents did"
-              help="On Home, a line per agent, what needs you first. Made on this computer; nothing leaves it."
-              checked={on}
-              onChange={(next) => {
-                setOn(next);
-                appSettingSet(DIGEST_ON_KEY, next ? "" : "false").then(
-                  () => onStatus(next ? "The digest is on." : "No digest: Home shows each item on its own.", null),
-                  (cause: unknown) => {
-                    setOn(!next);
-                    onStatus(null, errorText(cause));
-                  },
-                );
-              }}
-              testId="agent-digest-on"
-            />
-          </RowList>
-        </div>
-      )}
-      <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" data-testid="digest-accounts">
-        <legend className="mb-2 px-1 text-meta text-ink-2">In the digest and notifications</legend>
-        {accounts.length === 0 ? (
-          <NoAccounts />
-        ) : (
-          <RowList>
-            {accounts.map((account) => {
-              const muted = prefs.digest_muted_accounts.includes(account.id);
-              const name = accountName(account);
-              return (
-                <div key={account.id} data-testid="digest-account">
-                  <CheckRow
-                    icon={IconProfiles}
-                    title={name}
-                    checked={!muted}
-                    onChange={(next) =>
-                      save(
-                        { ...prefs, digest_muted_accounts: next ? prefs.digest_muted_accounts.filter((id) => id !== account.id) : [...prefs.digest_muted_accounts, account.id] },
-                        next ? `${name} is back in the digest and notifications.` : `${name} is left out of the digest and notifications.`,
-                      )
-                    }
-                  />
-                </div>
-              );
-            })}
-          </RowList>
+    <>
+      <Section title="Bot reports">
+        {on !== null && (
+          <div data-testid="agent-digest">
+            <RowList>
+              <ToggleRow
+                icon={IconSparkle}
+                title="Write Bot reports"
+                help={`A summary on Home of what your sessions did, at set times and when something important happens. Written on ${THIS_MACHINE_IN_TEXT}; nothing leaves it.`}
+                checked={on}
+                onChange={(next) => {
+                  setOn(next);
+                  appSettingSet(DIGEST_ON_KEY, next ? "" : "false").then(
+                    () => onStatus(next ? "Bot reports are on." : "No Bot reports: Home shows each event on its own.", null),
+                    (cause: unknown) => {
+                      setOn(!next);
+                      onStatus(null, errorText(cause));
+                    },
+                  );
+                }}
+                testId="agent-digest-on"
+              />
+            </RowList>
+          </div>
         )}
-      </fieldset>
-    </Section>
+      </Section>
+      <Section title="Apps that notify you" help={accounts.length === 0 ? undefined : left === 0 ? "Every app is on" : `${left} of ${accounts.length} off`}>
+        <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" data-testid="digest-accounts">
+          <legend className="mb-2 px-1 text-meta text-ink-2">An app that's off sends no notifications, and its usage alerts are left out.</legend>
+          {accounts.length === 0 ? (
+            <NoAccounts />
+          ) : (
+            <RowList>
+              {accounts.map((account) => {
+                const muted = prefs.digest_muted_accounts.includes(account.id);
+                const name = accountName(account);
+                return (
+                  <div key={account.id} data-testid="digest-account">
+                    <CheckRow
+                      icon={IconProfiles}
+                      title={name}
+                      checked={!muted}
+                      onChange={(next) =>
+                        save(
+                          { ...prefs, digest_muted_accounts: next ? prefs.digest_muted_accounts.filter((id) => id !== account.id) : [...prefs.digest_muted_accounts, account.id] },
+                          next ? `${name} sends notifications again.` : `${name} won't send notifications.`,
+                        )
+                      }
+                    />
+                  </div>
+                );
+              })}
+            </RowList>
+          )}
+        </fieldset>
+      </Section>
+    </>
   );
 }
 

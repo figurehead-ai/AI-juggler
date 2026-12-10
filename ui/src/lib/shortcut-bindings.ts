@@ -82,7 +82,7 @@ export const FIXED_WHY: Partial<Record<ShortcutId, string>> = {
   "terminal-reset": "The terminal's own tools, read while you type in it.",
   "terminal-maximize": "The terminal's own tools, read while you type in it.",
   "page-action": "⌘↩ is the button's own key, where a page offers one.",
-  "epoch-resume": "The switch graph's own key, on its open epoch.",
+  "epoch-resume": "The switch graph's own key.",
   "subagents-search": "/ is search's key in a list, as in Settings and the docs.",
   "conversation-find": "⌘F is find's key on a page, as in the terminal and a browser.",
   "home-next": "Two keys each: J and ↓.",

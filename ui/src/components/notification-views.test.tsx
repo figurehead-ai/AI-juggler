@@ -236,7 +236,7 @@ describe("AJ-E2503 R6 / AJ-E2501 R5 — Settings › Notifications › Muted", (
 
   it("with nothing muted, says how to mute", async () => {
     render(<SettingsScreen focusSection="notifications" />);
-    expect((await screen.findByTestId("notice-mutes-none")).textContent).toContain("⋯ on an item mutes its project or its kind");
+    expect((await screen.findByTestId("notice-mutes-none")).textContent).toContain("choose ⋯ › Mute on an item in the bell");
   });
 });
 

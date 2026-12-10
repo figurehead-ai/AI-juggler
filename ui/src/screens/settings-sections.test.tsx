@@ -76,7 +76,7 @@ describe("AJ-E2110 — Settings panes", () => {
     const { getByTestId, findByTestId, findAllByTestId } = render(<SettingsScreen focusSection="agents" />);
     expect(getByTestId("settings-nav").querySelector("[aria-current='page']")?.textContent).toBe("Agent access");
     const pane = await findByTestId("settings-pane-agent-access");
-    expect(within(pane).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Pools", "Agent access", "Rules you made", "Rules you made", "Agent tools in sessions"]);
+    expect(within(pane).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Pools", "Agent access", "Rules you made", "Rules you made", "Agent tools"]);
     expect((await findAllByTestId("agent-access-pool")).length).toBeGreaterThan(0);
     expect((await findByTestId("settings-agent-rules")).textContent).toContain("None yet.");
   });
@@ -270,7 +270,7 @@ describe("wireframe 26 — the policies the user owns", () => {
       fireEvent.click(within(work!).getByRole("checkbox"));
     });
     expect(w().__AIJ_NOTIFICATION_PREFS__).toMatchObject({ digest_muted_accounts: ["claude-work"] });
-    expect(getByTestId("settings-notifications").textContent).toContain("left out of the digest");
+    expect(getByTestId("settings-notifications").textContent).toContain("won't send notifications.");
     await act(async () => {
       fireEvent.click(getByTestId("quiet-on"));
     });

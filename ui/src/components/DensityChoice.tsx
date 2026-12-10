@@ -22,7 +22,7 @@ export function DensityChoice(): JSX.Element {
     { id: "minimal", label: "Minimal", what: "Icons only", icon: IconRowsIcons },
   ];
   return (
-    <ChoiceGroup legend="Session list" hint="⌃D cycles through them from anywhere." testId="settings-density">
+    <ChoiceGroup legend="Session list" hint="⌃D switches between them anywhere in AI Juggler." testId="settings-density">
       {options.map((option) => (
         <ChoiceOption
           key={option.id}

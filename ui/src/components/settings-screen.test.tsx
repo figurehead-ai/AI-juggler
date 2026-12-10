@@ -107,7 +107,7 @@ describe("Settings — Account & Cloud", () => {
     expect(usage.getAttribute("aria-checked")).toBe("false");
     expect(usage.disabled).toBe(true);
     expect(view.getByTestId("cloud-feature-locked").textContent).toBe(
-      "Turn on in Settings › Privacy, while sharing usage stats",
+      "Turn this on in Settings › Privacy, under usage statistics.",
     );
     for (const row of view.getAllByTestId("cloud-feature")) {
       expect(row.textContent).toContain("Sends:");

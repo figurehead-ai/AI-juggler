@@ -41,8 +41,7 @@ read.
 posts that came after the last ones you saw. It stays put while you read.
 Once Home has been in front for 10 seconds, those posts count as seen: the
 next time you open Home, or come back to its window, the line sits under
-what came after them.
-**Mark all read** in ⋯ moves it to now. When nothing is new there is no
+what came after them. When nothing is new there is no
 line. After a long time away, the **While you were away** line and its
 summary mark where you left off instead.
 
@@ -78,9 +77,8 @@ The row above the feed chooses what it shows. Your choice is remembered.
   its count today.
 - **Showing:** one app, account, project or pool. The ones in your feed
   most come first; **Every app** shows them all again.
-- **⋯:** **Include my actions** (what you did yourself), **Mark all read**
-  (moves the **New since** line to now), and under Sessions **Mark all
-  reviewed**.
+- **⋯:** **Include my actions** (what you did yourself), and under
+  Sessions **Mark all reviewed**.
 
 Without AI on this Mac, Bot doesn't write reports: there is no Bot reports
 filter, and the feed opens on All.
@@ -158,11 +156,17 @@ When you come back, a card at the top says what happened since you last
 looked: counts by kind, and the few things that matter most. **Show all**
 opens the rest in place; **Mark all seen** moves its line to now.
 
-## Runway by account
+## Your apps
 
-Beside the feed, **Runway by account** shows how much room each account
-has left and when it resets. See
-[Runway by account, on Home](usage-and-limits.md#runway-by-account-on-home).
+Beside the feed, **Your apps** lists every app: what needs you first,
+then what's working and running, then **Not running**. Each row has the
+app's icon and name, its profile, what it's doing ("1 session working",
+"seen 3 h ago"), and **Go to** or **Start**. Under that is the room left
+on the app's account: a thin bar and one line, such as "Work · 31% left ·
+resets Fri 7:00 AM". Apps that share an account show the same room. See
+[Each app's room, on Home](usage-and-limits.md#each-apps-room-on-home).
+Accounts with no app aren't on Home; the Accounts page lists every
+account.
 
 ## Keys on Home
 

@@ -26,6 +26,7 @@ import { DateField, Picker, RowChip } from "./controls";
 import { IconBell, IconBroom, IconComputer } from "./icons-actions";
 import { IconCalendar, IconPause } from "./icons-controls";
 import { SettingSwitch } from "./SettingSwitch";
+import { MACHINE_WORD } from "../lib/machine-words";
 
 /** A folder row's App by name, as the Apps list names it (useFolderAppName):
  * a folder only a Claude app profile holds reads "Claude app · …" (the
@@ -86,10 +87,11 @@ export function CleanupSettingsCard({ accounts }: { accounts: AccountInfo[] }): 
       <div>
         <CardTitle>Cleanup</CardTitle>
         <p className="mt-0.5 text-meta text-ink-2">
-          AI Juggler tracks every process it starts. When one is left behind, it tells you; it only tidies up by
-          itself for an app you've turned that on for, and only dev servers and watchers it verified as that
-          app's. Shells, MCP servers and databases are never stopped automatically, and every stop is
-          recorded. Tidying after a crash waits 5 minutes and asks first, with Undo.
+          AI Juggler tracks every process it starts. When a session leaves programs running after it ends, like dev
+          servers, it tells you. It stops them by itself only for an app you've turned tidying on for, and only dev
+          servers and file watchers it checked belong to that app. Shells, MCP servers and databases are never
+          stopped by themselves, and every stop is recorded. After a crash, tidying waits 5 minutes and shows one
+          notice; 30 seconds later the programs stop, unless you choose Undo or Keep.
         </p>
       </div>
       {/* AJ-E1558 (D-126): each choice a row with its icon chip. */}
@@ -122,6 +124,9 @@ export function CleanupSettingsCard({ accounts }: { accounts: AccountInfo[] }): 
             { value: "tidy", label: "Tidy left-behind dev servers", icon: IconBroom },
           ]}
         />
+        <p className="basis-full text-label text-muted" data-testid="cleanup-default-hint">
+          Sets each app's first switch below for apps you add from now on. Tidying after a crash always starts off.
+        </p>
       </div>
       {/* AJ-E508 Req.4: the global kill-switch, here and in Cleanup's ⋯. */}
       <SettingSwitch
@@ -248,8 +253,7 @@ export function RenewalSettingsCard({ accounts }: { accounts: AccountInfo[] }): 
       <div>
         <CardTitle>Accounts &amp; renewal dates</CardTitle>
         <p className="mt-0.5 text-meta text-ink-2">
-          When each subscription renews, if you want reminders. AI Juggler never reads your billing and never guesses
-          a date: an account without one simply gets no renewal reminders.
+          Enter a renewal date to get a reminder before it renews.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3 px-3">
@@ -315,8 +319,7 @@ export function FleetPermissionsCard(): JSX.Element {
       <div>
         <CardTitle>Fleet permissions</CardTitle>
         <p className="mt-0.5 text-meta text-ink-2">
-          What each of your paired Macs may do on this one. Only this Mac can change it, and no Mac can ever read
-          another's credentials.
+          Choose what each paired {MACHINE_WORD} may do here.
         </p>
       </div>
       {peers !== null && peers.length === 0 && (

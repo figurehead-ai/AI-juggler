@@ -22,8 +22,8 @@ Each pane, and what it holds:
 - **Add apps:** apps found on this Mac that aren't added yet.
 - **Your apps:** **Start** and **Keep alive** for each app. See
   [Keep work going](keep-work-going.md).
-- **Last messages:** a session's last turns on its page. See
-  [What's open](whats-open.md#last-messages).
+- **Last messages:** a session's last turns, read for its page, Home's
+  feed, Bot and Bot reports. See [What's open](whats-open.md#last-messages).
 - **Going to a session:** bringing a session's window forward, and the
   key that works from any app.
 - **Moving conversations** and **Moves:** see [Moves](moves.md).
@@ -43,8 +43,9 @@ Each pane, and what it holds:
 
 ## Sessions
 
-- **Sessions you start here:** how they're launched, restarting crashed
-  sessions, keeping the Mac awake. See
+- **Sessions:** when a quiet session counts as stuck, the terminal,
+  restarting sessions that crash, keeping the Mac awake (every session
+  counts) and reopening AI Juggler. See
   [Sessions and the terminal](sessions-and-the-terminal.md) and
   [Keep work going](keep-work-going.md).
 
@@ -68,18 +69,22 @@ Each pane, and what it holds:
 
 - **Pools:** what agents may do in each pool.
 - **Rules you made:** your allow and deny rules.
-- **Agent tools in sessions:** AI Juggler's tools for messages and tasks,
-  on or off. See [Pools](pools.md#what-agents-may-do).
+- **Agent tools:** AI Juggler's tools that let a pool's sessions see each
+  other, send messages, share documents and work on tasks, on or off. See
+  [Pools](pools.md#what-agents-may-do).
 
 ## Notifications
 
-- **When to tell me:** how long a session waits before it's told, and the
-  usage warnings.
+- **When to tell me:** how long a session waits before you get a
+  notification, and the usage warnings.
 - **Tell me outside AI Juggler:** which kinds reach you as macOS
   notifications, **Looks like this** and **Send a test**.
 - **Quiet hours.**
-- **Bot reports** and which apps are in them.
+- **Bot reports:** whether Bot writes its summaries of what your sessions
+  did.
   <!-- 0.5.5: lands with ADR-0042 -->
+- **Apps that notify you:** an app you turn off here sends no
+  notifications.
 - **Watches and reminders:** watch alerts on or off, and **Manage
   watches**.
 - **Muted:** what you muted, with Unmute.

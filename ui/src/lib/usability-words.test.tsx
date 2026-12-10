@@ -23,11 +23,11 @@ const source = (path: string): string => {
 }
 
 describe("AJ-E1548 #8 #10 #28: one meaning per word", () => {
-  it("Finishes is a session ending on its own; a watch's turn end is said as a turn", () => {
-    // Settings › Notifications and the feed: "A session finishes" is the session's end.
+  it("Finishes is a reply finished or a session ending on its own; a watch's turn end is said as a turn", () => {
+    // Settings › Notifications: 0.5.8 (#18) a session in a Desktop or CLI app tells a finish at each turn's end.
     // AJ-E3619 rank 1 moved the kinds' words into notification-kinds.
-    expect(KINDS.finished.label).toBe("A session finishes");
-    expect(KINDS.finished.hint).toBe("It ended on its own, not stopped by you.");
+    expect(KINDS.finished.label).toBe("A session finishes its work");
+    expect(KINDS.finished.hint).toContain("It finished replying and went idle, or ended on its own (not when you stop it).");
     // Watches: the turn's end, never a bare "finish".
     expect(CONDITION_LINE.finishes).toBe("Its turn ends and it waits for you");
     expect(NOUN.finishes).toBe("A turn ending");
@@ -76,8 +76,7 @@ describe("AJ-E1548 #17: one machine word in the Unlink sheet", () => {
 
 describe("AJ-E1548 #19 #21: the feed's marks and scope say what they do", () => {
   it("each mark all says what it clears, and no two say the same", () => {
-    expect(new Set(Object.values(MARK_HINTS)).size).toBe(3);
-    expect(source("../components/HomeFeedFilters.tsx")).toContain("MARK_HINTS.read");
+    expect(new Set(Object.values(MARK_HINTS)).size).toBe(2);
     expect(source("../components/HomeFeedFilters.tsx")).toContain("MARK_HINTS.reviewed");
     expect(source("../components/HomeFeedAway.tsx")).toContain("MARK_HINTS.seen");
   });

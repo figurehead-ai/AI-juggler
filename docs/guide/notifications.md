@@ -61,24 +61,34 @@ and offers **Retry**.
 Open Settings › Notifications › **Tell me outside AI Juggler** and turn on
 the ones you want:
 
-- **A session waits for you:** it asked a question or wants your approval.
-- **A session looks stuck:** no output for a while, with its work
-  unfinished.
+- **A session waits for you:** it asked you a question or wants your
+  approval, and has waited as long as you set under **When to tell me**
+  (5 minutes unless you change it).
+- **A session looks stuck:** it's in the middle of a task but has shown no
+  output, with little processor use, for the time set in Settings ›
+  Sessions › **Stuck after** (5 minutes unless you change it).
 - **A session hits its usage limit:** its account ran out until the limit
   resets.
-- **A session finishes:** it ended on its own, not stopped by you.
+- **A session finishes its work:** it finished replying and went idle, or
+  ended on its own (not when you stop it). With **A Bot report is ready**
+  also on, finishes come in the report instead, unless you're away.
 - **A session leaves something running:** it ended and left processes
   running, such as a dev server.
-- **An account is almost out of room:** its 5-hour or weekly window is
-  nearly used up. Once until it resets.
+- **An account is running low:** it reached your first warning level under
+  **When to tell me**, or will run out within about 45 minutes. One
+  notification until it's under half used again. Only measured usage
+  counts; an estimate never triggers it, and the second warning updates
+  the first in Needs you and the bell instead of sending another.
 - **A session crashes or stops with an error:** a session that stopped
-  with an error, or crashed and was started again (if you let AI Juggler
-  restart crashed sessions). A crash that AI Juggler restarts is told
+  with an error, or crashed and was restarted (only with **Restart
+  sessions that crash** on, in Settings › Sessions). A crash that AI Juggler restarts is told
   once, as the restart. When something broke, the notification plays
   the system's sound; every other notification is silent.
-- **An account has room again:** its window reset after it was almost out.
-- **This Mac is getting tight:** memory, disk or heat near its limit, as
-  This Mac shows it.
+- **An account has room again:** an account that was running low is under
+  half used again, usually because its 5-hour or weekly limit reset.
+- **This Mac is running short:** low on memory or disk space (under 20 GB
+  free), the processor busy for a minute, heavy swapping, or slowing down
+  to cool off. At most every 30 minutes.
 
 To turn notifications off, turn these off; watch alerts have their own
 switch, **Watches you set** (below). The bell and the notification centre
@@ -95,21 +105,25 @@ appear, allow AI Juggler in System Settings › Notifications.
 The session's name (its conversation's title, or else its folder), what
 happened, and its app, for example "Waiting for your reply · Work Max".
 An account's says how much is left: "Work Max is almost out of room · 7% of
-its 5-hour window left". Click it to bring AI Juggler forward on that
-session, on This Mac, or on the notification centre.
+its 5-hour window left". Click it to bring AI Juggler forward on what it's
+about: that session, its account, This Mac, Home's feed, or the bell for
+several at once.
 
 ## When you're told
 
 - **Once for each state:** a session that drops out of a state and comes
   back to it within 5 minutes isn't told again (30 minutes for This Mac and
   for an account almost out of room).
-- **Never while AI Juggler is in front:** it's already showing you.
+- **Never while AI Juggler is in front:** it's already showing you, so the
+  notification is dropped, not saved for later.
 - **Not in your quiet hours:** **Quiet hours** hold notifications, and no
-  Bot report is written in them. When they end, you're told about anything
-  still in that state, and the first report covers the night.
+  Bot report is written in them. When they end, what still applies arrives
+  together, and the first report covers the night; anything that stopped
+  being true meanwhile is never sent. A watch set to come even in quiet
+  hours still does.
   <!-- 0.5.5: lands with ADR-0042 -->
-- **Only for the apps you choose:** an app left out under **In the
-  digest and notifications** stays quiet.
+- **Only for the apps you choose:** an app turned off under **Apps that
+  notify you** sends no notifications. Bot reports still include it.
 - **Not what you snoozed or muted** in the notification centre.
 
 ## "While you were away" and Bot reports
@@ -124,8 +138,9 @@ Home's feed has two summaries, and they are not the same thing:
 - **Bot reports** replace the digest. A report is one post across every
   account, app and project, written when something important happens, at
   your times (9:00 AM, 1:00 PM and 6:00 PM by default), or after enough
-  progress, whichever comes first. Its notification is off by default:
-  turn on **Bot reports** under **Tell me outside AI Juggler**. It says only
+  progress, whichever comes first. **Write Bot reports** turns them on or
+  off. Its notification is off by default: turn on **A Bot report is
+  ready** under **Tell me outside AI Juggler**. It says only
   counts and names: "Bot report · 3 finished · 1 needs you". See
   [Bot reports](home-feed.md#bot-reports).
 - **Without AI on this Mac,** AI Juggler posts its own summary under All at

@@ -21,7 +21,7 @@ describe("TierToggles (AJ-E508)", () => {
     };
     const view = render(inList(<TierToggles accountId="acc-1" initial={false} />));
     expect(view.getByTestId("account-cleanup-toggle").textContent).toContain("Automatically tidy left-behind dev servers");
-    expect(view.getByTestId("account-tier2-toggle").textContent).toContain("Also tidy after a crash (with notification)");
+    expect(view.getByTestId("account-tier2-toggle").textContent).toContain("Tidy after a session crashes");
     // Loads the persisted truth once mounted.
     await waitFor(() => expect(view.getByTestId("account-cleanup-toggle-switch").getAttribute("aria-checked")).toBe("true"));
     expect(view.getByTestId("account-tier2-toggle-switch").getAttribute("aria-checked")).toBe("false");
@@ -32,12 +32,12 @@ describe("TierToggles (AJ-E508)", () => {
   it("keeps the explanatory copy honest (exclusions + audit + both-off default + Undo)", () => {
     const view = render(inList(<TierToggles accountId="acc-1" initial={false} />));
     const text = view.container.textContent ?? "";
-    expect(text).toContain("Only verified dev servers and watchers");
+    expect(text).toContain("stops the dev servers and file watchers it left running, 1 minute later");
     expect(text).toContain("Both are off until you turn them on");
     expect(text).toContain("never touched");
     expect(text).toContain("every stop is logged");
     expect(text).not.toMatch(/\bD-\d{2}\b/);
-    expect(text).toContain("Undo window");
+    expect(text).toContain("30 seconds later, unless you choose Undo");
     view.unmount();
   });
 });

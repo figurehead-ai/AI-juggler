@@ -109,7 +109,7 @@ describe("D-25 Accounts — activity and the best pick", () => {
   });
 });
 
-describe("D-62 the advice names Accounts, as the Runway card does", () => {
+describe("D-62 the advice names Accounts, one runway each", () => {
   it("two folders on one Account are one row, named as the Account; never by a folder's App", () => {
     const accounts = [
       { id: "work", label: "Work Max", login_state: "logged_in" },

@@ -51,10 +51,10 @@ export function askQuit(ask: Omit<RestartAsk, "quit">): void {
 }
 
 /** What happens after the confirm, in words: started again on the same
- * profile, or (F98) left closed, Keep alive too. */
+ * profile, or (F98) left closed, and Keep alive won't reopen it. */
 export function afterWords(ask: Pick<RestartAsk, "quit" | "keepAlive">): string {
   if (!ask.quit) return "AI Juggler quits it, waits for it to close, and starts it again on the same profile.";
-  return `AI Juggler quits it and waits for it to close. It stays closed until you start it again${ask.keepAlive ? ", Keep alive too" : ""}.`;
+  return `AI Juggler quits it and waits for it to close. It stays closed until you start it again${ask.keepAlive ? "; Keep alive won't reopen it" : ""}.`;
 }
 
 /** What a restart stops, in words: "working" only for a session with a

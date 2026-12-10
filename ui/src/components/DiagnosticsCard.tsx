@@ -22,6 +22,7 @@ import { openReportBug } from "../lib/report-bug";
 import { byteSize } from "../lib/compact";
 import { Disclosure } from "./controls";
 import { commandTimings, slowCalls, SLOW_MS, type CommandTiming, type SlowCall } from "../lib/ipc/timing";
+import { THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 
 const bytesOf = (text: string) => new TextEncoder().encode(text).length;
 
@@ -65,7 +66,7 @@ export function DiagnosticsCard(): JSX.Element {
       <SettingRow
         icon={IconBug}
         title="Report a bug"
-        description="Fills in GitHub's bug form with what you choose, after you've read it."
+        description="Opens a public GitHub issue, filled with only the parts you pick and read first."
         control={
           <Button size="sm" variant="secondary" onClick={() => openReportBug()} data-testid="report-bug-open">
             Report a bug…
@@ -75,7 +76,7 @@ export function DiagnosticsCard(): JSX.Element {
       <SettingRow
         icon={IconArchive}
         title="Export diagnostics"
-        description="Versions, settings and AI Juggler's own logs, scrubbed here. Never transcripts, terminal output or sign-ins."
+        description={`Versions, settings, crash reports and AI Juggler's logs, with your name, paths and keys removed on ${THIS_MACHINE_IN_TEXT}. Never transcripts, terminal output or sign-ins.`}
         testId="settings-diagnostics"
         control={
           <Button size="sm" variant="secondary" onClick={() => void show()} disabled={busy || preview !== null} data-testid="diagnostics-show">
@@ -151,7 +152,8 @@ function ResponseTimes(): JSX.Element {
     <Disclosure summary="How fast AI Juggler answers" testId="diagnostics-timings" onToggle={(open) => open && read()}>
       <div className="mt-2 flex flex-col gap-2 text-label">
         <p className="text-ink-2">
-          Since AI Juggler started: each backend call&apos;s slowest and latest time. Calls over {SLOW_MS} ms are listed below. Names and times only.
+          Since AI Juggler opened: how long each of its internal requests took, slowest and latest. Anything over {SLOW_MS} ms is listed as
+          slow. Names and times only.
         </p>
         {rows.length === 0 ? (
           <p className="text-ink-2">No calls yet.</p>

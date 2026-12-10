@@ -28,7 +28,7 @@ import { Switch } from "../parts";
 import { IconAuto, jobIconOf, modelIcon } from "./model-icons";
 import { CARD, ModelsSection } from "./ModelParts";
 import { JOB_ROWS, jobRowView, nameOf, pickable, referenceModel, verdictOf, verdictWord } from "./models-view";
-import { JOBS, JOB_NAMES } from "./models-words";
+import { JOBS, JOB_HINTS, JOB_NAMES } from "./models-words";
 
 const AUTOMATIC = "automatic";
 
@@ -104,6 +104,9 @@ function JobRow({
       <span className="flex min-w-0 flex-col">
         <span id={titleId} className="flex items-center gap-1.5 text-body font-medium text-ink">
           {JOB_NAMES[job]}
+        </span>
+        <span className="text-label text-faint" data-testid={`models-job-hint-${job}`}>
+          {JOB_HINTS[job]}
         </span>
         <span className="text-meta text-muted" data-testid={`models-job-line-${job}`}>
           {view.line}

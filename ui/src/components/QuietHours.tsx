@@ -16,7 +16,7 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 /** What the switch turns on when there were none. */
 const NIGHT = { start: 22, end: 7 } as const;
 
-const quietWords = (start: number, end: number) => clocksWhole(`Quiet from ${hourWords(start)} to ${hourWords(end)}: the digest and notifications wait.`);
+const quietWords = (start: number, end: number) => clocksWhole(`Quiet from ${hourWords(start)} to ${hourWords(end)}: notifications and Bot reports wait.`);
 
 /** The day as a bar, the quiet stretch lit (round midnight, two pieces). */
 function DayBar({ start, end }: { start: number; end: number }): JSX.Element {
@@ -34,18 +34,22 @@ export function QuietHours({ prefs, save, icon }: { prefs: NotificationPrefsInfo
   const on = prefs.quiet_start !== prefs.quiet_end;
   const hours = (except: number) => HOURS.filter((hour) => hour !== except).map((hour) => ({ value: String(hour), label: hourWords(hour) }));
   return (
-    <Section title="Quiet hours" help="They wait till it ends; nothing is dropped">
+    <Section title="Quiet hours" help="Notifications that still apply arrive together when they end">
       <div data-testid="quiet-hours" data-settings-row>
         <RowList>
           <ToggleRow
             icon={icon}
             title="Hold notifications at night"
-            help={on ? "Bot reports and notifications wait until the quiet hours end." : "No quiet hours: Bot reports and notifications come any time."}
+            help={
+              on
+                ? "Notifications are held and arrive together when quiet hours end, if they still apply. No Bot report is written until then. A watch set to come even in quiet hours still does."
+                : "No quiet hours: Bot reports and notifications come any time."
+            }
             checked={on}
             onChange={(next) =>
               next
                 ? save({ ...prefs, quiet_start: NIGHT.start, quiet_end: NIGHT.end }, quietWords(NIGHT.start, NIGHT.end))
-                : save({ ...prefs, quiet_end: prefs.quiet_start }, "No quiet hours: the digest comes every hour, notifications any time.")
+                : save({ ...prefs, quiet_end: prefs.quiet_start }, "No quiet hours: notifications and Bot reports can come any time.")
             }
             testId="quiet-on"
           />

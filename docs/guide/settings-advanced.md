@@ -7,35 +7,51 @@ and getting ready to uninstall.
 
 ## Cleanup
 
-What happens to processes a session leaves behind. Nothing is stopped by
-itself unless you turn that on. **Default for new apps** sets what new apps
-start with, and **Pause automatic cleanup** stops it for every app. See
+Programs a session leaves running after it ends, like dev servers. Nothing
+is stopped by itself unless you turn it on for an app:
+
+- **Automatically tidy left-behind dev servers:** when a session of that
+  app ends normally, the dev servers and file watchers it left running stop
+  1 minute later.
+- **Tidy after a session crashes:** 5 minutes after a crash you get one
+  notice; its dev servers and file watchers stop 30 seconds later, unless
+  you choose **Undo** or **Keep**.
+
+Shells, MCP servers and databases are never stopped by themselves, and
+every stop is recorded. **Default for new apps** sets the first switch for
+apps you add from now on (tidying after a crash always starts off), and
+**Pause automatic cleanup** stops it for every app. See
 [Processes](processes.md#automatic-cleanup).
 
 ## Data: storage and retention
 
-How long AI Juggler keeps its own records of your sessions on this Mac,
-for each app: **Keep forever** (the default) or a number of days. It also
-shows how much room your tools' own transcripts take; AI Juggler never
-deletes those.
+AI Juggler's own records of each app's sessions on this Mac: how many
+sessions, status changes and search-index lines. It also shows how much
+room your tools' own transcripts take; AI Juggler never removes those.
 
-A retention choice never deletes on its own. **Review cleanup…** first
-lists every session it would remove and every one it keeps, and why;
-only that list is applied, when you confirm.
+**Keep records for** is **Forever** (the default) or a number of days.
+Nothing is removed by time: picking a time removes nothing by itself.
+**Review old records…** lists every session inactive for longer that it
+would remove, and every one it keeps, and why; only that list is applied,
+when you confirm.
 
 ## Data: backup and restore
 
-A backup is one file of AI Juggler's records, launch settings and history.
-It never holds your sign-ins, and it stays on your disk.
+A backup is one file with AI Juggler's records, launch settings, history,
+and Bot's memory and conversations, saved where you choose. It isn't
+encrypted, and it never holds your sign-ins or secret values.
 
 - **Back up now** writes the file, showing its progress, and ends by
   saying what it wrote and what it left out.
-- **Restore from a backup** checks every file in it first, then shows what
-  it brings back and what it replaces. Nothing changes until **Restore
-  it**.
+- **Restore from a backup** checks the file first, then shows what it
+  brings back. Stop running sessions first, and restart AI Juggler after.
+  Nothing changes until **Replace with backup**.
+- A copy of what was here before is kept for 24 hours, without Bot's
+  memory and conversations, then deleted.
 - Use it to keep a copy, or to bring your setup to another Mac. A backup
-  from another Mac brings its data, never that Mac's identity in
-  [Fleet](fleet.md).
+  from another Mac brings its records, but not its pairing in
+  [Your Macs](fleet.md): pair the new Mac again, and sign in to each App
+  there. A restore on the same Mac leaves your sign-ins as they are.
 - Questions you cleared from Bot and memories you made Bot forget are left
   out of every backup made after that. A backup file you exported before
   still holds them until you delete that file.
@@ -70,17 +86,23 @@ now; features that aren't ready yet aren't shown and are never turned on.
 
 What AI Juggler keeps on this Mac to open pages quickly. Its line says
 what it uses and its limit: **Automatic** (from your free disk) or a size
-you set. **Clear cache…** says first what gets slower until it fills
-again; it never removes an AI model. Everything in it can be rebuilt from
-your tools' files, except Bot's conversation, which is your own words.
+you set. Everything in it can be rebuilt from your tools' files, except
+Bot's conversation, which is your own words.
+
+- **Clear cache…** says first what gets slower until it fills again. It
+  also deletes Bot's conversation for good, and says so; it never removes
+  an AI model.
+- Turning the cache off removes its files, except the ones with their own
+  switch: Bot's conversation and the search index stay.
 
 ## Diagnostics
 
-**Export diagnostics** makes a zip of versions, settings and AI Juggler's
-own logs, scrubbed on this Mac, never with transcripts, terminal output or
-sign-ins. You see every file before it's saved, and attach it to a report
-yourself. **Report a bug** fills in GitHub's bug form with what you choose,
-after you've read it.
+**Export diagnostics** makes a zip of versions, settings, crash reports and
+AI Juggler's logs, with your name, paths and keys removed on this Mac,
+never with transcripts, terminal output or sign-ins. You see every file
+before it's saved, and attach it to a report yourself. **Report a bug**
+opens a public GitHub issue, filled with only the parts you pick and read
+first.
 
 ## Scheduled work
 
@@ -89,9 +111,9 @@ What AI Juggler does on its own, and when. See
 
 ## Debug mode
 
-**Keep a detailed log** writes down each step of every switch, launch,
-hand-over and pool change, and each report an agent sends: sizes, timings
-and the tools' own errors, never what's in a conversation.
+**Keep a detailed log** is for bug reports: it records each step of
+switches, launches, handovers and pool changes, with sizes, timings and the
+tools' errors, never what's in a conversation.
 
 - Off by default. On, it turns itself off after seven days.
 - The log is on this Mac only, readable by you only. It goes with a bug

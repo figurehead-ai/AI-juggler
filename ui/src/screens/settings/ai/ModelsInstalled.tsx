@@ -115,7 +115,9 @@ export function InstalledSection({
   let help = count === 0 ? INSTALLED.helpNone : INSTALLED.helpCount(count);
   if (count > 0 && offline) help = `${help} · ${INSTALLED.helpOffline}`;
   else if (count > 1 && builtIn) help = `${INSTALLED.helpCount(count)}, ${INSTALLED.helpWithBuiltIn}`;
-  let legend = builtIn ? INSTALLED.legendNone : INSTALLED.legendOne;
+  // 0.5.8 (#10): with nothing downloaded and no built-in model, the
+  // legend says how a download shows here, never that one covers the jobs.
+  let legend = INSTALLED.legendNone;
   if (count === 1 && info.installed[0]) legend = offline ? INSTALLED.legendOffline(info.installed[0].name) : INSTALLED.legendOne;
   const builtInUse = builtIn ? usedBy(builtIn.id, jobs) : [];
   return (

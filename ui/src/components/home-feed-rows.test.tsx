@@ -251,7 +251,7 @@ describe("R7 (AJ-E3713 R5) — Showing: one App, Account, project or pool", () =
   const seen = new Map([["project:p5", 4], ["app:side", 2], ["project:gone", 9]]);
 
   function filters(onChange = vi.fn()) {
-    render(<HomeFeedFilters filters={keptFilters()} onChange={onChange} facets={facets} seen={seen} toReview={0} onReviewAll={vi.fn()} onReadAll={vi.fn()} />);
+    render(<HomeFeedFilters filters={keptFilters()} onChange={onChange} facets={facets} seen={seen} toReview={0} onReviewAll={vi.fn()} />);
     fireEvent.click(screen.getByTestId("feed-facet"));
     return onChange;
   }

@@ -43,7 +43,7 @@ describe("AJ-E3835: the Models card's broker lines", () => {
   it("names what runs and what waits, in the order it runs, by plain job names", async () => {
     const card = await show(STATES.busy!);
     await waitFor(() => expect(within(card).getByTestId("models-broker-doing").textContent).toBe("Writing a feed summary"));
-    expect(within(card).getByTestId("models-broker-waiting").textContent).toBe("Waiting: Bot, 2 feed summaries, the digest");
+    expect(within(card).getByTestId("models-broker-waiting").textContent).toBe("Waiting: a Bot question, 2 feed summaries, a Bot report");
     expect(within(card).queryByTestId("models-broker-paused")).toBeNull();
     expect(card.textContent).not.toMatch(/lane|apple_builtin|gguf/i);
   });
@@ -73,9 +73,9 @@ describe("AJ-E3835: the Models card's broker lines", () => {
 describe("AJ-E3835: the broker's words", () => {
   it("each line, and none when quiet", () => {
     expect([doingLine(BROKER_QUIET), waitingLine(BROKER_QUIET), pausedLines(BROKER_QUIET)]).toEqual([null, null, []]);
-    expect(doingLine({ ...busy(), running: { job: "chat", starting: false, since_ms: NOW } })).toBe("Answering: Bot");
+    expect(doingLine({ ...busy(), running: { job: "chat", starting: false, since_ms: NOW } })).toBe("Answering a Bot question");
     expect(doingLine({ ...busy(), running: { job: "review", starting: true, since_ms: NOW } })).toBe("Starting the model · Reviewing a turn");
-    expect(waitingLine({ ...busy(), waiting: busy().waiting.slice(0, 2), waiting_total: 9 })).toBe("Waiting: Bot, a feed summary, and 7 more");
+    expect(waitingLine({ ...busy(), waiting: busy().waiting.slice(0, 2), waiting_total: 9 })).toBe("Waiting: a Bot question, a feed summary, and 7 more");
     expect(pausedLines({ ...busy(), paused: ["low_power", "too_hot", "memory", "battery"] })).toEqual([
       "Background work waits while Low Power Mode or the low-battery warning is on",
       "Background work waits while this Mac cools down",

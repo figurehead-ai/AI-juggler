@@ -6,10 +6,10 @@
  * on their own (lib/home-layout): on the left, the open needs pinned on
  * top ("Needs you now", each loud once there), then the activity feed,
  * newest first, rolled up, with the away digest at the last look; on the
- * right, Your apps and Runway by account. Below 860 px of main area they stack,
- * the feed first (one page, then Show more) and the head gains "Apps &
- * runway ↓". The head's title is in ink: the pinned zone's count carries
- * the colour (D-117). No Account yet: today's welcome and first run.
+ * right, Your apps, each App with its Account's runway (0.5.8: one card,
+ * where "Runway by account" said much of it again). Below 860 px of main
+ * area the right column folds to its edge beside the feed. The head's
+ * title is in ink: the pinned zone's count carries the colour (D-117). No Account yet: today's welcome and first run.
  *
  * The cards are a registry (screens/home-cards). Keys (AJ-E1005 Req.3):
  * J/K or the arrows move between rows, Enter opens, A runs the row's

@@ -327,7 +327,9 @@ export function nearestWords(unknown: BotUnknown, row: BotRowInfo): { lead: stri
 export const SHORTCUTS: Record<BotShortcut, { title: string; where: string }> = {
   needs_me: { title: "What needs me", where: "Needs you, in the rail" },
   finished_today: { title: "What finished today", where: "Home, filtered to Finished" },
-  runway: { title: "Runway by account", where: "Home’s Runway column" },
+  // 0.5.8: the title stays (Search looks it up: each Account's usage);
+  // on Home the room shows under each app on the Your apps card.
+  runway: { title: "Runway by account", where: "Your apps, on Home" },
   running: { title: "What’s running", where: "Open now" },
   usage: { title: "Usage", where: "Every account’s usage and costs" },
   memory: { title: "What Bot remembers", where: "See, edit or forget it in Memory" },

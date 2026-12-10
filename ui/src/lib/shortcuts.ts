@@ -126,7 +126,7 @@ export const SHORTCUTS = [
       event.key.toLowerCase() === "d" && !event.shiftKey && !event.altKey && (event.ctrlKey || (event.metaKey && inApp)),
   },
   { id: "theme", owner: "app", area: "Anywhere", keys: ["⌘⇧L"], label: "Light, dark or match the system", match: cmd("l", { shift: true }) },
-  { id: "undo", owner: "app", area: "Anywhere", keys: ["⌘Z"], label: "Undo what a toast offers", match: cmd("z"), fieldOwnsIt: true },
+  { id: "undo", owner: "app", area: "Anywhere", keys: ["⌘Z"], label: "Undo the last action", match: cmd("z"), fieldOwnsIt: true },
   { id: "close", owner: "sheets", area: "Anywhere", keys: ["Esc"], label: "Close a sheet, menu or search" },
   // AJ-E1537: a focused row's menu, the same one a right-click opens.
   { id: "row-menu", owner: "sheets", area: "Anywhere", keys: ["⇧F10"], label: "Open a row's menu" },
@@ -143,7 +143,7 @@ export const SHORTCUTS = [
   // D-47: Your order, arranged from the keyboard (the drag's twin), on a
   // focused row or place.
   { id: "rail-move", owner: "rows", area: "Anywhere", keys: ["⌥⌘↑", "⌥⌘↓"], label: "Move a row or app up or down the list (Your order)", match: cmdArrow, fieldOwnsIt: true },
-  { id: "rail-view", owner: "app", area: "Anywhere", keys: ["⇧V"], label: "The list's View: show, only", match: (event: KeyLike) => !event.metaKey && !event.ctrlKey && !event.altKey && event.shiftKey && event.key.toLowerCase() === "v" },
+  { id: "rail-view", owner: "app", area: "Anywhere", keys: ["⇧V"], label: "Choose what the list shows", match: (event: KeyLike) => !event.metaKey && !event.ctrlKey && !event.altKey && event.shiftKey && event.key.toLowerCase() === "v" },
   // Screens (AJ-E2104: ⌘1–4 went to the places)
   { id: "go-home", owner: "app", area: "Screens", keys: ["⌘0"], label: "Home", match: cmdDigit([0]), fieldOwnsIt: true },
   // Walk A3: every name opens its page, and these bring you back (a
@@ -171,7 +171,7 @@ export const SHORTCUTS = [
   { id: "stop", owner: "app", area: "Session", keys: ["⌘."], label: "Stop the session (5 s to undo)", match: cmd(".") },
   { id: "handover", owner: "app", area: "Session", keys: ["⌘⇧H"], label: "Switch account", match: cmd("h", { shift: true }) },
   // AJ-E2905 R8: a project's switch graph resumes its open epoch itself.
-  { id: "epoch-resume", owner: "page", area: "Session", keys: ["⌘R"], label: "Resume the open epoch (a project's switch graph)" },
+  { id: "epoch-resume", owner: "page", area: "Session", keys: ["⌘R"], label: "Resume the open step on a project's switch graph" },
   // AJ-E2810 R8: the Subagents tab's search, from its list
   { id: "subagents-search", owner: "page", area: "Session", keys: ["/"], label: "Search a session's subagents (on its Subagents tab)", match: plain("/") },
   // AJ-E3402: the conversation's own find (its bar reads the key while
@@ -191,7 +191,7 @@ export const SHORTCUTS = [
   { id: "terminal-find", owner: "terminal", area: "Session", keys: ["⌘F"], label: "Find in the terminal", match: terminalTool((e) => e.code === "KeyF") },
   { id: "terminal-larger", owner: "terminal", area: "Session", keys: ["⌘+"], label: "Larger terminal text", match: terminalTool((e) => e.code === "Equal" || e.code === "NumpadAdd") },
   { id: "terminal-smaller", owner: "terminal", area: "Session", keys: ["⌘−"], label: "Smaller terminal text", match: terminalTool((e) => e.code === "Minus" || e.code === "NumpadSubtract") },
-  { id: "terminal-reset", owner: "terminal", area: "Session", keys: ["⌘0"], label: "Terminal text as set (in the terminal)", match: terminalTool((e) => e.code === "Digit0" || e.code === "Numpad0") },
+  { id: "terminal-reset", owner: "terminal", area: "Session", keys: ["⌘0"], label: "Reset terminal text size", match: terminalTool((e) => e.code === "Digit0" || e.code === "Numpad0") },
   { id: "terminal-maximize", owner: "terminal", area: "Session", keys: ["⌘↩"], label: "Fill the window with the terminal, or put it back", match: terminalTool((e) => e.key === "Enter") },
   // Home
   {
@@ -215,7 +215,7 @@ export const SHORTCUTS = [
   // AJ-E2910 (deep/11 §4.1): on the focused row only, never while typing.
   { id: "home-reply", owner: "home", area: "Home", keys: ["R"], label: "Reply to it, or open its page at what it asks", match: plain("r", "R") },
   { id: "home-handover", owner: "home", area: "Home", keys: ["H"], label: "Continue it in another app", match: plain("h", "H") },
-  { id: "home-snooze", owner: "home", area: "Home", keys: ["S"], label: "Its snooze choices", match: plain("s", "S") },
+  { id: "home-snooze", owner: "home", area: "Home", keys: ["S"], label: "Snooze the row", match: plain("s", "S") },
   { id: "home-archive", owner: "home", area: "Home", keys: ["E"], label: "Archive an ended row", match: plain("e", "E") },
   // AJ-E3713 R7: on the focused post, More or Less like this.
   { id: "home-more", owner: "home", area: "Home", keys: ["L"], label: "More posts like this one", match: plain("l", "L") },

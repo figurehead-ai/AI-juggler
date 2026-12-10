@@ -12,11 +12,15 @@ import { osAccessList, osAccessOpenSettings, osAccessRequest } from "../../lib/i
 import { accessCard, reopenApp, watchAccess } from "../../lib/osAccess";
 import type { OsAccessInfo } from "../../types/generated/OsAccessInfo";
 import type { ReopenBlockInfo } from "../../types/generated/ReopenBlockInfo";
+import { THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
 import { SettingRow } from "./parts";
 
 /** The exact window: Accessibility (and System Events), asked for here. */
 export function ExactWindowRow(): JSX.Element {
   const [entry, setEntry] = useState<OsAccessInfo | null>(null);
+  // 0.5.8: "Not on this Mac" only once the list says so; "Checking…" while
+  // it loads, and no chip (the error instead) when it can't be read.
+  const [read, setRead] = useState<"loading" | "done" | "failed">("loading");
   const [error, setError] = useState<string | null>(null);
   // 0.5.4 H32: macOS sees a new grant only after AI Juggler reopens; first
   // run says so and offers Reopen, and so does this row now.
@@ -26,7 +30,17 @@ export function ExactWindowRow(): JSX.Element {
     void reopenApp(anyway).then(setReopenBlock, (cause) => setError(errorText(cause)));
   };
   useEffect(() => {
-    const load = () => void osAccessList().then((list) => setEntry(list.find((item) => item.id === "focus") ?? null), () => null);
+    const load = () =>
+      void osAccessList().then(
+        (list) => {
+          setEntry(list.find((item) => item.id === "focus") ?? null);
+          setRead("done");
+        },
+        (cause: unknown) => {
+          setRead((now) => (now === "done" ? now : "failed"));
+          setError(errorText(cause));
+        },
+      );
     load();
     return watchAccess(load);
   }, []);
@@ -42,11 +56,15 @@ export function ExactWindowRow(): JSX.Element {
       title="Bring the exact window to the front"
       // 0.5.1 F23: setup asks for these two on two cards; this row is On
       // when both are, from the same reads.
-      description="Needs Accessibility, and Automation of System Events. Without them, Go to it brings the right app forward, and you pick the window."
+      description="Go to it brings the session's own window forward, not just its app. The system asks you to allow Accessibility and control of System Events; without them, you pick the window."
       testId="desktop-exact-window"
       control={
         entry === null ? (
-          <Chip tone="neutral">Not on this computer</Chip>
+          read === "loading" ? (
+            <Chip tone="neutral">Checking…</Chip>
+          ) : read === "done" ? (
+            <Chip tone="neutral">{`Not on ${THIS_MACHINE_IN_TEXT}`}</Chip>
+          ) : null
         ) : card?.state === "allowed" ? (
           <Chip tone="neutral"><span aria-hidden="true" className="text-success">✓</span>On</Chip>
         ) : card?.state === "reopen" ? (

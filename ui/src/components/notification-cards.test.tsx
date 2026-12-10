@@ -52,7 +52,7 @@ describe("AJ-E3619 Settings › Notifications", () => {
 
   it("the warning pickers say the level once", async () => {
     render(<NotificationSettingsCard accounts={[]} />);
-    expect((await screen.findByTestId("quota-first")).textContent).toMatch(/^\d+ %$/);
+    expect((await screen.findByTestId("quota-first")).textContent).toMatch(/^\d+%$/);
   });
 
   it("quiet hours: a switch, its hours in the system's clock, never the other's hour, and off writes the same hour twice", async () => {

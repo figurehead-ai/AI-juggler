@@ -53,7 +53,7 @@ describe("move backups together", () => {
     const foot = screen.getByTestId("moves-foot");
     expect(foot.className).toContain("sticky");
     expect(foot.className).toContain("bottom-0");
-    expect(screen.getByTestId("moves-total").textContent).toBe("2 move backups kept for Undo: frees up to 3.0 GB in all");
+    expect(screen.getByTestId("moves-total").textContent).toBe("2 move backups kept for Undo · deleting them frees up to 3.0 GB");
     expect(screen.queryByTestId("moves-offer")).toBeNull();
   });
 
@@ -78,7 +78,7 @@ describe("move backups together", () => {
   it("D-146: exact sizes (APFS measured) say \"frees <size>\" in the total, the offer and the clean-up line", async () => {
     window.__AIJ_MOVE_BACKUPS__ = backups({ exact: true, low_room: true });
     const { unmount } = render(<MovesPanel moves={[row]} onChanged={() => {}} />);
-    expect((await screen.findByTestId("moves-total")).textContent).toBe("2 move backups kept for Undo: frees 3.0 GB in all");
+    expect((await screen.findByTestId("moves-total")).textContent).toBe("2 move backups kept for Undo · deleting them frees 3.0 GB");
     expect(screen.getByTestId("moves-offer").textContent).toContain("Backups older than a day: frees 2.0 GB.");
     unmount();
     render(<BackupsCleanupRow />);

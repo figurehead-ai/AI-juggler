@@ -37,8 +37,8 @@ export const EDITION_NOTE: Record<string, string> = {
 export const FAILED_TITLE: Record<string, string> = {
   network: "The download didn't finish",
   feed: "Couldn't read the update",
-  signature: "Not installed — the download didn't check out",
-  wrong_version: "Not installed — the download didn't check out",
+  signature: "Not installed: the download failed its safety check",
+  wrong_version: "Not installed: the download failed its safety check",
   install: "Couldn't install",
   not_restored: "The update didn't finish",
   disk: "Couldn't make the backup",

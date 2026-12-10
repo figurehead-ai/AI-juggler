@@ -71,7 +71,7 @@ function Row({ id, label, keys, actions, note, changed = false }: { id: string; 
 /** The go-to key: the same control as Settings › Desktop apps. */
 function GoToRow(): JSX.Element {
   const hotkey = useGoToKey();
-  const label = "Open AI Juggler from anywhere";
+  const label = "Jump to a session from any app";
   return (
     <Row
       id="go-to"

@@ -131,7 +131,7 @@ describe("0.5.7 — what's new in Home's feed is one line, not a dot a post", ()
     readHorizon(NOW - HOUR);
     const shown = many(2);
     const { result } = renderHook(() => useNewSince(NOW, shown));
-    expect(result.current[0]).toBe(NOW - HOUR);
+    expect(result.current).toBe(NOW - HOUR);
     act(() => {
       vi.advanceTimersByTime(SEEN_AFTER_MS - 1);
     });
@@ -141,9 +141,9 @@ describe("0.5.7 — what's new in Home's feed is one line, not a dot a post", ()
     });
     // Seen up to the newest post shown; this visit's line stays put.
     expect(readHorizon(NOW)).toBe(NOW - MIN);
-    expect(result.current[0]).toBe(NOW - HOUR);
+    expect(result.current).toBe(NOW - HOUR);
     // The window back in front: a new visit, the line at its new place.
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
-    expect(result.current[0]).toBe(NOW - MIN);
+    expect(result.current).toBe(NOW - MIN);
   });
 });

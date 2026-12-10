@@ -7,8 +7,10 @@
  * D-118 (AJ-E3701): the areas are the two columns. `top` sits over both
  * (a banner); `left` is the feed's column: the pinned zone ("Needs you
  * now", L2 and L3 needs, each loud once there), sessions parked until a
- * reset, then the feed; `right` is Your apps, Runway by account, then
- * Next steps (the tools setup left out); `foot` closes the feed's column.
+ * reset, then the feed; `right` is Your apps (each App with its
+ * Account's runway: one card since 0.5.8, the maintainer's ruling, where
+ * "Runway by account" said much of it again), then Next steps (the tools
+ * setup left out); `foot` closes the feed's column.
  * The morning summary became the feed's away digest, and "Pick up where
  * you left off" its Finished filter (D-118 point 3).
  */
@@ -18,7 +20,6 @@ import { HomeApps } from "../components/HomeApps";
 import { HomeNeeds } from "../components/HomeNeeds";
 import { HomeNext } from "../components/HomeNext";
 import { BuiltInAiHome } from "../components/ai/BuiltInAiCard";
-import { HomeRunway } from "../components/HomeRunway";
 import { ProjectMark } from "../components/ProjectMark";
 import { HomeNeedsPlace } from "../components/HomeNeedsPlace";
 import { HomeSection } from "../components/HomeSection";
@@ -127,13 +128,18 @@ const HOME_CARDS: readonly HomeCard[] = [
   },
   { id: "parked", area: "left", render: (ctx) => ctx.parked.length > 0 && <ParkedCard ctx={ctx} /> },
   { id: "feed", area: "left", render: (ctx) => ctx.feed },
-  { id: "apps", area: "right", render: (ctx) => <HomeApps items={ctx.items} accounts={ctx.accounts} /> },
-  { id: "runway", area: "right", render: (ctx) => <HomeRunway accounts={ctx.accounts} quota={ctx.quota} quotaKnown={ctx.quotaKnown} sessions={ctx.sessions} /> },
+  // 0.5.8: each App with its Account's runway, the column's one card
+  // (Accounts with no App are on the Accounts page, not here).
+  {
+    id: "apps",
+    area: "right",
+    render: (ctx) => <HomeApps items={ctx.items} accounts={ctx.accounts} runway={{ subscriptions: ctx.subscriptions, quota: ctx.quota, quotaKnown: ctx.quotaKnown, sessions: ctx.sessions }} />,
+  },
   // 0.5.4 B9: the announced first check of the Mac's built-in AI, once,
   // with the other setup (D-117: never above what needs you).
   { id: "built-in-ai", area: "right", render: () => <BuiltInAiHome /> },
   // D-97 (1): the tools setup found and left out, until a session has run;
-  // last, under the runway (D-117: setup never above what needs you).
+  // last, under Your apps (D-117: setup never above what needs you).
   { id: "next", area: "right", render: (ctx) => <HomeNext accounts={ctx.accounts} sessions={ctx.sessions} /> },
   // The optional access, once and quietly at the foot (the review of
   // 0.1.4: it took the top of Home until answered).

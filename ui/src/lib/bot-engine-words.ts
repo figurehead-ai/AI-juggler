@@ -9,7 +9,7 @@ import type { AiEngineStatusInfo, AiFailure } from "./ipc/ai-engine";
 import type { AiBrokerInfo } from "./ipc/ai-broker";
 import { runStateFor } from "./broker-words";
 import type { BotContextPart } from "../types/generated/BotContextPart";
-import { SYSTEM_NAME } from "./machine-words";
+import { SYSTEM_NAME, THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "./machine-words";
 
 /** The model's short name for the header ("Apple on-device"), as the
  * models section gives it. */
@@ -47,15 +47,22 @@ export function startingLine(status: AiEngineStatusInfo | null): string {
   return `Starting ${modelName(status)}…`;
 }
 
-/** A failure: a short reason (the header), the line, and its fix. */
-export function failureWords(failure: AiFailure, model: string): { short: string; line: string; fix: string } {
+/** A failure: a short reason (the header), the line, and its fix.
+ * `onModelsPage`: said on Settings › AI › Models itself, so a fix points
+ * at the page ("above"), never back to it (0.5.8 settings copy). */
+export function failureWords(failure: AiFailure, model: string, onModelsPage = false): { short: string; line: string; fix: string } {
   switch (failure) {
     case "off":
       return { short: "Apple Intelligence is off", line: "Apple Intelligence is off, so Bot can’t answer.", fix: "Turn it on in System Settings › Apple Intelligence & Siri, then try again." };
     case "not_downloaded":
-      return { short: "model not on this computer yet", line: `${model} isn’t on this computer yet.`, fix: `If ${SYSTEM_NAME} is still getting the model ready, try again in a few minutes; a downloaded model is in Settings › AI › Models.` };
+      return {
+        short: `model not on ${THIS_MACHINE_IN_TEXT} yet`,
+        line: `${model} isn’t on ${THIS_MACHINE_IN_TEXT} yet.`,
+        fix: `If ${SYSTEM_NAME} is still getting the model ready, try again in a few minutes; ${onModelsPage ? "or choose a downloaded model above." : "a downloaded model is in Settings › AI › Models."}`,
+      };
     case "helper_didnt_start":
-      return { short: "helper didn’t start", line: "Bot’s helper didn’t start.", fix: "Try again; if it keeps failing, check this computer in Settings › AI › Models." };
+      // 0.5.8: while Bot's AI card shows, Models has no check to point at.
+      return { short: "helper didn’t start", line: "Bot’s helper didn’t start.", fix: "Try again in a minute." };
     case "timed_out":
       return { short: "took too long", line: `${model} took too long to answer.`, fix: "Try again, or ask a shorter question." };
     case "refused":
@@ -63,7 +70,7 @@ export function failureWords(failure: AiFailure, model: string): { short: string
     case "too_long":
       return { short: "too long", line: `That was too long for ${model}.`, fix: "Start a New topic, or ask in fewer words." };
     case "not_this_mac":
-      return { short: "can’t run here", line: `This computer can’t run ${model}.`, fix: "Choose another model in Settings › AI › Models." };
+      return { short: "can’t run here", line: `${THIS_MACHINE} can’t run ${model}.`, fix: onModelsPage ? "Choose another model above." : "Choose another model in Settings › AI › Models." };
     default:
       return { short: "error", line: "Bot’s AI stopped with an error.", fix: "Try again; the app log has the details." };
   }

@@ -1,12 +1,17 @@
 /**
  * D-118 (AJ-E3701 R2) — Home's right column, "Your apps": one compact
- * round-2 row per App (an app in a profile, D-62), not tiles. Each row:
+ * round-2 row per App (an app in a profile, D-62), not tiles. Since 0.5.8
+ * (the maintainer's ruling: every App is on an Account, so its room is
+ * shown with it) it is the column's one card: each row carries its
+ * Account's runway under its status line (`HomeAppRunway`), and the
+ * "Runway by account" card is gone. Each row:
  * the App's own icon (D-38) in its tone (muted at rest, in full colour
  * while it needs you, hovered or focused: D-117), its name (its page),
  * the profile's dot and name, "n open", the needs mark when it has needs
  * (L2/L3 counted, the mark's dot in its level's colour; the loud copy is
  * the pinned need's), and a ghost Open (the app forward) or Start (it
- * starts it). Running first, the most recently used first; then a muted
+ * starts it); under them its Account's runway (the thin bar and one line,
+ * or why there's none). Running first, the most recently used first; then a muted
  * "Not running" group (0.3.4, D-64: every remembered App, so one that
  * quits is one click from starting again). Past 8, "Show all".
  *
@@ -17,16 +22,15 @@
  * session on it; D-100: the Apps list's CLI Apps). Leaving them out left a user whose sessions all
  * run in AI Juggler with no Your apps at all.
  */
-import { useState, type JSX } from "react";
+import { useId, useState, type JSX } from "react";
 import { AppIcon } from "./AppIcon";
 import { ProfileBadge } from "./ProfileBadge";
 import { HomeSection } from "./HomeSection";
-import { showToast } from "./Toast";
+import { bringForward, NoApps, start, Strip } from "./HomeAppsParts";
+import { AppRunway, appRunway, type AppRunwayReads, type AppRunwayView } from "./HomeAppRunway";
 import { appTone, brokenOf, brokenParts, counted, highest, itemLevel, type AttentionLevel } from "../lib/attention";
 import { toneTip } from "../lib/app-folder";
-import { showGoTo } from "../lib/go-to";
-import { conversationsBringForward } from "../lib/ipc/conversations";
-import { placesOpen, type KnownPlaceInfo } from "../lib/ipc/places";
+import type { KnownPlaceInfo } from "../lib/ipc/places";
 import { placeFor, placeShortWords, placeWords, useKnownPlaces } from "../lib/places";
 import { useClock } from "../lib/clock";
 import { groupItems, type RailGroup } from "../lib/rail-places";
@@ -56,19 +60,24 @@ export function appPlaces(items: RailItem[], known: readonly KnownPlaceInfo[] = 
   return groups.sort((a, b) => last(b) - last(a));
 }
 
-function bringForward(pid: number | null | undefined, name: string): void {
-  if (pid === null || pid === undefined) return;
-  showToast({ id: "go-to", message: `Bringing ${name} forward…` });
-  conversationsBringForward(pid).then(showGoTo, () => showToast({ id: "go-to", message: `Couldn't bring ${name} forward` }));
-}
-
-function start(place: KnownPlaceInfo, name: string): void {
-  const running = place.app_pid !== null;
-  showToast({ id: "go-to", message: running ? `Bringing ${name} forward…` : `Starting ${name}…` });
-  placesOpen(place.id).then(showGoTo, () => showToast({ id: "go-to", message: running ? `Couldn't bring ${name} forward` : `Couldn't start ${name}` }));
-}
-
 const GHOST = "btn-ghost shrink-0 rounded-md px-2.5 py-1 text-meta font-medium outline-none focus-visible:ring-1 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50";
+
+/** A row's runway (`HomeAppRunway`) and the id of its line. */
+interface RowRoom {
+  view: AppRunwayView;
+  id: string;
+}
+
+/** The id a row's name and action are described by: its runway's line,
+ * once there is one to say. */
+function describedBy(room: RowRoom | undefined): string | undefined {
+  return room && room.view.kind !== "pending" ? room.id : undefined;
+}
+
+/** A row's runway, read for App `appId` on folder `folder`, its line named `id`. */
+function roomOf(reads: AppRunwayReads | undefined, appId: string | null, folder: string | null, id: string): RowRoom | undefined {
+  return reads ? { view: appRunway(appId, folder, reads), id } : undefined;
+}
 
 /** One row (D-118 R2, the approved mock): the App's name on the first
  * line; its profile (dot and name), what's open and kept alive (0.3.3) on
@@ -76,7 +85,7 @@ const GHOST = "btn-ghost shrink-0 rounded-md px-2.5 py-1 text-meta font-medium o
  * mark (its level's dot and "n needs you") at the first line's end; the
  * ghost action on the right. Calm (D-117): muted words and the one needs mark, whose
  * loud copy is the pinned need's. The second line's tooltip says it all. */
-function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, level, broken, action, testId, place, lit, needsKnown }: {
+function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, level, broken, action, room, testId, place, lit, needsKnown }: {
   id: string | null;
   icon: JSX.Element;
   app: string;
@@ -89,7 +98,11 @@ function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, le
   needs: number;
   level: AttentionLevel;
   broken: readonly string[];
+  /** The ghost action, described by the runway's line (`room.id`) so
+   * focus says the room too. */
   action: JSX.Element | null;
+  /** Its Account's runway and its line's id; `undefined` where none is drawn. */
+  room?: RowRoom;
   testId: string;
   place: string;
   lit: boolean;
@@ -102,10 +115,11 @@ function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, le
   const box = useKeepShape<HTMLLIElement>(rowPlace, needsKnown === true, 1);
   const held = needsKnown === false ? keptShape(rowPlace) : null;
   const name = appName(app, profile);
+  const described = describedBy(room);
   const needWords = `${needs} ${needs === 1 ? "needs" : "need"} you`;
   const full = [profile, long ?? line, kept ? "kept alive" : null, needs > 0 ? needWords : null].filter(Boolean).join(" · ");
   return (
-    <li ref={box} style={held && held.height > 0 ? { minHeight: held.height } : undefined} className="tone-host flex min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2" data-testid={testId} data-place={place} data-level={level} data-lit={lit || undefined}>
+    <li ref={box} style={held && held.height > 0 ? { minHeight: held.height } : undefined} className={"tone-host flex min-w-0 gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2 " + (room ? "items-start" : "items-center")} data-testid={testId} data-place={place} data-level={level} data-lit={lit || undefined}>
       {icon}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         {/* The name and, at the line's end, the needs mark; a name too long
@@ -115,7 +129,7 @@ function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, le
           {id === null ? (
             <span className="min-w-0 break-words text-body font-semibold text-ink">{app}</span>
           ) : (
-            <button type="button" onClick={() => openApp(id)} title={`Open ${name}'s page`} className="min-w-0 break-words rounded text-left text-body font-semibold text-ink outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="home-app-page">
+            <button type="button" onClick={() => openApp(id)} title={`Open ${name}'s page`} aria-describedby={described} className="min-w-0 break-words rounded text-left text-body font-semibold text-ink outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="home-app-page">
               {app}
               <span className="sr-only">, {name}'s page</span>
             </button>
@@ -149,18 +163,21 @@ function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, le
             )}
           </span>
         </span>
+        {room && <AppRunway view={room.view} id={room.id} />}
       </span>
       {action}
     </li>
   );
 }
 
-function OpenRow({ group, appId, kept, needsKnown }: { group: RailGroup; appId: string | null; kept: boolean; needsKnown: boolean }): JSX.Element {
+function OpenRow({ group, appId, folder, kept, needsKnown, reads }: { group: RailGroup; appId: string | null; folder: string | null; kept: boolean; needsKnown: boolean; reads?: AppRunwayReads }): JSX.Element {
   const place = group.place!;
   // D-117: L2 and L3 counted; its mark takes the highest.
   const loud = group.items.filter((item) => counted(itemLevel(item)));
   const level = highest(loud.map(itemLevel));
   const name = appName(place.app, place.profile);
+  const room = roomOf(reads, appId, folder, useId());
+  const described = describedBy(room);
   return (
     <Row
       id={appId}
@@ -180,13 +197,14 @@ function OpenRow({ group, appId, kept, needsKnown }: { group: RailGroup; appId: 
       place={place.key}
       lit={level >= 2}
       needsKnown={needsKnown}
+      room={room}
       action={
         place.appPid !== null ? (
-          <button type="button" className={GHOST} aria-label={`Go to ${name}`} onClick={() => bringForward(place.appPid, name)}>Go to</button>
+          <button type="button" className={GHOST} aria-label={`Go to ${name}`} aria-describedby={described} onClick={() => bringForward(place.appPid, name)}>Go to</button>
         ) : appId !== null ? (
           // In AI Juggler's own terminal there's nothing to bring forward:
           // Go to is its page, where its sessions are.
-          <button type="button" className={GHOST} aria-label={`Go to ${name}'s page`} title={`Go to ${name}'s page`} onClick={() => openApp(appId)} data-testid="home-app-open-page">Go to</button>
+          <button type="button" className={GHOST} aria-label={`Go to ${name}'s page`} aria-describedby={described} title={`Go to ${name}'s page`} onClick={() => openApp(appId)} data-testid="home-app-open-page">Go to</button>
         ) : null
       }
     />
@@ -198,8 +216,10 @@ function OpenRow({ group, appId, kept, needsKnown }: { group: RailGroup; appId: 
  * App does: by its own folder, which is how the sheet knows an App
  * (AJ-E2314 L6: the stored Account it sent matched none, and the sheet
  * opened on another App). */
-function CliRow({ app }: { app: AppModel }): JSX.Element {
+function CliRow({ app, reads }: { app: AppModel; reads?: AppRunwayReads }): JSX.Element {
   const name = appName(app.app, app.profile);
+  const room = roomOf(reads, app.id, app.folder?.id ?? (app.id.startsWith("cli:") ? app.id.slice("cli:".length) : null), useId());
+  const described = describedBy(room);
   return (
     <Row
       id={app.id}
@@ -214,8 +234,9 @@ function CliRow({ app }: { app: AppModel }): JSX.Element {
       testId="home-app-cli"
       place={app.railKey}
       lit={false}
+      room={room}
       action={
-        <button type="button" className={GHOST} aria-label={`Start a new session in ${name}`} title={`New session in ${name}`} onClick={() => window.dispatchEvent(new CustomEvent("aij:new-session", { detail: { accountId: app.folder?.id ?? app.accountId } }))}>
+        <button type="button" className={GHOST} aria-label={`Start a new session in ${name}`} aria-describedby={described} title={`New session in ${name}`} onClick={() => window.dispatchEvent(new CustomEvent("aij:new-session", { detail: { accountId: app.folder?.id ?? app.accountId } }))}>
           Start
         </button>
       }
@@ -223,7 +244,7 @@ function CliRow({ app }: { app: AppModel }): JSX.Element {
   );
 }
 
-function KeptRow({ place }: { place: KnownPlaceInfo }): JSX.Element {
+function KeptRow({ place, reads }: { place: KnownPlaceInfo; reads?: AppRunwayReads }): JSX.Element {
   const running = place.app_pid !== null;
   // SK48-6: "last open 11 min ago" moves with every row's clock, the app's
   // one (it read the system's at each draw, beside rows still at 7 min).
@@ -232,6 +253,8 @@ function KeptRow({ place }: { place: KnownPlaceInfo }): JSX.Element {
   const profile = desktopProfile(place.instance, place.profile);
   const name = appName(app, profile);
   const verb = running ? "Go to" : "Start";
+  const room = roomOf(reads, place.id, place.account_id, useId());
+  const described = describedBy(room);
   // Its state in the words every place line uses (lib/places); a closed
   // one under "Not running" says only when it was seen (the full words
   // in its tooltip and name).
@@ -252,8 +275,9 @@ function KeptRow({ place }: { place: KnownPlaceInfo }): JSX.Element {
       testId={running ? "home-app-kept" : "home-app-closed"}
       place={place.id}
       lit={false}
+      room={room}
       action={
-        <button type="button" className={GHOST} onClick={() => start(place, name)} disabled={!running && place.cannot_start !== null} title={running ? undefined : (place.cannot_start ?? undefined)} aria-label={`${verb} ${name}`}>
+        <button type="button" className={GHOST} onClick={() => start(place, name)} disabled={!running && place.cannot_start !== null} title={running ? undefined : (place.cannot_start ?? undefined)} aria-label={`${verb} ${name}`} aria-describedby={described}>
           {verb}
         </button>
       }
@@ -261,65 +285,18 @@ function KeptRow({ place }: { place: KnownPlaceInfo }): JSX.Element {
   );
 }
 
-/** A strip of App icons (AJ-E3701 R4; since AJ-E2114, upright on Home's
- * folded right column's edge), each its App forward
- * (or started), its needs a dot on its corner, its name in its own. In
- * the list's order: what runs first, then, after a divider, what isn't
- * running; every icon in full colour (PAT-COLOR-4: state is the order and
- * the words, "Start …", never a faded icon). Until 2026-11-28 the strip
- * drew every remembered App at 70 %, a running one with nothing open
- * among the closed. */
-function Strip({ places, runningKept, down, cli, pageOf, column = false }: { places: RailGroup[]; runningKept: KnownPlaceInfo[]; down: KnownPlaceInfo[]; cli: AppModel[]; pageOf: (group: RailGroup) => string | null; column?: boolean }): JSX.Element {
-  const cell = "tone-host relative flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface outline-none hover:bg-surface-2 focus-visible:ring-1 focus-visible:ring-accent/60";
-  // As the list's rows: running (with sessions, then with none open yet),
-  // then what isn't running (down desktop Apps, then idle CLI Apps).
-  const kept = [...runningKept.map((place) => ({ place, running: true })), ...down.map((place) => ({ place, running: false }))];
-  const downKeys = [...down.map((place) => `p:${place.id}`), ...cli.map((app) => `c:${app.id}`)];
-  const firstDown = places.length + runningKept.length > 0 ? (downKeys[0] ?? null) : null;
-  // The not-running group's start, only after something that runs.
-  const divider = (key: string) => (key === firstDown ? (column ? "mt-1 border-t border-divider pt-3" : "ml-1 border-l border-divider pl-3") : undefined);
-  return (
-    <ul aria-label={column ? "Your apps" : undefined} className={column ? "flex min-h-0 flex-col items-center gap-2 overflow-y-auto" : "flex gap-2 overflow-x-auto pb-1"} data-testid="home-apps-strip">
-      {places.map((group) => {
-        const place = group.place!;
-        const name = appName(place.app, place.profile);
-        const level = highest(group.items.filter((item) => counted(itemLevel(item))).map(itemLevel));
-        // In AI Juggler's own terminal there's nothing to bring forward: its page.
-        const page = place.appPid === null ? pageOf(group) : null;
-        const go = () => (page !== null ? openApp(page) : bringForward(place.appPid, name));
-        return (
-          <li key={group.key}>
-            <button type="button" className={cell} aria-label={`Go to ${name}${page !== null ? "'s page" : ""}${level >= 2 ? ", needs you" : ""}`} title={name} onClick={go} data-testid="home-app-tile" data-place={place.key} data-level={level}>
-              <AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={24} className={appTone(level >= 2)} tip={toneTip()} />
-              {level >= 2 && <span aria-hidden="true" className="level-mark absolute right-0.5 top-0.5" data-level={level} />}
-            </button>
-          </li>
-        );
-      })}
-      {kept.map(({ place, running }) => {
-        const name = appName(knownAppWord(place), desktopProfile(place.instance, place.profile));
-        return (
-          <li key={place.id} className={divider(`p:${place.id}`)} data-group={running ? undefined : "not-running"}>
-            <button type="button" className={cell} aria-label={`${place.app_pid !== null ? "Go to" : "Start"} ${name}`} title={name} onClick={() => start(place, name)} disabled={place.app_pid === null && place.cannot_start !== null} data-testid={place.app_pid !== null ? "home-app-kept" : "home-app-closed"}>
-              <AppIcon appId={place.app_id} appPid={null} name={knownAppWord(place)} size={24} className={appTone(false)} tip={toneTip(place.folder)} />
-            </button>
-          </li>
-        );
-      })}
-      {cli.map((app) => (
-        <li key={app.id} className={divider(`c:${app.id}`)} data-group="not-running">
-          <button type="button" className={cell} aria-label={`Go to ${app.defaultName}'s page`} title={app.defaultName} onClick={() => openApp(app.id)} data-testid="home-app-cli">
-            <AppIcon appId={app.appId} appPid={null} name={app.app} size={24} className={appTone(false)} tip={toneTip()} />
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 const NO_ACCOUNTS: readonly AccountInfo[] = [];
 
-export function HomeApps({ items, accounts = NO_ACCOUNTS, strip = false }: { items: RailItem[]; accounts?: readonly AccountInfo[]; strip?: boolean | "column" }): JSX.Element | null {
+/** What the rows' runway reads, but the folders (`accounts`, the card's own). */
+type HomeAppsRunway = Omit<AppRunwayReads, "accounts">;
+
+export function HomeApps({ items, accounts = NO_ACCOUNTS, strip = false, runway }: {
+  items: RailItem[];
+  accounts?: readonly AccountInfo[];
+  strip?: boolean | "column";
+  /** Each row's Account runway (Home's column); none on the icon strips. */
+  runway?: HomeAppsRunway;
+}): JSX.Element | null {
   const [all, setAll] = useState(false);
   const known = useKnownPlaces();
   const cliApps = useCliApps(accounts);
@@ -340,11 +317,11 @@ export function HomeApps({ items, accounts = NO_ACCOUNTS, strip = false }: { ite
   const total = places.length + kept.length + idleCli.length;
   // AJ-E1551: the rows' need marks arrive with the needs, and a mark that
   // wraps makes a row taller; until they're known the card keeps the
-  // height it had last time, so Runway below never jumps.
+  // height it had last time, so what's below it never jumps.
   const needsKnown = useBackendNeeds().known;
   const box = useKeepShape<HTMLDivElement>(HOME_APPS_PLACE, needsKnown, total);
   const held = needsKnown ? null : keptShape(HOME_APPS_PLACE);
-  if (total === 0) return null;
+  if (total === 0) return strip || !runway ? null : <NoApps reading={known === null} />;
   const folderOf = (group: RailGroup) => appFolderOf(group, placeFor(known, group.place?.appPid ?? null));
   const pageOf = (group: RailGroup) => (group.place ? appIdOfRailKey(group.place.key, folderOf(group), known) : null);
   // AJ-E2114: Home's right column folded, its edge keeps the icons upright.
@@ -360,15 +337,16 @@ export function HomeApps({ items, accounts = NO_ACCOUNTS, strip = false }: { ite
   const room = cut ? ROWS_SHOWN : total;
   const running = [...places.map((group) => ({ group })), ...runningKept.map((place) => ({ place }))].slice(0, room);
   const closed = [...down.map((place) => ({ place })), ...idleCli.map((app) => ({ app }))].slice(0, Math.max(0, room - running.length));
+  const reads: AppRunwayReads | undefined = runway ? { ...runway, accounts } : undefined;
   return (
     <HomeSection id="home-apps" label="Your apps" count={total} className="min-w-0">
       <div ref={box} data-testid="home-apps" className="flex flex-col gap-1 rounded-xl bg-surface p-2" style={held && held.height > 0 ? { minHeight: held.height } : undefined}>
         <ul className="flex flex-col">
           {running.map((row) =>
             "group" in row ? (
-              <OpenRow key={row.group.key} group={row.group} appId={pageOf(row.group)} kept={placeFor(known, row.group.place?.appPid ?? null)?.keep_alive === true} needsKnown={needsKnown} />
+              <OpenRow key={row.group.key} group={row.group} appId={pageOf(row.group)} folder={folderOf(row.group)} kept={placeFor(known, row.group.place?.appPid ?? null)?.keep_alive === true} needsKnown={needsKnown} reads={reads} />
             ) : (
-              <KeptRow key={row.place.id} place={row.place} />
+              <KeptRow key={row.place.id} place={row.place} reads={reads} />
             ),
           )}
         </ul>
@@ -377,7 +355,7 @@ export function HomeApps({ items, accounts = NO_ACCOUNTS, strip = false }: { ite
             <p className="px-2 pt-1 text-label text-muted" data-testid="home-apps-down">Not running</p>
             <ul className="flex flex-col">
               {closed.map((row) =>
-                "app" in row ? <CliRow key={row.app.id} app={row.app} /> : <KeptRow key={row.place.id} place={row.place} />,
+                "app" in row ? <CliRow key={row.app.id} app={row.app} reads={reads} /> : <KeptRow key={row.place.id} place={row.place} reads={reads} />,
               )}
             </ul>
           </>

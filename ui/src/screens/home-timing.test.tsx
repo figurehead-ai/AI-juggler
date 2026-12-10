@@ -57,7 +57,7 @@ describe("Home's performance budget (AJ-E3701)", () => {
     perf("Home's first open, first render", first);
     const view = first.result;
     // Both columns and the feed's place are there before any read answers.
-    for (const id of ["home-main", "home-side", "home-feed", "home-runway-section"]) expect(view.queryByTestId(id), id).not.toBeNull();
+    for (const id of ["home-main", "home-side", "home-feed", "home-apps-section"]) expect(view.queryByTestId(id), id).not.toBeNull();
     expect(first.cpuMs).toBeLessThanOrEqual(budgetMs(100));
     await waitFor(() => expect(cards(view.container)).toBeGreaterThan(0));
     view.unmount();
@@ -70,7 +70,7 @@ describe("Home's performance budget (AJ-E3701)", () => {
       perf("Home opened again (cached), first render", again);
       expect(cards(again.result.container)).toBeGreaterThan(0);
       expect(again.result.queryByTestId("feed-skeleton")).toBeNull();
-      for (const id of ["home-main", "home-side", "home-runway-section"]) expect(again.result.queryByTestId(id), id).not.toBeNull();
+      for (const id of ["home-main", "home-side", "home-apps-section"]) expect(again.result.queryByTestId(id), id).not.toBeNull();
       again.result.unmount();
       return again.cpuMs;
     });
@@ -81,7 +81,7 @@ describe("Home's performance budget (AJ-E3701)", () => {
     const view = draw();
     await waitFor(() => expect(view.queryByTestId("home-apps-fold")).not.toBeNull());
     const median = (times: number[]) => [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)]!;
-    for (const id of ["home-apps-fold", "home-runway-fold"]) {
+    for (const id of ["home-apps-fold"]) {
       const fold = view.getByTestId(id);
       const times = { fold: [] as number[], unfold: [] as number[] };
       for (let n = 0; n < 5; n++) {

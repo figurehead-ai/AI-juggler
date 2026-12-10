@@ -317,7 +317,7 @@
         },
         {
           "id": "agent-tools",
-          "text": "Once you say yes, sessions opened with Open or New session get its agent tools, added to that launch only and never written into your setup: who they are, who's in their pool, what each says it's doing, their own status line, messages and shared documents with their pool, and the pool's tasks. You can switch them off for a project or an app.",
+          "text": "Once you say yes, a CLI app's session gets its agent tools when it starts with Open, New session or Continue, added to that launch only and never written into your setup: who they are, who's in their pool, what each says it's doing, their own status line, messages and shared documents with their pool, and the pool's tasks. You can switch them off for a project or an app.",
           "tests": [
             "crates/juggler-agentbridge/tests/bridge.rs::nothing_is_added_before_the_question_is_answered",
             "crates/juggler-agentbridge/tests/bridge.rs::the_key_is_in_the_environment_only_and_nothing_lands_in_the_account_folder",
@@ -326,7 +326,7 @@
         },
         {
           "id": "agent-tools-sees",
-          "text": "What an agent sees is up to its pool's level: at Read, who's in the pool, their cards, the pool's tasks, its own messages and the pool's shared documents; at Work together and Full, also its own status line, sending messages, sharing documents, and adding, taking and changing tasks. It sees each app by the name you gave it, never an email or a plan, and only through a connection no one but you on this computer can open.",
+          "text": "What an agent sees is up to its pool's level: at Look only, who's in the pool, what each is working on, the pool's tasks, its own messages and the pool's shared documents; at Work together, and Work together and wake each other, also its own status line, sending messages, sharing documents, and adding, taking and changing tasks. It sees each app by the name you gave it, never an email or a plan, and only through a connection no one but you on this computer can open.",
           "tests": [
             "crates/juggler-agentbridge/tests/bridge.rs::each_level_refuses_what_it_doesnt_allow_and_every_call_is_audited",
             "crates/juggler-agentbridge/tests/bridge.rs::agents_see_account_labels_never_emails_or_plans",
@@ -375,7 +375,7 @@
         },
         {
           "id": "runtime-launch",
-          "text": "Sessions opened with Open or New session run your own installed tool, unmodified: Codex through its own app-server, and Claude Code in its terminal, with Claude Code's own hooks added to that launch only so it can say what the session is doing. Nothing is written into your setup. Running Claude Code without a terminal is a Beta you pick for one session at a time.",
+          "text": "When AI Juggler starts a CLI app's session (Open, New session or Continue), it runs your own installed tool, unmodified: Codex through its own app-server, and Claude Code in its terminal, with Claude Code's own hooks added to that launch only so it can say what the session is doing. Nothing is written into your setup. Running Claude Code without a terminal is a Beta you pick for one session at a time.",
           "tests": [
             "crates/juggler-app/tests/runtime.rs::codex_runs_through_its_own_app_server_by_default",
             "crates/juggler-agentbridge/tests/reports.rs::the_tools_own_hooks_make_the_state_exact",

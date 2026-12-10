@@ -19,11 +19,11 @@ import { PickRow, Picker } from "./controls";
 import { IconBackground, IconPlay } from "./icons-controls";
 
 export const BETA_HINT =
-  "Lets you start a Claude Code session with no terminal, its questions and approvals answered here. It runs your own Claude Code with your own sign-in; the terminal stays the default, and Open in terminal hands the conversation back when a turn ends.";
+  "Lets you start a Claude Code session with no terminal and answer its questions here. It uses your own Claude Code and sign-in; Open in terminal moves it back to a terminal.";
 
 /** The two ways a session can run, in words (the 0.2 walk, F12: "Through
  * Codex's app-server"). */
-export const RUN_WORDS = { driven: "In AI Juggler, answer it here", terminal: "In a terminal" } as const;
+export const RUN_WORDS = { driven: "Without a terminal", terminal: "In a terminal" } as const;
 
 export function RuntimeSettings(): JSX.Element | null {
   const [choices, setChoices] = useState<RuntimeChoicesInfo | null>(null);
@@ -51,7 +51,7 @@ export function RuntimeSettings(): JSX.Element | null {
               void runtimeChoose(profile.profile_id, value).then(
                 (next) => {
                   setChoices(next);
-                  setNote(value === "terminal" ? "Its sessions start in a terminal." : "Its sessions run as the tool does by default.");
+                  setNote(value === "terminal" ? "Its sessions start in a terminal." : value === "driven" || profile.default === "driven" ? "Its sessions run without a terminal." : "Its sessions start in a terminal.");
                 },
                 (cause) => setNote(errorText(cause)),
               );

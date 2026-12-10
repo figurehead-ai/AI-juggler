@@ -273,7 +273,7 @@ use pools: as New pool's own step and in Settings › Agent access (**Yes,
 let them work together** or **Not now**), and as the last item of a
 pool's setup checklist (**Turn on team tools** or **Not now**). Once
 you've answered, it doesn't ask again; you can switch them off per project
-or app in **Settings › Agent access › Agent tools in sessions**. After
+or app in **Settings › Agent access › Agent tools**. After
 **Not now**, or with them off for the pool's project or app, the pool
 says so in its setup checklist, with **Turn on team tools**.
 

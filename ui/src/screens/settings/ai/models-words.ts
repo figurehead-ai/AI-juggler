@@ -40,10 +40,22 @@ export const JOB_NAMES: Record<ModelJob | "report", string> = {
   chat: "Bot’s AI",
   attention: "Attention hints",
   feed: "AI summaries in the feed",
-  digest: "Digest",
+  // 0.5.8: the digest job writes Bot reports (its switch decides them).
+  digest: "Bot reports",
   watches: "Watches",
   // ADR-0042 §3: Bot reports ride the digest's verdict, on Bot's loop.
   report: "Bot reports",
+};
+
+/** 0.5.8 settings copy: what each job does, one line under its name (the
+ * row names alone didn't say). */
+export const JOB_HINTS: Record<ModelJob, string> = {
+  review: "A short check of what an agent did in each finished turn",
+  chat: "Writes Bot's answers. Off: Bot can't answer, and Watches loses Bot's confirm card",
+  attention: "Picks out what needs you first",
+  feed: "A one-line summary of each finished turn in Home's feed",
+  digest: "A summary on Home of what your sessions did, at set times and when something important happens",
+  watches: "Bot fills in the Watches form from what you ask it to watch for",
 };
 
 /** D-157 (amended): every job is on by default, so `beta` is "Works",
@@ -68,10 +80,13 @@ export const PAGE = {
   crumb: "AI",
   title: "Models",
   // AJ-E1548 #7: only what ships; D-157: the jobs on by default too.
-  lead: `The AI that writes Bot's answers, the feed's summaries, turn reviews and the digest. It runs on ${THIS_MACHINE_IN_TEXT}; nothing you write is sent anywhere.`,
+  // 0.5.8 settings copy: "the digest" is Bot reports, as Notifications says.
+  lead: `AI Juggler's AI writes Bot's answers, feed summaries, turn reviews and Bot reports. It runs on ${THIS_MACHINE_IN_TEXT}: your questions and sessions never leave it.`,
   whatFiguresMean: "What the figures mean",
   thisMac: THIS_MACHINE,
   free: (bytes: number) => `${gb(bytes)} free`,
+  /** The Mac's memory, labelled (it read as a bare "18 GB"). */
+  memory: (words: string) => `${words} memory`,
   offline: "Offline",
   loading: `Reading ${THIS_MACHINE_IN_TEXT}…`,
 };
@@ -90,36 +105,46 @@ export const RECOMMENDED = {
   reasonMost: (memory: string) => `It does the most jobs, and it fits ${THIS_MACHINE_IN_TEXT}'s ${memory} of memory.`,
   fitTitle: `Why it fits ${THIS_MACHINE_IN_TEXT}`,
   needsTitle: "What it needs",
-  notYet: (count: number) => `${count} not yet`,
+  notYet: (count: number) => (count === 1 ? "1 job it can't do yet" : `${count} jobs it can't do yet`),
   adopt: "Use it",
-  adoptLine: (jobs: string) => `Turns ${jobs} back on, on this model. Off again any time below.`,
+  adoptLine: (jobs: string) => `Turns ${jobs} back on. Switch any off again under Each job uses.`,
   /** D-157: what the download starts, each job named. */
-  downloadLine: (runs: string) => (runs ? `Stays on ${THIS_MACHINE_IN_TEXT}. Then ${runs} ${runs.includes(" and ") ? "run" : "runs"} on it; each off again any time below.` : `Stays on ${THIS_MACHINE_IN_TEXT}.`),
+  downloadLine: (runs: string) =>
+    runs
+      ? `Runs only on ${THIS_MACHINE_IN_TEXT}. Once it's downloaded, ${runs} ${runs.includes(" and ") ? "use" : "uses"} it, including any you switched off. Switch them off again under Each job uses.`
+      : `Runs only on ${THIS_MACHINE_IN_TEXT}.`,
   inUse: "In use",
-  inUseLine: "Automatic sends every job it does here.",
+  inUseLine: "Every job it can do runs on it, unless you picked another model under Each job uses.",
   /** H42: downloaded, but no helper starts until this Mac is checked
    * (AJ-E1547's gate), so nothing runs on it yet. */
   check: CHECK_THIS_MAC,
-  checkLine: `Downloaded and ready: its jobs start once AI Juggler checks ${THIS_MACHINE_IN_TEXT}. ${SYSTEM_NAME} may ask about its helper once; AI Juggler tells you first.`,
+  // 0.5.8: the helper's first start brings no system dialog (os_prompts
+  // `dialog_follows`); the system may ask only after an update changed it.
+  checkLine: `Downloaded. Its jobs start when you click ${CHECK_THIS_MAC}, which starts a small helper inside AI Juggler. AI Juggler explains first; ${SYSTEM_NAME} asks nothing the first time.`,
   /** H42: checked, but the engine didn't answer. */
   checkAgain: "Check again",
   checking: "Checking…",
-  unreadLine: "Downloaded, but AI Juggler couldn’t read whether it runs. Check again to ask once more.",
+  unreadLine: "Downloaded, but AI Juggler couldn’t tell whether it’s running. Click Check again.",
   /** H42: downloaded and nothing runs on it, for a reason each job says. */
   here: "Downloaded",
   hereLine: "Not running yet: each job below says why.",
   tipAppleLead: `${THIS_MACHINE} can also run`,
   tipAppleTitle: SYSTEM_MODEL,
-  tipAppleRest: ", with no download. Turn on Apple Intelligence in System Settings and it becomes the pick.",
-  openSystemSettings: "Open System Settings",
+  tipAppleRest: ", with no download. Turn on Apple Intelligence and AI Juggler recommends it instead.",
+  openSystemSettings: "Open Apple Intelligence settings",
 };
+
+/** 0.5.8: what runs with no model (ai/jobs.rs): Bot has no version
+ * without AI; the feed, turn reviews and reports fall back to AI Juggler's
+ * own lines. Attention hints never needed a model. */
+const WITHOUT_AI = "Without a model, Bot can't answer; the feed, turn reviews and Bot reports use AI Juggler's own lines.";
 
 export const NOTHING = {
   title: "Nothing to recommend",
-  notAppleSilicon: `The listed models need a ${MACHINE_WORD} with Apple silicon. Every job keeps its plain version.`,
-  notEnoughMemory: (memory: string) => `The listed models need more memory than ${THIS_MACHINE_IN_TEXT}'s ${memory}. Every job keeps its plain version.`,
-  nothingListed: `No listed model fits ${THIS_MACHINE_IN_TEXT} yet. Every job keeps its plain version.`,
-  offline: "Nothing to recommend while the list of models can't be read. Every job keeps its plain version.",
+  notAppleSilicon: `The listed models need a ${MACHINE_WORD} with Apple silicon. ${WITHOUT_AI}`,
+  notEnoughMemory: (memory: string) => `The listed models need more memory than ${THIS_MACHINE_IN_TEXT}'s ${memory}. ${WITHOUT_AI}`,
+  nothingListed: `No listed model fits ${THIS_MACHINE_IN_TEXT} yet. ${WITHOUT_AI}`,
+  offline: `Nothing to recommend while the list of models can't be read. ${WITHOUT_AI}`,
 };
 
 export const FIT = {
@@ -147,7 +172,8 @@ export const FACTS = {
   withMacos: `with ${SYSTEM_NAME}`,
   memoryFloor: (min: number) => `${min} GB`,
   /** The list's figure is the smallest Mac we list it for, not a measurement. */
-  memoryFloorNote: `${MACHINE_WORD} or more`,
+  // 0.5.8: under the "Memory" label, so "8 GB or more" (not "memory or more").
+  memoryFloorNote: "or more",
   speed: "Speed",
   /** D-168: a real limit, not where it was measured. */
   speedNote: `varies by ${MACHINE_WORD}`,
@@ -162,13 +188,13 @@ export const DOWNLOAD = {
   checking: "Checking the file",
   cancel: "Cancel",
   progressLabel: (name: string) => `Downloading ${name}`,
-  how: "Checked before it's used. Pauses by itself in Low Power Mode or on a metered network; Cancel leaves nothing behind.",
+  how: "AI Juggler checks the file before using it. The download pauses in Low Power Mode, on a metered network like a phone hotspot, or when the disk runs low. Cancel deletes what was downloaded.",
   readyOnceRoom: "Ready once there's room. Nothing has been downloaded.",
 };
 
 export const WAITS: Record<DownloadWait["kind"], (wait: DownloadWait) => string> = {
   low_power: () => "Paused: Low Power Mode is on. It goes on by itself once it's off.",
-  metered: () => "Paused: this network is metered. It goes on by itself on another network.",
+  metered: () => "Paused: this network is metered (a phone hotspot or Low Data Mode). It goes on by itself on another network.",
   disk_short: (wait) => (wait.kind === "disk_short" ? `Paused: ${THIS_MACHINE_IN_TEXT} has ${gb(wait.free)} free and it needs ${gb(wait.needed)}. Free ${gb(wait.needed - wait.free)} and it goes on.` : ""),
   disk_unknown: () => "Paused: the free disk can't be read. It goes on once it can.",
 };
@@ -203,21 +229,25 @@ export const REFUSALS: Partial<Record<StartRefusal, string>> = {
   disk_unknown: "The free disk can't be read, so nothing was downloaded.",
 };
 
+/** The list of models comes with the configuration file, fetched only
+ * while Privacy's switch is on (remote_config service). */
+const LIST_CHECK = "Check for configuration updates is on in Settings › Privacy";
+
 export const OTHERS = {
   title: "Other models",
-  help: "Each does at least one job. Downloading one doesn't change Automatic.",
+  help: "Each can do at least one job. Downloading one doesn't change which model your jobs use.",
   helpFits: `Each fits ${THIS_MACHINE_IN_TEXT}. Smallest first.`,
   helpDisk: "They need more free disk too.",
-  stays: `Stays on ${THIS_MACHINE_IN_TEXT}`,
-  notYet: (jobs: string) => `Not yet: ${jobs}`,
+  stays: `Runs only on ${THIS_MACHINE_IN_TEXT}`,
+  notYet: (jobs: string) => `Can't do yet: ${jobs}`,
   licence: (name: string) => `${name}, its licence`,
   smallest: "Smallest",
   fastest: "Fastest",
   installed: "Installed",
   unreadTitle: "Can't read the list of models",
-  unreadOffline: `You're offline, so only ${SYSTEM_MODEL} shows. Installed models keep working, and the full list comes back when you're online.`,
-  unreadLater: `Only ${SYSTEM_MODEL} shows until AI Juggler reads the list; it checks once a day. Installed models keep working.`,
-  unreadNoBuiltIn: "No model shows until AI Juggler reads the list; it checks once a day. Installed models keep working.",
+  unreadOffline: `You're offline, so only ${SYSTEM_MODEL} shows. Installed models keep working. The full list comes back once you're online, while ${LIST_CHECK}.`,
+  unreadLater: `Only ${SYSTEM_MODEL} shows until AI Juggler reads the list; it checks once a day while ${LIST_CHECK}. Installed models keep working.`,
+  unreadNoBuiltIn: `No model shows until AI Juggler reads the list; it checks once a day while ${LIST_CHECK}. Installed models keep working.`,
 };
 
 export const INSTALLED = {
@@ -229,16 +259,16 @@ export const INSTALLED = {
   use: "AI models use",
   onThisMac: `on ${THIS_MACHINE_IN_TEXT}`,
   legendNone: "A model you download shows here with its size and Remove. Clear cache never removes it.",
-  legendOne: "One downloaded model covers every job it does. Clear cache never removes it.",
+  legendOne: "One model is enough for every job it can do. Clear cache (Settings › Advanced) never removes it.",
   legendOffline: (name: string) => `${name} keeps working offline. Clear cache never removes it.`,
   neverCleared: "Clear cache never removes these.",
   noModelsTitle: "No models yet",
-  noModelsLine: "Every job keeps its plain version until you download one.",
+  noModelsLine: "Until you download one, Bot can't answer and the other jobs use AI Juggler's own lines.",
   noDisk: "No disk",
   builtIn: `Built into ${SYSTEM_NAME}`,
   readyToUse: "ready to use",
   usedBy: (jobs: string) => `used by ${jobs}`,
-  usedByNothing: "used by nothing now",
+  usedByNothing: "not in use",
   downloaded: (day: string) => `Downloaded ${day}`,
   withdrawn: "We no longer list this model. It keeps working until you remove it.",
   remove: "Remove",
@@ -247,13 +277,13 @@ export const INSTALLED = {
   confirmTitle: (name: string) => `Remove ${name}?`,
   confirmFrees: (bytes: number) => `Frees ${gb(bytes)}.`,
   confirmBack: (jobs: string, model: string | null) => `${jobs} ${jobs.includes(" and ") ? "go" : "goes"} back to Automatic${model ? ` (${model})` : ""}.`,
-  confirmHides: "Jobs only it could do go back to their plain version.",
+  confirmHides: "Jobs no other model can do stop using AI. If it was Bot's only model, Bot can't answer until you set up another.",
   confirmAgain: "You can download it again from Other models.",
   confirmGone: "You can't download it again: we no longer list it.",
 };
 
 export const APPROVAL = {
-  title: "Download a second model?",
+  title: "Download another model?",
   sub: (have: string) => `You already have ${have}. Most people need only one.`,
   adds: (jobs: string) => `Covers ${jobs}.`,
   diskTitle: "Disk used by AI models",
@@ -264,18 +294,18 @@ export const APPROVAL = {
   stays: "It runs here, and nothing you write is sent anywhere. Remove it any time in Installed.",
   whatChanges: "What changes if I add it?",
   changes: "Automatic keeps the recommended model. Pick this one for a job in Each job uses below, or leave it unused.",
-  asked: "Asked for every extra model.",
+  asked: "AI Juggler asks before every extra model.",
   notNow: "Not now",
   close: "Close",
 };
 
-const NOT_BUILT = "Not built yet";
+const NOT_BUILT = "Coming in a later version";
 
 export const JOBS = {
   title: "Each job uses",
   help: "Automatic follows the recommendation. Pick a model only if you want a different one.",
   /** D-157: the four on by default, said once under the rows. */
-  legend: `Every job runs by default wherever a model can. Mark a line that's wrong with This is wrong; your marks stay on ${THIS_MACHINE_IN_TEXT}. Switch any job off here.`,
+  legend: `Every job is on by default when a model can do it; switch any off here. If an AI line is wrong, click This is wrong beside it. Your marks stay on ${THIS_MACHINE_IN_TEXT}.`,
   automatic: "Automatic",
   automaticHint: (model: string | null) => (model ? `Uses the recommended model: ${model}` : "Uses the recommended model"),
   pickerLabel: (job: string) => `Model for ${job}`,
@@ -284,7 +314,7 @@ export const JOBS = {
   on: "On",
   offLine: "Off",
   /** Attention hints: code, never a model. */
-  attention: "Built from the facts, so it needs no model",
+  attention: "Works without a model",
   onShips: (model: string) => `with ${model}`,
   /** D-157: a job on by default, on the user's own pick. */
   onPickedPlain: (model: string) => `your pick: ${model}`,
@@ -297,7 +327,7 @@ export const JOBS = {
   waiting: "Waiting",
   waitsForCheck: `Starts once AI Juggler checks ${THIS_MACHINE_IN_TEXT}: click ${CHECK_THIS_MAC} above`,
   /** A job switched off by AI Juggler's own update (the remote file). */
-  paused: "Paused for now by an AI Juggler update",
+  paused: "Turned off for now by AI Juggler's online settings",
   /** A job this version doesn't have yet (its flag off by default). */
   notBuilt: NOT_BUILT,
   why: {
@@ -305,7 +335,7 @@ export const JOBS = {
     turned_off: "Apple Intelligence is off",
     getting_ready: "The model is getting ready",
     helper_missing: "Part of AI Juggler is missing: reinstall it",
-    unhealthy: "It failed three times in the last hour",
+    unhealthy: "Stopped after failing 3 times in an hour. AI Juggler tries it again later",
     not_this_system: `${THIS_MACHINE} can’t run its model`,
     not_this_computer: `${THIS_MACHINE} can’t run its model`,
     /** The helper is set up but the engine didn't answer (H42: while
@@ -318,14 +348,18 @@ export const JOBS = {
   /** AJ-E3820 R5: a job that covers only some tools (the turn review and
    * the feed's summaries: turns whose end AI Juggler sees); AJ-E3705 Part
    * A: in their apps as well as in the terminal. */
-  covers: (tools: string) => `For ${tools}, in the terminal or their app, when AI Juggler sees the turn end`,
+  // 0.5.8: some tools are covered only in their CLI apps (adapter
+  // observes); the job data lists tools, not which app kinds, so the line
+  // says so without naming them. Reviews and summaries also need Last
+  // messages (review/read.rs, feed/summary.rs).
+  covers: (tools: string) => `For sessions in ${tools} where AI Juggler can see each turn end (some tools only in their CLI apps). Needs Last messages on in Settings › Desktop apps.`,
   /** AJ-E3830 (0.5.2): Watches uses Bot's AI; its switch is Bot's card,
    * on by default (D-157). */
   watchesNeedBot: "Uses Bot’s AI: turn it on above",
   /** 0.5.2 G72: the switch's state, said (it read the same on and off). */
-  watchesCardLine: "with Bot’s own card",
-  watchesCard: "Off: Bot opens the Watches form for you to check. Switch it on and, when Bot understands every part of a request, it asks you to confirm in its own card instead",
-  watchesCardOn: "On by default: when Bot understands every part of a request, it asks you to confirm in its own card instead of the form. Nothing is saved until you click",
+  watchesCardLine: "Bot asks you to confirm",
+  watchesCard: "Off: Bot opens the Watches form for you to fill in and save.",
+  watchesCardOn: "When Bot understood your whole request, it shows a short confirm card instead of the form. Nothing is saved until you confirm.",
 };
 
 /** AJ-E3826 — Bot's AI: which model writes Bot's answers, whether it

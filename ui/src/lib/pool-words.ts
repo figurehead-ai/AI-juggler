@@ -65,7 +65,7 @@ export const OWN_LEVELS: readonly OwnLevelWords[] = [
   {
     id: "read",
     label: "Look only",
-    line: "They see the team, its cards, tasks and their own messages. Anything more waits for your OK in Needs you.",
+    line: "They see who's in the pool, what each is working on, the tasks, their own messages and shared documents. Anything more waits for your OK in Needs you.",
     example: "Codex sees that Claude holds the login task, but asks you before it sends Claude a note.",
   },
   {

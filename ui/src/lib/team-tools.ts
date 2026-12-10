@@ -42,6 +42,8 @@ export const TEAM_TOOLS = {
   local: "This is a setting in AI Juggler; it changes nothing in your apps.",
   // Sam's round-4 walk: "your pools" was vague; whom it covers, said.
   where: "This is for every pool you make; you can switch it off for a project or an app in",
+  // 0.5.8 (A7): in Settings › Agent access the link would lead back here.
+  whereHere: "This is for every pool you make; you can switch it off for a project or an app on this page afterwards.",
   yes: "Yes, let them work together",
   notNow: "Not now",
   turnOn: "Turn on",

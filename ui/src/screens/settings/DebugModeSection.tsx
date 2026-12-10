@@ -21,7 +21,7 @@ const until = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekd
 /** What the switch row says. */
 export function debugWords(info: DebugModeInfo): string {
   if (info.on && info.until_ms) return `On until ${until(info.until_ms)}, then off by itself.`;
-  return "Writes down each step of every switch, launch, hand-over and pool change, and each report an agent sends: sizes, timings and the tools' own errors. Never what's in a conversation.";
+  return "For bug reports: records each step of switches, launches, handovers and pool changes, with sizes, timings and the tools' errors, never what's in a conversation. Turns itself off after 7 days.";
 }
 
 export function DebugModeSection(): JSX.Element {

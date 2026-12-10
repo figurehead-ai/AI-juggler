@@ -472,7 +472,7 @@ for (const theme of ["dark", "light"] as const) {
   }
 
   // (vii) D-117 point 3: every collapsible keeps its chevron (D-118:
-  // Home's Needs you now, Your apps and Runway by account too).
+  // Home's Needs you now and Your apps too).
   test(`every rail and Home collapsible keeps its chevron, at rest and focused — ${theme}`, async ({ page }) => {
     await open(page, "typical", theme);
     // Disclosures (a menu's button is a popup, not a fold; "+3 recent" is

@@ -6,6 +6,11 @@
  * summary and the watches Bot set. The approved mock-up's dashed "Later ·
  * Longer tasks" card is left out by the maintainer's one change: it drew
  * a feature that doesn't exist yet (D-127); it returns with 0.6's.
+ *
+ * 0.5.8: the side column hides and shows like every page's (the header's
+ * toggle after ⋯, ⌥⌘B, its slim edge; remembered for the Bot page). Too
+ * narrow for it beside the conversation, it folds to the edge and floats
+ * over the conversation when asked, never hidden without a trace.
  */
 import { useEffect, useState, type JSX } from "react";
 import { IconChevronRight } from "../icons-controls";
@@ -28,11 +33,18 @@ import { isShown, useAiJob, useAiJobs } from "../../lib/ai-availability";
 import { reportsState } from "../../lib/bot-reports";
 import { BotReports, REPORTS } from "./BotReports";
 import { watchesNewest, type WatchLine } from "../../lib/ipc/watches";
+import { SIDE_PANEL_ID, SideEdge, SideFloat, SidePanelToggle, useSideColumn } from "../SidePanelToggle";
 
 /** 0.5.6: the memory screen, its code loaded when the tab first opens. */
 const BotMemories = lazyNamed(() => import("./BotMemories"), "BotMemories", false, () => <ListSkeleton label={WORDS.tabMemory} rows={5} />);
 
 type Tab = "conversation" | "reports" | "memory";
+
+/** Under this width of its own the page draws no column beside the
+ * conversation (it was hidden under a 1180 px window, about this much page
+ * beside the rail). */
+const SIDE_FROM = 880;
+const SIDE_LABEL = "Memory and watches";
 
 function SideCard({ title, link, onLink, children }: { title: string; link?: string; onLink?: () => void; children: JSX.Element | JSX.Element[] | null }): JSX.Element {
   return (
@@ -51,7 +63,7 @@ function SideCard({ title, link, onLink, children }: { title: string; link?: str
   );
 }
 
-function Side({ onMemories }: { onMemories: () => void }): JSX.Element {
+function Side({ onMemories, id }: { onMemories: () => void; id?: string }): JSX.Element {
   const { info } = useMemories();
   const [watches, setWatches] = useState<WatchLine[] | null>(null);
   useEffect(() => {
@@ -59,7 +71,7 @@ function Side({ onMemories }: { onMemories: () => void }): JSX.Element {
   }, []);
   const items = info?.items ?? [];
   return (
-    <aside className="flex min-h-0 flex-col gap-3.5" aria-label="Beside the conversation">
+    <aside id={id} className="flex min-h-0 flex-col gap-3.5" aria-label="Beside the conversation" data-testid="bot-page-side">
       <SideCard title={WORDS.whatBotRemembers} link={items.length > 0 ? WORDS.all(items.length) : undefined} onLink={onMemories}>
         {items.length === 0 ? (
           <span className="text-meta text-muted">Nothing yet. Say “Remember: …” to keep a name or a note.</span>
@@ -93,6 +105,43 @@ function Side({ onMemories }: { onMemories: () => void }): JSX.Element {
         </SideCard>
       )}
     </aside>
+  );
+}
+
+/** The conversation and, beside it, the side column: hidden by the user
+ * or too narrow for it, its slim edge, floated over the conversation when
+ * asked. Mounted only on the Conversation tab (the others have no column,
+ * so no toggle). */
+function BotTalk({ ready, find, now, onMemories }: { ready: boolean; find: boolean; now: number; onMemories: () => void }): JSX.Element {
+  const [own, side] = useSideColumn("bot", SIDE_FROM);
+  return (
+    <div ref={own} className={"relative grid min-h-0 flex-1 " + (side.collapsed ? "grid-cols-[minmax(0,1fr)_auto] gap-x-3" : "grid-cols-[minmax(0,1fr)_308px] gap-x-7")} data-testid="bot-page-columns" data-side={side.collapsed ? "collapsed" : "shown"}>
+      <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-surface inset-ring-1 inset-ring-hairline/75" aria-label={WORDS.tabConversation}>
+        {ready && find && <BotFindBar />}
+        {ready ? (
+          <>
+            <BotConversation now={now} wide empty={<BotEmpty />} />
+            <div className="px-3 pb-1">
+              <BotComposer />
+            </div>
+          </>
+        ) : (
+          <BotSetup />
+        )}
+      </section>
+      {side.collapsed ? (
+        <div className="flex min-h-0">
+          <SideEdge page="bot" label={SIDE_LABEL} />
+        </div>
+      ) : (
+        <Side id={SIDE_PANEL_ID("bot")} onMemories={onMemories} />
+      )}
+      {side.collapsed && side.narrow && side.open && (
+        <SideFloat page="bot" label={SIDE_LABEL} className="right-[52px]">
+          <Side onMemories={onMemories} />
+        </SideFloat>
+      )}
+    </div>
   );
 }
 
@@ -133,6 +182,7 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
     backToPanel();
     onBack();
   };
+  const openMemory = () => setTab("memory");
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="bot-page">
       <div className="relative flex shrink-0 flex-wrap items-center gap-2.5 pb-3.5">
@@ -170,6 +220,10 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
         <button type="button" className="grid size-[30px] place-items-center rounded-lg text-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60" aria-label={WORDS.moreLabel} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
           <IconMore width={16} height={16} aria-hidden="true" />
         </button>
+        {/* The side column's toggle, after ⋯ as on every page: the
+            conversation's column, or the map's chosen node. */}
+        <SidePanelToggle page="bot" />
+        <SidePanelToggle page="bot-map" />
         {menu && <BotMenu job={job} at="right-0 top-12" onClose={() => setMenu(false)} onClear={() => setClearing(true)} onMemories={() => setTab("memory")} setup={!ready} />}
       </div>
       {tab === "memory" ? (
@@ -177,24 +231,7 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
       ) : tab === "reports" && reports ? (
         <BotReports now={now} onReply={() => setTab("conversation")} />
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_308px] gap-x-7 max-[1180px]:grid-cols-1">
-          <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-surface inset-ring-1 inset-ring-hairline/75" aria-label={WORDS.tabConversation}>
-            {ready && bot.find && <BotFindBar />}
-            {ready ? (
-              <>
-                <BotConversation now={now} wide empty={<BotEmpty />} />
-                <div className="px-3 pb-1">
-                  <BotComposer />
-                </div>
-              </>
-            ) : (
-              <BotSetup />
-            )}
-          </section>
-          <div className="max-[1180px]:hidden">
-            <Side onMemories={() => setTab("memory")} />
-          </div>
-        </div>
+        <BotTalk ready={ready} find={bot.find !== null} now={now} onMemories={openMemory} />
       )}
       <BotForgetHost />
       {clearing && <BotClearSheet onClose={() => setClearing(false)} onMemories={() => setTab("memory")} />}

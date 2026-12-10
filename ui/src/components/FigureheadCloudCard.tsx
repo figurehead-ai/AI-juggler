@@ -173,7 +173,7 @@ function SignedOut({
           Connect account
         </Button>
         <Button variant="secondary" onClick={() => setCodeMode((now) => !now)} data-testid="cloud-use-code">
-          Use a pairing code
+          Link with a code
         </Button>
       </div>
       {codeMode && (

@@ -103,7 +103,7 @@ describe("AJ-E2912 — Debug mode", () => {
     w().__AIJ_DEBUG_LOG__ = "1793831000000 switch start pair=claude>codex";
     const { findByTestId, getByTestId } = render(<DebugModeSection />);
     const row = await findByTestId("debug-mode");
-    expect(row.textContent).toContain("Never what's in a conversation");
+    expect(row.textContent).toContain("never what's in a conversation. Turns itself off after 7 days.");
     await act(async () => {
       fireEvent.click(getByTestId("debug-mode-switch"));
     });

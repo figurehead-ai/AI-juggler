@@ -111,7 +111,9 @@ Under **Settings › The Floor**:
 - **Apps per floor**: 10, or anything from 4 to 16.
 - **Motion**: follow the system's Reduce motion setting, Full, Calm
   (slower, nobody walks about) or Off.
-- **Show unused apps' decay**: on at first.
+- **Unused Apps gather dust**: on at first. A closed App's area goes dark;
+  on, the longer it's unused the darker it gets, with dust sheets after a
+  week. Off, it only dims.
 - **Reset the view**, and, under More, the apps hidden from the Floor.
 - **Re-create the office…** picks a new look and layout for every area
   and lays the office out again, in the same order. It asks first, and

@@ -33,7 +33,7 @@ export const USAGE_STATS_OPTIONS: { value: UsageStatsMode; title: string; conseq
   {
     value: "off",
     title: "Off",
-    consequence: "Don't count anything.",
+    consequence: "Count nothing, and delete what's been counted here.",
   },
 ];
 
