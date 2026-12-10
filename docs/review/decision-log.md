@@ -4438,3 +4438,30 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **Persona briefs:** quotes are examples (must-pass.md, the README rubric).
 - **What the scorer judges (the coordinator, 2026-12-09):** the answer is what the user sees: the reply, and the records the Bot panel lists as linked rows under it ("What the answer rests on" under written words, "What Bot found" otherwise). The gate prints them (`gate_case::shown_rows`) and the blind sheet shows them as "Shown under it", so a list's names may be in the rows. Code's checks still read the words alone. The dump check stays: short words over named rows is the better UX. The printed rows must be the rows the panel renders: `the_gate_prints_the_rows_the_panel_renders` pins `BotTurn.tsx`'s `turn.rows` under both labels, and `BotRowsPaged`'s paging without a filter, to the gate's output, so the gate can never credit a row the user doesn't see.
 - **Superseded:** AJ-E3709's archived `harness/checks.py`, by this conversion.
+
+### D-191 — Home's "Mark all read" removed (0.5.8, the coordinator's UX call) (2026-12-09)
+
+- **Why:** since D-177 removed the unread dots, Home's ⋯ › Mark all read only moved the "New since…" line to now and cleared the read ids. With no line showing, the usual case, clicking it changed nothing visible, and the line clears itself after 10 s in front and on the next visit (the maintainer asked whether it did anything).
+- **What changed:** the menu item, its `MARK_HINTS.read` note, `feed-state`'s `markAllRead` (nothing else used it) and `useNewSince`'s setter are gone; the guide's Home page no longer lists it. The bell's own **Mark all read** in the Notification Centre stays: it clears the bell.
+- **Walk check added (0.5.8):** every menu item and button on Home, the rail and the Notification Centre does something visible when clicked in its usual state, or it is listed.
+
+### D-192 — Home's right column is one card, "Your apps", each App with its Account's runway (0.5.8, the maintainer's ruling) (2026-12-09)
+
+- **Ruling (the maintainer, quoted):** "isn't this on the right side mostly duplicated … Every App is going to be connected to an account, so we can just show apps and include the accounts in the app show it there. Right now it is pretty just confusing for the users."
+- **What changed:** "Your apps" and "Runway by account" become one card, "Your apps N". Each App row keeps its icon, App · profile with the Account's dot, its status line and Go to / Start; under it go the Account's thin bar and one line: "31% left · resets Fri 7:00 AM", "Out · resets …" or "About 42% left (estimated)", with the reading's age when it is old. An Account that isn't measured gets one plain line and no bar ("Limits not measured yet · How it's measured ›", or the tool's own reason); one whose sign-in isn't known says "Sign-in not known yet" with its fix, never "Account unknown". Apps sharing an Account each show the same bar. The order stays (needs you, working, running, then Not running) with "Show all N". Accounts with no App aren't on Home; the Accounts page keeps them.
+- **Supersedes:** the approved home-feed design's two right-column cards (Your apps; Runway by account), in that part only.
+
+### D-193 — Automatic cleanup covers every session's leftovers, narrowly (0.5.8; amends D-41b and ADR-0010) (2026-12-09)
+
+- **Why:** the maintainer's permanent rule (2026-12-06): no feature treats a session differently by who started it; there are only Desktop apps and CLI apps. D-41b kept a leftover of a session another app runs to the user's click only, so automatic cleanup covered only sessions AI Juggler's own terminal hosts. The coordinator's call, by the goal and that rule: extend it where the safety still holds.
+- **What changed (exactly):** Tier 1 may tidy a verified leftover of any session's ended process:
+  - only after the grace period, and only for an Account whose user turned on automatic cleanup (Tier 1's opt-in);
+  - only when the session closed between turns (its last look was idle or done), which stands in for the clean exit code AI Juggler can't read for a process it isn't the parent of;
+  - a session that closed mid-turn stays listed only, with a plain reason on its row; Tier 2 (after a crash) never applies, since a crash can't be seen;
+  - the full identity check at the moment of the stop (pid, start time, program, boot; never an app or an app bundle's process, never AI Juggler or its hooks, never a session's own process), the role guess DevServer or Watcher only, as for every Tier 1 candidate;
+  - the same notice as the crash tidy: one notice, then 30 s, with Undo or Keep, before any signal;
+  - the audit records actor `auto:tier-1`.
+- **Why the safety holds:** every ADR-0010 exclusion still applies (roots, unverifiable rows, escaped groups, other Accounts, other computers, the pause switch and crash suspension); the stop signals the one verified pid, never a group; and the user both opted in and sees the notice with Undo before anything is stopped.
+- **Collateral suite:** a mid-turn close, a reused pid, a process inside an app bundle and a still-running session each get zero signals (tests).
+- **Amends:** D-41b (b) "Never automatically, at any tier" → "never automatically except Tier 1 as D-193 bounds it"; ADR-0010's Tier 1 "only helpers whose root exited cleanly (code 0)" → "or, for a session whose process another app runs, closed between turns".
+- **Also (0.5.8, same rule):** usage-limit and left-running notifications come for every session, from the tools' own records and the processes AI Juggler sees; a close whose exit AI Juggler can't read is recorded as unknown, never as clean, and the crash notification's help says it needs the exit code.

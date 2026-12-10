@@ -552,7 +552,7 @@ pub struct SessionNode {
 impl SessionNode {
     /// An ended session of `origin` with nothing read yet: what a
     /// leftover's or an outside group's row starts from.
-    fn blank(origin: Origin) -> Self {
+    pub(crate) fn blank(origin: Origin) -> Self {
         Self {
             key: String::new(),
             origin,

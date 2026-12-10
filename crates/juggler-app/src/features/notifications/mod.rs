@@ -427,9 +427,10 @@ struct Keyed {
 /// the same switches (the kind on, its Account not left out, its project
 /// not muted, its need not snoozed, quiet hours, AI Juggler not in
 /// front). It asks: "Waiting for your reply"; its turn ended (working,
-/// then idle): "Finished". Needs you lists both already; this is the
-/// system notification only, one per event (a conversation an AI
-/// Juggler session runs is told by that session, never here).
+/// then idle): "Finished"; its turn ended at a usage limit: "Hit its usage
+/// limit", in place of "Finished". Needs you lists them already; this is
+/// the system notification only, one per event (a conversation with a
+/// session record is told under that record's key, never here as well).
 pub fn conversation_moved(
     state: &Arc<AppState>,
     key: &str,
@@ -451,6 +452,7 @@ pub fn conversation_moved(
         mine.project.clone_from(&row.project_id);
         mine.subject = format!("c:{}/{}", row.account_id, row.id);
         let mut ended = false;
+        let mut limited = false;
         for event in events {
             match event {
                 Observed::StateEntered {
@@ -471,9 +473,22 @@ pub fn conversation_moved(
                     told = Some(mine.working.then_some(Kind::Finished));
                     mine.working = false;
                 }
+                // The turn ended at a usage limit: told as such, never
+                // as "Finished".
+                Observed::StateEntered {
+                    state: SessionState::LimitHit,
+                } => {
+                    mine.working = false;
+                    limited = true;
+                    told = Some(Some(Kind::Limit));
+                }
+                // A close is never news on its own (how it ended can't be
+                // read); a limit it closed at still is.
                 Observed::Ended { .. } => {
                     ended = true;
-                    told = Some(None);
+                    if !limited {
+                        told = Some(None);
+                    }
                 }
                 _ => {}
             }
@@ -894,7 +909,12 @@ fn project_of(storage: &juggler_core::storage::Storage, session_id: &str) -> Opt
         .map(|project| project.as_str().to_owned())
 }
 
+/// A session's Account: its record's, or, for a session in the user's own
+/// apps known by its key, the key's (so a muted Account holds it too).
 fn account_of(storage: &juggler_core::storage::Storage, session_id: &str) -> Option<String> {
+    if let Some((account, _)) = crate::features::sessions::seen::parse_source_key(session_id) {
+        return Some(account.to_owned());
+    }
     let record = storage
         .sessions()
         .get(&juggler_core::model::SessionId::new(session_id))

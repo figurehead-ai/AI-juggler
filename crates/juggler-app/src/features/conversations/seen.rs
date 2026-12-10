@@ -1,6 +1,7 @@
 //! 0.5.2 G45 (RW1 W1, W3): what the live look sees a conversation-index
-//! session do (one in the user's own terminal, or in a desktop app), told on the observation bus as a session AI Juggler runs
-//! tells its own (`notifications::session_status`), so a watch on it, on
+//! session do (one in the user's own terminal, or in a desktop app), told on
+//! the observation bus as every session's status is told
+//! (`notifications::session_status`), so a watch on it, on
 //! its App or project, or on any session hears it: the same engine, no
 //! second rule (ADR-0036 §2.3, the transitions `ToolObserves::backed_by`
 //! waited for, AJ-E3705).
@@ -12,16 +13,23 @@
 //!   `Started`, and its state if it is working or asking. Idle at its
 //!   start isn't a turn's end ("finishes" never fires on an open).
 //! - **Its state moved** (working, idle, asking; "done, review it" is
-//!   idle): `StateEntered`. Working, then idle, is the turn's end.
-//! - **Closed** (no look finds it open): `Ended`.
+//!   idle): `StateEntered`. Working, then idle, is the turn's end. A turn
+//!   that ended at a usage limit (the tool's own record of the stop, its
+//!   reset ahead or unknown) is also `StateEntered { LimitHit }`.
+//! - **Closed** (no look finds it open): `Ended`, of a kind AI Juggler
+//!   can't read ([`EndKind::Unknown`]: the user's app is the process's
+//!   parent, so its exit status isn't known). Whether it closed between
+//!   turns is kept for the processes it leaves
+//!   ([`crate::features::processes::Processes::closed`]).
 //!
 //! Never before the index was read whole and one look made after it: a
 //! start sees every session already open, which neither opened nor moved
 //! then (an idle timer armed before a restart keeps its time, G12). A
-//! headless run (`claude -p`, `codex exec`) is never told (D-102), nor a
-//! conversation AI Juggler's own session runs (its supervisor tells it).
+//! headless run (`claude -p`, `codex exec`) is never told (D-102). A
+//! conversation with a session record is told under that record's key
+//! (one conversation, one key), never here as well.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use super::live::Live;
@@ -39,15 +47,32 @@ const fn observed(state: State) -> SessionState {
     }
 }
 
+/// What one conversation did from one look to the next.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Moved {
+    /// Its key in the live look.
+    pub key: Live,
+    /// What happened, in order.
+    pub events: Vec<Observed>,
+    /// For a close: whether the last look saw it between turns (idle, or
+    /// done and waiting for review); `None` when it didn't close.
+    pub closed_between_turns: Option<bool>,
+}
+
 /// What changed from one look (`was`) to the next (`now`), by key, in key
 /// order.
 #[must_use]
 pub fn transitions<S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
     was: &HashMap<Live, LiveEntry, S>,
     now: &HashMap<Live, LiveEntry, T>,
-) -> Vec<(Live, Vec<Observed>)> {
+) -> Vec<Moved> {
     let interactive = |entry: &&LiveEntry| !entry.background;
-    let mut out: Vec<(Live, Vec<Observed>)> = Vec::new();
+    let moved = |key: &Live, events: Vec<Observed>| Moved {
+        key: key.clone(),
+        events,
+        closed_between_turns: None,
+    };
+    let mut out: Vec<Moved> = Vec::new();
     for (key, entry) in now.iter().filter(|(_, e)| interactive(e)) {
         let state = entry.state.map(observed);
         match was.get(key).filter(interactive) {
@@ -56,35 +81,107 @@ pub fn transitions<S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
                 if let Some(state @ (SessionState::Working | SessionState::AsksYou)) = state {
                     events.push(Observed::StateEntered { state });
                 }
-                out.push((key.clone(), events));
+                out.push(moved(key, events));
             }
             Some(before) => {
                 if let Some(state) = state
                     && before.state.map(observed) != Some(state)
                 {
-                    out.push((key.clone(), vec![Observed::StateEntered { state }]));
+                    out.push(moved(key, vec![Observed::StateEntered { state }]));
                 }
             }
         }
     }
-    for (key, _) in was.iter().filter(|(_, e)| interactive(e)) {
+    for (key, before) in was.iter().filter(|(_, e)| interactive(e)) {
         if now.get(key).is_none_or(|entry| entry.background) {
-            out.push((
-                key.clone(),
-                vec![Observed::Ended {
-                    how: EndKind::Clean,
-                }],
-            ));
+            out.push(Moved {
+                closed_between_turns: Some(matches!(
+                    before.state,
+                    Some(State::Idle | State::DoneReview)
+                )),
+                ..moved(
+                    key,
+                    vec![Observed::Ended {
+                        how: EndKind::Unknown,
+                    }],
+                )
+            });
         }
     }
-    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out.sort_by(|a, b| a.key.cmp(&b.key));
     out
 }
 
-/// Tells what changed, leaving out a conversation an AI Juggler session
-/// runs (as every list reads it, `commands::stands_for`). Takes the
-/// storage lock for a moment; the caller holds none.
-pub fn tell(state: &Arc<AppState>, changes: Vec<(Live, Vec<Observed>)>, at_ms: i64) {
+/// Whether a batch is a turn's end at a usage limit worth telling: its
+/// turn ended (idle), or it closed during a turn (a close between turns
+/// was told at that turn's end). `None` when there's nothing to look up.
+fn may_end_at_limit(moved: &Moved) -> bool {
+    let idle = moved.events.contains(&Observed::StateEntered {
+        state: SessionState::Idle,
+    });
+    idle || moved.closed_between_turns == Some(false)
+}
+
+/// Adds `StateEntered { LimitHit }` to each batch whose turn ended at a
+/// usage limit: the tool's own record of the stop (nothing answered since,
+/// [`crate::features::sessions::paused::conversation_pause`]), its reset
+/// still ahead or not known. A stop whose reset has passed is no limit
+/// now: the turn just finished.
+fn mark_limits(state: &AppState, changes: &mut [Moved], at_ms: i64) {
+    let wanted: HashSet<(String, String)> = changes
+        .iter()
+        .filter(|moved| may_end_at_limit(moved))
+        .map(|moved| (moved.key.0.clone(), moved.key.2.clone()))
+        .collect();
+    if wanted.is_empty() {
+        return;
+    }
+    let paths = state.conversations.paths_of(&wanted);
+    for moved in changes.iter_mut().filter(|moved| may_end_at_limit(moved)) {
+        let (account, tool, id) = &moved.key;
+        let Some(path) = paths.get(&(account.clone(), id.clone())) else {
+            continue;
+        };
+        let Some(pause) =
+            crate::features::sessions::paused::conversation_pause(state, tool, account, path)
+        else {
+            continue;
+        };
+        if pause.resets_at_ms.is_some_and(|reset| reset <= at_ms) {
+            continue;
+        }
+        let limit = Observed::StateEntered {
+            state: SessionState::LimitHit,
+        };
+        // After the turn's end, or before the close.
+        let at = moved
+            .events
+            .iter()
+            .position(|event| {
+                *event
+                    == Observed::StateEntered {
+                        state: SessionState::Idle,
+                    }
+            })
+            .map_or_else(
+                || {
+                    moved
+                        .events
+                        .iter()
+                        .position(|event| matches!(event, Observed::Ended { .. }))
+                        .unwrap_or(moved.events.len())
+                },
+                |idle| idle + 1,
+            );
+        moved.events.insert(at, limit);
+    }
+}
+
+/// Tells what changed. A conversation with a session record is told under
+/// that record's key, by its record (as every list reads it,
+/// `commands::stands_for`): one conversation, one key. Takes the storage
+/// lock for a moment; the caller holds none.
+pub fn tell(state: &Arc<AppState>, mut changes: Vec<Moved>, at_ms: i64) {
     if changes.is_empty() {
         return;
     }
@@ -97,10 +194,18 @@ pub fn tell(state: &Arc<AppState>, changes: Vec<(Live, Vec<Observed>)>, at_ms: i
                 .into_iter()
                 .map(|link| ((link.account.clone(), link.conversation.clone()), link))
                 .collect(),
-            // Unread: nothing is told rather than an own session twice.
+            // Unread: nothing is told rather than one conversation twice.
             Err(()) => return,
         };
-    for ((account, tool, id), events) in changes {
+    mark_limits(state, &mut changes, at_ms);
+    for moved in changes {
+        let (account, tool, id) = moved.key;
+        let events = moved.events;
+        // How it closed, for the processes it leaves (Tier 1 tidies only
+        // what a session left that closed between turns).
+        if let Some(between_turns) = moved.closed_between_turns {
+            state.processes.closed(&tool, &id, between_turns, at_ms);
+        }
         let live = state.conversations.live_entry(&account, &tool, &id);
         // 0.5.7: a switch's original handed over while open rests once it
         // closes, and is back in the lists if it opens again.
@@ -154,8 +259,11 @@ mod tests {
         HashMap::from([(key(), entry(state))])
     }
 
-    fn events(changes: &[(Live, Vec<Observed>)]) -> Vec<Observed> {
-        changes.iter().flat_map(|(_, e)| e.clone()).collect()
+    fn events(changes: &[Moved]) -> Vec<Observed> {
+        changes
+            .iter()
+            .flat_map(|moved| moved.events.clone())
+            .collect()
     }
 
     #[test]
@@ -192,13 +300,31 @@ mod tests {
         assert!(transitions(&working, &look(None)).is_empty());
     }
 
+    /// A close is an ending of a kind AI Juggler can't read (never "clean",
+    /// never "finished on its own"), and says whether it closed between
+    /// turns.
     #[test]
-    fn a_close_is_an_ending_and_a_headless_run_is_never_told() {
+    fn a_close_is_an_ending_of_unknown_kind_and_a_headless_run_is_never_told() {
+        let closed = transitions(&look(Some(State::Idle)), &HashMap::new());
         assert_eq!(
-            events(&transitions(&look(Some(State::Idle)), &HashMap::new())),
+            events(&closed),
             [Observed::Ended {
-                how: EndKind::Clean
+                how: EndKind::Unknown
             }]
+        );
+        assert_eq!(closed[0].closed_between_turns, Some(true));
+        let review = transitions(&look(Some(State::DoneReview)), &HashMap::new());
+        assert_eq!(review[0].closed_between_turns, Some(true));
+        for during in [Some(State::Working), Some(State::AsksYou), None] {
+            let closed = transitions(&look(during), &HashMap::new());
+            assert_eq!(closed[0].closed_between_turns, Some(false), "{during:?}");
+            assert!(!events(&closed).contains(&Observed::Ended {
+                how: EndKind::Clean
+            }));
+        }
+        assert_eq!(
+            transitions(&HashMap::new(), &look(Some(State::Idle)))[0].closed_between_turns,
+            None
         );
         let mut headless = look(Some(State::Working));
         headless.get_mut(&key()).unwrap().background = true;

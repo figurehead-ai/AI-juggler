@@ -139,3 +139,14 @@ maintainer's permanent ruling): only Desktop apps and CLI apps. Screens and
 messages word this rule by what can be verified ("left running: not
 verified safe to stop", "The app itself", "Close it in its app"), never by
 who started a session.
+
+## Amendment (D-193, 2026-12-09 — every session's leftovers, narrowly)
+
+Tier 1's "only helpers whose root exited cleanly (code 0)" reads, for a
+session whose process another app runs (AI Juggler isn't its parent and
+can't read its exit code): "only when the session closed between turns".
+Such a candidate also gets the crash tidy's notice (30 s, Undo or Keep)
+before any signal, the full identity check at the moment of the stop,
+and the audit actor `auto:tier-1`. A mid-turn close is list-only; Tier 2
+never applies to these. Every hard exclusion above is unchanged. See
+D-193 for the reasons and the collateral suite.

@@ -96,6 +96,10 @@ pub enum EndKind {
     Stopped,
     /// It failed or crashed.
     Error,
+    /// Its process closed, and how it ended can't be read: AI Juggler
+    /// isn't its parent, so its exit status isn't known. Never told as
+    /// finished on its own.
+    Unknown,
 }
 
 /// A task's state, as a watch names it.

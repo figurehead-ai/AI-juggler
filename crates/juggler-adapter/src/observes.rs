@@ -81,12 +81,14 @@ impl Observes {
     /// in a terminal of the user's, or in a desktop app), from
     /// the conversation index's live look ([`ToolObserves::seen_by`]): its
     /// state (working, idle, asking), so a turn's end (working, then idle),
-    /// and its process starting and ending. Never the processes it leaves
-    /// or a restart: AI Juggler runs neither.
+    /// its process starting and ending, and the processes it leaves running
+    /// once it closed (its sightings). Never a restart: keep alive restarts
+    /// an App, not one of its sessions.
     pub const SEEN: Self = Self::STATES
         .union(Self::ASKS)
         .union(Self::TURN_ENDS)
-        .union(Self::LIFECYCLE);
+        .union(Self::LIFECYCLE)
+        .union(Self::PROCESSES);
 }
 
 /// A tool's declared observations, per kind of App.
@@ -178,6 +180,12 @@ impl ToolObserves {
             Observes::TURN_ENDS,
             caps.contains(Capabilities::APP_TRANSCRIPTS) || (stored && !desktop.is_empty()),
         );
+        // A desktop app's session whose transcript the adapter reads a
+        // limit stop from (the tool's own record of it).
+        desktop.set(
+            Observes::LIMIT_HITS,
+            caps.contains(Capabilities::LIMIT_HITS) && !desktop.is_empty(),
+        );
         Self {
             cli: if kinds.contains(&ToolKind::Cli) {
                 cli
@@ -192,13 +200,18 @@ impl ToolObserves {
     /// desktop or command line alike ([`Observes::SEEN`]): only a tool
     /// whose records say which process holds a session open
     /// ([`Capabilities::SESSION_PROCESS_RECORDED`]) is seen open, and so
-    /// in a state, at all; for any other, nothing.
+    /// in a state, at all; for any other, nothing. A turn that ends at a
+    /// usage limit is told where the adapter reads the tool's own record
+    /// of the stop ([`Capabilities::LIMIT_HITS`]).
     #[must_use]
     pub const fn seen_by(caps: Capabilities) -> Observes {
-        if caps.contains(Capabilities::SESSION_PROCESS_RECORDED) {
-            Observes::SEEN
+        if !caps.contains(Capabilities::SESSION_PROCESS_RECORDED) {
+            return Observes::empty();
+        }
+        if caps.contains(Capabilities::LIMIT_HITS) {
+            Observes::SEEN.union(Observes::LIMIT_HITS)
         } else {
-            Observes::empty()
+            Observes::SEEN
         }
     }
 
@@ -268,11 +281,30 @@ mod tests {
     }
 
     #[test]
-    fn a_session_ai_juggler_didnt_start_is_seen_only_where_its_process_is_recorded() {
+    fn a_session_in_the_users_own_app_is_seen_only_where_its_process_is_recorded() {
         let seen = ToolObserves::seen_by(Capabilities::SESSION_PROCESS_RECORDED);
-        assert!(seen.contains(Observes::STATES | Observes::TURN_ENDS | Observes::LIFECYCLE));
-        assert!(!seen.intersects(Observes::PROCESSES | Observes::RESTARTS));
+        assert!(seen.contains(
+            Observes::STATES | Observes::TURN_ENDS | Observes::LIFECYCLE | Observes::PROCESSES
+        ));
+        assert!(!seen.intersects(Observes::RESTARTS | Observes::LIMIT_HITS));
+        // Its limit stops where the adapter reads them.
+        let limits = ToolObserves::seen_by(
+            Capabilities::SESSION_PROCESS_RECORDED | Capabilities::LIMIT_HITS,
+        );
+        assert!(limits.contains(Observes::LIMIT_HITS | Observes::PROCESSES));
         assert!(ToolObserves::seen_by(Capabilities::RESUME).is_empty());
+        assert!(ToolObserves::seen_by(Capabilities::LIMIT_HITS).is_empty());
+    }
+
+    #[test]
+    fn a_desktop_app_backs_limit_hits_only_with_a_limit_reader() {
+        let app = ToolObserves::backed_by(
+            Capabilities::DESKTOP_APP | Capabilities::LIMIT_HITS,
+            &[ToolKind::Desktop],
+        );
+        assert!(app.desktop.contains(Observes::LIMIT_HITS));
+        let cli_only = ToolObserves::backed_by(Capabilities::LIMIT_HITS, &[ToolKind::Cli]);
+        assert!(!cli_only.desktop.contains(Observes::LIMIT_HITS));
     }
 
     #[test]

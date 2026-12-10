@@ -1,7 +1,12 @@
-//! AJ-E2403 (D-41b): the user's own stop of another app's leftover.
+//! AJ-E2403 (D-41b): the stop of a leftover of a session in the user's own
+//! Desktop or CLI app (one not in the spawn ledger).
 //!
-//! A process in a session another app runs may be stopped only:
-//! - by the user's click (this path has no automatic caller, at any tier);
+//! Such a process may be stopped only:
+//! - by the user's click ([`execute`], `actor = user:observed`), or by Tier
+//!   1 alone ([`execute_as`] with `auto:tier-1`, from
+//!   [`crate::features::cleanup::observed`]): its Account opted in, its
+//!   session closed between turns, past the grace, after the notice and its
+//!   Undo window; never Tier 2;
 //! - after the session's own process has ended (every sighting of it is
 //!   gone, and the live view no longer lists the session);
 //! - when the live process is the sighted one: same pid, start time,
@@ -9,9 +14,9 @@
 //! - never the app itself, a process inside an app's bundle, the session's
 //!   own process, AI Juggler or its hooks and tools, or anything in the
 //!   spawn ledger (that is the ledger's own stop);
-//! - through the same verify sheet, the same TERM → grace → KILL ladder
-//!   (this process only) and the same audit, with `actor = user:observed`
-//!   and the program's name in place of a command line.
+//! - through the same identity check at the time of the stop, the same
+//!   TERM → grace → KILL ladder (this process only) and the same audit,
+//!   with its actor and the program's name in place of a command line.
 
 use std::sync::Arc;
 
@@ -353,6 +358,7 @@ pub fn verify(state: &Arc<AppState>, pid: u32, start: Option<i64>) -> KillVerify
 /// stand in for the command line (D-41: the line is never stored).
 fn record(
     state: &Arc<AppState>,
+    actor: &str,
     sighting: &Sighting,
     ports: Option<&str>,
     outside: bool,
@@ -360,7 +366,7 @@ fn record(
     CleanupAuditRecord {
         id: 0,
         at_ms: crate::commands::now_millis(),
-        actor: ACTOR_OBSERVED.to_owned(),
+        actor: actor.to_owned(),
         pid: sighting.pid,
         pgid: None,
         exe_path: sighting.exe_name.clone(),
@@ -389,9 +395,8 @@ fn record(
     }
 }
 
-/// The user's stop of another app's leftover: the check again NOW (a
-/// reused pid gets zero signals), the audit intent before any signal, then
-/// TERM → grace → KILL for this process only.
+/// The user's stop of a leftover (their click): [`execute_as`] with
+/// `actor = user:observed`.
 ///
 /// # Errors
 ///
@@ -400,6 +405,27 @@ fn record(
 pub fn execute(
     state: &Arc<AppState>,
     audit: &dyn AuditWriter,
+    pid: u32,
+    start: Option<i64>,
+    cancel_flag: &Arc<std::sync::atomic::AtomicBool>,
+) -> AppResult<KillExecuteInfo> {
+    execute_as(state, audit, ACTOR_OBSERVED, pid, start, cancel_flag)
+}
+
+/// The stop of a leftover by `actor` (the user's click, or Tier 1): the
+/// full identity check again NOW (pid, start time, program, boot; never an
+/// app, a bundle's process, AI Juggler or its hooks: a reused pid gets zero
+/// signals), the audit intent before any signal, then TERM → grace → KILL
+/// for this process only.
+///
+/// # Errors
+///
+/// [`AppError::AuditUnavailable`] when the intent can't be written (no
+/// audit, no stop).
+pub fn execute_as(
+    state: &Arc<AppState>,
+    audit: &dyn AuditWriter,
+    actor: &str,
     pid: u32,
     start: Option<i64>,
     cancel_flag: &Arc<std::sync::atomic::AtomicBool>,
@@ -415,6 +441,7 @@ pub fn execute(
     let intent = audit
         .intent(&record(
             state,
+            actor,
             &sighting,
             ports_before.as_deref(),
             facts.outside.is_some(),

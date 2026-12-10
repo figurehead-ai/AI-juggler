@@ -14,10 +14,13 @@
 //! - **Live.** A change is published as [`EVENT_CHANGED`] with the new
 //!   version and counts; the page reads the rows it shows again
 //!   ([`query`], paged by cursor).
-//! - **Read-only for other apps.** Their sessions are observed, never in
-//!   the ledger; a leftover of an ended one may be stopped only by the
-//!   user's own click through the identity check against its sighting
-//!   ([`stop`], D-41b).
+//! - **Every session alike.** A session in the user's own Desktop or CLI
+//!   app is observed, never in the ledger; a leftover of a closed one is
+//!   stopped through the identity check against its sighting ([`stop`],
+//!   D-41b): by the user's click, or by Tier 1 when its Account opted in
+//!   and the session closed between turns
+//!   ([`crate::features::cleanup::observed`]). Its leftovers are told as
+//!   every session's ([`left_told`]).
 
 pub mod adopt;
 pub mod commands;
@@ -25,6 +28,7 @@ pub mod dto;
 pub mod ended;
 pub mod instance;
 pub mod lab_scope;
+pub mod left_told;
 pub mod left_why;
 pub mod model;
 pub mod observe;
@@ -93,8 +97,16 @@ struct Inner {
     titles: HashMap<(String, String), String>,
     folders: HashMap<(String, String), std::path::PathBuf>,
     fingerprint: u64,
-    /// Helpers the reconciler found left behind, by session, with when.
+    /// Leftovers to tell, by notification key ([`left_told`]), with when
+    /// first seen: the reconciler's helpers, and every closed session's.
     orphaned: HashMap<String, (i64, u32)>,
+    /// The keys whose leftovers were told (or wait to be), kept while the
+    /// session still leaves them: one notification per key.
+    left_told: HashSet<String>,
+    /// How each session in the user's own apps last closed, by `(tool,
+    /// id)`: between turns or not, and when (memory only; unknown after a
+    /// restart, which tidies nothing).
+    closes: HashMap<(String, String), (bool, i64)>,
     /// 0.5.5 J25: other apps' sessions paused at a usage limit, by
     /// `(tool, id)` (their transcripts' own record, read every 10 s).
     pauses: HashMap<(String, String), crate::features::sessions::paused::PausedInfo>,
@@ -366,17 +378,65 @@ impl Processes {
 
     /// AJ-E2405: the reconciler found a helper of `session` left behind
     /// (`HelperOrphaned`, no longer dropped): the graph shows it at once
-    /// and the user hears of it once per session.
+    /// and the user hears of it once per session (not again while the
+    /// session's leftovers were told already).
     pub fn helper_orphaned(&self, session: &SessionId, pid: u32, now_ms: i64) {
         if let Ok(mut inner) = self.inner.lock() {
+            let _ = pid;
+            inner.fingerprint = 0;
+            if inner.left_told.contains(session.as_str()) {
+                return;
+            }
             let entry = inner
                 .orphaned
                 .entry(session.as_str().to_owned())
                 .or_insert((now_ms, 0));
             entry.1 = entry.1.saturating_add(1);
-            let _ = pid;
-            inner.fingerprint = 0;
         }
+    }
+
+    /// A session in the user's own apps closed (the live look no longer
+    /// finds it open): whether the look before saw it between turns, and
+    /// when. Tier 1 tidies only what a session left that closed between
+    /// turns; a close during a turn is listed only.
+    pub fn closed(&self, tool: &str, id: &str, between_turns: bool, at_ms: i64) {
+        const CLOSES_MAX: usize = 2048;
+        if let Ok(mut inner) = self.inner.lock() {
+            if inner.closes.len() >= CLOSES_MAX {
+                let cutoff = at_ms - juggler_core::storage::SIGHTING_KEEP_MS;
+                inner.closes.retain(|_, (_, at)| *at >= cutoff);
+                if inner.closes.len() >= CLOSES_MAX {
+                    inner.closes.clear();
+                }
+            }
+            inner
+                .closes
+                .insert((tool.to_owned(), id.to_owned()), (between_turns, at_ms));
+        }
+    }
+
+    /// How a session in the user's own apps last closed: between turns or
+    /// not, and when; `None` when no close was seen this run.
+    #[must_use]
+    pub fn close_of(&self, tool: &str, id: &str) -> Option<(bool, i64)> {
+        self.inner
+            .lock()
+            .ok()
+            .and_then(|inner| inner.closes.get(&(tool.to_owned(), id.to_owned())).copied())
+    }
+
+    /// When the session's own process was last seen running, from its
+    /// sightings held in memory; `None` when none is held.
+    #[must_use]
+    pub fn session_last_seen(&self, tool: &str, id: &str) -> Option<i64> {
+        self.inner.lock().ok().and_then(|inner| {
+            inner
+                .sightings
+                .all()
+                .filter(|s| s.session_root && s.tool == tool && s.session_id == id)
+                .map(|s| s.last_seen)
+                .max()
+        })
     }
 }
 
@@ -652,7 +712,7 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
             })
             .collect::<HashMap<_, _>>()
     });
-    let (graph, writes, extra, prune, notify) = {
+    let (graph, writes, extra, prune) = {
         let mut inner = state.processes.inner.lock().ok()?;
         if let Some(pauses) = fresh_pauses {
             inner.pauses = pauses;
@@ -931,17 +991,7 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
         if prune {
             inner.sightings.pruned_ms = now;
         }
-        // Leftovers told once per session, when the reconciler is done.
-        let due: Vec<(String, u32)> = inner
-            .orphaned
-            .iter()
-            .filter(|(_, (at, _))| now - at >= NOTIFY_AFTER_MS)
-            .map(|(session, (_, count))| (session.clone(), *count))
-            .collect();
-        for (session, _) in &due {
-            inner.orphaned.remove(session);
-        }
-        (graph, writes, extra, prune, due)
+        (graph, writes, extra, prune)
     };
     if (!writes.is_empty() || prune)
         && let Ok(storage) = state.storage.lock()
@@ -955,19 +1005,8 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
     if let Ok(mut collector) = state.resources.lock() {
         collector.set_observed_extra(extra);
     }
-    for (session, _) in &notify {
-        // 0.5.5 J25: a paused session's leftovers are kept for its work:
-        // no notification (Needs you's line says why they run).
-        let left = graph
-            .apps
-            .iter()
-            .flat_map(|app| app.sessions.iter())
-            .find(|node| node.session_id == *session)
-            .map_or(0, |node| node.rollup.to_clean - node.rollup.paused);
-        if left > 0 {
-            crate::features::notifications::left_behind(state, session, left);
-        }
-    }
+    // Leftovers told once per session, of every session alike.
+    left_told::tell(state, &graph, now);
     let print = fingerprint(&graph);
     let counts = dto::ProcessCountsInfo::of(&graph.counts);
     let changed = {

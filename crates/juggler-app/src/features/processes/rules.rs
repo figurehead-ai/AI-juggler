@@ -1,7 +1,9 @@
 //! AJ-E2405: the automatic rules as the page shows them. The tiers stay as
 //! they are (ADR-0010, D-08: per account, off by default, only verified
 //! dev servers and watchers, never a root, an MCP server, a shell or a
-//! database, never another app's process). Here:
+//! database). A session in the user's own Desktop or CLI app is treated
+//! alike: Tier 1 tidies what it left once it closed between turns
+//! ([`crate::features::cleanup::observed`]). Here:
 //! - a dry run before turning one on: what it would tidy now, what later,
 //!   and what never, with the same rule the sweep uses
 //!   ([`juggler_supervisor::tree::evaluate_tier`]) and the same exclusions
@@ -49,6 +51,9 @@ pub struct Candidate {
     /// 0.5.5 J25: its session is paused at its usage limit (kept for its
     /// work: never a rule's).
     pub paused: bool,
+    /// Its session (in the user's own app) was seen closing during a turn:
+    /// listed, never tidied, and the row says why.
+    pub closed_mid_turn: bool,
 }
 
 /// What `tier` would do with each candidate at `now_ms` (pure).
@@ -81,6 +86,14 @@ pub fn preview(candidates: &[Candidate], tier: u8, now_ms: i64) -> Vec<RulePrevi
                 )
             } else {
                 match verdict {
+                    juggler_supervisor::tree::TierVerdict::ObserveOnly(why)
+                        if candidate.closed_mid_turn && why.contains("exit kind unknown") =>
+                    {
+                        (
+                            "never",
+                            Some(crate::features::cleanup::observed::MID_TURN_WORDS.to_owned()),
+                        )
+                    }
                     juggler_supervisor::tree::TierVerdict::ObserveOnly(why) => {
                         ("never", Some(plain(&why)))
                     }
@@ -193,14 +206,9 @@ pub fn dry_run(state: &Arc<AppState>, account_id: &str, tier: u8) -> AppResult<R
                     )
             }) {
                 let row = rows.iter().find(|row| row.pid == Some(node.pid));
-                let ports: String = node.ports.iter().fold(String::new(), |mut out, port| {
-                    use std::fmt::Write as _;
-                    let _ = write!(out, " :{port}");
-                    out
-                });
                 candidates.push(Candidate {
                     pid: node.pid,
-                    name: format!("{}{ports}", node.name),
+                    name: format!("{}{}", node.name, ports_of(&node.ports)),
                     session_id: session.session_id.clone(),
                     role: row.map_or("Unknown", |row| {
                         crate::features::kill::guess_role(&row.exe_path, &row.cmdline_trunc)
@@ -214,16 +222,79 @@ pub fn dry_run(state: &Arc<AppState>, account_id: &str, tier: u8) -> AppResult<R
                     heavy: node.heavy,
                     kept: state.processes.is_kept(node.pid, node.start_time),
                     paused: session.left == Some(super::model::LeftWhy::Paused),
+                    closed_mid_turn: false,
                 });
             }
         }
     }
+    candidates.extend(their_candidates(state, &graph, account_id));
     let items = preview(&candidates, tier, crate::commands::now_millis());
     Ok(RulePreviewInfo {
         account_id: account_id.to_owned(),
         tier,
         words: words(&items),
         items,
+    })
+}
+
+/// The candidates of `account_id`'s sessions in the user's own apps that
+/// closed and left processes: the same facts the sweep decides on
+/// ([`crate::features::cleanup::observed`]).
+fn their_candidates(
+    state: &Arc<AppState>,
+    graph: &super::model::Graph,
+    account_id: &str,
+) -> Vec<Candidate> {
+    use crate::features::cleanup::observed;
+    let mut out = Vec::new();
+    for session in graph
+        .apps
+        .iter()
+        .flat_map(|app| app.sessions.iter())
+        .filter(|session| {
+            session.origin == Origin::Theirs && !session.alive && !session.is_shared()
+        })
+        .filter(|session| session.likely.is_none())
+    {
+        let facts = observed::session_facts(state, session);
+        if facts.account.as_deref() != Some(account_id) {
+            continue;
+        }
+        let closed_mid_turn = state
+            .processes
+            .close_of(&session.tool, &session.session_id)
+            .is_some_and(|(between_turns, _)| !between_turns);
+        for node in session.processes.iter().filter(|node| {
+            node.origin == Origin::Theirs
+                && node.state == ProcState::LeftBehind
+                && node.stop == super::model::StopPath::Observed
+        }) {
+            out.push(Candidate {
+                pid: node.pid,
+                name: format!("{}{}", node.name, ports_of(&node.ports)),
+                session_id: session.session_id.clone(),
+                role: node.role.cleanup_word(),
+                state: "orphaned".to_owned(),
+                escaped_group: false,
+                group_is_sessions: false,
+                root_exit_clean: facts.root_exit_clean,
+                ended_ms: facts.ended_ms.unwrap_or(0),
+                heavy: node.heavy,
+                kept: state.processes.is_kept(node.pid, node.start_time),
+                paused: !observed::may_tidy(session),
+                closed_mid_turn,
+            });
+        }
+    }
+    out
+}
+
+/// A process's ports as a row names them (` :5173 :5174`).
+fn ports_of(ports: &[u16]) -> String {
+    ports.iter().fold(String::new(), |mut out, port| {
+        use std::fmt::Write as _;
+        let _ = write!(out, " :{port}");
+        out
     })
 }
 
@@ -277,6 +348,7 @@ mod tests {
             heavy: false,
             kept: false,
             paused: false,
+            closed_mid_turn: false,
         }
     }
 
@@ -319,6 +391,29 @@ mod tests {
         assert_eq!(
             words(&preview(&[paused], 2, 10_000_000)),
             "Nothing to tidy now"
+        );
+    }
+
+    /// A leftover of a session in the user's own app that closed during a
+    /// turn: listed, never tidied, and the row says why in plain words.
+    #[test]
+    fn a_close_during_a_turn_is_listed_with_its_reason() {
+        let mut mid = candidate(11, "DevServer");
+        mid.root_exit_clean = None;
+        mid.closed_mid_turn = true;
+        for tier in [1, 2] {
+            let items = preview(std::slice::from_ref(&mid), tier, 10_000_000);
+            assert_eq!(items[0].when, "never");
+            assert_eq!(
+                items[0].reason.as_deref(),
+                Some(crate::features::cleanup::observed::MID_TURN_WORDS)
+            );
+        }
+        // No close seen at all: how it ended isn't known.
+        mid.closed_mid_turn = false;
+        assert_eq!(
+            preview(&[mid], 1, 10_000_000)[0].reason.as_deref(),
+            Some("How its session ended isn't known")
         );
     }
 

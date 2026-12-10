@@ -1,5 +1,6 @@
 //! D-08, AJ-E508: the automatic cleanup sweep: Tier 1 for opted-in accounts,
-//! Tier 2's notices with their Undo window.
+//! Tier 2's notices with their Undo window; the leftovers of sessions in
+//! the user's own apps at Tier 1 ([`super::observed`]).
 
 use std::sync::Arc;
 
@@ -22,9 +23,11 @@ pub const TIER2_CRASH_GRACE_MS: i64 = 5 * 60_000;
 /// The automatic tiers' sweep (AJ-E508; replaces the E410 prototype).
 /// Tier 0 by default: without BOTH the Account opt-in and the tier
 /// evaluator's eligibility, nothing is ever signalled. The candidate
-/// source is the LEDGER's orphaned rows (the E504 reconciler's
+/// sources are the LEDGER's orphaned rows (the E504 reconciler's
 /// verdict — the same authority the Cleanup Centre lists; the E410
-/// tracker deliberately drops clean exits and cannot serve Tier 1).
+/// tracker deliberately drops clean exits and cannot serve Tier 1), and
+/// the graph's leftovers of closed sessions in the user's own apps
+/// (Tier 1 only, [`super::observed::tidy`], through the same gates).
 /// Gates, in order: the global pause; the 24 h crash suspension; a
 /// session paused at its usage limit (0.5.5 J25: its processes are kept
 /// for its work, the user's choice alone, at every tier); the
@@ -111,7 +114,10 @@ pub fn auto_cleanup_sweep(state: &Arc<AppState>, now: i64) {
                 None => false,
             }
         });
-        let settings = account_tier_settings(state, &SessionId::new(session_id.clone()));
+        let settings = account_tier_settings(
+            state,
+            account_of_session(state, &SessionId::new(session_id.clone())).as_deref(),
+        );
         for row in candidates {
             let Some(orphan_pid) = row.pid else { continue };
             if hog_pids.contains(&orphan_pid) || hog_sessions.contains(&session_id) {
@@ -149,18 +155,15 @@ pub fn auto_cleanup_sweep(state: &Arc<AppState>, now: i64) {
                 if now - parent_exit_ms < TIER2_CRASH_GRACE_MS {
                     continue;
                 }
-                let orphan = juggler_supervisor::Orphan {
-                    session: SessionId::new(session_id.clone()),
-                    root_pid: root_row.pid.unwrap_or(0),
-                    parent_label: root_row.exe_path.clone(),
-                    pid: orphan_pid,
-                    name: row.exe_path.clone(),
-                    rss_bytes: 0,
-                    parent_exit_ms,
-                };
-                match tier2_window(state, &orphan, &row, now) {
-                    Tier2Window::Open | Tier2Window::Kept => continue,
-                    Tier2Window::Elapsed => (),
+                match notice_window(
+                    state,
+                    orphan_pid,
+                    &session_id,
+                    &truncate_cmdline(&row.cmdline_trunc),
+                    now,
+                ) {
+                    NoticeWindow::Open | NoticeWindow::Kept => continue,
+                    NoticeWindow::Elapsed => (),
                 }
             }
             // Same-tick re-verification — a failure DEMOTES to Tier 0
@@ -209,9 +212,11 @@ pub fn auto_cleanup_sweep(state: &Arc<AppState>, now: i64) {
             }
         }
     }
+    super::observed::tidy(state, now, &hog_pids);
 }
 
-enum Tier2Window {
+/// Where a candidate's notice and its Undo window stand.
+pub(crate) enum NoticeWindow {
     /// Created now or still counting — no signal this tick.
     Open,
     /// The user chose Undo / Keep running — never signalled.
@@ -220,39 +225,45 @@ enum Tier2Window {
     Elapsed,
 }
 
-fn tier2_window(
+/// The notice before an automatic stop, with its Undo window (Req.1:
+/// one notice per candidate, then ≥30 s, then Undo or Keep): opened on
+/// the first call, elapsed once the window passed without an Undo.
+/// `words` names the process (never a command line AI Juggler doesn't
+/// keep).
+pub(crate) fn notice_window(
     state: &Arc<AppState>,
-    orphan: &juggler_supervisor::Orphan,
-    row: &juggler_core::storage::LedgerRow,
+    pid: u32,
+    session: &str,
+    words: &str,
     now: i64,
-) -> Tier2Window {
+) -> NoticeWindow {
     let Ok(mut pending) = state.tier2_pending.lock() else {
-        return Tier2Window::Open; // fail closed: no notice, no signal
+        return NoticeWindow::Open; // fail closed: no notice, no signal
     };
-    match pending.get(&orphan.pid) {
-        Some(notice) if notice.keep => Tier2Window::Kept,
+    match pending.get(&pid) {
+        Some(notice) if notice.keep => NoticeWindow::Kept,
         Some(notice) => {
             if now < notice.deadline_ms {
-                Tier2Window::Open
+                NoticeWindow::Open
             } else {
-                pending.remove(&orphan.pid);
-                Tier2Window::Elapsed
+                pending.remove(&pid);
+                NoticeWindow::Elapsed
             }
         }
         None => {
-            // Exactly one notification per crash-orphan (Req.1).
+            // Exactly one notification per candidate (Req.1).
             pending.insert(
-                orphan.pid,
+                pid,
                 Tier2Notice {
-                    pid: orphan.pid,
-                    session: orphan.session.as_str().to_string(),
-                    cmdline_trunc: truncate_cmdline(&row.cmdline_trunc),
+                    pid,
+                    session: session.to_owned(),
+                    cmdline_trunc: words.to_owned(),
                     shown_at_ms: now,
                     deadline_ms: now + TIER2_UNDO_WINDOW_MS,
                     keep: false,
                 },
             );
-            Tier2Window::Open
+            NoticeWindow::Open
         }
     }
 }
@@ -328,21 +339,24 @@ pub(crate) fn cleanup_suspended_until(state: &Arc<AppState>) -> Option<i64> {
     (until > now_millis()).then_some(until)
 }
 
-/// Resolves an Instance's Account tier settings (session → launch
-/// settings → account). Unknown links read as both-off (fail closed).
-fn account_tier_settings(
+/// An Instance's Account (session → launch settings → account), when
+/// every link reads.
+fn account_of_session(state: &Arc<AppState>, session: &SessionId) -> Option<String> {
+    let storage = state.storage.lock().ok()?;
+    let record = storage.sessions().get(session).ok()?;
+    let recipe = storage.profiles().get(&record.profile).ok()?;
+    let account = storage.accounts().get(&recipe.account).ok()?;
+    Some(account.id.as_str().to_owned())
+}
+
+/// An Account's tier settings. An unknown Account reads as both-off
+/// (fail closed).
+pub(crate) fn account_tier_settings(
     state: &Arc<AppState>,
-    session: &SessionId,
+    account_id: Option<&str>,
 ) -> juggler_core::storage::CleanupTierSettings {
-    let account = (|| {
-        let storage = state.storage.lock().ok()?;
-        let record = storage.sessions().get(session).ok()?;
-        let recipe = storage.profiles().get(&record.profile).ok()?;
-        storage.accounts().get(&recipe.account).ok()
-    })();
-    let account_id = account.as_ref().map(|a| a.id.as_str().to_string());
     match account_id {
-        Some(account_id) => state.cleanup_settings.get(&account_id).unwrap_or_default(),
+        Some(account_id) => state.cleanup_settings.get(account_id).unwrap_or_default(),
         None => juggler_core::storage::CleanupTierSettings::default(),
     }
 }
