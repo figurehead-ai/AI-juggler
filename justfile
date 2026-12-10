@@ -80,6 +80,7 @@ verify-static:
     python3 scripts/ci_parity.py --selftest
     python3 scripts/ci_parity.py
     python3 scripts/visual_specs_check.py --selftest
+    python3 -I scripts/visual_gate_matched.py --selftest
     python3 scripts/visual_specs_check.py
     # Dead and copied code (knip, jscpd), found while a batch is built, not only at the preflight; it needs the UI's packages (CI runs it in `ui`).
     if [ -d ui/node_modules ]; then python3 scripts/debt_baseline.py; else echo "debt-baseline: skipped, ui/node_modules missing (pnpm --dir ui install --offline)"; fi

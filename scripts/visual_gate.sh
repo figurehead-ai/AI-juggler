@@ -16,13 +16,16 @@ cd "$(dirname "$0")/../ui"
 # Pinned by digest: the tag was re-published (2026-11-01) with a Node
 # that has no corepack, and CI broke while this Mac's cached image worked.
 IMAGE="mcr.microsoft.com/playwright:v1.64.1-noble@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea"
-ARGS=""
+# Playwright's arguments reach the container as positional parameters,
+# byte for byte: re-quoting them into the `bash -lc` string once garbled a
+# filter with "—" in it, which then matched nothing (0.5.8).
+ARGS=()
 ENV_SELFTEST=0
 for arg in "$@"; do
   case "$arg" in
-    --update) ARGS="$ARGS --update-snapshots=all" ;;
+    --update) ARGS+=(--update-snapshots=all) ;;
     --selftest) ENV_SELFTEST=1 ;;
-    *) ARGS="$ARGS $(printf '%q' "$arg")" ;;
+    *) ARGS+=("$arg") ;;
   esac
 done
 # Free disk first (2026-11-21: parallel sessions drove it to 180 MB).
@@ -40,12 +43,26 @@ esac
 # maintainer's yes, 2026-11-20), then every run is offline; `--offline` makes
 # a missing package fail loudly rather than download it (no downloads
 # without the maintainer's yes).
-docker run --rm --ipc=host --platform linux/amd64 \
+# 0.5.8: a run that compared nothing fails and says so ("the filter
+# matched nothing"): a gate that ran no test must never read as a pass
+# (scripts/visual_gate_matched.py, its selftest in verify-static).
+START=$(date +%s)
+LOG=$(mktemp "${TMPDIR:-/tmp}/aij-visual-gate.XXXXXX")
+trap 'rm -f "$LOG"' EXIT
+set +e
+docker run --rm --pull never --ipc=host --platform linux/amd64 \
   -v "$PWD":/work -w /work \
   -v aij-visual-node-modules-amd64:/work/node_modules \
   -v aij-visual-corepack-amd64:/corepack -e COREPACK_HOME=/corepack \
   -e CI=1 -e AIJ_VISUAL_SELFTEST="$ENV_SELFTEST" \
-  "$IMAGE" bash -lc "corepack enable >/dev/null 2>&1 && corepack prepare pnpm@10 --activate >/dev/null 2>&1 && pnpm install --frozen-lockfile --offline >/dev/null && pnpm exec playwright test -c playwright.regression.config.ts $ARGS"
+  "$IMAGE" bash -lc 'corepack enable >/dev/null 2>&1 && corepack prepare pnpm@10 --activate >/dev/null 2>&1 && pnpm install --frozen-lockfile --offline >/dev/null && pnpm exec playwright test -c playwright.regression.config.ts "$@"' gate ${ARGS[@]+"${ARGS[@]}"} 2>&1 | tee "$LOG"
+RC=${PIPESTATUS[0]}
+set -e
+case " $* " in
+  *" --list "*) ;;
+  *) python3 ../scripts/visual_gate_matched.py --log "$LOG" --report test-results/visual-gate.json --since "$((START - 5))" --what "$*" || exit 1 ;;
+esac
+[ "$RC" -eq 0 ] || exit "$RC"
 case "$RECORD" in
   check) python3 ../scripts/visual_specs_check.py --report test-results/visual-gate.json ;;
   write) python3 ../scripts/visual_specs_check.py --report test-results/visual-gate.json --write ;;
