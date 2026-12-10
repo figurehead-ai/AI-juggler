@@ -230,6 +230,8 @@ fn every_kind_has_the_systems_words_and_its_button() {
         Kind::ScreenRecording,
         Kind::LocalNetwork,
         Kind::Folder(Folder::Documents),
+        Kind::RemovableVolume,
+        Kind::NetworkVolume,
         Kind::AppData,
         Kind::Differs,
         Kind::Keychain,
@@ -279,4 +281,92 @@ fn a_download_never_approved_to_open_is_refused_not_opened() {
     assert!(first_open_pending(0x0083));
     assert!(!first_open_pending(0x00c3));
     assert!(!first_open_pending(0x01c1));
+}
+
+/// 0.5.8 RC: a projects folder that is an external disk mounted at `~/Dev`
+/// made the system ask "would like to access files on a removable volume"
+/// with nothing told first. The system asks for removable or external
+/// volumes and network volumes, never for this Mac's own disk (a second
+/// internal volume included); what can't be told is held.
+#[test]
+fn removable_external_and_network_volumes_are_held_and_this_macs_own_disk_never() {
+    use super::{Mounts, held_mount, mount_line, mounts_from};
+    let table: Vec<_> = [
+        "/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)",
+        "/dev/disk3s5 on /System/Volumes/Data (apfs, local, journaled, nobrowse, protect)",
+        "/dev/disk7s1 on /Users/a/Dev (apfs, local, nodev, nosuid, journaled)",
+        "/dev/disk3s7 on /Volumes/Inside (apfs, local, journaled)",
+        "/dev/disk9s1 on /Volumes/Stick (msdos, local, nodev, nosuid, noowners)",
+        "//a@nas/projects on /Volumes/projects (smbfs, nodev, nosuid, mounted by a)",
+        "/dev/disk3s9 on /Volumes/Hidden thing (apfs, local, journaled, nobrowse)",
+        "map auto_home on /System/Volumes/Data/home (autofs, automounted, nobrowse)",
+    ]
+    .iter()
+    .filter_map(|line| mount_line(line))
+    .collect();
+    assert_eq!(
+        table.len(),
+        8,
+        "every line read, a space in a mount point too"
+    );
+    assert_eq!(table[6], ("/Volumes/Hidden thing".into(), true));
+    assert_eq!(
+        table[5],
+        ("/Volumes/projects".into(), false),
+        "a network share isn't local"
+    );
+    // What `sysinfo` describes: the local, visible volumes.
+    let described = vec![
+        ("/".into(), "Macintosh HD".to_owned(), false),
+        ("/Users/a/Dev".into(), "Dev".to_owned(), true),
+        ("/Volumes/Inside".into(), "Inside".to_owned(), false),
+        ("/Volumes/Stick".into(), "Stick".to_owned(), true),
+    ];
+    let mounts = Mounts::Known(mounts_from(&table, &described));
+    let held =
+        |path: &str| held_mount(std::path::Path::new(path), &mounts).map(|m| (m.name, m.network));
+    assert_eq!(
+        held("/Users/a/Dev/shop"),
+        Some(("Dev".to_owned(), false)),
+        "an external disk at ~/Dev"
+    );
+    assert_eq!(
+        held("/Users/a/Dev"),
+        Some(("Dev".to_owned(), false)),
+        "its mount point too"
+    );
+    assert_eq!(held("/Volumes/Stick/x"), Some(("Stick".to_owned(), false)));
+    assert_eq!(
+        held("/Volumes/projects/web"),
+        Some(("projects".to_owned(), true)),
+        "a network volume"
+    );
+    assert_eq!(
+        held("/Volumes/Hidden thing/x"),
+        Some(("Hidden thing".to_owned(), false)),
+        "can't tell: held"
+    );
+    assert_eq!(
+        held("/Volumes/Inside/x"),
+        None,
+        "a second internal volume reads at once"
+    );
+    assert_eq!(
+        held("/Users/a/Developer/x"),
+        None,
+        "a prefix of the name isn't the folder"
+    );
+    assert_eq!(held("/Users/a/Documents/x"), None, "this Mac's own disk");
+    assert_eq!(
+        held("/System/Volumes/Data/home/a"),
+        None,
+        "the start-up disk's group"
+    );
+    // `/` is never held, however it is described; an unreadable table holds all.
+    let odd = Mounts::Known(mounts_from(&[], &[("/".into(), String::new(), true)]));
+    assert_eq!(held_mount(std::path::Path::new("/Users/a/x"), &odd), None);
+    assert!(
+        held_mount(std::path::Path::new("/Users/a/x"), &Mounts::Unknown).is_some(),
+        "can't tell: held"
+    );
 }

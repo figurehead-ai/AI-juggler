@@ -88,6 +88,12 @@ pub enum Kind {
     LocalNetwork,
     /// Read files in a protected folder.
     Folder(Folder),
+    /// Read files on a removable or external volume (an external drive, a
+    /// disk image), wherever it is mounted (0.5.8 RC: a projects folder
+    /// that is an external disk mounted at `~/Dev`).
+    RemovableVolume,
+    /// Read files on a network volume.
+    NetworkVolume,
     /// Read another app's data (its container).
     AppData,
     /// A helper whose signer differs from the one opened before ("differs
@@ -467,6 +473,185 @@ pub fn protected_folder(path: &std::path::Path, home: &std::path::Path) -> Optio
         .find(|folder| path.starts_with(home.join(folder.name())))
 }
 
+/// A mounted volume as the gate sees it (0.5.8 RC): the system asks before
+/// an app reads files on a removable or external volume, and on a network
+/// volume; never on this Mac's own disk, a second internal volume
+/// included.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Mount {
+    /// Its mount point.
+    pub at: std::path::PathBuf,
+    /// Its name as Finder shows it ("Dev"), for the explanation's words.
+    pub name: String,
+    /// The system asks before an app reads files on it, or whether it does
+    /// can't be told (then it is held all the same: an explanation too
+    /// many beats a dialog nobody was told about).
+    pub held: bool,
+    /// A network volume (the system's words differ: "on a network volume").
+    pub network: bool,
+}
+
+/// The mount list, or that it couldn't be read: then every path is held.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Mounts {
+    /// This Mac's mounted volumes.
+    Known(Vec<Mount>),
+    /// The mount table couldn't be read.
+    Unknown,
+}
+
+/// The volume `path` lies on, when the system asks before reading it
+/// (pure: the selftest): the mount whose point is the longest prefix of
+/// `path`. Decided from the path's words and the mount list only, so
+/// asking never touches the path itself. `/` is never held; with the
+/// list unknown every path is.
+#[must_use]
+pub fn held_mount(path: &std::path::Path, mounts: &Mounts) -> Option<Mount> {
+    let Mounts::Known(mounts) = mounts else {
+        return Some(Mount {
+            at: std::path::PathBuf::from("/"),
+            name: String::new(),
+            held: true,
+            network: false,
+        });
+    };
+    mounts
+        .iter()
+        .filter(|mount| path.starts_with(&mount.at))
+        .max_by_key(|mount| mount.at.as_os_str().len())
+        .filter(|mount| mount.held && mount.at != std::path::Path::new("/"))
+        .cloned()
+}
+
+/// The volumes of this Mac's own start-up disk group (never held).
+fn boot_group(at: &std::path::Path) -> bool {
+    at == std::path::Path::new("/") || at.starts_with("/System/Volumes")
+}
+
+/// One line of the system's mount table (`/sbin/mount`), as (mount point,
+/// local): "/dev/disk7s1 on /Users/a/Dev (apfs, local, nodev, journaled)"
+/// (pure: the selftest).
+#[must_use]
+pub fn mount_line(line: &str) -> Option<(std::path::PathBuf, bool)> {
+    let (left, flags) = line.rsplit_once(" (")?;
+    let flags = flags.strip_suffix(')')?;
+    let (_, at) = left.split_once(" on ")?;
+    let local = flags.split(", ").any(|flag| flag == "local");
+    Some((std::path::PathBuf::from(at), local))
+}
+
+/// The mounts from the system's table and `sysinfo`'s description of each
+/// local volume it shows (pure: the selftest). `described`: (mount point,
+/// name, removable or not internal) for the local volumes `sysinfo`
+/// lists; it leaves out network and hidden volumes, which the table has.
+#[must_use]
+pub fn mounts_from(
+    table: &[(std::path::PathBuf, bool)],
+    described: &[(std::path::PathBuf, String, bool)],
+) -> Vec<Mount> {
+    let mut out: Vec<Mount> = described
+        .iter()
+        .map(|(at, name, removable)| Mount {
+            at: at.clone(),
+            name: name.clone(),
+            held: *removable && !boot_group(at),
+            network: false,
+        })
+        .collect();
+    for (at, local) in table {
+        if out.iter().any(|mount| &mount.at == at) || boot_group(at) {
+            continue;
+        }
+        let name = at
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+        // A network volume, or a local one nothing described: held.
+        out.push(Mount {
+            at: at.clone(),
+            name,
+            held: true,
+            network: !local,
+        });
+    }
+    out
+}
+
+/// How long the mount list is kept before it is read again (a disk
+/// plugged in is seen within this; reading it is one short command).
+const MOUNTS_FOR: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Mounts a test sets in place of this Mac's ([`set_mounts_for_tests`]).
+static MOUNTS_FOR_TESTS: std::sync::Mutex<Option<Mounts>> = std::sync::Mutex::new(None);
+
+/// Tests: the gate reads `mounts` instead of this Mac's (`None`: this
+/// Mac's again).
+#[doc(hidden)]
+pub fn set_mounts_for_tests(mounts: Option<Mounts>) {
+    if let Ok(mut slot) = MOUNTS_FOR_TESTS.lock() {
+        *slot = mounts;
+    }
+}
+
+/// This Mac's mounted volumes, read at most every [`MOUNTS_FOR`].
+fn mounts() -> Mounts {
+    static KEPT: std::sync::Mutex<Option<(std::time::Instant, Mounts)>> =
+        std::sync::Mutex::new(None);
+    if let Some(mounts) = MOUNTS_FOR_TESTS.lock().ok().and_then(|slot| slot.clone()) {
+        return mounts;
+    }
+    let Ok(mut kept) = KEPT.lock() else {
+        return read_mounts();
+    };
+    if let Some((at, mounts)) = kept.as_ref()
+        && at.elapsed() < MOUNTS_FOR
+    {
+        return mounts.clone();
+    }
+    let mounts = read_mounts();
+    *kept = Some((std::time::Instant::now(), mounts.clone()));
+    mounts
+}
+
+fn read_mounts() -> Mounts {
+    let Ok(out) = crate::process::helper("/sbin/mount").output() else {
+        return Mounts::Unknown;
+    };
+    if !out.status.success() {
+        return Mounts::Unknown;
+    }
+    let table: Vec<(std::path::PathBuf, bool)> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(mount_line)
+        .collect();
+    if table.is_empty() {
+        return Mounts::Unknown;
+    }
+    let described: Vec<(std::path::PathBuf, String, bool)> =
+        sysinfo::Disks::new_with_refreshed_list()
+            .list()
+            .iter()
+            .map(|disk| {
+                (
+                    disk.mount_point().to_path_buf(),
+                    disk.name().to_string_lossy().into_owned(),
+                    disk.is_removable(),
+                )
+            })
+            .collect();
+    Mounts::Known(mounts_from(&table, &described))
+}
+
+/// The volume `path` is on when the system asks before reading it
+/// (removable, external or network; `None`: this Mac's own disk, or not
+/// on macOS).
+#[must_use]
+pub fn held_volume(path: &std::path::Path) -> Option<Mount> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    held_mount(path, &mounts())
+}
+
 /// Whether `path` is another app's data under `home` (its container),
 /// which the system guards ("would like to access data from other apps").
 #[must_use]
@@ -486,11 +671,15 @@ pub fn may_read(
     home: &std::path::Path,
     folder_id: &dyn Fn(Folder) -> &'static str,
     app_data_id: &str,
+    other_disk_id: &str,
 ) -> bool {
     if other_apps_data(path, home) {
         return gate().primed(app_data_id);
     }
-    protected_folder(path, home).is_none_or(|folder| gate().primed(folder_id(folder)))
+    if !protected_folder(path, home).is_none_or(|folder| gate().primed(folder_id(folder))) {
+        return false;
+    }
+    held_volume(path).is_none() || gate().primed(other_disk_id)
 }
 
 // --- The calls that ask: gated only -------------------------------------

@@ -6,11 +6,10 @@
 //! next place. The UI asks for an icon by project id only, and gets only
 //! a file found here, as a `data:` URL it draws locally.
 
-use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::sync::Arc;
+use std::time::UNIX_EPOCH;
 
 use base64::Engine;
 
@@ -186,23 +185,13 @@ pub fn find_icon(root: &Path) -> Option<FoundIcon> {
     candidates(root).iter().find_map(|path| accept(path))
 }
 
-/// [`find_icon`], remembered for five minutes per folder.
+/// [`find_icon`], remembered for five minutes per folder; nothing in a
+/// folder that waits for its entry (PAT-OSP-3).
 #[must_use]
 pub fn find_icon_cached(root: &Path) -> Option<FoundIcon> {
-    type Seen = HashMap<PathBuf, (Option<FoundIcon>, Instant)>;
-    static CACHE: OnceLock<Mutex<Seen>> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Ok(map) = cache.lock()
-        && let Some((icon, at)) = map.get(root)
-        && at.elapsed() < Duration::from_secs(300)
-    {
-        return icon.clone();
-    }
-    let icon = find_icon(root);
-    if let Ok(mut map) = cache.lock() {
-        map.insert(root.to_path_buf(), (icon.clone(), Instant::now()));
-    }
-    icon
+    static CACHE: super::folder_cache::FolderCache<Option<FoundIcon>> =
+        super::folder_cache::FolderCache::new();
+    CACHE.read(root, find_icon)
 }
 
 /// Remembers the icon each project's mark uses (clones share one): the

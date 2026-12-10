@@ -1,7 +1,6 @@
 //! The projects list: each project with its live session, account history and
 //! totals (ADR-0007).
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::commands::lock_storage_arc;
@@ -123,21 +122,7 @@ pub fn projects_list_impl(state: &Arc<AppState>) -> AppResult<Vec<ProjectInfo>> 
 
 /// [`repo_identity`], remembered for five minutes per folder.
 pub(crate) fn repo_identity_cached(root: &std::path::Path) -> Option<String> {
-    use std::collections::HashMap;
-    use std::sync::{Mutex, OnceLock};
-    use std::time::{Duration, Instant};
-    type Seen = HashMap<PathBuf, (Option<String>, Instant)>;
-    static CACHE: OnceLock<Mutex<Seen>> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Ok(map) = cache.lock()
-        && let Some((repo, at)) = map.get(root)
-        && at.elapsed() < Duration::from_secs(300)
-    {
-        return repo.clone();
-    }
-    let repo = repo_identity(root);
-    if let Ok(mut map) = cache.lock() {
-        map.insert(root.to_path_buf(), (repo.clone(), Instant::now()));
-    }
-    repo
+    static CACHE: super::folder_cache::FolderCache<Option<String>> =
+        super::folder_cache::FolderCache::new();
+    CACHE.read(root, repo_identity)
 }

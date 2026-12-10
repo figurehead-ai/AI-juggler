@@ -373,6 +373,12 @@ pub(crate) fn refresh_status(dir: &Path) -> Option<GitStatus> {
 /// linked worktree) a file pointing at its gitdir. No subprocess.
 #[must_use]
 pub fn branch_of(dir: &Path) -> Option<String> {
+    // PAT-OSP-3: a folder the system guards (Documents, another disk) is
+    // read only once its entry is primed (0.5.8 RC: every session's
+    // branch was read from an external disk with nothing told first).
+    if !crate::os_prompts::may_read(dir) {
+        return None;
+    }
     let dot_git = dir.join(".git");
     let head_path = if dot_git.is_file() {
         let text = std::fs::read_to_string(&dot_git).ok()?;

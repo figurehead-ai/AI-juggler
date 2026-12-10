@@ -321,7 +321,13 @@ fn home() -> Option<std::path::PathBuf> {
 #[must_use]
 pub fn may_read(path: &std::path::Path) -> bool {
     home().is_none_or(|home| {
-        os_prompt::may_read(path, &home, &registry::folder_id, registry::APP_DATA.id)
+        os_prompt::may_read(
+            path,
+            &home,
+            &registry::folder_id,
+            registry::APP_DATA.id,
+            registry::REMOVABLE_VOLUMES.id,
+        )
     })
 }
 
@@ -515,8 +521,28 @@ pub fn status_of(state: &Arc<AppState>, prompt: Prompt) -> Status {
                 }
                 Err(_) => Status::Asked,
             }),
+        Kind::RemovableVolume | Kind::NetworkVolume if primed => {
+            let reads: Vec<_> = needs::on_other_disks(state)
+                .into_iter()
+                .map(|(root, _)| std::fs::read_dir(root))
+                .collect();
+            if reads.is_empty() {
+                Status::Asked
+            } else if reads.iter().any(|read| {
+                read.as_ref()
+                    .is_err_and(|error| error.kind() == std::io::ErrorKind::PermissionDenied)
+            }) {
+                Status::NotAllowed
+            } else if reads.iter().all(Result::is_ok) {
+                Status::Allowed
+            } else {
+                Status::Asked
+            }
+        }
         Kind::Keychain | Kind::FirstOpen => Status::Allowed,
-        Kind::Folder(_)
+        Kind::RemovableVolume
+        | Kind::NetworkVolume
+        | Kind::Folder(_)
         | Kind::Notifications
         | Kind::LocalNetwork
         | Kind::AppData
@@ -537,12 +563,13 @@ pub fn info(state: &Arc<AppState>, entry: &Entry) -> OsPromptInfo {
 pub fn info_of(state: &Arc<AppState>, entry: &Entry, prompt: Prompt) -> OsPromptInfo {
     let app = crate::edition::current().app_name();
     let dialog_follows = dialog_follows(entry);
-    let dialog = os_prompt::dialog(prompt.kind, app).filter(|_| dialog_follows);
-    let place = os_prompt::settings_place(prompt.kind);
+    let (kind, why) = disk_words(state, entry, prompt);
+    let dialog = os_prompt::dialog(kind, app).filter(|_| dialog_follows);
+    let place = os_prompt::settings_place(kind);
     OsPromptInfo {
         id: entry.prompt.id.to_owned(),
         title: entry.title.to_owned(),
-        why: entry.why.to_owned(),
+        why,
         system_says: dialog.as_ref().map_or_else(String::new, |dialog| {
             [dialog.title.as_str(), dialog.body.as_str()]
                 .iter()
@@ -575,6 +602,52 @@ pub fn info_of(state: &Arc<AppState>, entry: &Entry, prompt: Prompt) -> OsPrompt
         }),
         dialog_follows,
     }
+}
+
+/// The other-disk entry's call: one read per held disk, every one made
+/// (the system asks once per kind of volume, so each dialog comes right
+/// after the one explanation); `None` with no project on another disk.
+fn read_other_disks(state: &Arc<AppState>) -> Option<bool> {
+    let read: Vec<bool> = needs::on_other_disks(state)
+        .iter()
+        .map(|(root, _)| std::fs::read_dir(root).is_ok())
+        .collect();
+    (!read.is_empty()).then(|| read.iter().all(|ok| *ok))
+}
+
+/// The other-disk entry's words name its disks ("… on another disk
+/// (Dev). macOS will ask once."), and its dialog is the network one when
+/// every disk it holds is a network volume (0.5.8 RC). Every other entry:
+/// its own kind and words.
+fn disk_words(state: &Arc<AppState>, entry: &Entry, prompt: Prompt) -> (Kind, String) {
+    if entry.prompt.id != registry::REMOVABLE_VOLUMES.id {
+        return (prompt.kind, entry.why.to_owned());
+    }
+    let disks = needs::on_other_disks(state);
+    let names: Vec<&str> = disks
+        .iter()
+        .map(|(_, mount)| mount.name.as_str())
+        .filter(|name| !name.is_empty())
+        .collect();
+    let kind = if !disks.is_empty() && disks.iter().all(|(_, mount)| mount.network) {
+        Kind::NetworkVolume
+    } else {
+        Kind::RemovableVolume
+    };
+    (kind, disk_why(entry.why, &names))
+}
+
+/// `why` with its disks named in place of " ({disks})", and the system's
+/// own name for "{system}" (pure: tested).
+#[must_use]
+pub fn disk_why(why: &str, names: &[&str]) -> String {
+    let in_words = match names {
+        [] => String::new(),
+        [one] => format!(" ({one})"),
+        [rest @ .., last] => format!(" ({} and {last})", rest.join(", ")),
+    };
+    why.replace(" ({disks})", &in_words)
+        .replace("{system}", juggler_platform::computer::system_word())
 }
 
 /// 0.5.2 G36: whether the system shows a dialog after `entry`'s Continue.
@@ -792,6 +865,10 @@ pub fn prime_call_as(
             let gated = gate.through(prompt, presence, &status, || {
                 home().map(|home| std::fs::read_dir(home.join(folder.name())).is_ok())
             });
+            gated_info(state, prompt, &gated)
+        }
+        "removable-volumes" => {
+            let gated = gate.through(prompt, presence, &status, || read_other_disks(state));
             gated_info(state, prompt, &gated)
         }
         // The helper's first start: the engines are asked again at once

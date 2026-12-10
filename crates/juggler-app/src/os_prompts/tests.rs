@@ -600,3 +600,122 @@ fn a_click_s_link_sheet_names_its_app_or_says_the_app() {
         );
     }
 }
+
+/// 0.5.8 RC (the guard): a project on a removable, external or network
+/// volume is read by no background reader until the other-disk entry is
+/// primed: the session's branch (`.git`, `HEAD`), the project's icon (its
+/// folder listed, the file opened), its repository (`.git/config`) and
+/// git itself. A second internal volume reads at once, with no
+/// explanation. Real files are there to read in every case, so a reader
+/// that skips the gate returns them and fails this test.
+#[test]
+fn every_background_reader_of_a_project_on_another_disk_waits_for_its_entry() {
+    use juggler_platform::os_prompt::{Mount, Mounts, set_mounts_for_tests};
+    // A 1x1 PNG.
+    const PNG: &[u8] = &[
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00,
+        0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+        0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    fn project_on(disk: &Path) -> std::path::PathBuf {
+        let project = disk.join("shop");
+        std::fs::create_dir_all(project.join(".git")).unwrap();
+        std::fs::create_dir_all(project.join("build")).unwrap();
+        std::fs::write(project.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+        std::fs::write(
+            project.join(".git/config"),
+            "[remote \"origin\"]\n\turl = git@github.com:acme/shop.git\n",
+        )
+        .unwrap();
+        std::fs::write(project.join("build/icon.png"), PNG).unwrap();
+        project
+    }
+    let reads = |project: &Path| {
+        (
+            crate::worktree::branch_of(project),
+            crate::features::projects::icon::find_icon_cached(project).is_some(),
+            crate::features::projects::backfill::repo_identity(project).is_some(),
+        )
+    };
+    let read_all = (Some("main".to_owned()), true, true);
+    let nothing = (None, false, false);
+
+    let external = tempfile::tempdir().unwrap();
+    let network = tempfile::tempdir().unwrap();
+    let inside = tempfile::tempdir().unwrap();
+    let on_external = project_on(external.path());
+    let on_network = project_on(network.path());
+    let on_inside = project_on(inside.path());
+    let mount = |at: &Path, name: &str, held: bool, network: bool| Mount {
+        at: at.to_path_buf(),
+        name: name.to_owned(),
+        held,
+        network,
+    };
+    set_mounts_for_tests(Some(Mounts::Known(vec![
+        mount(Path::new("/"), "Macintosh HD", false, false),
+        mount(external.path(), "Dev", true, false),
+        mount(network.path(), "projects", true, true),
+        mount(inside.path(), "Inside", false, false),
+    ])));
+
+    // Nothing primed (no ledger installed in a test): held, nothing read.
+    for project in [&on_external, &on_network] {
+        assert_eq!(reads(project), nothing, "{}", project.display());
+        assert!(!may_read(project));
+        assert_eq!(crate::worktree::repo_root(project), None, "git waits too");
+    }
+    // A second internal volume: read at once.
+    assert_eq!(
+        reads(&on_inside),
+        read_all,
+        "an internal volume never waits"
+    );
+
+    // Primed: every reader reads.
+    let ledger = juggler_platform::os_prompt::MemoryLedger::default();
+    ledger.set_primed(registry::REMOVABLE_VOLUMES.id);
+    struct NotNow;
+    impl juggler_platform::os_prompt::Primer for NotNow {
+        fn ask(&self, _: Prompt) -> Answer {
+            Answer::NotNow
+        }
+        fn told(&self, _: Prompt, _: &Outcome) {}
+    }
+    os_prompt::install(Box::new(ledger), Box::new(NotNow));
+    for project in [&on_external, &on_network] {
+        assert!(may_read(project));
+        assert_eq!(reads(project), read_all, "{}", project.display());
+    }
+    set_mounts_for_tests(None);
+}
+
+/// The other-disk explanation names its disks, plainly.
+#[test]
+fn the_other_disk_words_name_the_disks() {
+    let why = registry::ENTRIES
+        .iter()
+        .find(|entry| entry.prompt.id == registry::REMOVABLE_VOLUMES.id)
+        .unwrap()
+        .why;
+    assert!(why.starts_with("AI Juggler reads your projects on another disk ({disks})"));
+    assert!(
+        disk_why(why, &["Dev"])
+            .starts_with("AI Juggler reads your projects on another disk (Dev):")
+    );
+    assert!(disk_why(why, &["Dev", "Work", "NAS"]).contains("another disk (Dev, Work and NAS):"));
+    assert!(disk_why(why, &[]).starts_with("AI Juggler reads your projects on another disk:"));
+    assert!(
+        why.ends_with("{system} will ask once."),
+        "the system named at run time"
+    );
+    assert!(
+        disk_why(why, &["Dev"]).ends_with(&format!(
+            "{} will ask once.",
+            juggler_platform::computer::system_word()
+        )),
+        "never the placeholder on screen"
+    );
+}
