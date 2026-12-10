@@ -16,7 +16,10 @@ export async function instancesList(): Promise<InstanceInfo[]> {
   if (!hasBackend) {
     const hang = previewHooks().support.loadHang();
     if (hang) return hang;
-    return [...previewHooks().fixtures.MOCK_SESSIONS];
+    // Copies, as the backend answers: the preview's stand-ins change their
+    // rows in place, and a list holding those same rows would compare equal
+    // to the one shown (`keepIfSame`), hiding the change (0.5.8 walk).
+    return previewHooks().fixtures.MOCK_SESSIONS.map((row) => structuredClone(row));
   }
   return call("instances_list");
 }
