@@ -4562,7 +4562,9 @@ for (const theme of THEMES) {
         __AIJ_FIGUREHEAD__: {
           ...FH_LINKED,
           offline: true,
-          features: [...FH_LINKED.features, { key: "transcriptVault", access: "upgrade", tier: "paid", on: false }],
+          // 0.5.8 (#37): Transcript vault is unshipped and never shown, so
+          // a shown feature carries the paid lock.
+          features: FH_LINKED.features.map((f) => (f.key === "usageSync" ? { ...f, access: "upgrade", tier: "paid" } : f)),
         },
       });
       await expect(page.getByTestId("cloud-upgrade")).toBeVisible();

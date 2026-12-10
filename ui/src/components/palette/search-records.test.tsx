@@ -66,10 +66,10 @@ afterEach(() => {
 });
 
 describe("AJ-E3824 nothing typed", () => {
-  it("Suggested holds What needs me, What finished today, Runway by account and What’s running", () => {
+  it("Suggested holds What needs me, What finished today, Room left per account and What’s running", () => {
     const { groups, labels } = openPalette();
     expect(groups()).toContain("Suggested");
-    expect(labels("suggested")).toEqual(["What needs me", "What finished today", "Runway by account", "What’s running"]);
+    expect(labels("suggested")).toEqual(["What needs me", "What finished today", "Room left per account", "What’s running"]);
   });
 
   it("Watch a session… is a command under Actions, and opens Watches' form", () => {

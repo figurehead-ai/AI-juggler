@@ -58,10 +58,10 @@ export const KINDS: Record<NotifyKind, KindWords> = {
   // A session in a Desktop or CLI app tells a finish at each turn's end;
   // with the Bot report notification on, finishes go in the report
   // (notifications/mod.rs, digest::carries_finishes).
-  finished: { id: "finished", label: "A session finishes its work", hint: "It finished replying and went idle, or ended on its own (not when you stop it). With A Bot report is ready also on, finishes come in the report instead, unless you're away.", when: "a session finishes its work", icon: IconDone, example: session("Finished") },
+  finished: { id: "finished", label: "A session finishes its work", hint: "It finished replying and went idle, or ended on its own (not when you stop it). If “A Bot report is ready” is on too, they arrive in the report instead, unless you're away.", when: "a session finishes its work", icon: IconDone, example: session("Finished") },
   left_behind: { id: "left_behind", label: "A session leaves something running", hint: "Such as a dev server. Once per session.", when: "a session leaves something running", icon: IconBroom, example: session("Left 1 process running") },
   // AJ-E3615 (D-117): a session that broke (L3) reaches you under this switch too.
-  crash: { id: "crash", label: "A session crashes or stops with an error", hint: "It stopped with an error, or crashed and was restarted (only with Restart sessions that crash on, in Settings › Sessions).", when: "a session crashes or stops with an error", icon: IconRestart, example: session("Stopped with an error") },
+  crash: { id: "crash", label: "A session crashes or stops with an error", hint: "It stopped with an error, or crashed and was restarted (restarted only while “Restart sessions that crash” is on, in Settings › Sessions).", when: "a session crashes or stops with an error", icon: IconRestart, example: session("Stopped with an error") },
   // AJ-E2501: what AI Juggler notices itself. The need opens at the first
   // level on a measured reading or a forecast under 45 minutes, and is
   // told once while it stays open (core alerts.rs, centre.rs).
@@ -73,7 +73,7 @@ export const KINDS: Record<NotifyKind, KindWords> = {
   // AJ-E3817: on by default; the user asked for each watch when they set it.
   watch: { id: "watch", label: "Watches and reminders", hint: "Something you asked to be told about happened, or a reminder came due. On unless you turn it off.", when: "something you asked to be told about happens or a reminder comes due", icon: IconEye, example: { title: "Fix the login redirect", line: "Finished · your watch" } },
   // AJ-E3712: off by default, like every other kind.
-  digest: { id: "digest", label: "A Bot report is ready", hint: "Needs Write Bot reports on (below). With A session finishes its work also on, finishes come in the report instead of one notification each.", when: "a Bot report is ready", icon: IconSparkle, example: { title: "Bot report" } },
+  digest: { id: "digest", label: "A Bot report is ready", hint: "Works only while “Write Bot reports” (below) is on. If “A session finishes its work” is on too, finished sessions arrive in the report, not one notification each.", when: "a Bot report is ready", icon: IconSparkle, example: { title: "Bot report" } },
 };
 
 /** A kind's hint, with what only Settings knows: the stuck one names the

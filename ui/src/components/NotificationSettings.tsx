@@ -157,7 +157,7 @@ function WhenToTell({ prefs, save }: { prefs: NotificationPrefsInfo; save: (next
             testId="wait-after"
             options={WAITS.map((minutes) => ({ value: String(minutes), label: waitLabel(minutes) }))}
           />
-          <span className="w-full text-meta text-muted">Only with A session waits for you on. Needs you and the bell show a wait at once either way.</span>
+          <span className="w-full text-meta text-muted">Works only while “A session waits for you” is on. Needs you and the bell show a wait at once either way.</span>
         </PickRow>
         <PickRow icon={IconGaugeLow} on>
           <span>Warn when an account has used</span>

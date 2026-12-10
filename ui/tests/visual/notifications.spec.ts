@@ -83,7 +83,7 @@ for (const theme of ["dark", "light"] as const) {
       watch: true,
       digest: false,
     });
-    await expect(card.getByTestId("quiet-hours")).toContainText("Bot reports and notifications wait until the quiet hours end");
+    await expect(card.getByTestId("quiet-hours")).toContainText("Notifications are held and arrive together when quiet hours end");
     await page.mouse.move(0, 0);
     await page.screenshot({ path: resolve(OUT, `settings-chosen-1280x800-${theme}.png`) });
     await axe(page, `notifications chosen ${theme}`);

@@ -87,7 +87,7 @@ export function CleanupSettingsCard({ accounts }: { accounts: AccountInfo[] }): 
       <div>
         <CardTitle>Cleanup</CardTitle>
         <p className="mt-0.5 text-meta text-ink-2">
-          AI Juggler tracks every process it starts. When a session leaves programs running after it ends, like dev
+          AI Juggler watches the programs every session runs. When a session leaves programs running after it ends, like dev
           servers, it tells you. It stops them by itself only for an app you've turned tidying on for, and only dev
           servers and file watchers it checked belong to that app. Shells, MCP servers and databases are never
           stopped by themselves, and every stop is recorded. After a crash, tidying waits 5 minutes and shows one

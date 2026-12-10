@@ -291,9 +291,13 @@ export const AppRunway = memo(function AppRunway({ view, id }: { view: AppRunway
   if (view.kind === "unmeasured") {
     return (
       <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-label text-muted" data-testid="home-app-runway" data-kind="unmeasured">
-        <span id={id} className="meta-line">
-          <AccountName account={view.account} />
-          <span>{view.words}</span>
+        {/* 0.5.8: clipped like the room line, so a wrapped part shows no
+            leading "·". */}
+        <span className="block min-w-0 overflow-hidden">
+          <span id={id} className="meta-line">
+            <AccountName account={view.account} />
+            <span>{view.words}</span>
+          </span>
         </span>
         {view.measure && <MeasureLimits folders={view.measure.folders} tool={view.measure.tool} name={view.account.name} />}
       </span>
@@ -315,7 +319,9 @@ export const AppRunway = memo(function AppRunway({ view, id }: { view: AppRunway
                 {view.figure}
               </span>
               {view.facts.map((fact) => (
-                <span key={fact} className="whitespace-nowrap" data-testid="home-app-fact">
+                // 0.5.8: a long fact ("resets at 10:00 AM tomorrow") wraps
+                // in a narrow column instead of being cut off.
+                <span key={fact} className="min-w-0" data-testid="home-app-fact">
                   {fact}
                 </span>
               ))}

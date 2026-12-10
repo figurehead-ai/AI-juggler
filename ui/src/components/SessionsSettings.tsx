@@ -124,7 +124,7 @@ function KeepGoing({ prefs, save }: { prefs: SessionPrefsInfo; save: (next: Sess
         id="reopen_after_crash"
         icon={IconJuggler}
         label="Reopen AI Juggler if it quits unexpectedly"
-        hint="Opens again after a crash (up to 3 times in 10 minutes), never after you quit. Sessions in its terminals that ended with it resume if Restart sessions that crash is on."
+        hint="Opens again after a crash (up to 3 times in 10 minutes), never after you quit. Sessions in its terminals that ended with it resume if “Restart sessions that crash” is on."
         prefs={prefs}
         onSave={(on) => save({ ...prefs, reopen_after_crash: on }, on ? "AI Juggler opens again after a crash." : "After a crash, AI Juggler stays closed.")}
       />
