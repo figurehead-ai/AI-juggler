@@ -23,7 +23,8 @@ scripts/qa/app_drive --selftest
 | Verb | What it does |
 |---|---|
 | `list` | Each running Claude app: pid, "aij-test" or just "another profile" / "the default profile", and its window's size. Needs no `AIJ_APP_PID`. |
-| `shot` | A picture of the pid's main window (`screencapture -l`, by its CGWindow id), at its size in points. Prints the path and the size. A picture's pixel is a click's point. |
+| `shot` | A picture of the pid's main window (`screencapture -l`, by its CGWindow id), at its size in points. Prints the path and the size. A picture's pixel is a click's point. Guarded against macOS's own dialogs: see "Captures and macOS's own dialogs" below. |
+| `dialogs` | Read-only, needs no `AIJ_APP_PID`: whether Screen Recording is allowed for the app this runs under, and macOS's own dialogs on screen (window id, owner). Run it before a walk. |
 | `click X Y` | X and Y are points from the window's top left. Presses the element there through accessibility (`AXPress`), or puts the cursor in the text field there. |
 | `type TEXT` | Types into the field that has the cursor. The key events are posted to the pid (`CGEvent.postToPid`), one per character, carrying that exact character. |
 | `key NAME` | `return`, `escape`, `tab`, `space`, `delete`, the arrows, `home`, `end`, `pageup`, `pagedown`, or a combination such as `cmd+n` or `shift+tab`. Posted to the pid. |
@@ -52,6 +53,14 @@ It also refuses:
 - menu items that quit, close, hide, sign out, delete or reset, plus the Apple menu and Services;
 - text it can't type exactly: line breaks, tabs, control and invisible format characters (use `key return`, `key tab`);
 - a click where another window of the app covers the point.
+
+## Captures and macOS's own dialogs (AJ-E821)
+
+The walkers (`app_drive`, `floor_drive`) capture a window with `/usr/sbin/screencapture -l <window id>`. That needs **Screen Recording** for the app the walker runs under: the Claude app when an agent runs it, a terminal when you do. macOS also asks that app, now and then, to confirm it. The prompt reads "“Claude” is requesting to bypass the system private window picker and directly access your screen and audio." It came about weekly in macOS 15's betas, monthly since then, and after restarts and updates on newer releases. No route captures another app's window without that ask. ScreenCaptureKit's picker needs a click on every capture, and AI Juggler could capture its own window without permission, but that isn't built. So:
+
+- **Before a walk:** its brief says that a capture can raise this prompt, and that the maintainer answers it. Run `scripts/qa/app_drive dialogs` (read-only, needs no pid). It prints whether Screen Recording is allowed, and lists macOS's own dialogs on screen by window id and owner.
+- **Without Screen Recording**, a capture refuses with exit 4 and asks for nothing. Granting it is the maintainer's, in System Settings › Privacy & Security › Screen & System Audio Recording.
+- **Every capture** lists macOS's own dialog windows (UserNotificationCenter, SecurityAgent and the like, by owner) before and after it, so a new dialog is caught. An explicit `shot` also looks again 100 ms later; the pictures a verb compares while it times a change look once. A dialog that appears with a capture is named as the walker's own (exit 4) and kept in `.capture-held` in the output folder. No capture runs until it's gone from the screen, which means answered. Dialogs already on screen before a capture, such as an AI Juggler prompt the walk is there to see, never stop it.
 
 ## What it never does
 

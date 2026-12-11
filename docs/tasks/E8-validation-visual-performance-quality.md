@@ -344,7 +344,7 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Files to touch**: `crates/juggler-app/tests/qa_scenario_seed.rs`, `crates/juggler-supervisor/src/supervisor.rs`, `crates/juggler-app/src/features/processes/mod.rs`, test support.
 **Research basis**: the 0.5.8 RC preflight; AJ-E2407 (the reconciler's table); 0.5.6 finding 6 (outsized).
 
-### AJ-E821 The walkers' window captures never raise a system dialog on the maintainer's screen | Status: PLANNED (0.5.9) | Priority P1 | Effort S | Depends: AJ-E3514, AJ-E3013, AJ-E1547
+### AJ-E821 The walkers' window captures never raise a system dialog on the maintainer's screen | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E821/manifest.md; the watched live capture runs at the next walk) | Priority P1 | Effort S | Depends: AJ-E3514, AJ-E3013, AJ-E1547
 **Goal**: A walk that captures AI Juggler's (or the Claude app's) window leaves no system dialog behind: the only dialogs on screen are the ones the walk is there to see.
 **User story**: As the maintainer, a walk on my Mac never leaves me a privacy prompt that our own tooling caused and that I have to work out and answer.
 **UI**: no (QA tooling)

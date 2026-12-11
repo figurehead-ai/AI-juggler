@@ -28,6 +28,8 @@ The Floor is a native window, so testers can't use the browser. They get exactly
 - **The main window:** `main shot`, `main click` (presses the element under the point, or puts the cursor in a text box), `main type`, `main scroll`, through accessibility by pid. Each prints the time until the window changed.
 - **The system's own input:** one short pass of about 5 minutes moves the real pointer (tabs, a door, turn and tilt, a key), so the OS input path is exercised once. It runs when no other session is driving the Mac. It uses events at the system level with AI Juggler Dev brought forward by its pid. System Events' `click at` isn't used, because it targets processes by name and the installed app has the same one.
 
+Captures (`shot`, `main shot`, and the pictures a verb compares to time a change) go through the same guard as `app_drive`'s. See [Captures and macOS's own dialogs](../claude-app-drive.md#captures-and-macoss-own-dialogs-aj-e821): a walk's brief says a capture can raise macOS's screen-capture prompt and that the maintainer answers it. `floor_drive` exits 4 when it refuses, or when a capture raised a dialog.
+
 ## Personas and flows
 
 The personas are E33's (`docs/qa/0.4-walks/personas/`): Maya (primary, ×2), Devon, Priya. A tester gets the persona's **Brief** and one flow's **Goal**, nothing else. The Goals below are in the persona's words; the success state, the abandon rule and the shortest path stay with the Builder.

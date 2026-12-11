@@ -24,6 +24,8 @@
 //   menu "File>Item"     presses that item (exact titles, never a prefix)
 //   front                brings the window forward (the Mac's keyboard
 //                        focus moves to it): only where a step needs it
+//   dialogs              macOS's own dialogs on screen and whether captures
+//                        may run (read-only; see "captures" below)
 //   --selftest           the guard's refusals, without a Claude app
 //
 // The verbs that act answer with the time until the window changed (up to
@@ -293,15 +295,104 @@ func guardProcess(needsAccessibility: Bool) -> Driven {
 
 // MARK: pictures
 
-func capture(_ w: Win, to file: URL) -> Bool {
+// MARK: AJ-E821: captures and macOS's own dialogs
+//
+// A window capture needs Screen Recording for the app this walker runs
+// under (the Claude app, or a terminal), and macOS asks that app now and
+// then to confirm it ("… is requesting to bypass the system private window
+// picker and directly access your screen and audio", about monthly since
+// macOS 15). No route captures another app's window without that ask: the
+// walker captures only with the access the app already has, names any
+// system dialog that appears with a capture as its own, and captures
+// nothing more until the maintainer has answered it. The same block is in
+// app_drive.swift and floor_drive.swift; change both.
+
+/// The owners of macOS's own consent and sign-in dialogs.
+let systemDialogOwners: Set<String> = [
+    "UserNotificationCenter", "SecurityAgent", "universalAccessAuthWarn",
+    "CoreServicesUIAgent", "ScreenCaptureUI", "TCC",
+]
+
+/// macOS's own dialogs on screen, window id → owner (owners only: reading
+/// another app's window titles would itself need Screen Recording).
+func systemDialogs() -> [Int: String] {
+    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else {
+        return [:]
+    }
+    var found: [Int: String] = [:]
+    for info in list {
+        guard let owner = info[kCGWindowOwnerName as String] as? String, systemDialogOwners.contains(owner),
+              let id = info[kCGWindowNumber as String] as? Int else { continue }
+        found[id] = owner
+    }
+    return found
+}
+
+/// Where a dialog a capture raised is kept until it's answered.
+func heldFile(in folder: URL) -> URL { folder.appendingPathComponent(".capture-held") }
+
+/// Why a capture may not run now, if it may not: no Screen Recording yet
+/// (asking would raise macOS's prompt, the maintainer's to answer), or a
+/// dialog an earlier capture raised still on screen.
+func captureRefusal(in folder: URL, onScreen: [Int: String], allowed: Bool) -> String? {
+    if !allowed {
+        return "not capturing: the app this walker runs under has no Screen Recording access, and asking for it raises macOS's prompt. That's the maintainer's to answer (System Settings › Privacy & Security › Screen & System Audio Recording); run the capture again after."
+    }
+    let held = heldFile(in: folder)
+    guard let text = try? String(contentsOf: held, encoding: .utf8) else { return nil }
+    let ids = text.split(separator: "\n").compactMap { Int($0.split(separator: " ").first ?? "") }
+    let open = ids.filter { onScreen[$0] != nil }
+    if open.isEmpty {
+        try? FileManager.default.removeItem(at: held)  // answered
+        return nil
+    }
+    return "not capturing: the system dialog an earlier capture raised (window \(open.map(String.init).joined(separator: ", "))) is still on screen. It is this walker's own (macOS asking the app it runs under to confirm screen capture); the maintainer answers it, then captures run again."
+}
+
+/// The dialogs `after` has that `before` hadn't, in words, or nil.
+func raisedDialogs(before: [Int: String], after: [Int: String]) -> [Int: String] {
+    after.filter { before[$0.key] == nil }
+}
+
+/// Runs `capture` under the guard: refuses (exit 4) when it may not run,
+/// and when a system dialog appears with it, keeps it in the held file and
+/// says it is this walker's own (exit 4), so it is never left unexplained.
+/// `settle`: look once more a moment later (a picture asked for; the
+/// pictures a verb compares while it times a change look once, so the
+/// timing stays the window's).
+func guardedCapture(in folder: URL, tool: String, settle: Bool, _ capture: () -> Bool) -> Bool {
+    let before = systemDialogs()
+    if let why = captureRefusal(in: folder, onScreen: before, allowed: CGPreflightScreenCaptureAccess()) {
+        FileHandle.standardError.write("\(tool): \(why)\n".data(using: .utf8)!)
+        exit(4)
+    }
+    let ok = capture()
+    var raised = raisedDialogs(before: before, after: systemDialogs())
+    if raised.isEmpty && settle {
+        usleep(100_000)  // one more look: the prompt can follow the capture by a moment
+        raised = raisedDialogs(before: before, after: systemDialogs())
+    }
+    if !raised.isEmpty {
+        let lines = raised.keys.sorted().map { "\($0) \(raised[$0]!)" }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? (lines.joined(separator: "\n") + "\n").write(to: heldFile(in: folder), atomically: true, encoding: .utf8)
+        FileHandle.standardError.write("\(tool): this capture raised a system dialog (window \(lines.joined(separator: ", "))). It is this walker's own: macOS asking the app it runs under to confirm screen capture. Left for the maintainer to answer; no capture runs until then.\n".data(using: .utf8)!)
+        exit(4)
+    }
+    return ok
+}
+
+func capture(_ w: Win, to file: URL, settle: Bool = false) -> Bool {
     try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     try? FileManager.default.removeItem(at: file)  // screencapture won't overwrite
-    let task = Process()
-    task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-    task.arguments = ["-x", "-o", "-l\(w.id)", file.path]
-    do { try task.run() } catch { return false }
-    task.waitUntilExit()
-    return task.terminationStatus == 0 && FileManager.default.fileExists(atPath: file.path)
+    return guardedCapture(in: out, tool: "app_drive", settle: settle) {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        task.arguments = ["-x", "-o", "-l\(w.id)", file.path]
+        do { try task.run() } catch { return false }
+        task.waitUntilExit()
+        return task.terminationStatus == 0 && FileManager.default.fileExists(atPath: file.path)
+    }
 }
 
 let probeFile = out.appendingPathComponent(".app_drive-changed.png")
@@ -635,7 +726,7 @@ func shot(_ d: Driven) {
     let w = d.needWindow()
     try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
     let file = out.appendingPathComponent("claude-\(Int(Date().timeIntervalSince1970 * 1000)).png")
-    guard capture(w, to: file) else { fail("the capture failed (is the window on another Space?)") }
+    guard capture(w, to: file, settle: true) else { fail("the capture failed (is the window on another Space?)") }
     // at its size in points (a Retina capture is resampled), so a picture's
     // pixel is a click's point
     let task = Process()
@@ -805,6 +896,24 @@ func selftest() -> Never {
         print("(no Claude app is running: its live checks skipped)")
     }
 
+    // AJ-E821: the capture guard, on a scratch folder (no capture runs)
+    let held = URL(fileURLWithPath: scratch).appendingPathComponent("held")
+    try? FileManager.default.createDirectory(at: held, withIntermediateDirectories: true)
+    check("no Screen Recording: a capture is refused, never asked for",
+          captureRefusal(in: held, onScreen: [:], allowed: false)?.contains("Screen Recording") == true)
+    check("nothing held, access there: a capture runs", captureRefusal(in: held, onScreen: [:], allowed: true) == nil)
+    try? "4875 UserNotificationCenter\n".write(to: heldFile(in: held), atomically: true, encoding: .utf8)
+    check("a dialog a capture raised, still on screen: captures wait for the maintainer",
+          captureRefusal(in: held, onScreen: [4875: "UserNotificationCenter"], allowed: true)?.contains("window 4875") == true)
+    check("once it's answered (gone): captures run again, and the hold is cleared",
+          captureRefusal(in: held, onScreen: [:], allowed: true) == nil
+              && !FileManager.default.fileExists(atPath: heldFile(in: held).path))
+    check("a dialog new since before the capture is the capture's own",
+          raisedDialogs(before: [10: "SecurityAgent"], after: [10: "SecurityAgent", 11: "UserNotificationCenter"]) == [11: "UserNotificationCenter"])
+    check("a dialog already there before it isn't", raisedDialogs(before: [10: "SecurityAgent"], after: [10: "SecurityAgent"]).isEmpty)
+    check("the consent prompt's owner is watched", systemDialogOwners.contains("UserNotificationCenter"))
+    try? FileManager.default.removeItem(atPath: scratch)
+
     print(failures == 0 ? "app_drive selftest: ok" : "app_drive selftest: \(failures) failed")
     exit(failures == 0 ? 0 : 1)
 }
@@ -812,7 +921,7 @@ func selftest() -> Never {
 // MARK: the verbs
 
 let args = Array(CommandLine.arguments.dropFirst())
-guard let verb = args.first else { fail("say a verb: list, shot, click, type, key, menu, front, --selftest") }
+guard let verb = args.first else { fail("say a verb: list, dialogs, shot, click, type, key, menu, front, --selftest") }
 func number(_ i: Int) -> Double {
     guard i < args.count, let v = Double(args[i]), v.isFinite else { fail("\(verb) needs numbers: \(verb) X Y") }
     return v
@@ -822,6 +931,16 @@ case "--selftest", "selftest":
     selftest()
 case "list":
     list()
+case "dialogs":
+    // AJ-E821: read-only, before a walk: macOS's own dialogs on screen and
+    // whether captures may run (nothing is asked for).
+    let shown = systemDialogs()
+    print(CGPreflightScreenCaptureAccess()
+        ? "screen recording: allowed for the app this runs under"
+        : "screen recording: not allowed for the app this runs under (captures refuse; asking is the maintainer's)")
+    if shown.isEmpty { print("system dialogs: none on screen") }
+    for id in shown.keys.sorted() { print("system dialog: window \(id) (\(shown[id]!))") }
+    if let why = captureRefusal(in: out, onScreen: shown, allowed: true) { print(why) }
 case "shot":
     shot(guardProcess(needsAccessibility: false))
 case "click":
@@ -838,5 +957,5 @@ case "menu":
 case "front":
     front(guardProcess(needsAccessibility: true))
 default:
-    fail("unknown verb \(verb): list, shot, click, type, key, menu, front, --selftest")
+    fail("unknown verb \(verb): list, dialogs, shot, click, type, key, menu, front, --selftest")
 }
