@@ -7,6 +7,7 @@
 #![allow(clippy::wildcard_imports)]
 
 pub mod alert_words;
+pub mod app_launch;
 pub mod capture;
 pub mod commands;
 pub mod copied_hits;

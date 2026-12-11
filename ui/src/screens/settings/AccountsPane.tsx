@@ -13,7 +13,9 @@ import { providersDiscover, type ProviderInstallData } from "../../lib/ipc/provi
 import type { AccountInfo } from "../../types/generated/AccountInfo";
 import { installWords } from "../../lib/providers";
 import { useTools } from "../../lib/tools";
-import { Pane, PaneSection, SettingRow } from "./parts";
+import { Pane, PaneSection, SettingRow, SwitchRow } from "./parts";
+import { appSettingGet, appSettingSet } from "../../lib/ipc/settings";
+import { IconGauge } from "../../components/bot/bot-icons";
 import { useActionHost } from "../../components/ItemMenu";
 import { IconProfiles } from "../../components/icons";
 import { THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
@@ -74,6 +76,49 @@ function ToolsSection({ accounts }: { accounts: AccountInfo[] }): JSX.Element | 
   );
 }
 
+/** 0.5.9 (D-197): the setting the hidden launch reads; on unless "off". */
+export const APP_LAUNCH_KEY = "limits_app_launch";
+
+/** 0.5.9 (D-197): Usage readings: whether a closed Claude app profile may
+ * be opened briefly, hidden, so its usage stays fresh. On by default; the
+ * hint says what "on" does. */
+function UsageReadingsSection(): JSX.Element {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void appSettingGet(APP_LAUNCH_KEY).then(
+      (value) => setOn(value !== "off"),
+      () => setOn(true),
+    );
+  }, []);
+  return (
+    <PaneSection
+      id="usage-readings"
+      title="Usage readings"
+      footer="AI Juggler keeps each account's usage under 15 minutes old by asking each tool itself. Reading it never uses your plan's limits."
+    >
+      <SwitchRow
+        icon={IconGauge}
+        title="Open a closed Claude app profile to read its usage"
+        description="When on, a closed Claude app profile is opened hidden for up to 30 seconds, at most every 30 minutes, when AI Juggler can't read its usage any other way. The Claude app fetches its usage, then it's quit. Never while you have it open, on low battery or with the lid closed."
+        checked={on ?? true}
+        disabled={on === null}
+        testId="usage-app-launch"
+        note={error}
+        noteTone="warning"
+        onChange={(next) => {
+          setOn(next);
+          setError(null);
+          void appSettingSet(APP_LAUNCH_KEY, next ? "on" : "off").catch(() => {
+            setOn(!next);
+            setError("Couldn't save that. Try again.");
+          });
+        }}
+      />
+    </PaneSection>
+  );
+}
+
 /** Every account (each profile's sign-in), read once for a pane. */
 export function useAccounts(): AccountInfo[] {
   const [accounts, setAccounts] = useState<AccountInfo[]>([]);
@@ -103,6 +148,7 @@ export function AccountsPane({ anchor }: { anchor?: string }): JSX.Element {
         />
       </PaneSection>
       <ToolsSection accounts={accounts} />
+      <UsageReadingsSection />
       <PaneSection id="renewal" title="Renewal dates" footer="AI Juggler never reads your billing. The reminder shows in your alerts and on the account's usage." card>
         <RenewalSettingsCard accounts={accounts} />
       </PaneSection>

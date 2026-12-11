@@ -41,6 +41,9 @@ pub struct Start {
     pub new_instance: bool,
     /// Behind the app in front, not brought forward.
     pub background: bool,
+    /// 0.5.9 (D-197): started hidden (`open -j`), as for a brief usage
+    /// reading: no window shown unless the app shows one itself.
+    pub hidden: bool,
 }
 
 /// The command line that starts `bundle` (a `.app` folder) with `args`,
@@ -58,6 +61,9 @@ pub fn open_command(
     }
     if start.background {
         out.push("-g".to_owned());
+    }
+    if start.hidden {
+        out.push("-j".to_owned());
     }
     for (name, value) in env {
         out.push("--env".to_owned());
@@ -590,6 +596,7 @@ mod tests {
             Start {
                 new_instance: true,
                 background: false,
+                hidden: false,
             },
             &[],
             &["--user-data-dir=/Users/you/Profiles/work".to_owned()],
@@ -607,6 +614,23 @@ mod tests {
         );
     }
 
+    /// 0.5.9 (D-197): a brief usage reading starts the profile hidden and
+    /// behind (`-g -j`), still as a further instance on its own folder.
+    #[test]
+    fn a_hidden_start_is_behind_and_hidden() {
+        let (_, args) = open_command(
+            &PathBuf::from("/Applications/Claude.app"),
+            Start {
+                new_instance: true,
+                background: true,
+                hidden: true,
+            },
+            &[],
+            &["--user-data-dir=/Users/you/Profiles/work".to_owned()],
+        );
+        assert_eq!(&args[..3], ["-n", "-g", "-j"]);
+    }
+
     /// F65: an app starts with only its own launch settings: `open` gets
     /// none of AI Juggler's variables (it would pass them on to the app;
     /// a lab's `HOME` gave a restarted Claude app no keychain).
@@ -617,6 +641,7 @@ mod tests {
             Start {
                 new_instance: true,
                 background: true,
+                hidden: false,
             },
             &[(
                 "CLAUDE_CONFIG_DIR".to_owned(),
@@ -711,6 +736,7 @@ mod tests {
             Start {
                 new_instance: false,
                 background: true,
+                hidden: false,
             },
             &[],
             &[],
@@ -758,6 +784,7 @@ mod tests {
             Start {
                 new_instance: true,
                 background: false,
+                hidden: false,
             },
             &[(
                 "CLAUDE_CONFIG_DIR".to_owned(),

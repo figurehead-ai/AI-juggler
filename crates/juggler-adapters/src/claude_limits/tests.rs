@@ -716,3 +716,19 @@ fn d181_usage_error_output_tells_an_ended_sign_in_from_one_that_will_end() {
         assert!(!probe_says_signed_out(fine), "{fine}");
     }
 }
+
+/// 0.5.9 (D-197): the newest time in the Claude app's usage history, read
+/// whoever's it is; nothing when the file is missing or isn't one.
+#[test]
+fn the_apps_newest_usage_reading_time_is_read() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(app_usage_newest_at(dir.path()), None);
+    std::fs::write(
+        dir.path().join(APP_USAGE_FILE),
+        r#"{"samples":[{"t":1000.0,"org":"o"},{"t":3000.5,"org":"p"},{"t":2000}]}"#,
+    )
+    .unwrap();
+    assert_eq!(app_usage_newest_at(dir.path()), Some(3000));
+    std::fs::write(dir.path().join(APP_USAGE_FILE), "not json").unwrap();
+    assert_eq!(app_usage_newest_at(dir.path()), None);
+}

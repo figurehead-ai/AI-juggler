@@ -1207,6 +1207,23 @@ pub trait ToolQuota: ToolIdentity {
         let _ = account;
         None
     }
+    /// 0.5.9 (D-197, the second route): whether this tool's own desktop
+    /// app fetches the plan's usage itself when a profile of it opens,
+    /// leaving it in the profile's folder ([`Self::limits_app_reading_at`]).
+    /// Then a closed profile whose folder can't measure with the tool's own
+    /// usage command (its sign-in there ended) may be opened briefly,
+    /// hidden, to refresh it. Default: `false`.
+    #[must_use]
+    fn limits_app_refreshes(&self) -> bool {
+        false
+    }
+    /// When the newest usage reading the desktop app left in its profile
+    /// folder `instance_dir` was taken, epoch ms. Default: `None`.
+    #[must_use]
+    fn limits_app_reading_at(&self, instance_dir: &Path) -> Option<i64> {
+        let _ = instance_dir;
+        None
+    }
     /// 0.5.9 (D-197): whether [`Self::plan_usage`] must wait until no
     /// process of this tool holds the account's folder open (Codex: asking
     /// may renew the sign-in, and two renewals at once can reuse a

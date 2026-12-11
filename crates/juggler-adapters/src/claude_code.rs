@@ -779,6 +779,12 @@ impl ToolQuota for ClaudeCodeAdapter {
     fn limits_probe_went_to_model(&self, stdout: &str) -> bool {
         crate::claude_limits::probe_went_to_model(stdout)
     }
+    fn limits_app_refreshes(&self) -> bool {
+        true
+    }
+    fn limits_app_reading_at(&self, instance_dir: &Path) -> Option<i64> {
+        crate::claude_limits::app_usage_newest_at(instance_dir)
+    }
     fn limit_hit(&self, tail: &str) -> Option<juggler_adapter::live::LimitHit> {
         crate::claude_limits::limit_hit_in_tail(tail)
     }

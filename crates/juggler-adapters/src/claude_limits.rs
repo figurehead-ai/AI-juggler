@@ -426,6 +426,25 @@ pub fn app_usage_samples(
     )
 }
 
+/// 0.5.9 (D-197): when the newest reading in an app instance's usage
+/// history (`APP_USAGE_FILE`, written by the Claude app when it fetches
+/// the plan's usage) was taken, epoch ms, whoever's it is: a hidden launch
+/// waits for it to move. Nothing but the samples' times is read.
+#[must_use]
+pub fn app_usage_newest_at(instance_dir: &Path) -> Option<i64> {
+    let text =
+        juggler_adapter::live::read_small(&instance_dir.join(APP_USAGE_FILE), APP_USAGE_MAX)?;
+    let history = serde_json::from_str::<History>(&text).ok()?;
+    #[allow(clippy::cast_possible_truncation)]
+    history
+        .samples
+        .iter()
+        .filter_map(|sample| sample.get("t").and_then(serde_json::Value::as_f64))
+        .filter(|t| t.is_finite() && *t > 0.0)
+        .map(|t| t as i64)
+        .max()
+}
+
 /// A limit hit, from one transcript line: the window that ran out, used
 /// up from the line's time until the vendor's reset. Only `error`,
 /// `timestamp` and `quotaLimits`' (or `apiErrorParams.rate_limit_info`'s)

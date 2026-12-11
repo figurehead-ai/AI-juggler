@@ -312,6 +312,16 @@ pub fn run_now_impl(state: &Arc<AppState>, account_id: &str) -> AppResult<ProbeS
     status_impl(state, account_id)
 }
 
+/// How the last run for folder `account_id` ended, this run of AI Juggler.
+#[must_use]
+pub fn outcome_of(account_id: &str) -> Option<&'static str> {
+    runs()
+        .lock()
+        .ok()?
+        .get(account_id)
+        .map(|(_, outcome)| *outcome)
+}
+
 fn record(account_id: &str, outcome: &'static str) {
     // Its answer is in the tool's own state file: read at the next pass,
     // so a "Measure its limits" click shows it where the button was.
@@ -493,6 +503,8 @@ pub(crate) fn tick(state: &Arc<AppState>, accounts: &[juggler_core::model::Accou
         return;
     };
     let Some(id) = due(&folders, now_ms) else {
+        // 0.5.9 (D-197): no run due: the second route's turn.
+        super::app_launch::tick(state, &folders, now_ms);
         return;
     };
     let Ok(Some(ask)) = spec_for(state, &id) else {
