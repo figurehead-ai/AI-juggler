@@ -63,7 +63,7 @@ RC=${PIPESTATUS[0]}
 set -e
 case " $* " in
   *" --list "*) ;;
-  *) python3 ../scripts/visual_gate_matched.py --log "$LOG" --report test-results/visual-gate.json --since "$((START - 5))" --what "$*" || exit 1 ;;
+  *) python3 ../scripts/visual_gate_matched.py --log "$LOG" --report test-results/visual-gate.json --since "$((START - 5))" --what="$*" || exit 1 ;;
 esac
 [ "$RC" -eq 0 ] || exit "$RC"
 case "$RECORD" in
