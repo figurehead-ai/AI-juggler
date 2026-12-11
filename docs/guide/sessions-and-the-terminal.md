@@ -84,8 +84,7 @@ Keeping sessions going when they crash or the Mac would sleep is in
 
 ## How a session runs
 
-A session you start from AI Juggler runs one of two ways, and its page says
-which:
+A CLI app's session runs one of two ways, and its page says which:
 
 - **In a terminal**, the tool's own screen, as when you run it yourself.
   This is how Claude Code and the other tools run.

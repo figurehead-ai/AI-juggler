@@ -326,8 +326,12 @@ tools.
 
 ## What agents may do
 
-Agents reach their pool through AI Juggler's agent tools, in the sessions
-AI Juggler starts once you say yes. You set **what these sessions may do
+Agents reach their pool through AI Juggler's agent tools, once you say
+yes. A Claude app session gets them through AI Juggler's connector (see
+Desktop apps in a pool). A CLI session needs a key in its process, which
+it gets when it opens through **New session**, **Open** or **Continue as
+CLI**; a CLI session that's already running without one is in the pool
+without its tools until it's continued that way. You set **what these sessions may do
 on their own**, in the app only, per pool, each project's own pool too (on
 the pool's page, and every pool at once in **Settings › Agent access**):
 
@@ -558,8 +562,8 @@ itself.
 
 ### The Claude Code plugin
 
-You don't need it: a session you start from AI Juggler for a pool already
-has the pool's tools. The optional **AI Juggler** plugin for Claude Code adds the
+You don't need it for a pool: a CLI session with a key, and a Claude app
+session with the connector, already have the pool's tools. The optional **AI Juggler** plugin for Claude Code adds the
 same tools and a skill that teaches an agent to take, work and give back a
 pool's tasks.
 

@@ -200,7 +200,7 @@ session's; **‹ Subagents** (or Esc) brings you back. With **View › Show ›
 sub-agents** on, a session's "+2 agents" in the list (any session open
 now, whichever app runs it, for every tool in the table below) opens this
 tab, and
-on the page of a session AI Juggler runs, the line "6 subagents · 2
+on the page of a session in AI Juggler's terminal, the line "6 subagents · 2
 running › Subagents" does too.
 
 AI Juggler reads all this from the tool's own records on your Mac, only

@@ -129,9 +129,10 @@ says so ("Fable: 8% left this week"). The Claude app's meter shows only the
 all-models windows, so until Claude Code's `/usage` has run, the week says
 that the meter shows no all-models week and when the rest will show.
 
-Sessions you start from AI Juggler report their limits through Claude
-Code's status line. For sessions you start with `claude` in a terminal, there's an option
-per app, off by default. The Claude app never runs a status line, so its
+A CLI session reports its limits through Claude Code's status line. AI
+Juggler adds it to the session's process when it opens one with **New
+session** or **Open**; for every other CLI session there's an option per
+app, off by default. The Claude app never runs a status line, so its
 sessions don't need it:
 
 1. On the Accounts page, open the app's menu.

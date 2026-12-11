@@ -252,6 +252,10 @@ three different days, it lasts. One that doesn't come up again fades.
   or a report choice comes as a card with what it will do; nothing happens
   until you press its button (**Watch**, **Set reminder**, **Save**).
   "Bot acts only through a card like this, after you confirm."
+- **A memory is the one thing it keeps at once.** Tell Bot your name or
+  how you like answers and it keeps that straight away, says what it kept,
+  and offers **Edit** and **Undo**. It's in What Bot remembers from then
+  on, where you can change or forget it.
 - **It never sends your questions anywhere.** They stay on this Mac.
 
 See [Watches](watches.md) and [Reminders](reminders.md) for what those

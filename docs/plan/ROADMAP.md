@@ -182,6 +182,7 @@ under D-24.
 | The sign-in surface fixes the sign-in sitting found; an ended session filed under the App whose own list shows it (D-102) | AJ-E1615, AJ-E2113 |
 | A 64-bit number reaches the window only below 2^53 (done) | AJ-E2024 |
 | Bot onboarding (0.5.10): set up by talking to Bot, each step proposed and confirmed by the user's click, skippable, remembered and resumable, with the guide always in Bot's knowledge; tasks explained only; design first (docs/design/bot-onboarding.md) | AJ-E3871 |
+| Every CLI session a full pool member (0.5.10): the same connector and keyless attestation as the Claude app, for the CLI App kind, so no session's pool tools depend on how it was started; security addendum first | AJ-E3015 |
 | 0.4's open tasks, folded into the first Stable (D-155): an ended session under the App whose list shows it; each App on its own sign-in's Account; pools validated; the release candidate walked whole; persona validation; 0.4.6's deferred findings' R9 | AJ-E2113, AJ-E3210, AJ-E3304, AJ-E3306, AJ-E3307, AJ-E2311 |
 
 
