@@ -200,7 +200,9 @@ export function rowPlace(row: BotRowInfo): string {
   if (row.kind === "pool") return "Pool";
   if (row.kind === "app") return "App";
   if (row.kind === "project") return "Project";
-  return ["Account", row.window === "weekly" ? "this week" : row.window === "five_hour" ? "5-hour window" : null].filter(Boolean).join(" · ");
+  // AJ-E3875: an Account signed in through several apps or profiles names them.
+  const through = row.folder_names && row.folder_names.length > 1 ? `through ${row.folder_names.join(", ")}` : null;
+  return ["Account", row.window === "weekly" ? "this week" : row.window === "five_hour" ? "5-hour window" : null, through].filter(Boolean).join(" · ");
 }
 
 /** What a row's link opens, for its label ("Open web’s page"). */

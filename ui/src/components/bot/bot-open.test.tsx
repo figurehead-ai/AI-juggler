@@ -55,3 +55,11 @@ describe("AJ-E3874: Open goes where the page is", () => {
     expect(opens({ ...R.loginDone, gone: true })).toBe(false);
   });
 });
+
+describe("AJ-E3875: an Account names the apps it's signed in through", () => {
+  it("several apps or profiles are named under it; one isn't", async () => {
+    const { rowPlace } = await import("../../lib/bot-words");
+    expect(rowPlace({ ...R.work, folder_names: ["Work Max", "Claude app · Work"] })).toBe("Account · this week · through Work Max, Claude app · Work");
+    expect(rowPlace(R.work)).toBe("Account · this week");
+  });
+});
