@@ -122,10 +122,11 @@ Today `project` is a pointer kind (`ai/world/pack.rs`, importance 0.5) whose sta
    the user, and not asked in the last 3 hours. At most 6 per report, needs-you projects first.
 2. **Skip with a reason:** a working session ("busy, not interrupted"); one asking the user (its state
    is already the news, and our question must never land as the user's answer); an App kind with
-   no reply route (most desktop apps today, `desktop_apps.json`: the briefing uses their turns and
-   tasks instead); a gated or paused session.
-3. **Ask:** one fixed short question through the session's existing reply route
-   (`reply::route_of`: Driven via `send_turn`, a terminal at its prompt via `typed`): "AI Juggler
+   no route (§12: the Codex app and most other desktop apps today; the briefing uses their turns and
+   tasks and says so); a Claude app profile without the connector; a gated or paused session.
+3. **Ask:** one fixed short question through the session's route: a CLI session's existing reply
+   route (`reply::route_of`: Driven via `send_turn`, a terminal at its prompt via `typed`), or a
+   Claude app Code-tab session's connector inbox (§12): "AI Juggler
    asks for your briefing: in 2–3 lines, what's done since <time>, what's left, and anything
    blocking. Reply only; don't start new work." The same words for every app; only the route
    differs, inside the adapters.
@@ -220,6 +221,48 @@ report is best effort (the speed ruling: only over 60 s per call fails).
 3. The allowlist as proposed, plus CHANGELOG.md's first section and the agents' plan-mode plan
    files the adapter already knows. Nothing broader in 0.5.9.
 
-## 12. Desktop apps: routes for the note (research)
+## 12. Desktop apps: routes for the note (research, 2026-12-11)
 
-Pending; written here before step 5 is built.
+Researched by a Sonnet agent, verified by Opus against the code and the lab proofs.
+
+**The Claude app's Code tab: a sanctioned route exists (built in 0.4.6, D-116, D-119).**
+- **The connector:** AI Juggler's pools connector (`juggler-agent --mcp --plugin`,
+  `crates/juggler-agentbridge/src/{mcp,plugin,waker}.rs`) is added per profile as one folder,
+  `<CLAUDE_CONFIG_DIR>/skills/ai-juggler/`, with a consent card (D-116). It gives a Code-tab
+  session an inbox, tools (`set_status`, `send_message`, `read_inbox`, `ack`, the task tools) and two
+  hooks (`HOOK_EVENTS`: SessionStart and UserPromptSubmit, `claude_connector.rs:29`).
+- **The ask (wake):** the connector posts a line into the session's own inbox socket, and Claude Code
+  starts a new turn when the session is idle (Claude Code's documented cross-session messaging;
+  `waker.rs`, `agent_bridge/desktop.rs` `wake_for`, at most once a minute). Proven live on aij-test:
+  `docs/qa/evidence/AJ-E3013/proof-aijtest-run2-3.md` C6 (an agent's message woke an idle session in
+  8 s) and C7 (a person's Deliver woke it in 4 s). Under D-119, a person's Deliver wakes at any pool
+  level. **The note is a new sender, "Bot", allowed only for D-196's fixed question,** on the same
+  path as a person's Deliver.
+- **The answer (pull):** a new connector tool, `progress_note` (2–3 lines, bounded like `set_status`,
+  the same attested caller, ADR-0020 D-116 addendum). The question names it. A plain
+  `send_message` to the user is read as the note too.
+- **Limits, said in the UI:**
+  - Only profiles where the connector is added, and only sessions started since it was added
+    ("joins at its next start").
+  - A bypass-permissions session may hold the message up to Claude Code's dialog expiry (5 minutes
+    by default): the note then comes late or in the next report.
+  - Elsewhere: "I can't ask this profile's agents until AI Juggler is added to it (Pools › Add);
+    this uses their turns and tasks."
+- **Not chosen:**
+  - A Stop hook that blocks the turn end to make the agent write a note: it costs a turn the user
+    didn't ask for, fires only at the end of the user's next turn (stale), and has a block cap.
+  - Adding Stop to `HOOK_EVENTS` for the closing words: it marks every installed connector as
+    outdated, and the transcripts we already read hold the same words.
+  - `claude://` links: they only pre-fill, so the user would be the sender.
+
+**The Codex app: no sanctioned ask for 0.5.9.**
+- One shared app-server and no per-thread inbox (D-119 item 4). A hook can't start a turn. The
+  private `codex_app` pipe is off limits. `codex://new?prompt=` only pre-fills a new thread.
+- The MCP route through `config.toml` (desktop-pool-members.md Route K) would be pull-only, and is
+  blocked on the per-thread identity probe (C2, which needs a lab Codex sign-in).
+- **0.5.9:** no note asked of Codex app threads. The briefing uses their closing words and turns (the
+  rollout reader, built), and says so: "I can't ask the Codex app's agents yet; this uses their
+  turns and tasks." A roadmap item tracks Route K's probe and a pull `progress_note`.
+
+**Other desktop apps** (Cursor, Kiro, Antigravity, Kimi): no route (`desktop_apps.json`). They get the
+same honest words. Hermes has a gateway reply route, used as for CLI apps.
