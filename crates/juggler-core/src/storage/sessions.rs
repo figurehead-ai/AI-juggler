@@ -856,11 +856,10 @@ impl SessionsRepo<'_> {
     ///
     /// Same as [`SessionsRepo::get`].
     pub fn list_light(&self) -> Result<Vec<InstanceRecord>, CoreError> {
-        let mut stmt = self.conn.prepare(&format!(
-            "SELECT {LIGHT} FROM instances ORDER BY started_at DESC, id"
-        ))?;
-        let rows = stmt.query_map([], |row| map_row(row, Columns::Light))?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+        self.light(
+            &format!("SELECT {LIGHT} FROM instances ORDER BY started_at DESC, id"),
+            Vec::new(),
+        )
     }
 
     /// AJ-E822: the open sessions (not ended), light, newest first: the few
@@ -874,8 +873,19 @@ impl SessionsRepo<'_> {
             "SELECT {LIGHT} FROM instances WHERE status NOT IN {ENDED} \
              ORDER BY started_at DESC, id"
         );
-        let mut stmt = self.conn.prepare(&sql)?;
-        let rows = stmt.query_map([], |row| map_row(row, Columns::Light))?;
+        self.light(&sql, Vec::new())
+    }
+
+    /// The light rows `sql` selects with `values` bound.
+    fn light(
+        &self,
+        sql: &str,
+        values: Vec<rusqlite::types::Value>,
+    ) -> Result<Vec<InstanceRecord>, CoreError> {
+        let mut stmt = self.conn.prepare(sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(values), |row| {
+            map_row(row, Columns::Light)
+        })?;
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
 
@@ -911,11 +921,7 @@ impl SessionsRepo<'_> {
         }
         sql.push_str(" ORDER BY COALESCE(last_activity, started_at) DESC, id LIMIT ?");
         values.push(i64::from(limit).into());
-        let mut stmt = self.conn.prepare(&sql)?;
-        let rows = stmt.query_map(rusqlite::params_from_iter(values), |row| {
-            map_row(row, Columns::Light)
-        })?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+        self.light(&sql, values)
     }
 
     /// Lists sessions, newest first, optionally filtered by profile.
