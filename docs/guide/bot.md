@@ -178,9 +178,9 @@ web-app", and puts that first in its reports and answers. Do the same thing
 three times in a day and Bot notices it as an early sign; seen again on
 three different days, it lasts. One that doesn't come up again fades.
 
-- **On by default.** Turn it off in Settings › AI › Bot, **Learn from what
-  I do**. Off stops it at once; the sheet offers **Also forget what Bot
-  learned**.
+- **On by default.** Turn it off at the top of What Bot remembers, **Learn
+  from how you use AI Juggler**. Off stops it at once; the sheet offers
+  **Also forget what Bot learned**.
 - **What Bot noticed,** in What Bot remembers, lists each thing it
   learned, with why ("You pinned 4 and opened 11 failure reports about
   web-app in the last 3 weeks") and how sure it is: **Clear pattern** or

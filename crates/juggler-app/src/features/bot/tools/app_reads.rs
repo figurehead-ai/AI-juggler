@@ -545,6 +545,9 @@ impl Reads for AppReads {
             .into_iter()
             .map(bare),
         );
+        // 0.5.9 (AJ-E3872): the guide's passage when it is sure of one,
+        // after the live facts (which win where they differ).
+        out.extend(crate::features::bot::tools::guide::passage(question).map(bare));
         Ok(out)
     }
 

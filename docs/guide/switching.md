@@ -424,8 +424,8 @@ when Codex asks. On an Enterprise or Edu workspace, your admin may have to
 allow it first.
 
 After the switch, whatever this conversation used and the other account
-still has to turn on stays in Settings › Switching › Context packs &
-secrets › **Set up by AI Juggler**, under **Still to turn on**, with the
+still has to turn on stays in Settings › Switching › Handovers and keys ›
+**Set up by AI Juggler**, under **Still to turn on**, with the
 same steps and **Check again**. Each one leaves the list once the account
 has it, or when you choose **Stop reminding me**.
 

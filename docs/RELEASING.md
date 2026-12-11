@@ -393,6 +393,13 @@ fails on a report missing or shown twice, a row in generic words
 ("Something changed."), a digest on the Bot reports lens, or a report out
 of order.
 
+**The guide Bot answers from (AJ-E3872), every release from 0.5.9.** Bot
+answers "how do I…" from `docs/guide`, bundled into the app. Run `just
+guide-staleness` and read each page it flags: a Settings path the app no
+longer has, or a page whose code changed in later commits than the page.
+It is a report and never fails; fix a page that no longer says what the
+app does before the release.
+
 **Nightly** needs nothing from you: every day (03:00 UTC) that something
 that ships has changed on `main` since the newest `vX.Y.Z` tag,
 `nightly.yml` builds the next version. Its notes are generated from the

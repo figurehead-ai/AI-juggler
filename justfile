@@ -45,6 +45,9 @@ verify-static:
     just webview
     python3 scripts/guard_fixture_same.py --selftest
     python3 scripts/guard_fixture_same.py
+    # AJ-E3872: guide pages that may be stale (a report; it never fails).
+    python3 -I scripts/guide_staleness.py --selftest
+    python3 -I scripts/guide_staleness.py
     python3 scripts/portable_paths.py --selftest
     python3 scripts/portable_paths.py
     python3 scripts/spawn_lint.py --selftest
@@ -246,6 +249,11 @@ stats-events:
 # Evidence-store gate (AJ-E801): link resolution + secret scan + index freshness.
 # AJ-E2814 (D-57): every gallery family's captures have a critique written
 # for them (its allowlist of older families only shrinks).
+# AJ-E3872: the guide pages Bot answers from that may be stale, to read
+# before a release (a report; it never fails).
+guide-staleness:
+    python3 -I scripts/guide_staleness.py
+
 evidence:
     ./scripts/evidence_check.sh
     python3 scripts/critique_check.py --selftest

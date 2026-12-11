@@ -225,6 +225,33 @@ fn verb_group(word: &str) -> Option<u8> {
     })
 }
 
+/// 0.5.9 (AJ-E3872): `question` says `page`'s title word for word ("Tell
+/// me about This Mac", never "add a Mac").
+fn says_title(question: &str, page: &str) -> bool {
+    let words = |text: &str| -> Vec<String> {
+        text.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_lowercase)
+            .collect()
+    };
+    let Some(title) = PAGES
+        .iter()
+        .find(|(name, _)| *name == page)
+        .and_then(|(_, body)| body.lines().find_map(|l| l.strip_prefix("# ")))
+    else {
+        return false;
+    };
+    let title = words(title);
+    !title.is_empty()
+        && words(question)
+            .windows(title.len())
+            .any(|w| w == title.as_slice())
+}
+
+/// What a section of a page whose title the question says gains over the
+/// other pages it names ("Switch account" is Switching, not Accounts).
+const TITLE_FIRST: f64 = 50.0;
+
 /// The other names a page goes by ("add a Mac" asks Fleet, whose page is
 /// "Your other Macs").
 const PAGE_NAMES: &[(&str, &[&str])] = &[("fleet", &["mac", "machine"])];
@@ -232,12 +259,18 @@ const PAGE_NAMES: &[(&str, &[&str])] = &[("fleet", &["mac", "machine"])];
 /// The words that name `page`: its file's words, "-ing" read as the verb
 /// ("switching" as "switch"), and its other names.
 fn page_terms(page: &str) -> Vec<String> {
-    let mut out: Vec<String> = terms(page)
-        .into_iter()
-        .map(|t| match t.strip_suffix("ing") {
-            Some(verb) if verb.len() > 3 => verb.to_owned(),
-            _ => t,
+    // 0.5.9 (AJ-E3872): "-ing" is read off the page's own word before the
+    // plural is ("switching" as "switch"; "settings" stays "setting", it
+    // was "sett"), and the product's name names no page ("AI Juggler"
+    // isn't AI models).
+    let mut out: Vec<String> = page
+        .split('-')
+        .map(|word| match word.strip_suffix("ing") {
+            Some(verb) if verb.len() > 3 => verb,
+            _ => word,
         })
+        .flat_map(terms)
+        .filter(|t| !matches!(t.as_str(), "ai" | "juggler"))
         .collect();
     for (name, also) in PAGE_NAMES {
         if *name == page {
@@ -387,11 +420,89 @@ fn at_a_sentence_end(text: &str, cut: bool) -> String {
 /// (BM25, k1 1.2, b 0.75; a heading's and its page's words count three
 /// times).
 #[must_use]
+pub fn search(query: &str, n: usize) -> Vec<Section> {
+    scored(query, n).into_iter().map(|(_, s)| s).collect()
+}
+
+/// The most a guide passage in the smart context says, in characters.
+pub const PASSAGE_CHARS: usize = 400;
+
+/// 0.5.9 (AJ-E3872): the guide's passage for `question` when the guide is
+/// sure of it (the question names its page or its heading, as
+/// [`search`] ranks: `PAGE_FIRST`), one line for the smart context: its
+/// page and heading, then at most [`PASSAGE_CHARS`] of what it says. The
+/// line says a live fact wins where they differ (the guide is general;
+/// the context's facts are this user's).
+#[must_use]
+pub fn passage(question: &str) -> Option<String> {
+    let (score, section) = scored(question, 1).into_iter().next()?;
+    if score < PAGE_FIRST {
+        return None;
+    }
+    let title = PAGES
+        .iter()
+        .find(|(page, _)| *page == section.page)
+        .and_then(|(_, body)| body.lines().find_map(|l| l.strip_prefix("# ")))
+        .unwrap_or(section.page)
+        .trim();
+    let text = excerpt(&section, question);
+    let body: String = text
+        .lines()
+        .skip_while(|l| l.starts_with('#'))
+        .map(|l| l.trim_start_matches("- ").trim_start_matches("### ").trim())
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .replace("**", "")
+        .replace('`', "");
+    let body = link_texts(&body);
+    let said = cut_at_word(&body, PASSAGE_CHARS);
+    let place = if section.heading == title {
+        format!("\u{201c}{title}\u{201d}")
+    } else {
+        format!("\u{201c}{title}\u{201d} \u{203a} {}", section.heading)
+    };
+    Some(format!(
+        "From the guide, {place} (how AI Juggler works in general; where a fact above says otherwise for this user, that fact wins): {said}"
+    ))
+}
+
+/// `text` with each markdown link said as its words ("[Moves](moves.md)"
+/// as "Moves").
+fn link_texts(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        let Some(close) = rest[open..].find("](").map(|c| open + c) else {
+            break;
+        };
+        let Some(end) = rest[close..].find(')').map(|e| close + e) else {
+            break;
+        };
+        out.push_str(&rest[..open]);
+        out.push_str(&rest[open + 1..close]);
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// `text` cut to at most `max` characters at a word, with "…" when cut.
+fn cut_at_word(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_owned();
+    }
+    let cut: String = text.chars().take(max).collect();
+    let at = cut.rfind(' ').unwrap_or(cut.len());
+    format!("{}\u{2026}", cut[..at].trim_end_matches([',', ';', ':']))
+}
+
+/// [`search`]'s sections with their scores, best first.
 #[allow(
     clippy::cast_precision_loss,
     reason = "word counts of a few thousand, read as scores"
 )]
-pub fn search(query: &str, n: usize) -> Vec<Section> {
+fn scored(query: &str, n: usize) -> Vec<(f64, Section)> {
     let all = sections();
     let docs: Vec<Vec<String>> = all
         .iter()
@@ -450,8 +561,10 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
             let object = heading.get(1..).unwrap_or_default();
             let same_verb = (verb.is_some() && heading_verb == verb)
                 || (heading_verb == Some(0) && lead.as_ref().is_some_and(|l| object.contains(l)));
-            let page_named = all.get(i).is_some_and(|s| {
-                page_terms(s.page).iter().any(|t| asked.contains(t))
+            let titled = all.get(i).is_some_and(|s| says_title(query, s.page));
+            let page_named = titled
+                || all.get(i).is_some_and(|s| {
+                    page_terms(s.page).iter().any(|t| asked.contains(t))
                     || (!heading.is_empty()
                         && heading.iter().all(|t| asked.contains(t) && rare(t)))
                     // "Add an app" for "add a app": its verb and all it
@@ -459,10 +572,13 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
                     || (same_verb
                         && !object.is_empty()
                         && object.iter().all(|t| asked.contains(t)))
-            });
+                });
             (
                 if page_named && score > 0.0 {
-                    score + PAGE_FIRST + if same_verb { VERB_FIRST } else { 0.0 }
+                    score
+                        + PAGE_FIRST
+                        + if same_verb { VERB_FIRST } else { 0.0 }
+                        + if titled { TITLE_FIRST } else { 0.0 }
                 } else {
                     score
                 },
@@ -487,7 +603,7 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
     scored
         .into_iter()
         .take(n)
-        .filter_map(|(_, i)| all.get(i).cloned())
+        .filter_map(|(score, i)| all.get(i).cloned().map(|s| (score, s)))
         .collect()
 }
 
@@ -551,6 +667,65 @@ impl TypedTool for Guide {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 0.5.9 (AJ-E3872): a question naming a page or a heading brings its
+    /// passage into the smart context, cut short and saying the live facts
+    /// win; small talk and a question the guide isn't sure of bring none.
+    #[test]
+    fn a_sure_question_brings_its_passage() {
+        let line = passage("How do I make a watch?").unwrap();
+        assert!(
+            line.starts_with("From the guide, \u{201c}Watches\u{201d}"),
+            "{line}"
+        );
+        assert!(line.contains("that fact wins"), "{line}");
+        let said = line.split_once("): ").unwrap().1;
+        assert!(said.chars().count() <= PASSAGE_CHARS + 1, "{said}");
+        assert!(!said.contains('#') && !said.contains("**"), "{said}");
+        for none in ["thx", "what is 3+5", "Recommend a good book."] {
+            assert_eq!(passage(none), None, "{none}");
+        }
+    }
+
+    /// 0.5.9 (AJ-E3872): Bot's smart context carries the passage for a
+    /// how-to, after the live facts, and none for small talk.
+    #[test]
+    fn the_smart_context_carries_the_passage() {
+        use crate::features::ai::tools::reads::{Reads as _, SmartAsk};
+        let (_dir, state) = crate::features::bot::tests::state();
+        let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, 0);
+        let read = |q: &str| reads.smart_context(&SmartAsk::of(q, true, None)).unwrap();
+        let lines = read("How do I make a watch?");
+        assert!(
+            lines
+                .last()
+                .is_some_and(|l| l.starts_with("From the guide, \u{201c}Watches\u{201d}")),
+            "{lines:#?}"
+        );
+        assert!(!read("thx").iter().any(|l| l.starts_with("From the guide")));
+    }
+
+    /// 0.5.9 (AJ-E3872): every page is found by its own title ("Tell me
+    /// about Watches" finds Watches first), so a question naming a page
+    /// never gets another page's passage.
+    #[test]
+    fn every_page_is_found_by_its_title() {
+        let mut missed = Vec::new();
+        for (page, body) in PAGES {
+            let Some(title) = body.lines().find_map(|l| l.strip_prefix("# ")) else {
+                continue;
+            };
+            let question = format!("Tell me about {}", title.trim());
+            let found = search(&question, 1);
+            if found.first().map(|s| s.page) != Some(*page) {
+                missed.push(format!(
+                    "{question} \u{2192} {:?}",
+                    found.first().map(|s| s.page)
+                ));
+            }
+        }
+        assert!(missed.is_empty(), "{missed:#?}");
+    }
 
     /// Every page of `docs/guide` ships in the app (a page added there and
     /// not listed here fails).
