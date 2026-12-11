@@ -9,6 +9,7 @@
 //!   shown in the Schedules list; each one that runs offers the trigger
 //!   state a scheduled report.
 
+pub mod briefing;
 pub mod check;
 pub mod commands;
 pub mod groups;

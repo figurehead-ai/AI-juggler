@@ -1,0 +1,265 @@
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a test: a failed step fails the test"
+)]
+
+use std::collections::HashMap;
+
+use super::*;
+use crate::features::ai::engine::Usage;
+use crate::features::bot::dto::{BotRowKind, BotState};
+use crate::features::bot::world::tests_support::row;
+use crate::features::reports::groups::{Progress, group};
+
+fn session(name: &str, state: BotState, project: &str) -> Row {
+    let mut r = row(BotRowKind::Session, name, Some(state));
+    r.project_id = Some(format!("p:{project}"));
+    r.project = Some(project.to_owned());
+    r
+}
+
+fn outcome(name: &str, state: &str, project: &str) -> Outcome {
+    Outcome {
+        id: name.into(),
+        name: name.into(),
+        project: Some(project.into()),
+        state: state.into(),
+        need_new: true,
+        ..Outcome::default()
+    }
+}
+
+/// One project's group over `records`, measured at `progress` when given.
+fn grouped(records: &[(Outcome, Row)], progress: Option<(u32, u32)>) -> Group {
+    let pairs: Vec<(&Outcome, Option<&Row>)> = records.iter().map(|(o, r)| (o, Some(r))).collect();
+    let mut measured = HashMap::new();
+    if let (Some((done, total)), Some((_, row))) = (progress, records.first()) {
+        measured.insert(
+            row.project_id.clone().unwrap(),
+            Progress {
+                done,
+                total,
+                source: "tasks".into(),
+            },
+        );
+    }
+    group(&pairs, &measured, &[]).remove(0)
+}
+
+fn generated(text: &str) -> Generated {
+    Generated {
+        text: text.to_owned(),
+        finish: Finish::Stop,
+        usage: Usage::default(),
+        calls: Vec::new(),
+    }
+}
+
+fn brief(verdict: Verdict, progress: &str, decisions: &[&str], records: &[u32]) -> Brief {
+    Brief {
+        verdict,
+        progress: progress.to_owned(),
+        decisions: decisions.iter().map(|d| (*d).to_owned()).collect(),
+        records: records.to_vec(),
+    }
+}
+
+fn shop_api() -> Vec<(Outcome, Row)> {
+    let mut asks = outcome("Drop payments table", "asks", "shop-api");
+    asks.task = None;
+    vec![(
+        asks,
+        session("Drop payments table", BotState::AsksYou, "shop-api"),
+    )]
+}
+
+fn docs_site() -> Vec<(Outcome, Row)> {
+    let mut closed = outcome("Search page", "idle", "docs-site");
+    closed.task = Some(crate::features::observe::TaskState::Done);
+    vec![(closed, session("Search page", BotState::Idle, "docs-site"))]
+}
+
+/// §7 step 5: the call reads the project, its verdict as resolved, its
+/// measured progress (or that there is none, to be described), its docs,
+/// and each record numbered, a need marked; the rules carry the four
+/// reasoning questions and the shape.
+#[test]
+fn the_call_reads_the_project_and_its_questions() {
+    let records = docs_site();
+    let g = grouped(&records, Some((12, 14)));
+    let project = Project {
+        group: &g,
+        records: records.clone(),
+        about: vec!["A documentation site for the shop.".into()],
+    };
+    let lines = facts(&project);
+    assert!(lines[0].contains("“docs-site”"), "{}", lines[0]);
+    assert!(
+        lines[0].contains("12 of 14 tasks done (86%)"),
+        "{}",
+        lines[0]
+    );
+    assert!(lines[0].contains("A documentation site"), "{}", lines[0]);
+    assert!(lines[1].contains("\"record\": 1"), "{}", lines[1]);
+
+    let unmeasured = grouped(&shop_api(), None);
+    let project = Project {
+        group: &unmeasured,
+        records: shop_api(),
+        about: Vec::new(),
+    };
+    let lines = facts(&project);
+    assert!(
+        lines[0].contains("none: describe it, never number it"),
+        "{}",
+        lines[0]
+    );
+    assert!(lines[1].contains("waits on the user"), "{}", lines[1]);
+
+    let asked = request(&project, Some("The verdict must agree."), 1);
+    assert!(
+        asked
+            .prompt
+            .contains("Question: Where does this project stand?")
+    );
+    assert!(asked.prompt.contains("The verdict must agree."));
+    for question in [
+        "moving toward its goal",
+        "blocking it",
+        "What changed",
+        "measured",
+    ] {
+        assert!(asked.instructions.contains(question), "{question}");
+    }
+    assert!(asked.shape.is_some());
+}
+
+/// The answer is read only in its shape and finished; a verdict outside
+/// the five words is no answer.
+#[test]
+fn an_answer_is_read_only_in_its_shape() {
+    let ok = parse(&generated(
+        r#"{"verdict":"waiting_on_you","progress":"\"“shop-api” waits on you.\"","decisions":["“Drop payments table” asks whether to drop the old table."],"records":[1,1]}"#,
+    ))
+    .unwrap();
+    assert_eq!(ok.verdict, Verdict::WaitingOnYou);
+    assert_eq!(ok.progress, "“shop-api” waits on you.");
+    assert_eq!(ok.records, vec![1]);
+    assert!(
+        parse(&generated(
+            r#"{"verdict":"almost there","progress":"x","records":[1]}"#
+        ))
+        .is_none()
+    );
+    let mut cut = generated(r#"{"verdict":"moving","progress":"x","records":[1]}"#);
+    cut.finish = Finish::Length;
+    assert!(parse(&cut).is_none());
+}
+
+/// §8: the verdict agrees with the resolved state. A project with a
+/// record that asks is waiting on the user (or stuck), never moving; a
+/// quiet one is quiet; "done" needs the work done.
+#[test]
+fn the_verdict_agrees_with_the_state() {
+    let records = shop_api();
+    let g = grouped(&records, None);
+    let asking = Project {
+        group: &g,
+        records,
+        about: Vec::new(),
+    };
+    assert!(verdict_holds(Verdict::WaitingOnYou, &asking));
+    assert!(verdict_holds(Verdict::Stuck, &asking));
+    assert!(!verdict_holds(Verdict::Moving, &asking));
+    assert!(!verdict_holds(Verdict::Done, &asking));
+    assert!(!verdict_holds(Verdict::Quiet, &asking));
+
+    let records = docs_site();
+    let g = grouped(&records, Some((12, 14)));
+    let measured = Project {
+        group: &g,
+        records: records.clone(),
+        about: Vec::new(),
+    };
+    assert!(verdict_holds(Verdict::Moving, &measured));
+    assert!(
+        !verdict_holds(Verdict::Done, &measured),
+        "12 of 14 isn't done"
+    );
+    assert!(!verdict_holds(Verdict::WaitingOnYou, &measured));
+    let g = grouped(&records, Some((14, 14)));
+    let all = Project {
+        group: &g,
+        records,
+        about: Vec::new(),
+    };
+    assert!(verdict_holds(Verdict::Done, &all));
+}
+
+/// §5 and §8: a figure is the project's own measured one; unmeasured, no
+/// number or percent at all.
+#[test]
+fn a_figure_is_the_projects_own_measure() {
+    let records = docs_site();
+    let g = grouped(&records, Some((12, 14)));
+    let project = Project {
+        group: &g,
+        records: records.clone(),
+        about: Vec::new(),
+    };
+    let holds_with = |text: &str| figures_hold(&brief(Verdict::Moving, text, &[], &[1]), &project);
+    assert!(holds_with(
+        "“docs-site” is nearly done: 12 of its 14 tasks are finished."
+    ));
+    assert!(holds_with("“docs-site” is 86% done."));
+    assert!(holds_with("“docs-site” closed its search page task."));
+    assert!(!holds_with("“docs-site” is about 4% done."));
+    assert!(!holds_with("“docs-site” has 11 of 14 tasks done."));
+
+    let g = grouped(&records, None);
+    let unmeasured = Project {
+        group: &g,
+        records,
+        about: Vec::new(),
+    };
+    let b = brief(Verdict::Moving, "“docs-site” is about 40% done.", &[], &[1]);
+    assert!(!figures_hold(&b, &unmeasured));
+    assert_eq!(holds(&b, &unmeasured), Err(Miss::Figure));
+    assert!(
+        Miss::Figure
+            .told(&unmeasured)
+            .contains("no number or percent")
+    );
+}
+
+/// The briefing as 1 to 3 sentences: its progress over its records, each
+/// decision over the records that wait on the user; one that cites none
+/// of its project's records is empty.
+#[test]
+fn a_briefing_becomes_its_groups_sentences() {
+    let mut records = shop_api();
+    records.extend(docs_site());
+    let g = grouped(&records[..1], None);
+    let project = Project {
+        group: &g,
+        records: records.clone(),
+        about: Vec::new(),
+    };
+    let b = brief(
+        Verdict::WaitingOnYou,
+        "“shop-api” waits on you, and “Search page” closed a task.",
+        &["“Drop payments table” asks whether to drop the old payments table."],
+        &[1, 2],
+    );
+    let said = sentences(&b, &project);
+    assert_eq!(said.len(), 2);
+    assert_eq!(said[0].rows.len(), 2);
+    assert_eq!(said[1].rows.len(), 1);
+    assert_eq!(said[1].rows[0].id, "Drop payments table");
+    assert_eq!(
+        holds(&brief(Verdict::WaitingOnYou, "x", &[], &[7]), &project),
+        Err(Miss::Empty)
+    );
+    assert_eq!(holds(&b, &project), Ok(()));
+}

@@ -346,6 +346,7 @@ fn a_scheduled_report_has_its_totals_projects_and_runway() {
         secrets: &RedactionSecrets,
         outcomes: &s.outcomes,
         needs: s.needs().len(),
+        measured: &[],
     };
     for line in &lines {
         let rows = line

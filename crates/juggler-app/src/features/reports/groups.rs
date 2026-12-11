@@ -67,6 +67,16 @@ pub struct Progress {
     pub source: String,
 }
 
+/// `done` of `total` as a whole percent, rounded half up (12 of 14: 86).
+#[must_use]
+pub fn percent_of((done, total): (u32, u32)) -> u32 {
+    if total == 0 {
+        return 0;
+    }
+    let (d, t) = (u64::from(done), u64::from(total));
+    u32::try_from((d * 200 + t) / (t * 2)).unwrap_or(u32::MAX)
+}
+
 impl Progress {
     /// At least 80% done: what "almost complete" needs (§5).
     #[must_use]

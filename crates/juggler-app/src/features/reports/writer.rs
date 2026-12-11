@@ -54,6 +54,11 @@ pub fn write(
         return Ok(Written::Nothing);
     }
     begin(store, seed, id, now_ms)?;
+    let measured: Vec<(u32, u32)> = seed
+        .groups()
+        .iter()
+        .filter_map(|g| g.progress.as_ref().map(|p| (p.done, p.total)))
+        .collect();
     let rules = Rules {
         window: (seed.due.start_ms, seed.due.end_ms),
         zone,
@@ -62,6 +67,7 @@ pub fn write(
         secrets,
         outcomes: &seed.outcomes,
         needs: seed.needs().len(),
+        measured: &measured,
     };
     let (tries, last) = match drafted(drafter, seed, &rules) {
         Ok(tried) => tried,

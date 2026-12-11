@@ -38,6 +38,7 @@ fn rules<'a>(scope: &'a Scope, zone: &'a TimeZone, failure_first: bool) -> Rules
         secrets: &RedactionSecrets,
         outcomes: &[],
         needs: 0,
+        measured: &[],
     }
 }
 
@@ -417,5 +418,59 @@ fn a_sentence_that_breaks_off_is_dropped() {
             Ok(()),
             "{text}"
         );
+    }
+}
+
+/// Briefings §5 and §8: a project's measured figure may be given, as
+/// "12 of its 14" or its rounded percent, and a sentence that states it
+/// may call that work done; any other figure or percent is dropped.
+#[test]
+fn a_measured_figure_is_the_only_figure_beyond_the_records() {
+    use super::super::outcome::Outcome;
+    use crate::features::observe::TaskState;
+    let docs = session("Search page", BotState::Idle, "docs-site");
+    let outcomes = [Outcome {
+        id: "Search page".into(),
+        name: "Search page".into(),
+        project: Some("docs-site".into()),
+        state: "idle".into(),
+        task: Some(TaskState::Done),
+        ..Outcome::default()
+    }];
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    let measured = [(12, 14)];
+    let with = Rules {
+        outcomes: &outcomes,
+        measured: &measured,
+        ..rules(&scope, &zone, false)
+    };
+    let without = Rules {
+        outcomes: &outcomes,
+        ..rules(&scope, &zone, false)
+    };
+    let rows = std::slice::from_ref(&docs);
+    let check = |text: &str, r: &Rules<'_>| sentence_ok(&said(text, rows), r);
+    let measured_text =
+        "“Search page” closed a task in “docs-site”, and 12 of its 14 tasks are done.";
+    assert_eq!(check(measured_text, &with), Ok(()));
+    assert_eq!(
+        check(measured_text, &without),
+        Err(Dropped::Claim),
+        "no measure: neither the figure nor \u{201c}done\u{201d} holds"
+    );
+    assert_eq!(
+        check(
+            "“Search page” closed a task in “docs-site”, which is 86% done.",
+            &with
+        ),
+        Ok(())
+    );
+    for invented in [
+        "“Search page” closed a task in “docs-site”, which is about 4% done.",
+        "“Search page” closed a task in “docs-site”, which is 90 percent of the way.",
+        "“Search page” closed a task in “docs-site”, and 11 of its 14 tasks are done.",
+    ] {
+        assert!(check(invented, &with).is_err(), "{invented}");
     }
 }

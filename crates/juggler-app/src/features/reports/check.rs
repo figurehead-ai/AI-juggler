@@ -23,6 +23,10 @@
 //! 8. **Whole sentences** (0.5.7, found on Dev): a sentence that breaks
 //!    off ("… is waiting on you with a question —.", "… finished, .")
 //!    or holds an empty quotation is dropped.
+//! 9. **Measured figures** (0.5.9, briefings §5 and §8): a percent is a
+//!    measured progress figure's (rounded) or a cited record's room left;
+//!    "12 of 14" may be a project's measured tasks or plan steps, and a
+//!    sentence that states one may say its work is done or finished.
 
 use jiff::tz::TimeZone;
 use juggler_core::storage::memory::SecretScan;
@@ -148,6 +152,9 @@ pub struct Rules<'a> {
     /// The needs lines the report leads with: a sentence may count them
     /// ("while 2 need you").
     pub needs: usize,
+    /// The window's measured progress figures, `(done, total)` (briefings
+    /// §5): the only figures a sentence may give beyond its records'.
+    pub measured: &'a [(u32, u32)],
 }
 
 /// The report's verdict.
@@ -233,10 +240,14 @@ pub fn sentence_ok(sentence: &Sentence, rules: &Rules<'_>) -> Result<(), Dropped
     if !sentence.rows.iter().all(|row| rules.scope.holds(row)) {
         return Err(Dropped::Scope);
     }
-    if !rules.outcomes.is_empty() && !claims_hold(sentence, rules.outcomes, rules.needs) {
+    if !rules.outcomes.is_empty()
+        && !claims_hold(sentence, rules.outcomes, rules.needs, rules.measured)
+    {
         return Err(Dropped::Claim);
     }
-    if !counts_hold(sentence, rules.outcomes, rules.needs) {
+    if !counts_hold(sentence, rules.outcomes, rules.needs, rules.measured)
+        || !percents_hold(sentence, rules.outcomes, rules.measured)
+    {
         return Err(Dropped::Count);
     }
     if !times_hold(&sentence.text, rules) {
@@ -354,7 +365,12 @@ fn cited<'o>(
 
 /// §5.2 (amended): every outcome word, and every quoted name, of a
 /// sentence is held by a record it cites (its name or its project's).
-fn claims_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome], needs: usize) -> bool {
+fn claims_hold(
+    sentence: &Sentence,
+    outcomes: &[super::outcome::Outcome],
+    needs: usize,
+    measured: &[(u32, u32)],
+) -> bool {
     let cited = cited(sentence, outcomes);
     // Every cited record is one of the window's, and news: what only went
     // on working is the rollup line's, never a sentence's.
@@ -384,8 +400,19 @@ fn claims_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome], needs:
     // "Needs you" is held by a cited need or the report's needs lines
     // (2026-12-04: Apple's model wrote "and 1 still needs you" when
     // nothing did).
+    // A measured figure stated in the sentence holds "done" or "finished"
+    // for the work it counts ("12 of its 14 tasks are finished").
+    let states_measure = stated_parts(&sentence.text)
+        .into_iter()
+        .any(|pair| measured.contains(&pair))
+        || stated_percents(&sentence.text)
+            .into_iter()
+            .flatten()
+            .any(|n| measured.iter().any(|m| super::groups::percent_of(*m) == n));
     let claims_ok = said.into_iter().all(|claim| {
-        cited.iter().any(|o| o.holds(claim)) || (claim == super::outcome::Claim::Needs && needs > 0)
+        cited.iter().any(|o| o.holds(claim))
+            || (claim == super::outcome::Claim::Needs && needs > 0)
+            || (claim == super::outcome::Claim::Finished && states_measure)
     });
     let names_ok = super::outcome::quoted(&sentence.text).iter().all(|name| {
         cited.iter().any(|o| {
@@ -399,7 +426,25 @@ fn claims_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome], needs:
 /// hold: its failing tests of all it ran (2026-12-04: Apple's model wrote
 /// "1 of 3 sessions still needs your help" from "3 need you", each number
 /// true, the pair not).
-fn parts_hold(sentence: &Sentence, of: &[&super::outcome::Outcome]) -> bool {
+fn parts_hold(
+    sentence: &Sentence,
+    of: &[&super::outcome::Outcome],
+    measured: &[(u32, u32)],
+) -> bool {
+    stated_parts(&sentence.text)
+        .into_iter()
+        .all(|(part, whole)| {
+            measured.contains(&(part, whole))
+                || of.iter().any(|o| {
+                    o.failed == Some(part)
+                        && o.passed.map_or(Some(part), |p| Some(p + part)) == Some(whole)
+                })
+        })
+}
+
+/// The parts of a whole a sentence states ("3 of 151", "12 of its 14"),
+/// outside its quoted names.
+pub(super) fn stated_parts(text: &str) -> Vec<(u32, u32)> {
     let value = |w: &str| {
         let w = w.trim_matches(|c: char| !c.is_alphanumeric());
         w.parse::<u32>().ok().or_else(|| {
@@ -409,25 +454,76 @@ fn parts_hold(sentence: &Sentence, of: &[&super::outcome::Outcome]) -> bool {
                 .and_then(|n| u32::try_from(n).ok())
         })
     };
-    let text = unquoted(&sentence.text);
-    let words: Vec<&str> = text.split_whitespace().collect();
+    let text = unquoted(text);
+    let words: Vec<&str> = text
+        .split_whitespace()
+        .filter(|w| !matches!(*w, "its" | "the" | "their"))
+        .collect();
     words
         .windows(3)
-        .all(|w| match (value(w[0]), w[1], value(w[2])) {
-            (Some(part), "of", Some(whole)) => of.iter().any(|o| {
-                o.failed == Some(part)
-                    && o.passed.map_or(Some(part), |p| Some(p + part)) == Some(whole)
-            }),
-            _ => true,
+        .filter_map(|w| match (value(w[0]), w[1], value(w[2])) {
+            (Some(part), "of", Some(whole)) => Some((part, whole)),
+            _ => None,
         })
+        .collect()
 }
 
-fn counts_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome], needs: usize) -> bool {
+/// Every percent the sentence gives ("86%", "86 percent") is a measured
+/// figure's, rounded, or a cited record's room left (briefings §8: never
+/// "about 4%" from nothing).
+fn percents_hold(
+    sentence: &Sentence,
+    outcomes: &[super::outcome::Outcome],
+    measured: &[(u32, u32)],
+) -> bool {
     let of = cited(sentence, outcomes);
-    if !outcomes.is_empty() && !parts_hold(sentence, &of) {
+    stated_percents(&sentence.text).into_iter().all(|n| {
+        n.is_some_and(|n| {
+            measured.iter().any(|m| super::groups::percent_of(*m) == n)
+                || of.iter().any(|o| o.runway_left.map(u32::from) == Some(n))
+        })
+    })
+}
+
+/// The percents a sentence gives, outside its quoted names: each its
+/// number, or `None` when it isn't one in digits ("ninety percent").
+pub(super) fn stated_percents(text: &str) -> Vec<Option<u32>> {
+    let text = unquoted(text);
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let mut out = Vec::new();
+    for (i, raw) in words.iter().enumerate() {
+        let next = words.get(i + 1).copied().unwrap_or_default();
+        let digits = raw.trim_start_matches(|c: char| !c.is_ascii_digit());
+        if digits.contains('%') {
+            out.push(digits.split('%').next().and_then(|n| n.parse::<u32>().ok()));
+        } else if next.trim_matches(|c: char| !c.is_alphanumeric()) == "percent" {
+            out.push(
+                raw.trim_matches(|c: char| !c.is_ascii_digit())
+                    .parse::<u32>()
+                    .ok(),
+            );
+        }
+    }
+    out
+}
+
+fn counts_hold(
+    sentence: &Sentence,
+    outcomes: &[super::outcome::Outcome],
+    needs: usize,
+    measured: &[(u32, u32)],
+) -> bool {
+    let of = cited(sentence, outcomes);
+    if !outcomes.is_empty() && !parts_hold(sentence, &of, measured) {
         return false;
     }
     let mut facts: Vec<usize> = of.iter().flat_map(|o| o.numbers()).collect();
+    facts.extend(
+        measured
+            .iter()
+            .flat_map(|(d, t)| [*d, *t])
+            .filter_map(|n| usize::try_from(n).ok()),
+    );
     if !outcomes.is_empty() {
         facts.extend(super::outcome::tallies(&of));
         facts.push(needs);
