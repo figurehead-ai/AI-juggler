@@ -1,29 +1,28 @@
-//! 0.5.9 (D-197, the second route): a brief hidden launch of a closed
-//! desktop-app profile, so the app fetches its plan usage itself and its
-//! reading comes in where AI Juggler already reads the app's meter. For a
-//! profile whose folder's own usage command can't measure (`signed_out`:
-//! a profile used only through the Claude app keeps a CLI sign-in that ends
-//! about a month on, D-181), this is the only route to a fresh reading.
+//! 0.5.9 (D-197, the second route): a brief launch of a closed
+//! desktop-app profile while the user is away, so the app fetches its plan
+//! usage itself and its reading comes in where AI Juggler already reads the
+//! app's meter. For a profile whose folder's own usage command can't
+//! measure (`signed_out`: a profile used only through the Claude app keeps
+//! a CLI sign-in that ends about a month on, D-181), this is the only route
+//! to a fresh reading.
 //!
-//! Its guardrails (the maintainer's ruling):
-//! 1. Hidden and behind (`open -n -g -j`), through the one launcher every
-//!    door uses (`places::start`), so the profile keeps its account. Our
-//!    process is found by `ps` (the app's main program, with that profile's
-//!    folder, started after the launch). If it shows itself without being
-//!    brought forward, it is quit at once and recorded (`window_shown`).
-//! 2. Only that process is quit: when the reading arrives, or at [`CAP`].
-//!    An app that comes forward is quit as well (`came_forward`): its own
-//!    activation can't be told from the user's click (the Claude app
-//!    activates itself on launch, the lab found), so nothing is ever left
-//!    in front. Handing it over to a user who opens it meanwhile waits for
-//!    a way to tell the two apart.
-//!
-//! No tool offers this route today: the Claude app, the one it was ruled
-//! for, shows its window and comes forward when opened, whatever `open`
-//! asks (D-197's lab, 2026-12-11).
+//! The maintainer's ruling, after the lab (2026-12-11: the Claude app
+//! comes to the front when opened, whatever `open` asks): "open it only
+//! when you're away". So:
+//! 1. Only while the user is away ([`away`]: the screen locked, or no
+//!    keyboard or mouse input for [`AWAY_IDLE`]), checked right before the
+//!    launch; can't tell counts as here. It may come to the front: nobody
+//!    is at the screen. It still starts behind when it can (`open -n -g
+//!    -j`), through the one launcher every door uses (`places::start`), so
+//!    the profile keeps its account; our process is found by `ps` (the
+//!    app's main program, with that profile's folder, started after the
+//!    launch).
+//! 2. Only that process is quit: when the reading arrives, at [`CAP`], or
+//!    at once when the user comes back ([`back`]: unlocked, with input in
+//!    the last [`BACK_IDLE`]; `user_returned`): it's ours and they haven't
+//!    touched it yet.
 //! 3. Never for a profile that runs, that Keep alive is on for, or that a
-//!    move holds; never on low battery, with the lid closed or the screen
-//!    locked.
+//!    move holds; never on low battery or with the lid closed.
 //! 4. At most every [`EVERY_MS`] per Account, one launch at a time, and only
 //!    when the Account's freshest reading is older than the probe's cadence.
 //! 5. Nothing is read but the app's usage history (the adapter's
@@ -32,7 +31,7 @@
 //! 6. On unless turned off in Settings › Accounts (`SETTING_KEY`). It causes
 //!    no macOS prompt: starting an app the user already opened asks nothing
 //!    (`open_app` refuses one never opened, AJ-E1547), and the checks read
-//!    `ps`, `ioreg` and the app's own running state.
+//!    `ps` and `ioreg`.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -56,21 +55,44 @@ const FIND: Duration = Duration::from_secs(10);
 /// Between two looks.
 const LOOK: Duration = Duration::from_millis(500);
 
-/// How the app looks now: hidden (as launched) and in front (the user
-/// brought it forward).
+/// No input for this long is away.
+pub const AWAY_IDLE: Duration = Duration::from_mins(5);
+/// Input within this long, unlocked, is back.
+pub const BACK_IDLE: Duration = Duration::from_secs(30);
+
+/// Whether the user is at the Mac: the screen's lock and the time since
+/// the last keyboard or mouse input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Seen {
-    /// Still hidden.
-    pub hidden: bool,
-    /// The frontmost app.
-    pub active: bool,
+pub struct Here {
+    /// The screen is locked.
+    pub locked: bool,
+    /// Since the last input, ms.
+    pub idle_ms: i64,
+}
+
+/// Away: locked, or idle for [`AWAY_IDLE`]; can't tell is here.
+#[must_use]
+pub fn away(here: Option<Here>) -> bool {
+    here.is_some_and(|h| h.locked || h.idle_ms >= ms(AWAY_IDLE))
+}
+
+/// Back: unlocked with input within [`BACK_IDLE`]; can't tell is back.
+#[must_use]
+pub fn back(here: Option<Here>) -> bool {
+    here.is_none_or(|h| !h.locked && h.idle_ms < ms(BACK_IDLE))
+}
+
+fn ms(span: Duration) -> i64 {
+    i64::try_from(span.as_millis()).unwrap_or(i64::MAX)
 }
 
 /// What a launch needs from the Mac beyond starting and quitting (a seam:
 /// the tests script it).
 pub trait Watch: Starter {
-    /// Why not now (low battery, lid closed, screen locked), if so.
+    /// Why not now (low battery, lid closed), if so.
     fn not_now(&self) -> Option<&'static str>;
+    /// Whether the user is at the Mac; `None` when it can't be told.
+    fn here(&self) -> Option<Here>;
     /// The app `app_id` running on `instance` that started at or after
     /// `since_ms`: its pid and start (by `ps`).
     fn find(
@@ -82,8 +104,6 @@ pub trait Watch: Starter {
     ) -> Option<(u32, Option<i64>)>;
     /// Whether the app `app_id` runs on `instance` now (any process).
     fn runs(&self, hosts: &HostRegistry, app_id: &str, instance: &Path) -> bool;
-    /// How process `pid` looks now; `None` when it can't be told.
-    fn seen(&self, pid: u32) -> Option<Seen>;
     /// Waits `span`.
     fn pause(&self, span: Duration) {
         std::thread::sleep(span);
@@ -108,9 +128,8 @@ pub struct Planned {
 }
 
 /// How one launch ended: `refreshed`, `no_change` (quit at the cap),
-/// `window_shown` (it showed itself; quit at once, and a test fails),
-/// `came_forward` (it came to the front; quit at once, and a test fails),
-/// `not_started` (refused, or never seen in `ps`).
+/// `user_returned` (the user came back; quit at once), `not_started`
+/// (refused, or never seen in `ps`).
 pub type Outcome = &'static str;
 
 fn launches() -> &'static Mutex<HashMap<String, (i64, Outcome)>> {
@@ -151,14 +170,8 @@ pub fn launch(
     if let Ok(mut all) = launches().lock() {
         let before = all.insert(plan.account.clone(), (mac.now_ms(), outcome));
         if before.is_none_or(|(_, was)| was != outcome) {
-            tracing::info!(outcome, "hidden launch for a usage reading");
+            tracing::info!(outcome, "a launch while away for a usage reading");
         }
-    }
-    if matches!(outcome, "window_shown" | "came_forward") {
-        tracing::warn!(
-            outcome,
-            "a hidden launch for a usage reading showed itself; it was quit"
-        );
     }
     if outcome == "refreshed" {
         super::records::read_soon();
@@ -196,8 +209,8 @@ fn run(plan: &Planned, hosts: &HostRegistry, mac: &dyn Watch, state: &Arc<AppSta
 }
 
 /// Watches our process `pid` (started at `start`) until its reading comes
-/// in (`arrived`), it comes forward or shows itself, it ends, or [`CAP`];
-/// quits it unless it ended by itself.
+/// in (`arrived`), the user comes back, it ends, or [`CAP`]; quits it
+/// unless it ended by itself.
 pub fn watch(mac: &dyn Watch, pid: u32, start: Option<i64>, arrived: impl Fn() -> bool) -> Outcome {
     let quit = |outcome: Outcome| {
         if mac.alive(pid, start) {
@@ -207,13 +220,8 @@ pub fn watch(mac: &dyn Watch, pid: u32, start: Option<i64>, arrived: impl Fn() -
     };
     let mut waited = Duration::ZERO;
     loop {
-        if let Some(seen) = mac.seen(pid) {
-            if seen.active {
-                return quit("came_forward");
-            }
-            if !seen.hidden {
-                return quit("window_shown");
-            }
+        if back(mac.here()) {
+            return quit("user_returned");
         }
         if !mac.alive(pid, start) {
             return if arrived() { "refreshed" } else { "no_change" };
@@ -240,8 +248,8 @@ fn newer(plan: &Planned, instance: &Path, before: Option<i64>) -> bool {
 /// older than the probe's cadence and that wasn't launched for in
 /// [`EVERY_MS`], the stalest first; through a profile of the tool's
 /// desktop app on that folder that doesn't run, Keep alive is off for, and
-/// that the app starts by its own folder. Nothing on low battery, with the
-/// lid closed or the screen locked.
+/// that the app starts by its own folder. Only while the user is away;
+/// nothing on low battery or with the lid closed.
 pub fn due(
     state: &Arc<AppState>,
     folders: &[super::probe::Weighed],
@@ -265,7 +273,7 @@ pub fn due(
             older(at, super::probe::EVERY_MS).then_some((at.unwrap_or(i64::MIN), f))
         })
         .collect();
-    if candidates.is_empty() || mac.not_now().is_some() {
+    if candidates.is_empty() || mac.not_now().is_some() || !away(mac.here()) {
         return None;
     }
     candidates.sort_by_key(|(at, _)| *at);
@@ -363,11 +371,13 @@ impl Watch for System {
         if lid_closed() {
             return Some("the lid is closed");
         }
-        // Can't tell counts as locked: never launch on a guess.
-        if crate::focus::screen_locked().unwrap_or(true) {
-            return Some("the screen is locked");
-        }
         None
+    }
+    fn here(&self) -> Option<Here> {
+        Some(Here {
+            locked: crate::focus::screen_locked().ok()?,
+            idle_ms: crate::features::notifications::presence::idle_ms()?,
+        })
     }
     fn find(
         &self,
@@ -396,23 +406,6 @@ impl Watch for System {
         crate::features::conversations::places::running_apps(&table, hosts, &home)
             .iter()
             .any(|app| app.runs(app_id, Some(instance)))
-    }
-    fn seen(&self, pid: u32) -> Option<Seen> {
-        #[cfg(target_os = "macos")]
-        {
-            let pid = i32::try_from(pid).ok()?;
-            let app =
-                objc2_app_kit::NSRunningApplication::runningApplicationWithProcessIdentifier(pid)?;
-            Some(Seen {
-                hidden: app.isHidden(),
-                active: app.isActive(),
-            })
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let _ = pid;
-            None
-        }
     }
 }
 

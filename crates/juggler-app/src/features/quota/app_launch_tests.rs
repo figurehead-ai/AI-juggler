@@ -1,15 +1,16 @@
-//! 0.5.9 (D-197): the hidden launch's watch, on a scripted Mac.
+//! 0.5.9 (D-197): the launch while away, on a scripted Mac.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::*;
 
-/// A scripted Mac: how the app looks at each look, and what was quit.
+/// A scripted Mac: who is at it at each look, and what was quit.
 struct Script {
-    /// From which look on the app shows itself / is in front.
-    shown_from: Option<u32>,
-    active_from: Option<u32>,
+    /// From which look on the user is back.
+    back_from: Option<u32>,
+    /// Whether it can tell at all.
+    tells: bool,
     looks: AtomicU32,
     quit: Mutex<Vec<u32>>,
     alive: bool,
@@ -18,8 +19,8 @@ struct Script {
 impl Script {
     fn new() -> Self {
         Self {
-            shown_from: None,
-            active_from: None,
+            back_from: None,
+            tells: true,
             looks: AtomicU32::new(0),
             quit: Mutex::new(Vec::new()),
             alive: true,
@@ -59,11 +60,12 @@ impl Watch for Script {
     fn runs(&self, _: &HostRegistry, _: &str, _: &Path) -> bool {
         false
     }
-    fn seen(&self, _: u32) -> Option<Seen> {
+    fn here(&self) -> Option<Here> {
         let look = self.looks.fetch_add(1, Ordering::SeqCst);
-        Some(Seen {
-            hidden: self.shown_from.is_none_or(|from| look < from),
-            active: self.active_from.is_some_and(|from| look >= from),
+        let is_back = self.back_from.is_some_and(|from| look >= from);
+        self.tells.then_some(Here {
+            locked: !is_back,
+            idle_ms: if is_back { 2_000 } else { 600_000 },
         })
     }
     fn pause(&self, _: Duration) {}
@@ -90,23 +92,39 @@ fn no_reading_by_the_cap_is_quit_as_no_change() {
     assert!((55..=65).contains(&looks), "{looks}");
 }
 
+/// The maintainer's ruling: back at the Mac during our launch, it's quit
+/// at once (it's ours; they haven't touched it yet).
 #[test]
-fn a_window_that_shows_is_closed_at_once_and_recorded() {
+fn the_user_coming_back_quits_it_at_once() {
     let mut mac = Script::new();
-    mac.shown_from = Some(2);
-    assert_eq!(watch(&mac, 42, Some(1), || false), "window_shown");
+    mac.back_from = Some(3);
+    assert_eq!(watch(&mac, 42, Some(1), || false), "user_returned");
     assert_eq!(mac.quit_pids(), [42]);
 }
 
-/// The lab (aij-test, 2026-12-11): the Claude app came to the front by
-/// itself within a second. Its own activation can't be told from the
-/// user's, so an app in front is quit at once: nothing is left in front.
+/// Can't tell whether anyone is there: counted as back, so quit.
 #[test]
-fn one_that_comes_forward_is_quit_at_once() {
+fn not_telling_who_is_there_counts_as_back() {
     let mut mac = Script::new();
-    mac.active_from = Some(1);
-    assert_eq!(watch(&mac, 42, Some(1), || false), "came_forward");
+    mac.tells = false;
+    assert_eq!(watch(&mac, 42, Some(1), || false), "user_returned");
     assert_eq!(mac.quit_pids(), [42]);
+}
+
+#[test]
+fn away_is_locked_or_five_idle_minutes_and_back_is_input_unlocked() {
+    let here = |locked, idle_ms| Some(Here { locked, idle_ms });
+    assert!(away(here(true, 0)));
+    assert!(away(here(false, 5 * 60_000)));
+    assert!(!away(here(false, 4 * 60_000)));
+    assert!(!away(None), "can't tell is here");
+    assert!(back(here(false, 10_000)));
+    assert!(
+        !back(here(true, 10_000)),
+        "input on the lock screen isn't back"
+    );
+    assert!(!back(here(false, 60_000)));
+    assert!(back(None), "can't tell is back");
 }
 
 #[test]
