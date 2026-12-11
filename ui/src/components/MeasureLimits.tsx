@@ -62,6 +62,8 @@ export function probeOutcome(outcome: string | null, tool: string): string {
       return `${tool}'s own sign-in here has ended, so it can't measure until it's signed in again`;
     case "failed":
       return `${tool} couldn't check (signed out, or offline)`;
+    case "folder_in_use":
+      return `${tool} is running on this account right now, so it's asked again once that's closed`;
     case "reached_model":
       return `this version of ${tool} sent its usage command to the model instead of running it, so it isn't asked again until ${tool} updates`;
     case "timed_out":

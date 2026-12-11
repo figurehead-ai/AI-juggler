@@ -148,8 +148,9 @@ pub fn read(home: &Path, threads: &[String]) -> Automation {
     automation
 }
 
-/// A short conversation with the user's `codex app-server` on `home`.
-struct Server {
+/// A short conversation with the user's `codex app-server` on `home`
+/// (stopped when dropped).
+pub(crate) struct Server {
     child: std::process::Child,
     stdin: std::process::ChildStdin,
     lines: Lines,
@@ -157,7 +158,7 @@ struct Server {
 }
 
 impl Server {
-    fn start(bin: &Path, home: &Path) -> Result<Self, AdapterError> {
+    pub(crate) fn start(bin: &Path, home: &Path) -> Result<Self, AdapterError> {
         let failed =
             |why: String| AdapterError::InvalidLaunch(format!("Codex's app-server: {why}"));
         let mut command = juggler_adapter::user_path::command(bin);
@@ -216,7 +217,7 @@ impl Server {
     }
 
     /// The result of `method`, or its error in words.
-    fn call(&mut self, method: &str, params: &Value) -> Result<Value, AdapterError> {
+    pub(crate) fn call(&mut self, method: &str, params: &Value) -> Result<Value, AdapterError> {
         self.next += 1;
         let id = self.next;
         self.send(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }))?;

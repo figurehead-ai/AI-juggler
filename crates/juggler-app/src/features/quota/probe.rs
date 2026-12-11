@@ -68,7 +68,9 @@ pub struct ProbeStatusInfo {
     pub last_run_ms: Option<i64>,
     /// How that run ended (D-181): `refreshed` (a newer reading came in),
     /// `no_change` (it ran and left none), `signed_out` (the tool's own
-    /// sign-in here has ended), `failed`, `timed_out`, `not_started`, and
+    /// sign-in here has ended), `failed`, `timed_out`, `not_started`,
+    /// `folder_in_use` (0.5.9: the tool runs on this folder now, so it is
+    /// asked once it's closed), and
     /// `reached_model` (0.5.9: the run went to the model, so this build of
     /// the tool isn't asked again).
     pub last_outcome: Option<String>,
@@ -148,6 +150,12 @@ fn perform(state: &Arc<AppState>, ask: &Ask) -> &'static str {
             let signed_out = adapter.limits_probe_signed_out(&end.stderr);
             command_outcome(end.ended, before, after, signed_out)
         }
+        Ask::Service(adapter, account)
+            if adapter.plan_usage_waits_for_free_folder()
+                && held_by_tool(adapter.as_ref(), &account.state_dir) =>
+        {
+            "folder_in_use"
+        }
         Ask::Service(adapter, account) => match adapter.plan_usage(account) {
             Some(Ok(reading)) => keep(state, account.id.as_str(), &reading),
             // Why, in words, is the adapter's; only that it failed is kept.
@@ -155,6 +163,27 @@ fn perform(state: &Arc<AppState>, ask: &Ask) -> &'static str {
             None => "not_started",
         },
     }
+}
+
+/// 0.5.9 (D-197): whether a process of `adapter`'s tool (a session of it,
+/// or its session server) holds a file in `folder` open now, by `ps` and
+/// the open-file listing: never a process's environment (D-37). When it
+/// can't be told for a process, it counts as holding (never ask beside it).
+fn held_by_tool(adapter: &dyn juggler_adapter::HarnessAdapter, folder: &std::path::Path) -> bool {
+    let folder = folder
+        .canonicalize()
+        .unwrap_or_else(|_| folder.to_path_buf());
+    crate::features::conversations::procs::table()
+        .values()
+        .filter(|process| {
+            let exe = process.exe.as_deref();
+            adapter.is_session_server(exe, &process.args)
+                || adapter.session_process(exe, &process.args).is_some()
+        })
+        .any(|process| {
+            crate::features::conversations::scan::open_files(process.pid)
+                .is_none_or(|open| open.iter().any(|file| file.starts_with(&folder)))
+        })
 }
 
 /// Keeps the windows a tool's service named as readings from it, and the

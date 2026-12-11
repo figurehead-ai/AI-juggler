@@ -1207,6 +1207,14 @@ pub trait ToolQuota: ToolIdentity {
         let _ = account;
         None
     }
+    /// 0.5.9 (D-197): whether [`Self::plan_usage`] must wait until no
+    /// process of this tool holds the account's folder open (Codex: asking
+    /// may renew the sign-in, and two renewals at once can reuse a
+    /// single-use token). Default: `false`.
+    #[must_use]
+    fn plan_usage_waits_for_free_folder(&self) -> bool {
+        false
+    }
 }
 
 /// AJ-E2016: Sessions running now: their processes, live and app session files, and what a session's tail says.
