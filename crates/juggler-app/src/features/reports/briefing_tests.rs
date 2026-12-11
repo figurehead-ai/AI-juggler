@@ -12,7 +12,9 @@ use crate::features::bot::dto::{BotRowKind, BotState};
 use crate::features::bot::world::tests_support::row;
 use crate::features::reports::groups::{Progress, group};
 
-fn session(name: &str, state: BotState, project: &str) -> Row {
+/// A session in `project` (its id `p:<project>`), shared with the
+/// briefer's tests.
+pub(in crate::features::reports) fn session(name: &str, state: BotState, project: &str) -> Row {
     let mut r = row(BotRowKind::Session, name, Some(state));
     r.project_id = Some(format!("p:{project}"));
     r.project = Some(project.to_owned());
@@ -65,7 +67,26 @@ fn brief(verdict: Verdict, progress: &str, decisions: &[&str], records: &[u32]) 
     }
 }
 
-fn shop_api() -> Vec<(Outcome, Row)> {
+/// Both projects' records, `shop-api`'s first.
+fn evening() -> Vec<(Outcome, Row)> {
+    let mut records = shop_api();
+    records.extend(docs_site());
+    records
+}
+
+/// `g`'s project over `records`, with nothing about it and no opener to
+/// avoid.
+fn plain<'g>(g: &'g Group, records: &[(Outcome, Row)]) -> Project<'g> {
+    Project {
+        group: g,
+        records: records.to_vec(),
+        about: Vec::new(),
+        avoid: Vec::new(),
+    }
+}
+
+/// `shop-api`: one session asking the user.
+pub(in crate::features::reports) fn shop_api() -> Vec<(Outcome, Row)> {
     let mut asks = outcome("Drop payments table", "asks", "shop-api");
     asks.task = None;
     vec![(
@@ -74,7 +95,8 @@ fn shop_api() -> Vec<(Outcome, Row)> {
     )]
 }
 
-fn docs_site() -> Vec<(Outcome, Row)> {
+/// `docs-site`: one session that closed a task.
+pub(in crate::features::reports) fn docs_site() -> Vec<(Outcome, Row)> {
     let mut closed = outcome("Search page", "idle", "docs-site");
     closed.task = Some(crate::features::observe::TaskState::Done);
     vec![(closed, session("Search page", BotState::Idle, "docs-site"))]
@@ -92,6 +114,7 @@ fn the_call_reads_the_project_and_its_questions() {
         group: &g,
         records: records.clone(),
         about: vec!["A documentation site for the shop.".into()],
+        avoid: vec!["_ is".into()],
     };
     let lines = facts(&project);
     assert!(lines[0].contains("“docs-site”"), "{}", lines[0]);
@@ -102,12 +125,19 @@ fn the_call_reads_the_project_and_its_questions() {
     );
     assert!(lines[0].contains("A documentation site"), "{}", lines[0]);
     assert!(lines[1].contains("\"record\": 1"), "{}", lines[1]);
+    let asked = request(&project, None, 0);
+    assert!(
+        asked.prompt.contains("already often begin \"_ is\""),
+        "{}",
+        asked.prompt
+    );
 
     let unmeasured = grouped(&shop_api(), None);
     let project = Project {
         group: &unmeasured,
         records: shop_api(),
         about: Vec::new(),
+        avoid: Vec::new(),
     };
     let lines = facts(&project);
     assert!(
@@ -115,7 +145,11 @@ fn the_call_reads_the_project_and_its_questions() {
         "{}",
         lines[0]
     );
-    assert!(lines[1].contains("waits on the user"), "{}", lines[1]);
+    assert!(
+        lines[1].contains("\"waits on the user\": \"is waiting on your answer\""),
+        "{}",
+        lines[1]
+    );
 
     let asked = request(&project, Some("The verdict must agree."), 1);
     assert!(
@@ -168,6 +202,7 @@ fn the_verdict_agrees_with_the_state() {
         group: &g,
         records,
         about: Vec::new(),
+        avoid: Vec::new(),
     };
     assert!(verdict_holds(Verdict::WaitingOnYou, &asking));
     assert!(verdict_holds(Verdict::Stuck, &asking));
@@ -181,6 +216,7 @@ fn the_verdict_agrees_with_the_state() {
         group: &g,
         records: records.clone(),
         about: Vec::new(),
+        avoid: Vec::new(),
     };
     assert!(verdict_holds(Verdict::Moving, &measured));
     assert!(
@@ -193,6 +229,7 @@ fn the_verdict_agrees_with_the_state() {
         group: &g,
         records,
         about: Vec::new(),
+        avoid: Vec::new(),
     };
     assert!(verdict_holds(Verdict::Done, &all));
 }
@@ -207,6 +244,7 @@ fn a_figure_is_the_projects_own_measure() {
         group: &g,
         records: records.clone(),
         about: Vec::new(),
+        avoid: Vec::new(),
     };
     let holds_with = |text: &str| figures_hold(&brief(Verdict::Moving, text, &[], &[1]), &project);
     assert!(holds_with(
@@ -222,6 +260,7 @@ fn a_figure_is_the_projects_own_measure() {
         group: &g,
         records,
         about: Vec::new(),
+        avoid: Vec::new(),
     };
     let b = brief(Verdict::Moving, "“docs-site” is about 40% done.", &[], &[1]);
     assert!(!figures_hold(&b, &unmeasured));
@@ -238,14 +277,9 @@ fn a_figure_is_the_projects_own_measure() {
 /// of its project's records is empty.
 #[test]
 fn a_briefing_becomes_its_groups_sentences() {
-    let mut records = shop_api();
-    records.extend(docs_site());
+    let records = evening();
     let g = grouped(&records[..1], None);
-    let project = Project {
-        group: &g,
-        records: records.clone(),
-        about: Vec::new(),
-    };
+    let project = plain(&g, &records);
     let b = brief(
         Verdict::WaitingOnYou,
         "“shop-api” waits on you, and “Search page” closed a task.",
@@ -262,4 +296,33 @@ fn a_briefing_becomes_its_groups_sentences() {
         Err(Miss::Empty)
     );
     assert_eq!(holds(&b, &project), Ok(()));
+}
+
+/// 0.5.7 (item 1, Dev), kept for the briefing's loop: its first step
+/// names each record by the handle the run issued, never by raw id, so
+/// the model's sentences can cite it (drafts were refused for `no_refs`
+/// and `claim` when it saw only session ids); its goal is the project's
+/// reasoning questions with its name to begin with.
+#[test]
+fn the_loops_facts_name_records_by_their_handles() {
+    use crate::features::ai::tools::{RefKind, RefTable};
+    let records = evening();
+    let g = grouped(&records[..1], None);
+    let project = plain(&g, &records);
+    let mut refs = RefTable::default();
+    let handles: Vec<String> = records.iter().map(|(_, row)| refs.issue(row)).collect();
+    let lines = loop_facts(&project, &|row: &Row| {
+        refs.handle_of(RefKind::of_row(row.kind), &row.id)
+    });
+    for (line, handle) in lines[1..].iter().zip(&handles) {
+        assert!(line.contains(&format!("\"{handle}\"")), "{line}");
+        assert!(!line.contains("\"record\""), "{line}");
+    }
+    let question = loop_question(&project);
+    assert!(question.contains("“shop-api”"), "{question}");
+    assert!(
+        question.chars().count() <= 600,
+        "{}",
+        question.chars().count()
+    );
 }

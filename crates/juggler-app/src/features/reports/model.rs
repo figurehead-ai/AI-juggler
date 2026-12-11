@@ -64,6 +64,36 @@ pub struct Seed {
 }
 
 impl Seed {
+    /// A test's seed: the window `due`, its `rows` and `outcomes`, the
+    /// measured `progress`, and every preference at its default (three
+    /// sentences, no scope, nothing stated or observed).
+    #[cfg(test)]
+    #[must_use]
+    pub fn plain(
+        due: Due,
+        rows: Vec<Row>,
+        outcomes: Vec<Outcome>,
+        progress: std::collections::HashMap<String, super::groups::Progress>,
+    ) -> Self {
+        Self {
+            due,
+            rollup: DigestInfo::default(),
+            rows,
+            scope: Scope::default(),
+            more_on_failures: false,
+            sentences: 3,
+            prefs_lines: Vec::new(),
+            cared: Vec::new(),
+            dislikes: Vec::new(),
+            openers: Vec::new(),
+            digest_subject: None,
+            folders: std::collections::HashMap::new(),
+            outcomes,
+            before: Vec::new(),
+            progress,
+        }
+    }
+
     /// The window's records in scope, grouped one group a project (or App)
     /// and ranked (briefings §2), each with its measured progress.
     #[must_use]

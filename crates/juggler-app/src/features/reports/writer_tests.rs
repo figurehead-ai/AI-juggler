@@ -57,14 +57,6 @@ fn session(name: &str, state: BotState) -> Row {
 
 fn seed(scope: Scope) -> Seed {
     Seed {
-        due: Due {
-            start_ms: DAY + 9 * HOUR,
-            end_ms: DAY + 13 * HOUR,
-            agents: vec!["api".into(), "web-app".into(), "docs".into()],
-            trigger: Trigger::Scheduled,
-            important: Vec::new(),
-            long: false,
-        },
         rollup: DigestInfo {
             start_ms: DAY + 9 * HOUR,
             end_ms: DAY + 13 * HOUR,
@@ -78,23 +70,24 @@ fn seed(scope: Scope) -> Seed {
             }],
             ..DigestInfo::default()
         },
-        rows: vec![
-            session("api", BotState::Finished),
-            session("web-app", BotState::AsksYou),
-            session("docs", BotState::Finished),
-        ],
         scope,
-        more_on_failures: false,
-        sentences: 3,
-        prefs_lines: Vec::new(),
-        cared: Vec::new(),
-        dislikes: Vec::new(),
-        openers: Vec::new(),
-        digest_subject: None,
-        folders: std::collections::HashMap::new(),
-        outcomes: Vec::new(),
-        before: Vec::new(),
-        progress: std::collections::HashMap::new(),
+        ..Seed::plain(
+            Due {
+                start_ms: DAY + 9 * HOUR,
+                end_ms: DAY + 13 * HOUR,
+                agents: vec!["api".into(), "web-app".into(), "docs".into()],
+                trigger: Trigger::Scheduled,
+                important: Vec::new(),
+                long: false,
+            },
+            vec![
+                session("api", BotState::Finished),
+                session("web-app", BotState::AsksYou),
+                session("docs", BotState::Finished),
+            ],
+            Vec::new(),
+            std::collections::HashMap::new(),
+        )
     }
 }
 
@@ -306,27 +299,6 @@ fn a_scope_preference_holds_in_the_sentences_and_the_needs() {
         out_of_scope.needs().is_empty(),
         "web-app's need is outside 'only api'"
     );
-}
-
-/// 0.5.7 (item 1, Dev): the loop's first step names each report line's
-/// records by the handles the run issued, never by raw ids, so the
-/// model's sentences can cite them (its drafts were refused for
-/// `no_refs` and `claim` when it saw only session ids).
-#[test]
-fn the_loops_report_lines_name_records_by_their_handles() {
-    use crate::features::ai::tools::RefTable;
-    let s = progress_seed();
-    let mut refs = RefTable::default();
-    let handles: Vec<String> = s.rows.iter().map(|row| refs.issue(row)).collect();
-    let text = crate::features::reports::runtime::report_lines(&s, &refs, &jiff::tz::TimeZone::UTC);
-    let lines: Vec<&str> = text.lines().skip(1).collect();
-    assert!(!lines.is_empty(), "{text}");
-    for line in &lines {
-        assert!(
-            handles.iter().any(|h| line.contains(&format!("\"{h}\""))),
-            "a line names its records by handle: {line}"
-        );
-    }
 }
 
 /// 0.5.7 (found on Dev): "“Desktop Jive GUI” looks stuck" was told at

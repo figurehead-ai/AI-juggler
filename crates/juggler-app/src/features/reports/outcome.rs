@@ -130,7 +130,7 @@ impl Outcome {
     /// session that needs the user is never told as progress without it
     /// (the 2026-12-04 rework: "closed a task" alone, for a failed
     /// session, read as all well).
-    fn need_words(&self, after: bool) -> Option<&'static str> {
+    pub(super) fn need_words(&self, after: bool) -> Option<&'static str> {
         Some(match (self.state.as_str(), after) {
             ("failed", false) => "stopped with an error",
             ("failed", true) => "is now stopped with an error",

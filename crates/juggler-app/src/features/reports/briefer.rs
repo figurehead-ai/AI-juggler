@@ -1,0 +1,277 @@
+//! The briefing drafter (docs/design/bot-briefings.md §7, steps 2 and 5):
+//! a report as one briefing per project. Code groups and ranks the
+//! window's news by project ([`super::groups`]); each group written out
+//! (at most six) is briefed by the model on its own facts, through the
+//! agent loop first (the north star: the loop is never switched off),
+//! then one structured call ([`super::briefing`]) when the loop gives
+//! nothing that holds, retried once with what missed; a group whose
+//! briefing still doesn't hold gets code's own line for its most urgent
+//! record, true by construction. Every sentence then passes the report's
+//! check in the writer, each with its group's code line to fall back on
+//! (D-172), so nothing unchecked is posted.
+
+use std::cell::RefCell;
+use std::time::Instant;
+
+use super::briefing::{self, Brief, Project, RECORDS_MAX};
+use super::check::Sentence;
+use super::groups::Group;
+use super::outcome::{Outcome, pick};
+use super::writer::{Draft, Drafted, Drafter, Seed};
+use crate::features::ai::broker::Lane;
+use crate::features::ai::engine::Stop;
+use crate::features::ai::tools::Row;
+use crate::features::bot::model::BotModel;
+use crate::features::bot::written;
+
+/// A project briefed through the agent loop: its draft, or none when the
+/// loop gave nothing to check.
+pub type Looper<'a> = dyn Fn(&Project<'_>) -> Option<Draft> + 'a;
+
+/// What a project's docs say it is for (digests), for its facts.
+pub type About<'a> = dyn Fn(&Group) -> Vec<String> + 'a;
+
+/// How a group was written, for the log and the gate: `loop`, `model`
+/// (the structured call) or `code`.
+pub type Routes = Vec<(String, &'static str)>;
+
+/// The drafter.
+pub struct Briefer<'a> {
+    model: &'a dyn BotModel,
+    lane: Lane,
+    zone: jiff::tz::TimeZone,
+    looper: Option<&'a Looper<'a>>,
+    about: Option<&'a About<'a>>,
+    /// Each group's route, in order (never stored).
+    pub routes: RefCell<Routes>,
+}
+
+impl<'a> Briefer<'a> {
+    /// A drafter on `model`, its structured calls in `lane`.
+    #[must_use]
+    pub fn new(model: &'a dyn BotModel, lane: Lane) -> Self {
+        Self {
+            model,
+            lane,
+            zone: crate::features::schedule::zone::local(),
+            looper: None,
+            about: None,
+            routes: RefCell::new(Vec::new()),
+        }
+    }
+
+    /// The same, its code lines' time words in `zone`.
+    #[must_use]
+    pub fn in_zone(mut self, zone: jiff::tz::TimeZone) -> Self {
+        self.zone = zone;
+        self
+    }
+
+    /// The same, each project briefed through `looper` first.
+    #[must_use]
+    pub fn with_loop(mut self, looper: &'a Looper<'a>) -> Self {
+        self.looper = Some(looper);
+        self
+    }
+
+    /// The same, each project's facts with what its docs say.
+    #[must_use]
+    pub fn with_about(mut self, about: &'a About<'a>) -> Self {
+        self.about = Some(about);
+        self
+    }
+
+    /// One project's sentences, how they were written, and whether the
+    /// loop read agents' own words; `Err` when the engine failed.
+    fn brief(&self, project: &Project<'_>, told: Option<&str>) -> Result<Briefed, ()> {
+        // The loop first, on every engine (a retry goes straight to the
+        // structured call: the loop isn't tried twice).
+        if told.is_none()
+            && let Some(looper) = self.looper
+            && let Some(draft) = looper(project).filter(|d| loop_holds(&d.sentences, project))
+        {
+            return Ok(Briefed {
+                sentences: draft.sentences,
+                route: "loop",
+                agent_words: draft.has_agent_words,
+            });
+        }
+        let attempt = u32::from(told.is_some());
+        let mut note = told.map(str::to_owned);
+        for retry in 0..2 {
+            let request = briefing::request(project, note.as_deref(), attempt * 2 + retry);
+            let stop = Stop::at(Instant::now() + written::DEADLINE * 2);
+            let generated = self
+                .model
+                .generate_in(&request, &stop, Some(self.lane))
+                .map_err(|_| ())?;
+            match briefing::parse(&generated.draft) {
+                None => note = Some("Answer in the shape asked for, every field filled.".into()),
+                Some(brief) => match briefing::holds(&brief, project) {
+                    Ok(()) => {
+                        return Ok(Briefed {
+                            sentences: briefing::sentences(&brief, project),
+                            route: "model",
+                            agent_words: false,
+                        });
+                    }
+                    Err(miss) => note = Some(miss.told(project)),
+                },
+            }
+        }
+        Ok(Briefed {
+            sentences: Vec::new(),
+            route: "code",
+            agent_words: false,
+        })
+    }
+}
+
+/// One project as it was briefed.
+struct Briefed {
+    sentences: Vec<Sentence>,
+    route: &'static str,
+    agent_words: bool,
+}
+
+/// The loop's sentences hold to the project: each cites only its
+/// records, and every figure is its measured one.
+fn loop_holds(said: &[Sentence], project: &Project<'_>) -> bool {
+    let Some((first, rest)) = said.split_first() else {
+        return false;
+    };
+    let ours = |row: &Row| project.records.iter().any(|(_, r)| r.id == row.id);
+    let brief = Brief {
+        verdict: project.group.verdict,
+        progress: first.text.clone(),
+        decisions: rest.iter().map(|s| s.text.clone()).collect(),
+        records: Vec::new(),
+    };
+    said.len() <= 1 + briefing::DECISIONS_MAX
+        && said
+            .iter()
+            .all(|s| !s.rows.is_empty() && s.rows.iter().all(ours))
+        && briefing::figures_hold(&brief, project)
+}
+
+/// Code's lines for the group (§2: 1 to 3): its first records in the
+/// report's rank, the most urgent need always among them (it takes the
+/// last place when it ranks past), each true of its record by
+/// construction.
+fn code_lines(project: &Project<'_>, used: &mut Vec<String>, minute: i64) -> Vec<Sentence> {
+    let cap = 1 + briefing::DECISIONS_MAX;
+    let mut chosen: Vec<&(Outcome, Row)> = project.records.iter().take(cap).collect();
+    if let Some(urgent) = project
+        .records
+        .iter()
+        .filter(|(o, _)| super::single::urgency(o).is_some())
+        .min_by_key(|(o, _)| super::single::urgency(o))
+        && !chosen.iter().any(|(o, _)| o.id == urgent.0.id)
+        && let Some(last) = chosen.last_mut()
+    {
+        *last = urgent;
+    }
+    chosen
+        .into_iter()
+        .filter_map(|(outcome, row)| {
+            let (text, _) = pick(outcome, used, minute)?;
+            Some(Sentence {
+                text,
+                rows: vec![row.clone()],
+            })
+        })
+        .collect()
+}
+
+/// The group's records: its news in the report's order, then its
+/// sessions that wait on the user from before the window (code's verdict
+/// counts them, so its facts carry them), at most [`RECORDS_MAX`].
+fn records_of(group: &Group, news: &[(Outcome, Row)], seed: &Seed) -> Vec<(Outcome, Row)> {
+    let waiting = group.records.iter().filter_map(|id| {
+        if news.iter().any(|(o, _)| o.id == *id) {
+            return None;
+        }
+        let outcome = seed.outcomes.iter().find(|o| o.id == *id && o.is_need())?;
+        let row = seed.rows.iter().find(|r| r.id == *id)?;
+        Some((outcome.clone(), row.clone()))
+    });
+    news.iter()
+        .filter(|(o, _)| group.records.contains(&o.id))
+        .cloned()
+        .chain(waiting)
+        .take(RECORDS_MAX)
+        .collect()
+}
+
+impl Drafter for Briefer<'_> {
+    fn draft(&self, seed: &Seed, told: Option<&str>) -> Drafted {
+        let news = super::single::records(seed);
+        if news.is_empty() {
+            return Drafted::Draft(Draft::default());
+        }
+        let minute = seed.due.end_ms / 60_000;
+        let mut used = seed.openers.clone();
+        let mut sentences = Vec::new();
+        let mut fallbacks = Vec::new();
+        let mut routes = Vec::new();
+        let mut agent_words = false;
+        for group in seed.groups().iter().filter(|g| g.written) {
+            let records = records_of(group, &news, seed);
+            if records.is_empty() {
+                continue;
+            }
+            let mut today = seed.openers.clone();
+            today.extend(
+                sentences
+                    .iter()
+                    .map(|s: &Sentence| super::outcome::opener(&s.text)),
+            );
+            let project = Project {
+                group,
+                records,
+                about: self.about.map(|about| about(group)).unwrap_or_default(),
+                avoid: briefing::most_used(&today),
+            };
+            let code = code_lines(&project, &mut used, minute);
+            let Ok(briefed) = self.brief(&project, told) else {
+                return Drafted::Failed("engine");
+            };
+            agent_words |= briefed.agent_words;
+            let (said, route) = (briefed.sentences, briefed.route);
+            let (said, route) = if said.is_empty() {
+                (code.clone(), "code")
+            } else {
+                (said, route)
+            };
+            routes.push((project.name(), route));
+            // Each sentence falls back to code's line in its place, or to
+            // itself past code's lines (one that fails is then dropped).
+            for (at, sentence) in said.into_iter().enumerate() {
+                fallbacks.push(code.get(at).cloned().unwrap_or_else(|| sentence.clone()));
+                sentences.push(sentence);
+            }
+        }
+        let by_model = routes.iter().any(|(_, route)| *route != "code");
+        *self.routes.borrow_mut() = routes;
+        Drafted::Draft(Draft {
+            records_checked: u32::try_from(news.len()).unwrap_or(u32::MAX),
+            // The model by its id when it wrote any group; code's lines
+            // alone are posted with no model named (D-182).
+            model: by_model
+                .then(|| {
+                    let status = self.model.status();
+                    status.model_id.or(status.model_name)
+                })
+                .flatten(),
+            has_agent_words: agent_words,
+            job_id: None,
+            sentences,
+            unchecked: 0,
+            fallbacks,
+        })
+    }
+}
+
+#[cfg(test)]
+#[path = "briefer_tests.rs"]
+mod tests;
