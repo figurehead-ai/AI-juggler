@@ -411,3 +411,20 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Visual testing**: the full visual gate on the new image.
 **Files to touch**: `ui/package.json`, `ui/pnpm-lock.yaml`, the visual gate's image pin, `Cargo.toml`/`Cargo.lock` for tauri, the oxlint config.
 **Research basis**: fd17eca73's message; Dependabot #276.
+
+### AJ-E825 A busy runner can't fail a release at the disk image's last step: `hdiutil convert` retried on "Resource temporarily unavailable" | Status: PLANNED (0.5.9) | Priority P1 | Effort S | Depends: AJ-E2028
+**Goal**: A release or Nightly never fails on a transient disk-image error after Apple has already accepted the notarization.
+**User story**: As the maintainer, a Nightly I dispatch publishes on its first try unless something is really wrong; I don't re-run jobs for a busy runner.
+**UI**: no (release tooling)
+**Requirements**:
+1. `scripts/sign_macos.sh`'s `hdi convert` (the read-write image to UDZO) SHALL retry up to 3 tries in all, a few seconds apart, when hdiutil fails with "Resource temporarily unavailable" (EAGAIN) in its stderr, whatever its exit code (it was 1).
+2. Only that message is added: exit 1 with any other stderr still stops at once with the full report, as AJ-E2028 rules (retry only what a real run's log proves); the comment beside `hdi_transient` SHALL name this run as the proof.
+3. Each retry prints its try and hdiutil's first stderr line, as the existing retries do; the last failure prints the full report.
+4. A unit check (a fake `hdiutil` on PATH that fails once with that message, then succeeds; and one that fails with another message) proves both paths without a runner.
+**Why (2026-12-11, 0.5.8's Nightly run 48699963471)**: "sign nightly" failed after notarization was Accepted: `hdiutil convert … rw.dmg -format UDZO` exited 1 with "convert failed - Resource temporarily unavailable"; a re-run of the failed job (attempt 2) was needed.
+**UI/UX reasoning**: n/a.
+**Quality gates**: the fake-hdiutil check; shellcheck on the script.
+**Evidence/validation proof**: the check's output; the next Nightly's sign log.
+**Visual testing**: n/a.
+**Files to touch**: `scripts/sign_macos.sh`, its test.
+**Research basis**: run 48699963471 attempt 1's log (job "build / sign nightly"); AJ-E2028's retry rule.
