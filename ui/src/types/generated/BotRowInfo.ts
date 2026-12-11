@@ -150,4 +150,10 @@ sign_in?: string | null,
  * the key its page is opened by. `None` when its folder is signed in
  * to no Account AI Juggler knows: then nothing offers to open it.
  */
-account_key?: string | null, };
+account_key?: string | null, 
+/**
+ * AJ-E3875: an Account signed in through more than one app or
+ * profile: their names, so Bot can say which ("through “Work Max”
+ * and “Claude app · Work”"). Empty for one.
+ */
+folder_names?: Array<string>, };

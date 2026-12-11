@@ -83,17 +83,18 @@ fn every_row_a_bot_answer_can_cite_opens_its_own_page() {
             );
         }
         assert!(seen > 0, "{persona}: an empty world");
-        for account in &world.accounts {
+        for account in world.accounts.iter().filter(|a| a.account_key.is_some()) {
             assert_eq!(
                 opens(&fx.state, account),
                 Some(true),
                 "{persona}: Account {} has no page to open",
                 account.title
             );
-            assert_ne!(
-                account.account_key.as_deref(),
-                Some(account.id.as_str()),
-                "the folder's id is not the Account's key"
+            // AJ-E3875: an Account row is the Account, by its own key.
+            assert_eq!(account.account_key.as_deref(), Some(account.id.as_str()));
+            assert!(
+                !account.folders.contains(&account.id),
+                "never a folder's id"
             );
         }
         for (id, name) in super::world::app_rows(&fx.state) {
@@ -113,21 +114,96 @@ fn every_row_a_bot_answer_can_cite_opens_its_own_page() {
     }
 }
 
-/// A folder signed in to no Account AI Juggler knows has nothing to open:
-/// no key, so no Open chip (the UI's `opens`), never a dead page.
+/// An Account the screen lists with no Account key ("Not signed in", a
+/// sign-in that can't be read) has nothing to open: no key, so no Open
+/// chip (the UI's `opens`), never a dead page; it is named by its first
+/// folder.
 #[test]
 fn a_folder_with_no_account_offers_no_open() {
     let fx = fixture("maya").unwrap();
-    let first = super::world::gather(&fx.state).unwrap().accounts[0].clone();
-    fx.state
-        .storage
-        .lock()
-        .unwrap()
-        .subscriptions()
-        .set_folder(&first.id, None)
-        .unwrap();
-    let again = super::world::gather(&fx.state).unwrap();
-    let row = again.accounts.iter().find(|a| a.id == first.id).unwrap();
+    let mut screen = super::accounts::listed(&fx.state);
+    screen[0].account_id = None;
+    let rows = {
+        let storage = fx.state.storage.lock().unwrap();
+        super::accounts::rows(&fx.state, &storage, &screen, fx.now)
+    };
+    let row = &rows[0];
     assert_eq!(row.account_key, None);
+    assert_eq!(row.id, screen[0].profiles[0].id);
     assert_eq!(opens(&fx.state, row), None);
+}
+
+/// AJ-E3875 (the maintainer was told "You have 13 accounts"): Bot's
+/// Accounts are the Accounts screen's, on every persona world: as many,
+/// by the same names, each by its Account's key.
+#[test]
+fn bot_counts_the_accounts_the_accounts_screen_shows() {
+    for persona in PERSONAS {
+        let fx = fixture(persona).unwrap();
+        let screen = super::accounts::listed(&fx.state);
+        let world = super::world::gather(&fx.state).unwrap();
+        let names = |rows: &[BotRowInfo]| rows.iter().map(|r| r.title.clone()).collect::<Vec<_>>();
+        // Named as the screen names them; one with no Account of its own
+        // by its one folder, as the screen shows it under its heading.
+        let shown: Vec<String> = screen
+            .iter()
+            .map(|a| match (&a.account_id, a.profiles.as_slice()) {
+                (None, [folder]) => folder.label.clone(),
+                _ => a.display_name.clone(),
+            })
+            .collect();
+        assert_eq!(names(&world.accounts), shown, "{persona}");
+        for (row, account) in world.accounts.iter().zip(&screen) {
+            assert_eq!(
+                row.account_key, account.account_id,
+                "{persona}: {}",
+                row.title
+            );
+            assert_eq!(
+                row.folders,
+                account
+                    .profiles
+                    .iter()
+                    .map(|p| p.id.clone())
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+}
+
+/// AJ-E3875: two folders signed in to one Account are one Account, its
+/// room its fresher reading, its folders named under it.
+#[test]
+fn two_folders_of_one_account_are_one_account() {
+    let fx = fixture("maya").unwrap();
+    let mut screen = super::accounts::listed(&fx.state);
+    let apart = {
+        let storage = fx.state.storage.lock().unwrap();
+        super::accounts::rows(&fx.state, &storage, &screen, fx.now)
+    };
+    let (a, b) = (0, 1);
+    assert_eq!(
+        apart[a].provider, apart[b].provider,
+        "two of one tool: {apart:?}"
+    );
+    let moved = screen.remove(b);
+    screen[a].profiles.extend(moved.profiles);
+    let together = {
+        let storage = fx.state.storage.lock().unwrap();
+        super::accounts::rows(&fx.state, &storage, &screen, fx.now)
+    };
+    assert_eq!(together.len(), apart.len() - 1);
+    let one = &together[a];
+    assert_eq!(one.id, apart[a].id);
+    assert_eq!(one.folders.len(), 2);
+    assert_eq!(one.folder_names.len(), 2);
+    // Both fresh here: the fuller one leads (the room it can count on).
+    assert!(apart[a].used_note.is_none() && apart[b].used_note.is_none());
+    let fuller = [&apart[a], &apart[b]]
+        .into_iter()
+        .max_by_key(|r| r.used_percent)
+        .unwrap();
+    assert_eq!(one.windows, fuller.windows);
+    let line = crate::features::ai::world::resolve::row_line_for_tests(one);
+    assert!(line.contains("signed in through"), "{line}");
 }

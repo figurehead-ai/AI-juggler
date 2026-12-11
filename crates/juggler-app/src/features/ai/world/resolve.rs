@@ -99,6 +99,13 @@ pub fn quoted(text: &str) -> String {
     format!("\u{201c}{}\u{201d}", neutral(&words.join(" ")))
 }
 
+/// [`row_line`], for tests elsewhere.
+#[cfg(test)]
+#[must_use]
+pub fn row_line_for_tests(row: &BotRowInfo) -> String {
+    row_line(row)
+}
+
 fn row_line(row: &BotRowInfo) -> String {
     let kind = match row.kind {
         BotRowKind::Session => "session",
@@ -147,6 +154,19 @@ fn row_line(row: &BotRowInfo) -> String {
                 let _ = write!(line, ", {left}% left{window} now ({used}% used)");
             }
         }
+    }
+    // AJ-E3875: an Account signed in through several apps or profiles
+    // says which ("signed in through “Work Max” and “Claude app”").
+    if let [rest @ .., last] = row.folder_names.as_slice()
+        && !rest.is_empty()
+    {
+        let rest: Vec<String> = rest.iter().map(|n| quoted(n)).collect();
+        let _ = write!(
+            line,
+            ", signed in through {} and {}",
+            rest.join(", "),
+            quoted(last)
+        );
     }
     // 0.5.7 (must 7): an Account that can't run for its sign-in.
     if let Some(sign_in) = &row.sign_in {

@@ -197,6 +197,8 @@ pub(crate) fn empty_row(kind: BotRowKind, id: String, title: String) -> BotRowIn
         used_note: None,
         sign_in: None,
         account_key: None,
+        folders: Vec::new(),
+        folder_names: Vec::new(),
     }
 }
 
@@ -607,6 +609,9 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
     // a task in review, an agent's change or new session held for the
     // user), never Bot's own waiting states.
     let task_needs = task_needs(state);
+    // AJ-E3875: the Accounts as the Accounts screen lists them, its own
+    // read (it takes the store's lock: before ours).
+    let screen_accounts = super::accounts::listed(state);
     // Read under the lock, guarded after it (I3).
     let (projects, pools, listed_pools, tasks, accounts) = {
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
@@ -632,7 +637,7 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
                     .counts_where(&TaskQuery::default())
                     .map_or(0, |counts| counts.iter().map(|(_, n)| *n).sum::<u32>()),
             ),
-            accounts(state, &storage, now_ms),
+            super::accounts::rows(state, &storage, &screen_accounts, now_ms),
         )
     };
     let mut removed = Vec::new();
@@ -676,7 +681,7 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
             session.resets_at_ms = row
                 .account_id
                 .as_deref()
-                .and_then(|id| accounts.iter().find(|a| a.id == id))
+                .and_then(|id| accounts.iter().find(|a| a.folders.iter().any(|f| f == id)))
                 .and_then(|account| back_at(account, now_ms));
         }
     }
@@ -957,91 +962,9 @@ pub fn app_rows(state: &Arc<AppState>) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Every Account, with the room the usage pipeline shows.
-fn accounts(
-    state: &AppState,
-    storage: &juggler_core::storage::Storage,
-    now_ms: i64,
-) -> Vec<BotRowInfo> {
-    // AJ-E3874: each folder's Account, the key its page opens by.
-    let signed_in: std::collections::BTreeMap<String, String> = storage
-        .subscriptions()
-        .folders()
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|(folder, account)| Some((folder, account?)))
-        .collect();
-    storage
-        .accounts()
-        .list()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|account| {
-            let display = crate::features::quota::shown_all(state, storage, &account, now_ms)
-                .into_iter()
-                .next();
-            let (window, shown) = display.as_ref().map_or((None, None), |d| {
-                let tracking = |w: &Option<crate::features::quota::WindowDisplay>| {
-                    w.as_ref().filter(|w| w.percentage.is_some()).cloned()
-                };
-                // 0.5.7 (the control run, must 10): the row shows the
-                // window that limits it, the one the room line reads ("62%
-                // of its weekly window left"), never the five-hour one
-                // beside it (the model said "62% left (22% used)").
-                let used = |w: &crate::features::quota::WindowDisplay| {
-                    w.headline(now_ms).map_or(0.0, |h| h.used)
-                };
-                let (five, week) = (tracking(&d.five_hour), tracking(&d.weekly));
-                match limiting(five.as_ref().map(used), week.as_ref().map(used)) {
-                    Some("weekly") => (Some("weekly".to_owned()), week),
-                    Some(name) => (Some(name.to_owned()), five),
-                    None => (None, None),
-                }
-            });
-            // AJ-E3829: every tracked window, for the usage reading (a
-            // weekly window at its limit counts while the five-hour one has
-            // room).
-            let windows = display
-                .as_ref()
-                .map(|d| {
-                    [("five_hour", &d.five_hour), ("weekly", &d.weekly)]
-                        .into_iter()
-                        .filter_map(|(name, w)| {
-                            let w = w.as_ref()?;
-                            Some(super::dto::BotWindow {
-                                window: name,
-                                // D-181: an old reading's worse estimate leads.
-                                used_percent: whole_percent(w.headline(now_ms)?.used),
-                                resets_at_ms: w.resets_at_ms,
-                            })
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            let head = shown.as_ref().and_then(|w| w.headline(now_ms));
-            BotRowInfo {
-                windows,
-                // 0.5.7 (class E): the tool it signs in to, so "my claude"
-                // or `codex` finds it (the look-up's names).
-                provider: Some(account.harness.as_str().to_owned()),
-                used_percent: head.map(|h| whole_percent(h.used)),
-                used_note: head.and_then(|h| used_note(&h, now_ms)),
-                resets_at_ms: shown.and_then(|w| w.resets_at_ms),
-                window,
-                account_key: signed_in.get(account.id.as_str()).cloned(),
-                ..empty_row(
-                    BotRowKind::Account,
-                    account.id.to_string(),
-                    account.label.clone(),
-                )
-            }
-        })
-        .collect()
-}
-
 /// The window that limits an Account, by the share used of each tracked
 /// one: the weekly window when it is fuller, else the five-hour one.
-fn limiting(five_hour: Option<f64>, weekly: Option<f64>) -> Option<&'static str> {
+pub(super) fn limiting(five_hour: Option<f64>, weekly: Option<f64>) -> Option<&'static str> {
     match (five_hour, weekly) {
         (Some(five), Some(week)) if week > five => Some("weekly"),
         (Some(_), _) => Some("five_hour"),
@@ -1084,36 +1007,52 @@ fn mark_sign_ins(
     );
     let through_app = crate::features::places::handoff::folders_signed_in_through_apps(state);
     let reads_words = crate::features::conversations::last_messages::enabled(state);
-    for account in accounts.iter_mut() {
-        let folder = read
+    // One folder's mark, and when it began.
+    let mark_of = |folder: &str, tool: Option<&str>| -> Option<(String, Option<i64>)> {
+        let login = read
             .iter()
-            .find(|a| a.id == account.id)
+            .find(|a| a.id == folder)
             .map(|a| a.login_state.as_str())
-            .filter(|_| !through_app.contains(&account.id))
+            .filter(|_| !through_app.contains(folder))
             // A tool with no adapter here can't be read: never "signed out".
             .filter(|_| {
-                account.provider.as_deref().is_some_and(|tool| {
+                tool.is_some_and(|tool| {
                     state
                         .registry
                         .get(&juggler_core::model::HarnessId::new(tool.to_owned()))
                         .is_some()
                 })
             });
-        match folder {
-            Some("logged_out") => account.sign_in = Some("signed out".to_owned()),
+        match login {
+            Some("logged_out") => Some(("signed out".to_owned(), None)),
             Some("partial" | "expired" | "sso_pending") => {
-                account.sign_in = Some("needs a sign-in".to_owned());
+                Some(("needs a sign-in".to_owned(), None))
             }
-            _ if reads_words => {
-                if let Some(at) = stopped_on_sign_in(state, rows, &account.id) {
-                    account.sign_in = Some(format!(
+            _ if reads_words => stopped_on_sign_in(state, rows, folder).map(|at| {
+                (
+                    format!(
                         "needs a sign-in since {}",
                         super::environment::time_words(at, now_ms)
-                    ));
-                    account.at_ms = Some(at);
-                }
+                    ),
+                    Some(at),
+                )
+            }),
+            _ => None,
+        }
+    };
+    // AJ-E3875: an Account can't run only when none of its folders can;
+    // it is said as its first folder's.
+    for account in accounts.iter_mut() {
+        let marks: Option<Vec<(String, Option<i64>)>> = account
+            .folders
+            .iter()
+            .map(|folder| mark_of(folder, account.provider.as_deref()))
+            .collect();
+        if let Some((words, at)) = marks.and_then(|marks| marks.into_iter().next()) {
+            account.sign_in = Some(words);
+            if at.is_some() {
+                account.at_ms = at;
             }
-            _ => {}
         }
     }
 }
@@ -1169,7 +1108,7 @@ pub(crate) fn used_note(head: &crate::features::quota::Headline, now_ms: i64) ->
 }
 
 /// A share as a whole percent, 0 to 100.
-fn whole_percent(p: f64) -> u32 {
+pub(super) fn whole_percent(p: f64) -> u32 {
     let p = p.clamp(0.0, 100.0).round();
     #[expect(
         clippy::cast_possible_truncation,

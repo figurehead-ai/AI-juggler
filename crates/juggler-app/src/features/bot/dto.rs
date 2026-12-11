@@ -243,6 +243,18 @@ pub struct BotRowInfo {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub account_key: Option<String>,
+    /// AJ-E3875: an Account's folders (`accounts.id`), in the Accounts
+    /// screen's order: its usage, watches and sessions are kept under
+    /// them; never sent or kept.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub folders: Vec<String>,
+    /// AJ-E3875: an Account signed in through more than one app or
+    /// profile: their names, so Bot can say which ("through “Work Max”
+    /// and “Claude app · Work”"). Empty for one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub folder_names: Vec<String>,
 }
 
 /// AJ-E3829: one window an Account tracks, as the usage pipeline shows it.
