@@ -518,6 +518,74 @@ pub(crate) fn tick(state: &Arc<AppState>, accounts: &[juggler_core::model::Accou
     });
 }
 
+/// 0.5.9 (D-197): the most a Bot turn waits for stale readings to be
+/// asked again (Bot speed: answers aim under 10 s).
+pub const BEFORE_ANSWER: Duration = Duration::from_secs(6);
+
+/// 0.5.9 (D-197): before every Bot turn (never by the question's words:
+/// the north star has no keyword routing), each Account whose reading is
+/// older than [`EVERY_MS`] is asked now, the stalest first, as the
+/// background cadence would ask it ([`due`]: once per folder per
+/// [`EVERY_MS`], so a profile that can't be read costs nothing the next
+/// turn). It waits up to `budget`: a run still going then finishes in the
+/// background, and the answer says how old its reading is. How many asks
+/// ended in time.
+pub fn refresh_before_answer(state: &Arc<AppState>, budget: Duration) -> usize {
+    use std::sync::atomic::Ordering;
+    let started = std::time::Instant::now();
+    let left = || budget.saturating_sub(started.elapsed());
+    let mut ended = 0;
+    while !left().is_zero() && setting_on(state, ALLOWED_KEY).unwrap_or(false) {
+        // A background run in flight: its folder is asked already.
+        if RUNNING.load(Ordering::Acquire) {
+            std::thread::sleep(Duration::from_millis(100));
+            continue;
+        }
+        let now_ms = juggler_core::model::Timestamp::now().millis();
+        let accounts = state
+            .storage
+            .lock()
+            .ok()
+            .and_then(|storage| storage.accounts().list().ok())
+            .unwrap_or_default();
+        let asked: HashMap<String, i64> = runs()
+            .lock()
+            .map(|runs| runs.iter().map(|(id, (at, _))| (id.clone(), *at)).collect())
+            .unwrap_or_default();
+        let Some(id) = weigh(state, &accounts, &asked, now_ms).and_then(|f| due(&f, now_ms)) else {
+            break;
+        };
+        let Ok(Some(ask)) = spec_for(state, &id) else {
+            break;
+        };
+        if RUNNING
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            continue;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let run_state = Arc::clone(state);
+        std::thread::spawn(move || {
+            let outcome = perform(&run_state, &ask);
+            record(&id, outcome);
+            RUNNING.store(false, Ordering::Release);
+            let _ = tx.send(outcome);
+        });
+        match rx.recv_timeout(left()) {
+            Ok("refreshed") => {
+                ended += 1;
+                // The answer is in the tool's own file: read at the next
+                // pass (about a second); the turn's world is read after.
+                std::thread::sleep(Duration::from_millis(1_200).min(left()));
+            }
+            Ok(_) => ended += 1,
+            Err(_) => break,
+        }
+    }
+    ended
+}
+
 /// Each folder's Account, setting, last ask and newest reading.
 fn weigh(
     state: &Arc<AppState>,

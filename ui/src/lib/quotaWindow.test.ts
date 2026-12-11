@@ -39,9 +39,9 @@ it("a measured window says when it was read", () => {
 it("the vendor's reading stands as read; the projection since is apart, called an estimate", () => {
   // 0.3.7, the usage audit: the gauge added a local projection to the
   // reading and still said Measured.
-  const view = windowView(windowDisplay("tracking", { percentage: 64, projected_pct: 71.4, badge: "measured", measured_at_ms: NOW - 40 * MIN }));
+  const view = windowView(windowDisplay("tracking", { percentage: 64, projected_pct: 71.4, badge: "measured", measured_at_ms: NOW - 10 * MIN }));
   expect(view.left).toBe(36);
-  expect(view.words).toBe("36% left · as of 40 min ago · estimated 29% left now");
+  expect(view.words).toBe("36% left · as of 10 min ago · estimated 29% left now");
 });
 
 it("after the reset with no new reading: not measured, never 0% or the old number", () => {

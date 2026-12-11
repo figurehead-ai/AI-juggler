@@ -98,8 +98,9 @@ export function readingWords(window: WindowDisplay, now: number = Date.now(), re
  * was out, two read "Out" with room): a reading older than this says how
  * old it is wherever a runway line or an Out mark shows it.
  *
- * An hour: a younger reading is current enough that its age would only
- * be noise. A reading can't be counted on to stay that young, though:
+ * Fifteen minutes (0.5.9, D-197; it was an hour): every Account's
+ * reading is kept younger than that, so one older has missed its refresh
+ * and says how old it is wherever it shows. A reading can't be counted on to stay that young, though:
  * the Claude app writes its meter only after its own usage check, which
  * it pauses unless its menu-bar icon was opened in the last day (the
  * maintainer's report on 0.5.6: a day-old "29% left" while the week was
@@ -110,7 +111,7 @@ export function readingWords(window: WindowDisplay, now: number = Date.now(), re
  * fifth through. So the figure says how old it is and, with an estimate
  * of the calls since, leads with the estimate (D-181, `headline`). It's
  * also where "as of" stops counting minutes. */
-export const READING_OLD_MS = 3_600_000;
+export const READING_OLD_MS = 15 * 60_000;
 
 /** Said after an old reading's age while this start's first read of the
  * tools' records runs (`QuotaDisplayData.refreshing`): a newer reading

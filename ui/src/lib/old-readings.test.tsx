@@ -64,14 +64,14 @@ describe("an old reading says how old", () => {
   });
 
   it("a fresh one reads as before: no age, nothing refreshing", () => {
-    for (const ago of [20 * MIN, READING_OLD_MS - MIN]) {
+    for (const ago of [5 * MIN, READING_OLD_MS - MIN]) {
       const run = runwayOf(lab(week(66, ago), { refreshing: true }));
       expect(run.words).toBe("34% left this week");
       expect(run.age).toBeNull();
       expect(runwayDetail(run)).toBe(`Week ${resetsWords(RESET, NOW)}`);
     }
-    // From the hour on, it says so, in the app's words.
-    expect(oldReadingWords(NOW - READING_OLD_MS, false, NOW)).toBe("as of 1 h ago");
+    // From 15 minutes on (0.5.9, D-197), it says so, in the app's words.
+    expect(oldReadingWords(NOW - READING_OLD_MS, false, NOW)).toBe("as of 15 min ago");
     expect(oldReadingWords(NOW - 3 * DAY, false, NOW)).toBe("as of 3 days ago");
     expect(oldReadingWords(null, true, NOW)).toBeNull();
   });

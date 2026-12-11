@@ -137,7 +137,10 @@ impl WindowDisplay {
 /// `READING_OLD_MS`): the Claude app writes its meter only after its own
 /// usage check, which it pauses unless its menu-bar icon was opened in the
 /// last day, so a reading can be a day old while the account is busy.
-pub const READING_OLD_MS: i64 = 3_600_000;
+/// 0.5.9 (D-197): fifteen minutes (it was an hour): every Account's
+/// reading is kept younger than that ([`probe::EVERY_MS`]), so one older
+/// missed its refresh and says its age wherever it shows, Bot included.
+pub const READING_OLD_MS: i64 = probe::EVERY_MS;
 
 /// D-181: what a window's figure leads with ([`WindowDisplay::headline`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
