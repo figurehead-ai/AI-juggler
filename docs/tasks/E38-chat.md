@@ -1744,3 +1744,45 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: The coordinator's root cause (feed-rollup.ts `splitAway`, feed-words.ts `sentence()` fallback), checked against the code.
 **Handover note**: Found by the maintainer on 0.5.8 ("this is not a bot report"), logged by the coordinator's order 2026-12-11. Briefings step 4 replaces these surfaces; the night-away walk runs with it.
 
+### AJ-E3871 Bot onboarding: setting up AI Juggler by talking to Bot, skippable and resumable (0.5.10, design first) | Status: TODO (design for review: docs/design/bot-onboarding.md) | Priority P1 | Effort L | Depends: AJ-E3872
+**Goal**: A new or returning user sets AI Juggler up in a conversation with Bot: what they use, adding it, the Mac permissions with our priming, keep running, pools, reports and notifications, a tour. Each step is proposed by Bot and confirmed by the user's own click.
+**User story**: As a vibe-coder on day one with three Claude profiles and Codex, I tell Bot what I use and click through its proposals, learning what each thing is for. I can skip at any point, and Bot remembers that and never nags.
+**UI**: yes (Bot's walk cards, Bot's empty state "Continue setup")
+**Requirements**:
+1. The design (docs/design/bot-onboarding.md) SHALL be reviewed by the coordinator and the maintainer before any build.
+2. Every action SHALL be a card the user clicks that opens the app's own flow; nothing added automatically (D-127, the no-automatic-adding ruling); no system prompt without its priming sheet (PAT-OSP).
+3. Skippable at any point and per topic; the state kept in permanent user-tier memory, shown and forgettable; resumable with "continue setup"; offered once, never re-offered after a skip.
+4. With no AI available, the existing setup wizard runs (Bot is AI-only).
+5. It reuses the wizard's steps, the priming sheet, the Add and pool flows, and Report and Notification settings, not copies.
+6. Tasks are explained, never created (the maintainer's ruling 2026-12-11); Bot 0.6 adds creating them with the user once Bot gains control.
+7. It teaches from the guide knowledge base (AJ-E3872), which is always available whether onboarding ran or not.
+**UI/UX reasoning**: Setup is where newcomers drop off; a conversation that asks what they use and explains in the guide's words beats a fixed form. It is the wizard's pieces, reached by talking.
+**Performance budget**: A walk step answers within Bot's usual budget (aim <10 s).
+**Quality gates**: Persona walks judged by facts; the must-pass list in the design §9; every engine; gallery states.
+**Evidence/validation proof**: The design's §9 walks, recorded in the release's evidence.
+**Visual testing**: Each topic's card, both themes.
+**Files to touch**: to be settled by the design review.
+**Research basis**: The maintainer's ruling 2026-12-11 (relayed by the coordinator); the tasks ruling the same day; the onboarding hand-holding ruling (2026-11-23); D-127; PAT-OSP.
+**Handover note**: Logged 2026-12-11 by the coordinator's order; design written, waiting on review. Must not slow 0.5.9.
+
+### AJ-E3872 Bot's knowledge base: the guide and AI Juggler's own features as world-model nodes in every call's context (0.5.9) | Status: IN PROGRESS (2026-12-11, release/0.5.9) | Priority P0 | Effort M | Depends: AJ-E3836
+**Goal**: Bot answers "how often do you create bot reports", "when's the next report" and "how do I add an account" from AI Juggler's own guide and its live feature facts, on every engine.
+**User story**: As a user asking Bot how the app works, I get the answer from the guide and what my app is set to now, with a link to where it's changed. I never get "There is no information…".
+**UI**: yes (teaching answers link a guide page or a settings page)
+**Requirements**:
+1. `docs/guide` (and a FAQ, made from the guide's question headings if none exists) SHALL be bundled at build time and chunked by heading into world-model `guide` nodes with their own full-text index.
+2. AI Juggler's features SHALL be world-model nodes carrying current facts. Reports: the times, the triggers, the next due, the last posted, the scope, the delivery. Then the Floor, cleanup, alerts, the Notification Centre, backups, AI models and notification settings.
+3. The context builder's keyword, phrase and whole-prompt search SHALL pull the best guide passages and feature facts into every model call, above the records, whether or not a tool runs. Where a live fact and the guide differ, the live fact wins.
+4. Teaching answers SHALL cite the guide page or the settings page where it's changed, as an in-app link.
+5. Available on every engine, always, including after onboarding is skipped (AJ-E3871).
+6. A test that every guide page is indexed and found by its own title questions.
+7. A check that flags a guide page older than the code it describes, as far as can reasonably be automated.
+8. Persona cases in the first-five-minutes class: how often do you create bot reports; when's the next report; can you report less often; why did I get a report at 7:40; how do I add an account; what is a pool; how do switches work; what does Keep alive do.
+**UI/UX reasoning**: Bot is the app's own expert; not knowing its own schedule or guide breaks trust at the first question.
+**Performance budget**: The guide index is built at startup from the bundle, off the main thread; a lookup stays inside the context builder's budget.
+**Quality gates**: Bot lib tests; the guide index test; the staleness check in verify-static; persona cases judged by facts (D-188) on the Mac's own model.
+**Evidence/validation proof**: The persona cases above in 0.5.9's gate.
+**Visual testing**: The answer's guide and settings links, in the Bot gallery.
+**Files to touch**: `crates/juggler-app/src/features/bot/` (context, world nodes), a guide bundle module, a staleness script.
+**Research basis**: The maintainer's complaints, 2026-12-11 ("How often do you create bot reports?" → "There is no information…") and their ruling on the guide and FAQ; the north star §1 and §2.
+**Handover note**: Logged 2026-12-11; one mechanism with the user card (memory fix) in the same release.

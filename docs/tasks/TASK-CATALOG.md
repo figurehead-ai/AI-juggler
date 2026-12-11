@@ -583,5 +583,7 @@
 | AJ-E3868 | The cite check reads a name with punctuation inside its quotes (0.5.9, the 0.5.8 gate) | E38-chat.md | P1 | S | AJ-E3829 |
 | AJ-E3869 | Context lines never echoed into a reply (0.5.9, the 0.5.8 gate) | E38-chat.md | P2 | S | AJ-E3829 |
 | AJ-E3870 | Bot's reports are never rolled into the away digest; no feed row reads "Something changed." (0.5.9, found on 0.5.8) | E38-chat.md | P1 | S | AJ-E3712 |
-Total: 581 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3871 | Bot onboarding: set up by talking to Bot, skippable and resumable (0.5.10, design first) | E38-chat.md | P1 | L | AJ-E3872 |
+| AJ-E3872 | Bot's knowledge base: the guide and its own features as world-model nodes in every call's context (0.5.9) | E38-chat.md | P0 | M | AJ-E3836 |
+Total: 583 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.
