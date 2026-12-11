@@ -4,7 +4,8 @@
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { APP_LAUNCH_UNAVAILABLE, AccountsPane } from "./AccountsPane";
+import { APP_LAUNCH_KEY, AccountsPane } from "./AccountsPane";
+import { appSettingGet, appSettingSet } from "../../lib/ipc/settings";
 import { ActionHostProvider } from "../../components/ItemMenu";
 
 type Host = Parameters<typeof ActionHostProvider>[0]["host"];
@@ -34,13 +35,16 @@ describe("Settings › Accounts › Tools on this computer", () => {
 });
 
 describe("Settings › Accounts › Usage readings", () => {
-  it("says what on does, and shows why it can't be used yet", async () => {
+  afterEach(() => appSettingSet(APP_LAUNCH_KEY, ""));
+
+  it("opening a closed Claude app profile while you're away is on by default, says what on does, and turns off", async () => {
     render(<AccountsPane />);
     const row = await screen.findByTestId("usage-app-launch");
-    expect(row.textContent).toContain("opened hidden for up to 30 seconds, at most every 30 minutes");
-    expect(row.textContent).toContain("Never while you have it open, on low battery or with the lid closed");
-    expect(row.textContent).toContain(APP_LAUNCH_UNAVAILABLE);
+    expect(row.textContent).toContain("may be opened for up to 30 seconds while you're away (screen locked or idle 5 minutes)");
+    expect(row.textContent).toContain("It's quit as soon as the usage arrives.");
     const box = row.querySelector<HTMLInputElement>("input[type=checkbox], [role=switch]")!;
-    expect(box.hasAttribute("disabled") || box.getAttribute("aria-disabled") === "true").toBe(true);
+    await vi.waitFor(() => expect(box.getAttribute("aria-checked") ?? String(box.checked)).toBe("true"));
+    fireEvent.click(box);
+    await vi.waitFor(async () => expect(await appSettingGet(APP_LAUNCH_KEY)).toBe("off"));
   });
 });

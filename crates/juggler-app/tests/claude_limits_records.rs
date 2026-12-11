@@ -621,7 +621,9 @@ fn a_usage_run_that_reached_the_model_stops_that_build() {
 
 /// 0.5.9 (D-197, the coordinator's speed check): a Bot question waits on
 /// no route that hasn't worked this start. A slow tool never asked, and one
-/// whose sign-in ended, add no wait and aren't run.
+/// whose sign-in ended, add no wait and aren't run. The bound is loose
+/// (2 s against a 5 s tool and a 6 s budget) so a busy machine can't fail
+/// it; that the tool never ran is the proof.
 #[test]
 fn a_question_with_no_refreshable_account_adds_no_wait() {
     use juggler_app::features::quota::probe;
@@ -633,7 +635,7 @@ fn a_question_with_no_refreshable_account_adds_no_wait() {
         0
     );
     assert!(
-        started.elapsed() < std::time::Duration::from_millis(500),
+        started.elapsed() < std::time::Duration::from_secs(2),
         "{:?}",
         started.elapsed()
     );
@@ -653,7 +655,7 @@ fn a_question_with_no_refreshable_account_adds_no_wait() {
         0
     );
     assert!(
-        started.elapsed() < std::time::Duration::from_millis(500),
+        started.elapsed() < std::time::Duration::from_secs(2),
         "{:?}",
         started.elapsed()
     );

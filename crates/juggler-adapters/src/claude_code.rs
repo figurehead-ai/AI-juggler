@@ -779,13 +779,12 @@ impl ToolQuota for ClaudeCodeAdapter {
     fn limits_probe_went_to_model(&self, stdout: &str) -> bool {
         crate::claude_limits::probe_went_to_model(stdout)
     }
-    /// Not offered (D-197 lab, 2026-12-11, aij-test): the Claude app shows
-    /// its window and comes to the front within a second of `open -g -j`,
-    /// and it has no hidden start of its own, so a brief hidden launch
-    /// can't keep its guardrails. Its reading time stays readable
-    /// ([`Self::limits_app_reading_at`]) for a route that can.
+    /// D-197: the Claude app fetches its plan usage when it opens. The lab
+    /// (aij-test, 2026-12-11): it comes to the front when opened, so it is
+    /// opened only while the user is away (`quota::app_launch`); opened
+    /// so, its reading came in within 3 seconds.
     fn limits_app_refreshes(&self) -> bool {
-        false
+        true
     }
     fn limits_app_reading_at(&self, instance_dir: &Path) -> Option<i64> {
         crate::claude_limits::app_usage_newest_at(instance_dir)
