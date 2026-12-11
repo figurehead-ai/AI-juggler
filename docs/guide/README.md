@@ -1,5 +1,7 @@
 # AI Juggler user guide
 
+<!-- asks: Where do I start with AI Juggler? | Is there a guide that explains everything the app does? | How do I find out what a feature does? | I just installed it, what should I read first? | Where is the help for when something goes wrong? -->
+
 **Getting started**
 
 - [Install and updates](install-and-updates.md): the apps, the channels,

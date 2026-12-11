@@ -1,5 +1,7 @@
 # Install and updates
 
+<!-- asks: How do I install AI Juggler? | What is the difference between Stable, Beta and Nightly? | How do I update the app? | Can I go back to an earlier version? | Can I run Nightly next to my normal app? -->
+
 ## Install
 
 1. Download `AI-Juggler-<version>-universal.dmg` from the

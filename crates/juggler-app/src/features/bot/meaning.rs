@@ -47,6 +47,12 @@ pub struct Meaning {
     /// The question's sentence embedding, for the world model's seed by
     /// meaning (it lives for the turn only, like this whole value).
     asked: Vec<f32>,
+    /// 0.5.9 (AJ-E3872): the guide pages nearest the question, nearest
+    /// first, at most [`GUIDE_RANKED`], each with its margin over the best
+    /// other page and its nearest question (`guide::passage` reads them).
+    guide: Vec<(&'static str, f32, String)>,
+    /// An aside turn's ([`Meaning::set_aside`]).
+    aside: bool,
 }
 
 impl Meaning {
@@ -56,6 +62,44 @@ impl Meaning {
         self.margins
             .get(key)
             .map(|(m, clause)| (*m, clause.as_str()))
+    }
+
+    /// 0.5.9 (AJ-E3872): the guide page nearest the question by meaning,
+    /// and its margin over the next nearest.
+    #[must_use]
+    pub fn guide_page(&self) -> Option<(&'static str, f32)> {
+        self.guide.first().map(|(page, margin, _)| (*page, *margin))
+    }
+
+    /// 0.5.9 (AJ-E3872): the guide pages nearest the question, nearest
+    /// first, each with its margin and the question of its it is nearest to.
+    #[must_use]
+    pub fn guide_pages(&self) -> &[(&'static str, f32, String)] {
+        &self.guide
+    }
+
+    /// 0.5.9 (AJ-E3872): an aside turn: no guide pages are offered (small
+    /// talk is never pointed at the guide), though a page the meaning is
+    /// sure of still brings its passage (a how-to about AI Juggler reads as
+    /// no question about the user's work: "How do I add another Claude
+    /// profile?" did, on the real model).
+    pub fn set_aside(&mut self) {
+        self.aside = true;
+    }
+
+    /// Whether this is an aside turn's meaning ([`Meaning::set_aside`]).
+    #[must_use]
+    pub const fn aside(&self) -> bool {
+        self.aside
+    }
+
+    /// A meaning whose nearest guide page is `page`, by `margin` (tests,
+    /// and a fake engine's).
+    #[must_use]
+    pub fn with_guide(mut self, page: &'static str, margin: f32) -> Self {
+        self.guide.push((page, margin, String::new()));
+        self.guide.sort_by(|a, b| b.1.total_cmp(&a.1));
+        self
     }
 
     /// The question's sentence embedding (`None` when it has none).
@@ -74,6 +118,8 @@ impl Meaning {
                 .collect(),
             took_ms: 0,
             asked: Vec::new(),
+            guide: Vec::new(),
+            aside: false,
         }
     }
 }
@@ -143,12 +189,60 @@ pub fn of(
         .filter_map(|(i, c)| kept.get(c).map(|v| (*i, c.clone(), v.clone())))
         .filter(|(_, _, v)| !v.sentence.is_empty())
         .collect();
-    let margins = margins(sections, &asked, &vectors)?;
+    let keys: Vec<&'static str> = sections.iter().map(|s| s.key).collect();
+    let margins = margins(&keys, &asked, &vectors)?;
+    // 0.5.9 (AJ-E3872): the guide's pages against the same question vector;
+    // their words embedded in a call of their own, once for the app's life,
+    // so a failure there never takes the sections' meaning with it.
+    let pages = super::tools::guide::page_clauses();
+    let page_lines: Vec<String> = pages.iter().flat_map(|(_, c)| c.iter().cloned()).collect();
+    let guide = embedded(
+        model,
+        &[],
+        &page_lines,
+        "guide: no embeddings for its pages on this engine; the words name a page alone",
+    )
+    .map(|(_, kept, _)| nearest_pages(pages, &asked, &kept))
+    .unwrap_or_default();
     Some(Meaning {
         margins,
         took_ms,
         asked: asked.sentence,
+        guide,
+        aside: false,
     })
+}
+
+/// How many guide pages a meaning keeps, nearest first.
+pub const GUIDE_RANKED: usize = 3;
+
+/// The guide pages nearest `asked` among `pages` (each with its clauses),
+/// nearest first, at most [`GUIDE_RANKED`]: each with its margin over the
+/// best other page and its nearest clause; empty with no vectors.
+fn nearest_pages(
+    pages: &[(&'static str, Vec<String>)],
+    asked: &Embedding,
+    kept: &HashMap<String, Embedding>,
+) -> Vec<(&'static str, f32, String)> {
+    let keys: Vec<&'static str> = pages.iter().map(|(page, _)| *page).collect();
+    let vectors: Vec<(usize, String, Embedding)> = pages
+        .iter()
+        .enumerate()
+        .flat_map(|(i, (_, clauses))| {
+            clauses
+                .iter()
+                .filter_map(move |c| kept.get(c).map(|v| (i, c.clone(), v.clone())))
+        })
+        .filter(|(_, _, v)| !v.sentence.is_empty())
+        .collect();
+    let mut ranked: Vec<(&'static str, f32, String)> = margins(&keys, asked, &vectors)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(page, (margin, clause))| (page, margin, clause))
+        .collect();
+    ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(b.0)));
+    ranked.truncate(GUIDE_RANKED);
+    ranked
 }
 
 /// `asked`'s embeddings, and `lines`' (the app's own words, each embedded
@@ -178,12 +272,18 @@ fn embedded(
     let mut texts = asked.to_vec();
     texts.extend(missing.iter().cloned());
     let started = Instant::now();
-    let embedded = match model.embed(&texts, "en") {
-        Ok(embedded) if embedded.len() == texts.len() => embedded,
-        Ok(_) => return None,
-        Err(why) => {
-            log_once(&engine, fallback, &why);
-            return None;
+    // Nothing new to embed: every line is kept (the guide's, after its
+    // first question).
+    let embedded = if texts.is_empty() {
+        Vec::new()
+    } else {
+        match model.embed(&texts, "en") {
+            Ok(embedded) if embedded.len() == texts.len() => embedded,
+            Ok(_) => return None,
+            Err(why) => {
+                log_once(&engine, fallback, &why);
+                return None;
+            }
         }
     };
     let took_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -303,7 +403,7 @@ pub fn nearness(
 /// clauses' vectors (each clause's section, its words and its vectors); a
 /// section with no clause vector isn't scored.
 fn margins(
-    sections: &[&'static Section],
+    sections: &[&'static str],
     asked: &Embedding,
     vectors: &[(usize, String, Embedding)],
 ) -> Option<HashMap<&'static str, (f32, String)>> {
@@ -354,7 +454,7 @@ fn margins(
                     .get(i)
                     .map(|(_, c)| c.clone())
                     .unwrap_or_default();
-                (section.key, (margin, clause))
+                (*section, (margin, clause))
             })
             .collect(),
     )

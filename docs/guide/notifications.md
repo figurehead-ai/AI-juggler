@@ -1,5 +1,7 @@
 # Notifications
 
+<!-- asks: Where do I see what needs me? | How do I turn off the alerts? | Can I mute notifications at night? | Why did I get a notification? | How do I get told when something finishes? -->
+
 AI Juggler keeps one list of what needs you and what happened, and shows
 it in a few places — always with the same count:
 

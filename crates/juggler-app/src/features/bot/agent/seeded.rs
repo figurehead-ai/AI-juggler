@@ -146,6 +146,9 @@ impl Run<'_, '_> {
         {
             self.card.retain(|line| line.starts_with("Bot runs on"));
             self.aside = true;
+            if let Some(meaning) = self.meaning.as_mut() {
+                meaning.set_aside();
+            }
         }
     }
 
@@ -1196,6 +1199,21 @@ pub(super) fn smart_context(
         .collect()
 }
 
+/// 0.5.9 (AJ-E3872): the guide's passage, when the smart context carries
+/// one, moved to the top of it (a droppable section keeps its first lines:
+/// on the 4K row a passage last was dropped for the facts before it, which
+/// still win where they differ, as the passage says). After the vet step,
+/// whose questions name lines by place.
+pub(super) fn passage_first(world: &mut Vec<String>) {
+    if let Some(at) = world
+        .iter()
+        .position(|l| l.starts_with(crate::features::bot::tools::guide::PASSAGE_LEAD))
+    {
+        let line = world.remove(at);
+        world.insert(0, line);
+    }
+}
+
 /// `line` with its record's `handle` after the record's quoted name ("session
 /// “login-flow” [r2], asks you …"), else before its why, else at its end.
 pub(super) fn cited_line(line: &str, handle: &str) -> String {
@@ -1222,5 +1240,25 @@ mod cited_tests {
             super::cited_line("note x (why: matches your words)", "r1"),
             "note x [r1] (why: matches your words)"
         );
+    }
+}
+
+#[cfg(test)]
+mod passage_tests {
+    /// 0.5.9 (AJ-E3872): the passage goes to the top, the rest keep their
+    /// order; nothing moves without one.
+    #[test]
+    fn the_passage_goes_first() {
+        let mut world = vec![
+            "a fact".to_owned(),
+            "another".to_owned(),
+            "From the guide, \u{201c}Watches\u{201d} (…): a watch tells you".to_owned(),
+        ];
+        super::passage_first(&mut world);
+        assert!(world[0].starts_with("From the guide,"));
+        assert_eq!(&world[1..], ["a fact", "another"]);
+        let mut plain = vec!["a".to_owned(), "b".to_owned()];
+        super::passage_first(&mut plain);
+        assert_eq!(plain, ["a", "b"]);
     }
 }

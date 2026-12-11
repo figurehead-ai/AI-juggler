@@ -1,5 +1,7 @@
 # What's open, and getting to it
 
+<!-- asks: How do I see what's open right now? | Where do I find a session that needs me? | How do I pin a session to the top? | Can I group the list by project or account? | Why are some sessions hidden from the list? | How do I jump to the window of a session? -->
+
 The list on the left shows what is really open on your Mac right now, in
 every app, and gets you to any of it in one step.
 

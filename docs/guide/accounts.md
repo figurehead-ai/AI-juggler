@@ -1,5 +1,7 @@
 # Accounts and apps
 
+<!-- asks: Where do I add a new app or profile? | How do I connect my Claude subscription? | Can I use two Claude logins on one Mac? | How do I add my Codex account? | Which plan am I on and when does it renew? | How do I remove an app I don't use? -->
+
 Two words, kept apart:
 
 - An **account** is a subscription you pay for: a Claude Max plan, a team

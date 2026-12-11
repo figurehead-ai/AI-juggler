@@ -1,5 +1,7 @@
 # Your first run
 
+<!-- asks: What happens the first time I open the app? | How do I bring in my existing Claude and Codex setups? | Should I use my folder where it is or make a copy? | Why is the app asking for Accessibility access? | Do I need an account to use it? | The list is empty after I opened it, what now? -->
+
 ## Bring in your apps
 
 On first launch, choose **Find my apps**. AI Juggler looks for your

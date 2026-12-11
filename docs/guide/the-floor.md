@@ -1,5 +1,7 @@
 # The Floor
 
+<!-- asks: What is the Floor? | How do I open the office view? | How do I move around and zoom on the Floor? | Why did an app's area go dark? | Does the Floor slow down my Mac? | Can I change how the Floor looks? -->
+
 The Floor shows all your AI work at a glance, as an office seen from
 above. Each app is an area of the office, each session a person at a
 desk, each subagent a helper beside them. Your accounts and your Mac

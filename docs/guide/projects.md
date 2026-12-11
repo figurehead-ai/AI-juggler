@@ -1,5 +1,7 @@
 # Projects
 
+<!-- asks: How do I add a project? | Where do I see all the sessions in one folder? | I moved my project folder, how do I point the app at it? | How do I choose which app new sessions use in a project? | How do I remove a project from the list? | Can I rename a project? -->
+
 Each folder you work in with an AI tool is a project. A project appears by
 itself once a session runs in its folder, in any of your Desktop or CLI
 apps, so there is nothing to set up.

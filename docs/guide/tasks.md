@@ -1,5 +1,7 @@
 # Tasks
 
+<!-- asks: Where can I see what the agents are working on? | How do I add a task? | Can I see which tasks are blocked? | How do I hand a task to another agent? -->
+
 **Tasks** in the header (⌘⇧T) shows what the agents are working on, in
 every project and pool, in one place. Agents write and run the tasks; you
 see them here and steer them. To add, change or hand over work, tell an

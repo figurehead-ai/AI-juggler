@@ -1,5 +1,7 @@
 # Pools
 
+<!-- asks: How do I set up a team of agents? | Can my sessions work together on one project? | How do agents send each other messages? | Can several agents split up the work? | What may agents in a team do without asking me? -->
+
 A pool is a team of your AI sessions working on the same projects: a lead
 and two builders on "Checkout redesign", say, and a reviewer checking their
 work.
@@ -395,9 +397,8 @@ it has any.
   the message as its next prompt when you resume it.
 - **Without your click**, a message goes into a session only in a pool at
   **Full**, or by a rule you made, and only up to the pool's hop limit. At
-  the limit the chain pauses and asks you, whoever it's to: a session AI
-  Juggler wakes, a desktop member, or one in a terminal that reads its
-  messages itself.
+  the limit the chain pauses and asks you, whoever it's to: a session a
+  message wakes, or one that reads its messages on its next turn.
 - **New message** writes to one member or to everyone in the pool.
   **Deliver to their sessions** (on by default) also puts it into the
   sessions that take a reply from here. Your message starts the thread's count of

@@ -1,5 +1,7 @@
 # Home's feed
 
+<!-- asks: What is the feed on Home? | What do the posts on Home mean? | Can I get a summary of what happened while I was away? | How do I change when the Bot reports arrive? | Can I see only what needs me? | How do I get fewer posts like this one? -->
+
 Home (⌘0) tells you what your agents did, the way a teammate would at a
 stand-up: "finished the login fix, tests pass, one thing left". What needs
 you stays pinned at the top. Under it, the feed: one post per piece of

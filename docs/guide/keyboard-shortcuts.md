@@ -1,5 +1,7 @@
 # Keyboard shortcuts
 
+<!-- asks: What are the keyboard shortcuts? | How do I change a shortcut? | Is there a shortcut to open Home? | How do I see every shortcut at once? | Which keys answer a session's question? -->
+
 Press **?** anywhere in AI Juggler (outside a text field) to see every
 shortcut. They're listed here too, by where they work.
 

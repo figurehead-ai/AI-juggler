@@ -1,5 +1,7 @@
 # Your other Macs (Fleet)
 
+<!-- asks: How do I connect my other Macs? | Can I see sessions from my laptop on my desktop? | How do I pair two Macs? | Can I start a session on another Mac? | How do I unpair a Mac? | What does "Trust broken, re-pair required" mean? -->
+
 **Beta.** Fleet puts your own Macs in one window: see their sessions and
 usage, start a session on one, or carry a conversation to it. Your Macs
 connect directly to each other over your network. Nothing relays the

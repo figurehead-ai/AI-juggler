@@ -1,5 +1,7 @@
 # Uninstall
 
+<!-- asks: How do I remove AI Juggler completely? | What should I do before deleting the app? | Does uninstalling leave anything behind? -->
+
 1. **In AI Juggler, open Settings › Advanced › Before you uninstall** and
    choose **Prepare to uninstall**. It turns off measuring Claude limits for
    terminal sessions in every app where it's on, which takes

@@ -1,5 +1,7 @@
 # History
 
+<!-- asks: Where can I find a session that ended? | How do I search what I said in an old session? | Can I replay an old session? | How do I archive a finished session? | Where did my old chats go? -->
+
 **History** in the header (⌘⇧Y) lists every session that has ended, in AI
 Juggler and in your other apps, by day. Each is named by what it was
 about: its title, or else the first thing asked. Click one to open its

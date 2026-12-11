@@ -608,6 +608,7 @@ impl Run<'_, '_> {
             goal.context.clone()
         };
         self.vet(sink);
+        seeded::passage_first(&mut self.world);
         self.give_thread();
         self.give_needs(sink);
         self.give_ready(sink);

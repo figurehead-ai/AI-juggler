@@ -1,5 +1,7 @@
 # Bot
 
+<!-- asks: What can I ask Bot? | How do I clear my chat with Bot? | Bot gave me a wrong answer, what do I do? | What does Bot remember about me? | How do I make Bot forget something? | Why does Bot say it doesn't know? -->
+
 Bot is your AI assistant for everything AI Juggler sees. Ask it about
 your work in plain words: what needs you, what finished, what's running,
 how much room an account has. It answers from AI Juggler's own records,

@@ -546,8 +546,12 @@ impl Reads for AppReads {
             .map(bare),
         );
         // 0.5.9 (AJ-E3872): the guide's passage when it is sure of one,
-        // after the live facts (which win where they differ).
-        out.extend(crate::features::bot::tools::guide::passage(question).map(bare));
+        // else the pages its meaning is near, for the model to read or
+        // not; last, so the vet lines' indices still name their lines (the
+        // run moves a passage to the top once they're answered).
+        let guide = super::guide::passage(question, meaning)
+            .or_else(|| super::guide::may_help(question, meaning));
+        out.extend(guide.map(bare));
         Ok(out)
     }
 

@@ -1,5 +1,7 @@
 # Usage and limits
 
+<!-- asks: How much room is left on my plan? | When does my limit reset? | What did I spend this week? | Why does it say I'm nearly out? | How long will my limit last at this pace? | What happens when I hit my usage cap? | What if I hit my limit? | Why did Claude stop talking to me? | Is my account about to run out? | Why did work run out so fast? | Will I get charged more if I go over? -->
+
 AI Juggler shows two kinds of numbers, and it never mixes them up.
 
 Limits and money belong to an **account**, the subscription you pay for.

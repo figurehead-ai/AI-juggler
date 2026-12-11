@@ -177,6 +177,10 @@ pub fn sections() -> Vec<Section> {
     for (page, body) in PAGES {
         let mut current: Option<Section> = None;
         for line in body.lines() {
+            // A page's hidden lines (its `asks:` FAQ) are never a passage.
+            if line.trim_start().starts_with("<!--") {
+                continue;
+            }
             let heading = line
                 .strip_prefix("## ")
                 .or_else(|| line.strip_prefix("# "))
@@ -427,24 +431,104 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
 /// The most a guide passage in the smart context says, in characters.
 pub const PASSAGE_CHARS: usize = 400;
 
-/// 0.5.9 (AJ-E3872): the guide's passage for `question` when the guide is
-/// sure of it (the question names its page or its heading, as
-/// [`search`] ranks: `PAGE_FIRST`), one line for the smart context: its
-/// page and heading, then at most [`PASSAGE_CHARS`] of what it says. The
-/// line says a live fact wins where they differ (the guide is general;
-/// the context's facts are this user's).
+/// How much nearer the question's meaning is to one guide page than to the
+/// next for that page's passage to come in when no page or heading is
+/// named ("How do I add another Claude profile?" is Accounts). Calibrated
+/// on macOS's embedding through the real helper
+/// (`guide_meaning_calibrates`, 16 questions written before the pages'
+/// questions, 2026-12-11): right pages came at +0.054 to +0.248, the
+/// nearest wrong one at +0.040 and small talk at up to +0.027, so a page
+/// passes from +0.05 (7 of 16 sure, none wrong; the rest are offered by
+/// [`may_help`]).
+pub const PAGE_BY: f32 = 0.05;
+
+/// 0.5.9 (AJ-E3872): each page's words held against a question's meaning:
+/// its title and the questions people ask of it, from its `<!-- asks: … |
+/// … -->` line (the guide's own FAQ, kept in the page: a question is held
+/// against questions, which a sentence embedding compares well; against a
+/// passage it doesn't), else its title with each heading. Built once.
 #[must_use]
-pub fn passage(question: &str) -> Option<String> {
-    let (score, section) = scored(question, 1).into_iter().next()?;
-    if score < PAGE_FIRST {
-        return None;
-    }
-    let title = PAGES
+pub fn page_clauses() -> &'static [(&'static str, Vec<String>)] {
+    static CLAUSES: std::sync::OnceLock<Vec<(&'static str, Vec<String>)>> =
+        std::sync::OnceLock::new();
+    CLAUSES.get_or_init(|| {
+        PAGES
+            .iter()
+            .map(|(page, body)| {
+                let title = page_title(page);
+                let mut clauses = vec![title.to_owned()];
+                match asks_of(body) {
+                    Some(asks) => clauses.extend(asks),
+                    None => clauses.extend(body.lines().filter_map(|l| {
+                        let heading = l.trim_start_matches('#');
+                        (l.starts_with("##") && heading.starts_with(' '))
+                            .then(|| format!("{title}: {}", heading.trim()))
+                    })),
+                }
+                (*page, clauses)
+            })
+            .collect()
+    })
+}
+
+/// The questions a page's `<!-- asks: … | … -->` line lists.
+fn asks_of(body: &str) -> Option<Vec<String>> {
+    let line = body.lines().find_map(|l| {
+        l.trim()
+            .strip_prefix("<!-- asks:")
+            .and_then(|r| r.strip_suffix("-->"))
+    })?;
+    Some(
+        line.split('|')
+            .map(str::trim)
+            .filter(|q| !q.is_empty())
+            .map(str::to_owned)
+            .collect(),
+    )
+}
+
+/// `page`'s title, its `# ` line (its name when it has none).
+fn page_title(page: &'static str) -> &'static str {
+    PAGES
         .iter()
-        .find(|(page, _)| *page == section.page)
+        .find(|(name, _)| *name == page)
         .and_then(|(_, body)| body.lines().find_map(|l| l.strip_prefix("# ")))
-        .unwrap_or(section.page)
-        .trim();
+        .map_or(page, str::trim)
+}
+
+/// 0.5.9 (AJ-E3872): the guide's passage for `question`, one line for the
+/// smart context, when the guide is sure of one: the question says a
+/// page's title, or its meaning is nearest one page by [`PAGE_BY`], or,
+/// with no meaning to go by, it names a page or heading (as [`search`]
+/// ranks: `PAGE_FIRST`; with a meaning that page is one of [`may_help`]'s:
+/// "account" names Accounts in "what happens when an account runs out?"). Within a
+/// page, the best section for the question's words, else its opening. The line gives its page and
+/// heading, then at most [`PASSAGE_CHARS`] of what it says, and says a live
+/// fact wins where they differ (the guide is general; the context's facts
+/// are this user's).
+#[must_use]
+pub fn passage(
+    question: &str,
+    meaning: Option<&crate::features::bot::meaning::Meaning>,
+) -> Option<String> {
+    // A page whose title is said word for word, then the page the meaning
+    // is clearly nearest ("what happens when an account runs out" is Usage
+    // and limits, though "account" names Accounts), then a page or heading
+    // the words name.
+    let titled = PAGES
+        .iter()
+        .map(|(page, _)| *page)
+        .find(|page| says_title(question, page));
+    let meant = meaning
+        .and_then(crate::features::bot::meaning::Meaning::guide_page)
+        .filter(|(_, margin)| *margin >= PAGE_BY)
+        .map(|(page, _)| page);
+    let section = match titled.or(meant) {
+        Some(page) => within(page, question),
+        None if meaning.is_some_and(|m| !m.guide_pages().is_empty()) => None,
+        None => named(question),
+    }?;
+    let title = page_title(section.page);
     let text = excerpt(&section, question);
     let body: String = text
         .lines()
@@ -463,8 +547,123 @@ pub fn passage(question: &str) -> Option<String> {
         format!("\u{201c}{title}\u{201d} \u{203a} {}", section.heading)
     };
     Some(format!(
-        "From the guide, {place} (how AI Juggler works in general; where a fact above says otherwise for this user, that fact wins): {said}"
+        "{PASSAGE_LEAD} {place} (how AI Juggler works in general; where a fact here says otherwise for this user, that fact wins): {said}"
     ))
+}
+
+/// How a passage line starts (the run finds it by this to put it first).
+pub const PASSAGE_LEAD: &str = "From the guide,";
+
+/// How near a page's meaning must come to be offered as one that may help
+/// (its margin over the best other page). From the calibration on Apple's
+/// embedding (`guide_meaning_calibrates`, 16 questions written before the
+/// pages' questions): the page wanted, when among the nearest three, was
+/// within -0.063 of the best other; pages far off sat below -0.08.
+const MAY_HELP_BY: f32 = -0.08;
+
+/// 0.5.9 (AJ-E3872): when the guide isn't sure, the pages the question's
+/// meaning is near, at most three, each with its opening sentence: one
+/// line the model may follow with the guide tool or leave
+/// (it decides whether the question is about using AI Juggler at all).
+/// The page the words name (as [`passage`] would without a meaning) joins
+/// them. `None` with no meaning, none near enough, or on an aside turn
+/// (small talk is never pointed at the guide).
+#[must_use]
+pub fn may_help(
+    question: &str,
+    meaning: Option<&crate::features::bot::meaning::Meaning>,
+) -> Option<String> {
+    let meaning = meaning?;
+    let near = meaning.guide_pages();
+    if near.is_empty() || meaning.aside() {
+        return None;
+    }
+    let mut chosen: Vec<(&str, &str)> = near
+        .iter()
+        .filter(|(_, margin, _)| *margin >= MAY_HELP_BY)
+        .map(|(page, _, asked)| (*page, asked.as_str()))
+        .collect();
+    if let Some(section) = named(question)
+        && !chosen.iter().any(|(page, _)| *page == section.page)
+    {
+        chosen.push((section.page, ""));
+    }
+    // Each page with what it opens by saying: a fact the model can answer
+    // from or see it needs the page for (a title and a question alone,
+    // the real model read neither, 2026-12-11).
+    let pages: Vec<String> = chosen
+        .into_iter()
+        .map(|(page, _)| {
+            let title = page_title(page);
+            match lead(page) {
+                Some(lead) => format!("\u{201c}{title}\u{201d}: {lead}"),
+                None => format!("\u{201c}{title}\u{201d}"),
+            }
+        })
+        .collect();
+    (!pages.is_empty()).then(|| {
+        format!(
+            "Guide pages that may help, if this is about using AI Juggler (general; read one with guide, its title as the query, for more): {}",
+            pages.join(" | ")
+        )
+    })
+}
+
+/// How much of a page's opening a may-help line carries, in characters.
+const LEAD_CHARS: usize = 160;
+
+/// `page`'s opening sentence, plain words, at most [`LEAD_CHARS`].
+fn lead(page: &str) -> Option<String> {
+    let body = PAGES.iter().find(|(p, _)| *p == page)?.1;
+    let para: String = body
+        .lines()
+        .skip_while(|l| {
+            l.starts_with('#') || l.trim().is_empty() || l.trim_start().starts_with("<!--")
+        })
+        .take_while(|l| !l.trim().is_empty())
+        .map(|l| l.trim_start_matches("- ").trim_start_matches("1. ").trim())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .replace("**", "")
+        .replace('`', "");
+    let para = link_texts(&para);
+    let sentence = para
+        .find(". ")
+        .map_or(para.as_str(), |at| &para[..=at])
+        .trim();
+    (!sentence.is_empty()).then(|| cut_at_word(sentence, LEAD_CHARS))
+}
+
+/// `page`'s section for `question`: one headed by the question's own kind
+/// of verb ("Add an app" for "How do I add another Claude profile?",
+/// though the page's opening says "profile" more), else its best for the
+/// words, else its opening.
+fn within(page: &str, question: &str) -> Option<Section> {
+    let verb = terms(question).iter().find_map(|t| verb_group(t));
+    let ranked: Vec<Section> = scored(question, usize::MAX)
+        .into_iter()
+        .map(|(_, s)| s)
+        .filter(|s| s.page == page)
+        .collect();
+    let headed = |s: &&Section| {
+        verb.is_some() && terms(&s.heading).first().and_then(|t| verb_group(t)) == verb
+    };
+    ranked
+        .iter()
+        .find(headed)
+        .or_else(|| ranked.first())
+        .cloned()
+        .or_else(|| sections().into_iter().find(|s| s.page == page))
+}
+
+/// The section a page or heading the words name leads to, when [`search`]
+/// is sure of it (`PAGE_FIRST`).
+fn named(question: &str) -> Option<Section> {
+    scored(question, 1)
+        .into_iter()
+        .next()
+        .filter(|(score, _)| *score >= PAGE_FIRST)
+        .map(|(_, section)| section)
 }
 
 /// `text` with each markdown link said as its words ("[Moves](moves.md)"
@@ -673,7 +872,7 @@ mod tests {
     /// win; small talk and a question the guide isn't sure of bring none.
     #[test]
     fn a_sure_question_brings_its_passage() {
-        let line = passage("How do I make a watch?").unwrap();
+        let line = passage("How do I make a watch?", None).unwrap();
         assert!(
             line.starts_with("From the guide, \u{201c}Watches\u{201d}"),
             "{line}"
@@ -683,12 +882,13 @@ mod tests {
         assert!(said.chars().count() <= PASSAGE_CHARS + 1, "{said}");
         assert!(!said.contains('#') && !said.contains("**"), "{said}");
         for none in ["thx", "what is 3+5", "Recommend a good book."] {
-            assert_eq!(passage(none), None, "{none}");
+            assert_eq!(passage(none, None), None, "{none}");
         }
     }
 
     /// 0.5.9 (AJ-E3872): Bot's smart context carries the passage for a
-    /// how-to, after the live facts, and none for small talk.
+    /// how-to, last (the vet lines name lines by place; the run puts it
+    /// first after them), and none for small talk.
     #[test]
     fn the_smart_context_carries_the_passage() {
         use crate::features::ai::tools::reads::{Reads as _, SmartAsk};
@@ -703,6 +903,166 @@ mod tests {
             "{lines:#?}"
         );
         assert!(!read("thx").iter().any(|l| l.starts_with("From the guide")));
+    }
+
+    /// 0.5.9 (AJ-E3872, the coordinator's three), with the nearest pages
+    /// Apple's embedding gave each (`guide_meaning_calibrates`): a page the
+    /// meaning is clearly nearest brings its passage; else the pages near
+    /// enough, and the page the words name, are offered for the model to
+    /// read or leave; far pages aren't; an aside turn gets none offered,
+    /// though a sure page's passage still comes (a how-to reads as one).
+    #[test]
+    fn a_question_naming_no_title_reaches_its_page_by_meaning() {
+        use crate::features::bot::meaning::Meaning;
+        let meant = |near: &[(&'static str, f32)]| {
+            near.iter()
+                .fold(Meaning::of_margins(&[]), |m, (page, margin)| {
+                    m.with_guide(page, *margin)
+                })
+        };
+        let profile = "How do I add another Claude profile?";
+        let near = meant(&[("accounts", 0.066), ("tasks", -0.080), ("projects", -0.102)]);
+        let line = passage(profile, Some(&near)).unwrap();
+        assert!(
+            line.starts_with(
+                "From the guide, \u{201c}Accounts and apps\u{201d} \u{203a} Add an app"
+            ),
+            "the section headed by its verb: {line}"
+        );
+
+        let runs_out = "what happens when an account runs out?";
+        let near = meant(&[
+            ("switching", -0.012),
+            ("usage-and-limits", -0.046),
+            ("README", -0.067),
+        ]);
+        assert_eq!(
+            passage(runs_out, Some(&near)),
+            None,
+            "the words naming Accounts don't decide"
+        );
+        let line = may_help(runs_out, Some(&near)).unwrap();
+        for title in ["Switch account", "Usage and limits", "Accounts and apps"] {
+            assert!(
+                line.contains(&format!("\u{201c}{title}\u{201d}")),
+                "{title}: {line}"
+            );
+        }
+
+        let automatic = "can work move to my other account automatically?";
+        let near = meant(&[("whats-open", -0.036), ("pools", -0.040), ("trust", -0.062)]);
+        let line = may_help(automatic, Some(&near)).unwrap();
+        assert!(
+            line.contains("\u{201c}Moves\u{201d}"),
+            "the page its words name: {line}"
+        );
+
+        let far = meant(&[("the-floor", -0.12)]);
+        assert_eq!(may_help("what's the capital of France?", Some(&far)), None);
+        let mut aside = meant(&[("bot", 0.027)]);
+        aside.set_aside();
+        assert_eq!(may_help("thx", Some(&aside)), None);
+        assert_eq!(passage("thx", Some(&aside)), None);
+        // A how-to reads as an aside too: a sure page still comes.
+        let mut how_to = meant(&[("accounts", 0.066)]);
+        how_to.set_aside();
+        assert!(passage(profile, Some(&how_to)).is_some());
+    }
+
+    #[test]
+    fn every_page_has_its_questions_and_never_shows_them() {
+        for (page, body) in PAGES {
+            let asks = asks_of(body).unwrap_or_default();
+            assert!(asks.len() >= 3, "{page}: {asks:?}");
+            assert!(
+                page_clauses()
+                    .iter()
+                    .any(|(p, c)| p == page && c.len() > asks.len())
+            );
+        }
+        assert!(!sections().iter().any(|s| s.text.contains("<!--")));
+    }
+
+    /// Questions that name no title, with the page each must reach (the
+    /// coordinator's three first), and small talk that must reach none.
+    const MEANT: &[(&str, &str)] = &[
+        ("How do I add another Claude profile?", "accounts"),
+        ("what happens when an account runs out?", "usage-and-limits"),
+        (
+            "can work move to my other account automatically?",
+            "switching",
+        ),
+        (
+            "how do I get pinged when a session is done?",
+            "notifications",
+        ),
+        (
+            "can I see what my agents cost this month?",
+            "usage-and-limits",
+        ),
+        (
+            "how do I stop AI Juggler from opening at login?",
+            "keep-work-going",
+        ),
+        ("can two agents share the same task list?", "pools"),
+        ("how do I take AI Juggler off my Mac?", "uninstall"),
+        // Written before the pages' questions (held out).
+        (
+            "is there a keyboard shortcut to search everything?",
+            "keyboard-shortcuts",
+        ),
+        (
+            "my session is waiting for me, how do I answer it?",
+            "sessions-and-the-terminal",
+        ),
+        ("remind me how reminders work", "reminders"),
+        ("what does the green dot next to a session mean?", "colours"),
+        ("can I run Bot on a local model instead?", "ai-models"),
+        ("how do I pair my laptop with my desktop Mac?", "fleet"),
+        ("which ports are my dev servers using?", "processes"),
+        ("does AI Juggler read my code or send it anywhere?", "trust"),
+    ];
+    const NOT_GUIDE: &[&str] = &["thx", "tell me a joke", "what's the capital of France?"];
+
+    /// Calibration of [`PAGE_BY`] on the real helper: each question's
+    /// nearest page and margin.
+    #[test]
+    #[ignore = "needs the built helper: AIJ_APPLE_AI_HELPER=<helper> cargo test … guide::tests::guide_meaning -- --ignored --nocapture"]
+    fn guide_meaning_calibrates() {
+        use crate::features::bot::dto::BotLang;
+        let model = crate::features::bot::fake::AppleHelper::probed("apple_builtin (guide)", true);
+        let sections = crate::features::bot::seed::sections();
+        let (mut wrong, mut missed) = (Vec::new(), Vec::new());
+        for (question, page) in MEANT
+            .iter()
+            .map(|(q, p)| (*q, Some(*p)))
+            .chain(NOT_GUIDE.iter().map(|q| (*q, None)))
+        {
+            let meaning =
+                crate::features::bot::meaning::of(&model, &sections, question, BotLang::En)
+                    .expect("embeddings");
+            let near = meaning.guide_page();
+            let top: Vec<_> = meaning
+                .guide_pages()
+                .iter()
+                .map(|(p, m, q)| format!("{p} {m:.3} «{q}»"))
+                .collect();
+            println!("want {page:?}: {question}\n    {}", top.join(" | "));
+            let reached = near.filter(|(_, m)| *m >= PAGE_BY).map(|(p, _)| p);
+            if reached.is_some() && reached != page {
+                wrong.push((question, near));
+            }
+            let offered = meaning
+                .guide_pages()
+                .iter()
+                .filter(|(_, m, _)| *m >= MAY_HELP_BY)
+                .any(|(p, _, _)| Some(*p) == page);
+            if page.is_some() && reached.is_none() && !offered {
+                missed.push(question);
+            }
+        }
+        println!("at {PAGE_BY:+.2}: not reached or offered {missed:#?}");
+        assert!(wrong.is_empty(), "a sure page that is wrong: {wrong:#?}");
     }
 
     /// 0.5.9 (AJ-E3872): every page is found by its own title ("Tell me

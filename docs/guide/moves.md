@@ -1,5 +1,7 @@
 # Moves
 
+<!-- asks: Where did my conversation go after a move? | How do I undo a move? | Can I see a list of every move? -->
+
 A move carries a conversation to another app, with its whole history, as
 [Switch account](switching.md) describes. AI Juggler keeps a list of every
 move, so you can see where a conversation went and put it back.

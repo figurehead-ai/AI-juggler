@@ -1,5 +1,7 @@
 # Watches
 
+<!-- asks: Can AI Juggler tell me when a session finishes? | How do I follow a session? | Can I get alerted when an agent gets stuck? | How do I stop following something? -->
+
 A watch tells you when something you picked happens: a session finishes
 its turn, asks you something, gets stuck or fails; an app, a project, a
 pool or an account does something you chose. A watch only tells you. It

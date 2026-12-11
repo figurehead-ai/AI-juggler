@@ -1,5 +1,7 @@
 # This Mac
 
+<!-- asks: Why is my Mac slow while my agents work? | How much memory are my AI tools using? | Which session is using the most CPU? | How do I clean up what a finished session left running? | Why is my Mac staying awake? -->
+
 AI tools can use a lot of memory and CPU, especially with several sessions
 and the Claude or Codex app open at once. This Mac shows what your AI tools use,
 measured where they run. Nothing on it is sent anywhere.

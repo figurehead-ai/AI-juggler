@@ -1,5 +1,7 @@
 # Sessions and the terminal
 
+<!-- asks: How do I start a new session? | Can I reply to a session from here? | Why can't I send a message to this session? | How do I search what was said in my sessions? | How do I make the terminal text bigger? | A session is asking me a question, where do I answer? -->
+
 ## Your sessions
 
 The list on the left shows the sessions open right now, in every app,

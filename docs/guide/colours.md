@@ -1,5 +1,7 @@
 # What the colours mean
 
+<!-- asks: What do the colours mean? | Why is one thing red or orange on my screen? | What is the difference between the four levels? | Why does each app have its own colour? | Can I use it if I can't tell colours apart? -->
+
 AI Juggler stays quiet while your work runs as it should, so the one thing
 that needs you stands out. Everything you see sits at one of four levels,
 and only the top two are loud. Each level has its own words and mark, so

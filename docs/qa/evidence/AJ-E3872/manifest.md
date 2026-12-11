@@ -19,6 +19,32 @@ at most 400 characters, markdown and links read as plain words. `a_sure_question
 ("How do I make a watch?" → Watches; none for "thx", "what is 3+5", "Recommend a good book.") and
 `the_smart_context_carries_the_passage` (Bot's own smart context read, the passage last).
 
+R3b: PASS (the coordinator's follow-up: questions that name no title) — every page carries the
+questions people ask of it (a hidden `<!-- asks: … -->` line under its title, never part of a
+passage), and the question's own embedding (the one the smart context already makes) is held
+against them (`meaning::of`, the pages' words embedded once in a call of their own). Matching a
+question against passages or headings was tried first and failed on Apple's embedding (2 of 8 right,
+"tell me a joke" above real questions). Calibrated on 16 questions written before the pages'
+questions (`guide_meaning_calibrates`, real helper): at a margin of +0.05 a page's passage comes
+for 7 of 16, none wrong (right pages +0.054 to +0.248; nearest wrong +0.040; small talk at most
++0.027). Below that, "Guide pages that may help" offers the nearest three within -0.08, each with
+its opening sentence, plus the page the words name, for the model to read with `guide` or leave:
+the wanted page is among them for 12 of 16. Within a page reached by meaning, a section headed by
+the question's own kind of verb wins ("Add an app"). An aside turn gets no pages offered, but keeps
+a sure passage (a how-to reads as an aside). A passage goes first in the world section after the
+vet step (a droppable section keeps its first lines; before the vet step it shifted the vet lines'
+places, and the vet step dropped it). Tests: `a_question_naming_no_title_reaches_its_page_by_meaning`
+(the three, with their calibrated values), `every_page_has_its_questions_and_never_shows_them`,
+`the_passage_goes_first`.
+
+With the real model in the loop (`real_model_loop_tests`, `AIJ_LOOP_ONLY`, Apple's on-device
+model, 2026-12-11): "How do I add another Claude profile?" is answered from Accounts › Add an app
+(10.3 s); "what happens when an account runs out?" says you can carry a conversation over by
+switching accounts (8.6 s), though not the limits side; "can work move to my other account
+automatically?" is still wrong (5.2 s: its nearest pages are What's open, Pools, What AI Juggler
+touches and Moves; Switch account, which says AI Juggler never switches for you, isn't among them).
+Left for step 6's persona cases. "thx" and "tell me a joke" carried no guide line.
+
 R4: TODO — in-app links to the guide page or the settings page.
 
 R5: PASS — the passage comes from the smart context on every engine, whether or not a tool runs.
@@ -32,10 +58,12 @@ R7: PASS (a report, as asked) — `scripts/guide_staleness.py`, in verify-static
 guide-staleness`, with a selftest: it flags a "Settings › A › B" path no pane, section, row or group
 in the app is called any more (macOS's System Settings aside), and a page whose code (a `covers:`
 line, else the feature folder of its name) changed in later commits than the page. Its first run
-found two stale paths, fixed in this step: bot.md's learning switch (now at the top of What Bot
-remembers, "Learn from how you use AI Juggler") and switching.md's "Context packs & secrets" (now
-"Handovers and keys"). Left to read: bot, pools, processes, projects, tasks and watches pages, whose
-code changed after them.
+found two stale paths, fixed in this step: bot.md's learning switch ("Learn from how you use AI
+Juggler", below the memory list, just above What Bot noticed) and switching.md's "Context packs &
+secrets" (now "Handovers and keys"). The six pages whose code changed after them were read against
+their code and brought up to date (b9fe1b55c: bot, watches, projects, tasks; pools and processes had
+no user-facing change), and the report now compares the code at the page's commit with HEAD, tests
+aside: 0 flags.
 
 R8: the persona cases — in 0.5.9's gate (step 6), on the Mac's own model, judged by facts.
 
