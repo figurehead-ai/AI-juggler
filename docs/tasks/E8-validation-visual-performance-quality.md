@@ -361,3 +361,53 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Files to touch**: `scripts/qa/floor_drive.swift`, `scripts/qa/app_drive.swift`, their docs.
 **Research basis**: the 0.5.8 dialog log (`docs/qa/evidence/os-prompts/0.5.8.md`, row 3's note); macOS's screen-capture consent for a process that captures through `screencapture`.
 **Handover note**: logged by the coordinator's call on 2026-12-10; 0.5.8 has the count filter and the model-level test only.
+
+### AJ-E822 History's first page costs a page, and its test measures that against a full read in the same run | Status: PLANNED (0.5.9) | Priority P1 | Effort S | Depends: AJ-E817
+**Goal**: A page of History reads about a page's worth, and the test that guards it fails for a slow query, never for a busy Mac.
+**User story**: As someone with years of sessions, History's first page opens at once, however many sessions I've kept; as the maintainer, a red paged-lists test means the query regressed.
+**UI**: no (query and test)
+**Requirements**:
+1. Root-cause first (a suspected bug): `EXPLAIN QUERY PLAN` the paged sessions query (`sessions_page_impl`, its default order: open first, then newest) on the 10 000-session fixture, and check the index on its sort key. If it scans and sorts the whole set before taking the page, fix the query or the index so the first page reads about a page.
+2. `paged_lists::sessions_come_a_page_at_a_time_in_a_stable_order` SHALL time the first page against a full read (`session_infos_snapshot`) in the same run and assert a ratio (the page well under the full read), in place of today's fixed 1 s cap that a busy Mac breaks; the reason goes beside it (AJ-E817 R3).
+3. Its other paged tests get the same check where they carry a clock bound.
+**Why (2026-12-10, 0.5.8's light preflight on 24663d9a2)**: the test failed with "first page took 1.166687292s" while another session linked at about 390 % CPU (the fixture took 38 s, about 8 s normally; alone it passed in 8.7 s). The same run's numbers point further: the first page (1.17 s) took longer than reading every session at once (1.03 s), where a page should be far cheaper. History has read this way since before 0.5.8, so it did not hold the release.
+**UI/UX reasoning**: n/a (query and test); History's first page is a prime surface (instant and paged).
+**Performance budget**: the first page at most a small fraction of the full read on the fixture (the ratio fixed from the root cause's numbers).
+**Quality gates**: the ratio assert; the plan uses the index (no temp B-tree for the order).
+**Evidence/validation proof**: the query plan before and after, and the test's [perf] lines quiet and loaded.
+**Visual testing**: n/a.
+**Files to touch**: `crates/juggler-app/tests/paged_lists.rs`, the sessions read model's paged query, the schema's index if needed.
+**Research basis**: the 0.5.8 preflight log; AJ-E817 (gate tests measure the work, not the clock); the paged lists of the 0.1.5 review (`paged_lists.rs`).
+
+### AJ-E823 Test hooks that switch a privacy gate never ship callable | Status: PLANNED (0.5.9) | Priority P1 | Effort S | Depends: AJ-E1547
+**Goal**: A release build holds no callable switch that changes what the OS-prompt gate holds or reads.
+**User story**: As the maintainer, the gate that keeps macOS's dialogs explained can't be turned off by any code path in a shipped build, only in tests.
+**UI**: no (build hygiene)
+**Requirements**:
+1. `juggler_platform::os_prompt::set_mounts_for_tests` and its static (`MOUNTS_FOR_TESTS`) SHALL compile only under `#[cfg(any(test, feature = "test-support"))]`, a new `test-support` feature of juggler-platform (it has no `[features]` today).
+2. juggler-app SHALL turn that feature on in `[dev-dependencies]` only (its unit tests call the hook across crates, which `cfg(test)` alone can't reach); the workspace resolver 2 keeps it out of release builds, checked by building the release app and finding no `set_mounts_for_tests` symbol.
+3. The same scan SHALL cover the gate's other test-only hooks (anything named `*_for_tests`, `#[doc(hidden)]` setters in `os_prompt`), each gated the same way or kept with its reason written beside it.
+**Why (2026-12-10, the review of 266b4766b)**: the hook and the static it sets are public and ungated; no production code calls them, but a test hook that switches a privacy gate shouldn't ship callable.
+**UI/UX reasoning**: n/a.
+**Quality gates**: the release build without the symbol; `cargo test` and the guard test unchanged.
+**Evidence/validation proof**: the symbol check's output.
+**Visual testing**: n/a.
+**Files to touch**: `crates/juggler-platform/Cargo.toml`, `crates/juggler-platform/src/os_prompt/mod.rs`, `crates/juggler-app/Cargo.toml`.
+**Research basis**: the 0.5.8 CI batch (266b4766b) and its review.
+
+### AJ-E824 Dependabot #276's four held-back UI packages, as a round of their own | Status: PLANNED (0.5.9) | Priority P2 | Effort M | Depends: AJ-E2007
+**Goal**: The UI's tooling is current: the four packages that 0.5.8 left out of Dependabot #276 come in, each with what it needs.
+**User story**: As the maintainer, the dependency PRs I close as superseded leave nothing behind untracked, and our lint and test tools stay supported.
+**UI**: no (dependencies)
+**Requirements**:
+1. `@playwright/test` 1.64.1 → 1.65.1 SHALL come with a new pinned visual-gate image (by digest) built for it, every baseline compared clean or re-taken with notes, and a11y unchanged.
+2. `@tauri-apps/api` ^2.12.4 → ^2.13 SHALL move only together with the tauri 2.13 crates (one change, the two sides on the same minor).
+3. `oxlint` 1.89.0 → 1.95 and `oxlint-tsgolint` 7.0.2005 → 7.0.2009 SHALL land with their ~120 new findings fixed, or each rule left off with its reason written in the config.
+4. Each goes through the supply-chain checks the 0.5.8 round used (lock integrity matching Dependabot's, the delta reviewed); downloads only with the maintainer's yes, per the standing rule.
+**Why (2026-12-11, closing #276)**: 0.5.8's fd17eca73 took 11 of #276's 15 packages and left these four out on purpose (new gate image, tauri's minor, the new findings); #276 was closed as superseded in part, so this item keeps them tracked.
+**UI/UX reasoning**: n/a.
+**Quality gates**: the visual and a11y gates on the new image, lint clean, `pnpm` lock integrity, the Rust tests for the tauri move.
+**Evidence/validation proof**: the gate runs and the lint counts before and after.
+**Visual testing**: the full visual gate on the new image.
+**Files to touch**: `ui/package.json`, `ui/pnpm-lock.yaml`, the visual gate's image pin, `Cargo.toml`/`Cargo.lock` for tauri, the oxlint config.
+**Research basis**: fd17eca73's message; Dependabot #276.

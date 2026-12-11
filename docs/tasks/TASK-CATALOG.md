@@ -102,6 +102,9 @@
 | AJ-E819 | The lab-Mac compatibility run: the adapters' suite on the installed tool versions | E8-validation-visual-performance-quality.md | P1 | M | AJ-E808, AJ-E2022 |
 | AJ-E820 | The qa scenario tests read an injected process table, never this Mac's (0.5.9) | E8-validation-visual-performance-quality.md | P1 | M | AJ-E3307, AJ-E2407 |
 | AJ-E821 | The walkers' window captures never raise a system dialog on the maintainer's screen (0.5.9) | E8-validation-visual-performance-quality.md | P1 | S | AJ-E3514, AJ-E3013, AJ-E1547 |
+| AJ-E822 | History's first page costs a page, and its test measures that against a full read in the same run (0.5.9) | E8-validation-visual-performance-quality.md | P1 | S | AJ-E817 |
+| AJ-E823 | Test hooks that switch a privacy gate never ship callable (0.5.9) | E8-validation-visual-performance-quality.md | P1 | S | AJ-E1547 |
+| AJ-E824 | Dependabot #276's four held-back UI packages, as a round of their own (0.5.9) | E8-validation-visual-performance-quality.md | P2 | M | AJ-E2007 |
 | AJ-E901 | SPEC §3 domain-model rewrite (Provider/Instance/Switch Graph/ledger) | E9-docs-adrs-and-plan-rewrite.md | P0 | M | — |
 | AJ-E902 | SPEC §5 supervisor/ledger + §6 two-clock usage rewrite | E9-docs-adrs-and-plan-rewrite.md | P0 | M | AJ-E901 |
 | AJ-E903 | SPEC §7 Switching rewrite (Switch Graph, pack v2, divergence) | E9-docs-adrs-and-plan-rewrite.md | P0 | M | AJ-E901 |
@@ -578,5 +581,5 @@
 | AJ-E3867 | No bare "(." after a cut label (0.5.9, the 0.5.8 gate) | E38-chat.md | P1 | S | AJ-E3829 |
 | AJ-E3868 | The cite check reads a name with punctuation inside its quotes (0.5.9, the 0.5.8 gate) | E38-chat.md | P1 | S | AJ-E3829 |
 | AJ-E3869 | Context lines never echoed into a reply (0.5.9, the 0.5.8 gate) | E38-chat.md | P2 | S | AJ-E3829 |
-Total: 576 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+Total: 579 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.
