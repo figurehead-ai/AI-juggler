@@ -35,7 +35,12 @@ function useRowSaid(): { said: { title: string; words: string } | null; look: (s
   const [said, setSaid] = useState<{ title: string; words: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const asked = useRef(0);
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
   const look = (session: FloorSession | null) => {
     if (timer.current) clearTimeout(timer.current);
     const turn = ++asked.current;

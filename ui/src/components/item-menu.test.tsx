@@ -432,7 +432,7 @@ describe("AJ-E1537 three triggers, one menu", () => {
     // Arrows stay in the submenu, past its greyed line.
     fireEvent.keyDown(window, { key: "ArrowDown" });
     expect(focusedLabel()).toBe("Mute this session");
-    const until = screen.getByRole("menuitem", { name: "Until the limit resets" }) as HTMLButtonElement;
+    const until = screen.getByRole<HTMLButtonElement>("menuitem", { name: "Until the limit resets" });
     expect(sub.contains(until)).toBe(true);
     expect(until.disabled).toBe(true);
     expect(until.title).toBe("No known reset time for this quota window");

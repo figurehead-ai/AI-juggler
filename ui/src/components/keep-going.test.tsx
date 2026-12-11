@@ -32,14 +32,14 @@ const stored = () => (window as unknown as Seams).__AIJ_SESSION_PREFS__;
 describe("Settings › Sessions: Keep work going", () => {
   it("starts from the defaults, each with its why", async () => {
     render(<SessionsSettingsCard />);
-    const restart = (await screen.findByLabelText("Restart sessions that crash")) as HTMLInputElement;
+    const restart = await screen.findByLabelText<HTMLInputElement>("Restart sessions that crash");
     expect(restart.checked).toBe(false);
     expect(document.getElementById(restart.getAttribute("aria-describedby")!)!.textContent).toContain("Never after a usage limit, a failed sign-in or a stop you made");
-    expect((screen.getByLabelText("Keep the Mac awake while sessions work") as HTMLInputElement).checked).toBe(true);
-    const battery = screen.getByLabelText("On battery too") as HTMLInputElement;
+    expect(screen.getByLabelText<HTMLInputElement>("Keep the Mac awake while sessions work").checked).toBe(true);
+    const battery = screen.getByLabelText<HTMLInputElement>("On battery too");
     expect(battery.checked).toBe(false);
     expect(battery.disabled).toBe(false);
-    expect((screen.getByLabelText("Reopen AI Juggler if it quits unexpectedly") as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>("Reopen AI Juggler if it quits unexpectedly").checked).toBe(true);
   });
 
   it("saves each switch at once, and On battery too needs the main switch", async () => {
@@ -54,7 +54,7 @@ describe("Settings › Sessions: Keep work going", () => {
       fireEvent.click(screen.getByLabelText("Keep the Mac awake while sessions work"));
     });
     await waitFor(() => expect(stored()?.keep_awake_on_power).toBe(false));
-    expect((screen.getByLabelText("On battery too") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>("On battery too").disabled).toBe(true);
     // The other settings were kept as they were.
     expect(stored()?.restart_on_crash).toBe(true);
     expect(stored()?.stuck_after_minutes).toBe(5);
@@ -120,7 +120,7 @@ describe("opening AI Juggler at login", () => {
 
   it("is off until turned on, and saying so", async () => {
     render(<SessionsSettingsCard />);
-    const login = (await screen.findByLabelText("Open AI Juggler at login")) as HTMLInputElement;
+    const login = await screen.findByLabelText<HTMLInputElement>("Open AI Juggler at login");
     expect(login.checked).toBe(false);
     await act(async () => {
       fireEvent.click(login);
@@ -132,7 +132,7 @@ describe("opening AI Juggler at login", () => {
   it("can't be turned on in a build that isn't the installed app, and says why", async () => {
     seams().__AIJ_LOGIN_ITEM__ = "unavailable";
     render(<SessionsSettingsCard />);
-    const login = (await screen.findByLabelText("Open AI Juggler at login")) as HTMLInputElement;
+    const login = await screen.findByLabelText<HTMLInputElement>("Open AI Juggler at login");
     expect(login.disabled).toBe(true);
     expect(document.getElementById(login.getAttribute("aria-describedby")!)!.textContent).toBe("Only the installed AI Juggler can open at login.");
   });

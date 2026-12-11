@@ -54,7 +54,7 @@ describe("D-64 an inactive app in the rail", () => {
 
   it("one that can't be started from here says why, and isn't clickable", () => {
     render(<RailIdleApp app={app({ cannotStart: "Its profile folder is gone" })} open={false} onToggle={vi.fn()} now={NOW} />);
-    const action = screen.getByTestId("rail-idle-action") as HTMLButtonElement;
+    const action = screen.getByTestId<HTMLButtonElement>("rail-idle-action");
     expect(action.disabled).toBe(true);
     expect(action.title).toBe("Its profile folder is gone");
   });

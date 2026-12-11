@@ -61,9 +61,6 @@
   "jsx-a11y(no-autofocus)": 1,
   "typescript(no-misused-promises)": 1
  },
- "src/components/BurnDown.tsx": {
-  "jsx-a11y(prefer-tag-over-role)": 1
- },
  "src/components/CardTitle.tsx": {
   "jsx-a11y(heading-has-content)": 1
  },
@@ -73,6 +70,7 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/components/ConversationPage.tsx": {
+  "react(memo-dependencies)": 1,
   "react(no-unstable-nested-components)": 1,
   "react(refs)": 8,
   "react(set-state-in-effect)": 1,
@@ -118,8 +116,14 @@
  "src/components/ExpertSetup.tsx": {
   "eslint(complexity)": 1,
   "jsx-a11y(prefer-tag-over-role)": 1,
+  "react(exhaustive-effect-dependencies)": 2,
+  "react(set-state-in-effect)": 3,
   "typescript(consistent-return)": 2,
   "typescript(no-misused-promises)": 1
+ },
+ "src/components/FeedSummary.tsx": {
+  "react(exhaustive-effect-dependencies)": 2,
+  "react(set-state-in-effect)": 1
  },
  "src/components/FigureheadCloudCard.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 2,
@@ -149,6 +153,10 @@
   "jsx-a11y(click-events-have-key-events)": 1,
   "jsx-a11y(no-noninteractive-element-to-interactive-role)": 2,
   "jsx-a11y(prefer-tag-over-role)": 5,
+  "react(exhaustive-effect-dependencies)": 1,
+  "react(immutability)": 1,
+  "react(memo-dependencies)": 1,
+  "react(set-state-in-effect)": 3,
   "react-hooks(exhaustive-deps)": 3,
   "typescript(consistent-return)": 1
  },
@@ -163,9 +171,15 @@
   "react(set-state-in-effect)": 2,
   "typescript(consistent-return)": 1
  },
+ "src/components/HomeFeedList.tsx": {
+  "react(memo-dependencies)": 2
+ },
  "src/components/HomeNeeds.tsx": {
   "eslint(complexity)": 1,
   "typescript(no-unsafe-type-assertion)": 1
+ },
+ "src/components/HomeNext.tsx": {
+  "react(memo-dependencies)": 1
  },
  "src/components/HomeRunway.tsx": {
   "eslint(no-shadow)": 1
@@ -193,6 +207,7 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/components/LoginQueueCard.tsx": {
+  "react(exhaustive-effect-dependencies)": 1,
   "typescript(consistent-return)": 1,
   "typescript(no-misused-promises)": 1
  },
@@ -212,6 +227,9 @@
  },
  "src/components/MarkSheet.tsx": {
   "typescript(no-unsafe-type-assertion)": 1
+ },
+ "src/components/MeasureLimits.tsx": {
+  "react(exhaustive-effect-dependencies)": 1
  },
  "src/components/MessageNeeds.tsx": {
   "typescript(no-unsafe-type-assertion)": 1
@@ -248,6 +266,8 @@
  },
  "src/components/PackSecretsCard.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1,
+  "react(memo-dependencies)": 1,
+  "react(set-state-in-effect)": 1,
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/components/PaletteActions.tsx": {
@@ -307,7 +327,7 @@
  },
  "src/components/QuotaRings.tsx": {
   "eslint(complexity)": 1,
-  "jsx-a11y(prefer-tag-over-role)": 4
+  "jsx-a11y(prefer-tag-over-role)": 3
  },
  "src/components/RailFolded.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1,
@@ -332,6 +352,7 @@
  },
  "src/components/RelatedList.tsx": {
   "eslint(complexity)": 1,
+  "react(memo-dependencies)": 1,
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/components/RemoteLaunch.tsx": {
@@ -394,7 +415,8 @@
  },
  "src/components/SettingsSections.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1,
-  "react(set-state-in-effect)": 1
+  "react(exhaustive-effect-dependencies)": 1,
+  "react(set-state-in-effect)": 2
  },
  "src/components/ShortcutSheet.tsx": {
   "jsx-a11y(no-noninteractive-tabindex)": 1,
@@ -412,14 +434,23 @@
  },
  "src/components/SwitchBackFlow.tsx": {
   "jsx-a11y(label-has-associated-control)": 2,
-  "jsx-a11y(prefer-tag-over-role)": 1
+  "jsx-a11y(prefer-tag-over-role)": 1,
+  "react(exhaustive-effect-dependencies)": 1,
+  "react(immutability)": 1,
+  "react(set-state-in-effect)": 1
  },
  "src/components/SwitchFlow.tsx": {
+  "react(exhaustive-effect-dependencies)": 1,
+  "react(purity)": 1,
+  "react(refs)": 3,
+  "react(set-state-in-effect)": 2,
   "typescript(consistent-return)": 2,
   "typescript(no-unnecessary-type-assertion)": 1
  },
  "src/components/SwitchGraph.tsx": {
-  "jsx-a11y(no-noninteractive-element-interactions)": 1
+  "jsx-a11y(no-noninteractive-element-interactions)": 1,
+  "react(exhaustive-effect-dependencies)": 1,
+  "react(immutability)": 1
  },
  "src/components/SwitchSetUpsCard.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1,
@@ -459,8 +490,15 @@
   "typescript(consistent-return)": 1,
   "typescript(no-meaningless-void-operator)": 2
  },
+ "src/components/TurnReview.tsx": {
+  "react(exhaustive-effect-dependencies)": 3,
+  "react(set-state-in-effect)": 2
+ },
  "src/components/UninstallCard.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1
+ },
+ "src/components/UpdateMark.tsx": {
+  "react(exhaustive-effect-dependencies)": 1
  },
  "src/components/UpdateProgress.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1
@@ -482,7 +520,13 @@
   "react(refs)": 1
  },
  "src/components/WindowedList.tsx": {
-  "jsx-a11y(no-noninteractive-element-interactions)": 1
+  "jsx-a11y(no-noninteractive-element-interactions)": 1,
+  "react(memo-dependencies)": 2,
+  "react(refs)": 3
+ },
+ "src/components/WindowedRows.tsx": {
+  "react(exhaustive-effect-dependencies)": 1,
+  "react(memo-dependencies)": 1
  },
  "src/components/WorkflowRail.tsx": {
   "eslint(complexity)": 1,
@@ -533,6 +577,14 @@
   "typescript(no-unnecessary-type-assertion)": 1,
   "typescript(no-unsafe-type-assertion)": 1
  },
+ "src/components/bot/BotConversation.tsx": {
+  "react(exhaustive-effect-dependencies)": 2,
+  "react(memo-dependencies)": 2,
+  "react(refs)": 1
+ },
+ "src/components/bot/BotRefPicker.tsx": {
+  "react(exhaustive-effect-dependencies)": 1
+ },
  "src/components/budget-caps.test.tsx": {
   "typescript(no-unsafe-type-assertion)": 4
  },
@@ -562,7 +614,7 @@
  },
  "src/components/charts/StatTile.tsx": {
   "eslint(complexity)": 1,
-  "jsx-a11y(prefer-tag-over-role)": 3
+  "jsx-a11y(prefer-tag-over-role)": 1
  },
  "src/components/charts/TimeChart.tsx": {
   "jsx-a11y(no-noninteractive-element-interactions)": 1,
@@ -657,7 +709,10 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/components/indicator.tsx": {
-  "eslint(max-lines)": 1
+  "eslint(max-lines)": 1,
+  "react(exhaustive-effect-dependencies)": 1,
+  "react(purity)": 1,
+  "react(set-state-in-effect)": 1
  },
  "src/components/inspector-aggregate.test.tsx": {
   "eslint(no-constant-binary-expression)": 1,
@@ -681,11 +736,11 @@
   "jsx-a11y(no-noninteractive-tabindex)": 1,
   "typescript(no-extraneous-class)": 1,
   "typescript(no-unnecessary-type-assertion)": 1,
-  "typescript(no-unsafe-type-assertion)": 13
+  "typescript(no-unsafe-type-assertion)": 12
  },
  "src/components/keep-going.test.tsx": {
-  "typescript(no-unnecessary-type-assertion)": 4,
-  "typescript(no-unsafe-type-assertion)": 10
+  "typescript(no-unnecessary-type-assertion)": 1,
+  "typescript(no-unsafe-type-assertion)": 6
  },
  "src/components/launch-sheet.test.tsx": {
   "typescript(no-unnecessary-type-assertion)": 5,
@@ -726,7 +781,7 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/components/outside-conversations.test.tsx": {
-  "typescript(no-unsafe-type-assertion)": 7
+  "typescript(no-unsafe-type-assertion)": 5
  },
  "src/components/outside-search.test.tsx": {
   "typescript(no-unsafe-type-assertion)": 4
@@ -778,7 +833,6 @@
   "typescript(no-unsafe-type-assertion)": 3
  },
  "src/components/primitives.tsx": {
-  "jsx-a11y(prefer-tag-over-role)": 1,
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/components/privacy-card.test.tsx": {
@@ -826,7 +880,7 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/components/rail-idle-app.test.tsx": {
-  "typescript(no-unsafe-type-assertion)": 5
+  "typescript(no-unsafe-type-assertion)": 4
  },
  "src/components/rail-keyboard.test.tsx": {
   "typescript(no-unsafe-type-assertion)": 4
@@ -859,7 +913,13 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/components/related/useFacets.ts": {
+  "react(exhaustive-effect-dependencies)": 2,
+  "react(set-state-in-effect)": 2,
   "typescript(consistent-return)": 2
+ },
+ "src/components/related/useHeld.ts": {
+  "react(memo-dependencies)": 2,
+  "react(refs)": 11
  },
  "src/components/remote-cleanup.test.tsx": {
   "typescript(no-unsafe-type-assertion)": 2
@@ -897,8 +957,7 @@
   "typescript(no-unnecessary-type-assertion)": 1
  },
  "src/components/session-prefs.test.tsx": {
-  "typescript(no-unnecessary-type-assertion)": 2,
-  "typescript(no-unsafe-type-assertion)": 6
+  "typescript(no-unsafe-type-assertion)": 4
  },
  "src/components/settings-screen.test.tsx": {
   "typescript(no-unsafe-type-assertion)": 3
@@ -936,8 +995,8 @@
   "typescript(no-unsafe-type-assertion)": 8
  },
  "src/components/switch-room.test.tsx": {
-  "typescript(no-unnecessary-type-assertion)": 4,
-  "typescript(no-unsafe-type-assertion)": 13
+  "typescript(no-unnecessary-type-assertion)": 3,
+  "typescript(no-unsafe-type-assertion)": 12
  },
  "src/components/switch-set-ups.test.tsx": {
   "typescript(no-unsafe-type-assertion)": 8
@@ -1011,6 +1070,7 @@
  },
  "src/components/usage/CostCuts.tsx": {
   "eslint(complexity)": 1,
+  "react(memo-dependencies)": 1,
   "typescript(no-unnecessary-type-assertion)": 4
  },
  "src/components/usage/CostReview.tsx": {
@@ -1026,6 +1086,13 @@
   "react-hooks(exhaustive-deps)": 2,
   "typescript(consistent-return)": 1,
   "typescript(no-unsafe-type-assertion)": 1
+ },
+ "src/components/watches/WatchForm.tsx": {
+  "react(exhaustive-effect-dependencies)": 1
+ },
+ "src/components/watches/use-offered.ts": {
+  "react(exhaustive-effect-dependencies)": 1,
+  "react(memo-dependencies)": 1
  },
  "src/components/welcome.test.tsx": {
   "typescript(no-unsafe-type-assertion)": 3
@@ -1390,6 +1457,9 @@
  "src/lib/marks.test.ts": {
   "typescript(no-unsafe-type-assertion)": 1
  },
+ "src/lib/nav.ts": {
+  "react(exhaustive-effect-dependencies)": 1
+ },
  "src/lib/needs-you.ts": {
   "react(refs)": 1,
   "typescript(no-unsafe-type-assertion)": 1
@@ -1552,12 +1622,20 @@
   "typescript(no-unnecessary-type-conversion)": 6,
   "typescript(no-unsafe-type-assertion)": 1
  },
+ "src/lib/stop.ts": {
+  "react(exhaustive-effect-dependencies)": 1,
+  "react(set-state-in-effect)": 1
+ },
  "src/lib/subscriptions.ts": {
+  "react(exhaustive-effect-dependencies)": 1,
   "typescript(consistent-return)": 1
  },
  "src/lib/suggested.ts": {
   "typescript(no-unnecessary-type-arguments)": 2,
   "typescript(no-unsafe-type-assertion)": 1
+ },
+ "src/lib/task-counts.ts": {
+  "react(exhaustive-effect-dependencies)": 1
  },
  "src/lib/terminal-tools.test.ts": {
   "typescript(no-unsafe-type-assertion)": 1
@@ -1587,6 +1665,15 @@
  },
  "src/lib/use-folder-drop.ts": {
   "react(refs)": 1
+ },
+ "src/lib/use-list-window.ts": {
+  "react(exhaustive-effect-dependencies)": 2,
+  "react(immutability)": 2,
+  "react(memo-dependencies)": 3,
+  "react(preserve-manual-memoization)": 3,
+  "react(refs)": 6,
+  "react(set-state-in-effect)": 1,
+  "react(void-use-memo)": 1
  },
  "src/lib/use-resource.ts": {
   "react(exhaustive-effect-dependencies)": 1
@@ -1643,6 +1730,10 @@
   "react(purity)": 1
  },
  "src/pages/SessionsList.tsx": {
+  "react(exhaustive-effect-dependencies)": 2,
+  "react(memo-dependencies)": 1,
+  "react(purity)": 1,
+  "react(refs)": 1,
   "typescript(consistent-return)": 2
  },
  "src/pages/account-capture.test.tsx": {
@@ -1652,6 +1743,9 @@
  "src/pages/account-quality.test.tsx": {
   "typescript(no-unnecessary-type-assertion)": 1,
   "typescript(no-unsafe-type-assertion)": 1
+ },
+ "src/pages/account/Quality.tsx": {
+  "react(exhaustive-effect-dependencies)": 1
  },
  "src/pages/account/Settings.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1,
@@ -1697,6 +1791,10 @@
   "eslint(complexity)": 1,
   "jsx-a11y(no-noninteractive-element-interactions)": 1,
   "jsx-a11y(prefer-tag-over-role)": 1,
+  "react(exhaustive-effect-dependencies)": 2,
+  "react(memo-dependencies)": 1,
+  "react(refs)": 1,
+  "react(set-state-in-effect)": 1,
   "react-hooks(exhaustive-deps)": 3,
   "typescript(consistent-return)": 3,
   "typescript(no-unsafe-type-assertion)": 5
@@ -1721,6 +1819,8 @@
   "typescript(no-unsafe-type-assertion)": 3
  },
  "src/pages/pool/InspectNode.tsx": {
+  "react(exhaustive-effect-dependencies)": 1,
+  "react(set-state-in-effect)": 1,
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/pages/pool/InspectPool.tsx": {
@@ -1772,6 +1872,9 @@
   "typescript(no-unsafe-type-assertion)": 11,
   "typescript(require-array-sort-compare)": 2
  },
+ "src/pages/pool/connector/ConnectorCard.tsx": {
+  "react(exhaustive-effect-dependencies)": 1
+ },
  "src/pages/pool/drawn-members.test.ts": {
   "eslint(no-shadow)": 1,
   "typescript(no-unsafe-type-assertion)": 2
@@ -1783,6 +1886,10 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/pages/pool/useCanvas.ts": {
+  "react(exhaustive-effect-dependencies)": 2,
+  "react(memo-dependencies)": 1,
+  "react(purity)": 1,
+  "react(set-state-in-effect)": 3,
   "typescript(consistent-return)": 1
  },
  "src/pages/project/Callouts.tsx": {
@@ -1806,7 +1913,11 @@
   "eslint(complexity)": 1
  },
  "src/pages/session/ContinueOn.tsx": {
-  "jsx-a11y(prefer-tag-over-role)": 1
+  "jsx-a11y(prefer-tag-over-role)": 1,
+  "react(exhaustive-effect-dependencies)": 2
+ },
+ "src/pages/session/ConversationImage.tsx": {
+  "react(memo-dependencies)": 1
  },
  "src/pages/session/ConversationSwitcher.tsx": {
   "jsx-a11y(control-has-associated-label)": 1,
@@ -1856,7 +1967,7 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/pages/session/continue-on.test.tsx": {
-  "typescript(no-unsafe-type-assertion)": 4
+  "typescript(no-unsafe-type-assertion)": 2
  },
  "src/pages/session/conversation-switcher.test.tsx": {
   "typescript(no-unnecessary-type-assertion)": 2,
@@ -1897,20 +2008,26 @@
   "typescript(no-unsafe-type-assertion)": 2
  },
  "src/pages/session/tab-facts.ts": {
+  "react(exhaustive-effect-dependencies)": 1,
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/pages/session/turn-marks.test.tsx": {
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/pages/session/useConversation.ts": {
+  "react(exhaustive-effect-dependencies)": 1,
   "typescript(consistent-return)": 1
  },
  "src/pages/session/useStickToBottom.ts": {
-  "react(immutability)": 6,
-  "react(preserve-manual-memoization)": 3
+  "react(immutability)": 6
  },
  "src/pages/session/useSubagents.ts": {
   "typescript(consistent-return)": 1
+ },
+ "src/pages/session/useTurnWindow.ts": {
+  "react(exhaustive-effect-dependencies)": 2,
+  "react(immutability)": 1,
+  "react(refs)": 1
  },
  "src/pages/subagents/DetailBoxes.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1
@@ -1919,6 +2036,8 @@
   "react(purity)": 1
  },
  "src/pages/subagents/SubagentDetail.tsx": {
+  "react(exhaustive-effect-dependencies)": 2,
+  "react(set-state-in-effect)": 1,
   "typescript(no-meaningless-void-operator)": 1,
   "typescript(no-unsafe-type-assertion)": 1
  },
@@ -1962,10 +2081,16 @@
   "jsx-a11y(prefer-tag-over-role)": 2,
   "react(set-state-in-effect)": 1
  },
+ "src/pages/tasks/TaskTree.tsx": {
+  "react(memo-dependencies)": 1,
+  "react(set-state-in-effect)": 1
+ },
  "src/pages/tasks/TaskView.tsx": {
   "eslint(complexity)": 1,
   "jsx-a11y(no-autofocus)": 1,
-  "jsx-a11y(prefer-tag-over-role)": 1
+  "jsx-a11y(prefer-tag-over-role)": 1,
+  "react(exhaustive-effect-dependencies)": 1,
+  "react(set-state-in-effect)": 1
  },
  "src/pages/tasks/tasks.test.tsx": {
   "eslint(max-lines)": 1,
@@ -2046,11 +2171,16 @@
   "eslint(max-lines)": 1,
   "eslint(no-shadow)": 13,
   "jsx-a11y(prefer-tag-over-role)": 1,
-  "react(use-memo)": 1,
+  "react(exhaustive-effect-dependencies)": 1,
+  "react(refs)": 1,
+  "react(set-state-in-effect)": 2,
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/screens/FirstRunFrame.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1
+ },
+ "src/screens/FirstRunSigninRow.tsx": {
+  "react(exhaustive-effect-dependencies)": 1
  },
  "src/screens/FleetScreen.tsx": {
   "eslint(complexity)": 1,
@@ -2150,8 +2280,12 @@
  },
  "src/screens/accounts/service-accounts.test.tsx": {
   "eslint(no-shadow)": 1,
-  "typescript(no-unnecessary-type-assertion)": 2,
-  "typescript(no-unsafe-type-assertion)": 5
+  "typescript(no-unsafe-type-assertion)": 3
+ },
+ "src/screens/accounts/useAccountsData.ts": {
+  "react(exhaustive-effect-dependencies)": 2,
+  "react(memo-dependencies)": 1,
+  "react(set-state-in-effect)": 2
  },
  "src/screens/first-run-access-reopen.test.tsx": {
   "eslint(no-shadow)": 1,
@@ -2165,7 +2299,7 @@
   "eslint(max-lines)": 1,
   "eslint(no-shadow)": 3,
   "typescript(no-unnecessary-type-assertion)": 1,
-  "typescript(no-unsafe-type-assertion)": 13,
+  "typescript(no-unsafe-type-assertion)": 9,
   "typescript(require-array-sort-compare)": 1
  },
  "src/screens/firstRunScan.ts": {
@@ -2196,6 +2330,9 @@
  },
  "src/screens/nav-screens.test.tsx": {
   "typescript(no-unsafe-type-assertion)": 1
+ },
+ "src/screens/new-session-focus.ts": {
+  "react(exhaustive-effect-dependencies)": 1
  },
  "src/screens/new-session/ChoicePickers.tsx": {
   "typescript(no-misused-promises)": 1
@@ -2278,7 +2415,8 @@
   "typescript(no-unsafe-type-assertion)": 2
  },
  "src/screens/processes/useProcessRows.ts": {
-  "react(preserve-manual-memoization)": 1,
+  "react(immutability)": 1,
+  "react(memo-dependencies)": 1,
   "react(refs)": 1,
   "react(set-state-in-effect)": 1,
   "typescript(no-unsafe-type-assertion)": 1
@@ -2310,6 +2448,9 @@
  "src/screens/settings/KeyboardPane.tsx": {
   "typescript(no-unsafe-type-assertion)": 2
  },
+ "src/screens/settings/ScheduledWorkSection.tsx": {
+  "react(exhaustive-effect-dependencies)": 1
+ },
  "src/screens/settings/SettingsSearch.tsx": {
   "jsx-a11y(click-events-have-key-events)": 1,
   "jsx-a11y(no-noninteractive-element-to-interactive-role)": 2,
@@ -2327,8 +2468,7 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/screens/settings/local-cache.test.tsx": {
-  "typescript(no-unnecessary-type-assertion)": 1,
-  "typescript(no-unsafe-type-assertion)": 4
+  "typescript(no-unsafe-type-assertion)": 3
  },
  "src/screens/settings/parts.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 2,
@@ -2364,6 +2504,7 @@
   "typescript(no-unsafe-type-assertion)": 2
  },
  "src/shell/pages.tsx": {
+  "typescript(no-meaningless-void-operator)": 1,
   "typescript(no-misused-promises)": 2
  },
  "src/shell/use-app-data.ts": {

@@ -42,7 +42,9 @@ export function attachTerminal(id: string, term: TerminalSink, events: AttachEve
   );
   let hearing = false;
   let forwarding = false;
-  const inPlace = () => void (hearing && forwarding && join.listening());
+  const inPlace = () => {
+    if (hearing && forwarding) join.listening();
+  };
   const stopHearing = onTerminalOutput(
     id,
     (chunk) => alive && join.heard(spanOf(chunk)),

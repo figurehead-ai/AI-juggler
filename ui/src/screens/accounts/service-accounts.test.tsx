@@ -54,11 +54,11 @@ describe("Add account › More › Through another service", () => {
     expect(cards[0]!.textContent).toContain("Claude Code and Codex");
     fireEvent.click(screen.getByTestId("service-continue"));
 
-    const key = (await screen.findByTestId("service-key")) as HTMLInputElement;
+    const key = await screen.findByTestId<HTMLInputElement>("service-key");
     const sheet = screen.getByTestId("service-account-sheet");
     expect(key.type).toBe("password");
     expect(key.autocomplete).toBe("off");
-    const add = within(sheet).getByTestId("service-add") as HTMLButtonElement;
+    const add = within(sheet).getByTestId<HTMLButtonElement>("service-add");
     expect(add.disabled).toBe(true);
     // The first tool found starts on, named for the service.
     await waitFor(() => expect((within(sheet).getAllByTestId("service-profile-name")[0] as HTMLInputElement).value).toBe("Go"));
@@ -69,7 +69,7 @@ describe("Add account › More › Through another service", () => {
     fireEvent.click(within(codex).getByTestId("service-tool-on"));
     // Its model and name in its row under the cards.
     const detail = within(sheet).getAllByTestId("service-tool-detail").find((row) => row.getAttribute("data-tool") === "codex")!;
-    expect((within(detail).getByTestId("service-profile-name") as HTMLInputElement).value).toBe("Go Codex");
+    expect(within(detail).getByTestId<HTMLInputElement>("service-profile-name").value).toBe("Go Codex");
     fireEvent.change(within(detail).getByTestId("service-model"), { target: { value: "a-model" } });
     fireEvent.change(key, { target: { value: KEY } });
     // Two plans: a Segmented.
@@ -197,7 +197,7 @@ describe("the account card", () => {
     expect(view.queryByRole("button", { name: "Sign in" })).toBeNull();
     fireEvent.click(view.getByTestId("account-new-key"));
     const modal = view.getByTestId("service-key-modal");
-    expect((within(modal).getByTestId("service-new-key") as HTMLInputElement).type).toBe("password");
+    expect(within(modal).getByTestId<HTMLInputElement>("service-new-key").type).toBe("password");
   });
 });
 

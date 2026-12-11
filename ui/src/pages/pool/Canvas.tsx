@@ -106,7 +106,7 @@ export function Canvas({
   const [paletteOpen, setPaletteOpen] = useState<boolean | null>(null);
   const justDragged = useRef(false);
   const reducedMotion = useReducedMotion();
-  useEffect(() => void (paletteRequest > 0 && openAndFocus(setPaletteOpen, palette)()), [paletteRequest]);
+  useEffect(() => { if (paletteRequest > 0) openAndFocus(setPaletteOpen, palette)(); }, [paletteRequest]);
 
   useLayoutEffect(() => {
     const element = viewport.current;

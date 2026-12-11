@@ -186,7 +186,7 @@ describe("AJ-E1529 the rail's share of outside conversations", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Conversation actions for / }));
     const names = screen.getAllByRole("menuitem").map((item) => item.querySelector("[data-label]")?.textContent);
     expect(names).toEqual(["Open its page", "Show its project", "Continue as CLI", "Copy the resume command"]);
-    const carry = screen.getByRole("menuitem", { name: "Continue as CLI" }) as HTMLButtonElement;
+    const carry = screen.getByRole<HTMLButtonElement>("menuitem", { name: "Continue as CLI" });
     expect(carry.disabled).toBe(true);
     expect(carry.title).toBe("It's open in another session now: close it there first, then continue here");
     expect(names).not.toContain("Stop");
@@ -240,7 +240,7 @@ describe("AJ-E1529 a conversation's page", () => {
     const onSwitch = vi.fn();
     try {
       render(withFixture([conversation("c", { live: true })], <ConversationPage accountId="a1" id="c" now={NOW} onSwitch={onSwitch} />, {}));
-      const pick = (await screen.findByTestId("continue-target")) as HTMLButtonElement;
+      const pick = await screen.findByTestId<HTMLButtonElement>("continue-target");
       expect(pick.disabled).toBe(false);
       fireEvent.click(pick);
       // AJ-E2317: the pick carries the desktop App it is, by place id; a

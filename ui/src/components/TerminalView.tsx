@@ -261,7 +261,7 @@ export function TerminalView({
   }, [id, title, hintId, away, say]);
 
   // The session ended while its page is open: the field lets focus go.
-  useEffect(() => void ((goneRef.current = gone), termRef.current && holdInput(termRef.current, gone)), [gone]);
+  useEffect(() => { goneRef.current = gone; if (termRef.current) holdInput(termRef.current, gone); }, [gone]);
 
   // AJ-E1505: the saved prefs on open, and every change while open.
   useEffect(() => {

@@ -65,10 +65,10 @@ describe("Local cache", () => {
     await waitFor(() => expect(row.textContent).toContain("Off: pages read your tools' files each time. The search index has its own switch and stays."));
     expect(calls()).toEqual([{ on: false }]);
     expect(row.textContent).toContain("Turned off. Its files were removed, except the search index.");
-    const limit = screen.getByRole("button", { name: /Size limit/ }) as HTMLButtonElement;
+    const limit = screen.getByRole<HTMLButtonElement>("button", { name: /Size limit/ });
     expect(limit.disabled).toBe(true);
     expect(screen.getByTestId("cache-limit-row").textContent).toContain("Turn the cache on to set its limit.");
-    expect((screen.getByTestId("cache-clear") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId<HTMLButtonElement>("cache-clear").disabled).toBe(true);
     expect(screen.getByTestId("cache-clear-row").textContent).toContain("Nothing to clear: the cache is empty.");
   });
 

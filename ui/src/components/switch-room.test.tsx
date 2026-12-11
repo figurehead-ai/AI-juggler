@@ -117,7 +117,7 @@ describe("0.3.4 a switch: same tool first, never a target it would refuse", () =
     const model = fromInstance({ id: "s-1", provider: "claude-code", account_id: "src", account_label: "Source", conversation_id: "c", status: "running", cwd: "/w" } as unknown as InstanceInfo);
     render(<ContinueOn model={model} accounts={[]} displays={[display("p", 62), display("d", 30)]} onPick={vi.fn()} />);
     await waitFor(() => expect(screen.getAllByTestId("continue-target").length).toBe(2));
-    const [first, second] = screen.getAllByTestId("continue-target") as HTMLButtonElement[];
+    const [first, second] = screen.getAllByTestId<HTMLButtonElement>("continue-target");
     expect(first!.textContent).toContain("Default");
     expect(first!.textContent).toContain("Recommended");
     expect(second!.disabled).toBe(true);
@@ -146,7 +146,7 @@ describe("F1 Continue on another account", () => {
     expect(last.dataset.room).toBe("out");
     expect(within(last).getByTestId("continue-room").textContent).toMatch(/Out of room until .+You can still pick it, but the conversation stops at Account F's limit straight away/);
     // Not hidden, not greyed: the user may still pick it.
-    expect((within(last).getByTestId("continue-target") as HTMLButtonElement).disabled).toBe(false);
+    expect(within(last).getByTestId<HTMLButtonElement>("continue-target").disabled).toBe(false);
   });
 
   it("F8, 0.3.2: ⌘⇧H opens the list in a dialog; while it loads the dialog holds the keyboard, then the Suggested one takes it", async () => {
