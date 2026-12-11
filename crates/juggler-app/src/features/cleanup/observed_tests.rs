@@ -134,14 +134,17 @@ fn run(case: Case) -> (bool, Vec<String>) {
         let bundle = dir.path().join("An.app/Contents/MacOS");
         std::fs::create_dir_all(&bundle).unwrap();
         std::fs::copy("/bin/sleep", bundle.join("sleep")).unwrap();
-        // A system program copied out of its place runs only once signed
-        // again (ad hoc, with the system's own tool).
-        let signed = Command::new("/usr/bin/codesign")
-            .args(["--sign", "-", "--force"])
-            .arg(bundle.join("sleep"))
-            .output()
-            .unwrap();
-        assert!(signed.status.success(), "{signed:?}");
+        // On macOS a system program copied out of its place runs only once
+        // signed again (ad hoc, with the system's own tool); elsewhere it
+        // runs as it is. The bundle is told by its path on every system.
+        if cfg!(target_os = "macos") {
+            let signed = Command::new("/usr/bin/codesign")
+                .args(["--sign", "-", "--force"])
+                .arg(bundle.join("sleep"))
+                .output()
+                .unwrap();
+            assert!(signed.status.success(), "{signed:?}");
+        }
         fixtures.spawn(&bundle.join("sleep"))
     } else {
         fixtures.sleep()

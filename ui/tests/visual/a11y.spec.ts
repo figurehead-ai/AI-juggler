@@ -1528,7 +1528,11 @@ for (const theme of ["dark", "light"] as const) {
       w.__AIJ_FIGUREHEAD__ = {
         ...w.__AIJ_FIGUREHEAD__,
         offline: true,
-        features: [...w.__AIJ_FIGUREHEAD__.features, { key: "transcriptVault", access: "upgrade", tier: "paid", on: false }],
+        // A shipped feature, locked to a paid plan (an unshipped one is
+        // never shown since 0.5.8's privacy fix, #37).
+        features: (w.__AIJ_FIGUREHEAD__.features as { key: string }[]).map((f) =>
+          f.key === "cloudBackup" ? { ...f, access: "upgrade", tier: "paid", on: false } : f,
+        ),
       };
     });
     await goTo(page, "Fleet");

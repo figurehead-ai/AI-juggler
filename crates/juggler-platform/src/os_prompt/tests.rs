@@ -457,3 +457,35 @@ fn a_volume_mounted_after_the_table_was_read_is_held_until_primed() {
     // Held either way, so `may_read` reads it only once primed
     // (`held_volume(path).is_none() || primed`; the app's guard test).
 }
+
+/// D-52: only macOS asks before an app reads another disk, so elsewhere no
+/// path is held, an external or network mount included; a test's mount
+/// table still applies (the app's guard test runs on every system).
+#[test]
+fn a_test_mount_table_holds_on_every_system_and_only_macos_holds_without_one() {
+    use std::path::PathBuf;
+    let external = Path::new("/media/usb/Dev/shop");
+    set_mounts_for_tests(Some(Mounts::Known(vec![
+        Mount {
+            at: PathBuf::from("/"),
+            name: "System".to_owned(),
+            held: false,
+            network: false,
+        },
+        Mount {
+            at: PathBuf::from("/media/usb/Dev"),
+            name: "Dev".to_owned(),
+            held: true,
+            network: false,
+        },
+    ])));
+    assert_eq!(
+        held_volume(external).map(|mount| mount.name),
+        Some("Dev".to_owned())
+    );
+    set_mounts_for_tests(None);
+    if !cfg!(target_os = "macos") {
+        assert_eq!(held_volume(external), None);
+        assert_eq!(held_volume(Path::new("/mnt/share/projects/shop")), None);
+    }
+}

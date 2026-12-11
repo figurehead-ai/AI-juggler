@@ -776,11 +776,15 @@ fn described(table: &Table) -> Mounts {
 /// the table, read again off the hot path, shows it.
 #[must_use]
 pub fn held_volume(path: &std::path::Path) -> Option<Mount> {
-    if !cfg!(target_os = "macos") {
-        return None;
-    }
+    // A test's mount table applies on every system, so the guard test
+    // proves every reader asks the gate wherever it runs (D-52).
     if let Some(mounts) = MOUNTS_FOR_TESTS.lock().ok().and_then(|slot| slot.clone()) {
         return held_mount(path, &mounts);
+    }
+    // Only macOS asks before an app reads another disk: elsewhere nothing
+    // is held.
+    if !cfg!(target_os = "macos") {
+        return None;
     }
     let Some(read) = table() else {
         return held_mount(path, &Mounts::Unknown);
