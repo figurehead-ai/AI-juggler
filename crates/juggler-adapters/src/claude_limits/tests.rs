@@ -561,6 +561,31 @@ fn the_usage_probe_is_claude_codes_own_usage_command_headless() {
     );
 }
 
+/// 0.5.9 (the never-a-prompt guard): a run that stayed local (2.1.x's
+/// result, its counters as a lab run printed them) is told apart from one
+/// that went to the model; output that isn't a result says nothing.
+#[test]
+fn a_usage_run_that_reached_the_model_is_told() {
+    let local = r#"{"type":"result","subtype":"success","is_error":false,"num_turns":0,
+        "total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0},"modelUsage":{},
+        "local_command":"/usage","result":"…"}"#;
+    assert!(!probe_went_to_model(local));
+    for spent in [
+        r#"{"num_turns":1,"total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0},"modelUsage":{}}"#,
+        r#"{"num_turns":0,"total_cost_usd":0.01,"usage":{},"modelUsage":{}}"#,
+        r#"{"num_turns":0,"usage":{"input_tokens":12,"output_tokens":0}}"#,
+        r#"{"num_turns":0,"usage":{"output_tokens":3}}"#,
+        r#"{"num_turns":0,"modelUsage":{"claude-x":{"inputTokens":1}}}"#,
+    ] {
+        assert!(probe_went_to_model(spent), "{spent}");
+    }
+    assert!(!probe_went_to_model(""));
+    assert!(!probe_went_to_model("Claude Code 2.1: usage …"));
+    let args = usage_probe_args();
+    let at = args.iter().position(|a| a == "--output-format").unwrap();
+    assert_eq!(args[at + 1], "json");
+}
+
 #[test]
 fn the_limit_readers_log_nothing() {
     // What is read is never logged: no logging or printing in the readers

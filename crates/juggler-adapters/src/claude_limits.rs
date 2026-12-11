@@ -641,6 +641,10 @@ pub fn usage_probe_args() -> Vec<String> {
     [
         "-p",
         "/usage",
+        // 0.5.9 (usage freshness, the never-a-prompt guard): its counters
+        // say whether the run stayed local ([`probe_went_to_model`]).
+        "--output-format",
+        "json",
         "--no-session-persistence",
         "--strict-mcp-config",
         "--settings",
@@ -675,6 +679,34 @@ const SIGNED_OUT_WORDS: [&str; 6] = [
 pub fn probe_says_signed_out(stderr: &str) -> bool {
     let said = stderr.to_lowercase();
     SIGNED_OUT_WORDS.iter().any(|words| said.contains(words))
+}
+
+/// 0.5.9 (usage freshness, the never-a-prompt guard): whether a `/usage`
+/// run's JSON result (`stdout`) says it went to the model, a turn taken or
+/// tokens or a cost spent, instead of running Claude Code's own local
+/// command (as 2.1.x does: `num_turns` 0, no tokens, no cost, an empty
+/// `modelUsage`). Read only these counters; the answer's words are never
+/// read, kept or logged. Output that isn't such a result says nothing
+/// (`false`).
+#[must_use]
+pub fn probe_went_to_model(stdout: &str) -> bool {
+    let Ok(result) = serde_json::from_str::<serde_json::Value>(stdout.trim()) else {
+        return false;
+    };
+    let number = |path: &str| {
+        result
+            .pointer(path)
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(0.0)
+    };
+    number("/num_turns") > 0.0
+        || number("/total_cost_usd") > 0.0
+        || number("/usage/input_tokens") > 0.0
+        || number("/usage/output_tokens") > 0.0
+        || result
+            .get("modelUsage")
+            .and_then(serde_json::Value::as_object)
+            .is_some_and(|models| !models.is_empty())
 }
 
 #[cfg(test)]

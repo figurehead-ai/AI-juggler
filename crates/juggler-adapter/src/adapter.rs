@@ -1120,6 +1120,16 @@ pub trait ToolQuota: ToolIdentity {
         let _ = stderr;
         false
     }
+    /// 0.5.9 (usage freshness, the never-a-prompt guard): whether the probe
+    /// command's standard output (`stdout`, its counters read only to tell
+    /// this, never kept or logged) says the run went to the model, a turn
+    /// or tokens spent, instead of the tool's own local command. Then it is
+    /// never run again on that build of the tool. Default: `false`.
+    #[must_use]
+    fn limits_probe_went_to_model(&self, stdout: &str) -> bool {
+        let _ = stdout;
+        false
+    }
     /// AJ-E1602 (ADR-0019 §2, the quota-source building block): usage from
     /// a tool that keeps it in a store queried by time (a database), not in
     /// files tailed by offset: every message changed at or after `since_ms`
