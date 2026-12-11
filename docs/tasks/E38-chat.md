@@ -1826,4 +1826,24 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Visual testing**: The Account page's not-found state with its way back (checked by eye).
 **Files to touch**: `crates/juggler-app/src/features/bot/{dto.rs,world.rs,usage.rs}`, `reports/model.rs`, `ui/src/components/bot/{bot-nav.tsx,BotHost.tsx,BotStatus.tsx,BotRows.tsx,BotReports.tsx}`, `ui/src/components/HomeFeedReport.tsx`, `ui/src/pages/{app/AppPage.tsx,subscription/SubscriptionPage.tsx}`, `ui/src/lib/accounts-page.ts`.
 **Research basis**: The maintainer's 0.5.8 report (relayed 2026-12-11): the chip opened an empty page. The cause: Bot's Account rows come from the folders (`accounts`), whose ids the Accounts page (keyed by `account_id`) never holds.
-**Handover note**: Logged and fixed 2026-12-11. Left for later: Bot counts and names folders as Accounts, so two folders signed in to one Account are two of Bot's "accounts" while the Accounts screen shows one; counting by Account is the next step (0.5.10).
+**Handover note**: Logged and fixed 2026-12-11. Bot counting folders as Accounts was moved into 0.5.9 by the coordinator: AJ-E3875.
+
+### AJ-E3875 Bot's Accounts are the Accounts screen's: counted, listed and ranked by Account, its folders under it (0.5.9, found on 0.5.8) | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E3875/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3874
+**Goal**: "How many accounts do I have?" gets the Accounts screen's number, and "which account has the most left" ranks Accounts, not the apps signed in to them.
+**User story**: As a user with one Claude Max signed in through the CLI and two Claude app profiles, I'm told I have one Claude account, used through three apps, not three accounts.
+**UI**: yes (an Account's row in Bot names the apps it's signed in through)
+**Requirements**:
+1. Bot's Account rows SHALL be the Accounts screen's own list (`list_with_apps_impl`, one with a folder or an app), in its order, each by its Account's key; a folder its read missed stands alone, as the screen shows it.
+2. An Account with no Account of its own ("Not signed in", "Account unknown") SHALL be named by its one folder, as the screen shows it under its heading; several keep the heading, their folders named.
+3. An Account's room SHALL be its freshest folder's reading (of two as fresh, the fuller); its sign-in mark only when none of its folders can run.
+4. An Account signed in through several apps or profiles SHALL name them, in its context line and under its row.
+5. What is kept under a folder SHALL still find its Account: a watch is kept under the Account's first folder; a session at its limit finds its Account by folder; a past turn's Account row kept by its folder's id reads as that Account now.
+6. Must-pass 54 ("how many accounts do I have" equals the Accounts screen's count on every persona world) and 55 ("which account has the most left" ranks Accounts).
+**UI/UX reasoning**: One number for one thing everywhere. An Account is what the user pays for (D-62); the apps are how they reach it.
+**Performance budget**: One Accounts read per world, the read the Accounts screen and limit notices already make.
+**Quality gates**: Bot, AI, reports, quota and watches lib tests; the UI's Bot tests; clippy; tsc.
+**Evidence/validation proof**: `features::bot::open_targets_tests::{bot_counts_the_accounts_the_accounts_screen_shows,two_folders_of_one_account_are_one_account}`; must 7 still passes on Priya's world.
+**Visual testing**: None (a words-only change under a row).
+**Files to touch**: `crates/juggler-app/src/features/bot/{accounts.rs,world.rs,dto.rs,watch_draft.rs,talked.rs}`, `ai/world/resolve.rs`, `ui/src/lib/bot-words.ts`.
+**Research basis**: The maintainer was told "You have 13 accounts" (0.5.8). Bot's rows were the folders (`accounts`); the Accounts screen groups them by Account (D-62).
+**Handover note**: Logged and built 2026-12-11 at the coordinator's call (0.5.9, not 0.5.10): the same seam usage freshness (D) needs.

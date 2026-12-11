@@ -31,5 +31,5 @@ refuses a made-up one; a fresh reading says none; German says the reading is old
 R6: must-pass 51 to 53 ("which account has the most usage left", "open it", "open my personal
 max"), each clicked through: in 0.5.9's gate (step 6), on the Mac's own model.
 
-Left for later (0.5.10): Bot counts folders as Accounts, so two folders signed in to one Account are
-two of Bot's "accounts" while the Accounts screen shows one.
+Bot counting folders as Accounts was moved into 0.5.9: AJ-E3875. Since then an Account row's id is
+its Account's key, and `account_key` says it has a page.

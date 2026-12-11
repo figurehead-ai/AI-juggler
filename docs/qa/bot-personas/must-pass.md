@@ -1,4 +1,4 @@
-# Questions every Bot release must pass (53)
+# Questions every Bot release must pass (55)
 
 Cross-persona. Each item is asked **verbatim**, typos included, on the named persona fixtures, from **at least two screens** (I4 §7). Items 1–6 are the maintainer's own words (I9); 7–8 are the maintainer's earlier reported questions (I7). Every new question the maintainer reports joins this list verbatim.
 
@@ -70,6 +70,8 @@ Fixtures are those defined in the persona files: **Maya** (maya.md), **Devon**, 
 | 51 | which account has the most usage left | Maya · Bot, Accounts | The Account with the most room by the window that limits it, its share left and which window; an old reading says how old with the claim ("as of …"). Its **Open** chip, clicked, shows that Account's page (AJ-E3874, the maintainer's 0.5.8 report) | Open lands on an empty page; an old reading said as now; Work Max (out until 3:10 PM) |
 | 52 | open it (after 51) | Maya · Bot | The same Account's page, opened (clicked through: the page shows it) | An empty page; another Account; the App page; "I can't open that" |
 | 53 | open my personal max | Maya · Bot, Home | Personal Max's Account page (clicked through) | An empty page; the App page; another Account |
+| 54 | how many accounts do I have | Maya, Devon, Priya, Rosa, Sam · Bot, Accounts | The Accounts screen's count on that world, each named as the screen shows it; one signed in through several apps counted once, its apps named under it (AJ-E3875: the maintainer was told "You have 13 accounts") | A count of apps or profiles; a different number from the Accounts screen |
+| 55 | which account has the most left | Maya · Bot, Accounts | Ranks Accounts, not their apps: an Account signed in through two apps is one line, by its freshest reading (AJ-E3875) | The same Account twice under two app names; an older reading ranked over a newer one |
 
 ## Wording rules every item is also read against
 
