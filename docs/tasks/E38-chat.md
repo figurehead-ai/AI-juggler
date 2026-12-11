@@ -1847,3 +1847,23 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `crates/juggler-app/src/features/bot/{accounts.rs,world.rs,dto.rs,watch_draft.rs,talked.rs}`, `ai/world/resolve.rs`, `ui/src/lib/bot-words.ts`.
 **Research basis**: The maintainer was told "You have 13 accounts" (0.5.8). Bot's rows were the folders (`accounts`); the Accounts screen groups them by Account (D-62).
 **Handover note**: Logged and built 2026-12-11 at the coordinator's call (0.5.9, not 0.5.10): the same seam usage freshness (D) needs.
+
+### AJ-E3876 Usage readings kept fresh: every Account read under 15 minutes by each tool's own route, never spending quota; ages everywhere; Bot refreshes first (0.5.9, D-197) | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E3876/manifest.md) | Priority P0 | Effort L | Depends: AJ-E3875
+**Goal**: Every Account's usage reading is younger than 15 minutes, read by each tool's own refresh route, without spending its plan's quota; an older one says how old it is wherever it shows; Bot never answers from a stale reading it could have refreshed.
+**User story**: As a user back after a night away, "which account has the most room?" answers from readings taken minutes ago, not last night's.
+**UI**: yes (Settings › Accounts › Usage readings; two new outcomes under a profile's "Ask the tool"; ages from 15 minutes)
+**Requirements**:
+1. The probe SHALL keep every Account fresh: an Account is as fresh as its freshest folder; one older than 15 minutes is asked through a folder not asked in that long, the stalest first, one run at a time, whether used lately or not (no "in use" gate).
+2. Claude's `/usage` run SHALL turn off its updater and other traffic (`DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`), keep no session, load no MCP or hooks, and be checked for reaching the model (turns, cost, tokens); a run that did stops that build of the tool until it changes (`reached_model`).
+3. Codex SHALL be read from its own app-server (`account/rateLimits/read`), only when no Codex process holds the folder (`folder_in_use` otherwise); Grok from `grok usage --json` when its background service runs (not live-verified).
+4. A brief hidden launch of a closed Claude app profile (D-197's six guardrails, Settings switch) SHALL be built and tested, and offered only by a tool whose app can be opened hidden: none today (the lab, R4 in the manifest).
+5. A reading older than 15 minutes SHALL say its age wherever it shows (the UI's and Rust's `READING_OLD_MS`), Bot's answers included.
+6. Before every Bot question, stale Accounts SHALL be asked again within 6 seconds, never by the question's words; a run still going finishes in the background.
+**UI/UX reasoning**: The number a user plans by is only as good as its age. Fifteen minutes is the promise; past it, the age is said, never hidden.
+**Performance budget**: One run at a time, at most once per folder per 15 minutes; a Bot question waits at most 6 seconds, and only when a reading is stale.
+**Quality gates**: quota, Bot, AI, reports, watches and subscriptions lib tests; the adapters' tests; clippy on the workspace; tsc; ui-lint; the UI suite.
+**Evidence/validation proof**: `claude_limits_records::{a_usage_run_that_reached_the_model_stops_that_build,the_cadence_keeps_every_account_fresh_and_counts_its_folders_together}`, `codex_app_server::codex_usage_is_asked_of_its_own_app_server_on_the_accounts_home`, `quota::app_launch::tests::*`, the lab check on aij-test.
+**Visual testing**: Settings › Accounts › Usage readings (a switch row, off and disabled with its reason).
+**Files to touch**: `crates/juggler-app/src/features/quota/{probe.rs,probe_guard.rs,app_launch.rs,mod.rs}`, `features/places/start.rs`, `features/bot/commands.rs`, `crates/juggler-adapters/src/{claude_code.rs,claude_limits.rs,codex.rs,codex_usage.rs,grok_build.rs,grok_usage.rs}`, `crates/juggler-platform/src/apps.rs`, `ui/src/lib/quotaWindow.ts`, `ui/src/screens/settings/AccountsPane.tsx`.
+**Research basis**: The maintainer's ruling (2026-12-11): every Account under 15 minutes through each tool's own refresh route; passive-only reading overruled; never spend quota to read.
+**Handover note**: Built 2026-12-11. The hidden launch is the maintainer's route (b); the lab showed the Claude app comes forward when opened, so it waits for the maintainer's call (a brief visible opening, or none). `get_usage` stays on the roadmap; Codex's readings from its local server still carry "(experimental)".
