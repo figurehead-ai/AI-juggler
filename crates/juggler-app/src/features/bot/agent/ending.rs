@@ -7,13 +7,17 @@
 //!
 //! **No refusal box** (0.5.7, the maintainer: "talking to Bot should feel
 //! like talking to a human assistant"). When a question's last draft still
-//! fails, the user sees, in this order: the checked first draft (its tone
-//! checks off: the 0.5.6 ruling); else the sentences of the last draft,
-//! then of the first, that pass on their own (the failing ones dropped);
-//! else Bot says what it found, its records as linked rows ("Here's what
-//! I found:"), or what it read about itself. The real engine's runs
-//! decided the order: last-draft sentences first showed "what needs me"
-//! as its lone clarifying question where the first draft answered it.
+//! fails, the user sees, in this order: the sentences of the last draft,
+//! then of the first, that pass on their own (the failing ones dropped;
+//! never on an aside turn); else Bot says what it found, its records as
+//! linked rows ("Here's what I found:"), or what it read about itself;
+//! else, on an aside turn (small talk: "I couldn't find anything" answers
+//! nothing there), one more call with
+//! nothing read and a plain frame, checked as any draft; else a line code
+//! writes that states nothing ("You're welcome."). 0.5.9 (the
+//! coordinator, "thx" answered with the user card read back): **a draft
+//! the check refused never ships**, whole or tone-checks-off (the 0.5.6
+//! fallback, and 0.5.7's question back, are gone from a chat turn).
 //! Other runs (sub-agents, background jobs, reports) end as before: their
 //! callers read [`Outcome::Unchecked`] and [`Outcome::Budget`].
 
@@ -30,6 +34,27 @@ const FOUND_MAX: usize = 8;
 
 /// The most of Bot's own facts shown when it found no record.
 const FACTS_MAX: usize = 3;
+
+/// The plain reply's room ([`Run::plain_reply`]): a sentence or two.
+const PLAIN_TOKENS: u32 = 80;
+
+/// 0.5.9: the line code writes when no draft passed and the plain reply
+/// didn't either: it states nothing, never a count. Thanks get "You're
+/// welcome."; anything else is asked to say a bit more.
+fn quiet_line(question: &str, lang: BotLang) -> &'static str {
+    const THANKS: [&str; 7] = ["thx", "thanks", "thank", "ty", "cheers", "danke", "merci"];
+    let thanks = crate::features::bot::check::words(question)
+        .iter()
+        .any(|w| THANKS.contains(&w.as_str()));
+    match (lang == BotLang::De, thanks) {
+        (false, true) => "You're welcome.",
+        (false, false) => "I'm not sure how to answer that. Could you say a bit more?",
+        (true, true) => "Gern geschehen.",
+        (true, false) => {
+            "Ich bin nicht sicher, wie ich darauf antworten soll. Kannst du etwas mehr dazu sagen?"
+        }
+    }
+}
 
 impl Run<'_, '_> {
     /// The answer's check (§2.6): shown, sent back once with what failed,
@@ -53,19 +78,20 @@ impl Run<'_, '_> {
                 self.answer_failed = true;
                 self.redraft_only = rewords(refusal);
                 self.retry = Some(self.told(args, refusal));
-                let first = self.with_cx(false, true, |cx| answer::check(args, cx)).ok();
-                // 0.5.7 (P1, must 6, 30 and 37: the forced step kept "I'm
-                // not sure what you mean" though what was found answers):
-                // a question back is never the fallback, only the last
-                // resort before "I couldn't find anything".
+                // A sub-agent's, a background job's or a report's run keeps
+                // its checked first draft for its caller; a chat turn never
+                // shows a refused draft (0.5.9). Never a question back
+                // (0.5.7) nor a draft in the wrong language (0.5.8).
                 if matches!(refusal, Refusal::ReadFirst | Refusal::AskedBack) {
-                    self.asked_back = first;
-                } else if refusal != Refusal::Language {
-                    // 0.5.8 (the gate: "Zeige meine Sitzungen." showed the
-                    // English first draft after the German redraft failed
-                    // another check): a draft in the wrong language is
-                    // never the one shown.
-                    self.fallback = first;
+                    self.asked_back = true;
+                }
+                if self.cx.kind != RunKind::Turn
+                    && !matches!(
+                        refusal,
+                        Refusal::ReadFirst | Refusal::AskedBack | Refusal::Language
+                    )
+                {
+                    self.fallback = self.with_cx(false, true, |cx| answer::check(args, cx)).ok();
                 }
                 self.first_draft = Some(args.clone());
                 Next::Again
@@ -77,7 +103,7 @@ impl Run<'_, '_> {
     /// the checked first draft; then, for a question, the sentences that
     /// pass, then what it found; else `otherwise` (a sub-agent's, a
     /// background job's or a report's caller reads it).
-    fn settled(
+    pub(super) fn settled(
         &mut self,
         sink: &mut dyn RunSink,
         last: Option<&serde_json::Value>,
@@ -97,7 +123,9 @@ impl Run<'_, '_> {
         }
         let drafts: Vec<serde_json::Value> =
             last.into_iter().chain(&self.first_draft).cloned().collect();
-        for draft in &drafts {
+        // Never on an aside turn: a refused small-talk draft's pieces
+        // ("I run on Apple's model.") answer nothing they said.
+        for draft in drafts.iter().filter(|_| !self.aside) {
             let passing = self.with_cx(true, true, |cx| {
                 super::partial::passing(draft, cx).filter(|c| {
                     !answer::asks_back_only(c.parts.iter().map(|p| p.text.as_str()), cx.sense)
@@ -132,17 +160,69 @@ impl Run<'_, '_> {
             return Outcome::Answered(checked);
         }
         let found = self.found();
-        if found.rows.is_empty()
-            && self.about_facts.is_empty()
-            && let Some(asked) = self.asked_back.take()
-        {
-            let refs = self.checked_refs(&asked);
-            self.record_answer(sink, &serde_json::Value::Null, "answer_asked_back", &refs);
-            return Outcome::Answered(asked);
+        let nothing_found = found.rows.is_empty() && self.about_facts.is_empty();
+        // 0.5.7 (P1): a turn that only asked back, with nothing read or
+        // found, ends asking for more, in code's words (never the refused
+        // question itself).
+        let asked_only = self.asked_back && self.read.is_empty();
+        if nothing_found && (self.aside || asked_only) {
+            if let Some(plain) = self.aside.then(|| self.plain_reply()).flatten() {
+                let refs = self.checked_refs(&plain);
+                self.record_answer(sink, &serde_json::Value::Null, "answer_plain", &refs);
+                return Outcome::Answered(plain);
+            }
+            let quiet = Checked {
+                parts: vec![BotWrittenPart {
+                    text: quiet_line(&self.goal.question, self.goal.lang).to_owned(),
+                    cites: Vec::new(),
+                }],
+                rows: Vec::new(),
+                general: true,
+            };
+            self.record_answer(sink, &serde_json::Value::Null, "answer_quiet", &[]);
+            return Outcome::Answered(quiet);
         }
         let refs = self.checked_refs(&found);
         self.record_answer(sink, &serde_json::Value::Null, "answer_found", &refs);
         Outcome::Answered(found)
+    }
+
+    /// 0.5.9: after two refused drafts with nothing to show, one more call
+    /// with nothing read and a plain frame ("reply briefly and kindly"),
+    /// its reply checked as any draft; `None` when it fails or is refused.
+    fn plain_reply(&mut self) -> Option<Checked> {
+        use crate::features::ai::engine::{Decoding, Request};
+        let language = if self.goal.lang == BotLang::De {
+            "German"
+        } else {
+            "English"
+        };
+        let request = Request {
+            instructions: format!(
+                "You are Bot, the assistant inside AI Juggler. Reply to the user's message briefly and kindly, in one or two sentences, in {language}. Say no number, name, time or record of theirs, and nothing about their sessions, tasks or Accounts."
+            ),
+            prompt: format!("The user said: \u{201c}{}\u{201d}", self.goal.question),
+            shape: None,
+            max_tokens: PLAIN_TOKENS,
+            decoding: Decoding::Tested,
+            tools: None,
+        };
+        let generated = self
+            .model
+            .generate_in(&request, self.cx.stop, self.cx.lane)
+            .ok()?;
+        self.used.ms = self.used.ms.saturating_add(generated.ms);
+        let text = generated.draft.text.trim();
+        if text.is_empty() {
+            return None;
+        }
+        let args = serde_json::json!({
+            "about_their_work": false,
+            "plain": true,
+            "sentences": [{"refs": [], "text": text}],
+        });
+        self.with_cx(true, false, |cx| answer::check(&args, cx))
+            .ok()
     }
 
     /// What the run found, in Bot's own words: the records it read as

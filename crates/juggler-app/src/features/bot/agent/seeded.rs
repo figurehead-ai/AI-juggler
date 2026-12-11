@@ -912,34 +912,28 @@ impl Run<'_, '_> {
         }
     }
 
-    /// After a second failed check, the draft shown: the first, checked
-    /// as the fallback is, else this one if it passes that check and says
-    /// more than a hedge (never no words when a checked draft exists; the
-    /// real-install check, ADR-0040 2026-12-06).
+    /// After a second failed check, the draft a sub-agent's, background
+    /// job's or report's run ends on: the first, checked as the fallback
+    /// is, else this one if it passes that check, says more than a hedge
+    /// and asks nothing back. A chat turn's: none (0.5.9: a refused draft
+    /// never ships; [`Run::settled`] goes on to what passes or is found).
     pub(super) fn kept_draft(
         &mut self,
         args: &serde_json::Value,
     ) -> Option<(super::answer::Checked, &'static str)> {
+        if self.cx.kind == RunKind::Turn {
+            return None;
+        }
         if let Some(first) = self.fallback.take() {
             return Some((first, "answer_first_draft"));
         }
-        let (second, asks_back) = self.with_cx(false, true, |cx| {
-            let second = super::answer::check(args, cx).ok();
-            let asks_back = second.as_ref().is_some_and(|c| {
-                super::answer::asks_back_only(c.parts.iter().map(|p| p.text.as_str()), cx.sense)
-            });
-            (second, asks_back)
-        });
-        // 0.5.7 (P1): a second question back waits as the last resort.
-        if asks_back {
-            if self.asked_back.is_none() {
-                self.asked_back = second;
-            }
-            return None;
-        }
-        second
-            .filter(|c| c.parts.iter().any(|p| !super::answer::hedges(&p.text)))
-            .map(|second| (second, "answer_second_draft"))
+        self.with_cx(false, true, |cx| {
+            super::answer::check(args, cx).ok().filter(|c| {
+                !super::answer::asks_back_only(c.parts.iter().map(|p| p.text.as_str()), cx.sense)
+            })
+        })
+        .filter(|c| c.parts.iter().any(|p| !super::answer::hedges(&p.text)))
+        .map(|second| (second, "answer_second_draft"))
     }
 }
 

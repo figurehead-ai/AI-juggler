@@ -414,13 +414,14 @@ struct Run<'a, 'm> {
     /// What the model is told before its one retry (a tone send-back
     /// quotes its draft and names what to change).
     retry: Option<String>,
-    /// The first draft, checked with the tone checks off: shown when the
-    /// retry fails, so a checked answer is never lost to "no words".
+    /// The first draft, checked with the tone checks off: what a
+    /// sub-agent's, background job's or report's run ends on when its
+    /// retry fails (never a chat turn's, 0.5.9).
     fallback: Option<Checked>,
-    /// 0.5.7 (P1): a draft that only asked back, kept only as the last
-    /// resort.
-    asked_back: Option<Checked>,
+    /// A draft was refused this run (the next refusal ends it).
     answer_failed: bool,
+    /// 0.5.7 (P1): a draft was refused for asking back.
+    asked_back: bool,
     /// 0.5.7: the draft sent back needs only rewording, so the next step
     /// is its one redraft, no more reads.
     redraft_only: bool,
@@ -524,8 +525,8 @@ pub fn run_from(
         new_facts: false,
         retry: None,
         fallback: None,
-        asked_back: None,
         answer_failed: false,
+        asked_back: false,
         redraft_only: false,
         first_draft: None,
         about_facts: Vec::new(),
@@ -609,6 +610,12 @@ impl Run<'_, '_> {
         };
         self.vet(sink);
         seeded::passage_first(&mut self.world);
+        // 0.5.9 (the real model: "tell me a joke" read a blocked task
+        // beside it): an aside turn holds no records, only a sure passage.
+        if self.aside {
+            self.world
+                .retain(|l| l.starts_with(crate::features::bot::tools::guide::PASSAGE_LEAD));
+        }
         self.give_thread();
         self.give_needs(sink);
         self.give_ready(sink);
@@ -666,8 +673,13 @@ impl Run<'_, '_> {
             let offered = protocol::offer(self.cx.registry, holds, &self.out);
             let calls = match self.generate(&offered, sink) {
                 Ok(calls) => calls,
-                // A retry the model failed shows the checked first draft.
+                // A retry the model failed: a chat turn ends as a failed
+                // draft does (never on the refused draft, 0.5.9); another
+                // run on its checked first draft.
                 Err(Outcome::Failed(failure)) => {
+                    if self.cx.kind == RunKind::Turn && self.answer_failed {
+                        return self.settled(sink, None, Outcome::Failed(failure));
+                    }
                     return self
                         .fallback
                         .take()

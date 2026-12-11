@@ -1034,15 +1034,16 @@ fn a_tone_send_back_quotes_the_draft_and_names_what_to_change() {
 }
 
 /// 0.5.6 (the coordinator's rule: never no words when a checked answer
-/// exists): a retry that fails shows the first draft, checked with the
-/// tone checks off.
+/// exists), 0.5.9 (a refused draft never ships): a retry that fails shows
+/// the first draft's sentences that pass, its refused one dropped.
 #[test]
-fn a_failed_retry_shows_the_checked_first_draft() {
+fn a_failed_retry_shows_what_passes_never_the_refused_draft() {
     let (_, said) = advised_then(ScriptStep::Text("I can't confirm it.".to_owned()));
-    assert_eq!(said, ADVISED);
-    // A retry the engine fails shows it too (run 43).
+    assert_eq!(said, "3+5 equals 8.");
+    assert_ne!(said, ADVISED);
+    // A retry the engine fails ends the same way (run 43).
     let (_, said) = advised_then(ScriptStep::Fail(AiFailure::TimedOut));
-    assert_eq!(said, ADVISED);
+    assert_eq!(said, "3+5 equals 8.");
     // A first draft that fails an accuracy check is never the fallback.
     let wrong = Fake::steps(vec![
         ScriptStep::Text("You have 4321 pools. You may need to check them.".to_owned()),
@@ -1069,9 +1070,11 @@ fn a_failed_retry_shows_the_checked_first_draft() {
         ),
         other => panic!("{other:?} {:#?}", end.steps),
     }
+    // The second draft's sentence that passes, its hedge dropped (0.5.9:
+    // never the refused draft whole).
     assert_eq!(
         end.steps.last().map(|s| s.outcome.as_str()),
-        Some("answer_second_draft")
+        Some("answer_passing")
     );
 }
 
@@ -1221,18 +1224,19 @@ fn a_question_back_before_any_read_goes_back_to_read_first() {
     };
     assert!(!found.rows.is_empty(), "what was found, as rows");
 
-    // Asked back twice with nothing read and nothing found: the question
-    // back is the last resort.
+    // Asked back twice with nothing read and nothing found: it ends asking
+    // for more, in code's words, never the refused question (0.5.9).
     let twice = Fake::steps(vec![asked(), asked()]);
     let end = ask(&goal("whats up with my stuff"), &twice, RunKind::Turn);
-    assert!(
-        ended_on(&end).ends_with("can you say more?"),
+    assert_eq!(
+        ended_on(&end),
+        "I'm not sure how to answer that. Could you say a bit more?",
         "{:#?}",
         end.steps
     );
     assert_eq!(
         end.steps.last().map(|s| s.outcome.as_str()),
-        Some("answer_asked_back")
+        Some("answer_quiet")
     );
 }
 

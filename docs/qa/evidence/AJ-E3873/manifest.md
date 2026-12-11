@@ -38,6 +38,17 @@ whether to read. `a_count_said_to_small_talk_goes_back_once`: "I prefer short an
 same draft to a work turn stands. The aside anchors gain two lines of what the user says of
 themselves.
 
+R6b: PASS (0.5.9, the real model) — "thx" was refused twice for its counts and the first draft
+shipped anyway (the tone-checks-off fallback), the user card read back. A refused draft now never
+ships on a chat turn, whole or tone-checks-off (`ending.rs`): what passes on its own (never on an
+aside turn), what was found, else on an aside turn one plain call with nothing read ("reply briefly
+and kindly"), checked as any draft, else code's own line, which states nothing ("You're welcome.";
+"I'm not sure how to answer that. Could you say a bit more?", which also ends a turn that only asked
+back). An aside turn's context holds no records. Tests: `a_refused_draft_never_ships`,
+`an_aside_turn_holds_no_records`, `a_failed_retry_shows_what_passes_never_the_refused_draft`. On the
+real model: "thx" is answered "You're welcome. I'm here to help." (plain reply); "tell me a joke" tells
+one and names no record.
+
 R7: the persona-bank turns — in 0.5.9's gate (step 6), run on the Mac's own model, judged by facts.
 
 Tests: Bot, AI and reports lib tests, 773 passed with R6; clippy clean.

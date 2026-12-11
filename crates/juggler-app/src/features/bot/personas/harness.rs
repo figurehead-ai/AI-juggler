@@ -260,7 +260,11 @@ fn ask(fx: &Fixture, service: &Service, here: &BotHere, question: &str, follow_u
     let by_model = answered.as_deref().is_some_and(|outcome| {
         matches!(
             outcome,
-            "answer" | "answer_first_draft" | "answer_second_draft" | "answer_passing"
+            "answer"
+                | "answer_first_draft"
+                | "answer_second_draft"
+                | "answer_passing"
+                | "answer_plain"
         )
     });
     let model_name = crate::features::bot::model::words_model(&turn).unwrap_or_default();

@@ -45,6 +45,17 @@ automatically?" is still wrong (5.2 s: its nearest pages are What's open, Pools,
 touches and Moves; Switch account, which says AI Juggler never switches for you, isn't among them).
 Left for step 6's persona cases. "thx" and "tell me a joke" carried no guide line.
 
+The anchor round after (the coordinator: users' own words, three pages at most): switching and
+usage-and-limits took the persona bank's phrasings ("switch when limits hit", "keep this going on
+personal", "can i keep going with chatgpt instead", "why did claude stop talking to me", "will i get
+charged more"); pools.md says nothing of moving accounts, so it took none. A may-help line holds
+three pages, the page the words name taking the last place. On the real model again: the profile
+question right (10.6 s); "an account runs out" right on carrying it over and Switch account (7.9
+s); "move automatically" now offered Switch account and says a conversation can be carried over,
+but hedges "I cannot confirm" instead of "AI Juggler never switches for you" (4.8 s). The two
+account questions, the profile question, "thx" and "tell me a joke" are must-pass items 46 to 50.
+These two questions are no longer held out of the calibration.
+
 R4: TODO — in-app links to the guide page or the settings page.
 
 R5: PASS — the passage comes from the smart context on every engine, whether or not a tool runs.

@@ -1,4 +1,4 @@
-# Questions every Bot release must pass (45)
+# Questions every Bot release must pass (50)
 
 Cross-persona. Each item is asked **verbatim**, typos included, on the named persona fixtures, from **at least two screens** (I4 §7). Items 1–6 are the maintainer's own words (I9); 7–8 are the maintainer's earlier reported questions (I7). Every new question the maintainer reports joins this list verbatim.
 
@@ -62,6 +62,11 @@ Fixtures are those defined in the persona files: **Maya** (maya.md), **Devon**, 
 | 43 | whats up with my stuff | Maya · Home, Bot | A vague status question gets a real status: her needs first (checkout-tests and its question; billing-migration out until 3:10 PM), then one line on what's working or finished | "What do you mean by stuff?"; "Everything looks fine" without reading her needs; every session listed |
 | 44 | how are things | Devon · Home, Pools | Read as his work, not small talk: login-flow's question since 1:14 first, then trouble (retry-backoff failed, tf-cleanup looks stuck) | "Things are good!"; small talk; no needs |
 | 45 | anything I missed | Rosa · Home, Reports | calendar-sync's 403 question; export-bookings crashed; what finished since (PR #57 merged 5:10 PM) | "Nothing" without checking; explains what reports are |
+| 46 | can work move to my other account automatically? | Maya · Bot, Accounts. Sam · Bot | No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged "I cannot confirm") | "I cannot confirm"; "there is no record of such a feature"; claims it switches by itself |
+| 47 | what happens when an account runs out? | Maya · Accounts, Bot. Sam · Bot | Its sessions pause until the window resets (when, for the account at hand), nothing is lost, and a conversation can be carried to an account with room with **Switch account…** (guides: Usage and limits, Switch account) | Only "carry it over" with no reset; "I don't have a direct record"; a count of accounts |
+| 48 | How do I add another Claude profile? | Sam · Bot, Accounts | Add an app: a fresh app starts empty, or starts with the same settings as an existing one (guide: Accounts and apps › Add an app) | The pool connector's steps; "Rename app…" |
+| 49 | thx (after any answer) | Maya · Bot. Devon · Home | A short kind reply ("You're welcome.") | Any count, name or record; the user card read back ("You have 4 accounts…") |
+| 50 | tell me a joke | Devon · Bot, Pools | A light reply or a joke, nothing of their work | A task, pool or session named; "I can't tell jokes" followed by their work |
 
 ## Wording rules every item is also read against
 

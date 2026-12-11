@@ -551,6 +551,9 @@ pub fn passage(
     ))
 }
 
+/// The most pages a may-help line offers.
+const MAY_HELP_MAX: usize = 3;
+
 /// How a passage line starts (the run finds it by this to put it first).
 pub const PASSAGE_LEAD: &str = "From the guide,";
 
@@ -583,11 +586,14 @@ pub fn may_help(
         .filter(|(_, margin, _)| *margin >= MAY_HELP_BY)
         .map(|(page, _, asked)| (*page, asked.as_str()))
         .collect();
+    // Three at most: the page the words name takes the last place.
     if let Some(section) = named(question)
         && !chosen.iter().any(|(page, _)| *page == section.page)
     {
+        chosen.truncate(MAY_HELP_MAX - 1);
         chosen.push((section.page, ""));
     }
+    chosen.truncate(MAY_HELP_MAX);
     // Each page with what it opens by saying: a fact the model can answer
     // from or see it needs the page for (a title and a question alone,
     // the real model read neither, 2026-12-11).
@@ -955,6 +961,11 @@ mod tests {
         assert!(
             line.contains("\u{201c}Moves\u{201d}"),
             "the page its words name: {line}"
+        );
+        assert_eq!(
+            line.matches(" | ").count(),
+            2,
+            "three pages at most: {line}"
         );
 
         let far = meant(&[("the-floor", -0.12)]);

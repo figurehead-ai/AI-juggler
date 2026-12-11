@@ -239,3 +239,65 @@ fn a_count_said_to_small_talk_goes_back_once() {
         ended_on(&end)
     );
 }
+
+/// 0.5.9 (the real model: "thx" was refused twice for its counts, then the
+/// first draft shipped, the user card read back): a draft the check
+/// refused never ships. An aside turn with nothing to show makes one plain
+/// call with nothing read; if that's refused too, code's own line, which
+/// states nothing.
+#[test]
+fn a_refused_draft_never_ships() {
+    let counts = "You have 4321 sessions and 4321 tasks.";
+    let ends = |third: &str| {
+        let fake = Fake::steps(vec![
+            ScriptStep::Text(counts.to_owned()),
+            ScriptStep::Text(counts.to_owned()),
+            ScriptStep::Text(third.to_owned()),
+        ])
+        .with_embedder(Box::new(aside_or_work));
+        let end = ask(&goal(ASIDES[0]), &fake, RunKind::Turn);
+        let code = end
+            .steps
+            .last()
+            .map(|s| s.outcome.clone())
+            .unwrap_or_default();
+        let plain = fake.requests.borrow().get(2).map(|r| r.prompt.clone());
+        (ended_on(&end), code, plain)
+    };
+    // (A text apart from every anchor in the fake's embedding.)
+    let (said, code, plain) = ends("Any time, glad to help.");
+    assert_eq!(
+        (said.as_str(), code.as_str()),
+        ("Any time, glad to help.", "answer_plain")
+    );
+    let plain = plain.unwrap_or_default();
+    assert!(
+        plain.contains("thx") && !plain.contains("4321"),
+        "nothing read: {plain}"
+    );
+    let (said, code, _) = ends(counts);
+    assert_eq!(
+        (said.as_str(), code.as_str()),
+        ("You're welcome.", "answer_quiet")
+    );
+    assert!(!said.contains("4321"));
+}
+
+/// 0.5.9 (the real model: "tell me a joke" read a blocked task the smart
+/// context put beside it): an aside turn's context holds no records; a
+/// work turn's keeps them.
+#[test]
+fn an_aside_turn_holds_no_records() {
+    let line =
+        "task \u{201c}Write the release notes\u{201d} [r1], blocked now (why: close in meaning)";
+    let told = |question: &str| {
+        let fake = Fake::steps(vec![ScriptStep::Text("Sure.".to_owned())])
+            .with_embedder(Box::new(aside_or_work));
+        let mut asked = goal(question);
+        asked.context = vec![line.to_owned()];
+        ask(&asked, &fake, RunKind::Turn);
+        fake.requests.borrow()[0].prompt.clone()
+    };
+    assert!(!told(ASIDES[0]).contains("release notes"));
+    assert!(told(STUFF).contains("release notes"));
+}
