@@ -579,6 +579,12 @@ fn a_usage_run_that_reached_the_model_is_told() {
     ] {
         assert!(probe_went_to_model(spent), "{spent}");
     }
+    assert!(probe_went_to_model(&format!(
+        "A warning first\n{}\n",
+        r#"{"num_turns":2}"#
+    )));
+    assert!(!probe_went_to_model(&format!("A warning first\n{local}")));
+    assert!(!probe_went_to_model("3"));
     assert!(!probe_went_to_model(""));
     assert!(!probe_went_to_model("Claude Code 2.1: usage …"));
     let args = usage_probe_args();

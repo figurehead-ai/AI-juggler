@@ -15,6 +15,7 @@ pub mod driven;
 mod headline_tests;
 pub mod past_hits;
 pub mod probe;
+pub mod probe_guard;
 mod probe_note;
 pub(crate) mod records;
 pub mod sources;

@@ -19,6 +19,8 @@ last_run_ms: number | null,
 /**
  * How that run ended (D-181): `refreshed` (a newer reading came in),
  * `no_change` (it ran and left none), `signed_out` (the tool's own
- * sign-in here has ended), `failed`, `timed_out`, `not_started`.
+ * sign-in here has ended), `failed`, `timed_out`, `not_started`, and
+ * `reached_model` (0.5.9: the run went to the model, so this build of
+ * the tool isn't asked again).
  */
 last_outcome: string | null, };

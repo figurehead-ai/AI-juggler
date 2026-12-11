@@ -686,11 +686,16 @@ pub fn probe_says_signed_out(stderr: &str) -> bool {
 /// tokens or a cost spent, instead of running Claude Code's own local
 /// command (as 2.1.x does: `num_turns` 0, no tokens, no cost, an empty
 /// `modelUsage`). Read only these counters; the answer's words are never
-/// read, kept or logged. Output that isn't such a result says nothing
-/// (`false`).
+/// read, kept or logged. The result is the whole output, or its last line
+/// that is one (a line of text before it, a warning, is passed over).
+/// Output with no such result says nothing (`false`).
 #[must_use]
 pub fn probe_went_to_model(stdout: &str) -> bool {
-    let Ok(result) = serde_json::from_str::<serde_json::Value>(stdout.trim()) else {
+    let parse = |text: &str| serde_json::from_str::<serde_json::Value>(text.trim()).ok();
+    let Some(result) = parse(stdout)
+        .or_else(|| stdout.lines().rev().find_map(parse))
+        .filter(serde_json::Value::is_object)
+    else {
         return false;
     };
     let number = |path: &str| {

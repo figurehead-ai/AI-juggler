@@ -10,9 +10,15 @@
 //! - On by default (the ruling): every profile is asked when its reading
 //!   is old. Each profile can be turned off from its page, and
 //!   [`ALLOWED_KEY`] set to `off` turns it off everywhere.
-//! - While on, it runs at most every [`EVERY_MS`] per profile, only while
-//!   the profile is in use (usage in the last hour) and its newest reading
-//!   is older than that; or once when asked ("Measure now").
+//! - While on, it runs at most every [`EVERY_MS`] per profile, when its
+//!   Account's newest reading (from any of the Account's folders) is older
+//!   than that, the stalest Account first; or once when asked ("Measure
+//!   now"). 0.5.9 (usage freshness, the maintainer's ruling 2026-12-11):
+//!   every Account's reading is kept under 15 minutes old, used lately or
+//!   not, so the "in use" gate is gone.
+//! - 0.5.9 (the never-a-prompt guard, [`super::probe_guard`]): a run whose
+//!   counters say it reached the model (`reached_model`) stops that build
+//!   of the tool from being asked again.
 //! - A run's output is never kept or logged: only how it ended. D-181
 //!   (item 1g: a profile's `/usage` ran every 15 minutes for five weeks
 //!   and said "it answered" while no reading came in): the outcome says
@@ -46,8 +52,6 @@ const ACCOUNT_KEY_PREFIX: &str = "limits_probe:";
 /// The least time between two runs for one profile, and the age a
 /// reading must reach before a background run.
 pub const EVERY_MS: i64 = 15 * 60_000;
-/// "In use": usage seen this recently.
-const IN_USE_MS: i64 = 60 * 60_000;
 /// A run past this is stopped.
 const TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -64,7 +68,9 @@ pub struct ProbeStatusInfo {
     pub last_run_ms: Option<i64>,
     /// How that run ended (D-181): `refreshed` (a newer reading came in),
     /// `no_change` (it ran and left none), `signed_out` (the tool's own
-    /// sign-in here has ended), `failed`, `timed_out`, `not_started`.
+    /// sign-in here has ended), `failed`, `timed_out`, `not_started`, and
+    /// `reached_model` (0.5.9: the run went to the model, so this build of
+    /// the tool isn't asked again).
     pub last_outcome: Option<String>,
 }
 
@@ -129,8 +135,15 @@ fn perform(state: &Arc<AppState>, ask: &Ask) -> &'static str {
             adapter,
             state_dir,
         } => {
+            if super::probe_guard::stopped(state, &spec.program) {
+                return "reached_model";
+            }
             let before = adapter.limits_probe_reading_at(state_dir);
             let end = run(spec, TIMEOUT);
+            if adapter.limits_probe_went_to_model(&end.stdout) {
+                super::probe_guard::stop(state, &spec.program);
+                return "reached_model";
+            }
             let after = adapter.limits_probe_reading_at(state_dir);
             let signed_out = adapter.limits_probe_signed_out(&end.stderr);
             command_outcome(end.ended, before, after, signed_out)
@@ -290,49 +303,43 @@ fn record(account_id: &str, outcome: &'static str) {
 }
 
 /// How one probe run ended ([`run`]): `ran` (it exited 0), `failed`,
-/// `timed_out` (stopped) or `not_started`, and the start of its error
-/// output (at most [`STDERR_MAX`] bytes), read only to tell an ended
-/// sign-in apart and never kept or logged.
+/// `timed_out` (stopped) or `not_started`, the start of its error output
+/// (at most [`STDERR_MAX`] bytes), read only to tell an ended sign-in
+/// apart, and the start of its standard output (as much), read only for
+/// the counters that say whether it reached the model. Neither is kept or
+/// logged.
 #[derive(Debug)]
 pub struct RunEnd {
     /// How it ended.
     pub ended: &'static str,
     /// Its error output, cut at [`STDERR_MAX`].
     pub stderr: String,
+    /// Its standard output, cut at [`STDERR_MAX`].
+    pub stdout: String,
 }
 
 /// The most error output read from one run (Claude Code's warnings are a
 /// line or two).
 pub const STDERR_MAX: u64 = 8 * 1024;
 
-/// Runs one probe and waits at most `timeout` ([`RunEnd`]). Its standard
-/// output goes nowhere; its error output is read only to tell how it
-/// ended: never kept, never logged.
+/// Runs one probe and waits at most `timeout` ([`RunEnd`]). Its output is
+/// read only to tell how it ended: never kept, never logged.
 #[must_use]
 pub fn run(spec: &juggler_adapter::LaunchSpec, timeout: Duration) -> RunEnd {
-    let ended = |ended: &'static str, stderr: String| RunEnd { ended, stderr };
-    // The adapter names a folder of AI Juggler's own; it is made only now,
-    // so a read of the probe's status leaves nothing behind.
-    if std::fs::create_dir_all(&spec.cwd).is_err() {
-        return ended("not_started", String::new());
-    }
-    let mut command = std::process::Command::new(&spec.program);
-    command
-        .args(&spec.args)
-        .current_dir(&spec.cwd)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::piped());
-    juggler_adapter::launch::apply_env(&mut command, &spec.env);
-    let Ok(mut child) = command.spawn() else {
-        return ended("not_started", String::new());
-    };
-    // Read on its own thread, the rest drained, so a chatty run never
-    // blocks on a full pipe. Its words are waited for a moment only: a
-    // process the run left behind may hold the pipe open, and then the
-    // run ends without them (the thread ends with that process).
+    run_reading(spec, timeout, |ended, stderr, stdout| RunEnd {
+        ended,
+        stderr,
+        stdout,
+    })
+}
+
+/// Reads the start of a pipe (at most [`STDERR_MAX`]) on its own thread,
+/// the rest drained, so a chatty run never blocks on a full pipe.
+fn read_start(
+    pipe: Option<impl std::io::Read + Send + 'static>,
+) -> std::sync::mpsc::Receiver<String> {
     let (sent, reader) = std::sync::mpsc::channel::<String>();
-    if let Some(mut pipe) = child.stderr.take() {
+    if let Some(mut pipe) = pipe {
         std::thread::spawn(move || {
             use std::io::Read as _;
             let mut kept = Vec::new();
@@ -341,7 +348,37 @@ pub fn run(spec: &juggler_adapter::LaunchSpec, timeout: Duration) -> RunEnd {
             let _ = std::io::copy(&mut pipe, &mut std::io::sink());
         });
     }
-    let said = |reader: std::sync::mpsc::Receiver<String>| {
+    reader
+}
+
+fn run_reading(
+    spec: &juggler_adapter::LaunchSpec,
+    timeout: Duration,
+    ended: impl Fn(&'static str, String, String) -> RunEnd,
+) -> RunEnd {
+    let not_started = || ended("not_started", String::new(), String::new());
+    // The adapter names a folder of AI Juggler's own; it is made only now,
+    // so a read of the probe's status leaves nothing behind.
+    if std::fs::create_dir_all(&spec.cwd).is_err() {
+        return not_started();
+    }
+    let mut command = std::process::Command::new(&spec.program);
+    command
+        .args(&spec.args)
+        .current_dir(&spec.cwd)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    juggler_adapter::launch::apply_env(&mut command, &spec.env);
+    let Ok(mut child) = command.spawn() else {
+        return not_started();
+    };
+    // Their words are waited for a moment only: a process the run left
+    // behind may hold a pipe open, and then the run ends without them (the
+    // thread ends with that process).
+    let errors = read_start(child.stderr.take());
+    let output = read_start(child.stdout.take());
+    let said = |reader: &std::sync::mpsc::Receiver<String>| {
         reader
             .recv_timeout(Duration::from_secs(2))
             .unwrap_or_default()
@@ -351,7 +388,7 @@ pub fn run(spec: &juggler_adapter::LaunchSpec, timeout: Duration) -> RunEnd {
         match child.try_wait() {
             Ok(Some(status)) => {
                 let how = if status.success() { "ran" } else { "failed" };
-                return ended(how, said(reader));
+                return ended(how, said(&errors), said(&output));
             }
             Ok(None) if started.elapsed() < timeout => {
                 // poll: Claude Code's /usage exiting (a child has no exit
@@ -362,7 +399,7 @@ pub fn run(spec: &juggler_adapter::LaunchSpec, timeout: Duration) -> RunEnd {
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return ended("timed_out", said(reader));
+                return ended("timed_out", said(&errors), said(&output));
             }
         }
     }
@@ -371,10 +408,47 @@ pub fn run(spec: &juggler_adapter::LaunchSpec, timeout: Duration) -> RunEnd {
 /// A background run is under way (one at a time).
 static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The background ask (the usage pipeline's records cadence): for each
-/// profile it is on for, in use, whose newest reading is older than
-/// [`EVERY_MS`] and that wasn't asked in that long. One run at a time, off
-/// the pipeline's thread.
+/// One folder as the cadence weighs it ([`due`]).
+#[derive(Clone, Debug)]
+pub struct Weighed {
+    /// The folder (a core account row).
+    pub id: String,
+    /// Its Account (subscription), when known; else it stands alone.
+    pub account: Option<String>,
+    /// Asking is on for it.
+    pub on: bool,
+    /// When it was last asked here, epoch ms.
+    pub asked_ms: Option<i64>,
+    /// Its newest reading, epoch ms.
+    pub newest_ms: Option<i64>,
+}
+
+/// 0.5.9 (usage freshness): the folder to ask now, if any. An Account is
+/// as fresh as its freshest folder; one older than [`EVERY_MS`] (or never
+/// read) is due, the stalest first, through a folder it is on for that
+/// wasn't asked in that long. Used lately or not: no "in use" gate.
+#[must_use]
+pub fn due(folders: &[Weighed], now_ms: i64) -> Option<String> {
+    let key = |f: &Weighed| f.account.clone().unwrap_or_else(|| f.id.clone());
+    let mut freshest: HashMap<String, Option<i64>> = HashMap::new();
+    for folder in folders {
+        let slot = freshest.entry(key(folder)).or_insert(None);
+        *slot = (*slot).max(folder.newest_ms);
+    }
+    let old = |at: Option<i64>| at.is_none_or(|at| now_ms.saturating_sub(at) >= EVERY_MS);
+    folders
+        .iter()
+        .filter(|f| f.on && old(f.asked_ms))
+        .filter_map(|f| {
+            let at = freshest.get(&key(f)).copied().flatten();
+            old(at).then_some((at.unwrap_or(i64::MIN), f))
+        })
+        .min_by_key(|(at, _)| *at)
+        .map(|(_, f)| f.id.clone())
+}
+
+/// The background ask (the usage pipeline's records cadence): the folder
+/// [`due`] names, one run at a time, off the pipeline's thread.
 pub(crate) fn tick(state: &Arc<AppState>, accounts: &[juggler_core::model::Account]) {
     let now_ms = juggler_core::model::Timestamp::now().millis();
     if !setting_on(state, ALLOWED_KEY).unwrap_or(false)
@@ -382,37 +456,14 @@ pub(crate) fn tick(state: &Arc<AppState>, accounts: &[juggler_core::model::Accou
     {
         return;
     }
-    let due = accounts.iter().find_map(|account| {
-        let id = account.id.as_str();
-        if !setting_on(state, &account_key(id)).unwrap_or(false) {
-            return None;
-        }
-        let asked = runs().lock().ok()?.get(id).map(|(at, _)| *at);
-        if asked.is_some_and(|at| now_ms.saturating_sub(at) < EVERY_MS) {
-            return None;
-        }
-        let storage = state.storage.lock().ok()?;
-        let usage = storage.usage();
-        let in_use = !usage
-            .events_for_account(id, now_ms - IN_USE_MS)
-            .ok()?
-            .is_empty();
-        let newest = [
-            juggler_core::quota::WindowKind::FiveHour,
-            juggler_core::quota::WindowKind::Weekly { anchor_ms: None },
-        ]
-        .into_iter()
-        // The newest only: the span from a minute ago keeps the newest
-        // before it, so the whole history is never read for one time.
-        .filter_map(|kind| usage.samples_since(id, kind, now_ms - 60_000).ok())
-        .flatten()
-        .map(|sample| sample.ts)
-        .max();
-        let old = newest.is_none_or(|ts| now_ms.saturating_sub(ts) >= EVERY_MS);
-        drop(storage);
-        (in_use && old).then(|| id.to_owned())
-    });
-    let Some(id) = due else {
+    let asked: HashMap<String, i64> = runs()
+        .lock()
+        .map(|runs| runs.iter().map(|(id, (at, _))| (id.clone(), *at)).collect())
+        .unwrap_or_default();
+    let Some(folders) = weigh(state, accounts, &asked, now_ms) else {
+        return;
+    };
+    let Some(id) = due(&folders, now_ms) else {
         return;
     };
     let Ok(Some(ask)) = spec_for(state, &id) else {
@@ -424,6 +475,54 @@ pub(crate) fn tick(state: &Arc<AppState>, accounts: &[juggler_core::model::Accou
         record(&id, perform(&state, &ask));
         RUNNING.store(false, std::sync::atomic::Ordering::Release);
     });
+}
+
+/// Each folder's Account, setting, last ask and newest reading.
+fn weigh(
+    state: &Arc<AppState>,
+    accounts: &[juggler_core::model::Account],
+    asked: &HashMap<String, i64>,
+    now_ms: i64,
+) -> Option<Vec<Weighed>> {
+    let on: Vec<bool> = accounts
+        .iter()
+        .map(|account| setting_on(state, &account_key(account.id.as_str())).unwrap_or(false))
+        .collect();
+    let storage = state.storage.lock().ok()?;
+    let subscriptions: HashMap<String, Option<String>> = storage
+        .subscriptions()
+        .folders()
+        .ok()?
+        .into_iter()
+        .collect();
+    let usage = storage.usage();
+    Some(
+        accounts
+            .iter()
+            .zip(on)
+            .map(|(account, on)| {
+                let id = account.id.as_str();
+                let newest_ms = [
+                    juggler_core::quota::WindowKind::FiveHour,
+                    juggler_core::quota::WindowKind::Weekly { anchor_ms: None },
+                ]
+                .into_iter()
+                // The newest only: the span from a minute ago keeps the
+                // newest before it, so the whole history is never read.
+                .filter_map(|kind| usage.samples_since(id, kind, now_ms - 60_000).ok())
+                .flatten()
+                .map(|sample| sample.ts)
+                .max();
+                Weighed {
+                    id: id.to_owned(),
+                    account: subscriptions.get(id).cloned().flatten(),
+                    on,
+                    asked_ms: asked.get(id).copied(),
+                    newest_ms,
+                }
+            })
+            .collect(),
+    )
 }
 
 /// Where the account's "ask the tool" stands (read-only).
