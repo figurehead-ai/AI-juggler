@@ -3,7 +3,7 @@
 //! `tests.rs` (the size budget); its helpers are shared.
 
 use super::budget::RunKind;
-use super::tests::{ASIDES, STUFF, aside_or_work, ask, ended_on, goal, web_asks};
+use super::tests::{ASIDES, STUFF, aside_or_work, ask, ask_saying, ended_on, goal, web_asks};
 use super::{Outcome, StepKind};
 use crate::features::bot::fake::{Fake, ScriptStep};
 
@@ -199,6 +199,43 @@ fn a_count_after_a_long_list_is_still_said() {
     assert!(
         ended_on(&end).contains("You have 2 accounts."),
         "the count went: {}",
+        ended_on(&end)
+    );
+}
+
+/// 0.5.9 (AJ-E3873, the maintainer's "My name is …" answered with a count
+/// of sessions): a count of records said to a turn that wasn't about them
+/// (aside by its meaning, or one that kept a memory) with nothing read
+/// goes back once; the redraft answers what they said. A work turn's
+/// count stands.
+#[test]
+fn a_count_said_to_small_talk_goes_back_once() {
+    // The card's own count ("sessions 3"), so only this check refuses it.
+    const COUNTED: &str = "Hello there. You have 3 sessions.";
+    let kept = Fake::steps(vec![
+        ScriptStep::call(
+            "remember",
+            serde_json::json!({"text": "I prefer short answers", "about": ""}),
+        ),
+        ScriptStep::Text(COUNTED.to_owned()),
+        ScriptStep::Text("Short answers it is.".to_owned()),
+    ]);
+    let end = ask_saying(&goal("I prefer short answers"), &kept);
+    assert!(
+        end.steps.iter().any(|s| s.outcome == "unasked"),
+        "{:?}",
+        end.steps
+            .iter()
+            .map(|s| (&s.outcome, &s.tool))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(ended_on(&end), "Short answers it is.");
+    let work = Fake::steps(vec![ScriptStep::Text(COUNTED.to_owned())])
+        .with_embedder(Box::new(aside_or_work));
+    let end = ask(&goal(STUFF), &work, RunKind::Turn);
+    assert!(
+        !end.steps.iter().any(|s| s.outcome == "unasked"),
+        "a work turn's count stands: {}",
         ended_on(&end)
     );
 }

@@ -29,8 +29,15 @@ name, what the user told Bot to keep (three at most), the Accounts by tool, the 
 `user_card_tests` (nothing told, name and facts first, empty is no card); the budget rows keep
 their sums (`the_instructions_fit_their_share_in_every_row` and the row tests).
 
-R6: the answer check for a count said to chit-chat — the next commit under this task.
+R6: PASS — the answer check (`Refusal::Unasked`, a tone check): a turn that isn't about the user's
+records (aside by its meaning, the embedding reading `sense::about_work` already uses, never a word
+list; or one that kept a memory) with nothing read, answered with a count of records, goes back once
+with "They didn't ask about their records. Reply to what they said…". The model still decides
+whether to read. `a_count_said_to_small_talk_goes_back_once`: "I prefer short answers", kept, then
+"Hello there. You have 3 sessions." (the card's own count) goes back and the redraft is shown; the
+same draft to a work turn stands. The aside anchors gain two lines of what the user says of
+themselves.
 
 R7: the persona-bank turns — in 0.5.9's gate (step 6), run on the Mac's own model, judged by facts.
 
-Tests: Bot, AI and reports lib tests, 772 passed; clippy clean.
+Tests: Bot, AI and reports lib tests, 773 passed with R6; clippy clean.

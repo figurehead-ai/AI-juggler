@@ -128,6 +128,21 @@ fn ask_in(fixture: &Fixture, goal: &Goal, fake: &Fake, kind: RunKind, on_device:
     end
 }
 
+/// As [`ask`], the question the user's own words (a Draft tool keeps only
+/// those).
+pub(super) fn ask_saying(goal: &Goal, fake: &Fake) -> RunEnd {
+    let fixture = Fixture::new();
+    let registry = register_all().unwrap();
+    let stop = stop();
+    let said = vec![goal.question.clone()];
+    let mut kept = Kept::default();
+    let cx = RunCx {
+        user_words: &said,
+        ..cx(&fixture, &registry, &stop, RunKind::Turn)
+    };
+    run(&cx, goal, fake, &mut kept)
+}
+
 /// The local time the fixture's clock says, `h:MM AM` (this computer's
 /// zone, as `clock_env` reads it).
 fn clock_now() -> String {

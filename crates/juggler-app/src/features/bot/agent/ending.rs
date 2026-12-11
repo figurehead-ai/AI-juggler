@@ -388,6 +388,7 @@ impl Run<'_, '_> {
                     .given_text()
                     .to_lowercase()
                     .contains(super::prompt::ACT_EXAMPLE_PLACE),
+                aside: self.aside,
             },
             accounts: &accounts,
             account_total: (!self.aside).then_some(accounts.len()),

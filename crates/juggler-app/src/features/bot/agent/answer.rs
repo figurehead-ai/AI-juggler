@@ -20,8 +20,10 @@ use crate::features::bot::general;
 use crate::features::bot::usage::{self, Verdict};
 use crate::features::bot::written::{self, Decided};
 
-use super::counted::{a_code_total, counted_nouns, counts_said, split_counts};
+#[cfg(test)]
+use super::counted::miscounted;
 pub use super::counted::{count_spoken, unlisted_said};
+use super::counted::{counts_said, miscounted_in, state_key, states_a_count};
 pub(super) use super::disclaims::hedges;
 use super::disclaims::{denies_reach, disclaims_acting, only_disclaims, then_where};
 #[cfg(test)]
@@ -152,6 +154,11 @@ pub enum Refusal {
     OtherKind,
     /// 0.5.8: the act example said for another question.
     Example,
+    /// 0.5.9 (AJ-E3873, the maintainer's "My name is …" answered with a
+    /// count of sessions): a count of records said to a turn that wasn't
+    /// about them (aside by its meaning, or one that kept a memory), with
+    /// nothing read.
+    Unasked,
 }
 
 impl Refusal {
@@ -172,6 +179,7 @@ impl Refusal {
             Self::NotYet => "not_yet",
             Self::Example => "example",
             Self::OtherKind => "other_kind",
+            Self::Unasked => "unasked",
             Self::Miscount => "miscount",
             Self::Zero => "zero",
             Self::AfterAsk => "after_ask",
@@ -272,6 +280,9 @@ impl Refusal {
             }
             Self::OtherKind => {
                 "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that."
+            }
+            Self::Unasked => {
+                "They didn't ask about their records. Reply to what they said, in a sentence or two, and say no count of their sessions, tasks or Accounts."
             }
             Self::Example => {
                 "Your answer repeated the instructions' example, which is about stopping a session, not this question. Answer this question from what you were given: what you can't do yet, and where they do it if the context says."
@@ -768,6 +779,16 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         }
         rows.truncate(LISTED_MAX);
     }
+    // 0.5.9 (AJ-E3873): a greeting, a thanks or a name is answered as
+    // what it is. The model decides whether to read; with nothing read, a
+    // count of records said to it goes back once (a tone check).
+    if cx.judge.tone
+        && (cx.judge.aside || cx.memory_drafted)
+        && cx.nothing_read
+        && parts.iter().any(|p| states_a_count(&p.text))
+    {
+        return Err(Refusal::Unasked);
+    }
     if unlisted_said(&all, cx.counts).is_some() {
         return Err(Refusal::Unlisted);
     }
@@ -995,7 +1016,7 @@ fn plain_words(text: &str, removed: &[String]) -> bool {
 }
 
 /// The most rows a list answer shows under its lead sentence.
-const LISTED_MAX: usize = 8;
+pub(super) const LISTED_MAX: usize = 8;
 
 /// 0.5.7: AI Juggler's own words a reply must never say: its tools, a
 /// handle, a field (outside a quoted record name).
@@ -1105,6 +1126,9 @@ pub struct Judge {
     pub act_asked: bool,
     /// 0.5.8: no step was given the act example's place (a copy).
     pub example_unseen: bool,
+    /// 0.5.9 (AJ-E3873): the turn isn't about the user's work by its
+    /// meaning (`Run::card_aside`).
+    pub aside: bool,
 }
 
 /// What one sentence is, to the Check step.
@@ -1448,70 +1472,6 @@ fn judged(
     Said::Keep
 }
 
-/// The stem of a state's word as an answer says it ("block" in "blocked",
-/// "ask" in "asking").
-const fn state_key(state: crate::features::bot::dto::BotState) -> &'static str {
-    use crate::features::bot::dto::BotState;
-    match state {
-        BotState::AsksYou => "ask",
-        BotState::Stuck => "stuck",
-        BotState::Limit => "limit",
-        BotState::Failed => "fail",
-        BotState::Blocked => "block",
-        BotState::InReview => "review",
-        BotState::Working => "working",
-        BotState::Idle => "idle",
-        BotState::Finished => "finish",
-        BotState::Ended => "ended",
-        BotState::Done => "done",
-        BotState::Ready => "ready",
-        BotState::Todo => "todo",
-        BotState::Cancelled => "cancel",
-    }
-}
-
-#[cfg(test)]
-fn miscounted(text: &str, rows: &[Row]) -> bool {
-    miscounted_in(text, rows, "", &[])
-}
-
-/// [`miscounted`], a code total in `given` aside, and a kind's listed or
-/// hidden part a count gave ("4 on Pools, 1 empty project pool").
-fn miscounted_in(text: &str, rows: &[Row], given: &str, counts: &[count::Count]) -> bool {
-    let words = crate::features::bot::check::words(&super::counted::without_list_marks(text));
-    for (said, kind, noun) in counted_nouns(&words) {
-        if a_code_total(given, &noun, said)
-            || split_counts(counts, kind).any(|(total, listed)| {
-                said == usize::try_from(listed).unwrap_or(usize::MAX)
-                    || said == usize::try_from(total - listed).unwrap_or(usize::MAX)
-            })
-            || (kind == BotRowKind::Pool
-                && counts
-                    .iter()
-                    .filter_map(|c| c.pools.as_ref())
-                    .any(|split| split.sizes().contains(&u32::try_from(said).unwrap_or(0))))
-        {
-            continue;
-        }
-        let of_kind: Vec<&Row> = rows.iter().filter(|r| r.kind == kind).collect();
-        if of_kind.is_empty() || of_kind.len() >= LISTED_MAX {
-            continue;
-        }
-        let stated = of_kind
-            .iter()
-            .filter(|r| {
-                r.state
-                    .is_some_and(|s| words.iter().any(|w| w.starts_with(state_key(s))))
-            })
-            .count();
-        let held = if stated == 0 { of_kind.len() } else { stated };
-        if said != held {
-            return true;
-        }
-    }
-    false
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1668,6 +1628,7 @@ mod tests {
         fallback: false,
         act_asked: false,
         example_unseen: false,
+        aside: false,
     };
 
     /// 0.5.9 (AJ-E3866, the 0.5.8 gate's #133): a seeded “Work” [r1] for
@@ -1759,6 +1720,7 @@ mod tests {
             fallback: false,
             act_asked: true,
             example_unseen: false,
+            aside: false,
         };
         let draft = "I can't directly move the login to Team B, but Team B has room.";
         assert_eq!(
@@ -1829,6 +1791,7 @@ mod tests {
             fallback: false,
             act_asked: true,
             example_unseen: true,
+            aside: false,
         };
         assert_eq!(
             tidied(said(&[copied]), &refs, true, unseen).err(),
@@ -1836,6 +1799,7 @@ mod tests {
         );
         let given = Judge {
             example_unseen: false,
+            aside: false,
             ..unseen
         };
         assert!(tidied(said(&[copied]), &refs, true, given).is_ok());
@@ -1881,6 +1845,7 @@ mod tests {
             fallback: true,
             act_asked: false,
             example_unseen: false,
+            aside: false,
         };
         let shown: Vec<String> = tidied(
             said(&split.iter().map(String::as_str).collect::<Vec<_>>()),
@@ -2368,6 +2333,7 @@ mod tests {
             fallback: false,
             act_asked: false,
             example_unseen: false,
+            aside: false,
         };
         assert_eq!(
             tidied(
@@ -2467,6 +2433,7 @@ mod tests {
             fallback: false,
             act_asked: false,
             example_unseen: false,
+            aside: false,
         };
         let words = said(&[
             "I have the following: The api session asks you.",

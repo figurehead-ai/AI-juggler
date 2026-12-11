@@ -5,6 +5,7 @@
 //! `answer.rs` (the size budget); keyed on the counts code made, never
 //! the question's words.
 
+use crate::features::ai::tools::Row;
 use crate::features::bot::count;
 use crate::features::bot::dto::BotRowKind;
 
@@ -400,6 +401,83 @@ pub(super) fn yours(text: String) -> String {
         }
     }
     text
+}
+
+/// The stem of a state's word as an answer says it ("block" in "blocked",
+/// "ask" in "asking").
+pub(super) const fn state_key(state: crate::features::bot::dto::BotState) -> &'static str {
+    use crate::features::bot::dto::BotState;
+    match state {
+        BotState::AsksYou => "ask",
+        BotState::Stuck => "stuck",
+        BotState::Limit => "limit",
+        BotState::Failed => "fail",
+        BotState::Blocked => "block",
+        BotState::InReview => "review",
+        BotState::Working => "working",
+        BotState::Idle => "idle",
+        BotState::Finished => "finish",
+        BotState::Ended => "ended",
+        BotState::Done => "done",
+        BotState::Ready => "ready",
+        BotState::Todo => "todo",
+        BotState::Cancelled => "cancel",
+    }
+}
+
+/// `text` says a count of a kind of record ("You have 13 sessions.").
+pub(super) fn states_a_count(text: &str) -> bool {
+    !counted_nouns(&crate::features::bot::check::words(&without_list_marks(
+        text,
+    )))
+    .is_empty()
+}
+
+#[cfg(test)]
+pub(super) fn miscounted(text: &str, rows: &[Row]) -> bool {
+    miscounted_in(text, rows, "", &[])
+}
+
+/// [`miscounted`], a code total in `given` aside, and a kind's listed or
+/// hidden part a count gave ("4 on Pools, 1 empty project pool").
+pub(super) fn miscounted_in(
+    text: &str,
+    rows: &[Row],
+    given: &str,
+    counts: &[count::Count],
+) -> bool {
+    let words = crate::features::bot::check::words(&without_list_marks(text));
+    for (said, kind, noun) in counted_nouns(&words) {
+        if a_code_total(given, &noun, said)
+            || split_counts(counts, kind).any(|(total, listed)| {
+                said == usize::try_from(listed).unwrap_or(usize::MAX)
+                    || said == usize::try_from(total - listed).unwrap_or(usize::MAX)
+            })
+            || (kind == BotRowKind::Pool
+                && counts
+                    .iter()
+                    .filter_map(|c| c.pools.as_ref())
+                    .any(|split| split.sizes().contains(&u32::try_from(said).unwrap_or(0))))
+        {
+            continue;
+        }
+        let of_kind: Vec<&Row> = rows.iter().filter(|r| r.kind == kind).collect();
+        if of_kind.is_empty() || of_kind.len() >= super::answer::LISTED_MAX {
+            continue;
+        }
+        let stated = of_kind
+            .iter()
+            .filter(|r| {
+                r.state
+                    .is_some_and(|s| words.iter().any(|w| w.starts_with(state_key(s))))
+            })
+            .count();
+        let held = if stated == 0 { of_kind.len() } else { stated };
+        if said != held {
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
