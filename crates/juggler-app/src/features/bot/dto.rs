@@ -235,6 +235,14 @@ pub struct BotRowInfo {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub sign_in: Option<String>,
+    /// 0.5.9 (AJ-E3874, the dead Open chip): an Account row's own id is its
+    /// folder's (`accounts.id`, what its usage and watches are kept under);
+    /// the Account it is signed in to (D-62, `acct:<vendor>:<hash>`) is
+    /// the key its page is opened by. `None` when its folder is signed in
+    /// to no Account AI Juggler knows: then nothing offers to open it.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub account_key: Option<String>,
 }
 
 /// AJ-E3829: one window an Account tracks, as the usage pipeline shows it.

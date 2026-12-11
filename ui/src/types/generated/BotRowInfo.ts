@@ -142,4 +142,12 @@ used_note?: string | null,
  * but its newest session stopped on its tool's own sign-in error);
  * `None` while signed in, or when it can't be told.
  */
-sign_in?: string | null, };
+sign_in?: string | null, 
+/**
+ * 0.5.9 (AJ-E3874, the dead Open chip): an Account row's own id is its
+ * folder's (`accounts.id`, what its usage and watches are kept under);
+ * the Account it is signed in to (D-62, `acct:<vendor>:<hash>`) is
+ * the key its page is opened by. `None` when its folder is signed in
+ * to no Account AI Juggler knows: then nothing offers to open it.
+ */
+account_key?: string | null, };

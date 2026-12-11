@@ -196,6 +196,7 @@ pub(crate) fn empty_row(kind: BotRowKind, id: String, title: String) -> BotRowIn
         windows: Vec::new(),
         used_note: None,
         sign_in: None,
+        account_key: None,
     }
 }
 
@@ -962,6 +963,14 @@ fn accounts(
     storage: &juggler_core::storage::Storage,
     now_ms: i64,
 ) -> Vec<BotRowInfo> {
+    // AJ-E3874: each folder's Account, the key its page opens by.
+    let signed_in: std::collections::BTreeMap<String, String> = storage
+        .subscriptions()
+        .folders()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(folder, account)| Some((folder, account?)))
+        .collect();
     storage
         .accounts()
         .list()
@@ -1019,6 +1028,7 @@ fn accounts(
                 used_note: head.and_then(|h| used_note(&h, now_ms)),
                 resets_at_ms: shown.and_then(|w| w.resets_at_ms),
                 window,
+                account_key: signed_in.get(account.id.as_str()).cloned(),
                 ..empty_row(
                     BotRowKind::Account,
                     account.id.to_string(),

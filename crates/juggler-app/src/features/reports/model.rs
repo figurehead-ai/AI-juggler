@@ -303,6 +303,11 @@ pub struct ReportCite {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub state: Option<String>,
+    /// AJ-E3874: an Account's page key (its row's `account_key`); a cited
+    /// Account without one opens nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub account_key: Option<String>,
 }
 
 /// A checked sentence as kept: its words and its cites (indexes into the
@@ -406,6 +411,7 @@ pub(super) fn kept(sentences: &[Sentence], seed: &Seed) -> (Vec<ReportSentence>,
                                     .iter()
                                     .find(|o| o.id == row.id)
                                     .map(|o| o.state.clone()),
+                                account_key: row.account_key.clone(),
                             });
                             cites.len() - 1
                         });
