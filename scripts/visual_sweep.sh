@@ -35,7 +35,7 @@
 #   visual_sweep.sh diff SWEEP REPORT [UI_DIR]
 #     SWEEP holds base/ and head/ (and base-recheck/, head-recheck/)
 set -euo pipefail
-IMAGE="mcr.microsoft.com/playwright:v1.64.1-noble@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea"
+IMAGE="mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579"
 TOOLS="$(cd "$(dirname "$0")/.." && pwd)"
 
 # --- render: one side (or one shard of it) -------------------------------
@@ -45,7 +45,7 @@ if [ "${1:-}" = render ]; then
   id="$(printf '%s' "${*:-all}" | tr -c 'A-Za-z0-9' '-')"
   gallery="$tree/docs/qa/evidence/_gallery"
   cd "$tree/ui"
-  corepack enable >/dev/null 2>&1 && corepack prepare pnpm@10 --activate >/dev/null 2>&1
+  bash "$TOOLS/scripts/ci/container_pnpm.sh" "$tree/ui/package.json"
   pnpm install --frozen-lockfile >/dev/null
   # Committed captures must not stand in for states this side fails to
   # render. --fully-parallel: the gallery is a few large files, which
@@ -142,15 +142,16 @@ for side in base head; do
   echo "rendering the $side gallery (${sha:0:12}), $times time(s)…"
   # One node_modules volume per side, so base and head lockfiles never
   # reinstall over each other; one shared pnpm store.
-  docker run --rm --ipc=host --platform "linux/$arch" \
+  docker run --rm --pull never --ipc=host --platform "linux/$arch" \
     -v "$work/$side":/work -v "$TOOLS/scripts":/sweep-tools/scripts:ro -v "$work/sweep":/sweep \
     -v "aij-sweep-node-modules-$arch-$side":/work/ui/node_modules \
     -v aij-sweep-pnpm-store:/pnpm-store -e npm_config_store_dir=/pnpm-store \
+    -v "aij-visual-corepack-$arch":/corepack:ro \
     -e SWEEP_SHA="$sha" -e SWEEP_REF="$ref" -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
     "$IMAGE" bash -c "${renders% &&}" sweep ${pw[@]+"${pw[@]}"}
 done
 echo "diffing…"
-docker run --rm --ipc=host --platform "linux/$arch" \
+docker run --rm --pull never --ipc=host --platform "linux/$arch" \
   -v "$work/head":/work -v "$TOOLS/scripts":/sweep-tools/scripts:ro \
   -v "aij-sweep-node-modules-$arch-head":/work/ui/node_modules \
   -v "$work/sweep":/sweep:ro -v "$out":/report \

@@ -13,9 +13,12 @@
 set -euo pipefail
 if [ "${1:-}" = --full-sweep ]; then shift; exec "$(dirname "$0")/visual_sweep.sh" "$@"; fi
 cd "$(dirname "$0")/../ui"
-# Pinned by digest: the tag was re-published (2026-11-01) with a Node
-# that has no corepack, and CI broke while this Mac's cached image worked.
-IMAGE="mcr.microsoft.com/playwright:v1.64.1-noble@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea"
+# Pinned by digest: a tag can be re-published (2026-11-01: with a Node
+# that had no corepack, and CI broke while this Mac's cached image
+# worked). 0.5.9: 1.65.1, pulled once with the maintainer's yes (AJ-E824);
+# its Node 26 has no corepack at all, so pnpm comes from
+# scripts/ci/container_pnpm.sh.
+IMAGE="mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579"
 # Playwright's arguments reach the container as positional parameters,
 # byte for byte: re-quoting them into the `bash -lc` string once garbled a
 # filter with "—" in it, which then matched nothing (0.5.8).
@@ -40,7 +43,7 @@ case "$*" in
   --update) RECORD=write ;;
 esac
 # pnpm itself is kept in the aij-visual-corepack volume: fetched once (the
-# maintainer's yes, 2026-11-20), then every run is offline; `--offline` makes
+# maintainer's yes, 2026-11-20), then every run is offline (read-only); `--offline` makes
 # a missing package fail loudly rather than download it (no downloads
 # without the maintainer's yes).
 # 0.5.8: a run that compared nothing fails and says so ("the filter
@@ -53,9 +56,9 @@ set +e
 docker run --rm --pull never --ipc=host --platform linux/amd64 \
   -v "$PWD":/work -w /work \
   -v aij-visual-node-modules-amd64:/work/node_modules \
-  -v aij-visual-corepack-amd64:/corepack -e COREPACK_HOME=/corepack \
+  -v aij-visual-corepack-amd64:/corepack:ro -v "$(cd .. && pwd)/scripts/ci":/gate-ci:ro \
   -e CI=1 -e AIJ_VISUAL_SELFTEST="$ENV_SELFTEST" \
-  "$IMAGE" bash -lc 'corepack enable >/dev/null 2>&1 && corepack prepare pnpm@10 --activate >/dev/null 2>&1 && pnpm install --frozen-lockfile --offline >/dev/null && pnpm exec playwright test -c playwright.regression.config.ts "$@"' gate ${ARGS[@]+"${ARGS[@]}"} 2>&1 | tee "$LOG"
+  "$IMAGE" bash -lc '/gate-ci/container_pnpm.sh /work/package.json && pnpm install --frozen-lockfile --offline >/dev/null && pnpm exec playwright test -c playwright.regression.config.ts "$@"' gate ${ARGS[@]+"${ARGS[@]}"} 2>&1 | tee "$LOG"
 RC=${PIPESTATUS[0]}
 set -e
 case " $* " in
