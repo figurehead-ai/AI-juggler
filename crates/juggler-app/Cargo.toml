@@ -134,6 +134,9 @@ ts-rs = { workspace = true, features = ["serde-json-impl", "no-serde-warnings"] 
 tauri-build = { version = "2.7.2", features = [] }
 
 [dev-dependencies]
+# AJ-E823: the OS-prompt gate's test hooks (a test's mount table), for
+# this crate's tests only.
+juggler-platform = { version = "0.5.0", path = "../juggler-platform", features = ["test-support"] }
 # AJ-E2019 (ADR-0029): the command map generator reads each command's
 # signature from its source (both already in the tree through Tauri's macros).
 syn = { version = "2.0.119", features = ["full"] }

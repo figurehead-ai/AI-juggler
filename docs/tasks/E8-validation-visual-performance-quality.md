@@ -379,7 +379,7 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Files to touch**: `crates/juggler-app/tests/paged_lists.rs`, the sessions read model's paged query, the schema's index if needed.
 **Research basis**: the 0.5.8 preflight log; AJ-E817 (gate tests measure the work, not the clock); the paged lists of the 0.1.5 review (`paged_lists.rs`).
 
-### AJ-E823 Test hooks that switch a privacy gate never ship callable | Status: PLANNED (0.5.9) | Priority P1 | Effort S | Depends: AJ-E1547
+### AJ-E823 Test hooks that switch a privacy gate never ship callable | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E823/manifest.md) | Priority P1 | Effort S | Depends: AJ-E1547
 **Goal**: A release build holds no callable switch that changes what the OS-prompt gate holds or reads.
 **User story**: As the maintainer, the gate that keeps macOS's dialogs explained can't be turned off by any code path in a shipped build, only in tests.
 **UI**: no (build hygiene)

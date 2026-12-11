@@ -37,6 +37,12 @@ print_stdout = "deny"
 print_stderr = "deny"
 dbg_macro = "deny"
 
+[features]
+# AJ-E823: test hooks a dependent's tests need (the OS-prompt gate's mount
+# table). Only dev-dependencies turn it on; resolver 2 keeps it out of
+# every shipped build.
+test-support = []
+
 [dependencies]
 # AsyncRead / AsyncWrite for the local connection's stream; the Unix
 # listener itself needs `net`.
