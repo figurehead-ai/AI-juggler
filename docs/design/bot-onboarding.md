@@ -1,6 +1,6 @@
 # Bot onboarding: setting up AI Juggler by talking to Bot
 
-> **Status: design for review (AJ-E3871, 0.5.10).** Nothing is built from this page until the coordinator and the maintainer have read it.
+> **Status: approved for 0.5.10 (AJ-E3871), the coordinator's review of 2026-12-11, with its additions folded in (§4 topic 0, topic 4, §4.1, §11). Not built in 0.5.9.**
 > The maintainer's ruling, 2026-12-11: Bot should know the app's help and FAQ so it can teach the user how to use it, and offer an interactive onboarding. It asks the user about their accounts, helps them set up, configure pools and tasks, and explains how things work. Onboarding can be skipped at any point and Bot remembers that. Bot's knowledge base is always available.
 > Read with: `docs/design/bot-north-star.md` (smart context, world model, graph memory, reasoning on every engine), `docs/design/os-prompts.md` (priming), the onboarding wizard (`ui/src/components/setup/`), and the guide's knowledge base (0.5.9, below).
 
@@ -37,7 +37,7 @@ Onboarding adds no new knowledge source. It uses this one plus the live state of
 
 ## 4. The walk
 
-Bot leads, one topic at a time, in this order. The user can jump, skip or stop at any point (§5). Each topic follows the same pattern:
+Bot leads, one topic at a time, in this order (topics 0 to 8). The user can jump, skip or stop at any point (§5). Each topic follows the same pattern:
 1. Ask, or read what is already known.
 2. Explain in a sentence or two, citing the guide.
 3. Propose an action as a card.
@@ -46,14 +46,20 @@ Bot leads, one topic at a time, in this order. The user can jump, skip or stop a
 
 | # | Topic | Bot asks or reads | Proposes (each a card the user clicks) | Teaches from |
 |---|---|---|---|---|
+| 0 | **What should I call you?** | "What should I call you?" | Nothing to click: the name is kept in Bot's memory (AJ-E3873) and shown back at once ("I'll call you Sam from now on"); every greeting uses it from then on. It shows the user straight away that Bot remembers. | bot.md (What Bot remembers) |
 | 1 | **What you use** | "Which AI apps do you use: Claude, Codex, a terminal CLI…?" Reads the apps seen running and the installed ones. It shows what it saw; it never adds them. | Nothing yet: the answer shapes the rest. | first-run.md, accounts.md |
 | 2 | **Adding them** | Per app the user named: Desktop app or CLI, profiles. | **Add** cards, which open the existing Add app or Add account flow, filled in where possible. The user finishes it there. | accounts.md, coming-from-other-tools.md |
 | 3 | **Mac permissions** | Which features need which permission, for the apps the user added. | The **existing priming sheet** for each one (`OsPromptSheet`, the registry's own words), then the system prompt. Never a prompt without its sheet. | this-mac.md, trust.md |
-| 4 | **Keep running** | Whether work should keep going while the Mac is idle. | The wizard's Keep running choice (`KeepRunningStep`). | keep-work-going.md |
+| 4 | **Keep running** | Whether work should keep going while the Mac is idle; and, in its own plain words, the background refresh of closed Claude app profiles (0.5.9's usage freshness setting: a closed profile opened hidden for a few seconds to read its usage, then closed). | The wizard's Keep running choice (`KeepRunningStep`) and the refresh setting's switch. | keep-work-going.md, usage-and-limits.md |
 | 5 | **Pools** | Only if two or more accounts of one kind exist: "Do you want work to move to another account when one hits its limit?" | **Set up a pool**, which opens the pool setup (0.4.6's kit). | pools.md, switching.md |
 | 6 | **Reports and notifications** | "When do you want Bot's reports: mornings, evenings, only when something needs you?" Then which notifications. | **Report settings** and **Notification settings** cards with the answer filled in; the user saves. | bot.md, notifications.md, home-feed.md |
 | 7 | **Tasks** | Nothing to set. | No action (§6). | tasks.md |
 | 8 | **A tour** | "Want a quick look round?" | The existing tour (`TourOfferStep`): Home, Sessions, What's open, the Floor, Reports. | whats-open.md, the-floor.md, home-feed.md |
+
+### 4.1 Short, visible, and never lost
+
+- **One exchange per topic** where possible, with a quiet progress line ("3 of 8"). The whole walk aims at under 5 minutes.
+- **The walk's state is core context.** The current topic, the topics done and the topics skipped go into the context as a core section on every call, so a small model (Apple's on-device one) never loses its place.
 
 Rules for every card:
 - **Proposed by Bot, confirmed by the user's own click.** A card names what will happen ("Adds Claude profile Work, signed in as …"). The click runs the app's own flow. Bot has no act seam of its own before 0.6.
@@ -109,8 +115,13 @@ Bot is AI-only (the Bot-is-AI-only ruling). With no engine, there is no Bot onbo
 - **Every engine,** Apple's on-device model included. The walk is model reasoning over context and cards, not a script.
 - **Gallery states** for each topic's card, both themes, checked by eye.
 
-## 10. Open for review
+## 10. Decided in review (the coordinator, 2026-12-11)
 
-1. **The offer:** on first open of Bot only, or also from the wizard's Meet Bot step? I propose both, so it is offered once either way.
-2. **Topic order:** permissions before or after adding apps? I propose after, since permissions depend on which features the added apps use.
-3. **A "Set up again" entry** in Settings › Bot for users who finished? I propose yes, quiet.
+1. **The offer:** both, on first open of Bot and from the wizard's Meet Bot step, offered once either way.
+2. **Topic order:** permissions after adding apps (they depend on which features the added apps use).
+3. **"Set up again":** yes, a quiet entry in Settings › Bot.
+
+## 11. How it's built and measured
+
+- **The cards** are built to the design refs and the d126 kit, with PAT-USE's six answers written for each card before it is built. Gallery states use generic fixture names only.
+- **Measured** only with the user's usage-statistics consent: offered, started, finished, and skipped at which topic. That is what the walk is tuned from.
