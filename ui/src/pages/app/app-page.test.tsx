@@ -220,5 +220,11 @@ describe("D-62 the App page", () => {
   it("one AI Juggler doesn't know now says so", async () => {
     page("app:claude-app:/nowhere");
     expect((await screen.findByTestId("app-page-gone")).textContent).toContain("doesn't know this app");
+    // AJ-E3874: never a dead end: the list it was looked for in.
+    const back = vi.fn();
+    window.addEventListener("aij:open-accounts", back);
+    fireEvent.click(screen.getByTestId("page-gone-back"));
+    window.removeEventListener("aij:open-accounts", back);
+    expect(back).toHaveBeenCalledTimes(1);
   });
 });

@@ -14,6 +14,7 @@ import { IconFolder, IconPlay } from "../../components/usage/controls";
 import { IconHistory } from "../../components/icons-places";
 import { IconProfiles } from "../../components/icons";
 import { Button } from "../../components/primitives";
+import { openAccountsList } from "../../lib/accounts-page";
 import { useActionHost } from "../../components/ItemMenu";
 import { accountColor } from "../../lib/marks";
 import { UsageDashboard } from "../../components/usage/Dashboard";
@@ -75,9 +76,13 @@ export function SubscriptionPage(props: PageProps): JSX.Element {
   }
   if (!sub) {
     return (
-      <p className="p-6 text-meta text-ink-2" data-testid="account-page-gone">
-        AI Juggler doesn't know this account now: no app is signed in to it here. It comes back when one is.
-      </p>
+      <div className="flex flex-col items-start gap-3 p-6" data-testid="account-page-gone">
+        <p className="text-meta text-ink-2">AI Juggler doesn't know this account now: no app is signed in to it here. It comes back when one is.</p>
+        {/* AJ-E3874: never a dead end; the list it was looked for in. */}
+        <Button size="sm" variant="secondary" onClick={openAccountsList} data-testid="page-gone-back">
+          Show all accounts
+        </Button>
+      </div>
     );
   }
   const changed = () => {

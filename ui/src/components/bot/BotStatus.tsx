@@ -27,7 +27,7 @@ import { BotDetailsLine, BotSearchAction, BotSearchPointer } from "./BotAnswerPa
 import { BotUsedMemories } from "./BotMemoryParts";
 import { BotUsageBar } from "./BotUsageBar";
 import { BotCopyButton, BotMadeFold, BotWrongButton } from "./BotWritten";
-import { useBotNav } from "./bot-nav";
+import { opens, useBotNav } from "./bot-nav";
 import { IconCheckCircle, IconEye, IconLines, IconSearch, IconSparkle, IconTaskBox } from "./bot-icons";
 import { IconCheck } from "../icons-controls";
 import { IconUpRight } from "../icons-places";
@@ -88,7 +88,7 @@ function Cites({ rows }: { rows: readonly BotRowInfo[] }): JSX.Element {
     <ol className="flex flex-wrap gap-x-3 gap-y-1" aria-label={STATUS.cites} data-testid="bot-cites">
       {rows.map((row) => (
         <li key={`${row.kind}:${row.id}`} className="min-w-0">
-          <button type="button" className="inline-flex max-w-full items-center gap-1.5 rounded-md text-left text-ink outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60 aria-disabled:text-muted aria-disabled:no-underline" aria-disabled={row.gone || undefined} onClick={() => !row.gone && nav.openRow(row)} data-testid="bot-cite">
+          <button type="button" className="inline-flex max-w-full items-center gap-1.5 rounded-md text-left text-ink outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60 aria-disabled:text-muted aria-disabled:no-underline" aria-disabled={!opens(row) || undefined} onClick={() => opens(row) && nav.openRow(row)} data-testid="bot-cite">
             <span className="truncate">{row.name_hidden ? "A record with a hidden name" : row.title}</span>
             {row.gone && <span className="text-faint">· {WORDS.gone}</span>}
           </button>
@@ -228,7 +228,7 @@ function subjectOf(turn: BotTurnInfo): BotRowInfo | null {
   const about = turn.scope ?? (turn.looked.reach === "subject" ? turn.looked.scope : null);
   const named = about ? turn.rows.find((row) => row.kind === about.kind && row.id === about.id) : undefined;
   const subject = named ?? (turn.rows.length === 1 ? turn.rows[0] : undefined);
-  return subject && !subject.gone ? subject : null;
+  return subject && opens(subject) ? subject : null;
 }
 
 /** Ways to narrow or widen a look-up, each one more question. */

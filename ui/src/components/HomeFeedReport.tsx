@@ -87,14 +87,14 @@ export function HomeFeedReport({ item, report, when, pos, rowKey, onOpen, onAll 
   /** J20: its row's key in the feed's window. */
   rowKey?: string;
   /** Opens a cited record or a need's session. */
-  onOpen: (cite: Pick<ReportCite, "kind" | "id">) => void;
+  onOpen: (cite: Pick<ReportCite, "kind" | "id" | "account_key">) => void;
   /** The gap line's "under All". */
   onAll: () => void;
 }): JSX.Element {
   const ref = useSeen(report.id);
   if (report.state !== "posted") return <GapLine item={item} report={report} onAll={onAll} rowKey={rowKey} />;
   // ADR-0042 §7.1: a cite opened is observed (and the report is opened).
-  const open = (cite: Pick<ReportCite, "kind" | "id">) => {
+  const open = (cite: Pick<ReportCite, "kind" | "id" | "account_key">) => {
     void reportsOpened(report.id, cite.kind, cite.id);
     onOpen(cite);
   };
@@ -107,7 +107,7 @@ function Posted({ item, report, when, pos, rowKey, onOpen, seenRef }: {
   when: string;
   pos?: number;
   rowKey?: string;
-  onOpen: (cite: Pick<ReportCite, "kind" | "id">) => void;
+  onOpen: (cite: Pick<ReportCite, "kind" | "id" | "account_key">) => void;
   seenRef: React.RefObject<HTMLElement | null>;
 }): JSX.Element {
   const id = `feed-${item.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;

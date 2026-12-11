@@ -13,13 +13,14 @@ import { useCallback, type JSX } from "react";
 import { HomeFeedReport } from "../HomeFeedReport";
 import { WindowedList } from "../WindowedList";
 import { BotComposer } from "./BotComposer";
-import { useBotNav } from "./bot-nav";
+import { opens, useBotNav } from "./bot-nav";
 import { IconMessage } from "./bot-icons";
 import { attachRef } from "../../lib/bot-store";
 import { feedPage, type FeedItemInfo } from "../../lib/ipc/feed";
 import { feedWhen } from "../../lib/feed-words";
 import { useWindowedPages, type PageRequest } from "../../lib/paged";
 import type { BotRowInfo } from "../../types/generated/BotRowInfo";
+import type { ReportCite } from "../../types/generated/ReportCite";
 import type { BotRowKind } from "../../types/generated/BotRowKind";
 
 export const REPORTS = {
@@ -35,11 +36,11 @@ export const REPORTS = {
 const FILTERS = { category: "reports", include_mine: true } as const;
 
 /** A cited record as the row its link opens (by kind and id). */
-function citeRow(kind: string, id: string): BotRowInfo | null {
+function citeRow({ kind, id, account_key }: Pick<ReportCite, "kind" | "id" | "account_key">): BotRowInfo | null {
   const kinds: Record<string, BotRowKind> = { session: "session", task: "task", account: "account", pool: "pool" };
   const rowKind = kinds[kind];
   if (!rowKind) return null;
-  return { kind: rowKind, id, title: "", name_hidden: false, state: null, at_ms: null, started_ms: null, provider: null, app_id: null, app_label: null, desktop: false, project: null, project_id: null, pool: null, pool_id: null, holder: null, files_changed: null, branch: null, used_percent: null, window: null, resets_at_ms: null, blocked_by: null, quote: null, then_state: null, gone: false };
+  return { kind: rowKind, id, title: "", name_hidden: false, state: null, at_ms: null, started_ms: null, provider: null, app_id: null, app_label: null, desktop: false, project: null, project_id: null, pool: null, pool_id: null, holder: null, files_changed: null, branch: null, used_percent: null, window: null, resets_at_ms: null, blocked_by: null, quote: null, then_state: null, gone: false, account_key: account_key ?? null };
 }
 
 /** A report's chip name: its title words, at most 32 characters. */
@@ -51,9 +52,9 @@ function chipName(item: FeedItemInfo): string {
 function Report({ item, now, onReply }: { item: FeedItemInfo; now: number; onReply: () => void }): JSX.Element | null {
   const nav = useBotNav();
   if (!item.report) return null;
-  const open = (cite: { kind: string; id: string }) => {
-    const row = citeRow(cite.kind, cite.id);
-    if (row) nav.openRow(row);
+  const open = (cite: Pick<ReportCite, "kind" | "id" | "account_key">) => {
+    const row = citeRow(cite);
+    if (row && opens(row)) nav.openRow(row);
   };
   return (
     <div className="flex flex-col gap-1 border-b border-divider px-4 py-3" data-testid="bot-report">

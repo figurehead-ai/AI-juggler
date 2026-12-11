@@ -4,7 +4,7 @@
  * one sign-in, A2), and its own name, set once from its Settings.
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SubscriptionPage } from "./SubscriptionPage";
 import { ActionHostProvider } from "../../components/ItemMenu";
 import { ConversationsProvider } from "../../lib/conversations";
@@ -155,5 +155,11 @@ describe("D-62 the Account page", () => {
   it("one AI Juggler doesn't know now says so", async () => {
     page("acct:anthropic:gone");
     expect((await screen.findByTestId("account-page-gone")).textContent).toContain("doesn't know this account");
+    // AJ-E3874: never a dead end: the list it was looked for in.
+    const back = vi.fn();
+    window.addEventListener("aij:open-accounts", back);
+    fireEvent.click(screen.getByTestId("page-gone-back"));
+    window.removeEventListener("aij:open-accounts", back);
+    expect(back).toHaveBeenCalledTimes(1);
   });
 });

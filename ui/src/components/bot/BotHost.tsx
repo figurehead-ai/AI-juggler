@@ -39,7 +39,11 @@ export function BotNavProvider({
         else if (row.kind === "task" && row.pool_id) openPool(row.pool_id);
         // 0.5.5 J21: a pool counted by "how many pools" opens its board.
         else if (row.kind === "pool") openPool(row.id);
-        else if (row.kind === "account") openAccount(row.id);
+        // AJ-E3874: an Account's page by its Account's key, never its
+        // folder's id (that opened an empty page).
+        else if (row.kind === "account") {
+          if (row.account_key) openAccount(row.account_key);
+        }
         // 0.5.5 J22: an App opens its page; a project its page.
         else if (row.kind === "app") openApp(row.id);
         else if (row.kind === "project") host.openProjectById?.(row.id);
