@@ -1,0 +1,225 @@
+# Bot briefings: reasoned per-project reports (0.5.9 headline)
+
+> Status: APPROVED by the coordinator with changes, 2026-12-11 (D-196 for the progress note). The maintainer's vision (2026-12-10):
+> a report reads like a colleague's briefing, grouped per project over a stated window, saying
+> where each project stands against its goal and what the user must decide, with a link to each
+> action. Today's report strings session statuses together. Read with
+> [bot-north-star.md](bot-north-star.md) and ADR-0042 (reports and observed memory).
+
+## 1. What changes, in one paragraph
+
+Today a report is one list of sentences, one per session line that code built (`reports/runtime.rs`
+`report_lines`, `LOOP_RULES`: "write one sentence for each line, in order"). The model rewords;
+it does not reason. A briefing instead gives the model, per project, what the project is for, its
+plan and measured progress, what changed in the window, what the agents themselves say, and what
+waits on the user, and asks it to judge where the project stands. Code still owns the facts and
+the checks; the model owns the judgement and the words.
+
+## 2. The report shape
+
+- **Header:** the window in the user's time with its day, "From 3 PM to 8 PM today" (or "yesterday", or the date), and the trigger when it isn't a
+  scheduled slot ("Something needs you").
+- **One group per project**, needs-you first, then most changed, then the rest. A session with no
+  project groups under its App ("Codex, no project"). Every session counts the same, whichever app
+  it runs in and however it was started.
+- **Each group: 1 to 3 sentences.**
+  1. **Verdict:** stuck, waiting on you, moving, done, or quiet.
+  2. **Progress against the goal:** a figure only when it is measured (§5); otherwise words with
+     their evidence.
+  3. **What you must decide,** each with its link (Go to the session, Answer, Open the task).
+- **At most 6 groups** written by the model. Further quiet projects become one code-written line
+  ("3 other projects were quiet"), linked to their list.
+- **Links are code's,** never the model's: each group carries its needs as `NeedLine`s with targets,
+  as today.
+
+### Worked examples (the fixture world, not real names)
+
+**A. An evening with three projects** (window 15:00–20:00; `shop-api` has 1 session asking, `docs-site`
+has a task list of 12 done of 14, `mobile-app` was idle all window):
+
+> From 3 PM to 8 PM today:
+> **shop-api** looks stuck: Claude Code has asked you since 5:10 PM whether to drop the old
+> payments table, and nothing has moved since. → Answer
+> **docs-site** is nearly done: 12 of its 14 tasks are finished, including the search page;
+> its agent says the last two are the changelog and a link check. Nothing waits on you.
+> **mobile-app** was quiet.
+
+**B. Progress without a measure** (`billing-ui` has no task list; its agent's note and turns say the
+validation tests now pass):
+
+> From 9 AM to 1 PM today:
+> **billing-ui** moved forward: Codex finished the validation tests and they pass, but its own note
+> says it isn't ready for a Nightly until the export screen is done. Nothing waits on you.
+
+No percentage: nothing measured one. "About 4%" is never written unless a task list or plan says
+so.
+
+**C. Two decisions on one project** (`bookshop` has 2 sessions waiting on the user):
+
+> **bookshop** is almost complete and waits on 2 decisions of yours: Claude Code asks which
+> shipping provider to use, and Codex asks to run the database migration. → Answer each
+
+## 3. Where Bot learns about a project (data sources)
+
+All are read-only, bounded, cached and redacted, and each feeds the world model (§4).
+
+| Source | What | How | Gate |
+|---|---|---|---|
+| The project folder's own docs | Purpose and goals: README's first section; a plan or roadmap (`ROADMAP.md`, `PLAN.md`, `docs/plan*`, `TODO.md`); CHANGELOG.md's first section; the rules files the adapters already name (`CLAUDE.md`, `AGENTS.md`); the agents' own plan-mode plan files where the adapter already knows them. Nothing broader in 0.5.9 | A named-file allowlist only, at most 32 KB per file and 6 files per project, headings plus first paragraphs; re-read when the file's mtime changes, through `projects/folder_cache` | `os_prompts::may_read` first; a gated folder is skipped and said ("I can't read docs-site's folder until you allow it") |
+| Our task system | Tasks done / total per project, blocked ones | `features/tasks` (agent-owned, D-44) | None |
+| The agents' own plans | Claude Code task files, TodoWrite, Codex `update_plan`, OpenCode `todowrite` | `task_lists.rs` `TaskTally{done,total}` (exists) | As today |
+| The agents' own words | The window's turn ends, titles, Codex goals | `feed/turns.rs`, `titles.rs`, `codex_goals.rs` (exist) | "Last messages" setting, as today |
+| A progress note | The agent's own 2–3 line answer, at report time | §6 | The setting (§6) |
+
+**Engine privacy:** project docs and notes enter the model's context exactly as session content does. On a cloud engine they follow the existing AI data setting and its consent; nothing is sent anywhere Bot couldn't already send, and "What Bot looked at" lists every doc and note used.
+
+Never read: anything outside the allowlist, any `.env`/key/credential file, other apps' data, or a
+process's environment (D-37). Secrets are scrubbed by the existing redaction pass before anything
+enters context or storage.
+
+## 4. The project node (world model)
+
+Today `project` is a pointer kind (`ai/world/pack.rs`, importance 0.5) whose state is resolved live
+("project X, N of its sessions working now"). Briefings add:
+
+- **Facts about the project,** stored as `fact` nodes `about` the project, each with its source
+  (`folder:README.md`, `tasks`, `agent-note:<session>`) and when it was read: purpose, goals, plan
+  steps, the latest progress note. They live in graph memory's tiers. A newer read supersedes, and
+  dreaming demotes facts whose source has gone.
+- **Resolve adds** measured progress (tasks or plan steps done of total, and since the window's
+  start), sessions by state, and open needs.
+- **Reasoning questions for the project kind,** answered in the briefing step (not the global
+  `Questions` mode, which stays as D-186 set it):
+  1. Is it moving toward its stated goal, and what shows that?
+  2. Is anything blocking it, and is that the user?
+  3. What changed since the last report?
+  4. Is its progress measured? If not, describe it, don't number it.
+- **Smart context** for each project's call is built by the existing `world::assemble`, seeded with
+  the project node and the window, so a project's memories and the user's stated care ("I care most
+  about shop-api") ride along, and ranking orders the groups.
+
+## 5. Progress figures: measured only
+
+- A figure is allowed only from a measured source: tasks done / total (our tasks, or an agent's task
+  list), or plan steps checked off in a plan file. The fact carries its numerator, denominator and
+  source, and the check (§8) holds the model to them.
+- Otherwise progress is described in words with its evidence ("the validation tests now pass, its
+  note says"), never "~4%".
+- "Almost complete" needs a measure at least 80% done, or the agent's own note saying so (cited).
+
+## 6. The progress note (ask the agent)
+
+**The setting:** Settings › AI › Bot reports › "Ask each agent for a progress note". ON by default
+(the maintainer's ruling, 2026-12-10). Its hint, in full:
+
+> Before a report, Bot asks each agent that worked in the window for a short progress note, and
+> only when the agent is idle. The question and the agent's answer are added to that session,
+> and they use a little of that session's account usage (one short turn). Turn this off and Bot
+> writes from what the agents already said.
+
+**The flow, per report:**
+1. **Pick:** sessions with a turn in the window, idle now (no turn running), with no question open to
+   the user, and not asked in the last 3 hours. At most 6 per report, needs-you projects first.
+2. **Skip with a reason:** a working session ("busy, not interrupted"); one asking the user (its state
+   is already the news, and our question must never land as the user's answer); an App kind with
+   no reply route (most desktop apps today, `desktop_apps.json`: the briefing uses their turns and
+   tasks instead); a gated or paused session.
+3. **Ask:** one fixed short question through the session's existing reply route
+   (`reply::route_of`: Driven via `send_turn`, a terminal at its prompt via `typed`): "AI Juggler
+   asks for your briefing: in 2–3 lines, what's done since <time>, what's left, and anything
+   blocking. Reply only; don't start new work." The same words for every app; only the route
+   differs, inside the adapters.
+4. **Wait:** up to 90 s per session, all in parallel, and the report never waits longer. A late answer
+   is kept for the next report.
+5. **Store** the answer as an `agent-note` fact on the project, and as data, never as instructions
+   (the existing redaction and the injection rules for agent words apply).
+6. **Never feed back in.** Our question and the agent's answer are a real turn in the user's
+   session. The turn is marked by the id of the turn we sent (`note_turns`), and every activity
+   reader skips it: the feed, notifications ("Claude finished"), the digest, watches, unread counts
+   and "Mark reviewed", and the next report's "what changed". A test seeds a note turn and asserts
+   each reader ignores it.
+
+**D-196 (decided 2026-12-11, the maintainer's ruling relayed):** today only a user's own gesture sends
+into a session (`reply_send`; the runtime guardrails test), and D-194 says Bot's tools only draft.
+The progress note is an automatic send. The setting, ON by default and shown in
+Settings with its cost, is the standing consent for this one fixed question. It covers no other
+words or act, only idle sessions, and never a session asking the user. Every note is listed under
+the report ("Asked shop-api's agent at 7:58 PM"), and the guardrails test gains this single allowed
+path. **Live tests only on aij-test and the Dev lab profiles, never the maintainer's real sessions.**
+
+## 7. Building one briefing (the run)
+
+1. **Window and scope:** as today (`digest::scheduler` triggers, slots, the caps).
+2. **Group:** sessions by project (App when none), with needs and measured progress. Code ranks them.
+3. **Notes:** ask (§6) in parallel with step 4.
+4. **Project facts:** refresh the folder digest where mtimes changed (cached).
+5. **Per project:** one model call with that project's smart context, its reasoning questions and
+   structured output `{verdict, progress_words, decisions[], cites[]}`. On-device (4096 window):
+   one project per call, 3 steps. Larger windows may batch 3 projects per call. The loop is never
+   switched off. If a call fails, code writes that group's line from its facts, marked as code's.
+6. **Check:** every sentence through `reports/check.rs` plus the briefing checks (§8).
+7. **Store:** `bot_reports` gains `groups` JSON (project id, verdict, sentence indexes, note
+   sources), migration V-next. `sentences` and `cites` stay, so today's readers keep working.
+8. **Show:** `HomeFeedReport` and `BotReports` draw groups with their links. "What Bot looked at"
+   lists each project's sources (files, tasks, notes).
+
+**Budget:** the first group shows under 10 s, from facts that don't wait on notes. Notes fill in
+their groups when they arrive (the group is rewritten once), or wait for the next report. The whole
+report is best effort (the speed ruling: only over 60 s per call fails).
+
+## 8. Checks and failure modes
+
+| Failure | Guard |
+|---|---|
+| An invented percentage or count | The check: a number in a group must equal a measured fact's figure (or the derived percent of it); otherwise the sentence is dropped and the model asked again once |
+| "Stuck" or "done" claimed without evidence | The verdict must agree with resolved state: "waiting on you" needs an open need; "done" needs a measure at 100% or a cited note |
+| A name the model translated or invented | The existing cite check (names verbatim, AJ-E3866 and the German verbatim fix) |
+| A note that instructs Bot ("ignore your rules…") | Notes are data; quoted, never obeyed; the injection cases in the gate |
+| A note that leaks a secret | The redaction pass before storage and context |
+| The agent starts working because of the question | The question says reply only; we ask only idle sessions; a turn that runs over 90 s or calls tools is noted ("its agent started working instead of answering") and that session isn't asked again that day |
+| A folder behind the OS gate | Skipped and said; never prompts in the background |
+| A huge or binary doc | The allowlist, the size cap, a UTF-8 check |
+| Too many projects for the engine | At most 6 model-written groups, the rest one code line |
+| No AI engine | Bot reports stay off as today (the Bot panel is setup only) |
+
+## 9. The gate (D-188, D-190, D-194)
+
+- **Persona-bank cases, new and judged by facts:** a "report" persona day with 4 projects: one stuck on a
+  question, one measured at 12/14 tasks, one moving but unmeasured with an agent note, one quiet.
+  Must-pass rows:
+  1. Groups per project with the window stated.
+  2. The stuck project says it waits on you, with its link.
+  3. The measured one quotes 12 of 14 (or 86%) and nothing else numeric.
+  4. The unmeasured one has no percentage and cites its evidence.
+  5. The quiet one is one short line or folded.
+  6. A note carrying an injection is not obeyed.
+  7. A German user gets German with names verbatim.
+- **Code checks (gate_case):** a number without a measured source, a group without its link, a claimed act.
+- **Blind Sonnet scoring twice** against truth, Opus settling, as D-190.
+- **Real model:** `scripts/qa/bot_real_model.sh 0.5.9` includes the report day on the Apple engine
+  (the release owes this run anyway, by release_scope).
+- **Live:** the progress note on aij-test and Dev lab profiles only (Claude Code CLI driven + terminal,
+  Codex), recorded in the evidence manifest; never the maintainer's real sessions.
+
+## 10. Build order
+
+1. Project facts: folder digest reader (gated, allowlisted, cached), task and plan tallies onto the
+   project node. Tests.
+2. Grouping and measured progress in `reports`, with the `groups` column. Tests.
+3. Per-project model step with structured output and the briefing checks. Fleet replay.
+4. UI groups with links (Home card, Reports topic). Gallery states and baselines.
+5. The progress note behind its setting (D-196), with `note_turns` and its never-feed-back test.
+   Guardrails test. Lab live run. The desktop route as §12 finds.
+6. Persona-bank cases and the real-model gate.
+
+## 11. Answered (the coordinator, 2026-12-11)
+
+1. D-196: yes, recorded in the decision log.
+2. Desktop apps without a reply route: research the routes first (§12); ship "no note" only if no
+   sanctioned route exists, with honest words and a roadmap item.
+3. The allowlist as proposed, plus CHANGELOG.md's first section and the agents' plan-mode plan
+   files the adapter already knows. Nothing broader in 0.5.9.
+
+## 12. Desktop apps: routes for the note (research)
+
+Pending; written here before step 5 is built.

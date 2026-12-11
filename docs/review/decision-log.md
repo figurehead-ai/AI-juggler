@@ -4508,3 +4508,16 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **After 0.5.8 merges:** close #283, #276 and #259 as superseded, and clean up the fetch caches.
 - **Visual gate:** the gate container installs `--offline` from its node_modules volume. That volume needs the new packages once before the next container run.
 - **Where:** `Cargo.lock`, `crates/juggler-app/Cargo.toml`, `ui/package.json`, `ui/pnpm-lock.yaml`, `supply-chain/`, `scripts/debt_baseline.json`, `.github/workflows/supply-chain.yml`.
+
+### D-196 — Bot briefings' progress note: the setting is standing consent for one fixed question to an idle agent (0.5.9) (2026-12-11)
+
+- **Why:** the maintainer's ruling of 2026-12-10, relayed by the coordinator: "Ask the agent for a progress note" is on by default ("it's a small amount of tokens, and usually users end up asking this all the time anyway"). Until now only a user's own gesture sent into a session (`reply_send`, the runtime guardrails test), and D-194 said Bot's tools only draft.
+- **The ruling:** the setting (Settings › AI › Bot reports, ON by default, its hint stating that it adds a short question and answer to the session and spends a little of that session's account usage) is the standing consent for exactly one fixed question, under the limits of `docs/design/bot-briefings.md` §6:
+  - only to a session that worked in the report's window and is idle now;
+  - never to a session with a question open to the user, a working one, or one asked in the last 3 hours;
+  - at most 6 per report, through the session's existing reply route;
+  - the fixed words only ("…Reply only; don't start new work."), never other words and never an act.
+- **What it does not change:** every other send still needs the user's gesture; D-194's "Bot's tools only draft" holds for everything else. The guardrails test gains exactly this one allowed path.
+- **Shown:** each note is listed under its report ("Asked shop-api's agent at 7:58 PM"). Our question and its answer never count as the user's activity (feed, notifications, digest, watches, unread counts, the next report's changes).
+- **Live tests:** only on aij-test and the Dev lab profiles, never the maintainer's real sessions.
+- **Where:** `docs/design/bot-briefings.md` §6; the reports feature; the runtime guardrails test.
