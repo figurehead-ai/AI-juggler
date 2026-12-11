@@ -99,13 +99,13 @@ sysinfo = { version = "0.39.6", default-features = false, features = ["system"] 
 # AJ-E2501: the menu-bar item (Tauri's tray, the same API on every desktop).
 # ADR-0026: pinned exactly; `unstable` gives the Floor its native window
 # (WindowBuilder without a webview). An update re-checks the Floor first.
-tauri = { version = "=2.12.5", features = ["tray-icon", "unstable"] }
-tauri-plugin-dialog = "2"
+tauri = { version = "=2.13.0", features = ["tray-icon", "unstable"] }
+tauri-plugin-dialog = "2.9"
 # AJ-E1010: the launch alert when an older AI Juggler meets newer data
 # (before any window exists), on every desktop platform. Already in the
 # tree via tauri-plugin-dialog, with the same features (gtk3 on Linux,
 # common controls on Windows).
-rfd = { version = "0.16", default-features = false, features = ["common-controls-v6", "gtk3"] }
+rfd = { version = "0.18", default-features = false, features = ["common-controls-v6", "gtk3"] }
 tauri-plugin-global-shortcut = "2"
 # AJ-E1510: system notifications. 2.6 is the first that reports a click
 # on macOS (a notification's tap reaches `on_action`).
@@ -155,7 +155,7 @@ proptest = { workspace = true }
 toml = { workspace = true }
 # AJ-E1010: the real updater plugin against a local feed — a mock Tauri
 # app, and minisign signatures made in the test (signature fixtures).
-tauri = { version = "2.12.3", features = ["test"] }
+tauri = { version = "2.13.0", features = ["test"] }
 ed25519-dalek = { workspace = true }
 # AJ-E1010: databases at an earlier schema, built and read as an older
 # build would (the going-back fixtures).

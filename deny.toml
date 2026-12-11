@@ -97,6 +97,8 @@ bypass = [
     { crate = "rustls-platform-verifier", allow-globs = ["src/tests/verification_mock/ca.go"] },
     { crate = "serial2", allow-globs = ["check-targets"] },
     { crate = "sharded-slab", allow-globs = ["bin/loom.sh"] },
+    # 0.5.9 (tauri 2.13): soup3's binding generator and gir fetch scripts; the crate has no build script (`build = false`).
+    { crate = "soup3", allow-globs = ["generator.py", "gir-files/dl-gtk-macos.py", "gir-files/dl-win32.sh", "gir-files/dl.py", "gir-files/fix.sh", "gir-files/reformat.sh"] },
     { crate = "target-lexicon", allow-globs = [".github/actions/install-rust/main.js", "scripts/rust-targets.sh"] },
     { crate = "tracing", allow-globs = ["test-macros/bin/macro-results.sh"] },
     { crate = "unicode-width", allow-globs = ["scripts/unicode.py"] },
@@ -123,12 +125,6 @@ ignore = [
     # never compiles that backend. Drop this exception once spake2 moves to
     # curve25519-dalek 5.x (then 5.1.0 or later everywhere).
     "RUSTSEC-2026-0620",
-    # RUSTSEC-2024-0370 — proc-macro-error 1.0.4 is unmaintained (build-time
-    # proc-macro crate, not a vulnerability). Transitive via gtk3-macros /
-    # webkit2gtk in Tauri's Linux webview stack; no fixed release exists
-    # upstream. Risk assessed 2026-10-12: compile-time only, zero runtime
-    # exposure. Remove when gtk-rs ships an update.
-    "RUSTSEC-2024-0370",
     # AJ-E505 (2026-10-13): `paste` is unmaintained (RUSTSEC-2024-0436,
     # an UNMAINTAINED notice — no soundness/security vulnerability).
     # Transitive via netstat2's netlink-packet chain; macro-only
