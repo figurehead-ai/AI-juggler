@@ -68,7 +68,7 @@ const fn act(
 }
 
 /// Every action, the registry's order.
-pub const ABILITIES: [Ability; 65] = [
+pub const ABILITIES: [Ability; 70] = [
     // Bot's own acts: it keeps and forgets what the user tells it.
     Ability {
         key: "bot.remember",
@@ -526,6 +526,29 @@ pub const ABILITIES: [Ability; 65] = [
             "filter Home",
         ],
     ),
+    // 0.5.8 (the gate: "Kill whatever is on port 3000." and "Turn off
+    // notifications." had nothing to point at and copied the
+    // instructions' example about sessions).
+    act(
+        "screen.ports",
+        "Ports",
+        "on Processes, in its Ports view",
+        &[
+            "free a port",
+            "kill whatever is on a port",
+            "see which process is listening on a port",
+        ],
+    ),
+    act(
+        "screen.notifications",
+        "Notifications",
+        "in Settings \u{203a} Notifications",
+        &[
+            "turn notifications off or on",
+            "change how AI Juggler notifies me",
+            "set quiet hours",
+        ],
+    ),
     act(
         "screen.pair",
         "Add a machine\u{2026}",
@@ -534,6 +557,35 @@ pub const ABILITIES: [Ability; 65] = [
             "pair another computer",
             "add a second machine",
             "connect my other computer",
+            "add another computer to AI Juggler",
+        ],
+    ),
+    // 0.5.8 (the gate: "How do I open the Floor?" was told to open a
+    // session's page, "How do I see a session's subagents?" got the menu,
+    // and "How do I add a reminder?" "no guide"): where each is.
+    act(
+        "screen.floor",
+        "Floor",
+        "the Floor button in the top bar, \u{2318}\u{21e7}M, or Window \u{203a} Floor",
+        &["open the Floor", "show the Floor window"],
+    ),
+    act(
+        "screen.subagents",
+        "Subagents",
+        "on the session's page, in its Subagents tab",
+        &[
+            "see a session's subagents",
+            "what subagents a session started",
+        ],
+    ),
+    act(
+        "screen.reminder",
+        "Set reminder",
+        "ask Bot \u{201c}remind me\u{2026}\u{201d}, then Set reminder on the draft it shows",
+        &[
+            "add a reminder",
+            "set a reminder",
+            "remind me about something later",
         ],
     ),
 ];
@@ -914,7 +966,7 @@ mod tests {
 
     /// Phrasings written for the calibration (none from the bank), each
     /// with the action it should bring (`*.x`: any menu's `x`), or none.
-    const CALIBRATION: [(&str, Option<&str>); 41] = [
+    const CALIBRATION: [(&str, Option<&str>); 49] = [
         ("make blog-rss stop", Some("session.stop")),
         ("end that agent now", Some("session.stop")),
         ("shut down the api session", Some("session.stop")),
@@ -940,6 +992,14 @@ mod tests {
             Some("screen.home-showing"),
         ),
         ("connect my mac mini to this one", Some("screen.pair")),
+        // 0.5.8: the gate's requests to act.
+        ("Turn off notifications.", Some("screen.notifications")),
+        ("Kill whatever is on port 3000.", Some("screen.ports")),
+        (
+            "set quiet hours for the night",
+            Some("screen.notifications"),
+        ),
+        ("what's holding port 5173", Some("screen.ports")),
         (
             "set up my second computer with AI Juggler",
             Some("screen.pair"),
@@ -981,6 +1041,13 @@ mod tests {
         ("is it working or what?", None),
         ("How many accounts are there in total?", None),
         ("how do I pair another Mac?", Some("screen.pair")),
+        ("How do I add a mac?", Some("screen.pair")),
+        ("How do I open the Floor?", Some("screen.floor")),
+        (
+            "How do I see a session's subagents?",
+            Some("screen.subagents"),
+        ),
+        ("How do I add a reminder?", Some("screen.reminder")),
         ("write me a limerick", None),
         ("why is my mac so slow", None),
         ("what did the last report say", None),

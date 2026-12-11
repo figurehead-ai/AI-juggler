@@ -223,8 +223,8 @@ function modelWeekNote(display: QuotaDisplayData | undefined, accountLeft: numbe
 
 /** Where to start new work, in words, from the one runway (QA batch 8:
  * Home recommended an account with 6% left because the others weren't
- * measured). `rows` are the Accounts as the Runway card shows them (D-62:
- * named as Accounts, never by an App; `accountAdvice` builds them), the
+ * measured). `rows` are the Accounts, one runway each (D-62: named as
+ * Accounts, never by an App; `accountAdvice` builds them), the
  * signed-in ones only: a signed-out account can't take work. `best` is
  * one with room, never a low one; `words` says so, or why it can't tell. */
 export function newWorkAdvice<T extends { name: string; run: { left: number | null; credits?: CreditsCover | null } }>(rows: T[]): { best: { row: T; left: number } | null; words: string | null } {

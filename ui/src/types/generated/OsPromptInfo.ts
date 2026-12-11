@@ -68,4 +68,9 @@ dialog: OsPromptDialogInfo | null,
  * on disk changed since it last opened, `helper-changed`), so its
  * sheet never says "macOS will ask next" and draws no dialog.
  */
-dialog_follows: boolean, };
+dialog_follows: boolean, 
+/**
+ * The places it is about, by name, for words that name them: the
+ * other-disk entry's disks ("Dev"); empty for every other entry.
+ */
+places: Array<string>, };

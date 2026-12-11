@@ -23,12 +23,12 @@ export function AdvancedPane({ anchor }: { anchor?: string }): JSX.Element {
       <PaneSection
         id="cleanup"
         title="Cleanup"
-        footer="What happens to processes left behind. Nothing is stopped by itself unless you turn that on."
+        footer="Programs a session leaves running after it ends, like dev servers. Nothing is stopped by itself unless you turn it on below."
         card
       >
         <CleanupSettingsCard accounts={accounts} />
       </PaneSection>
-      <PaneSection id="data" title="Data: storage & retention" footer="How long AI Juggler keeps its own records on this computer." card>
+      <PaneSection id="data" title="Data: storage & retention" footer="AI Juggler's own records of each app's sessions. Nothing is removed by time: old ones go only when you review them and confirm." card>
         <StorageRetentionCard />
       </PaneSection>
       <PaneSection id="backup" title="Data: backup & restore" footer="A file of AI Juggler's settings and history, to keep or to restore on another computer.">

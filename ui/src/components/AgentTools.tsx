@@ -46,7 +46,7 @@ export function AgentToolsSettings(): JSX.Element {
     return (
       <div data-testid="settings-agent-tools">
         {/* D-30's one question, the pool page's and New pool's own (round 4). */}
-        <TeamToolsQuestion testId="settings-team-tools" heading={4} />
+        <TeamToolsQuestion testId="settings-team-tools" heading={4} inSettings />
       </div>
     );
   }
@@ -54,8 +54,8 @@ export function AgentToolsSettings(): JSX.Element {
     <Card className="flex flex-col gap-3 p-5" data-testid="settings-agent-tools">
       <SettingSwitch icon={IconTools}
         id="agent-tools"
-        label="Agent tools in sessions opened with Open or New session"
-        hint="Who's in their pool, what each is doing, and their own status line. Added as the session starts; one already running gets them, or loses them, after it restarts. A desktop app's sessions get them through its connector (Settings › Desktop apps)."
+        label="Agent tools"
+        hint="Lets the sessions in a pool see each other, send messages, share documents and work on the pool's tasks, within what the pool allows. A running session gets them when it starts again; turning them off stops them at once."
         checked={info.on}
         // Never a way to turn on what can't run (AJ-E3013).
         disabled={busy || (!info.on && !info.available)}

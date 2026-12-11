@@ -4,7 +4,7 @@
  * watched, a file the connector leaves alone, an Account low on room
  * that no live session needs. Amber stays for what waits on the user.
  */
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { roomTone } from "../lib/attention";
 import { forecastDisplay, quotaDisplay, windowDisplay } from "../lib/wire";
@@ -13,7 +13,7 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
 import { instance } from "../test/fixtures";
 import { ConnectorFiles } from "../pages/pool/connector/ConnectorFiles";
 import { ConnectorRowState } from "../pages/pool/connector/ConnectorRow";
-import { HomeRunway } from "./HomeRunway";
+import { AppRunway, appRunway } from "./HomeAppRunway";
 
 afterEach(cleanup);
 
@@ -46,19 +46,23 @@ const display = (account: string, used: number): QuotaDisplayData => ({
   forecast: forecastDisplay("learning", { badge: "" }),
 });
 
-describe("Home's runway", () => {
-  it("says a low Account's figure in ink when nothing live needs it (was amber at 25 % or less)", async () => {
-    render(<HomeRunway accounts={[folder("side", "Side")]} quota={[display("side", 85)]} sessions={[]} />);
-    const row = (await screen.findAllByTestId("home-runway-account"))[0]!;
-    expect(within(row).getByText("15% left").className).toContain("text-ink");
-    expect(within(row).getByText("15% left").className).not.toContain("text-warning");
+describe("Home's runway, under each App (0.5.8)", () => {
+  const draw = (id: string, label: string, used: number, sessions: ReturnType<typeof instance>[] = []) => {
+    render(<AppRunway view={appRunway(`cli:${id}`, id, { accounts: [folder(id, label)], subscriptions: null, quota: [display(id, used)], quotaKnown: true, sessions })} id="r" />);
+    return screen.getByTestId("home-app-figure");
+  };
+
+  it("says a low Account's figure in neutral words when nothing live needs it (was amber at 25 % or less)", () => {
+    const figure = draw("side", "Side", 85);
+    expect(figure.textContent).toBe("Low · 15% left");
+    expect(figure.className).toContain("text-ink-2");
+    expect(figure.className).not.toContain("text-warning");
   });
 
-  it("turns amber when a live session is on it at 10 % or less", async () => {
-    const live = instance({ account_id: "work", status: "running" });
-    render(<HomeRunway accounts={[folder("work", "Work")]} quota={[display("work", 92)]} sessions={[live]} />);
-    const row = (await screen.findAllByTestId("home-runway-account"))[0]!;
-    expect(within(row).getByText("8% left").className).toContain("text-warning");
+  it("turns amber when a live session is on it at 10 % or less", () => {
+    const figure = draw("work", "Work", 92, [instance({ account_id: "work", status: "running" })]);
+    expect(figure.textContent).toBe("Low · 8% left");
+    expect(figure.className).toContain("text-warning");
   });
 });
 

@@ -11,6 +11,7 @@ import { resetBot } from "../../../lib/bot-store";
 import type { BotDreamInfo, BotMemoryItemInfo, BotMemoryMapInfo } from "../../../lib/ipc/bot-memory-screen";
 import { toldItem } from "../../../lib/bot-memory-items";
 import { BotMemories } from "../BotMemories";
+import { SidePanelToggle } from "../../SidePanelToggle";
 
 const HOUR = 3_600_000;
 
@@ -135,6 +136,26 @@ describe("the memory screen", () => {
     expect(web.getAttribute("aria-pressed")).toBe("true");
     expect(within(drawn).getByRole("complementary", { name: "The chosen node" }).textContent).toContain("3 more links: Centre here to see them.");
     expect(screen.getByTestId("bot-map-centre")).toBeTruthy();
+  });
+
+  it("0.5.8: the chosen node's column hides to its edge and back, remembered for the map", async () => {
+    render(
+      <>
+        <SidePanelToggle page="bot-map" />
+        <BotMemories />
+      </>,
+    );
+    fireEvent.click(within(screen.getByTestId("bot-memory-view")).getByRole("radio", { name: "Map" }));
+    const drawn = await screen.findByTestId("bot-memory-map");
+    const toggle = await screen.findByTestId("side-toggle");
+    expect(toggle.getAttribute("aria-label")).toBe("Hide the side panel (⌥⌘B)");
+    fireEvent.click(toggle);
+    expect(within(drawn).queryByRole("complementary", { name: "The chosen node" })).toBeNull();
+    expect(screen.getByTestId("bot-map-columns").dataset.side).toBe("collapsed");
+    expect(localStorage.getItem("aij.side.bot-map")).toBe("hidden");
+    fireEvent.click(screen.getByTestId("side-edge-toggle"));
+    expect(within(drawn).getByRole("complementary", { name: "The chosen node" })).toBeTruthy();
+    expect(localStorage.getItem("aij.side.bot-map")).toBe("shown");
   });
 
   it("lists each upkeep pass with what it changed, linked to what it put away", async () => {

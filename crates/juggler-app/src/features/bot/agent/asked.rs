@@ -24,16 +24,68 @@ pub fn line(question: &str) -> Option<String> {
     })
 }
 
-/// The capability card's section of a step.
+/// The capability card's section of a step. 0.5.8 (the gate: "what is
+/// 3+5", its card cut to the model line, still under "say these numbers
+/// as they are", drafted "You have 8 accounts."): an `aside` turn's card
+/// holds no counts, so it gets a heading that asks for none.
 #[must_use]
-pub fn card_piece(card: &[String]) -> Piece {
+pub fn card_piece(card: &[String], aside: bool) -> Piece {
+    let heading = if aside {
+        "About Bot itself:"
+    } else {
+        "What AI Juggler holds now (counted by code; say these numbers as they are):"
+    };
     Piece {
         section: "card",
-        heading: Some(
-            "What AI Juggler holds now (counted by code; say these numbers as they are):"
-                .to_owned(),
-        ),
+        heading: Some(heading.to_owned()),
         items: card.to_vec(),
         ..Piece::default()
     }
+}
+
+/// 0.5.8: whether `parts` speak of kinds of record (the one kind
+/// registry), every one of them other than those `question` asks about.
+/// A reply naming no kind, or the asked one, stands. A check on the
+/// draft, not a route: the loop and its reads are the same either way.
+#[must_use]
+pub fn speaks_of_other_kinds(
+    parts: &[crate::features::bot::dto::BotWrittenPart],
+    question: &str,
+) -> bool {
+    let words = crate::features::bot::check::words;
+    let asked = kinds::asked(&words(question));
+    if asked.is_empty() {
+        return false;
+    }
+    // Words inside quotation marks are a record's own name or title
+    // ("“Pull request 8 is closed”" is a notification), not what the
+    // reply is about (the gate's German redraft quoted its notifications).
+    let spoken: Vec<kinds::Kind> = parts
+        .iter()
+        .flat_map(|p| kinds::named(&words(&unquoted(&p.text))))
+        .collect();
+    !spoken.is_empty()
+        && !spoken
+            .iter()
+            .any(|k| asked.contains(k) || asked.iter().any(|a| kinds::spec(*a).within.contains(k)))
+}
+
+/// `text` without what its quotation marks hold (“…”, „…“, "…", «…»).
+fn unquoted(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut closing: Option<char> = None;
+    for c in text.chars() {
+        match closing {
+            Some(end) if c == end => closing = None,
+            Some(_) => {}
+            None => match c {
+                '\u{201c}' => closing = Some('\u{201d}'),
+                '\u{201e}' => closing = Some('\u{201c}'),
+                '"' => closing = Some('"'),
+                '\u{ab}' => closing = Some('\u{bb}'),
+                _ => out.push(c),
+            },
+        }
+    }
+    out
 }

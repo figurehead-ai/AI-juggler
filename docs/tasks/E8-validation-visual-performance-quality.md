@@ -307,6 +307,7 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 ### AJ-E819 The lab-Mac compatibility run: the adapters' suite on the installed tool versions (D-128 point 2) | Status: IN-PROGRESS (2026-12-03, the 0.5.5 builder C, Opus: R1–R4 built and passing on this Mac: `scripts/qa/compat_run.sh` ran every installed tool's adapter suites (792 tests) and the move's shape check on the aij-test profile, all pass, the record moved; a changed-shape fixture fails, files the bug and drafts the compat entry; left for the sign-in sitting: the switch routes once one is due (none today) and a shape check on a freshly made profile; `docs/qa/evidence/AJ-E819/manifest.md`) | Priority P1 | Effort M | Depends: AJ-E808, AJ-E2022
 **Goal**: When a tool updates, one run on the lab Mac says whether AI Juggler still reads and switches it correctly, and posts the result where the update was noticed.
 **User story**: As the maintainer, I get one issue per tool update with "parsers pass, shapes match, switch routes pass" or the failing line, so a patch is a queue item, not a surprise.
+**UI**: no (repo tooling: a lab-Mac run and its posted result)
 **Requirements**:
 1. One run (`scripts/qa/compat_run.sh`, its lifetime bounded and cleaned up after) SHALL start from what `scripts/gate_watch.py` reports: each installed tool whose version differs from the one in the last recorded compat run. For each, it runs:
    - that adapter's fixture suites;
@@ -324,3 +325,39 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Files to touch**: `scripts/qa/`, `scripts/gate_watch.py`, `.github/workflows/`.
 **Research basis**: D-128 point 2; D-127.
 **Handover note**: AJ-E818 is the sibling for the `+service` pairs. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN, see the note above.
+
+### AJ-E820 The qa scenario tests read an injected process table, never this Mac's | Status: PLANNED (0.5.9) | Priority P1 | Effort M | Depends: AJ-E3307, AJ-E2407
+**Goal**: A scenario test's verdict depends only on its scenario, never on whatever else runs on the Mac (or runner) that runs it.
+**User story**: As the maintainer, a red qa_scenario test means the product broke, not that another project's process grew to 11 GB while the gate ran.
+**UI**: no (test harness)
+**Requirements**:
+1. The `qa_scenario_seed` tests (and every test that builds an `AppState` and ticks `features::processes`) SHALL read the process table from a source the test supplies: the scenario's own spawned processes plus any rows it seeds (an outsized idle process outside every session, a stray, a reused pid), never the real `ps` of the machine.
+2. The seam SHALL be a test-only constructor or feature (no switch in a shipped build), reaching the supervisor's table (`publish_table`, crate-private today and republished from the real table on every tick) and the machine sampler's limits.
+3. PD4's stopped-leftover test SHALL seed an outsized idle process outside every session and still see exactly its one leftover counted and listed (0.5.8 proved the arithmetic at the model level, `outsized_tests.rs`, and filtered the count; the seeded row proves it end to end).
+4. A guard SHALL fail a scenario test that reads the real table (for example, a sentinel row the injected table carries and the real one never does).
+**Why (2026-12-10, 0.5.8's RC preflight)**: `pd4s_stopped_leftover_leaves_every_count_at_the_next_tick` failed with (2, 2) for (1, 1): the graph read this Mac's table, and another project's idle 11 GB process, outside any session, is outsized, so it counted as one more to clean up (0.5.6 finding 6). 0.5.8 fixed the test's count (4164fcf1d) and pinned the invariant in `outsized_tests.rs`; a test that changes with what else runs is a gate that lies, so the harness is fixed here.
+**UI/UX reasoning**: n/a (test harness).
+**Performance budget**: no slower than today's scenario suite.
+**Quality gates**: the guard of R4 in the suite; the full suite passes with a large process running beside it.
+**Evidence/validation proof**: the scenario suite's run with a seeded outsized row and the guard's failing selftest.
+**Visual testing**: n/a.
+**Files to touch**: `crates/juggler-app/tests/qa_scenario_seed.rs`, `crates/juggler-supervisor/src/supervisor.rs`, `crates/juggler-app/src/features/processes/mod.rs`, test support.
+**Research basis**: the 0.5.8 RC preflight; AJ-E2407 (the reconciler's table); 0.5.6 finding 6 (outsized).
+
+### AJ-E821 The walkers' window captures never raise a system dialog on the maintainer's screen | Status: PLANNED (0.5.9) | Priority P1 | Effort S | Depends: AJ-E3514, AJ-E3013, AJ-E1547
+**Goal**: A walk that captures AI Juggler's (or the Claude app's) window leaves no system dialog behind: the only dialogs on screen are the ones the walk is there to see.
+**User story**: As the maintainer, a walk on my Mac never leaves me a privacy prompt that our own tooling caused and that I have to work out and answer.
+**UI**: no (QA tooling)
+**Requirements**:
+1. `scripts/qa/floor_drive` and `scripts/qa/app_drive` SHALL capture a window through a route that raises no prompt on the maintainer's Mac, the one the earlier walks used without one, found and named first. If no such route exists, the walk's brief SHALL say so before it starts, naming the dialog and who answers it, and the walk SHALL capture nothing until the maintainer has answered.
+2. Every walker's capture SHALL be checked first against the on-screen system dialogs, and a dialog that appears in the same second as a capture SHALL be reported as the tool's own, never left unexplained.
+3. The walkers' docs (`docs/qa/claude-app-drive.md`, the Floor walk's) SHALL say which route captures, and what it needs from the Mac.
+**Why (2026-12-10, 0.5.8's upgrade-path walk)**: the first `floor_drive main shot` (it runs `/usr/sbin/screencapture` under the Claude app) raised "“Claude” is requesting to bypass the system private window picker and directly access your screen and audio." in the same second. It stayed on the maintainer's screen, beside the walk's own AI Juggler Dev alert, both left for the maintainer to answer.
+**UI/UX reasoning**: n/a (QA tooling); the rule it serves is PAT-OSP: no system dialog we cause appears unannounced, our tools included.
+**Performance budget**: a capture no slower than today's (about 200 ms).
+**Quality gates**: a walk run on the Mac with a window watcher (window ids) shows no new UserNotificationCenter or SecurityAgent window from a capture.
+**Evidence/validation proof**: the watcher's log of a capture-only run.
+**Visual testing**: n/a.
+**Files to touch**: `scripts/qa/floor_drive.swift`, `scripts/qa/app_drive.swift`, their docs.
+**Research basis**: the 0.5.8 dialog log (`docs/qa/evidence/os-prompts/0.5.8.md`, row 3's note); macOS's screen-capture consent for a process that captures through `screencapture`.
+**Handover note**: logged by the coordinator's call on 2026-12-10; 0.5.8 has the count filter and the model-level test only.

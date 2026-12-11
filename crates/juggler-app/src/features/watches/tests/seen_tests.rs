@@ -90,7 +90,7 @@ fn key() -> String {
 }
 
 #[test]
-fn a_session_started_outside_is_open_in_its_project_and_app_and_a_target_of_its_own() {
+fn a_session_in_the_users_own_app_is_open_in_its_project_and_app_and_a_target_of_its_own() {
     let dir = tempfile::tempdir().unwrap();
     let (state, project) = lab(dir.path());
     let app = WatchTarget::App(juggler_core::storage::cli_app_id(ACCOUNT));
@@ -115,15 +115,21 @@ fn a_session_started_outside_is_open_in_its_project_and_app_and_a_target_of_its_
             "{target:?}: {codes:?}"
         );
     }
-    // A target of its own: what the live look sees of it, never what AI
-    // Juggler sees only of the sessions it runs.
+    // A target of its own: what the live look sees of it (its state, its
+    // limit stops, the processes it leaves), never a restart (keep alive
+    // restarts an App, not one of its sessions).
     let own = offered(&state, &WatchTarget::Session(key()));
-    for code in ["idle_for", "finishes", "asks_you", "ends"] {
+    for code in [
+        "idle_for",
+        "finishes",
+        "asks_you",
+        "ends",
+        "hits_limit",
+        "leaves_processes",
+    ] {
         assert!(own.contains(&code.to_owned()), "{code}: {own:?}");
     }
-    for code in ["leaves_processes", "restarted"] {
-        assert!(!own.contains(&code.to_owned()), "{code}: {own:?}");
-    }
+    assert!(!own.contains(&"restarted".to_owned()), "{own:?}");
     // Its subject is the one an observation about it resolves to, and a
     // group target's open members hold it (G32's arm_open).
     let storage = state.storage.lock().unwrap();

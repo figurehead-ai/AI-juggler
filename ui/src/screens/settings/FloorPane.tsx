@@ -17,12 +17,15 @@ import { RecreateSheet } from "./RecreateSheet";
 import { IconAppearance, IconClock } from "../../components/icons-menu";
 import { IconBoard, IconFloor } from "../../components/icons-places";
 import { IconFit, IconTidy } from "../../components/icons-canvas";
+import { MACHINE_WORD, SYSTEM_NAME } from "../../lib/machine-words";
+import { useKeys } from "../../lib/use-keys";
 import { IconPin } from "../../components/icons";
 import { IconPlay } from "../../components/icons-controls";
 
 type Motion = "system" | "full" | "calm" | "off";
-/** What each look costs, measured on the release build (D-80). */
-const DETAIL_WORDS = "Pixel art: the Floor's own look, drawn in big pixels. Full resolution: smooth edges at your screen's own pixels; on a large window it takes about 2.7% of a core while animating, more than the Floor's 2% budget.";
+/** What each look gives, and that Full resolution costs a little more
+ * while animating (D-80 measured about 2.7% of a core against Pixel art's 2%). */
+const DETAIL_WORDS = `Pixel art: the Floor's own look, in big pixels. Full resolution: smooth edges, and a little more of your ${MACHINE_WORD}'s power while things move.`;
 const MOTIONS: { value: Motion; label: string }[] = [
   { value: "system", label: "Follow the system" },
   { value: "full", label: "Full" },
@@ -39,6 +42,7 @@ const DETAILS: { value: Detail; label: string }[] = [
 
 export function FloorPane({ anchor }: { anchor?: string }): JSX.Element {
   const [settings, setSettings] = useState<FloorSettingsInfo | null>(null);
+  const floorKeys = useKeys("floor");
   const [apps, setApps] = useState<FloorApp[]>([]);
   const [asking, setAsking] = useState(false);
   useEffect(() => {
@@ -51,11 +55,11 @@ export function FloorPane({ anchor }: { anchor?: string }): JSX.Element {
   const perFloor = settings?.apps_per_floor ?? 10;
   return (
     <Pane id="the-floor" title="The Floor" anchor={anchor}>
-      <p className="-mt-3 max-w-[70ch] text-meta text-ink-2">Your company as an office: every App an area, every session a person at a desk. It opens in its own window.</p>
+      <p className="-mt-3 max-w-[70ch] text-meta text-ink-2">Your Apps and sessions drawn as an office: each App an area, each session a person at a desk. It opens in its own window.</p>
       <PaneSection id="floor-opening" title="Opening" footer="When the Floor's window opens, and whether it stays above your other windows.">
         <SwitchRow icon={IconFloor}
           title="Open the Floor when AI Juggler starts"
-          description="Otherwise nothing of the Floor runs until you open it."
+          description={`Off: the Floor opens only when you open it (${floorKeys.words}).`}
           checked={settings?.open_at_start ?? false}
           disabled={!settings}
           onChange={(on) => set("floor.open_at_start", on ? "on" : "off")}
@@ -63,7 +67,7 @@ export function FloorPane({ anchor }: { anchor?: string }): JSX.Element {
         />
         <SwitchRow icon={IconPin}
           title="Keep it on top"
-          description="Above other windows, on any display."
+          description="The Floor's window stays above your other windows."
           checked={settings?.on_top ?? false}
           disabled={!settings}
           onChange={(on) => set("floor.on_top", on ? "on" : "off")}
@@ -73,7 +77,7 @@ export function FloorPane({ anchor }: { anchor?: string }): JSX.Element {
       <PaneSection id="floor-office" title="The office" footer="How the office is laid out and drawn; nothing here changes your apps or sessions.">
         <SettingRow icon={IconBoard}
           title="Apps per floor"
-          description="Fewer Apps a floor, more floors. Areas keep their order: one that comes later moves on, one that comes earlier never moves."
+          description="How many Apps share one floor (4 to 16). Fewer means more floors; the Apps keep their order."
           testId="floor-per-floor"
           control={
             <span className="flex items-center gap-1" role="group" aria-label="Apps per floor">
@@ -91,7 +95,7 @@ export function FloorPane({ anchor }: { anchor?: string }): JSX.Element {
         />
         <SettingRow icon={IconPlay}
           title="Motion"
-          description="Full: people type and walk (8 frames a second, about 2% of one core). Calm: half as often, no one walks. Off: nothing moves; it draws only when something changes."
+          description={`Follow the system: Full, or Off when Reduce motion is on in ${SYSTEM_NAME}. Full: people type and walk. Calm: slower, no one walks. Off: nothing moves.`}
           testId="floor-motion"
           control={<Segmented label="Motion" value={(settings?.motion ?? "system") as Motion} segments={MOTIONS} onChange={(value) => set("floor.motion", value)} testId="floor-motion-choice" />}
         />
@@ -103,7 +107,7 @@ export function FloorPane({ anchor }: { anchor?: string }): JSX.Element {
         />
         <SwitchRow icon={IconClock}
           title="Unused Apps gather dust"
-          description="An App unused for a week gathers dust and boxes; after a month its lights go off. Off: it only dims."
+          description="A closed App's area goes dark. On: the longer it's unused, the darker it gets, with dust sheets after a week and nearly dark after a month. Off: it only dims."
           checked={settings?.decay ?? true}
           disabled={!settings}
           onChange={(on) => set("floor.decay", on ? "on" : "off")}

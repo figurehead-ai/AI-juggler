@@ -34,7 +34,7 @@ describe("Settings › Sessions: Keep work going", () => {
     render(<SessionsSettingsCard />);
     const restart = (await screen.findByLabelText("Restart sessions that crash")) as HTMLInputElement;
     expect(restart.checked).toBe(false);
-    expect(document.getElementById(restart.getAttribute("aria-describedby")!)!.textContent).toContain("Never after a usage limit, a stop you made or a failed sign-in");
+    expect(document.getElementById(restart.getAttribute("aria-describedby")!)!.textContent).toContain("Never after a usage limit, a failed sign-in or a stop you made");
     expect((screen.getByLabelText("Keep the Mac awake while sessions work") as HTMLInputElement).checked).toBe(true);
     const battery = screen.getByLabelText("On battery too") as HTMLInputElement;
     expect(battery.checked).toBe(false);

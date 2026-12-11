@@ -47,7 +47,8 @@ Settings › General › About & updates › **Go back to an earlier version**.
   over the newer one.
 - If a version changed AI Juggler's data (its release notes say so), use
   **Go back to an earlier version** first. It says what you'll lose, puts
-  the copy saved before the change back in place, keeps the current data
-  beside it, and quits. Then install the earlier version.
+  the copy saved before the change back in place, keeps a copy of today's
+  data in the data folder (without Bot's memory and Bot conversations, which
+  are deleted for good), and quits. Then install the earlier version.
 
 Your Claude Code and Codex folders aren't affected either way.

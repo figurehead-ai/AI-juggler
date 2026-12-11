@@ -56,8 +56,8 @@ export function AccountSettingsSection({ account, now, termsOnAccount = false }:
 /** What each tidy-up rule does, in one line: an App's Settings and
  * Processes › Automatic cleanup say it the same (AJ-E3619 ranks 7, 19). */
 export const TIER_HELP = {
-  1: "Only verified dev servers and watchers this app left after a clean exit.",
-  2: "Waits 5 minutes first, with an Undo window.",
+  1: "When a session of this app ends normally, stops the dev servers and file watchers it left running, 1 minute later.",
+  2: "5 minutes after a crash you get a notice. Its dev servers and file watchers stop 30 seconds later, unless you choose Undo.",
 } as const;
 
 /** A switch's state from a row that may lack the field (a fixture, an
@@ -241,7 +241,7 @@ export function TierToggles(props: { accountId: string; initial: boolean; explai
       />
       <SwitchRow
         icon={IconRestart}
-        title="Also tidy after a crash (with notification)"
+        title="Tidy after a session crashes"
         description={TIER_HELP[2]}
         checked={switchedOn(tiers.tier2)}
         disabled={!loaded}

@@ -22,6 +22,7 @@ import type { RestorePlanInfo } from "../types/generated/RestorePlanInfo";
 import type { RestoreResultInfo } from "../types/generated/RestoreResultInfo";
 import { byteSize } from "../lib/compact";
 import { DialogFrame, DialogOverlay } from "./DialogFrame";
+import { MACHINES_WORD, MACHINE_WORD, THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 
 type Phase =
   | { kind: "idle" }
@@ -30,7 +31,7 @@ type Phase =
   | { kind: "verifying"; path: string }
   | { kind: "plan"; plan: RestorePlanInfo }
   | { kind: "restoring"; plan: RestorePlanInfo }
-  | { kind: "restored"; result: RestoreResultInfo }
+  | { kind: "restored"; result: RestoreResultInfo; otherMachine: boolean }
   | { kind: "failed"; title: string; message: string };
 
 const COUNT_WORDS: Record<string, string> = {
@@ -38,10 +39,26 @@ const COUNT_WORDS: Record<string, string> = {
   launch_settings: "Launch settings",
   projects: "projects",
   instances: "Sessions",
-  history_events: "history events",
+  history_events: "status changes",
   switch_edges: "switches",
-  epochs: "lineage steps",
+  epochs: "switch steps",
 };
+
+/** 0.5.8 (#33): a restore leaves this Mac's sign-ins alone; only a backup
+ * from another Mac means signing in again. The backend's notes say it
+ * every time, so the sign-in line is swapped for one that applies. */
+const SIGN_IN_AGAIN = `On this ${MACHINE_WORD}, sign in to each App again: sign-ins are never in a backup.`;
+const isSignInNote = (line: string): boolean => line.startsWith("Sign in to each Account again");
+
+function planNotes(notes: readonly string[], otherMachine: boolean): string[] {
+  const shown = notes.filter((note) => !note.includes("never its identity") && !note.startsWith("Restoring replaces") && !isSignInNote(note));
+  return otherMachine ? [...shown, SIGN_IN_AGAIN] : shown;
+}
+
+function restoredSteps(steps: readonly string[], otherMachine: boolean): string[] {
+  const shown = steps.filter((step) => !isSignInNote(step));
+  return otherMachine ? [...shown, SIGN_IN_AGAIN] : shown;
+}
 
 function countLine(counts: Record<string, number>): string {
   return Object.entries(counts)
@@ -101,7 +118,7 @@ export function BackupRestoreCard(): JSX.Element {
   const restore = async (plan: RestorePlanInfo) => {
     setPhase({ kind: "restoring", plan });
     try {
-      setPhase({ kind: "restored", result: await backupRestore(plan.path, plan.token) });
+      setPhase({ kind: "restored", result: await backupRestore(plan.path, plan.token), otherMachine: plan.other_machine });
     } catch (cause) {
       setPhase({ kind: "failed", title: "The restore did not finish", message: errorText(cause) });
     }
@@ -121,7 +138,7 @@ export function BackupRestoreCard(): JSX.Element {
       <SettingRow
         icon={IconArchive}
         title="Back up now"
-        description="One file of AI Juggler's records, launch settings and history. Never your sign-ins; it stays on your disk."
+        description="One file with AI Juggler's records, launch settings, history, and Bot's memory and conversations, saved where you choose. It isn't encrypted, and it never holds your sign-ins or secret values."
         testId="settings-backup"
         control={
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => void exportNow()} data-testid="backup-export">
@@ -142,7 +159,7 @@ export function BackupRestoreCard(): JSX.Element {
             <div className="mt-1 flex flex-col gap-0.5 text-meta" data-testid="backup-done">
               <span className="text-ink">
                 <IconCheck aria-hidden="true" width={13} height={13} strokeWidth={2.5} className="mr-1 inline align-[-1px] text-success" />
-                Backed up: {byteSize(phase.info.bytes)}, every file checksummed.
+                Backed up: {byteSize(phase.info.bytes)}, every file checked.
               </span>
               <span className="break-all font-mono text-label text-muted">{phase.info.path}</span>
               <span className="text-ink-2">{countLine(phase.info.manifest.counts)}</span>
@@ -154,7 +171,7 @@ export function BackupRestoreCard(): JSX.Element {
       <SettingRow
         icon={IconReplay}
         title="Restore from a backup"
-        description="Checks every file first, then shows what it brings back and what it replaces."
+        description="Checks the file, then shows what it brings back. Stop running sessions first, and restart AI Juggler after."
         control={
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => void verify()} data-testid="backup-restore">
             Restore…
@@ -167,7 +184,7 @@ export function BackupRestoreCard(): JSX.Element {
           <div className="mt-1 flex flex-col gap-0.5 text-meta text-ink" data-testid="restore-done">
             <span>Restored: {countLine(phase.result.counts)}, matching the backup.</span>
             <ul className="ml-4 list-disc text-ink-2">
-              {phase.result.next_steps.map((step) => (
+              {restoredSteps(phase.result.next_steps, phase.otherMachine).map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ul>
@@ -214,14 +231,14 @@ export function BackupRestoreCard(): JSX.Element {
                   Cancel
                 </Button>
                 <Button ref={restoreRef} variant="primary" disabled={phase.kind === "restoring"} onClick={() => void restore(phase.plan)} data-testid="restore-go">
-                  {phase.kind === "restoring" ? "Restoring…" : "Restore it"}
+                  {phase.kind === "restoring" ? "Restoring…" : "Replace with backup"}
                 </Button>
               </>
             }
           >
             {phase.plan.other_machine && (
               <Alert level="needs-you" title={`From ${phase.plan.manifest.origin.label}.`} testId="restore-other-machine" data-level={2}>
-                It carries that computer's data, never its identity. This computer keeps its own and must pair again with your other computers.
+                It brings that computer's records, but not its pairing in Your {MACHINES_WORD}. Pair {THIS_MACHINE_IN_TEXT} with your other {MACHINES_WORD} again.
               </Alert>
             )}
             <FactPanel label="What happens">
@@ -229,15 +246,13 @@ export function BackupRestoreCard(): JSX.Element {
                 {countLine(phase.plan.manifest.counts)}
               </Fact>
               <Fact icon={IconArchive} label="Replaces">
-                AI Juggler's data on this computer; what's here now is kept beside it
+                AI Juggler's data on {THIS_MACHINE_IN_TEXT}. A copy of what's here now, without Bot's memory and conversations, is kept for 24 hours.
               </Fact>
             </FactPanel>
             <ul id="restore-notes" className="ml-4 list-disc text-meta text-ink-2" data-testid="restore-notes">
-              {phase.plan.notes
-                .filter((note) => !note.includes("never its identity") && !note.startsWith("Restoring replaces"))
-                .map((note) => (
-                  <li key={note}>{note}</li>
-                ))}
+              {planNotes(phase.plan.notes, phase.plan.other_machine).map((note) => (
+                <li key={note}>{note}</li>
+              ))}
             </ul>
           </DialogFrame>
         </DialogOverlay>

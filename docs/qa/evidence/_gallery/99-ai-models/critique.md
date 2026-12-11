@@ -1,4 +1,4 @@
-<!-- captures: 1023004619a9 -->
+<!-- captures: c885ec3fd582 -->
 # 99-ai-models: Settings › AI › Models
 
 Design critique (D-57) of Settings › AI › Models in every state of `ui/tests/visual/models-gallery.spec.ts` (`ui/src/preview/ai-models.ts` `STATES`), against the approved mock-up (`~/Dev/AIJuggler-design-refs/models-screen/`, AJ-E3812), the D-126 rich mode, PAT-SURF, PAT-COLOR and the critique checklist (VALIDATION §5). New family (AJ-E3826): the gallery's captures were written only to a scratch folder before.
@@ -122,6 +122,20 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | # | Line | Score | Note |
 |---|---|---|---|
 | 12 | Words | 4 | What each model covers and how often it's wrong, with no test talk (D-168). |
+| 19 | Rich-mode colour | 4 | Unchanged: icon rows, the accent for chosen. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Settings › AI › Models is taller (nolist 809 to 842, installed 2705 to 2873; cause 3): the intro names its jobs, "Nothing to recommend while the list of models can't be read. Without a model, Bot can't answer; the feed, turn reviews and Bot reports use AI Juggler's own lines.", the Installed note says "A model you download shows here with its size and Remove.", and each job's hint adds where it works ("For sessions in Claude Code and Codex where AI Juggler can see each turn end… Needs Last messages on in Settings › Desktop apps."). The job list reads "AI summaries in the feed", no Digest.
+
+Scores stand. As before the open Bot-reports picker covers the Watches row's end.
+
+| # | Line | Score | Note |
+|---|---|---|---|
 | 19 | Rich-mode colour | 4 | Unchanged: icon rows, the accent for chosen. |
 
 The other lines are as the sections above scored them.

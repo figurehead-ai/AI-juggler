@@ -363,3 +363,37 @@ fn pool_messages_are_counted_and_a_blocked_task_wants_a_look() {
     let ui = &digest.lines[1];
     assert_eq!((ui.messages, ui.task), (None, None));
 }
+
+/// A session whose process closed with an exit status AI Juggler can't
+/// read (the user's own app is its parent) is never "finished": between
+/// turns it keeps its state, during a turn it is "stopped".
+#[test]
+fn an_ending_of_unknown_kind_is_never_finished() {
+    let ended = Observed::Ended {
+        how: EndKind::Unknown,
+    };
+    let between = agent(
+        "between",
+        vec![
+            (MIN, state(SessionState::Working)),
+            (2 * MIN, state(SessionState::Idle)),
+            (3 * MIN, ended.clone()),
+        ],
+        Vec::new(),
+    );
+    assert_eq!(line_of(&between).unwrap().state, "idle");
+    let during = agent(
+        "during",
+        vec![
+            (MIN, state(SessionState::Working)),
+            (2 * MIN, ended.clone()),
+        ],
+        Vec::new(),
+    );
+    assert_eq!(line_of(&during).unwrap().state, "stopped");
+    let alone = agent("alone", vec![(MIN, ended)], Vec::new());
+    assert_ne!(
+        line_of(&alone).map(|line| line.state),
+        Some("finished".into())
+    );
+}

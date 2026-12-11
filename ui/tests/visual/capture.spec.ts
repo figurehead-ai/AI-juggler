@@ -299,7 +299,7 @@ test("rail — needs-me sort default", gate("01-rail-sort"), async ({ page }) =>
 });
 
 // AJ-E2104: the View's Group by and Show (the quota sort left with the
-// old Filters; Home's Runway by account reads the room left).
+// old Filters; Home's Your apps rows read the room left).
 test("rail — the View open", async ({ page }) => {
   await seedRail(page, {});
   await openFilters(page);
@@ -1533,7 +1533,7 @@ for (const theme of THEMES) {
         "Automatically tidy left-behind dev servers",
       );
       await expect(page.getByTestId("account-tier2-toggle")).toContainText(
-        "Also tidy after a crash (with notification)",
+        "Tidy after a session crashes",
       );
       // D-62 (AJ-E3204): the toggles live in its App's Settings, in the
       // folder's settings section.
@@ -1613,7 +1613,7 @@ for (const theme of THEMES) {
       });
       await goTo(page, "Processes");
       await expect(page.getByTestId("cleanup-tier2-notice-8123")).toContainText(
-        "outlived a crash",
+        "was left running after its session ended",
       );
       await expect(page.getByTestId("cleanup-tier2-notice-8123")).toContainText("in 30 s");
       await page.screenshot({
@@ -4562,7 +4562,9 @@ for (const theme of THEMES) {
         __AIJ_FIGUREHEAD__: {
           ...FH_LINKED,
           offline: true,
-          features: [...FH_LINKED.features, { key: "transcriptVault", access: "upgrade", tier: "paid", on: false }],
+          // 0.5.8 (#37): Transcript vault is unshipped and never shown, so
+          // a shown feature carries the paid lock.
+          features: FH_LINKED.features.map((f) => (f.key === "usageSync" ? { ...f, access: "upgrade", tier: "paid" } : f)),
         },
       });
       await expect(page.getByTestId("cloud-upgrade")).toBeVisible();

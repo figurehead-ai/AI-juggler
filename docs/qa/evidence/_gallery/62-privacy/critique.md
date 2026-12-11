@@ -1,4 +1,4 @@
-<!-- captures: 49325e972c31 -->
+<!-- captures: 487b6fb8dbca -->
 # 62-privacy: Settings › Privacy: usage statistics choices, what is collected, the exact weekly report, the dashboard link, and an upload error
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -67,3 +67,19 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 | 19 | Rich-mode colour | 4 | Unchanged. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Privacy › Usage statistics shows the consent v2 text (cause 4): "Share weekly usage stats" lists what is sent (counts of the features you use, your setup, rounded token totals per tool, how well AI Juggler runs; no code, prompts, paths or names, no ID) and "Off" says "Count nothing, and delete what's been counted here." "Search the words of every session" now shows On, with a hint that no longer says "outside AI Juggler" and "Index: 0 B · all 0 sessions" (cause 5).
+
+Scores stand. Pre-existing weakness: in the `off` capture the status line says Off but none of the three radios is filled.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Unchanged. |
+
+The other lines are as the sections above scored them.
+
+**Opus check (2026-12-10).** “Search the words of every session” is on by default since 0.5.7 (D-176), so it shows On: correct.

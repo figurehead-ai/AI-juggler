@@ -250,7 +250,7 @@ test("at 200 % text the edge's name is whole or gives way to the icon alone, nev
   const label = page.getByTestId("side-edge-label");
   const whole = await label.evaluate((el) => el.scrollHeight <= el.clientHeight + 1);
   await expect(label).toHaveAttribute("data-fits", whole ? "true" : "false");
-  await expect(page.getByTestId("side-edge-toggle")).toHaveAttribute("title", /About this session/);
+  await expect(page.getByTestId("side-edge-toggle")).toHaveAttribute("aria-label", /About this session/);
   await edge.scrollIntoViewIfNeeded();
   if (OUT) await edge.screenshot({ path: resolve(OUT, "session-edge-zoom200-light.png") });
 });

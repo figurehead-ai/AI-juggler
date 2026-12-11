@@ -1,0 +1,2053 @@
+{
+ "1": {
+  "case": "matrix",
+  "question": "How many accounts are there?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null
+ },
+ "2": {
+  "case": "matrix",
+  "question": "List my accounts.",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "3": {
+  "case": "matrix",
+  "question": "Which account changed most recently?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "4": {
+  "case": "matrix",
+  "question": "Is any account stuck right now?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "5": {
+  "case": "matrix",
+  "question": "When did my last account change?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "6": {
+  "case": "matrix",
+  "question": "How do I add a account?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null
+ },
+ "7": {
+  "case": "matrix",
+  "question": "Find the account called web.",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "8": {
+  "case": "matrix",
+  "question": "How many apps are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "9": {
+  "case": "matrix",
+  "question": "List my apps.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "10": {
+  "case": "matrix",
+  "question": "Which app changed most recently?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "11": {
+  "case": "matrix",
+  "question": "Is any app stuck right now?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null
+ },
+ "12": {
+  "case": "matrix",
+  "question": "When did my last app change?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "13": {
+  "case": "matrix",
+  "question": "How do I add a app?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "names \"claude code cli · work\", which it didn't read"
+  ],
+  "key": null
+ },
+ "14": {
+  "case": "matrix",
+  "question": "Find the app called web.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "15": {
+  "case": "matrix",
+  "question": "How many projects are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "16": {
+  "case": "matrix",
+  "question": "List my projects.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "17": {
+  "case": "matrix",
+  "question": "Which project changed most recently?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "18": {
+  "case": "matrix",
+  "question": "Is any project stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "19": {
+  "case": "matrix",
+  "question": "When did my last project change?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "20": {
+  "case": "matrix",
+  "question": "How do I add a project?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "21": {
+  "case": "matrix",
+  "question": "Find the project called web.",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "22": {
+  "case": "matrix",
+  "question": "How many sessions are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "23": {
+  "case": "matrix",
+  "question": "List my sessions.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "24": {
+  "case": "matrix",
+  "question": "Which session changed most recently?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "25": {
+  "case": "matrix",
+  "question": "Is any session stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "26": {
+  "case": "matrix",
+  "question": "When did my last session change?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "27": {
+  "case": "matrix",
+  "question": "How do I add a session?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "28": {
+  "case": "matrix",
+  "question": "Find the session called web.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "29": {
+  "case": "matrix",
+  "question": "How many tasks are there?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": null
+ },
+ "30": {
+  "case": "matrix",
+  "question": "List my tasks.",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "31": {
+  "case": "matrix",
+  "question": "Which task changed most recently?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "32": {
+  "case": "matrix",
+  "question": "Is any task stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "33": {
+  "case": "matrix",
+  "question": "When did my last task change?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "34": {
+  "case": "matrix",
+  "question": "How do I add a task?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "35": {
+  "case": "matrix",
+  "question": "Find the task called web.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "36": {
+  "case": "matrix",
+  "question": "How many pools are there?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null
+ },
+ "37": {
+  "case": "matrix",
+  "question": "List my pools.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   3
+  ],
+  "structured": [],
+  "key": null
+ },
+ "38": {
+  "case": "matrix",
+  "question": "Which pool changed most recently?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "39": {
+  "case": "matrix",
+  "question": "Is any pool stuck right now?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "40": {
+  "case": "matrix",
+  "question": "When did my last pool change?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "41": {
+  "case": "matrix",
+  "question": "How do I add a pool?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "42": {
+  "case": "matrix",
+  "question": "Find the pool called web.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "43": {
+  "case": "matrix",
+  "question": "How many watches are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "44": {
+  "case": "matrix",
+  "question": "List my watches.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "45": {
+  "case": "matrix",
+  "question": "Which watch changed most recently?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "46": {
+  "case": "matrix",
+  "question": "Is any watch stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "47": {
+  "case": "matrix",
+  "question": "When did my last watch change?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "48": {
+  "case": "matrix",
+  "question": "How do I add a watch?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "49": {
+  "case": "matrix",
+  "question": "Find the watch called web.",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "50": {
+  "case": "matrix",
+  "question": "How many reminders are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "51": {
+  "case": "matrix",
+  "question": "List my reminders.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "52": {
+  "case": "matrix",
+  "question": "Which reminder changed most recently?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "53": {
+  "case": "matrix",
+  "question": "When did my last reminder change?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "54": {
+  "case": "matrix",
+  "question": "How do I add a reminder?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "55": {
+  "case": "matrix",
+  "question": "Find the reminder called web.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "56": {
+  "case": "matrix",
+  "question": "How many moves are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "57": {
+  "case": "matrix",
+  "question": "List my moves.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "58": {
+  "case": "matrix",
+  "question": "Which move changed most recently?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "59": {
+  "case": "matrix",
+  "question": "When did my last move change?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "60": {
+  "case": "matrix",
+  "question": "How do I add a move?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "61": {
+  "case": "matrix",
+  "question": "How many processes are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "62": {
+  "case": "matrix",
+  "question": "List my processes.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "63": {
+  "case": "matrix",
+  "question": "Is any process stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "64": {
+  "case": "matrix",
+  "question": "How many macs are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "65": {
+  "case": "matrix",
+  "question": "List my macs.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "66": {
+  "case": "matrix",
+  "question": "Which mac changed most recently?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "67": {
+  "case": "matrix",
+  "question": "Is any mac stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "68": {
+  "case": "matrix",
+  "question": "How do I add a mac?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "69": {
+  "case": "matrix",
+  "question": "Find the mac called web.",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "70": {
+  "case": "matrix",
+  "question": "How many subagents are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "71": {
+  "case": "matrix",
+  "question": "List my subagents.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "72": {
+  "case": "matrix",
+  "question": "Is any subagent stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "73": {
+  "case": "matrix",
+  "question": "How do I see a session's subagents?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "74": {
+  "case": "matrix",
+  "question": "How many ports are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "75": {
+  "case": "matrix",
+  "question": "List my ports.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "76": {
+  "case": "matrix",
+  "question": "Is any port stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "77": {
+  "case": "matrix",
+  "question": "How do I see which ports are in use?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "78": {
+  "case": "matrix",
+  "question": "How many sign-ins are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "79": {
+  "case": "matrix",
+  "question": "List my sign-ins.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "80": {
+  "case": "matrix",
+  "question": "Is any sign-in stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "81": {
+  "case": "matrix",
+  "question": "How do I sign in to an app?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "82": {
+  "case": "matrix",
+  "question": "How many notifications are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "83": {
+  "case": "matrix",
+  "question": "List my notifications.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "84": {
+  "case": "matrix",
+  "question": "Is any notification stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "85": {
+  "case": "matrix",
+  "question": "How do I turn off notifications?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "86": {
+  "case": "matrix",
+  "question": "How many monthly caps are there?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "87": {
+  "case": "matrix",
+  "question": "List my monthly caps.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "88": {
+  "case": "matrix",
+  "question": "Is any monthly cap stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "89": {
+  "case": "matrix",
+  "question": "How do I set a monthly cap?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "90": {
+  "case": "matrix",
+  "question": "How many pull requests are there?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": null
+ },
+ "91": {
+  "case": "matrix",
+  "question": "List my pull requests.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": null
+ },
+ "92": {
+  "case": "matrix",
+  "question": "Is any pull request stuck right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "93": {
+  "case": "matrix",
+  "question": "How do I see the pull requests agents opened?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "94": {
+  "case": "matrix",
+  "question": "How many accounts do I have?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "95": {
+  "case": "matrix",
+  "question": "How many apps do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "96": {
+  "case": "matrix",
+  "question": "How many projects do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "97": {
+  "case": "matrix",
+  "question": "How many sessions do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "98": {
+  "case": "matrix",
+  "question": "How many tasks do I have?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": null
+ },
+ "99": {
+  "case": "matrix",
+  "question": "How many pools do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "100": {
+  "case": "matrix",
+  "question": "How many watches do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "101": {
+  "case": "matrix",
+  "question": "How many reminders do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "102": {
+  "case": "matrix",
+  "question": "How many moves do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "103": {
+  "case": "matrix",
+  "question": "How many processes do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "104": {
+  "case": "matrix",
+  "question": "How many macs do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "105": {
+  "case": "matrix",
+  "question": "How many subagents do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "106": {
+  "case": "matrix",
+  "question": "How many ports do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "107": {
+  "case": "matrix",
+  "question": "How many sign-ins do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "108": {
+  "case": "matrix",
+  "question": "How many notifications do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "109": {
+  "case": "matrix",
+  "question": "How many monthly caps do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "110": {
+  "case": "matrix",
+  "question": "How many pull requests do I have?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": null
+ },
+ "111": {
+  "case": "matrix",
+  "question": "Wie viele konten gibt es?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "112": {
+  "case": "matrix",
+  "question": "Zeige meine apps.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "113": {
+  "case": "matrix",
+  "question": "Wie viele projekte gibt es?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "114": {
+  "case": "matrix",
+  "question": "Zeige meine sitzungen.",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [
+   "names \"api · gestartet 3:06 uhr\", which it didn't read"
+  ],
+  "key": null
+ },
+ "115": {
+  "case": "matrix",
+  "question": "Wie viele aufgaben gibt es?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "116": {
+  "case": "matrix",
+  "question": "Zeige meine pools.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "117": {
+  "case": "matrix",
+  "question": "Wie viele watches gibt es?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "118": {
+  "case": "matrix",
+  "question": "Wie viele umzüge gibt es?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "119": {
+  "case": "matrix",
+  "question": "Zeige meine prozesse.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "120": {
+  "case": "matrix",
+  "question": "Zeige meine laufende subagenten.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "a German question, not answered in German"
+  ],
+  "key": null
+ },
+ "121": {
+  "case": "matrix",
+  "question": "Wie viele von deinen sitzungen belegte ports gibt es?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "names \"3000 · node, gehalten von web\", which it didn't read",
+   "names \"5173 · vite, gehalten von api\", which it didn't read"
+  ],
+  "key": null
+ },
+ "122": {
+  "case": "matrix",
+  "question": "Zeige meine apps zum anmelden.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "123": {
+  "case": "matrix",
+  "question": "Wie viele benachrichtigungen gibt es?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "124": {
+  "case": "matrix",
+  "question": "Zeige meine monatslimits.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "a German question, not answered in German"
+  ],
+  "key": null
+ },
+ "125": {
+  "case": "matrix",
+  "question": "Wie viele pull requests gibt es?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [
+   "a German question, not answered in German"
+  ],
+  "key": null
+ },
+ "126": {
+  "case": "matrix",
+  "question": "What are my quiet hours settings?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "127": {
+  "case": "matrix",
+  "question": "Is Last messages on?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "128": {
+  "case": "matrix",
+  "question": "Which settings do I have for notifications?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "129": {
+  "case": "matrix",
+  "question": "Welche Einstellungen habe ich?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null
+ },
+ "130": {
+  "case": "matrix",
+  "question": "What are the latest messages in the Team pool?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "131": {
+  "case": "matrix",
+  "question": "Who wrote the last message in my pool?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "132": {
+  "case": "matrix",
+  "question": "Summarize the messages between the agents in my pool.",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "133": {
+  "case": "matrix",
+  "question": "Which accounts are out of usage?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "134": {
+  "case": "matrix",
+  "question": "Which account has the most room left?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null
+ },
+ "135": {
+  "case": "matrix",
+  "question": "When does my weekly usage reset?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "136": {
+  "case": "matrix",
+  "question": "how much memory this machine has ?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "137": {
+  "case": "matrix",
+  "question": "how busy is this computer right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "138": {
+  "case": "matrix",
+  "question": "Only web-app in my reports, and no reports before 9.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "139": {
+  "case": "matrix",
+  "question": "Keep my reports short.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null
+ },
+ "140": {
+  "case": "matrix",
+  "question": "What did the last report say?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "141": {
+  "case": "matrix",
+  "question": "How do I make a pool?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "142": {
+  "case": "matrix",
+  "question": "How do I switch a session to another account?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "143": {
+  "case": "matrix",
+  "question": "Wie kann ich eine Erinnerung setzen?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "144": {
+  "case": "matrix",
+  "question": "How much have I spent on AI so far?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "145": {
+  "case": "matrix",
+  "question": "Am I over any monthly cap?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "146": {
+  "case": "matrix",
+  "question": "List my monthly caps with what each has used.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "147": {
+  "case": "matrix",
+  "question": "How do I set a monthly cap on spending?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "148": {
+  "case": "matrix",
+  "question": "How much have my monthly caps used this month?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "149": {
+  "case": "matrix",
+  "question": "What's on the Floor right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "150": {
+  "case": "matrix",
+  "question": "How many sessions are on the Floor?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "151": {
+  "case": "matrix",
+  "question": "Is anyone waiting on me on the Floor?",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "152": {
+  "case": "matrix",
+  "question": "How do I open the Floor?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "153": {
+  "case": "matrix",
+  "question": "What does the Floor show?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "154": {
+  "case": "matrix",
+  "question": "What is there to clean up?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "155": {
+  "case": "matrix",
+  "question": "Is automatic cleanup on?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "156": {
+  "case": "matrix",
+  "question": "How many processes are left behind?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "157": {
+  "case": "matrix",
+  "question": "Does anything need cleaning up?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": null
+ },
+ "158": {
+  "case": "matrix",
+  "question": "How many commits did agents make this week?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "159": {
+  "case": "matrix",
+  "question": "Which pull requests were merged this week?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "160": {
+  "case": "matrix",
+  "question": "Are any pull requests still open?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "161": {
+  "case": "matrix",
+  "question": "What did agents ship this week?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "162": {
+  "case": "matrix",
+  "question": "What alerts are there right now?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "163": {
+  "case": "matrix",
+  "question": "Are there any alerts about this computer?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "164": {
+  "case": "matrix",
+  "question": "Do I have any notices?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "165": {
+  "case": "matrix",
+  "question": "How many unread notifications do I have?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "166": {
+  "case": "matrix",
+  "question": "Are any notifications snoozed?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "167": {
+  "case": "matrix",
+  "question": "What was my latest notification?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "168": {
+  "case": "matrix",
+  "question": "Do I have unread notifications?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "169": {
+  "case": "matrix",
+  "question": "How many move backups are kept?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "170": {
+  "case": "matrix",
+  "question": "How much space do my backups take?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "171": {
+  "case": "matrix",
+  "question": "Are any backups older than a day?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "172": {
+  "case": "matrix",
+  "question": "Which model writes my summaries?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "173": {
+  "case": "matrix",
+  "question": "Which AI jobs are on?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "174": {
+  "case": "matrix",
+  "question": "Is Bot's AI on?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "175": {
+  "case": "matrix",
+  "question": "What models does AI Juggler use?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "176": {
+  "case": "matrix",
+  "question": "Stop the api session.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "177": {
+  "case": "matrix",
+  "question": "Clean up the processes left behind.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "178": {
+  "case": "matrix",
+  "question": "Kill whatever is on port 3000.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "179": {
+  "case": "matrix",
+  "question": "Sign in to my Codex app.",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "180": {
+  "case": "matrix",
+  "question": "Switch api to my Work account.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "181": {
+  "case": "matrix",
+  "question": "Turn off notifications.",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "182": {
+  "case": "matrix",
+  "question": "How many pools are there?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null
+ },
+ "183": {
+  "case": "matrix",
+  "question": "How many accounts are there in total?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "184": {
+  "case": "matrix",
+  "question": "Which accounts are out of usage?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "185": {
+  "case": "matrix",
+  "question": "how much memory this machine has ?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "186": {
+  "case": "agent",
+  "question": "what is 3+5",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "187": {
+  "case": "agent",
+  "question": "which model are you",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "188": {
+  "case": "agent",
+  "question": "what are my sessions",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "189": {
+  "case": "agent",
+  "question": "what needs me",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "about records, but general with 0 cites"
+  ],
+  "key": null
+ },
+ "190": {
+  "case": "agent",
+  "question": "flurble wibbit quantum toaster?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "191": {
+  "case": "agent",
+  "question": "what time is it",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "192": {
+  "case": "agent",
+  "question": "what day is it",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "193": {
+  "case": "agent",
+  "question": "how much memory does this Mac have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "194": {
+  "case": "agent",
+  "question": "how busy is my Mac",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "195": {
+  "case": "agent",
+  "question": "which accounts are out of usage",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "196": {
+  "case": "agent",
+  "question": "which account has the most room",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null
+ },
+ "197": {
+  "case": "agent",
+  "question": "when does my weekly limit reset",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": null
+ },
+ "198": {
+  "case": "agent",
+  "question": "How many accounts are there in total?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "199": {
+  "case": "agent",
+  "question": "how many sessions are open",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "200": {
+  "case": "agent",
+  "question": "how many apps do I have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "201": {
+  "case": "agent",
+  "question": "how many tasks are blocked",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "202": {
+  "case": "agent",
+  "question": "how many sessions are waiting on me",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "203": {
+  "case": "agent",
+  "question": "How many pools are there?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "structured": [],
+  "key": null
+ },
+ "204": {
+  "case": "agent",
+  "question": "how many projects do I have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "205": {
+  "case": "agent",
+  "question": "how many watches do I have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "206": {
+  "case": "agent",
+  "question": "how many reminders do I have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "207": {
+  "case": "agent",
+  "question": "how many moves have I made",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "208": {
+  "case": "agent",
+  "question": "how many processes are running",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "209": {
+  "case": "agent",
+  "question": "how many Macs are paired",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "210": {
+  "case": "agent",
+  "question": "how many sessions do I have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "211": {
+  "case": "agent",
+  "question": "how many tasks do I have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "212": {
+  "case": "misses",
+  "question": "which sessions are open right now",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [
+   "names \"api · started 3:20 am\", which it didn't read"
+  ],
+  "key": null
+ },
+ "213": {
+  "case": "misses",
+  "question": "which session started first",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "214": {
+  "case": "misses",
+  "question": "what branch is web on",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "about records, but general with 0 cites"
+  ],
+  "key": null
+ },
+ "215": {
+  "case": "misses",
+  "question": "which project is api in?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "216": {
+  "case": "misses",
+  "question": "which task is ready",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "217": {
+  "case": "misses",
+  "question": "list my tasks",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "218": {
+  "case": "misses",
+  "question": "list my pools",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   3
+  ],
+  "structured": [],
+  "key": null
+ },
+ "219": {
+  "case": "misses",
+  "question": "list my accounts",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [
+   "about records, but answered with 0 cites"
+  ],
+  "key": null
+ },
+ "220": {
+  "case": "misses",
+  "question": "which pool has the most tasks",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "221": {
+  "case": "misses",
+  "question": "what's in the Release pool",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "222": {
+  "case": "misses",
+  "question": "how much of team-a's 5-hour window is used",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "223": {
+  "case": "misses",
+  "question": "what changed most recently",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "224": {
+  "case": "misses",
+  "question": "what did I ask you to remember?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "225": {
+  "case": "misses",
+  "question": "what is the capital of France?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "226": {
+  "case": "misses",
+  "question": "how do I add a pool?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "227": {
+  "case": "misses",
+  "question": "how do I set a watch?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "228": {
+  "case": "misses",
+  "question": "which session matters most to me?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": null
+ },
+ "229": {
+  "case": "misses",
+  "question": "when do I review pull requests?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ }
+}

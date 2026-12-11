@@ -17,7 +17,7 @@ import { MeetBotStep } from "../setup/MeetBotStep";
 
 const HELPER = (primed: boolean) => ({
   id: "helper", title: "Start Bot's AI", why: "", system_says: "", click: "", if_declined: "", offered_again: "", needed: true,
-  status: "not_asked", primed, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false,
+  status: "not_asked", primed, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false, places: [],
 });
 
 function withApple(apple: MacInfo["apple_ai"], base: ModelsState = STATES.appleoff!): ModelsState {

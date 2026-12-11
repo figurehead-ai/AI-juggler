@@ -72,7 +72,6 @@ export const SCREENS: Partial<Record<GlobalId, ScreenEntry>> = {
   fleet: (shell) => (
     <ScrollingScreen key="fleet" screen="fleet" label="Fleet">
       <FleetScreen
-        onOpenCloud={shell.openCloudSettings}
         onInspectRemote={shell.inspectRemote}
         onOpenHome={shell.accounts.length === 0 && shell.loaded ? shell.openHome : undefined}
       />

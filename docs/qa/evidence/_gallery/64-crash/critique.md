@@ -1,4 +1,4 @@
-<!-- captures: c0c25dcf40f0 -->
+<!-- captures: 946a4ac72b58 -->
 # 64-crash: the crash-report ask after a crash, and the crash-report setting in Privacy
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -63,3 +63,17 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 | 19 | Rich-mode colour | 4 | Unchanged. |
 
 Only the backdrop changed. Scores stand. The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** `setting` is the lower half of Privacy: Crash reports and the Search switch (now On, reworded, cause 4 and 5). `ask` is unchanged but for Home behind it (cause 2): Home's right column is one "Your apps" card (D-192): each App's row carries its Account's runway (bar and "58% left · resets at 3:13 AM", or an "Out · resets 4:13 AM" chip), the separate "Runway by account" card is gone and the column is taller. The sample report's "~/Dev/…" path is the already-scrubbed fixture.
+
+Scores stand.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Unchanged. |
+
+The other lines are as the sections above scored them.

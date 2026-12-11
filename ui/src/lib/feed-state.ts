@@ -99,7 +99,7 @@ export function useFold(id: string, initial = true): [boolean, () => void] {
 
 /** Items up to this time are seen (set on the feed's first open, so a
  * first look doesn't call 30 days of history new; the feed seen moves it
- * to its newest post, `keepSeen`; "Mark all read" to now). */
+ * to its newest post, `keepSeen`). */
 export function readHorizon(now: number): number {
   const kept = Number(readKept(HORIZON));
   if (Number.isFinite(kept) && kept > 0) return kept;
@@ -113,12 +113,6 @@ export function keepSeen(at: number): void {
   const kept = Number(readKept(HORIZON));
   if (Number.isFinite(kept) && kept >= at) return;
   keep(HORIZON, String(at));
-}
-
-/** Everything up to `now` is read. */
-export function markAllRead(now: number): void {
-  keep(HORIZON, String(now));
-  keep(READ, "[]");
 }
 
 /** The ids read after the horizon. */

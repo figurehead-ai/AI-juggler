@@ -29,20 +29,18 @@ const idle: IdleApp = {
 };
 
 describe("menus carry an icon on every line (F60)", () => {
-  it("the feed's ⋯: Include my actions (its ✓ while on), Mark all read, Mark all reviewed", () => {
+  it("the feed's ⋯: Include my actions (its ✓ while on), Mark all reviewed", () => {
     render(
       <HomeFeedFilters filters={{ category: "finished", include_mine: true, project: null, pool: null, folders: null }} onChange={vi.fn()}
-        facets={{ projects: [], accounts: [], subscriptions: [], pools: null }} toReview={3} onReviewAll={vi.fn()} onReadAll={vi.fn()} />,
+        facets={{ projects: [], accounts: [], subscriptions: [], pools: null }} toReview={3} onReviewAll={vi.fn()} />,
     );
     fireEvent.click(screen.getByTestId("feed-more"));
     const shown = lines("feed-menu");
     expect(shown.map((line) => line.words)).toEqual([
       "Include my actions✓",
-      "Mark all readMoves the “new since” line to now",
       "Mark all 3 reviewedMarks these finished sessions as looked at",
     ]);
     expect(shown.every((line) => line.icon)).toBe(true);
-    expect(screen.getByTestId("feed-read-all-label").textContent).toBe("Mark all read");
     expect(screen.getByTestId("feed-review-all-label").textContent).toBe("Mark all 3 reviewed");
   });
 

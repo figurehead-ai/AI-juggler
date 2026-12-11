@@ -28,7 +28,7 @@ import { cardsOf, keepCards, splitAway, type FeedCard } from "../lib/feed-rollup
 import { dayLabel, EMPTY_FEED } from "../lib/feed-words";
 import { inState, STATES, TABS, type StateChip } from "../lib/feed-chips";
 import { rank, useFeedLeans, type Section } from "../lib/feed-leans";
-import { filtered, markAllRead, markRead, readIds, useFeedFilters } from "../lib/feed-state";
+import { filtered, markRead, readIds, useFeedFilters } from "../lib/feed-state";
 import { newRun, useNewSince } from "../lib/feed-new-since";
 import { clock } from "../lib/time-words";
 import { usePagedState } from "../lib/paged-state";
@@ -270,7 +270,7 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   const more = moreFor === filters;
   const [read, setRead] = useState(readIds);
   // 0.5.7: the "New since" line's place for this visit (no dot a post).
-  const [horizon, setHorizon] = useNewSince(now, stream.shown);
+  const horizon = useNewSince(now, stream.shown);
   // R3: a post just leaned stays in place (its why and Undo at hand);
   // a section's folded posts, once shown.
   const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set());
@@ -338,11 +338,6 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   const digestActions: CardActions = { ...actions, open };
   const onLeaned = useCallback((key: string) => setPinned((was) => new Set([...was, key])), []);
   const onSettled = useCallback((key: string) => setPinned((was) => new Set([...was].filter((one) => one !== key))), []);
-  const readAll = () => {
-    markAllRead(Date.now());
-    setRead(readIds());
-    setHorizon(Date.now());
-  };
   const plan = layOut(sections, stacked && !more ? STACKED_CARDS : Number.POSITIVE_INFINITY, unfolded);
   const awayAt = away ? sections.filter((section) => section.key.startsWith("a|")).length : -1;
   const tab = tabOf(filters);
@@ -352,7 +347,7 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   return (
     <section aria-labelledby="activity-h" className="flex min-w-0 flex-col gap-3" data-testid="home-feed">
       <h2 id="activity-h" className="sr-only">Activity</h2>
-      {!empty && <HomeFeedFilters filters={filters} onChange={setFilters} facets={facets} seen={seen} counts={counts} toReview={toReview} onReviewAll={onReviewAll} onReadAll={readAll} reports={reports} reportsListed={stream.list.items.length > 0} />}
+      {!empty && <HomeFeedFilters filters={filters} onChange={setFilters} facets={facets} seen={seen} counts={counts} toReview={toReview} onReviewAll={onReviewAll} reports={reports} reportsListed={stream.list.items.length > 0} />}
       {stream.waiting > 0 && (
         // 0.5.2 G63 (RW1 F-RW2-9): in a scrolled feed the pill sat on a
         // post's header line, the words running out on both sides of it.

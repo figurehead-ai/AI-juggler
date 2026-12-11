@@ -104,6 +104,31 @@ pub fn downloads(state: &Arc<AppState>) -> bool {
     in_folder(state, juggler_platform::os_prompt::Folder::Downloads)
 }
 
+/// A project lives on another disk the system asks about (removable,
+/// external or network).
+#[must_use]
+pub fn removable_volumes(state: &Arc<AppState>) -> bool {
+    !on_other_disks(state).is_empty()
+}
+
+/// One project root per held disk, with that disk (0.5.8 RC): what the
+/// entry's words name, what its ask reads (so every dialog it brings
+/// comes after the one explanation) and what its status probes.
+#[must_use]
+pub fn on_other_disks(
+    state: &Arc<AppState>,
+) -> Vec<(std::path::PathBuf, juggler_platform::os_prompt::Mount)> {
+    let mut out: Vec<(std::path::PathBuf, juggler_platform::os_prompt::Mount)> = Vec::new();
+    for root in project_roots(state) {
+        if let Some(mount) = juggler_platform::os_prompt::held_volume(&root)
+            && !out.iter().any(|(_, seen)| seen.at == mount.at)
+        {
+            out.push((root, mount));
+        }
+    }
+    out
+}
+
 /// A project lives in another app's guarded data.
 #[must_use]
 pub fn app_data(state: &Arc<AppState>) -> bool {

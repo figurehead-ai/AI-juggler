@@ -76,6 +76,18 @@ pub fn dialog(kind: Kind, app: &str) -> Option<Dialog> {
             vec![DONT_ALLOW, ALLOW],
             ALLOW,
         ),
+        Kind::RemovableVolume => alert(
+            format!("“{app}” would like to access files on a removable volume."),
+            "",
+            vec![DONT_ALLOW, ALLOW],
+            ALLOW,
+        ),
+        Kind::NetworkVolume => alert(
+            format!("“{app}” would like to access files on a network volume."),
+            "",
+            vec![DONT_ALLOW, ALLOW],
+            ALLOW,
+        ),
         Kind::AppData => alert(
             format!("“{app}” would like to access data from other apps."),
             "Keeping app data separate makes it easier to manage your privacy and security.",
@@ -117,7 +129,9 @@ pub fn settings_place(kind: Kind) -> Option<&'static str> {
         Kind::LoginItem => "System Settings › General › Login Items",
         Kind::ScreenRecording => "System Settings › Privacy & Security › Screen Recording",
         Kind::LocalNetwork => "System Settings › Privacy & Security › Local Network",
-        Kind::Folder(_) => "System Settings › Privacy & Security › Files and Folders",
+        Kind::Folder(_) | Kind::RemovableVolume | Kind::NetworkVolume => {
+            "System Settings › Privacy & Security › Files and Folders"
+        }
         Kind::AppData => "System Settings › Privacy & Security › App Data",
         Kind::FirstOpen => "System Settings › Privacy & Security (Open Anyway)",
         Kind::Differs | Kind::Keychain => return None,

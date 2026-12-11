@@ -35,11 +35,11 @@ describe("a renewal its Apps said differently", () => {
   it("is a note beside Choose…, never amber", () => {
     render(<AccountRenewalRow sub={SUB} onChanged={() => undefined} />);
     const note = screen.getByTestId("settings-renewal-differs");
-    expect(note.textContent).toBe("Its apps say different dates");
+    expect(note.textContent).toBe("Its apps have different dates");
     expect(note.dataset.level).toBe("1");
     expect(note.className).toContain("text-ink-2");
     expect(note.outerHTML).not.toMatch(/text-warning|text-danger/);
     expect(note.querySelector("svg")?.getAttribute("class")).toContain("text-muted");
-    expect(screen.getByTestId("settings-renewal-choose").textContent).toContain("Choose…");
+    expect(screen.getByTestId("settings-renewal-choose").textContent).toContain("Choose one…");
   });
 });

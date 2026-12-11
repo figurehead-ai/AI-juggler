@@ -1,4 +1,4 @@
-<!-- captures: bd20b6bfab1d -->
+<!-- captures: b8089a4cb319 -->
 <!-- captures: pending -->
 # 99-debug-mode: Debug mode
 
@@ -68,6 +68,20 @@ The other lines are as the 0.5.1 critique scored them (unchanged by this work; l
 Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
 
 **What changed.** Settings › Advanced gains "Scheduled work · Nothing is scheduled." (with Open reminders) above Debug mode; Debug mode's rows are unchanged.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Unchanged rows; the new Scheduled work row in the same style. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Advanced › Debug mode: "Keep a detailed log" says "For bug reports: records each step of switches, launches, handovers and pool changes, with sizes, timings and the tools' errors, never what's in a conversation. Turns itself off after 7 days." (cause 3); at 1280 only a few rows differ.
+
+Scores stand.
 
 | # | Line | Score | Note |
 |---|---|---|---|

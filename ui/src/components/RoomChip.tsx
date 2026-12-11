@@ -51,7 +51,7 @@ function loudAt(kind: RoomMark["kind"], level: AttentionLevel | undefined): bool
   return level === undefined || level >= (kind === "out" ? 3 : 2);
 }
 
-export function RoomChip({ mark, size = "sm", compact = false, iconOnly = false, brief = false, live, testId = "room-chip" }: { mark: RoomMark | null; size?: "sm" | "md"; compact?: boolean; iconOnly?: boolean; /** Its icon and short word ("Out"): when it resets is said beside it (Home's runway line, F43). */ brief?: boolean; /** D-117: the sessions working on the room it marks; with none, Out and low are notes. Unset: loud, as before. */ live?: number; testId?: string }): JSX.Element | null {
+export function RoomChip({ mark, size = "sm", compact = false, iconOnly = false, live, testId = "room-chip" }: { mark: RoomMark | null; size?: "sm" | "md"; compact?: boolean; iconOnly?: boolean; /** D-117: the sessions working on the room it marks; with none, Out and low are notes. Unset: loud, as before. */ live?: number; testId?: string }): JSX.Element | null {
   if (!mark) return null;
   const level = roomLevel(mark, live);
   const Icon = mark.kind === "out" ? IconGaugeEmpty : IconGaugeLow;
@@ -104,7 +104,7 @@ export function RoomChip({ mark, size = "sm", compact = false, iconOnly = false,
         </span>
       )}
       <span aria-hidden="true" className="min-w-0 break-words">
-        {compact || brief ? mark.short : clocksWhole(mark.label)}
+        {compact ? mark.short : clocksWhole(mark.label)}
       </span>
       <span className="sr-only">{mark.title}</span>
     </span>
@@ -180,7 +180,7 @@ export function useAccountRoomMark(account: SubscriptionInfo): RoomMark | null {
  * out. Nothing when every account has room. D-117 (c2) and D-118's mock:
  * chrome spends no colour on a note: a ghost button, no fill or border
  * (no amber fill anywhere, budget rule 2); low room is a note (L1) in
- * muted words. Runway by account and Needs you carry the loud copy when
+ * muted words. Your apps' runway and Needs you carry the loud copy when
  * live work is on it. H35 (0.5.4): Out is the danger word only while
  * work runs on an out Account (L3, `outWithWork`); out with nothing
  * running is a note (L1): muted, still saying how many are out.

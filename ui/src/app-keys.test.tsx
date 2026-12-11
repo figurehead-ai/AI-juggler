@@ -56,7 +56,7 @@ describe("AJ-E1504 the ? sheet", () => {
     expect(rows).toHaveLength(SHORTCUTS.filter((entry) => !("fleet" in entry)).length);
     // ⌘0 twice: Home, and the terminal's text size, which says where.
     const zero = SHORTCUTS.filter((entry) => (entry.keys as readonly string[]).includes("⌘0"));
-    expect(zero.map((entry) => entry.label)).toEqual(["Home", "Terminal text as set (in the terminal)"]);
+    expect(zero.map((entry) => entry.label)).toEqual(["Home", "Reset terminal text size"]);
   });
 
   it("every area has a shortcut, every id is unique, and only a natively handled key has no match", () => {

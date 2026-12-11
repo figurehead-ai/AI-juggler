@@ -1,4 +1,4 @@
-<!-- captures: ebf74c336c45 -->
+<!-- captures: d3a1ca7b9ae9 -->
 # 48-remote-cleanup: Processes with Automatic cleanup and Your other Macs, cleaning a left-behind node on Mac mini and the refusal when its identity changed
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -33,5 +33,13 @@ Re-captured once on the release HEAD after the last fixes. What changed: The len
 Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
 
 **What changed.** "Clean node on Mac mini?" is in the dialog style: icon title with the app as subtitle, one plain line, Stops / Leaves / Checks first rows, Cancel · Clean on Mac mini. The Processes page behind shows the Automatic cleanup cards.
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The Processes page above "Your other Macs" has Automatic cleanup in plain sentences (causes 3 and 5): "Only dev servers and watchers AI Juggler can verify, after their session ended", and each switch says what on does, so the three app cards are taller. The remote rows ("Verified owned", "Refused — identity changed: pid 4242 is no longer the recorded process", "Not owned — never touched") are as before.
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.

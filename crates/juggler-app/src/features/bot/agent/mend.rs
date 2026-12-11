@@ -33,15 +33,48 @@ pub(super) fn without_rows(text: &str, refs: &RefTable) -> String {
         }
         while let Some(at) = out.find(&row.title) {
             let (mut start, mut end) = (at, at + row.title.len());
+            // 0.5.8 (the probe: "The newest one is “api · started 9:00
+            // PM.”" became "The newest one is.”."): the end mark American
+            // style puts inside the closing quote is kept, the quote goes.
+            let mut mark = None;
             if let Some(open) = out[..start].chars().next_back()
                 && matches!(open, '\u{201c}' | '"' | '\'')
             {
                 start -= open.len_utf8();
-                if let Some(close) = out[end..].chars().next()
-                    && matches!(close, '\u{201d}' | '"' | '\'')
-                {
-                    end += close.len_utf8();
+                let mut rest = out[end..].chars();
+                match (rest.next(), rest.next()) {
+                    (Some(close), _) if matches!(close, '\u{201d}' | '"' | '\'') => {
+                        end += close.len_utf8();
+                    }
+                    (Some(m), Some(close))
+                        if matches!(m, '.' | ',' | '!' | '?')
+                            && matches!(close, '\u{201d}' | '"' | '\'') =>
+                    {
+                        end += m.len_utf8() + close.len_utf8();
+                        mark = Some(m);
+                    }
+                    _ => {}
                 }
+            }
+            let mark_text = mark.map(String::from).unwrap_or_default();
+            // A label that ends its sentence outside a list is what the
+            // sentence says ("The newest one is …"): its bare name stays.
+            let sentence_from = out[..start].rfind(['.', '!', '?']).map_or(0, |i| i + 1);
+            let in_list = out[sentence_from..start].contains(": ");
+            let ends = matches!(mark, Some('.' | '!' | '?'))
+                || out[end..].trim_start().is_empty()
+                || out[end..].starts_with(['.', '!', '?']);
+            let aside = out[..start].ends_with(['(', '\u{2014}', '\u{2013}'])
+                || out[..start].ends_with(" - ");
+            if ends && !in_list && !aside {
+                let bare = row
+                    .title
+                    .split(" \u{b7} ")
+                    .next()
+                    .unwrap_or(&row.title)
+                    .trim();
+                out.replace_range(start..end, &format!("\u{201c}{bare}\u{201d}{mark_text}"));
+                continue;
             }
             // " — asks you" after it is the row's state.
             let rest = &out[end..];
@@ -51,7 +84,7 @@ pub(super) fn without_rows(text: &str, refs: &RefTable) -> String {
                     break;
                 }
             }
-            out.replace_range(start..end, &GONE.to_string());
+            out.replace_range(start..end, &format!("{GONE}{mark_text}"));
         }
     }
     if out == text {
@@ -302,5 +335,38 @@ mod tests {
             &refs,
         );
         assert_eq!(mended, "You have 2 sessions.");
+    }
+
+    /// 0.5.8 (the probe): a label that ends its sentence, outside a list,
+    /// is what the sentence says: its bare name stays; a mark American
+    /// style puts inside the quote never leaves the quote behind.
+    #[test]
+    fn a_label_a_sentence_ends_on_keeps_its_bare_name() {
+        let mut refs = RefTable::default();
+        named(
+            &mut refs,
+            &[(BotRowKind::Session, "api \u{b7} started 9:00 PM")],
+        );
+        assert_eq!(
+            without_rows(
+                "2 total, 1 open, 1 working. The newest one is \u{201c}api \u{b7} started 9:00 PM.\u{201d}",
+                &refs
+            ),
+            "2 total, 1 open, 1 working. The newest one is \u{201c}api\u{201d}."
+        );
+        assert_eq!(
+            without_rows(
+                "The newest one is \u{201c}api \u{b7} started 9:00 PM\u{201d}.",
+                &refs
+            ),
+            "The newest one is \u{201c}api\u{201d}."
+        );
+        assert_eq!(
+            without_rows(
+                "You have 1 session: \u{201c}api \u{b7} started 9:00 PM.\u{201d}",
+                &refs
+            ),
+            "You have 1 session."
+        );
     }
 }

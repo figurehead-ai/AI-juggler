@@ -1,4 +1,4 @@
-<!-- captures: c2d88876191a -->
+<!-- captures: 47dd15bd2eca -->
 # 84-privacy: Settings › Privacy, what AI Juggler reads, keeps and sends, the tools' terms, and the terms note on the import screen
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -63,3 +63,17 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The page says "All of it on this computer." where it said every line below names the tests that check it, and the test names are gone from the page (J38). tests-open-dark and -light retire with them (no spec writes them; their gate baseline goes too). The terms captures moved by a line.
 
 Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Privacy page: the "For Last messages" row now says what is read, for what (Home's feed, Bot and Bot reports), that it never leaves this Mac and that turning Last messages off deletes the runs; the configuration-updates note reads "When it's off, nothing is downloaded; from the next start, AI Juggler uses the settings it shipped with." (causes 3 and 4). `terms`: small text change.
+
+Scores stand.
+
+## 0.5.8 RC: Folders and disks (2026-12-10)
+
+Re-captured page-dark and page-light only (Opus opened both at full size beside the last round's). **What changed.** A new section, "Folders and disks", under What AI Juggler reads: Documents, Desktop, Downloads and another disk, each with its state and its one action (99-folder-access holds every state). In this fixture, a fresh install with no project there, each row says Not asked yet with Read them… greyed and "No project of yours is there." under it. The page's later sections move down by the section's height; terms-dark and terms-light are unchanged (the new section is above the part they show).
+
+Scores stand: the section uses Settings' row pattern and opens no new weakness.

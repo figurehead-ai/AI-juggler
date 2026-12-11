@@ -33,11 +33,11 @@ fn records(args: serde_json::Value) -> ScriptStep {
 }
 
 /// The answer "“web” asks you." citing r1.
-fn web_asks() -> ScriptStep {
+pub(super) fn web_asks() -> ScriptStep {
     ScriptStep::answer(&[("\u{201c}web\u{201d} asks you.", &["r1"])], true)
 }
 
-fn goal(question: &str) -> Goal {
+pub(super) fn goal(question: &str) -> Goal {
     Goal {
         question: question.to_owned(),
         lang: BotLang::En,
@@ -105,7 +105,7 @@ fn home(question: &str) -> Goal {
     }
 }
 
-fn ask(goal: &Goal, fake: &Fake, kind: RunKind) -> RunEnd {
+pub(super) fn ask(goal: &Goal, fake: &Fake, kind: RunKind) -> RunEnd {
     ask_on(goal, fake, kind, true)
 }
 
@@ -472,14 +472,14 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     assert!(told.contains(", needs you"), "{told}");
 }
 
-const STUFF: &str = "whats up with my stuff";
+pub(super) const STUFF: &str = "whats up with my stuff";
 const REMEMBERS: &str = "what do you remember about me?";
 const NEEDS: &str = "what needs me";
-const ASIDES: [&str; 2] = ["thx", "what's a webhook"];
+pub(super) const ASIDES: [&str; 2] = ["thx", "what's a webhook"];
 
 /// A fake embedding: the aside turns beside [`ASIDE`]'s lines, the work
 /// ones beside [`WORK`]'s, every other text apart.
-fn aside_or_work(text: &str) -> crate::features::ai::engine::Embedding {
+pub(super) fn aside_or_work(text: &str) -> crate::features::ai::engine::Embedding {
     use crate::features::bot::agent::sense::{ASIDE, WORK};
     let mut v = vec![0.0_f32; 64];
     let at = if ASIDES.contains(&text) || ASIDE.lines.contains(&text) {
@@ -1078,7 +1078,7 @@ fn a_native_plain_reply_is_read_as_a_checked_answer() {
 }
 
 /// The words a run ends on (its outcome shown when not answered).
-fn ended_on(end: &RunEnd) -> String {
+pub(super) fn ended_on(end: &RunEnd) -> String {
     match &end.outcome {
         Outcome::Answered(checked) => checked
             .parts

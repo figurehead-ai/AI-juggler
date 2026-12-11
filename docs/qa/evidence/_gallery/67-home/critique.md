@@ -1,4 +1,4 @@
-<!-- captures: 303c0f6cbbf9 -->
+<!-- captures: 5c3c222c06bd -->
 # 67-home: Home in its states (welcome, no sessions, all clear, sessions that need you) with the legend, the account menu and the rail's View menu
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -187,3 +187,38 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 | 19 | Rich-mode colour | 4 | Unchanged. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** `welcome-how` is the empty Home's tour, scrolled a little differently (the rail has its collapse toggle, cause 1). `apps-out` (element capture, 280×254 to 280×853) is now the Your apps list with each App's runway chip ("Out · resets about 10:00 AM tomorrow", "Low · 7% left, resets at 10:00 AM tomorrow"); the facts wrap instead of being cut off (cause 7). Other states: Home's right column is one "Your apps" card (D-192): each App's row carries its Account's runway (bar and "58% left · resets at 3:13 AM", or an "Out · resets 4:13 AM" chip), the separate "Runway by account" card is gone and the column is taller.
+
+Scores stand. Flag: the tour's small embedded This Mac picture still reads "1 window · not started by AI Juggler" and "Other apps and macros: not AI tools" (both old and new); it is a screenshot asset, so it needs re-making for the no-"started by" rule.
+
+**Opus check (2026-12-10).** long runway facts (“resets at 10:00 AM tomorrow”) wrap instead of being cut off, and a wrapped not-measured line no longer starts with a stray “·”. Open: the welcome tour's This Mac picture still reads “not started by AI Juggler”; it is a picture asset, listed for re-making.
+
+## 0.5.8 Your apps rows (2026-12-10)
+
+Re-captured after the coordinator's eye check of the 0.5.8 round. The gate's Home-showing baselines were retaken with a filter (`-g`, 95 tests), not a full pass.
+
+**What changed.** Each Your apps row now reads as one record, top to bottom (`needs-you`, `all-clear`, `apps-out`, `no-sessions` and the other Home captures):
+- The title names the App and its profile, "Claude Code CLI · Work Max", as the feed rows do. In the narrow column the profile drops to its own line, and no "·" is left at the end of a line.
+- Below it is one account line with the row's only dot, the Account's. The profile's own coloured dot is gone.
+- Then the bar, then one fact line: "58% left · resets at 3:13 AM".
+- Out is that same fact line, "Out · resets 4:13 AM", under the full red bar. The word is red only while work runs on the Account (H35); there is no pill.
+- "from its latest session" is gone. An old reading still says "as of 4 h ago".
+- The account names are the Accounts page's own: "Claude Max 20x" where the plan is known, "p…@example.com" where it isn't (`68-accounts` shows the same two).
+
+`welcome-how`: the tour's This Mac picture is re-recorded from the current UI (`ui/public/clips/what-mac-*`). It reads "Claude app · 1 window", with no started-by words.
+
+Correction to the 0.5.8 round above: `welcome-how` didn't move because of a rail collapse toggle. The rail doesn't change visibly.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 2 | Prominence | 4 | Unchanged score; within the right column each row now reads App and profile, Account, bar, fact, in that order. |
+| 7 | Colour | 5 | Was 4: one dot per row, the Account's; red only for Out (and only under live work). |
+| 12 | Words | 5 | Was 4: no "from its latest session" jargon; names as the Accounts page's. |
+| 19 | Rich-mode colour | 4 | Unchanged: calm Home, the accent kept for actions. |
+
+The other lines are as the sections above scored them. Open: in the 280 px element capture a long Out fact ("Out · resets about 10:00 AM tomorrow") wraps onto two lines as plain words.

@@ -14,6 +14,7 @@ import { useRetriedRead } from "../../lib/loading";
 import { clock, whenWords } from "../../lib/time-words";
 import { openWatches } from "../../lib/watches-open";
 import { PaneSection, SettingRow } from "./parts";
+import { MACHINE_WORD } from "../../lib/machine-words";
 
 const SCHEDULED = {
   title: "Scheduled work",
@@ -22,7 +23,7 @@ const SCHEDULED = {
   yours: "Your reminders are on the Watches page.",
   open: "Open reminders",
   none: "Nothing is scheduled.",
-  idle: "When this computer is quiet, about hourly",
+  idle: `About hourly, when Bot is free and the ${MACHINE_WORD} isn't on low power`,
   every: (minutes: number) => (minutes % 60 === 0 ? (minutes === 60 ? "Every hour" : `Every ${minutes / 60} hours`) : `Every ${minutes} minutes`),
   next: (ms: number, now: number) => `next ${whenWords(ms, now)}`,
   last: (ms: number, outcome: string | null) => (outcome === "ok" || outcome === null ? `last ran ${clock(ms)}` : `last try ${clock(ms)} didn't finish`),

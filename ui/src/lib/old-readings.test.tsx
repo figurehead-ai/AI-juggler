@@ -1,6 +1,6 @@
 /**
  * F-rc3c-1 (the 0.4.6 rc3c walk): two days after the Dev build last ran,
- * Home's "Runway by account", the Your apps cards and the rail's Out
+ * Home's "Runway by account" (since 0.5.8, Your apps' rows), the Your apps cards and the rail's Out
  * marks showed two-day-old readings as current: the Lab account read
  * "34% left this week" though it was out, two read "Out · resets …" with
  * room, until the apps' own records came in minutes later. The ruling:
@@ -11,7 +11,7 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runwayDetail, runwayLines, runwayOf } from "../components/AccountRunway";
-import { HomeRunway } from "../components/HomeRunway";
+import { AppRunway, appRunway } from "../components/HomeAppRunway";
 import { ContinueOn } from "../pages/session/ContinueOn";
 import { fromInstance } from "../pages/session/model";
 import * as targets from "./ipc/switch-targets";
@@ -106,14 +106,14 @@ describe("an old reading says how old", () => {
     expect(roomMarkOf(lab(week(100, 5 * MIN)), [], NOW)!.label).toBe(`Out · resets ${whenWords(RESET, NOW)}`);
   });
 
-  it("on Home's Runway by account, with the figure", async () => {
+  it("on Home's Your apps rows (0.5.8), with the figure", () => {
     const folder = { id: "lab", provider: "claude-code", label: "Lab", plan: null, login_state: "logged_in", cleanup_opt_in: false, renewal_date: null, preview_opt_in: false, in_place: false } as AccountInfo;
-    render(<HomeRunway accounts={[folder]} quota={[lab(week(66, 2 * DAY), { refreshing: true })]} sessions={[]} />);
-    const row = (await screen.findAllByTestId("home-runway-account"))[0]!;
-    // D-181: the figure says its age itself; the line under it, the reset
-    // and that a newer reading may be on its way.
-    expect(within(row).getByTestId("home-runway-figure").textContent).toBe("34% left 2 days ago");
-    expect(within(row).getByTestId("home-runway-facts").textContent).toBe(`Week ${resetsWords(RESET, NOW)} · refreshing…`);
+    render(<AppRunway view={appRunway("cli:lab", "lab", { accounts: [folder], subscriptions: null, quota: [lab(week(66, 2 * DAY), { refreshing: true })], quotaKnown: true, sessions: [] }, NOW)} id="r" />);
+    const row = screen.getByTestId("home-app-runway");
+    // D-181: an old figure says its age on its line, after the reset, and
+    // that a newer reading may be on its way.
+    expect(within(row).getByTestId("home-app-figure").textContent).toBe("34% left");
+    expect(within(row).getAllByTestId("home-app-fact").map((fact) => fact.textContent)).toEqual([resetsWords(RESET, NOW), "as of 2 days ago, refreshing…"]);
   });
 });
 

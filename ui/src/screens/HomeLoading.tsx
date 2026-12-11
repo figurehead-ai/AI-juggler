@@ -5,8 +5,8 @@
  * columns (`lib/home-layout`; narrow, the right column's edge), edge to
  * edge with the heading inside the reading column (J33) — on
  * the left Needs you now's head, a need card and the feed's chips and
- * rows; on the right Your apps and Runway by account, each a head over its
- * card. Cards by tone, no outlines (PAT-SURF-1). "Still loading…" after
+ * rows; on the right Your apps, a head over its card, each row an App
+ * with its Account's runway under it. Cards by tone, no outlines (PAT-SURF-1). "Still loading…" after
  * 3 s. The shell's first read has its own deadline (shell/use-app-data);
  * when it misses, the read counts as done and the "service stopped
  * answering" banner, with its Retry, takes over, so this skeleton never
@@ -63,36 +63,27 @@ function Left(): JSX.Element {
   );
 }
 
-/** The right column: Your apps and Runway by account. */
+/** The right column: Your apps, each row an App (its icon, name, status
+ * line and action) with its Account's runway under it (the thin bar and
+ * one line), as the card lands (0.5.8: one card). */
 function Right(): JSX.Element {
   return (
     <div className="flex min-w-0 flex-col gap-5" data-testid="home-loading-right">
       <div className="flex flex-col gap-2">
         <Head width="w-24" />
-        <div className="flex flex-col gap-1 rounded-xl bg-surface p-2">
+        <div className="flex flex-col gap-1 rounded-xl bg-surface p-2" data-testid="home-loading-apps">
           {[0, 1, 2].map((index) => (
-            <span key={index} className="flex items-center gap-3 px-2 py-1.5">
-              <span className="size-4 shrink-0 rounded bg-skeleton" />
+            <span key={index} className="flex items-start gap-3 px-2 py-1.5">
+              <span className="size-5 shrink-0 rounded bg-skeleton" />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <Line text="text-body" className={`h-3 ${index % 2 === 0 ? "w-2/5" : "w-1/2"}`} />
                 <Line text="text-label" className="h-2 w-1/3" />
+                <span className="flex flex-col gap-1 pt-1">
+                  <Bar className="h-1 w-full rounded-full" />
+                  <Line text="text-label" className={`h-2 ${index % 2 === 0 ? "w-3/5" : "w-1/2"}`} />
+                </span>
               </span>
               <Bar className="h-6 w-12 rounded-md" />
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Head width="w-36" />
-        <div className="flex flex-col rounded-xl bg-surface px-4 py-1.5">
-          {[0, 1].map((index) => (
-            <span key={index} className="flex flex-col gap-1.5 py-2">
-              <span className="flex items-center justify-between gap-3">
-                <Line text="text-sm" className={`h-3 ${index === 0 ? "w-28" : "w-36"}`} />
-                <Line text="text-body" className="h-3 w-14" />
-              </span>
-              <Bar className="h-1 w-full rounded-full" />
-              <Line text="text-label" className="h-2 w-1/2" />
             </span>
           ))}
         </div>

@@ -84,7 +84,10 @@ export function TeamToolsQuestion({
   onAnswer,
   heading = 3,
   testId = "team-tools",
+  inSettings = false,
 }: {
+  /** Shown in Settings › Agent access: the switches are on this page. */
+  inSettings?: boolean;
   /** Its title's level: 4 inside a section that has its own (Settings). */
   heading?: 3 | 4;
   projects?: readonly ToolsPlace[];
@@ -113,13 +116,17 @@ export function TeamToolsQuestion({
       <p className="text-meta text-ink-2" data-testid={`${testId}-local`}>
         {TEAM_TOOLS.local}
       </p>
-      <p className="text-meta text-muted">
-        {TEAM_TOOLS.where}{" "}
-        <button type="button" onClick={openAgentAccess} className="rounded font-medium text-ink underline decoration-hairline underline-offset-2 outline-none hover:decoration-ink focus-visible:ring-1 focus-visible:ring-accent/60" data-testid={`${testId}-settings`}>
-          {AGENT_ACCESS}
-        </button>
-        .
-      </p>
+      {inSettings ? (
+        <p className="text-meta text-muted">{TEAM_TOOLS.whereHere}</p>
+      ) : (
+        <p className="text-meta text-muted">
+          {TEAM_TOOLS.where}{" "}
+          <button type="button" onClick={openAgentAccess} className="rounded font-medium text-ink underline decoration-hairline underline-offset-2 outline-none hover:decoration-ink focus-visible:ring-1 focus-visible:ring-accent/60" data-testid={`${testId}-settings`}>
+            {AGENT_ACCESS}
+          </button>
+          .
+        </p>
+      )}
       <span className="mt-1 flex flex-wrap gap-2">
         <Button
           size="sm"

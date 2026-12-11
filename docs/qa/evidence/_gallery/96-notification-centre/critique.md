@@ -1,4 +1,4 @@
-<!-- captures: 9d6b80afd180 -->
+<!-- captures: ab9c70030cf5 -->
 # 96-notification-centre: notifications, banners, toasts and your menu
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -115,3 +115,13 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The user menu, the badge and the offline banner are unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Every capture has Home behind it with the Your apps card (cause 2); `banner-offline` shows the Out chip wrapped on two lines. The popover itself is unchanged.
+
+Scores stand, with one flag: the popover still shows "Mark all read" beside "You're all caught up" (centre-empty), a stale-looking label with nothing to mark.
+
+**Opus check (2026-12-10).** “Mark all read” on the empty centre is disabled, not hidden, by the consistent-options rule (D-127): correct.

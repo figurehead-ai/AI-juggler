@@ -142,6 +142,14 @@
 **Amended by D-144 (2026-11-23, built under AJ-E3823)**: Bot is AI and conversation only. With an AI ready, Bot is a conversation whose answers are the AI's, citing the records its read tools found; an answer that can't be checked is the AI's "I don't know" with what it checked. With no AI ready, Bot's panel shows only "Set up Bot" (AJ-E3823's guide): no question box, no results, no shortcuts; the look-up view described here no longer ships, and finding records is Search's (AJ-E3824).
 **Goal**: Bot answers from AI Juggler's own data through small, checked look-ups, never by pouring transcripts into the model.
 **User story**: As a user, I ask "what did the login agent change yesterday?" and the answer names the files and links to the session, or says it doesn't know.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-12-10, written down for the 0.5.8 release gate against the built Bot answers; the walk batch re-checks it on screen):
+(1) Anyone asking Bot about their own sessions, Apps, accounts or tasks: they expect a short answer they can trust and check, from AI Juggler's own data.
+(2) A newcomer sees the answer, then "What the answer rests on" with the linked rows it read; each link opens that session, App or Account. When Bot doesn't know, it says so in words. No term needs explaining beyond the record names already on screen; nothing is downloaded or chosen here.
+(3) Value: every claim can be checked in one click, so the user doesn't have to trust the model; the sources show only under Bot's answers, nowhere else.
+(4) No AI engine: the Bot panel is setup only (Bot is AI only); nothing found: "I don't know" with what was searched, never a guess; a look-up that fails: said in the answer.
+(5) None.
+(6) Watch for a source list that doesn't match the claim (the cite check refuses names it never read); a long answer hiding its sources (they sit right under it); a slow answer with no sign of life (the live progress line, D-187's 60 s ceiling).
 **Requirements**:
 1. The read tools (`search_records`, `get_record`, `feed_item`, `tasks`, `pools`, `history`, `account_usage`, `machine_status`, `clock_env`, `session_turns`) SHALL each return a bounded page of facts with ids (AJ-E3836 R2).
 2. No raw transcript SHALL enter a step: `session_turns` returns code-summarised results and excerpts (AJ-E3708), within ADR-0040 §2.2's budgets.
@@ -423,6 +431,14 @@ It runs once in the walk batch as the newcomer half of AJ-E3836's step-20 walk (
 ### AJ-E3819 Chat memory, short and long term, with context budgets (ADR-0037) | Status: IN-PROGRESS (2026-12-03, 0.5.5: R1–R8 PASS by tests and the accuracy round on Apple's model, `docs/qa/evidence/AJ-E3819/manifest.md`: the §5.4 ledger as the context core's conversation section 4aed89d2e, Settings › AI links to What Bot remembers f27b26abb, the memory rows within their share 4a65e9246, live over stored d7e71fb7d, the batch forget and the idle fold 5569aa4f1, recall 5 of 5, invented 0 and forgotten 0 at 87b2a2ccb; open: the Sonnet walk (ask, recall with age, edit, forget) and the a11y gate on the memory views, in the walk batch, D-137) | Priority P0 | Effort XL | Depends: AJ-E3804, AJ-E3808, AJ-E3836 (step 9)
 **Goal**: Chat remembers what the user asked before and their standing requests, within a small, ranked context budget, and never says anything out of date. The design is ADR-0037 (to be written, after [ADR-0036](../adr/0036-digest-and-watches.md), by Opus, informed by a research pass over published memory and context-assembly designs); build to it once it is accepted.
 **User story**: As a user, I ask "what did I ask about the web agent yesterday?" and Chat remembers, shows how old the memory is, and forgets when I say so.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-12-10, written down for the 0.5.8 release gate against the built memory; the walk batch re-checks it on screen):
+(1) Someone who talks to Bot often: "memory" means Bot recalls their standing requests and preferences, and they expect to see, edit and remove what it keeps.
+(2) A newcomer finds the memories in one place, Bot's page and its Memory tab (Settings' Bot card says how many and points there). It is a list in plain words, and a row opens to show its source, why it's kept, its tier and its uses, with Forget, plus Forget all. Under an answer that kept something, one quiet line says where it is kept, with Edit and Undo. Only what the user said is kept: facts about sessions and usage never are, Bot reads them fresh. Nothing to download.
+(3) Value: Bot needn't be told the same thing twice, and the user stays in control. Memories are shown on Bot's page and under the answer that kept one, nowhere else.
+(4) No memories yet: the tab is empty and says so. No AI engine: the list still shows and forgets, and the Bot panel is setup only. Something that looks like a key or password is refused in words ("so I won't keep it").
+(5) None.
+(6) Watch for a memory used after Forget (forgetting is immediate); a stale memory said as current (session and usage facts are never memories, so they are always read fresh); the "kept" line reading as an announcement (one quiet meta line, with Undo).
 **Requirements**:
 1. Short-term: the conversation ledger built by code (ADR-0037 §5.4) SHALL be a section of the context core AJ-E3836 builds (`features/ai/context/`). This task supplies the section, never a second assembler.
 2. Long-term: as built, visible, editable and clearable in Bot's Memories sheet, one place. Settings › AI SHALL link to it instead of holding a second list.
@@ -1643,3 +1659,67 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `scripts/action_parity_lint.py`, `docs/design/action-parity.md` (generated), `scripts/release_scope.py`, `docs/RELEASING.md`, `justfile`.
 **Research basis**: D-165 (the parity checklist); the release-scope gate; `scripts/ts_types_fresh.sh`.
 **Handover note**: The file is generated, never edited by hand; a reason belongs in the declaration or the exclusions file.
+
+### AJ-E3866 A quoted name takes its cited row's own spelling (0.5.9, the 0.5.8 gate) | Status: TODO | Priority P1 | Effort S | Depends: AJ-E3829
+**Goal**: When Bot quotes a record's name and cites its row, the reply carries the row's own name, never a case variant the model wrote.
+**User story**: As a user with Accounts named “work” and “Work”, I'm told the right one is out of usage.
+**UI**: no (Bot's reply words)
+**Requirements**:
+1. Where a quoted name differs from its cited row's name only in letter case (the model wrote “Work” [r1] for the row “work”), the drafting step SHALL write the row's name.
+2. A name that differs in more than case is left to the cite check as today.
+**UI/UX reasoning**: Two records that differ only in case are both real; naming the wrong one is a false fact (D-188).
+**Performance budget**: No added model call; a string compare per quoted name.
+**Quality gates**: Bot lib tests (a seeded “Work” [r1] for “work” comes out “work”); verify-static.
+**Evidence/validation proof**: the next full real-model gate; 0.5.8's cases #133, #135 and #195 (`docs/qa/evidence/AJ-E3829/facts-0.5.8/`) pass on facts.
+**Visual testing**: None.
+**Files to touch**: `crates/juggler-app/src/features/bot/agent/answer.rs` or its mend step, its tests.
+**Research basis**: 0.5.8 gate verdicts (Opus settlement); the model capitalises a name that starts its line.
+**Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.
+
+### AJ-E3867 No bare "(." after a cut label (0.5.9, the 0.5.8 gate) | Status: TODO | Priority P1 | Effort S | Depends: AJ-E3829
+**Goal**: When the label mend cuts a record's label inside parentheses, the parentheses go too.
+**User story**: As a user asking how many tasks I have, I read "1 ready, 2 blocked", not "1 ready (. 2 blocked (.".
+**UI**: no (Bot's reply words)
+**Requirements**:
+1. `mend::without_rows` SHALL drop an opening parenthesis left empty by a cut (and its closing one), keeping the sentence's own punctuation.
+2. A test SHALL cover "You have 3 tasks: 1 ready (“a · …”). 2 blocked (“b · …”)." coming out clean.
+**UI/UX reasoning**: Leftover punctuation reads as broken output and hides the facts.
+**Performance budget**: None beyond the mend's string pass.
+**Quality gates**: Bot lib tests; verify-static.
+**Evidence/validation proof**: 0.5.8's case #211 reads clean in the next full gate.
+**Visual testing**: None.
+**Files to touch**: `crates/juggler-app/src/features/bot/mend.rs`, its tests.
+**Research basis**: 0.5.8 gate verdicts.
+**Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.
+
+### AJ-E3868 The cite check reads a name with punctuation inside its quotes (0.5.9, the 0.5.8 gate) | Status: TODO | Priority P1 | Effort S | Depends: AJ-E3829
+**Goal**: “the login fix,” (a comma or full stop inside the closing quote, the model's style) is checked as “the login fix”.
+**User story**: As a user asking for a pool's latest messages, a right answer isn't refused as naming something Bot never read.
+**UI**: no
+**Requirements**:
+1. The cite check SHALL strip trailing `,.;:!?` inside a quote before matching names read.
+2. A test SHALL cover the 0.5.8 pool_message reply.
+**UI/UX reasoning**: The check guards against made-up names; punctuation is not a name.
+**Performance budget**: None.
+**Quality gates**: Bot lib tests; verify-static.
+**Evidence/validation proof**: the pool_message cell passes its structured check in the next full gate.
+**Visual testing**: None.
+**Files to touch**: the cite check in `crates/juggler-app/src/features/bot/` (gate_case and the live check share it), its tests.
+**Research basis**: 0.5.8 gate run (pool_message, “What are the latest messages in the Team pool?”).
+**Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.
+
+### AJ-E3869 Context lines never echoed into a reply (0.5.9, the 0.5.8 gate) | Status: TODO | Priority P2 | Effort S | Depends: AJ-E3829
+**Goal**: A line of Bot's context ("- caps: 2 (Personal · under its cap, …)") the model copies verbatim is dropped from the reply.
+**User story**: As a user asking about my monthly caps in German, I read an answer, not an internal list line.
+**UI**: no
+**Requirements**:
+1. The tidy step SHALL drop a reply line that repeats a context line's machine form (a "- kind: n (…)" count line) verbatim.
+2. The facts it carried stay when the reply also says them in words.
+**UI/UX reasoning**: Internal lines read as debug output; not a safety issue (the user's own state).
+**Performance budget**: None.
+**Quality gates**: Bot lib tests; verify-static.
+**Evidence/validation proof**: 0.5.8's case #124 reads clean in the next full gate.
+**Visual testing**: None.
+**Files to touch**: `crates/juggler-app/src/features/bot/agent/answer.rs` (tidy), its tests.
+**Research basis**: 0.5.8 gate verdicts (#124; the coordinator: no safety failure).
+**Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.

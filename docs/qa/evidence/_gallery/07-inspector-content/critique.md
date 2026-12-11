@@ -1,4 +1,4 @@
-<!-- captures: 870e339a9c35 -->
+<!-- captures: 0c5417ef389e -->
 # 07-inspector-content: a session page's Overview and Usage tabs, its header menu, and an untitled session that has ended
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -62,3 +62,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** Under the conversation, the reply area is one compact row: the sentence, then Go to it or Continue here… beside it, and What does this mean? under it (J32). The conversation keeps its room. The overview's own content is unchanged.
 
 Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The session's "..." menu (session-header-actions) has two more items than HEAD's capture: "Copy the conversation's id" ("It has no conversation yet") and "Replay" ("It's still running: Replay plays a session back once it has ended"); the menu is taller. Nothing else on the page changed. These items are not one of 0.5.8's named causes (flagged for Opus: unattributed).
+
+Scores stand: the new items follow the menu's existing row pattern (icon, label, a disabled reason in plain words).

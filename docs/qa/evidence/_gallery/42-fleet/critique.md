@@ -1,4 +1,4 @@
-<!-- captures: e68e7e194ab1 -->
+<!-- captures: 69921036ef0b -->
 # 42-fleet: the Fleet page for pairing other Macs, in its link, trust and pairing states
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -37,3 +37,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The Unpair dialog: icon title "Unpair Mac mini? · View only · paired with a code", Ends / Stays / Way back icon rows, the button "Unpair Mac mini" in the destructive style.
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image; a Sonnet checker opened old and new for the matching gate baselines, and Opus checked the flags.
+
+**What changed.** Fleet no longer shows the "Find your Macs through your Figurehead account" chip: Find my Macs is unshipped (#36/#37), so nothing offers it. The This Mac card moves up into the freed space. Nothing else on these screens changed.
+
+Scores stand: one fewer promise of a feature that does not ship.

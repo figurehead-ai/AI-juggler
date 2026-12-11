@@ -60,7 +60,11 @@ impl Run<'_, '_> {
                 // resort before "I couldn't find anything".
                 if matches!(refusal, Refusal::ReadFirst | Refusal::AskedBack) {
                     self.asked_back = first;
-                } else {
+                } else if refusal != Refusal::Language {
+                    // 0.5.8 (the gate: "Zeige meine Sitzungen." showed the
+                    // English first draft after the German redraft failed
+                    // another check): a draft in the wrong language is
+                    // never the one shown.
                     self.fallback = first;
                 }
                 self.first_draft = Some(args.clone());
@@ -106,9 +110,13 @@ impl Run<'_, '_> {
             }
         }
         // Class C: a draft that counted a kind code counted ends on code's
-        // own sentence for it, never on "I couldn't find anything".
+        // own sentence for it, never on "I couldn't find anything". 0.5.8
+        // (the gate: "what is 3+5" drafted "You have 4 accounts." off the
+        // card and ended on "You have 1 account."): never on a turn whose
+        // meaning is aside; a general answer is never a record count.
         if let Some(counted) = drafts
             .iter()
+            .filter(|_| !self.aside)
             .find_map(|d| answer::count_spoken(&answer::draft_words(d), &self.counts))
         {
             let checked = Checked {
@@ -374,8 +382,15 @@ impl Run<'_, '_> {
                     && self
                         .sent()
                         .contains(crate::features::bot::abilities::LINE_HEAD),
+                // The prompt as sent (never the instructions, where the
+                // example itself is).
+                example_unseen: !self
+                    .given_text()
+                    .to_lowercase()
+                    .contains(super::prompt::ACT_EXAMPLE_PLACE),
             },
             accounts: &accounts,
+            account_total: (!self.aside).then_some(accounts.len()),
             asked: &crate::features::ai::world::questions::asked_questions(&self.world),
             sense: &super::sense::Sense::new(self.model, self.goal.lang, &self.sensed),
             follow_up: !self.goal.thread.talked.is_empty(),

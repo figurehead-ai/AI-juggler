@@ -1,9 +1,10 @@
 //! AJ-E2403 (D-41b), the collateral suite extended to observed processes:
-//! a leftover of another app's ended session is stopped only by the user's
-//! own call, only when the live process is the sighted one and its
+//! a leftover of a closed session in the user's own app is stopped by the
+//! user's own call only when the live process is the sighted one and its
 //! session's own process has ended, through the audit (`user:observed`,
 //! the program's name in place of a command line); every other case sends
-//! zero signals; and no automatic rule ever reaches it.
+//! zero signals; and no rule reaches it without a close between turns (Tier
+//! 1's own suite: `features/cleanup/observed_tests.rs`).
 //!
 //! Every process here is the test's own `sleep`, reaped by a guard.
 
@@ -209,10 +210,11 @@ fn every_refusal_sends_zero_signals() {
     assert!(state.audit.history(0).unwrap().is_empty());
 }
 
-/// No automatic rule reaches another app's process: with every account's
-/// rules on and the sweep run past every grace, the sighted leftover lives.
+/// No rule reaches a leftover whose session wasn't seen closing between
+/// turns: with every account's rules on and the sweep run past every
+/// grace, the sighted leftover lives.
 #[test]
-fn no_automatic_rule_ever_stops_another_apps_leftover() {
+fn no_rule_stops_a_leftover_without_a_close_between_turns() {
     let dir = tempfile::tempdir().unwrap();
     let state = app_state(dir.path());
     let mut fixtures = Fixtures(Vec::new());
@@ -248,7 +250,7 @@ fn no_automatic_rule_ever_stops_another_apps_leftover() {
     let _ = juggler_app::features::processes::tick(&state);
     assert!(
         fixtures.alive(helper),
-        "a rule never stops another app's process"
+        "no rule stops it without a close between turns"
     );
     assert!(state.audit.history(0).unwrap().is_empty());
 }

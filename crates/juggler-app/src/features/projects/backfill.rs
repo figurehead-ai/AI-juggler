@@ -160,6 +160,10 @@ pub fn touch_last_used(state: &Arc<AppState>, touched: &[(PathBuf, i64)]) -> App
 /// so clones of one repository group together. Reads only `.git/config`
 /// (following a worktree's `.git` file to its repository).
 pub(crate) fn repo_identity(root: &std::path::Path) -> Option<String> {
+    // PAT-OSP-3: a guarded folder's `.git/config` waits for its entry.
+    if !crate::os_prompts::may_read(root) {
+        return None;
+    }
     let repo =
         juggler_core::storage::worktree_repo_root(root).unwrap_or_else(|| root.to_path_buf());
     let config = std::fs::read_to_string(repo.join(".git").join("config")).ok()?;

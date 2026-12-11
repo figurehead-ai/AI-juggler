@@ -1,7 +1,7 @@
 # The visual gate's record (0.5.4 H28): every baseline a whole gate run
-# compares, one per line, relative to this folder. Written by
 # `scripts/visual_gate.sh --update` from the run's report; CI's `visual` job
 # checks each whole run against it and scripts/visual_specs_check.py fails
+# compares, one per line, relative to this folder. Written by
 # on a baseline not listed here (compared by nothing) or a line with no file.
 linux/account-menu-dark-comfortable-1280x800.png
 linux/account-menu-light-comfortable-1280x800.png
@@ -304,6 +304,7 @@ linux/gallery/99-floor-menu/menu-1280x800-dark.png
 linux/gallery/99-floor-settings/hidden-1280x800-dark.png
 linux/gallery/99-floor-settings/pane-1280x800-dark.png
 linux/gallery/99-floor-settings/recreate-1280x800-dark.png
+linux/gallery/99-folder-access/rows-dark.png
 linux/gallery/99-home-chips/home-1280x800-dark.png
 linux/gallery/99-home-chips/narrowed-1280x800-dark.png
 linux/gallery/99-kit/kit-1024x680-dark.png

@@ -54,7 +54,7 @@ Undo works from a backup AI Juggler makes before each move. Each row says
 until when it's kept ("Backup kept until Nov 30").
 
 - **Keep move backups for** (Settings › Desktop apps › Moves): **1 day**,
-  **7 days** (the default), **30 days** or **Until I delete them**.
+  **7 days** (the default), **30 days** or **Until you delete them**.
 - **Delete backup…** on a row frees its space now. The conversation stays
   where it moved; you can no longer undo that move.
 - When the disk is nearly full, the section offers to clear backups older

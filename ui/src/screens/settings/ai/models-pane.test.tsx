@@ -48,7 +48,7 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     expect(rec.textContent).toContain("no download, no disk");
     expect(within(rec).getByTestId("models-recommended-action").textContent).toBe("Use it");
     // AJ-E3826: only the Beta jobs this version has (the turn review isn't built yet).
-    expect(rec.textContent).toContain("Turns Turn reviews, Bot’s AI, AI summaries in the feed and Digest back on, on this model.");
+    expect(rec.textContent).toContain("Turns Turn reviews, Bot’s AI, AI summaries in the feed and Bot reports back on. Switch any off again under Each job uses.");
     expect(screen.getAllByTestId("model-card").map((card) => card.dataset.model)).toEqual(["qwen3-1-7b-q8", "granite-4-1-3b-q4km", "nemotron-3-nano-4b-q4km", "gemma-4-e2b-q4-0"]);
     expect(screen.getByTestId("models-total").textContent).toBe("0 GB");
     expect(document.getElementById("settings-ai-installed")?.textContent).toContain("Nothing downloaded yet");
@@ -62,7 +62,7 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     expect(pane.textContent).not.toContain("Beta reviews");
     const { PAGE } = await import("./models-words");
     // D-157: the jobs on by default are named too.
-    expect(PAGE.lead).toMatch(/^The AI that writes Bot's answers, the feed's summaries, turn reviews and the digest\./);
+    expect(PAGE.lead).toMatch(/^AI Juggler's AI writes Bot's answers, feed summaries, turn reviews and Bot reports\./);
   });
 
   it("fix 2: each card's memory is the list's own minimum (8 GB, Gemma 16 GB), never a flat figure", async () => {
@@ -71,7 +71,7 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     await show({ ...state, catalog: catalog(state.catalog.mac!, state.catalog.recommendation!, state.catalog.models.map((m) => (m.id === GEMMA.id ? bigger : m))) });
     const gemma = screen.getAllByTestId("model-card").find((card) => card.dataset.model === GEMMA.id)!;
     expect(within(gemma).getByTestId("model-facts").textContent).toContain("24 GB");
-    expect(within(gemma).getByTestId("model-facts").textContent).toContain("Mac or more");
+    expect(within(gemma).getByTestId("model-facts").textContent).toContain("24 GBor more");
     const qwen = screen.getAllByTestId("model-card")[0]!;
     expect(within(qwen).getByTestId("model-facts").textContent).toContain("8 GB");
   });
@@ -128,7 +128,7 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     const box = screen.getByTestId("models-downloading");
     expect(box.textContent).toContain("0.7 GB of 1.8 GB");
     expect(within(box).getByRole("progressbar").getAttribute("value")).toBe("38");
-    expect(box.textContent).toContain("Cancel leaves nothing behind");
+    expect(box.textContent).toContain("Cancel deletes what was downloaded.");
     // One download at a time: every card's Download waits for this one.
     for (const card of screen.getAllByTestId("model-card")) expect(within(card).getByTestId("model-download").hasAttribute("disabled")).toBe(true);
     fireEvent.click(within(box).getByTestId("models-cancel"));
@@ -146,7 +146,7 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     expect(dialog.textContent).toContain("You already have Qwen3 1.7B");
     expect(dialog.textContent).toContain("3.9 GB");
     expect(dialog.textContent).toContain("Stays on this Mac.");
-    expect(dialog.textContent).toContain("Asked for every extra model.");
+    expect(dialog.textContent).toContain("AI Juggler asks before every extra model.");
     expect(document.activeElement?.textContent).toBe("Not now");
     fireEvent.click(within(dialog).getByTestId("models-approval-download"));
     await waitFor(() => expect(window.__AIJ_AI_MODELS__?.download?.id).toBe("granite-4-1-3b-q4km"));
@@ -193,7 +193,7 @@ describe("AJ-E3812 Settings › AI › Models", () => {
 
   it("no list on a Mac with nothing to recommend: says why, with no button", async () => {
     const pane = await show(STATES.nolist!);
-    expect(screen.getByTestId("models-nothing").textContent).toContain("Every job keeps its plain version.");
+    expect(screen.getByTestId("models-nothing").textContent).toContain("Without a model, Bot can't answer; the feed, turn reviews and Bot reports use AI Juggler's own lines.");
     expect(primariesIn(pane)).toHaveLength(0);
     expect(screen.getByTestId("models-unread").textContent).toContain("No model shows until");
   });
@@ -247,7 +247,7 @@ function walked(): ModelsState {
 
 /** Bot's AI helper's system-prompt entry: set up (primed) or not. */
 function helper(primed: boolean): void {
-  const entry: OsPromptInfo = { id: "helper", title: "Start Bot's AI", why: "", system_says: "", click: "", if_declined: "", offered_again: "", needed: true, status: primed ? "asked" : "not_asked", primed, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false };
+  const entry: OsPromptInfo = { id: "helper", title: "Start Bot's AI", why: "", system_says: "", click: "", if_declined: "", offered_again: "", needed: true, status: primed ? "asked" : "not_asked", primed, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false, places: [] };
   window.__AIJ_OS_PROMPTS__ = [entry];
 }
 
@@ -264,15 +264,15 @@ describe("H42 the jobs before Bot's AI helper is set up", () => {
       expect(screen.queryByTestId(`models-pick-${job}`), `${job}: no picker before the check`).toBeNull();
       expect(screen.queryByTestId(`models-beta-${job}`), `${job}: no switch`).toBeNull();
     }
-    expect(lineOf("attention")).toBe("On · Built from the facts, so it needs no model");
+    expect(lineOf("attention")).toBe("On · Works without a model");
     expect(pane.textContent).not.toContain("couldn’t be read");
     const rec = screen.getByTestId("models-recommended");
     expect(rec.textContent).not.toContain("In use");
     expect(within(rec).getByTestId("models-recommended-state").dataset.action).toBe("check");
     expect(within(rec).getByTestId("models-recommended-action").textContent).toBe("Check this Mac");
-    expect(rec.textContent).toContain("Downloaded and ready: its jobs start once AI Juggler checks this Mac.");
+    expect(rec.textContent).toContain("Downloaded. Its jobs start when you click Check this Mac, which starts a small helper inside AI Juggler. AI Juggler explains first; macOS asks nothing the first time.");
     // The Installed row agrees: nothing runs on it yet.
-    expect(screen.getByTestId("models-installed-row").textContent).toContain("used by nothing now");
+    expect(screen.getByTestId("models-installed-row").textContent).toContain("not in use");
     expect(primariesIn(pane).map((button) => button.textContent)).toEqual(["Check this Mac"]);
     plain(pane.textContent ?? "");
     // The check goes through the helper's gate, then asks the engines; nothing is downloaded.

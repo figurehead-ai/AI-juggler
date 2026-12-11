@@ -93,7 +93,7 @@ export function placeFor(places: KnownPlaceInfo[] | null, appPid: number | null)
  * isn't running is "Closed" (was "Not running · seen this hour"), with
  * when it was last seen open in the app's ago-words. */
 export function placeWords(place: KnownPlaceInfo, now: number = Date.now()): string {
-  if (place.lost) return "Lost its window when the system restarted the display";
+  if (place.lost) return "Running, but its window is gone after the system reset the display. Open offers a restart.";
   if (place.paused) return `Keep alive paused: ${place.paused}`;
   if (place.app_pid !== null) return place.keep_alive ? "Running · kept alive" : "Running";
   if (place.keep_alive) return "Closed · keep alive starts it";

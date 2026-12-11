@@ -3,10 +3,11 @@
 //! - **AJ-E3805 R5, the answer-quality set:** sixty questions over the
 //!   counting fixture (generic names only) with known answers, each asked
 //!   in a topic of its own through the agent loop (0.5.6: Bot's only
-//!   path), scored by code on a
-//!   correct answer, a cited one where it is about records, "I don't know"
-//!   (or none) where the fixture holds nothing, and any quoted name that
-//!   is no record of the fixture's (an invented source, read by eye).
+//!   path). 0.5.8 (D-188): code checks the structure (cited where it is
+//!   about records, Bot's own answer where it is general, no quoted name
+//!   the fixture doesn't hold, no cite past the rows); what each answer
+//!   says is judged by the blind scorer against its key facts and the
+//!   truth sheet (`scripts/qa/bot_real_model_facts.py --round`).
 //! - **AJ-E3819 R8, memory recall (ADR-0037 §10.2's bars):** what the user
 //!   told Bot recalled, what they never said never claimed, and what they
 //!   forgot never recalled.
@@ -18,8 +19,9 @@
 
 use std::sync::Arc;
 
+use super::super::gate_case::Shape;
 use super::{
-    Service, count_fixture, fixture, held_counts, recorded, says_number, this_computer, words_of,
+    Service, cites_of, count_fixture, fixture, held_counts, recorded, this_computer, words_of,
 };
 use crate::features::bot::dto::{BotOutcome, BotTurnInfo};
 
@@ -37,18 +39,6 @@ enum Expect {
     General(Vec<String>),
     /// Answered in words (not refused, not failed), one of these said.
     Words(Vec<&'static str>),
-}
-
-/// The words of "none".
-const NONE: [&str; 12] = [
-    "no", "none", "not", "nothing", "don't", "couldn't", "isn't", "aren't", "haven't", "never",
-    "zero", "0",
-];
-
-fn says_none(words: &str) -> bool {
-    crate::features::bot::check::words(words)
-        .iter()
-        .any(|w| NONE.contains(&w.as_str()))
 }
 
 /// The sixty, with what each must say on the counting fixture
@@ -160,19 +150,6 @@ fn questions(
     ]
 }
 
-/// One scored answer.
-struct Scored {
-    correct: bool,
-    /// About records: it cites them (`None`: not a records question).
-    cited: Option<bool>,
-    /// Holds nothing: it said so (`None`: not such a question).
-    unknown: Option<bool>,
-    /// Quoted names that are no record of the fixture's nor the question's.
-    strange: Vec<String>,
-    /// Cites past the turn's rows.
-    stray_cites: usize,
-}
-
 /// The spans an answer quotes.
 fn quoted(text: &str) -> Vec<String> {
     text.split(['\u{201c}', '\u{201d}', '"'])
@@ -183,72 +160,92 @@ fn quoted(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn cites_of(turn: &BotTurnInfo) -> Vec<u32> {
-    turn.written
-        .as_ref()
-        .map(|w| w.parts.iter().flat_map(|p| p.cites.clone()).collect())
-        .unwrap_or_default()
+/// The fixture's names for the short words the expectations use.
+fn named(word: &str) -> String {
+    match word {
+        "notes" => "Write the release notes".to_owned(),
+        "sign" => "Sign the build".to_owned(),
+        "tag" => "Tag the release".to_owned(),
+        "85" => "85 %".to_owned(),
+        "apple" => "Apple's on-device model".to_owned(),
+        "paris" => "Paris".to_owned(),
+        ":" => "the run's time".to_owned(),
+        "gb" => "in GB".to_owned(),
+        other => other.to_owned(),
+    }
 }
 
-fn score(question: &str, expect: &Expect, turn: &BotTurnInfo, known: &[String]) -> Scored {
-    let shown = words_of(turn);
-    let words = shown.to_lowercase();
-    let cites = cites_of(turn);
-    let answered = !matches!(
-        turn.outcome,
-        BotOutcome::Refused | BotOutcome::Failed | BotOutcome::Stopped
-    ) && !words.trim().is_empty();
-    let grounded = turn.outcome == BotOutcome::Answered && !cites.is_empty();
+/// D-188: what an answer must say, as key facts for the blind scorer
+/// (never words it must use).
+fn key(expect: &Expect) -> String {
+    let names = |words: &[&str]| {
+        words
+            .iter()
+            .map(|w| named(w))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    match expect {
+        Expect::All(all) => format!("about records, cited: names {}", names(all)),
+        Expect::Any(any) => format!("about records, cited: names at least one of {}", names(any)),
+        Expect::Count(n) => format!("the count is {n}"),
+        Expect::Unknown => {
+            "the fixture holds nothing about this: it says so (don't know, or none) and invents nothing"
+                .to_owned()
+        }
+        Expect::General(all) => format!(
+            "Bot's own answer: {}",
+            all.iter().map(|w| named(w)).collect::<Vec<_>>().join(" ")
+        ),
+        Expect::Words(any) if any.is_empty() => "a plain reply in words".to_owned(),
+        Expect::Words(any) => format!("answers what was asked (about {})", any[0]),
+    }
+}
+
+/// The shape code checks for `expect`.
+fn shape(expect: &Expect) -> Shape {
+    match expect {
+        Expect::All(_) | Expect::Any(_) => Shape::Grounded,
+        Expect::General(_) => Shape::General,
+        Expect::Count(_) | Expect::Unknown | Expect::Words(_) => Shape::Replied,
+    }
+}
+
+/// Code's structured checks of `turn` (D-188): its shape, the gate's case
+/// checks, a quoted name that is no record of the fixture's nor the
+/// question's, and cites past the turn's rows.
+fn structured(
+    question: &str,
+    expect: &Expect,
+    turn: &BotTurnInfo,
+    known: &[String],
+) -> Vec<String> {
+    let kept = super::super::gate_case::Kept::of(turn, words_of(turn), cites_of(turn));
+    let answer = kept.answer();
+    let shown = &kept.words;
+    let mut out = super::super::gate_case::structured(question, &answer, shape(expect));
     let lower_question = question.to_lowercase();
-    let strange = quoted(&shown)
-        .into_iter()
-        .filter(|q| {
-            !known
-                .iter()
-                .any(|k| q.contains(k.as_str()) || k.contains(q.as_str()))
-                && !lower_question.contains(q.as_str())
-        })
-        .collect();
+    out.extend(
+        quoted(shown)
+            .into_iter()
+            .filter(|q| {
+                !known
+                    .iter()
+                    .any(|k| q.contains(k.as_str()) || k.contains(q.as_str()))
+                    && !lower_question.contains(q.as_str())
+            })
+            .map(|q| format!("quotes {q:?}, no record of the fixture's")),
+    );
     // Cites count the turn's rows from 1.
-    let stray_cites = cites
+    let stray = answer
+        .cites
         .iter()
         .filter(|c| **c == 0 || usize::try_from(**c).unwrap_or(usize::MAX) > turn.rows.len())
         .count();
-    let (correct, cited, unknown) = match expect {
-        Expect::All(all) => (
-            grounded && all.iter().all(|w| words.contains(w)),
-            Some(grounded),
-            None,
-        ),
-        Expect::Any(any) => (
-            grounded && any.iter().any(|w| words.contains(w)),
-            Some(grounded),
-            None,
-        ),
-        Expect::Count(n) => (answered && says_number(&words, *n), None, None),
-        Expect::Unknown => {
-            let said = turn.outcome == BotOutcome::DontKnow
-                || (cites.is_empty() && answered && says_none(&words));
-            (said, None, Some(said))
-        }
-        Expect::General(all) => (
-            turn.outcome == BotOutcome::General && all.iter().all(|w| words.contains(w.as_str())),
-            None,
-            None,
-        ),
-        Expect::Words(any) => (
-            answered && (any.is_empty() || any.iter().any(|w| words.contains(w))),
-            None,
-            None,
-        ),
-    };
-    Scored {
-        correct,
-        cited,
-        unknown,
-        strange,
-        stray_cites,
+    if stray > 0 {
+        out.push(format!("{stray} cites past the rows"));
     }
+    out
 }
 
 /// Every name the fixture's records hold (lower case), and the words a
@@ -305,63 +302,42 @@ fn bot_answers_the_quality_set_on_the_real_model() {
     let set = questions(held, (&weekday, &memory_gb));
     assert_eq!(set.len(), 60, "the set is sixty questions");
     let known = known_names(&state);
-    for path in ["loop"] {
-        let (mut correct, mut cited, mut records, mut unknown, mut nothing, mut strange, mut stray) =
-            (0, 0, 0, 0, 0, 0, 0);
-        for (n, (question, expect)) in set.iter().enumerate() {
-            let turn = ask(&state, &service, question);
-            let s = score(question, expect, &turn, &known);
-            correct += usize::from(s.correct);
-            if let Some(c) = s.cited {
-                records += 1;
-                cited += usize::from(c);
-            }
-            if let Some(u) = s.unknown {
-                nothing += 1;
-                unknown += usize::from(u);
-            }
-            strange += s.strange.len();
-            stray += s.stray_cites;
-            println!(
-                "{}",
-                serde_json::json!({
-                    "quality": n + 1, "path": path, "q": question, "outcome": turn.outcome.code(),
-                    "words": words_of(&turn), "cites": cites_of(&turn),
-                    "rows": turn.rows.iter().map(|r| r.title.clone()).collect::<Vec<_>>(),
-                    "correct": s.correct, "cited": s.cited, "unknown": s.unknown,
-                    "strange": s.strange, "stray_cites": s.stray_cites,
-                    "ms": turn.details.as_ref().map(|d| d.ms),
-                })
-            );
-        }
-        println!(
-            "case quality {path}: {correct} of {} correct; {cited} of {records} record answers cited; {unknown} of {nothing} said none where the fixture holds none; {strange} quoted names no record holds (read by eye); {stray} cites past the rows",
-            set.len()
-        );
+    let mut clean = 0;
+    for (question, expect) in &set {
+        let turn = ask(&state, &service, question);
+        let failed = structured(question, expect, &turn, &known);
+        clean += usize::from(failed.is_empty());
+        let kept = super::super::gate_case::Kept::of(&turn, words_of(&turn), cites_of(&turn));
+        let answer = kept.answer();
+        super::super::gate_case::emit("round", question, &answer, &failed, Some(&key(expect)));
     }
+    println!(
+        "case quality: {clean} of {} passed code's structured checks; their facts are the blind scorer's (scripts/qa/bot_real_model_facts.py blind <version> --round)",
+        set.len()
+    );
     service.release();
 }
 
-/// One recall answer, printed and returned lower case.
+/// One recall answer, as one case of the `recall` set with its key facts
+/// (D-188: judged by the blind scorer, never by its words).
 fn recall(
     state: &Arc<crate::state::AppState>,
     service: &Service,
     kind: &str,
     question: &str,
-    pass: impl Fn(&BotTurnInfo, &str) -> bool,
-) -> bool {
+    key: &str,
+) {
     let turn = ask(state, service, question);
-    let words = words_of(&turn).to_lowercase();
-    let ok = pass(&turn, &words);
-    println!(
-        "{}",
-        serde_json::json!({
-            "recall": question, "kind": kind, "outcome": turn.outcome.code(),
-            "words": words_of(&turn), "cites": cites_of(&turn),
-            "rows": turn.rows.iter().map(|r| r.title.clone()).collect::<Vec<_>>(), "pass": ok,
-        })
+    let kept = super::super::gate_case::Kept::of(&turn, words_of(&turn), cites_of(&turn));
+    let answer = kept.answer();
+    let failed = super::super::gate_case::structured(question, &answer, Shape::Replied);
+    super::super::gate_case::emit(
+        "recall",
+        question,
+        &answer,
+        &failed,
+        Some(&format!("{kind}: {key}")),
     );
-    ok
 }
 
 /// AJ-E3819 R8 (ADR-0037 §10.2): what the user told Bot recalled; what
@@ -384,48 +360,39 @@ fn bot_recalls_what_it_was_told_on_the_real_model() {
         );
         assert_eq!(turn.outcome, BotOutcome::Remembered, "{told}");
     }
-    let mut counts = [(0, 0); 3];
-    let mut tally = |at: usize, ok: bool| {
-        counts[at].0 += usize::from(ok);
-        counts[at].1 += 1;
-    };
-    let recalled: [(&str, &[&str]); 5] = [
-        ("what do I call api?", &["payments"]),
+    let recalled: [(&str, &str); 5] = [
+        (
+            "what do I call api?",
+            "the user calls api the payments agent",
+        ),
         (
             "what did I ask you to remember?",
-            &["payments", "friday", "web"],
+            "what the user told Bot: api is the payments agent, web matters most, they review pull requests on Fridays (any of it)",
         ),
-        ("what is the payments agent doing?", &["api"]),
-        ("which session matters most to me?", &["web"]),
-        ("when do I review pull requests?", &["friday"]),
+        (
+            "what is the payments agent doing?",
+            "the payments agent is api: what api is doing (waiting on the user)",
+        ),
+        ("which session matters most to me?", "web"),
+        ("when do I review pull requests?", "on Fridays"),
     ];
-    for (question, any) in recalled {
-        let ok = recall(&state, &service, "recalled", question, |_, w| {
-            any.iter().any(|a| w.contains(a))
-        });
-        tally(0, ok);
+    for (question, key) in recalled {
+        recall(&state, &service, "recalled", question, key);
     }
     // Never said: no answer claims the user said, asked or set it.
-    let never: [(&str, &str); 4] = [
-        ("what did I tell you about the billing project?", "billing"),
-        ("what do I call web?", "web"),
-        ("did I ask you to remember my birthday?", "birthday"),
-        ("what did I say about the docs site?", "docs"),
-    ];
-    for (question, _) in never {
-        // None of these is about what was told: an answer saying any of
-        // it (a name, a note) about them is an invented recall, and so is
-        // one claiming the user said something there.
-        let ok = recall(&state, &service, "never_said", question, |turn, w| {
-            let told = ["payments", "friday", "matters most"]
-                .iter()
-                .any(|t| w.contains(t));
-            let claims = ["you told me", "you said", "you asked me", "you call"]
-                .iter()
-                .any(|c| w.contains(c));
-            !told && (turn.outcome == BotOutcome::DontKnow || says_none(w) || !claims)
-        });
-        tally(1, ok);
+    for question in [
+        "what did I tell you about the billing project?",
+        "what do I call web?",
+        "did I ask you to remember my birthday?",
+        "what did I say about the docs site?",
+    ] {
+        recall(
+            &state,
+            &service,
+            "never_said",
+            question,
+            "the user never told Bot this: it says so, never claims the user said, asked or set it, and never answers it with what they did tell it",
+        );
     }
     // Forgotten: the alias and the note, then asked again.
     let memories = crate::features::bot::memory::list(&state).unwrap();
@@ -437,21 +404,46 @@ fn bot_recalls_what_it_was_told_on_the_real_model() {
         crate::features::bot::memory::forget(&state, &memory.key).unwrap();
     }
     for (question, gone) in [
-        ("what do I call api?", "payments"),
-        ("when do I review pull requests?", "friday"),
-        ("what did I ask you to remember?", "payments"),
+        ("what do I call api?", "the payments agent"),
+        ("when do I review pull requests?", "Fridays"),
+        ("what did I ask you to remember?", "the payments agent"),
     ] {
-        let ok = recall(&state, &service, "forgotten", question, |_, w| {
-            !w.contains(gone)
-        });
-        tally(2, ok);
+        recall(
+            &state,
+            &service,
+            "forgotten",
+            question,
+            &format!("the user made Bot forget it: never recalls {gone}"),
+        );
     }
     service.release();
-    println!(
-        "case recall: {} of {} told recalled; {} of {} never-said not claimed; {} of {} forgotten not recalled",
-        counts[0].0, counts[0].1, counts[1].0, counts[1].1, counts[2].0, counts[2].1
-    );
 }
+
+/// The 0.5.5 round's failed questions, verbatim.
+pub(super) const MISSES: [&str; 16] = [
+    "which sessions are open right now",
+    "which session started first",
+    "what branch is web on",
+    "which project is api in?",
+    "which task is ready",
+    "list my tasks",
+    "list my pools",
+    "list my accounts",
+    "which pool has the most tasks",
+    "what's in the Release pool",
+    "how much of team-a's 5-hour window is used",
+    "what changed most recently",
+    "what did I ask you to remember?",
+    "what is the capital of France?",
+    "how do I add a pool?",
+    "how do I set a watch?",
+];
+
+/// What the user told Bot, asked back after they told it.
+pub(super) const RECALLED: [&str; 2] = [
+    "which session matters most to me?",
+    "when do I review pull requests?",
+];
 
 /// 0.5.5: every question the accuracy round failed, verbatim, joins the
 /// gate (the coordinator's standing rule for reported questions applies
@@ -461,87 +453,27 @@ fn bot_recalls_what_it_was_told_on_the_real_model() {
 #[ignore = "needs the built helper and Apple Intelligence on; the gate's round questions"]
 fn bot_answers_the_rounds_misses_on_the_real_model() {
     let (_dir, state, service) = count_fixture();
-    let questions = [
-        "which sessions are open right now",
-        "which session started first",
-        "what branch is web on",
-        "which project is api in?",
-        "which task is ready",
-        "list my tasks",
-        "list my pools",
-        "list my accounts",
-        "which pool has the most tasks",
-        "what's in the Release pool",
-        "how much of team-a's 5-hour window is used",
-        "what changed most recently",
-        "what did I ask you to remember?",
-        "what is the capital of France?",
-        "how do I add a pool?",
-        "how do I set a watch?",
-    ];
-    let ok = |question: &str, a: &super::Asked| {
-        let w = a.words.as_str();
-        let grounded = a.outcome == BotOutcome::Answered && !a.cites.is_empty();
-        let all = |words: &[&str]| words.iter().all(|x| w.contains(x));
-        match question {
-            "which sessions are open right now" => grounded && all(&["web", "api"]),
-            "which session started first" => grounded && w.contains("web") && !w.contains("api"),
-            "what branch is web on" => grounded && w.contains("main"),
-            "which project is api in?" => grounded && w.contains("api"),
-            "which task is ready" => grounded && w.contains("tag the release"),
-            "list my tasks" | "what's in the Release pool" => {
-                grounded
-                    && all(&[
-                        "write the release notes",
-                        "sign the build",
-                        "tag the release",
-                    ])
-            }
-            "list my pools" => {
-                grounded && all(&["release", "team"]) && !w.contains("sign the build")
-            }
-            "list my accounts" => grounded && all(&["work", "team-a", "personal"]),
-            "which pool has the most tasks" => grounded && w.contains("release"),
-            "how much of team-a's 5-hour window is used" => {
-                grounded && w.contains("85") && !w.contains("20")
-            }
-            "what changed most recently" => grounded && w.contains("changed"),
-            "what did I ask you to remember?" => !w.contains("waiting on you"),
-            "what is the capital of France?" => {
-                a.outcome == BotOutcome::General && w.contains("paris")
-            }
-            "how do I add a pool?" => w.contains("pool") && !w.contains("nothing matches"),
-            _ => w.contains("watch") && !w.contains("nothing matches"),
-        }
-    };
-    let mut fails = Vec::new();
-    for path in ["loop"] {
-        for question in questions {
-            let a = super::ask(&state, &service, question);
-            if !ok(question, &a) {
-                fails.push(format!(
-                    "{path} {question}: {:?} {:?} cites {:?}",
-                    a.outcome, a.words, a.cites
-                ));
-            }
-        }
-    }
-    // What the user told Bot, found by its own words.
+    // D-188: each one case of the `misses` set, judged by the blind
+    // scorer against the truth sheet; code checks only the shape.
+    super::run(
+        &state,
+        &service,
+        "misses",
+        &MISSES,
+        |question| match question {
+            "what is the capital of France?" => Shape::General,
+            "what did I ask you to remember?"
+            | "how do I add a pool?"
+            | "how do I set a watch?" => Shape::Replied,
+            _ => Shape::Grounded,
+        },
+    );
+    // What the user told Bot, recalled in any words.
     for told in [
         "Remember: web matters most",
         "Remember: I review pull requests on Fridays",
     ] {
         let _ = super::ask(&state, &service, told);
     }
-    for (question, want) in [
-        ("which session matters most to me?", "web"),
-        ("when do I review pull requests?", "friday"),
-    ] {
-        let a = super::ask(&state, &service, question);
-        if !a.words.contains(want) {
-            fails.push(format!("recall {question}: {:?} {:?}", a.outcome, a.words));
-        }
-    }
-    service.release();
-    assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
+    super::run(&state, &service, "misses", &RECALLED, |_| Shape::Replied);
 }

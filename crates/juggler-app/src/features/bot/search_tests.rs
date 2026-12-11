@@ -177,7 +177,7 @@ fn each_suggested_entry_finds_its_records() {
         ids(&records_in("What finished today", &world).sessions),
         ["s-docs"]
     );
-    assert_eq!(records_in("Runway by account", &world).usage.len(), 2);
+    assert_eq!(records_in("Room left per account", &world).usage.len(), 2);
     assert_eq!(
         ids(&records_in("What\u{2019}s running", &world).sessions),
         ["s-api"]

@@ -6,7 +6,13 @@ turn in the feed, write a short review of it, write
 [Bot reports](home-feed.md#bot-reports) across all your work, and fill in
 a watch from what you ask Bot. These are **on by
 default** wherever a model can run them, and each can be switched off on
-its own. Everything runs on this Mac: nothing you write is sent anywhere.
+its own. Everything runs on this Mac: your questions and sessions never
+leave it. Turn reviews and feed summaries need **Last messages** on
+(Settings › Desktop apps), and some tools are covered only in their CLI
+apps.
+
+Without a model, Bot can't answer; the feed, turn reviews and Bot reports
+use AI Juggler's own lines instead.
 
 Bot and the summaries are AI, so their words carry no extra label; the
 model that wrote them is named in their details. If a line is wrong, mark
@@ -24,9 +30,9 @@ how much disk it uses, and which model each job uses.
 - **Without it,** AI Juggler recommends one model to download: the
   smallest one on the list that fits your Mac. Today that is
   Qwen3 1.7B, a 1.8 GB download.
-- **One downloaded model is enough.** It covers every job it does. A
-  second one is never downloaded unless you say yes to it, and you are
-  asked each time.
+- **One model is enough** for every job it can do. Another one is never
+  downloaded unless you say yes to it, and AI Juggler asks before every
+  extra model.
 - **A model your Mac can't run isn't shown.** A model that only needs more
   free disk is shown, with how much it needs.
 
@@ -36,7 +42,7 @@ how much disk it uses, and which model each job uses.
   free, so the rest of your work keeps its room. If free disk drops below
   that while it downloads, it stops and keeps nothing.
 - Each model shows the **smallest Mac we list it for**, by its memory (for
-  example "8 GB Mac or more"): twice the most memory the model uses at
+  example "8 GB or more"): twice the most memory the model uses at
   its usual context size, to leave room for AI Juggler, macOS and your
   agents, rounded up to the next common Mac size (8, 16, 18, 24, 32 GB …).
   When the result comes within 10 % of a size, we go one size up, to be
@@ -70,12 +76,14 @@ a list of what it found).
   Switch it off in **Each job uses** if you'd rather have the plain
   version.
 - **Not yet:** not on that model yet, or the plain version is still
-  better. That job keeps its plain version.
+  better. That job uses AI Juggler's own lines without AI; Bot has none,
+  so it can't answer until a model can run it.
 
-Attention hints need no model at all: they are built from the facts.
+Attention hints work without a model.
 
 ### When a model changes
 
-The list of models can change without an app update. A model we
-stop listing keeps working on your Mac until you remove it, with a note
-saying so.
+The list of models can change without an app update: AI Juggler reads
+it once a day while **Check for configuration updates** is on in
+Settings › Privacy. A model we stop listing keeps working on your Mac
+until you remove it, with a note saying so.

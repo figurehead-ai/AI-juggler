@@ -117,6 +117,27 @@ const ABOUT_BOT: Record<string, string> = {
   all: "what Bot keeps and how it works",
 };
 
+/** 0.5.8: the kind registry's keys (`ai::kinds`) where its own word
+ * isn't the one the app says. */
+const LISTED_WORDS: Record<string, string> = {
+  apps: "Apps",
+  macs: "paired computers",
+  signins: "sign-ins",
+  caps: "monthly caps",
+  prs: "pull requests",
+};
+
+/** 0.5.8: what each status or settings section (`ready::STATUS`,
+ * `ready::SETTINGS`) is, as "What Bot looked at" says it. */
+const STATUS_WORDS: Record<string, string> = {
+  status_floor: "what’s on the Floor",
+  status_cleanup: "what there is to clean up",
+  status_notification_centre: "the notifications and alerts",
+  status_backups: "the move backups",
+  settings_ai: "the AI settings",
+  settings_notifications: "the notification settings",
+};
+
 const STEP_WORDS: Record<string, (args: Args) => string> = {
   searched: ([query, kind]) => (query ? `Searched for ${quoted(query)} in ${searchedIn(kind)}` : `Looked through the ${searchedIn(kind)}`),
   read_record: ([name]) => `Read ${quoted(name)}`,
@@ -146,6 +167,10 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   // P7: what the user pays and spends, read by code.
   seeded_spend: ([why]) => (why ? `Brought in what you pay and spend (${why})` : "Brought in what you pay and spend"),
   seeded_shipped: ([why]) => (why ? `Brought in what shipped (${why})` : "Brought in what shipped"),
+  // 0.5.8: every record of the kind asked about, by name, read by code.
+  seeded_listing: ([kind]) => `Brought in every one of your ${LISTED_WORDS[kind ?? ""] ?? kind ?? "records"}`,
+  // 0.5.8: AI Juggler's own state, a screen's status or a settings area.
+  seeded_status: ([key]) => `Brought in ${STATUS_WORDS[key ?? ""] ?? "AI Juggler’s own state"}`,
   // 0.5.7 (P3): the actions the question touches, from the app's menus.
   // D-186 v3: the reasoning questions answered before the draft.
   seeded_vetted: ([why]) => (why ? `Checked what came in (${why})` : "Checked what came in"),

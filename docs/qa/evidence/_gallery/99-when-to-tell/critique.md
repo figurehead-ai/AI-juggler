@@ -1,4 +1,4 @@
-<!-- captures: 3f7390bbd8d5 -->
+<!-- captures: b03675c4afb5 -->
 <!-- captures: pending -->
 # 99-when-to-tell: Notifications › When to tell me
 
@@ -71,3 +71,13 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | 19 | Rich-mode colour | 4 | Icon rows, switches, the accent for on. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Notifications › Quiet hours and When to tell me: the hints are longer (cause 3).
+
+Scores stand, with one flag: "Only with A session waits for you on." names its switch unquoted (cause 7 quoted them elsewhere); see 99-settings-search.
+
+**Opus check (2026-12-10).** the wait hint now names its switch in quotes (“Works only while “A session waits for you” is on.”); the final render shows it.

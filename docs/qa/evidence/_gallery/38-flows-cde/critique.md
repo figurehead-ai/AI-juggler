@@ -1,4 +1,4 @@
-<!-- captures: 0884d92d08bd -->
+<!-- captures: 1537b37ac5cf -->
 # 38-flows-cde: Add an account's tool cards and the New session dialog with its room-left checks
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -61,3 +61,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The Add an app and launch sheets are unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The launch dialogs (tight, ok, expanded: "Start in ai-juggler on Claude Code CLI · Work Max", "Tight — this session may use most of the room left") are unchanged; Home behind them has the Your apps card (D-192).
+
+Only the backdrop changed; the family's own screen did not. Scores stand.

@@ -5,5 +5,6 @@ pub mod alerts;
 pub mod commands;
 pub mod dto;
 pub mod inventory;
+pub mod observed;
 pub mod status;
 pub mod sweep;

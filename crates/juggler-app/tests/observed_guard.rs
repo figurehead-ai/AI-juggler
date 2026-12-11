@@ -98,7 +98,9 @@ fn every_stop_path_refuses_a_tool_we_did_not_start() {
             "the session stop refuses it"
         );
     }
-    // The automatic tiers never see it either (no ledger row).
+    // The automatic tiers never touch it either: no ledger row, and no
+    // session it was sighted in (Tier 1 tidies only a closed session's
+    // sighted leftovers).
     juggler_app::features::cleanup::sweep::auto_cleanup_sweep(&state, i64::MAX / 2);
 
     assert!(alive(pid), "never signalled");

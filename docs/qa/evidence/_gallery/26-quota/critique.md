@@ -1,4 +1,4 @@
-<!-- captures: 3487714abddd -->
+<!-- captures: 21ec1dbf6180 -->
 # 26-quota: a session's Usage tab: token counts, the account's 5-hour and weekly windows, and the live How it's going cards, in blocked, measured, no-data and stale states
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -29,3 +29,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The session page's header gains a pane toggle at its right end, the state chip carries its mark ("× Stopped with an error"), and the conversation box has a find icon. The quota card and its words are unchanged.
 
 Only the backdrop changed; the family's own screen did not. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Only the session header's actions differ: a disabled "Run in AI Juggler" button now sits beside Resume ("Out of room"), and the app chip shortens to "Work Max" (HEAD: "Claude Code CLI · Work Max") to make room. The Usage tab below (its account's window, "Used up until 5:13 AM") is unchanged. The new button is not one of 0.5.8's named causes (flagged for Opus: unattributed).
+
+Scores stand, but the chip no longer names the app on this capture.

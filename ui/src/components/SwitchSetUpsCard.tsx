@@ -87,9 +87,9 @@ export function SwitchSetUpsCard(): JSX.Element | null {
       <div>
         <h3 className="text-section text-ink">Set up by AI Juggler</h3>
         <p className="mt-0.5 text-meta text-ink-2">
-          What you had AI Juggler add or change: set-ups for a switch, settings copied into an
-          app, and rules files brought in line. Undo puts each back, if it's still as it was
-          made.
+          Changes AI Juggler made at your request: things added for a switch, settings copied
+          into an app, and project rules files made to match. Undo puts each back, unless it
+          changed since.
         </p>
       </div>
       {setUps.length > 0 && (

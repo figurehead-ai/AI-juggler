@@ -4,8 +4,8 @@
  * quiet, when nothing runs on it. The rail's icon-only Out mark (an App's
  * header, an idle App's row) and the top bar's out count take that level
  * from the one rule (`RoomChip`'s `roomLevel`), from the work running now
- * (`workingRows`, `liveOnRoom`). Home's runway chip is in
- * home-runway-out.test.
+ * (`workingRows`, `liveOnRoom`). Home's runway chip (under each App on
+ * Your apps) is in home-app-runway.test.
  *
  * The world is AJ-E3210's split sign-in: the aij-test profile's desktop
  * App is on the personal plan (out), its folder's CLI on the Team seat.

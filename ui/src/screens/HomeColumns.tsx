@@ -1,7 +1,7 @@
 /**
  * D-118 (AJ-E3701 R1) and AJ-E2114 — Home's body. With room, two columns
  * that scroll on their own: the feed on the left, read at 720 px at most,
- * and the right column (Your apps, Runway by account).
+ * and the right column (Your apps, each App with its Account's runway).
  *
  * Narrow (under 860 px of main area), or with the column hidden by the
  * header's toggle or ⌥⌘B, the feed keeps its own scroll beside the

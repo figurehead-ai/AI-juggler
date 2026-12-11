@@ -1,4 +1,4 @@
-<!-- captures: 5d066101be2f -->
+<!-- captures: cea5be0d86d0 -->
 # 24-fleet: the Processes page scrolled down to Automatic cleanup and Your other Macs, with a paired Mac Studio's leftover process
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -33,5 +33,13 @@ Re-captured once on the release HEAD after the last fixes. What changed: The len
 Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
 
 **What changed.** The Processes page's Automatic cleanup is a card per app with icon rows and switches (as 18-ports). 
+
+Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The machine filter's Processes page has Automatic cleanup in plain sentences: "Only dev servers and watchers AI Juggler can verify, after their session ended", and each switch says what on does (causes 3 and 5), so its three app cards are taller and the page runs further down. "Your other Macs" below it is as before.
 
 Scores stand.

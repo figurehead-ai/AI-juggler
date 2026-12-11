@@ -1,4 +1,4 @@
-<!-- captures: 6addbe22718c -->
+<!-- captures: 65f465726471 -->
 # 47-remote-focus: a Mac mini session's Actions tab after Focus on Mac mini, with each outcome, the view-only state and the palette listing the remote session
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -34,3 +34,13 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The palette is unchanged apart from one Open now row's where-words. Home behind it is in its 0.5.5 style: Needs you sits flat on the reading column with no tinted cards (D-169), the header counts sessions ("6 sessions", was "6 open"), the lens row reads All · Needs you · Sessions · Tasks · Pools · More with Running, Finished and Failed chips, Your apps' rows say Go to (was Open) over "N sessions · M working", and feed rows are narrated with the app's mark.
 
 Only the backdrop changed; the family's own screen did not. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The palette (a remote session listed with "on Mac mini · live") titles its group "Running" (HEAD: "Open now"). Its Suggested list still says "Runway by account" where today's fix says "Room left per account" (flagged for Opus: stale or not yet taken).
+
+Scores stand, with the Suggested label to be re-checked after the re-render.
+
+**Opus check (2026-12-10).** the Suggested list read “Runway by account” in the first render; the final render shows “Room left per account”.

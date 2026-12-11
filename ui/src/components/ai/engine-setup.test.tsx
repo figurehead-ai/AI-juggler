@@ -96,7 +96,7 @@ describe("AJ-E3823 the guide on screen", () => {
     expect(within(apple).getByRole("button", { name: "Use Apple's on-device model" })).toBeTruthy();
     const qwen = screen.getByRole("article", { name: "Qwen3 1.7B" });
     expect(qwen.dataset.recommended).toBeUndefined();
-    expect(qwen.textContent).toContain("A small AI from the Qwen team, 1.8 GB, runs only on this Mac");
+    expect(qwen.textContent).toContain("A small AI, 1.8 GB, runs only on this Mac");
     expect(qwen.textContent).toContain("Not downloaded yet · 212 GB free on this Mac");
     expect(within(qwen).getByRole("button", { name: "Download Qwen3 1.7B · 1.8 GB" })).toBeTruthy();
     expect(primariesIn(setup)).toHaveLength(1);
@@ -159,11 +159,11 @@ describe("AJ-E3823 the guide on screen", () => {
   // check is its first start, and the click goes through the gate first.
   it("not set up yet: says so, and Check this Mac is the one primary", async () => {
     window.__AIJ_OS_PROMPTS__ = [
-      { id: "helper", title: "Start Bot's AI", why: "", system_says: "", click: "", if_declined: "", offered_again: "", needed: true, status: "not_asked", primed: false, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false },
+      { id: "helper", title: "Start Bot's AI", why: "", system_says: "", click: "", if_declined: "", offered_again: "", needed: true, status: "not_asked", primed: false, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false, places: [] },
     ];
     const setup = await show(withApple("unchecked", STATES.noanswer));
     await waitFor(() => expect(screen.getByTestId("setup-apple-state").textContent).toBe("Not checked yet"));
-    expect(screen.getByTestId("setup-apple-why").textContent).toContain("tells you first");
+    expect(screen.getByTestId("setup-apple-why").textContent).toContain("AI Juggler explains first; macOS asks nothing the first time.");
     expect(setup.textContent).not.toContain("install AI Juggler again");
     expect(primariesIn(setup).map((b) => b.textContent)).toEqual(["Check this Mac"]);
     fireEvent.click(screen.getByTestId("setup-apple-set-up"));
@@ -215,14 +215,14 @@ describe("AJ-E3823 the guide on screen", () => {
     const body = screen.getByTestId("setup-what-body").textContent ?? "";
     expect(body).toContain("a small AI (a language model) that runs on this Mac");
     expect(body).toContain("Qwen3 1.7B is one 1.8 GB file in AI Juggler’s own folder on this Mac.");
-    expect(body).toContain("made by the Qwen team and downloaded from Hugging Face");
+    expect(body).toContain("Qwen3 1.7B is downloaded from Hugging Face");
     expect(body).toContain("Nothing you ask leaves this Mac");
     expect(body).toContain("Remove Qwen3 1.7B any time in Settings › AI › Models.");
   });
 
   it("roles and words: a labelled group of two labelled choices, no bare Download, no internal words", async () => {
     const setup = await show(STATES.appleoff!);
-    expect(screen.getByRole("region", { name: "Choose the small AI that writes Bot’s answers" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Choose the AI that runs on this Mac" })).toBeTruthy();
     expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "Set up Bot" })).toBeTruthy();
     const what = screen.getByTestId("setup-what-body").textContent ?? "";

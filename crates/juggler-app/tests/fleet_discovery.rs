@@ -215,3 +215,23 @@ fn a_key_swapped_after_the_comparison_is_never_pinned() {
         "the attacker's key is not pinned"
     );
 }
+
+/// 0.5.8 privacy fix (the Settings audit's #37): a yes to Find my Macs
+/// stored unseen before 0.5.8 is turned off once at start, and no devices
+/// call follows; the step runs only once.
+#[test]
+fn an_unseen_yes_is_forgotten_once() {
+    let work = tempfile::tempdir().unwrap();
+    let server = Arc::new(Directory::default());
+    let state = linked(work.path(), &server);
+    discovery(&state, true);
+    assert!(figurehead::feature_on(&state, "fleetDiscovery"));
+    assert!(figurehead::forget_unshipped_yes(&state).unwrap());
+    assert!(!figurehead::feature_on(&state, "fleetDiscovery"));
+    assert!(fleet_account::fleet_account_macs_impl(&state).is_err());
+    assert_eq!(server.device_calls(), 0, "no devices call once it's off");
+    assert!(
+        !figurehead::forget_unshipped_yes(&state).unwrap(),
+        "once only"
+    );
+}

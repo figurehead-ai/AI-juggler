@@ -52,7 +52,7 @@ export function AppearanceCard(): JSX.Element {
   return (
     <Card className="flex flex-col gap-5 p-5" data-testid="settings-appearance">
       <CardTitle id="appearance-title">Appearance</CardTitle>
-      <ChoiceGroup legend="Theme" hint={`${themeKeys.words} switches between them from anywhere.`} labelledBy="appearance-title">
+      <ChoiceGroup legend="Theme" hint={`${themeKeys.words} switches the theme anywhere in AI Juggler.`} labelledBy="appearance-title">
         {options.map((option) => (
           <ChoiceOption
             key={option.id}

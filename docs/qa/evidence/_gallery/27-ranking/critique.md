@@ -1,4 +1,4 @@
-<!-- captures: 0e23e707fe5e -->
+<!-- captures: 2a8c51fd2407 -->
 # 27-ranking: how accounts are ranked for new work: the Home queue, the bell's notifications, and the New session dialog's Ranked for you list with its Why this order? explanation
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -69,3 +69,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The Notifications panel is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The notification popover (Needs you · 6, with Watches and Mark all read) is unchanged. Home behind it differs: the title wraps to two lines ("6 need you: 2 stopped with an error, 1 asks, 1 limit, 1 low on room"), and the right column is the Your apps card (D-192).
+
+Only the backdrop changed; the family's own screen did not. Scores stand.

@@ -157,30 +157,35 @@ Out mark and its notices show it, named by where it came from: "64% left
 5-hour and weekly windows count; a week on one model shows on the
 session's own page.
 
-## Runway by account, on Home
+## Each app's room, on Home
 
-Home's **Runway by account** shows, for each account, how much room is
-left at a glance: its name, the room left in the tighter of its windows
-("42% left"), a thin meter, and one line under it. All the apps signed in
-to one account share one row; point at its name for its plan and its
-apps.
+Every app runs on an account, so Home's **Your apps** shows each app with
+its account's room left, under the app's own line: a thin bar and one
+line. Apps that share an account each show the same room.
 
-- **The line under the meter** says when it resets and how many sessions
-  use it now: "Low · resets 3:13 PM · 2 sessions on it". **Low** means 25%
-  or less is left.
-- **An old reading says so in the figure**: "29% left 1 day ago". When
-  you've worked since and the estimate is lower, the figure is the
-  estimate, "About 0% left", and the line under it names the reading:
-  "last reading 29% left, from the Claude app, 1 day ago".
+- **The line** names the account (its colour dot and name; click the name
+  to open its page), the room left in the tighter of its windows and when
+  it resets: "Work · 31% left · resets Fri 7:00 AM". **Low** means 25% or
+  less is left: "Low · 12% left".
+- **Out** shows a full red bar and "Out · resets 7:00 AM tomorrow".
+- **An old reading says how old**: "29% left · resets Thu 9:00 AM · as of
+  1 day ago". When you've worked since and the estimate is lower, the
+  line shows the estimate, "About 0% left (estimated)"; point at the line
+  for the last reading.
 - **On credits** means its window is used up and its credits carry the
   work on.
-- **Not measured yet**, with **Measure its limits ›**, means the tool
-  hasn't reported this account's limits. AI Juggler never guesses a
-  percentage.
+- **Limits not measured yet**, with **Measure its limits ›** or **How
+  it's measured ›**, means the tool hasn't reported this account's limits.
+  AI Juggler never guesses a percentage. A tool that doesn't report limits
+  says so: "Grok Build doesn't report its limits to AI Juggler yet".
+- **Sign-in not known yet** means AI Juggler can't tell which account the
+  app is on yet. For a CLI app, **Sign in again ›** fixes it; a desktop
+  app's account shows once it has run a session. **Not signed in** comes
+  with **Sign in ›**.
 
-Click a row to open the account's page. The Accounts page sums the rows
-up in one line, such as "Best for new work: Personal, 62% left.", and
-**New session** ranks apps by the same room; see
+Accounts with no app aren't on Home; the Accounts page lists every
+account, and sums them up in one line, such as "Best for new work:
+Personal, 62% left." **New session** ranks apps by the same room; see
 [Sessions and the terminal](sessions-and-the-terminal.md).
 
 ## How long a limit will last

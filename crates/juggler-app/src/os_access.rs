@@ -435,6 +435,10 @@ pub enum SystemPage {
     /// Where the system's own AI is turned on (macOS: Apple Intelligence
     /// & Siri).
     AppleIntelligence,
+    /// Where an app's reading of protected folders and other disks is
+    /// allowed again after a no (macOS: Privacy & Security › Files and
+    /// Folders).
+    FilesAndFolders,
 }
 
 impl SystemPage {
@@ -446,6 +450,9 @@ impl SystemPage {
                 Self::Storage => "x-apple.systempreferences:com.apple.settings.Storage",
                 Self::AppleIntelligence => {
                     "x-apple.systempreferences:com.apple.Siri-Settings.extension"
+                }
+                Self::FilesAndFolders => {
+                    "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders"
                 }
             })
         } else {
@@ -480,7 +487,11 @@ mod tests {
     #[test]
     fn a_system_page_opens_only_its_fixed_address() {
         let on_macos = cfg!(target_os = "macos");
-        for page in [SystemPage::Storage, SystemPage::AppleIntelligence] {
+        for page in [
+            SystemPage::Storage,
+            SystemPage::AppleIntelligence,
+            SystemPage::FilesAndFolders,
+        ] {
             let url = page.url();
             assert_eq!(url.is_some(), on_macos, "{page:?}");
             if let Some(url) = url {

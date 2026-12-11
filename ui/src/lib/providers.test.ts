@@ -35,7 +35,7 @@ describe("providers — copy helpers", () => {
     expect(toolFound(row)).toBe(true);
     expect(versionNotAsked(row)).toBe(true);
     const words = installWords(row as never);
-    expect(words).toContain("version isn't known");
+    expect(words).toBe("Installed; version not known");
     expect(words).not.toMatch(/couldn't check|not installed/i);
   });
 });

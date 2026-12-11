@@ -1,5 +1,5 @@
 /**
- * AJ-E3701 R3: Your apps, Runway by account and the feed's pinned zone
+ * AJ-E3701 R3: Your apps (since 0.5.8 with each App's runway) and the feed's pinned zone
  * (Needs you now) fold, and each one's state is remembered per viewer
  * (localStorage, read and written in a try/catch): a folded section opens
  * folded on the next visit, and a viewer with no storage still folds, for
@@ -19,7 +19,6 @@ afterEach(() => {
 const SECTIONS = [
   { id: "home-needs-now", label: "Needs you now", count: 2, level: 2 as const },
   { id: "home-apps", label: "Your apps", count: 4, level: 0 as const },
-  { id: "home-runway", label: "Runway by account", count: undefined, level: 0 as const },
 ];
 
 function draw(section: (typeof SECTIONS)[number]) {
@@ -60,8 +59,8 @@ describe("a Home section's fold, remembered (AJ-E3701 R3)", () => {
     draw(SECTIONS[1]!);
     fireEvent.click(screen.getByTestId("home-apps-fold"));
     cleanup();
-    draw(SECTIONS[2]!);
-    expect(screen.getByTestId("home-runway-fold").getAttribute("aria-expanded")).toBe("true");
+    draw(SECTIONS[0]!);
+    expect(screen.getByTestId("home-needs-now-fold").getAttribute("aria-expanded")).toBe("true");
   });
 
   it("names the chevron with its count, the pinned zone's in words with its level", () => {

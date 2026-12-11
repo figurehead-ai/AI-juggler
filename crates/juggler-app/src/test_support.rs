@@ -743,3 +743,92 @@ pub(crate) fn facts_name_of(state: &crate::state::AppState, id: &str, folder: &s
         .millis();
     facts_name(folder, started, crate::commands::now_millis())
 }
+
+/// A process a closed session left running, as the graph lists it: left
+/// behind, stoppable through the identity check against its sighting
+/// (`StopPath::Observed`), of a session in the user's own app.
+pub(crate) fn leftover_node(
+    pid: u32,
+    start: i64,
+    name: &str,
+    role: crate::features::processes::roles::Role,
+) -> crate::features::processes::model::ProcNode {
+    use crate::features::processes::model::{Origin, ProcNode, ProcState, StopPath};
+    ProcNode {
+        key: format!("p:{pid}:{start}"),
+        pid,
+        start_time: start,
+        parent_pid: Some(1),
+        depth: 0,
+        name: name.into(),
+        role,
+        label: None,
+        subagent: None,
+        state: ProcState::LeftBehind,
+        cpu_pct: Some(0.0),
+        spark: Vec::new(),
+        rss_bytes: 1_000_000,
+        peak_rss: 1_000_000,
+        ports: Vec::new(),
+        age_ms: 60_000,
+        cpu_time_ms: 10,
+        origin: Origin::Theirs,
+        waits_for: None,
+        stop: StopPath::Observed,
+        mark: None,
+        heavy: false,
+        failed: None,
+        attention: true,
+    }
+}
+
+/// A closed session of `origin` that left `processes` (all to clean up),
+/// its Account unread when `account` is `None` (as a leftover's row is).
+pub(crate) fn closed_session(
+    origin: crate::features::processes::model::Origin,
+    (tool, id): (&str, &str),
+    account: Option<&str>,
+    processes: Vec<crate::features::processes::model::ProcNode>,
+) -> crate::features::processes::model::SessionNode {
+    use crate::features::processes::model::{Origin, Rollup, SessionNode};
+    let count = u32::try_from(processes.len()).unwrap();
+    SessionNode {
+        key: match origin {
+            Origin::Ours => format!("s:ours:{id}"),
+            Origin::Theirs => format!("s:theirs:{tool}:{id}"),
+        },
+        session_id: id.into(),
+        tool: tool.into(),
+        account_id: account.map(str::to_owned),
+        processes,
+        rollup: Rollup {
+            processes: count,
+            to_clean: count,
+            attention: count,
+            ..Rollup::default()
+        },
+        ..SessionNode::blank(origin)
+    }
+}
+
+/// A graph of `sessions`, under one app, built at `now_ms`.
+pub(crate) fn graph_of(
+    sessions: Vec<crate::features::processes::model::SessionNode>,
+    now_ms: i64,
+) -> crate::features::processes::model::Graph {
+    use crate::features::processes::model::{AppNode, Graph, Rollup};
+    Graph {
+        apps: vec![AppNode {
+            key: "a:test".into(),
+            app_id: None,
+            name: "Terminal".into(),
+            pid: None,
+            ours: false,
+            kind: None,
+            sessions,
+            rollup: Rollup::default(),
+        }],
+        built_ms: now_ms,
+        ..Graph::default()
+    }
+}

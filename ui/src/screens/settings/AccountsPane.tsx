@@ -16,6 +16,7 @@ import { useTools } from "../../lib/tools";
 import { Pane, PaneSection, SettingRow } from "./parts";
 import { useActionHost } from "../../components/ItemMenu";
 import { IconProfiles } from "../../components/icons";
+import { THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
 
 /** What this Mac has of each tool, read once (null while reading). */
 function useInstalls(): ProviderInstallData[] | null {
@@ -36,7 +37,7 @@ function ToolsSection({ accounts }: { accounts: AccountInfo[] }): JSX.Element | 
   const host = useActionHost();
   if (tools.length === 0) return null;
   return (
-    <PaneSection id="tools" title="Tools on this computer" footer="Read from each tool's install. AI Juggler updates none of them.">
+    <PaneSection id="tools" title="Tools on this computer" footer={`Versions as installed on ${THIS_MACHINE_IN_TEXT}. AI Juggler never updates them.`}>
       {tools.map((tool) => {
         const install = installs?.find((row) => row.provider === tool.id);
         const count = accounts.filter((account) => account.provider === tool.id).length;
@@ -102,7 +103,7 @@ export function AccountsPane({ anchor }: { anchor?: string }): JSX.Element {
         />
       </PaneSection>
       <ToolsSection accounts={accounts} />
-      <PaneSection id="renewal" title="Renewal dates" footer="Reminders come only from dates you enter. AI Juggler never reads your billing." card>
+      <PaneSection id="renewal" title="Renewal dates" footer="AI Juggler never reads your billing. The reminder shows in your alerts and on the account's usage." card>
         <RenewalSettingsCard accounts={accounts} />
       </PaneSection>
     </Pane>

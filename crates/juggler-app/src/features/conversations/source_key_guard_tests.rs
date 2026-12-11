@@ -29,8 +29,10 @@ const ALLOWED: &[(&str, usize)] = &[
     ("crates/juggler-app/src/features/sessions/seen.rs", 2),
     // A session's name, read from its store.
     ("crates/juggler-app/src/features/sessions/names.rs", 1),
-    // A notice's target and words, read from its store.
-    ("crates/juggler-app/src/features/notifications/mod.rs", 1),
+    // A notice's target and words, read from its store; and its Account,
+    // read from the key (so a left-out Account holds it, as every
+    // session's).
+    ("crates/juggler-app/src/features/notifications/mod.rs", 2),
     (
         "crates/juggler-app/src/features/notifications/watch_alerts.rs",
         1,

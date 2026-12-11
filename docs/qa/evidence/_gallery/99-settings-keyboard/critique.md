@@ -1,4 +1,4 @@
-<!-- captures: 2274098e43bf -->
+<!-- captures: 0f25acfcf63e -->
 <!-- captures: pending -->
 # 99-settings-keyboard: Settings › Keyboard
 
@@ -69,6 +69,20 @@ The other lines are as the 0.5.1 critique scored them (unchanged by this work; l
 Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
 
 **What changed.** The In a list group gains the feed's keys: More posts like this one, Fewer posts like this one, Next or previous post in the feed (Page Down / Page Up), Past the feed or before it (⌃End / ⌃Home); rows have icons.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Icon rows, key caps in tone. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** A few rows differ (key rows; cause 1 or 8). The Go to list, the From any app row and the "Jump to a session from any app" chooser read as before.
+
+Scores stand.
 
 | # | Line | Score | Note |
 |---|---|---|---|

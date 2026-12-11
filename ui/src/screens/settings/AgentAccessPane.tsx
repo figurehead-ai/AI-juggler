@@ -32,7 +32,7 @@ export function AgentAccessPane({ anchor }: { anchor?: string }): JSX.Element {
       <PaneSection
         id="agent-pools"
         title="Pools"
-        footer="Only you change what agents may do, here or on a pool's page, and a change counts from the next request. Anything more becomes a question for you in Needs you."
+        footer="Only you can change this, here or on a pool's page; a change applies from the agents' next request. When an agent wants to do more than its pool allows, you're asked in Needs you."
         card
       >
         <AgentAccessCard />
@@ -47,8 +47,8 @@ export function AgentAccessPane({ anchor }: { anchor?: string }): JSX.Element {
       </PaneSection>
       <PaneSection
         id="agent-tools"
-        title="Agent tools in sessions"
-        footer="Added to each launch only, never written into your setup. A desktop app's sessions get them through AI Juggler's connector; any other session gets them once you continue it as CLI."
+        title="Agent tools"
+        footer="Your apps' own settings aren't changed. A CLI app's session gets the tools when it starts with Open, New session or Continue; a Desktop app's sessions get them through AI Juggler's connector (Settings › Desktop apps)."
         card
       >
         <AgentToolsSettings />
@@ -177,7 +177,7 @@ function AgentRules({ now = Date.now() }: { now?: number }): JSX.Element {
       {pools === null ? (
         <p className="text-xs text-ink-2">Loading…</p>
       ) : rules.length === 0 ? (
-        <p className="text-xs text-ink-2">None yet. When you always allow something an agent asked, the rule shows here.</p>
+        <p className="text-xs text-ink-2">None yet. From the second time you allow the same request, Needs you offers Always allow in this pool; those rules show here.</p>
       ) : (
         <ul className="flex flex-col gap-1">
           {rules.map(({ rule, pool }) => (

@@ -52,8 +52,8 @@ for (const theme of ["dark", "light"] as const) {
       "A session waits for you",
       "A session looks stuck",
       "A session hits its usage limit",
-      "A session finishes",
-      "This Mac is getting tight",
+      "A session finishes its work",
+      "This Mac is running short",
     ]) {
       await expect(card.getByLabel(label)).not.toBeChecked();
     }
@@ -65,8 +65,8 @@ for (const theme of ["dark", "light"] as const) {
 
     await card.getByLabel("A session waits for you").check();
     await expect(card.getByRole("status")).toHaveText("You'll get a notification when a session waits for you.");
-    await card.getByLabel("This Mac is getting tight").check();
-    await expect(card.getByRole("status")).toHaveText("You'll get a notification when This Mac gets tight.");
+    await card.getByLabel("This Mac is running short").check();
+    await expect(card.getByRole("status")).toHaveText("You'll get a notification when This Mac runs short.");
     expect(await page.evaluate(() => (window as unknown as { __AIJ_NOTIFY__?: unknown }).__AIJ_NOTIFY__)).toEqual({
       waiting: true,
       stuck: false,
@@ -83,7 +83,7 @@ for (const theme of ["dark", "light"] as const) {
       watch: true,
       digest: false,
     });
-    await expect(card.getByTestId("quiet-hours")).toContainText("Bot reports and notifications wait until the quiet hours end");
+    await expect(card.getByTestId("quiet-hours")).toContainText("Notifications are held and arrive together when quiet hours end");
     await page.mouse.move(0, 0);
     await page.screenshot({ path: resolve(OUT, `settings-chosen-1280x800-${theme}.png`) });
     await axe(page, `notifications chosen ${theme}`);

@@ -146,7 +146,7 @@ for (const theme of ["dark", "light"] as const) {
 
   // Each right-column section, and the pinned zone, folded (kept in aij.home.fold.<id>),
   // with desktop Apps open so Your apps is there to fold.
-  for (const fold of ["home-needs-now", "home-apps", "home-runway"] as const) {
+  for (const fold of ["home-needs-now", "home-apps"] as const) {
     test(`home feed — ${fold} folded — 1280 — ${theme}`, async ({ page }) => {
       await seed(page, withApps, theme, { width: 1280, height: 800 });
       await page.getByTestId(`${fold}-fold`).click();

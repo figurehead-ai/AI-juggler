@@ -1,7 +1,7 @@
 /**
  * AJ-E3835 (ADR-0041 §7) — the AI broker's lines in words: what the
- * model is doing ("Answering: Bot", "Writing a feed summary"), what waits
- * ("Waiting: 2 feed summaries, the digest"), why background work waits
+ * model is doing ("Answering a Bot question", "Writing a feed summary"), what waits
+ * ("Waiting: 2 feed summaries, a Bot report"), why background work waits
  * ("Background work waits while this Mac is busy"), and Bot's own
  * waiting line ("Waiting for the feed summary to finish"), and the
  * model's run state as one job says it (`runStateFor`). Plain job
@@ -16,20 +16,21 @@ import { MACHINE_WORD } from "./machine-words";
 
 /** What the model is doing for each job. */
 const DOING: Record<AiJob, string> = {
-  chat: "Answering: Bot",
+  chat: "Answering a Bot question",
   feed: "Writing a feed summary",
   review: "Reviewing a turn",
-  digest: "Writing the digest",
+  // 0.5.8: the digest job writes Bot reports (Settings calls it that).
+  digest: "Writing a Bot report",
   watches: "Drafting a watch for Bot",
   report: "Writing a Bot report",
 };
 
 /** Each job waiting, one and several. */
 const WAITING: Record<AiJob, { one: string; many: (n: number) => string }> = {
-  chat: { one: "Bot", many: (n) => `${n} Bot questions` },
+  chat: { one: "a Bot question", many: (n) => `${n} Bot questions` },
   feed: { one: "a feed summary", many: (n) => `${n} feed summaries` },
   review: { one: "a turn review", many: (n) => `${n} turn reviews` },
-  digest: { one: "the digest", many: (n) => `${n} digest lines` },
+  digest: { one: "a Bot report", many: (n) => `${n} Bot reports` },
   watches: { one: "a watch draft", many: (n) => `${n} watch drafts` },
   report: { one: "a Bot report", many: (n) => `${n} Bot reports` },
 };
@@ -56,7 +57,7 @@ const PAUSED: Record<PauseWhy, string> = {
 /** How long Bot's question waits before its header says so. */
 export const BOT_WAIT_SHOWN_MS = 1_000;
 
-/** "Answering: Bot", "Starting the model for a feed summary"; none when
+/** "Answering a Bot question", "Starting the model · Writing a feed summary"; none when
  * nothing runs. */
 export function doingLine(broker: AiBrokerInfo): string | null {
   const run = broker.running;
@@ -64,7 +65,7 @@ export function doingLine(broker: AiBrokerInfo): string | null {
   return run.starting ? `Starting the model · ${DOING[run.job]}` : DOING[run.job];
 }
 
-/** "Waiting: 2 feed summaries, the digest", in the order they will run,
+/** "Waiting: 2 feed summaries, a Bot report", in the order they will run,
  * with "and N more" past the listed ones; none when nothing waits. */
 export function waitingLine(broker: AiBrokerInfo): string | null {
   if (broker.waiting_total === 0) return null;

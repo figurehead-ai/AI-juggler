@@ -44,7 +44,7 @@ export function addedNote(label: string, folder: PlaceFolderInfo | null | undefi
     const by = folderByWords(folder.by);
     return {
       message,
-      detail: `Also uses its ${toolOf(folder)} folder ${folder.name}, where it is, so its sessions show here${by ? ` (${by})` : ""}.`,
+      detail: `Linked to its ${toolOf(folder)} folder ${folder.name} (nothing copied), so its sessions show here${by ? ` (${by})` : ""}.`,
       unlinked: false,
     };
   }

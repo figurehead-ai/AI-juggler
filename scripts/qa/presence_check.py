@@ -365,6 +365,14 @@ def selftest_open_in_apps() -> None:
         lines, problems = open_problems({app: {"c-1"}}, mine, rail("Claude app · aij-test, 1 open"))
         assert problems == [] and lines == ["  live: Claude app · aij-test: 1 open in its app (ps), the rail says 1 open"], (lines, problems)
         assert open_problems({app: {"c-1"}}, {}, rail("Claude app · aij-test, nothing open")) == ([], []), "not one of your Apps"
+        # 0.5.3 H12's words (the 0.5.8 RC: every open App read as "0 open").
+        _, problems = open_problems({app: {"c-1"}}, mine, rail("Claude app · aij-test, no sessions"))
+        assert problems == ["runs 1 session(s) in its app, Open now says nothing open: Claude app · aij-test"], problems
+        for header in ("Claude app · aij-test, 1 session", "Claude app · aij-test, 3 sessions, 2 need you, Low on room: 25% left, resets 7:00 AM tomorrow", "Claude app · aij-test, 1 session, 1 needs you"):
+            lines, problems = open_problems({app: {"c-1"}}, mine, rail(header))
+            assert problems == [], (header, problems)
+        _, problems = open_problems({app: {"c-1", "c-2"}}, mine, rail("Claude app · aij-test, 1 session, Low on room: 5% left"))
+        assert problems == ["runs 2 session(s) in its app, Open now says 1 open: Claude app · aij-test"], problems
 
 
 def main() -> int:

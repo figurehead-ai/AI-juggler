@@ -34,15 +34,15 @@ afterEach(() => {
 });
 
 describe("F98 Quit…'s confirm", () => {
-  it("says what stops and that it stays closed, Keep alive too when it's on", () => {
-    expect(afterWords({ quit: true, keepAlive: true })).toBe("AI Juggler quits it and waits for it to close. It stays closed until you start it again, Keep alive too.");
+  it("says what stops and that it stays closed, and that Keep alive won't reopen it when it's on", () => {
+    expect(afterWords({ quit: true, keepAlive: true })).toBe("AI Juggler quits it and waits for it to close. It stays closed until you start it again; Keep alive won't reopen it.");
     expect(afterWords({ quit: true })).toBe("AI Juggler quits it and waits for it to close. It stays closed until you start it again.");
     // Restart's words are unchanged.
     expect(afterWords({})).toBe("AI Juggler quits it, waits for it to close, and starts it again on the same profile.");
     render(<RestartAppDialog ask={{ placeId: PLACE.id, name: "Claude app · work", open: 1, working: 1, quit: true, keepAlive: true }} onClose={() => undefined} />);
     const dialog = screen.getByRole("alertdialog", { name: "Quit Claude app · work?" });
     expect(within(dialog).getByTestId("restart-body").textContent).toBe(
-      "1 session is working in it. Its turn stops now; its conversation is kept and can be resumed. AI Juggler quits it and waits for it to close. It stays closed until you start it again, Keep alive too.",
+      "1 session is working in it. Its turn stops now; its conversation is kept and can be resumed. AI Juggler quits it and waits for it to close. It stays closed until you start it again; Keep alive won't reopen it.",
     );
     expect(within(dialog).getByRole("button", { name: "Quit" })).toBeTruthy();
     expect(document.activeElement?.textContent).toBe("Cancel");

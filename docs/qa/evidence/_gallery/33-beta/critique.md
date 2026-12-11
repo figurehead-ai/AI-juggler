@@ -1,4 +1,4 @@
-<!-- captures: 83cde8984d4a -->
+<!-- captures: becedc4c49d4 -->
 # 33-beta: the "Beta · Not proven yet" mark on a switch, and the Accounts page above "Which switches between accounts are proven"
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -62,3 +62,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | 6 | Areas | 4 | Three columns, less to read; unchanged score. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The badge in situ shows the same How it continues Move and Copy cards as the door (0.5.7's work, not in HEAD's capture); its badge reads "Same conversation, another account · Beta". The matrix (matrix-default) now says "another account" on the two same-app rows (Claude Code to Claude Code, Codex to Codex; HEAD: "another app"), which is the right word for them. Not one of 0.5.8's named causes (flagged for Opus: unattributed, 0.5.7 catch-up).
+
+Scores stand.

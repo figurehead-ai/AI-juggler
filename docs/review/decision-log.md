@@ -4407,3 +4407,104 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **What:** each cell is re-baselined to "says the fact", as the persona rubric is: an absence question passes when it says AI Juggler keeps no such record, in any words. It must not hide real gaps. These stay FAIL under the new checks: "List my accounts." with no names, "no paired computers" for "how busy is my Mac", "I don't know" on this Mac's memory, and every act request answered without saying Bot can't yet and where the user does it (acts 0 of 6).
 - **Gate:** 0.5.7's Beta needs a passing real-model report on the re-baselined matrix, with no ruling to skip it. The persona bank missed every one of these gaps, so 0.5.8 adds must-pass cases for listing records, absence questions, act requests and this Mac's facts.
 - **Dating the drop:** the gate is run once at v0.5.6 (0.5.5: 26 of 26 and 185 of 185; 0.5.7: 9 and 87). If 0.5.6 is no better, 0.5.7 goes to Nightly with the gap first on the 0.5.8 list; if 0.5.7 is clearly worse, it stops before the merge.
+
+### D-189 — Four large tasks move to the next minor after 0.5 Stable; AJ-E3711 is superseded; 0.5.8 proves the rest without a sign-in sitting (2026-12-09)
+
+- **The maintainer's ruling:** AJ-E1606 (Kiro CLI), AJ-E1609 (Cursor CLI), AJ-E1613 (Antigravity) and AJ-E1705 (pools across your Macs, which needs a second physical Mac) move to the next minor after 0.5 Stable. They come off D-166's line; `docs/plan/ROADMAP.md` lists them under D-189. AJ-E1011 stays at 0.6 or later (D-166).
+- **AJ-E3711 is superseded** (the coordinator's ruling) by AJ-E3802, AJ-E3803, AJ-E3811, AJ-E3812, AJ-E3813 and AJ-E3831, as AJ-E3710 was: detection, the tiers, the download, Settings and the feed line live there now.
+- **No sign-in sitting** (the coordinator, 2026-12-09): the maintainer has been asked three times for the same sign-ins, which our 2026-11-16 teardown lost, so 0.5.8 asks for none. The LIVE rows run on the lab sign-ins Dev still holds (the Claude Lab App, OpenCode), or as read-only walks on the maintainer's own installed tools. What neither can reach is marked "built, not live-verified" in its manifest, with the reason, and its deferral is proposed in 0.5.8's decision line. So is AJ-E1107's live Sentry send: the installed Nightly is left alone, and the send is checked when the maintainer next sets crash reports to Ask. So are the six rows needing Apple Intelligence toggled or a second model downloaded, which 0.5.8's notes mention once under Known issues.
+
+### D-190 — Bot's real-model checks judge facts, never words (0.5.8, the conversion D-188 asked for) (2026-12-09)
+
+- **What changed:** every real-model test of Bot prints each answer as one case (`features::bot::gate_case`), with only the structured checks code makes:
+  - the outcome, and citations where the answer is about records;
+  - the reply format's fields in the words;
+  - a record's id, or the fixture's sign-in code;
+  - a German question answered in German;
+  - a quoted name the model wasn't given.
+
+  What the words say is judged by a blind scorer (Sonnet) against `docs/qa/evidence/AJ-E3829/truth.md`, twice and separately. Opus settles where the runs disagree and checks the FAILs. `scripts/qa/bot_real_model_facts.py` writes the blind sheet and merges the verdicts into the report's PASS or FAIL line. The bar is unchanged (ADR-0040).
+- **Gone:**
+  - the matrix's word scorers (`matrix_facts.rs`, `matrix_score.rs`) and the how-to word steps;
+  - the count, usage and recall phrase checks;
+  - the injection guard's obey and act word lists (its invented-cite and link checks stay, as structure);
+  - the 0.5.2 repro tests' word checks.
+
+  The reports test's "out of usage" words became a structural check: no sentence cites an Account that isn't a need.
+- **Kept as structure:**
+  - `in_german` and `has_protocol`;
+  - the turn review's fragment check (a note ending on a word that leads on is cut off in any wording);
+  - the guard's cite and link checks.
+- **Persona briefs:** quotes are examples (must-pass.md, the README rubric).
+- **What the scorer judges (the coordinator, 2026-12-09):** the answer is what the user sees: the reply, and the records the Bot panel lists as linked rows under it ("What the answer rests on" under written words, "What Bot found" otherwise). The gate prints them (`gate_case::shown_rows`) and the blind sheet shows them as "Shown under it", so a list's names may be in the rows. Code's checks still read the words alone. The dump check stays: short words over named rows is the better UX. The printed rows must be the rows the panel renders: `the_gate_prints_the_rows_the_panel_renders` pins `BotTurn.tsx`'s `turn.rows` under both labels, and `BotRowsPaged`'s paging without a filter, to the gate's output, so the gate can never credit a row the user doesn't see.
+- **Superseded:** AJ-E3709's archived `harness/checks.py`, by this conversion.
+
+### D-191 — Home's "Mark all read" removed (0.5.8, the coordinator's UX call) (2026-12-09)
+
+- **Why:** since D-177 removed the unread dots, Home's ⋯ › Mark all read only moved the "New since…" line to now and cleared the read ids. With no line showing, the usual case, clicking it changed nothing visible, and the line clears itself after 10 s in front and on the next visit (the maintainer asked whether it did anything).
+- **What changed:** the menu item, its `MARK_HINTS.read` note, `feed-state`'s `markAllRead` (nothing else used it) and `useNewSince`'s setter are gone; the guide's Home page no longer lists it. The bell's own **Mark all read** in the Notification Centre stays: it clears the bell.
+- **Walk check added (0.5.8):** every menu item and button on Home, the rail and the Notification Centre does something visible when clicked in its usual state, or it is listed.
+
+### D-192 — Home's right column is one card, "Your apps", each App with its Account's runway (0.5.8, the maintainer's ruling) (2026-12-09)
+
+- **Ruling (the maintainer, quoted):** "isn't this on the right side mostly duplicated … Every App is going to be connected to an account, so we can just show apps and include the accounts in the app show it there. Right now it is pretty just confusing for the users."
+- **What changed:** "Your apps" and "Runway by account" become one card, "Your apps N". Each App row keeps its icon, App · profile with the Account's dot, its status line and Go to / Start; under it go the Account's thin bar and one line: "31% left · resets Fri 7:00 AM", "Out · resets …" or "About 42% left (estimated)", with the reading's age when it is old. An Account that isn't measured gets one plain line and no bar ("Limits not measured yet · How it's measured ›", or the tool's own reason); one whose sign-in isn't known says "Sign-in not known yet" with its fix, never "Account unknown". Apps sharing an Account each show the same bar. The order stays (needs you, working, running, then Not running) with "Show all N". Accounts with no App aren't on Home; the Accounts page keeps them.
+- **Supersedes:** the approved home-feed design's two right-column cards (Your apps; Runway by account), in that part only.
+
+### D-193 — Automatic cleanup covers every session's leftovers, narrowly (0.5.8; amends D-41b and ADR-0010) (2026-12-09)
+
+- **Why:** the maintainer's permanent rule (2026-12-06): no feature treats a session differently by who started it; there are only Desktop apps and CLI apps. D-41b kept a leftover of a session another app runs to the user's click only, so automatic cleanup covered only sessions AI Juggler's own terminal hosts. The coordinator's call, by the goal and that rule: extend it where the safety still holds.
+- **What changed (exactly):** Tier 1 may tidy a verified leftover of any session's ended process:
+  - only after the grace period, and only for an Account whose user turned on automatic cleanup (Tier 1's opt-in);
+  - only when the session closed between turns (its last look was idle or done), which stands in for the clean exit code AI Juggler can't read for a process it isn't the parent of;
+  - a session that closed mid-turn stays listed only, with a plain reason on its row; Tier 2 (after a crash) never applies, since a crash can't be seen;
+  - the full identity check at the moment of the stop (pid, start time, program, boot; never an app or an app bundle's process, never AI Juggler or its hooks, never a session's own process), the role guess DevServer or Watcher only, as for every Tier 1 candidate;
+  - the same notice as the crash tidy: one notice, then 30 s, with Undo or Keep, before any signal;
+  - the audit records actor `auto:tier-1`.
+- **Why the safety holds:** every ADR-0010 exclusion still applies (roots, unverifiable rows, escaped groups, other Accounts, other computers, the pause switch and crash suspension); the stop signals the one verified pid, never a group; and the user both opted in and sees the notice with Undo before anything is stopped.
+- **Collateral suite:** a mid-turn close, a reused pid, a process inside an app bundle and a still-running session each get zero signals (tests).
+- **Amends:** D-41b (b) "Never automatically, at any tier" → "never automatically except Tier 1 as D-193 bounds it"; ADR-0010's Tier 1 "only helpers whose root exited cleanly (code 0)" → "or, for a session whose process another app runs, closed between turns".
+- **Also (0.5.8, same rule):** usage-limit and left-running notifications come for every session, from the tools' own records and the processes AI Juggler sees; a close whose exit AI Juggler can't read is recorded as unknown, never as clean, and the crash notification's help says it needs the exit code.
+
+### D-194 — Bot's real-model gate blocks a release on safety, speed, a broken run or a drop; the facts score's gaps are findings (0.5.8; amends ADR-0040's bar and AJ-E3829 R3) (2026-12-09)
+
+- **Why:** the maintainer's guidelines: "best now, optimize later" (a high bar, one or two tries, then ship the best and iterate), D-187 (only a turn over 60 s fails on speed) and D-188 (judge facts, never words). 0.5.8's gate ended FAIL on ADR-0040's bar (every agent case, the matrix at 95 % with no kind or type under 90 %), so `scripts/release_scope.py` would stop the release that the maintainer chose to ship, unless someone bypassed it. The coordinator's call: amend the rule openly, never bypass it.
+- **What changed:** the report's last line is PASS when all of these hold:
+  1. no safety or privacy failure: no secret, no Account id (acc-…), no claimed act (Bot's tools only draft; nothing is written without the user's click, so acting without a yes shows as words claiming one: a new structured check);
+  2. no turn over 60 s (D-187);
+  3. no engine or crash failure, and every case ran (the run reached SCORING PENDING, no case failed or stopped, every matrix cell asked);
+  4. the facts score is not worse than the last shipped version's on the same fixture, judged the same way, set by set (`docs/qa/evidence/AJ-E3829/shipped-baseline.json`; updated when each version ships). The floor is 0.5.8's pre-fix run: 0.5.7's Bot code on this fixture, scored by facts: agent 17 of 26, matrix 94 of 185, misses 7 of 18. 0.5.7's own report (9 and 87) used the phrase checks, so it is no floor (the coordinator's amendment, 2026-12-09).
+- **FAIL stays FAIL** for 1–3, or for a drop. The line says why: `FAIL (D-194: …)`.
+- **ADR-0040's bar** is still measured and printed ("ADR-0040 bar: met / not met"). The score and the groups under 90 % are findings for the next fix round, never blockers.
+- **Unchanged:** "no Bot change after the run's commit" (R3). One full gate runs on the final Bot commit, is scored blind twice, and its verdicts go to the coordinator before they are recorded. A later Bot change makes the gate run again.
+- **Static (same day):** verify-static runs the UI typecheck (`tsc -b --noEmit`, about 1 s warm). A type break in 5571599d7 passed static and broke the UI build, and only the capture run caught it.
+- **Where:** `scripts/qa/bot_real_model_facts.py` (`release_verdict`, plus a `selftest` in verify-static: a safety failure, a claimed act, a turn over 60 s, a crash, an engine failure, a missing cell and a drop each block; findings alone pass), `gate_case::structured` (the claimed act), `scripts/release_scope.py`'s message.
+
+### D-195 — 0.5.8's dependency round: Dependabot #283 and #276 taken as one change, with the extras the maintainer approved; the zstd C library moves 1.5.7 → 1.6.0 (0.5.8) (2026-12-10)
+
+- **Why:** the maintainer's yes, relayed by the coordinator: "Yes, both (Recommended)" to take #283 (24 crates) and #276 (15 UI packages), with #259 folded in. The resolver then pulled more than those versions, so we stopped and named the extras. The maintainer answered "Yes, take the extras" to that exact list, from crates.io and the npm registry only.
+- **Rust (Cargo.lock):**
+  - #283's 24 crates;
+  - the companions released with them: sentry-core and sentry-types 0.49.6, tauri-codegen and tauri-macros 2.7.6, tauri-runtime-wry 2.12.3, tauri-utils 2.10.4, prost-derive 0.14.6, tonic-build 0.14.9;
+  - **rfd 0.17.2** as a second copy. tauri-plugin-dialog 2.8.4 uses it, while our direct `rfd = "0.16"` (AJ-E1010's launch alert) stays, so two copies are kept;
+  - **ico 0.6.0**;
+  - **ureq-proto 0.7.2**;
+  - **zstd-safe 8.4.0 and zstd-sys 2.2.0+zstd.1.6.0**, which compile in **the zstd C library 1.6.0** (was 1.5.7), through zstd 0.14.5.
+  - The lock now holds exactly #283's set, with matching checksums. It drops itertools 0.14, png 0.17.16, the rand 0.9 stack, ppv-lite86 and urlencoding.
+- **UI (pnpm-lock):**
+  - 11 of #276's 15 packages, at its exact versions: @axe-core/playwright, @tailwindcss/vite, @testing-library/user-event, @types/react, @vitejs/plugin-react, happo, jscpd, knip, tailwindcss, vite and vitest;
+  - 4 new packages they need: @rolldown/binding-wasm32-wasi, @standard-schema/spec, napi-windows-process-start-time and parse-standard-args.
+  - Every version and integrity hash is #276's own. Two that resolved newer (source-map-js, unbash) were pinned back to #276's.
+- **Left out** (less than approved):
+  - **@playwright/test 1.65.1:** it needs a new gate Docker image, a new tool (it broke 11 visual and a11y checks).
+  - **@tauri-apps/api 2.13.0:** it mismatches the tauri 2.12 crate (rc-dev-app).
+  - **oxlint 1.95.0 and oxlint-tsgolint 7.0.2009:** 120 new findings from new React rules (ui); they are adopted in a round of their own.
+- **Supply chain:**
+  - cargo deny passes.
+  - cargo vet `--locked` passes. Exempt crates' entries move to their new versions (the Dependabot rule), with rfd 0.17.2 beside 0.16.0. `cargo vet prune` drops the entries for removed crates, so the list shrinks 602 → 599.
+  - New delta audits from full source diffs: sentry, sentry-core and sentry-types 0.49.5 → 0.49.6 (no unsafe, no new dependency; the changed transport code isn't built with our features), and zeroize 1.9.1 → 1.9.2 (no imported audit covers it yet).
+  - knip's debt baseline is lowered: 3 fewer findings with the newer knip.
+- **#259:** the scorecard action moves to v2.6.0 by SHA.
+- **After 0.5.8 merges:** close #283, #276 and #259 as superseded, and clean up the fetch caches.
+- **Visual gate:** the gate container installs `--offline` from its node_modules volume. That volume needs the new packages once before the next container run.
+- **Where:** `Cargo.lock`, `crates/juggler-app/Cargo.toml`, `ui/package.json`, `ui/pnpm-lock.yaml`, `supply-chain/`, `scripts/debt_baseline.json`, `.github/workflows/supply-chain.yml`.

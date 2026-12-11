@@ -126,6 +126,13 @@ pub const DOWNLOADS: Prompt = Prompt {
     kind: Kind::Folder(Folder::Downloads),
 };
 
+/// A disk that isn't this Mac's own (an external drive, a disk image),
+/// wherever it is mounted.
+pub const REMOVABLE_VOLUMES: Prompt = Prompt {
+    id: "removable-volumes",
+    kind: Kind::RemovableVolume,
+};
+
 /// Another app's data.
 pub const APP_DATA: Prompt = Prompt {
     id: "app-data",
@@ -361,15 +368,18 @@ pub const ENTRIES: &[Entry] = &[
     Entry {
         prompt: DOCUMENTS,
         title: "Read your projects in Documents",
-        why: "Reads a project's git status (branch, changes) for sessions in your Documents folder. Nothing is changed or sent.",
-        if_declined: "Those projects show without their git status.",
-        offered_again: "It asks again the next time you open a project in Documents.",
-        again: Again::NextUse,
+        why: "Reads each project's branch, changes and icon for your projects in Documents. Nothing is changed or sent.",
+        if_declined: "Those projects show without their branch, changes or icon.",
+        offered_again: "Offered again any time from Settings › Privacy › Folders and disks.",
+        again: Again::Setting,
         after: "AI Juggler reads your projects in Documents.",
         background: "Waits: nothing in Documents is read until you've said go.",
         triggers: &[
             "crates/juggler-app/src/worktree.rs:git",
             "crates/juggler-app/src/worktree.rs:git_bytes",
+            "crates/juggler-app/src/worktree.rs:branch_of",
+            "crates/juggler-app/src/features/projects/icon.rs:find_icon_cached",
+            "crates/juggler-app/src/features/projects/backfill.rs:repo_identity",
         ],
         never_shown: false,
         needed: super::needs::documents,
@@ -377,15 +387,18 @@ pub const ENTRIES: &[Entry] = &[
     Entry {
         prompt: DESKTOP,
         title: "Read your projects on the Desktop",
-        why: "Reads a project's git status (branch, changes) for sessions on your Desktop. Nothing is changed or sent.",
-        if_declined: "Those projects show without their git status.",
-        offered_again: "It asks again the next time you open a project on the Desktop.",
-        again: Again::NextUse,
+        why: "Reads each project's branch, changes and icon for your projects on the Desktop. Nothing is changed or sent.",
+        if_declined: "Those projects show without their branch, changes or icon.",
+        offered_again: "Offered again any time from Settings › Privacy › Folders and disks.",
+        again: Again::Setting,
         after: "AI Juggler reads your projects on the Desktop.",
         background: "Waits: nothing on the Desktop is read until you've said go.",
         triggers: &[
             "crates/juggler-app/src/worktree.rs:git",
             "crates/juggler-app/src/worktree.rs:git_bytes",
+            "crates/juggler-app/src/worktree.rs:branch_of",
+            "crates/juggler-app/src/features/projects/icon.rs:find_icon_cached",
+            "crates/juggler-app/src/features/projects/backfill.rs:repo_identity",
         ],
         never_shown: false,
         needed: super::needs::desktop,
@@ -393,18 +406,42 @@ pub const ENTRIES: &[Entry] = &[
     Entry {
         prompt: DOWNLOADS,
         title: "Read your projects in Downloads",
-        why: "Reads a project's git status (branch, changes) for sessions in your Downloads folder. Nothing is changed or sent.",
-        if_declined: "Those projects show without their git status.",
-        offered_again: "It asks again the next time you open a project in Downloads.",
-        again: Again::NextUse,
+        why: "Reads each project's branch, changes and icon for your projects in Downloads. Nothing is changed or sent.",
+        if_declined: "Those projects show without their branch, changes or icon.",
+        offered_again: "Offered again any time from Settings › Privacy › Folders and disks.",
+        again: Again::Setting,
         after: "AI Juggler reads your projects in Downloads.",
         background: "Waits: nothing in Downloads is read until you've said go.",
         triggers: &[
             "crates/juggler-app/src/worktree.rs:git",
             "crates/juggler-app/src/worktree.rs:git_bytes",
+            "crates/juggler-app/src/worktree.rs:branch_of",
+            "crates/juggler-app/src/features/projects/icon.rs:find_icon_cached",
+            "crates/juggler-app/src/features/projects/backfill.rs:repo_identity",
         ],
         never_shown: false,
         needed: super::needs::downloads,
+    },
+    // 0.5.8 RC: a projects folder that is an external disk (mounted at
+    // ~/Dev) made the system ask with nothing told first.
+    Entry {
+        prompt: REMOVABLE_VOLUMES,
+        title: "Read your projects on another disk",
+        why: "AI Juggler reads your projects on another disk ({disks}): each one's branch, changes and icon. Nothing is changed or sent. {system} will ask once.",
+        if_declined: "Those projects show without their branch, changes or icon.",
+        offered_again: "Offered again where your projects are listed, and any time from Settings › Privacy › Folders and disks.",
+        again: Again::Setting,
+        after: "AI Juggler reads your projects on other disks.",
+        background: "Waits: nothing on another disk is read until you've said go.",
+        triggers: &[
+            "crates/juggler-app/src/worktree.rs:git",
+            "crates/juggler-app/src/worktree.rs:git_bytes",
+            "crates/juggler-app/src/worktree.rs:branch_of",
+            "crates/juggler-app/src/features/projects/icon.rs:find_icon_cached",
+            "crates/juggler-app/src/features/projects/backfill.rs:repo_identity",
+        ],
+        never_shown: false,
+        needed: super::needs::removable_volumes,
     },
     Entry {
         prompt: APP_DATA,

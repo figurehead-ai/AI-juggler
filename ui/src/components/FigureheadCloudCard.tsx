@@ -16,6 +16,7 @@ import { Connected, Consent } from "./FigureheadCloudParts";
 import { errorText } from "../lib/bridge";
 import { figureheadClaim, figureheadDismissNotice, figureheadLinkCancel, figureheadLinkPoll, figureheadLinkStart, figureheadOpenPage, figureheadSaveChoices, figureheadStatus } from "../lib/ipc/figurehead";
 import type { FigureheadStatusInfo } from "../types/generated/FigureheadStatusInfo";
+import { MACHINE_WORD, THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 
 /** The account's state and the calls that change it: the one connect
  * flow, Settings' own (D-97: first run no longer asks). */
@@ -149,9 +150,8 @@ function SignedOut({
     <div className="flex flex-col gap-3" data-testid="cloud-signed-out">
       <p className="text-xs leading-relaxed text-ink-2">
         You can do everything in AI Juggler without an account. A free Figurehead account adds
-        Cloud features you choose to turn on — encrypted backups you can restore on another Mac,
-        and finding your own Macs for Fleet without a pairing code. Your sign-ins to Claude,
-        Codex and other tools never leave this Mac.
+        Cloud features you choose to turn on, like encrypted backups you can restore on another{" "}
+        {MACHINE_WORD}. Your sign-ins to Claude, Codex and other tools never leave {THIS_MACHINE_IN_TEXT}.
       </p>
       <label className="flex flex-col gap-1 text-label font-medium">
         This Mac's name on Figurehead
@@ -173,7 +173,7 @@ function SignedOut({
           Connect account
         </Button>
         <Button variant="secondary" onClick={() => setCodeMode((now) => !now)} data-testid="cloud-use-code">
-          Use a pairing code
+          Link with a code
         </Button>
       </div>
       {codeMode && (

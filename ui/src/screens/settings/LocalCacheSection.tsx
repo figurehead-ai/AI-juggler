@@ -18,6 +18,7 @@ import { CACHE_LIMITS_MB, cacheClear, cacheSetLimit, cacheSetOn, cacheStatus, ty
 import { PaneSection, SettingRow, SwitchRow } from "./parts";
 import { IconGauge } from "../../components/bot/bot-icons";
 import { IconStorage } from "../../components/icons-settings";
+import { THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
 
 const MB = 1_000_000;
 
@@ -43,14 +44,44 @@ function listWords(words: string[]): string {
   return words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
 
+/** Bot's conversation: a cache by its row, but your own words (0.5.8 #35). */
+const BOT_CONVERSATION = "bot-conversation";
+
+/** A cache's name inside a sentence: lower-case, except a name (Bot's). */
+function inSentence(name: string): string {
+  return name.startsWith("Bot") ? name : name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+/** The caches with their own switch, which the off switch keeps (0.5.8 #34). */
+function ownSwitchNames(info: CacheInfo): string[] {
+  return info.caches.filter((row) => row.own_switch).map((row) => (row.name.startsWith("Bot") ? row.name : `the ${inSentence(row.name)}`));
+}
+
+/** Whether Clear cache would delete Bot's conversation (it isn't rebuilt). */
+function clearsBotConversation(info: CacheInfo): boolean {
+  return info.caches.some((row) => row.key === BOT_CONVERSATION && row.bytes > 0);
+}
+
 /** The one line under "Keep a cache on this computer": what it uses, and
  * what that makes faster (the caches kept now, by name). */
 export function cacheSummary(info: CacheInfo): string {
-  if (!info.on) return "Off: nothing is kept, so pages read your tools' files each time they open.";
+  if (!info.on) {
+    const kept = ownSwitchNames(info);
+    const names = listWords(kept);
+    const stay =
+      kept.length === 0
+        ? ""
+        : ` ${names.charAt(0).toUpperCase()}${names.slice(1)} ${kept.length === 1 ? "has its own switch and stays" : "have their own switches and stay"}.`;
+    return `Off: pages read your tools' files each time.${stay}`;
+  }
   // Empty (just cleared, or nothing kept yet): nothing is faster yet, and
   // "0 B" is a machine's word.
   if (info.used_bytes === 0) return `Empty for now. It fills as you use AI Juggler, up to ${cacheSize(info.budget_bytes)}.`;
-  const kept = info.caches.filter((row) => row.on).map((row, at) => (at === 0 ? row.name : row.name.toLowerCase()));
+  // 0.5.8: only the caches of files (Bot's conversation isn't re-read
+  // from anything), and names keep their capitals.
+  const kept = info.caches
+    .filter((row) => row.on && row.key !== BOT_CONVERSATION)
+    .map((row, at) => (at === 0 ? row.name : inSentence(row.name)));
   // "Subagent lists and app icons open", "Search index opens".
   const one = kept.length === 1 && !kept[0]!.endsWith("s");
   const faster = kept.length > 0 ? `${listWords(kept)} ${one ? "opens" : "open"} without re-reading files.` : "Nothing is kept yet.";
@@ -107,7 +138,13 @@ export function LocalCacheSection(): JSX.Element {
               // AJ-E3612: a disk nearly full is a note (L1): the cache
               // keeps small and nothing stops; This Mac raises the disk.
               noteTone={(error ?? note) ? "info" : "note"}
-              onChange={(on) => apply(cacheSetOn(on), (next) => (next.on ? null : "Turned off. Its files were removed."))}
+              onChange={(on) =>
+                apply(cacheSetOn(on), (next) => {
+                  if (next.on) return null;
+                  const kept = ownSwitchNames(next);
+                  return kept.length === 0 ? "Turned off. Its files were removed." : `Turned off. Its files were removed, except ${listWords(kept)}.`;
+                })
+              }
             />
             <SettingRow icon={IconGauge}
               title="Size limit"
@@ -130,7 +167,11 @@ export function LocalCacheSection(): JSX.Element {
             <SettingRow icon={IconBroom}
               title="Clear cache"
               description={
-                info.used_bytes > 0 ? `Frees ${cacheSize(info.used_bytes)} now. It fills again as you use AI Juggler.` : "Nothing to clear: the cache is empty."
+                info.used_bytes === 0
+                  ? "Nothing to clear: the cache is empty."
+                  : clearsBotConversation(info)
+                    ? `Frees ${cacheSize(info.used_bytes)}. This also deletes Bot's conversation for good; the rest fills again as you use AI Juggler.`
+                    : `Frees ${cacheSize(info.used_bytes)} now. It fills again as you use AI Juggler.`
               }
               testId="cache-clear-row"
               control={
@@ -184,7 +225,8 @@ function CacheRow({ row }: { row: CacheRowInfo }): JSX.Element {
         <span className="text-xs leading-relaxed text-muted">{row.speeds_up}</span>
         {row.own_switch && (
           <span className="text-xs leading-relaxed text-muted">
-            Kept whole, with its own switch{row.own_switch_pane ? ` in ${row.own_switch_pane}` : ""}: {row.own_switch}.
+            It has its own switch, “{row.own_switch}”{row.own_switch_pane ? `, in Settings › ${row.own_switch_pane}` : ""}, so turning the cache off
+            keeps it.
           </span>
         )}
         {row.own_switch_section && (
@@ -212,7 +254,11 @@ function ClearSheet({ info, onClose, onClear }: { info: CacheInfo; onClose: () =
   return (
     <Modal icon={IconBroom}
       title="Clear the cache?"
-      subtitle={`Frees ${cacheSize(info.used_bytes)} on this computer. Nothing of yours is lost.`}
+      subtitle={
+        clearsBotConversation(info)
+          ? `Frees ${cacheSize(info.used_bytes)} on ${THIS_MACHINE_IN_TEXT}. Bot's conversation is deleted for good; the rest is rebuilt from your tools' files.`
+          : `Frees ${cacheSize(info.used_bytes)} on ${THIS_MACHINE_IN_TEXT}. Nothing of yours is lost.`
+      }
       onClose={onClose}
       testId="cache-clear-sheet"
       footer={

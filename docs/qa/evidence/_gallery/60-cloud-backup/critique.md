@@ -1,4 +1,4 @@
-<!-- captures: b65e90f7371c -->
+<!-- captures: 62168caf7e38 -->
 # 60-cloud-backup: Cloud backup in Settings: the panel, uploading, the list of backups to restore, and the restore check
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -28,3 +28,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** Settings › Advanced's detailed-log row is an icon row with a switch; Figurehead & Cloud's Cloud backup is an icon row (Restore from Cloud…, Back up now), then Back up every week, the recovery-code field and the backup list in larger type. The Settings navigation's icons are one muted tone (no coloured squares).
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Restore preview: the sheet reads "Restore this backup?", Brings back lists "912 status changes · 22 switch steps", Replaces says "A copy of what's here now, without Bot's memory and conversations, is kept for 24 hours.", the sign-in line reads "On this Mac, sign in to each App again: sign-ins are never in a backup." and the button is "Replace with backup" (backup and restore copy, cause 3). List: the recovery prompt reads "Enter your recovery code to open your backups on this Mac." and the debug-log hint is reworded (cause 3).
+
+Scores stand: the new restore sheet says what it replaces and what is kept, and nothing is clipped.

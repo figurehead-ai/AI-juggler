@@ -22,6 +22,8 @@ pub mod dream_log;
 pub mod dto;
 pub mod environment;
 #[cfg(test)]
+mod gate_case;
+#[cfg(test)]
 pub(crate) mod gate_words;
 pub mod general;
 pub mod graph_meaning;
@@ -35,10 +37,6 @@ pub mod listed_more;
 pub mod lookup;
 #[cfg(test)]
 pub(crate) mod matrix;
-#[cfg(test)]
-pub(crate) mod matrix_facts;
-#[cfg(test)]
-pub(crate) mod matrix_score;
 pub mod meaning;
 pub mod memory;
 pub mod memory_commands;

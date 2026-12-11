@@ -262,8 +262,8 @@ export function PrivacyCard(): JSX.Element {
             <div className="flex flex-col gap-1.5 rounded-lg bg-surface-2 p-2" data-testid="privacy-report-json">
               <div className="flex items-center gap-2 text-label">
                 <span className="flex-1 text-ink">
-                  {viewing.row.week} · {STATUS_LABEL[viewing.row.status] ?? viewing.row.status} — the exact report, spaced
-                  out to read (Copy gives it byte for byte)
+                  {viewing.row.week} · {STATUS_LABEL[viewing.row.status] ?? viewing.row.status}: the exact report, laid out to
+                  read. Copy copies it exactly as stored.
                 </span>
                 <button
                   type="button"

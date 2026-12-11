@@ -1,0 +1,62 @@
+/**
+ * 0.5.8 — the Bot page's side column hides and shows like every page's
+ * (the maintainer: "any side panel anywhere should be made collapsable"):
+ * the header's toggle after ⋯, ⌥⌘B, its slim edge, remembered for the Bot
+ * page; a tab with no column has no toggle.
+ */
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AiJobInfo } from "../../lib/ipc/ai";
+import { BOT_NOW, STATES } from "../../preview/bot";
+import { resetBot } from "../../lib/bot-store";
+import { forgetSide } from "../../lib/side-panel";
+
+let job: AiJobInfo | null = null;
+const ready = (info: AiJobInfo | null | undefined) => info?.state === "ready" || info?.state === "waiting";
+vi.mock("../../lib/ai-availability", () => ({ useAiJob: () => job, useAiJobs: () => (job ? [job] : []), isShown: ready, useBotReady: () => ready(job) }));
+vi.mock("../../lib/ai-models", () => ({ useModelsCatalog: () => null, useModelsInstalled: () => null, refreshModels: () => undefined }));
+
+const { BotPage } = await import("./BotPage");
+
+function seed(name: keyof typeof STATES): void {
+  const state = STATES[name]!;
+  window.__AIJ_BOT__ = structuredClone(state.bot);
+  window.__AIJ_WATCH_VIEW__ = state.watches ? structuredClone(state.watches) : {};
+  job = state.jobs.find((info) => info.job === "chat") ?? null;
+}
+
+beforeEach(() => {
+  resetBot();
+  vi.spyOn(Date, "now").mockReturnValue(BOT_NOW);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  localStorage.clear();
+  forgetSide();
+  delete window.__AIJ_BOT__;
+  delete window.__AIJ_WATCH_VIEW__;
+});
+
+describe("the Bot page's side column", () => {
+  it("0.5.8: the side column hides and shows like every page's: the header's toggle after ⋯, its edge, remembered", async () => {
+    seed("full");
+    render(<BotPage onBack={() => undefined} />);
+    await screen.findAllByTestId("bot-turn");
+    const toggle = await screen.findByTestId("side-toggle");
+    expect(toggle.getAttribute("aria-label")).toBe("Hide the side panel (⌥⌘B)");
+    expect(document.getElementById(toggle.getAttribute("aria-controls")!)).toBe(screen.getByTestId("bot-page-side"));
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId("bot-page-side")).toBeNull();
+    expect(screen.getByTestId("bot-page-columns").dataset.side).toBe("collapsed");
+    expect(screen.getByTestId("side-edge-toggle").getAttribute("aria-label")).toBe("Show the side panel (⌥⌘B): Memory and watches");
+    expect(localStorage.getItem("aij.side.bot")).toBe("hidden");
+    fireEvent.click(screen.getByTestId("side-edge-toggle"));
+    expect(screen.getByTestId("bot-page-side")).toBeTruthy();
+    expect(localStorage.getItem("aij.side.bot")).toBe("shown");
+    // Another tab has no such column: no toggle for it.
+    fireEvent.click(screen.getByRole("radio", { name: /What Bot remembers/ }));
+    await screen.findByTestId("bot-memories");
+    expect(screen.queryByTestId("side-toggle")).toBeNull();
+  });
+});

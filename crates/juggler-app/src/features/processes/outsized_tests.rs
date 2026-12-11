@@ -142,6 +142,68 @@ fn an_outsized_process_outside_every_session_is_listed_with_a_safe_stop() {
     );
 }
 
+/// 0.5.8 (the RC's preflight): the qa scenarios' counts leave outsized
+/// processes out as `to_clean - outsized` and the rows without an outsized
+/// reason (PD4's stopped-leftover test: another project's idle 11 GB
+/// process on the Mac counted as a second leftover). That holds only if an
+/// outsized idle process outside every session adds exactly one to each
+/// count and its row, alone, says it is outsized.
+#[test]
+fn an_outsized_idle_process_adds_one_to_clean_up_and_one_outsized_and_says_so() {
+    let mut inputs = base();
+    inputs
+        .strays
+        .push(stray(500, "/opt/tools/node", Likely::Unknown));
+    // A second stray that isn't outsized: not counted, not in Needs attention.
+    inputs.strays.push(Stray {
+        live: live(501, 1, "node", GIB / 2),
+        ..stray(501, "/opt/tools/node", Likely::Unknown)
+    });
+    let without = build(&inputs);
+    assert_eq!((without.counts.to_clean, without.counts.outsized), (0, 0));
+    inputs.outsized.insert((500, 5_000), outsized(11 * GIB));
+    let graph = build(&inputs);
+    let node = graph
+        .apps
+        .iter()
+        .flat_map(|app| app.sessions.iter())
+        .flat_map(|session| session.processes.iter())
+        .find(|node| node.pid == 500)
+        .expect("listed");
+    assert_eq!(
+        node.state,
+        ProcState::Idle,
+        "idle: never to clean by its state"
+    );
+    assert_eq!(
+        graph.counts.to_clean, 1,
+        "outsized: to clean up all the same"
+    );
+    assert_eq!(graph.counts.outsized, 1, "and counted as outsized");
+    assert_eq!(graph.counts.to_clean - graph.counts.outsized, 0);
+    let rows = super::query::rows(
+        &graph,
+        &ProcessQueryInput {
+            view: "attention".into(),
+            ..ProcessQueryInput::default()
+        },
+    );
+    let processes: Vec<_> = rows.iter().filter(|row| row.kind == "process").collect();
+    assert_eq!(processes.len(), 1, "only the outsized one is listed");
+    assert_eq!(
+        processes[0]
+            .process
+            .as_ref()
+            .and_then(|p| p.outsized.as_deref()),
+        Some("Using 11 GB of memory")
+    );
+    let without_outsized = processes
+        .iter()
+        .filter(|row| row.process.as_ref().is_none_or(|p| p.outsized.is_none()))
+        .count();
+    assert_eq!(without_outsized, 0);
+}
+
 #[test]
 fn what_ai_juggler_cant_act_on_is_listed_but_never_counted() {
     let mut inputs = base();

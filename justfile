@@ -32,6 +32,12 @@ verify-static:
     python3 scripts/rust_tests.py --selftest
     python3 scripts/bundle_check.py --selftest
     bash scripts/qa/lab_env.sh --selftest
+    python3 -I scripts/qa/bot_real_model_facts.py selftest
+    # D-194 (2026-12-09): the UI typecheck, so a type break can't pass static.
+    # Without ui/node_modules (preflight's snapshot of the commit) it is
+    # skipped as debt-baseline is: preflight typechecks after its UI install
+    # (`pnpm build` is `tsc -b && vite build`; light mode's `ui: tsc`).
+    if [ -d ui/node_modules ]; then cd ui && ./node_modules/.bin/tsc -b --noEmit; else echo "ui typecheck: skipped, ui/node_modules missing (preflight typechecks after its UI install)"; fi
     just tool-literals
     just ai-broker
     just bot-tools
@@ -77,6 +83,7 @@ verify-static:
     python3 scripts/ci_parity.py --selftest
     python3 scripts/ci_parity.py
     python3 scripts/visual_specs_check.py --selftest
+    python3 -I scripts/visual_gate_matched.py --selftest
     python3 scripts/visual_specs_check.py
     # Dead and copied code (knip, jscpd), found while a batch is built, not only at the preflight; it needs the UI's packages (CI runs it in `ui`).
     if [ -d ui/node_modules ]; then python3 scripts/debt_baseline.py; else echo "debt-baseline: skipped, ui/node_modules missing (pnpm --dir ui install --offline)"; fi

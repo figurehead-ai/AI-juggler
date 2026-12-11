@@ -19,6 +19,7 @@ import { Button } from "./primitives";
 import { WindowedList } from "./WindowedList";
 import { useWindowedPages, type PageRequest } from "../lib/paged";
 import { IconCloud, IconClock } from "./icons-menu";
+import { THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 
 function ago(ms: number): string {
   const minutes = Math.max(0, Math.round((Date.now() - ms) / 60_000));
@@ -139,7 +140,7 @@ function CloudBackupList({ read, busy, needsCode, code, onCode, onRestore }: { r
     <div className="flex flex-col gap-1.5 border-t border-hairline pt-2" data-testid="cloud-backup-list">
       {needsCode && list.items.length > 0 && (
         <label className="flex flex-col gap-1 text-ink">
-          This computer doesn't have your vault key yet — enter your recovery code
+          Enter your recovery code to open your backups on {THIS_MACHINE_IN_TEXT}.
           <input autoCorrect="off" autoCapitalize="off"
             value={code}
             onChange={(event) => onCode(event.target.value)}

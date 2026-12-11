@@ -41,7 +41,7 @@ export function checkedWords(app: string, version: string | null, checked: boole
 export function checkedWhen(atMs: number | null, now: number = Date.now()): string {
   if (!knownMs(atMs)) return "";
   const when = minutes(atMs, now);
-  return when === "just now" ? " Formats checked just now." : ` Formats checked ${when} ago.`;
+  return when === "just now" ? " Checked just now." : ` Checked ${when} ago.`;
 }
 
 /** Names in words: "a", "a and b", "a, b and c". */
@@ -117,7 +117,7 @@ function Sheet({ icon, title, subtitle, apps, ids, busy, onCancel, onConfirm, ch
 
 function RepairSheet({ finding, busy, onCancel, onConfirm }: { finding: OwnershipFindingInfo; busy: boolean; onCancel: () => void; onConfirm: () => void }): JSX.Element {
   return (
-    <Sheet icon={IconGitBranch} title={`Repair “${finding.title}”?`} subtitle={`Its worktree ${finding.worktree} will belong to ${finding.holder}, which holds the conversation.`} apps={finding.apps} ids="ownership-repair" busy={busy} onCancel={onCancel} onConfirm={onConfirm}>
+    <Sheet icon={IconGitBranch} title={`Repair “${finding.title}”?`} subtitle={`Hands the worktree ${finding.worktree} over to ${finding.holder}, which now has the conversation.`} apps={finding.apps} ids="ownership-repair" busy={busy} onCancel={onCancel} onConfirm={onConfirm}>
       <div className="flex flex-col gap-0.5">
         <dt className="text-meta font-semibold text-ink">Never touched</dt>
         <dd className="text-ink-2" data-testid="ownership-repair-files">
@@ -181,7 +181,7 @@ export function MovingSection(): JSX.Element | null {
     <PaneSection
       id="moving"
       title="Moving conversations"
-      footer="A move takes a conversation to another App with its history and its worktree. At every start, after every update of the app, whenever this page opens and before each move, AI Juggler checks that the app still keeps its conversations the way a move knows, and that each worktree belongs to the App that holds its conversation."
+      footer="Move takes a conversation to another App with its history and worktree. AI Juggler checks each app's conversation format at start, after app updates and before each move, and flags worktrees still tied to the App a conversation left."
     >
       {info.apps.map((app) => (
         <SettingRow

@@ -98,7 +98,7 @@ describe("AJ-E1010 updates", () => {
     await waitFor(() => expect(container.querySelector("[data-testid='update-failed']")).not.toBeNull());
     const failed = container.querySelector("[data-testid='update-failed']")!;
     expect(failed.getAttribute("role")).toBe("alert");
-    expect(failed.textContent).toContain("Not installed — the download didn't check out");
+    expect(failed.textContent).toContain("Not installed: the download failed its safety check");
     expect(failed.textContent).toContain("0.1.0 is untouched");
     const details = container.querySelector("[data-testid='update-failed-details']")!;
     expect(screen.getByRole("button", { name: "Details" }).getAttribute("aria-expanded")).toBe("false");
@@ -189,7 +189,7 @@ describe("AJ-E1010 updates", () => {
     expect(container.textContent).toContain("The steadiest releases");
     expect(container.querySelector("[data-testid='update-channel-nightly']")).toBeNull();
     expect(container.querySelector("[data-testid='update-edition-note']")).toBeNull();
-    expect(container.textContent).toContain("A steadier channel never installs an older version");
+    expect(container.textContent).toContain("Moving to a steadier channel keeps this version until that channel has a newer one. It never installs an older version.");
     expect(container.querySelector("[data-testid='update-available-channel']")?.textContent).toBe("Beta");
     await act(async () => {
       fireEvent.click(radio("stable"));
@@ -292,10 +292,9 @@ describe("AJ-E1010 going back to an earlier version", () => {
     expect(prepare.textContent).toBe("Prepare to go back to 0.0.7");
     fireEvent.click(prepare);
     const confirm = container.querySelector("[data-testid='going-back-confirm']")!;
-    expect(confirm.textContent).toContain("What changed since");
-    expect(confirm.textContent).toContain("leaves out Bot's memory and conversation history");
-    expect(confirm.textContent).toContain("nothing else changes");
-    expect(confirm.textContent).toContain("Install 0.0.7 from the releases page");
+    expect(confirm.textContent).toContain("added or changed since then won't be in it");
+    expect(confirm.textContent).toContain("Bot's memory and Bot conversations are deleted for good");
+    expect(confirm.textContent).toContain("install 0.0.7 from the releases page");
     expect(document.activeElement?.textContent).toBe("Go back to 0.0.7?");
     expect(calls()).toEqual([]);
     // 0.0.11 walk, Q6: the install line links to that version's release,

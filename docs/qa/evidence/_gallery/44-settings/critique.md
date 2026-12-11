@@ -1,4 +1,4 @@
-<!-- captures: ab31630629d1 -->
+<!-- captures: 0ffcbabbadc6 -->
 # 44-settings: Settings › Advanced, the Figurehead & Cloud card from signed out to pairing code, linking, connected and unlink
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -60,6 +60,18 @@ The other lines are as the 0.5.2 AJ-E1558 section scored them (lowest 4).
 Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
 
 **What changed.** The Unlink confirm is in the dialog style: icon title "Unlink this Mac from Figurehead? · Figurehead & Cloud", "Cloud features stop on this Mac.", Removes / Keeps rows, Cancel · Unlink. The Settings page behind is as before apart from the navigation. The Settings navigation's icons are one muted tone (no coloured squares).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | The dialog's icon rows; the page's rich rows unchanged. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Settings › Advanced › Figurehead & Cloud (every state, both widths and themes). Signed out: the card says "... encrypted backups you can restore on another Mac. Your sign-ins to Claude, Codex and other tools never leave this Mac." and no longer promises finding your Macs for Fleet (cause 4); the second button reads "Link with a code" (HEAD: "Use a pairing code"). Consent: Cloud backup and "Sync usage stats to my dashboard" ("Turn this on in Settings › Privacy, under usage statistics."); the Transcript vault row is no longer offered. Paid-locked offline: the Sync usage stats row carries the Paid chip and Upgrade; Transcript vault is gone (cause 4). The "Before you uninstall" card names what it takes out: "usage measuring in CLI apps, and its connector in desktop apps ... its folder, its Keychain items and its worktrees. It deletes none of those." (causes 3 and 6). Linking (the pairing code card) shows the new uninstall copy under it; the other states were not opened one by one.
 
 | # | Line | Score | Note |
 |---|---|---|---|

@@ -65,7 +65,7 @@ describe("the order menu on Open now's header", () => {
     const options = within(menu).getAllByRole("menuitemradio");
     expect(options.map((option) => option.textContent)).toEqual([
       expect.stringContaining("Stays put. New ones join at the end. Drag or pin to arrange."),
-      expect.stringContaining("Newest event first; holds still under the pointer."),
+      expect.stringContaining("Most recently active first. Rows stay still while your pointer is over the list."),
       expect.stringContaining("A to Z."),
     ]);
     expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);

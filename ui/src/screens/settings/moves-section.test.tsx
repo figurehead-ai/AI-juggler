@@ -53,7 +53,7 @@ describe("Moves in Settings", () => {
     render(<MovesSection />);
     const group = await screen.findByTestId("moves-keep-choice");
     const names = within(group).getAllByRole("radio").map((radio) => radio.textContent);
-    expect(names).toEqual(["1 day", "7 days", "30 days", "Until I delete them"]);
+    expect(names).toEqual(["1 day", "7 days", "30 days", "Until you delete them"]);
     expect(within(group).getByRole("radio", { name: "7 days" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(within(group).getByRole("radio", { name: "1 day" }));
     await waitFor(async () => expect(await appSettingGet(KEEP_KEY)).toBe("1"));

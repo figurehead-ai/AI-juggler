@@ -455,7 +455,8 @@ pub enum BotShortcut {
     NeedsMe,
     /// Home, filtered to Finished.
     FinishedToday,
-    /// Home's Runway column.
+    /// Room left per account: each App's runway in Home's Your apps
+    /// (0.5.8; it was the Runway by account card).
     Runway,
     /// Open now.
     Running,

@@ -1,15 +1,15 @@
 /**
  * AJ-E3701 R2 (rewritten 2026-11-28 for D-145 and PAT-COLOR's runway
- * table, `lib/runway-look`): Runway by account's bar is green above 50 %
+ * table, `lib/runway-look`; since 0.5.8 under each App on Home's Your
+ * apps card, where "Runway by account" was): the runway bar is green above 50 %
  * left, a soft teal in between, amber with "Low" at or under 25 % left
  * (`LOW_LEFT`), a red bar the whole width with the Out chip when out
- * (its tooltip and spoken name "Out of room until <time>", the line under
- * it saying when it resets), a dashed track when not measured. Colour is
- * never alone: the figure and the facts line carry the same state.
+ * (its tooltip and spoken name "Out of room until <time>"), no bar when
+ * not measured. Colour is never alone: the words carry the same state.
  */
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { HomeRunway } from "./HomeRunway";
+import { AppRunway, appRunway } from "./HomeAppRunway";
 import { RUNWAY_FILL, runwayState, runwayTrack, runwayWidth } from "../lib/runway-look";
 import { LOW_LEFT } from "../lib/room";
 import { forecastDisplay, quotaDisplay, windowDisplay } from "../lib/wire";
@@ -49,20 +49,23 @@ const display = (folder: string, used: number, resetsAtMs: number | null = null)
   forecast: forecastDisplay("learning", { badge: "" }),
 });
 
-describe("Home's Runway by account draws it", () => {
-  it("green at 60 % left, teal at 26, amber and Low at 25, a full red bar and the Out chip when out", async () => {
+/** One App's runway row, on its own folder (no Account list yet: it stands for itself). */
+function drawRunway(id: string, label: string, quota: QuotaDisplayData[]) {
+  render(<AppRunway view={appRunway(`cli:${id}`, id, { accounts: [account({ id, label })], subscriptions: null, quota, quotaKnown: true, sessions: [] })} id={`r-${id}`} />);
+  return screen.getAllByTestId("home-app-runway").at(-1)!;
+}
+
+describe("Home's Your apps rows draw it (0.5.8: each App with its Account's runway)", () => {
+  it("green at 60 % left, teal at 26, amber and Low at 25, a full red bar and the Out chip when out", () => {
     const resets = NOW + 2 * 3_600_000;
-    render(
-      <HomeRunway
-        accounts={[account({ id: "roomy", label: "Roomy" }), account({ id: "middle", label: "Middle" }), account({ id: "edge", label: "Edge" }), account({ id: "spent", label: "Spent" })]}
-        quota={[display("roomy", 40), display("middle", 74), display("edge", 75), display("spent", 100, resets)]}
-        sessions={[]}
-      />,
-    );
-    const rows = await screen.findAllByTestId("home-runway-account");
-    const row = (name: string) => rows.find((element) => element.textContent?.includes(name))!;
-    const fill = (name: string) => {
-      const bar = within(row(name)).getByRole("meter").firstElementChild;
+    const rows = {
+      Roomy: drawRunway("roomy", "Roomy", [display("roomy", 40)]),
+      Middle: drawRunway("middle", "Middle", [display("middle", 74)]),
+      Edge: drawRunway("edge", "Edge", [display("edge", 75)]),
+      Spent: drawRunway("spent", "Spent", [display("spent", 100, resets)]),
+    };
+    const fill = (name: keyof typeof rows) => {
+      const bar = within(rows[name]).getByTestId("home-app-runway-meter").firstElementChild;
       if (!(bar instanceof HTMLElement)) throw new Error(`${name} has no bar`);
       return bar;
     };
@@ -71,41 +74,38 @@ describe("Home's Runway by account draws it", () => {
     expect(fill("Roomy").className).toContain("bg-success-strong");
     expect(fill("Roomy").style.width).toBe("60%");
 
-    // 26 % left is in between: teal, and the facts line says no Low.
+    // 26 % left is in between: teal, and the line says no Low.
     expect(fill("Middle").getAttribute("data-state")).toBe("mid");
     expect(fill("Middle").className).toContain("bg-live-strong/50");
-    expect(within(row("Middle")).getByTestId("home-runway-facts").textContent).not.toMatch(/^Low/);
-    expect(row("Middle").textContent).toContain("26% left");
+    expect(within(rows.Middle).getByTestId("home-app-figure").textContent).toBe("26% left");
 
     // 25 % left is Low (D-145): the strong amber, and the words say it.
     expect(fill("Edge").getAttribute("data-state")).toBe("low");
     expect(fill("Edge").className).toContain("bg-warning-strong");
-    expect(within(row("Edge")).getByTestId("home-runway-facts").textContent).toMatch(/^Low/);
-    expect(row("Edge").textContent).toContain("25% left");
+    expect(within(rows.Edge).getByTestId("home-app-figure").textContent).toBe("Low · 25% left");
 
-    // Out: a red bar the whole width, the Out chip in red, never "0% left".
+    // Out: a red bar the whole width, the Out chip, never "0% left".
     expect(fill("Spent").getAttribute("data-state")).toBe("out");
     expect(fill("Spent").className).toContain("bg-danger-strong");
     expect(fill("Spent").style.width).toBe("100%");
-    const chip = within(row("Spent")).getByTestId("home-runway-out");
+    const chip = within(rows.Spent).getByTestId("home-app-out");
     expect(chip.getAttribute("data-kind")).toBe("out");
     // H35: nothing runs on it, so the chip is a note (L1), its glyph quiet;
-    // red only under live work (home-runway-out.test).
+    // red only under live work (home-app-runway.test).
     expect(chip.dataset.level).toBe("1");
     expect(chip.className).not.toContain("text-danger");
-    expect(row("Spent").textContent).not.toContain("0% left");
-    // F43: the chip says Out; its tooltip and spoken name say until when,
-    // and the line under the bar says when it resets (never twice on the chip).
-    expect(chip.querySelector("[aria-hidden='true'].min-w-0")?.textContent).toBe("Out");
+    expect(rows.Spent.textContent).not.toContain("0% left");
+    // The chip says when it resets, once (no line repeats it); its tooltip
+    // and spoken name say until when.
+    expect(chip.textContent).toMatch(/^Out · resets/);
     expect(chip.getAttribute("title")).toMatch(/^Out of room until \S/);
-    expect(chip.querySelector(".sr-only")?.textContent).toBe(chip.getAttribute("title"));
-    expect(within(row("Spent")).getByTestId("home-runway-facts").textContent).toMatch(/resets/i);
+    // 0.5.8: a plain fact line, read as it is shown (no chip's spoken name).
+    expect(within(rows.Spent).queryByTestId("home-app-fact")).toBeNull();
   });
 
-  it("an Account not measured yet draws no coloured bar and says so in words (its Measure is home-places.test's)", async () => {
-    render(<HomeRunway accounts={[account({ id: "fresh", label: "Fresh" })]} quota={[]} sessions={[]} />);
-    const row = await screen.findByTestId("home-runway-account");
-    expect(within(row).queryByRole("meter")).toBeNull();
-    expect(row.textContent).toMatch(/Not measured yet/);
+  it("an Account not measured yet draws no bar and says so in words (its Measure is home-app-runway.test's)", () => {
+    const row = drawRunway("fresh", "Fresh", []);
+    expect(within(row).queryByTestId("home-app-runway-meter")).toBeNull();
+    expect(row.textContent).toMatch(/Limits not measured yet/);
   });
 });

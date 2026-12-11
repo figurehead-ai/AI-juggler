@@ -28,6 +28,7 @@ import { usePlaceOffers } from "../../components/PlaceOffers";
 import { FoundOnThisMac, ForgottenRow, type Forgotten, type Offers } from "./DesktopAppsOffers";
 import { ExactWindowRow } from "./ExactWindowRow";
 import { placeWords, useKnownPlaces } from "../../lib/places";
+import { THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
 import { useFindProfiles } from "../../lib/find-profiles";
 import { appName, desktopProfile } from "../../lib/app-name";
 import { knownAppWord } from "../../lib/rail-apps";
@@ -54,7 +55,7 @@ function ShowSessionsFrom(): JSX.Element {
     <PaneSection
       id="show-from"
       title="Show sessions from"
-      footer="AI Juggler reads which sessions each app has open from the tools' own files. It never types into them."
+      footer="Off hides that app's sessions from the rail, Home, App pages and Needs you. AI Juggler finds them by reading the tools' own files and never types into them."
     >
       {found.map((entry) => (
         <SwitchRow
@@ -90,7 +91,7 @@ function TerminalTabsRow(): JSX.Element | null {
   return (
     <SwitchRow icon={IconTerminal}
       title="Select the right terminal tab"
-      description="Needs Automation: macOS asks once per terminal whether AI Juggler may control it. Off, the terminal comes forward and you pick the tab."
+      description="Go to it opens the session's own tab in Terminal or iTerm. macOS asks once per terminal app to let AI Juggler control it. Off, the terminal comes forward and you pick the tab."
       checked={on}
       note={note}
       testId="desktop-terminal-tabs"
@@ -114,10 +115,10 @@ function HotkeyRow(): JSX.Element {
   const hotkey = useGoToKey();
   return (
     <SettingRow icon={IconKeyboard}
-      title="Open AI Juggler from anywhere"
+      title="Jump to a session from any app"
       description={
         hotkey.binding
-          ? "Press it in any app to bring AI Juggler up on Go to."
+          ? "Press it in any app: AI Juggler comes forward with a list of your sessions to jump to."
           : "No key yet: choose one. ⌥Space isn't offered, because ChatGPT uses it."
       }
       testId="desktop-hotkey"
@@ -239,7 +240,7 @@ export function PlaceRow({ place, name: named, linked = true, onForgot }: { plac
         </>
       }
     >
-      {place.paused && <RowNote tone="note" testId="desktop-place-paused">Open it to start it and keep it alive again.</RowNote>}
+      {place.paused && <RowNote tone="note" testId="desktop-place-paused">{running ? "Press Open to turn Keep alive back on." : "Press Start to start it and turn Keep alive back on."}</RowNote>}
       {place.cannot_start && <RowNote tone="note" testId="desktop-place-cannot-start">{`Can't be started from here: ${place.cannot_start}.`}</RowNote>}
       {error && <RowNote tone="warning">{error}</RowNote>}
     </SettingRow>
@@ -259,7 +260,7 @@ function FindProfilesRow(): JSX.Element | null {
       title="Find profiles that aren't running"
       description={
         <>
-          Reads the names of the folders beside a profile that ran{where ? <> (<PathText path={where} />)</> : null}, and nothing inside them. Off forgets the profiles found that way.
+          Finds your other profiles of this app by reading only the folder names next to one that ran{where ? <> (<PathText path={where} />)</> : null}. Off removes the profiles found this way, including ones you added that haven't run yet.
         </>
       }
       checked={info.answer === "on"}
@@ -286,7 +287,7 @@ function YourApps({ offers, held, onForgot, onSettle }: { offers: Offers; held: 
       <PaneSection
         id="keep-alive"
         title="Your apps"
-        footer="Start opens an app that isn't running, in its own profile. Keep alive starts it again whenever it stops (a crash, ⌘Q or Force Quit), behind the app you're in, at most 3 times in 10 minutes. Never while the screen is locked, never on another account; a stop in AI Juggler pauses it until you open it."
+        footer="Start opens a closed app in its own profile. Keep alive reopens it in the background whenever it stops (a crash, ⌘Q or Force Quit), in the same profile, up to 3 times in 10 minutes and never while the screen is locked. Quitting or stopping it from AI Juggler pauses Keep alive until you start it again."
       >
         {rows.length === 0 ? (
           <li className="flex items-center gap-3 px-3 py-[9px] text-meta text-muted" data-testid="desktop-places-empty"><RowChip icon={IconAppWindow} />Apps you add show here: an app you import, or one found on this computer that you add.</li>
@@ -309,12 +310,12 @@ function LastMessages(): JSX.Element {
     <PaneSection
       id="last-messages"
       title="Last messages"
-      footer="Read from the session's transcript on this computer when you open it, and never sent. Only its subagents' prompts and results are kept, in the local cache."
+      footer={`Read from transcripts on ${THIS_MACHINE_IN_TEXT} and never sent anywhere. While on, subagent lists and conversation pictures are cached on ${THIS_MACHINE_IN_TEXT}; off, nothing is read.`}
     >
       {on !== null && (
         <SwitchRow icon={IconMessage}
           title="Show a session's last messages"
-          description="Its page shows the last few turns, with secrets taken out. Never in the rail, the menu bar or notifications. Claude app chats show their title only."
+          description="A session's page shows its last turns, with secrets removed. Home's feed, Bot and its reports, and search inside a conversation use them too. Off also deletes Bot's runs that read them. Claude app chats show their title only."
           checked={on}
           testId="desktop-last-messages"
           note={error}
@@ -342,7 +343,7 @@ export function DesktopAppsPane({ anchor }: { anchor?: string }): JSX.Element {
       <PaneSection
         id="go-to"
         title="Going to a session"
-        footer="Go to it always brings the session's app forward. These go further, and only once you turn them on here."
+        footer="Go to it always brings the session's app forward. Turn these on to reach its exact window or terminal tab too."
       >
         <ExactWindowRow />
         <TerminalTabsRow />

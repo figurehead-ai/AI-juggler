@@ -54,7 +54,8 @@ describe("AJ-E1518 the Privacy page", () => {
       expect(claim.tests.some((reference) => reference.startsWith("crates/juggler-agentbridge/tests/bridge.rs::"))).toBe(true);
     }
     const sees = claims.groups.flatMap((group) => group.claims).find((entry) => entry.id === "agent-tools-sees")!.text;
-    for (const level of ["Read", "Work together", "Full"]) expect(sees).toContain(level);
+    // 0.5.8 (P10): the levels by the names the pool page shows (pool-words OWN_LEVELS).
+    for (const level of ["Look only", "Work together", "Work together and wake each other"]) expect(sees).toContain(level);
     expect(sees).toContain("never an email or a plan");
   });
 

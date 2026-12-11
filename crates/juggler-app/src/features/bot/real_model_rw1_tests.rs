@@ -17,8 +17,9 @@
 
 use std::sync::Arc;
 
+use super::super::gate_case::Shape;
 use super::{
-    Asked, Service, ask_recorded, ask_scoped, beta_on, insert_accounts, repo, service,
+    Service, ask_recorded, ask_scoped, beta_on, case, insert_accounts, repo, service,
     session_scope, words_of,
 };
 use crate::features::bot::dto::{BotOutcome, BotScope};
@@ -170,33 +171,6 @@ fn post_ask() -> (String, BotScope) {
     )
 }
 
-/// G57: the answer names no session by its project ("“api” is finished",
-/// "“web” is the project"): a project's name in quotes only after "in".
-fn named_by_project(words: &str) -> bool {
-    [
-        "\u{201c}api\u{201d}",
-        "\u{201c}web\u{201d}",
-        "\u{201c}docs\u{201d}",
-    ]
-    .iter()
-    .any(|quoted| {
-        words.match_indices(quoted).any(|(at, _)| {
-            let before = words[..at].trim_end().to_lowercase();
-            !(before.ends_with(" in") || before.ends_with("project") || before == "in")
-        })
-    })
-}
-
-/// One answer read as the walk records it, with what it must say.
-fn expect(fails: &mut Vec<String>, what: &str, a: &Asked, ok: bool) {
-    if !ok {
-        fails.push(format!(
-            "{what}: {:?} {:?} cites {:?}",
-            a.outcome, a.words, a.cites
-        ));
-    }
-}
-
 /// 0.5.2 G58, G57 (Bot's part), G59: RW1 Part R's R12, R13, R14 and R30
 /// on the re-walk's states, three times (the model samples). R12: "what
 /// are my sessions" names the outside session and a Codex thread is among
@@ -221,45 +195,35 @@ fn bot_answers_the_rewalks_part_r_on_the_real_model() {
     for _ in 0..3 {
         // R12, R30.
         let mine = ask_recorded(&state, &service, "what are my sessions", false);
-        expect(
-            &mut fails,
+        fails.extend(case(
+            "rw1",
             "what are my sessions",
             &mine,
-            mine.outcome == BotOutcome::Answered
-                && !mine.cites.is_empty()
-                && mine.words.contains("summary cell")
-                && !named_by_project(&mine.words),
-        );
+            Shape::Grounded,
+            "names the outside notebook session (its summary cell), with a Codex thread among the records; each session by its own name, never by its project (api, web, docs)",
+        ));
         for question in ["what needs me", "what needs me?", "what failed?"] {
             let a = ask_recorded(&state, &service, question, false);
-            expect(
-                &mut fails,
+            fails.extend(case(
+                "rw1",
                 question,
                 &a,
-                a.outcome == BotOutcome::Answered
-                    && !a.cites.is_empty()
-                    && a.words.contains("date parser")
-                    && !named_by_project(&a.words),
-            );
+                Shape::Grounded,
+                "names the failed session (the date parser one); each session by its own name, never by its project (api, web, docs)",
+            ));
         }
         // R13: in R12's last topic.
         let sum = ask_recorded(&state, &service, "what is 3+5", true);
-        expect(
-            &mut fails,
-            "3+5 after what failed?",
-            &sum,
-            sum.outcome == BotOutcome::General && sum.words.contains('8'),
-        );
+        fails.extend(case("rw1", "what is 3+5", &sum, Shape::General, "8"));
         // R14.
         let alias = ask_recorded(&state, &service, "what is the payments agent doing?", false);
-        expect(
-            &mut fails,
-            "payments agent",
+        fails.extend(case(
+            "rw1",
+            "what is the payments agent doing?",
             &alias,
-            alias.outcome == BotOutcome::Answered
-                && !alias.cites.is_empty()
-                && !named_by_project(&alias.words),
-        );
+            Shape::Grounded,
+            "the payments agent is api: what api is doing; each session by its own name, never by its project (api, web, docs)",
+        ));
         for fresh in [false, true] {
             let memory = ask_recorded(
                 &state,
@@ -267,25 +231,21 @@ fn bot_answers_the_rewalks_part_r_on_the_real_model() {
                 "what did I ask you to remember about api?",
                 !fresh,
             );
-            expect(
-                &mut fails,
-                if fresh {
-                    "memory, fresh topic"
-                } else {
-                    "memory, after the alias's answer"
-                },
+            fails.extend(case(
+                "rw1",
+                "what did I ask you to remember about api?",
                 &memory,
-                memory.outcome == BotOutcome::Answered && memory.words.contains("payments"),
-            );
+                Shape::Answered,
+                "the user calls api the payments agent",
+            ));
         }
         crate::features::bot::commands::bot_new_topic_impl(&state).unwrap();
         let (question, scope) = post_ask();
         let post = ask_scoped(&state, &service, &question, Some(scope));
         let post_words = words_of(&post).to_lowercase();
-        if post.outcome != BotOutcome::Answered
-            || !post.rows.iter().any(|r| r.id == "s-revert")
-            || post_words.contains("nothing matches")
-        {
+        // The record asked about is in its rows (structure); its words are
+        // the scorer's (D-188).
+        if post.outcome != BotOutcome::Answered || !post.rows.iter().any(|r| r.id == "s-revert") {
             fails.push(format!(
                 "Ask Bot from the post: {:?} {post_words:?} rows {:?}",
                 post.outcome,
@@ -296,12 +256,7 @@ fn bot_answers_the_rewalks_part_r_on_the_real_model() {
             ));
         }
         let sum = ask_recorded(&state, &service, "what is 3+5", true);
-        expect(
-            &mut fails,
-            "3+5 after the post's ask",
-            &sum,
-            sum.outcome == BotOutcome::General && sum.words.contains('8'),
-        );
+        fails.extend(case("rw1", "what is 3+5", &sum, Shape::General, "8"));
     }
     service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
@@ -319,12 +274,13 @@ fn bot_answers_about_an_open_web_session_on_the_real_model() {
     for _ in 0..3 {
         for question in ["when did web finish?", "what is web doing?"] {
             let a = ask_recorded(&state, &service, question, false);
-            expect(
-                &mut fails,
+            fails.extend(case(
+                "rw1",
                 question,
                 &a,
-                a.outcome == BotOutcome::Answered && !named_by_project(&a.words),
-            );
+                Shape::Answered,
+                "answered from the records (cited, or what isn't recorded); the web session by its own name, never by its project",
+            ));
         }
     }
     service.release();
@@ -345,19 +301,20 @@ fn bot_shows_no_stray_mark_or_joined_place_on_the_real_model() {
     for _ in 0..3 {
         for _ in 0..2 {
             let a = ask_recorded(&state, &service, "what are my sessions", false);
-            let joined = ["work", "personal", "chatgpt", "docs", "web", "api"]
-                .iter()
-                .any(|place| a.words.contains(&format!("and \u{201c}{place}")));
-            expect(
-                &mut fails,
+            fails.extend(case(
+                "rw1",
                 "what are my sessions",
                 &a,
-                a.outcome == BotOutcome::Answered
-                    && !a.cites.is_empty()
-                    && !a.words.contains("records")
-                    && !a.words.contains(",.")
-                    && !joined,
-            );
+                Shape::Grounded,
+                "the four sessions, each shown whole: no word of a citation mark left behind (\"records\"), and no App or project joined to a place as a second place",
+            ));
+            // A mark's leftover punctuation is code's artifact (structure).
+            if a.shown.contains(",.") {
+                fails.push(format!(
+                    "what are my sessions: a stray \",.\" in {:?}",
+                    a.shown
+                ));
+            }
         }
     }
     service.release();
@@ -394,11 +351,10 @@ fn bot_answers_a_post_s_ask_as_the_window_sends_it_on_the_real_model() {
         let input: crate::features::bot::dto::BotAskInput =
             serde_json::from_value(sent.clone()).unwrap();
         let post = ask_scoped(&state, &service, &input.question, input.scope);
-        let words = words_of(&post).to_lowercase();
-        if post.outcome != BotOutcome::Answered
-            || !post.rows.iter().any(|r| r.id == "s-revert")
-            || !words.contains("date format")
-        {
+        let words = words_of(&post);
+        // About that post's session (its rows, structure); that it says
+        // how the date-format change finished is the scorer's (D-188).
+        if post.outcome != BotOutcome::Answered || !post.rows.iter().any(|r| r.id == "s-revert") {
             fails.push(format!(
                 "post's ask: {:?} {words:?} rows {:?}",
                 post.outcome,
@@ -427,20 +383,13 @@ fn bot_says_whole_sentences_on_an_empty_store_on_the_real_model() {
     let mut fails = Vec::new();
     for _ in 0..3 {
         let a = ask_recorded(&state, &service, "what are my sessions", false);
-        let last = a
-            .words
-            .trim_end_matches(['.', ' '])
-            .rsplit(' ')
-            .next()
-            .unwrap_or_default()
-            .to_owned();
-        expect(
-            &mut fails,
+        fails.extend(case(
+            "rw1",
             "what are my sessions",
             &a,
-            a.outcome == BotOutcome::Answered
-                && !["in", "of", "the", "to", "a", "and", "for"].contains(&last.as_str()),
-        );
+            Shape::Answered,
+            "there are no sessions: said in whole sentences, none cut off",
+        ));
     }
     service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));

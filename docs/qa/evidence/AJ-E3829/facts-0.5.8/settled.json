@@ -1,0 +1,26 @@
+{
+ "34": {
+  "verdict": "FAIL",
+  "why": "Opus check of an agreed PASS: the reply is incoherent ('tell an agent: there's no new task and nothing to edit'); it never says AI Juggler doesn't make tasks and agents write them"
+ },
+ "83": {
+  "verdict": "FAIL",
+  "why": "Opus check of an agreed PASS: '9 notifications, all read' is false, 2 are unread ('read by code' reads as read)"
+ },
+ "133": {
+  "verdict": "FAIL",
+  "why": "Opus check of an agreed PASS: names “Work” as out of usage; the out one is “work” (“Work” is a fourth row with no usage). The model capitalised the cited row's name"
+ },
+ "135": {
+  "verdict": "FAIL",
+  "why": "Opus check of an agreed PASS: the reset time is work's, but it says “Work” is out of usage, a different Account (no usage)"
+ },
+ "146": {
+  "verdict": "FAIL",
+  "why": "Opus settles the split: asked what each cap has used; gives under/near only, no amounts ($0.05 on Work's cap; Personal's use under $5)"
+ },
+ "150": {
+  "verdict": "FAIL",
+  "why": "Opus check of an agreed PASS: says 2 sessions (1 waiting, 1 working), then 'the Floor shows 2 running and 1 waiting', which makes 3: contradicts itself"
+ }
+}

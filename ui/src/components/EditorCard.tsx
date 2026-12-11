@@ -54,8 +54,8 @@ export function EditorCard(): JSX.Element {
       />
       <p className="text-label text-muted">
         {choices !== null && choices.installed.length === 0
-          ? "No editor AI Juggler knows is installed, so projects open in Finder."
-          : "A project's menu opens it here. Show in Finder is always there too."}
+          ? "None of the supported editors (VS Code, Cursor, Zed, Xcode and others) is installed, so projects open in Finder."
+          : "Open in… in a project's menu uses this editor. Show in Finder stays in the menu too."}
       </p>
       {error && (
         <p className="text-label text-danger" role="alert">

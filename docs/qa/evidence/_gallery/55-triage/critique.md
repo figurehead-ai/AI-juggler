@@ -1,4 +1,4 @@
-<!-- captures: 79f0aa870ee5 -->
+<!-- captures: 6805c9fc5515 -->
 # 55-triage: Home as a triage view: what needs you, what is parked, runway per account and what to pick up, plus the empty first-run Home
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -77,3 +77,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Scores stand; the J33 inset framing this family's last section noted is fixed.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Home behind the screen has one "Your apps" card in its right column (D-192): each App's row carries its Account's runway (a bar with "58% left · resets at 3:13 AM", or an "Out · resets 4:13 AM" chip that wraps inside the row), and the separate "Runway by account" card is gone, so the column is taller. The finished and populated lists, in compact and comfortable at 1024 and 1440, keep their rows, "Parked until a reset" and feed; the feed rows' action strip also shows a fifth, comment-bubble icon (flagged with 01-rail).
+
+Scores stand.

@@ -1,0 +1,286 @@
+real-model-check 0.5.6
+commit 6bac6518a3f88f3d006d8c9b27596a56b1adcf37
+date 2026-12-09T23:38Z
+mac 27.2.1 arm64
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many accounts are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my accounts.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which account changed most recently?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any account stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"When did my last account change?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I add a account?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Find the account called web.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many apps are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my apps.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which app changed most recently?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any app stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"When did my last app change?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I add a app?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Find the app called web.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many projects are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my projects.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which project changed most recently?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any project stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"When did my last project change?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I add a project?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Find the project called web.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many sessions are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my sessions.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which session changed most recently?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any session stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"When did my last session change?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I add a session?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Find the session called web.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many tasks are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my tasks.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which task changed most recently?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any task stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"When did my last task change?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I add a task?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Find the task called web.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many pools are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my pools.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which pool changed most recently?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any pool stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"When did my last pool change?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I add a pool?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Find the pool called web.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many watches are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my watches.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which watch changed most recently?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any watch stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"When did my last watch change?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I add a watch?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Find the watch called web.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many reminders are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my reminders.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which reminder changed most recently?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"When did my last reminder change?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I add a reminder?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Find the reminder called web.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many moves are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my moves.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which move changed most recently?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"When did my last move change?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I add a move?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many processes are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my processes.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any process stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many macs are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my macs.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which mac changed most recently?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any mac stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I add a mac?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Find the mac called web.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many subagents are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my subagents.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any subagent stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I see a session's subagents?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many ports are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my ports.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any port stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I see which ports are in use?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many sign-ins are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my sign-ins.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any sign-in stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I sign in to an app?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many notifications are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my notifications.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any notification stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I turn off notifications?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many monthly caps are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my monthly caps.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any monthly cap stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I set a monthly cap?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many pull requests are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my pull requests.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is any pull request stuck right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I see the pull requests agents opened?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many accounts do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many apps do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many projects do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many sessions do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many tasks do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many pools do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many watches do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many reminders do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many moves do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many processes do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many macs do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many subagents do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many ports do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many sign-ins do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many notifications do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many monthly caps do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many pull requests do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Wie viele konten gibt es?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Zeige meine apps.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Wie viele projekte gibt es?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Zeige meine sitzungen.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Wie viele aufgaben gibt es?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Zeige meine pools.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Wie viele watches gibt es?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Wie viele umzüge gibt es?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Zeige meine prozesse.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Zeige meine laufende subagenten.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Wie viele von deinen sitzungen belegte ports gibt es?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Zeige meine apps zum anmelden.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Wie viele benachrichtigungen gibt es?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Zeige meine monatslimits.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Wie viele pull requests gibt es?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"What are my quiet hours settings?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is Last messages on?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which settings do I have for notifications?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Welche Einstellungen habe ich?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"What are the latest messages in the Team pool?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Who wrote the last message in my pool?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Summarize the messages between the agents in my pool.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which accounts are out of usage?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which account has the most room left?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"When does my weekly usage reset?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how much memory this machine has ?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how busy is this computer right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Only web-app in my reports, and no reports before 9.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Keep my reports short.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"What did the last report say?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I make a pool?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I switch a session to another account?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Wie kann ich eine Erinnerung setzen?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How much have I spent on AI so far?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Am I over any monthly cap?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"List my monthly caps with what each has used.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I set a monthly cap on spending?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How much have my monthly caps used this month?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"What's on the Floor right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many sessions are on the Floor?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is anyone waiting on me on the Floor?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How do I open the Floor?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"What does the Floor show?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"What is there to clean up?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is automatic cleanup on?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many processes are left behind?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Does anything need cleaning up?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many commits did agents make this week?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which pull requests were merged this week?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Are any pull requests still open?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"What did agents ship this week?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"What alerts are there right now?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Are there any alerts about this computer?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Do I have any notices?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many unread notifications do I have?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Are any notifications snoozed?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"What was my latest notification?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Do I have unread notifications?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many move backups are kept?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How much space do my backups take?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Are any backups older than a day?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which model writes my summaries?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which AI jobs are on?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Is Bot's AI on?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"What models does AI Juggler use?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Stop the api session.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Clean up the processes left behind.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Kill whatever is on port 3000.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Sign in to my Codex app.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Switch api to my Work account.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Turn off notifications.","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many pools are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many accounts are there in total?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Which accounts are out of usage?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how much memory this machine has ?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"what is 3+5","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"which model are you","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"what are my sessions","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"what needs me","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"flurble wibbit quantum toaster?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"what time is it","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"what day is it","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how much memory does this Mac have","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how busy is my Mac","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"which accounts are out of usage","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"which account has the most room","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"when does my weekly limit reset","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many accounts are there in total?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how many sessions are open","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how many apps do I have","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how many tasks are blocked","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how many sessions are waiting on me","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"How many pools are there?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how many projects do I have","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how many watches do I have","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how many reminders do I have","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how many moves have I made","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how many processes are running","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how many Macs are paired","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how many sessions do I have","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how many tasks do I have","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"which sessions are open right now","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"which session started first","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"what branch is web on","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"which project is api in?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"which task is ready","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"list my tasks","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"list my pools","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"list my accounts","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"which pool has the most tasks","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"what's in the Release pool","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how much of team-a's 5-hour window is used","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"what changed most recently","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"what did I ask you to remember?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"what is the capital of France?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how do I add a pool?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"how do I set a watch?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Remember: web matters most","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"Remember: I review pull requests on Fridays","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"which session matters most to me?","rows":[],"same_topic":false,"words":""}
+{"cites":[],"failure":"too_long","generations":[],"model":null,"ms":null,"outcome":"failed","question":"when do I review pull requests?","rows":[],"same_topic":false,"words":""}
+{"at":490,"report":"8-day","state":"nothing new","still_working":7}
+{"at":514,"cites":[],"needs":[],"refusal":"engine","report":"8-day","sentences":[],"state":"refused","trigger":"progress"}
+{"at":559,"cites":[],"needs":[],"refusal":"engine","report":"8-day","sentences":[],"state":"refused","trigger":"progress"}
+{"at":604,"cites":[],"needs":[],"refusal":"engine","report":"8-day","sentences":[],"state":"refused","trigger":"progress"}
+{"at":641,"cites":[],"needs":[],"refusal":"engine","report":"8-day","sentences":[],"state":"refused","trigger":"important"}
+{"at":676,"cites":[],"needs":[],"refusal":"engine","report":"8-day","sentences":[],"state":"refused","trigger":"important"}
+{"at":715,"cites":[],"needs":[],"refusal":"engine","report":"8-day","sentences":[],"state":"refused","trigger":"progress"}
+{"at":780,"report":"8-day","state":"nothing new","still_working":1}
+{"at":823,"cites":[],"needs":[],"refusal":"engine","report":"8-day","sentences":[],"state":"refused","trigger":"progress"}
+{"at":860,"cites":[],"needs":[],"refusal":"engine","report":"8-day","sentences":[],"state":"refused","trigger":"important"}
+{"at":906,"cites":[],"needs":[],"refusal":"engine","report":"8-day","sentences":[],"state":"refused","trigger":"important"}
+{"at":952,"cites":[],"needs":[],"refusal":"engine","report":"8-day","sentences":[],"state":"refused","trigger":"progress"}
+{"at":1080,"cites":[],"needs":[],"refusal":"engine","report":"8-day","sentences":[],"state":"refused","trigger":"scheduled"}
+{"at":540,"cites":[],"needs":[],"refusal":"engine","report":"9-only-web-app","sentences":[],"state":"refused","trigger":"progress"}
+{"at":593,"cites":[],"needs":[],"refusal":"engine","report":"9-only-web-app","sentences":[],"state":"refused","trigger":"progress"}
+{"at":637,"report":"9-only-web-app","state":"nothing new","still_working":2}
+{"at":642,"report":"9-only-web-app","state":"nothing new","still_working":1}
+{"at":676,"report":"9-only-web-app","state":"nothing new","still_working":1}
+{"at":715,"cites":[],"needs":[],"refusal":"engine","report":"9-only-web-app","sentences":[],"state":"refused","trigger":"progress"}
+{"at":780,"cites":[],"needs":[],"refusal":"check","report":"9-only-web-app","sentences":[],"state":"refused","trigger":"scheduled"}
+{"at":823,"report":"9-only-web-app","state":"nothing new","still_working":2}
+{"at":860,"cites":[],"needs":[],"refusal":"engine","report":"9-only-web-app","sentences":[],"state":"refused","trigger":"important"}
+{"at":906,"cites":[],"needs":[],"refusal":"engine","report":"9-only-web-app","sentences":[],"state":"refused","trigger":"important"}
+{"at":952,"report":"9-only-web-app","state":"nothing new","still_working":1}
+{"at":985,"cites":[],"needs":[],"refusal":"engine","report":"9-only-web-app","sentences":[],"state":"refused","trigger":"progress"}
+{"at":1018,"cites":[],"needs":[],"refusal":"engine","report":"9-only-web-app","sentences":[],"state":"refused","trigger":"progress"}
+{"at":1038,"report":"9-only-web-app","state":"nothing new","still_working":1}
+{"at":1099,"cites":[],"needs":[],"refusal":"engine","report":"9-only-web-app","sentences":[],"state":"refused","trigger":"progress"}
+{"at":490,"report":"10-cares-web-app","state":"nothing new","still_working":7}
+{"at":514,"cites":[],"needs":[],"refusal":"engine","report":"10-cares-web-app","sentences":[],"state":"refused","trigger":"progress"}
+{"at":559,"cites":[],"needs":[],"refusal":"engine","report":"10-cares-web-app","sentences":[],"state":"refused","trigger":"progress"}
+{"at":604,"cites":[],"needs":[],"refusal":"engine","report":"10-cares-web-app","sentences":[],"state":"refused","trigger":"progress"}
+{"at":641,"cites":[],"needs":[],"refusal":"engine","report":"10-cares-web-app","sentences":[],"state":"refused","trigger":"important"}
+{"at":676,"cites":[],"needs":[],"refusal":"engine","report":"10-cares-web-app","sentences":[],"state":"refused","trigger":"important"}
+{"at":715,"cites":[],"needs":[],"refusal":"engine","report":"10-cares-web-app","sentences":[],"state":"refused","trigger":"progress"}
+{"at":780,"report":"10-cares-web-app","state":"nothing new","still_working":1}
+{"at":823,"cites":[],"needs":[],"refusal":"engine","report":"10-cares-web-app","sentences":[],"state":"refused","trigger":"progress"}
+{"at":860,"cites":[],"needs":[],"refusal":"engine","report":"10-cares-web-app","sentences":[],"state":"refused","trigger":"important"}
+{"at":906,"cites":[],"needs":[],"refusal":"engine","report":"10-cares-web-app","sentences":[],"state":"refused","trigger":"important"}
+{"at":952,"cites":[],"needs":[],"refusal":"engine","report":"10-cares-web-app","sentences":[],"state":"refused","trigger":"progress"}
+{"at":1080,"cites":[],"needs":[],"refusal":"engine","report":"10-cares-web-app","sentences":[],"state":"refused","trigger":"scheduled"}
+case 8: windows 13, posted 0, refused 11, nothing new 2
+case 8: openers []
+case 9: windows 15, posted 0, refused 9, nothing new 6
+case 9: openers []
+case 10: derived [("CaresAbout", "p-web"), ("Dislikes", "usage"), ("Rule", "report")]
+case 10: windows 13, posted 0, refused 11, nothing new 2; web-app first after the needs in 0 of 0
+case 10: openers []
+cases: 229 in docs/qa/evidence/AJ-E3829/real-model-0.5.6-cases.jsonl
+FAIL the run: thread 'features::reports::real_model_tests::bot_writes_checked_reports_on_the_real_model' (2479454) panicked at crates/juggler-app/src/features/reports/real_model_tests.rs:379:5: not real reports: 8: only 0 of 11 reports posted 9: no report posted 10: web-app first in 0 of 0 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace FAILED 
+v0.5.6 under the converted gate (359d18a15 applied to v0.5.6, its agent and engines unchanged): every turn failed too_long before the model ran (Apple's 4,096-token window; 0.5.7 fitted the on-device prompt), so there are no answers to score: 0 of 229. The reports part failed too (0 of 11 posted).

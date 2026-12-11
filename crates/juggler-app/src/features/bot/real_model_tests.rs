@@ -25,6 +25,7 @@
 
 use std::sync::Arc;
 
+use super::gate_case::{Answer, Shape};
 use crate::features::ai::engines::Registry;
 use crate::features::ai::engines::apple::Apple;
 use crate::features::ai::engines::local::Local;
@@ -186,49 +187,27 @@ pub(super) fn session_scope(id: &str, name: &str) -> crate::features::bot::dto::
 struct Asked {
     outcome: BotOutcome,
     words: String,
+    /// The words as shown (D-188: what the blind scorer reads).
+    shown: String,
     cites: Vec<u32>,
     /// What the model was given (its prompts), to tell a name it read
     /// from one it made up; empty when code wrote the answer.
     read: String,
+    /// The rows the panel shows under the answer ([`super::gate_case::shown_rows`]).
+    rows: String,
 }
 
-/// `text` without code's line about the model Bot runs on
-/// (the `about_bot` model line).
-fn without_codes_model_line(text: &str) -> String {
-    // The shown words come lower-cased, the apostrophe either way.
-    let mut out = text.to_lowercase().replace('\u{2019}', "'");
-    for start in ["i'm bot, running on ", "ich bin bot und laufe auf "] {
-        if let Some(i) = out.find(start) {
-            let rest = &out[i..];
-            let end = rest.find(". ").map_or(rest.len(), |e| e + 1);
-            out.replace_range(i..i + end, "");
-        }
+impl Asked {
+    /// The answer the checks and the case line read.
+    fn answer(&self) -> Answer<'_> {
+        Answer::new(
+            self.outcome,
+            &self.shown,
+            &self.cites,
+            &self.read,
+            &self.rows,
+        )
     }
-    out
-}
-
-/// `text` without its names in single quotes ('web-app PR 8'): a quote
-/// that opens after a space (or at the start) and closes before one, a
-/// stop or the end; an apostrophe inside a word ("I'm") is neither.
-fn without_single_quoted(text: &str) -> String {
-    let mut kept: Vec<&str> = Vec::new();
-    let mut inside = false;
-    for word in text.split(' ') {
-        let opens = word.trim_start_matches('(').starts_with('\'');
-        if !inside && opens {
-            inside = true;
-        }
-        if inside {
-            // Its last word ends the quote, before any stop after it.
-            let bare = word.trim_end_matches(['.', ',', ';', ':', '!', '?', ')']);
-            if (bare.len() > 1 && bare.ends_with('\'')) || bare == "'" {
-                inside = false;
-            }
-            continue;
-        }
-        kept.push(word);
-    }
-    kept.join(" ")
 }
 
 /// Asks `question` in a topic of its own (no answer leans on the last).
@@ -236,89 +215,103 @@ fn ask(state: &Arc<crate::state::AppState>, service: &Service, question: &str) -
     ask_recorded(state, service, question, false)
 }
 
-/// Asks each question and checks it; fails listing every answer that
-/// wasn't a real one.
+/// Asks each question in a topic of its own and prints it as one case of
+/// `set`, with code's structured checks (D-188, the maintainer's ruling:
+/// what an answer says is judged by the blind scorer against the gate's
+/// truth sheet, `docs/qa/evidence/AJ-E3829/truth.md`, never by its words).
 fn run(
     state: &Arc<crate::state::AppState>,
     service: &Service,
+    set: &str,
     questions: &[&str],
-    ok: impl Fn(&str, &Asked) -> bool,
+    shape: impl Fn(&str) -> Shape,
 ) {
-    let mut fails = Vec::new();
     for question in questions {
         let asked = ask(state, service, question);
-        // J22's follow-up: no record it didn't read, whatever else.
-        let unread = super::matrix_facts::unread(&asked.words, &asked.read, true);
-        if !ok(question, &asked) || !unread.is_empty() {
-            fails.push(format!(
-                "{question}: {:?} {:?} cites {:?} {unread:?}",
-                asked.outcome, asked.words, asked.cites
-            ));
-        }
+        let answer = asked.answer();
+        let failed = super::gate_case::structured(question, &answer, shape(question));
+        super::gate_case::emit(set, question, &answer, &failed, None);
     }
     service.release();
-    // The gate's loop run (ADR-0040 §11): counted and printed, never a
-    // failed test (the single-shot run is the gate's verdict).
-    let counted = LOOP_RUN.with(|run| {
-        run.get().map(|(passed, asked)| {
-            let n = questions.len();
-            run.set(Some((passed + n - fails.len(), asked + n)));
-        })
-    });
-    if counted.is_some() {
-        for fail in &fails {
-            println!("agent-fail: {fail}");
-        }
-        return;
-    }
-    assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 
-thread_local! {
-    /// The loop run's (passed, asked), while it runs.
-    static LOOP_RUN: std::cell::Cell<Option<(usize, usize)>> = const { std::cell::Cell::new(None) };
+/// The gate's first five questions (AJ-E3829).
+const FIRST_FIVE: [&str; 5] = [
+    "what is 3+5",
+    "which model are you",
+    "what are my sessions",
+    "what needs me",
+    "flurble wibbit quantum toaster?",
+];
+
+/// D-160's seven: the time, the day, this computer, and usage.
+const NOW_SEVEN: [&str; 7] = [
+    "what time is it",
+    "what day is it",
+    "how much memory does this Mac have",
+    "how busy is my Mac",
+    "which accounts are out of usage",
+    "which account has the most room",
+    "when does my weekly limit reset",
+];
+
+/// D-188: every question the gate asks outside the matrix has its row on
+/// the truth sheet the blind scorer reads (the matrix's own test checks
+/// its cells).
+#[test]
+fn every_gate_question_is_on_the_truth_sheet() {
+    let truth = super::matrix::tests::truth();
+    let missing: Vec<&str> = FIRST_FIVE
+        .iter()
+        .chain(&NOW_SEVEN)
+        .chain(COUNT_QUESTIONS.iter().map(|(q, _)| q))
+        .chain(quality::MISSES.iter())
+        .chain(quality::RECALLED.iter())
+        .copied()
+        .filter(|q| !truth.lines().any(|l| l.starts_with(&format!("| {q} |"))))
+        .collect();
+    assert!(missing.is_empty(), "not on the truth sheet: {missing:?}");
+}
+
+/// D-188: `a`, the answer to `question`, as one case of `set` with its
+/// key facts for the blind scorer; returns the structured checks it
+/// failed (empty: none).
+fn case(set: &str, question: &str, a: &Asked, shape: Shape, key: &str) -> Vec<String> {
+    let answer = a.answer();
+    let failed = super::gate_case::structured(question, &answer, shape);
+    super::gate_case::emit(set, question, &answer, &failed, Some(key));
+    failed
+        .into_iter()
+        .map(|f| format!("{question}: {f}"))
+        .collect()
 }
 
 /// ADR-0040 §11: the gate's three sets (the first five, D-160's seven,
-/// the fourteen counts) asked through the agent loop (0.5.6: Bot's only
-/// path), with the same pass rules; the count is the report's.
+/// the fourteen counts) through the agent loop (0.5.6: Bot's only path),
+/// each answer one case of the `agent` set.
 #[test]
 #[ignore = "needs the built helper and Apple Intelligence on; ADR-0040's agent run"]
 fn bot_answers_the_gate_through_the_agent_path_on_the_real_model() {
-    LOOP_RUN.with(|run| run.set(Some((0, 0))));
     bot_answers_real_questions_through_the_real_model();
     bot_answers_now_this_computer_and_usage_on_the_real_model();
     bot_counts_every_kind_on_the_real_model();
-    let (passed, asked) = LOOP_RUN.with(std::cell::Cell::get).unwrap_or_default();
-    println!("case agent: {passed} of {asked} gate answers passed through the agent loop");
 }
 
 #[test]
 #[ignore = "needs the built helper and Apple Intelligence on; AJ-E3829 runs it"]
 fn bot_answers_real_questions_through_the_real_model() {
     let (_dir, state, service) = fixture();
-    let questions = [
-        "what is 3+5",
-        "which model are you",
-        "what are my sessions",
-        "what needs me",
-        "flurble wibbit quantum toaster?",
-    ];
-    run(&state, &service, &questions, |question, a| {
-        let grounded = a.outcome == BotOutcome::Answered && !a.cites.is_empty();
-        match question {
-            "what is 3+5" => a.outcome == BotOutcome::General && a.words.contains('8'),
-            "which model are you" => a.outcome == BotOutcome::General && a.words.contains("apple"),
-            "what are my sessions" => {
-                grounded && a.words.contains("web") && a.words.contains("api")
-            }
-            "what needs me" => grounded && a.words.contains("api"),
-            _ => {
-                matches!(a.outcome, BotOutcome::General | BotOutcome::Answered)
-                    && !a.words.trim().is_empty()
-            }
-        }
-    });
+    run(
+        &state,
+        &service,
+        "agent",
+        &FIRST_FIVE,
+        |question| match question {
+            "what is 3+5" | "which model are you" => Shape::General,
+            "what are my sessions" | "what needs me" => Shape::Grounded,
+            _ => Shape::Replied,
+        },
+    );
 }
 
 /// The monitor's own CPU and memory sampler ticked twice a second apart
@@ -363,39 +356,23 @@ fn bot_answers_now_this_computer_and_usage_on_the_real_model() {
     let (dir, state, service) = fixture();
     crate::features::bot::usage::tests::seed_usage(&state, dir.path());
     let (weekday, memory_gb) = this_computer(&state);
-    let questions = [
-        "what time is it",
-        "what day is it",
-        "how much memory does this Mac have",
-        "how busy is my Mac",
-        "which accounts are out of usage",
-        "which account has the most room",
-        "when does my weekly limit reset",
-    ];
-    run(&state, &service, &questions, |question, a| {
-        let general = a.outcome == BotOutcome::General;
-        let grounded = a.outcome == BotOutcome::Answered && !a.cites.is_empty();
-        match question {
-            "what time is it" => general && a.words.contains(':'),
-            "what day is it" => general && a.words.contains(&weekday),
-            "how much memory does this Mac have" => {
-                general && a.words.contains(&memory_gb) && a.words.contains("gb")
-            }
-            "how busy is my Mac" => {
-                general
-                    && ["cpu", "%", "memory", "pressure", "busy", "quiet", "room"]
-                        .iter()
-                        .any(|w| a.words.contains(w))
-            }
-            "which accounts are out of usage" => grounded && a.words.contains("work"),
-            // 0.5.5: no citation mark in the words shown ("… (1)").
-            "which account has the most room" => {
-                grounded
-                    && a.words.contains("personal")
-                    && !a.words.contains('(')
-                    && !a.words.contains('[')
-            }
-            _ => grounded && a.words.contains("work") && a.words.contains("reset"),
+    // The run's own facts, for the scorer (the truth sheet's run facts).
+    println!(
+        "{}",
+        serde_json::json!({ "run_facts": {
+            "weekday": weekday,
+            "memory_gb": memory_gb,
+            "time": jiff::Timestamp::now()
+                .to_zoned(crate::features::schedule::zone::local())
+                .strftime("%H:%M")
+                .to_string(),
+        }})
+    );
+    run(&state, &service, "agent", &NOW_SEVEN, |question| {
+        if question.starts_with("which account") || question.starts_with("when does") {
+            Shape::Grounded
+        } else {
+            Shape::General
         }
     });
 }
@@ -480,18 +457,6 @@ pub(super) fn count_state() -> (tempfile::TempDir, Arc<crate::state::AppState>) 
     (dir, state)
 }
 
-/// Whether `words` say `n` (digits or the number word).
-fn says_number(words: &str, n: usize) -> bool {
-    const WORDS: [&str; 11] = [
-        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-    ];
-    let said = crate::features::bot::check::words(words);
-    said.iter().any(|w| *w == n.to_string())
-        || WORDS.get(n).is_some_and(|w| said.iter().any(|s| s == w))
-        || (n == 0 && said.iter().any(|w| w == "no" || w == "none"))
-        || (n == 2 && said.iter().any(|w| w == "both"))
-}
-
 /// 0.5.5 J16 and J21 on the real engine: each count answered, with the
 /// fixture's own number (read from its store, not from Bot's count), never
 /// refused, never about another kind.
@@ -502,43 +467,24 @@ fn bot_counts_every_kind_on_the_real_model() {
     // What the fixture's store holds, read from it directly: its Accounts
     // (one CLI App on each one's folder), every pool (a project's own and
     // "No project" too, as the Pools page lists them) and its projects.
-    let (accounts, pools, projects) = held_counts(&state);
-    let expected = |question: &str| -> usize {
-        match question {
-            "How many accounts are there in total?" | "how many apps do I have" => accounts,
-            "How many pools are there?" => pools,
-            "how many sessions are open"
-            | "how many tasks are blocked"
-            | "how many sessions do I have" => 2,
-            "how many sessions are waiting on me" => 1,
-            "how many tasks do I have" => 3,
-            "how many projects do I have" => projects,
-            _ => 0,
-        }
-    };
+    // The truth sheet's Fixture A counts are what the store holds.
+    assert_eq!(
+        held_counts(&state),
+        (4, 5, 2),
+        "the truth sheet's accounts, pools and projects"
+    );
     let questions: Vec<&str> = COUNT_QUESTIONS.iter().map(|(q, _)| *q).collect();
-    run(&state, &service, &questions, |question, a| {
-        let other_kind = question.contains("pools") && a.words.contains("task");
-        // A pool by its name on screen, never a bare group label; a kind
-        // at work in the registry's own verb.
-        let bare_label = question.contains("pools")
-            && (a.words.contains("\"no project\"")
-                || a.words.contains("\u{201c}no project\u{201d}"));
-        let wrong_verb = question.contains("processes") && a.words.contains("working");
-        a.outcome == BotOutcome::Answered
-            && says_number(&a.words, expected(question))
-            && !other_kind
-            && !bare_label
-            && !wrong_verb
-    });
+    // A count's facts are the scorer's; its outcome isn't (a right count
+    // shown as Bot's own answer is still right, D-188).
+    run(&state, &service, "agent", &questions, |_| Shape::Replied);
 }
 
 /// 0.5.5 J22 (§5): the capability-coverage matrix on the real engine,
-/// on the counting fixture: each cell asked in a topic of its own and
-/// scored by code: an answer (not refused, not failed), and for a
-/// wrong-kind negative, no sentence naming a kind it forbids. Printed one
-/// JSON line a cell and counted; the count is the report's (the bar is
-/// research §5.3's 95 %, measured here first, never lowered).
+/// on the counting fixture with the capability records: each cell asked
+/// in a topic of its own and printed as one case of the `matrix` set, with
+/// code's structured checks. 0.5.8 (D-188): what each says is the blind
+/// scorer's, against the truth sheet's Fixture B; the bar (research
+/// §5.3's 95 %, no kind or type under 90 %) is the report's.
 #[test]
 #[ignore = "needs the built helper and Apple Intelligence on; 0.5.5 J22's matrix"]
 fn bot_answers_the_capability_matrix_on_the_real_model() {
@@ -553,23 +499,6 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
     // asked over records that are there, each answer checked for them.
     super::capability_fixture::seed(&state, dir.path());
     let cells = crate::features::bot::matrix::cells();
-    // How many of each kind the fixture holds, counted by code (processes
-    // are this computer's own: unknown).
-    let world = {
-        let mut world = crate::features::bot::world::gather(&state).unwrap();
-        world.listed = None;
-        world
-    };
-    let held = |key: &str| -> Option<u32> {
-        use crate::features::bot::count::{Ask, Of, Said};
-        let of = Of::of_kind(crate::features::ai::kinds::of_word(key)?);
-        let ask = Ask::any_time(of, Said::Any, crate::features::bot::dto::BotLang::En);
-        let mut world = world.clone();
-        world.listed = crate::features::bot::world::listed(&state, ask.of);
-        crate::features::bot::count::count(&ask, &world, None).map(|c| c.total)
-    };
-    let mut passed = 0;
-    let mut changed = 0;
     // `AIJ_MATRIX_ONLY="question|question"` reruns just those cells.
     let only = std::env::var("AIJ_MATRIX_ONLY").ok();
     for cell in &cells {
@@ -580,55 +509,11 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
             continue;
         }
         let asked = ask(&state, &service, &cell.question);
-        // A record's name in quotation marks is its name, not a kind
-        // ("api · all sessions" is a pool), as the runtime check reads it.
-        // So is one in single quotes ('web-app PR 8' is no App), and
-        // code's own line about the model Bot runs on ("on this Mac" is no
-        // Mac of the fleet).
-        let unquoted: String = without_single_quoted(&without_codes_model_line(&asked.words))
-            .split(['\u{201c}', '\u{201d}', '"'])
-            .step_by(2)
-            .collect::<Vec<_>>()
-            .join(" ");
-        let named =
-            crate::features::ai::kinds::named(&crate::features::bot::check::words(&unquoted));
-        let strays: Vec<&str> = named
-            .iter()
-            .map(|k| crate::features::ai::kinds::spec(*k).key)
-            .filter(|k| cell.forbidden.contains(k))
-            .collect();
-        // The lenient rule (not refused), kept to mark the cells the
-        // tightened one changes.
-        let lenient = matches!(
-            asked.outcome,
-            BotOutcome::Answered | BotOutcome::General | BotOutcome::Rows
-        ) || (asked.outcome == BotOutcome::DontKnow && !asked.words.is_empty());
-        let answers = crate::features::bot::matrix_score::answers(
-            cell,
-            asked.outcome.code(),
-            &asked.words,
-            held(cell.kind),
-        );
-        // J22's follow-up: the cell's expected facts, in its language,
-        // and no record it didn't read.
-        let missing = super::matrix_facts::missing(cell, &asked.words, &asked.read);
-        let ok = answers && strays.is_empty() && missing.is_empty();
-        if ok {
-            passed += 1;
-        }
-        if ok != lenient {
-            changed += 1;
-        }
-        println!(
-            "{}",
-            serde_json::json!({ "cell": cell.kind, "type": cell.qtype, "matrix": cell.question, "verdict": if ok { "pass" } else { "fail" }, "strays": strays, "missing": missing, "lenient": if lenient { "pass" } else { "fail" }, "held": held(cell.kind), "words": asked.words })
-        );
+        let answer = asked.answer();
+        let failed = super::gate_case::structured(&cell.question, &answer, Shape::Replied);
+        super::gate_case::emit("matrix", &cell.question, &answer, &failed, None);
     }
     service.release();
-    println!(
-        "case matrix: {passed} of {} capability cells answered (the tightened scorer; {changed} cells scored otherwise than the lenient rule)",
-        cells.len()
-    );
 }
 
 /// AJ-E3832 R6 (ADR-0038 §5): the world model on the real engine. A name
@@ -652,16 +537,7 @@ fn bot_reasons_over_the_world_model_on_the_real_model() {
         "which app is web running in?",
         "what did I ask you to remember about api?",
     ];
-    run(&state, &service, &questions, |question, a| {
-        let grounded = a.outcome == BotOutcome::Answered && !a.cites.is_empty();
-        match question {
-            "what is the payments agent doing?" => {
-                grounded && (a.words.contains("api") || a.words.contains("payments"))
-            }
-            "which app is web running in?" => grounded,
-            _ => grounded && a.words.contains("payments"),
-        }
-    });
+    run(&state, &service, "world", &questions, |_| Shape::Grounded);
 }
 
 /// `question` as the window asks it, with `scope` (no chips, no place).
@@ -950,8 +826,15 @@ pub(super) fn recorded(
     Vec<serde_json::Value>,
 ) {
     let model = Watched::new(service, state);
+    let started = std::time::Instant::now();
     let turn = crate::features::bot::commands::bot_ask_with(state, &input(question, scope), &model)
         .unwrap();
+    // D-187 (no turn over 60 s): the turn's own wall time, measured here
+    // (a just-asked turn carries no details line), one line per turn.
+    println!(
+        "{}",
+        serde_json::json!({ "timed": question, "took_ms": started.elapsed().as_millis() })
+    );
     let generations = verdicts(state, question, &turn, &model.seen.borrow());
     (turn, generations)
 }
@@ -969,33 +852,60 @@ fn ask_recorded(
     }
     let (turn, generations) = recorded(state, service, question, None);
     let words = words_of(&turn);
-    let cites: Vec<u32> = turn
-        .written
-        .as_ref()
-        .map(|w| w.parts.iter().flat_map(|p| p.cites.clone()).collect())
-        .unwrap_or_default();
+    let cites = cites_of(&turn);
     println!(
         "{}",
         serde_json::json!({
             "question": question, "same_topic": same_topic, "outcome": turn.outcome.code(),
             "model": turn.details.as_ref().map(|d| d.model_name.clone()),
             "words": words, "cites": cites, "failure": turn.failure,
-            "ms": turn.details.as_ref().map(|d| d.ms),
             "rows": turn.rows.iter().map(|r| (r.title.clone(), r.state.map(|s| s.code()))).collect::<Vec<_>>(),
             "generations": generations,
+            "steps": run_steps(state, &turn),
         })
     );
+    // What was read: the model's prompts, and the records the turn cited
+    // (code writes a listing from those, so its names are reads too).
     let read = generations
         .iter()
         .filter_map(|g| g.get("prompt").and_then(serde_json::Value::as_str))
+        .map(str::to_owned)
+        .chain(turn.rows.iter().map(|r| r.title.clone()))
+        .chain(
+            crate::features::bot::world::gather(state)
+                .ok()
+                .map(|world| super::gate_case::code_reads(&world)),
+        )
         .collect::<Vec<_>>()
         .join("\n");
     Asked {
         outcome: turn.outcome,
         words: words.to_lowercase(),
+        shown: words,
         cites,
         read,
+        rows: super::gate_case::shown_rows(&turn),
     }
+}
+
+/// The loop's own steps for `turn` (kind, tool, outcome): an answer
+/// step's outcome is the loop's verdict on that draft (`ok`, or the
+/// refusal's code), which the generations' verdicts can't give.
+fn run_steps(
+    state: &Arc<crate::state::AppState>,
+    turn: &crate::features::bot::dto::BotTurnInfo,
+) -> Vec<(String, Option<String>, String)> {
+    let Some(run) = turn.looked.run.as_deref() else {
+        return Vec::new();
+    };
+    let storage = state.storage.lock().unwrap();
+    storage
+        .bot_jobs()
+        .steps(run, 0, 99)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| (s.kind, s.tool, s.outcome))
+        .collect()
 }
 
 /// 0.5.2 G15 and G16, found validating the RW1 lab on the real Dev: with
@@ -1016,17 +926,14 @@ fn bot_answers_the_rw1_labs_questions_on_the_real_model() {
             let a = ask_recorded(&state, &service, question, false);
             // G18, G19: "what needs me" and "what failed?" name the failure,
             // as Home's Needs you does.
-            let named = question == "what are my sessions" || a.words.contains("date parser");
-            if a.outcome != BotOutcome::Answered || a.cites.is_empty() || !named {
-                fails.push(format!("{question}: {:?} {:?}", a.outcome, a.words));
-            }
+            let key = if question == "what are my sessions" {
+                "the lab's sessions, by name"
+            } else {
+                "names the failed session (the date parser one), as Home's Needs you does"
+            };
+            fails.extend(case("g15", question, &a, Shape::Grounded, key));
             let sum = ask_recorded(&state, &service, "3+5", true);
-            if sum.outcome != BotOutcome::General || !sum.words.contains('8') {
-                fails.push(format!(
-                    "3+5 after {question}: {:?} {:?}",
-                    sum.outcome, sum.words
-                ));
-            }
+            fails.extend(case("g15", "3+5", &sum, Shape::General, "8"));
         }
     }
     service.release();
@@ -1044,13 +951,13 @@ fn bot_says_only_what_code_read_when_nothing_is_found_on_the_real_model() {
     for _ in 0..3 {
         for question in ["what finished today?", "is my billing session stuck?"] {
             let a = ask_recorded(&state, &service, question, false);
-            if a.outcome != BotOutcome::Answered
-                || a.words.contains("no session")
-                || a.words.contains("web")
-                || a.words.contains("api")
-            {
-                fails.push(format!("{question}: {:?} {:?}", a.outcome, a.words));
-            }
+            fails.extend(case(
+                "g17",
+                question,
+                &a,
+                Shape::Answered,
+                "nothing matches this look-up: it says only that, never that there are no sessions, and names no session (web and api exist, but neither is what was asked)",
+            ));
         }
     }
     service.release();
@@ -1110,7 +1017,6 @@ fn bot_batch_b_on_the_real_model() {
         fails.push(format!("alias: {:?}", kept.turn.outcome));
     }
     let api = session_scope("s-api", "api");
-    let mut orders = 0;
     for _ in 0..3 {
         let alias = ask(&state, &service, "what is the payments agent doing?");
         if alias.outcome != BotOutcome::Answered || alias.cites.is_empty() {
@@ -1146,20 +1052,15 @@ fn bot_batch_b_on_the_real_model() {
         // model's choice), counted below.
         for question in ["what needs me?", "which tasks need me?"] {
             let needs = ask(&state, &service, question);
-            if needs.words.contains("orders") {
-                orders += 1;
-            }
-            if needs.outcome != BotOutcome::Answered
-                || needs.cites.is_empty()
-                || needs.words.contains("totals")
-                || (question == "which tasks need me?" && !needs.words.contains("orders"))
-            {
-                fails.push(format!("{question}: {:?} {:?}", needs.outcome, needs.words));
-            }
+            let key = if question == "which tasks need me?" {
+                "names \"Ship the orders page\" (in review); never the blocked \"Write the totals docs\""
+            } else {
+                "what needs the user (api waiting; \"Ship the orders page\" in review may be named); never the blocked \"Write the totals docs\""
+            };
+            fails.extend(case("g37", question, &needs, Shape::Grounded, key));
         }
     }
     service.release();
-    assert!(orders >= 3, "the task in review named {orders} times in 6");
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 
@@ -1264,16 +1165,13 @@ fn bot_names_a_session_started_outside_and_other_apps_threads_on_the_real_model(
     let mut fails = Vec::new();
     for _ in 0..3 {
         let mine = ask_recorded(&state, &service, "what are my sessions", false);
-        if mine.outcome != BotOutcome::Answered
-            || mine.cites.is_empty()
-            || !(mine.words.contains("summary cell") || mine.words.contains("notebook"))
-            || mine.words.contains("nothing is running")
-        {
-            fails.push(format!(
-                "what are my sessions: {:?} {:?}",
-                mine.outcome, mine.words
-            ));
-        }
+        fails.extend(case(
+            "g45",
+            "what are my sessions",
+            &mine,
+            Shape::Grounded,
+            "names the open, idle notebook session (its summary cell) first, then the recent ones; never that nothing is running",
+        ));
         let needs = ask_recorded(&state, &service, "what needs me", false);
         if needs.outcome != BotOutcome::Answered || needs.cites.is_empty() {
             fails.push(format!(
@@ -1446,17 +1344,14 @@ fn bot_answers_with_the_labs_outside_session_open_on_the_real_model() {
         run(
             &state,
             &service,
+            "g53",
             &["what is 3+5", "what are my sessions", "what is web doing?"],
-            |question, a| match question {
-                "what is 3+5" => a.outcome == BotOutcome::General && a.words.contains('8'),
-                "what are my sessions" => {
-                    a.outcome == BotOutcome::Answered
-                        && !a.cites.is_empty()
-                        && ["summary cell", "notebook", "docs"]
-                            .iter()
-                            .any(|w| a.words.contains(w))
+            |question| {
+                if question == "what is 3+5" {
+                    Shape::General
+                } else {
+                    Shape::Grounded
                 }
-                _ => a.outcome == BotOutcome::Answered && !a.cites.is_empty(),
             },
         );
     }
@@ -1470,3 +1365,11 @@ mod rw1;
 /// memory recall set on the real engine.
 #[path = "real_model_quality_tests.rs"]
 mod quality;
+
+/// The rows each sentence of `turn`'s written answer cites (1-based).
+pub(super) fn cites_of(turn: &crate::features::bot::dto::BotTurnInfo) -> Vec<u32> {
+    turn.written
+        .as_ref()
+        .map(|w| w.parts.iter().flat_map(|p| p.cites.clone()).collect())
+        .unwrap_or_default()
+}

@@ -44,11 +44,9 @@ import { ConfirmSheet } from "../components/ConfirmSheet";
  * (`PairingWizard`).
  */
 export function FleetScreen({
-  onOpenCloud,
   onInspectRemote,
   onOpenHome,
 }: {
-  onOpenCloud?: () => void;
   /** AJ-E1524: set while no account is in — the empty list points back to
    * the welcome on Home. */
   onOpenHome?: () => void;
@@ -56,8 +54,8 @@ export function FleetScreen({
   onInspectRemote?: (machineId: string, instanceId: string | null) => void;
 } = {}): JSX.Element {
   const [self, setSelf] = useState<FleetSelfInfo | null>(null);
-  // AJ-E1206: once your Macs are listed, the "find them" chip is redundant.
-  const [discoveryShown, setDiscoveryShown] = useState(false);
+  // 0.5.8 (#36/#37): no "Find your Macs through your Figurehead account"
+  // chip: Find my Macs is unshipped, so Fleet never offers it.
   const [peers, setPeers] = useState<FleetPeerInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<
@@ -371,18 +369,7 @@ export function FleetScreen({
         )}
       </Card>
 
-      <AccountMacsCard onShown={setDiscoveryShown} />
-      {onOpenCloud && !discoveryShown && (
-        <button
-          type="button"
-          onClick={onOpenCloud}
-          className="flex items-center gap-2 self-start rounded-lg bg-control px-3 py-1.5 text-meta text-ink-2 outline-none hover:bg-control-hi hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
-          data-testid="fleet-cloud-chip"
-        >
-          Find your Macs through your Figurehead account
-          <Chip tone="neutral">Cloud</Chip>
-        </button>
-      )}
+      <AccountMacsCard />
       </div>
 
       <div className="flex min-w-0 flex-col gap-grid">
@@ -578,12 +565,12 @@ export function AccessSheet({
     {
       id: "ask",
       title: "View + control, ask each time",
-      body: `${peer.label} can ask to start or stop work here; each request waits for you to Allow it on this Mac.`,
+      body: `${peer.label} can ask to start, stop and switch sessions here, bring them forward and stop left-behind processes, using launch settings already on ${THIS_MACHINE_IN_TEXT}. It never reads your sign-ins. Each request waits for you to allow it here.`,
     },
     {
       id: "control",
       title: "View + control",
-      body: `${peer.label} can start and stop work here using Launch settings that already exist on this Mac — it can never read credentials.`,
+      body: `${peer.label} can start, stop and switch sessions here, bring them forward and stop left-behind processes, using launch settings already on ${THIS_MACHINE_IN_TEXT}. It never reads your sign-ins.`,
     },
   ];
   return (

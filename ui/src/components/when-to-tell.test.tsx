@@ -26,7 +26,7 @@ describe("AJ-E2904 — when to tell me", () => {
       fireEvent.click(screen.getByTestId("wait-after-0"));
     });
     await waitFor(() => expect(w().__AIJ_NOTIFICATION_PREFS__).toMatchObject({ wait_after_min: 0 }));
-    expect(screen.getByRole("status").textContent).toContain("right away");
+    expect(screen.getByRole("status").textContent).toContain("as soon as a session waits");
 
     fireEvent.click(screen.getByTestId("quota-last"));
     expect(screen.queryByTestId("quota-last-80")).toBeNull();

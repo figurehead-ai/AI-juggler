@@ -12,7 +12,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runwayDetail, runwayLines, runwayOf } from "../components/AccountRunway";
-import { HomeRunway } from "../components/HomeRunway";
+import { AppRunway, appRunway } from "../components/HomeAppRunway";
 import { RunwayPanel } from "../components/usage/Runway";
 import { roomMarkOf } from "./room-mark";
 import { headline, windowView } from "./quotaWindow";
@@ -93,12 +93,13 @@ describe("an old reading with a worse estimate since: the estimate leads", () =>
     expect(mark.label).toBe("Low · about 0% left · last reading 29% left, from the Claude app, 1 day ago");
   });
 
-  it("on Home's Runway by account: About, the reading under it, no Out chip", async () => {
-    render(<HomeRunway accounts={[folder]} quota={[max(stale)]} sessions={[]} />);
-    const row = (await screen.findAllByTestId("home-runway-account"))[0]!;
-    expect(within(row).getByTestId("home-runway-figure").textContent).toBe("About 0% left");
-    expect(within(row).getByTestId("home-runway-facts").textContent).toBe(`Week ${resetsWords(RESET, NOW)} · last reading 29% left, from the Claude app, 1 day ago`);
-    expect(within(row).queryByTestId("home-runway-out")).toBeNull();
+  it("on Home's Your apps rows (0.5.8): About … (estimated), when it resets, the reading in its tooltip, no Out chip", () => {
+    render(<AppRunway view={appRunway("cli:max", "max", { accounts: [folder], subscriptions: null, quota: [max(stale)], quotaKnown: true, sessions: [] }, NOW)} id="r" />);
+    const row = screen.getByTestId("home-app-runway");
+    expect(within(row).getByTestId("home-app-figure").textContent).toBe("About 0% left (estimated)");
+    expect(within(row).getAllByTestId("home-app-fact").map((fact) => fact.textContent)).toEqual([resetsWords(RESET, NOW)]);
+    expect(within(row).getByTitle(/last reading 29% left, from the Claude app, 1 day ago/)).toBeTruthy();
+    expect(within(row).queryByTestId("home-app-out")).toBeNull();
   });
 
   it("on the Usage Runway's gauge: the estimate's figure, the reading as its note", () => {
@@ -130,15 +131,16 @@ describe("an old reading with no estimate: the figure says its age", () => {
     expect(view.tone).toBe("ok");
   });
 
-  it("Home's runway and its figure", async () => {
+  it("Home's runway and its figure", () => {
     const run = runwayOf(max(stale), [], NOW);
     expect(run.left).toBe(29);
     expect(run.estimated).toBeUndefined();
     expect(run.ago).toBe("1 day ago");
-    render(<HomeRunway accounts={[folder]} quota={[max(stale)]} sessions={[]} />);
-    const row = (await screen.findAllByTestId("home-runway-account"))[0]!;
-    expect(within(row).getByTestId("home-runway-figure").textContent).toBe("29% left 1 day ago");
-    expect(within(row).getByTestId("home-runway-facts").textContent).toBe(`Week ${resetsWords(RESET, NOW)}`);
+    // Home's Your apps rows (0.5.8): the figure, when it resets, and its age.
+    render(<AppRunway view={appRunway("cli:max", "max", { accounts: [folder], subscriptions: null, quota: [max(stale)], quotaKnown: true, sessions: [] }, NOW)} id="r" />);
+    const row = screen.getByTestId("home-app-runway");
+    expect(within(row).getByTestId("home-app-figure").textContent).toBe("29% left");
+    expect(within(row).getAllByTestId("home-app-fact").map((fact) => fact.textContent)).toEqual([resetsWords(RESET, NOW), "as of 1 day ago"]);
   });
 
   it("the Usage Runway's gauge", () => {

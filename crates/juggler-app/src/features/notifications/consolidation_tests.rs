@@ -310,11 +310,109 @@ fn a_session_in_the_users_own_app_is_told_like_any() {
         cli,
         cli_id,
         &[Observed::Ended {
-            how: EndKind::Clean,
+            how: EndKind::Unknown,
         }],
     );
     show_due_at(&state, base + 5 * BATCH_MS);
     show_due_at(&state, base + 6 * BATCH_MS);
     assert_eq!(list.lock().unwrap().len(), 2);
     assert!(!state.notifier.keyed.lock().unwrap().contains_key(&key));
+}
+
+/// The tool's own record of a turn stopped at a usage limit, as Claude
+/// Code writes it (its shape from real transcripts, every value invented):
+/// the prompt, then the limit's line, resetting at `reset_s` (epoch s).
+fn stopped_at_limit(path: &std::path::Path, reset_s: i64) {
+    let info = serde_json::json!({"status": "rejected", "rateLimitType": "five_hour", "resetsAt": reset_s, "isUsingOverage": false});
+    let user = serde_json::json!({
+        "type": "user", "uuid": "u1", "timestamp": "2026-12-01T09:00:00Z",
+        "message": {"role": "user", "content": "Ship the notes"},
+    });
+    let limit = serde_json::json!({
+        "type": "assistant", "uuid": "l1", "timestamp": "2026-12-01T09:00:02Z",
+        "message": {"id": "m-l1", "model": "<synthetic>", "role": "assistant", "stop_reason": "stop_sequence", "type": "message",
+            "usage": {"input_tokens": 0, "output_tokens": 0},
+            "content": [{"type": "text", "text": "You've hit your limit"}]},
+        "error": "rate_limit", "isApiErrorMessage": true,
+        "quotaLimits": info.clone(), "apiErrorParams": {"rate_limit_info": info},
+    });
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, format!("{user}\n{limit}\n")).unwrap();
+}
+
+/// A session in the user's own apps whose turn ends at a usage limit (the
+/// tool's own record of the stop, read from its transcript) is told "Hit
+/// its usage limit", never "Finished"; one whose limit already reset just
+/// finished. Both through the live look, as every session's.
+#[test]
+fn a_session_in_the_users_own_app_at_its_limit_is_told_so_not_finished() {
+    use crate::features::conversations::scan::State;
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::claude_state(dir.path(), false);
+    prefs::notifications_set_impl(
+        &state,
+        prefs::SystemNotificationsInfo {
+            limit: true,
+            finished: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let base = at_noon(&state);
+    let cwd = dir.path().join("repo");
+    crate::test_support::own_app_sessions(&state, dir.path(), &cwd, base - 30_000);
+    let [(cli, cli_id), (desk, desk_id)] = crate::test_support::OWN_APP_SESSIONS;
+    let transcripts = cwd.join(".lab-transcripts");
+    let ahead = base / 1000 + 3 * 3_600;
+    stopped_at_limit(&transcripts.join(format!("{cli_id}.jsonl")), ahead);
+    stopped_at_limit(
+        &transcripts.join(format!("{desk_id}.jsonl")),
+        base / 1000 - 60,
+    );
+    let list = sink(&state);
+    let tool = juggler_adapters::CLAUDE_CODE_ID;
+    let look = |now: State| {
+        crate::test_support::live_look(
+            &state,
+            &[(cli, tool, cli_id, now), (desk, tool, desk_id, now)],
+        );
+    };
+    // A first look over nothing open (the one before it tells nothing).
+    crate::test_support::live_look(&state, &[]);
+    look(State::Working);
+    look(State::Idle);
+    for step in 0..4 {
+        show_due_at(&state, base + step * BATCH_MS);
+    }
+    let sent = list.lock().unwrap().clone();
+    let words = |id: &str| {
+        sent.iter()
+            .filter(|out| out.title.contains(id) || out.body.contains(id))
+            .map(|out| format!("{} | {}", out.title, out.body))
+            .collect::<Vec<_>>()
+    };
+    let at_limit = words(cli_id);
+    assert!(
+        at_limit
+            .iter()
+            .any(|line| line.contains("Hit its usage limit")),
+        "{sent:?}"
+    );
+    assert!(
+        !at_limit
+            .iter()
+            .any(|line| line.to_lowercase().contains("finished")),
+        "{sent:?}"
+    );
+    let reset = words(desk_id);
+    assert!(
+        reset
+            .iter()
+            .any(|line| line.to_lowercase().contains("finished")),
+        "{sent:?}"
+    );
+    assert!(
+        !reset.iter().any(|line| line.contains("usage limit")),
+        "{sent:?}"
+    );
 }

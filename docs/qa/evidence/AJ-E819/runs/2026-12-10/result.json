@@ -1,0 +1,59 @@
+[
+  {
+    "tool": "claude-code",
+    "probes": {
+      "claude-code": "2.1.341",
+      "claude-code app": "18.35363.2"
+    },
+    "verdict": "PASS",
+    "summary": "parsers pass (326 tests), shapes match (claude_app_move), switch routes pass (none due)",
+    "parts": [
+      {
+        "name": "parsers",
+        "verdict": "PASS",
+        "words": "parsers pass (326 tests)",
+        "failing": []
+      },
+      {
+        "name": "shapes",
+        "verdict": "PASS",
+        "words": "shapes match (claude_app_move)",
+        "failing": []
+      },
+      {
+        "name": "switch routes",
+        "verdict": "PASS",
+        "words": "switch routes pass (none due)",
+        "failing": []
+      }
+    ]
+  },
+  {
+    "tool": "muse-code",
+    "probes": {
+      "muse-code": "1.4.28"
+    },
+    "verdict": "PASS",
+    "summary": "parsers pass (58 tests), shapes match (no shape check: it rewrites none of the tool's files), switch routes pass (none due)",
+    "parts": [
+      {
+        "name": "parsers",
+        "verdict": "PASS",
+        "words": "parsers pass (58 tests)",
+        "failing": []
+      },
+      {
+        "name": "shapes",
+        "verdict": "PASS",
+        "words": "shapes match (no shape check: it rewrites none of the tool's files)",
+        "failing": []
+      },
+      {
+        "name": "switch routes",
+        "verdict": "PASS",
+        "words": "switch routes pass (none due)",
+        "failing": []
+      }
+    ]
+  }
+]

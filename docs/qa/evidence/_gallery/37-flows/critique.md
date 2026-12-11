@@ -1,4 +1,4 @@
-<!-- captures: cb663d0b6846 -->
+<!-- captures: 720db3af37ef -->
 # 37-flows: the first-run "bring in your accounts" detour and the New project dialog's two steps
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -62,3 +62,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The flows' own sheets are unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The New session and New project dialogs are unchanged; Home behind them has the Your apps card in its right column (D-192) and no Runway by account card.
+
+Only the backdrop changed; the family's own screen did not. Scores stand.

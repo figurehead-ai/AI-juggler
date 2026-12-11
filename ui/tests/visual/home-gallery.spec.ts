@@ -168,8 +168,8 @@ for (const theme of ["dark", "light"] as const) {
 }
 
 /**
- * D-118: the right column is Your apps (running, then not running), then
- * Runway by account. 2026-11-16 (Happo's chrome-large Home had no Your
+ * D-118: the right column is Your apps (running, then not running), each
+ * App with its Account's runway (0.5.8: one card, no Runway by account). 2026-11-16 (Happo's chrome-large Home had no Your
  * apps): every App is in it, the CLI Apps too, so someone with an Account
  * always has it, whether their sessions run in AI Juggler's own terminal
  * (needs-you, all-clear) or none runs (no-sessions). At the window's real
@@ -208,13 +208,8 @@ for (const theme of ["dark", "light"] as const) {
         await expect(apps, `Your apps at ${size.name}`).toBeVisible();
         await expect(apps.getByTestId("home-apps-fold")).toHaveText(/^Your apps\s*\d+/);
         await expect(apps.locator("[data-testid='home-app-tile'], [data-testid='home-app-cli'], [data-testid='home-app-kept'], [data-testid='home-app-closed']").first()).toBeVisible();
-        // Your apps, then Runway by account, in the one right column.
-        const order = await page.getByTestId("home-side").evaluate((side) => {
-          const apps = side.querySelector("[data-testid='home-apps-section']");
-          const runway = side.querySelector("[data-testid='home-runway']");
-          return apps !== null && runway !== null && (apps.compareDocumentPosition(runway) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-        });
-        expect(order, `Your apps before Runway at ${size.name}`).toBe(true);
+        // 0.5.8: one card, its rows carrying the runway; no Runway by account.
+        await expect(page.getByTestId("home-runway"), `no Runway card at ${size.name}`).toHaveCount(0);
         await expect(apps, `Your apps in sight at ${size.name}`).toBeInViewport();
         if (size.layout === "narrow") {
           await page.keyboard.press("Escape");
@@ -226,7 +221,7 @@ for (const theme of ["dark", "light"] as const) {
 }
 
 /**
- * 0.4.5 (the maintainer's 0.4.4 finding): The runway by account with an Account out of room whose reset reads at its
+ * 0.4.5 (the maintainer's 0.4.4 finding): Your apps' runway (0.5.8: under each App) with an Account out of room whose reset reads at its
  * longest (fixtures/home-out.ts). Its mark wraps inside the card, its
  * icon beside the first line; a mark that fits ("Low · 7% left") is drawn
  * as before. Both themes in one gate state.
@@ -237,12 +232,12 @@ test.describe("home — your apps, an Account out, at the narrowest cards", () =
     const size = `${HOME_OUT_VIEWPORT.width}x${HOME_OUT_VIEWPORT.height}`;
     for (const theme of ["dark", "light"] as const) {
       await showHomeOut(page, theme);
-      // D-118: the room marks live in the runway rows now (one per Account).
-      await expect(page.getByTestId("home-runway-account")).toHaveCount(3);
-      await expect(page.getByTestId("home-runway-out")).toHaveCount(2);
-      await expect(page.getByTestId("home-runway-account").filter({ hasText: "7% left" })).toHaveCount(1);
+      // 0.5.8: each App row carries its Account's runway (Apps on one
+      // Account each show it): two Accounts out, one low.
+      expect(await page.getByTestId("home-app-out").count()).toBeGreaterThanOrEqual(2);
+      expect(await page.getByTestId("home-app-runway").filter({ hasText: "Low · 7% left" }).count()).toBeGreaterThanOrEqual(1);
       await page.mouse.move(0, 0);
-      await page.getByTestId("home-runway").screenshot({ path: resolve(OUT, `apps-out-${size}-${theme}.png`) });
+      await page.getByTestId("home-apps").screenshot({ path: resolve(OUT, `apps-out-${size}-${theme}.png`) });
       await axeClean(page, `home your apps, out, ${theme}`);
     }
   });

@@ -1,6 +1,7 @@
 /**
  * 0.4.5 (the maintainer's 0.4.4 finding): Home's "Your apps" at its
- * narrowest cards (210 px, the grid's least), with an Account out of
+ * narrowest cards (210 px, the grid's least; since 0.5.8 each App row
+ * carries its Account's runway, the Out chip with it), with an Account out of
  * room whose reset reads at its longest. Its mark, "Out · resets 6:00 AM
  * tomorrow", ran past the card's right edge. Work Max is out on an
  * estimate ("Out · resets about 10:00 AM tomorrow": the longest a
@@ -80,7 +81,7 @@ export async function showHomeOut(page: Page, theme: "dark" | "light"): Promise<
   await page.evaluate((value) => sessionStorage.setItem("aij.gallery.theme", value), theme);
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
   await page.reload();
-  // D-118: the runway rows carry the room marks now (the app rows no longer do).
-  await expect(page.getByTestId("home-runway")).toBeVisible();
-  await expect(page.getByTestId("home-runway-out").first()).toBeVisible();
+  // 0.5.8: each App row carries its Account's runway, the Out chip with it.
+  await expect(page.getByTestId("home-apps")).toBeVisible();
+  await expect(page.getByTestId("home-app-out").first()).toBeVisible();
 }

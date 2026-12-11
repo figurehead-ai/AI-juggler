@@ -9,6 +9,7 @@
 import { useEffect, useState, type JSX } from "react";
 import { Button } from "../../components/primitives";
 import { PrivacyCard } from "../../components/PrivacyCard";
+import { FolderAccessRows } from "../../components/FolderAccess";
 import { PrivacyClaims } from "../PrivacyScreen";
 import { Pane, PaneSection, SettingRow, SwitchRow } from "./parts";
 import { onRemoteChanged, remoteAbout, remoteCheckSet } from "../../lib/ipc/remote";
@@ -17,6 +18,7 @@ import { IconMessage } from "../../components/icons-canvas";
 import { IconSessions } from "../../components/icons";
 import { IconStorage } from "../../components/icons-settings";
 import { IconUpdate } from "../../components/icons-menu";
+import { SYSTEM_NAME, THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
 
 const openSection = (section: string) => window.dispatchEvent(new CustomEvent("aij:open-settings", { detail: { section } }));
 
@@ -71,7 +73,7 @@ export function PrivacyPane({ anchor }: { anchor?: string }): JSX.Element {
         />
         <SettingRow icon={IconMessage}
           title="For Last messages"
-          description="The end of a session's transcript, read while its page is open, held in memory until a minute after it closes, and never written down. Off with one switch."
+          description={`The end of each session's transcript: for its page while it's open, and in the background for Home's feed, Bot and Bot reports. It never leaves ${THIS_MACHINE_IN_TEXT}. Bot's runs that read it are kept here; turning Last messages off stops all of it and deletes those runs.`}
           testId="privacy-reads-last"
           control={
             <Button size="sm" variant="ghost" onClick={() => openSection("last-messages")} data-testid="privacy-last-messages-switch">
@@ -90,7 +92,16 @@ export function PrivacyPane({ anchor }: { anchor?: string }): JSX.Element {
           }
         />
       </PaneSection>
-      <PaneSection id="config" title="Configuration updates" footer="When it's off, AI Juggler uses the settings it shipped with.">
+      {/* 0.5.8 RC: every guarded folder and disk, always, with its state
+          and the way to allow it (for anyone past setup). */}
+      <PaneSection
+        id="folders"
+        title="Folders and disks"
+        footer={`${SYSTEM_NAME} asks once for each, the first time AI Juggler reads your projects there; what you choose stays in System Settings.`}
+      >
+        <FolderAccessRows />
+      </PaneSection>
+      <PaneSection id="config" title="Configuration updates" footer="When it's off, nothing is downloaded; from the next start, AI Juggler uses the settings it shipped with.">
         <ConfigCheckRow />
       </PaneSection>
       <PaneSection

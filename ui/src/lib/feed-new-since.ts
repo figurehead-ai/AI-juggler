@@ -9,7 +9,7 @@
  * opening, or the window coming back to the front, starts one. The
  * horizon itself moves to the newest post shown once the feed has been
  * in front 10 s (the away digest's rule), so the next visit draws the line
- * at the new place; "Mark all read" moves it to now at once. No line when
+ * at the new place. No line when
  * nothing is new, and none beside the away digest (its line is the
  * boundary then: one line, never two).
  */
@@ -44,10 +44,10 @@ export function newRun(cards: readonly { key: string; head: Pick<FeedItemInfo, "
 
 const visible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
 
-/** The line's place for this visit, and its setter ("Mark all read").
+/** The line's place for this visit.
  * `shown`: the posts on screen (the ones held behind the new-updates pill
  * aren't seen yet). */
-export function useNewSince(now: number, shown: readonly FeedItemInfo[]): [number, (at: number) => void] {
+export function useNewSince(now: number, shown: readonly FeedItemInfo[]): number {
   const [since, setSince] = useState(() => readHorizon(now));
   const newest = useMemo(() => shown.reduce((max, item) => Math.max(max, item.at_ms), 0), [shown]);
   // Seen: the feed in front 10 s; the line moves on the next visit.
@@ -73,5 +73,5 @@ export function useNewSince(now: number, shown: readonly FeedItemInfo[]): [numbe
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
   }, []);
-  return [since, setSince];
+  return since;
 }

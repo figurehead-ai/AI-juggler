@@ -61,7 +61,7 @@ const MAX_KEY = 400;
 /** The words the order menu and Settings use. */
 export const ORDER_WORDS: Record<OrderMode, { label: string; what: string }> = {
   yours: { label: "Your order", what: "Stays put. New ones join at the end. Drag or pin to arrange." },
-  latest: { label: "Latest activity", what: "Newest event first; holds still under the pointer." },
+  latest: { label: "Latest activity", what: "Most recently active first. Rows stay still while your pointer is over the list." },
   name: { label: "Name", what: "A to Z." },
 };
 

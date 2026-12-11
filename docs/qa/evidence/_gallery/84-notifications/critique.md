@@ -1,4 +1,4 @@
-<!-- captures: 483641d355b2 -->
+<!-- captures: dc07728e302d -->
 # 84-notifications: Settings › Notifications, which alerts reach macOS, quiet hours and the digest's accounts
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -63,3 +63,19 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | 19 | Rich-mode colour | 4 | Icon rows and switches; the accent for on. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** `settings-chosen` and `settings-off`: every switch hint says in a plain sentence what On does (cause 3): "A session waits for you: it asked you a question or wants your approval, and has waited as long as you set under When to tell me"; "This Mac is running short: low on memory or disk space (under 20 GB free)…"; "A Bot report is ready: Works only while “Write Bot reports” (below) is on…" with the names quoted (cause 7). The panes are taller; the preview card and "Send a test" are unchanged.
+
+Scores stand.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Icon rows and switches; the accent for on. |
+
+The other lines are as the sections above scored them.
+
+**Opus check (2026-12-10).** the hints that depend on another switch quote it (“Write Bot reports”, “A Bot report is ready”, “Restart sessions that crash”).

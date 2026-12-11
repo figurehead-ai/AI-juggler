@@ -43,7 +43,7 @@ describe("Show sessions from", () => {
     expect(screen.getByTestId("desktop-app-codex-app").textContent).toContain("ChatGPT");
     expect(screen.getByTestId("desktop-app-cursor")).toBeTruthy();
     const section = claude.closest("section")!;
-    expect(section.textContent).toContain("It never types into them.");
+    expect(section.textContent).toContain("never types into them.");
   });
 
   it("an app is shown until turned off, and only off is kept", async () => {
@@ -92,7 +92,7 @@ describe("Going to a session", () => {
     pane();
     const row = await screen.findByTestId("desktop-exact-window");
     // 0.5.1 F23: names both of setup's Mac access cards it stands for.
-    expect(row.textContent).toContain("Needs Accessibility, and Automation of System Events");
+    expect(row.textContent).toContain("The system asks you to allow Accessibility and control of System Events");
     await act(async () => {
       fireEvent.click(await within(row).findByRole("button", { name: "Set up…" }));
     });
@@ -180,8 +180,8 @@ describe("Last messages", () => {
     const toggle = await screen.findByRole("switch", { name: "Show a session's last messages" });
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     const why = document.getElementById(toggle.getAttribute("aria-describedby")!)!.textContent!;
-    expect(why).toContain("Never in the rail, the menu bar or notifications");
-    expect(toggle.closest("section")!.textContent).toContain("Read from the session's transcript on this computer when you open it, and never sent. Only its subagents' prompts and results are kept, in the local cache.");
+    expect(why).toContain("Home's feed, Bot and its reports, and search inside a conversation use them too. Off also deletes Bot's runs that read them.");
+    expect(toggle.closest("section")!.textContent).toContain("Read from transcripts on this Mac and never sent anywhere. While on, subagent lists and conversation pictures are cached on this Mac; off, nothing is read.");
     await act(async () => {
       fireEvent.click(toggle);
     });

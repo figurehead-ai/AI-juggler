@@ -27,7 +27,7 @@ export function BetaSwitchesSection(): JSX.Element {
       {on !== null && (
         <SwitchRow icon={IconFlask}
           title="Show switches still in beta"
-          description="Switches still in beta with these tools. Each one is marked Beta and says what it carries; some parts may not carry yet."
+          description="Also lists switches that aren't fully ready yet, each marked Beta with what it moves; some parts may not move yet."
           checked={on}
           note={note}
           testId="switching-beta"

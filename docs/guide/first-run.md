@@ -73,9 +73,8 @@ Local Network when you first pair a Mac.
 
 First run doesn't ask about an account: it ends after computer access. You
 can do everything in AI Juggler without one. A free Figurehead account adds
-Cloud features you choose to turn on: encrypted backups you can restore on
-another Mac, and finding your own Macs for Fleet without a pairing code.
-Your sign-ins to Claude, Codex and other tools never leave this Mac.
+Cloud features you choose to turn on, like encrypted backups you can restore
+on another Mac. Your sign-ins to Claude, Codex and other tools never leave this Mac.
 
 To connect one, open Settings › Advanced › **Figurehead & Cloud** (or
 **Connect a Figurehead account** in the menu under your name). **Connect

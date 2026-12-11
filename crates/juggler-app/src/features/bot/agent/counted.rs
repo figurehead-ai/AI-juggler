@@ -100,6 +100,22 @@ pub(super) fn account_total_said(text: &str, held: usize) -> Option<String> {
     Some(out.join(" "))
 }
 
+/// 0.5.8 (the probe: "How many accounts are there?" listed each
+/// account's room and ended "You have 4 accounts.", which the plain cut to
+/// four sentences dropped): a reply's count of records is never what the
+/// cut takes. When only sentences past `most` say one, the first of them
+/// takes the last kept place.
+pub(super) fn keep_a_total(split: &mut [String], most: usize) {
+    let says_count =
+        |text: &str| !counted_nouns(&crate::features::bot::check::words(text)).is_empty();
+    if most == 0 || split.len() <= most || split[..most].iter().any(|t| says_count(t)) {
+        return;
+    }
+    if let Some(at) = split[most..].iter().position(|t| says_count(t)) {
+        split.swap(most - 1, most + at);
+    }
+}
+
 /// 0.5.7 ship bar: whether `words` claim none of a record kind ("0
 /// sessions", "no reminders", "zero tasks"): the number or "no" right
 /// before the noun.
@@ -149,10 +165,14 @@ pub(super) fn none_unread(
 /// 0.5.7 ship bar (priya 7: "You have 4 accounts." citing nothing, five on
 /// record): each bare account total that cites no record says the
 /// record's own count (`held`; none held: left alone).
-pub(super) fn with_account_totals(sentences: &mut [(String, Vec<String>)], held: usize) {
-    if held == 0 {
+///
+/// 0.5.8 (the gate: an aside turn's "You have 8 accounts." became "You
+/// have 1 account."): `held` is the count the step's card gave, none when
+/// it gave none.
+pub(super) fn with_account_totals(sentences: &mut [(String, Vec<String>)], held: Option<usize>) {
+    let Some(held) = held.filter(|n| *n > 0) else {
         return;
-    }
+    };
     for (text, cites) in sentences {
         if cites.is_empty()
             && let Some(fixed) = account_total_said(text, held)
@@ -353,12 +373,82 @@ pub(super) fn without_list_marks(text: &str) -> String {
     out
 }
 
+/// The two narrow normalisers (the coordinator's ruling: never touching
+/// other wording). The user's records are theirs: a small model's "I have
+/// 5 pools" is said "You have 5 pools" (only "I have" and a number of a
+/// record kind). A reply opening "I know it's …" or "I know the time is
+/// …" drops "I know".
+pub(super) fn yours(text: String) -> String {
+    if let Some(rest) = text.strip_prefix("I have ") {
+        let mut words = rest.split_whitespace();
+        let counted = words.next().is_some_and(|n| n.parse::<u32>().is_ok());
+        let kind = words
+            .take(2)
+            .any(|w| kind_of_noun(&w.to_lowercase()).is_some());
+        if counted && kind {
+            return format!("You have {rest}");
+        }
+    }
+    for opener in ["I know it's ", "I know it is ", "I know the time is "] {
+        if let Some(rest) = text.strip_prefix(opener) {
+            let said = opener.strip_prefix("I know ").unwrap_or(opener);
+            let mut said = said.to_owned();
+            if let Some(first) = said.get(..1) {
+                said.replace_range(..1, &first.to_uppercase());
+            }
+            return format!("{said}{rest}");
+        }
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{account_total_said, claims_zero};
+    use super::{account_total_said, claims_zero, counted_nouns};
+
+    /// 0.5.8 (the coordinator: read-back corrected "4" in an answer to
+    /// 3+5 into an account count): only a number said of a kind is a
+    /// count; a bare arithmetic result never is, so nothing corrects or
+    /// replaces it with a record count.
+    #[test]
+    fn a_bare_arithmetic_result_is_never_a_count() {
+        let words = |t: &str| crate::features::bot::check::words(t);
+        for general in ["8.", "3 + 5 = 8.", "3+5 equals 8.", "It's 8.", "Acht."] {
+            assert!(counted_nouns(&words(general)).is_empty(), "{general}");
+        }
+        assert_eq!(counted_nouns(&words("You have 4 accounts.")).len(), 1);
+    }
 
     /// 0.5.7 ship bar (priya 7): a bare account total says the record's
     /// count; a part counted, a list after it, or the right number stand.
+    #[test]
+    fn a_count_past_the_cut_takes_the_last_place() {
+        let mut split: Vec<String> = [
+            "\u{201c}personal\u{201d} has the most room.",
+            "\u{201c}team-a\u{201d} is near its limit.",
+            "\u{201c}work\u{201d} is out of usage.",
+            "\u{201c}Work\u{201d} has no usage reading.",
+            "You have 4 accounts.",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        super::keep_a_total(&mut split, 4);
+        split.truncate(4);
+        assert_eq!(split[3], "You have 4 accounts.");
+        // A count already kept: nothing moves.
+        let mut kept: Vec<String> = [
+            "You have 2 sessions.",
+            "a.",
+            "b.",
+            "c.",
+            "You have 4 accounts.",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        super::keep_a_total(&mut kept, 4);
+        assert_eq!(kept[3], "c.");
+    }
+
     #[test]
     fn a_bare_account_total_says_the_record_s_count() {
         assert_eq!(

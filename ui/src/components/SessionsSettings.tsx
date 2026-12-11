@@ -98,7 +98,7 @@ function KeepGoing({ prefs, save }: { prefs: SessionPrefsInfo; save: (next: Sess
         id="restart_on_crash"
         icon={IconRestart}
         label="Restart sessions that crash"
-        hint="Started again on the same launch settings, its conversation resumed, at most 3 times in 10 minutes. Never after a usage limit, a stop you made or a failed sign-in. A launch setting can choose for itself."
+        hint="A session that crashes starts again and resumes its conversation, up to 3 times in 10 minutes. Never after a usage limit, a failed sign-in or a stop you made. Launch settings can override this."
         prefs={prefs}
         onSave={(on) => save({ ...prefs, restart_on_crash: on }, on ? "Sessions that crash are started again." : "Sessions that crash stay ended.")}
       />
@@ -124,7 +124,7 @@ function KeepGoing({ prefs, save }: { prefs: SessionPrefsInfo; save: (next: Sess
         id="reopen_after_crash"
         icon={IconJuggler}
         label="Reopen AI Juggler if it quits unexpectedly"
-        hint="After a crash, never after you quit it. The sessions it was running show as they are, and come back where restarting is on."
+        hint="Opens again after a crash (up to 3 times in 10 minutes), never after you quit. Sessions in its terminals that ended with it resume if “Restart sessions that crash” is on."
         prefs={prefs}
         onSave={(on) => save({ ...prefs, reopen_after_crash: on }, on ? "AI Juggler opens again after a crash." : "After a crash, AI Juggler stays closed.")}
       />

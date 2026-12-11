@@ -3683,6 +3683,10 @@ fn pd4s_stopped_leftover_leaves_every_count_at_the_next_tick() {
     let app = Arc::new(
         AppState::init_with_registry(lab.path().join("data"), default_registry()).unwrap(),
     );
+    // The lab's own count. The graph reads this Mac's process table too, and
+    // an outsized process anywhere on it (0.5.6 finding 6: 11 GB of another
+    // project's, 2026-12-10) is to clean up and listed, whoever started it;
+    // it isn't this scenario's, so it is left out of both numbers.
     let counts = |app: &Arc<AppState>| {
         let graph = app.processes.graph();
         let listed = juggler_app::features::processes::query::rows(
@@ -3697,8 +3701,13 @@ fn pd4s_stopped_leftover_leaves_every_count_at_the_next_tick() {
         )
         .into_iter()
         .filter(|row| row.kind == "process")
+        .filter(|row| {
+            row.process
+                .as_ref()
+                .is_none_or(|process| process.outsized.is_none())
+        })
         .count();
-        (graph.counts.to_clean, listed)
+        (graph.counts.to_clean - graph.counts.outsized, listed)
     };
     // Two ticks: the first reads the slow facts too.
     let leftover_needs = |app: &Arc<AppState>| {
@@ -3736,18 +3745,41 @@ fn pd4s_stopped_leftover_leaves_every_count_at_the_next_tick() {
     let change = juggler_app::features::processes::tick(&app);
     assert_eq!(counts(&app), (0, 0), "nothing to clean up, nothing listed");
     let change = change.expect("the page and the counts hear of it");
-    assert_eq!(change.counts.to_clean, 0, "{change:?}");
+    // The top bar's count is this Mac's: only its outsized ones remain (none
+    // of the lab's), as `counts` above leaves them out.
+    assert_eq!(
+        change.counts.to_clean,
+        app.processes.graph().counts.outsized,
+        "{change:?}"
+    );
     // The same tick: the top bar's count moved, and Needs you (the rail,
     // the bell, Home) follows it, before This Mac's next sample.
     assert!(
         juggler_app::features::processes::after_change(&app, &change),
         "the top bar's count moved"
     );
-    assert_eq!(
-        leftover_needs(&app),
-        0,
-        "Needs you lets it go on the same tick"
-    );
+    // Needs you lets the lab's leftover go on the same tick: what it still
+    // counts is exactly this Mac's own outsized processes (none of the
+    // lab's), as the top bar's count above. A process of another project
+    // can be outsized while this runs (0.5.8's preflight: a 5.5 GB one).
+    let outsized = app.processes.graph().counts.outsized;
+    let (left, _) = app.processes.left_behind().unwrap_or_default();
+    assert_eq!(left, outsized, "only this Mac's outsized ones are left");
+    let titles: Vec<String> = {
+        use juggler_app::features::notifications::{centre, tray};
+        let storage = app.storage.lock().unwrap();
+        centre::open_needs(&storage, Timestamp::now().millis(), tray::NEEDS_LISTED)
+            .into_iter()
+            .filter(|row| row.kind == "leftovers")
+            .map(|row| row.title)
+            .collect()
+    };
+    let expected: Vec<String> = if outsized == 0 {
+        Vec::new()
+    } else {
+        vec![juggler_app::features::notifications::needs::left_behind_title(outsized)]
+    };
+    assert_eq!(titles, expected, "Needs you lets it go on the same tick");
     assert_eq!(
         juggler_app::machine_health::this_mac_impl(&app, Timestamp::now().millis())
             .unwrap()

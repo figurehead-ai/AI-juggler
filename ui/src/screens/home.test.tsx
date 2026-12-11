@@ -236,42 +236,43 @@ describe("D-25 Home — the screen", () => {
       { account: "work", five_hour: { percentage: 90, state: "measured", resets_at_ms: null }, weekly: { percentage: 20, state: "measured", resets_at_ms: null } },
     ];
     const { getByTestId } = renderHome([mk("r")]);
-    // D-118's mock: the figure, then the facts line under the meter.
-    await waitFor(() => expect(getByTestId("home").textContent).toContain("10% left"));
-    expect(getByTestId("home").textContent).toContain("Low · in the 5-hour window");
-    expect(getByTestId("home").textContent).toContain("Not measured yet");
+    // 0.5.8: under each App, its Account's room in one line under the bar.
+    await waitFor(() => expect(getByTestId("home").textContent).toContain("Low · 10% left"));
+    expect(getByTestId("home").textContent).toContain("Limits not measured yet");
   });
 
-  it("before the first reading each runway row keeps its meter's height; opened again, the last reading shows at once (0.3.4)", async () => {
+  it("before the first reading each App's runway keeps its bar's place; opened again, the last reading shows at once (0.3.4)", async () => {
     w().__AIJ_QUOTA_DISPLAY__ = [
       { account: "work", five_hour: { percentage: 90, state: "measured", resets_at_ms: null }, weekly: { percentage: 20, state: "measured", resets_at_ms: null } },
     ];
     const first = renderHome([mk("r")]);
-    // The first frame: no reading yet, each row's meter track holds its place.
-    expect(first.getAllByTestId("home-runway-meter-pending")).toHaveLength(2);
-    await waitFor(() => expect(first.getByTestId("home").textContent).toContain("Low · in the 5-hour window"));
-    expect(first.queryAllByTestId("home-runway-meter-pending")).toHaveLength(0);
+    // The first frame: no reading yet; the card's place (its skeleton, or
+    // each row's bar track) holds, and no figure shows.
+    expect(first.queryAllByTestId("home-app-figure")).toHaveLength(0);
+    expect(first.queryAllByTestId("home-apps-pending").length + first.queryAllByTestId("home-app-runway-pending").length).toBeGreaterThan(0);
+    await waitFor(() => expect(first.getByTestId("home").textContent).toContain("Low · 10% left"));
+    expect(first.queryAllByTestId("home-app-runway-pending")).toHaveLength(0);
     first.unmount();
     const again = renderHome([mk("r")]);
-    expect(again.getByTestId("home").textContent).toContain("Low · in the 5-hour window");
-    expect(again.queryAllByTestId("home-runway-meter-pending")).toHaveLength(0);
+    expect(again.getByTestId("home").textContent).toContain("Low · 10% left");
+    expect(again.queryAllByTestId("home-app-runway-pending")).toHaveLength(0);
     delete w().__AIJ_QUOTA_DISPLAY__;
   });
 
-  it("a tool without a limits feed keeps its Runway row and says so, from the backend's capability (0.0.11 walk, Q3)", async () => {
+  it("a tool without a limits feed says so under its App, from the backend's capability (0.0.11 walk, Q3)", async () => {
     // The backend reads the adapter's capability and sends the reason on
     // the account's display; the one runway shows it (Home and the cards).
     w().__AIJ_QUOTA_DISPLAY__ = [quotaDisplay("cx", { unavailable_reason: "Codex doesn't report its limits to AI Juggler yet" })];
     const accounts = [...ACCOUNTS, { id: "cx", provider: "codex", label: "Codex", plan: null, login_state: "logged_in" }] as AccountInfo[];
     const { getAllByTestId } = renderHome([mk("r")], accounts);
-    await waitFor(() =>
-      expect(getAllByTestId("home-runway-account").at(-1)!.textContent).toContain("Codex doesn't report its limits to AI Juggler yet"),
-    );
-    const rows = getAllByTestId("home-runway-account");
+    const reason = "Codex doesn't report its limits to AI Juggler yet";
+    await waitFor(() => expect(getAllByTestId("home-app-runway").some((row) => row.textContent?.includes(reason))).toBe(true));
+    const rows = getAllByTestId("home-app-runway");
     expect(rows).toHaveLength(3);
-    expect(rows[1]!.textContent).toContain("Not measured yet");
-    expect(rows[2]!.textContent).not.toContain("Not measured yet");
-    expect(rows[2]!.textContent).not.toMatch(/\d+\s*% left/);
+    const codex = rows.find((row) => row.textContent?.includes(reason))!;
+    expect(codex.textContent).not.toContain("not measured yet");
+    expect(codex.textContent).not.toMatch(/\d+\s*% left/);
+    expect(rows.filter((row) => row.textContent?.includes("Limits not measured yet"))).toHaveLength(2);
     delete w().__AIJ_QUOTA_DISPLAY__;
   });
 

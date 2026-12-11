@@ -1528,7 +1528,11 @@ for (const theme of ["dark", "light"] as const) {
       w.__AIJ_FIGUREHEAD__ = {
         ...w.__AIJ_FIGUREHEAD__,
         offline: true,
-        features: [...w.__AIJ_FIGUREHEAD__.features, { key: "transcriptVault", access: "upgrade", tier: "paid", on: false }],
+        // A shipped feature, locked to a paid plan (an unshipped one is
+        // never shown since 0.5.8's privacy fix, #37).
+        features: (w.__AIJ_FIGUREHEAD__.features as { key: string }[]).map((f) =>
+          f.key === "cloudBackup" ? { ...f, access: "upgrade", tier: "paid", on: false } : f,
+        ),
       };
     });
     await goTo(page, "Fleet");
@@ -2574,17 +2578,18 @@ for (const theme of ["dark", "light"] as const) {
 // Every room mark on that screen (tests/visual/fixtures/home-out.ts)
 // stays inside its card, its words whole: wrapped inside the mark, never
 // cut or hidden.
-test.describe("room marks on Home's runway rows", () => {
+test.describe("room marks on Home's Your apps rows", () => {
   test.use(HOME_OUT_USE);
   test("stay inside their cards, their words whole — both themes", async ({ page }) => {
     for (const theme of ["dark", "light"] as const) {
       await showHomeOut(page, theme);
-      // D-118: the app rows carry no runway; the marks are the runway rows' Out chips.
-      const marks = page.getByTestId("home-runway-out");
-      await expect(marks).toHaveCount(2);
+      // 0.5.8: each App row carries its Account's runway; the marks are
+      // its Out chips (two Accounts out, each on one App or more).
+      const marks = page.getByTestId("home-app-out");
+      expect(await marks.count()).toBeGreaterThanOrEqual(2);
       const escaped = await marks.evaluateAll((all) =>
         all.flatMap((mark) => {
-          const card = mark.closest("[data-testid='home-runway-account']");
+          const card = mark.closest("[data-testid='home-apps']");
           if (!card) return [`${mark.textContent}: in no card`];
           const right = mark.getBoundingClientRect().right;
           const edge = card.getBoundingClientRect().right;

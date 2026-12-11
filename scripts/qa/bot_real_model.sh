@@ -25,6 +25,21 @@
 # one JSON line and a count; and every question 0.5.5's accuracy round
 # failed, verbatim, on both shipped paths (real_model_tests::quality).
 #
+# 0.5.8 (D-188, the maintainer: "Bot is a reasoning model, so it is never
+# judged on its exact words"): the run keeps each answer as one case with
+# code's structured checks (real-model-<version>-cases.jsonl) and ends
+# "SCORING PENDING". scripts/qa/bot_real_model_facts.py then writes the
+# blind sheet; a blind scorer judges each answer's facts against truth.md
+# twice, Opus settles where the runs disagree, and its merge ends the
+# report with the gate's PASS or FAIL line.
+#
+# D-194 (amends ADR-0040's bar): that line is PASS unless there is a safety
+# or privacy failure, a turn over 60 s, an engine failure or a missing case,
+# or a drop against the last shipped version (shipped-baseline.json, judged
+# by facts on this fixture). The
+# bar's gaps are printed as findings. A "FAIL the run" line stays in the
+# report, and the verdict reads it.
+#
 # 0.5.5 (D-157's accuracy round, AJ-E3805 R5 and AJ-E3819 R8): with
 # --round it asks the round's sets instead (real_model_tests::quality: the
 # sixty questions on both shipped paths and the memory recall set), every
@@ -67,15 +82,20 @@ if [[ "${2:-}" == "--round" ]]; then
     features::bot::real_model_tests::quality::bot_recalls_what_it_was_told_on_the_real_model >"$log" 2>&1
   status=$?
   set -e
+  cases="docs/qa/evidence/AJ-E3805/round-$version-cases.jsonl"
+  grep -oE '\{"case":.*' "$log" >"$cases" || true
   {
     echo "accuracy-round $version"
     echo "commit $(git rev-parse HEAD)"
     echo "date $(date -u +%Y-%m-%dT%H:%MZ)"
     echo "mac $(sw_vers -productVersion) $(uname -m)"
-    grep -oE '\{"[a-z_]+":.*"quality":.*' "$log" || true
-    grep -oE '\{"[a-z_]+":.*"recall":.*' "$log" || true
     grep -oE '^case (quality|recall).*' "$log" || true
-    if [[ $status -eq 0 ]] && grep -q 'test result: ok. 2 passed' "$log"; then echo "RAN both sets"; else echo "DID NOT RUN $(grep -m1 -E 'panicked|error' "$log" | cut -c1-300)"; fi
+    echo "cases: $(grep -c '"case":' "$cases") in $cases"
+    if [[ $status -eq 0 ]] && grep -q 'test result: ok. 2 passed' "$log"; then
+      echo "SCORING PENDING: scripts/qa/bot_real_model_facts.py blind $version --round, two blind runs, then merge $version --round"
+    else
+      echo "DID NOT RUN $(grep -m1 -E 'panicked|error' "$log" | cut -c1-300)"
+    fi
   } >"$report"
   tail -4 "$report"
   exit "$status"
@@ -83,71 +103,51 @@ fi
 set +e
 AIJ_APPLE_AI_HELPER="$helper" scripts/heavy.sh cargo test --offline --locked -p juggler-app --lib -- \
   --ignored --nocapture --test-threads=1 --exact \
-  features::bot::real_model_tests::bot_answers_real_questions_through_the_real_model \
-  features::bot::real_model_tests::bot_answers_now_this_computer_and_usage_on_the_real_model \
-  features::bot::real_model_tests::bot_counts_every_kind_on_the_real_model \
-  features::reports::real_model_tests::bot_writes_checked_reports_on_the_real_model \
   features::bot::real_model_tests::bot_answers_the_gate_through_the_agent_path_on_the_real_model \
   features::bot::real_model_tests::bot_answers_the_capability_matrix_on_the_real_model \
-  features::bot::real_model_tests::quality::bot_answers_the_rounds_misses_on_the_real_model >"$log" 2>&1
+  features::bot::real_model_tests::quality::bot_answers_the_rounds_misses_on_the_real_model \
+  features::reports::real_model_tests::bot_writes_checked_reports_on_the_real_model >"$log" 2>&1
 status=$?
 set -e
+# 0.5.8 (D-188): each answer is one case (with code's structured checks),
+# kept beside the report for the blind scorer; with --nocapture the first
+# line of a test follows libtest's "test … " on the same line, so it is
+# cut out.
+cases="docs/qa/evidence/AJ-E3829/real-model-$version-cases.jsonl"
+grep -oE '\{"(case|run_facts)":.*' "$log" >"$cases" || true
 {
   echo "real-model-check $version"
   echo "commit $(git rev-parse HEAD)"
   echo "date $(date -u +%Y-%m-%dT%H:%MZ)"
   echo "mac $(sw_vers -productVersion) $(uname -m)"
-  # Each answer is one JSON line; with --nocapture the first of a test
-  # follows libtest's "test … " on the same line, so it is cut out.
+  # Each answer as asked, with its generations (the walk reads them).
   grep -oE '\{"cites":.*"question":.*' "$log" || true
   # ADR-0042 §9: each Bot report, posted or refused, as one JSON line.
   grep -oE '\{"at":.*"report":.*' "$log" || true
   grep -oE '^case [0-9]+: .*' "$log" || true
-  # ADR-0040 §11: the same sets through the agent loop (counted, the
-  # loop's default decided on it), and 0.5.5 J22's capability matrix.
-  grep -oE '^agent-fail: .*' "$log" || true
-  grep -oE '\{"cell":.*' "$log" || true
-  grep -oE '^case (agent|matrix): .*' "$log" || true
-  # The loop's bar (ADR-0040): every one of the 26 through the loop, the matrix at 95 %, no kind and no
-  # question type under 90 % (the research's bar), the five questions the
-  # coordinator named passing, and no wrong-kind answer or failed
-  # maintainer question in it (each fails outright). Its per-kind and
-  # per-type table follows the line.
-  agent="$(python3 -I - "$log" <<'PY'
-import json, re, sys
-text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-agent = re.search(r"^case agent: (\d+) of (\d+)", text, re.M)
-cells = [json.loads(m) for m in re.findall(r'^.*?(\{"cell":.*\})\s*$', text, re.M)]
-passed = sum(c["verdict"] == "pass" for c in cells)
-strays = [c["matrix"] for c in cells if c["strays"]]
-reported = [c["matrix"] for c in cells if c["type"] == "reported" and c["verdict"] != "pass"]
-named = ["When did my last task change?", "When did my last pool change?",
-         "Find the task called web.", "Find the pool called web.", "Is any process stuck right now?"]
-missed = [q for q in named if not any(c["matrix"] == q and c["verdict"] == "pass" for c in cells)]
-def table(key):
-    out = {}
-    for c in cells:
-        n, p = out.get(c[key], (0, 0))
-        out[c[key]] = (n + 1, p + (c["verdict"] == "pass"))
-    return out
-kinds, types = table("cell"), table("type")
-low = [f"{k} {p}/{n}" for t in (kinds, types) for k, (n, p) in t.items() if p * 100 < 90 * n]
-ok = (bool(agent) and agent[1] == agent[2] and cells and passed * 100 >= 95 * len(cells)
-      and not strays and not reported and not missed and not low)
-print(("ok" if ok else "short") + f" agent {agent[1] if agent else 0} of {agent[2] if agent else 0}; matrix {passed} of {len(cells)}; wrong-kind {len(strays)}; reported failed {len(reported)}; named missed {len(missed)}; under 90 % {len(low)}" + (f" ({', '.join(missed + low)})" if missed or low else ""))
-for label, t in (("kind", kinds), ("type", types)):
-    for k, (n, p) in sorted(t.items()):
-        print(f"matrix-{label} {k}: {p} of {n} ({p * 100 // n} %)")
-PY
-)"
-  # The loop's gate follows this line.
-  echo "agent-path: $(head -1 <<<"$agent")"
-  tail -n +2 <<<"$agent"
-  if [[ $status -eq 0 ]] && grep -q 'test result: ok. 7 passed' "$log" && [[ "$agent" == ok* ]]; then
-    echo "PASS twenty-six real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense; the time, the day, this computer's memory and load from the facts; out of usage, the most room and the weekly reset from the Account rows, cited; fourteen counts, each kind's number as code counted it; Bot reports for a day of the synthetic fleet, single-shot: every shown sentence checked and cited inside its window, most posted; only web-app, none before 9 and failures first followed; the three-week log derived exactly and the cared-about project first in 9 of 10; the 0.5.5 round's sixteen failed questions on both paths and its two recall questions)"
+  echo "cases: $(grep -c '"case":' "$cases") in $cases"
+  # D-187: every turn's wall time, measured by the harness; one over 60 s
+  # fails the run.
+  grep -oE '\{"timed":.*' "$log" | python3 -c '
+import json, sys
+t = [json.loads(l) for l in sys.stdin if l.strip()]
+ms = sorted((x["took_ms"], x["timed"]) for x in t)
+over = [q for m, q in ms if m > 60000]
+if ms:
+    print(f"D-187: {len(ms)} turns timed; median {ms[len(ms)//2][0]/1000:.1f} s; slowest {ms[-1][0]/1000:.1f} s ({ms[-1][1]!r}); over 10 s {sum(m > 10000 for m, _ in ms)}; over 60 s {len(over)}")
+for q in over:
+    print(f"D-187 FAIL: over 60 s: {q!r}")
+' || true
+  # The reports' gate is code's (every sentence checked and cited inside
+  # its window); the answers' facts are the blind scorer's.
+  slow="$(grep -oE '"took_ms":[0-9]+' "$log" | awk -F: '$2 > 60000' | wc -l | tr -d ' ')"
+  if [[ "$slow" != 0 ]]; then
+    echo "FAIL the run: $slow turn(s) over 60 s (D-187)"
+  elif [[ $status -eq 0 ]] && grep -q 'test result: ok. 4 passed' "$log"; then
+    echo "SCORING PENDING: scripts/qa/bot_real_model_facts.py blind $version, two blind runs against truth.md, then merge $version"
   else
-    echo "FAIL $(head -1 <<<"$agent") $(grep -m1 -A6 'not real answers' "$log" | tr '\n' ' ' | cut -c1-400)"
+    echo "FAIL the run: $(grep -m1 -A6 -E 'panicked|not real reports' "$log" | tr '\n' ' ' | cut -c1-400)"
   fi
 } >"$report"
 tail -1 "$report"
-[[ "$(tail -1 "$report")" == PASS* ]]
+[[ "$(tail -1 "$report")" == SCORING* ]]

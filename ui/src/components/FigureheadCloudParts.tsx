@@ -23,8 +23,10 @@ import { IconCloud } from "./icons-menu";
 
 /** What each cloud feature does and sends (plain words, D-18 §4.5). */
 // AJ-E1548 #17: every machine word from machine-words (one per platform).
-// #18 (D-127): `unshipped` hides a feature that can't work yet; its stored
-// choice is kept and saved as it is.
+// #18 (D-127): `unshipped` hides a feature that can't work yet. 0.5.8
+// privacy fix (#37): an unshipped feature is never consented either: every
+// save sends it off, whatever figurehead.ai says is available. Alerts, config
+// sync and the transcript vault have no code that reads their choice yet.
 const FEATURE_COPY: Record<string, { title: string; does: string; sends: string; note?: string; locked?: string; unshipped?: boolean }> = {
   cloudBackup: {
     title: "Cloud backup",
@@ -41,22 +43,25 @@ const FEATURE_COPY: Record<string, { title: string; does: string; sends: string;
     title: "Sync usage stats to my dashboard",
     does: "Shows your weekly usage statistics on figurehead.ai.",
     sends: "The weekly usage-statistics report, linked to your Figurehead account.",
-    locked: "Turn on in Settings › Privacy, while sharing usage stats",
+    locked: "Turn this on in Settings › Privacy, under usage statistics.",
   },
   alerts: {
     title: "Alerts when you're away",
     does: `Sends AI Juggler's alerts to you when you're away from ${THIS_MACHINE_IN_TEXT}.`,
     sends: "The alert's text and time.",
+    unshipped: true,
   },
   configSync: {
     title: "Sync config across Macs",
     does: "Keeps your rules and settings the same on your Macs — you review each change.",
     sends: "Encrypted config files. Figurehead can't read them.",
+    unshipped: true,
   },
   transcriptVault: {
     title: "Transcript vault",
     does: "Keeps an encrypted archive of your transcripts you can search on any of your Macs.",
     sends: "Encrypted transcripts. Figurehead can't read them.",
+    unshipped: true,
   },
 };
 
@@ -64,8 +69,9 @@ const FEATURE_COPY: Record<string, { title: string; does: string; sends: string;
 const FEATURE_ICONS: Record<string, ControlIcon> = { cloudBackup: IconCloud, usageSync: IconUsage, fleetDiscovery: IconFleet, transcriptVault: IconArchive };
 
 /** The consent screen's defaults (D-18 §4.3): the services you connect
- * for are on; usage sync is opt-in; everything else starts off. */
-const CONSENT_DEFAULT_ON = new Set(["cloudBackup", "fleetDiscovery"]);
+ * for are on; usage sync is opt-in; everything else starts off. Only a
+ * shown feature can start on (0.5.8 #37: Find my Macs is hidden). */
+const CONSENT_DEFAULT_ON = new Set(["cloudBackup"]);
 
 function FeatureRow({
   feature,
@@ -131,9 +137,32 @@ function FeatureRow({
   );
 }
 
+/** Whether a feature can't work yet, so it's hidden and never consented. */
+function isUnshipped(key: string): boolean {
+  return Boolean(FEATURE_COPY[key]?.unshipped);
+}
+
 /** The features a person can use today (D-127: an unshipped one is hidden). */
-function shownFeatures(features: readonly CloudFeatureInfo[]): CloudFeatureInfo[] {
-  return features.filter((feature) => !FEATURE_COPY[feature.key]?.unshipped);
+export function shownFeatures(features: readonly CloudFeatureInfo[]): CloudFeatureInfo[] {
+  return features.filter((feature) => !isUnshipped(feature.key));
+}
+
+/** The consent screen's first choices: only shown, included features in
+ * the default set start on. A hidden feature is in the map, off. */
+export function consentDefaults(features: readonly CloudFeatureInfo[]): Record<string, boolean> {
+  const shown = new Set(shownFeatures(features).map((feature) => feature.key));
+  return Object.fromEntries(
+    features.map((feature) => [
+      feature.key,
+      shown.has(feature.key) && feature.access === "included" && CONSENT_DEFAULT_ON.has(feature.key),
+    ]),
+  );
+}
+
+/** What a save sends (0.5.8 #37): every unshipped feature off, whatever
+ * was chosen or stored before, so no save consents to a hidden feature. */
+export function choicesToSave(choices: Record<string, boolean>): Record<string, boolean> {
+  return Object.fromEntries(Object.entries(choices).map(([key, on]) => [key, on && !isUnshipped(key)]));
 }
 
 export function Consent({
@@ -145,14 +174,7 @@ export function Consent({
   busy: boolean;
   onSave: (features: Record<string, boolean>) => void;
 }): JSX.Element {
-  const [chosen, setChosen] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(
-      status.features.map((feature) => [
-        feature.key,
-        feature.access === "included" && CONSENT_DEFAULT_ON.has(feature.key),
-      ]),
-    ),
-  );
+  const [chosen, setChosen] = useState<Record<string, boolean>>(() => consentDefaults(status.features));
   return (
     <div className="flex flex-col gap-2" data-testid="cloud-consent">
       <p className="text-sm font-medium">Turn on Cloud for {THIS_MACHINE_IN_TEXT}</p>
@@ -172,7 +194,7 @@ export function Consent({
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" disabled={busy} onClick={() => onSave(chosen)} data-testid="cloud-turn-on">
+        <Button variant="primary" disabled={busy} onClick={() => onSave(choicesToSave(chosen))} data-testid="cloud-turn-on">
           Turn on selected
         </Button>
         <Button
@@ -200,7 +222,8 @@ export function Connected({
   const [name, setName] = useState(status.device_name);
   const [confirmUnlink, setConfirmUnlink] = useState(false);
   useEffect(() => setName(status.device_name), [status.device_name]);
-  const choices = Object.fromEntries(status.features.map((f) => [f.key, f.on]));
+  // 0.5.8 #37: a toggle also withdraws any stored yes to a hidden feature.
+  const choices = choicesToSave(Object.fromEntries(status.features.map((f) => [f.key, f.on])));
   // AJ-E1204: Cloud backup on but the recovery code not saved yet — the
   // sheet comes up (once per visit), and no backup uploads until it's done.
   const backupOn = status.features.some((f) => f.key === "cloudBackup" && f.on && f.access === "included");

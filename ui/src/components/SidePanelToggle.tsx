@@ -6,10 +6,19 @@
  * over a narrow page, and the hook that measures the page's own width.
  * One state per page type (lib/side-panel): the header's toggle, the edge
  * and ⌥⌘B say and do the same.
+ *
+ * 0.5.8 (the maintainer: "any side panel anywhere should be made
+ * collapsable", and Home's toggle went unnoticed): every toggle says what
+ * it does and its keys, "Hide the side panel (⌥⌘B)", as its name and in a
+ * tip drawn on hover and on keyboard focus (ICN-3: never a `title`, which
+ * the web view shows late and never on focus), and the edge shows "Show"
+ * on hover and keyboard focus.
  */
-import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type JSX, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { keysOf } from "../lib/shortcuts";
 import { dismissSide, setSideNarrow, sidePresent, toggleSide, useSide, type SideNow, type SidePage } from "../lib/side-panel";
+import { TIP_LOOK, keepInWindow, keyboardFocus, useTipSpot } from "./WhyTip";
 
 export const SIDE_PANEL_ID = (page: SidePage) => `side-panel-${page}`;
 
@@ -26,10 +35,14 @@ function IconSidePanel({ open }: { open: boolean }): JSX.Element {
   );
 }
 
-/** "Hide the side panel" or "Show the side panel", as every toggle says it. */
-function sideWords(side: SideNow): string {
-  return side.shown ? "Hide the side panel" : "Show the side panel";
+/** "Hide the side panel (⌥⌘B)" or "Show the side panel (⌥⌘B)", as every
+ * toggle on every page says it (its name and its tip). */
+export function sideToggleWords(shown: boolean): string {
+  return `${shown ? "Hide" : "Show"} the side panel (${keysOf("side-panel")[0]})`;
 }
+
+/** The keys for assistive tech (aria-keyshortcuts), from the same binding. */
+const KEYS_ARIA = "Alt+Meta+B";
 
 const TOGGLE = "rounded-lg p-1.5 outline-none transition-colors hover:bg-surface-2 hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60 ";
 
@@ -39,53 +52,107 @@ function focusToggleLater(page: SidePage): void {
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-side-toggle='${page}']`)?.focus());
 }
 
+/** Where a toggle's tip is anchored: `left` is its right edge's x. */
+type Anchor = { left: number; top: number };
+/** The header's toggle sits at the header's end: its tip goes under it,
+ * ending where it ends. */
+const underEnd = (box: DOMRect): Anchor => ({ left: box.right, top: box.bottom + 6 });
+/** The edge sits at the page's right: its tip goes to its left. */
+const toTheLeft = (box: DOMRect): Anchor => ({ left: box.left - 8, top: box.top + box.height / 2 });
+
+/** A toggle's tip, drawn on hover and on keyboard focus (the name tip's
+ * pattern, WhyTip's look, kept inside the window). Its words repeat the
+ * toggle's name, so assistive tech skips it. */
+function useToggleTip(words: ReactNode, testId: string, place: (box: DOMRect) => Anchor) {
+  const { ref, at, show, hide } = useTipSpot<HTMLButtonElement>(place);
+  const style: CSSProperties | undefined = at ? { right: window.innerWidth - at.left, top: at.top, transform: place === toTheLeft ? "translateY(-50%)" : undefined } : undefined;
+  const tip =
+    at &&
+    createPortal(
+      <span ref={keepInWindow} role="presentation" aria-hidden="true" style={style} className={TIP_LOOK + " w-max max-w-64"} data-testid={testId} data-tip="">
+        {words}
+      </span>,
+      document.body,
+    );
+  const on = {
+    onPointerEnter: show,
+    onPointerLeave: hide,
+    onFocus: (event: FocusEvent<HTMLButtonElement>) => {
+      if (keyboardFocus(event.currentTarget)) show();
+    },
+    onBlur: hide,
+  };
+  return { ref, on, hide, tip };
+}
+
 /**
  * The header's toggle, shown while the column is beside the content. One
  * toggle per state (the coordinator's review): folded, the edge's toggle is
  * the control and this one is gone; nothing either on a page whose column
- * isn't drawn (a tab with none, a page type with none).
+ * isn't drawn (a tab with none, a page type with none). Every page puts it
+ * at the same place: the end of its header's first line, after ⋯.
  */
 export function SidePanelToggle({ page, testId = "side-toggle" }: { page: SidePage; testId?: string }): JSX.Element | null {
   const side = useSide(page);
+  const words = sideToggleWords(side.shown);
+  const { ref, on, hide, tip } = useToggleTip(words, `${testId}-tip`, underEnd);
   if (side.present === 0 || side.collapsed) return null;
-  const words = sideWords(side);
   return (
-    <button
-      type="button"
-      data-side-toggle={page}
-      onClick={() => {
-        toggleSide(page);
-        focusToggleLater(page);
-      }}
-      aria-expanded={side.shown}
-      aria-controls={SIDE_PANEL_ID(page)}
-      aria-label={words}
-      title={`${words} (${keysOf("side-panel")[0]})`}
-      data-testid={testId}
-      className={TOGGLE + (side.shown ? "text-ink-2" : "text-muted")}
-    >
-      <IconSidePanel open={side.shown} />
-    </button>
+    <>
+      <button
+        ref={ref}
+        type="button"
+        data-side-toggle={page}
+        {...on}
+        onClick={() => {
+          hide();
+          toggleSide(page);
+          focusToggleLater(page);
+        }}
+        aria-expanded={side.shown}
+        aria-controls={SIDE_PANEL_ID(page)}
+        aria-label={words}
+        aria-keyshortcuts={KEYS_ARIA}
+        data-testid={testId}
+        className={TOGGLE + (side.shown ? "text-ink-2" : "text-muted")}
+      >
+        <IconSidePanel open={side.shown} />
+      </button>
+      {tip}
+    </>
   );
 }
 
 const MARK_WORDS: Record<NonNullable<SideMark>, string> = { danger: "Something here needs you", warning: "Something here is worth a look" };
 
 /** The collapsed column: a slim edge with the only toggle while folded,
- * what it holds, its
- * loudest mark, and anything the page keeps on it (Home's App icons). The
- * name reads top to bottom; at large text sizes (the edge too narrow for
- * it) it gives way to the toggle's own tooltip. */
+ * what it holds, its loudest mark, and anything the page keeps on it
+ * (Home's App icons). On hover anywhere on the edge, and on the toggle's
+ * keyboard focus, the toggle shows its word ("Show", or "Hide" while the
+ * column floats) and its hover fill, so the edge reads as the way back.
+ * The name reads top to bottom; at large text sizes (the edge too narrow
+ * for it) it gives way to the toggle's tip. */
 export function SideEdge({ page, label, mark = null, children }: { page: SidePage; label: string; mark?: SideMark; children?: ReactNode }): JSX.Element {
   const side = useSide(page);
-  const words = sideWords(side);
+  const words = sideToggleWords(side.shown);
   const [fitsRef, fits] = useFits();
+  const { ref, on, hide, tip } = useToggleTip(
+    <>
+      {words}
+      <span className="block text-muted">{label}</span>
+    </>,
+    "side-edge-tip",
+    toTheLeft,
+  );
   return (
-    <div className="flex w-10 shrink-0 flex-col items-center gap-3 overflow-hidden rounded-card bg-surface py-2 shadow-card" data-testid="side-edge" data-page={page}>
+    <div className="group/edge flex w-10 shrink-0 flex-col items-center gap-3 overflow-hidden rounded-card bg-surface py-2 shadow-card" data-testid="side-edge" data-page={page}>
       <button
+        ref={ref}
         type="button"
         data-side-toggle={page}
+        {...on}
         onClick={() => {
+          hide();
           // Wide, a press shows the column again and the header's toggle
           // takes over; narrow, it floats the column, which takes focus.
           const swaps = !side.narrow;
@@ -95,16 +162,24 @@ export function SideEdge({ page, label, mark = null, children }: { page: SidePag
         aria-expanded={side.shown}
         aria-controls={SIDE_PANEL_ID(page)}
         aria-label={`${words}: ${label}${mark ? `, ${MARK_WORDS[mark].toLowerCase()}` : ""}`}
-        title={`${words}: ${label} (${keysOf("side-panel")[0]})`}
+        aria-keyshortcuts={KEYS_ARIA}
         data-testid="side-edge-toggle"
-        className={TOGGLE + (side.shown ? "text-ink-2" : "text-muted")}
+        className={
+          "group/edgebtn flex w-9 flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 outline-none transition-colors hover:bg-surface-2 hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60 group-hover/edge:bg-surface-2 group-hover/edge:text-ink " +
+          (side.shown ? "text-ink-2" : "text-muted")
+        }
       >
         <IconSidePanel open={side.shown} />
+        {/* The visible way back, on hover and keyboard focus (its room kept, so nothing moves). */}
+        <span aria-hidden="true" className="invisible text-label leading-none group-hover/edge:visible group-focus-visible/edgebtn:visible" data-testid="side-edge-word">
+          {side.shown ? "Hide" : "Show"}
+        </span>
       </button>
+      {tip}
       {mark && <span aria-hidden="true" className={"size-2 shrink-0 rounded-full " + (mark === "danger" ? "bg-danger" : "bg-warning")} title={MARK_WORDS[mark]} data-testid="side-edge-mark" data-mark={mark} />}
       {children}
       {/* Decoration for the eye (the toggle names it for assistive tech and
-          in its tooltip). Where the whole name can't fit (a short window,
+          in its tip). Where the whole name can't fit (a short window,
           large text) it gives way, never cut: the edge is the icon alone. */}
       <span ref={fitsRef} aria-hidden="true" className={"min-h-0 flex-1 overflow-hidden text-label whitespace-nowrap text-muted [writing-mode:vertical-rl] " + (fits ? "" : "invisible")} data-testid="side-edge-label" data-fits={fits ? "true" : "false"}>
         {label}

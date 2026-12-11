@@ -1,4 +1,4 @@
-<!-- captures: 0204adb124ce -->
+<!-- captures: 1a888f3e6200 -->
 <!-- captures: pending -->
 # 99-settings-search: Settings' search
 
@@ -90,3 +90,19 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | 19 | Rich-mode colour | 4 | The landed-on page's rich rows. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Opened on Notifications: the switch hints are longer (cause 3), quiet hours says "Notifications are held and arrive together when quiet hours end, if they still apply. No Bot report is written until then."
+
+Scores stand, with one flag: here the hints name switches unquoted ("Only with A session waits for you on.", "With A session finishes its work also on"), while the 65 and 84 captures quote them; either this capture predates the cause 7 quoting or the quoting missed these hints.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | The landed-on page's rich rows. |
+
+The other lines are as the sections above scored them.
+
+**Opus check (2026-12-10).** hints that name another switch quote it; the final render shows the quoted form.

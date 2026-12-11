@@ -147,7 +147,7 @@ for (const theme of ["dark", "light"] as const) {
         free_bytes: 65_500 * MB,
         caches: [{ ...SEARCH, on: false }],
       });
-      await expect(page.getByTestId("cache-switch-row")).toContainText("Off: nothing is kept");
+      await expect(page.getByTestId("cache-switch-row")).toContainText("Off: pages read your tools' files each time");
       await painted(page);
       await page.screenshot({ path: resolve(OUT, `off-${at}-${theme}.png`) });
       await axe(page, `local cache off ${at} ${theme}`);

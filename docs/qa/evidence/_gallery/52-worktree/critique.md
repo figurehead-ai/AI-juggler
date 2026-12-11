@@ -1,4 +1,4 @@
-<!-- captures: 823c27b73390 -->
+<!-- captures: a8cf9173ca18 -->
 # 52-worktree: a session in its own git worktree, the offer to make one, and removing a worktree with uncommitted files
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -36,3 +36,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The worktree offer is unchanged apart from a few pixels. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The Remove this worktree dialog ("Discards 2 changed and 1 untracked files", type the id) is unchanged; the panel edge behind it carries "Hide" (cause 1).
+
+Only the backdrop changed; the family's own screen did not. Scores stand.

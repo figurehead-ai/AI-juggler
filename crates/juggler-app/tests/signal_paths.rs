@@ -12,13 +12,16 @@
 //!   ladder over pids. Called ONLY from `features/kill::kill_execute_as`,
 //!   after the same-tick identity check (`verify_kill_target`: pid +
 //!   start time + exe + boot, ledger-owned, this Mac) and after the
-//!   audit intent is written; and from `features/processes/stop::execute`
-//!   (D-41b, the user's own stop of another app's leftover): the same
-//!   ladder, this pid only, after the identity check against its
-//!   sighting (pid + start time + program + boot, its session's own
-//!   process ended, never an app, a bundle's process, a ledger process or
-//!   AI Juggler's) at click time and again as the ladder starts, and
-//!   after its audit intent (`user:observed`). No rule ever calls it.
+//!   audit intent is written; and from `features/processes/stop::execute_as`
+//!   (D-41b, the stop of a leftover of a session in the user's own Desktop
+//!   or CLI app): the same ladder, this pid only, after the identity check
+//!   against its sighting (pid + start time + program + boot, its session's
+//!   own process ended, never an app, a bundle's process, a ledger process
+//!   or AI Juggler's) at the time of the stop and again as the ladder
+//!   starts, and after its audit intent. Two callers only: the user's
+//!   click (`stop::execute`, `user:observed`) and Tier 1
+//!   (`cleanup/observed::tidy`, `auto:tier-1`, opted in, closed between
+//!   turns, after the notice's Undo window).
 //! - **session stop** — `Supervisor::stop`, a session's own process
 //!   group. It signals a pid only while it still names our process
 //!   (`stop_targets`: an unreaped child, or an adopted root whose start
@@ -73,8 +76,9 @@ const FORBIDDEN_IN_APP: &[&str] = &[
 /// A new one fails the test until it is routed through a verified path.
 const SINK_SITES: &[(&str, &str)] = &[
     ("features/kill::kill_execute_as", VERIFIED),
-    // D-41b: another app's leftover, the user's click only (see above).
-    ("features/processes/stop::execute", VERIFIED),
+    // D-41b: a leftover of a session in the user's own app, the user's
+    // click or Tier 1 (see above).
+    ("features/processes/stop::execute_as", VERIFIED),
     ("features/sessions/commands::stop_impl", SESSION),
     ("features/switch/execute::stop_for_switch", SESSION),
     ("features/switch/undo::stop_continuation", SESSION),
@@ -122,6 +126,11 @@ const SINK_SITES: &[(&str, &str)] = &[
         "features/conversations/procs::a_process_started_since_is_read_with_its_arguments",
         CHILD,
     ),
+    // Tier 1 for every session (a test): the `sleep`s the collateral suite
+    // started itself, the session's own one ended to close it, and all of
+    // them reaped when the test ends; never anything else.
+    ("features/cleanup/observed_tests::end", CHILD),
+    ("features/cleanup/observed_tests::drop", CHILD),
     // E23 (ADR-0022): a driven session's own process, through the
     // supervisor: the one it just started when its protocol didn't answer
     // (the start falls back to the terminal), one handed over to the
@@ -760,6 +769,57 @@ fn the_pid_ladder_runs_only_after_verify_and_audit() {
             "link/here::clean_here",
         ],
         "every pid kill enters through the sheet, the opted-in tiers or a paired Mac's clean"
+    );
+}
+
+/// D-41b and the coordinator's 2026-12-09 ruling: the stop of a leftover
+/// of a session in the user's own app has exactly two callers: the user's
+/// click (`user:observed`) and Tier 1 (`auto:tier-1`), never Tier 2; and
+/// its ladder runs only after the identity check and the audit intent.
+#[test]
+fn the_observed_stop_runs_only_on_a_click_or_at_tier_1() {
+    let graph = Graph::of_app();
+    let flat = |body: &str| -> String {
+        body.chars()
+            .filter(|c| !c.is_whitespace())
+            .collect::<String>()
+            .replace("kill_execute_as(", "")
+    };
+    let callers: BTreeSet<&str> = graph
+        .bodies
+        .iter()
+        .filter(|(key, body)| {
+            *key != "features/processes/stop::execute_as" && flat(body).contains("execute_as(")
+        })
+        .map(|(key, _)| key.as_str())
+        .collect();
+    assert_eq!(
+        callers,
+        BTreeSet::from([
+            "features/cleanup/observed::tidy",
+            "features/processes/stop::execute",
+        ]),
+        "a leftover of a session in the user's own app is stopped only by a click or Tier 1"
+    );
+    let click = flat(&graph.bodies["features/processes/stop::execute"]);
+    assert!(
+        click.contains("ACTOR_OBSERVED"),
+        "the click is user:observed"
+    );
+    let tier = flat(&graph.bodies["features/cleanup/observed::tidy"]);
+    assert!(tier.contains("ACTOR_AUTO_TIER1"), "the rule is auto:tier-1");
+    assert!(!tier.contains("ACTOR_AUTO_TIER2"), "never Tier 2");
+    for needle in ["evaluate_tier(", "notice_window(", "stop::check("] {
+        assert!(tier.contains(needle), "the rule lost `{needle}`");
+    }
+    let body = &graph.bodies["features/processes/stop::execute_as"];
+    let at = |needle: &str| {
+        body.find(needle)
+            .unwrap_or_else(|| panic!("execute_as lost `{needle}`"))
+    };
+    assert!(
+        at("check(") < at(".intent(") && at(".intent(") < at("terminate_group("),
+        "the order is: identity, audit intent, then the ladder"
     );
 }
 

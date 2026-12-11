@@ -47,13 +47,13 @@ export function FoundOnThisMac({ offers: { offers, answer, note }, held }: { off
   const shown = (offers ?? []).filter((offer) => !held.some((one) => one.id === offer.id));
   if (shown.length === 0) {
     return (
-      <PaneSection id="found" title="Add apps" footer="AI Juggler adds an app only when you say so, a removed one too.">
+      <PaneSection id="found" title="Add apps" footer="Apps are added only when you choose, even ones you removed before.">
         <FindAppsRow />
       </PaneSection>
     );
   }
   return (
-    <PaneSection id="found" title="Found on this computer" footer="Seen running, or found beside a profile that ran, and not added. AI Juggler adds an app only when you say so; until then it isn't in your apps, the rail or Home.">
+    <PaneSection id="found" title="Found on this computer" footer="Seen running, or found next to a profile you ran, and not added yet. Nothing is added until you choose Add. Running ones also show in the rail with an Add button.">
       {shown.map((offer) => (
         <OfferRow key={offer.id} offer={offer} onAnswer={(add) => void answer(offer, add)} />
       ))}

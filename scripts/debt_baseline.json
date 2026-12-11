@@ -850,12 +850,6 @@
  "ui/src/lib/funnel.ts": {
   "knip:exports": 2
  },
- "ui/src/lib/ipc/account-import.ts": {
-  "knip:exports": 1
- },
- "ui/src/lib/ipc/accounts.ts": {
-  "knip:exports": 2
- },
  "ui/src/lib/ipc/app-lifecycle.ts": {
   "knip:exports": 1
  },
@@ -887,9 +881,6 @@
  },
  "ui/src/lib/ipc/providers.ts": {
   "knip:duplicates": 1
- },
- "ui/src/lib/ipc/report.ts": {
-  "knip:types": 1
  },
  "ui/src/lib/ipc/subagents.ts": {
   "knip:exports": 1

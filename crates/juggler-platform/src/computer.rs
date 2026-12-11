@@ -53,6 +53,21 @@ pub fn facts() -> Facts {
     }
 }
 
+/// The system's own name, for words that say what it will do ("macOS
+/// will ask once."): the OS-name seam beside the UI's `SYSTEM_NAME`.
+#[must_use]
+pub const fn system_word() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "macOS"
+    } else if cfg!(target_os = "windows") {
+        "Windows"
+    } else if cfg!(target_os = "linux") {
+        "Linux"
+    } else {
+        "The system"
+    }
+}
+
 /// The system's name with its version (pure): "macOS 26.1" on macOS,
 /// otherwise the system's own long name.
 #[must_use]

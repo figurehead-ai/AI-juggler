@@ -37,7 +37,7 @@ app…** in the project's menu). Otherwise new sessions use your default
 app, then the one you used last in that folder.
 
 **Ranked for you** lists the apps by the room their accounts have left,
-read as Home's **Runway by account** reads it, and marks **Suggested** the
+read as Home's **Your apps** reads it, and marks **Suggested** the
 one with the most. The pick says why it's the pick ("your default", "used
 last here", "Suggested: the most room"). When it isn't the Suggested one,
 the sheet offers that one beside it ("Use Personal"). A pick of yours

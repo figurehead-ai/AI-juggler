@@ -60,7 +60,7 @@ export function ToolUpdateChecks({ rows, onChange }: { rows: Record<string, Tool
         id="tool-update-checks"
         icon={IconUpdate}
         label="Look for new versions of your tools once a day"
-        hint="Only looks; AI Juggler never updates a tool."
+        hint="Asks the public npm registry once a day for each tool you use; nothing about you is sent. AI Juggler never updates a tool."
         checked={any.checks_on}
         testId="provider-update-check"
         onChange={onChange}

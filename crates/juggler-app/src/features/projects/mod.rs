@@ -3,6 +3,7 @@
 
 pub mod backfill;
 pub mod commands;
+pub(crate) mod folder_cache;
 pub mod git;
 pub mod icon;
 pub mod list;

@@ -1,4 +1,4 @@
-<!-- captures: 49acc166ef2f -->
+<!-- captures: 0ef52ea9c099 -->
 # 56-history: History of ended and archived sessions, its search, a read-only replay, delete, and the retention dry run
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -60,3 +60,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | 14 | Consistency | 4 | The same rich rows as every Settings page now. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Settings › Advanced › Data: storage & retention, and the dry-run dialog. The dialog is now "Old records — Claude Code CLI · Work Max, inactive for 90+ days" (HEAD: "Dry run — ... older than 90 days") and its button reads "Remove 2 sessions' records" (HEAD: "Remove 2 records"). The retention rows say "Keep records for", "status changes" (HEAD: "events") and "search-index lines" (HEAD: "indexed lines"), with "Review old records..." and a plain line "Nothing is removed by time: old ones go only when you review them and confirm."; Back up now says what it holds, including Bot's memory and conversations, that it isn't encrypted, and never holds your sign-ins (cause 3).
+
+**Weak (pre-existing).** The dialog's "Always kept" line says "The Provider's own transcript files", with a capital P. Scores stand.

@@ -3,6 +3,7 @@
  * accounts and launch settings, read together and again on every change
  * the backend tells of, with each session's freshness.
  */
+import { PROMPT_CHANGED } from "../lib/ipc/os-prompts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { accountsList } from "../lib/ipc/accounts";
 import { publishAgentTools } from "../lib/agent-tools";
@@ -168,10 +169,16 @@ export function useAppData(selection: Selection, openPage: (next: Selection) => 
     const reads = coalesced(() => void refresh());
     const projectReads = coalesced(() => void refreshProjects());
     const stops = [onConversationsChanged((change) => change === "index" && projectReads.ask()), onSessionsUpdated(reads.ask)];
+    // 0.5.8 RC: a folder or disk just allowed (or asked about) fills in
+    // what was held, without a restart: the projects' repositories again,
+    // then the lists with their branches, changes and icons.
+    const allowed = () => void projectsBackfill().then(() => reads.ask());
+    window.addEventListener(PROMPT_CHANGED, allowed);
     return () => {
       reads.stop();
       projectReads.stop();
       stops.forEach((stop) => stop());
+      window.removeEventListener(PROMPT_CHANGED, allowed);
     };
   }, [refresh, refreshProjects]);
 

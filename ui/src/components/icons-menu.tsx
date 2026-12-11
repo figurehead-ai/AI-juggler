@@ -54,7 +54,7 @@ export function IconClock(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-/** Mark all read. */
+/** A double tick (a pool member's role). */
 export function IconRead(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base(props)}>

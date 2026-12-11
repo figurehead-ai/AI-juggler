@@ -400,11 +400,18 @@ fn now_of(agent: &AgentFacts) -> Option<(Now, i64)> {
             Observed::AskOpened => set(&mut now, Now::Asks, at),
             // An ending keeps what the state said (a limit, a failure);
             // alone it says how it ended.
+            // An ending whose kind isn't known is never "finished": it
+            // keeps what the state said between turns, and is "stopped"
+            // when it closed during a turn (or with no state at all).
             Observed::Ended { how } => {
                 let ended = match how {
                     EndKind::Clean => Now::Finished,
                     EndKind::Stopped => Now::Stopped,
                     EndKind::Error => Now::Failed,
+                    EndKind::Unknown => match now {
+                        None | Some((Now::Working, _)) => Now::Stopped,
+                        Some(_) => continue,
+                    },
                 };
                 let keeps = matches!(now, Some((Now::Limit | Now::Failed, _)));
                 if !keeps {

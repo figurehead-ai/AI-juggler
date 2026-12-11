@@ -15,7 +15,8 @@ export function NoticeMutes(): JSX.Element {
     return (
       <Card className="p-4">
         <p className="text-meta text-ink-2" data-testid="notice-mutes-none">
-          Nothing is muted. In the notification centre, ⋯ on an item mutes its project or its kind.
+          Nothing is muted. To stop notifications from a project, a pool or one kind, choose ⋯ › Mute on an item in the bell. Muted items still show
+          there.
         </p>
       </Card>
     );

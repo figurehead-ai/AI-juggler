@@ -1,4 +1,4 @@
-<!-- captures: 19d302cdc4c7 -->
+<!-- captures: c0ff6b13d118 -->
 # 22-recovery: after AI Juggler restarts: the summary of what kept running, a session picked up again, and the Processes list with the picked-up processes
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -37,3 +37,11 @@ Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passe
 **What changed.** The recovery dialog is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
 
 Only the backdrop changed. Scores stand.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** The restart summary dialog ("AI Juggler restarted — here is what kept running") is unchanged; only Home behind it differs (the Your apps card, D-192). The Processes page behind the cleanup-readopted capture has Automatic cleanup in plain sentences: "Only dev servers and watchers AI Juggler can verify, after their session ended" and a hint on each switch saying what on does (causes 3 and 5).
+
+Scores stand.

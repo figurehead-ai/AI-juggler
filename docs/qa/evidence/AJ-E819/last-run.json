@@ -1,13 +1,13 @@
 {
-  "at": "2026-12-03",
-  "run": "docs/qa/evidence/AJ-E819/runs/2026-12-03-2",
+  "at": "2026-12-10",
+  "run": "docs/qa/evidence/AJ-E819/runs/2026-12-10",
   "versions": {
-    "claude-code": "2.1.333",
-    "claude-code app": "5.11492.5",
+    "claude-code": "2.1.341",
+    "claude-code app": "18.35363.2",
     "codex": "0.163.0",
     "grok-build": "1.0.77",
     "kimi-code": "2.5.3",
-    "muse-code": "1.4.25",
+    "muse-code": "1.4.28",
     "opencode": "1.19.5",
     "zcode app": "4.1.2"
   }

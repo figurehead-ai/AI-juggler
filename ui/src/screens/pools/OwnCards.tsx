@@ -21,8 +21,8 @@ const GUIDE = `${POOLS_GUIDE}#what-agents-may-do`;
 /** "What does this mean?": the diagram's own tips. */
 const OWN_TIPS: readonly string[] = [
   "It's for the sessions in this pool only, and only for AI Juggler's pool tools: messages, shared notes and tasks.",
-  "Anything above it becomes an ask in Needs you: Allow once, Always allow here, or Deny.",
-  "Waking starts a turn in an idle session, and each turn uses your subscription. A chain of replies pauses and asks you after a few in a row.",
+  "Anything more becomes a question in Needs you: Allow once or Deny. From the second time, you can also choose Always allow in this pool.",
+  "Waking starts a turn in an idle session, and each turn uses your subscription. A chain of replies pauses and asks you after 5 in a row (change it under Messages into sessions).",
   "Each tool still asks its own permission prompts; AI Juggler never answers them for you.",
 ];
 

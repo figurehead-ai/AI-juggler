@@ -317,9 +317,9 @@ export function digestWords(all: readonly string[]): string {
 /** Kinds the digest names before "n more updates". */
 const DIGEST_KINDS = 4;
 
-/** AJ-E1548 #19: what each "mark all" clears, in one line. */
+/** AJ-E1548 #19: what each "mark all" clears, in one line (0.5.8: Home's
+ * "Mark all read" removed, D-191). */
 export const MARK_HINTS = {
-  read: "Moves the “new since” line to now",
   seen: "Moves the “while you were away” line to now",
   reviewed: "Marks these finished sessions as looked at",
 } as const;

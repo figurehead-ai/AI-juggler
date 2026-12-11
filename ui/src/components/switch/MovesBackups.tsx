@@ -72,7 +72,7 @@ function BackupsFoot({ info, onChanged }: { info: MoveBackupsInfo; onChanged: ()
   return (
     <div className="sticky bottom-0 z-20 flex flex-col gap-1.5 bg-surface px-4 py-2.5 shadow-[0_-1px_0_var(--color-hairline)]" data-testid="moves-foot">
       <span className="text-meta text-ink-2" data-testid="moves-total">
-        {info.count === 0 ? "No backups kept" : `${backupsWords(info.count)} kept for Undo: ${freesWords(info.bytes, info.exact)} in all`}
+        {info.count === 0 ? "No backups kept" : `${backupsWords(info.count)} kept for Undo · deleting them ${freesWords(info.bytes, info.exact)}`}
       </span>
       {offer && (
         <div className="flex flex-wrap items-center gap-2" data-testid="moves-offer">

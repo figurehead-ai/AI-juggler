@@ -1,4 +1,4 @@
-<!-- captures: 5096abe36aa7 -->
+<!-- captures: b5fbafa3b6bd -->
 # 21-tiers: the Processes page when automatic cleanup is paused, suspended after a crash, or about to tidy a process (5 s and 30 s), and the account's cleanup toggles off and on
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -51,5 +51,13 @@ Re-captured once on the release HEAD after the last fixes. What changed: Rail ro
 Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
 
 **What changed.** The app's Settings tab: a Launch settings row with Open launch settings; "Plan, renewal and fee" as icon rows; the Tidying up choices as switches with descriptions; "Shells, MCP servers and databases are never touched… Learn more".
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.8 round (2026-12-10)
+
+Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
+
+**What changed.** Tier 1's tidy switches read in plain sentences (cause 3). "Automatically tidy left-behind dev servers" says "When a session of this app ends normally, stops the dev servers and file watchers it left running, 1 minute later."; the second is renamed "Tidy after a session crashes" (HEAD: "Also tidy after a crash (with notification)") with "5 minutes after a crash you get a notice. Its dev servers and file watchers stop 30 seconds later, unless you choose Undo." The Limits card below is as before. Rail and header unchanged.
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.

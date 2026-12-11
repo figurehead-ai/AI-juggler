@@ -1,8 +1,8 @@
 /**
  * AJ-E2104, AJ-E2105, AJ-E2107 gallery: the rail by place at 1, 8 and 40
  * open sessions (Needs you, Open now's places, the Also line), the View
- * open, and Home empty, typical and busy (heading, Your apps, Needs you,
- * Runway by account). Both themes, axe 0 critical/serious on each.
+ * open, and Home empty, typical and busy (heading, Your apps with each
+ * App's runway, Needs you). Both themes, axe 0 critical/serious on each.
  */
 import { type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
@@ -174,8 +174,8 @@ for (const theme of ["dark", "light"] as const) {
   test(`Home, the app cards line up: room measured, one low, closed apps after — ${theme}`, async ({ page }) => {
     await seed(page, "eight", theme, LINE_UP);
     await expect(page.getByTestId("home-app-closed").first()).toBeVisible();
-    // D-118: the app rows carry no runway; the room reads in the runway's rows.
-    await expect(page.getByTestId("home-runway-account").first()).toBeVisible();
+    // 0.5.8: each App row carries its Account's runway.
+    await expect(page.getByTestId("home-app-runway").first()).toBeVisible();
     await page.getByTestId("home-apps").scrollIntoViewIfNeeded();
     await shoot(page, "home-cards", theme);
   });

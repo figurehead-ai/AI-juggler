@@ -61,7 +61,7 @@ describe("the words for a place", () => {
     expect(placeWords(place({ keep_alive: true }), NOW)).toBe("Closed · keep alive starts it");
     expect(placeWords(place({ keep_alive: true, paused: "it stopped 3 times in 10 minutes" }), NOW)).toBe("Keep alive paused: it stopped 3 times in 10 minutes");
     // 0.3.8: running on with no window after macOS restarted its display.
-    expect(placeWords(place({ app_pid: 10, lost: true, keep_alive: true }), NOW)).toBe("Lost its window when the system restarted the display");
+    expect(placeWords(place({ app_pid: 10, lost: true, keep_alive: true }), NOW)).toBe("Running, but its window is gone after the system reset the display. Open offers a restart.");
   });
 
   it("finds a running app's place by its process, never by a name", () => {
@@ -136,7 +136,7 @@ describe("Settings › Desktop apps: your apps", () => {
       </ConversationsProvider>,
     );
     const notes = [await screen.findByTestId("desktop-place-paused"), await screen.findByTestId("desktop-place-cannot-start")];
-    expect(notes.map((note) => note.textContent)).toEqual(["Open it to start it and keep it alive again.", "Can't be started from here: its folder is gone."]);
+    expect(notes.map((note) => note.textContent)).toEqual(["Press Start to start it and turn Keep alive back on.", "Can't be started from here: its folder is gone."]);
     for (const note of notes) {
       expect(note.dataset.tone).toBe("note");
       expect(note.dataset.level).toBe("1");
@@ -208,7 +208,7 @@ describe("0.3.8: a profile that lost its window", () => {
       </ConversationsProvider>,
     );
     const row = await screen.findByTestId("desktop-place-claude-app-b-lab");
-    expect(row.textContent).toContain("Lost its window when the system restarted the display");
+    expect(row.textContent).toContain("Running, but its window is gone after the system reset the display. Open offers a restart.");
     fireEvent.click(within(row).getByTestId("desktop-place-open"));
     await waitFor(() => expect(toastEntries()[0]?.options.testId).toBe("go-to-lost"));
     const asked = toastEntries()[0]!.options;

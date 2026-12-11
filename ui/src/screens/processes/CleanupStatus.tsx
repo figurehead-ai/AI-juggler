@@ -35,7 +35,7 @@ function Tier2Notices({ status, onDecide }: { status: CleanupStatusData; onDecid
           <li key={notice.pid} className={BANNER} data-testid={`cleanup-tier2-notice-${notice.pid}`}>
             <NeedsYouMark />
             <span className="min-w-0 flex-1">
-              {notice.cmdline_trunc} (PID {notice.pid}) outlived a crash: it will be tidied{left > 0 ? ` in ${left} s` : " now"} unless you keep it.
+              {notice.cmdline_trunc} (PID {notice.pid}) was left running after its session ended: it will be tidied{left > 0 ? ` in ${left} s` : " now"} unless you keep it.
             </span>
             <span aria-live="polite" className="sr-only" data-testid={`cleanup-tier2-countdown-${notice.pid}`}>
               {left > 0 ? `${left} seconds until the automatic tidy` : "The undo window has closed"}

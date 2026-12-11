@@ -40,6 +40,12 @@ pub const CONSENT_VERSION: u32 = 1;
 /// Cloud features Account & Cloud shows but doesn't switch: the usage
 /// sync is set in Settings › Privacy, beside usage statistics (AJ-E1109).
 const NOT_YET_SWITCHABLE: [&str; 1] = ["usageSync"];
+/// 0.5.8 (the Settings audit's #37): features the window never shows
+/// (not ready yet). Before 0.5.8, "Turn on selected" could store a yes to
+/// one of them unseen; [`forget_unshipped_yes`] turns those off once.
+pub const UNSHIPPED: [&str; 4] = ["fleetDiscovery", "alerts", "configSync", "transcriptVault"];
+/// Set once [`forget_unshipped_yes`] has run on this Mac.
+const UNSHIPPED_CLEARED_KEY: &str = "figurehead_unshipped_cleared";
 /// How often the account is refreshed while linked.
 const REFRESH_EVERY_MS: i64 = 6 * 60 * 60 * 1000;
 
@@ -647,6 +653,37 @@ pub fn save_choices_impl(
     status_impl(state)
 }
 
+/// 0.5.8 privacy fix (#37), once per Mac: a yes stored to a feature the
+/// window never showed ([`UNSHIPPED`]) is turned off; the user never saw
+/// what they agreed to. Returns whether anything was turned off.
+///
+/// # Errors
+///
+/// Storage failures (it runs again at the next start).
+pub fn forget_unshipped_yes(state: &Arc<AppState>) -> AppResult<bool> {
+    if setting(state, UNSHIPPED_CLEARED_KEY).is_some() {
+        return Ok(false);
+    }
+    let mut choices = cloud_choices(state);
+    let mut changed = false;
+    for key in UNSHIPPED {
+        if let Some(on) = choices.features.get_mut(key)
+            && *on
+        {
+            *on = false;
+            changed = true;
+        }
+    }
+    if changed {
+        save_cloud_choices(state, &choices)?;
+        if let Ok(mut cache) = state.account_directory.lock() {
+            *cache = None;
+        }
+    }
+    set_setting(state, UNSHIPPED_CLEARED_KEY, "0.5.8")?;
+    Ok(changed)
+}
+
 /// Core: dismisses the one-time notice.
 ///
 /// # Errors
@@ -709,6 +746,7 @@ pub fn start_refresher(state: &Arc<AppState>) {
 /// At launch: refresh once if linked (off the main thread) and keep
 /// refreshing; signed out, nothing at all happens.
 pub fn resume_if_linked(state: Arc<AppState>) {
+    let _ = forget_unshipped_yes(&state);
     if device_id(&state).is_none() {
         return;
     }
