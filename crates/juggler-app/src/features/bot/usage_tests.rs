@@ -420,3 +420,52 @@ fn one_account_s_usage_is_read_alone() {
         ["work", "team-a", "personal"]
     );
 }
+
+/// AJ-E3874 (the maintainer's "most usage left" on a reading 12 hours
+/// old): the room claim carries the reading's age, and the model may say
+/// it; a fresh reading says none.
+#[test]
+fn an_old_reading_s_age_goes_with_its_claim() {
+    let env = sunday();
+    let mut rows = accounts(&env);
+    rows[2].used_note = Some("as of 12 hours ago".to_owned());
+    let out = room(BotLang::En, &rows, &env.clock);
+    let most = said(&out)[0];
+    assert!(
+        most.starts_with("\u{201c}personal\u{201d} has the most room (as of 12 hours ago): 88%"),
+        "{most}"
+    );
+    assert!(
+        !said(&out)[1].contains("ago"),
+        "a fresh reading: {}",
+        said(&out)[1]
+    );
+    for good in [
+        most,
+        "\u{201c}personal\u{201d} has the most room, as of 12 hours ago.",
+    ] {
+        let checked = check(
+            &[part(good, &[])],
+            &out,
+            &env,
+            "which account has the most usage left",
+        );
+        assert!(checked.is_ok(), "{good}: {checked:?}");
+    }
+    let checked = check(
+        &[part(
+            "\u{201c}personal\u{201d} has the most room, as of 47 hours ago.",
+            &[],
+        )],
+        &out,
+        &env,
+        "which account has the most usage left",
+    );
+    assert!(checked.is_err(), "a made-up age");
+    let de = room(BotLang::De, &rows, &env.clock);
+    assert!(
+        said(&de)[0].contains("(laut einer älteren Messung)"),
+        "{}",
+        said(&de)[0]
+    );
+}

@@ -177,14 +177,18 @@ fn row_sentence(
     let left = 100_u32.saturating_sub(window.used_percent);
     also.percents.push(window.used_percent);
     also.percents.push(left);
+    // AJ-E3874 (the maintainer's "most usage left" on a reading 12 hours
+    // old): an old reading's age goes with the claim, never only on the
+    // row ("has the most room (as of 12 hours ago)").
+    let age = aged(row, lang, also);
     let mut out = match lang {
         BotLang::En => format!(
-            "\u{201c}{name}\u{201d} {lead}: {left}% of its {} is left, {}% used",
+            "\u{201c}{name}\u{201d} {lead}{age}: {left}% of its {} is left, {}% used",
             window_words(window.window, lang),
             window.used_percent
         ),
         BotLang::De => format!(
-            "\u{201e}{name}\u{201c} {lead}: {left} % seines {}s sind frei, {} % genutzt",
+            "\u{201e}{name}\u{201c} {lead}{age}: {left} % seines {}s sind frei, {} % genutzt",
             window_words(window.window, lang),
             window.used_percent
         ),
@@ -200,6 +204,25 @@ fn row_sentence(
     }
     out.push('.');
     out
+}
+
+/// AJ-E3874: an old reading's age, in brackets after the claim it
+/// qualifies; empty for a fresh one. A figure the note names (an
+/// estimate's last reading) is held for the facts check.
+fn aged(row: &BotRowInfo, lang: BotLang, also: &mut Also) -> String {
+    let Some(note) = row.used_note.as_deref() else {
+        return String::new();
+    };
+    also.percents.extend(
+        numbers(note)
+            .into_iter()
+            .filter_map(|n| u32::try_from(n).ok()),
+    );
+    match lang {
+        BotLang::En => format!(" ({note})"),
+        // The note's words are English; German says the reading is old.
+        BotLang::De => " (laut einer älteren Messung)".to_owned(),
+    }
 }
 
 fn lead(status: Status, most_room: bool, lang: BotLang) -> &'static str {
