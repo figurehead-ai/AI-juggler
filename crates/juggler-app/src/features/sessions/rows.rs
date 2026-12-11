@@ -254,6 +254,7 @@ impl Which {
 
 /// What the rows are matched and built from: one storage pass.
 pub(super) struct Read {
+    /// Light records ([`juggler_core::storage::SessionsRepo::list_light`]).
     records: Vec<juggler_core::model::SessionRecord>,
     pub(super) candidates: Vec<Candidate>,
 }
@@ -544,54 +545,97 @@ fn narrowed_outside(
         .collect())
 }
 
-/// Every row in `query`'s scope that matches its search and its filters
-/// (not yet narrowed to open, ended or archived); `facets`: each row's
-/// App worked out whether or not the query names one (a list's filters,
-/// [`super::facets`]).
-pub(super) fn read(state: &Arc<AppState>, query: &SessionsQuery, facets: bool) -> AppResult<Read> {
-    let mut lookup = Lookup::new(state, query)?;
-    // Outside conversations from the index (in memory), before storage
-    // is held.
-    let outside: Vec<ConversationInfo> = narrowed_outside(
-        state,
-        query,
-        crate::features::conversations::commands::list_impl(state)?
-            .into_iter()
-            .filter(|conversation| conversation.session_id.is_none())
-            .collect(),
-    )?;
-    let (records, accounts, recipes, lifecycle, launched) = {
-        let storage = lock_storage_arc(state)?;
-        let (accounts, recipes) =
-            crate::features::sessions::read_model::session_join_indexes(&storage)?;
-        lookup.projects = storage
-            .projects()
-            .list()?
-            .into_iter()
-            .map(|project| (project.id.to_string(), project.name))
-            .collect();
-        lookup.marks = storage.sessions().marks().unwrap_or_default();
-        (
-            storage.sessions().list(None)?,
+/// What a session's record is made into a list's row with (AJ-E822: the
+/// whole read and the paged one share it).
+struct Rows<'a> {
+    state: &'a Arc<AppState>,
+    query: &'a SessionsQuery,
+    lookup: Lookup,
+    narrow: Narrow,
+    accounts: crate::features::sessions::read_model::AccountIndex,
+    recipes: crate::features::sessions::read_model::RecipeIndex,
+    lifecycle: BTreeMap<String, (String, i64)>,
+    launched: HashMap<String, String>,
+    /// This Mac: the tools' files are on it.
+    here: String,
+}
+
+impl<'a> Rows<'a> {
+    /// What rows are made with, the other apps' conversations in `query`'s
+    /// scope (from the index, in memory) and the records `records` reads,
+    /// with storage held once for all of them.
+    fn new(
+        state: &'a Arc<AppState>,
+        query: &'a SessionsQuery,
+        facets: bool,
+        records: impl FnOnce(
+            &juggler_core::storage::Storage,
+        ) -> AppResult<Vec<juggler_core::model::SessionRecord>>,
+    ) -> AppResult<(
+        Self,
+        Vec<ConversationInfo>,
+        Vec<juggler_core::model::SessionRecord>,
+    )> {
+        let mut lookup = Lookup::new(state, query)?;
+        // Outside conversations from the index (in memory), before storage
+        // is held.
+        let outside: Vec<ConversationInfo> = narrowed_outside(
+            state,
+            query,
+            crate::features::conversations::commands::list_impl(state)?
+                .into_iter()
+                .filter(|conversation| conversation.session_id.is_none())
+                .collect(),
+        )?;
+        let (read, accounts, recipes, lifecycle, launched) = {
+            let storage = lock_storage_arc(state)?;
+            let (accounts, recipes) =
+                crate::features::sessions::read_model::session_join_indexes(&storage)?;
+            lookup.projects = storage
+                .projects()
+                .list()?
+                .into_iter()
+                .map(|project| (project.id.to_string(), project.name))
+                .collect();
+            lookup.marks = storage.sessions().marks().unwrap_or_default();
+            (
+                records(&storage)?,
+                accounts,
+                recipes,
+                storage.sessions().lifecycle_latest().unwrap_or_default(),
+                storage.apps().session_apps()?,
+            )
+        };
+        let rows = Self {
+            state,
+            query,
+            lookup,
+            narrow: Narrow::new(state, query, facets)?,
             accounts,
             recipes,
-            storage.sessions().lifecycle_latest().unwrap_or_default(),
-            storage.apps().session_apps()?,
-        )
-    };
-    let narrow = Narrow::new(state, query, facets)?;
-    // The tools' files are on this Mac.
-    let here = crate::commands::local_machine_id(state).to_string();
-    let mut candidates = Vec::new();
-    for (index, record) in records.iter().enumerate() {
+            lifecycle,
+            launched,
+            here: crate::commands::local_machine_id(state).to_string(),
+        };
+        Ok((rows, outside, read))
+    }
+
+    /// Session `record` (at `index` in the records) as a row of the list,
+    /// when it's in its scope and matches its search and filters.
+    fn session(
+        &self,
+        index: usize,
+        record: &juggler_core::model::SessionRecord,
+    ) -> Option<Candidate> {
+        let query = self.query;
         let join = crate::features::sessions::read_model::resolved_join(
-            &recipes,
-            &accounts,
+            &self.recipes,
+            &self.accounts,
             &record.profile.to_string(),
         );
         let project = record.project.as_ref().map(ToString::to_string);
-        let launched_in = launched.get(record.id.as_str()).map(String::as_str);
-        let app = narrow.app(&crate::features::places::OwnSession::of(
+        let launched_in = self.launched.get(record.id.as_str()).map(String::as_str);
+        let app = self.narrow.app(&crate::features::places::OwnSession::of(
             record,
             launched_in,
             join.0.as_deref(),
@@ -599,23 +643,24 @@ pub(super) fn read(state: &Arc<AppState>, query: &SessionsQuery, facets: bool) -
         ));
         if !in_project(query, project.as_deref())
             || (query.account_id.is_some() && join.0 != query.account_id)
-            || !narrow.passes(join.0.as_deref(), &app)
+            || !self.narrow.passes(join.0.as_deref(), &app)
         {
-            continue;
+            return None;
         }
         let key = format!("s/{}", record.id);
-        let snippet = lookup.snippets.get(&key).cloned();
-        if snippet.is_none() && !lookup.session_matches(record, &join) {
-            continue;
+        let snippet = self.lookup.snippets.get(&key).cloned();
+        if snippet.is_none() && !self.lookup.session_matches(record, &join) {
+            return None;
         }
         let live = crate::features::sessions::read_model::is_active(record.status);
         // The tool's own word only for an open one (the runtime knows no
         // other).
         let runtime = live
-            .then(|| state.runtime.info(record.id.as_str()))
+            .then(|| self.state.runtime.info(record.id.as_str()))
             .flatten()
             .and_then(|info| info.state);
-        let state_event = lifecycle
+        let state_event = self
+            .lifecycle
             .get(record.id.as_str())
             .map(|(event, _)| event.as_str());
         let candidate = Candidate {
@@ -630,10 +675,7 @@ pub(super) fn read(state: &Arc<AppState>, query: &SessionsQuery, facets: bool) -
                     | juggler_core::model::SessionStatus::Stopped
             ) && !matches!(state_event, Some("reviewed" | "archived")),
             rank: Rank::of_session(record.status, runtime.as_deref()),
-            last_ms: record
-                .last_activity
-                .as_ref()
-                .map_or(record.started_at.millis(), |at| at.millis()),
+            last_ms: last_ms(record),
             source: Source::Session(index),
             snippet,
             of: Belongs {
@@ -644,13 +686,47 @@ pub(super) fn read(state: &Arc<AppState>, query: &SessionsQuery, facets: bool) -
                 machine: record.machine.to_string(),
             },
         };
-        if candidate.passes(query) {
-            candidates.push(candidate);
-        }
+        candidate.passes(query).then_some(candidate)
     }
-    candidates.extend(outside.into_iter().filter_map(|conversation| {
-        conversation_candidate(query, &narrow, &lookup, conversation, &here)
-    }));
+
+    /// The other apps' conversations `outside` as rows of the list.
+    fn conversations(&self, outside: Vec<ConversationInfo>) -> impl Iterator<Item = Candidate> {
+        outside.into_iter().filter_map(|conversation| {
+            conversation_candidate(
+                self.query,
+                &self.narrow,
+                &self.lookup,
+                conversation,
+                &self.here,
+            )
+        })
+    }
+}
+
+/// A session's last activity, its start when it has none (a list's
+/// "newest first", and `idx_instances_recent`'s key).
+fn last_ms(record: &juggler_core::model::SessionRecord) -> i64 {
+    record
+        .last_activity
+        .as_ref()
+        .map_or(record.started_at.millis(), |at| at.millis())
+}
+
+/// Every row in `query`'s scope that matches its search and its filters
+/// (not yet narrowed to open, ended or archived); `facets`: each row's
+/// App worked out whether or not the query names one (a list's filters,
+/// [`super::facets`]).
+pub(super) fn read(state: &Arc<AppState>, query: &SessionsQuery, facets: bool) -> AppResult<Read> {
+    // AJ-E822: light records (no usage, transcript, attention or window).
+    let (rows, outside, records) = Rows::new(state, query, facets, |storage| {
+        Ok(storage.sessions().list_light()?)
+    })?;
+    let mut candidates: Vec<Candidate> = records
+        .iter()
+        .enumerate()
+        .filter_map(|(index, record)| rows.session(index, record))
+        .collect();
+    candidates.extend(rows.conversations(outside));
     Ok(Read {
         records,
         candidates,
@@ -724,24 +800,35 @@ pub fn sessions_page_impl(
     request: &PageRequest,
 ) -> AppResult<Page<SessionRowInfo>> {
     let which = Which::of(query);
-    let Read {
-        records,
-        candidates,
-    } = read(state, query, false)?;
-    let shown: Vec<Candidate> = candidates
-        .into_iter()
-        .filter(|candidate| candidate.shown_by(which))
-        .collect();
-    let page = crate::paging::page(shown, Candidate::sort_key, request)?;
-    // Only this page's sessions are built in full.
-    let wanted: Vec<juggler_core::model::SessionRecord> = page
+    // AJ-E822: a whole list reads about a page; a search or a narrowing
+    // no counts hold weighs every row.
+    let (records, page) = if let Some(entity) = whole_list(query) {
+        page_of_whole(state, query, request, &entity)?
+    } else {
+        let Read {
+            records,
+            candidates,
+        } = read(state, query, false)?;
+        let shown: Vec<Candidate> = candidates
+            .into_iter()
+            .filter(|candidate| candidate.shown_by(which))
+            .collect();
+        (
+            records,
+            crate::paging::page(shown, Candidate::sort_key, request)?,
+        )
+    };
+    // Only this page's sessions are read and built in full (`records`
+    // are light, AJ-E822).
+    let ids: Vec<juggler_core::model::SessionId> = page
         .items
         .iter()
         .filter_map(|candidate| match candidate.source {
-            Source::Session(index) => records.get(index).cloned(),
+            Source::Session(index) => records.get(index).map(|record| record.id.clone()),
             Source::Conversation(_) => None,
         })
         .collect();
+    let wanted = lock_storage_arc(state)?.sessions().get_many(&ids)?;
     let mut built: HashMap<String, InstanceInfo> =
         crate::features::sessions::list::instances_of(state, wanted)?
             .into_iter()
@@ -765,6 +852,96 @@ pub fn sessions_page_impl(
             snippet: candidate.snippet,
         }
     }))
+}
+
+/// AJ-E822: one page of a whole list (`entity`'s, no search and no
+/// narrowing its counts don't hold), reading about a page: the open
+/// sessions and the other apps' conversations (few, and held in memory)
+/// are weighed whole, the ended sessions come from storage a page at a
+/// time in their own order (newest activity, then id: `idx_instances_recent`),
+/// and the two are merged by the list's key. The total is the relation
+/// counts' (AJ-E3102), the same the list's tabs show.
+fn page_of_whole(
+    state: &Arc<AppState>,
+    query: &SessionsQuery,
+    request: &PageRequest,
+    entity: &crate::features::relations::EntityRef,
+) -> AppResult<(Vec<juggler_core::model::SessionRecord>, Page<Candidate>)> {
+    use crate::features::relations::EntityKind;
+    let which = Which::of(query);
+    let after = request.start_after()?;
+    let limit = request.limit();
+    let past = |candidate: &Candidate| {
+        candidate.shown_by(which)
+            && after
+                .as_ref()
+                .is_none_or(|after| candidate.sort_key() > *after)
+    };
+    let (rows, outside, mut records) = Rows::new(state, query, false, |storage| {
+        Ok(storage.sessions().open_light()?)
+    })?;
+    let mut keyed: Vec<Candidate> = records
+        .iter()
+        .enumerate()
+        .filter_map(|(index, record)| rows.session(index, record))
+        .chain(rows.conversations(outside))
+        .filter(&past)
+        .collect();
+    if which != Which::Open {
+        // Where the ended sessions start: past the cursor when it is among
+        // the ended rows (a conversation's key, "c/…", sorts before every
+        // session's of the same moment), else from the newest.
+        let mut cursor: Option<(i64, String)> = after
+            .as_ref()
+            .filter(|after| after.ranks.first() == Some(&(Rank::Ended as i64)))
+            .map(|after| {
+                let ms = after.ranks.get(1).map_or(i64::MAX, |rank| -rank);
+                let id = after.id.strip_prefix("s/").unwrap_or_default();
+                (ms, id.to_owned())
+            });
+        let project = (entity.kind == EntityKind::Project).then_some(entity.id.as_str());
+        let batch = crate::paging::fetch_limit(limit).max(64);
+        let mut ended = 0_usize;
+        loop {
+            let fetched = lock_storage_arc(state)?.sessions().ended_light_after(
+                cursor.as_ref().map(|(ms, id)| (*ms, id.as_str())),
+                project,
+                batch,
+            )?;
+            let last = fetched.len() < batch as usize;
+            for record in fetched {
+                cursor = Some((last_ms(&record), record.id.to_string()));
+                let index = records.len();
+                records.push(record);
+                if let Some(candidate) = rows.session(index, &records[index])
+                    && candidate.shown_by(which)
+                {
+                    ended += 1;
+                    keyed.push(candidate);
+                }
+            }
+            if last || ended > limit {
+                break;
+            }
+        }
+    }
+    let mut keyed: Vec<(SortKey, Candidate)> = keyed
+        .into_iter()
+        .map(|candidate| (candidate.sort_key(), candidate))
+        .collect();
+    keyed.sort_by(|a, b| a.0.cmp(&b.0));
+    keyed.truncate(limit.saturating_add(1));
+    let counts = crate::features::relations::counts(state, entity)?.sessions;
+    let total = match which {
+        Which::Open => counts.open,
+        Which::Ended => counts.ended,
+        Which::Archived => counts.archived,
+        Which::All | Which::ToReview => counts.all,
+    };
+    Ok((
+        records,
+        crate::paging::page_of_fetched(keyed, limit, Some(total)),
+    ))
 }
 
 /// How many rows `query`'s list holds, open, ended and archived: from

@@ -362,7 +362,7 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Research basis**: the 0.5.8 dialog log (`docs/qa/evidence/os-prompts/0.5.8.md`, row 3's note); macOS's screen-capture consent for a process that captures through `screencapture`.
 **Handover note**: logged by the coordinator's call on 2026-12-10; 0.5.8 has the count filter and the model-level test only.
 
-### AJ-E822 History's first page costs a page, and its test measures that against a full read in the same run | Status: PLANNED (0.5.9) | Priority P1 | Effort S | Depends: AJ-E817
+### AJ-E822 History's first page costs a page, and its test measures that against a full read in the same run | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E822/manifest.md) | Priority P1 | Effort S | Depends: AJ-E817
 **Goal**: A page of History reads about a page's worth, and the test that guards it fails for a slow query, never for a busy Mac.
 **User story**: As someone with years of sessions, History's first page opens at once, however many sessions I've kept; as the maintainer, a red paged-lists test means the query regressed.
 **UI**: no (query and test)
