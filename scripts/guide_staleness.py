@@ -29,6 +29,8 @@ GUIDE = ROOT / "docs" / "guide"
 SETTINGS_UI = ROOT / "ui" / "src" / "screens" / "settings"
 FEATURES = ROOT / "crates" / "juggler-app" / "src" / "features"
 COVERS = re.compile(r"<!--\s*covers:\s*(.*?)\s*-->")
+# Test files change no answer a page gives.
+TESTS_ASIDE = [":(exclude,glob)**/*_tests.rs", ":(exclude,glob)**/tests/**", ":(exclude,glob)**/*.test.*"]
 # Each segment is read up to the punctuation or the words that end it.
 SEGMENT_END = re.compile(r"[.,;:()\[\]\n]")
 
@@ -148,7 +150,13 @@ def main() -> int:
         page_commit = git("log", "-1", "--format=%H", "--", rel)
         if not page_commit:
             continue
-        since = git("rev-list", "--count", f"{page_commit}..HEAD", "--", *paths)
+        # What the code is now against what it was at the page's commit
+        # (a merge that only sorts after the page changes nothing), its
+        # tests aside (they change no answer the page gives).
+        spec = [*paths, *TESTS_ASIDE]
+        if subprocess.run(["git", "diff", "--quiet", page_commit, "HEAD", "--", *spec], cwd=ROOT, check=False).returncode == 0:
+            continue
+        since = git("rev-list", "--count", "--no-merges", f"{page_commit}..HEAD", "--", *spec)
         if since and since != "0":
             flags.append(f"{rel}: {', '.join(paths)} changed in {since} commit(s) after the page did")
     for line in flags:

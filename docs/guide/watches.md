@@ -34,7 +34,10 @@ Nothing starts watching until you press **Watch**.
    or **Any session** for every session on this Mac. The ones open now and
    the recent ones come first; type to search the rest.
 2. **For what:** only what the things you picked can report. Something an
-   app can't report isn't offered. The choices:
+   app can't report isn't offered. Every session is watched the same way,
+   whichever Desktop or CLI app it's in: a session that's a pool member or
+   holds tasks reports its pool messages and task moves like any other.
+   The choices:
    - **Its turn ends:** its turn ends and it waits for you.
    - **Asks you:** a question, or an OK to go on.
    - **Looks stuck:** working, but nothing moves.
@@ -46,7 +49,7 @@ Nothing starts watching until you press **Watch**.
    - **Leaves processes running:** it ends with processes still running.
    - **Restarts after a crash:** Keep alive starts it again.
    - **Gets a message** (a pool), **A task moves** to a state you pick,
-     **Gets a commit** (a project), **Starts a session**.
+     **Starts a session**. A project's commits can't be watched yet.
 
    With several picked, choose **For each one** or **When all have**.
 3. **Until:** how long it watches (below).

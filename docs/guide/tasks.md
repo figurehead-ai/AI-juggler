@@ -31,7 +31,8 @@ the list is long.
 
 Click a task to open it beside the board: who has it and their session,
 what it asks, what it waits on and what waits on it, the issue it comes
-from, and its history. Its actions are the pool's own:
+from, and its history, newest first (older events load as you scroll).
+Its actions are the pool's own:
 
 - **Approve** or **Send back…**, on a task in review.
 - **Free it**, when its agent's session has ended or crashed.
