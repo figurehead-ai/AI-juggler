@@ -587,5 +587,6 @@
 | AJ-E3871 | Bot onboarding: set up by talking to Bot, skippable and resumable (0.5.10, design first) | E38-chat.md | P1 | L | AJ-E3872 |
 | AJ-E3872 | Bot's knowledge base: the guide and its own features as world-model nodes in every call's context (0.5.9) | E38-chat.md | P0 | M | AJ-E3836 |
 | AJ-E3873 | Bot remembers who it talks to: remember for what the user says of themselves, the user's card in every call (0.5.9) | E38-chat.md | P0 | M | AJ-E3836 |
-Total: 585 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3874 | Every Bot record opens on its own page; the room claim says how old its reading is (0.5.9, found on 0.5.8) | E38-chat.md | P0 | S | AJ-E3829 |
+Total: 586 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

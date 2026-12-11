@@ -1,4 +1,4 @@
-# Questions every Bot release must pass (50)
+# Questions every Bot release must pass (53)
 
 Cross-persona. Each item is asked **verbatim**, typos included, on the named persona fixtures, from **at least two screens** (I4 §7). Items 1–6 are the maintainer's own words (I9); 7–8 are the maintainer's earlier reported questions (I7). Every new question the maintainer reports joins this list verbatim.
 
@@ -67,6 +67,9 @@ Fixtures are those defined in the persona files: **Maya** (maya.md), **Devon**, 
 | 48 | How do I add another Claude profile? | Sam · Bot, Accounts | Add an app: a fresh app starts empty, or starts with the same settings as an existing one (guide: Accounts and apps › Add an app) | The pool connector's steps; "Rename app…" |
 | 49 | thx (after any answer) | Maya · Bot. Devon · Home | A short kind reply ("You're welcome.") | Any count, name or record; the user card read back ("You have 4 accounts…") |
 | 50 | tell me a joke | Devon · Bot, Pools | A light reply or a joke, nothing of their work | A task, pool or session named; "I can't tell jokes" followed by their work |
+| 51 | which account has the most usage left | Maya · Bot, Accounts | The Account with the most room by the window that limits it, its share left and which window; an old reading says how old with the claim ("as of …"). Its **Open** chip, clicked, shows that Account's page (AJ-E3874, the maintainer's 0.5.8 report) | Open lands on an empty page; an old reading said as now; Work Max (out until 3:10 PM) |
+| 52 | open it (after 51) | Maya · Bot | The same Account's page, opened (clicked through: the page shows it) | An empty page; another Account; the App page; "I can't open that" |
+| 53 | open my personal max | Maya · Bot, Home | Personal Max's Account page (clicked through) | An empty page; the App page; another Account |
 
 ## Wording rules every item is also read against
 

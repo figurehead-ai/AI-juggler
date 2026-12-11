@@ -1807,3 +1807,23 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `crates/juggler-app/src/features/bot/{user_card.rs,memory.rs,tools/more.rs,tools/app_reads.rs,agent/mod.rs,agent/prompt.rs,agent/answer.rs}`, `ai/context/mod.rs`, `ai/tools/reads.rs`.
 **Research basis**: The maintainer's 0.5.8 complaints (2026-12-11, relayed by the coordinator), and what the code showed: `remember` refused a whole message as "not a request to keep anything", memory's gate (M3) refuses a preference naming no entity, and the context had no section for the user.
 **Handover note**: Logged 2026-12-11; built with AJ-E3872 (one mechanism, smart context).
+
+### AJ-E3874 Every Bot record opens on its own page: Open goes by the key that page reads, and the room claim says how old its reading is (0.5.9, found on 0.5.8) | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E3874/manifest.md) | Priority P0 | Effort S | Depends: AJ-E3829
+**Goal**: "Which account has the most usage left?" offers "Open <account>", and it opens that Account's page, never an empty one; the claim says when it was true.
+**User story**: As a user who asks which account has room and clicks Open, I land on that Account's page. When the reading is old, the answer says so ("as of 12 hours ago") instead of stating it as now.
+**UI**: yes (Bot's Open chip, cites and rows; the Account and App pages' not-found state)
+**Requirements**:
+1. Every row Bot cites SHALL open by its own kind's page key, end to end: an Account by its Account (D-62, `acct:<vendor>:<hash>`, the row's `account_key`), never by its folder's id (what its usage and watches are kept under).
+2. A test SHALL check that every row of every persona's world (sessions, tasks, Accounts, pools, Apps, projects) opens on its kind's page or in the session or pool store.
+3. Nothing SHALL offer Open for a row with no page: an Account signed in to no Account AI Juggler knows, a task outside any pool, a gone record (`opens` in `bot-nav.tsx`, used by the Open chip, cites, rows and report cites).
+4. A page that can't find its Account or App SHALL say what's missing and offer the way back to the list ("Show all accounts", "Show all apps").
+5. The code-written room sentence SHALL carry an old reading's age after its claim ("has the most room (as of 12 hours ago)"); the facts check holds that age and refuses another.
+6. Persona-bank cases: "which account has the most usage left", "open it" and "open my <account>", each clicked through to the right page (must-pass 51 to 53).
+**UI/UX reasoning**: A button that opens an empty page breaks trust in every other button. One that isn't there when there is nowhere to go is honest; a page that is somehow reached anyway still says what happened and leads back.
+**Performance budget**: One read of the folders' Accounts per world (one small query).
+**Quality gates**: Bot, reports and usage lib tests; the UI's Bot, Account page and App page tests; clippy; tsc.
+**Evidence/validation proof**: `features::bot::open_targets_tests::*`, `features::bot::usage::tests::an_old_reading_s_age_goes_with_its_claim`, `ui/src/components/bot/bot-open.test.tsx`; the not-found page checked by eye in the preview.
+**Visual testing**: The Account page's not-found state with its way back (checked by eye).
+**Files to touch**: `crates/juggler-app/src/features/bot/{dto.rs,world.rs,usage.rs}`, `reports/model.rs`, `ui/src/components/bot/{bot-nav.tsx,BotHost.tsx,BotStatus.tsx,BotRows.tsx,BotReports.tsx}`, `ui/src/components/HomeFeedReport.tsx`, `ui/src/pages/{app/AppPage.tsx,subscription/SubscriptionPage.tsx}`, `ui/src/lib/accounts-page.ts`.
+**Research basis**: The maintainer's 0.5.8 report (relayed 2026-12-11): the chip opened an empty page. The cause: Bot's Account rows come from the folders (`accounts`), whose ids the Accounts page (keyed by `account_id`) never holds.
+**Handover note**: Logged and fixed 2026-12-11. Left for later: Bot counts and names folders as Accounts, so two folders signed in to one Account are two of Bot's "accounts" while the Accounts screen shows one; counting by Account is the next step (0.5.10).
