@@ -412,7 +412,7 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Files to touch**: `ui/package.json`, `ui/pnpm-lock.yaml`, the visual gate's image pin, `Cargo.toml`/`Cargo.lock` for tauri, the oxlint config.
 **Research basis**: fd17eca73's message; Dependabot #276.
 
-### AJ-E825 A busy runner can't fail a release at the disk image's last step: `hdiutil convert` retried on "Resource temporarily unavailable" | Status: PLANNED (0.5.9) | Priority P1 | Effort S | Depends: AJ-E2028
+### AJ-E825 A busy runner can't fail a release at the disk image's last step: `hdiutil convert` retried on "Resource temporarily unavailable" | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E825/manifest.md) | Priority P1 | Effort S | Depends: AJ-E2028
 **Goal**: A release or Nightly never fails on a transient disk-image error after Apple has already accepted the notarization.
 **User story**: As the maintainer, a Nightly I dispatch publishes on its first try unless something is really wrong; I don't re-run jobs for a busy runner.
 **UI**: no (release tooling)
