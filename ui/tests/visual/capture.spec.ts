@@ -3122,7 +3122,9 @@ const GRAPH_FORK_MERGE = [
     ],
     edges: [
       { from: "ep-s", to: "ep-l", label: "Full story, fresh start", switch_back: false },
-      { from: "ep-s", to: "ep-r", label: "Same conversation, another account", switch_back: false },
+      // 0.5.9: another tool never continues the same conversation (the
+      // fidelity's Cap 4b): Claude Code to ZCode starts fresh from the story.
+      { from: "ep-s", to: "ep-r", label: "Full story, fresh start", switch_back: false },
       { from: "ep-l", to: "ep-m", label: "Switched back · Full story, fresh start", switch_back: true },
       { from: "ep-r", to: "ep-m", label: "Handover notes", switch_back: false },
     ],
@@ -3136,7 +3138,9 @@ const GRAPH_FAILED = [
     title: "Migration script",
     epochs: [
       { id: "ep-src", provider: "claude-code", account_label: "Work Max", kind: "terminal", resumable: true, session_id: "sess-src" },
-      { id: "ep-dst", provider: "codex", account_label: "Personal", kind: "terminal", resumable: true, session_id: "sess-dst" },
+      // 0.5.9: the same tool on another account, so the conversation carries
+      // as it is (Codex would start fresh from the story).
+      { id: "ep-dst", provider: "claude-code", account_label: "Personal", kind: "terminal", resumable: true, session_id: "sess-dst" },
     ],
     edges: [
       {

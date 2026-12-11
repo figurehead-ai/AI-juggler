@@ -145,9 +145,6 @@ function Row({ id, icon, app, profile, line, long, kept = false, needs, level, b
     <li ref={box} style={held && held.height > 0 ? { minHeight: held.height } : undefined} className={"tone-host flex min-w-0 gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2 " + (room ? "items-start" : "items-center")} data-testid={testId} data-place={place} data-level={level} data-lit={lit || undefined}>
       {icon}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        {/* The name and, at the line's end, the needs mark; a name too long
-            for both sends the mark under it, right-aligned: nothing cut
-            (85488fac0's rule at 320 px). */}
         <span className="flex min-w-0 flex-wrap items-center gap-x-2">
           {id === null ? (
             <span className="min-w-0 break-words text-body font-semibold text-ink">
@@ -160,15 +157,6 @@ function Row({ id, icon, app, profile, line, long, kept = false, needs, level, b
             </button>
           )}
           {needs > 0 && <span className="sr-only">, </span>}
-          {needs > 0 && (
-            // D-117: a mark, not a pill: the words in ink-2 by the level's dot,
-            // at the first line's end so the second keeps its words whole.
-            <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-label font-medium text-ink-2" data-testid="home-app-needs" data-level={level} title="Pinned under Needs you now">
-              <span aria-hidden="true" className="level-mark" data-level={level === 3 ? 3 : 2} />
-              {needWords}
-              {broken.length > 0 && <span className="sr-only">, {brokenParts(broken)}</span>}
-            </span>
-          )}
         </span>
         {/* H12: its parts (the profile, the count, kept alive) wrap as
             wholes, and the "·" between two parts is drawn by `.meta-line`,
@@ -176,6 +164,18 @@ function Row({ id, icon, app, profile, line, long, kept = false, needs, level, b
             a separator never ends a line, nor starts one. */}
         <span className="block min-w-0 overflow-hidden text-label text-muted">
           <span className="meta-line" title={full}>
+            {needs > 0 && (
+              // D-117: a mark, not a pill: the words in ink-2 by the level's
+              // dot. 0.5.9 (the coordinator's eye check of 0.5.8): it opens the
+              // row's one status line ("✕ 2 need you · 4 sessions · 2
+              // working"), left-aligned, instead of floating right on a line
+              // of its own under a long name.
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-ink-2" data-testid="home-app-needs" data-level={level} title="Pinned under Needs you now">
+                <span aria-hidden="true" className="level-mark" data-level={level === 3 ? 3 : 2} />
+                {needWords}
+                {broken.length > 0 && <span className="sr-only">, {brokenParts(broken)}</span>}
+              </span>
+            )}
             <span className="whitespace-nowrap" data-testid="home-app-line">{line}</span>
             {kept && (
               <span className="whitespace-nowrap" data-testid="home-app-kept-mark" title="Kept alive: AI Juggler starts it again if it stops">kept alive</span>
