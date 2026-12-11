@@ -154,6 +154,9 @@ fn a_session_and_what_it_leaves_behind_on_the_one_model() {
     std::fs::create_dir_all(dir.path().join("web-app")).unwrap();
     let go = dir.path().join("go");
     let state = seeded_state(dir.path());
+    // AJ-E820: the test's own process table, never this Mac's: its counts
+    // are exact whatever else runs beside it.
+    let own = common::own_table::OwnTable::install(&state);
     state.supervisor.set_orphan_grace("fake-harness", 1);
     let session = SessionId::new("sess-e24");
     let ctx = juggler_supervisor::tree::SpawnContext {
@@ -217,6 +220,8 @@ fn a_session_and_what_it_leaves_behind_on_the_one_model() {
     });
     assert!(changed, "the graph said it changed");
     let child = reap.0;
+    // Kept once launchd has it (its session ended).
+    own.keep(child);
     // AJ-E2401 R4: its figures come from the ticks — peak memory, age
     // and a line of its CPU (one point a tick).
     for _ in 0..3 {
@@ -254,14 +259,14 @@ fn a_session_and_what_it_leaves_behind_on_the_one_model() {
         tick(&state);
         child_state(&state, child) == Some(ProcState::LeftBehind)
     });
+    common::own_table::assert_own_read(&state);
     let graph = state.processes.graph();
-    assert!(graph.counts.to_clean >= 1);
-    // 0.5.6 finding 6: an outsized process elsewhere on this Mac is to
-    // clean up but listed on its own, not as left behind.
     assert_eq!(
-        state.processes.leftovers().map(|(n, _)| n),
-        Some(graph.counts.to_clean - graph.counts.outsized)
+        (graph.counts.to_clean, graph.counts.outsized),
+        (1, 0),
+        "its child, nothing else"
     );
+    assert_eq!(state.processes.leftovers().map(|(n, _)| n), Some(1));
     let page = pc::page_impl(
         &state,
         &ProcessQueryInput {

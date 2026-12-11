@@ -492,10 +492,30 @@ impl LiveStatsCollector {
         }
         // ONE table per tick (Req.1): parents + identity facts from
         // the single shared refresh — every downstream reader uses it.
-        let table = std::sync::Arc::new(process_table(&self.system));
+        let (table, tested) = supervisor.table_as_read(process_table(&self.system));
+        let table = std::sync::Arc::new(table);
         self.rebuild_trees(&roots, &table.parents, now_ms);
         if let Some(listed) = &listed {
-            self.rebuild_observed(now_ms, &listed.children);
+            if tested {
+                // AJ-E820: a test's table: the other tools' trees are
+                // walked through the processes it keeps, no others.
+                let kept: HashMap<u32, Vec<u32>> = listed
+                    .children
+                    .iter()
+                    .filter(|(parent, _)| table.facts.contains_key(parent))
+                    .map(|(parent, children)| {
+                        let children = children
+                            .iter()
+                            .copied()
+                            .filter(|child| table.facts.contains_key(child))
+                            .collect();
+                        (*parent, children)
+                    })
+                    .collect();
+                self.rebuild_observed(now_ms, &kept);
+            } else {
+                self.rebuild_observed(now_ms, &listed.children);
+            }
         }
         supervisor.publish_table(std::sync::Arc::clone(&table));
         self.ledger_upserts(supervisor, now_ms);

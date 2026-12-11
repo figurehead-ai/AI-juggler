@@ -5,4 +5,5 @@
 pub mod fake_harness;
 pub mod first_run;
 pub mod ledger;
+pub mod own_table;
 pub mod source;

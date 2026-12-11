@@ -147,6 +147,11 @@ struct PtyHandle {
     master: Box<dyn portable_pty::MasterPty + Send>,
 }
 
+/// AJ-E820: a test's table, made from the one read from the machine (see
+/// [`Supervisor::set_table_for_tests`]).
+#[cfg(any(test, feature = "test-support"))]
+pub type TableForTests = std::sync::Arc<dyn Fn(ProcessTable) -> ProcessTable + Send + Sync>;
+
 /// Owns supervised sessions for one AI Juggler process.
 ///
 /// Children **survive** the supervisor (and the app) by design: dropping it
@@ -180,6 +185,10 @@ pub struct Supervisor {
     /// queries (`descendants`, chain walks) read this cached
     /// snapshot — never a fresh per-call scan.
     table: Mutex<Option<std::sync::Arc<ProcessTable>>>,
+    /// AJ-E820: what a test makes of each tick's table before it is
+    /// published (only in tests: no shipped build can set it).
+    #[cfg(any(test, feature = "test-support"))]
+    table_for_tests: Mutex<Option<TableForTests>>,
     /// This Mac's id, as the app knows it: the reconciler reads its ledger
     /// rows even when nothing was started in this run (SK-10).
     pub(crate) machine: Mutex<Option<juggler_core::model::MachineId>>,
@@ -206,6 +215,8 @@ impl Default for Supervisor {
             adopted: Mutex::new(HashMap::new()),
             user_stopped: Mutex::new(Vec::new()),
             table: Mutex::new(None),
+            #[cfg(any(test, feature = "test-support"))]
+            table_for_tests: Mutex::new(None),
             machine: Mutex::new(None),
             orphan_grace_secs: Mutex::new(HashMap::new()),
             events_tx,
@@ -965,6 +976,37 @@ impl Supervisor {
         if let Ok(mut slot) = self.table.lock() {
             *slot = Some(table);
         }
+    }
+
+    /// AJ-E820: from now on, each tick's table is what `make` makes of
+    /// the one read from the machine, and the listing's other processes
+    /// are only those it keeps: a test's verdict depends on its scenario
+    /// alone, never on what else runs on the Mac. `None` reads the
+    /// machine again.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn set_table_for_tests(&self, make: Option<TableForTests>) {
+        if let Ok(mut slot) = self.table_for_tests.lock() {
+            *slot = make;
+        }
+    }
+
+    /// AJ-E820: the tick's table as the app reads it: the machine's, or
+    /// what a test made of it (tests only); `true` when a test did.
+    #[cfg_attr(
+        not(any(test, feature = "test-support")),
+        allow(clippy::unused_self, reason = "the test slot is compiled out")
+    )]
+    pub(crate) fn table_as_read(&self, table: ProcessTable) -> (ProcessTable, bool) {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(make) = self
+            .table_for_tests
+            .lock()
+            .ok()
+            .and_then(|slot| slot.clone())
+        {
+            return (make(table), true);
+        }
+        (table, false)
     }
 
     /// Spawn contexts as `(session, ctx)` pairs (AJ-E505: the hog

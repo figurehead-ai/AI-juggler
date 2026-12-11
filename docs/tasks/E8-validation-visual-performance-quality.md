@@ -326,7 +326,7 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Research basis**: D-128 point 2; D-127.
 **Handover note**: AJ-E818 is the sibling for the `+service` pairs. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN, see the note above.
 
-### AJ-E820 The qa scenario tests read an injected process table, never this Mac's | Status: PLANNED (0.5.9) | Priority P1 | Effort M | Depends: AJ-E3307, AJ-E2407
+### AJ-E820 The qa scenario tests read an injected process table, never this Mac's | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E820/manifest.md) | Priority P1 | Effort M | Depends: AJ-E3307, AJ-E2407
 **Goal**: A scenario test's verdict depends only on its scenario, never on whatever else runs on the Mac (or runner) that runs it.
 **User story**: As the maintainer, a red qa_scenario test means the product broke, not that another project's process grew to 11 GB while the gate ran.
 **UI**: no (test harness)
