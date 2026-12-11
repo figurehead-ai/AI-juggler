@@ -98,16 +98,15 @@ fn a_window_that_shows_is_closed_at_once_and_recorded() {
     assert_eq!(mac.quit_pids(), [42]);
 }
 
+/// The lab (aij-test, 2026-12-11): the Claude app came to the front by
+/// itself within a second. Its own activation can't be told from the
+/// user's, so an app in front is quit at once: nothing is left in front.
 #[test]
-fn brought_forward_by_the_user_it_is_theirs_and_left_running() {
+fn one_that_comes_forward_is_quit_at_once() {
     let mut mac = Script::new();
     mac.active_from = Some(1);
-    mac.shown_from = Some(1);
-    assert_eq!(watch(&mac, 42, Some(1), || false), "handed_over");
-    assert!(
-        mac.quit_pids().is_empty(),
-        "never quit what the user opened"
-    );
+    assert_eq!(watch(&mac, 42, Some(1), || false), "came_forward");
+    assert_eq!(mac.quit_pids(), [42]);
 }
 
 #[test]

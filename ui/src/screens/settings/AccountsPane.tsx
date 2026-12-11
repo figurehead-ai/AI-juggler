@@ -14,7 +14,6 @@ import type { AccountInfo } from "../../types/generated/AccountInfo";
 import { installWords } from "../../lib/providers";
 import { useTools } from "../../lib/tools";
 import { Pane, PaneSection, SettingRow, SwitchRow } from "./parts";
-import { appSettingGet, appSettingSet } from "../../lib/ipc/settings";
 import { IconGauge } from "../../components/bot/bot-icons";
 import { useActionHost } from "../../components/ItemMenu";
 import { IconProfiles } from "../../components/icons";
@@ -76,21 +75,17 @@ function ToolsSection({ accounts }: { accounts: AccountInfo[] }): JSX.Element | 
   );
 }
 
-/** 0.5.9 (D-197): the setting the hidden launch reads; on unless "off". */
-export const APP_LAUNCH_KEY = "limits_app_launch";
+/** 0.5.9 (D-197): why the switch can't be used yet (the lab, aij-test,
+ * 2026-12-11: the Claude app shows its window and comes to the front when
+ * it opens, whatever it's asked). D-127: shown, disabled, with the reason. */
+export const APP_LAUNCH_UNAVAILABLE =
+  "Not available yet: the Claude app shows its window and comes to the front when it opens, so AI Juggler doesn't open it for a reading.";
 
 /** 0.5.9 (D-197): Usage readings: whether a closed Claude app profile may
- * be opened briefly, hidden, so its usage stays fresh. On by default; the
- * hint says what "on" does. */
+ * be opened briefly, hidden, so its usage stays fresh. Ruled on by
+ * default; no tool's app can be opened hidden today, so it shows off and
+ * disabled, saying why. */
 function UsageReadingsSection(): JSX.Element {
-  const [on, setOn] = useState<boolean | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    void appSettingGet(APP_LAUNCH_KEY).then(
-      (value) => setOn(value !== "off"),
-      () => setOn(true),
-    );
-  }, []);
   return (
     <PaneSection
       id="usage-readings"
@@ -101,19 +96,12 @@ function UsageReadingsSection(): JSX.Element {
         icon={IconGauge}
         title="Open a closed Claude app profile to read its usage"
         description="When on, a closed Claude app profile is opened hidden for up to 30 seconds, at most every 30 minutes, when AI Juggler can't read its usage any other way. The Claude app fetches its usage, then it's quit. Never while you have it open, on low battery or with the lid closed."
-        checked={on ?? true}
-        disabled={on === null}
+        checked={false}
+        disabled
         testId="usage-app-launch"
-        note={error}
-        noteTone="warning"
-        onChange={(next) => {
-          setOn(next);
-          setError(null);
-          void appSettingSet(APP_LAUNCH_KEY, next ? "on" : "off").catch(() => {
-            setOn(!next);
-            setError("Couldn't save that. Try again.");
-          });
-        }}
+        note={APP_LAUNCH_UNAVAILABLE}
+        noteTone="note"
+        onChange={() => undefined}
       />
     </PaneSection>
   );

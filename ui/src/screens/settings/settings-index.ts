@@ -38,6 +38,7 @@ export const SETTINGS_INDEX: readonly IndexEntry[] = [
   { pane: "accounts", anchor: "accounts-page", title: "Accounts and apps", words: "subscription account app profile sign in plan" },
   { pane: "accounts", anchor: "renewal", title: "Renewal dates", words: "renewal billing date renews subscription reminder" },
   { pane: "accounts", anchor: "tools", title: "Tools on this computer", words: "claude code codex cli installed version update tool" },
+  { pane: "accounts", anchor: "usage-readings", title: "Usage readings", words: "usage limits reading fresh refresh claude app profile open hidden" },
   { pane: "sessions", anchor: "sessions", title: "Sessions", words: "launch settings open new session terminal driven model permissions start restart crashed keep awake stuck after reopen login" },
   { pane: "switching", anchor: "packs", title: "Handovers and keys", words: "switch continue in another app handover keys secrets passwords hide strip notes" },
   { pane: "switching", anchor: "beta", title: "Beta", words: "beta switches not ready show more switches experimental" },

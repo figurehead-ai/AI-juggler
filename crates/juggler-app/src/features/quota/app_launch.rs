@@ -12,8 +12,15 @@
 //!    folder, started after the launch). If it shows itself without being
 //!    brought forward, it is quit at once and recorded (`window_shown`).
 //! 2. Only that process is quit: when the reading arrives, or at [`CAP`].
-//!    If the user brings it forward meanwhile, it is theirs (`handed_over`)
-//!    and left running.
+//!    An app that comes forward is quit as well (`came_forward`): its own
+//!    activation can't be told from the user's click (the Claude app
+//!    activates itself on launch, the lab found), so nothing is ever left
+//!    in front. Handing it over to a user who opens it meanwhile waits for
+//!    a way to tell the two apart.
+//!
+//! No tool offers this route today: the Claude app, the one it was ruled
+//! for, shows its window and comes forward when opened, whatever `open`
+//! asks (D-197's lab, 2026-12-11).
 //! 3. Never for a profile that runs, that Keep alive is on for, or that a
 //!    move holds; never on low battery, with the lid closed or the screen
 //!    locked.
@@ -102,8 +109,8 @@ pub struct Planned {
 
 /// How one launch ended: `refreshed`, `no_change` (quit at the cap),
 /// `window_shown` (it showed itself; quit at once, and a test fails),
-/// `handed_over` (the user brought it forward; left running), `not_started`
-/// (refused, or never seen in `ps`).
+/// `came_forward` (it came to the front; quit at once, and a test fails),
+/// `not_started` (refused, or never seen in `ps`).
 pub type Outcome = &'static str;
 
 fn launches() -> &'static Mutex<HashMap<String, (i64, Outcome)>> {
@@ -147,8 +154,11 @@ pub fn launch(
             tracing::info!(outcome, "hidden launch for a usage reading");
         }
     }
-    if outcome == "window_shown" {
-        tracing::warn!("a hidden launch for a usage reading showed a window; it was quit");
+    if matches!(outcome, "window_shown" | "came_forward") {
+        tracing::warn!(
+            outcome,
+            "a hidden launch for a usage reading showed itself; it was quit"
+        );
     }
     if outcome == "refreshed" {
         super::records::read_soon();
@@ -186,8 +196,8 @@ fn run(plan: &Planned, hosts: &HostRegistry, mac: &dyn Watch, state: &Arc<AppSta
 }
 
 /// Watches our process `pid` (started at `start`) until its reading comes
-/// in (`arrived`), the user brings it forward, it shows itself, it ends,
-/// or [`CAP`]; quits it except when the user took it.
+/// in (`arrived`), it comes forward or shows itself, it ends, or [`CAP`];
+/// quits it unless it ended by itself.
 pub fn watch(mac: &dyn Watch, pid: u32, start: Option<i64>, arrived: impl Fn() -> bool) -> Outcome {
     let quit = |outcome: Outcome| {
         if mac.alive(pid, start) {
@@ -199,7 +209,7 @@ pub fn watch(mac: &dyn Watch, pid: u32, start: Option<i64>, arrived: impl Fn() -
     loop {
         if let Some(seen) = mac.seen(pid) {
             if seen.active {
-                return "handed_over";
+                return quit("came_forward");
             }
             if !seen.hidden {
                 return quit("window_shown");
