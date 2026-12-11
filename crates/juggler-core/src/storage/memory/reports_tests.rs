@@ -6,7 +6,7 @@
 
 use rusqlite::Connection;
 
-use super::{MIGRATION, NewReport, Observation, PostedReport, REPORT_KEEP_MS};
+use super::{MIGRATION, NewReport, Observation, PostedReport, REPORT_KEEP_MS, forget_in};
 use crate::storage::Storage;
 use crate::storage::memory::NewTurn;
 use crate::storage::memory::chat::REPORTS_TOPIC;
@@ -37,6 +37,7 @@ fn posted(now: i64) -> PostedReport<'static> {
         engine: Some("apple-on-device"),
         prefs_rev: None,
         has_agent_words: false,
+        groups: r#"[{"key":{"kind":"project","id":"p:api","name":"api"},"records":["s:api"]}]"#,
         now_ms: now,
     }
 }
@@ -144,6 +145,15 @@ fn a_report_is_posted_or_refused_and_a_refusal_keeps_no_words() {
         (r2.sentences.as_str(), r2.needs.as_str(), r2.cites.as_str()),
         ("[]", "[]", "[]")
     );
+    assert_eq!(r2.groups, "[]", "a refusal keeps no groups");
+    assert!(
+        repo.get("r1")
+            .unwrap()
+            .unwrap()
+            .groups
+            .contains(r#""id":"p:api""#),
+        "a posted report keeps its groups (V66)"
+    );
     let page = repo.page(None, 11 * DAY, 10).unwrap();
     assert_eq!(
         page.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
@@ -203,16 +213,23 @@ fn a_report_seen_and_left_is_ignored() {
     assert_eq!(ignored[0].id, "a");
 }
 
+/// A store with report `r1` posted on day one; its Reports topic.
+fn with_r1(storage: &Storage) -> String {
+    let topic = storage.chat().reports_topic(0).unwrap();
+    let repo = storage.bot_reports();
+    repo.insert_writing(&writing("r1", &topic, DAY)).unwrap();
+    repo.post("r1", &posted(DAY)).unwrap();
+    topic
+}
+
 /// §8: a Forget empties every report naming the subject and hides it;
 /// Last messages off deletes the reports that read agents' words; Clear
 /// chat history takes the Reports topic and its reports.
 #[test]
 fn clearing_and_forgetting_reach_the_reports() {
     let storage = Storage::open_in_memory().unwrap();
-    let topic = storage.chat().reports_topic(0).unwrap();
+    let topic = with_r1(&storage);
     let repo = storage.bot_reports();
-    repo.insert_writing(&writing("r1", &topic, DAY)).unwrap();
-    repo.post("r1", &posted(DAY)).unwrap();
     repo.insert_writing(&writing("r2", &topic, 2 * DAY))
         .unwrap();
     repo.post(
@@ -221,6 +238,7 @@ fn clearing_and_forgetting_reach_the_reports() {
             has_agent_words: true,
             cites: r#"[{"kind":"session","id":"s:docs"}]"#,
             sentences: r#"[{"text":"docs stopped.","refs":["s:docs"]}]"#,
+            groups: "",
             ..posted(2 * DAY)
         },
     )
@@ -229,6 +247,12 @@ fn clearing_and_forgetting_reach_the_reports() {
     let r1 = repo.get("r1").unwrap().unwrap();
     assert_eq!(r1.state, "forgotten");
     assert!(!r1.sentences.contains("api") && !r1.cites.contains("api"));
+    assert_eq!(r1.groups, "[]", "its groups go with its words");
+    assert_eq!(
+        repo.get("r2").unwrap().unwrap().groups,
+        "[]",
+        "posted without groups: an empty list"
+    );
     assert_eq!(
         repo.page(None, 2 * DAY, 10).unwrap().len(),
         1,
@@ -427,4 +451,32 @@ fn the_next_window_starts_where_the_last_shown_report_ended() {
     );
     assert!(repo.post("morning", &posted(2 * DAY)).unwrap());
     assert_eq!(repo.shown_until().unwrap(), Some(2 * DAY));
+}
+
+/// V66: a Forget finds a report whose only mention of the subject is in
+/// its groups (a project's id), and a copy made before V66 (no groups
+/// column) is still forgotten.
+#[test]
+fn a_forget_reaches_the_groups_and_older_copies() {
+    let storage = Storage::open_in_memory().unwrap();
+    with_r1(&storage);
+    let repo = storage.bot_reports();
+    assert_eq!(repo.forget(&["p:api"]).unwrap(), 1);
+    assert_eq!(repo.get("r1").unwrap().unwrap().groups, "[]");
+
+    let old = Connection::open_in_memory().unwrap();
+    old.execute_batch(
+        "CREATE TABLE chat_conversations (id TEXT PRIMARY KEY);
+         CREATE TABLE bot_jobs (id TEXT PRIMARY KEY);",
+    )
+    .unwrap();
+    old.execute_batch(MIGRATION).unwrap();
+    old.execute_batch(
+        "INSERT INTO chat_conversations VALUES ('t');
+         INSERT INTO bot_reports (id, conversation_id, trigger, window_start_ms, window_end_ms,
+             state, sentences, cites, prompt_version, created_ms)
+         VALUES ('r', 't', 'scheduled', 0, 1, 'posted', '[\"s:api\"]', '[]', 1, 0);",
+    )
+    .unwrap();
+    assert_eq!(forget_in(&old, &["s:api"]).unwrap(), 1);
 }

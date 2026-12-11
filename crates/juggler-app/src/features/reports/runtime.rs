@@ -393,6 +393,7 @@ fn seed_for(
             super::outcome::Outcome::of(line, row)
         })
         .collect();
+    let progress = progress_for(state, &rows);
     Seed {
         due: due.clone(),
         rollup,
@@ -415,9 +416,67 @@ fn seed_for(
                 Some((key.clone(), account.to_owned()))
             }))
             .collect(),
+        progress,
         outcomes,
         before: Vec::new(),
     }
+}
+
+/// The most tasks read for one project's figure: a project with more gets
+/// no task figure (one over part of its tasks would be wrong), only its plan's.
+const TASKS_READ_MAX: u32 = 2_000;
+
+/// Each project's measured progress (briefings §5): our tasks done of
+/// total when it has tasks, else its plan files' checklist (read only
+/// where the system lets AI Juggler read its folder, cached five minutes).
+/// A project with neither has none.
+fn progress_for(
+    state: &Arc<AppState>,
+    rows: &[crate::features::ai::tools::Row],
+) -> std::collections::HashMap<String, super::groups::Progress> {
+    use super::groups::Progress;
+    let mut ids: Vec<&str> = rows
+        .iter()
+        .filter_map(|r| r.project_id.as_deref())
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let mut out = std::collections::HashMap::new();
+    let mut roots: Vec<(String, std::path::PathBuf)> = Vec::new();
+    {
+        let Ok(storage) = state.storage.lock() else {
+            return out;
+        };
+        for id in ids {
+            let query = juggler_core::storage::TaskQuery {
+                project: Some(id),
+                ..Default::default()
+            };
+            let tasks = storage
+                .tasks()
+                .list(&query, TASKS_READ_MAX)
+                .unwrap_or_default();
+            if (tasks.len() as u64) < u64::from(TASKS_READ_MAX)
+                && let Some(p) = Progress::of_tasks(tasks.iter().map(|t| t.status))
+            {
+                out.insert(id.to_owned(), p);
+                continue;
+            }
+            if let Ok(project) = storage
+                .projects()
+                .get(&juggler_core::model::ProjectId::new(id))
+            {
+                roots.push((id.to_owned(), project.root));
+            }
+        }
+    }
+    // Files are read with the storage free.
+    for (id, root) in roots {
+        if let Some(p) = Progress::of_plan(&crate::features::projects::docs::docs(&root)) {
+            out.insert(id, p);
+        }
+    }
+    out
 }
 
 /// The notification for a posted report, code-composed (§3: never Bot's

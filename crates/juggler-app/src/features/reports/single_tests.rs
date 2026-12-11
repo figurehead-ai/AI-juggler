@@ -68,6 +68,7 @@ fn seed(items: Vec<(Row, Outcome)>, cared: Vec<String>) -> Seed {
         folders: std::collections::HashMap::new(),
         outcomes,
         before: Vec::new(),
+        progress: std::collections::HashMap::new(),
     }
 }
 

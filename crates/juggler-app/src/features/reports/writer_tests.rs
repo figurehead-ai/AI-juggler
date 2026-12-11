@@ -94,6 +94,7 @@ fn seed(scope: Scope) -> Seed {
         folders: std::collections::HashMap::new(),
         outcomes: Vec::new(),
         before: Vec::new(),
+        progress: std::collections::HashMap::new(),
     }
 }
 

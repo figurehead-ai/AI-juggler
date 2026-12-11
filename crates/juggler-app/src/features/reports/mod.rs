@@ -11,6 +11,7 @@
 
 pub mod check;
 pub mod commands;
+pub mod groups;
 pub mod model;
 pub mod next;
 pub mod outcome;

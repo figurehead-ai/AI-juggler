@@ -280,6 +280,9 @@ fn post(
 ) -> Result<Written, CoreError> {
     let (sentences, cites) = kept(&verdict.kept, seed);
     let lines = seed.lines();
+    // Briefings §7: the window's groups, stored beside the sentences (the
+    // readers that don't know them yet keep working).
+    let groups = seed.groups();
     let mut posted = false;
     store.with(&mut |storage| {
         if let Some(job) = &draft.job_id {
@@ -296,6 +299,7 @@ fn post(
                 engine: draft.model.as_deref(),
                 prefs_rev: None,
                 has_agent_words: draft.has_agent_words,
+                groups: &json(&groups),
                 now_ms,
             },
         )?;

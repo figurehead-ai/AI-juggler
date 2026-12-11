@@ -57,9 +57,26 @@ pub struct Seed {
     /// then)`: the delta is taken against it (§2.1, amended). Filled by the
     /// writer from the store.
     pub before: Vec<(String, String)>,
+    /// Each project's measured progress (briefings §5), by project id: our
+    /// tasks done of total, or its plan file's checklist. Read before the
+    /// run; a project without one has none (never a guess).
+    pub progress: std::collections::HashMap<String, super::groups::Progress>,
 }
 
 impl Seed {
+    /// The window's records in scope, grouped one group a project (or App)
+    /// and ranked (briefings §2), each with its measured progress.
+    #[must_use]
+    pub fn groups(&self) -> Vec<super::groups::Group> {
+        let records: Vec<(&Outcome, Option<&Row>)> = self
+            .outcomes
+            .iter()
+            .filter(|o| self.in_scope(&o.id))
+            .map(|o| (o, self.rows.iter().find(|r| r.id == o.id)))
+            .collect();
+        super::groups::group(&records, &self.progress, &self.cared)
+    }
+
     /// The goal in the app's own words (§4.1), never the user's or an
     /// agent's.
     #[must_use]

@@ -70,6 +70,14 @@ CREATE INDEX IF NOT EXISTS world_observations_subject ON world_observations(subj
 CREATE INDEX IF NOT EXISTS world_observations_at ON world_observations(at_ms);
 ";
 
+/// V66 (0.5.9, briefings §7): a report's groups, one a project (or App),
+/// JSON: each group's key and label, code's verdict, its records'
+/// numbers, its needs, and its measured progress with the source. A
+/// columns-only step; an older report reads `[]` (one paragraph, as
+/// before).
+pub const V66: &str = "ALTER TABLE bot_reports ADD COLUMN groups TEXT NOT NULL DEFAULT '[]'
+    CHECK (length(CAST(groups AS BLOB)) <= 8192);";
+
 /// How long a posted report stays (unpinned).
 pub const REPORT_KEEP_MS: i64 = 30 * 24 * 3_600_000;
 
@@ -166,6 +174,8 @@ pub struct PostedReport<'a> {
     pub prefs_rev: Option<&'a str>,
     /// It read agents' words.
     pub has_agent_words: bool,
+    /// Its groups, JSON (V66); empty: `[]`.
+    pub groups: &'a str,
     /// Now.
     pub now_ms: i64,
 }
@@ -223,12 +233,14 @@ pub struct ReportRow {
     pub posted_ms: Option<i64>,
     /// When it goes (none while pinned).
     pub expires_ms: Option<i64>,
+    /// Its groups, JSON (V66): `[]` for one written before them.
+    pub groups: String,
 }
 
 const REPORT_COLUMNS: &str = "id, conversation_id, job_id, trigger, trigger_ids, window_start_ms,
     window_end_ms, state, refusal, needs, sentences, cites, digest_subject, records_checked,
     engine, prompt_version, prefs_rev, has_agent_words, pinned, reaction, seen_ms, opened_ms,
-    created_ms, posted_ms, expires_ms";
+    created_ms, posted_ms, expires_ms, groups";
 
 fn report_of(row: &Row<'_>) -> rusqlite::Result<ReportRow> {
     Ok(ReportRow {
@@ -257,6 +269,7 @@ fn report_of(row: &Row<'_>) -> rusqlite::Result<ReportRow> {
         created_ms: row.get(22)?,
         posted_ms: row.get(23)?,
         expires_ms: row.get(24)?,
+        groups: row.get(25)?,
     })
 }
 
@@ -335,7 +348,7 @@ impl BotReportsRepo<'_> {
         let n = self.conn.execute(
             "UPDATE bot_reports SET state = 'posted', needs = ?2, sentences = ?3, cites = ?4,
                 digest_subject = ?5, records_checked = ?6, engine = ?7, prefs_rev = ?8,
-                has_agent_words = ?9, posted_ms = ?10, expires_ms = ?10 + ?11
+                has_agent_words = ?9, posted_ms = ?10, expires_ms = ?10 + ?11, groups = ?12
              WHERE id = ?1 AND state = 'writing'",
             params![
                 id,
@@ -349,6 +362,11 @@ impl BotReportsRepo<'_> {
                 i64::from(report.has_agent_words),
                 report.now_ms,
                 REPORT_KEEP_MS,
+                if report.groups.is_empty() {
+                    "[]"
+                } else {
+                    report.groups
+                },
             ],
         )?;
         Ok(n == 1)
@@ -366,7 +384,7 @@ impl BotReportsRepo<'_> {
         }
         let n = self.conn.execute(
             "UPDATE bot_reports SET state = 'refused', refusal = ?2, needs = '[]',
-                sentences = '[]', cites = '[]', posted_ms = ?3, expires_ms = ?3 + ?4
+                sentences = '[]', cites = '[]', groups = '[]', posted_ms = ?3, expires_ms = ?3 + ?4
              WHERE id = ?1 AND state = 'writing'",
             params![id, code, now_ms, REPORT_KEEP_MS],
         )?;
@@ -789,16 +807,28 @@ pub(crate) fn empty_in(conn: &Connection) -> rusqlite::Result<()> {
 /// Storage.
 pub(crate) fn forget_in(tx: &Connection, ids: &[&str]) -> rusqlite::Result<usize> {
     const FORGET: &str = "UPDATE bot_reports SET needs = '[]', sentences = '[]', cites = '[]',
+            groups = '[]', state = 'forgotten'
+         WHERE cites LIKE ?1 OR sentences LIKE ?1 OR needs LIKE ?1 OR trigger_ids LIKE ?1
+            OR groups LIKE ?1";
+    // A copy made before V66 (a backup scrubbed of its tombstones) has no
+    // groups to clear.
+    const FORGET_V60: &str = "UPDATE bot_reports SET needs = '[]', sentences = '[]', cites = '[]',
             state = 'forgotten'
          WHERE cites LIKE ?1 OR sentences LIKE ?1 OR needs LIKE ?1 OR trigger_ids LIKE ?1";
     if !installed(tx)? {
         return Ok(0);
     }
+    let grouped: bool = tx.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('bot_reports') WHERE name = 'groups')",
+        [],
+        |row| row.get(0),
+    )?;
+    let forget = if grouped { FORGET } else { FORGET_V60 };
     // Each id as it appears inside the JSON columns: quoted.
     ids.iter()
         .filter(|id| !id.is_empty())
         .map(|id| format!("%{}%", serde_json::to_string(id).unwrap_or_default()))
-        .try_fold(0, |n, needle| Ok(n + tx.execute(FORGET, [&needle])?))
+        .try_fold(0, |n, needle| Ok(n + tx.execute(forget, [&needle])?))
 }
 
 #[cfg(test)]
