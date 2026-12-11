@@ -52,7 +52,7 @@ A session in a desktop app or another terminal can be picked up with
 
 ## The terminal
 
-A session in AI Juggler's own terminal shows it inside its page (how
+When a session's terminal runs inside AI Juggler, its page shows it (how
 else a session can run is [below](#how-a-session-runs)). The strip
 above it says whether it's **Live**, **Reconnecting** (while it catches up
 after the window reopens) or **Ended**, and holds its tools. Each tool's key

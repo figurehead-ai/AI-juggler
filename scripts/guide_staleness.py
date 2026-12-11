@@ -2,7 +2,7 @@
 """AJ-E3872: flags guide pages that may have gone stale. It reports, never fails.
 
 Bot answers "how do I…" from the bundled guide (docs/guide), so a page that
-no longer matches the app misleads it. Two checks:
+no longer matches the app misleads it. Three checks:
 
 1. Settings paths: every "Settings › A › B" a page names must still be a
    pane or a section of Settings (ui/src/screens/settings: the panes' labels,
@@ -12,6 +12,10 @@ no longer matches the app misleads it. Two checks:
    page, else the feature folder of the page's name) changed in commits after
    the page's own last commit. The page is flagged with how many, so whoever
    reads the report can check it still says what the code does.
+3. Who started a session: a page never says "a session you start from AI
+   Juggler", "AI Juggler's terminal" and the like (the maintainer's
+   permanent rule: only Desktop apps and CLI apps, every session managed
+   the same however it was started).
 
 Usage: python3 scripts/guide_staleness.py [--quiet | --selftest]
 (--quiet: flags only; --selftest: checks its own reading of a page)
@@ -100,6 +104,32 @@ def unknown_segment(segment: str, names: set[str]) -> bool:
     )
 
 
+# The maintainer's permanent rule: only Desktop apps and CLI apps, every
+# session managed the same however it was started. A page never says who
+# started a session, nor calls a terminal AI Juggler's (say what a session
+# can do, by App kind, instead).
+STARTED_BY = re.compile(
+    r"AI\s+Juggler['’]s\s+(?:own\s+)?terminal"
+    r"|started\s+(?:by|from|in)\s+AI\s+Juggler"
+    r"|(?:session|sessions)\s+(?:you\s+start|AI\s+Juggler\s+(?:starts|started|runs|opened))"
+    r"(?:\s+(?:from|in|with)\s+AI\s+Juggler)?"
+    r"|AI\s+Juggler-started",
+    re.IGNORECASE,
+)
+
+
+def started_by(text: str) -> list[str]:
+    """Each phrase in `text` that says who started a session."""
+    found = []
+    for m in STARTED_BY.finditer(text):
+        phrase = " ".join(m.group(0).split())
+        # "a session you start there joins": any app's, in that project.
+        if phrase.lower().startswith(("session you start", "sessions you start")) and "juggler" not in phrase.lower():
+            continue
+        found.append(phrase)
+    return found
+
+
 def covered(page: pathlib.Path, text: str) -> list[str]:
     found = COVERS.search(text)
     if found:
@@ -126,6 +156,16 @@ def selftest() -> int:
     ], paths
     flagged = [s for p in paths for s in p if unknown_segment(s, names)]
     assert flagged == ["Gone section", "Switching"], flagged
+    said = started_by(
+        "A session in AI Juggler's own\nterminal. In AI Juggler’s terminal. A session you start from AI Juggler.\n"
+        "Sessions AI Juggler starts. Open the Floor when AI Juggler starts. Any session you start there joins.\n"
+    )
+    assert said == [
+        "AI Juggler's own terminal",
+        "AI Juggler’s terminal",
+        "session you start from AI Juggler",
+        "Sessions AI Juggler starts",
+    ], said
     print("guide-staleness selftest: OK")
     return 0
 
@@ -144,6 +184,8 @@ def main() -> int:
                 if unknown_segment(segment, names):
                     flags.append(f"{rel}: names Settings › {' › '.join(segments)}; no setting starts with “{segment}”")
                     break
+        for phrase in started_by(text):
+            flags.append(f"{rel}: says “{phrase}”; name what a session can do by App kind, never who started it")
         paths = covered(page, text)
         if not paths:
             continue

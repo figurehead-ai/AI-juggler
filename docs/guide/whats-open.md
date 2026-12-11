@@ -131,8 +131,8 @@ to the front, and then says what it did, for example "Brought Claude app ·
 Work forward; pick the session in its sidebar". An app header's **↗**
 brings it forward too.
 
-Sessions in AI Juggler's own terminal have no ↗: their page is where they
-run.
+A session whose terminal runs inside AI Juggler has no ↗: its page is
+where it runs.
 Ended sessions have none either. An ended session's page has **Open in
 {app}** instead, for the app it was last open in: AI Juggler starts that
 app if it isn't running, in its own profile (the Codex app
@@ -200,7 +200,7 @@ session's; **‹ Subagents** (or Esc) brings you back. With **View › Show ›
 sub-agents** on, a session's "+2 agents" in the list (any session open
 now, whichever app runs it, for every tool in the table below) opens this
 tab, and
-on the page of a session in AI Juggler's terminal, the line "6 subagents · 2
+on any session's page, the line "6 subagents · 2
 running › Subagents" does too.
 
 AI Juggler reads all this from the tool's own records on your Mac, only
