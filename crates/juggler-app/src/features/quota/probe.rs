@@ -526,10 +526,13 @@ pub const BEFORE_ANSWER: Duration = Duration::from_secs(6);
 /// the north star has no keyword routing), each Account whose reading is
 /// older than [`EVERY_MS`] is asked now, the stalest first, as the
 /// background cadence would ask it ([`due`]: once per folder per
-/// [`EVERY_MS`], so a profile that can't be read costs nothing the next
-/// turn). It waits up to `budget`: a run still going then finishes in the
-/// background, and the answer says how old its reading is. How many asks
-/// ended in time.
+/// [`EVERY_MS`]), through a folder whose route has worked this run
+/// ([`answerable`]): one never asked, or whose last run failed (its
+/// sign-in ended, the folder held, the model reached), is the background
+/// cadence's alone, so it never costs a question a wait. With nothing to
+/// ask, the wait is none. It waits up to `budget`: a run still going then
+/// finishes in the background, and the answer says how old its reading
+/// is. How many asks ended in time.
 pub fn refresh_before_answer(state: &Arc<AppState>, budget: Duration) -> usize {
     use std::sync::atomic::Ordering;
     let started = std::time::Instant::now();
@@ -552,7 +555,22 @@ pub fn refresh_before_answer(state: &Arc<AppState>, budget: Duration) -> usize {
             .lock()
             .map(|runs| runs.iter().map(|(id, (at, _))| (id.clone(), *at)).collect())
             .unwrap_or_default();
-        let Some(id) = weigh(state, &accounts, &asked, now_ms).and_then(|f| due(&f, now_ms)) else {
+        let outcomes: HashMap<String, &'static str> = runs()
+            .lock()
+            .map(|runs| {
+                runs.iter()
+                    .map(|(id, (_, out))| (id.clone(), *out))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let Some(id) = weigh(state, &accounts, &asked, now_ms).and_then(|mut folders| {
+            // Only a route that has worked is asked; the rest still count
+            // toward their Account's freshness.
+            for folder in &mut folders {
+                folder.on &= answerable(outcomes.get(&folder.id).copied());
+            }
+            due(&folders, now_ms)
+        }) else {
             break;
         };
         let Ok(Some(ask)) = spec_for(state, &id) else {
@@ -584,6 +602,14 @@ pub fn refresh_before_answer(state: &Arc<AppState>, budget: Duration) -> usize {
         }
     }
     ended
+}
+
+/// 0.5.9 (D-197): whether a Bot question may wait on a folder whose last
+/// run this start ended `outcome`: only a route that has worked
+/// (`refreshed`, `no_change`).
+#[must_use]
+pub fn answerable(outcome: Option<&str>) -> bool {
+    matches!(outcome, Some("refreshed" | "no_change"))
 }
 
 /// Each folder's Account, setting, last ask and newest reading.

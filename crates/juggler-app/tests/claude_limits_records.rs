@@ -619,6 +619,60 @@ fn a_usage_run_that_reached_the_model_stops_that_build() {
     );
 }
 
+/// 0.5.9 (D-197, the coordinator's speed check): a Bot question waits on
+/// no route that hasn't worked this start. A slow tool never asked, and one
+/// whose sign-in ended, add no wait and aren't run.
+#[test]
+fn a_question_with_no_refreshable_account_adds_no_wait() {
+    use juggler_app::features::quota::probe;
+    let dir = tempfile::tempdir().unwrap();
+    let (state, _, _, record) = probe_lab(dir.path(), "sleep 5");
+    let started = std::time::Instant::now();
+    assert_eq!(
+        probe::refresh_before_answer(&state, probe::BEFORE_ANSWER),
+        0
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_millis(500),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(
+        !record.exists(),
+        "a route never asked isn't run before a question"
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let ended = "echo 'Failed to authenticate: this login reached its time limit and cannot be renewed.' >&2\nexit 1";
+    let (state, account, _, record) = probe_lab(dir.path(), ended);
+    let status = probe::turn_on_impl(&state, &account).unwrap();
+    assert_eq!(status.last_outcome.as_deref(), Some("signed_out"));
+    let started = std::time::Instant::now();
+    assert_eq!(
+        probe::refresh_before_answer(&state, probe::BEFORE_ANSWER),
+        0
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_millis(500),
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(std::fs::read_to_string(&record).unwrap().lines().count(), 1);
+
+    for (outcome, waits) in [
+        (Some("refreshed"), true),
+        (Some("no_change"), true),
+        (Some("signed_out"), false),
+        (Some("folder_in_use"), false),
+        (Some("reached_model"), false),
+        (Some("failed"), false),
+        (Some("timed_out"), false),
+        (None, false),
+    ] {
+        assert_eq!(probe::answerable(outcome), waits, "{outcome:?}");
+    }
+}
+
 /// 0.5.9 (usage freshness): every Account is kept under 15 minutes old,
 /// used lately or not; an Account is as fresh as its freshest folder; the
 /// stalest goes first; a folder asked in the last 15 minutes waits.
