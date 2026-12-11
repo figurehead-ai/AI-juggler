@@ -380,9 +380,7 @@ pub fn answer(
     }
     // 0.5.6: the memory the user asked to keep is named by the turn as it
     // is kept (one write), then written from it.
-    if let Some(crate::features::ai::tools::ConfirmDraft::Remember { text, .. }) = &end.draft {
-        meta.memory = Some(super::memory::key_for(ask.world, text));
-    }
+    meta.memory = remembered_key(ask.world, end.draft.as_ref());
     let kept = keep_turn(state, ask.question, &ask.linked, &shown, &end, &meta, now)?;
     keep_as(state, &run_id, &kept, &goal, &end);
     let memory = kept_memory(state, ask.world, &end, &kept.id)?;
@@ -393,6 +391,20 @@ pub fn answer(
     info.general = shown.general;
     info.live = true;
     Ok(info)
+}
+
+/// The key the memory this turn keeps goes under, named before it is
+/// written (0.5.9, AJ-E3873: a name's one key).
+fn remembered_key(
+    world: &super::world::World,
+    draft: Option<&crate::features::ai::tools::ConfirmDraft>,
+) -> Option<String> {
+    use crate::features::ai::tools::ConfirmDraft;
+    match draft? {
+        ConfirmDraft::Remember { name: Some(_), .. } => Some(super::memory::NAME_KEY.to_owned()),
+        ConfirmDraft::Remember { text, .. } => Some(super::memory::key_for(world, text)),
+        _ => None,
+    }
 }
 
 /// 0.5.6: what the user asked Bot to remember or forget in this turn (the
@@ -408,6 +420,9 @@ fn kept_memory(
 ) -> AppResult<Option<super::dto::BotMemoryInfo>> {
     use crate::features::ai::tools::ConfirmDraft;
     match &end.draft {
+        Some(ConfirmDraft::Remember {
+            name: Some(name), ..
+        }) => super::memory::remember_name(state, world, name, turn),
         Some(ConfirmDraft::Remember { text, .. }) => {
             super::memory::remember(state, world, text, turn)
         }

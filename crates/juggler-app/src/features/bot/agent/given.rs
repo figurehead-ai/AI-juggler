@@ -58,6 +58,18 @@ pub fn fit_note(note: &str, tokens: u32) -> String {
     fitted
 }
 
+/// 0.5.9 (AJ-E3873): the user's card (`bot::user_card`), read once a run
+/// and given on every step under where they are.
+#[must_use]
+pub fn you_piece(card: &[String]) -> Piece {
+    Piece {
+        section: "you",
+        heading: (!card.is_empty()).then(|| crate::features::bot::user_card::HEADING.to_owned()),
+        items: card.to_vec(),
+        ..Piece::default()
+    }
+}
+
 /// The `here` section, within `share` tokens (the row's): the screen and
 /// the page it is about always; then the records it shows, one a line,
 /// as many as fit, the rest said as a count (the real-install check: a
@@ -624,6 +636,27 @@ pub fn attributed(sentences: &[String], refs: &RefTable) -> Vec<(String, Vec<Str
             (sentence.clone(), cites)
         })
         .collect()
+}
+
+/// `text` cut to at most `max` bytes on a character boundary.
+pub(super) fn cut_bytes(text: &str, max: usize) -> String {
+    let mut end = text.len().min(max);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    text[..end].to_owned()
+}
+
+/// A call's arguments as kept: secrets masked, at most 2 KB.
+pub(super) fn masked_args(args: &serde_json::Value) -> String {
+    let text = serde_json::to_string(args).unwrap_or_default();
+    cut_bytes(
+        &juggler_core::storage::memory::SecretScan::mask(
+            &crate::features::ai::memory::RedactionSecrets,
+            &text,
+        ),
+        2048,
+    )
 }
 
 #[cfg(test)]

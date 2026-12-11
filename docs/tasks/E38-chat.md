@@ -1786,3 +1786,24 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `crates/juggler-app/src/features/bot/` (context, world nodes), a guide bundle module, a staleness script.
 **Research basis**: The maintainer's complaints, 2026-12-11 ("How often do you create bot reports?" → "There is no information…") and their ruling on the guide and FAQ; the north star §1 and §2.
 **Handover note**: Logged 2026-12-11; one mechanism with the user card (memory fix) in the same release.
+
+### AJ-E3873 Bot remembers who it talks to: `remember` for what the user says of themselves, and the user's card in every call (0.5.9) | Status: IN PROGRESS (2026-12-11, release/0.5.9) | Priority P0 | Effort M | Depends: AJ-E3836
+**Goal**: "My name is <name>" is kept and answered warmly, and "what do you know about me?" is answered from what Bot holds, never "I don't have a memory of you".
+**User story**: As a user who tells Bot my name and that I like short answers, I'm called by my name from then on. Asking what Bot knows about me shows my name, what I told it, my Accounts and my projects.
+**UI**: no (What Bot remembers shows the name as any memory, editable and forgettable)
+**Requirements**:
+1. The model SHALL choose `remember` for what the user says about themselves (their name, how they like answers, how they work), with a structured kind (`name`, or blank for anything else); the "Remember …" prefix stays one more way in.
+2. The name SHALL be kept as one memory under one key (`name:user`): user tier, authority the user, source the chat turn; a new name replaces the old with its versions kept; shown, editable and forgettable in What Bot remembers.
+3. A statement that is the user's whole message ("I prefer short answers") SHALL be keepable; a question or an order never is.
+4. Bot SHALL acknowledge warmly ("I'll call you <name> from now on") and use the name in greetings from then on.
+5. Smart context SHALL carry the user's card as a core section at the top of every call: their name, what they told Bot to keep, the Accounts they use by tool, and the projects they worked in this week.
+6. The answer check SHALL send back a count of records said in reply to chit-chat (a greeting, a thanks, a name).
+7. Persona-bank turns, with a persona's name: "my name is X", "call me X", "what do you know about me" before and after, "forget my name", "I prefer short answers"; run on apple_builtin and the other engines, judged by facts (D-188).
+**UI/UX reasoning**: A colleague who forgets your name, or answers it with a session count, isn't one. The card puts what Bot knows about the user in front of the model every time.
+**Performance budget**: The card is read once a run (a memory read and the world already read); its core share is 90 tokens on the 4K row, 160 on the 8K.
+**Quality gates**: Bot and AI lib tests; clippy; the persona cases on the Mac's own model.
+**Evidence/validation proof**: The persona turns above in 0.5.9's gate.
+**Visual testing**: None.
+**Files to touch**: `crates/juggler-app/src/features/bot/{user_card.rs,memory.rs,tools/more.rs,tools/app_reads.rs,agent/mod.rs,agent/prompt.rs,agent/answer.rs}`, `ai/context/mod.rs`, `ai/tools/reads.rs`.
+**Research basis**: The maintainer's 0.5.8 complaints (2026-12-11, relayed by the coordinator), and what the code showed: `remember` refused a whole message as "not a request to keep anything", memory's gate (M3) refuses a preference naming no entity, and the context had no section for the user.
+**Handover note**: Logged 2026-12-11; built with AJ-E3872 (one mechanism, smart context).

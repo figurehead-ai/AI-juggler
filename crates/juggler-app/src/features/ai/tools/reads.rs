@@ -349,6 +349,13 @@ pub trait Reads: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// 0.5.9 (AJ-E3873): the user's card, a core section of every step
+    /// (`bot::user_card`): their name, what they told Bot to keep, the
+    /// Accounts they use and the projects they work in. None by default.
+    fn user_card(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// 0.5.6 smart context (`docs/design/bot-north-star.md` §2): what
     /// the world model, the memories (stated, and noticed on this
     /// computer) and Bot's own facts connect to the question, one line

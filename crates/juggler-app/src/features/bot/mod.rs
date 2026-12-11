@@ -56,6 +56,9 @@ pub mod status;
 pub mod talked;
 pub mod tools;
 pub mod usage;
+pub mod user_card;
+#[cfg(test)]
+mod user_card_tests;
 pub mod watch_draft;
 pub mod world;
 pub mod written;

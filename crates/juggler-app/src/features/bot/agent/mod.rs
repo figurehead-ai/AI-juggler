@@ -55,6 +55,7 @@ use serde::Serialize;
 
 use self::answer::Checked;
 use self::budget::{Budget, Reached, RunKind, Used};
+use self::given::{cut_bytes, masked_args};
 use self::protocol::{ANSWER, DELEGATE, Holds, NOTE, Offered, START_JOB};
 use crate::features::ai::broker::{BG_OUTPUT_MAX, Lane};
 use crate::features::ai::context::{self, BOT_STEP, Piece};
@@ -398,6 +399,7 @@ struct Run<'a, 'm> {
     /// user (its line's records).
     listed: Vec<String>,
     world: Vec<String>,
+    you: Vec<String>,
     shown: String,
     engine_name: Option<String>,
     facts_read: Vec<String>,
@@ -527,6 +529,7 @@ pub fn run_from(
         redraft_only: false,
         first_draft: None,
         about_facts: Vec::new(),
+        you: Vec::new(),
         called_tools: false,
         model_name: None,
         draft: None,
@@ -598,6 +601,7 @@ impl Run<'_, '_> {
             );
         }
         self.card_aside();
+        self.give_you();
         self.world = if goal.context.is_empty() {
             seeded::smart_context(cx, goal, self.meaning.as_ref(), &mut self.refs)
         } else {
@@ -792,6 +796,7 @@ impl Run<'_, '_> {
                 &self.goal.here,
                 self.row.share("here").map_or(0, |s| s.tokens),
             ),
+            given::you_piece(&self.you),
             given::world_piece(&self.world),
             Piece {
                 section: "instructions",
@@ -858,6 +863,7 @@ impl Run<'_, '_> {
         let mut prompt = assembled.text(&[
             "thread",
             "here",
+            "you",
             "goal",
             "card",
             "world",
@@ -1480,22 +1486,4 @@ impl Run<'_, '_> {
 
 fn elapsed_ms(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
-}
-
-/// `text` cut to at most `max` bytes on a character boundary.
-fn cut_bytes(text: &str, max: usize) -> String {
-    let mut end = text.len().min(max);
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    text[..end].to_owned()
-}
-
-/// A call's arguments as kept: secrets masked, at most 2 KB.
-fn masked_args(args: &serde_json::Value) -> String {
-    let text = serde_json::to_string(args).unwrap_or_default();
-    cut_bytes(
-        &crate::features::ai::memory::RedactionSecrets.mask(&text),
-        2048,
-    )
 }

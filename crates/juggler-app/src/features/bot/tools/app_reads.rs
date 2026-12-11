@@ -548,6 +548,37 @@ impl Reads for AppReads {
         Ok(out)
     }
 
+    fn user_card(&self) -> Vec<String> {
+        use crate::features::bot::{memory, user_card};
+        let Ok(world) = self.world() else {
+            return Vec::new();
+        };
+        let mut told = user_card::Told::default();
+        if let Ok(storage) = self.state.storage.lock()
+            && let Ok(records) = storage.memory().current_of_kind(
+                juggler_core::storage::memory::Kind::Note,
+                None,
+                12,
+            )
+        {
+            for record in &records {
+                let text = memory::info_of(record, 0).text;
+                if record.subject_key == memory::NAME_KEY {
+                    told.name = told.name.take().or_else(|| {
+                        record
+                            .payload
+                            .get("value")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned)
+                    });
+                } else if told.facts.len() < user_card::TOLD_MAX {
+                    told.facts.push(text);
+                }
+            }
+        }
+        user_card::lines(&told, &world)
+    }
+
     fn about_bot(&self, topic: &str, on_device: bool) -> Result<Vec<String>, ToolError> {
         Ok(crate::features::bot::about::lines(
             &self.state,

@@ -1,6 +1,7 @@
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
+    clippy::panic,
     reason = "a test: a failed step fails the test"
 )]
 
@@ -703,6 +704,97 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
                 .call(&serde_json::json!({"text": text, "about": ""}), &asked_cx),
             Err(ToolError::Refused(_))
         ));
+    }
+    // 0.5.9 (AJ-E3873, the coordinator's review): the model decides; the
+    // tool keeps a statement the user made, however it was asked, and the
+    // name from the structured field, in any language.
+    let keeps = |message: &str, args: serde_json::Value| {
+        let said = vec![message.to_owned()];
+        let said_cx = ToolCx {
+            user_words: &said,
+            ..cx(&fixture, &refs, &stop, true)
+        };
+        registry.get("remember").unwrap().call(&args, &said_cx)
+    };
+    for (message, name) in [
+        ("Can you call me Sam?", "Sam"),
+        ("Is it OK if you call me Sam?", "Sam"),
+        ("Ich hei\u{df}e Sam", "Sam"),
+        ("My name is Sam Okafor", "Sam Okafor"),
+    ] {
+        let out = keeps(
+            message,
+            serde_json::json!({"text": name, "about": "", "kind": "name"}),
+        )
+        .unwrap_or_else(|e| panic!("{message}: {e:?}"));
+        assert_eq!(
+            out.draft,
+            Some(crate::features::ai::tools::ConfirmDraft::Remember {
+                text: format!("Your name is {name}."),
+                about: None,
+                name: Some(name.to_owned()),
+            }),
+            "{message}"
+        );
+        assert!(
+            out.facts[0].contains(&format!("I'll call you {name}")),
+            "{:?}",
+            out.facts
+        );
+    }
+    for (message, text, kept) in [
+        (
+            "Could you remember I prefer short answers?",
+            "I prefer short answers",
+            "You prefer short answers",
+        ),
+        (
+            "Do remember that I work nights",
+            "I work nights",
+            "You work nights",
+        ),
+        // A statement that is the whole message is kept too.
+        (
+            "I prefer short answers",
+            "I prefer short answers",
+            "You prefer short answers",
+        ),
+    ] {
+        let out = keeps(message, serde_json::json!({"text": text, "about": ""}))
+            .unwrap_or_else(|e| panic!("{message}: {e:?}"));
+        assert!(
+            matches!(
+                out.draft,
+                Some(crate::features::ai::tools::ConfirmDraft::Remember { ref text, name: None, .. }) if text == kept
+            ),
+            "{message}: {:?}",
+            out.draft
+        );
+    }
+    // A question keeps nothing: repeated whole, or ending in "?"; and a
+    // name is the name alone, one the user said.
+    for (message, args) in [
+        (
+            "What do you know about me?",
+            serde_json::json!({"text": "What do you know about me", "about": ""}),
+        ),
+        (
+            "What do you know about me?",
+            serde_json::json!({"text": "What do you know about me?", "about": ""}),
+        ),
+        (
+            "My name is Sam",
+            serde_json::json!({"text": "my name is Sam, I think", "about": "", "kind": "name"}),
+        ),
+        (
+            "My name is Sam",
+            serde_json::json!({"text": "Alex", "about": "", "kind": "name"}),
+        ),
+    ] {
+        assert!(
+            matches!(keeps(message, args.clone()), Err(ToolError::Refused(_))),
+            "{message}: {args}"
+        );
     }
     // 0.5.7 (the bank's M18): "forget that shop matters most" sent to
     // remember is pointed at forget.

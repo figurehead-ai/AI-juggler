@@ -223,6 +223,16 @@ pub fn fact_of(world: &World, words: &str) -> String {
     })
 }
 
+/// 0.5.9 (AJ-E3873): the one key the user's name is kept under, so a new
+/// name replaces the old (its versions kept) and forgetting it forgets it.
+pub const NAME_KEY: &str = "name:user";
+
+/// The fact a name is kept as, in Bot's words to the user.
+#[must_use]
+pub fn name_fact(name: &str) -> String {
+    format!("Your name is {}.", name.trim().trim_end_matches('.'))
+}
+
 /// What "Remember …" keeps, before it is written.
 /// The key `words` would be kept under (an alias's, the focus, or a
 /// note's), before anything is written: a turn names its memory when it is
@@ -233,12 +243,16 @@ pub fn key_for(world: &World, words: &str) -> String {
     record_for(world, words, "", world.now_ms).subject_key
 }
 
-fn record_for(world: &World, words: &str, turn: &str, now_ms: i64) -> NewRecord {
-    let base = |kind: Kind,
-                key: String,
-                text: RecordText,
-                entities: Vec<EntityRef>,
-                payload: serde_json::Value| NewRecord {
+/// What the user told Bot in the chat turn `turn`: permanent (long tier,
+/// global), the user's own authority.
+fn told(
+    (kind, key): (Kind, String),
+    text: RecordText,
+    entities: Vec<EntityRef>,
+    payload: serde_json::Value,
+    (turn, now_ms): (&str, i64),
+) -> NewRecord {
+    NewRecord {
         subject_key: key,
         kind,
         scope: Scope::Global,
@@ -255,6 +269,16 @@ fn record_for(world: &World, words: &str, turn: &str, now_ms: i64) -> NewRecord 
         payload,
         expires_ms: None,
         entities,
+    }
+}
+
+fn record_for(world: &World, words: &str, turn: &str, now_ms: i64) -> NewRecord {
+    let base = |kind: Kind,
+                key: String,
+                text: RecordText,
+                entities: Vec<EntityRef>,
+                payload: serde_json::Value| {
+        told((kind, key), text, entities, payload, (turn, now_ms))
     };
     let records = named_records(world);
     if let Some((named, label)) = alias_in(&records, words) {
@@ -347,15 +371,64 @@ pub fn remember(
     words: &str,
     turn: &str,
 ) -> AppResult<Option<BotMemoryInfo>> {
+    in_store(state, |storage, writer, graph| {
+        remember_linked_in(storage, writer, world, words, turn, graph)
+    })
+}
+
+/// Runs `write` with the store, this process's memory writer and Bot's
+/// world graph in hand.
+fn in_store(
+    state: &Arc<AppState>,
+    write: impl FnOnce(
+        &juggler_core::storage::Storage,
+        &juggler_core::storage::memory::KindWriter,
+        Option<&gyrus::Graph>,
+    ) -> AppResult<Option<BotMemoryInfo>>,
+) -> AppResult<Option<BotMemoryInfo>> {
     let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
     let graph = state.world.graph();
     state
         .memory_writers
-        .with_memory(|writer| remember_linked_in(&storage, writer, world, words, turn, graph))
+        .with_memory(|writer| write(&storage, writer, graph))
         .ok_or_else(|| AppError::Validation {
             subject: "memory",
             message: "unavailable".to_owned(),
         })?
+}
+
+/// 0.5.9 (AJ-E3873): keeps `name`, what the user asks to be called (the
+/// `remember` tool's structured `name`), from the turn `turn`: one note
+/// under [`NAME_KEY`], its value the name itself, so a new name replaces
+/// the old (its versions kept). `Ok(None)`: the gate refused it.
+///
+/// # Errors
+///
+/// As [`remember`].
+pub fn remember_name(
+    state: &Arc<AppState>,
+    world: &World,
+    name: &str,
+    turn: &str,
+) -> AppResult<Option<BotMemoryInfo>> {
+    let record = name_record(name, turn, world.now_ms);
+    in_store(state, |storage, writer, graph| {
+        write_record(storage, writer, world, &record, graph)
+    })
+}
+
+/// The record a name is kept as: a note under [`NAME_KEY`], in Bot's
+/// words to the user, the name itself in its payload.
+#[must_use]
+pub fn name_record(name: &str, turn: &str, now_ms: i64) -> NewRecord {
+    let name = name.trim();
+    told(
+        (Kind::Note, NAME_KEY.to_owned()),
+        RecordText::Trusted(name_fact(name)),
+        Vec::new(),
+        serde_json::json!({ "slot": "name", "value": name }),
+        (turn, now_ms),
+    )
 }
 
 /// [`remember`] with the store and the writer in hand.
@@ -393,6 +466,18 @@ pub fn remember_linked_in(
         return Ok(None);
     }
     let record = record_for(world, words, turn, world.now_ms);
+    write_record(storage, writer, world, &record, graph)
+}
+
+/// Writes `record` through the gate, its node and links in Bot's world
+/// model in the same transaction when `graph` is given; the memory kept.
+fn write_record(
+    storage: &juggler_core::storage::Storage,
+    writer: &juggler_core::storage::memory::KindWriter,
+    world: &World,
+    record: &NewRecord,
+    graph: Option<&gyrus::Graph>,
+) -> AppResult<Option<BotMemoryInfo>> {
     let store = storage.memory();
     let linked = graph.filter(|_| storage.world().installed());
     let written = match linked {
@@ -419,13 +504,13 @@ pub fn remember_linked_in(
             store.remember_linked(
                 writer,
                 &RedactionSecrets,
-                &record,
+                record,
                 graph,
                 &link,
                 world.now_ms,
             )
         }
-        None => store.remember(writer, &RedactionSecrets, &record, world.now_ms),
+        None => store.remember(writer, &RedactionSecrets, record, world.now_ms),
     };
     match written {
         Ok(_) => {}

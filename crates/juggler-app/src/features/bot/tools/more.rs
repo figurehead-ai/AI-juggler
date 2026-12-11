@@ -151,6 +151,11 @@ const WORLD: ToolSpec = ToolSpec::read(
             &[
                 ("query", "Words to look for, or blank.", shape::text()),
                 ("about", "A record's handle, or blank.", handle_shape()),
+                (
+                    "kind",
+                    "name, when text is only the name they want to be called; else blank.",
+                    shape::text(),
+                ),
             ],
         )
     },
@@ -498,6 +503,10 @@ pub struct RememberArgs {
     /// none; the 0.5.6 gate: Apple's model put a sentence here, and a
     /// stray link never costs the user what they asked Bot to keep).
     pub about: String,
+    /// 0.5.9 (AJ-E3873): `name` when `text` is the name the user asks to
+    /// be called ("my name is Sam", "call me Sam"); blank for anything
+    /// else.
+    pub kind: String,
 }
 
 /// `remember` (0.5.6, the coordinator's ruling): the user asked Bot to
@@ -509,7 +518,7 @@ pub struct Remember;
 
 const REMEMBER: ToolSpec = ToolSpec::draft(
     "remember",
-    "The user asks you to keep something in mind: remember, note that, keep in mind, don't forget, please know. Call this first with their exact words, then say what you kept.",
+    "The user tells you something about themselves to keep (their name, how they like answers, how they work), or asks you to remember, note or keep something in mind. Call this first with their exact words (kind name, and only the name, for what they want to be called), then say warmly what you kept.",
     || {
         shape::object(
             "Remember",
@@ -542,6 +551,59 @@ fn asks_to_forget(text: &str) -> bool {
     .any(|lead| lower.starts_with(lead))
 }
 
+/// 0.5.9 (AJ-E3873): `message` is about the user's records: it names a
+/// kind of record, or it is about what needs them (the needs section's own
+/// description, ranked as the smart context ranks it).
+fn about_records(message: &str) -> bool {
+    use crate::features::bot::seed;
+    !crate::features::ai::kinds::asked(&crate::features::bot::check::words(message)).is_empty()
+        || seed::seeded_by(
+            &crate::features::bot::tools::count::NEEDS_SECTION,
+            message,
+            seed::Here::default(),
+            None,
+        )
+        .is_some()
+}
+
+/// 0.5.9 (AJ-E3873): the name the user asks to be called, kept under its
+/// one key ([`crate::features::bot::memory::NAME_KEY`]): their own word,
+/// a short label, never a sentence; said back warmly.
+fn kept_name(text: &str, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+    // The structured field is the name itself (kind name); never parsed
+    // out of a sentence.
+    let name = text
+        .trim()
+        .trim_end_matches(['.', '!'])
+        .trim_matches(['"', '\u{201c}', '\u{201d}'])
+        .trim();
+    if name.is_empty()
+        || name.split_whitespace().count() > 4
+        || name.contains(['?', ','])
+        || juggler_core::storage::memory::SettingLabel::new(name).is_none()
+    {
+        return Err(ToolError::Refused(
+            "kind name takes only the name itself, a word or two: call remember again with just it",
+        ));
+    }
+    if !from_the_user(name, cx) {
+        return Err(ToolError::Refused("the name isn't one the user said"));
+    }
+    let text = crate::features::bot::memory::name_fact(name);
+    Ok(kept_out(
+        ConfirmDraft::Remember {
+            text: text.clone(),
+            about: None,
+            name: Some(name.to_owned()),
+        },
+        "remembered",
+        format!(
+            "- Kept: their name is {name}. Answer in one warm sentence, such as: Nice to meet you, {name}; I'll call you {name} from now on."
+        ),
+        &text,
+    ))
+}
+
 /// What the secret pass leaves in place of a key or password.
 const MASKED: &str = "\u{2022}\u{2022}\u{2022}";
 
@@ -556,22 +618,38 @@ impl TypedTool for Remember {
         if args.text.contains(MASKED) {
             return Err(ToolError::Refused("a key or password is never kept"));
         }
+        if args.kind.trim().eq_ignore_ascii_case("name") {
+            return kept_name(&args.text, cx);
+        }
         if !from_the_user(&args.text, cx) && !words_from_the_user(&args.text, cx) {
             return Err(ToolError::Refused("the words aren't the user's"));
         }
-        if is_the_whole_message(&args.text, cx) {
+        // 0.5.9 (AJ-E3873, the coordinator's review): the model decides
+        // what the turn states to keep; this checks only what it passed. A
+        // question is never a thing kept: its own words end in "?", or they
+        // are the user's whole question repeated. What the model is told
+        // to do instead (it narrated "I forgot the words you gave me" after
+        // a bare refusal).
+        let whole = is_the_whole_message(&args.text, cx);
+        if whole && asks_to_forget(&args.text) {
             // 0.5.7 (the bank's "forget that shop matters most", sent to
-            // remember): a request to forget is pointed at forget, never
-            // left with nothing to go on.
-            if asks_to_forget(&args.text) {
-                return Err(ToolError::Refused(
-                    "this asks to forget, not to keep: call forget with the words the user wants forgotten",
-                ));
-            }
-            // What the model is told to do instead (it narrated "I forgot
-            // the words you gave me" after a bare refusal).
+            // remember): a request to forget is pointed at forget.
             return Err(ToolError::Refused(
-                "not a request to keep anything: answer the question from what you were given, and say nothing about remembering",
+                "this asks to forget, not to keep: call forget with the words the user wants forgotten",
+            ));
+        }
+        // The user's whole message repeated is kept only as a statement:
+        // never when it asks (its "?"), nor when it is about their records
+        // (it names a kind of record, or what needs them, by the same
+        // retrieval that seeds the context: "what needs me", the
+        // real-install check).
+        let asked = cx
+            .user_words
+            .last()
+            .is_some_and(|latest| latest.trim_end().ends_with('?') || about_records(latest));
+        if args.text.trim().is_empty() || args.text.trim_end().ends_with('?') || (whole && asked) {
+            return Err(ToolError::Refused(
+                "a question isn't a thing to keep: pass the statement the user made, in their words, or answer the question from what you were given and say nothing about remembering",
             ));
         }
         let about = given(&args.about).and_then(|h| cx.resolve(h).ok());
@@ -586,6 +664,7 @@ impl TypedTool for Remember {
             ConfirmDraft::Remember {
                 text: text.clone(),
                 about,
+                name: None,
             },
             "remembered",
             // 0.5.7 (control run, must 19: "I'll remember that call blog-rss

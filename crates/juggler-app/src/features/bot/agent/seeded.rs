@@ -187,6 +187,16 @@ impl Run<'_, '_> {
         self.thread = lines;
     }
 
+    /// 0.5.9 (AJ-E3873): who Bot talks to, the user's card, read once a
+    /// run (a sub-agent's task is Bot's, not the user's).
+    pub(super) fn give_you(&mut self) {
+        self.you = if self.cx.kind == RunKind::Sub {
+            Vec::new()
+        } else {
+            self.cx.reads.user_card()
+        };
+    }
+
     /// What needs the user, read by code, as a smart context section
     /// ranked like every other ([`crate::features::bot::seed`]: the whole
     /// question against its label, Home and a selected record of it

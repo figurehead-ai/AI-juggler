@@ -107,17 +107,20 @@ pub const BOT_STEP: [BudgetRow; 2] = [
         // orders and one Account's usage as examples (instructions 780,
         // about 25 tokens to spare, from the last result's share); a core
         // section past its share now takes the droppable tails' room
-        // instead of failing the question.
+        // instead of failing the question. 0.5.9 (AJ-E3873): the user's
+        // card (`you`, core, 90) and ten more for the instructions' memory
+        // examples, from the last result's share.
         shares: &[
             core("thread", 330),
             core("here", 150),
-            core("instructions", 780),
+            core("you", 90),
+            core("instructions", 790),
             core("card", 200),
             core("tools", 450),
             core("goal", 200),
             core("scratchpad", 60),
             droppable("world", 4, 380),
-            droppable("last_result", 5, 820),
+            droppable("last_result", 5, 720),
             droppable("ledger", 3, 130),
             droppable("earlier_results", 2, 100),
             droppable("conversation", 1, 50),
@@ -131,13 +134,14 @@ pub const BOT_STEP: [BudgetRow; 2] = [
         shares: &[
             core("thread", 500),
             core("here", 300),
+            core("you", 160),
             core("instructions", 800),
             core("card", 350),
             core("tools", 650),
             core("goal", 300),
             core("scratchpad", 200),
             droppable("world", 4, 900),
-            droppable("last_result", 5, 2450),
+            droppable("last_result", 5, 2290),
             droppable("ledger", 3, 400),
             droppable("earlier_results", 2, 500),
             droppable("conversation", 1, 250),
