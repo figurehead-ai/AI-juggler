@@ -37,6 +37,8 @@ const GALLERY_SPECS = [
   "home-feed-gallery",
   // 0.5.4's (AJ-E3618, D-126): the making and editing kit on one page.
   "kit-gallery",
+  // 0.5.9's (AJ-E3870): back after a night away with Bot reports posted.
+  "away-reports-gallery",
   // Not here: a11y-glyph-names (scripts/a11y_gate.sh runs it) and
   // attention-budget (an assertion spec, no gate state).
 ];

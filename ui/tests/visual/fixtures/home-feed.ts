@@ -358,3 +358,26 @@ export function standupHome(now: number, off = false) {
       ];
   return { ...base, feed, summary: away(now, 0.1, 0) };
 }
+
+/** AJ-E3870 (0.5.8, the maintainer's morning): back after a night away,
+ * three Bot reports posted while away among the digest's endings. The
+ * reports stay cards, newest first; the digest takes only the endings. */
+export function reportNightFeed(now: number): FeedItemInfo[] {
+  const report = (id: string, ago: number, trigger: string, text: string) =>
+    feedItem({
+      id: `r:${id}`, at_ms: now - ago, kind: "bot_report", category: "reports", level: 1, coalesce: `report:${id}`, subject: "Bot report",
+      report: {
+        id, trigger, window_start_ms: now - ago - 2 * HOUR, window_end_ms: now - ago, state: "posted", needs: [],
+        sentences: [{ text, cites: [0] }],
+        cites: [{ kind: "session", id: "s2", name: "Migrate the schema" }],
+        records_checked: 3, model: "Apple on-device", pinned: false, reaction: null,
+      },
+    });
+  return [
+    report("n3", 30 * MIN, "important", "“payments-api” is held up: “Migrate the schema” stopped with an error."),
+    ...digestFeed(now).slice(0, 2),
+    report("n2", 150 * MIN, "scheduled", "“ai-juggler” is moving: “Refactor the router” finished."),
+    ...digestFeed(now).slice(2),
+    report("n1", 7 * HOUR, "important", "“docs” is moving: “Write the docs” finished in 25 min."),
+  ].sort((a, b) => b.at_ms - a.at_ms);
+}

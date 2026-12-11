@@ -382,6 +382,17 @@ What differs from an app built on this Mac with `just app`, for a walk:
 - name the exit RC in advance.
 Never round after round of single fixes. See the decision log for the full rule.
 
+**Back after a night away (AJ-E3870), every release from 0.5.9.** Bot's
+reports broke where users meet them first, so a walk on real-shaped data
+(a copy, never fixtures) gates each release, and briefings' UI work runs it
+too. Set up: the last look 10 h or more ago; five or more Bot reports
+posted since, important and scheduled; session endings, needs and a switch
+in the same night. Walk Home under every lens (All, Bot reports, Needs you,
+Sessions) and the Reports view, a screenshot of each, checked by eye. It
+fails on a report missing or shown twice, a row in generic words
+("Something changed."), a digest on the Bot reports lens, or a report out
+of order.
+
 **Nightly** needs nothing from you: every day (03:00 UTC) that something
 that ships has changed on `main` since the newest `vX.Y.Z` tag,
 `nightly.yml` builds the next version. Its notes are generated from the

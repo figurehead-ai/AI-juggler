@@ -17,6 +17,7 @@ import type { DigestLineInfo } from "../types/generated/DigestLineInfo";
 import { endAfter } from "./feed-gap-words";
 import { commitsRollup, factSentence } from "./feed-shipped";
 import { switchFacts } from "./switch-words";
+import { namedChange, reportWords } from "./feed-kind-words";
 
 /** A sentence in parts: `strong` is the value (the object's name, a number), drawn semibold; the object's name is its link. */
 export interface Part {
@@ -188,12 +189,15 @@ function switched(item: FeedItemInfo): Part[] {
   return back ? [plain("took "), strong(item.subject), plain(` back to ${to}`)] : [plain("copied "), strong(item.subject), plain(` from ${appWords(facts.from_provider, facts.from_label, false)} to ${to}`)];
 }
 
+/** Kinds told by their own function (AJ-E3870: Bot's report by its own words). */
+const OWN_WORDS: Partial<Record<string, (item: FeedItemInfo) => Part[]>> = { message, watch: watched, bot_report: (item) => [plain(reportWords(item))] };
+
 /** One item's sentence (R10). */
 export function sentence(item: FeedItemInfo): Part[] {
   const { facts } = item;
   const verb = VERB_FIRST[item.kind];
   if (verb) return [plain(verb), strong(item.subject)];
-  const gap = factSentence(item);
+  const gap = factSentence(item) ?? OWN_WORDS[item.kind]?.(item);
   if (gap) return gap;
   switch (item.kind) {
     case "finished":
@@ -225,14 +229,9 @@ export function sentence(item: FeedItemInfo): Part[] {
       return [strong(item.subject), plain(" is waiting for review")];
     case "task_blocked":
       return [strong(item.subject), plain(" is blocked")];
-    case "message":
-      return message(item);
-    case "watch":
-      return watched(item);
     default:
-      // AI Juggler's own notices (This Mac, keep alive, an update, an app
-      // found): the line it wrote from the same facts.
-      return [plain(facts.line ?? "Something changed.")];
+      // AI Juggler's own notices: the line it wrote, or kind and subject.
+      return [plain(facts.line ?? namedChange(item))];
   }
 }
 
@@ -314,8 +313,7 @@ export function digestWords(all: readonly string[]): string {
   if (rest > 0) words.push(`${rest} more ${rest === 1 ? "update" : "updates"}`);
   return words.length > 0 ? words.join(", ") : "Nothing changed";
 }
-/** Kinds the digest names before "n more updates". */
-const DIGEST_KINDS = 4;
+const DIGEST_KINDS = 4; // the kinds named before "n more updates"
 
 /** AJ-E1548 #19: what each "mark all" clears, in one line (0.5.8: Home's
  * "Mark all read" removed, D-191). */

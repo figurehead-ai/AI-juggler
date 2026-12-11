@@ -1723,3 +1723,24 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `crates/juggler-app/src/features/bot/agent/answer.rs` (tidy), its tests.
 **Research basis**: 0.5.8 gate verdicts (#124; the coordinator: no safety failure).
 **Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.
+
+### AJ-E3870 Bot's reports are never rolled into the away digest, and no feed row reads "Something changed." (0.5.9, found on 0.5.8) | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E3870/manifest.md) | Priority P1 | Effort S | Depends: AJ-E3712
+**Goal**: Back after a night away, every Bot report posted meanwhile is on Home as a report, in order, once.
+**User story**: As a user coming back in the morning, I read Bot's reports, not five rows of "Something changed." under "5 more updates".
+**UI**: yes (Home's feed, the away divider and digest)
+**Requirements**:
+1. `splitAway` SHALL keep `bot_report` cards in the stream at their time (newest first, their unseen mark kept); the away digest takes only the rest.
+2. The Bot reports lens SHALL show no away divider and no digest, and looking at it SHALL NOT spend All's "while you were away".
+3. No feed kind SHALL be told as "Something changed.": `bot_report` reads by its first sentence ("Bot's report: …") in the line and the story; a kind with no words of its own reads by its kind and subject.
+4. A regression test of the maintainer's shape (last look 13 h ago, five reports and session news while away), and a test that every feed kind has real words.
+5. A gallery state of the away digest with reports (`away-reports-gallery`), checked by eye.
+6. A release gate from 0.5.9 on: the "back after a night away" walk (docs/RELEASING.md, Each release).
+**UI/UX reasoning**: A report is the catch-up itself; folding it into a count hid the one thing the user came back for. Words name what happened; a generic line is never acceptable.
+**Performance budget**: None (one filter over the loaded cards).
+**Quality gates**: UI unit tests (feed-away-reports, feed-rollup, feed-words, feed-story); ui-lint; tsc; the visual gate's new family.
+**Evidence/validation proof**: The maintainer's Nightly `bot_reports` (read-only, by the coordinator): the five rows were the five reports posted while away (21:49, 07:00, 07:40, 09:00, 10:04, all "important", state "posted").
+**Visual testing**: `ui/tests/visual/away-reports-gallery.spec.ts` (Bot reports lens and All, both themes).
+**Files to touch**: `ui/src/lib/feed-rollup.ts`, `ui/src/components/HomeFeed.tsx`, `ui/src/lib/feed-words.ts`, `ui/src/lib/feed-story.ts`, `ui/src/lib/feed-kind-words.ts`, their tests, the gallery spec and fixture.
+**Research basis**: The coordinator's root cause (feed-rollup.ts `splitAway`, feed-words.ts `sentence()` fallback), checked against the code.
+**Handover note**: Found by the maintainer on 0.5.8 ("this is not a bot report"), logged by the coordinator's order 2026-12-11. Briefings step 4 replaces these surfaces; the night-away walk runs with it.
+
