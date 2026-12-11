@@ -7,10 +7,60 @@
  */
 import type { BotReportInfo } from "../types/generated/BotReportInfo";
 import type { NeedLine } from "../types/generated/NeedLine";
+import type { ReportProgress } from "../types/generated/ReportProgress";
+import type { ReportVerdict } from "../types/generated/ReportVerdict";
 
 /** "9:00 AM", in the user's clock. */
 export function clockWords(ms: number): string {
   return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+/** "3 PM", or "3:30 PM" off the hour, in the user's clock. */
+function hourWords(ms: number): string {
+  const at = new Date(ms);
+  return at.toLocaleTimeString([], at.getMinutes() === 0 ? { hour: "numeric" } : { hour: "numeric", minute: "2-digit" });
+}
+
+/** "today", "yesterday", or "on Dec 3". */
+function dayWords(ms: number, now: number): string {
+  const midnight = (t: number) => {
+    const d = new Date(t);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+  const days = Math.round((midnight(now) - midnight(ms)) / 86_400_000);
+  if (days === 0) return "today";
+  if (days === 1) return "yesterday";
+  return `on ${new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" })}`;
+}
+
+/** Briefings §2: a briefing's window in the user's time with its day,
+ * "From 3 PM to 8 PM today", "From 9 PM yesterday to 7 AM today". */
+export function windowWords(report: Pick<BotReportInfo, "window_start_ms" | "window_end_ms">, now: number): string {
+  const [from, to] = [dayWords(report.window_start_ms, now), dayWords(report.window_end_ms, now)];
+  const start = hourWords(report.window_start_ms);
+  const end = hourWords(report.window_end_ms);
+  return from === to ? `From ${start} to ${end} ${to}` : `From ${start} ${from} to ${end} ${to}`;
+}
+
+/** Code's verdict on a group, as a briefing says it (`groups.rs`
+ * `Verdict::words`). */
+const VERDICT_WORDS: Record<ReportVerdict, string> = {
+  waiting_on_you: "waiting on you",
+  stuck: "stuck",
+  moving: "moving",
+  done: "done",
+  quiet: "quiet",
+};
+
+export function verdictWords(verdict: ReportVerdict): string {
+  return VERDICT_WORDS[verdict];
+}
+
+/** A measured figure (§5), "12 of 14 tasks" or "3 of 5 plan steps":
+ * shown only when one was measured. */
+export function progressWords(progress: Pick<ReportProgress, "done" | "total" | "source">): string {
+  const of = progress.source.startsWith("plan:") ? "plan steps" : "tasks";
+  return `${progress.done} of ${progress.total} ${progress.total === 1 ? of.replace(/s$/u, "") : of}`;
 }
 
 /** The post's title: a time of day's report by its part of the day. */

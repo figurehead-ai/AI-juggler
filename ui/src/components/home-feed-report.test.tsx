@@ -3,13 +3,20 @@
  * (the needs lines in code's words and Bot's cited sentences; one status
  * line that opens how it was made; the reactions), every cite opening its
  * record, This is wrong per sentence, and the gap line in place of a
- * report that couldn't be checked (code's words, no AI label).
+ * report that couldn't be checked (code's words, no AI label). A
+ * briefing (0.5.9, bot-briefings.md §2): its window, its groups in
+ * code's rank with their headings' links, verdicts, a measured figure
+ * only when one was measured and their needs links, code's rest line
+ * last; a report kept before groups unchanged.
  */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeFeedReport } from "./HomeFeedReport";
+import { ownPost } from "./HomeFeedOwnPost";
+import { OPEN_APP } from "../lib/apps";
+import type { CardActions } from "./HomeFeedCard";
 import { feedItem } from "../preview/feed";
-import { REPORT, needWords, reportTitle } from "../lib/report-words";
+import { REPORT, needWords, reportTitle, windowWords } from "../lib/report-words";
 import type { BotReportInfo } from "../types/generated/BotReportInfo";
 
 afterEach(cleanup);
@@ -42,9 +49,41 @@ const report = (over: Partial<BotReportInfo> = {}): BotReportInfo => ({
 
 function draw(r: BotReportInfo, onOpen = vi.fn(), onAll = vi.fn()) {
   const item = feedItem({ id: `r:${r.id}`, at_ms: AT, kind: "bot_report", category: "reports", level: 1, report: r });
-  render(<HomeFeedReport item={item} report={r} when="1:00 PM" onOpen={onOpen} onAll={onAll} />);
+  render(<HomeFeedReport item={item} report={r} when="1:00 PM" now={AT + 60_000} onOpen={onOpen} onAll={onAll} />);
   return { onOpen, onAll };
 }
+
+/** Briefings §2's evening (the fixture world): shop-api waits on you,
+ * docs-site is measured at 12 of 14 tasks, Codex's sessions with no
+ * project moved, mobile-app was quiet; two more quiet projects folded. */
+const EVENING = new Date(2026, 11, 3, 20, 0).getTime();
+const briefing = (over: Partial<BotReportInfo> = {}): BotReportInfo => report({
+  window_start_ms: EVENING - 5 * 3_600_000,
+  window_end_ms: EVENING,
+  needs: [
+    { key: "asks", session_id: "s-pay", name: "Drop the payments table", at_ms: EVENING - 170 * 60_000, why: "Drop the old payments table?" },
+    { key: "working", session_id: "", name: "", at_ms: EVENING, count: 2 },
+  ],
+  sentences: [
+    { text: "shop-api looks stuck: its agent has asked you since 5:10 PM.", cites: [0] },
+    { text: "docs-site is nearly done: the search page is finished.", cites: [1] },
+    { text: "Its agent says the changelog and a link check are left.", cites: [1] },
+    { text: "Codex finished the import script.", cites: [2] },
+  ],
+  cites: [
+    { kind: "session", id: "s-pay", name: "Drop the payments table" },
+    { kind: "session", id: "s-search", name: "Search page" },
+    { kind: "session", id: "s-import", name: "Import script" },
+  ],
+  groups: [
+    { kind: "project", id: "proj-shop", title: "shop-api", verdict: "waiting_on_you", sentences: [0], needs: [{ key: "asks", session_id: "s-pay", name: "Drop the payments table", at_ms: EVENING - 170 * 60_000, why: "Drop the old payments table?" }] },
+    { kind: "project", id: "proj-docs", title: "docs-site", verdict: "moving", sentences: [1, 2], needs: [], progress: { done: 12, total: 14, source: "tasks" } },
+    { kind: "app", id: "app-codex", title: "Codex, no project", verdict: "done", sentences: [3], needs: [] },
+    { kind: "project", id: null, title: "mobile-app", verdict: "quiet", sentences: [], needs: [] },
+  ],
+  rest: "2 other projects were quiet.",
+  ...over,
+});
 
 describe("a Bot report", () => {
   it("row 1: the needs lines in code's words, then Bot's sentences with their cites", () => {
@@ -111,5 +150,99 @@ describe("a Bot report", () => {
     expect(screen.queryByTestId("report-status")).toBeNull();
     fireEvent.click(within(gap).getByRole("button", { name: REPORT.gapAll }));
     expect(onAll).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a briefing (0.5.9)", () => {
+  it("says its window, then one group a project in code's rank: heading, verdict, sentences, needs", () => {
+    draw(briefing());
+    const words = screen.getByTestId("report-words");
+    expect(within(words).getByTestId("report-window").textContent).toBe(`${windowWords(briefing(), AT + 60_000)}:`);
+    expect(windowWords(briefing(), EVENING + 60_000)).toMatch(/^From 3\sPM to 8\sPM today$/u);
+    const groups = within(words).getAllByTestId("report-group");
+    expect(groups.map((g) => within(g).getByTestId("report-group-head").textContent)).toEqual([
+      "shop-api· waiting on you",
+      "docs-site· moving· 12 of 14 tasks",
+      "Codex, no project· done",
+      "mobile-app· quiet",
+    ]);
+    expect(groups.map((g) => g.getAttribute("data-verdict"))).toEqual(["waiting_on_you", "moving", "done", "quiet"]);
+    expect(within(groups[1]!).getAllByTestId("report-sentence").map((p) => p.textContent)).toEqual([
+      "docs-site is nearly done: the search page is finished.2",
+      "Its agent says the changelog and a link check are left.2",
+    ]);
+    expect(within(groups[0]!).getByTestId("report-need").textContent).toBe(`Drop the payments table ${needWords({ key: "asks" })}: “Drop the old payments table?”`);
+    // The need is said once, in its group, never again on top.
+    expect(within(words).getAllByTestId("report-need")).toHaveLength(1);
+    expect(within(groups[3]!).queryAllByTestId("report-sentence")).toHaveLength(0);
+  });
+
+  it("a measured figure only where one was measured", () => {
+    draw(briefing());
+    const progress = screen.getAllByTestId("report-progress");
+    expect(progress).toHaveLength(1);
+    expect(progress[0]!.textContent).toBe("· 12 of 14 tasks");
+    expect(screen.getByTestId("report-words").textContent).not.toMatch(/%/u);
+  });
+
+  it("each heading opens its project or App, each need its session; a heading the record didn't know opens nothing", () => {
+    const { onOpen } = draw(briefing());
+    const words = screen.getByTestId("report-words");
+    fireEvent.click(within(words).getByRole("button", { name: "shop-api" }));
+    expect(onOpen).toHaveBeenLastCalledWith({ kind: "project", id: "proj-shop" });
+    fireEvent.click(within(words).getByRole("button", { name: "Codex, no project" }));
+    expect(onOpen).toHaveBeenLastCalledWith({ kind: "app", id: "app-codex" });
+    fireEvent.click(within(words).getByRole("button", { name: "Drop the payments table" }));
+    expect(onOpen).toHaveBeenLastCalledWith({ kind: "session", id: "s-pay" });
+    fireEvent.click(within(words).getByRole("button", { name: REPORT.cite(3, "Import script") }));
+    expect(onOpen).toHaveBeenLastCalledWith({ kind: "session", id: "s-import", name: "Import script" });
+    expect(within(words).queryByRole("button", { name: "mobile-app" })).toBeNull();
+    expect(window.__AIJ_REPORT_ACTS__).toContain("opened:r1:project:proj-shop");
+  });
+
+  it("the still-working line, then code's rest line last", () => {
+    draw(briefing());
+    const words = screen.getByTestId("report-words");
+    expect(within(words).getByTestId("report-rest").textContent).toBe("2 other projects were quiet.");
+    expect(words.lastElementChild?.getAttribute("data-testid")).toBe("report-rest");
+    expect(within(words).getByTestId("report-working").textContent).toBe(REPORT.stillWorking(2));
+  });
+
+  it("This is wrong still counts every sentence, in the report's order", () => {
+    draw(briefing());
+    fireEvent.click(screen.getByTestId("report-status"));
+    expect(within(screen.getByTestId("report-made")).getAllByTestId("report-wrong")).toHaveLength(4);
+  });
+
+  it("a report kept before groups shows as it always did: no window line, no groups", () => {
+    draw(report({ groups: null, rest: null }));
+    const words = screen.getByTestId("report-words");
+    expect(within(words).queryByTestId("report-window")).toBeNull();
+    expect(within(words).queryByTestId("report-group")).toBeNull();
+    expect(within(words).getAllByTestId("report-sentence")).toHaveLength(2);
+    expect(words.firstElementChild?.getAttribute("data-testid")).toBe("report-need");
+    cleanup();
+    draw(report({ groups: [], rest: null }));
+    expect(screen.queryByTestId("report-window")).toBeNull();
+  });
+
+  it("on Home, a project's heading opens the project's page by its id, an App's heading the App's page", () => {
+    const opened: unknown[] = [];
+    const actions: CardActions = { open: (item) => (opened.push(item.target), true), review: vi.fn(), railOf: () => null };
+    const item = feedItem({ id: "r:r1", at_ms: AT, kind: "bot_report", category: "reports", level: 1, report: briefing() });
+    const apps: string[] = [];
+    const onApp = (event: Event) => {
+      const detail: unknown = event instanceof CustomEvent ? event.detail : null;
+      if (detail && typeof detail === "object" && "id" in detail) apps.push(String(detail.id));
+    };
+    window.addEventListener(OPEN_APP, onApp);
+    render(<>{ownPost(item, actions, EVENING + 60_000)}</>);
+    fireEvent.click(screen.getByRole("button", { name: "docs-site" }));
+    expect(opened.at(-1)).toMatchObject({ session_id: null, project_id: "proj-docs" });
+    fireEvent.click(screen.getByRole("button", { name: "Codex, no project" }));
+    expect(apps).toEqual(["app-codex"]);
+    fireEvent.click(screen.getByRole("button", { name: "Drop the payments table" }));
+    expect(opened.at(-1)).toMatchObject({ session_id: "s-pay" });
+    window.removeEventListener(OPEN_APP, onApp);
   });
 });

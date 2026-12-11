@@ -39,6 +39,9 @@ const GALLERY_SPECS = [
   "kit-gallery",
   // 0.5.9's (AJ-E3870): back after a night away with Bot reports posted.
   "away-reports-gallery",
+  // 0.5.9's briefings step 4: a report's groups, one a project, on Home
+  // and in Bot's Reports topic, after a night away.
+  "briefings-gallery",
   // Not here: a11y-glyph-names (scripts/a11y_gate.sh runs it) and
   // attention-budget (an assertion spec, no gate state).
 ];

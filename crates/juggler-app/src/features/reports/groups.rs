@@ -26,8 +26,13 @@ use crate::features::ai::tools::Row;
 pub const WRITTEN_MAX: usize = 6;
 
 /// Code's verdict on a group, from its records' states.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(
+    export,
+    rename = "ReportVerdict",
+    export_to = "../../../ui/src/types/generated/"
+)]
 pub enum Verdict {
     /// A session asks the user something.
     WaitingOnYou,
@@ -56,7 +61,12 @@ impl Verdict {
 }
 
 /// A measured figure (§5): `done` of `total`, and where it was read.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+#[ts(
+    export,
+    rename = "ReportProgress",
+    export_to = "../../../ui/src/types/generated/"
+)]
 pub struct Progress {
     /// Done.
     pub done: u32,

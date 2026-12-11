@@ -381,3 +381,75 @@ export function reportNightFeed(now: number): FeedItemInfo[] {
     report("n1", 7 * HOUR, "important", "“docs” is moving: “Write the docs” finished in 25 min."),
   ].sort((a, b) => b.at_ms - a.at_ms);
 }
+
+/** Briefings (0.5.9, docs/design/bot-briefings.md §2): back after a night
+ * away, three Bot reports posted meanwhile, the newest two grouped one
+ * group a project. The newest: storefront waits on you (its need links
+ * the session), ai-juggler measured at 12 of 14 tasks, Codex's sessions
+ * with no project done, mobile-app quiet, two more quiet projects folded
+ * into code's rest line. The middle one crosses midnight, its window
+ * "From 9 PM yesterday to 1 AM today": billing-ui moved with no measure
+ * (words, no figure), storefront measured by its plan's steps. The
+ * oldest was kept before groups and shows as it always did. Generic
+ * fixture names only; the sessions are `allStatuses`' own. */
+export function briefingNightFeed(now: number): FeedItemInfo[] {
+  const slot = now - (now % HOUR);
+  const asks = { key: "asks", session_id: "sess-3", name: "Draft the migration plan", at_ms: slot - 70 * MIN, why: "Keep the old payments table, or drop it?" };
+  const newest = feedItem({
+    id: "r:b3", at_ms: slot, kind: "bot_report", category: "reports", level: 1, coalesce: "report:b3", subject: "Bot report",
+    report: {
+      id: "b3", trigger: "scheduled", window_start_ms: slot - 5 * HOUR, window_end_ms: slot, state: "posted",
+      needs: [asks, { key: "working", session_id: "", name: "", at_ms: slot, count: 1 }],
+      sentences: [
+        { text: "storefront is held up: its agent has asked you since 4:50 AM whether to keep the old payments table, and nothing has moved since.", cites: [0] },
+        { text: "ai-juggler is nearly done: 12 of its 14 tasks are finished, and “Add retries to the sync job” finished overnight.", cites: [1] },
+        { text: "Its agent says the last two are the changelog and a link check.", cites: [1] },
+        { text: "Codex finished “Write the onboarding copy”; nothing waits on you there.", cites: [2] },
+      ],
+      cites: [
+        { kind: "session", id: "sess-3", name: "Draft the migration plan", project: "proj-2", state: "asks" },
+        { kind: "session", id: "sess-6", name: "Add retries to the sync job", project: "proj-1", state: "finished" },
+        { kind: "session", id: "s-codex-1", name: "Write the onboarding copy", state: "finished" },
+      ],
+      records_checked: 5, model: "Apple on-device", pinned: false, reaction: null,
+      groups: [
+        { kind: "project", id: "proj-2", title: "storefront", verdict: "waiting_on_you", sentences: [0], needs: [asks] },
+        { kind: "project", id: "proj-1", title: "ai-juggler", verdict: "moving", sentences: [1, 2], needs: [], progress: { done: 12, total: 14, source: "tasks" } },
+        { kind: "app", id: "codex", title: "Codex, no project", verdict: "done", sentences: [3], needs: [] },
+        { kind: "project", id: null, title: "mobile-app", verdict: "quiet", sentences: [], needs: [] },
+      ],
+      rest: "2 other projects were quiet.",
+    },
+  });
+  const middle = feedItem({
+    id: "r:b2", at_ms: slot - 5 * HOUR, kind: "bot_report", category: "reports", level: 1, coalesce: "report:b2", subject: "Bot report",
+    report: {
+      id: "b2", trigger: "scheduled", window_start_ms: slot - 9 * HOUR, window_end_ms: slot - 5 * HOUR, state: "posted",
+      needs: [],
+      sentences: [
+        { text: "billing-ui moved forward: Codex finished the validation tests and they pass, but its own note says the export screen is still to do.", cites: [0] },
+        { text: "storefront is on step 3 of the 5 in its plan: “Fix the flaky login test” finished the login fixes.", cites: [1] },
+      ],
+      cites: [
+        { kind: "session", id: "s-codex-2", name: "Validation tests", state: "finished" },
+        { kind: "session", id: "sess-2", name: "Fix the flaky login test", project: "proj-2", state: "finished" },
+      ],
+      records_checked: 4, model: "Apple on-device", pinned: false, reaction: null,
+      groups: [
+        { kind: "project", id: null, title: "billing-ui", verdict: "moving", sentences: [0], needs: [] },
+        { kind: "project", id: "proj-2", title: "storefront", verdict: "moving", sentences: [1], needs: [], progress: { done: 3, total: 5, source: "plan:PLAN.md" } },
+      ],
+      rest: null,
+    },
+  });
+  const oldest = feedItem({
+    id: "r:b1", at_ms: slot - 9 * HOUR, kind: "bot_report", category: "reports", level: 1, coalesce: "report:b1", subject: "Bot report",
+    report: {
+      id: "b1", trigger: "scheduled", window_start_ms: slot - 12 * HOUR, window_end_ms: slot - 9 * HOUR, state: "posted", needs: [],
+      sentences: [{ text: "“ai-juggler” is moving: “Refactor the read model” finished.", cites: [0] }],
+      cites: [{ kind: "session", id: "sess-4", name: "Refactor the read model" }],
+      records_checked: 2, model: "Apple on-device", pinned: false, reaction: null,
+    },
+  });
+  return [newest, ...digestFeed(now).slice(0, 2), middle, ...digestFeed(now).slice(2), oldest].sort((a, b) => b.at_ms - a.at_ms);
+}
