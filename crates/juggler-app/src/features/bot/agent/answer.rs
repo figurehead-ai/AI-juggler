@@ -1284,13 +1284,17 @@ pub(super) fn tidied_with(
             Said::Keep => {
                 let text = without_rows(&text, refs);
                 if !text.is_empty() {
+                    let text = spelled_as_cited(&text, &cites, refs);
                     kept.push((super::counted::yours(text), cites));
                 }
             }
-            Said::Lead(lead) => kept.push((
-                super::counted::yours(lead),
-                if plain { Vec::new() } else { cites },
-            )),
+            Said::Lead(lead) => {
+                let lead = spelled_as_cited(&lead, &cites, refs);
+                kept.push((
+                    super::counted::yours(lead),
+                    if plain { Vec::new() } else { cites },
+                ));
+            }
             Said::Drop => dropped = true,
             Said::Back(refusal) => return Err(refusal),
         }
@@ -1300,6 +1304,18 @@ pub(super) fn tidied_with(
         return Err(Refusal::Hedge);
     }
     Ok(kept)
+}
+
+/// AJ-E3866: `text`'s quoted names in the spelling of the rows `cites`
+/// name, where they differ only in case ([`super::mend::spelled_as_rows`]).
+fn spelled_as_cited(text: &str, cites: &[String], refs: &RefTable) -> String {
+    let titles: Vec<String> = cites
+        .iter()
+        .filter_map(|cited| row_handle(refs, cited))
+        .filter_map(|handle| refs.row(&handle).map(|row| row.title.clone()))
+        .collect();
+    let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
+    super::mend::spelled_as_rows(text, &titles)
 }
 
 /// 0.5.7 (P1): whether a draft's sentences only ask the user back (what
@@ -1653,6 +1669,32 @@ mod tests {
         act_asked: false,
         example_unseen: false,
     };
+
+    /// 0.5.9 (AJ-E3866, the 0.5.8 gate's #133): a seeded “Work” [r1] for
+    /// the Account “work” comes out “work”; citing both, it is left.
+    #[test]
+    fn a_quoted_name_takes_its_cited_rows_spelling() {
+        let mut refs = RefTable::default();
+        let work = refs.issue(&empty_row(BotRowKind::Account, "a1".into(), "work".into()));
+        let capital = refs.issue(&empty_row(BotRowKind::Account, "a2".into(), "Work".into()));
+        let one = |cites: Vec<String>| {
+            tidied(
+                vec![("\u{201c}Work\u{201d} is out of usage.".to_owned(), cites)],
+                &refs,
+                false,
+                TODAY,
+            )
+            .map(|kept| kept[0].0.clone())
+        };
+        assert_eq!(
+            one(vec![work.clone()]),
+            Ok("\u{201c}work\u{201d} is out of usage.".to_owned())
+        );
+        assert_eq!(
+            one(vec![work, capital]),
+            Ok("\u{201c}Work\u{201d} is out of usage.".to_owned())
+        );
+    }
 
     /// Run 42: a row's label pasted with its state comes out; the lead
     /// stays, a sentence that was only the row goes. A bare name stays.

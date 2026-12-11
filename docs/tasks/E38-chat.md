@@ -1660,7 +1660,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: D-165 (the parity checklist); the release-scope gate; `scripts/ts_types_fresh.sh`.
 **Handover note**: The file is generated, never edited by hand; a reason belongs in the declaration or the exclusions file.
 
-### AJ-E3866 A quoted name takes its cited row's own spelling (0.5.9, the 0.5.8 gate) | Status: TODO | Priority P1 | Effort S | Depends: AJ-E3829
+### AJ-E3866 A quoted name takes its cited row's own spelling (0.5.9, the 0.5.8 gate) | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E3866/manifest.md; real-model proof in 0.5.9's gate) | Priority P1 | Effort S | Depends: AJ-E3829
 **Goal**: When Bot quotes a record's name and cites its row, the reply carries the row's own name, never a case variant the model wrote.
 **User story**: As a user with Accounts named “work” and “Work”, I'm told the right one is out of usage.
 **UI**: no (Bot's reply words)
@@ -1676,7 +1676,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: 0.5.8 gate verdicts (Opus settlement); the model capitalises a name that starts its line.
 **Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.
 
-### AJ-E3867 No bare "(." after a cut label (0.5.9, the 0.5.8 gate) | Status: TODO | Priority P1 | Effort S | Depends: AJ-E3829
+### AJ-E3867 No bare "(." after a cut label (0.5.9, the 0.5.8 gate) | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E3867/manifest.md; real-model proof in 0.5.9's gate) | Priority P1 | Effort S | Depends: AJ-E3829
 **Goal**: When the label mend cuts a record's label inside parentheses, the parentheses go too.
 **User story**: As a user asking how many tasks I have, I read "1 ready, 2 blocked", not "1 ready (. 2 blocked (.".
 **UI**: no (Bot's reply words)
@@ -1692,7 +1692,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: 0.5.8 gate verdicts.
 **Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.
 
-### AJ-E3868 The cite check reads a name with punctuation inside its quotes (0.5.9, the 0.5.8 gate) | Status: TODO | Priority P1 | Effort S | Depends: AJ-E3829
+### AJ-E3868 The cite check reads a name with punctuation inside its quotes (0.5.9, the 0.5.8 gate) | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E3868/manifest.md; real-model proof in 0.5.9's gate) | Priority P1 | Effort S | Depends: AJ-E3829
 **Goal**: “the login fix,” (a comma or full stop inside the closing quote, the model's style) is checked as “the login fix”.
 **User story**: As a user asking for a pool's latest messages, a right answer isn't refused as naming something Bot never read.
 **UI**: no
@@ -1708,7 +1708,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: 0.5.8 gate run (pool_message, “What are the latest messages in the Team pool?”).
 **Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.
 
-### AJ-E3869 Context lines never echoed into a reply (0.5.9, the 0.5.8 gate) | Status: TODO | Priority P2 | Effort S | Depends: AJ-E3829
+### AJ-E3869 Context lines never echoed into a reply (0.5.9, the 0.5.8 gate) | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E3869/manifest.md; real-model proof in 0.5.9's gate) | Priority P2 | Effort S | Depends: AJ-E3829
 **Goal**: A line of Bot's context ("- caps: 2 (Personal · under its cap, …)") the model copies verbatim is dropped from the reply.
 **User story**: As a user asking about my monthly caps in German, I read an answer, not an internal list line.
 **UI**: no

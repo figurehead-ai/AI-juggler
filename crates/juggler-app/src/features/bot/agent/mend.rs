@@ -106,12 +106,43 @@ pub(super) fn without_rows(text: &str, refs: &RefTable) -> String {
 /// the list after a colon joined again from its items left, then each
 /// remaining gap closed with the punctuation that set it off.
 fn rebuilt(text: &str) -> String {
+    let text = &emptied_brackets(text);
     let mut out = String::new();
     // Each sentence on its own: a list ends at its sentence's end.
     for sentence in split_sentences(text) {
         out.push_str(&relisted(sentence));
     }
     closed(&out)
+}
+
+/// 0.5.9 (AJ-E3867, the 0.5.8 gate's #211: "You have 3 tasks: 1 ready (.
+/// 2 blocked (."): a bracket left holding only gaps and punctuation ("(“a ·
+/// …”, “b · …”)", "(“a · started 9 PM.”)") goes whole, as one gap, so no
+/// list is read inside it; an end mark it held ends the sentence after it.
+fn emptied_brackets(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('(') {
+        let Some(len) = rest[open..].find(')') else {
+            break;
+        };
+        let inner = &rest[open + 1..open + len];
+        out.push_str(&rest[..open]);
+        if inner.contains(GONE) && !inner.chars().any(char::is_alphanumeric) {
+            let mark = inner.chars().rev().find(|c| matches!(c, '.' | '!' | '?'));
+            let kept = out.trim_end().len();
+            out.truncate(kept);
+            out.push(GONE);
+            if let Some(mark) = mark {
+                out.push(mark);
+            }
+        } else {
+            out.push_str(&rest[open..=open + len]);
+        }
+        rest = &rest[open + len + 1..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// The sentences of `text`, each with its end mark and the space after.
@@ -235,6 +266,50 @@ fn closed(text: &str) -> String {
     out
 }
 
+/// 0.5.9 (AJ-E3866, the 0.5.8 gate's #133, #135, #195: "“Work” is out of
+/// usage" for the Account "work", beside one named "Work"): a quoted name
+/// that differs from a cited row's name only in letter case takes the
+/// row's own spelling. Only when one cited name matches that way and none
+/// matches exactly; a name that differs in more is the cite check's.
+pub(super) fn spelled_as_rows(text: &str, cited: &[&str]) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((open_at, open)) = rest
+        .char_indices()
+        .find(|(_, c)| matches!(c, '\u{201c}' | '\u{201e}' | '"'))
+    {
+        let after = &rest[open_at + open.len_utf8()..];
+        let close = after.find(|c: char| match open {
+            '\u{201e}' => matches!(c, '\u{201c}' | '\u{201d}'),
+            '"' => c == '"',
+            _ => c == '\u{201d}',
+        });
+        let Some(close) = close else {
+            break;
+        };
+        out.push_str(&rest[..open_at + open.len_utf8()]);
+        let inner = &after[..close];
+        let name = inner
+            .trim()
+            .trim_end_matches([',', '.', ';', ':', '!', '?'])
+            .trim_end();
+        let exact = cited.contains(&name);
+        let mut by_case: Vec<&str> = cited
+            .iter()
+            .copied()
+            .filter(|title| *title != name && title.to_lowercase() == name.to_lowercase())
+            .collect();
+        by_case.dedup();
+        match (exact, by_case.as_slice()) {
+            (false, [title]) if !name.is_empty() => out.push_str(&inner.replacen(name, title, 1)),
+            _ => out.push_str(inner),
+        }
+        rest = &after[close..];
+    }
+    out.push_str(rest);
+    out
+}
+
 /// A sentence opening on a word that points back ("It", "They", "This
 /// one"): it says nothing without the sentence before it, so it goes
 /// when that one went.
@@ -335,6 +410,81 @@ mod tests {
             &refs,
         );
         assert_eq!(mended, "You have 2 sessions.");
+    }
+
+    /// 0.5.9 (AJ-E3866): a quoted name a cited row spells otherwise only in
+    /// case takes the row's spelling; an exact one, an unsure one and a
+    /// name differing in more are left as written.
+    #[test]
+    fn a_quoted_name_takes_its_cited_rows_spelling() {
+        use super::spelled_as_rows;
+        assert_eq!(
+            spelled_as_rows("\u{201c}Work\u{201d} is out of usage.", &["work"]),
+            "\u{201c}work\u{201d} is out of usage."
+        );
+        assert_eq!(
+            spelled_as_rows("The account \u{201c}Work.\u{201d}", &["work"]),
+            "The account \u{201c}work.\u{201d}"
+        );
+        // Both cited: the one written exactly is meant.
+        assert_eq!(
+            spelled_as_rows("\u{201c}Work\u{201d} is out of usage.", &["work", "Work"]),
+            "\u{201c}Work\u{201d} is out of usage."
+        );
+        // Not only case: the check's to judge.
+        assert_eq!(
+            spelled_as_rows("\u{201c}Works\u{201d} is out.", &["work"]),
+            "\u{201c}Works\u{201d} is out."
+        );
+        // German quotes too.
+        assert_eq!(
+            spelled_as_rows("\u{201e}Arbeit\u{201c} ist voll.", &["arbeit"]),
+            "\u{201e}arbeit\u{201c} ist voll."
+        );
+    }
+
+    /// 0.5.9 (AJ-E3867, the 0.5.8 gate's #211): a bracket of cut labels
+    /// goes whole; no "(." is left, and the sentences keep their ends.
+    #[test]
+    fn a_bracket_of_cut_labels_goes_whole() {
+        let mut refs = RefTable::default();
+        named(
+            &mut refs,
+            &[
+                (BotRowKind::Session, "a \u{b7} \u{2026}"),
+                (BotRowKind::Session, "b \u{b7} \u{2026}"),
+                (BotRowKind::Session, "api \u{b7} started 9:00 PM"),
+            ],
+        );
+        assert_eq!(
+            without_rows(
+                "You have 3 tasks: 1 ready (\u{201c}a \u{b7} \u{2026}\u{201d}). 2 blocked (\u{201c}b \u{b7} \u{2026}\u{201d}).",
+                &refs
+            ),
+            "You have 3 tasks: 1 ready. 2 blocked."
+        );
+        assert_eq!(
+            without_rows(
+                "You have 3 tasks: 1 ready (\u{201c}a \u{b7} \u{2026}\u{201d}, \u{201c}b \u{b7} \u{2026}\u{201d}). 2 blocked.",
+                &refs
+            ),
+            "You have 3 tasks: 1 ready. 2 blocked."
+        );
+        assert_eq!(
+            without_rows(
+                "You have 3 tasks: 1 ready (\u{201c}api \u{b7} started 9:00 PM.\u{201d}) 2 blocked.",
+                &refs
+            ),
+            "You have 3 tasks: 1 ready. 2 blocked."
+        );
+        // A bracket that keeps words keeps them.
+        assert_eq!(
+            without_rows(
+                "One session (\u{201c}a \u{b7} \u{2026}\u{201d}, the newest) is working.",
+                &refs
+            ),
+            "One session (the newest) is working."
+        );
     }
 
     /// 0.5.8 (the probe): a label that ends its sentence, outside a list,

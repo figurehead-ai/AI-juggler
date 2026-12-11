@@ -388,12 +388,63 @@ fn without_handles(text: &str) -> String {
     out
 }
 
+/// 0.5.9 (AJ-E3869, the 0.5.8 gate's #124: "- caps: 2 (Personal · under
+/// its cap, Work · near its cap) Your monatslimits are: …"): a line that
+/// opens with a context line's machine form, "- kind: n (…)", copied by
+/// the model. What follows it on the line, if anything; `None` for a line
+/// that doesn't open so.
+fn after_context_echo(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix('-')?.trim_start();
+    let colon = rest.find(':')?;
+    let kind = &rest[..colon];
+    if kind.is_empty()
+        || kind.len() > 30
+        || !kind
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c == '_' || c == ' ')
+    {
+        return None;
+    }
+    let rest = rest[colon + 1..].trim_start();
+    let digits = rest.chars().take_while(char::is_ascii_digit).count();
+    if digits == 0 {
+        return None;
+    }
+    let rest = rest[digits..].trim_start().strip_prefix('(')?;
+    let close = rest.find(')')?;
+    Some(rest[close + 1..].trim_start())
+}
+
+/// The reply's lines without a context line's echo: its machine form taken
+/// off a line that says more; a line that is only the echo dropped when
+/// the reply says anything else (never the whole answer).
+fn without_context_echoes(text: &str) -> String {
+    let lines: Vec<(&str, Option<&str>)> = text
+        .lines()
+        .map(|line| (line, after_context_echo(line.trim())))
+        .collect();
+    let says_more = lines.iter().any(|(line, echo)| match echo {
+        Some(rest) => rest.chars().any(char::is_alphanumeric),
+        None => line.chars().any(char::is_alphanumeric),
+    });
+    lines
+        .into_iter()
+        .filter_map(|(line, echo)| match echo {
+            Some(rest) if !rest.is_empty() => Some(rest),
+            Some(_) if says_more => None,
+            _ => Some(line),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// A plain reply as Bot shows it: no markdown marks; a list of short
 /// items (names) joined to the line it follows ("You have 2 pools:
 /// “Release”, “Team”."); a list of sentences kept as sentences.
 #[must_use]
 pub fn tidy(text: &str) -> String {
     let unmarked = without_handles(&text.replace("**", "").replace("__", "").replace('`', ""));
+    let unmarked = without_context_echoes(&unmarked);
     let mut out: Vec<String> = Vec::new();
     let mut items: Vec<String> = Vec::new();
     let flush = |out: &mut Vec<String>, items: &mut Vec<String>| {
@@ -578,6 +629,33 @@ pub fn attributed(sentences: &[String], refs: &RefTable) -> Vec<(String, Vec<Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 0.5.9 (AJ-E3869, the 0.5.8 gate's #124): a context line the model
+    /// copied is taken off; the words saying its facts stay; an echo alone
+    /// is never the whole answer dropped; a list item that isn't one stays.
+    #[test]
+    fn a_context_lines_echo_is_left_out() {
+        assert_eq!(
+            tidy(
+                "- caps: 2 (Personal \u{b7} under its cap, Work \u{b7} near its cap) Your monthly caps are: Personal under its cap, Work near its cap."
+            ),
+            "Your monthly caps are: Personal under its cap, Work near its cap."
+        );
+        assert_eq!(
+            tidy("- caps: 2 (Personal \u{b7} under its cap)\nPersonal is under its cap."),
+            "Personal is under its cap."
+        );
+        assert_eq!(
+            tidy("- caps: 2 (Personal \u{b7} under its cap)"),
+            tidy("- caps: 2 (Personal \u{b7} under its cap)\n")
+        );
+        assert!(!tidy("- caps: 2 (Personal \u{b7} under its cap)").is_empty());
+        assert_eq!(
+            after_context_echo("- Sign the build: 2 steps (one left)"),
+            None
+        );
+        assert_eq!(after_context_echo("- notes: see below"), None);
+    }
 
     /// The real-install check: the Pools screen sent 50 named pools and
     /// Apple's 4,096 row overflowed (`here` and the goal's chips both core),
