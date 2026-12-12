@@ -153,6 +153,29 @@ fn time_words_fall_inside_the_window() {
     );
 }
 
+/// NA1 (the night-away lab): an untitled session is named by when it
+/// started ("api · started 3 PM", D-96). Its name is not a time the
+/// sentence claims, so a session started before the window can still be
+/// told; the same time said outright is still held to the window.
+#[test]
+fn an_untitled_sessions_name_is_not_a_time_it_claims() {
+    let api = session("api", BotState::Failed, "api \u{b7} started 3 PM");
+    assert_eq!(
+        one(&said(
+            "\u{201c}api \u{b7} started 3 PM\u{201d} stopped with an error.",
+            std::slice::from_ref(&api)
+        )),
+        Ok(())
+    );
+    assert_eq!(
+        one(&said(
+            "\u{201c}api \u{b7} started 3 PM\u{201d} has worked since 3 PM.",
+            &[api]
+        )),
+        Err(Dropped::Time)
+    );
+}
+
 #[test]
 fn nothing_says_anyone_did_or_will_do_something_for_the_user() {
     let web = session("web-app", BotState::Failed, "web-app");

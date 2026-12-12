@@ -187,6 +187,9 @@ pub struct Verdict {
     pub emphasis_missed: bool,
     /// Sentences replaced by their draft lines (D-172).
     pub fell_back: usize,
+    /// Why each of them failed (NA1: the log showed `fell_back: 1` with no
+    /// reason, the second check having dropped nothing).
+    pub fell_back_codes: Vec<&'static str>,
 }
 
 impl Verdict {
@@ -231,6 +234,7 @@ pub fn check(sentences: &[Sentence], rules: &Rules<'_>) -> Verdict {
         posted,
         emphasis_missed,
         fell_back: 0,
+        fell_back_codes: Vec::new(),
     }
 }
 
@@ -265,7 +269,7 @@ pub fn sentence_ok(sentence: &Sentence, rules: &Rules<'_>) -> Result<(), Dropped
     {
         return Err(Dropped::Count);
     }
-    if !times_hold(&sentence.text, rules) {
+    if !times_hold(&without_names(sentence, rules), rules) {
         return Err(Dropped::Time);
     }
     if acts_or_promises(&sentence.text) || orders(&sentence.text) {
@@ -710,6 +714,20 @@ fn spans(text: &str, rules: &Rules<'_>) -> Vec<(i64, i64)> {
         out.push((at, at));
     }
     out
+}
+
+/// The sentence without its cited records' own names: an untitled
+/// session is named by when it started ("shop · started 11:34 PM", D-96),
+/// and that is its name, not a time the sentence claims (NA1, the night-
+/// away lab: every sentence naming a session started before the window
+/// was dropped, code's own line too, and a failed session went untold).
+fn without_names(sentence: &Sentence, rules: &Rules<'_>) -> String {
+    let names = cited(sentence, rules.outcomes)
+        .into_iter()
+        .map(|o| o.name.as_str())
+        .chain(sentence.rows.iter().map(|row| row.title.as_str()))
+        .filter(|name| !name.trim().is_empty());
+    names.fold(sentence.text.clone(), |text, name| text.replace(name, ""))
 }
 
 fn times_hold(text: &str, rules: &Rules<'_>) -> bool {
