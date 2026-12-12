@@ -498,6 +498,29 @@ qa-kit:
 lab-scenario cmd id:
     scripts/qa/lab_scenario.sh {{cmd}} {{id}}
 
+# AJ-E3870, every release from 0.5.9 (docs/RELEASING.md, Each release): the
+# "back after a night away" walk's lab, NA1. `just night-away walk <app>` seeds it and
+# replays the night through the app's own report runner (five or more Bot
+# reports posted since a last look 11 h back), then opens AI Juggler Dev on
+# it: the release candidate's app (`scripts/qa/fetch_rc.sh <sha>` prints its
+# path) or a local Dev build. Walk docs/qa/0.5-walks/NA1.md; then
+# `just night-away teardown`.
+night-away action="walk" app="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    lab=/tmp/aij-lab-na1
+    case "{{action}}" in
+      walk)
+        [ -e "$lab" ] && scripts/qa/lab_scenario.sh teardown NA1 --home "$lab"
+        scripts/qa/lab_scenario.sh setup NA1 --home "$lab"
+        if [ -n "{{app}}" ]; then export AIJ_DEV_APP="{{app}}"; fi
+        scripts/qa/lab_scenario.sh open NA1 --home "$lab"
+        echo "night-away: walk docs/qa/0.5-walks/NA1.md (every lens and the Reports view, light and dark), then: just night-away teardown"
+        ;;
+      teardown) scripts/qa/lab_scenario.sh teardown NA1 --home "$lab" ;;
+      *) echo "night-away: walk [app] | teardown" >&2; exit 2 ;;
+    esac
+
 # Build the replica HOME (AIJ_REPLICA_HOME, default /tmp/aij-replica).
 replica:
     python3 -I scripts/replica.py build --home {{replica_home}}

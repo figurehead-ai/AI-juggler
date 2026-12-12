@@ -201,6 +201,16 @@ json.dump(seed, open(path, "w"), indent=2)' "$lab/scenario-seed.json" "$hermes"
         || { tail -20 "$lab/seed.log" >&2; echo "lab-scenario: the seed failed (whole log: $lab/seed.log)" >&2; exit 1; }
       grep '^seed:' "$lab/seed.log" || true
     fi
+    if grep -q '"night_away"' "$lab/scenario-seed.json"; then
+      # AJ-E3870 (NA1): the night replayed through the app's own report
+      # runner on the seeded lab (tests/qa_night_away.rs): real writers,
+      # never hand-made rows. At most 30 minutes, its build included:
+      # a replay that hangs fails the setup, never the queue behind it.
+      (cd "$root" && HOME="$lab" AIJ_QA_SEED="$lab/scenario-seed.json" AIJ_QA_DATA="$data" \
+        "$root/scripts/qa/lab_env.sh" timeout 1800 cargo test -q --offline -p juggler-app --test qa_night_away -- --ignored --nocapture > "$lab/night.log" 2>&1) \
+        || { tail -20 "$lab/night.log" >&2; echo "lab-scenario: the night's replay failed (whole log: $lab/night.log)" >&2; exit 1; }
+      grep '^night:' "$lab/night.log" || true
+    fi
     if [ -e "$lab/sign-ins.json" ]; then
       # Every fresh App's Sign in held to the lab (T16).
       python3 -I "$root/scripts/qa/lab_sign_ins.py" check --home "$lab"

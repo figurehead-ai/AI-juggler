@@ -76,9 +76,19 @@ pub fn overnight_summary_impl(
 /// Returns the typed [`AppError`](crate::error::AppError) on storage
 /// failures.
 pub fn overnight_summary_seen_impl(state: &Arc<AppState>) -> AppResult<()> {
+    overnight_summary_seen_at(state, Timestamp::now().millis())
+}
+
+/// [`overnight_summary_seen_impl`] at `at_ms` (AJ-E3870's night-away lab
+/// sets the last look 10 hours or more back through it).
+///
+/// # Errors
+///
+/// As [`overnight_summary_seen_impl`].
+pub fn overnight_summary_seen_at(state: &Arc<AppState>, at_ms: i64) -> AppResult<()> {
     crate::commands::lock_storage_arc(state)?
         .app_settings()
-        .set(SEEN_KEY, &Timestamp::now().millis().to_string())?;
+        .set(SEEN_KEY, &at_ms.to_string())?;
     Ok(())
 }
 

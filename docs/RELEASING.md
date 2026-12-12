@@ -398,14 +398,25 @@ Never round after round of single fixes. See the decision log for the full rule.
 
 **Back after a night away (AJ-E3870), every release from 0.5.9.** Bot's
 reports broke where users meet them first, so a walk on real-shaped data
-(a copy, never fixtures) gates each release, and briefings' UI work runs it
-too. Set up: the last look 10 h or more ago; five or more Bot reports
-posted since, important and scheduled; session endings, needs and a switch
-in the same night. Walk Home under every lens (All, Bot reports, Needs you,
-Sessions) and the Reports view, a screenshot of each, checked by eye. It
-fails on a report missing or shown twice, a row in generic words
+gates each release, and briefings' UI work runs it too: real writers on a
+seeded lab, never hand-made rows. `just night-away walk <app>` sets up NA1
+(`docs/qa/scenarios/NA1-back-after-a-night-away.toml`) and opens the
+release candidate's app on it: sessions in two Claude Desktop profiles
+(one near its limit) and in Claude Code and Codex, worked in through the
+night; then `tests/qa_night_away.rs` replays the night through the app's
+own report runner on its own clock: the last look 11 h back through
+Home's own path, the report times through the report settings' Save, each
+event heard as the bus hears it, and five or more Bot reports posted at
+their times by the scheduler, the rollup, the briefings, the checks and
+the writer (a lab model briefs each project from its call's facts, through
+the real checks; one report is drafted by a model that gives nothing, so
+code's own lines are walked too; an agent answers its progress note), and
+one switch is made through the switch's own path on stand-in tools. Walk Home under every lens
+(All, Bot reports, Needs you, Sessions) and the Reports view, light and
+dark, a screenshot of each, checked by eye (`docs/qa/0.5-walks/NA1.md`).
+It fails on a report missing or shown twice, a row in generic words
 ("Something changed."), a digest on the Bot reports lens, or a report out
-of order.
+of order. `just night-away teardown` ends the lab.
 
 **The guide Bot answers from (AJ-E3872), every release from 0.5.9.** Bot
 answers "how do I…" from `docs/guide`, bundled into the app. Run `just

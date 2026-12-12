@@ -548,7 +548,13 @@ fn watch(state: &Arc<AppState>, id: &str, path: &std::path::Path) {
             )
             || turn.route == Route::Connector.word();
         if idle {
-            received_from(state, &turn.session, &found.text, found.worked);
+            received_from(
+                state,
+                &turn.session,
+                &found.text,
+                found.worked,
+                crate::commands::now_millis(),
+            );
             return;
         }
     }
@@ -575,15 +581,20 @@ pub fn clean(text: &str) -> String {
 /// asked of `caller` (its session id, source key or `desktop:` id) and is
 /// still open; `false` when none was.
 pub fn received(state: &Arc<AppState>, caller: &str, text: &str) -> bool {
-    received_from(state, caller, text, false)
+    received_from(state, caller, text, false, crate::commands::now_millis())
 }
 
-fn received_from(state: &Arc<AppState>, caller: &str, text: &str, worked: bool) -> bool {
+/// [`received`] at `now_ms` (AJ-E3870's night-away lab: an agent that
+/// answers its note at the report's own time).
+pub fn received_at(state: &Arc<AppState>, caller: &str, text: &str, now_ms: i64) -> bool {
+    received_from(state, caller, text, false, now_ms)
+}
+
+fn received_from(state: &Arc<AppState>, caller: &str, text: &str, worked: bool, now: i64) -> bool {
     let answer = clean(text);
     if answer.is_empty() {
         return false;
     }
-    let now = crate::commands::now_millis();
     let Some(turn) = state.notes.answered(caller, now, Some(answer), worked) else {
         return false;
     };

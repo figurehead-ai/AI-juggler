@@ -41,6 +41,7 @@ A scenario file (TOML, the subset below) says:
                                     # with its title and said (its second ask),
                                     # or first_ask (untitled: named by that ask),
                                     # days_ago (N: started N days back),
+                                    # hours_ago (N: started N hours back),
                                     # leftover (true: a real bounded process its
                                     # ended session left behind, in the ledger)
                                     # open_turn (true: its conversation's last turn

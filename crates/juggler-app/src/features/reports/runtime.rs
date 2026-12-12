@@ -290,9 +290,46 @@ pub fn report(
     state: &Arc<AppState>,
     writer: &juggler_core::storage::memory::KindWriter,
     due: &Due,
-    mut rollup: DigestInfo,
+    rollup: DigestInfo,
 ) -> bool {
-    let now = crate::commands::now_millis();
+    let service = crate::features::ai::service::shared();
+    let model = crate::features::bot::model::Live::new(service, state);
+    let runner = Runner {
+        model: &model,
+        asker: &super::notes::Live,
+        wait: super::notes::WAIT,
+        now_ms: crate::commands::now_millis(),
+    };
+    report_on(state, writer, due, rollup, &runner)
+}
+
+/// What a report run uses besides the app's data: the model it drafts
+/// with, how the agents are asked for their notes, how long it waits
+/// for them, and now. The app's own ([`report`]): the engine service, the
+/// sessions' own routes, 90 s, the clock. AJ-E3870's night-away lab
+/// replays a night through the same writers on its own clock, with a
+/// model that drafts nothing (code's lines per project) and agents that
+/// answer at once.
+pub struct Runner<'a> {
+    /// The model.
+    pub model: &'a dyn BotModel,
+    /// The agents' routes for their progress notes.
+    pub asker: &'a dyn super::notes::Asker,
+    /// The longest wait for the notes.
+    pub wait: Duration,
+    /// Now, epoch ms.
+    pub now_ms: i64,
+}
+
+/// [`report`] with its [`Runner`] given.
+pub fn report_on(
+    state: &Arc<AppState>,
+    writer: &juggler_core::storage::memory::KindWriter,
+    due: &Due,
+    mut rollup: DigestInfo,
+    runner: &Runner<'_>,
+) -> bool {
+    let now = runner.now_ms;
     let id = crate::features::schedule::store::fresh_id(now).replacen("s-", "r", 1);
     rollup.report_id = Some(id.clone());
     let digest_subject = state
@@ -314,12 +351,17 @@ pub fn report(
     let mut seed = seed_for(state, due, rollup, digest_subject);
     // §6 (D-196): each idle agent of the window asked for its note, behind
     // the user's setting; the report waits for them at most 90 s.
-    seed.notes = super::notes::gather(state, &seed, now);
-    let service = crate::features::ai::service::shared();
-    let model = crate::features::bot::model::Live::new(service, state);
+    seed.notes = super::notes::gather_with(
+        state,
+        &seed,
+        now,
+        runner.asker,
+        runner.wait,
+        &crate::features::schedule::zone::local(),
+    );
     let lane = due.trigger.lane();
     // 0.5.6: a report is drafted through Bot's loop on every engine.
-    let agent = AgentDrafter::new(state, &model, lane, now);
+    let agent = AgentDrafter::new(state, runner.model, lane, now);
     let drafter: &dyn Drafter = &agent;
     let written = super::writer::write(
         &Locked(state),

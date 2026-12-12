@@ -283,10 +283,19 @@ pub fn slot_now(state: &Arc<AppState>) {
 
 /// [`slot_now`] at `now` (a test's clock).
 pub fn slot_at(state: &Arc<AppState>, now: i64) {
+    slot_on(state, now, None);
+}
+
+/// [`slot_at`] with the report run's runner given ([`due_now_on`]).
+pub fn slot_on(
+    state: &Arc<AppState>,
+    now: i64,
+    runner: Option<&crate::features::reports::runtime::Runner<'_>>,
+) {
     if let Ok(mut inner) = state.digests.shared.lock() {
         inner.scheduler.slot(now);
     }
-    due_now_at(state, now);
+    due_now_on(state, now, runner);
 }
 
 /// The battery is critical: on battery and low, or in Low Power Mode on
@@ -311,6 +320,20 @@ pub fn due_now(state: &Arc<AppState>) {
 
 /// [`due_now`] at `now` (a test's clock).
 pub fn due_now_at(state: &Arc<AppState>, now: i64) {
+    due_now_on(state, now, None);
+}
+
+/// [`due_now_at`] with the report run's [`Runner`] given: AJ-E3870's
+/// night-away lab replays a night through these same writers on its own
+/// clock ([`crate::features::reports::runtime::report_on`]); `None` is the
+/// app's own.
+///
+/// [`Runner`]: crate::features::reports::runtime::Runner
+pub fn due_now_on(
+    state: &Arc<AppState>,
+    now: i64,
+    runner: Option<&crate::features::reports::runtime::Runner<'_>>,
+) {
     resume(state, now);
     let clock = super::clock::Clock::now(state, now);
     let taken: Option<Taken> = state.digests.shared.lock().ok().and_then(|mut inner| {
@@ -338,7 +361,10 @@ pub fn due_now_at(state: &Arc<AppState>, now: i64) {
     });
     if let Some((due, events)) = taken {
         let kept = events.clone();
-        let posted = make(state, &due, events);
+        let posted = state
+            .digests
+            .writer(state)
+            .is_some_and(|writer| make_on(state, writer, &due, events, runner, now));
         if let Ok(mut inner) = state.digests.shared.lock() {
             if posted {
                 inner.made += 1;
@@ -393,6 +419,16 @@ pub fn gather(
     events: BTreeMap<String, Vec<(i64, Observed)>>,
     window: Window,
 ) -> (Vec<AgentFacts>, u32) {
+    gather_at(state, events, window, crate::commands::now_millis())
+}
+
+/// [`gather`] at `now`.
+fn gather_at(
+    state: &Arc<AppState>,
+    events: BTreeMap<String, Vec<(i64, Observed)>>,
+    window: Window,
+    now: i64,
+) -> (Vec<AgentFacts>, u32) {
     let rows = crate::features::conversations::titled_snapshot(state);
     let transcripts = transcripts_of(state, events.keys());
     let budget = crate::features::feed::turns::Budget::of(turn_facts::READ_BUDGET);
@@ -407,7 +443,6 @@ pub fn gather(
         })
         .count()
         + super::outside::quiet(state, &events);
-    let now = crate::commands::now_millis();
     let agents = events
         .into_iter()
         .map(|(session, events)| {
@@ -503,6 +538,26 @@ pub fn make_with(
     due: &Due,
     events: BTreeMap<String, Vec<(i64, Observed)>>,
 ) -> bool {
+    make_on(
+        state,
+        writer,
+        due,
+        events,
+        None,
+        crate::commands::now_millis(),
+    )
+}
+
+/// [`make_with`] at `now`, with the report run's runner given (the
+/// app's own with `None`).
+fn make_on(
+    state: &Arc<AppState>,
+    writer: &KindWriter,
+    due: &Due,
+    events: BTreeMap<String, Vec<(i64, Observed)>>,
+    runner: Option<&crate::features::reports::runtime::Runner<'_>>,
+    now: i64,
+) -> bool {
     let on = state.storage.lock().is_ok_and(|storage| enabled(&storage));
     if !on {
         return false;
@@ -511,7 +566,7 @@ pub fn make_with(
         start_ms: due.start_ms,
         end_ms: due.end_ms,
     };
-    let (agents, quiet) = gather(state, events, window);
+    let (agents, quiet) = gather_at(state, events, window, now);
     let digest = rollup(window, &agents, quiet);
     if digest.lines.is_empty() {
         return false;
@@ -519,6 +574,9 @@ pub fn make_with(
     // ADR-0042 §3: where reports are written (an engine routed for them
     // and Bot's agent loop on), the window's report is Bot's, written and
     // checked through the loop; its rollup is its facts and needs lines.
+    if let Some(runner) = runner {
+        return crate::features::reports::runtime::report_on(state, writer, due, digest, runner);
+    }
     if crate::features::reports::runtime::writes(state) {
         return crate::features::reports::runtime::report(state, writer, due, digest);
     }
@@ -527,7 +585,6 @@ pub fn make_with(
     // posted under All as AI Juggler's summary, never labelled Bot or AI.
     // No compiled default or flag turns Bot's loop off (D-144, D-175).
     let why = why_rollup();
-    let now = crate::commands::now_millis();
     let stored = state.storage.lock().is_ok_and(|storage| {
         store::remember(
             &storage,

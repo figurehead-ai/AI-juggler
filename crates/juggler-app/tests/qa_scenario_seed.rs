@@ -234,6 +234,11 @@ fn lab_past(
             app["script_runs"].as_u64().unwrap_or(0),
             "script",
         ),
+        // AJ-E3870 (NA1): `night = N`, N sessions of the App's own worked
+        // in through the night, one every 110 minutes back from 45 minutes
+        // ago (the night-away replay, tests/qa_night_away.rs, tells what
+        // they did through the report runner).
+        (surface.own, app["night"].as_u64().unwrap_or(0), "night"),
     ];
     if wanted.iter().all(|(_, count, _)| *count == 0) {
         return;
@@ -258,7 +263,11 @@ fn lab_past(
         for n in 0..count {
             let session = lab_uuid(&format!("{id}-{kind}-{n}"));
             let cwd = &cwds[usize::try_from(n).unwrap() % cwds.len()];
-            let ago = (n + 1) * 24 * 60 + if by == StartedBy::Script { 120 } else { 0 };
+            let ago = if kind == "night" {
+                45 + n * 110
+            } else {
+                (n + 1) * 24 * 60 + if by == StartedBy::Script { 120 } else { 0 }
+            };
             let mut args: Vec<std::ffi::OsString> = if surface.tool == "codex" {
                 vec![
                     "codex-thread".into(),
@@ -286,6 +295,12 @@ fn lab_past(
                 args.extend(["--app-record".into(), records.clone().into()]);
             }
             replica(&args);
+        }
+        if kind == "night" {
+            notes.push(format!(
+                "{id}: {count} sessions worked in through the night (NA1's replay tells them)"
+            ));
+            continue;
         }
         notes.push(match by {
             StartedBy::Script => {
@@ -1100,9 +1115,14 @@ fn seed_lab(
         // Persona D3: `days_ago = N`, a session from N days back (History
         // finds it, the rail's today doesn't); its last word half an hour
         // after it started.
+        // NA1: `hours_ago = N`, a session started N hours back (before
+        // the night the replay tells, so a report of 2 AM never names a
+        // session "started 9:44 AM").
         let ago = session["days_ago"]
             .as_u64()
-            .map_or(0, |days| i64::try_from(days).unwrap() * 24 * 3_600_000);
+            .map(|days| days * 24)
+            .or_else(|| session["hours_ago"].as_u64())
+            .map_or(0, |hours| i64::try_from(hours).unwrap() * 3_600_000);
         let started = Timestamp::from_millis(Timestamp::now().millis() - ago);
         let last = Timestamp::from_millis(started.millis() + if ago > 0 { 30 * 60_000 } else { 0 });
         state
@@ -1507,14 +1527,18 @@ fn lab_conversation(
     // open turn has been quiet longer than "Stuck after" (5 min by
     // default): [`OPEN_TURN_QUIET_MINUTES`].
     let open_turn = session["open_turn"].as_bool() == Some(true);
-    let ago_minutes = session["days_ago"].as_u64().map_or(
-        if open_turn {
-            OPEN_TURN_QUIET_MINUTES
-        } else {
-            0
-        },
-        |days| (days * 24 * 60).saturating_sub(30),
-    );
+    let ago_minutes = session["days_ago"]
+        .as_u64()
+        .map(|days| days * 24)
+        .or_else(|| session["hours_ago"].as_u64())
+        .map_or(
+            if open_turn {
+                OPEN_TURN_QUIET_MINUTES
+            } else {
+                0
+            },
+            |hours| (hours * 60).saturating_sub(30),
+        );
     lab_talk(
         state,
         &LabTalk {
