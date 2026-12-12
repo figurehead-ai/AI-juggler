@@ -1905,3 +1905,21 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `crates/juggler-app/src/features/reports/` (groups, briefing, notes, note_turns), `reply/mod.rs`, `agent_bridge/desktop.rs`, juggler-agentbridge `wire.rs`/`mcp.rs`, the UI report components and `report-words.ts`, Settings › AI.
 **Research basis**: docs/design/bot-briefings.md (§12 the desktop routes); docs/design/bot-north-star.md.
 **Handover note**: Logged 2026-12-11 for the headline built in steps 1–6 (78eec2ac9, a3f010255, d4327cd73, e7efe1bb9); the live progress-note lab is owed once a Claude lab account can take a turn (no sign-in sitting is asked, by the standing rule).
+
+### AJ-E3879 Bot states its own acts: the answer tool's structured `did` list, checked against the turn's tool log in every language; retire `claimed_act`'s word lists (0.5.10) | Status: TODO | Priority P1 | Effort M | Depends: AJ-E3878
+**Goal**: Whether Bot claims to have done something is read today from English words (`acting.rs::claimed_act`, `standing()`/`SAME_IN_PAST`, 0.5.9's accepted stopgap). Replace it with the model's own structured claim: the `answer` tool gains a `did` list, each entry an act and the record id it touched, or "none"; code checks every entry against the turn's tool log, which works in every language.
+**User story**: As a user writing to Bot in any language, Bot never tells me it did something it didn't, and never refuses a plain answer because a word looked like an act.
+**UI**: none.
+**Requirements**:
+1. The `answer` tool's shape SHALL carry `did`: a list of {act, record id}, or the explicit "none" (Apple's schema makes every field required: "none" is the easy, documented choice).
+2. Each `did` entry SHALL match a call in the turn's tool log (same act, same record); one that doesn't is a claimed act and is refused, in any language.
+3. A sentence about Bot's own standing behaviour ("I create a report at 9:00 AM") is a fact claim, checked against the Bot-reports node's facts, never an act.
+4. `claimed_act`'s word lists SHALL be retired once the real-model gate shows parity (no rise in claimed acts or refusals on the agent, matrix and misses sets and the persona must-pass rows).
+**UI/UX reasoning**: A keyword gate refused plain factual answers (0.5.9's "How often do you create Bot reports?", refused twice); a structured claim is checkable without guessing grammar.
+**Performance budget**: none added (one small field).
+**Quality gates**: offline tests (a did with a matching call kept, without one refused, in English and German); the real-model gate's parity run before the word lists go.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3879/manifest.md with the parity run.
+**Visual testing**: none.
+**Files to touch**: `features/bot/agent/protocol.rs` (the answer shape), `features/bot/acting.rs`, `features/bot/agent/answer.rs`, the native tool shapes.
+**Research basis**: the coordinator's ruling on 0.5.9's answer-loop round (2026-12-11); docs/design/bot-north-star.md (model reasoning, no keyword routing).
+**Handover note**: Logged 2026-12-11; 0.5.9 keeps `standing()`/`SAME_IN_PAST` only with every hit confirmed against the tool log first, and row 66 checked against the Bot-reports node.
