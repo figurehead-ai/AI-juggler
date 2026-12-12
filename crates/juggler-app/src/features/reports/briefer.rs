@@ -105,6 +105,12 @@ impl<'a> Briefer<'a> {
                 .model
                 .generate_in(&request, &stop, Some(self.lane))
                 .map_err(|_| ())?;
+            // An act, structurally (AJ-E3878): the call offered no tool, so
+            // a generation that calls one is never kept, whatever it says.
+            if !generated.draft.calls.is_empty() {
+                note = Some("Call no tool: answer only in the shape asked for.".into());
+                continue;
+            }
             match briefing::parse(&generated.draft) {
                 None => note = Some("Answer in the shape asked for, every field filled.".into()),
                 Some(brief) => match briefing::holds(&brief, project) {
@@ -171,7 +177,7 @@ fn code_lines(project: &Project<'_>, used: &mut Vec<String>, minute: i64) -> Vec
     {
         *last = urgent;
     }
-    chosen
+    let lines: Vec<Sentence> = chosen
         .into_iter()
         .filter_map(|(outcome, row)| {
             let (text, _) = pick(outcome, used, minute)?;
@@ -180,25 +186,80 @@ fn code_lines(project: &Project<'_>, used: &mut Vec<String>, minute: i64) -> Vec
                 rows: vec![row.clone()],
             })
         })
+        .collect();
+    if !lines.is_empty() {
+        return lines;
+    }
+    // AJ-E3878: a project that only worked in the window gets one line
+    // for its first session that did.
+    project
+        .records
+        .iter()
+        .find_map(|(outcome, row)| {
+            Some(Sentence {
+                text: worked(outcome, used)?,
+                rows: vec![row.clone()],
+            })
+        })
+        .into_iter()
         .collect()
+}
+
+/// AJ-E3878: code's line for a record that only worked in the window,
+/// true by construction ("“lazy-images” in “fernleaf-shop” ended 3
+/// turns."), led by the form the day has used least (`used`, its opener
+/// added).
+fn worked(outcome: &Outcome, used: &mut Vec<String>) -> Option<String> {
+    use super::outcome::{opener, quote};
+    let turns = outcome.turns?;
+    let noun = if turns == 1 { "turn" } else { "turns" };
+    let name = quote(&outcome.name);
+    let forms: Vec<String> = match outcome.project.as_deref().map(quote) {
+        Some(p) => vec![
+            format!("{name} in {p} ended {turns} {noun}."),
+            format!("In {p}, {name} ended {turns} {noun}."),
+            format!("On {p}, {name} ended {turns} {noun}."),
+            format!("{name} ended {turns} {noun} in {p}."),
+        ],
+        None => vec![format!("{name} ended {turns} {noun}.")],
+    };
+    let text = forms
+        .into_iter()
+        .min_by_key(|f| used.iter().filter(|u| **u == opener(f)).count())?;
+    used.push(opener(&text));
+    Some(text)
 }
 
 /// The group's records: its news in the report's order, then its
 /// sessions that wait on the user from before the window (code's verdict
-/// counts them, so its facts carry them), at most [`RECORDS_MAX`].
+/// counts them, so its facts carry them), then (AJ-E3878) its sessions
+/// that only worked in the window or whose agent answered its progress
+/// note (a project moving through turns and a note is briefed from
+/// them), at most [`RECORDS_MAX`].
 fn records_of(group: &Group, news: &[(Outcome, Row)], seed: &Seed) -> Vec<(Outcome, Row)> {
-    let waiting = group.records.iter().filter_map(|id| {
-        if news.iter().any(|(o, _)| o.id == *id) {
-            return None;
-        }
-        let outcome = seed.outcomes.iter().find(|o| o.id == *id && o.is_need())?;
-        let row = seed.rows.iter().find(|r| r.id == *id)?;
-        Some((outcome.clone(), row.clone()))
-    });
+    let of = |keep: &dyn Fn(&Outcome) -> bool| -> Vec<(Outcome, Row)> {
+        group
+            .records
+            .iter()
+            .filter(|id| !news.iter().any(|(o, _)| o.id == **id))
+            .filter_map(|id| {
+                let outcome = seed.outcomes.iter().find(|o| o.id == *id)?;
+                let outcome = Outcome {
+                    noted: outcome.noted || seed.noted(id),
+                    ..outcome.clone()
+                };
+                let row = seed.rows.iter().find(|r| r.id == *id)?;
+                keep(&outcome).then(|| (outcome, row.clone()))
+            })
+            .collect()
+    };
+    let waiting = of(&|o| o.is_need());
+    let moved = of(&|o| !o.is_need() && o.moved());
     news.iter()
         .filter(|(o, _)| group.records.contains(&o.id))
         .cloned()
         .chain(waiting)
+        .chain(moved)
         .take(RECORDS_MAX)
         .collect()
 }
@@ -232,6 +293,7 @@ impl Drafter for Briefer<'_> {
                 about: self.about.map(|about| about(group)).unwrap_or_default(),
                 avoid: briefing::most_used(&today),
                 notes: seed.notes_of(group),
+                lang: seed.reader.lang,
             };
             let code = code_lines(&project, &mut used, minute);
             let Ok(briefed) = self.brief(&project, told) else {

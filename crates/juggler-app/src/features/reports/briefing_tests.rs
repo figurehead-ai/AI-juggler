@@ -83,6 +83,7 @@ fn plain<'g>(g: &'g Group, records: &[(Outcome, Row)]) -> Project<'g> {
         about: Vec::new(),
         avoid: Vec::new(),
         notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
     }
 }
 
@@ -117,6 +118,7 @@ fn the_call_reads_the_project_and_its_questions() {
         about: vec!["A documentation site for the shop.".into()],
         avoid: vec!["_ is".into()],
         notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
     };
     let lines = facts(&project);
     assert!(lines[0].contains("“docs-site”"), "{}", lines[0]);
@@ -141,6 +143,7 @@ fn the_call_reads_the_project_and_its_questions() {
         about: Vec::new(),
         avoid: Vec::new(),
         notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
     };
     let lines = facts(&project);
     assert!(
@@ -207,6 +210,7 @@ fn the_verdict_agrees_with_the_state() {
         about: Vec::new(),
         avoid: Vec::new(),
         notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
     };
     assert!(verdict_holds(Verdict::WaitingOnYou, &asking));
     assert!(verdict_holds(Verdict::Stuck, &asking));
@@ -222,6 +226,7 @@ fn the_verdict_agrees_with_the_state() {
         about: Vec::new(),
         avoid: Vec::new(),
         notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
     };
     assert!(verdict_holds(Verdict::Moving, &measured));
     assert!(
@@ -236,6 +241,7 @@ fn the_verdict_agrees_with_the_state() {
         about: Vec::new(),
         avoid: Vec::new(),
         notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
     };
     assert!(verdict_holds(Verdict::Done, &all));
 }
@@ -252,6 +258,7 @@ fn a_figure_is_the_projects_own_measure() {
         about: Vec::new(),
         avoid: Vec::new(),
         notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
     };
     let holds_with = |text: &str| figures_hold(&brief(Verdict::Moving, text, &[], &[1]), &project);
     assert!(holds_with(
@@ -269,6 +276,7 @@ fn a_figure_is_the_projects_own_measure() {
         about: Vec::new(),
         avoid: Vec::new(),
         notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
     };
     let b = brief(Verdict::Moving, "“docs-site” is about 40% done.", &[], &[1]);
     assert!(!figures_hold(&b, &unmeasured));

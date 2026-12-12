@@ -47,10 +47,20 @@ pub fn write(
 ) -> Result<Written, CoreError> {
     // §2.1 (amended): the delta against the previous report; nothing new,
     // no report at all.
-    let mut seed = seed.clone().since(previous(store, now_ms)?);
+    // AJ-E3878: a session whose agent answered its note is evidence.
+    let mut seed = seed
+        .clone()
+        .since(previous(store, now_ms)?)
+        .with_notes_marked();
     seed.openers.extend(openers_today(store, now_ms, zone)?);
     let seed = &seed;
-    if !seed.outcomes.is_empty() && seed.news().is_empty() {
+    // An agent's answered progress note is its own account of the window
+    // (D-196): a report is written for it even when nothing else is news.
+    let noted = seed
+        .outcomes
+        .iter()
+        .any(|o| o.noted && seed.in_scope(&o.id));
+    if !seed.outcomes.is_empty() && seed.news().is_empty() && !noted {
         return Ok(Written::Nothing);
     }
     begin(store, seed, id, now_ms)?;
@@ -68,6 +78,7 @@ pub fn write(
         outcomes: &seed.outcomes,
         needs: seed.needs().len(),
         measured: &measured,
+        lang: seed.reader.lang,
     };
     let (tries, last) = match drafted(drafter, seed, &rules) {
         Ok(tried) => tried,

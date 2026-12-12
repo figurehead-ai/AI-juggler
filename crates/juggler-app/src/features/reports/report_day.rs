@@ -327,6 +327,33 @@ pub fn seed(variant: Variant) -> Seed {
     if variant == Variant::German {
         seed.prefs_lines.push(GERMAN_LINE.to_owned());
     }
+    // AJ-E3878: the reader's language, read as the runtime reads it (here
+    // from her stated line alone: no card, questions or Mac in the
+    // fixture).
+    seed.reader = super::reader::resolve(&super::reader::Read {
+        stated: &seed.prefs_lines,
+        ..super::reader::Read::default()
+    });
+    seed
+}
+
+/// The turns lazy-images ended in the window, in [`without_merge`].
+pub const TURNS: u32 = 3;
+
+/// AJ-E3878's day: the same, but lazy-images' pull request isn't merged
+/// yet; fernleaf-shop moves only through its turns in the window
+/// ([`TURNS`]) and its agent's progress note.
+#[must_use]
+pub fn without_merge(variant: Variant) -> Seed {
+    let mut seed = seed(variant);
+    let id = id_of("lazy-images");
+    for line in seed.rollup.lines.iter_mut().filter(|l| l.session_id == id) {
+        line.turns = Some(TURNS);
+    }
+    for o in seed.outcomes.iter_mut().filter(|o| o.id == id) {
+        o.merged = false;
+        o.turns = Some(TURNS);
+    }
     seed
 }
 

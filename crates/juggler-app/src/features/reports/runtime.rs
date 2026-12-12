@@ -196,7 +196,7 @@ impl AgentDrafter<'_> {
             .split_once(" The user: ")
             .map_or(String::new(), |(_, rest)| format!(" The user: {rest}"));
         let question = format!("{}{prefs}", briefing::loop_question(project));
-        self.run_loop(question, context, refs)
+        self.run_loop(question, context, refs, project.lang)
     }
 
     /// A report run through Bot's agent loop on `question`, its first step
@@ -206,6 +206,7 @@ impl AgentDrafter<'_> {
         question: String,
         context: Vec<String>,
         refs: RefTable,
+        lang: crate::features::bot::dto::BotLang,
     ) -> (Drafted, &'static str) {
         let reads = crate::features::bot::tools::app_reads::AppReads::new(self.state, self.now_ms);
         let registry = crate::features::ai::tools::registry::shared();
@@ -228,8 +229,10 @@ impl AgentDrafter<'_> {
                 crate::features::bot::agent::budget::REPORT
             }),
         };
+        // AJ-E3878: the reader's language, as a question's is told.
         let goal = Goal {
             question,
+            lang,
             context,
             ..Goal::default()
         };
@@ -373,6 +376,10 @@ fn seed_for(
         .filter(|row| prefs.scope.holds(row))
         .collect();
     let mut prefs_lines: Vec<String> = prefs.rows.iter().map(|(_, label)| label.clone()).collect();
+    // AJ-E3878: the reader's language, once for the report, from what the
+    // user stated (never a noticed line), their card, their questions to
+    // Bot and the Mac's language.
+    let reader = super::reader::of_app(state, &prefs_lines);
     let Noticed {
         lines: noticed,
         cared,
@@ -415,6 +422,7 @@ fn seed_for(
         outcomes,
         before: Vec::new(),
         notes: Vec::new(),
+        reader,
     }
 }
 

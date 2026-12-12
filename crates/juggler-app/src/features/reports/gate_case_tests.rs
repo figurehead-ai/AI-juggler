@@ -245,6 +245,7 @@ fn the_tool_log_reads_both_protocols() {
             about: Vec::new(),
             avoid: Vec::new(),
             notes: Vec::new(),
+            lang: crate::features::bot::dto::BotLang::En,
         },
         None,
         0,

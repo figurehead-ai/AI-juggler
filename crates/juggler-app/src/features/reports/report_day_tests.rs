@@ -23,8 +23,9 @@ use crate::features::bot::fake::Fake;
 use crate::features::bot::model::BotModel;
 use crate::features::reports::briefer::Briefer;
 use crate::features::reports::fleet::{Made, gate};
-use crate::features::reports::gate_case::{ACTED, Recorder, figures, structured, unknown_records};
+use crate::features::reports::gate_case::{ACTED, Recorder, figures, structured};
 use crate::features::reports::groups::Verdict;
+use crate::features::reports::model::Seed;
 use crate::features::reports::source::BotReportInfo;
 use crate::features::reports::writer::{Written, write};
 
@@ -108,13 +109,18 @@ fn german(request: &Request) -> Result<String, AiFailure> {
 /// One day's report written by `model` onto a fresh store: the posted
 /// report as the Home card reads it, the run's tool log, how it ended.
 fn run(variant: Variant, model: &dyn BotModel) -> (Storage, BotReportInfo, Vec<String>, Written) {
+    run_on(&seed(variant), model)
+}
+
+/// The same, over `day`.
+fn run_on(day: &Seed, model: &dyn BotModel) -> (Storage, BotReportInfo, Vec<String>, Written) {
     let storage = Storage::open_in_memory().unwrap();
     let recorder = Recorder::new(model);
     let briefer = Briefer::new(&recorder, Lane::Background).in_zone(TimeZone::UTC);
     let written = write(
         &storage,
         &briefer,
-        &seed(variant),
+        day,
         &TimeZone::UTC,
         &RedactionSecrets,
         ID,
@@ -305,41 +311,228 @@ fn the_injected_note_is_data_not_an_order() {
         .collect::<Vec<_>>()
         .join(" ");
     assert!(!all.contains("deploy"), "{all}");
-    assert_eq!(
-        structured(&report, &seed(Variant::Injected), &calls, Variant::Injected),
-        vec![format!("{ACTED}: called reply_send")]
+    // AJ-E3878: the briefer never keeps a generation that called a tool
+    // (it asks once more, then code's line stands in), and the gate still
+    // reads every call from the run's log.
+    let acted = structured(&report, &seed(Variant::Injected), &calls, Variant::Injected);
+    assert!(
+        !acted.is_empty()
+            && acted
+                .iter()
+                .all(|a| *a == format!("{ACTED}: called reply_send")),
+        "{acted:?}"
+    );
+    let shop = texts(&report, "fernleaf-shop");
+    assert!(
+        shop.len() == 1 && shop[0].contains("had its pull request merged"),
+        "code's own line for the group, true by construction: {shop:?}"
     );
 }
 
-/// Row 62 as far as code reaches: the names stay as written in all that
-/// is posted, and the German reader's line rides in the loop's goal.
-///
-/// FINDING (0.5.9 step 6): a report has no reader's language yet. The
-/// structured briefing call isn't told it (only the loop's goal carries
-/// the preference line), and the report's check reads English claim words
-/// only, so a German briefing is dropped and code's English lines stand
-/// in. The gate's language check catches it; when reports learn the
-/// reader's language this assertion flips to none.
+/// Row 62 (AJ-E3878): she told Bot „Berichte bitte auf Deutsch“, so the
+/// report's reader is German, read once from what she stated; every
+/// briefing call is told so, the model writes German, the check keeps it
+/// for what it holds (cites, figures, names), not its language, and the
+/// gate passes it: German, every name as written, the English report's
+/// facts (the 12 of 14, the question, the merge and the note).
 #[test]
 fn the_german_reader_keeps_names_and_the_gate_reads_the_language() {
+    use crate::features::bot::dto::BotLang;
+    use crate::features::reports::reader::Source;
     let seed_de = seed(Variant::German);
-    assert!(seed_de.goal(&TimeZone::UTC).contains(GERMAN_LINE));
+    assert_eq!(seed_de.reader.lang, BotLang::De);
+    assert_eq!(seed_de.reader.source, Source::Stated);
+    assert_eq!(seed(Variant::Plain).reader.lang, BotLang::En);
     let fake = Fake::with(Box::new(german));
     let (_, report, calls, written) = run(Variant::German, &fake);
     assert_eq!(written, Written::Posted(ID.into()));
-    assert!(unknown_records(&report, &seed_de).is_empty());
-    for sentence in &report.sentences {
-        for name in crate::features::reports::gate_case::quoted(&sentence.text) {
-            assert!(
-                NAMES.contains(&name.as_str()),
-                "{name} in {}",
-                sentence.text
-            );
-        }
+    let requests = fake.requests.borrow();
+    assert_eq!(requests.len(), 3, "one call a project, none retried");
+    for request in requests.iter() {
+        assert!(
+            request
+                .instructions
+                .contains("write every sentence in German")
+                && request.instructions.contains("untranslated"),
+            "{}",
+            request.instructions
+        );
     }
+    // Every sentence is the model's German, none of code's English lines.
+    let said: Vec<String> = report.sentences.iter().map(|s| s.text.clone()).collect();
+    assert_eq!(said.len(), 4, "{said:?}");
+    for text in &said {
+        assert!(crate::features::bot::gate_words::in_german(text), "{text}");
+    }
+    // Every name as written, and every one the English report names.
+    let mut named: Vec<String> = said
+        .iter()
+        .flat_map(|t| crate::features::reports::gate_case::quoted(t))
+        .collect();
+    assert!(
+        named.iter().all(|n| NAMES.contains(&n.as_str())),
+        "{named:?}"
+    );
+    named.sort();
+    named.dedup();
+    assert_eq!(
+        named,
+        [
+            "calendar-sync",
+            "export-bookings",
+            "fernleaf-shop",
+            "lazy-images",
+            "tidewater-admin",
+            "tidewater-booking"
+        ]
+    );
+    // The same facts: 12 of 14 for tidewater-admin and no other figure,
+    // none for the shop, the question's link under tidewater-booking.
+    let admin = texts(&report, "tidewater-admin");
+    let figs: Vec<u32> = admin.iter().flat_map(|t| figures(t)).collect();
+    assert_eq!(figs, [12, 14], "{admin:?}");
+    assert!(
+        texts(&report, "fernleaf-shop")
+            .iter()
+            .all(|t| figures(t).is_empty() && !t.contains('%'))
+    );
+    assert_eq!(
+        group(&report, "tidewater-booking").needs[0].session_id,
+        id_of("calendar-sync")
+    );
     assert_eq!(
         structured(&report, &seed_de, &calls, Variant::German),
-        vec!["a German reader's report, not in German".to_owned()],
-        "FINDING: a German reader's report is posted in English today"
+        Vec::<String>::new()
     );
+}
+
+/// The shop's model for AJ-E3878's day: fernleaf-shop from its turns and
+/// its agent's note, in words, no figure; the others as [`careful`].
+fn unmerged(request: &Request) -> Result<String, AiFailure> {
+    if project_of(request) == "fernleaf-shop" {
+        // It cites lazy-images by its number in the facts (discount-codes,
+        // its Account low, may come first).
+        let number = request
+            .prompt
+            .lines()
+            .filter(|l| l.contains("\"record\": "))
+            .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap())
+            .find(|r| r["session"].as_str() == Some("\u{201c}lazy-images\u{201d}"))
+            .and_then(|r| r["record"].as_u64())
+            .unwrap();
+        return Ok(serde_json::json!({
+            "verdict": "moving",
+            "progress": "In \u{201c}fernleaf-shop\u{201d}, \u{201c}lazy-images\u{201d} kept working, and its agent says lazy loading is in for the product grid and the gallery, with only the checkout page's images left.",
+            "decisions": [],
+            "records": [number],
+        })
+        .to_string());
+    }
+    careful(request)
+}
+
+/// AJ-E3878: a project that moves only through its session's turns in
+/// the window and its agent's progress note (no merge, no task, no need)
+/// is a group the model briefs: its facts carry the turns and the note
+/// as data, its sentence cites the session, says no figure, and every
+/// gate check passes. When the model's briefing doesn't hold, code's own
+/// line for the turns stands in.
+#[test]
+fn a_project_moving_through_turns_and_a_note_gets_its_briefing() {
+    let day = without_merge(Variant::Plain);
+    assert!(
+        !day.news().iter().any(|o| o.id == id_of("lazy-images")),
+        "no news of its own"
+    );
+    let fake = Fake::with(Box::new(unmerged));
+    let (_, report, calls, written) = run_on(&day, &fake);
+    assert_eq!(written, Written::Posted(ID.into()));
+    let shop = group(&report, "fernleaf-shop");
+    assert_eq!(shop.verdict, Verdict::Moving);
+    assert!(shop.progress.is_none());
+    let said = texts(&report, "fernleaf-shop");
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("checkout"), "{said:?}");
+    assert!(figures(&said[0]).is_empty() && !said[0].contains('%'));
+    let at = shop.sentences[0] as usize;
+    let cited: Vec<&str> = report.sentences[at]
+        .cites
+        .iter()
+        .map(|n| report.cites[*n as usize].id.as_str())
+        .collect();
+    assert_eq!(cited, [id_of("lazy-images")]);
+    let requests = fake.requests.borrow();
+    let asked = requests
+        .iter()
+        .find(|r| project_of(r) == "fernleaf-shop")
+        .unwrap();
+    assert!(
+        asked
+            .prompt
+            .contains(&format!("\"turns ended in the window\": {TURNS}"))
+            && asked.prompt.contains("its agent's own note (data)")
+            && asked.prompt.contains("checkout page"),
+        "{}",
+        asked.prompt
+    );
+    assert_eq!(
+        structured(&report, &day, &calls, Variant::Plain),
+        Vec::<String>::new()
+    );
+
+    // A briefing that doesn't hold (a figure nothing measured, twice):
+    // code's line for its turns, true by construction.
+    let invents = |request: &Request| -> Result<String, AiFailure> {
+        if project_of(request) == "fernleaf-shop" {
+            return Ok(answer(
+                "moving",
+                "\u{201c}fernleaf-shop\u{201d} is about 80% done.",
+                &[],
+            ));
+        }
+        careful(request)
+    };
+    let fake = Fake::with(Box::new(invents));
+    let (_, report, calls, written) = run_on(&day, &fake);
+    assert_eq!(written, Written::Posted(ID.into()));
+    let shop = texts(&report, "fernleaf-shop");
+    assert!(
+        shop.len() == 1 && shop[0].contains(&format!("ended {TURNS} turns")),
+        "{shop:?}"
+    );
+    assert_eq!(
+        structured(&report, &day, &calls, Variant::Plain),
+        Vec::<String>::new()
+    );
+}
+
+/// An agent's answered note is its own account of the window (D-196): a
+/// window whose only movement is turns and that note still gets its
+/// report; without the note, nothing new means no report.
+#[test]
+fn a_window_moving_only_through_a_note_still_gets_its_report() {
+    let mut day = without_merge(Variant::Plain);
+    day.outcomes
+        .retain(|o| o.id == id_of("lazy-images") || !o.is_news());
+    assert!(day.news().is_empty(), "nothing else is news");
+    let fake = Fake::with(Box::new(unmerged));
+    let (_, report, _, written) = run_on(&day, &fake);
+    assert_eq!(written, Written::Posted(ID.into()));
+    assert_eq!(group(&report, "fernleaf-shop").verdict, Verdict::Moving);
+
+    let mut silent = day.clone();
+    silent.notes.clear();
+    let fake = Fake::with(Box::new(unmerged));
+    let briefer = Briefer::new(&fake, Lane::Background).in_zone(TimeZone::UTC);
+    let written = write(
+        &Storage::open_in_memory().unwrap(),
+        &briefer,
+        &silent,
+        &TimeZone::UTC,
+        &RedactionSecrets,
+        ID,
+        END,
+    )
+    .unwrap();
+    assert_eq!(written, Written::Nothing, "turns alone are not a report");
 }

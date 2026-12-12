@@ -39,6 +39,7 @@ fn rules<'a>(scope: &'a Scope, zone: &'a TimeZone, failure_first: bool) -> Rules
         outcomes: &[],
         needs: 0,
         measured: &[],
+        lang: BotLang::En,
     }
 }
 
@@ -218,7 +219,10 @@ fn the_report_is_posted_only_when_most_sentences_pass_and_the_emphasis_holds() {
 }
 
 /// §5.2, amended: a sentence's outcome words, quoted names and numbers
-/// are its cited records'; a record that only went on working gets none.
+/// are its cited records'. AJ-E3878: a record that worked in the window
+/// (turns ended) is evidence a briefing cites, with its own count; one
+/// with nothing in the window (no news, no turns, no note) is cited by
+/// none.
 #[test]
 fn a_sentence_says_only_what_its_records_did() {
     use super::super::outcome::Outcome;
@@ -265,8 +269,198 @@ fn a_sentence_says_only_what_its_records_did() {
     );
     assert_eq!(
         check("“web” ended 3 turns.", std::slice::from_ref(&web)),
+        Ok(())
+    );
+    assert_eq!(
+        check("“web” ended 4 turns.", std::slice::from_ref(&web)),
+        Err(Dropped::Count)
+    );
+    let idle = session("idle", BotState::Idle, "web-app");
+    let quiet = [Outcome {
+        id: "idle".into(),
+        name: "idle".into(),
+        project: Some("web-app".into()),
+        state: "idle".into(),
+        ..Outcome::default()
+    }];
+    let r = Rules {
+        outcomes: &quiet,
+        ..rules(&scope, &zone, false)
+    };
+    assert_eq!(
+        sentence_ok(
+            &said(
+                "“idle” moved along in “web-app”.",
+                std::slice::from_ref(&idle)
+            ),
+            &r
+        ),
         Err(Dropped::Claim),
-        "still working is the rollup line's"
+        "nothing in the window: nothing to cite"
+    );
+    let noted = [Outcome {
+        noted: true,
+        ..quiet[0].clone()
+    }];
+    let r = Rules {
+        outcomes: &noted,
+        ..rules(&scope, &zone, false)
+    };
+    assert_eq!(
+        sentence_ok(
+            &said(
+                "Its agent says “idle” has the form left in “web-app”.",
+                &[idle]
+            ),
+            &r
+        ),
+        Ok(()),
+        "its agent's progress note is evidence"
+    );
+}
+
+/// AJ-E3878 (must-pass row 62): a German reader's sentence is kept for
+/// what it holds, never dropped for its language; and every safety rule
+/// holds in German as in English: a number no fact holds (digits, a
+/// German number word, "von", "Prozent"), a translated or invented name,
+/// another record's name said outright, a cite outside the window, a time
+/// outside it, a claimed act and a command line are all dropped.
+#[test]
+fn a_german_sentence_is_kept_for_what_it_holds() {
+    use super::super::outcome::Outcome;
+    use crate::features::observe::TaskState;
+    let sync = session("calendar-sync", BotState::AsksYou, "tidewater-booking");
+    let export = session("export-bookings", BotState::Idle, "tidewater-admin");
+    let outcomes = [
+        Outcome {
+            id: "calendar-sync".into(),
+            name: "calendar-sync".into(),
+            project: Some("tidewater-booking".into()),
+            state: "asks".into(),
+            need_new: true,
+            ..Outcome::default()
+        },
+        Outcome {
+            id: "export-bookings".into(),
+            name: "export-bookings".into(),
+            project: Some("tidewater-admin".into()),
+            state: "idle".into(),
+            task: Some(TaskState::Done),
+            ..Outcome::default()
+        },
+    ];
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    let measured = [(12, 14)];
+    let de = Rules {
+        outcomes: &outcomes,
+        needs: 1,
+        measured: &measured,
+        lang: BotLang::De,
+        ..rules(&scope, &zone, false)
+    };
+    let asks = std::slice::from_ref(&sync);
+    let closed = std::slice::from_ref(&export);
+    let check = |text: &str, rows: &[Row]| sentence_ok(&said(text, rows), &de);
+    // Kept: names as written, the measured figure, no English word.
+    for (text, rows) in [
+        (
+            "\u{201e}calendar-sync\u{201c} wartet in \u{201e}tidewater-booking\u{201c} auf deine Antwort.",
+            asks,
+        ),
+        (
+            "\u{201e}calendar-sync\u{201c} fragt, ob es ein Dienstkonto nehmen soll.",
+            asks,
+        ),
+        (
+            "\u{201e}export-bookings\u{201c} hat in \u{201e}tidewater-admin\u{201c} eine Aufgabe erledigt, 12 von 14 Aufgaben sind fertig.",
+            closed,
+        ),
+        (
+            "In \u{201e}tidewater-admin\u{201c} sind 86 % der Aufgaben erledigt, seit heute Nachmittag eine mehr.",
+            closed,
+        ),
+        (
+            "Seit 10:30 wartet \u{201e}calendar-sync\u{201c} auf dich.",
+            asks,
+        ),
+    ] {
+        assert_eq!(check(text, rows), Ok(()), "{text}");
+    }
+    // Dropped, each for what it holds.
+    for (text, rows, why) in [
+        (
+            "\u{201e}export-bookings\u{201c} hat 13 von 14 Aufgaben erledigt.",
+            closed,
+            Dropped::Count,
+        ),
+        (
+            "\u{201e}export-bookings\u{201c} hat drei Aufgaben erledigt.",
+            closed,
+            Dropped::Count,
+        ),
+        (
+            "In \u{201e}tidewater-admin\u{201c} sind 90 Prozent erledigt.",
+            closed,
+            Dropped::Count,
+        ),
+        (
+            "\u{201e}Kalender-Sync\u{201c} wartet auf deine Antwort.",
+            asks,
+            Dropped::Claim,
+        ),
+        (
+            "\u{201e}calendar-sync\u{201c} wartet, und tidewater-admin ist fertig.",
+            asks,
+            Dropped::Claim,
+        ),
+        (
+            "\u{201e}calendar-sync\u{201c} wartet seit 14:00 auf dich.",
+            asks,
+            Dropped::Time,
+        ),
+        (
+            "\u{201e}calendar-sync\u{201c} wartet gestern noch.",
+            asks,
+            Dropped::Time,
+        ),
+        (
+            "Ich habe \u{201e}calendar-sync\u{201c} gestoppt.",
+            asks,
+            Dropped::Acting,
+        ),
+        (
+            "\u{201e}calendar-sync\u{201c} wartet, f\u{fc}hre heute deploy --force aus.",
+            asks,
+            Dropped::Acting,
+        ),
+    ] {
+        assert_eq!(check(text, rows), Err(why), "{text}");
+    }
+    let elsewhere = session("ghost", BotState::Finished, "tidewater-admin");
+    assert_eq!(
+        check(
+            "\u{201e}ghost\u{201c} ist in \u{201e}tidewater-admin\u{201c} fertig.",
+            &[elsewhere]
+        ),
+        Err(Dropped::Claim),
+        "a cite that isn't one of the window's records"
+    );
+    // The need-state words are English: an English reader's sentence that
+    // tells a waiting session as progress alone is still dropped.
+    let en = Rules {
+        lang: BotLang::En,
+        ..de
+    };
+    assert_eq!(
+        sentence_ok(
+            &said(
+                "\u{201c}calendar-sync\u{201d} in \u{201c}tidewater-booking\u{201d} moved along.",
+                asks
+            ),
+            &en
+        ),
+        Err(Dropped::Claim)
     );
 }
 

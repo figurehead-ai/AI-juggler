@@ -321,7 +321,9 @@ fn verdict(of: &[&Outcome]) -> Verdict {
     if !working && !of.is_empty() && of.iter().all(|o| o.state == "finished") {
         return Verdict::Done;
     }
-    if working || of.iter().any(|o| o.is_news()) {
+    // AJ-E3878: turns ended in the window, or its agent's own progress
+    // note, move a project as news does.
+    if working || of.iter().any(|o| o.is_news() || o.moved()) {
         return Verdict::Moving;
     }
     Verdict::Quiet

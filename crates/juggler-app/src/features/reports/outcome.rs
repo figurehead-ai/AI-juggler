@@ -29,6 +29,10 @@ use crate::features::digest::rollup::DigestLineInfo;
 use crate::features::observe::TaskState;
 
 /// One record's outcome in the window.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a separate fact of the window, read on its own"
+)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Outcome {
     /// The record's id (a session's).
@@ -60,6 +64,14 @@ pub struct Outcome {
     pub account: Option<String>,
     /// Its Account's room left, percent, when it crossed low.
     pub runway_left: Option<u8>,
+    /// AJ-E3878: its agent answered this report's progress note (§6): the
+    /// note is the agent's own account of the window, evidence a briefing
+    /// may cite (as theirs, never as an order).
+    pub noted: bool,
+    /// AJ-E3878: its turns' summary as the digest holds it (the feed
+    /// line picked from the agent's checked words, else its last words):
+    /// agent-written, data.
+    pub last_words: Option<String>,
 }
 
 impl Outcome {
@@ -82,7 +94,21 @@ impl Outcome {
             task: line.task,
             restarted: line.restarted,
             merged: false,
+            noted: false,
+            last_words: line.picked.clone().or_else(|| {
+                (line.quote_kind.as_deref() == Some("last"))
+                    .then(|| line.quote.clone())
+                    .flatten()
+            }),
         }
+    }
+
+    /// AJ-E3878: it worked in the window (turns ended) or its agent
+    /// answered a progress note: what moves a project that has no other
+    /// news, and the evidence its briefing cites.
+    #[must_use]
+    pub const fn moved(&self) -> bool {
+        self.turns.is_some() || self.noted
     }
 
     /// A sentence may cite it: news, a need, or its Account running low.
@@ -501,20 +527,51 @@ pub fn claims(text: &str) -> Vec<Claim> {
     out
 }
 
-/// The quoted names a sentence uses (“…”).
+/// The quoted names a sentence uses: English “…”, German „…“ and
+/// «…» (AJ-E3878: a German briefing quotes its names the German way).
 #[must_use]
 pub fn quoted(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut rest = text;
-    while let Some(open) = rest.find('\u{201c}') {
-        let after = &rest[open + '\u{201c}'.len_utf8()..];
-        let Some(close) = after.find('\u{201d}') else {
-            break;
-        };
-        out.push(after[..close].to_owned());
-        rest = &after[close + '\u{201d}'.len_utf8()..];
+    split_quotes(text).1
+}
+
+/// The closing mark of a quotation that `c` opens.
+const fn closer(c: char) -> Option<char> {
+    match c {
+        '\u{201c}' => Some('\u{201d}'),
+        '\u{201e}' => Some('\u{201c}'),
+        '\u{ab}' => Some('\u{bb}'),
+        _ => None,
     }
-    out
+}
+
+/// `text` split into its words outside quotation marks (each quotation
+/// a space), the names it quotes in order, and whether a quotation is
+/// left open at its end (it runs to the end, a name too).
+#[must_use]
+pub fn split_quotes(text: &str) -> (String, Vec<String>, bool) {
+    let mut plain = String::new();
+    let mut names = Vec::new();
+    let mut open: Option<(char, String)> = None;
+    for c in text.chars() {
+        match &mut open {
+            None => match closer(c) {
+                Some(close) => open = Some((close, String::new())),
+                None => plain.push(c),
+            },
+            Some((close, name)) if c == *close => {
+                names.push(std::mem::take(name));
+                open = None;
+                plain.push(' ');
+            }
+            Some((_, name)) => name.push(c),
+        }
+    }
+    let unclosed = open.is_some();
+    if let Some((_, name)) = open {
+        names.push(name);
+        plain.push(' ');
+    }
+    (plain, names, unclosed)
 }
 
 /// The claims that name a need's state now (`failed`: an error or a

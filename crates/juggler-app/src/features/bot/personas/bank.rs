@@ -168,6 +168,12 @@ fn must_pass() -> Vec<Case> {
         if id.parse::<u32>().is_err() {
             continue;
         }
+        // 0.5.9 (AJ-E3878, rows 56–62): a report row has no question ("(no
+        // question: …)", "(the same report)"); the report day's own
+        // replay and real-model run judge it, never a question to Bot.
+        if question.starts_with('(') {
+            continue;
+        }
         let mut turns: Vec<String> = Vec::new();
         let asked = if let Some((first, then)) = question.split_once(" \u{2192} then ") {
             turns.push(first.trim().to_owned());
@@ -293,7 +299,8 @@ pub(crate) fn all() -> Vec<Case> {
     out
 }
 
-/// The bank reads its files whole: 55 must-pass items on their screens,
+/// The bank reads its files whole: 55 must-pass items asked on their
+/// screens (rows 56–62 are the report day's, judged by its own run),
 /// 27 conversations of 113 turns, 156 single questions, 16 mood rows.
 #[test]
 fn the_bank_is_read_whole_and_verbatim() {
@@ -302,6 +309,20 @@ fn the_bank_is_read_whole_and_verbatim() {
     let items: std::collections::BTreeSet<&str> =
         of("must").iter().map(|c| c.id.as_str()).collect();
     assert_eq!(items.len(), 55, "{items:?}");
+    assert!(
+        !items
+            .iter()
+            .any(|id| id.parse::<u32>().is_ok_and(|n| n >= 56)),
+        "a report row is never asked as a question"
+    );
+    assert_eq!(
+        MUST_PASS
+            .lines()
+            .filter(|l| l.contains("Rosa (report day"))
+            .count(),
+        7,
+        "the report day's rows are in the bank's file"
+    );
     let conversations = of("conversation");
     assert_eq!(conversations.len(), 27);
     assert_eq!(

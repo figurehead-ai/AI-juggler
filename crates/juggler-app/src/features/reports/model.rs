@@ -64,6 +64,9 @@ pub struct Seed {
     /// The progress notes asked for this report (§6, D-196): each with its
     /// line under the report and the agent's answer, as data.
     pub notes: Vec<super::notes::Note>,
+    /// AJ-E3878: the reader's language, read once for the report
+    /// ([`super::reader`]): the model writes in it, the check reads it.
+    pub reader: super::reader::Reader,
 }
 
 impl Seed {
@@ -95,15 +98,43 @@ impl Seed {
             before: Vec::new(),
             progress,
             notes: Vec::new(),
+            reader: super::reader::Reader::default(),
         }
+    }
+
+    /// `id`'s agent answered this report's progress note.
+    #[must_use]
+    pub fn noted(&self, id: &str) -> bool {
+        self.notes
+            .iter()
+            .any(|n| n.line.session_id == id && n.answer.as_deref().is_some_and(|a| !a.is_empty()))
+    }
+
+    /// This seed with each outcome whose agent answered its note marked
+    /// (AJ-E3878: the note is evidence its briefing may cite).
+    #[must_use]
+    pub fn with_notes_marked(mut self) -> Self {
+        let noted: Vec<bool> = self.outcomes.iter().map(|o| self.noted(&o.id)).collect();
+        for (o, noted) in self.outcomes.iter_mut().zip(noted) {
+            o.noted |= noted;
+        }
+        self
     }
 
     /// The window's records in scope, grouped one group a project (or App)
     /// and ranked (briefings §2), each with its measured progress.
     #[must_use]
     pub fn groups(&self) -> Vec<super::groups::Group> {
-        let records: Vec<(&Outcome, Option<&Row>)> = self
+        // AJ-E3878: a session whose agent answered its note has moved.
+        let marked: Vec<Outcome> = self
             .outcomes
+            .iter()
+            .map(|o| Outcome {
+                noted: o.noted || self.noted(&o.id),
+                ..o.clone()
+            })
+            .collect();
+        let records: Vec<(&Outcome, Option<&Row>)> = marked
             .iter()
             .filter(|o| self.in_scope(&o.id))
             .map(|o| (o, self.rows.iter().find(|r| r.id == o.id)))

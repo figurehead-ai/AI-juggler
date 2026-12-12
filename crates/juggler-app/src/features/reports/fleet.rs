@@ -421,6 +421,10 @@ fn seed(
         outcomes,
         before: Vec::new(),
         notes: Vec::new(),
+        reader: super::reader::resolve(&super::reader::Read {
+            stated: &day.prefs_lines,
+            ..super::reader::Read::default()
+        }),
         progress: std::collections::HashMap::new(),
         rows,
         scope: day.scope.clone(),
@@ -476,8 +480,8 @@ fn cited_states(storage: &Storage, id: &str) -> Option<Vec<(String, String)>> {
 /// in a row cite the same news in the same states (0.5.9: a need restated
 /// from before the window is a briefing's verdict, not news); a report
 /// whose window finished something says so in at least one sentence about
-/// it; nothing that only went on working gets a sentence, only the rollup
-/// line. Added 2026-12-04: no session that needs the user is told without
+/// it; nothing that did nothing in the window gets a sentence (a session
+/// that only ended turns is a briefing's evidence since AJ-E3878). Added 2026-12-04: no session that needs the user is told without
 /// its state ([`unnamed_need`]), and no clause runs through the day's
 /// sentences ([`repeated`]). What breaks them, by report.
 #[must_use]
@@ -557,10 +561,13 @@ pub fn gate(storage: &Storage, made: &[Made]) -> Vec<String> {
                 m.id
             ));
         }
+        // AJ-E3878: a session that worked in the window (turns, or its
+        // agent's note) is a briefing's evidence; one with nothing in the
+        // window is never a sentence's.
         if sentences
             .iter()
             .flat_map(|s| s.cites.iter().filter_map(outcome))
-            .any(|o| o.still_working())
+            .any(|o| o.still_working() && !o.moved())
         {
             out.push(format!(
                 "{}: a sentence about a session that only went on working",

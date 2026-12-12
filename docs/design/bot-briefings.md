@@ -266,3 +266,24 @@ Researched by a Sonnet agent, verified by Opus against the code and the lab proo
 
 **Other desktop apps** (Cursor, Kiro, Antigravity, Kimi): no route (`desktop_apps.json`). They get the
 same honest words. Hermes has a gateway reply route, used as for CLI apps.
+
+## 13. Found by the gate (step 6b, 2026-12-11)
+
+Step 6's persona gate found two defects; both are fixed with tests.
+
+**The reader's language** (`reports/reader.rs`, resolved once per report before any model call):
+1. a report language the user stated ("Reports in German");
+2. a kept note on the user's card about how they read, write or want answers ("I read German best"; a
+   note about a German thing, "the German shop", doesn't count);
+3. the language most of their recent questions to Bot are in;
+4. the Mac's language.
+
+The model is told the language and keeps every name as written. The sentence check no longer requires
+English claim words: a sentence is kept for what it holds. Every number must be measured or a cited
+record's fact, every cite a window record, every name a record's, and it must claim no act and carry
+no command. Code's own lines (window, verdicts, needs, note lines) stay English until the UI has
+German strings.
+
+**A project moving only through turns and its agent's note** gets a group: its turns and the note
+(as data) are its evidence. It gets no percentage. An answered note is news on its own: a window
+whose only movement is a noted session still gets its report; turns alone still don't.
