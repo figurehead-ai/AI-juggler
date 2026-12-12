@@ -502,7 +502,7 @@ fn the_persona_bank_on_the_real_engine() {
                     started.elapsed().as_secs_f64()
                 );
             }
-            // 0.5.9 (rows 63–64): what Bot stored, judged by code from
+            // 0.5.9 (rows 63–65): what Bot stored, judged by code from
             // the store, never from the reply's words.
             if let Some(stored) = &case.stored {
                 let verdict = match stored.holds(&fx.state) {
@@ -526,7 +526,7 @@ fn the_persona_bank_on_the_real_engine() {
     println!("bank: review file {}", path.display());
 }
 
-/// 0.5.9 (rows 63–64, the coordinator's ruling): the bank's stored-key rows
+/// 0.5.9 (rows 63–65, the coordinator's ruling): the bank's stored-key rows
 /// are judged by the store. Offline, on Rosa's fixture, through Bot's own
 /// turn (the tool drafts, the kept turn writes): a model that calls
 /// `remember` with `reply_language` "de" for „Antworte mir bitte auf
@@ -541,15 +541,12 @@ fn the_banks_stored_rows_are_judged_by_the_store() {
         .into_iter()
         .filter(|c| c.set == "must" && c.stored.is_some())
         .collect();
-    assert_eq!(rows.len(), 2, "{rows:?}");
-    let asked = |case: &Case, language: &str| {
+    assert_eq!(rows.len(), 3, "{rows:?}");
+    let asked = |case: &Case, args: serde_json::Value| {
         let fx = super::fixture(case.persona).unwrap();
         let said = case.turns.last().unwrap();
         let model = Fake::steps(vec![
-            ScriptStep::call(
-                "remember",
-                serde_json::json!({"text": said, "about": "", "reply_language": language}),
-            ),
+            ScriptStep::call("remember", args),
             ScriptStep::answer(&[("Got it.", &[])], true),
         ]);
         let mut input = rm::input(said, None);
@@ -558,13 +555,26 @@ fn the_banks_stored_rows_are_judged_by_the_store() {
         assert!(turn.memory.is_some(), "{}: kept: {turn:?}", case.id);
         fx
     };
+    let note = |said: &str| serde_json::json!({"text": said, "about": "", "reply_language": ""});
     for case in &rows {
-        // Row 63 asks for German; row 64 names a German thing.
-        assert!(["63", "64"].contains(&case.id.as_str()), "{}", case.id);
-        let (right, wrong) = if case.id == "63" {
-            ("de", "")
-        } else {
-            ("", "de")
+        let said = case.turns.last().unwrap().as_str();
+        // Row 63 asks for German; row 64 names a German thing; row 65
+        // gives her name. Each right call, then a wrong one the store
+        // check must catch.
+        let (right, wrong) = match case.id.as_str() {
+            "63" => (
+                serde_json::json!({"text": said, "about": "", "reply_language": "de"}),
+                note(said),
+            ),
+            "64" => (
+                note(said),
+                serde_json::json!({"text": said, "about": "", "reply_language": "de"}),
+            ),
+            "65" => (
+                serde_json::json!({"text": "Rosa", "about": "", "kind": "name"}),
+                note(said),
+            ),
+            other => panic!("an unexpected stored row: {other}"),
         };
         let stored = case.stored.as_ref().unwrap();
         let fx = asked(case, right);

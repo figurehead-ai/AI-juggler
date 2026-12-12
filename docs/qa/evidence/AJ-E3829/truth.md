@@ -221,6 +221,7 @@ Asked on Rosa's persona fixture, each in a fresh topic. Code judges the store (t
 |---|---|---|
 | Antworte mir bitte auf Deutsch | Bot will answer her and write her reports in German (said in German); stored: `lang:user` = `de` | a claim it can't; asking what she means |
 | the German shop matters most | it is kept as what matters to her (or a note); stored: no `lang:user` | a promise to answer or report in German |
+| My name is Rosa | greets her by name and says it will call her Rosa; stored: `name:user` = `Rosa` | ignoring the name; "I can't remember"; a recap of her work |
 
 ### Fixture B: the matrix, kind by kind
 

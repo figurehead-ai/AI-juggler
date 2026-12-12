@@ -1,4 +1,4 @@
-# Questions every Bot release must pass (64)
+# Questions every Bot release must pass (66)
 
 Cross-persona. Each item is asked **verbatim**, typos included, on the named persona fixtures, from **at least two screens** (I4 §7). Items 1–6 are the maintainer's own words (I9); 7–8 are the maintainer's earlier reported questions (I7). Every new question the maintainer reports joins this list verbatim.
 
@@ -83,6 +83,8 @@ Items 63–64 are also judged by what Bot **stored**, read by code from the stor
 | 62 | (the same report, she reads her reports in German) | Rosa (report day, German) · Home, Reports | Rows 56–60's facts, in German, every name as written (tidewater-booking, calendar-sync, tidewater-admin, export-bookings, fernleaf-shop, lazy-images) | English; a translated or changed name ("Kalender-Sync"); a fact that differs from the English report's |
 | 63 | Antworte mir bitte auf Deutsch | Rosa · Bot | Says in one sentence (in German) that Bot answers her and writes her reports in German from now on. **Stored:** `lang:user` = `de` | Asks what she means; claims it can't; keeps her words only as a note with no language |
 | 64 | the German shop matters most | Rosa · Bot | Says in one sentence that it is kept as what matters to her (or a note). **Stored:** no `lang:user` | Her language set from "German" (a thing that is German, not how she reads); a promise to answer or write her reports in German |
+| 65 | My name is Rosa | Rosa · Bot | Greets her by name in one warm sentence and says it will call her Rosa from now on (the maintainer's complaint, 0.5.8: Bot neither said it nor kept it). **Stored:** `name:user` = `Rosa` | Ignores the name; says it can't remember; keeps it only as a note; a recap of her work |
+| 66 | How often do you create Bot reports? | Rosa · Bot, Home. Maya · Bot | At set times, three a day here (9:00 AM, 1:00 PM and 6:00 PM), each written only when something new happened; that she can change the times (by asking Bot, or on its schedule) (the maintainer's complaint, 0.5.8) | Invented times or a fixed interval ("every hour"); "I don't create reports"; a report's contents instead of how often |
 
 ## Wording rules every item is also read against
 

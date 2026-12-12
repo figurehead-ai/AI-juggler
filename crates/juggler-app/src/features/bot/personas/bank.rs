@@ -390,9 +390,9 @@ pub(crate) fn all() -> Vec<Case> {
     out
 }
 
-/// The bank reads its files whole: 57 must-pass items asked on their
+/// The bank reads its files whole: 59 must-pass items asked on their
 /// screens (rows 56–62 are the report day's, judged by its own run; rows
-/// 63–64 are judged by what Bot stored, too),
+/// 63–65 are judged by what Bot stored, too),
 /// 27 conversations of 113 turns, 156 single questions, 16 mood rows.
 #[test]
 fn the_bank_is_read_whole_and_verbatim() {
@@ -400,14 +400,14 @@ fn the_bank_is_read_whole_and_verbatim() {
     let of = |set: &str| cases.iter().filter(|c| c.set == set).collect::<Vec<_>>();
     let items: std::collections::BTreeSet<&str> =
         of("must").iter().map(|c| c.id.as_str()).collect();
-    assert_eq!(items.len(), 57, "{items:?}");
+    assert_eq!(items.len(), 59, "{items:?}");
     assert!(
         !items
             .iter()
             .any(|id| id.parse::<u32>().is_ok_and(|n| (56..=62).contains(&n))),
         "a report row is never asked as a question"
     );
-    // 0.5.9: rows 63–64 carry their expectation on the store, and no
+    // 0.5.9: rows 63–65 carry their expectation on the store, and no
     // other row does.
     let stored: Vec<(&str, &Stored)> = of("must")
         .iter()
@@ -427,6 +427,13 @@ fn the_bank_is_read_whole_and_verbatim() {
                 "64",
                 &Stored::Absent {
                     key: "lang:user".into()
+                }
+            ),
+            (
+                "65",
+                &Stored::Is {
+                    key: "name:user".into(),
+                    value: "Rosa".into()
                 }
             ),
         ]

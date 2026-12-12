@@ -304,7 +304,7 @@ fn bot_answers_the_gate_through_the_agent_path_on_the_real_model() {
     bot_keeps_the_reply_language_on_the_real_model();
 }
 
-/// The bank's must-pass rows judged by what Bot stored (rows 63–64).
+/// The bank's must-pass rows judged by what Bot stored (rows 63–65).
 fn stored_rows() -> Vec<super::personas::bank::Case> {
     super::personas::bank::all()
         .into_iter()
@@ -320,7 +320,7 @@ fn stored_rows() -> Vec<super::personas::bank::Case> {
 /// Deutsch“, none for "the German shop matters most"), never the reply's
 /// words.
 #[test]
-#[ignore = "needs the built helper and Apple Intelligence on; must-pass rows 63-64"]
+#[ignore = "needs the built helper and Apple Intelligence on; must-pass rows 63-65"]
 fn bot_keeps_the_reply_language_on_the_real_model() {
     let service = service();
     for case in stored_rows() {
