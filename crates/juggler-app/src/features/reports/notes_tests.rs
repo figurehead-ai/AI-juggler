@@ -401,3 +401,36 @@ fn the_groups_list_their_sessions_notes() {
     assert_eq!(group.notes.len(), 1);
     assert_eq!(s.notes_of(group), ["Done: retries."]);
 }
+
+/// Debug builds are fail-closed: a note goes only to an App on the lab's
+/// list (`dev_lab::VAR`), and with no list to none (AI Juggler Dev on the
+/// real HOME never asks the user's own sessions).
+#[test]
+fn a_debug_build_asks_only_the_lab_apps_and_none_without_a_list() {
+    use super::dev_lab::allows_in;
+    assert!(!allows_in(None, Some("lab-cli")), "no list: none");
+    assert!(!allows_in(Some(""), Some("lab-cli")), "an empty list: none");
+    assert!(!allows_in(Some(" , "), Some("lab-cli")));
+    assert!(
+        !allows_in(Some("lab-cli"), None),
+        "a session with no App: none"
+    );
+    assert!(!allows_in(Some("lab-cli"), Some("lab")), "whole ids only");
+    assert!(!allows_in(Some("lab-cli-2"), Some("lab-cli")));
+    assert!(allows_in(Some("lab-cli"), Some("lab-cli")));
+    assert!(allows_in(Some("aij-test, lab-cli"), Some("lab-cli")));
+    // The real routes, in this (debug) test build with no list set.
+    assert!(
+        std::env::var(super::dev_lab::VAR).is_err(),
+        "this test runs with no lab list"
+    );
+    let (_dir, state) = state();
+    let mut cli = idle("a");
+    cli.app_id = Some("lab-cli".to_owned());
+    let mut desktop = idle("b");
+    desktop.app_id = Some("aij-test".to_owned());
+    desktop.desktop = true;
+    for row in [idle("c"), cli, desktop] {
+        assert_eq!(Live.route(&state, &row), Err(Skip::Failed), "{}", row.id);
+    }
+}

@@ -280,6 +280,14 @@ pub struct Live;
 
 impl Asker for Live {
     fn route(&self, state: &Arc<AppState>, row: &Row) -> Result<Route, Skip> {
+        // A debug build (AI Juggler Dev, walks and hand checks on the real
+        // HOME) asks only the lab's Apps, and none without a list
+        // (fail-closed); release builds have no such code. The one gate:
+        // a note is marked and sent only on the route this returns.
+        #[cfg(debug_assertions)]
+        if !dev_lab::allows(row.app_id.as_deref()) {
+            return Err(Skip::Failed);
+        }
         if row.desktop {
             return desktop_route(state, row);
         }
@@ -327,6 +335,35 @@ impl Asker for Live {
                 .spawn(move || watch(&state, &id, &path));
         }
         Ok(())
+    }
+}
+
+/// Debug builds only (fail-closed): the Apps a progress note may go to,
+/// named in `AIJ_NOTE_LAB_APPS` (App ids, comma-separated). With no list,
+/// a debug build asks no session, so AI Juggler Dev on the real HOME never
+/// puts the question into the user's own sessions; the lab names the Dev
+/// lab CLI App and aij-test. Release builds compile none of this (the
+/// runtime guardrails test holds both).
+#[cfg(debug_assertions)]
+pub(crate) mod dev_lab {
+    /// The list's environment variable.
+    pub(crate) const VAR: &str = "AIJ_NOTE_LAB_APPS";
+
+    /// Whether `app` is on `list` (a missing or empty list holds none).
+    #[must_use]
+    pub(crate) fn allows_in(list: Option<&str>, app: Option<&str>) -> bool {
+        let (Some(list), Some(app)) = (list, app) else {
+            return false;
+        };
+        list.split(',')
+            .map(str::trim)
+            .any(|one| !one.is_empty() && one == app)
+    }
+
+    /// Whether this debug build may ask a session of `app`.
+    #[must_use]
+    pub(crate) fn allows(app: Option<&str>) -> bool {
+        allows_in(std::env::var(VAR).ok().as_deref(), app)
     }
 }
 

@@ -221,6 +221,46 @@ fn sorted(mut files: Vec<String>) -> Vec<String> {
     files
 }
 
+/// D-196's lab guard: debug builds (AI Juggler Dev on the real HOME, its
+/// walks and hand checks) are fail-closed: the one gate, first in the
+/// app's route, asks only the lab's Apps, none without a list; the list
+/// and its environment read are compiled into debug builds only, so a
+/// release build has no seam.
+#[test]
+fn a_debug_build_asks_only_the_lab_and_a_release_has_no_seam() {
+    let notes = file("features/reports/notes.rs");
+    assert_eq!(
+        sorted(files_with("AIJ_NOTE_LAB_APPS")),
+        ["features/reports/notes.rs"]
+    );
+    let module = notes
+        .find("#[cfg(debug_assertions)]\npub(crate) mod dev_lab {")
+        .expect("the lab list is a debug-only module");
+    let module_end = module + notes[module..].find("\n}\n").expect("the module ends");
+    assert_eq!(notes.matches("std::env::var(").count(), 1);
+    let read = notes.find("std::env::var(").unwrap();
+    assert!(
+        module < read && read < module_end,
+        "the list is read only in the debug-only module"
+    );
+    let route = notes
+        .find("impl Asker for Live {\n    fn route(&self, state: &Arc<AppState>, row: &Row) -> Result<Route, Skip> {")
+        .expect("the app's route");
+    let gate = notes
+        .find("#[cfg(debug_assertions)]\n        if !dev_lab::allows(row.app_id.as_deref()) {\n            return Err(Skip::Failed);")
+        .expect("the gate is debug-only and refuses");
+    let first_code = route + notes[route..].find("if row.desktop").unwrap();
+    assert!(
+        route < gate && gate < first_code,
+        "the gate comes before any route"
+    );
+    assert_eq!(
+        notes.matches("dev_lab::").count(),
+        1,
+        "the gate is the list's only use outside its module"
+    );
+}
+
 /// D-196 (briefings §6): the one automatic send. Only a person's gesture
 /// sends into a session (the composer's `reply_send`, a Deliver, a
 /// runtime turn), and Bot's tools only draft (D-194); the single path
