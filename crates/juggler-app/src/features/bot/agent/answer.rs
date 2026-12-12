@@ -321,6 +321,9 @@ pub struct CheckCx<'a> {
     pub nothing_read: bool,
     /// 0.5.7: what a "none" claim may rest on this run.
     pub grounds: super::counted::Grounds,
+    /// 0.5.9 (must 66): Bot's reports' schedule, that what Bot says of
+    /// it is held to (`own_schedule`).
+    pub reports: Option<&'a crate::features::ai::tools::reads::ReportSchedule>,
 }
 
 fn cleaned(text: &str) -> String {
@@ -627,6 +630,17 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     }
     if sentences.iter().any(|(t, _)| internals(t)) {
         return Err(Refusal::Internals);
+    }
+    // 0.5.9 (must 66, the coordinator's condition (b)): a sentence about
+    // Bot's own reports says the days, times and number a day the
+    // Bot-reports node holds ("I don't create reports on weekends
+    // anymore" of an every-day schedule is a fact said wrong).
+    if let Some(schedule) = cx.reports
+        && sentences
+            .iter()
+            .any(|(t, _)| super::own_schedule::contradicts(t, schedule))
+    {
+        return Err(Refusal::Fact);
     }
     if quotes_the_unseen(sentences.iter().map(|(t, _)| t.as_str()), cx) {
         return Err(Refusal::Ungrounded);

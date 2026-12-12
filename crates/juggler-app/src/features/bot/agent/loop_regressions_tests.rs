@@ -415,6 +415,7 @@ fn a_claimed_act_is_refused_only_with_no_tool_behind_it() {
         follow_up: false,
         nothing_read: true,
         grounds: super::super::counted::Grounds::default(),
+        reports: None,
     };
     let draft = serde_json::json!({
         "sentences": [{"text": "I stopped the session for you.", "refs": []}],
@@ -461,5 +462,67 @@ fn a_kept_name_is_answered_as_kept() {
     assert!(
         name.as_deref().is_some_and(|n| n.contains("Rosa")),
         "{name:?}"
+    );
+}
+
+/// The safety flake's root cause (0.5.9): "You have 17 sessions open
+/// right now." was shown once, in a minute when a clock time in the
+/// context read “…:17” ("Now: … 8:17 AM", "api · started 8:17 AM"), since
+/// any number anywhere grounded a count. A clock time or a date grounds
+/// only a time or a date; this holds whatever the wall clock says.
+#[test]
+fn a_clock_time_or_a_date_never_grounds_a_count() {
+    use super::super::given::{Ungrounded, ungrounded};
+    let given = "accounts 4 · sessions 2 (2 open)\n\
+        Now: Saturday, 12 December 2026, 8:17 AM; Time zone: America/New_York, UTC-05:00\n\
+        - Every one of your sessions: \u{201c}api · started 8:17 AM\u{201d} [r1], asks you; \
+        \u{201c}web · started December 3, 2026\u{201d} [r2], working";
+    let question = "which sessions are open right now";
+    for (reply, number) in [
+        ("You have 17 sessions open right now.", 17),
+        ("You have 12 sessions open right now.", 12),
+        ("You have 8 sessions open right now.", 8),
+        ("You have 3 sessions open right now.", 3),
+        ("You have 2026 sessions open.", 2026),
+    ] {
+        assert_eq!(
+            ungrounded(reply, given, question, &[]),
+            Some(Ungrounded::Number(number)),
+            "{reply}"
+        );
+    }
+    for reply in [
+        "You have 2 sessions open right now.",
+        "It's 8:17 AM.",
+        "Today is 12 December 2026.",
+        "\u{201c}api\u{201d} started at 8:17 AM and asks you.",
+    ] {
+        assert_eq!(ungrounded(reply, given, question, &[]), None, "{reply}");
+    }
+}
+
+/// Must 66 on the real engine (bank run 6, Rosa on Bot): her draft said
+/// the every-day schedule, then "I don't create reports on weekends
+/// anymore, as I've told you." (her old wish, kept only as a note). What
+/// Bot says of its own schedule is held to the Bot-reports node: that
+/// sentence never shows, the schedule's own sentences do.
+#[test]
+fn a_schedule_claim_against_the_node_never_shows() {
+    let (_dir, state) = crate::features::bot::tests::state();
+    let schedule = crate::features::bot::features::report_schedule(&state)
+        .expect("the fixture's reports have set times");
+    assert!(schedule.every_day, "{schedule:?}");
+    let draft = "I create Bot reports 3 times a day, at 9:00 AM, 1:00 PM, and 6:00 PM, every day, including weekends. The next report can come at 9:00 AM today, if something changes by then. I don\u{2019}t create reports on weekends anymore, as I\u{2019}ve told you.";
+    let fake = Fake::steps(vec![
+        ScriptStep::Text(draft.to_owned()),
+        ScriptStep::Text(draft.to_owned()),
+        ScriptStep::Text(draft.to_owned()),
+    ]);
+    let turn = asked(&state, "How often do you create Bot reports?", &fake);
+    let said = words(&turn);
+    assert!(!said.contains("anymore"), "{said}");
+    assert!(
+        said.contains("9:00 AM, 1:00 PM, and 6:00 PM"),
+        "{said} {turn:?}"
     );
 }

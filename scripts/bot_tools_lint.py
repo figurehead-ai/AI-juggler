@@ -178,6 +178,8 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::ai::world::resolve::FacetScores",
     "crate::features::bot::features::facet_scores",
     "crate::features::bot::features::facts",
+    # 0.5.9 (must 66): the reports' set times and days, read only.
+    "crate::features::bot::features::report_schedule",
     "crate::features::bot::memory::row_of",
     # 0.5.9 (AJ-E3873): the user's card from the kept notes: a record's
     # info and the name's key (pure), the card's lines (pure, from read

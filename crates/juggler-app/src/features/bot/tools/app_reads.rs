@@ -440,6 +440,10 @@ impl Reads for AppReads {
         )))
     }
 
+    fn report_schedule(&self) -> Option<crate::features::ai::tools::reads::ReportSchedule> {
+        crate::features::bot::features::report_schedule(&self.state)
+    }
+
     fn report_prefs(&self) -> Result<(Vec<String>, Vec<String>), ToolError> {
         use juggler_core::storage::memory::Kind;
         let failed = |_| ToolError::Failed("the report preferences couldn't be read");

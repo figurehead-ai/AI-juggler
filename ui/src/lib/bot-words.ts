@@ -335,7 +335,9 @@ export const SHORTCUTS: Record<BotShortcut, { title: string; where: string }> = 
   running: { title: "What’s running", where: "Open now" },
   usage: { title: "Usage", where: "Every account’s usage and costs" },
   memory: { title: "What Bot remembers", where: "See, edit or forget it in Memory" },
-  how_reports: { title: "How Bot reports", where: "Its times and settings, in Memory" },
+  // 0.5.9 (must 66, the maintainer's complaint: an answer on how often
+  // reports come must say the times can be changed): the link says how.
+  how_reports: { title: "How Bot reports", where: "Its times and settings in Memory; tell Bot to change them" },
 };
 
 export { HELP, OUT_OF_SCOPE, WORDS } from "./bot-ui-words";

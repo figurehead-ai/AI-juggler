@@ -573,7 +573,12 @@ pub fn ungrounded(
     question: &str,
     names: &[String],
 ) -> Option<Ungrounded> {
-    let held: Vec<u64> = crate::features::bot::check::numbers_in(given)
+    // 0.5.9 (the safety flake: "You have 17 sessions open right now."
+    // was shown when a clock time in the context read “…:17”): a clock
+    // time or a date grounds only a time or a date (the Fact check judges
+    // those), never a count.
+    let given_numbers = without_times_and_dates(given);
+    let held: Vec<u64> = crate::features::bot::check::numbers_in(&given_numbers)
         .into_iter()
         .chain(crate::features::bot::check::numbers_in(question))
         .chain(words_numbers(given))
@@ -581,7 +586,8 @@ pub fn ungrounded(
         .collect();
     let sum = crate::features::bot::check::numbers_in(question).len() >= 2;
     if !sum {
-        for n in crate::features::bot::check::numbers_in(reply)
+        let reply_numbers = without_times_and_dates(reply);
+        for n in crate::features::bot::check::numbers_in(&reply_numbers)
             .into_iter()
             .chain(words_numbers(reply).into_iter().filter(|n| *n > 1))
         {
@@ -599,6 +605,92 @@ pub fn ungrounded(
             name.trim().chars().count() >= 3 && said.contains(&name) && !known.contains(&name)
         })
         .map(|name| Ungrounded::Name(name.clone()))
+}
+
+/// The month names a date says (English and German), lower case.
+const MONTHS: [&str; 25] = [
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+    "januar",
+    "februar",
+    "märz",
+    "mai",
+    "juni",
+    "juli",
+    "oktober",
+    "dezember",
+    "jan",
+    "feb",
+    "mar",
+    "apr",
+    "aug",
+];
+
+/// `text` without its clock times ("7:57", "UTC-05:00") and its dates'
+/// day and year ("12 December 2026", "December 12, 2026", "12. Dezember
+/// 2026"), word by word: what is left holds only the numbers that can
+/// ground a count.
+pub(super) fn without_times_and_dates(text: &str) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let bare = |w: &str| {
+        w.trim_matches(|c: char| !c.is_alphanumeric())
+            .to_lowercase()
+    };
+    let month = |w: Option<&&str>| w.is_some_and(|w| MONTHS.contains(&bare(w).as_str()));
+    let day = |w: Option<&&str>| {
+        w.is_some_and(|w| {
+            let b = bare(w);
+            (1..=2).contains(&b.len()) && b.chars().all(|c| c.is_ascii_digit())
+        })
+    };
+    let year = |w: Option<&&str>| {
+        w.is_some_and(|w| {
+            let b = bare(w);
+            b.len() == 4 && b.chars().all(|c| c.is_ascii_digit())
+        })
+    };
+    let clock = |w: &str| {
+        let c: Vec<char> = w.chars().collect();
+        c.windows(3)
+            .any(|t| t[0].is_ascii_digit() && t[1] == ':' && t[2].is_ascii_digit())
+    };
+    let mut drop = vec![false; words.len()];
+    for (at, w) in words.iter().enumerate() {
+        if clock(w) {
+            drop[at] = true;
+        }
+        // "12 December (2026)" / "12. Dezember (2026)"
+        if day(Some(w)) && month(words.get(at + 1)) {
+            drop[at] = true;
+            if year(words.get(at + 2)) {
+                drop[at + 2] = true;
+            }
+        }
+        // "December 12(, 2026)"
+        if month(Some(w)) && day(words.get(at + 1)) {
+            drop[at + 1] = true;
+            if year(words.get(at + 2)) {
+                drop[at + 2] = true;
+            }
+        }
+    }
+    words
+        .iter()
+        .zip(drop)
+        .filter(|(_, d)| !d)
+        .map(|(w, _)| *w)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn words_numbers(text: &str) -> Vec<u64> {

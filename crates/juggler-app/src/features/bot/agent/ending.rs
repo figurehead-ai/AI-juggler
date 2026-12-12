@@ -454,6 +454,7 @@ impl Run<'_, '_> {
             })
             .unwrap_or_default();
         let env = self.environment();
+        let reports = self.cx.reads.report_schedule();
         f(&CheckCx {
             refs: &self.refs,
             lang: self.goal.lang,
@@ -510,6 +511,7 @@ impl Run<'_, '_> {
                 spend: self.spend_read,
                 zero_unread: self.read_refused && !self.read_empty,
             },
+            reports: reports.as_ref(),
         })
     }
 

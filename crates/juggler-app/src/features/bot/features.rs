@@ -276,6 +276,31 @@ fn clock(hour: u8, minute: u8) -> String {
 /// they run on weekdays only. Before the scheduler made its rows (the
 /// app's first start), the times the preferences ask for, else the
 /// defaults: those are the rows it makes.
+/// 0.5.9 (must 66): the set times and days [`report_facts`] says, that
+/// what Bot says of its own schedule is held to; none when reports are
+/// off or no time is set.
+#[must_use]
+pub fn report_schedule(
+    state: &Arc<AppState>,
+) -> Option<crate::features::ai::tools::reads::ReportSchedule> {
+    let (on, scheduled) = state.storage.lock().ok().map(|storage| {
+        (
+            crate::features::digest::runtime::enabled(&storage),
+            crate::features::reports::prefs::read(&storage)
+                .unwrap_or_default()
+                .triggers
+                .scheduled,
+        )
+    })?;
+    let (times, weekdays) = report_times(state);
+    (on && scheduled && !times.is_empty()).then_some(
+        crate::features::ai::tools::reads::ReportSchedule {
+            times,
+            every_day: !weekdays,
+        },
+    )
+}
+
 fn report_times(state: &Arc<AppState>) -> (Vec<(u8, u8)>, bool) {
     use crate::features::schedule::trigger::{CalendarRule, Trigger};
     let Ok(storage) = state.storage.lock() else {

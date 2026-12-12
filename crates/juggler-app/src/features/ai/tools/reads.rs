@@ -103,6 +103,16 @@ pub struct TurnBrief {
     pub calls: u32,
 }
 
+/// 0.5.9 (must 66): when Bot's reports come, that what Bot says of its
+/// own schedule is held to.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReportSchedule {
+    /// The set times, 24-hour (hour, minute).
+    pub times: Vec<(u8, u8)>,
+    /// Every day, weekends included (else weekdays only).
+    pub every_day: bool,
+}
+
 /// 0.5.7 (class E): what a spending read covers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SpendPeriod {
@@ -270,6 +280,13 @@ pub trait Reads: Send + Sync {
     /// The store can't be read.
     fn report_prefs(&self) -> Result<(Vec<String>, Vec<String>), ToolError> {
         Ok((Vec::new(), Vec::new()))
+    }
+
+    /// 0.5.9 (must 66): Bot's reports' set times and days, as the
+    /// Bot-reports feature node holds them; none when no time is set or
+    /// reports are off (and by default).
+    fn report_schedule(&self) -> Option<ReportSchedule> {
+        None
     }
 
     /// J22's follow-up ("What did the last report say?" read only the
