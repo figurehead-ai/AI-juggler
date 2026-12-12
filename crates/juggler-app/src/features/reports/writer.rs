@@ -277,17 +277,48 @@ fn fall_back(draft: &Draft, verdict: &Verdict, rules: &Rules<'_>) -> Verdict {
         .filter(|(at, _)| !failed(*at))
         .map(|(_, s)| s.text.as_str())
         .collect();
+    // A need is told once (NA1): a record that waits on the user, cited by
+    // a kept sentence, is told; the check holds every sentence that cites
+    // a need to say its state. By record id, never by words.
+    let need = |id: &str| rules.outcomes.iter().any(|o| o.id == id && o.is_need());
+    let mut needs_told: Vec<&str> = draft
+        .sentences
+        .iter()
+        .enumerate()
+        .filter(|(at, _)| !failed(*at))
+        .flat_map(|(_, s)| s.rows.iter().map(|row| row.id.as_str()))
+        .filter(|id| need(id))
+        .collect();
     let mut merged: Vec<check::Sentence> = Vec::new();
     for (at, sentence) in draft.sentences.iter().enumerate() {
         match draft.fallbacks.get(at) {
             Some(line) if failed(at) => {
+                // NA1: a session with no title of its own is named in the
+                // sentences by its outcome's name ("shop · started 2:05
+                // AM"), never its row's title: its fallback was posted
+                // beside the sentence that already told it. An empty name
+                // tells nothing.
                 let told = |row: &crate::features::ai::tools::Row| {
-                    kept.iter().any(|k| k.contains(row.title.as_str()))
+                    if needs_told.contains(&row.id.as_str()) {
+                        return true;
+                    }
+                    let outcome = rules.outcomes.iter().find(|o| o.id == row.id);
+                    [Some(row.title.as_str()), outcome.map(|o| o.name.as_str())]
+                        .into_iter()
+                        .flatten()
+                        .filter(|name| !name.trim().is_empty())
+                        .any(|name| kept.iter().any(|k| k.contains(name)))
                 };
                 if line.rows.len() == 1 && line.rows.iter().all(told) {
                     continue;
                 }
                 kept.push(line.text.as_str());
+                needs_told.extend(
+                    line.rows
+                        .iter()
+                        .map(|row| row.id.as_str())
+                        .filter(|id| need(id)),
+                );
                 merged.push(line.clone());
             }
             _ => merged.push(sentence.clone()),
@@ -295,6 +326,7 @@ fn fall_back(draft: &Draft, verdict: &Verdict, rules: &Rules<'_>) -> Verdict {
     }
     let mut again = check::check(&merged, rules);
     again.fell_back = verdict.dropped.len();
+    again.fell_back_codes = verdict.dropped.iter().map(|(_, why)| why.code()).collect();
     again
 }
 
@@ -362,6 +394,7 @@ fn post(
                 "dropped": verdict.dropped.len(),
                 "drop_codes": verdict.dropped.iter().map(|(_, why)| why.code()).collect::<Vec<_>>(),
                 "fell_back": verdict.fell_back,
+                "fell_back_codes": verdict.fell_back_codes,
             }),
             now_ms,
         );

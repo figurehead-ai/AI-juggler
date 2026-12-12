@@ -95,9 +95,13 @@ fn each_project_is_briefed_on_its_own_facts() {
     let briefer = Briefer::new(&fake, Lane::Background).in_zone(TimeZone::UTC);
     let seed = evening();
     let said = sentences_of(&briefer.draft(&seed, None));
-    assert_eq!(said.len(), 3, "{said:?}");
-    assert!(said[0].starts_with("“shop-api”"), "needs first: {said:?}");
-    assert!(said[2].contains("12 of its 14"), "{said:?}");
+    // The shop's wait is told once, by its decision (NA1).
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(
+        said[0].starts_with("“Drop payments table”"),
+        "needs first: {said:?}"
+    );
+    assert!(said[1].contains("12 of its 14"), "{said:?}");
     assert_eq!(fake.calls.get(), 2, "one call a project");
     let routes = briefer.routes.borrow().clone();
     assert_eq!(

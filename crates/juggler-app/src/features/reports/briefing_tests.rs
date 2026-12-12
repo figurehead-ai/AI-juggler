@@ -453,6 +453,60 @@ fn what_a_note_says_is_left_is_told() {
     assert_eq!(sentences(&b, &unnoted).len(), 1);
 }
 
+/// NA1 (the night-away lab, 05:06): "“shop” is held up: “shop ·
+/// started 12:15 AM” stopped with an error." stood beside "“shop ·
+/// started 12:15 AM” in “shop” stopped with an error.": one record, one
+/// state, said twice. Its decision tells it and the progress is dropped;
+/// a record that moved, which the progress also told, gets code's line.
+#[test]
+fn a_need_is_told_once_by_its_decision() {
+    let named = "shop \u{b7} started 12:15 AM";
+    let mut records = vec![(
+        outcome(named, "failed", "shop"),
+        session(named, BotState::Failed, "shop"),
+    )];
+    let decision =
+        format!("\u{201c}{named}\u{201d} in \u{201c}shop\u{201d} stopped with an error.");
+    let g = grouped(&records, None);
+    let project = plain(&g, &records);
+    let pair = brief(
+        Verdict::Stuck,
+        &format!("\u{201c}shop\u{201d} is held up: \u{201c}{named}\u{201d} stopped with an error."),
+        &[&decision],
+        &[1],
+    );
+    let (said, untold) = told_once(sentences(&pair, &project), 1, &project);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert_eq!(said[0].text, decision);
+    assert!(untold.is_empty());
+    // With a record that moved, told by the progress too: code's line.
+    let mut done = outcome("Refactor the settings screen", "finished", "shop");
+    done.need_new = false;
+    records.push((
+        done,
+        session("Refactor the settings screen", BotState::Finished, "shop"),
+    ));
+    let g = grouped(&records, None);
+    let project = plain(&g, &records);
+    let both = brief(
+        Verdict::Stuck,
+        &format!(
+            "\u{201c}Refactor the settings screen\u{201d} finished, and \u{201c}{named}\u{201d} stopped with an error."
+        ),
+        &[&decision],
+        &[1, 2],
+    );
+    let (said, untold) = told_once(sentences(&both, &project), 1, &project);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert_eq!(untold, [1]);
+    // With no decision, progress tells the need itself.
+    let alone = brief(Verdict::Stuck, &pair.progress, &[], &[1]);
+    let first = &records[..1];
+    let g = grouped(first, None);
+    let (said, _) = told_once(sentences(&alone, &plain(&g, first)), 0, &plain(&g, first));
+    assert_eq!(said.len(), 1);
+}
+
 /// An invented ask is dropped whole; the brief's other sentences stay.
 #[test]
 fn an_invented_ask_is_dropped_whole() {

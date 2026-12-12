@@ -90,11 +90,14 @@ impl<'a> Briefer<'a> {
             && let Some(looper) = self.looper
             && let Some(draft) = looper(project).filter(|d| loop_holds(&d.sentences, project))
         {
+            // Its first sentence is the progress, the rest its decisions.
+            let decisions = draft.sentences.len().saturating_sub(1);
+            let (sentences, missing) = briefing::told_once(draft.sentences, decisions, project);
             return Ok(Briefed {
-                sentences: draft.sentences,
+                sentences,
                 route: "loop",
                 agent_words: draft.has_agent_words,
-                missing: Vec::new(),
+                missing,
             });
         }
         let attempt = u32::from(told.is_some());
@@ -121,11 +124,16 @@ impl<'a> Briefer<'a> {
                 None => note = Some("Answer in the shape asked for, every field filled.".into()),
                 Some(brief) => match briefing::holds(&brief, project) {
                     Ok(()) => {
+                        let (sentences, missing) = briefing::told_once(
+                            briefing::sentences(&brief, project),
+                            brief.decisions.len(),
+                            project,
+                        );
                         return Ok(Briefed {
-                            sentences: briefing::sentences(&brief, project),
+                            sentences,
                             route: "model",
                             agent_words: false,
-                            missing: Vec::new(),
+                            missing,
                         });
                     }
                     Err(miss) => {
@@ -144,10 +152,20 @@ impl<'a> Briefer<'a> {
             }
         }
         if let Some(brief) = partial {
-            let missing =
+            let (sentences, untold) = briefing::told_once(
+                briefing::sentences(&brief, project),
+                brief.decisions.len(),
+                project,
+            );
+            let mut missing =
                 briefing::unnamed_evidence(&briefing::texts(&brief), &brief.records, project);
+            let more: Vec<usize> = untold
+                .into_iter()
+                .filter(|at| !missing.contains(at))
+                .collect();
+            missing.extend(more);
             return Ok(Briefed {
-                sentences: briefing::sentences(&brief, project),
+                sentences,
                 route: "model",
                 agent_words: false,
                 missing,

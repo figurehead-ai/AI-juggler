@@ -365,8 +365,10 @@ fn the_german_reader_keeps_names_and_the_gate_reads_the_language() {
         );
     }
     // Every sentence is the model's German, none of code's English lines.
+    // calendar-sync's wait is told once, by its decision (NA1): the
+    // progress that said only it is dropped; its group names the project.
     let said: Vec<String> = report.sentences.iter().map(|s| s.text.clone()).collect();
-    assert_eq!(said.len(), 4, "{said:?}");
+    assert_eq!(said.len(), 3, "{said:?}");
     for text in &said {
         assert!(crate::features::bot::gate_words::in_german(text), "{text}");
     }
@@ -388,8 +390,7 @@ fn the_german_reader_keeps_names_and_the_gate_reads_the_language() {
             "export-bookings",
             "fernleaf-shop",
             "lazy-images",
-            "tidewater-admin",
-            "tidewater-booking"
+            "tidewater-admin"
         ]
     );
     // The same facts: 12 of 14 for tidewater-admin and no other figure,

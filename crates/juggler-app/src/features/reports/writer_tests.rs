@@ -447,3 +447,95 @@ fn a_fallback_never_tells_a_record_twice() {
         row.sentences
     );
 }
+
+/// NA1 (the night-away lab, 2026-12-12): a session with no title of its
+/// own is named in the sentences by its outcome's name ("shop · started
+/// 2:05 AM"), not its row's title, so its fallback was posted beside the
+/// decision that already told it: "At “shop”, “shop · started …” stopped
+/// with an error." then "“shop · started …” stopped with an error in
+/// “shop”." A record told by its outcome's name is told.
+#[test]
+fn a_fallback_never_tells_an_untitled_session_twice() {
+    let storage = Storage::open_in_memory().unwrap();
+    let mut s = progress_seed();
+    let named = "api \u{b7} started 2:05 AM";
+    s.outcomes[0].name = named.to_owned();
+    s.rows[0].title = "Untitled session".to_owned();
+    let api = s.rows[0].clone();
+    let Drafted::Draft(mut d) = draft(&[
+        (
+            "\u{201c}api\u{201d} is \u{201c}done\u{201d}.",
+            std::slice::from_ref(&api),
+        ),
+        (
+            &format!("\u{201c}{named}\u{201d} finished."),
+            std::slice::from_ref(&api),
+        ),
+    ]) else {
+        unreachable!()
+    };
+    d.fallbacks = vec![
+        Sentence {
+            text: format!("In \u{201c}api\u{201d}, \u{201c}{named}\u{201d} finished."),
+            rows: vec![api.clone()],
+        },
+        Sentence {
+            text: format!("\u{201c}{named}\u{201d} finished."),
+            rows: vec![api.clone()],
+        },
+    ];
+    let drafter = Scripted::new(vec![Drafted::Draft(d)]);
+    write_with(&storage, &drafter, &s, "r-untitled");
+    let row = storage.bot_reports().get("r-untitled").unwrap().unwrap();
+    assert_eq!(row.state, "posted");
+    assert_eq!(row.sentences.matches(named).count(), 1, "{}", row.sentences);
+}
+
+/// NA1: code's line for a dropped sentence never tells a need a kept
+/// decision already tells: by record id, whatever its words.
+#[test]
+fn a_fallback_never_retells_a_need_its_decision_told() {
+    let storage = Storage::open_in_memory().unwrap();
+    let mut s = progress_seed();
+    // Its session is untitled, and the kept decision names only its
+    // project: no name check can see it was told.
+    let named = "api \u{b7} started 2:05 AM";
+    s.outcomes[0].state = "failed".to_owned();
+    s.outcomes[0].need_new = true;
+    s.outcomes[0].name = named.to_owned();
+    s.rows[0].title = "Untitled session".to_owned();
+    let api = s.rows[0].clone();
+    let Drafted::Draft(mut d) = draft(&[
+        // Refused: a quoted name no record has.
+        (
+            "\u{201c}nowhere\u{201d} is held up.",
+            std::slice::from_ref(&api),
+        ),
+        (
+            "In \u{201c}api\u{201d}, the session stopped with an error.",
+            std::slice::from_ref(&api),
+        ),
+    ]) else {
+        unreachable!()
+    };
+    d.fallbacks = vec![
+        Sentence {
+            text: format!("\u{201c}{named}\u{201d} stopped with an error."),
+            rows: vec![api.clone()],
+        },
+        Sentence {
+            text: "In \u{201c}api\u{201d}, the session stopped with an error.".to_owned(),
+            rows: vec![api.clone()],
+        },
+    ];
+    let drafter = Scripted::new(vec![Drafted::Draft(d)]);
+    write_with(&storage, &drafter, &s, "r-need-once");
+    let row = storage.bot_reports().get("r-need-once").unwrap().unwrap();
+    assert_eq!(row.state, "posted");
+    assert_eq!(
+        row.sentences.matches("stopped with an error").count(),
+        1,
+        "{}",
+        row.sentences
+    );
+}
