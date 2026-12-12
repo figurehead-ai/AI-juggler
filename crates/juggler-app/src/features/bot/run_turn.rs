@@ -261,6 +261,16 @@ fn screen_lines(
     )
 }
 
+/// 0.5.9: the language the user asked Bot to answer and report in (the
+/// `lang:user` key's tag), when Bot writes it (English or German); none
+/// for no key, or a language Bot doesn't write (the question's language
+/// answers then).
+fn asked_lang(state: &AppState) -> Option<super::dto::BotLang> {
+    let storage = state.storage.lock().ok()?;
+    let tag = super::memory::kept_lang(&storage)?;
+    crate::features::reports::reader::of_locale(&tag)
+}
+
 /// Answers `ask` through the loop (0.5.6: Bot's only path): the turn as
 /// the window shows it. An engine whose window holds no `BotStep` row
 /// can't run Bot's steps: the turn says so (too long), nothing else
@@ -283,9 +293,13 @@ pub fn answer(
     let turns = super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default();
     let goal = Goal {
         question: ask.asked.trim().chars().take(GOAL_MAX).collect(),
-        // 0.5.7: the engine's language recognizer when it is sure; the
+        // 0.5.9: the language the user asked Bot to answer in (its one
+        // key, the model's structured tag), when Bot writes it; else
+        // (0.5.7) the engine's language recognizer when it is sure, the
         // question's own reading otherwise.
-        lang: super::agent::sense::question_lang(model, ask.asked.trim(), ask.meta.lang),
+        lang: asked_lang(state).unwrap_or_else(|| {
+            super::agent::sense::question_lang(model, ask.asked.trim(), ask.meta.lang)
+        }),
         chips,
         // AJ-E3819 R1: ADR-0037 §5.4's ledger, built by code from the
         // topic's kept turns; 0.5.6: on every question (the short-term
@@ -394,7 +408,8 @@ pub fn answer(
 }
 
 /// The key the memory this turn keeps goes under, named before it is
-/// written (0.5.9, AJ-E3873: a name's one key).
+/// written (0.5.9, AJ-E3873: a name's one key; a reply language's one
+/// key).
 fn remembered_key(
     world: &super::world::World,
     draft: Option<&crate::features::ai::tools::ConfirmDraft>,
@@ -402,6 +417,10 @@ fn remembered_key(
     use crate::features::ai::tools::ConfirmDraft;
     match draft? {
         ConfirmDraft::Remember { name: Some(_), .. } => Some(super::memory::NAME_KEY.to_owned()),
+        ConfirmDraft::Remember {
+            reply_language: Some(_),
+            ..
+        } => Some(super::memory::LANG_KEY.to_owned()),
         ConfirmDraft::Remember { text, .. } => Some(super::memory::key_for(world, text)),
         _ => None,
     }
@@ -423,6 +442,10 @@ fn kept_memory(
         Some(ConfirmDraft::Remember {
             name: Some(name), ..
         }) => super::memory::remember_name(state, world, name, turn),
+        Some(ConfirmDraft::Remember {
+            reply_language: Some(tag),
+            ..
+        }) => super::memory::remember_lang(state, world, tag, turn),
         Some(ConfirmDraft::Remember { text, .. }) => {
             super::memory::remember(state, world, text, turn)
         }

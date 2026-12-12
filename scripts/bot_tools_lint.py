@@ -130,6 +130,13 @@ ALLOWED = (
     # test `bot_memory_is_bots_one_write_and_only_to_its_own_store`.
     "crate::features::bot::user_card::HEADING",
     "crate::features::bot::memory::name_fact",
+    # 0.5.9 (the coordinator's ruling: no word lists for a language):
+    # `remember`'s structured `reply_language` checked as a BCP-47 tag,
+    # and the fact it is kept as, by the language's name (pure text). Only
+    # drafted; applied by `run_turn::kept_memory` like the name.
+    "crate::features::bot::memory::lang_tag",
+    "crate::features::bot::memory::lang_fact",
+    "crate::features::bot::memory::lang_name",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
@@ -153,6 +160,8 @@ READER_ALLOWED = ALLOWED + (
     # data).
     "crate::features::bot::memory::info_of",
     "crate::features::bot::memory::NAME_KEY",
+    # 0.5.9: the reply language's one key (a constant), for the card.
+    "crate::features::bot::memory::LANG_KEY",
     "crate::features::bot::user_card::Told",
     "crate::features::bot::user_card::TOLD_MAX",
     "crate::features::bot::user_card::lines",

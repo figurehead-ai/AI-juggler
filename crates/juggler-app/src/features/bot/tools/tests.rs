@@ -733,6 +733,7 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
                 text: format!("Your name is {name}."),
                 about: None,
                 name: Some(name.to_owned()),
+                reply_language: None,
             }),
             "{message}"
         );
@@ -769,6 +770,104 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
             ),
             "{message}: {:?}",
             out.draft
+        );
+    }
+    // 0.5.9 (the coordinator's ruling: no word lists for a language): the
+    // model reads which language the user wants and fills the structured
+    // tag; the tool checks its shape and that the words are the user's,
+    // and drafts it under its own key, in any language the user said it.
+    for (message, text, tag, kept) in [
+        (
+            "Antworte mir bitte auf Deutsch",
+            "Antworte mir bitte auf Deutsch",
+            "de",
+            "de",
+        ),
+        ("Ich bevorzuge Deutsch", "Ich bevorzuge Deutsch", "DE", "de"),
+        (
+            "please stick to German from now on",
+            "please stick to German",
+            "de",
+            "de",
+        ),
+        (
+            "Schreib mir die Berichte auf Englisch",
+            "Schreib mir die Berichte auf Englisch",
+            "en",
+            "en",
+        ),
+        (
+            "R\u{e9}ponds-moi en fran\u{e7}ais",
+            "R\u{e9}ponds-moi en fran\u{e7}ais",
+            "fr",
+            "fr",
+        ),
+        (
+            "answer me in Austrian German",
+            "answer me in Austrian German",
+            "de-at",
+            "de-AT",
+        ),
+    ] {
+        let out = keeps(
+            message,
+            serde_json::json!({"text": text, "about": "", "reply_language": tag}),
+        )
+        .unwrap_or_else(|e| panic!("{message}: {e:?}"));
+        assert!(
+            matches!(
+                out.draft,
+                Some(crate::features::ai::tools::ConfirmDraft::Remember {
+                    ref reply_language,
+                    name: None,
+                    about: None,
+                    ..
+                }) if reply_language.as_deref() == Some(kept)
+            ),
+            "{message}: {:?}",
+            out.draft
+        );
+    }
+    // A note about a German thing is kept as a note: no language.
+    let shop = keeps(
+        "the German shop matters most",
+        serde_json::json!({"text": "the German shop matters most", "about": "", "reply_language": ""}),
+    )
+    .unwrap();
+    assert!(
+        matches!(
+            shop.draft,
+            Some(crate::features::ai::tools::ConfirmDraft::Remember {
+                reply_language: None,
+                ..
+            })
+        ),
+        "{:?}",
+        shop.draft
+    );
+    // Not a tag, words not the user's, or a name and a language in one
+    // call: refused, saying what to pass.
+    for (message, args) in [
+        (
+            "Antworte mir bitte auf Deutsch",
+            serde_json::json!({"text": "Antworte mir bitte auf Deutsch", "about": "", "reply_language": "German"}),
+        ),
+        (
+            "Antworte mir bitte auf Deutsch",
+            serde_json::json!({"text": "Antworte mir bitte auf Deutsch", "about": "", "reply_language": "de_DE"}),
+        ),
+        (
+            "what needs me",
+            serde_json::json!({"text": "answer in German", "about": "", "reply_language": "de"}),
+        ),
+        (
+            "I'm Sam, answer in German",
+            serde_json::json!({"text": "Sam", "about": "", "kind": "name", "reply_language": "de"}),
+        ),
+    ] {
+        assert!(
+            matches!(keeps(message, args.clone()), Err(ToolError::Refused(_))),
+            "{message}: {args}"
         );
     }
     // A question keeps nothing: repeated whole, or ending in "?"; and a

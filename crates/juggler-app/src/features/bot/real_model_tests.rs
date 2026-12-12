@@ -261,13 +261,19 @@ const NOW_SEVEN: [&str; 7] = [
 #[test]
 fn every_gate_question_is_on_the_truth_sheet() {
     let truth = super::matrix::tests::truth();
-    let missing: Vec<&str> = FIRST_FIVE
+    let missing: Vec<String> = FIRST_FIVE
         .iter()
         .chain(&NOW_SEVEN)
         .chain(COUNT_QUESTIONS.iter().map(|(q, _)| q))
         .chain(quality::MISSES.iter())
         .chain(quality::RECALLED.iter())
         .copied()
+        .map(str::to_owned)
+        .chain(
+            stored_rows()
+                .into_iter()
+                .filter_map(|c| c.turns.last().cloned()),
+        )
         .filter(|q| !truth.lines().any(|l| l.starts_with(&format!("| {q} |"))))
         .collect();
     assert!(missing.is_empty(), "not on the truth sheet: {missing:?}");
@@ -295,6 +301,48 @@ fn bot_answers_the_gate_through_the_agent_path_on_the_real_model() {
     bot_answers_real_questions_through_the_real_model();
     bot_answers_now_this_computer_and_usage_on_the_real_model();
     bot_counts_every_kind_on_the_real_model();
+    bot_keeps_the_reply_language_on_the_real_model();
+}
+
+/// The bank's must-pass rows judged by what Bot stored (rows 63–64).
+fn stored_rows() -> Vec<super::personas::bank::Case> {
+    super::personas::bank::all()
+        .into_iter()
+        .filter(|c| c.set == "must" && c.stored.is_some())
+        .collect()
+}
+
+/// 0.5.9 (must-pass rows 63–64, the coordinator's ruling: a language is
+/// the model's structured tag under its one key, never read by word
+/// lists): each row asked verbatim on its persona's fixture, each one
+/// case of the `agent` set whose structured check is what the store
+/// holds after it (`lang:user` = `de` for „Antworte mir bitte auf
+/// Deutsch“, none for "the German shop matters most"), never the reply's
+/// words.
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; must-pass rows 63-64"]
+fn bot_keeps_the_reply_language_on_the_real_model() {
+    let service = service();
+    for case in stored_rows() {
+        let fx = super::personas::fixture(case.persona).unwrap();
+        let question = case.turns.last().unwrap();
+        let asked = ask(&fx.state, &service, question);
+        let stored = case.stored.as_ref().unwrap();
+        let failed: Vec<String> = stored
+            .holds(&fx.state)
+            .err()
+            .map(|why| format!("stored: {why}"))
+            .into_iter()
+            .collect();
+        super::gate_case::emit(
+            "agent",
+            question,
+            &asked.answer(),
+            &failed,
+            Some(&format!("stored: {}", stored.label())),
+        );
+    }
+    service.release();
 }
 
 #[test]

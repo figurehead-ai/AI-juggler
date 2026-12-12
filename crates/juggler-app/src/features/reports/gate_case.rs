@@ -259,9 +259,11 @@ pub fn unmeasured_numbers(report: &BotReportInfo, seed: &Seed) -> Vec<String> {
             .filter_map(|n| report.cites.get(*n as usize))
         {
             if let Some(o) = seed.outcomes.iter().find(|o| o.id == cite.id) {
+                // Row 57: a need's own question may give a number.
                 allowed.extend(
                     o.numbers()
                         .into_iter()
+                        .chain(o.asked_numbers())
                         .filter_map(|n| u32::try_from(n).ok()),
                 );
                 allowed.extend(o.runway_left.map(u32::from));

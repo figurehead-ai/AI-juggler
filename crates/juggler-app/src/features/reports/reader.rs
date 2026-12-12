@@ -1,33 +1,33 @@
 //! AJ-E3878 (0.5.9, must-pass row 62): **the reader's language**, read
 //! once per report, before any model call, from what the user said and
-//! did (never guessed from the report's own words):
+//! did (never guessed from the report's own words, never from word
+//! lists):
 //!
-//! 1. **A report language the user stated:** a told memory (or a stated
-//!    report preference) that speaks of reports and names a language,
-//!    „Berichte bitte auf Deutsch“, "Reports in German".
-//! 2. **The user card's language:** what the card shows them as told
-//!    (their kept notes) naming a language, "I read German best". The
-//!    card has no language field of its own; this is where it holds one.
-//! 3. **The language they write to Bot in:** their recent questions, each
+//! 1. **The language they asked for:** the `lang:user` key
+//!    ([`crate::features::bot::memory::LANG_KEY`]), a BCP-47 tag the model
+//!    filled in `remember`'s structured `reply_language` when they said
+//!    which language Bot should answer and write in („Antworte mir bitte
+//!    auf Deutsch“, "please stick to German"). The model reads what they
+//!    meant; code reads only the tag.
+//! 2. **The language they write to Bot in:** their recent questions, each
 //!    read as Bot reads a question's language, the most of them winning
 //!    (a tie goes to the newest).
-//! 4. **The Mac's preferred language:** the system locale's language.
+//! 3. **The Mac's preferred language:** the system locale's language.
 //!
 //! Bot writes English and German ([`BotLang`]); a language it doesn't
-//! write is English. The result is data for the model ("The reader reads
-//! German: write in German, every name as written") and for the check
-//! (which English-only rules apply), never a route: every report is
-//! still briefed by the model, whatever its language.
+//! write is English (a kept tag for another language too). The result is
+//! data for the model ("The reader reads German: write in German, every
+//! name as written") and for the check (which English-only rules apply),
+//! never a route: every report is still briefed by the model, whatever
+//! its language.
 
 use crate::features::bot::dto::BotLang;
 
 /// Where the reader's language was read.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Source {
-    /// A report language the user stated.
-    Stated,
-    /// The user card's told notes.
-    Card,
+    /// The language they asked for (the `lang:user` key).
+    Key,
     /// The language of their questions to Bot.
     Written,
     /// The Mac's preferred language.
@@ -49,11 +49,8 @@ pub struct Reader {
 /// What the reader's language is read from.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Read<'a> {
-    /// What the user stated for reports (their report preferences' lines,
-    /// never a noticed one) and their told notes, newest first.
-    pub stated: &'a [String],
-    /// The user card's told notes, newest first.
-    pub card: &'a [String],
+    /// The `lang:user` key's tag (`de`, `en-US`), when they asked.
+    pub key: Option<&'a str>,
     /// Their questions to Bot, newest first.
     pub written: &'a [String],
     /// The Mac's locale (`de_DE`, `en-US`).
@@ -63,83 +60,8 @@ pub struct Read<'a> {
 /// The most of their questions read for their language.
 pub const WRITTEN_MAX: usize = 10;
 
-/// The line's words, lower case.
-fn words(line: &str) -> Vec<String> {
-    line.split(|c: char| !c.is_alphabetic())
-        .filter(|w| !w.is_empty())
-        .map(str::to_lowercase)
-        .collect()
-}
-
-/// The one language a line names ("German", "Deutsch", "English",
-/// "Englisch"); none when it names none, or both.
-#[must_use]
-pub fn named(line: &str) -> Option<BotLang> {
-    let words = words(line);
-    let de = words
-        .iter()
-        .any(|w| matches!(w.as_str(), "german" | "deutsch"));
-    let en = words
-        .iter()
-        .any(|w| matches!(w.as_str(), "english" | "englisch"));
-    match (de, en) {
-        (true, false) => Some(BotLang::De),
-        (false, true) => Some(BotLang::En),
-        _ => None,
-    }
-}
-
-/// The line speaks of how they read, write or want answers ("I read
-/// German best", „Antworte mir auf Deutsch“), not of a thing that is
-/// German ("the German shop matters most"): a told note sets the
-/// language only when it is about language.
-fn of_reading(line: &str) -> bool {
-    const ABOUT_LANGUAGE: &[&str] = &[
-        "read",
-        "reads",
-        "reading",
-        "write",
-        "writes",
-        "writing",
-        "speak",
-        "speaks",
-        "language",
-        "languages",
-        "answer",
-        "answers",
-        "reply",
-        "replies",
-        "talk",
-        "native",
-        "lese",
-        "lesen",
-        "liest",
-        "schreib",
-        "schreibe",
-        "schreiben",
-        "sprich",
-        "spreche",
-        "sprechen",
-        "sprache",
-        "muttersprache",
-        "antworte",
-        "antworten",
-        "antwort",
-    ];
-    words(line)
-        .iter()
-        .any(|w| ABOUT_LANGUAGE.contains(&w.as_str()))
-}
-
-/// The line speaks of reports ("report", "reports", "Bericht",
-/// "Berichte").
-fn of_reports(line: &str) -> bool {
-    words(line)
-        .iter()
-        .any(|w| w.starts_with("report") || w.starts_with("bericht"))
-}
-
-/// The language a locale names (`de_DE`: German); none for another.
+/// The language a locale or a language tag names (`de_DE`, `de-AT`:
+/// German); none for another.
 #[must_use]
 pub fn of_locale(locale: &str) -> Option<BotLang> {
     let language = locale
@@ -178,21 +100,10 @@ fn of_written(written: &[String]) -> Option<BotLang> {
 #[must_use]
 pub fn resolve(read: &Read<'_>) -> Reader {
     let at = |lang: BotLang, source: Source| Reader { lang, source };
-    if let Some(lang) = read
-        .stated
-        .iter()
-        .filter(|line| of_reports(line))
-        .find_map(|line| named(line))
-    {
-        return at(lang, Source::Stated);
-    }
-    if let Some(lang) = read
-        .card
-        .iter()
-        .filter(|line| of_reading(line))
-        .find_map(|line| named(line))
-    {
-        return at(lang, Source::Card);
+    if let Some(tag) = read.key.map(str::trim).filter(|t| !t.is_empty()) {
+        // They asked for a language: Bot writes it, or English when it
+        // doesn't write that one.
+        return at(of_locale(tag).unwrap_or_default(), Source::Key);
     }
     if let Some(lang) = of_written(read.written) {
         return at(lang, Source::Written);
@@ -203,27 +114,16 @@ pub fn resolve(read: &Read<'_>) -> Reader {
     Reader::default()
 }
 
-/// The reader's language in the app: the report preferences' stated
-/// lines (`stated`), the told notes the card shows, the user's recent
-/// questions to Bot, the Mac's locale. Read from the store (the user's
-/// own words to Bot) and the system's settings; nothing else.
+/// The reader's language in the app: the `lang:user` key, the user's
+/// recent questions to Bot, the Mac's locale. Read from the store (what
+/// the user told Bot, their own words to it) and the system's settings;
+/// nothing else.
 #[must_use]
-pub fn of_app(state: &crate::state::AppState, stated: &[String]) -> Reader {
-    use crate::features::bot::memory::{NAME_KEY, info_of};
-    let mut told: Vec<String> = Vec::new();
+pub fn of_app(state: &crate::state::AppState) -> Reader {
+    let mut key: Option<String> = None;
     let mut written: Vec<String> = Vec::new();
     if let Ok(storage) = state.storage.lock() {
-        if let Ok(records) =
-            storage
-                .memory()
-                .current_of_kind(juggler_core::storage::memory::Kind::Note, None, 12)
-        {
-            told = records
-                .iter()
-                .filter(|r| r.subject_key != NAME_KEY)
-                .map(|r| info_of(r, 0).text)
-                .collect();
-        }
+        key = crate::features::bot::memory::kept_lang(&storage);
         if let Ok(page) = storage.chat().page(None, 30) {
             written = page
                 .turns
@@ -233,16 +133,9 @@ pub fn of_app(state: &crate::state::AppState, stated: &[String]) -> Reader {
                 .collect();
         }
     }
-    let mut said: Vec<String> = stated.to_vec();
-    said.extend(told.iter().cloned());
-    let card: Vec<String> = told
-        .into_iter()
-        .take(crate::features::bot::user_card::TOLD_MAX)
-        .collect();
     let mac = crate::features::bot::environment::locale().map(|l| l.id.clone());
     resolve(&Read {
-        stated: &said,
-        card: &card,
+        key: key.as_deref(),
         written: &written,
         mac: mac.as_deref(),
     })
@@ -256,91 +149,84 @@ mod tests {
         items.iter().map(|s| (*s).to_owned()).collect()
     }
 
-    /// The order: stated for reports, then the card, then their questions,
-    /// then the Mac.
+    /// The order: the key they asked for, then their questions, then the
+    /// Mac; a language Bot doesn't write is English.
     #[test]
     fn the_reader_is_read_in_its_order() {
-        let stated = lines(&["Berichte bitte auf Deutsch"]);
-        let card = lines(&["I read English best"]);
-        let written = lines(&["what needs me right now"]);
+        let english = lines(&["what needs me right now", "which account has room left"]);
+        let german = lines(&[
+            "was braucht mich gerade",
+            "wie viel hab ich noch bei fernleaf",
+            "what needs me",
+        ]);
+        // The key wins over their questions and the Mac.
         let all = Read {
-            stated: &stated,
-            card: &card,
-            written: &written,
+            key: Some("de"),
+            written: &english,
             mac: Some("en_US"),
         };
         assert_eq!(
             resolve(&all),
             Reader {
                 lang: BotLang::De,
-                source: Source::Stated
+                source: Source::Key
             }
         );
-        let no_stated = Read { stated: &[], ..all };
         assert_eq!(
-            resolve(&no_stated),
+            resolve(&Read {
+                key: Some("en"),
+                written: &german,
+                mac: Some("de_DE"),
+            }),
             Reader {
                 lang: BotLang::En,
-                source: Source::Card
+                source: Source::Key
             }
         );
-        let german_questions = lines(&[
-            "was braucht mich gerade",
-            "wie viel hab ich noch bei fernleaf",
-            "what needs me",
-        ]);
-        let written_only = Read {
-            stated: &[],
-            card: &[],
-            written: &german_questions,
-            mac: Some("en_US"),
-        };
         assert_eq!(
-            resolve(&written_only),
+            resolve(&Read {
+                key: Some("de-AT"),
+                ..Read::default()
+            })
+            .lang,
+            BotLang::De
+        );
+        // No key: their questions.
+        assert_eq!(
+            resolve(&Read {
+                key: None,
+                written: &german,
+                mac: Some("en_US"),
+            }),
             Reader {
                 lang: BotLang::De,
                 source: Source::Written
             }
         );
-        let mac_only = Read {
-            mac: Some("de_DE"),
-            ..Read::default()
-        };
+        // Nothing they said: the Mac.
         assert_eq!(
-            resolve(&mac_only),
+            resolve(&Read {
+                mac: Some("de_DE"),
+                ..Read::default()
+            }),
             Reader {
                 lang: BotLang::De,
                 source: Source::Mac
             }
         );
         assert_eq!(resolve(&Read::default()), Reader::default());
-        // A note about a German thing isn't about language: the card
-        // passes it by, and their questions decide.
-        let shop = lines(&[
-            "the German shop matters most",
-            "the German shop is ready for launch",
-        ]);
-        let english = lines(&["what needs me right now"]);
+        // A language Bot doesn't write is English: a kept tag (it still
+        // wins, so their German questions don't override what they
+        // asked for) and the Mac's.
         assert_eq!(
             resolve(&Read {
-                card: &shop,
-                written: &english,
+                key: Some("fr"),
+                written: &german,
                 mac: Some("de_DE"),
-                ..Read::default()
             }),
             Reader {
                 lang: BotLang::En,
-                source: Source::Written
-            }
-        );
-        assert_eq!(
-            resolve(&Read {
-                card: &lines(&["Antworte mir lieber auf Deutsch"]),
-                ..Read::default()
-            }),
-            Reader {
-                lang: BotLang::De,
-                source: Source::Card
+                source: Source::Key
             }
         );
         assert_eq!(
@@ -349,29 +235,37 @@ mod tests {
                 ..Read::default()
             }),
             Reader::default(),
-            "a language Bot doesn't write is English"
+        );
+        // A blank key is no key.
+        assert_eq!(
+            resolve(&Read {
+                key: Some(" "),
+                written: &german,
+                mac: None,
+            })
+            .source,
+            Source::Written
         );
     }
 
-    /// A stated line counts for reports only when it speaks of reports;
-    /// a line naming both languages names neither.
+    /// The key is read from the store as the runtime reads it: no key,
+    /// their questions and the Mac decide; kept, it decides.
     #[test]
-    fn a_stated_line_speaks_of_reports_and_names_one_language() {
-        let stated = lines(&["Keep the German shop first", "Reports in German"]);
-        let read = Read {
-            stated: &stated,
-            ..Read::default()
-        };
-        assert_eq!(resolve(&read).source, Source::Stated);
-        let other = lines(&["Keep the German shop first"]);
+    fn the_app_reads_the_kept_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::test_support::bare_state(dir.path().to_path_buf());
+        assert_ne!(of_app(&state).source, Source::Key);
+        let world = crate::features::bot::world::gather(&state).unwrap();
+        crate::features::bot::memory::remember_lang(&state, &world, "de", "t1")
+            .unwrap()
+            .unwrap();
         assert_eq!(
-            resolve(&Read {
-                stated: &other,
-                ..Read::default()
-            }),
-            Reader::default()
+            of_app(&state),
+            Reader {
+                lang: BotLang::De,
+                source: Source::Key
+            }
         );
-        assert_eq!(named("English or German, either"), None);
         assert_eq!(of_locale("de-AT"), Some(BotLang::De));
     }
 }

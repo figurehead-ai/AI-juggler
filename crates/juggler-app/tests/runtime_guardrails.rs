@@ -437,6 +437,7 @@ fn bot_memory_is_bots_one_write_and_only_to_its_own_store() {
     let apply = fn_body(&turn, "kept_memory");
     for call in [
         "super::memory::remember_name(",
+        "super::memory::remember_lang(",
         "super::memory::remember(",
         "super::memory::forget(",
     ] {
@@ -449,6 +450,15 @@ fn bot_memory_is_bots_one_write_and_only_to_its_own_store() {
     let memory = file("features/bot/memory.rs");
     let gate = fn_body(&memory, "in_store");
     assert!(gate.contains("memory_writers") && gate.contains(".with_memory("));
+    // The user's name and their reply language each go through that one
+    // gate, to their own key's note.
+    for keyed in ["remember_name", "remember_lang"] {
+        let body = fn_body(&memory, keyed);
+        assert!(
+            body.contains("in_store(state,") && body.contains("write_record("),
+            "{keyed} writes through the memory gate"
+        );
+    }
     let write = fn_body(&memory, "write_record");
     assert!(write.contains("let store = storage.memory();"));
     assert!(write.contains("store.remember_linked(") && write.contains("store.remember(writer"));

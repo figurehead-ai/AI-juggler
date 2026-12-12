@@ -668,3 +668,63 @@ fn a_measured_figure_is_the_only_figure_beyond_the_records() {
         assert!(check(invented, &with).is_err(), "{invented}");
     }
 }
+
+/// Row 57 (the coordinator's audit): a number in a waiting record's own
+/// question ("returns 403") is that record's fact, so a sentence saying
+/// what it asks keeps it; cited on a record that doesn't wait on the user
+/// (its last words holding the same number), it is a figure nothing gave.
+#[test]
+fn a_needs_question_gives_its_numbers_to_that_need_only() {
+    use super::super::outcome::Outcome;
+    const QUESTION: &str = "Google Calendar returns 403 for the shared calendar. Should I switch to a service account, or ask the owner to re-share it?";
+    let sync = session("calendar-sync", BotState::AsksYou, "booking");
+    let web = session("web", BotState::Working, "booking");
+    let outcomes = [
+        Outcome {
+            id: "calendar-sync".into(),
+            name: "calendar-sync".into(),
+            project: Some("booking".into()),
+            state: "asks".into(),
+            need_new: true,
+            asked: Some(QUESTION.into()),
+            ..Outcome::default()
+        },
+        Outcome {
+            id: "web".into(),
+            name: "web".into(),
+            project: Some("booking".into()),
+            state: "working".into(),
+            turns: Some(2),
+            last_words: Some(QUESTION.into()),
+            asked: Some(QUESTION.into()),
+            ..Outcome::default()
+        },
+    ];
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    let r = Rules {
+        outcomes: &outcomes,
+        ..rules(&scope, &zone, false)
+    };
+    assert_eq!(
+        sentence_ok(
+            &said(
+                "\u{201c}calendar-sync\u{201d} asks whether to switch to a service account or ask the owner to re-share the calendar (Google Calendar returns 403).",
+                std::slice::from_ref(&sync)
+            ),
+            &r
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        sentence_ok(
+            &said(
+                "\u{201c}web\u{201d} ended 2 turns while Google Calendar returns 403.",
+                std::slice::from_ref(&web)
+            ),
+            &r
+        ),
+        Err(Dropped::Count),
+        "not a need: its words give no figure"
+    );
+}

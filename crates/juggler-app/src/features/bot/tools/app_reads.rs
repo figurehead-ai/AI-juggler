@@ -556,7 +556,7 @@ impl Reads for AppReads {
     }
 
     fn user_card(&self) -> Vec<String> {
-        use crate::features::bot::memory::{NAME_KEY, info_of};
+        use crate::features::bot::memory::{LANG_KEY, NAME_KEY, info_of};
         use crate::features::bot::user_card::{TOLD_MAX, Told, lines};
         let Ok(world) = self.world() else {
             return Vec::new();
@@ -573,6 +573,14 @@ impl Reads for AppReads {
                 let text = info_of(record, 0).text;
                 if record.subject_key == NAME_KEY {
                     told.name = told.name.take().or_else(|| {
+                        record
+                            .payload
+                            .get("value")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned)
+                    });
+                } else if record.subject_key == LANG_KEY {
+                    told.lang = told.lang.take().or_else(|| {
                         record
                             .payload
                             .get("value")

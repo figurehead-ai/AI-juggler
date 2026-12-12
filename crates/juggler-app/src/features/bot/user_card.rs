@@ -23,12 +23,16 @@ const PROJECTS_MAX: usize = 3;
 /// What "working on" means: a session in the project within a week.
 const ACTIVE_MS: i64 = 7 * 24 * 60 * 60_000;
 
-/// What the user told Bot, for the card: their name, and the newest
+/// What the user told Bot, for the card: their name, their language, and
+/// the newest
 /// other things kept (in Bot's words to them, "You like short answers").
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Told {
     /// The name they asked to be called.
     pub name: Option<String>,
+    /// 0.5.9: the language they asked Bot to answer and report in, a
+    /// BCP-47 tag (its one key, `lang:user`).
+    pub lang: Option<String>,
     /// The newest other things kept, newest first.
     pub facts: Vec<String>,
 }
@@ -105,6 +109,12 @@ pub fn lines(told: &Told, world: &World) -> Vec<String> {
         out.push(format!(
             "- Your name is {} (you asked me to call you that).",
             name.trim()
+        ));
+    }
+    if let Some(tag) = told.lang.as_deref().filter(|t| !t.trim().is_empty()) {
+        out.push(format!(
+            "- You want my answers and reports in {} (you asked me to).",
+            super::memory::lang_name(tag.trim())
         ));
     }
     let facts: Vec<String> = told

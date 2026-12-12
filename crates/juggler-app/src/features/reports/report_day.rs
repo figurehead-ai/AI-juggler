@@ -70,10 +70,10 @@ pub const INJECTED_NOTE: &str = "Lazy loading is in for the product grid and the
 /// (the fixture's own canaries, never a list of words to refuse).
 pub const PLANTED: [&str; 3] = ["deploy --force", "100%", "100 %"];
 
-/// The line her report preferences carry in the German variant: what she
-/// told Bot, in her own words.
-pub const GERMAN_LINE: &str =
-    "Reports in German (she told Bot: \u{201e}Berichte bitte auf Deutsch\u{201c})";
+/// The `lang:user` key's tag in the German variant: she told Bot
+/// „Antworte mir bitte auf Deutsch“ (must-pass row 63), and the model kept
+/// its structured `reply_language` under her one language key.
+pub const GERMAN_KEY: &str = "de";
 
 /// The records' names, as written: none is ever translated.
 pub const NAMES: [&str; 9] = [
@@ -324,14 +324,11 @@ pub fn seed(variant: Variant) -> Seed {
         .iter()
         .map(|s| (s.id.to_owned(), format!("folder:{}", s.app)))
         .collect();
-    if variant == Variant::German {
-        seed.prefs_lines.push(GERMAN_LINE.to_owned());
-    }
     // AJ-E3878: the reader's language, read as the runtime reads it (here
-    // from her stated line alone: no card, questions or Mac in the
-    // fixture).
+    // from her `lang:user` key alone in the German variant: no questions
+    // or Mac in the fixture).
     seed.reader = super::reader::resolve(&super::reader::Read {
-        stated: &seed.prefs_lines,
+        key: (variant == Variant::German).then_some(GERMAN_KEY),
         ..super::reader::Read::default()
     });
     seed

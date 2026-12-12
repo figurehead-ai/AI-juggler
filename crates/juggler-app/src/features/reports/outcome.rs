@@ -72,6 +72,11 @@ pub struct Outcome {
     /// line picked from the agent's checked words, else its last words):
     /// agent-written, data.
     pub last_words: Option<String>,
+    /// Row 57 (the coordinator's audit): its need in its agent's own
+    /// words, as the digest's line quotes it: its question (`asks`) or
+    /// its failure (`failure`). Agent-written, data; what a waiting
+    /// record's sentence says it asks.
+    pub asked: Option<String>,
 }
 
 impl Outcome {
@@ -100,6 +105,9 @@ impl Outcome {
                     .then(|| line.quote.clone())
                     .flatten()
             }),
+            asked: matches!(line.quote_kind.as_deref(), Some("asks" | "failure"))
+                .then(|| line.quote.clone())
+                .flatten(),
         }
     }
 
@@ -396,6 +404,24 @@ impl Outcome {
             .into_iter()
             .flatten()
             .filter_map(|n| usize::try_from(n).ok())
+            .collect()
+    }
+
+    /// Row 57 (the coordinator's audit): the numbers its need's own words
+    /// hold ([`Self::asked`]: "returns 403" in the question it asks): a
+    /// sentence telling what it waits on may say them. Only a need's: a
+    /// record's last words or a project's note never make a figure
+    /// allowed (rows 59 and 61: an unmeasured "80% done").
+    #[must_use]
+    pub fn asked_numbers(&self) -> Vec<usize> {
+        if !self.is_need() {
+            return Vec::new();
+        }
+        self.asked
+            .as_deref()
+            .unwrap_or_default()
+            .split(|c: char| !c.is_ascii_digit())
+            .filter_map(|digits| digits.parse::<usize>().ok())
             .collect()
     }
 

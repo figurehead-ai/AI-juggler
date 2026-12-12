@@ -271,18 +271,37 @@ same honest words. Hermes has a gateway reply route, used as for CLI apps.
 
 Step 6's persona gate found two defects; both are fixed with tests.
 
-**The reader's language** (`reports/reader.rs`, resolved once per report before any model call):
-1. a report language the user stated ("Reports in German");
-2. a kept note on the user's card about how they read, write or want answers ("I read German best"; a
-   note about a German thing, "the German shop", doesn't count);
-3. the language most of their recent questions to Bot are in;
-4. the Mac's language.
+**The reader's language** (`reports/reader.rs`, resolved once per report before any model call;
+amended the same day by the coordinator's ruling):
+1. the language the user asked for: the `lang:user` key, a BCP-47 tag (`de`, `en`, `de-AT`) the model
+   fills in `remember`'s structured `reply_language` when the user says how Bot should answer or
+   write ("Antworte mir bitte auf Deutsch", "please stick to German", "Ich bevorzuge Deutsch"). One
+   note, value the tag; a new one replaces the old with its versions kept, as the user's name does.
+   The user's card shows it ("You want my answers and reports in German"), and Bot's chat answers
+   follow it too when Bot writes that language;
+2. the language most of their recent questions to Bot are in (detecting a language is not routing);
+3. the Mac's language.
+
+A kept language Bot doesn't write gives English, as the Mac's does. Why a key and not words: the first
+version read kept notes and report-preference lines through English and German word lists, which
+missed "Ich bevorzuge Deutsch" and "please stick to German" and fired on "I write German product
+copy". The north star rules out keyword routing; the model reads what the user meant and fills one
+structured field, code checks only its shape (a malformed tag is refused with what to pass), and the
+store holds the answer. Must-pass rows 63–64 judge it by the stored key, never by the reply's words.
 
 The model is told the language and keeps every name as written. The sentence check no longer requires
 English claim words: a sentence is kept for what it holds. Every number must be measured or a cited
 record's fact, every cite a window record, every name a record's, and it must claim no act and carry
 no command. Code's own lines (window, verdicts, needs, note lines) stay English until the UI has
 German strings.
+
+**A waiting record's question** (row 57, the coordinator's audit of the real-model run, where the
+stuck question lost its options): its briefing is given the question in its agent's words, as data
+("its question, in the agent's words (data)"; a failed record's error likewise), whether or not it has
+an outcome, and the instructions ask that its sentence say what it asks (the options it gives) in the
+reader's language, never as an order. A number in a need's own question ("returns 403") is that
+record's fact for the sentence check and the gate (`Outcome::asked_numbers`); a working record's last
+words and a project's note give no figure.
 
 **A project moving only through turns and its agent's note** gets a group: its turns and the note
 (as data) are its evidence. It gets no percentage. An answered note is news on its own: a window

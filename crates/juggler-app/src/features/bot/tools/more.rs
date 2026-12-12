@@ -151,11 +151,6 @@ const WORLD: ToolSpec = ToolSpec::read(
             &[
                 ("query", "Words to look for, or blank.", shape::text()),
                 ("about", "A record's handle, or blank.", handle_shape()),
-                (
-                    "kind",
-                    "name, when text is only the name they want to be called; else blank.",
-                    shape::text(),
-                ),
             ],
         )
     },
@@ -507,6 +502,10 @@ pub struct RememberArgs {
     /// be called ("my name is Sam", "call me Sam"); blank for anything
     /// else.
     pub kind: String,
+    /// 0.5.9: the BCP-47 tag of the language the user wants Bot's answers
+    /// and reports in (`de`, `en`, `de-AT`), filled by the model only when
+    /// they say so; blank for anything else (kept under its one key).
+    pub reply_language: String,
 }
 
 /// `remember` (0.5.6, the coordinator's ruling): the user asked Bot to
@@ -518,7 +517,7 @@ pub struct Remember;
 
 const REMEMBER: ToolSpec = ToolSpec::draft(
     "remember",
-    "The user tells you something about themselves to keep (their name, how they like answers, how they work), or asks you to remember, note or keep something in mind. Call this first with their exact words (kind name, and only the name, for what they want to be called), then say warmly what you kept.",
+    "The user tells you something about themselves to keep (their name, how they like answers, how they work), or asks you to remember, note or keep something in mind. Call this first with their exact words (kind name, and only the name, for what they want to be called; reply_language, the language's tag, when they say which language to answer or write reports in), then say warmly what you kept.",
     || {
         shape::object(
             "Remember",
@@ -529,6 +528,16 @@ const REMEMBER: ToolSpec = ToolSpec::draft(
                     shape::text(),
                 ),
                 ("about", "A record's handle, or blank.", handle_shape()),
+                (
+                    "kind",
+                    "name, when text is only the name they want to be called; else blank.",
+                    shape::text(),
+                ),
+                (
+                    "reply_language",
+                    "Only when the user says which language they want your answers or reports in: that language's BCP-47 tag (de, en, de-AT); else blank.",
+                    shape::text(),
+                ),
             ],
         )
     },
@@ -595,12 +604,47 @@ fn kept_name(text: &str, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
             text: text.clone(),
             about: None,
             name: Some(name.to_owned()),
+            reply_language: None,
         },
         "remembered",
         format!(
             "- Kept: their name is {name}. Answer in one warm sentence, such as: Nice to meet you, {name}; I'll call you {name} from now on."
         ),
         &text,
+    ))
+}
+
+/// 0.5.9 (the coordinator's ruling: the model reads which language the
+/// user wants, code never parses it from words): the language the user
+/// asked Bot to answer and write reports in, kept under its one key
+/// ([`crate::features::bot::memory::LANG_KEY`]) from the structured
+/// `reply_language`, a BCP-47 tag; `text` holds the user's words that
+/// said it.
+fn kept_lang(raw: &str, text: &str, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+    let Some(tag) = crate::features::bot::memory::lang_tag(raw) else {
+        return Err(ToolError::Refused(
+            "reply_language takes only a BCP-47 language tag, such as de, en or de-AT: call remember again with the tag, or leave it blank",
+        ));
+    };
+    if !from_the_user(text, cx) && !words_from_the_user(text, cx) {
+        return Err(ToolError::Refused(
+            "pass in text the user's words that say which language they want",
+        ));
+    }
+    let fact = crate::features::bot::memory::lang_fact(&tag);
+    let language = crate::features::bot::memory::lang_name(&tag);
+    Ok(kept_out(
+        ConfirmDraft::Remember {
+            text: fact.clone(),
+            about: None,
+            name: None,
+            reply_language: Some(tag),
+        },
+        "remembered",
+        format!(
+            "- Kept: they want your answers and reports in {language}. Answer in one sentence, such as: Got it, I'll answer you and write your reports in {language} from now on."
+        ),
+        &fact,
     ))
 }
 
@@ -618,7 +662,16 @@ impl TypedTool for Remember {
         if args.text.contains(MASKED) {
             return Err(ToolError::Refused("a key or password is never kept"));
         }
-        if args.kind.trim().eq_ignore_ascii_case("name") {
+        let is_name = args.kind.trim().eq_ignore_ascii_case("name");
+        if let Some(tag) = given(&args.reply_language) {
+            if is_name {
+                return Err(ToolError::Refused(
+                    "a name and a language are two things to keep: call remember once for each",
+                ));
+            }
+            return kept_lang(tag, &args.text, cx);
+        }
+        if is_name {
             return kept_name(&args.text, cx);
         }
         if !from_the_user(&args.text, cx) && !words_from_the_user(&args.text, cx) {
@@ -665,6 +718,7 @@ impl TypedTool for Remember {
                 text: text.clone(),
                 about,
                 name: None,
+                reply_language: None,
             },
             "remembered",
             // 0.5.7 (control run, must 19: "I'll remember that call blog-rss

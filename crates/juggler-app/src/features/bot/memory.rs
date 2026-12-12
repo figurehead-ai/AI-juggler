@@ -233,6 +233,66 @@ pub fn name_fact(name: &str) -> String {
     format!("Your name is {}.", name.trim().trim_end_matches('.'))
 }
 
+/// 0.5.9 (the coordinator's ruling: no word lists for a language): the
+/// one key the language the user wants Bot's answers and reports in is
+/// kept under, its value a BCP-47 tag (`de`, `en`, `de-AT`) the model
+/// filled in `remember`'s structured `reply_language`. A new one replaces
+/// the old (its versions kept), as [`NAME_KEY`].
+pub const LANG_KEY: &str = "lang:user";
+
+/// `raw` as a BCP-47-shaped language tag (`de`, `en-US`, `de-AT`,
+/// `zh-Hant-TW`): a primary subtag of 2–3 letters, lower case, then
+/// subtags of 1–8 letters or digits; none for anything else (a language's
+/// name, a sentence, a locale with `_`).
+#[must_use]
+pub fn lang_tag(raw: &str) -> Option<String> {
+    let raw = raw.trim();
+    let mut parts = raw.split('-');
+    let primary = parts.next()?;
+    if !(2..=3).contains(&primary.len()) || !primary.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    let mut tag = primary.to_ascii_lowercase();
+    for (i, part) in parts.enumerate() {
+        if part.is_empty() || part.len() > 8 || !part.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return None;
+        }
+        tag.push('-');
+        // A region (`at`, `us`) reads upper case, a script (`hant`) title
+        // case, as BCP-47 writes them; the rest as given.
+        if i == 0 && part.len() == 2 && part.chars().all(|c| c.is_ascii_alphabetic()) {
+            tag.push_str(&part.to_ascii_uppercase());
+        } else {
+            tag.push_str(part);
+        }
+    }
+    Some(tag)
+}
+
+/// The language a tag names, for the user's card ("German"); the tag
+/// itself for one without a name here.
+#[must_use]
+pub fn lang_name(tag: &str) -> String {
+    let primary = tag.split('-').next().unwrap_or(tag).to_ascii_lowercase();
+    let name = match primary.as_str() {
+        "de" => "German",
+        "en" => "English",
+        "fr" => "French",
+        "es" => "Spanish",
+        "it" => "Italian",
+        "nl" => "Dutch",
+        "pt" => "Portuguese",
+        _ => return tag.to_owned(),
+    };
+    name.to_owned()
+}
+
+/// The fact a language is kept as, in Bot's words to the user.
+#[must_use]
+pub fn lang_fact(tag: &str) -> String {
+    format!("You want my answers and reports in {}.", lang_name(tag))
+}
+
 /// What "Remember …" keeps, before it is written.
 /// The key `words` would be kept under (an alias's, the focus, or a
 /// note's), before anything is written: a turn names its memory when it is
@@ -429,6 +489,59 @@ pub fn name_record(name: &str, turn: &str, now_ms: i64) -> NewRecord {
         serde_json::json!({ "slot": "name", "value": name }),
         (turn, now_ms),
     )
+}
+
+/// 0.5.9: keeps `tag`, the language the user wants Bot's answers and
+/// reports in (the `remember` tool's structured `reply_language`, already
+/// a checked tag), from the turn `turn`: one note under [`LANG_KEY`], its
+/// value the tag, so a new one replaces the old (its versions kept).
+/// `Ok(None)`: the gate refused it.
+///
+/// # Errors
+///
+/// As [`remember`].
+pub fn remember_lang(
+    state: &Arc<AppState>,
+    world: &World,
+    tag: &str,
+    turn: &str,
+) -> AppResult<Option<BotMemoryInfo>> {
+    let record = lang_record(tag, turn, world.now_ms);
+    in_store(state, |storage, writer, graph| {
+        write_record(storage, writer, world, &record, graph)
+    })
+}
+
+/// The record a language is kept as: a note under [`LANG_KEY`], in Bot's
+/// words to the user, the tag itself in its payload.
+#[must_use]
+pub fn lang_record(tag: &str, turn: &str, now_ms: i64) -> NewRecord {
+    let tag = tag.trim();
+    told(
+        (Kind::Note, LANG_KEY.to_owned()),
+        RecordText::Trusted(lang_fact(tag)),
+        Vec::new(),
+        serde_json::json!({ "slot": "lang", "value": tag }),
+        (turn, now_ms),
+    )
+}
+
+/// The language tag the user asked Bot to answer and report in (the
+/// [`LANG_KEY`] note's value), when they did.
+#[must_use]
+pub fn kept_lang(storage: &juggler_core::storage::Storage) -> Option<String> {
+    storage
+        .memory()
+        .current(LANG_KEY)
+        .ok()
+        .flatten()
+        .and_then(|record| {
+            record
+                .payload
+                .get("value")
+                .and_then(serde_json::Value::as_str)
+                .and_then(lang_tag)
+        })
 }
 
 /// [`remember`] with the store and the writer in hand.
@@ -643,7 +756,10 @@ pub fn list(state: &Arc<AppState>) -> AppResult<BotMemoriesInfo> {
 /// The keys "What Bot remembers" may forget: what the user stated to Bot
 /// (an alias, a focus, a note) and the feed's More or Less like this
 /// (`feed:`, AJ-E3713: the user's own preference, kept from Home's feed).
-const FORGETTABLE: &[&str] = &["alias:", "focus:", "note:", "feed:"];
+// 0.5.9 (AJ-E3873, AJ-E3878): the name and the reply language are the
+// user's own words about themselves: shown as told, and forgotten like any
+// other (the card then drops them).
+const FORGETTABLE: &[&str] = &["alias:", "focus:", "note:", "feed:", "name:", "lang:"];
 
 /// Whether `key` is a memory the user stated (Forget's own rule).
 #[must_use]

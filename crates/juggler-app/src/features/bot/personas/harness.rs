@@ -502,6 +502,16 @@ fn the_persona_bank_on_the_real_engine() {
                     started.elapsed().as_secs_f64()
                 );
             }
+            // 0.5.9 (rows 63–64): what Bot stored, judged by code from
+            // the store, never from the reply's words.
+            if let Some(stored) = &case.stored {
+                let verdict = match stored.holds(&fx.state) {
+                    Ok(()) => format!("holds ({})", stored.label()),
+                    Err(why) => format!("FAILS: {why}"),
+                };
+                let _ = writeln!(out, "\n- stored: {verdict}");
+                println!("bank: {} {} stored: {verdict}", case.set, case.id);
+            }
             std::fs::write(&path, &out).unwrap();
         }
     }
@@ -514,6 +524,54 @@ fn the_persona_bank_on_the_real_engine() {
     std::fs::write(&path, &out).unwrap();
     service.release();
     println!("bank: review file {}", path.display());
+}
+
+/// 0.5.9 (rows 63–64, the coordinator's ruling): the bank's stored-key rows
+/// are judged by the store. Offline, on Rosa's fixture, through Bot's own
+/// turn (the tool drafts, the kept turn writes): a model that calls
+/// `remember` with `reply_language` "de" for „Antworte mir bitte auf
+/// Deutsch“ stores `lang:user` = `de` and row 63 holds; one that calls it
+/// without a language for "the German shop matters most" stores no
+/// `lang:user` and row 64 holds. Each row's check fails on the other
+/// model's result, so it judges the store, not the words.
+#[test]
+fn the_banks_stored_rows_are_judged_by_the_store() {
+    use crate::features::bot::fake::{Fake, ScriptStep};
+    let rows: Vec<Case> = super::bank::all()
+        .into_iter()
+        .filter(|c| c.set == "must" && c.stored.is_some())
+        .collect();
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    let asked = |case: &Case, language: &str| {
+        let fx = super::fixture(case.persona).unwrap();
+        let said = case.turns.last().unwrap();
+        let model = Fake::steps(vec![
+            ScriptStep::call(
+                "remember",
+                serde_json::json!({"text": said, "about": "", "reply_language": language}),
+            ),
+            ScriptStep::answer(&[("Got it.", &[])], true),
+        ]);
+        let mut input = rm::input(said, None);
+        input.here = Some(here_of(&fx, &case.screen));
+        let turn = crate::features::bot::commands::bot_ask_with(&fx.state, &input, &model).unwrap();
+        assert!(turn.memory.is_some(), "{}: kept: {turn:?}", case.id);
+        fx
+    };
+    for case in &rows {
+        // Row 63 asks for German; row 64 names a German thing.
+        assert!(["63", "64"].contains(&case.id.as_str()), "{}", case.id);
+        let (right, wrong) = if case.id == "63" {
+            ("de", "")
+        } else {
+            ("", "de")
+        };
+        let stored = case.stored.as_ref().unwrap();
+        let fx = asked(case, right);
+        assert_eq!(stored.holds(&fx.state), Ok(()), "{}", case.id);
+        let fx = asked(case, wrong);
+        assert!(stored.holds(&fx.state).is_err(), "{}", case.id);
+    }
 }
 
 /// The fixtures build, and each holds what its persona's questions are

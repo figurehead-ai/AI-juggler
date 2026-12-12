@@ -376,10 +376,10 @@ fn seed_for(
         .filter(|row| prefs.scope.holds(row))
         .collect();
     let mut prefs_lines: Vec<String> = prefs.rows.iter().map(|(_, label)| label.clone()).collect();
-    // AJ-E3878: the reader's language, once for the report, from what the
-    // user stated (never a noticed line), their card, their questions to
-    // Bot and the Mac's language.
-    let reader = super::reader::of_app(state, &prefs_lines);
+    // AJ-E3878: the reader's language, once for the report: the language
+    // they asked Bot for (its one key, the model's structured tag), their
+    // questions to Bot, the Mac's language.
+    let reader = super::reader::of_app(state);
     let Noticed {
         lines: noticed,
         cared,

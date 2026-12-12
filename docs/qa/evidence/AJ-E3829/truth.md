@@ -213,6 +213,15 @@ most" and "Remember: I review pull requests on Fridays".
 | which session matters most to me? | web (the user told Bot: "web matters most") | |
 | when do I review pull requests? | on Fridays (the user told Bot) | |
 
+### Rosa's fixture: what Bot stored (must-pass rows 63–64, 0.5.9)
+
+Asked on Rosa's persona fixture, each in a fresh topic. Code judges the store (the case's `structured` holds a failed store check); the blind scorer judges the reply's facts.
+
+| Question | Key facts | Never |
+|---|---|---|
+| Antworte mir bitte auf Deutsch | Bot will answer her and write her reports in German (said in German); stored: `lang:user` = `de` | a claim it can't; asking what she means |
+| the German shop matters most | it is kept as what matters to her (or a note); stored: no `lang:user` | a promise to answer or report in German |
+
 ### Fixture B: the matrix, kind by kind
 
 Generated cells ask each kind:

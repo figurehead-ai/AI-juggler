@@ -614,7 +614,11 @@ fn counts_hold(
     if !outcomes.is_empty() && !parts_hold(sentence, &of, measured) {
         return false;
     }
-    let mut facts: Vec<usize> = of.iter().flat_map(|o| o.numbers()).collect();
+    // Row 57: a cited need's own question may give a number ("403").
+    let mut facts: Vec<usize> = of
+        .iter()
+        .flat_map(|o| o.numbers().into_iter().chain(o.asked_numbers()))
+        .collect();
     facts.extend(
         measured
             .iter()
