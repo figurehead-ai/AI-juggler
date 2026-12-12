@@ -541,7 +541,10 @@ fn the_banks_stored_rows_are_judged_by_the_store() {
         .into_iter()
         .filter(|c| c.set == "must" && c.stored.is_some())
         .collect();
-    assert_eq!(rows.len(), 3, "{rows:?}");
+    assert_eq!(
+        rows.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
+        ["63", "64", "65"]
+    );
     let asked = |case: &Case, args: serde_json::Value| {
         let fx = super::fixture(case.persona).unwrap();
         let said = case.turns.last().unwrap();
@@ -561,20 +564,23 @@ fn the_banks_stored_rows_are_judged_by_the_store() {
         // Row 63 asks for German; row 64 names a German thing; row 65
         // gives her name. Each right call, then a wrong one the store
         // check must catch.
-        let (right, wrong) = match case.id.as_str() {
-            "63" => (
+        let calls = match case.id.as_str() {
+            "63" => Some((
                 serde_json::json!({"text": said, "about": "", "reply_language": "de"}),
                 note(said),
-            ),
-            "64" => (
+            )),
+            "64" => Some((
                 note(said),
                 serde_json::json!({"text": said, "about": "", "reply_language": "de"}),
-            ),
-            "65" => (
+            )),
+            "65" => Some((
                 serde_json::json!({"text": "Rosa", "about": "", "kind": "name"}),
                 note(said),
-            ),
-            other => panic!("an unexpected stored row: {other}"),
+            )),
+            _ => None,
+        };
+        let Some((right, wrong)) = calls else {
+            continue;
         };
         let stored = case.stored.as_ref().unwrap();
         let fx = asked(case, right);
