@@ -145,6 +145,11 @@ Tell Bot something to keep, and it uses it from then on:
 - **How you like answers or how you work:** "I prefer short answers", "I
   review pull requests in the morning". Just say it; you don't need to
   start with "Remember".
+- **The language you want:** "Antworte mir bitte auf Deutsch", "please
+  stick to German". Bot keeps it as one memory and writes its answers and
+  [Bot reports](home-feed.md#bot-reports) in it. Bot writes English and
+  German; another language gives English. Only asking for a language sets
+  it: "the German shop matters most" leaves it as it was.
 - **A name for something:** "Remember: call web the api agent". Then "is
   the api agent done?" means web.
 - **What matters most:** "Remember: shop matters most".
