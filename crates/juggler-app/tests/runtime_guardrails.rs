@@ -393,3 +393,86 @@ fn the_progress_note_is_the_only_automatic_send() {
         }
     }
 }
+
+/// The body of `fn <name>(` in `text`, to its closing brace at column 0.
+fn fn_body<'a>(text: &'a str, name: &str) -> &'a str {
+    let at = text
+        .find(&format!("fn {name}("))
+        .unwrap_or_else(|| panic!("fn {name}"));
+    let end = at + text[at..].find("\n}\n").expect("its end");
+    &text[at..end]
+}
+
+/// 0.5.9 (AJ-E3873, the coordinator's ruling): Bot's one write, the way
+/// the progress note is its one send. The user asked for memory that
+/// lasts, kept at once with Edit and Undo (the guide). `remember` and
+/// `forget` only draft (`ConfirmDraft`); after the run the turn applies
+/// that draft to Bot's own memory store, and nothing else: no settings,
+/// accounts, tasks, sessions or any other feature's state.
+#[test]
+fn bot_memory_is_bots_one_write_and_only_to_its_own_store() {
+    // The tools only draft: no tool file writes (bot-tools also holds
+    // this, path by path).
+    let tools = file("features/bot/tools/more.rs");
+    for draft in ["ConfirmDraft::Remember {", "ConfirmDraft::Forget {"] {
+        assert!(tools.contains(draft), "the tool drafts {draft}");
+    }
+    for needle in [".storage", "memory_writers", ".lock("] {
+        assert!(
+            !tools.contains(needle),
+            "more.rs reaches the store: {needle}"
+        );
+    }
+    // The draft is applied in one place, once the turn is kept.
+    assert_eq!(
+        sorted(files_with("kept_memory(")),
+        ["features/bot/run_turn.rs"]
+    );
+    let turn = file("features/bot/run_turn.rs");
+    assert_eq!(
+        turn.matches("kept_memory(").count(),
+        2,
+        "defined and called once"
+    );
+    let apply = fn_body(&turn, "kept_memory");
+    for call in [
+        "super::memory::remember_name(",
+        "super::memory::remember(",
+        "super::memory::forget(",
+    ] {
+        assert!(apply.contains(call), "it applies through {call}");
+    }
+    assert!(!apply.contains(".storage"), "it holds no store of its own");
+    // And those write only Bot's memory: its store's records through the
+    // memory writer and the store's write gate (the graph link is its own
+    // memory's), or forget them (and from staged backups).
+    let memory = file("features/bot/memory.rs");
+    let gate = fn_body(&memory, "in_store");
+    assert!(gate.contains("memory_writers") && gate.contains(".with_memory("));
+    let write = fn_body(&memory, "write_record");
+    assert!(write.contains("let store = storage.memory();"));
+    assert!(write.contains("store.remember_linked(") && write.contains("store.remember(writer"));
+    let forget = fn_body(&memory, "forget");
+    assert!(forget.contains("crate::features::ai::memory::forget(state, key, &Actor::User)"));
+    let ai = file("features/ai/memory/mod.rs");
+    let erase = fn_body(&ai, "forget");
+    assert!(erase.contains(".memory()\n        .forget_with_world("));
+    for body in [gate, write, forget, erase] {
+        for other in [
+            ".settings(",
+            "app_settings",
+            ".accounts(",
+            ".tasks(",
+            ".sessions(",
+            ".places(",
+            ".pools(",
+            ".messages(",
+            ".chat(",
+            "execute(",
+            "settings_policy",
+            "reply::",
+        ] {
+            assert!(!body.contains(other), "Bot's memory write reaches {other}");
+        }
+    }
+}

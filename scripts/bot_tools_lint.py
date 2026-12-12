@@ -123,6 +123,13 @@ ALLOWED = (
     # 0.5.7 (class E, must 27): whether a reply is in German (pure words).
     "crate::features::bot::reply_lang::in_german",
     "crate::features::bot::reply_lang::unquoted",
+    # 0.5.9 (AJ-E3873): the user's card heading (a constant) and the fact
+    # a name is kept as (pure text). `remember` and `forget` only draft:
+    # the turn applies the draft to Bot's own memory store after the run
+    # (`run_turn::kept_memory`), Bot's one write, held by the guardrails
+    # test `bot_memory_is_bots_one_write_and_only_to_its_own_store`.
+    "crate::features::bot::user_card::HEADING",
+    "crate::features::bot::memory::name_fact",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
@@ -141,6 +148,14 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::ai::world::assemble::Ask",
     "crate::features::ai::world::assemble::WorldContext",
     "crate::features::bot::memory::row_of",
+    # 0.5.9 (AJ-E3873): the user's card from the kept notes: a record's
+    # info and the name's key (pure), the card's lines (pure, from read
+    # data).
+    "crate::features::bot::memory::info_of",
+    "crate::features::bot::memory::NAME_KEY",
+    "crate::features::bot::user_card::Told",
+    "crate::features::bot::user_card::TOLD_MAX",
+    "crate::features::bot::user_card::lines",
     # ADR-0042 §6.2: the stated report preferences, a pure read.
     "crate::features::reports::prefs::read",
     # 0.5.5 J22: a pool's messages read without marking any read, and the

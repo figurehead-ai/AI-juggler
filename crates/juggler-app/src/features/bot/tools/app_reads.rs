@@ -556,11 +556,12 @@ impl Reads for AppReads {
     }
 
     fn user_card(&self) -> Vec<String> {
-        use crate::features::bot::{memory, user_card};
+        use crate::features::bot::memory::{NAME_KEY, info_of};
+        use crate::features::bot::user_card::{TOLD_MAX, Told, lines};
         let Ok(world) = self.world() else {
             return Vec::new();
         };
-        let mut told = user_card::Told::default();
+        let mut told = Told::default();
         if let Ok(storage) = self.state.storage.lock()
             && let Ok(records) = storage.memory().current_of_kind(
                 juggler_core::storage::memory::Kind::Note,
@@ -569,8 +570,8 @@ impl Reads for AppReads {
             )
         {
             for record in &records {
-                let text = memory::info_of(record, 0).text;
-                if record.subject_key == memory::NAME_KEY {
+                let text = info_of(record, 0).text;
+                if record.subject_key == NAME_KEY {
                     told.name = told.name.take().or_else(|| {
                         record
                             .payload
@@ -578,12 +579,12 @@ impl Reads for AppReads {
                             .and_then(serde_json::Value::as_str)
                             .map(str::to_owned)
                     });
-                } else if told.facts.len() < user_card::TOLD_MAX {
+                } else if told.facts.len() < TOLD_MAX {
                     told.facts.push(text);
                 }
             }
         }
-        user_card::lines(&told, &world)
+        lines(&told, &world)
     }
 
     fn about_bot(&self, topic: &str, on_device: bool) -> Result<Vec<String>, ToolError> {
