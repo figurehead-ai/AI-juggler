@@ -137,7 +137,7 @@ impl Dropped {
             }
             Self::Secret => "Leave out anything that looks like a secret.",
             Self::Claim => {
-                "Say only what each record's line holds: its own outcome, names and numbers."
+                "Say only what each record's line holds: its own outcome, names and numbers; put quotation marks only around a name or its question as written."
             }
             Self::Broken => {
                 "End every sentence cleanly: no dash, comma or colon before its full stop."
@@ -481,9 +481,21 @@ fn claims_hold(sentence: &Sentence, rules: &Rules<'_>) -> bool {
                 || o.account.as_deref() == Some(name)
         })
     };
+    // A quote is a cited record's name, or (0.5.9, the report-day gate:
+    // "“calendar-sync” asks: “Should I switch …?”" was dropped) words of
+    // a cited record's own question as its line holds them.
+    let of_question = |quote: &str| {
+        let quote = quote.trim().trim_end_matches(['.', ',', ';', ':']);
+        quote.chars().filter(|c| c.is_alphabetic()).count() >= 3
+            && cited.iter().any(|o| {
+                o.asked
+                    .as_deref()
+                    .is_some_and(|asked| asked.contains(quote))
+            })
+    };
     let names_ok = super::outcome::quoted(&sentence.text)
         .iter()
-        .all(|name| of_cited(name.trim()));
+        .all(|name| of_cited(name.trim()) || of_question(name));
     // A record's name said outright is a cited one's (a name with a mark
     // of its own, "tidewater-admin", "Account 2": a plain word may be a
     // word of the sentence's).

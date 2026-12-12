@@ -845,8 +845,7 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
         "{:?}",
         shop.draft
     );
-    // Not a tag, words not the user's, or a name and a language in one
-    // call: refused, saying what to pass.
+    // Not a tag, or words not the user's: refused, saying what to pass.
     for (message, args) in [
         (
             "Antworte mir bitte auf Deutsch",
@@ -860,14 +859,44 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
             "what needs me",
             serde_json::json!({"text": "answer in German", "about": "", "reply_language": "de"}),
         ),
-        (
-            "I'm Sam, answer in German",
-            serde_json::json!({"text": "Sam", "about": "", "kind": "name", "reply_language": "de"}),
-        ),
     ] {
         assert!(
             matches!(keeps(message, args.clone()), Err(ToolError::Refused(_))),
             "{message}: {args}"
+        );
+    }
+    // 0.5.9 (must 65 on the real engine): the whole sentence is no name,
+    // in any language; the name alone is.
+    for message in ["My name is Rosa", "Ich hei\u{df}e Rosa"] {
+        assert!(
+            matches!(
+                keeps(
+                    message,
+                    serde_json::json!({"text": message, "about": "", "kind": "name"})
+                ),
+                Err(ToolError::Refused(_))
+            ),
+            "{message}"
+        );
+    }
+    // 0.5.9 (must 65 on the real engine): a name call keeps the name, its
+    // language field unread ("My name is Rosa" came with "en": Apple's
+    // schema fills every field, and refusing both kept nothing).
+    for language in ["en", "de"] {
+        let out = keeps(
+            "My name is Rosa",
+            serde_json::json!({"text": "Rosa", "about": "Bot", "kind": "name", "reply_language": language}),
+        )
+        .unwrap_or_else(|e| panic!("{language}: {e:?}"));
+        assert_eq!(
+            out.draft,
+            Some(crate::features::ai::tools::ConfirmDraft::Remember {
+                text: "Your name is Rosa.".to_owned(),
+                about: None,
+                name: Some("Rosa".to_owned()),
+                reply_language: None,
+            }),
+            "{language}"
         );
     }
     // A question keeps nothing: repeated whole, or ending in "?"; and a

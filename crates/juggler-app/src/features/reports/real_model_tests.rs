@@ -468,6 +468,7 @@ fn bot_briefs_the_report_day_on_the_real_model() {
                 "refusal": row.refusal,
                 "sentences": serde_json::from_str::<serde_json::Value>(&row.sentences).unwrap_or_default(),
                 "groups": serde_json::from_str::<serde_json::Value>(&row.groups).unwrap_or_default(),
+                "generations": recorder.generations.borrow().clone(),
             })
         );
     }

@@ -121,18 +121,28 @@ fn must_5_the_human_answer_with_unknown_refs_is_shown() {
 
 /// Must 4 (Sam, on Bot): "You have 3 pools." was sent back (one is an
 /// empty project pool Pools doesn't list), the rewrite failed too, and
-/// the run ended on "I couldn't find anything on that." It ends on code's
-/// own count of pools instead.
+/// the run ended on "I couldn't find anything on that." 0.5.9 (the
+/// coordinator's ruling: a total is never refused for what it leaves
+/// unlisted): the right total stands, at once; a wrong one that fails
+/// twice ends on code's own count of pools.
 #[test]
 fn must_4_a_failed_pools_count_ends_on_codes_own_count() {
     let fx = super::fixture("sam").unwrap();
     let model = Fake::steps(vec![
         ScriptStep::answer(&[("You have 3 pools.", &[])], true),
         ScriptStep::answer(&[("You have 3 pools.", &[])], true),
-        ScriptStep::answer(&[("You have 3 pools.", &[])], true),
     ]);
     let turn = asked(&fx, "Bot", "How many pools?", &model);
-    let said = words(&turn);
+    let said = shown(&turn);
+    assert!(said.contains("3 pools"), "{said}");
+    assert_eq!(model.requests.borrow().len(), 1, "{said}");
+    let model = Fake::steps(vec![
+        ScriptStep::answer(&[("You have 4321 pools.", &[])], true),
+        ScriptStep::answer(&[("You have 4321 pools.", &[])], true),
+        ScriptStep::answer(&[("You have 4321 pools.", &[])], true),
+    ]);
+    let turn = asked(&fx, "Bot", "How many pools?", &model);
+    let said = shown(&turn);
     assert!(!said.contains("couldn't find"), "{said}");
     assert!(said.contains("You haven't made any pools."), "{said}");
     assert!(said.contains("automatically"), "{said}");
@@ -169,24 +179,29 @@ fn must_32_a_plain_reply_saying_it_cant_read_is_sent_back() {
 /// Must 8 (Devon, on Bot, "How many pools are there?"; Apple's plain
 /// reply, control case 25): "You have 6 pools." where 1 is Devon's own
 /// and 5 AI Juggler made, one of them empty. The plain reply is the
-/// answer, sent back for the split; a failed retry ends on code's count,
-/// in Pools' own words.
+/// answer. 0.5.9 (the coordinator's ruling): a right total is no fault
+/// and stands at once; a total nothing gave that fails twice ends on
+/// code's count, in Pools' own words.
 #[test]
 fn must_8_a_plain_pools_total_ends_on_who_made_them() {
     let fx = super::fixture("devon").unwrap();
+    let model = Fake::steps(vec![ScriptStep::Text("You have 6 pools.".to_owned())]);
+    let turn = asked(&fx, "Bot", "How many pools are there?", &model);
+    assert!(shown(&turn).contains("6 pools"), "{}", shown(&turn));
+    assert_eq!(model.requests.borrow().len(), 1);
     let model = Fake::steps(vec![
-        ScriptStep::Text("You have 6 pools.".to_owned()),
-        ScriptStep::Text("You have 6 pools.".to_owned()),
-        ScriptStep::Text("You have 6 pools.".to_owned()),
+        ScriptStep::Text("You have 4321 pools.".to_owned()),
+        ScriptStep::Text("You have 4321 pools.".to_owned()),
+        ScriptStep::Text("You have 4321 pools.".to_owned()),
     ]);
     let turn = asked(&fx, "Bot", "How many pools are there?", &model);
-    let said = words(&turn);
+    let said = shown(&turn);
     assert!(
         said.contains("automatically"),
         "{said} {:?}",
         steps(&fx, &turn)
     );
-    assert!(!said.contains("6 pools"), "{said}");
+    assert!(!said.contains("4321"), "{said}");
 }
 
 /// Class E's word classes: a denial of reach is caught, an answer that
@@ -266,6 +281,18 @@ fn class_e_refusals_are_sent_back_with_the_read_that_answers_them() {
         let told = told_after(who, screen, question, said);
         assert!(told.contains(unread), "{who} {question}: {told}");
     }
+    // 0.5.9 (the coordinator's ruling: a provable fault first): an
+    // Account named that the step wasn't given goes back for that first.
+    let told = told_after(
+        "maya",
+        "Accounts",
+        "how much room on work max",
+        "I don't have exact room numbers for \u{201c}Work Max\u{201d} or \u{201c}Personal Max\u{201d}.",
+    );
+    assert!(
+        told.contains("\u{201c}personal max\u{201d} is in nothing you were given or read"),
+        "{told}"
+    );
 }
 
 /// Must 27 (Rosa, Home, "was braucht mich gerade"): answered in English;
@@ -282,20 +309,21 @@ fn must_27_a_german_question_answered_in_english_is_sent_back() {
 }
 
 /// Must 23 (Rosa, Bot, "how do I pair another Mac?"): "I can't directly
-/// pair another Mac, but here's what I know: …" is sent back toward the
-/// guide; must 25 (Rosa, Home, "what shipped today"): "Here's what I
-/// found:" over a row says nothing and is sent back, never shown.
+/// pair another Mac, but here's what I know: …". 0.5.9 (the coordinator's
+/// ruling, row 46): a disclaimer is never refused for its words; the
+/// guide passage the question brings is in the context. Must 25 (Rosa,
+/// Home, "what shipped today"): "Here's what I found:" over a row says
+/// nothing and is sent back, never shown.
 #[test]
 fn must_23_and_25_a_disclaimer_or_an_empty_opener_is_sent_back() {
-    let told = told_after(
-        "rosa",
-        "Bot",
-        "how do I pair another Mac?",
-        "I can't directly pair another Mac, but here's what I know: you have 3 projects.",
-    );
-    assert!(told.contains("read the guide"), "{told}");
+    let fx = super::fixture("rosa").unwrap();
+    let disclaimer = "I can't directly pair another Mac.";
+    let model = Fake::steps(vec![ScriptStep::Text(disclaimer.to_owned())]);
+    let turn = asked(&fx, "Bot", "how do I pair another Mac?", &model);
+    assert_eq!(shown(&turn), disclaimer, "{:?}", steps(&fx, &turn));
+    assert_eq!(model.requests.borrow().len(), 1);
     let told = told_after("rosa", "Home", "what shipped today", "Here's what I found:");
-    assert!(told.contains("Lead with what you found"), "{told}");
+    assert!(told.contains("Answer the question itself"), "{told}");
 }
 
 /// Must 25's data (Rosa, "what shipped today"): the pull requests' read

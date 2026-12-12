@@ -226,7 +226,7 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
         _ => Vec::new(),
     };
     if !out.is_empty() {
-        out.push(format!(
+        let changed = format!(
             "{} is changed {}",
             feature.name,
             if feature.changed_in.starts_with("by ") || feature.changed_in.starts_with("on ") {
@@ -234,7 +234,13 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
             } else {
                 format!("in {}", feature.changed_in)
             }
-        ));
+        );
+        // 0.5.9 (must 66, the maintainer's complaint: "How often do you
+        // create Bot reports?" must say she can change the times; Apple's
+        // model gave the times and dropped this from the line's end): how
+        // it is changed comes right after its first fact, the setting
+        // itself.
+        out.insert(1.min(out.len()), changed);
     }
     out
 }
@@ -354,10 +360,14 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
             "I post a report at set times: {} a day, at {}{}",
             said.len(),
             super::cost::joined(&said),
+            // 0.5.9 (must 66, Rosa, who once said "I don't want reports
+            // on weekends", kept as a note only): Apple's model read "every
+            // day" beside her note and answered "except weekends, as you
+            // asked". The schedule says which days, both ways, in full.
             if weekdays {
-                ", on weekdays only"
+                ", on weekdays only, none on Saturday or Sunday"
             } else {
-                ", every day"
+                ", every day, weekends included"
             }
         ));
         // Each covers what changed since the one before it.
@@ -499,7 +509,7 @@ mod tests {
         let (_dir, state) = crate::features::bot::tests::state();
         let said = super::report_facts(&state, 1_700_000_000_000, true).join("\n");
         assert!(
-            said.contains("3 a day, at 9:00 AM, 1:00 PM and 6:00 PM, every day"),
+            said.contains("3 a day, at 9:00 AM, 1:00 PM and 6:00 PM, every day, weekends included"),
             "{said}"
         );
         assert!(
@@ -533,8 +543,8 @@ mod tests {
         assert!(said.contains("2 a day, at 9:00 AM and 6:00 PM"), "{said}");
         let all = super::facts(&state, "reports", 1_700_000_000_000);
         assert!(
-            all.last().unwrap().contains("Scheduled work"),
-            "where it is changed comes last: {all:?}"
+            all[1].contains("Scheduled work"),
+            "where it is changed comes right after the times: {all:?}"
         );
         assert!(super::facts(&state, "nothing", 0).is_empty());
     }

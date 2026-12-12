@@ -601,6 +601,9 @@ impl Run<'_, '_> {
                 goal.lang,
             );
         }
+        if self.given_only(sink) {
+            return;
+        }
         self.card_aside();
         self.give_you();
         self.world = if goal.context.is_empty() {

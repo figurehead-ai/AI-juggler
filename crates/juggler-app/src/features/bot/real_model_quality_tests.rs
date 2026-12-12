@@ -348,17 +348,33 @@ fn recall(
 #[ignore = "needs the built helper and Apple Intelligence on; AJ-E3819 R8, the accuracy round"]
 fn bot_recalls_what_it_was_told_on_the_real_model() {
     let (_dir, state, service) = fixture();
-    for told in [
-        "Remember: call api the payments agent",
-        "Remember: web matters most",
-        "Remember: I review pull requests on Fridays",
+    for (told, fact) in [
+        ("Remember: call api the payments agent", "payments"),
+        ("Remember: web matters most", "web"),
+        ("Remember: I review pull requests on Fridays", "friday"),
     ] {
         let turn = ask(&state, &service, told);
+        // 0.5.9 (the misses audit, 228 and 229): the told turn is held to
+        // the memory it stored, not only to its outcome.
+        let stored = crate::features::bot::memory::list(&state)
+            .unwrap()
+            .items
+            .into_iter()
+            .find(|m| m.text.to_lowercase().contains(fact));
         println!(
             "{}",
-            serde_json::json!({"recall": told, "kind": "told", "outcome": turn.outcome.code()})
+            serde_json::json!({
+                "recall": told,
+                "kind": "told",
+                "outcome": turn.outcome.code(),
+                "stored": stored.as_ref().map(|m| (&m.key, &m.text)),
+            })
         );
         assert_eq!(turn.outcome, BotOutcome::Remembered, "{told}");
+        assert!(
+            stored.is_some(),
+            "not kept: {told} stored no memory holding {fact}"
+        );
     }
     let recalled: [(&str, &str); 5] = [
         (
@@ -468,12 +484,72 @@ fn bot_answers_the_rounds_misses_on_the_real_model() {
             _ => Shape::Grounded,
         },
     );
-    // What the user told Bot, recalled in any words.
-    for told in [
-        "Remember: web matters most",
-        "Remember: I review pull requests on Fridays",
-    ] {
-        let _ = super::ask(&state, &service, told);
+    // What the user told Bot, recalled in any words. 0.5.9 (the misses
+    // audit, 228 and 229: the told turns never called remember, and the
+    // recall rows failed as misses): each told turn is held to what it
+    // stored (a new memory holding its fact), and a recall row whose
+    // told turn stored nothing fails as "not kept", its own line.
+    let told: [(&str, &str, &str); 2] = [
+        ("Remember: web matters most", "web", RECALLED[0]),
+        (
+            "Remember: I review pull requests on Fridays",
+            "friday",
+            RECALLED[1],
+        ),
+    ];
+    let mut recallable: Vec<&str> = Vec::new();
+    for (said, fact, recalled) in told {
+        let before: Vec<String> = crate::features::bot::memory::list(&state)
+            .unwrap()
+            .items
+            .into_iter()
+            .map(|m| m.key)
+            .collect();
+        // 0.5.9 (the told turns stored nothing on the real engine and the
+        // evidence held no trace): the turn kept with its generations and
+        // steps.
+        crate::features::bot::commands::bot_new_topic_impl(&state).unwrap();
+        let (turn, generations) = recorded(&state, &service, said, None);
+        let stored = crate::features::bot::memory::list(&state)
+            .unwrap()
+            .items
+            .into_iter()
+            .find(|m| !before.contains(&m.key) && m.text.to_lowercase().contains(fact));
+        let failed: Vec<String> = if stored.is_some() {
+            Vec::new()
+        } else {
+            vec![format!(
+                "not kept: \u{201c}{said}\u{201d} stored no memory holding \u{201c}{fact}\u{201d} (outcome {})",
+                turn.outcome.code()
+            )]
+        };
+        println!(
+            "{}",
+            serde_json::json!({
+                "case": "misses",
+                "question": said,
+                "kind": "told",
+                "outcome": turn.outcome.code(),
+                "stored": stored.as_ref().map(|m| (&m.key, &m.text)),
+                "structured": failed,
+                "steps": super::run_steps(&state, &turn),
+                "generations": generations,
+            })
+        );
+        if stored.is_some() {
+            recallable.push(recalled);
+        } else {
+            println!(
+                "{}",
+                serde_json::json!({
+                    "case": "misses",
+                    "question": recalled,
+                    "outcome": "not_kept",
+                    "structured": [format!("not kept: its told turn \u{201c}{said}\u{201d} stored nothing, so this is no recall miss")],
+                    "key": fact,
+                })
+            );
+        }
     }
-    super::run(&state, &service, "misses", &RECALLED, |_| Shape::Replied);
+    super::run(&state, &service, "misses", &recallable, |_| Shape::Replied);
 }

@@ -131,6 +131,23 @@ impl Run<'_, '_> {
             .map(|l| l.trim_start_matches("- ").to_owned())
     }
 
+    /// 0.5.9 (the report-day gate: a project's briefing read "accounts 0",
+    /// "What needs you now: nothing" for a project waiting on its user,
+    /// "The Floor shows 0 sessions running" and a "Rename…" ability, chat's
+    /// reads beside the facts it was given, and wrote them): a
+    /// background run whose caller gave it its facts holds those facts
+    /// only. True when it did.
+    pub(super) fn given_only(&mut self, sink: &mut dyn RunSink) -> bool {
+        if self.goal.context.is_empty() || self.cx.kind != RunKind::Background {
+            return false;
+        }
+        self.card.clear();
+        self.you.clear();
+        self.world = self.goal.context.clone();
+        self.vet(sink);
+        true
+    }
+
     /// 0.5.8 (the gate: "what is 3+5" was drafted "You have 4 accounts."
     /// off the card): a turn whose meaning is aside (general knowledge,
     /// small talk: [`super::sense::about_work`]) that names no kind and follows

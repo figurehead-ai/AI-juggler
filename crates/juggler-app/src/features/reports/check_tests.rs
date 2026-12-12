@@ -728,3 +728,42 @@ fn a_needs_question_gives_its_numbers_to_that_need_only() {
         "not a need: its words give no figure"
     );
 }
+
+/// 0.5.9 (the report-day gate): a record's own question quoted as its
+/// line holds it is kept; a quoted word that is neither a name nor its
+/// question is still dropped, in any language.
+#[test]
+fn a_records_question_may_be_quoted() {
+    use super::super::outcome::Outcome;
+    let sync = session("calendar-sync", BotState::AsksYou, "tidewater-booking");
+    let outcomes = [Outcome {
+        id: "calendar-sync".into(),
+        name: "calendar-sync".into(),
+        project: Some("tidewater-booking".into()),
+        state: "asks".into(),
+        need_new: true,
+        asked: Some(
+            "Should I switch to a service account, or ask the owner to re-share it?".into(),
+        ),
+        ..Outcome::default()
+    }];
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    let rules = Rules {
+        outcomes: &outcomes,
+        needs: 1,
+        ..rules(&scope, &zone, false)
+    };
+    let asks = std::slice::from_ref(&sync);
+    let check = |text: &str| sentence_ok(&said(text, asks), &rules);
+    assert_eq!(
+        check(
+            "\u{201c}calendar-sync\u{201d} asks you: \u{201c}Should I switch to a service account, or ask the owner to re-share it?\u{201d}"
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        check("\u{201c}calendar-sync\u{201d} asks you, and is \u{201c}waiting on you\u{201d}."),
+        Err(Dropped::Claim)
+    );
+}

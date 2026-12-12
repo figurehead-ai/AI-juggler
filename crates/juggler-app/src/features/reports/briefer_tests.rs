@@ -154,7 +154,13 @@ fn a_briefing_that_misses_is_retried_then_code_writes_it() {
         "{}",
         requests[3].prompt
     );
-    assert_eq!(said.len(), 2, "one code line a project: {said:?}");
+    // Code's lines: shop-api's need; docs-site's measured figure, then
+    // its closed task (0.5.9: a measured project's figure is never lost).
+    assert_eq!(said.len(), 3, "{said:?}");
+    assert_eq!(
+        said[1],
+        "\u{201c}docs-site\u{201d} has 12 of its 14 tasks done (86%)."
+    );
     assert!(
         said.iter()
             .all(|s| !s.contains("4%") && !s.contains("moving along"))
@@ -174,7 +180,11 @@ fn the_loop_briefs_first_when_it_holds() {
     let fake = Fake::with(Box::new(careful));
     let looper = |project: &Project<'_>| {
         let row = project.records[0].1.clone();
-        let text = format!("“{}” is where the loop says it is.", project.name());
+        let text = format!(
+            "“{}” is where the loop says it is, with “{}”.",
+            project.name(),
+            row.title
+        );
         let mut rows = vec![row];
         if project.name() == "docs-site" {
             rows.push(session("Elsewhere", BotState::Finished, "shop-api"));
@@ -188,7 +198,10 @@ fn the_loop_briefs_first_when_it_holds() {
         .in_zone(TimeZone::UTC)
         .with_loop(&looper);
     let said = sentences_of(&briefer.draft(&evening(), None));
-    assert_eq!(said[0], "“shop-api” is where the loop says it is.");
+    assert_eq!(
+        said[0],
+        "“shop-api” is where the loop says it is, with “Drop payments table”."
+    );
     let routes = briefer.routes.borrow().clone();
     assert_eq!(
         routes,
@@ -394,4 +407,63 @@ fn the_day_briefed_per_project_holds() {
         })
         .count();
     assert_eq!(by_model, posted, "{by_model} of {posted} by the model");
+}
+
+/// 0.5.9 (the report-day gate: "12 of 14 tasks done" was lost with the
+/// brief that never named the session that closed a task): a brief that
+/// holds to everything but its evidence is kept, and code's own line for
+/// the session it left out follows it.
+#[test]
+fn a_brief_that_leaves_out_its_evidence_gets_codes_line() {
+    let fake = Fake::with(Box::new(|request| {
+        let answer = if request.prompt.contains("“shop-api”") {
+            serde_json::json!({
+                "verdict": "waiting_on_you",
+                "progress": "“shop-api” is waiting on your answer before “Drop payments table” goes on.",
+                "left": "none",
+                "decisions": ["“Drop payments table” asks you a question about the old payments table."],
+                "records": [1]
+            })
+        } else {
+            serde_json::json!({
+                "verdict": "moving",
+                "progress": "“docs-site” is moving, with 12 of its 14 tasks done.",
+                "left": "none",
+                "decisions": [],
+                "records": [1]
+            })
+        };
+        Ok(answer.to_string())
+    }));
+    let briefer = Briefer::new(&fake, Lane::Background).in_zone(TimeZone::UTC);
+    let said = sentences_of(&briefer.draft(&evening(), None));
+    let docs: Vec<&String> = said.iter().filter(|s| s.contains("docs-site")).collect();
+    assert!(docs.iter().any(|s| s.contains("12 of its 14")), "{said:?}");
+    assert!(
+        docs.iter().any(|s| s.contains("“Search page”")),
+        "code's line names the session that closed a task: {said:?}"
+    );
+}
+
+/// 0.5.9 (the report-day gate: Rosa's German report fell back to code's
+/// English lines): a German reader's code lines are German, names as
+/// written in German quotation marks.
+#[test]
+fn a_german_readers_code_lines_are_german() {
+    let fake = Fake::with(Box::new(|_| Ok("not the shape".to_owned())));
+    let briefer = Briefer::new(&fake, Lane::Background).in_zone(TimeZone::UTC);
+    let mut seed = evening();
+    seed.reader.lang = crate::features::bot::dto::BotLang::De;
+    let said = sentences_of(&briefer.draft(&seed, None));
+    assert!(
+        said.contains(&"\u{201e}Drop payments table\u{201c} in \u{201e}shop-api\u{201c} wartet auf deine Antwort.".to_owned()),
+        "{said:?}"
+    );
+    assert!(
+        said.contains(
+            &"\u{201e}Search page\u{201c} in \u{201e}docs-site\u{201c} hat eine Aufgabe erledigt."
+                .to_owned()
+        ),
+        "{said:?}"
+    );
 }

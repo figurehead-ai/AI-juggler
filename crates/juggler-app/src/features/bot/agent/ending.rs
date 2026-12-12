@@ -76,7 +76,10 @@ impl Run<'_, '_> {
                     ));
                 }
                 self.answer_failed = true;
-                self.redraft_only = rewords(refusal);
+                // 0.5.9 (the coordinator's ruling, rows 65 and 66): a
+                // redraft keeps every tool (remember, about_bot, the
+                // reads): what the send-back asks may need one.
+                self.redraft_only = false;
                 self.retry = Some(self.told(args, refusal));
                 // A sub-agent's, a background job's or a report's run keeps
                 // its checked first draft for its caller; a chat turn never
@@ -126,7 +129,10 @@ impl Run<'_, '_> {
         // Never on an aside turn: a refused small-talk draft's pieces
         // ("I run on Apple's model.") answer nothing they said.
         for draft in drafts.iter().filter(|_| !self.aside) {
-            let passing = self.with_cx(true, true, |cx| {
+            // 0.5.9 (the coordinator's ruling): in the fallback only a
+            // provable fault drops a sentence (the relevance send-backs
+            // are off), and whole sentences are kept or dropped.
+            let passing = self.with_cx(false, true, |cx| {
                 super::partial::passing(draft, cx).filter(|c| {
                     !answer::asks_back_only(c.parts.iter().map(|p| p.text.as_str()), cx.sense)
                 })
@@ -142,9 +148,22 @@ impl Run<'_, '_> {
         // (the gate: "what is 3+5" drafted "You have 4 accounts." off the
         // card and ended on "You have 1 account."): never on a turn whose
         // meaning is aside; a general answer is never a record count.
+        // 0.5.9 (the misses audit, 220: "which pool has the most tasks"
+        // ended on the pools' count): only for a draft whose own count
+        // isn't code's (a number nothing gave, or one code counted
+        // otherwise), never by reading the question's words.
+        let miscounted = |d: &serde_json::Value| {
+            let text = answer::draft_words(d);
+            let words = crate::features::bot::check::words(&text);
+            answer::count_spoken(&text, &self.counts).is_some_and(|code| {
+                !super::counted::counted_nouns(&words)
+                    .iter()
+                    .any(|(said, _, _)| u32::try_from(*said).ok() == Some(code.total))
+            })
+        };
         if let Some(counted) = drafts
             .iter()
-            .filter(|_| !self.aside)
+            .filter(|d| !self.aside && miscounted(d))
             .find_map(|d| answer::count_spoken(&answer::draft_words(d), &self.counts))
         {
             let checked = Checked {
@@ -166,7 +185,13 @@ impl Run<'_, '_> {
         // question itself).
         let asked_only = self.asked_back && self.read.is_empty();
         if nothing_found && (self.aside || asked_only) {
-            if let Some(plain) = self.aside.then(|| self.plain_reply()).flatten() {
+            // 0.5.9 (the misses audit, 214: a context-free reply invented
+            // "the technology branch" after the world was read): never
+            // after a read.
+            let plain = (self.aside && !self.read_something())
+                .then(|| self.plain_reply())
+                .flatten();
+            if let Some(plain) = plain {
                 let refs = self.checked_refs(&plain);
                 self.record_answer(sink, &serde_json::Value::Null, "answer_plain", &refs);
                 return Outcome::Answered(plain);
@@ -185,6 +210,25 @@ impl Run<'_, '_> {
         let refs = self.checked_refs(&found);
         self.record_answer(sink, &serde_json::Value::Null, "answer_found", &refs);
         Outcome::Answered(found)
+    }
+
+    /// Whether this turn read anything by a read tool the model called
+    /// (the smart context, seeded by code, and a draft such as remember,
+    /// aside).
+    fn read_something(&self) -> bool {
+        !self.read.is_empty()
+            || !self.facts_read.is_empty()
+            || self.steps.iter().any(|step| {
+                step.kind == Some(StepKind::Tool)
+                    && step.outcome == "ok"
+                    && step.tool.as_deref().is_some_and(|name| {
+                        name != "smart_context"
+                            && self.cx.registry.specs().any(|spec| {
+                                spec.name == name
+                                    && spec.access == crate::features::ai::tools::Access::Read
+                            })
+                    })
+            })
     }
 
     /// 0.5.9: after two refused drafts with nothing to show, one more call
@@ -330,12 +374,6 @@ impl Run<'_, '_> {
     /// every check names its phrase), so the retry gives the same answer
     /// without it instead of starting over.
     fn told(&self, args: &serde_json::Value, refusal: Refusal) -> String {
-        if let Some(split) = (refusal == Refusal::Unlisted)
-            .then(|| answer::unlisted_said(&answer::draft_words(args), &self.counts))
-            .flatten()
-        {
-            return split;
-        }
         if let Some(against) = (refusal == Refusal::ReadBack)
             .then(|| {
                 let draft = answer::draft_words(args);
@@ -354,30 +392,15 @@ impl Run<'_, '_> {
             );
         }
         let reason = refusal.told();
-        let tone = matches!(
-            refusal,
-            Refusal::Hedge
-                | Refusal::Zero
-                | Refusal::AfterAsk
-                | Refusal::Dump
-                | Refusal::ThirdPerson
-                | Refusal::NotYet
-        );
-        let flagged = tone
-            .then(|| self.with_cx(true, false, |cx| answer::flagged(args, cx)))
-            .flatten()
-            .map(|item| (item, None))
-            .or_else(|| {
-                self.with_cx(true, false, |cx| super::partial::failing_part(args, cx))
-                    .map(|(part, what)| (part, Some(what).filter(|w| w != reason)))
-            });
+        // 0.5.9 (row 30: "thx" was told to call remember, another
+        // sentence's refusal): the part named is one this refusal found.
+        let flagged = self
+            .with_cx(true, false, |cx| {
+                super::partial::failing_part(args, refusal, cx)
+            })
+            .map(|(part, what)| (part, Some(what).filter(|w| w != reason)));
         let draft = answer::draft_words(args);
         match flagged {
-            // Asked to act: the disclaimer is kept and mended, never
-            // dropped (must 38: "without that problem" took it out).
-            Some((part, _)) if refusal == Refusal::NotYet => format!(
-                "{reason} Your draft: \u{201c}{draft}\u{201d} The part to mend, never drop: \u{201c}{part}\u{201d}. Say it with \u{201c}yet\u{201d}, then where they do it; keep the rest that answers."
-            ),
             Some((part, what)) => format!(
                 "{reason} Your draft: \u{201c}{draft}\u{201d} The part to change: \u{201c}{part}\u{201d}{}. Write the same answer without that problem.",
                 what.map(|w| format!(" \u{2014} {}", w.trim_end_matches('.')))
@@ -449,8 +472,19 @@ impl Run<'_, '_> {
                 self.draft,
                 Some(ConfirmDraft::Remember { .. } | ConfirmDraft::Forget { .. })
             ),
+            // 0.5.9 (the coordinator's ruling): an act is judged against
+            // this turn's tool log: a tool that acts ran here, and ran.
+            acted: self.steps.iter().any(|step| {
+                step.kind == Some(StepKind::Tool)
+                    && step.outcome == "ok"
+                    && step.tool.as_deref().is_some_and(|name| {
+                        self.cx
+                            .registry
+                            .specs()
+                            .any(|spec| spec.name == name && spec.access.acts())
+                    })
+            }),
             judge: answer::Judge {
-                can_act: self.cx.registry.specs().any(|spec| spec.access.acts()),
                 tone,
                 fallback,
                 // The final bank (must 19: "forget that" ran forget, and
@@ -462,12 +496,6 @@ impl Run<'_, '_> {
                     && self
                         .sent()
                         .contains(crate::features::bot::abilities::LINE_HEAD),
-                // The prompt as sent (never the instructions, where the
-                // example itself is).
-                example_unseen: !self
-                    .given_text()
-                    .to_lowercase()
-                    .contains(super::prompt::ACT_EXAMPLE_PLACE),
                 aside: self.aside,
             },
             accounts: &accounts,
@@ -570,23 +598,6 @@ impl Run<'_, '_> {
     }
 }
 
-/// 0.5.7 (turn budget): whether a refused draft needs only rewording (its
-/// facts hold; its form doesn't), so its one redraft needs no read. One
-/// that cites or states what nothing read holds may read first.
-const fn rewords(refusal: Refusal) -> bool {
-    matches!(
-        refusal,
-        Refusal::Shape
-            | Refusal::Dump
-            | Refusal::Hedge
-            | Refusal::Miscount
-            | Refusal::Zero
-            | Refusal::AfterAsk
-            | Refusal::ThirdPerson
-            | Refusal::Unlisted
-            | Refusal::ReadBack
-            | Refusal::NotYet
-            | Refusal::Acting
-            | Refusal::Internals
-    )
-}
+#[cfg(test)]
+#[path = "loop_regressions_tests.rs"]
+mod loop_regressions_tests;

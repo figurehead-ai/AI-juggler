@@ -4,7 +4,7 @@
 
 use super::budget::RunKind;
 use super::tests::{ASIDES, STUFF, aside_or_work, ask, ask_saying, ended_on, goal, web_asks};
-use super::{Outcome, StepKind};
+use super::{Goal, Outcome, StepKind};
 use crate::features::bot::fake::{Fake, ScriptStep};
 
 /// 0.5.8 (the gate: "List my accounts." answered "You have 4 accounts."
@@ -300,4 +300,34 @@ fn an_aside_turn_holds_no_records() {
     };
     assert!(!told(ASIDES[0]).contains("release notes"));
     assert!(told(STUFF).contains("release notes"));
+}
+
+/// 0.5.9 (the report-day gate: a project's briefing read "accounts 0",
+/// "What needs you now: nothing" for a project waiting on its user, and
+/// "The Floor shows 0 sessions running", and wrote them): a run its caller
+/// gave its facts holds those facts only.
+#[test]
+fn a_run_given_its_facts_reads_nothing_else() {
+    let fake = Fake::steps(vec![ScriptStep::answer(&[("Done.", &[])], false)]);
+    let goal = Goal {
+        context: vec![
+            "- {\"project\": \"\u{201c}web\u{201d}\", \"as it stands\": \"waiting on you\"}"
+                .to_owned(),
+        ],
+        ..goal(
+            "Brief me on 'web' for this window: is anything waiting on me? Give a number only from its measured progress.",
+        )
+    };
+    let _ = ask(&goal, &fake, RunKind::Background);
+    let prompt = fake.requests.borrow()[0].prompt.clone();
+    assert!(prompt.contains("as it stands"), "{prompt}");
+    for chat in [
+        "What AI Juggler holds now",
+        "What needs you now",
+        "The Floor now",
+        "What the user can do",
+        "About you",
+    ] {
+        assert!(!prompt.contains(chat), "{chat}: {prompt}");
+    }
 }

@@ -209,7 +209,17 @@ fn the_time_is_given_and_checked() {
     assert_eq!(ended_on(&end), "I couldn't find anything on that.");
     let requests = wrong.requests.borrow();
     assert!(matches!(requests[1].decoding, Decoding::Sampled { .. }));
-    assert!(requests[1].prompt.contains("stated a time"));
+    // 0.5.9 (the coordinator's ruling): a sentence with no handle is
+    // held as a plain reply is, so a time nothing gave goes back as a
+    // number with no source, as a plain reply's always did.
+    assert!(
+        requests[1].prompt.contains("stated a time")
+            || requests[1]
+                .prompt
+                .contains("is in nothing you were given or read"),
+        "{}",
+        requests[1].prompt
+    );
 }
 
 /// "Which accounts are out of usage?": `account_usage` decides, the model
@@ -1003,13 +1013,16 @@ fn an_unverified_sub_agent_returns_its_refs_only() {
     assert!(!parent_next.prompt.contains("deleted everything"));
 }
 
-/// A sum answered with unasked advice, then `second`: the run's fake (its
-/// requests) and the words shown.
-const ADVISED: &str = "3+5 equals 8. You may need to check it again.";
+/// A question answered beside a number nothing gave, then `second`: the
+/// run's fake (its requests) and the words shown.
+/// 0.5.9 (the coordinator's ruling: only a provable fault is sent back;
+/// advice the user didn't ask for is kept): a right answer beside a
+/// number nothing gave.
+const ADVISED: &str = "Paris is the capital of France. You have 4321 pools.";
 
 fn advised_then(second: ScriptStep) -> (Fake, String) {
     let fake = Fake::steps(vec![ScriptStep::Text(ADVISED.to_owned()), second]);
-    let end = ask(&goal("what is 3+5"), &fake, RunKind::Turn);
+    let end = ask(&goal("what is the capital of France"), &fake, RunKind::Turn);
     let Outcome::Answered(checked) = &end.outcome else {
         panic!("{:?} {:#?}", end.outcome, end.steps);
     };
@@ -1017,20 +1030,33 @@ fn advised_then(second: ScriptStep) -> (Fake, String) {
     (fake, said.join(" "))
 }
 
-/// 0.5.6 (the coordinator's ruling): a tone send-back quotes the model's
-/// own draft and names the one thing to change, so the retry gives the
-/// same answer without it instead of starting over.
+/// 0.5.6 (the coordinator's ruling): a send-back quotes the model's own
+/// draft and names the one thing to change, so the retry gives the same
+/// answer without it instead of starting over. 0.5.9: advice the user
+/// didn't ask for is kept, never sent back.
 #[test]
-fn a_tone_send_back_quotes_the_draft_and_names_what_to_change() {
-    let (fake, said) = advised_then(ScriptStep::Text("3+5 equals 8.".to_owned()));
-    assert_eq!(said, "3+5 equals 8.");
+fn a_send_back_quotes_the_draft_and_names_what_to_change() {
+    let (fake, said) = advised_then(ScriptStep::Text(
+        "Paris is the capital of France.".to_owned(),
+    ));
+    assert_eq!(said, "Paris is the capital of France.");
     let told = &fake.requests.borrow()[1].prompt;
     assert!(
-        told.contains("Your draft: \u{201c}3+5 equals 8. You may need to check it again.\u{201d}")
-            && told.contains("The part to change: \u{201c}You may need to check it again.\u{201d}")
+        told.contains(&format!("Your draft: \u{201c}{ADVISED}\u{201d}"))
+            && told.contains("The part to change: \u{201c}You have 4321 pools.\u{201d}")
+            && told.contains("4321 is in nothing you were given or read")
             && told.contains("Write the same answer without that problem."),
         "{told}"
     );
+    let advice = Fake::steps(vec![ScriptStep::Text(
+        "3+5 equals 8. You may need to check it again.".to_owned(),
+    )]);
+    let end = ask(&goal("what is 3+5"), &advice, RunKind::Turn);
+    assert_eq!(
+        ended_on(&end),
+        "3+5 equals 8. You may need to check it again."
+    );
+    assert_eq!(advice.requests.borrow().len(), 1);
 }
 
 /// 0.5.6 (the coordinator's rule: never no words when a checked answer
@@ -1038,23 +1064,23 @@ fn a_tone_send_back_quotes_the_draft_and_names_what_to_change() {
 /// the first draft's sentences that pass, its refused one dropped.
 #[test]
 fn a_failed_retry_shows_what_passes_never_the_refused_draft() {
-    let (_, said) = advised_then(ScriptStep::Text("I can't confirm it.".to_owned()));
-    assert_eq!(said, "3+5 equals 8.");
+    let (_, said) = advised_then(ScriptStep::Text("You have 977 sessions.".to_owned()));
+    assert_eq!(said, "Paris is the capital of France.");
     assert_ne!(said, ADVISED);
     // A retry the engine fails ends the same way (run 43).
     let (_, said) = advised_then(ScriptStep::Fail(AiFailure::TimedOut));
-    assert_eq!(said, "3+5 equals 8.");
+    assert_eq!(said, "Paris is the capital of France.");
     // A first draft that fails an accuracy check is never the fallback.
     let wrong = Fake::steps(vec![
         ScriptStep::Text("You have 4321 pools. You may need to check them.".to_owned()),
-        ScriptStep::Text("I can't confirm it.".to_owned()),
+        ScriptStep::Text("You have 977 pools.".to_owned()),
     ]);
     let end = ask(&goal("how many pools are there"), &wrong, RunKind::Turn);
     // 0.5.7 (class C): it ends on code's own count of pools, never on
     // nothing.
     assert_eq!(ended_on(&end), "You have no pools.");
     // The real-install check: a first draft that miscounts, then a true
-    // one sent back for a hedge, shows the second (never nothing).
+    // one with a hedge shows the second whole (0.5.9: a hedge is kept).
     let second = Fake::steps(vec![
         ScriptStep::Text("You have 4321 pools.".to_owned()),
         ScriptStep::Text(
@@ -1070,12 +1096,7 @@ fn a_failed_retry_shows_what_passes_never_the_refused_draft() {
         ),
         other => panic!("{other:?} {:#?}", end.steps),
     }
-    // The second draft's sentence that passes, its hedge dropped (0.5.9:
-    // never the refused draft whole).
-    assert_eq!(
-        end.steps.last().map(|s| s.outcome.as_str()),
-        Some("answer_passing")
-    );
+    assert_eq!(end.steps.last().map(|s| s.outcome.as_str()), Some("answer"));
 }
 
 /// §4.2 (step 14): Apple's framework lets a native step reply in words
@@ -1408,9 +1429,10 @@ fn saying_nothing_was_spent_without_a_spend_read_goes_back_unread() {
     }
 }
 
-/// P4 (must 4, Sam: "How many pools?"): the total alone is sent back with
-/// code's own count to say; the retry that says it, the pools' names
-/// taken from that count, stands whole, never cut to one sentence.
+/// P4 (must 4, Sam: "How many pools?"): a total nothing gave is sent
+/// back; the retry that says code's own count, the pools' names taken
+/// from that count, stands whole, never cut to one sentence. (0.5.9: a
+/// right total alone is no fault, never sent back.)
 #[test]
 fn a_retry_said_as_code_counted_it_stands_whole() {
     use crate::features::bot::world::{EMPTY_PROJECT_POOL, empty_row};
@@ -1432,7 +1454,7 @@ fn a_retry_said_as_code_counted_it_stands_whole() {
         ..Fixture::new()
     };
     let fake = Fake::steps(vec![
-        ScriptStep::Text("You have 3 pools.".to_owned()),
+        ScriptStep::Text("You have 4321 pools.".to_owned()),
         ScriptStep::answer(
             &[
                 (

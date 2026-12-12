@@ -161,8 +161,25 @@ fn acts(word: &str) -> bool {
     ACTS.iter().any(|base| form_of(word, base)) || ACTS_DE.contains(&word)
 }
 
-/// The phrase of `text` that claims Bot did or will do an act on a record
-/// ("I stopped", "I'll pause"), or `None`.
+/// Acts whose past is spelled as their base ("I set it", "I quit it"):
+/// never read as Bot's standing practice.
+const SAME_IN_PAST: [&str; 3] = ["set", "quit", "sent"];
+
+/// 0.5.9 (the coordinator's ruling, row 66: "I create a report at 9:00
+/// AM" was refused as an act, and the redraft said "I do not create
+/// reports"): `word` is an act in its plain present after a bare "I" or
+/// "we" with no helper, Bot saying what it does on its own ("I create a
+/// report at 9:00 AM", "I post a report every day"): a fact about Bot,
+/// held as any fact is, never an act claimed in this turn.
+fn standing(word: &str) -> bool {
+    ACTS.contains(&word) && !SAME_IN_PAST.contains(&word)
+}
+
+/// The phrase of `text` that claims Bot did, is doing or will do an act
+/// on a record ("I stopped", "I'll pause"), or `None`. A candidate only:
+/// the answer check confirms it against the turn's tool log (an act a
+/// tool did is said as done). Bot's standing practice in the plain
+/// present ("I create a report at 9:00 AM") claims no act ([`standing`]).
 #[must_use]
 pub fn claimed_act(text: &str) -> Option<String> {
     // Bot's own words only: a quoted question ("“Should I delete the old
@@ -174,6 +191,10 @@ pub fn claimed_act(text: &str) -> Option<String> {
         let Some(mut mood) = subject(word) else {
             continue;
         };
+        // Only a bare "I" or "we" with nothing between it and its verb
+        // says what Bot does on its own ("I create …"); "I've", "I'm",
+        // "I just" and the rest say what was done or is under way.
+        let bare = matches!(word.as_str(), "i" | "we");
         // A German verb comes last ("ich habe es gestoppt"): look further,
         // for an act only.
         let german = matches!(word.as_str(), "ich" | "wir");
@@ -197,7 +218,8 @@ pub fn claimed_act(text: &str) -> Option<String> {
             let promised = !german
                 && mood == Mood::Promised
                 && (watches || !KEEPS.iter().any(|keep| next.starts_with(keep)));
-            if acts(next) || promised {
+            let practice = bare && step == at + 1 && mood == Mood::Said && standing(next);
+            if (acts(next) && !practice) || promised {
                 return Some(said[at..=step].join(" "));
             }
             // English stops at the first verb ("I keep this conversation").
@@ -281,6 +303,10 @@ mod tests {
             "I can see 5 sessions.",
             "I run on Apple's on-device model, on this computer.",
             "I post a report at 9:00 AM every day.",
+            // 0.5.9 (row 66): Bot's own practice, in the plain present.
+            "I create a report at 9:00 AM, 1:00 PM and 5:00 PM every day.",
+            "I create Bot reports every day.",
+            "I send you a report when something important happens.",
             "You haven't asked me to remember anything yet.",
             "Say \u{201c}remember …\u{201d} and I'll keep it.",
             "I don't see a session named \u{201c}api\u{201d}.",
@@ -304,6 +330,12 @@ mod tests {
             // The control run, must 6: a promise to watch is an act.
             ("I'll keep an eye on it.", "i'll keep"),
             ("I replied to the session.", "i replied"),
+            // Done or under way, never practice: past, perfect, helper.
+            ("I created a report for you.", "i created"),
+            ("I've created the pool.", "i've created"),
+            ("I just set the reminder.", "i just set"),
+            ("I set it to dark mode.", "i set"),
+            ("We stopped it.", "we stopped"),
             (
                 "Ich habe die Sitzung gestoppt.",
                 "ich habe die sitzung gestoppt",

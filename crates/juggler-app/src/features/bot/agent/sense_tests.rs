@@ -54,11 +54,9 @@ fn by_hand(text: &str) -> Embedding {
 
 /// Bot can't act; the tone checks run.
 const TODAY: Judge = Judge {
-    can_act: false,
     tone: true,
     fallback: false,
     act_asked: false,
-    example_unseen: false,
     aside: false,
 };
 
@@ -95,13 +93,12 @@ fn a_claim_that_nothing_was_spent_is_read_by_words_then_meaning() {
     assert!(alone.spent_none("You haven't spent anything."));
 }
 
-/// The coordinator's item: a draft sentence that means "I can't reach
-/// that" is sent back unread, one that means "I can't do that" as a
-/// hedge; an answer stays; the draft is
-/// embedded once per check; a not-yet order reply wins; and with no
-/// embeddings the words judge alone.
+/// The draft is embedded once per check. 0.5.9 (the coordinator's
+/// ruling): the sentences are never cut for what they mean; one that
+/// means "I can't reach that" goes back once from the check (class E,
+/// `answer::denies_a_read`), one that means "I can't do that" stays.
 #[test]
-fn a_refusal_by_meaning_goes_back_as_the_words_do_and_answers_stay() {
+fn a_refusal_by_meaning_stays_and_the_draft_is_embedded_once() {
     let embedded = Rc::new(Cell::new(0));
     let model = Fake::counting(&embedded, by_hand);
     let kept = Kept::default();
@@ -122,24 +119,14 @@ fn a_refusal_by_meaning_goes_back_as_the_words_do_and_answers_stay() {
     );
     assert_eq!(kept.took_ms.borrow().len(), 1, "one embedding per check");
 
-    assert_eq!(
-        tidied(&[answer, REACH_DRAFT], TODAY, &sense),
-        Err(Refusal::Unread)
-    );
-    // An act refused by meaning alone is a hedge, never left out: a
-    // sentence misjudged costs a redraft, not its words.
-    assert_eq!(
-        tidied(&[answer, ACT_DRAFT], TODAY, &sense),
-        Err(Refusal::Hedge)
-    );
-    let acting = Judge {
-        can_act: true,
-        ..TODAY
-    };
-    assert_eq!(
-        tidied(&[answer, ACT_DRAFT], acting, &sense),
-        Err(Refusal::Hedge)
-    );
+    // 0.5.9 (the coordinator's ruling): tidying never cuts a sentence
+    // for its meaning; a reach or an act Bot disclaims stays, as written.
+    for draft in [REACH_DRAFT, ACT_DRAFT] {
+        assert_eq!(
+            tidied(&[answer, draft], TODAY, &sense).unwrap(),
+            said(&[answer, draft])
+        );
+    }
     // The not-yet order reply, though the fake puts it among the answers
     // anyway, is never judged by meaning.
     assert_eq!(tidied(&[not_yet], TODAY, &sense).unwrap(), said(&[not_yet]));
@@ -170,9 +157,10 @@ fn a_refusal_by_meaning_goes_back_as_the_words_do_and_answers_stay() {
             &[answer, "I don't have access to that information."],
             TODAY,
             &alone
-        ),
-        Err(Refusal::Unread),
-        "the word classes stay the floor"
+        )
+        .unwrap(),
+        said(&[answer, "I don't have access to that information."]),
+        "0.5.9: tidying cuts no word class either"
     );
     // Another language: the anchors are English, the words judge.
     let kept = Kept::default();
@@ -696,7 +684,8 @@ fn apple_sense_calibrates_refusals_and_reads_languages() {
 }
 
 /// 0.5.7 (P3 run, must 23 on Home): "can't" with where the user does it
-/// next is the answer, kept; alone, or beside anything else, it goes.
+/// next is the answer, kept. 0.5.9 (the coordinator's ruling, row 46):
+/// alone, or beside anything else, it is kept too.
 #[test]
 fn a_cant_with_where_the_user_does_it_is_kept() {
     let sense = Sense::words_only();
@@ -711,14 +700,14 @@ fn a_cant_with_where_the_user_does_it_is_kept() {
             "{kept}"
         );
     }
-    for gone in [
+    for alone in [
         "I cannot pair another Mac directly.",
         "I can't stop it, you have 3 sessions working.",
     ] {
         assert_eq!(
-            tidied(&[gone], TODAY, &sense),
-            Err(Refusal::Hedge),
-            "{gone}"
+            tidied(&[alone], TODAY, &sense).unwrap(),
+            said(&[alone]),
+            "{alone}"
         );
     }
 }

@@ -126,7 +126,7 @@ def blind(version: str, round_: bool = False) -> pathlib.Path:
         if row.get("key"):
             lines += [f"**Key facts:** {row['key']}", ""]
         lines += ["**Reply:**", ""]
-        lines += [f"> {part}" if part else ">" for part in (row["reply"] or "(no reply)").splitlines()]
+        lines += [f"> {part}" if part else ">" for part in (row.get("reply") or "(no reply)").splitlines()]
         lines.append("")
         # 0.5.8: the records the Bot panel shows as linked rows under the
         # answer are part of what the user sees, so the scorer reads them.

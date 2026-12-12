@@ -346,6 +346,75 @@ impl Outcome {
         })
     }
 
+    /// 0.5.9 (the report-day gate: Rosa's German report fell back to
+    /// these lines in English): its line for a German reader, true of it
+    /// by construction as [`Self::led`]'s, its names as written in German
+    /// quotation marks. None without an outcome.
+    #[must_use]
+    pub fn line_de(&self) -> Option<String> {
+        let mut did: Vec<String> = Vec::new();
+        match self.state.as_str() {
+            "finished" => did.push("ist fertig".into()),
+            "stopped" => did.push("hat angehalten".into()),
+            _ => {}
+        }
+        match self.task {
+            Some(TaskState::Done) => did.push("hat eine Aufgabe erledigt".into()),
+            Some(TaskState::Blocked) => did.push("hat eine blockierte Aufgabe".into()),
+            Some(TaskState::InReview) => did.push("hat eine Aufgabe in Pr\u{fc}fung".into()),
+            None => {}
+        }
+        if self.merged {
+            did.push("hat einen gemergten Pull Request".into());
+        }
+        if self.restarted {
+            did.push("wurde nach einem Absturz neu gestartet".into());
+        }
+        if self.failed.is_some() && did.is_empty() && !self.is_need() {
+            did.push("hat fehlschlagende Tests".into());
+        }
+        let told = self.is_need() && !self.need_new;
+        let need = match self.state.as_str() {
+            "failed" => Some("ist mit einem Fehler angehalten"),
+            "asks" => Some("wartet auf deine Antwort"),
+            "limit" => Some("hat sein Nutzungslimit erreicht"),
+            "stuck" => Some("scheint festzustecken"),
+            _ => None,
+        };
+        if let Some(words) = need
+            && (!did.is_empty() || !told)
+        {
+            did.push(words.into());
+        }
+        if did.is_empty() {
+            return None;
+        }
+        let tests = match (self.failed, self.passed) {
+            (Some(f), Some(p)) => Some(format!("{f} von {} fehlschlagenden Tests", p + f)),
+            (Some(f), None) => Some(format!("{f} fehlschlagenden Tests")),
+            (None, Some(p)) if self.landed() => Some(format!("allen {p} bestandenen Tests")),
+            _ => None,
+        };
+        let files = self.files_changed().map(|n| match n {
+            1 => "1 ge\u{e4}nderten Datei".to_owned(),
+            n => format!("{n} ge\u{e4}nderten Dateien"),
+        });
+        let results = match (tests, files) {
+            (Some(t), Some(f)) => format!(", mit {t} und {f}"),
+            (Some(r), None) | (None, Some(r)) => format!(", mit {r}"),
+            (None, None) => String::new(),
+        };
+        let joined = match did.split_last() {
+            Some((last, rest)) if !rest.is_empty() => format!("{} und {last}", rest.join(", ")),
+            _ => did.join(""),
+        };
+        let name = quote_de(&self.name);
+        Some(match self.project.as_deref() {
+            Some(p) => format!("{name} in {} {joined}{results}.", quote_de(p)),
+            None => format!("{name} {joined}{results}."),
+        })
+    }
+
     /// Its line's facts for the model, after the words to begin with
     /// (without the project when they hold it: told twice, the model said
     /// it twice, "For “api”, “Cart endpoints” closed a task in “api”").
@@ -625,7 +694,13 @@ pub fn names_state(text: &str, state: &str) -> bool {
 /// A line's facts for the model, in order: `(field, value)`.
 pub type Facts = Vec<(&'static str, serde_json::Value)>;
 
-/// “name”.
+/// `name` in German quotation marks: „name“.
+#[must_use]
+pub fn quote_de(name: &str) -> String {
+    format!("\u{201e}{name}\u{201c}")
+}
+
+/// `name` in quotation marks: “name”.
 #[must_use]
 pub fn quote(name: &str) -> String {
     format!("\u{201c}{name}\u{201d}")

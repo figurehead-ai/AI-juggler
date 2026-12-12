@@ -94,10 +94,16 @@ impl<'a> Briefer<'a> {
                 sentences: draft.sentences,
                 route: "loop",
                 agent_words: draft.has_agent_words,
+                missing: Vec::new(),
             });
         }
         let attempt = u32::from(told.is_some());
         let mut note = told.map(str::to_owned);
+        // A brief that held to everything but its evidence: kept, with
+        // code's own lines for what it left out (0.5.9, the report-day
+        // gate: "12 of 14 tasks done" was lost with the brief that didn't
+        // name the session that closed a task).
+        let mut partial: Option<Brief> = None;
         for retry in 0..2 {
             let request = briefing::request(project, note.as_deref(), attempt * 2 + retry);
             let stop = Stop::at(Instant::now() + written::DEADLINE * 2);
@@ -119,16 +125,39 @@ impl<'a> Briefer<'a> {
                             sentences: briefing::sentences(&brief, project),
                             route: "model",
                             agent_words: false,
+                            missing: Vec::new(),
                         });
                     }
-                    Err(miss) => note = Some(miss.told(project)),
+                    Err(miss) => {
+                        // Kept for its sentences when what it got wrong is
+                        // only its evidence or an invented ask (dropped).
+                        let trimmed = briefing::without_invented_asks(&brief, project);
+                        if matches!(
+                            briefing::holds(&trimmed, project),
+                            Ok(()) | Err(briefing::Miss::Evidence)
+                        ) {
+                            partial = Some(trimmed);
+                        }
+                        note = Some(miss.told(project));
+                    }
                 },
             }
+        }
+        if let Some(brief) = partial {
+            let missing =
+                briefing::unnamed_evidence(&briefing::texts(&brief), &brief.records, project);
+            return Ok(Briefed {
+                sentences: briefing::sentences(&brief, project),
+                route: "model",
+                agent_words: false,
+                missing,
+            });
         }
         Ok(Briefed {
             sentences: Vec::new(),
             route: "code",
             agent_words: false,
+            missing: Vec::new(),
         })
     }
 }
@@ -138,10 +167,14 @@ struct Briefed {
     sentences: Vec<Sentence>,
     route: &'static str,
     agent_words: bool,
+    /// Records (places in the project's) the brief left out, each given
+    /// code's own line after its sentences.
+    missing: Vec<usize>,
 }
 
 /// The loop's sentences hold to the project: each cites only its
-/// records, and every figure is its measured one.
+/// records, every figure is its measured one, and each session that
+/// finished, closed or waits is named.
 fn loop_holds(said: &[Sentence], project: &Project<'_>) -> bool {
     let Some((first, rest)) = said.split_first() else {
         return false;
@@ -150,6 +183,7 @@ fn loop_holds(said: &[Sentence], project: &Project<'_>) -> bool {
     let brief = Brief {
         verdict: project.group.verdict,
         progress: first.text.clone(),
+        left: String::new(),
         decisions: rest.iter().map(|s| s.text.clone()).collect(),
         records: Vec::new(),
     };
@@ -158,6 +192,7 @@ fn loop_holds(said: &[Sentence], project: &Project<'_>) -> bool {
             .iter()
             .all(|s| !s.rows.is_empty() && s.rows.iter().all(ours))
         && briefing::figures_hold(&brief, project)
+        && briefing::names_its_evidence(&said.iter().map(|s| &s.text).collect::<Vec<_>>(), project)
 }
 
 /// Code's lines for the group (§2: 1 to 3): its first records in the
@@ -165,7 +200,8 @@ fn loop_holds(said: &[Sentence], project: &Project<'_>) -> bool {
 /// last place when it ranks past), each true of its record by
 /// construction.
 fn code_lines(project: &Project<'_>, used: &mut Vec<String>, minute: i64) -> Vec<Sentence> {
-    let cap = 1 + briefing::DECISIONS_MAX;
+    let measured = measured_line(project);
+    let cap = 1 + briefing::DECISIONS_MAX - usize::from(measured.is_some());
     let mut chosen: Vec<&(Outcome, Row)> = project.records.iter().take(cap).collect();
     if let Some(urgent) = project
         .records
@@ -177,15 +213,14 @@ fn code_lines(project: &Project<'_>, used: &mut Vec<String>, minute: i64) -> Vec
     {
         *last = urgent;
     }
-    let lines: Vec<Sentence> = chosen
+    let lines: Vec<Sentence> = measured
         .into_iter()
-        .filter_map(|(outcome, row)| {
-            let (text, _) = pick(outcome, used, minute)?;
+        .chain(chosen.into_iter().filter_map(|(outcome, row)| {
             Some(Sentence {
-                text,
+                text: line_for(outcome, project, used, minute)?,
                 rows: vec![row.clone()],
             })
-        })
+        }))
         .collect();
     if !lines.is_empty() {
         return lines;
@@ -197,12 +232,75 @@ fn code_lines(project: &Project<'_>, used: &mut Vec<String>, minute: i64) -> Vec
         .iter()
         .find_map(|(outcome, row)| {
             Some(Sentence {
-                text: worked(outcome, used)?,
+                text: if project.lang == crate::features::bot::dto::BotLang::De {
+                    worked_de(outcome)?
+                } else {
+                    worked(outcome, used)?
+                },
                 rows: vec![row.clone()],
             })
         })
         .into_iter()
         .collect()
+}
+
+/// 0.5.9 (the report-day gate: "12 of 14" was lost with a dropped
+/// sentence): a measured project's code line for its measured figure,
+/// true by construction, citing its records that don't wait on the user
+/// (one that waits is told in its own state); none when unmeasured or
+/// every record waits.
+fn measured_line(project: &Project<'_>) -> Option<Sentence> {
+    let (done, total) = project.measured()?;
+    let rows: Vec<Row> = project
+        .records
+        .iter()
+        .filter(|(o, _)| !o.is_need())
+        .map(|(_, row)| row.clone())
+        .collect();
+    if rows.is_empty() {
+        return None;
+    }
+    let percent = super::groups::percent_of((done, total));
+    let name = project.name();
+    let text = if project.lang == crate::features::bot::dto::BotLang::De {
+        format!(
+            "{} hat {done} von {total} Aufgaben erledigt ({percent} %).",
+            super::outcome::quote_de(&name)
+        )
+    } else {
+        format!(
+            "{} has {done} of its {total} tasks done ({percent}%).",
+            super::outcome::quote(&name)
+        )
+    };
+    Some(Sentence { text, rows })
+}
+
+/// Code's line for `outcome` in the project's reader's language: the
+/// day's least used English form, or (0.5.9) its German line.
+fn line_for(
+    outcome: &Outcome,
+    project: &Project<'_>,
+    used: &mut Vec<String>,
+    minute: i64,
+) -> Option<String> {
+    if project.lang == crate::features::bot::dto::BotLang::De {
+        return outcome.line_de();
+    }
+    pick(outcome, used, minute).map(|(text, _)| text)
+}
+
+/// 0.5.9: [`worked`]'s line for a German reader ("„lazy-images“ in
+/// „fernleaf-shop“ hat 3 Runden beendet.").
+fn worked_de(outcome: &Outcome) -> Option<String> {
+    use super::outcome::quote_de;
+    let turns = outcome.turns?;
+    let noun = if turns == 1 { "Runde" } else { "Runden" };
+    let name = quote_de(&outcome.name);
+    Some(match outcome.project.as_deref() {
+        Some(p) => format!("{name} in {} hat {turns} {noun} beendet.", quote_de(p)),
+        None => format!("{name} hat {turns} {noun} beendet."),
+    })
 }
 
 /// AJ-E3878: code's line for a record that only worked in the window,
@@ -300,7 +398,19 @@ impl Drafter for Briefer<'_> {
                 return Drafted::Failed("engine");
             };
             agent_words |= briefed.agent_words || !project.notes.is_empty();
-            let (said, route) = (briefed.sentences, briefed.route);
+            let (mut said, route) = (briefed.sentences, briefed.route);
+            // Code's own line for each record the brief left out, true by
+            // construction.
+            for at in briefed.missing {
+                if let Some((outcome, row)) = project.records.get(at)
+                    && let Some(text) = line_for(outcome, &project, &mut used, minute)
+                {
+                    said.push(Sentence {
+                        text,
+                        rows: vec![row.clone()],
+                    });
+                }
+            }
             let (said, route) = if said.is_empty() {
                 (code.clone(), "code")
             } else {

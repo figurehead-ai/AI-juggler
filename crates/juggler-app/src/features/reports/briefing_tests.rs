@@ -62,6 +62,7 @@ fn brief(verdict: Verdict, progress: &str, decisions: &[&str], records: &[u32]) 
     Brief {
         verdict,
         progress: progress.to_owned(),
+        left: String::new(),
         decisions: decisions.iter().map(|d| (*d).to_owned()).collect(),
         records: records.to_vec(),
     }
@@ -341,4 +342,139 @@ fn the_loops_facts_name_records_by_their_handles() {
         "{}",
         question.chars().count()
     );
+}
+
+/// 0.5.9 (the report-day gate: "is waiting on your answer" was posted as
+/// a sentence of its own): a decision names a session of its project, as
+/// written, in any language; one that names none sends the brief back.
+#[test]
+fn a_decision_names_its_session() {
+    let records = shop_api();
+    let g = grouped(&records, None);
+    let asking = Project {
+        group: &g,
+        records,
+        about: Vec::new(),
+        avoid: Vec::new(),
+        notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
+    };
+    let progress = "\u{201c}shop-api\u{201d} waits on you.";
+    let named = brief(
+        Verdict::WaitingOnYou,
+        progress,
+        &["\u{201c}Drop payments table\u{201d} asks whether to drop the old table."],
+        &[1],
+    );
+    assert_eq!(holds(&named, &asking), Ok(()));
+    // The progress names it, the decision doesn't.
+    let bare = brief(
+        Verdict::WaitingOnYou,
+        "\u{201c}Drop payments table\u{201d} in \u{201c}shop-api\u{201d} waits on you.",
+        &["is waiting on your answer"],
+        &[1],
+    );
+    assert_eq!(holds(&bare, &asking), Err(Miss::Unnamed));
+    // Nothing names the session that waits: its evidence is left out.
+    let unnamed = brief(Verdict::WaitingOnYou, progress, &[], &[1]);
+    assert_eq!(holds(&unnamed, &asking), Err(Miss::Evidence));
+    // A session that doesn't wait on the user gets no decision: "“Search
+    // page” asks you to close a task" names it, and is an invented ask.
+    let records = docs_site();
+    let g = grouped(&records, Some((12, 14)));
+    let closed = Project {
+        group: &g,
+        records,
+        about: Vec::new(),
+        avoid: Vec::new(),
+        notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
+    };
+    let told =
+        "\u{201c}Search page\u{201d} closed a task in \u{201c}docs-site\u{201d}, 12 of 14 done.";
+    assert_eq!(
+        holds(&brief(Verdict::Moving, told, &[], &[1]), &closed),
+        Ok(())
+    );
+    let invented = brief(
+        Verdict::Moving,
+        told,
+        &["\u{201c}Search page\u{201d} asks you to close a task."],
+        &[1],
+    );
+    assert_eq!(holds(&invented, &closed), Err(Miss::Unnamed));
+    // The question quoted bare never holds either (its state unsaid).
+    let quoted = brief(
+        Verdict::WaitingOnYou,
+        progress,
+        &["\u{201c}Should I drop the old table?\u{201d}"],
+        &[1],
+    );
+    assert!(holds(&quoted, &asking).is_err());
+}
+
+/// 0.5.9 (the report-day gate): what an agent's note says is left is its
+/// own sentence, citing the session whose agent wrote it; the explicit
+/// "none" Apple's schema needs is no sentence, and a "left" with no note
+/// behind it isn't posted.
+#[test]
+fn what_a_note_says_is_left_is_told() {
+    let mut records = docs_site();
+    records[0].0.noted = true;
+    let g = grouped(&records, Some((12, 14)));
+    let project = Project {
+        group: &g,
+        records: records.clone(),
+        about: Vec::new(),
+        avoid: Vec::new(),
+        notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
+    };
+    let text = r#"{"verdict":"moving","progress":"“Search page” closed a task in “docs-site”.","left":"Its agent says the docs index is left.","decisions":[],"records":[1]}"#;
+    let b = parse(&generated(text)).unwrap();
+    let said = sentences(&b, &project);
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert_eq!(said[1].text, "Its agent says the docs index is left.");
+    assert_eq!(said[1].rows[0].title, "Search page");
+    let none = parse(&generated(
+        &text.replace("Its agent says the docs index is left.", "none"),
+    ))
+    .unwrap();
+    assert!(none.left.is_empty());
+    records[0].0.noted = false;
+    let unnoted = Project {
+        group: &g,
+        records,
+        about: Vec::new(),
+        avoid: Vec::new(),
+        notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
+    };
+    assert_eq!(sentences(&b, &unnoted).len(), 1);
+}
+
+/// An invented ask is dropped whole; the brief's other sentences stay.
+#[test]
+fn an_invented_ask_is_dropped_whole() {
+    let records = docs_site();
+    let g = grouped(&records, Some((12, 14)));
+    let project = Project {
+        group: &g,
+        records,
+        about: Vec::new(),
+        avoid: Vec::new(),
+        notes: Vec::new(),
+        lang: crate::features::bot::dto::BotLang::En,
+    };
+    let invented = brief(
+        Verdict::Moving,
+        "\u{201c}docs-site\u{201d} is moving, with 12 of its 14 tasks done.",
+        &["\u{201c}Search page\u{201d} asks you to close a task."],
+        &[1],
+    );
+    assert_eq!(holds(&invented, &project), Err(Miss::Unnamed));
+    let trimmed = without_invented_asks(&invented, &project);
+    assert!(trimmed.decisions.is_empty());
+    assert_eq!(trimmed.progress, invented.progress);
+    assert_eq!(holds(&trimmed, &project), Err(Miss::Evidence));
 }

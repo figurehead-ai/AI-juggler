@@ -55,6 +55,10 @@ pub struct Recorder<'a> {
     pub calls: RefCell<Vec<String>>,
     /// Each generation's wall time, ms.
     pub took_ms: RefCell<Vec<u128>>,
+    /// 0.5.9 (the report-day audit: the evidence held tool names only):
+    /// each generation's prompt and what it wrote (its text, or the
+    /// failure), for the gate's evidence.
+    pub generations: RefCell<Vec<serde_json::Value>>,
 }
 
 impl<'a> Recorder<'a> {
@@ -65,6 +69,7 @@ impl<'a> Recorder<'a> {
             inner,
             calls: RefCell::new(Vec::new()),
             took_ms: RefCell::new(Vec::new()),
+            generations: RefCell::new(Vec::new()),
         }
     }
 
@@ -77,6 +82,10 @@ impl<'a> Recorder<'a> {
                 .borrow_mut()
                 .extend(calls_of(request, &generated.draft));
         }
+        self.generations.borrow_mut().push(serde_json::json!({
+            "prompt": request.prompt,
+            "draft": generated.as_ref().map_or_else(|e| format!("(failed: {e:?})"), |g| g.draft.text.clone()),
+        }));
     }
 }
 

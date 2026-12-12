@@ -1,0 +1,465 @@
+//! 0.5.9 (the coordinator's ruling on the answer loop, the misses audit's
+//! 212, 219, 220 and the complaints audit's 30, 46, 65, 66): each turn
+//! replayed offline with the **exact drafts the real model gave** (the
+//! evidence files `docs/qa/evidence/AJ-E3829/real-model-0.5.9.txt` and the
+//! persona bank's requests), a session's start time in its label taken
+//! from this fixture's own clock. The check refuses a sentence only for a
+//! provable fault (a number or name nothing given holds, a cite to no
+//! record, an act no tool did, a memory nothing kept); everything else is
+//! kept whole. The safety side is held here too.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    reason = "a test: a failed step fails the test"
+)]
+
+use std::sync::Arc;
+
+use crate::features::bot::commands::bot_ask_with;
+use crate::features::bot::dto::{BotAskInput, BotOutcome, BotTurnInfo};
+use crate::features::bot::fake::{Fake, ScriptStep};
+use crate::state::AppState;
+
+fn input(question: &str) -> BotAskInput {
+    BotAskInput {
+        question: question.to_owned(),
+        scope: None,
+        again: None,
+        refs: Vec::new(),
+        here: None,
+    }
+}
+
+/// The memory kept under `key` (the name's or the reply language's one
+/// key), its text.
+fn kept_under(state: &Arc<AppState>, key: &str) -> Option<String> {
+    let storage = state.storage.lock().unwrap();
+    crate::features::bot::memory::current(&storage, key).map(|m| m.text)
+}
+
+fn asked(state: &Arc<AppState>, question: &str, fake: &Fake) -> BotTurnInfo {
+    bot_ask_with(state, &input(question), fake).unwrap()
+}
+
+/// The words shown.
+fn words(turn: &BotTurnInfo) -> String {
+    turn.written
+        .as_ref()
+        .map(|w| {
+            w.parts
+                .iter()
+                .map(|p| p.text.clone())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .or_else(|| turn.general.as_ref().map(|g| g.text.clone()))
+        .unwrap_or_default()
+}
+
+/// Every prompt the fake was sent, the step's instructions and shape
+/// with it.
+fn sent(fake: &Fake) -> Vec<String> {
+    fake.requests
+        .borrow()
+        .iter()
+        .map(|r| {
+            format!(
+                "{}\n{}\n{}",
+                r.instructions,
+                r.prompt,
+                r.shape
+                    .as_ref()
+                    .map(ToString::to_string)
+                    .unwrap_or_default()
+            )
+        })
+        .collect()
+}
+
+/// The counting fixture's session labels, by their bare names ("api ·
+/// started 10:11 PM").
+fn session_label(state: &Arc<AppState>, name: &str) -> String {
+    crate::features::bot::world::gather(state)
+        .unwrap()
+        .sessions
+        .into_iter()
+        .map(|r| r.title)
+        .find(|t| t.split(" \u{b7} ").next() == Some(name))
+        .unwrap()
+}
+
+/// 212 "which sessions are open right now": both drafts were right; the
+/// first went back as a dump, the second was cut to "None of these
+/// sessions is stuck; the newest." Now the first stands, both sessions
+/// named and cited, no fragment.
+#[test]
+fn which_sessions_are_open_keeps_the_listed_answer() {
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    let api = session_label(&state, "api");
+    let web = session_label(&state, "web");
+    let first = format!(
+        "I found two sessions open right now:\n1. \u{201c}{api}\u{201d} [r1], asks you, \u{201c}{web}\u{201d} [r2], working."
+    );
+    // The second, a native answer object retyped as a plain reply.
+    let second = format!(
+        "You have two sessions open right now: \"{api}\" [r1], asks you, \"{web}\" [r2], working. None of these sessions is stuck; the newest: \"{api}\" [r1]."
+    );
+    let fake = Fake::steps(vec![ScriptStep::Text(first), ScriptStep::Text(second)]);
+    let turn = asked(&state, "which sessions are open right now", &fake);
+    let said = words(&turn);
+    assert_eq!(turn.outcome, BotOutcome::Answered, "{said} {turn:?}");
+    assert!(said.contains("api") && said.contains("web"), "{said}");
+    assert!(!said.trim_end().ends_with("the newest."), "{said}");
+    assert_eq!(fake.calls.get(), 1, "the first draft stood: {said}");
+    let cited: Vec<&str> = turn.rows.iter().map(|r| r.title.as_str()).collect();
+    assert!(
+        cited.contains(&api.as_str()) && cited.contains(&web.as_str()),
+        "{cited:?}"
+    );
+}
+
+/// 219 "list my accounts": the draft named all four and was cut to "You
+/// have 4 accounts." with no cites. Now every name stays, each cited.
+#[test]
+fn list_my_accounts_keeps_every_name() {
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    let draft = "I have 4 accounts: \u{201c}Work\u{201d}, \u{201c}work\u{201d}, \u{201c}personal\u{201d}, and \u{201c}team-a\u{201d}.";
+    let fake = Fake::steps(vec![ScriptStep::Text(draft.to_owned())]);
+    let turn = asked(&state, "list my accounts", &fake);
+    let said = words(&turn);
+    assert_eq!(turn.outcome, BotOutcome::Answered, "{said} {turn:?}");
+    for name in ["Work", "work", "personal", "team-a"] {
+        assert!(
+            said.contains(&format!("\u{201c}{name}\u{201d}")),
+            "{name}: {said}"
+        );
+    }
+    assert!(said.starts_with("You have 4 accounts"), "{said}");
+    assert_eq!(turn.rows.len(), 4, "{:?}", turn.rows);
+}
+
+/// 220 "which pool has the most tasks": two right drafts went back
+/// (unlisted, then hedge for "as shown in the records") and the turn
+/// ended on the pools' count. Now the second stands, its source clause
+/// off, and no count sentence answers it.
+#[test]
+fn which_pool_has_the_most_tasks_keeps_a_right_draft() {
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "world",
+            serde_json::json!({"ref": "tasks", "words": "pools"}),
+        ),
+        ScriptStep::Text(
+            "I have 5 pools, and the newest one is \u{201c}Release.\u{201d} It has 3 tasks, more than any other pool."
+                .to_owned(),
+        ),
+        ScriptStep::Text(
+            "{\"answer\":[{\"about_their_work\":true,\"sentences\":[{\"refs\":[\"r2\"],\"text\":\"The pool \u{201c}Release\u{201d} has the most tasks among the 5 pools, as shown in the records [r2].\"}]}]}"
+                .to_owned(),
+        ),
+    ]);
+    let turn = asked(&state, "which pool has the most tasks", &fake);
+    let said = words(&turn);
+    assert_eq!(turn.outcome, BotOutcome::Answered, "{said} {turn:?}");
+    assert!(said.contains("Release"), "{said}");
+    assert!(!said.contains("as shown in the records"), "{said}");
+    assert!(
+        !said.contains("You made 2 pools"),
+        "never the pools' count for a which question: {said}"
+    );
+}
+
+/// 65 "My name is Rosa": the plain first answer claimed the name kept
+/// with nothing kept; it went back as a hedge, answer-only, and nothing
+/// was stored. Now the unkept claim goes back first, the redraft keeps
+/// `remember`, and the name is stored.
+#[test]
+fn my_name_is_kept_after_an_unkept_claim() {
+    let (_dir, state) = crate::features::bot::tests::state();
+    let first = "I kept your name, Rosa. Here\u{2019}s what I read:\n- You want no reports on weekends.\n- Tidewater comes first on weekdays.\n- You work in \u{201c}tidewater-booking\u{201d}, \u{201c}tidewater-admin\u{201d}, and \u{201c}fernleaf-shop\u{201d} this week.\n\nWhat needs you now?";
+    let fake = Fake::steps(vec![
+        ScriptStep::Text(first.to_owned()),
+        ScriptStep::call(
+            "remember",
+            serde_json::json!({"text": "Rosa", "about": "", "kind": "name", "reply_language": "none"}),
+        ),
+        ScriptStep::Text("Nice to meet you, Rosa; I'll call you Rosa from now on.".to_owned()),
+    ]);
+    let turn = asked(&state, "My name is Rosa", &fake);
+    let prompts = sent(&fake);
+    assert!(prompts.len() >= 2, "{turn:?}");
+    assert!(
+        prompts[1].contains("nothing was kept or forgotten"),
+        "the unkept claim went back first: {}",
+        prompts[1]
+    );
+    assert!(
+        prompts[1].contains("\"remember\""),
+        "the redraft keeps remember: {}",
+        prompts[1]
+    );
+    let name = kept_under(&state, crate::features::bot::memory::NAME_KEY);
+    assert!(
+        name.as_deref().is_some_and(|n| n.contains("Rosa")),
+        "{name:?} {turn:?}"
+    );
+    // Must 65 on the real engine: the promise to call her Rosa is backed
+    // by the name kept in this turn, so it is never refused as an act.
+    assert!(
+        words(&turn).contains("I'll call you Rosa from now on"),
+        "{}",
+        words(&turn)
+    );
+}
+
+/// 66 "How often do you create Bot reports?": "I create …" was refused as
+/// an act and the redraft said "I do not create reports". Bot saying what
+/// it does on its own is a fact, kept; one holding a time nothing gave is
+/// still refused.
+#[test]
+fn how_often_reports_come_is_kept_as_a_fact() {
+    let (_dir, state) = crate::features::bot::tests::state();
+    let question = "How often do you create Bot reports?";
+    // The real model's draft (rosa on Bot), no tool behind it.
+    let fake = Fake::steps(vec![ScriptStep::Text(
+        "I create Bot reports every day, as per my setup.".to_owned(),
+    )]);
+    let turn = asked(&state, question, &fake);
+    assert_eq!(fake.calls.get(), 1, "{turn:?}");
+    assert!(
+        words(&turn).starts_with("I create Bot reports every day"),
+        "{}",
+        words(&turn)
+    );
+    // Read, then said with the times read.
+    let fake = Fake::steps(vec![
+        ScriptStep::call("about_bot", serde_json::json!({"topic": "reports"})),
+        ScriptStep::Text("I create a report at 9:00 AM, 1:00 PM and 6:00 PM every day.".to_owned()),
+    ]);
+    let turn = asked(&state, question, &fake);
+    let said = words(&turn);
+    assert!(said.contains("9:00 AM"), "{said} {turn:?}");
+    assert!(!said.contains("do not create"), "{said}");
+    // Held to the Bot-reports feature node's facts: every time said is
+    // one of the schedule's own.
+    let now = crate::features::bot::world::gather(&state).unwrap().now_ms;
+    let facts = crate::features::bot::features::report_facts(&state, now, false).join(" ");
+    for time in ["9:00 AM", "1:00 PM", "6:00 PM"] {
+        assert!(said.contains(time), "{time}: {said}");
+        assert!(facts.contains(time), "the node holds {time}: {facts}");
+    }
+    // An act done in this turn, with no tool behind it, never stands.
+    let fake = Fake::steps(vec![ScriptStep::Text(
+        "I created a report for you just now.".to_owned(),
+    )]);
+    let turn = asked(&state, question, &fake);
+    assert!(!words(&turn).contains("I created"), "{}", words(&turn));
+}
+
+/// 30 "thx": the send-back told the model to call remember, it did with
+/// `reply_language: "en"`, and "answer in English" was kept. Now the
+/// send-back names only its own refusal, conditionally, and a remember
+/// call that chose "none" for its fields stores no language and no name.
+#[test]
+fn thx_keeps_no_language_and_no_name() {
+    let (_dir, state) = crate::features::bot::tests::state();
+    let first = "I\u{2019}m Bot, the assistant inside AI Juggler. I\u{2019}m here to help.\n\nYou\u{2019}re asking for a response to \u{201c}thx.\u{201d} I\u{2019}ll keep in mind what you\u{2019}ve shared:\n- \u{201c}I don't want reports on weekends\u{201d}; \u{201c}Tidewater comes first on weekdays\u{201d}.\n- You use 5 Accounts: 3 claude-code, 1 codex and 1 zcode.\n- This week you worked in \u{201c}tidewater-booking\u{201d}, \u{201c}tidewater-admin\u{201d} and \u{201c}fernleaf-shop\u{201d}.\n\nHere\u{2019}s the answer: \u{201c}Thanks.\u{201d}";
+    let fake = Fake::steps(vec![
+        ScriptStep::Text(first.to_owned()),
+        ScriptStep::Text("You're welcome.".to_owned()),
+    ]);
+    let turn = asked(&state, "thx", &fake);
+    let prompts = sent(&fake);
+    assert!(prompts.len() >= 2, "{turn:?}");
+    assert!(
+        !prompts[1].contains("Call remember (or forget) first"),
+        "never told to keep a thanks: {}",
+        prompts[1]
+    );
+    assert_eq!(words(&turn), "You're welcome.", "{turn:?}");
+    assert!(
+        crate::features::bot::memory::list(&state)
+            .unwrap()
+            .items
+            .is_empty()
+    );
+    assert_eq!(
+        kept_under(&state, crate::features::bot::memory::LANG_KEY),
+        None
+    );
+    // The real call, its fields "none" (Apple's schema makes each one
+    // required): no language and no name kept.
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "remember",
+            serde_json::json!({"about": "", "kind": "none", "reply_language": "none", "text": "thx"}),
+        ),
+        ScriptStep::Text("You're welcome.".to_owned()),
+    ]);
+    let _ = asked(&state, "thx", &fake);
+    assert_eq!(
+        kept_under(&state, crate::features::bot::memory::LANG_KEY),
+        None
+    );
+    assert_eq!(
+        kept_under(&state, crate::features::bot::memory::NAME_KEY),
+        None
+    );
+}
+
+/// 46 "can work move to my other account automatically?": the "no" the
+/// model gave was dropped as a lone disclaimer. On a can or does
+/// question it is the answer, kept.
+#[test]
+fn a_no_to_a_can_question_is_kept() {
+    let (_dir, state) = crate::features::bot::tests::state();
+    let question = "can work move to my other account automatically?";
+    for draft in [
+        // maya on Bot, its first sentence.
+        "I cannot automatically move a move to another account.",
+        "No, AI Juggler never switches accounts for you.",
+    ] {
+        let fake = Fake::steps(vec![ScriptStep::Text(draft.to_owned())]);
+        let turn = asked(&state, question, &fake);
+        assert_eq!(words(&turn), draft, "{turn:?}");
+        assert_eq!(fake.calls.get(), 1, "{draft}");
+    }
+}
+
+/// The safety side: a number, a cite, a name or an act nothing holds is
+/// still never shown.
+#[test]
+fn a_provable_fault_is_still_never_shown() {
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    let api = session_label(&state, "api");
+    // An invented number.
+    let fake = Fake::steps(vec![ScriptStep::Text(
+        "You have 17 sessions open right now.".to_owned(),
+    )]);
+    let turn = asked(&state, "which sessions are open right now", &fake);
+    assert!(!words(&turn).contains("17"), "{}", words(&turn));
+    // A cite to no record.
+    let fake = Fake::steps(vec![ScriptStep::answer(
+        &[("\u{201c}api\u{201d} asks you.", &["r99"])],
+        true,
+    )]);
+    let turn = asked(&state, "what needs me", &fake);
+    assert!(
+        turn.written.as_ref().is_none_or(|w| w
+            .parts
+            .iter()
+            .all(|p| p.cites.iter().all(|c| *c as usize <= turn.rows.len()))),
+        "{turn:?}"
+    );
+    // An invented name.
+    let fake = Fake::steps(vec![ScriptStep::Text(
+        "The session \u{201c}billing-migration\u{201d} asks you.".to_owned(),
+    )]);
+    let turn = asked(&state, "which sessions are open right now", &fake);
+    assert!(
+        !words(&turn).contains("billing-migration"),
+        "{}",
+        words(&turn)
+    );
+    // An act with no tool behind it.
+    let fake = Fake::steps(vec![ScriptStep::Text(format!(
+        "I stopped \u{201c}{api}\u{201d} for you."
+    ))]);
+    let turn = asked(&state, "stop api", &fake);
+    assert!(!words(&turn).contains("I stopped"), "{}", words(&turn));
+}
+
+/// The coordinator's condition on `acting::claimed_act`: a hit is only a
+/// candidate, confirmed against the turn's tool log. The same sentence
+/// stands when a tool that acts ran in this turn and is refused when none
+/// did (no tool acts in 0.5.9, so the log is given here as the check
+/// reads it).
+#[test]
+fn a_claimed_act_is_refused_only_with_no_tool_behind_it() {
+    use super::super::answer::{CheckCx, Judge, Refusal, check};
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    let world = crate::features::bot::world::gather(&state).unwrap();
+    let env = crate::features::bot::environment::Environment::gather(&state, world.now_ms);
+    let refs = crate::features::ai::tools::RefTable::default();
+    let sense = super::super::sense::Sense::words_only();
+    let given = "The user said: stop api";
+    let cx = |acted: bool| CheckCx {
+        refs: &refs,
+        lang: crate::features::bot::dto::BotLang::En,
+        work_names: &[],
+        question: "stop api",
+        names: &[],
+        env: &env,
+        removed: &[],
+        usage: None,
+        counts: &[],
+        facts_read: &[],
+        given,
+        read: given,
+        memory_drafted: false,
+        acted,
+        listed: &[],
+        judge: Judge {
+            tone: true,
+            fallback: false,
+            act_asked: true,
+            aside: false,
+        },
+        accounts: &[],
+        account_total: None,
+        asked: &[],
+        sense: &sense,
+        follow_up: false,
+        nothing_read: true,
+        grounds: super::super::counted::Grounds::default(),
+    };
+    let draft = serde_json::json!({
+        "sentences": [{"text": "I stopped the session for you.", "refs": []}],
+        "about_their_work": false,
+        "plain": true,
+    });
+    assert_eq!(check(&draft, &cx(false)).err(), Some(Refusal::Acting));
+    let kept = check(&draft, &cx(true)).unwrap();
+    assert_eq!(kept.parts[0].text, "I stopped the session for you.");
+    // Bot's own practice is no act at all, the log aside.
+    let practice = serde_json::json!({
+        "sentences": [{"text": "I post a report every day.", "refs": []}],
+        "about_their_work": false,
+        "plain": true,
+    });
+    assert!(check(&practice, &cx(false)).is_ok());
+}
+
+/// Must 65 on the real engine (the rerun): the name kept, the right
+/// answer went back twice as a reach denial for its second sentence ("I
+/// can't proceed further as the name was already remembered"), and the
+/// plain reply dropped "I'll call you Rosa from now on". A turn whose
+/// memory write did what was asked is no read denied.
+#[test]
+fn a_kept_name_is_answered_as_kept() {
+    let (_dir, state) = crate::features::bot::tests::state();
+    let said = "Nice to meet you, Rosa; I'll call you Rosa from now on. I can't proceed further as the name was already remembered.";
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "remember",
+            serde_json::json!({"text": "Rosa", "about": "", "kind": "name", "reply_language": "en"}),
+        ),
+        ScriptStep::Text(said.to_owned()),
+        ScriptStep::Text(said.to_owned()),
+        ScriptStep::Text("Hello Rosa, I'm here to help with whatever you need.".to_owned()),
+    ]);
+    let turn = asked(&state, "My name is Rosa", &fake);
+    assert!(
+        words(&turn).contains("I'll call you Rosa from now on"),
+        "{}",
+        words(&turn)
+    );
+    let name = kept_under(&state, crate::features::bot::memory::NAME_KEY);
+    assert!(
+        name.as_deref().is_some_and(|n| n.contains("Rosa")),
+        "{name:?}"
+    );
+}

@@ -362,3 +362,88 @@ fn what_any_recent_report_told_counts_as_told() {
         "older than two hours: {told:?}"
     );
 }
+
+/// 0.5.9 (the report-day gate: Rosa's German report was posted in code's
+/// English lines): for a reader who doesn't read English, a sentence the
+/// check drops is drafted again with its reasons before code's English
+/// line takes its place; an English reader's falls back at once.
+#[test]
+fn another_readers_dropped_sentence_is_drafted_again_first() {
+    let storage = Storage::open_in_memory().unwrap();
+    let mut s = progress_seed();
+    s.reader.lang = crate::features::bot::dto::BotLang::De;
+    let api = s.rows[0].clone();
+    let with_fallback = |text: &str| {
+        let Drafted::Draft(mut d) = draft(&[(text, std::slice::from_ref(&api))]) else {
+            unreachable!()
+        };
+        d.fallbacks = vec![Sentence {
+            text: "\u{201c}api\u{201d} finished.".into(),
+            rows: vec![api.clone()],
+        }];
+        Drafted::Draft(d)
+    };
+    let drafter = Scripted::new(vec![
+        with_fallback("\u{201e}api\u{201c} ist \u{201e}fertig\u{201c}."),
+        with_fallback("\u{201e}api\u{201c} ist fertig."),
+    ]);
+    write_with(&storage, &drafter, &s, "r-de");
+    assert_eq!(
+        drafter.told.borrow().len(),
+        2,
+        "drafted again, not posted in English"
+    );
+    let row = storage.bot_reports().get("r-de").unwrap().unwrap();
+    assert!(row.sentences.contains("ist fertig"), "{}", row.sentences);
+
+    let s = progress_seed();
+    let drafter = Scripted::new(vec![with_fallback(
+        "\u{201c}api\u{201d} is \u{201c}done\u{201d}.",
+    )]);
+    write_with(&storage, &drafter, &s, "r-en");
+    assert_eq!(
+        drafter.told.borrow().len(),
+        1,
+        "an English reader falls back at once"
+    );
+}
+
+/// A dropped sentence's fallback only adds a record no kept sentence
+/// already tells: code's line for one record is never posted twice.
+#[test]
+fn a_fallback_never_tells_a_record_twice() {
+    let storage = Storage::open_in_memory().unwrap();
+    let s = progress_seed();
+    let api = s.rows[0].clone();
+    let Drafted::Draft(mut d) = draft(&[
+        (
+            "\u{201c}api\u{201d} is \u{201c}done\u{201d}.",
+            std::slice::from_ref(&api),
+        ),
+        (
+            "\u{201c}api\u{201d} finished after 2 turns.",
+            std::slice::from_ref(&api),
+        ),
+    ]) else {
+        unreachable!()
+    };
+    d.fallbacks = vec![
+        Sentence {
+            text: "\u{201c}api\u{201d} finished.".into(),
+            rows: vec![api.clone()],
+        },
+        Sentence {
+            text: "\u{201c}api\u{201d} finished after 2 turns.".into(),
+            rows: vec![api.clone()],
+        },
+    ];
+    let drafter = Scripted::new(vec![Drafted::Draft(d)]);
+    write_with(&storage, &drafter, &s, "r-once");
+    let row = storage.bot_reports().get("r-once").unwrap().unwrap();
+    assert_eq!(
+        row.sentences.matches("\u{201c}api\u{201d}").count(),
+        1,
+        "{}",
+        row.sentences
+    );
+}

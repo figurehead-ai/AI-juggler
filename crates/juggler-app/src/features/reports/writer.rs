@@ -224,14 +224,20 @@ fn drafted(
     let mut tries = 0_u32;
     let mut told: Option<String> = None;
     let mut last: Option<(Draft, Verdict)> = None;
-    for _ in 0..2 {
+    for attempt in 0..2 {
         tries += 1;
         let draft = match drafter.draft(seed, told.as_deref()) {
             Drafted::Draft(draft) => draft,
             Drafted::Failed(code) => return Err((code, tries)),
         };
         let mut verdict = check::check(&draft.sentences, rules);
-        if !draft.fallbacks.is_empty() {
+        // Code's lines are English: another reader gets them only on the
+        // last try, the first drafted again with its reasons (0.5.9, the
+        // report-day gate: Rosa's German report was posted in English).
+        let last_try = attempt == 1;
+        if !draft.fallbacks.is_empty()
+            && (rules.lang == crate::features::bot::dto::BotLang::En || last_try)
+        {
             verdict = fall_back(&draft, &verdict, rules);
         }
         // §5.3: more than half dropped, by either check, posts nothing.
@@ -240,9 +246,15 @@ fn drafted(
             verdict.posted = false;
         }
         let posted = verdict.posted;
+        // Another reader's dropped sentence is drafted again rather than
+        // left out, or posted in code's English, on the first try.
+        let redo = !last_try
+            && rules.lang != crate::features::bot::dto::BotLang::En
+            && !draft.fallbacks.is_empty()
+            && !verdict.dropped.is_empty();
         told = Some(verdict.told());
         last = Some((draft, verdict));
-        if posted {
+        if posted && !redo {
             break;
         }
     }
@@ -252,18 +264,35 @@ fn drafted(
 /// D-172: each sentence that failed the check replaced by its draft line
 /// (true of its records by construction), then the whole checked again.
 fn fall_back(draft: &Draft, verdict: &Verdict, rules: &Rules<'_>) -> Verdict {
-    let merged: Vec<check::Sentence> = draft
+    let failed = |at: usize| verdict.dropped.iter().any(|(d, _)| *d == at);
+    // A fallback only adds a record no kept sentence already tells (the
+    // report-day gate: code's line for "export-bookings" was posted twice,
+    // once as a dropped sentence's fallback, once as the brief's repair).
+    // A record is told when a kept sentence names it as written (one that
+    // only cites it, "Its agent says …", tells its note, not its outcome).
+    let mut kept: Vec<&str> = draft
         .sentences
         .iter()
         .enumerate()
-        .map(|(at, sentence)| {
-            let failed = verdict.dropped.iter().any(|(d, _)| *d == at);
-            match draft.fallbacks.get(at) {
-                Some(line) if failed => line.clone(),
-                _ => sentence.clone(),
-            }
-        })
+        .filter(|(at, _)| !failed(*at))
+        .map(|(_, s)| s.text.as_str())
         .collect();
+    let mut merged: Vec<check::Sentence> = Vec::new();
+    for (at, sentence) in draft.sentences.iter().enumerate() {
+        match draft.fallbacks.get(at) {
+            Some(line) if failed(at) => {
+                let told = |row: &crate::features::ai::tools::Row| {
+                    kept.iter().any(|k| k.contains(row.title.as_str()))
+                };
+                if line.rows.len() == 1 && line.rows.iter().all(told) {
+                    continue;
+                }
+                kept.push(line.text.as_str());
+                merged.push(line.clone());
+            }
+            _ => merged.push(sentence.clone()),
+        }
+    }
     let mut again = check::check(&merged, rules);
     again.fell_back = verdict.dropped.len();
     again

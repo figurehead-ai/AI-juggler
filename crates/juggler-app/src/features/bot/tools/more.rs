@@ -523,12 +523,14 @@ pub struct RememberArgs {
     /// stray link never costs the user what they asked Bot to keep).
     pub about: String,
     /// 0.5.9 (AJ-E3873): `name` when `text` is the name the user asks to
-    /// be called ("my name is Sam", "call me Sam"); blank for anything
-    /// else.
+    /// be called ("my name is Sam", "call me Sam"); `none` (or blank) for
+    /// anything else.
     pub kind: String,
     /// 0.5.9: the BCP-47 tag of the language the user wants Bot's answers
     /// and reports in (`de`, `en`, `de-AT`), filled by the model only when
-    /// they say so; blank for anything else (kept under its one key).
+    /// they say so; `none` (or blank) for anything else (kept under its
+    /// one key). Apple's schema makes every field required, so "nothing"
+    /// is a value the model can choose ([`chosen`]).
     pub reply_language: String,
 }
 
@@ -539,9 +541,21 @@ pub struct RememberArgs {
 /// refused), never words the user didn't say.
 pub struct Remember;
 
+/// 0.5.9 (the coordinator's ruling, row 30: Apple's schema makes every
+/// field required, and "thx" was kept as "answer in English" from
+/// `reply_language: "en"`): what the model writes for "nothing" in a
+/// field. Only a real value is stored.
+const NOTHING: [&str; 6] = ["none", "no", "n/a", "null", "-", "blank"];
+
+/// A field's value, `None` when the model chose nothing (blank, or one of
+/// [`NOTHING`]).
+fn chosen(text: &str) -> Option<&str> {
+    given(text).filter(|t| !NOTHING.iter().any(|n| t.eq_ignore_ascii_case(n)))
+}
+
 const REMEMBER: ToolSpec = ToolSpec::draft(
     "remember",
-    "The user tells you something about themselves to keep (their name, how they like answers, how they work), or asks you to remember, note or keep something in mind. Call this first with their exact words (kind name, and only the name, for what they want to be called; reply_language, the language's tag, when they say which language to answer or write reports in), then say warmly what you kept.",
+    "The user tells you something about themselves to keep (their name, how they like answers, how they work), or asks you to remember, note or keep something in mind. Call this first with their exact words, then say warmly what you kept. kind is name only when text is the name they want to be called, else none. reply_language is none unless the user said which language you should answer or write reports in. A name and a language are two calls.",
     || {
         shape::object(
             "Remember",
@@ -554,12 +568,12 @@ const REMEMBER: ToolSpec = ToolSpec::draft(
                 ("about", "A record's handle, or blank.", handle_shape()),
                 (
                     "kind",
-                    "name, when text is only the name they want to be called; else blank.",
-                    shape::text(),
+                    "name when text is only the name they want to be called; none for anything else.",
+                    shape::one_of("Kind", &["none", "name"]),
                 ),
                 (
                     "reply_language",
-                    "Only when the user says which language they want your answers or reports in: that language's BCP-47 tag (de, en, de-AT); else blank.",
+                    "none, unless the user said which language you should answer or write reports in: then that language's BCP-47 tag (de, en, de-AT).",
                     shape::text(),
                 ),
             ],
@@ -622,6 +636,28 @@ fn kept_name(text: &str, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
     if !from_the_user(name, cx) {
         return Err(ToolError::Refused("the name isn't one the user said"));
     }
+    // 0.5.9 (must 65 on the real engine: the model passed "My name is
+    // Rosa" whole): the user's whole message of three words or more is the
+    // sentence that gives the name, not the name; in any language, by its
+    // shape alone.
+    let bare = |s: &str| {
+        s.split_whitespace()
+            .map(|w| {
+                w.trim_matches(|c: char| !c.is_alphanumeric())
+                    .to_lowercase()
+            })
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+    };
+    if cx
+        .user_words
+        .last()
+        .is_some_and(|latest| bare(latest).len() >= 3 && bare(latest) == bare(name))
+    {
+        return Err(ToolError::Refused(
+            "text is their whole sentence: call remember again with only the name they gave, such as Rosa",
+        ));
+    }
     let text = crate::features::bot::memory::name_fact(name);
     Ok(kept_out(
         ConfirmDraft::Remember {
@@ -647,7 +683,7 @@ fn kept_name(text: &str, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
 fn kept_lang(raw: &str, text: &str, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
     let Some(tag) = crate::features::bot::memory::lang_tag(raw) else {
         return Err(ToolError::Refused(
-            "reply_language takes only a BCP-47 language tag, such as de, en or de-AT: call remember again with the tag, or leave it blank",
+            "reply_language takes only a BCP-47 language tag, such as de, en or de-AT: call remember again with the tag, or none",
         ));
     };
     if !from_the_user(text, cx) && !words_from_the_user(text, cx) {
@@ -686,17 +722,16 @@ impl TypedTool for Remember {
         if args.text.contains(MASKED) {
             return Err(ToolError::Refused("a key or password is never kept"));
         }
-        let is_name = args.kind.trim().eq_ignore_ascii_case("name");
-        if let Some(tag) = given(&args.reply_language) {
-            if is_name {
-                return Err(ToolError::Refused(
-                    "a name and a language are two things to keep: call remember once for each",
-                ));
-            }
-            return kept_lang(tag, &args.text, cx);
-        }
-        if is_name {
+        // 0.5.9 (must 65 on the real engine: "My name is Rosa" came as
+        // kind name with reply_language "en", since Apple's schema fills
+        // every field; refusing both left the name unkept): the model's own
+        // kind says what the call keeps. A name call keeps the name, and
+        // its language field is not read.
+        if chosen(&args.kind).is_some_and(|kind| kind.eq_ignore_ascii_case("name")) {
             return kept_name(&args.text, cx);
+        }
+        if let Some(tag) = chosen(&args.reply_language) {
+            return kept_lang(tag, &args.text, cx);
         }
         if !from_the_user(&args.text, cx) && !words_from_the_user(&args.text, cx) {
             return Err(ToolError::Refused("the words aren't the user's"));
@@ -729,7 +764,7 @@ impl TypedTool for Remember {
                 "a question isn't a thing to keep: pass the statement the user made, in their words, or answer the question from what you were given and say nothing about remembering",
             ));
         }
-        let about = given(&args.about).and_then(|h| cx.resolve(h).ok());
+        let about = chosen(&args.about).and_then(|h| cx.resolve(h).ok());
         // The fact, in Bot's words to the user: "keep in mind that I like
         // short answers" keeps "You like short answers".
         let world = cx.reads.world()?;
