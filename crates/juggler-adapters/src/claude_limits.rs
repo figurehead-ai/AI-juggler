@@ -220,7 +220,10 @@ pub fn profile_limits_from(bytes: &[u8]) -> Option<ProfileLimits> {
             .fetched_at_ms
             .and_then(|n| n.as_f64())
             .filter(|ms| *ms > 0.0)?;
-        #[allow(clippy::cast_possible_truncation)]
+        #[allow(
+        clippy::cast_possible_truncation,
+        reason = "an epoch-ms time the Claude app wrote as a float: positive, finite, far inside i64"
+    )]
         let fetched_at = fetched_at as i64;
         let windows = cache.utilization?;
         let rows = windows.limits.unwrap_or_default();
@@ -366,7 +369,10 @@ pub fn app_usage_samples_from(
         if sample.get("org").and_then(serde_json::Value::as_str) != Some(sign_in.org.as_str()) {
             continue;
         }
-        #[allow(clippy::cast_possible_truncation)]
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "an epoch-ms time the Claude app wrote as a float: positive, finite, far inside i64"
+        )]
         let Some(ts) = sample
             .get("t")
             .and_then(serde_json::Value::as_f64)
@@ -435,7 +441,10 @@ pub fn app_usage_newest_at(instance_dir: &Path) -> Option<i64> {
     let text =
         juggler_adapter::live::read_small(&instance_dir.join(APP_USAGE_FILE), APP_USAGE_MAX)?;
     let history = serde_json::from_str::<History>(&text).ok()?;
-    #[allow(clippy::cast_possible_truncation)]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "an epoch-ms time the Claude app wrote as a float: positive, finite, far inside i64"
+    )]
     history
         .samples
         .iter()
