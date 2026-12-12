@@ -591,5 +591,6 @@
 | AJ-E3875 | Bot's Accounts are the Accounts screen's: counted, listed and ranked by Account, folders under it (0.5.9, found on 0.5.8) | E38-chat.md | P0 | M | AJ-E3874 |
 | AJ-E3876 | Usage readings kept fresh: every Account under 15 minutes by each tool's own route; ages everywhere; Bot refreshes first (0.5.9, D-197) | E38-chat.md | P0 | L | AJ-E3875 |
 | AJ-E3877 | The Codex app's agents give their progress note: Route K's identity probe, then a pull `progress_note` (after the probe; D-196) | E38-chat.md | P2 | M | AJ-E3876 |
-Total: 589 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3878 | Bot's reports are reasoned per-project briefings: groups with links, measured progress only, the agents' own progress notes (0.5.9 headline, D-196) | E38-chat.md | P0 | XL | AJ-E3872, AJ-E3836 |
+Total: 590 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.
