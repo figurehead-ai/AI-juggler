@@ -227,9 +227,29 @@ pub fn seeded_naming(
         })
     };
     let near = on(here.screen) || on(here.filter) || here.holds_selected;
+    let (score, why) = scored(section, question, meaning, names);
+    let score = score + if near { HERE_ADDS } else { 0.0 };
+    if score >= RANKS { why } else { None }
+}
+
+/// 0.5.9 (AJ-E3872): how well `question` matches `section` (its meaning's
+/// rank and its words', as [`seeded_by`] weighs them, where the user is
+/// aside), so the world model ranks a node's facts by the question.
+#[must_use]
+pub fn score(section: &Section, question: &str, meaning: Option<&super::meaning::Meaning>) -> f32 {
+    scored(section, question, meaning, &[]).0
+}
+
+/// [`seeded_naming`]'s rank of `section` and why, before where the user is.
+fn scored(
+    section: &Section,
+    question: &str,
+    meaning: Option<&super::meaning::Meaning>,
+    names: &[String],
+) -> (f32, Option<Why>) {
     let words = relevance_of(section.label, question, names);
     let by_words = words.as_ref().map_or(0.0, |m| m.score);
-    let (score, why) = match meaning.and_then(|m| m.margin(section.key)) {
+    match meaning.and_then(|m| m.margin(section.key)) {
         Some((margin, clause)) => {
             let by_meaning = MEANING_SCALE.mul_add(margin - MEANS, RANKS).max(0.0);
             let why = match words {
@@ -247,9 +267,7 @@ pub fn seeded_naming(
             )
         }
         None => (by_words, words.map(|m| m.why)),
-    };
-    let score = score + if near { HERE_ADDS } else { 0.0 };
-    if score >= RANKS { why } else { None }
+    }
 }
 
 /// Every section the smart context ranks, each against the others

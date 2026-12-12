@@ -373,9 +373,10 @@ pub trait Reads: Send + Sync {
         Ok(Vec::new())
     }
 
-    /// [`Self::smart_context`]'s lines, each with the record it names
-    /// when it names one (0.5.7, the control run, must 38: the loop cites
-    /// it with a handle, as every other section does).
+    /// [`Self::smart_context`]'s lines, each with the records it names,
+    /// its own first (0.5.7, the control run, must 38: the loop cites each
+    /// with a handle, as every other section does; 0.5.9: a project's
+    /// sessions and a pool's tasks too).
     ///
     /// # Errors
     ///
@@ -383,11 +384,11 @@ pub trait Reads: Send + Sync {
     fn smart_context_cited(
         &self,
         ask: &SmartAsk<'_>,
-    ) -> Result<Vec<(String, Option<crate::features::bot::dto::BotRowInfo>)>, ToolError> {
+    ) -> Result<Vec<(String, Vec<crate::features::bot::dto::BotRowInfo>)>, ToolError> {
         Ok(self
             .smart_context(ask)?
             .into_iter()
-            .map(|line| (line, None))
+            .map(|line| (line, Vec::new()))
             .collect())
     }
 
@@ -401,5 +402,24 @@ pub trait Reads: Send + Sync {
     fn world_model(&self, query: &str, about: &[Row]) -> Result<Vec<String>, ToolError> {
         let _ = (query, about);
         Ok(Vec::new())
+    }
+
+    /// 0.5.9 (AJ-E3872): [`Self::world_model`]'s lines as the world model
+    /// resolves them (each node's facts by its kind, read now), each with
+    /// the records it names, its own first, for the loop to cite by handle.
+    ///
+    /// # Errors
+    ///
+    /// The index can't be read.
+    fn world_cited(
+        &self,
+        query: &str,
+        about: &[Row],
+    ) -> Result<Vec<(String, Vec<Row>)>, ToolError> {
+        Ok(self
+            .world_model(query, about)?
+            .into_iter()
+            .map(|line| (line, Vec::new()))
+            .collect())
     }
 }

@@ -44,6 +44,7 @@ impl AppReads {
         ),
         vector: Option<&[f32]>,
         observed: bool,
+        facets: crate::features::ai::world::resolve::FacetScores<'_>,
     ) -> Result<crate::features::ai::world::assemble::WorldContext, ToolError> {
         let world = self.world()?;
         Ok(crate::features::ai::world::assemble::assemble(
@@ -57,6 +58,7 @@ impl AppReads {
                 topic: None,
                 recent: &[],
                 observed,
+                facets,
             },
         ))
     }
@@ -476,7 +478,7 @@ impl Reads for AppReads {
     fn smart_context_cited(
         &self,
         ask: &crate::features::ai::tools::reads::SmartAsk<'_>,
-    ) -> Result<Vec<(String, Option<BotRowInfo>)>, ToolError> {
+    ) -> Result<Vec<(String, Vec<BotRowInfo>)>, ToolError> {
         use crate::features::ai::world::questions::{self, Questions};
         let crate::features::ai::tools::reads::SmartAsk {
             question,
@@ -484,28 +486,25 @@ impl Reads for AppReads {
             meaning,
             ..
         } = *ask;
+        let facets = crate::features::bot::features::facet_scores(question, meaning);
         let context = self.assembled(
             question,
             (ask.talked, ask.screen),
             meaning.and_then(crate::features::bot::meaning::Meaning::vector),
             on_device,
+            &facets,
         )?;
-        let world = self.world()?;
-        let mut out: Vec<(String, Option<BotRowInfo>)> = context
+        let mut out: Vec<(String, Vec<BotRowInfo>)> = context
             .lines
             .iter()
             .zip(&context.items)
             .enumerate()
             .map(|(at, (line, item))| {
-                let row = context
-                    .keys
-                    .get(at)
-                    .and_then(|key| crate::features::ai::world::resolve::row_of(&world, key))
-                    .cloned();
-                (format!("{line} (why: {})", item.why), row)
+                let rows = context.rows.get(at).cloned().unwrap_or_default();
+                (format!("{line} (why: {})", item.why), rows)
             })
             .collect();
-        let bare = |line: String| (line, None);
+        let bare = |line: String| (line, Vec::new());
         // 0.5.7 (D-184, X4): the questions of the nodes that went in, which
         // this read used to drop. D-186: the mode is how an engine on this
         // computer gets them (the ablation measured Apple's): none, listed,
@@ -545,13 +544,12 @@ impl Reads for AppReads {
             .into_iter()
             .map(bare),
         );
-        // 0.5.9 (AJ-E3872): the guide's passage when it is sure of one,
-        // else the pages its meaning is near, for the model to read or
-        // not; last, so the vet lines' indices still name their lines (the
-        // run moves a passage to the top once they're answered).
-        let guide = super::guide::passage(question, meaning)
-            .or_else(|| super::guide::may_help(question, meaning));
-        out.extend(guide.map(bare));
+        // 0.5.9 (AJ-E3872, "passages, not titles"): the guide's best one or
+        // two passages for the question, by meaning (words without
+        // embeddings), when one reaches the floor; never a page's title
+        // alone. Last, so the vet lines' indices still name their lines
+        // (the run moves it up once they're answered).
+        out.extend(super::guide::passage(question, meaning).map(bare));
         Ok(out)
     }
 
@@ -611,11 +609,54 @@ impl Reads for AppReads {
         about: &[crate::features::ai::tools::Row],
     ) -> Result<Vec<String>, ToolError> {
         Ok(self
-            .assembled(query, (about, None), None, false)?
-            .items
+            .world_cited(query, about)?
             .into_iter()
-            .map(|item| format!("{} \u{201c}{}\u{201d}: {}", item.kind, item.name, item.why))
+            .map(|(line, _)| line)
             .collect())
+    }
+
+    /// 0.5.9 (AJ-E3872, the misses audit 214 and 221: the tool said only
+    /// `kind "name": why`, the resolved facts dropped): each node the
+    /// world model connects, as its kind resolves it now (a session's
+    /// branch, project, App, state, start and last activity; a project's
+    /// sessions; a pool's tasks by state; an Account's every window), the
+    /// facts the words ask about first, with why it came in; then the
+    /// feature nodes the words rank (their live facts).
+    fn world_cited(
+        &self,
+        query: &str,
+        about: &[crate::features::ai::tools::Row],
+    ) -> Result<Vec<(String, Vec<crate::features::ai::tools::Row>)>, ToolError> {
+        let facets = crate::features::bot::features::facet_scores(query, None);
+        let context = self.assembled(query, (about, None), None, false, &facets)?;
+        let mut out: Vec<(String, Vec<crate::features::ai::tools::Row>)> = context
+            .lines
+            .into_iter()
+            .zip(context.items)
+            .zip(context.rows)
+            .map(|((line, item), rows)| (format!("{line} (why: {})", item.why), rows))
+            .collect();
+        for feature in &crate::features::bot::features::FEATURES {
+            let Some(why) = crate::features::bot::seed::seeded(
+                &feature.section,
+                query,
+                crate::features::bot::seed::Here::default(),
+            ) else {
+                continue;
+            };
+            let node_facts = crate::features::bot::features::facts(
+                &self.state,
+                feature.section.key,
+                self.now_ms,
+            );
+            if !node_facts.is_empty() {
+                out.push((
+                    crate::features::bot::features::node_line(feature, &why.said(), &node_facts),
+                    Vec::new(),
+                ));
+            }
+        }
+        Ok(out)
     }
 }
 

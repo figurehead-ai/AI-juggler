@@ -137,6 +137,23 @@ ALLOWED = (
     "crate::features::bot::memory::lang_tag",
     "crate::features::bot::memory::lang_fact",
     "crate::features::bot::memory::lang_name",
+    # 0.5.9 (AJ-E3872): the world model's feature nodes, what changed
+    # lately and the facets of a record's line, as sections (constants)
+    # ranked like every section, a node's area and its line (pure text);
+    # their facts are read through `status_read` (`app_reads`).
+    "crate::features::bot::features::FEATURES",
+    "crate::features::bot::features::Feature",
+    "crate::features::bot::features::RECENT",
+    "crate::features::bot::features::sections",
+    "crate::features::bot::features::area",
+    "crate::features::bot::features::node_line",
+    # Bot's own topics' sections (constants), ranked the same way.
+    "crate::features::bot::about::TOPICS",
+    # 0.5.9 (AJ-E3872): a line's records cited by their handles (pure
+    # text), and the records a question names whole (a read of the run's
+    # own snapshot, the world model's match).
+    "crate::features::ai::world::resolve::cite",
+    "crate::features::ai::world::assemble::named_in",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
@@ -154,6 +171,13 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::ai::world::assemble::assemble",
     "crate::features::ai::world::assemble::Ask",
     "crate::features::ai::world::assemble::WorldContext",
+    # 0.5.9 (AJ-E3872): the facets a question asks about (pure, from its
+    # words and meaning), and the feature nodes' facts read now (each from
+    # its own module's read: the scheduler's rows, the settings, the
+    # watches' store).
+    "crate::features::ai::world::resolve::FacetScores",
+    "crate::features::bot::features::facet_scores",
+    "crate::features::bot::features::facts",
     "crate::features::bot::memory::row_of",
     # 0.5.9 (AJ-E3873): the user's card from the kept notes: a record's
     # info and the name's key (pure), the card's lines (pure, from read

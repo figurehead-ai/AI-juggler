@@ -220,6 +220,15 @@ about web-app", with **Save**, **Change** and **Cancel**. Nothing changes
 until you press **Save**. Your choices show under **How Bot reports** in
 What Bot remembers, where you can edit or forget them.
 
+Before a report, Bot asks each agent that worked since the last one for a
+short progress note, only while the agent is idle and you haven't been in
+its session in the last 5 minutes. The question and the answer are added
+to that session and use one short turn of its account's usage. An account
+near its limit is skipped, and so is an agent asked in the last 3 hours.
+To turn it off, open Settings › AI › Models › Bot reports and turn off **Ask each
+agent for a progress note**; Bot then writes from what the agents already
+said.
+
 ## Bot learns from what you do
 
 <!-- 0.5.5: lands with ADR-0042 -->

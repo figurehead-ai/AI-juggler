@@ -142,6 +142,9 @@ pub struct QueryArgs {
 /// `world`: what the world model connects (ADR-0038).
 pub struct WorldTool;
 
+/// The most lines `world` returns.
+const WORLD_LINES: usize = 8;
+
 const WORLD: ToolSpec = ToolSpec::read(
     "world",
     "What the user's projects, apps, sessions and notes connect to, from AI Juggler's map of them.",
@@ -171,19 +174,40 @@ impl TypedTool for WorldTool {
             return Err(ToolError::NotOffered);
         }
         let about = records_of_refs(cx, &args.about)?;
-        let lines = cx.reads.world_model(&args.query, &about)?;
+        // 0.5.9 (AJ-E3872, the misses audit 214 and 221): each node's facts
+        // as its kind resolves them, every record a line names issued (in
+        // the rows) and cited by the handle the loop gives it.
+        let lines = cx.reads.world_cited(&args.query, &about)?;
+        let mut rows = about;
+        for (_, named) in lines.iter().take(WORLD_LINES) {
+            for row in named {
+                if !rows.iter().any(|r| r.kind == row.kind && r.id == row.id) {
+                    rows.push(row.clone());
+                }
+            }
+        }
+        let handles = cx.refs.would_issue(&rows);
         let mut removed = Vec::new();
         let facts = lines
             .iter()
-            .take(8)
-            .map(|line| {
-                let guarded = crate::features::bot::guard::guard_name(line);
+            .take(WORLD_LINES)
+            .map(|(line, named)| {
+                let theirs: Vec<String> = named
+                    .iter()
+                    .filter_map(|row| {
+                        rows.iter()
+                            .position(|r| r.kind == row.kind && r.id == row.id)
+                            .and_then(|at| handles.get(at).cloned())
+                    })
+                    .collect();
+                let cited = crate::features::ai::world::resolve::cite(line, named, &theirs);
+                let guarded = crate::features::bot::guard::guard_name(&cited);
                 removed.extend(guarded.removed);
                 format!("- {}", guarded.cleaned)
             })
             .collect();
         Ok(ToolOutput {
-            rows: about,
+            rows,
             facts,
             removed,
             line: StepLine {

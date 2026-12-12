@@ -609,20 +609,19 @@ impl Run<'_, '_> {
             goal.context.clone()
         };
         self.vet(sink);
-        seeded::passage_first(&mut self.world);
-        // 0.5.9 (the real model: "tell me a joke" read a blocked task
-        // beside it): an aside turn holds no records, only a sure passage.
-        if self.aside {
-            self.world
-                .retain(|l| l.starts_with(crate::features::bot::tools::guide::PASSAGE_LEAD));
-        }
+        // 0.5.9 ("tell me a joke" read a blocked task): asides hold no records.
+        self.world
+            .retain(|l| !self.aside || crate::features::bot::tools::guide::kept_on_aside(l));
         self.give_thread();
         self.give_needs(sink);
+        let before = self.world.len();
         self.give_ready(sink);
+        let ready = self.world[..self.world.len().saturating_sub(before)].to_vec();
         self.give_listing(sink);
         self.give_about(sink);
         self.give_abilities(sink);
         self.give_floor(sink);
+        self.passage_up(&ready);
     }
 
     fn go(&mut self, sink: &mut dyn RunSink) -> Outcome {

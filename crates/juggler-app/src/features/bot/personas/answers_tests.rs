@@ -248,7 +248,7 @@ fn class_e_refusals_are_sent_back_with_the_read_that_answers_them() {
             "maya",
             "Accounts",
             "how much room on work max",
-            "I don't have exact room numbers for \u{201c}Work Max\u{201d} or \u{201c}Personal Max\u{201d}.",
+            "I don't have exact room numbers for \u{201c}Work Max\u{201d}.",
         ),
         (
             "priya",

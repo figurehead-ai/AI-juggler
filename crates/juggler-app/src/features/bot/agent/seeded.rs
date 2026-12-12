@@ -36,6 +36,9 @@ impl Place {
 /// The names a listing section says at most; the rest are counted.
 const LISTED_MAX: usize = 12;
 
+/// The most records "what changed lately" names.
+const RECENT_MAX: usize = 5;
+
 /// A record's name as a listing says it: neutral, in quotation marks.
 fn quoted(name: &str) -> String {
     format!(
@@ -72,7 +75,7 @@ fn listed_listing(
         );
     }
     if let Some((name, _)) = &listed.newest {
-        let _ = write!(beside, "; the newest: {}", quoted(name));
+        let _ = write!(beside, "; the newest is {}", quoted(name));
     }
     let total = usize::try_from(listed.total).unwrap_or(usize::MAX);
     Some(listing(noun, total, &said, 0, &beside))
@@ -134,10 +137,21 @@ impl Run<'_, '_> {
     /// no talk keeps only the card's model line. Its counts stay the
     /// run's, so an answer that says one is still checked; the turn runs
     /// the model's loop as every turn does, and can still read.
+    ///
+    /// 0.5.9 (the misses audit 214, 228, 229; the complaints audit 66):
+    /// never a turn that names one of the user's records ("what branch is
+    /// web on"), one that asks Bot to keep something ("Remember: web
+    /// matters most"), or one a feature node or Bot's own topic ranks for
+    /// ("How often do you create Bot reports?"): those are about the
+    /// user's world, and stripping the context left nothing to answer from.
     pub(super) fn card_aside(&mut self) {
+        self.join_meaning();
         if self.cx.kind == RunKind::Sub
             || !super::asked::kinds_of(&self.goal.question).is_empty()
             || !self.goal.thread.talked.is_empty()
+            || crate::features::bot::memory::asks_to_keep(&self.goal.question)
+            || self.names_a_record()
+            || self.asks_of_the_app()
         {
             return;
         }
@@ -149,6 +163,46 @@ impl Run<'_, '_> {
             if let Some(meaning) = self.meaning.as_mut() {
                 meaning.set_aside();
             }
+        }
+    }
+
+    /// Whether the question names one of the user's records whole (the
+    /// world model's own match, [`crate::features::ai::world::assemble::named_in`]).
+    fn names_a_record(&self) -> bool {
+        self.cx.reads.world().is_ok_and(|world| {
+            !crate::features::ai::world::assemble::named_in(&world, &self.goal.question).is_empty()
+        })
+    }
+
+    /// Whether a feature node or Bot's own topic ranks for the question
+    /// (by its meaning and words, like every section).
+    fn asks_of_the_app(&self) -> bool {
+        crate::features::bot::features::FEATURES
+            .iter()
+            .map(|f| &f.section)
+            .chain(crate::features::bot::about::TOPICS.iter())
+            .any(|section| {
+                crate::features::bot::seed::seeded_by(
+                    section,
+                    &self.goal.question,
+                    crate::features::bot::seed::Here::default(),
+                    self.meaning.as_ref(),
+                )
+                .is_some()
+            })
+    }
+
+    /// 0.5.9 (AJ-E3872): the question's meaning against the world model's
+    /// feature nodes and facets too, each said against every section; the
+    /// sections' own margins stay as they were.
+    fn join_meaning(&mut self) {
+        if let Some(meaning) = self.meaning.as_mut() {
+            crate::features::bot::meaning::join(
+                self.model,
+                &crate::features::bot::seed::sections(),
+                &crate::features::bot::features::sections(),
+                meaning,
+            );
         }
     }
 
@@ -192,12 +246,171 @@ impl Run<'_, '_> {
 
     /// 0.5.9 (AJ-E3873): who Bot talks to, the user's card, read once a
     /// run (a sub-agent's task is Bot's, not the user's).
+    ///
+    /// 0.5.9 (the complaints audit, 30, 65; devon 49: the card fed every
+    /// unwanted recap): an aside turn (thanks, a joke, small talk) keeps
+    /// only who the user is (their name, the language they asked for), not
+    /// what they told Bot to keep or their Accounts and projects.
     pub(super) fn give_you(&mut self) {
         self.you = if self.cx.kind == RunKind::Sub {
             Vec::new()
         } else {
             self.cx.reads.user_card()
         };
+        if self.aside {
+            self.you.retain(|line| {
+                line.starts_with("- Your name is ") || line.starts_with("- You want my answers")
+            });
+        }
+    }
+
+    /// 0.5.9 (AJ-E3872 req. 2): AI Juggler's own features as world-model
+    /// nodes, each that ranks for the question (by its meaning and words,
+    /// like every section) with its live facts, read through `status_read`
+    /// (Bot's reports' schedule from the scheduler's own rows, the watches,
+    /// the usage readings, the progress note). A line of Bot's own topic
+    /// saying only one of its facts gives way to the node.
+    fn give_features(&mut self, sink: &mut dyn RunSink) {
+        /// A line this much longer than a fact holds more than it.
+        const ONE_FACT_SLACK: usize = 80;
+        /// A node under this share of the best one's score stays out.
+        const NEAR_BEST: f32 = 0.75;
+        use crate::features::bot::features::{FEATURES, Feature, area, node_line};
+        use crate::features::bot::seed;
+        let cx = self.cx;
+        if cx.kind == RunKind::Sub {
+            return;
+        }
+        let here = seed::Here {
+            screen: self.goal.place.screen.as_deref(),
+            filter: self.goal.place.filter.as_deref(),
+            holds_selected: false,
+        };
+        // Each that ranks, best first; one far below the best (under
+        // [`NEAR_BEST`] of its score) stays out, so the one asked about
+        // isn't cut for room by a neighbour.
+        let question = &self.goal.question;
+        let meaning = self.meaning.as_ref();
+        let mut ranked: Vec<(f32, &Feature, String)> = FEATURES
+            .iter()
+            .filter_map(|feature| {
+                let why = seed::seeded_by(&feature.section, question, here, meaning)?;
+                Some((
+                    seed::score(&feature.section, question, meaning),
+                    feature,
+                    why.said(),
+                ))
+            })
+            .collect();
+        ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let best = ranked.first().map_or(0.0, |r| r.0);
+        let mut nodes: Vec<String> = Vec::new();
+        for (score, feature, why) in ranked {
+            if score < best * NEAR_BEST {
+                continue;
+            }
+            let Ok(facts) = cx.reads.status(&area(feature)) else {
+                continue;
+            };
+            if facts.is_empty() {
+                continue;
+            }
+            // The node says each fact once: a line that holds only one of
+            // them (Bot's own topic line, which may be cut later) goes.
+            self.world.retain(|line| {
+                !facts.iter().any(|fact| {
+                    let fact = fact.trim().trim_end_matches('.');
+                    line.contains(fact) && line.len() < fact.len() + ONE_FACT_SLACK
+                })
+            });
+            nodes.push(node_line(feature, &why, &facts));
+            self.seeded_step(sink, "seeded_status", feature.section.key, &[]);
+        }
+        self.world.splice(0..0, nodes);
+    }
+
+    /// 0.5.9 (the misses audit 223: "what changed most recently" had no
+    /// section): what changed lately, when the question asks about recent
+    /// change (by its meaning and words): each kind's newest change, then
+    /// the next newest, newest first, each record handled with its state
+    /// and when.
+    fn give_recent(&mut self, sink: &mut dyn RunSink) {
+        use crate::features::bot::dto::BotRowInfo;
+        use crate::features::bot::features::RECENT;
+        use crate::features::bot::seed;
+        let cx = self.cx;
+        if cx.kind != RunKind::Turn {
+            return;
+        }
+        let here = seed::Here {
+            screen: self.goal.place.screen.as_deref(),
+            filter: self.goal.place.filter.as_deref(),
+            holds_selected: false,
+        };
+        let Some(why) = seed::seeded_by(&RECENT, &self.goal.question, here, self.meaning.as_ref())
+        else {
+            return;
+        };
+        let Ok(world) = cx.reads.world() else {
+            return;
+        };
+        let timed = |rows: &'_ [BotRowInfo]| -> Vec<(i64, BotRowInfo)> {
+            let mut out: Vec<(i64, BotRowInfo)> = rows
+                .iter()
+                .filter(|r| !r.name_hidden)
+                .filter_map(|r| r.at_ms.map(|at| (at, r.clone())))
+                .collect();
+            out.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+            out
+        };
+        let kinds = [
+            timed(&world.sessions),
+            timed(&world.tasks),
+            timed(&world.pools),
+        ];
+        // Each kind's newest first, then the newest of the rest.
+        let mut picked: Vec<(i64, BotRowInfo)> =
+            kinds.iter().filter_map(|k| k.first().cloned()).collect();
+        let mut rest: Vec<(i64, BotRowInfo)> = kinds
+            .iter()
+            .flat_map(|k| k.iter().skip(1).cloned())
+            .collect();
+        rest.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+        picked.extend(
+            rest.into_iter()
+                .take(RECENT_MAX.saturating_sub(picked.len())),
+        );
+        picked.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+        if picked.is_empty() {
+            return;
+        }
+        let mut handles = Vec::new();
+        let said: Vec<String> = picked
+            .iter()
+            .map(|(at, row)| {
+                let handle = self.refs.issue(row);
+                handles.push(handle.clone());
+                let state = row
+                    .state
+                    .map(|s| format!(" {}", s.code().replace('_', " ")))
+                    .unwrap_or_default();
+                format!(
+                    "{} {} [{handle}]{state} since {}",
+                    crate::features::bot::tools::count::kind_noun(row.kind),
+                    quoted(&row.title),
+                    crate::features::bot::environment::time_words(*at, world.now_ms)
+                )
+            })
+            .collect();
+        self.world.insert(
+            0,
+            format!(
+                "What changed lately, newest first (read by code; why: {}): {}",
+                why.said(),
+                said.join("; ")
+            ),
+        );
+        self.seeded_step(sink, "seeded_status", RECENT.key, &handles);
     }
 
     /// What needs the user, read by code, as a smart context section
@@ -629,7 +842,18 @@ impl Run<'_, '_> {
     /// says them, a find says when none is called that, and "which"
     /// reads the newest. Records are handled; past [`LISTED_MAX`] names
     /// the rest are counted.
+    ///
+    /// 0.5.9 (AJ-E3872): then the world model's feature nodes and what
+    /// changed lately, each when it ranks ([`Self::give_features`],
+    /// [`Self::give_recent`]).
     pub(super) fn give_listing(&mut self, sink: &mut dyn RunSink) {
+        self.give_kinds(sink);
+        self.give_features(sink);
+        self.give_recent(sink);
+    }
+
+    /// The asked kinds' listings ([`Self::give_listing`]).
+    fn give_kinds(&mut self, sink: &mut dyn RunSink) {
         use crate::features::ai::kinds::{self, Kind};
         let cx = self.cx;
         // The user's turn only: a background job's slices each start
@@ -653,7 +877,7 @@ impl Run<'_, '_> {
                 _ => None,
             };
             let (line, handles) = if let Some(rows) = rows {
-                self.rows_listing(rows, noun)
+                self.rows_listing(rows, noun, &world)
             } else if kind == Kind::Project {
                 let said: Vec<String> = world
                     .projects
@@ -676,14 +900,18 @@ impl Run<'_, '_> {
         }
     }
 
-    /// A record kind's listing: each by name with its handle and state, how
+    /// A record kind's listing: each by name with its handle and state (a
+    /// task with its pool, a pool with how many tasks it holds: 220), how
     /// many are in each state (plainly when none is stuck: the gate's "Is
-    /// any task stuck right now?" said two blocked tasks were), and the
-    /// newest, or that no time of change is kept.
+    /// any task stuck right now?" said two blocked tasks were), which
+    /// started first when start times are kept (213), and the newest, or
+    /// that no time of change is kept. 212: never "the newest: X", whose
+    /// colon a cut sentence ended on.
     fn rows_listing(
         &mut self,
         rows: &[crate::features::bot::dto::BotRowInfo],
         noun: &str,
+        world: &crate::features::bot::world::World,
     ) -> (String, Vec<String>) {
         use std::fmt::Write as _;
         let mut handles = Vec::new();
@@ -702,10 +930,25 @@ impl Run<'_, '_> {
                 hidden += 1;
             } else if said.len() < LISTED_MAX {
                 let handle = self.refs.issue(row);
-                let state = row
+                let mut state = row
                     .state
                     .map(|s| format!(", {}", s.code().replace('_', " ")))
                     .unwrap_or_default();
+                if let Some(pool) = &row.pool {
+                    let _ = write!(state, ", in pool {}", quoted(pool));
+                }
+                if row.kind == crate::features::bot::dto::BotRowKind::Pool {
+                    let tasks = world
+                        .tasks
+                        .iter()
+                        .filter(|t| t.pool_id.as_deref() == Some(row.id.as_str()))
+                        .count();
+                    let _ = write!(
+                        state,
+                        ", {tasks} {}",
+                        if tasks == 1 { "task" } else { "tasks" }
+                    );
+                }
                 said.push(format!("{} [{handle}]{state}", quoted(&row.title)));
                 handles.push(handle);
             }
@@ -722,6 +965,26 @@ impl Run<'_, '_> {
                 let _ = write!(beside, "; none of these {noun} is stuck");
             }
         }
+        // 213: the start order, first to last, when starts are kept.
+        let mut started: Vec<(i64, &crate::features::bot::dto::BotRowInfo)> = rows
+            .iter()
+            .filter(|r| !r.name_hidden)
+            .filter_map(|r| r.started_ms.map(|at| (at, r)))
+            .collect();
+        started.sort_by_key(|(at, _)| *at);
+        if started.len() > 1 {
+            let order: Vec<String> = started
+                .iter()
+                .take(LISTED_MAX)
+                .map(|(_, r)| quoted(&r.title))
+                .collect();
+            let _ = write!(
+                beside,
+                "; {} started first; in the order they started: {}",
+                order.first().cloned().unwrap_or_default(),
+                order.join(", then ")
+            );
+        }
         let newest = rows
             .iter()
             .filter(|r| !r.name_hidden)
@@ -729,7 +992,7 @@ impl Run<'_, '_> {
             .max_by_key(|(at, _)| *at);
         match newest {
             Some((_, r)) => {
-                let _ = write!(beside, "; the newest: {}", quoted(&r.title));
+                let _ = write!(beside, "; the newest is {}", quoted(&r.title));
             }
             None => {
                 let _ = write!(beside, "; AI Juggler keeps no time of change for {noun}");
@@ -1185,53 +1448,83 @@ pub(super) fn smart_context(
         .into_iter()
         // 0.5.7 (the control run, must 38): each line naming a record
         // carries its handle, as every other section's does, so an answer
-        // cites it instead of making one up.
-        .map(|(line, row)| match row {
-            Some(row) => cited_line(&line, &refs.issue(&row)),
-            None => line,
+        // cites it instead of making one up; 0.5.9: the records it holds
+        // too (a project's sessions, a pool's tasks).
+        .map(|(line, rows)| {
+            if rows.is_empty() {
+                return line;
+            }
+            let handles: Vec<String> = rows.iter().map(|row| refs.issue(row)).collect();
+            crate::features::ai::world::resolve::cite(&line, &rows, &handles)
         })
         .collect()
 }
 
 /// 0.5.9 (AJ-E3872): the guide's passage, when the smart context carries
-/// one, moved to the top of it (a droppable section keeps its first lines:
-/// on the 4K row a passage last was dropped for the facts before it, which
-/// still win where they differ, as the passage says). After the vet step,
-/// whose questions name lines by place.
-pub(super) fn passage_first(world: &mut Vec<String>) {
-    if let Some(at) = world
-        .iter()
-        .position(|l| l.starts_with(crate::features::bot::tools::guide::PASSAGE_LEAD))
-    {
+/// one, moved up to just below `ready` (none: first), above every other
+/// line. A droppable section keeps its first lines: on the 4K row a
+/// passage last was dropped for the listings before it, and one first
+/// dropped the room line "which account has room" needed.
+pub(super) fn passage_first(world: &mut Vec<String>, ready: &[String]) {
+    let lead = crate::features::bot::tools::guide::PASSAGE_LEAD;
+    if let Some(at) = world.iter().position(|l| l.starts_with(lead)) {
         let line = world.remove(at);
-        world.insert(0, line);
+        let below = world
+            .iter()
+            .rposition(|l| ready.contains(l))
+            .map_or(0, |last| last + 1);
+        world.insert(below, line);
     }
 }
 
-/// `line` with its record's `handle` after the record's quoted name ("session
-/// “login-flow” [r2], asks you …"), else before its why, else at its end.
-pub(super) fn cited_line(line: &str, handle: &str) -> String {
-    let at = line
-        .find('\u{201d}')
-        .map(|at| at + '\u{201d}'.len_utf8())
-        .or_else(|| line.find(" (why: "))
-        .unwrap_or(line.len());
-    format!("{} [{handle}]{}", &line[..at], &line[at..])
+impl super::Run<'_, '_> {
+    /// The passage first when the guide is the question's clear answer
+    /// (`clear_answer`), else just below the answer-ready facts code read
+    /// by the question's words (`ready`, the Accounts' room and the like).
+    /// At the end of the gathering, after the vet step, whose questions
+    /// name lines by place.
+    pub(super) fn passage_up(&mut self, ready: &[String]) {
+        use crate::features::bot::tools::guide::clear_answer;
+        let clear = clear_answer(&self.goal.question, self.meaning.as_ref());
+        passage_first(&mut self.world, if clear { &[] } else { ready });
+    }
 }
 
 #[cfg(test)]
 mod cited_tests {
+    /// A handle follows each record's quoted name, its own first; its own
+    /// record unquoted gets it before the why.
     #[test]
-    fn a_handle_follows_the_name() {
+    fn a_handle_follows_each_name() {
+        use crate::features::bot::dto::BotRowKind;
+        use crate::features::bot::world::empty_row;
+        let cite = crate::features::ai::world::resolve::cite;
+        let session = empty_row(BotRowKind::Session, "s1".into(), "login-flow".into());
         assert_eq!(
-            super::cited_line(
+            cite(
                 "session \u{201c}login-flow\u{201d}, asks you now (why: close in meaning)",
-                "r2"
+                std::slice::from_ref(&session),
+                &["r2".to_owned()]
             ),
             "session \u{201c}login-flow\u{201d} [r2], asks you now (why: close in meaning)"
         );
+        let pool = empty_row(BotRowKind::Pool, "p1".into(), "Release".into());
+        let task = empty_row(BotRowKind::Task, "t1".into(), "Tag the release".into());
+        let other = empty_row(BotRowKind::Task, "t2".into(), "Unsaid".into());
         assert_eq!(
-            super::cited_line("note x (why: matches your words)", "r1"),
+            cite(
+                "pool \u{201c}Release\u{201d}, 1 task (1 ready): \u{201c}Tag the release\u{201d} ready (why: named in your question)",
+                &[pool, task, other],
+                &["r1".to_owned(), "r4".to_owned(), "r5".to_owned()]
+            ),
+            "pool \u{201c}Release\u{201d} [r1], 1 task (1 ready): \u{201c}Tag the release\u{201d} [r4] ready (why: named in your question)"
+        );
+        assert_eq!(
+            cite(
+                "note x (why: matches your words)",
+                &[session],
+                &["r1".to_owned()]
+            ),
             "note x [r1] (why: matches your words)"
         );
     }
@@ -1248,11 +1541,16 @@ mod passage_tests {
             "another".to_owned(),
             "From the guide, \u{201c}Watches\u{201d} (…): a watch tells you".to_owned(),
         ];
-        super::passage_first(&mut world);
+        let mut below = world.clone();
+        super::passage_first(&mut world, &[]);
         assert!(world[0].starts_with("From the guide,"));
         assert_eq!(&world[1..], ["a fact", "another"]);
+        // Below the answer-ready facts code read for the question.
+        super::passage_first(&mut below, &["a fact".to_owned()]);
+        assert_eq!(below[0], "a fact");
+        assert!(below[1].starts_with("From the guide,"));
         let mut plain = vec!["a".to_owned(), "b".to_owned()];
-        super::passage_first(&mut plain);
+        super::passage_first(&mut plain, &[]);
         assert_eq!(plain, ["a", "b"]);
     }
 }

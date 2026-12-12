@@ -22,6 +22,7 @@ pub mod count;
 pub mod dream_log;
 pub mod dto;
 pub mod environment;
+pub mod features;
 #[cfg(test)]
 mod gate_case;
 #[cfg(test)]
@@ -62,6 +63,8 @@ pub mod user_card;
 mod user_card_tests;
 pub mod watch_draft;
 pub mod world;
+#[cfg(test)]
+mod world_facts_tests;
 pub mod written;
 
 #[cfg(test)]

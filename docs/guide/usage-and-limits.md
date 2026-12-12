@@ -1,6 +1,6 @@
 # Usage and limits
 
-<!-- asks: How much room is left on my plan? | When does my limit reset? | What did I spend this week? | Why does it say I'm nearly out? | How long will my limit last at this pace? | What happens when I hit my usage cap? | What if I hit my limit? | Why did Claude stop talking to me? | Is my account about to run out? | Why did work run out so fast? | Will I get charged more if I go over? -->
+<!-- asks: How much room is left on my plan? | When does my limit reset? | What did I spend this week? | Why does it say I'm nearly out? | How long will my limit last at this pace? | Is my account about to run out? | Why did work run out so fast? | Will I get charged more if I go over? -->
 
 AI Juggler shows two kinds of numbers, and it never mixes them up.
 
@@ -159,6 +159,38 @@ Out mark and its notices show it, named by where it came from: "64% left
 · from Claude Code's run in AI Juggler, 1 min ago". Only the account's
 5-hour and weekly windows count; a week on one model shows on the
 session's own page.
+
+## When an account runs out
+
+<!-- asks: What happens when I hit my usage cap? | What if I hit my limit? | Why did Claude stop talking to me? | Do I lose my work when the limit is reached? -->
+
+When an account reaches its 5-hour or weekly limit, its sessions stop
+until that window resets. Nothing is lost: each conversation stays as it
+is and can carry on after the reset. AI Juggler never switches accounts or
+restarts work by itself. Home shows the account as **Out** with its reset
+time ("Out · resets 7:00 AM tomorrow"). To keep going now, choose **Switch
+account…**; to wait, choose **Wait**.
+
+- **Limit reached.** When the tool records the hit, the session says
+  **Limit reached** in the list, and Home's **Needs you** names its
+  account, for example "Work Max hit its limit". Claude Code records it, in a terminal or in the Claude app,
+  and so do Kimi Code, Z Code and sessions driven without a terminal.
+  Codex in a terminal reports only its readings: its account shows
+  **Out**, and its sessions aren't marked.
+- **Switch account…** carries the conversation to an account with room.
+  It's the main button on the session's page while its account is out or
+  low, and **Apps that can take it over** opens by itself when it's out.
+  See [Switch account](switching.md).
+- **Wait** parks the session until the reset. Then its page offers
+  **Resume**: the same conversation, on the same account. Nothing resumes
+  by itself.
+- After the reset, the session says **Room again** instead of **Limit
+  reached**.
+- A session that ended at its limit is never restarted, even with
+  **Restart sessions that crash** on. See [Keep work going](keep-work-going.md).
+- To be told, turn on **A session hits its usage limit**, **An account is
+  running low** or **An account has room again** in
+  [Notifications](notifications.md). They're off until you do.
 
 ## Each app's room, on Home
 

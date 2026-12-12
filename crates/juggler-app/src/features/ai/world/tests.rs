@@ -382,6 +382,7 @@ fn agent11(state: &Arc<AppState>, world: &World) -> super::assemble::WorldContex
             topic: None,
             recent: &[],
             observed: false,
+            facets: &[],
         },
     )
 }
@@ -404,6 +405,7 @@ fn ask_plain(
             topic: None,
             recent: &[],
             observed: false,
+            facets: &[],
         },
     )
 }
@@ -435,6 +437,7 @@ fn the_screen_s_record_seeds_the_walk_and_always_goes_in() {
                 topic: None,
                 recent: &[],
                 observed: true,
+                facets: &[],
             },
         )
     };
@@ -624,6 +627,7 @@ fn a_topics_context_seeds_from_its_own_turns() {
                 topic: Some(topic),
                 recent: &[],
                 observed: false,
+                facets: &[],
             },
         )
         .text

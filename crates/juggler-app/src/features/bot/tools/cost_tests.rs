@@ -154,6 +154,16 @@ impl Reads for Counted<'_> {
         self.add(out.len());
         Ok(out)
     }
+
+    fn world_cited(
+        &self,
+        query: &str,
+        about: &[Row],
+    ) -> Result<Vec<(String, Vec<Row>)>, ToolError> {
+        let out = self.inner.world_cited(query, about)?;
+        self.add(out.len());
+        Ok(out)
+    }
 }
 
 /// The most feed posts one read walks (`app_reads`' 14 pages of 30).

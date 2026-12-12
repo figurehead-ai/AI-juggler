@@ -1,0 +1,557 @@
+//! 0.5.9 (AJ-E3872 req. 2, north star §2): AI Juggler's own features as
+//! world-model nodes, each with its live facts. A feature node holds no
+//! state: like a record's, its facts are read **now** from the module and
+//! store that owns them (the report schedule's rows on the one scheduler,
+//! the settings, the watches' store), so "How often do you create Bot
+//! reports?" is answered from what this app is set to, never a guess.
+//!
+//! Each node has a [`Section`]: its own description, which the question is
+//! ranked against by meaning and words like every section (retrieval,
+//! never routing: it decides what the model sees, never the answer). Its
+//! facts come through `status_read`'s reads ([`super::status::lines`],
+//! `feature:<key>`), so Bot stays read-only.
+//!
+//! Beside the nodes, the facets of a record's line ([`FACETS`]): what a
+//! question can ask of a record (its branch, its project, when it started,
+//! a pool's tasks), so the world section puts the fact a question is about
+//! first ([`facet_scores`]).
+
+use std::sync::Arc;
+
+use super::seed::Section;
+use crate::state::AppState;
+
+/// A feature node: its section, its name and where it is changed.
+#[derive(Clone, Copy, Debug)]
+pub struct Feature {
+    /// What it is, ranked against the question (its key is the node's).
+    pub section: Section,
+    /// Its name, as the app calls it.
+    pub name: &'static str,
+    /// Where the user changes it, in the app's own words.
+    pub changed_in: &'static str,
+}
+
+/// Bot reports: the schedule, the window each covers, when one is written
+/// and the next. Its section is Bot's own reports topic
+/// ([`super::about::TOPICS`]), already ranked with every section.
+pub const REPORTS: Feature = Feature {
+    section: super::about::TOPICS[1],
+    name: "Bot reports",
+    changed_in: "by telling Bot (\u{201c}a report at 8 on weekdays\u{201d}); the times are listed in Settings \u{203a} Advanced \u{203a} Scheduled work",
+};
+
+/// Watches.
+pub const WATCHES: Feature = Feature {
+    section: Section {
+        key: "feature_watches",
+        label: "Watches: how many watches the user has, what a watch watches for and tells, whether watches tell during quiet hours",
+        screens: &["Watches"],
+    },
+    name: "Watches",
+    changed_in: "on the Watches screen; quiet hours in Settings \u{203a} Notifications",
+};
+
+/// How fresh the Accounts' usage readings are kept.
+pub const USAGE_READINGS: Feature = Feature {
+    section: Section {
+        key: "feature_usage_readings",
+        label: "Usage readings: how fresh or old the usage figures are, how often each account's usage is read or refreshed, reading a closed app profile's usage",
+        screens: &[],
+    },
+    name: "Usage readings",
+    changed_in: "Settings \u{203a} Accounts \u{203a} Usage readings",
+};
+
+/// The progress note asked before a report.
+pub const PROGRESS_NOTE: Feature = Feature {
+    section: Section {
+        key: "feature_progress_note",
+        label: "Progress notes: whether Bot asks each agent for a short progress note before a report",
+        screens: &[],
+    },
+    name: "Progress notes",
+    changed_in: "Settings \u{203a} AI \u{203a} Bot reports (\u{201c}Ask each agent for a progress note\u{201d})",
+};
+
+/// Every feature node.
+pub const FEATURES: [Feature; 4] = [REPORTS, WATCHES, USAGE_READINGS, PROGRESS_NOTE];
+
+/// 223 (the misses audit: "what changed most recently" had no section):
+/// what changed lately across the user's records, each kind's newest
+/// change, brought in by meaning when the question asks about recent
+/// change.
+pub const RECENT: Section = Section {
+    key: "recent_changes",
+    label: "What changed lately: the most recent change, what happened last, what changed or is new lately, the newest activity",
+    screens: &[],
+};
+
+/// A fact of a record's line: what a question can ask of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Facet {
+    /// Working, waiting on the user, stuck, blocked, ready or done.
+    State,
+    /// A session's branch.
+    Branch,
+    /// The project it is in, or a project's sessions.
+    Project,
+    /// The App or profile a session runs in.
+    App,
+    /// When a session started.
+    Started,
+    /// When it was last active.
+    Active,
+    /// A pool's tasks, or a task's pool.
+    Pool,
+    /// An Account's usage, its reading's age and resets.
+    Usage,
+}
+
+/// Each facet and its section (its own description).
+pub const FACETS: [(Facet, Section); 8] = [
+    (
+        Facet::State,
+        Section {
+            key: "facet_state",
+            label: "State: whether it is working, waiting on you, stuck, blocked, ready or done now",
+            screens: &[],
+        },
+    ),
+    (
+        Facet::Branch,
+        Section {
+            key: "facet_branch",
+            label: "Branch: the git branch a session is on",
+            screens: &[],
+        },
+    ),
+    (
+        Facet::Project,
+        Section {
+            key: "facet_project",
+            label: "Project: which project a session or task is in, a project's sessions",
+            screens: &[],
+        },
+    ),
+    (
+        Facet::App,
+        Section {
+            key: "facet_app",
+            label: "App: which app or profile a session runs in",
+            screens: &[],
+        },
+    ),
+    (
+        Facet::Started,
+        Section {
+            key: "facet_started",
+            label: "Start: when a session started, which started first or last, the order they began",
+            screens: &[],
+        },
+    ),
+    (
+        Facet::Active,
+        Section {
+            key: "facet_active",
+            label: "Last activity: when it was last active, changed or updated",
+            screens: &[],
+        },
+    ),
+    (
+        Facet::Pool,
+        Section {
+            key: "facet_pool",
+            label: "Pool contents: a pool's tasks and their states, how many tasks a pool has, which pool a task is in",
+            screens: &[],
+        },
+    ),
+    (
+        Facet::Usage,
+        Section {
+            key: "facet_usage",
+            label: "Usage: how much of an account's window is used or left, when it resets, how old its reading is",
+            screens: &[],
+        },
+    ),
+];
+
+/// The sections this module adds to the question's meaning
+/// ([`super::meaning::join`]): the feature nodes' own (the reports topic is
+/// already among the base sections), what changed lately, and the facets.
+#[must_use]
+pub fn sections() -> Vec<&'static Section> {
+    let mut all: Vec<&'static Section> = FEATURES
+        .iter()
+        .filter(|f| f.section.key != REPORTS.section.key)
+        .map(|f| &f.section)
+        .collect();
+    all.push(&RECENT);
+    all.extend(FACETS.iter().map(|(_, s)| s));
+    all
+}
+
+/// How much `question` asks about each facet (0 to 1 and over), by its
+/// meaning and its words: what the world section puts first.
+#[must_use]
+pub fn facet_scores(
+    question: &str,
+    meaning: Option<&super::meaning::Meaning>,
+) -> Vec<(Facet, f32)> {
+    FACETS
+        .iter()
+        .map(|(facet, section)| (*facet, super::seed::score(section, question, meaning)))
+        .collect()
+}
+
+/// The area `status_read` reads a feature's facts by.
+#[must_use]
+pub fn area(feature: &Feature) -> String {
+    format!("feature:{}", feature.section.key)
+}
+
+/// A feature node's facts now (the `feature:<key>` area), each a short
+/// line, the last saying where it is changed; none for a key it doesn't
+/// know.
+#[must_use]
+pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
+    let Some(feature) = FEATURES.iter().find(|f| f.section.key == key) else {
+        return Vec::new();
+    };
+    let mut out = match key {
+        "reports" => report_facts(state, now_ms, true),
+        "feature_watches" => watch_facts(state),
+        "feature_usage_readings" => usage_facts(state),
+        "feature_progress_note" => vec![progress_note_fact(state)],
+        _ => Vec::new(),
+    };
+    if !out.is_empty() {
+        out.push(format!(
+            "{} is changed {}",
+            feature.name,
+            if feature.changed_in.starts_with("by ") || feature.changed_in.starts_with("on ") {
+                feature.changed_in.to_owned()
+            } else {
+                format!("in {}", feature.changed_in)
+            }
+        ));
+    }
+    out
+}
+
+/// A feature node's line for the model: its name, that it is AI
+/// Juggler's own feature read just now, why it came in, then its facts.
+#[must_use]
+pub fn node_line(feature: &Feature, why: &str, facts: &[String]) -> String {
+    format!(
+        "{}, a feature of AI Juggler, now (read by code; why: {why}): {}.",
+        feature.name,
+        facts
+            .iter()
+            .map(|f| f.trim().trim_end_matches('.'))
+            .collect::<Vec<_>>()
+            .join("; ")
+    )
+}
+
+/// "9:00 AM", "6:30 PM".
+fn clock(hour: u8, minute: u8) -> String {
+    let (h, half) = match hour {
+        0 => (12, "AM"),
+        1..=11 => (hour, "AM"),
+        12 => (12, "PM"),
+        _ => (hour - 12, "PM"),
+    };
+    format!("{h}:{minute:02} {half}")
+}
+
+/// The report's times of day now, from its live rows on the one scheduler
+/// (paused and ended ones aside), soonest in the day first, and whether
+/// they run on weekdays only. Before the scheduler made its rows (the
+/// app's first start), the times the preferences ask for, else the
+/// defaults: those are the rows it makes.
+fn report_times(state: &Arc<AppState>) -> (Vec<(u8, u8)>, bool) {
+    use crate::features::schedule::trigger::{CalendarRule, Trigger};
+    let Ok(storage) = state.storage.lock() else {
+        return (Vec::new(), false);
+    };
+    let rows = storage
+        .schedules()
+        .of_handler(
+            crate::features::reports::slots::OWNER,
+            crate::features::reports::slots::HANDLER,
+        )
+        .unwrap_or_default();
+    let made = storage
+        .app_settings()
+        .get(crate::features::reports::slots::MADE_KEY)
+        .ok()
+        .flatten()
+        .is_some();
+    if rows.is_empty() && !made {
+        let prefs = crate::features::reports::prefs::read(&storage).unwrap_or_default();
+        let times = if prefs.times.is_empty() {
+            crate::features::reports::slots::DEFAULT_TIMES.to_vec()
+        } else {
+            prefs.times
+        };
+        return (
+            times.iter().map(|t| (t.hour, t.minute)).collect(),
+            prefs.weekdays,
+        );
+    }
+    let mut weekdays = true;
+    let mut times: Vec<(u8, u8)> = rows
+        .iter()
+        .filter(|row| !row.paused && row.ended_ms.is_none())
+        .filter_map(
+            |row| match serde_json::from_str::<Trigger>(&row.trigger).ok()? {
+                Trigger::Calendar {
+                    rule: CalendarRule::Daily { at },
+                } => {
+                    weekdays = false;
+                    Some((at.hour, at.minute))
+                }
+                Trigger::Calendar {
+                    rule: CalendarRule::Weekdays { at },
+                } => Some((at.hour, at.minute)),
+                _ => None,
+            },
+        )
+        .collect();
+    times.sort_unstable();
+    times.dedup();
+    let weekdays = weekdays && !times.is_empty();
+    (times, weekdays)
+}
+
+/// The reports' schedule now, in Bot's own words: its times of day, the
+/// window each covers, that one is written only when something new
+/// happened, the other triggers, quiet and active hours, the next one and
+/// the progress note (`next`: with when the next comes; Bot's reports topic
+/// says that in its verdict already).
+#[must_use]
+pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    let on = state
+        .storage
+        .lock()
+        .is_ok_and(|storage| crate::features::digest::runtime::enabled(&storage));
+    if !on {
+        out.push("My reports are switched off, so none comes until you turn them on.".to_owned());
+        return out;
+    }
+    let prefs = state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|storage| crate::features::reports::prefs::read(&storage).ok())
+        .unwrap_or_default();
+    let (times, weekdays) = report_times(state);
+    let said: Vec<String> = times.iter().map(|(h, m)| clock(*h, *m)).collect();
+    if prefs.triggers.scheduled && !said.is_empty() {
+        out.push(format!(
+            "I post a report at set times: {} a day, at {}{}",
+            said.len(),
+            super::cost::joined(&said),
+            if weekdays {
+                ", on weekdays only"
+            } else {
+                ", every day"
+            }
+        ));
+        // Each covers what changed since the one before it.
+        if let [.., last] = said.as_slice() {
+            let mut covers = Vec::new();
+            for (at, time) in said.iter().enumerate() {
+                let from = if at == 0 {
+                    format!("{last} the day before")
+                } else {
+                    said.get(at - 1).cloned().unwrap_or_default()
+                };
+                covers.push(format!("the {time} one from {from}"));
+            }
+            out.push(format!(
+                "Each covers what changed since the one before: {}",
+                super::cost::joined(&covers)
+            ));
+        }
+        out.push(
+            "A report is written only when something new happened since the last one: a time with nothing new posts nothing"
+                .to_owned(),
+        );
+    } else {
+        out.push("No time of day is set for my reports".to_owned());
+    }
+    let t = prefs.triggers;
+    if t.important {
+        out.push("I also post one when something important happens".to_owned());
+    }
+    if t.progress {
+        out.push("I also post one when enough progress adds up".to_owned());
+    }
+    if let Ok(n) = crate::settings_policy::notification_prefs_get_impl(state)
+        && n.quiet_start != n.quiet_end
+    {
+        out.push(format!(
+            "Never during quiet hours, {} to {}",
+            clock(u8::try_from(n.quiet_start).unwrap_or(0), 0),
+            clock(u8::try_from(n.quiet_end).unwrap_or(0), 0)
+        ));
+    }
+    if let Some((from, to)) = prefs.active {
+        out.push(format!(
+            "Only between {} and {} (active hours)",
+            clock(from.hour, from.minute),
+            clock(to.hour, to.minute)
+        ));
+    }
+    if next {
+        let time = |at: i64| super::environment::time_words(at, now_ms);
+        out.push(super::about_reports::next_words(state, now_ms, &time));
+    }
+    out.push(progress_note_fact(state));
+    out
+}
+
+/// The progress note's setting, in Bot's own words.
+fn progress_note_fact(state: &Arc<AppState>) -> String {
+    let on = state
+        .storage
+        .lock()
+        .is_ok_and(|storage| crate::features::reports::notes::enabled(&storage));
+    if on {
+        "Before a report I ask each agent that worked since the last one for a short progress note (on)".to_owned()
+    } else {
+        "I don't ask agents for a progress note before a report (switched off)".to_owned()
+    }
+}
+
+/// The watches now: how many, and quiet hours.
+fn watch_facts(state: &Arc<AppState>) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Ok(summary) = crate::features::watches::commands::watches_summary_impl(state) {
+        out.push(format!(
+            "You have {} watching and {} paused (at most {} at once); {} told you today",
+            summary.watching, summary.paused, summary.limit, summary.told_today
+        ));
+        let quiet = crate::settings_policy::notification_prefs_get_impl(state)
+            .ok()
+            .filter(|n| n.quiet_start != n.quiet_end)
+            .map(|n| {
+                format!(
+                    "{} to {}",
+                    clock(u8::try_from(n.quiet_start).unwrap_or(0), 0),
+                    clock(u8::try_from(n.quiet_end).unwrap_or(0), 0)
+                )
+            });
+        out.push(match quiet {
+            Some(hours) => format!(
+                "A watch waits out quiet hours ({hours}) unless its \u{201c}Even during quiet hours\u{201d} is on: {} of yours have it on",
+                summary.even_in_quiet_hours
+            ),
+            None => "No quiet hours are set, so a watch tells you whenever it fires".to_owned(),
+        });
+    }
+    out
+}
+
+/// How fresh the usage readings are kept, and the closed-profile reading.
+fn usage_facts(state: &Arc<AppState>) -> Vec<String> {
+    let Ok(storage) = state.storage.lock() else {
+        return Vec::new();
+    };
+    let setting_on = |key: &str| {
+        storage
+            .app_settings()
+            .get(key)
+            .ok()
+            .flatten()
+            .is_none_or(|v| v != "off")
+    };
+    let probe = setting_on(crate::features::quota::probe::ALLOWED_KEY);
+    let launch = setting_on(crate::features::quota::app_launch::SETTING_KEY);
+    let minutes = crate::features::quota::probe::EVERY_MS / 60_000;
+    vec![
+        if probe {
+            format!(
+                "Each account's usage is kept under {minutes} minutes old by asking each tool itself; reading it never uses your plan's limits"
+            )
+        } else {
+            "Asking each tool for its usage is switched off, so a figure is only as fresh as the tool's own last report".to_owned()
+        },
+        format!(
+            "A closed Claude app profile is opened briefly while you're away to read its usage: {}",
+            if launch { "on" } else { "off" }
+        ),
+        "A figure from an older reading says how old it is, never as now".to_owned(),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    /// The reports node reads its times from the scheduler's rows: the
+    /// defaults before they are made, then the rows as they are (one
+    /// paused drops out), each window said, "only when something new".
+    #[test]
+    fn the_reports_node_reads_its_schedule_live() {
+        #![allow(clippy::unwrap_used, reason = "a test")]
+        let (_dir, state) = crate::features::bot::tests::state();
+        let said = super::report_facts(&state, 1_700_000_000_000, true).join("\n");
+        assert!(
+            said.contains("3 a day, at 9:00 AM, 1:00 PM and 6:00 PM, every day"),
+            "{said}"
+        );
+        assert!(
+            said.contains("the 1:00 PM one from 9:00 AM")
+                && said.contains("6:00 PM the day before"),
+            "{said}"
+        );
+        assert!(said.contains("only when something new happened"), "{said}");
+        assert!(said.contains("progress note"), "{said}");
+        crate::features::reports::slots::ensure_from_prefs(
+            &state,
+            &crate::features::schedule::handlers(),
+        );
+        {
+            let storage = state.storage.lock().unwrap();
+            let rows = storage
+                .schedules()
+                .of_handler(
+                    crate::features::reports::slots::OWNER,
+                    crate::features::reports::slots::HANDLER,
+                )
+                .unwrap();
+            assert_eq!(rows.len(), 3);
+            let one = rows
+                .iter()
+                .find(|r| r.trigger.contains("\"hour\":13"))
+                .unwrap();
+            storage.schedules().set_paused(&one.id, true, 1).unwrap();
+        }
+        let said = super::report_facts(&state, 1_700_000_000_000, true).join("\n");
+        assert!(said.contains("2 a day, at 9:00 AM and 6:00 PM"), "{said}");
+        let all = super::facts(&state, "reports", 1_700_000_000_000);
+        assert!(
+            all.last().unwrap().contains("Scheduled work"),
+            "where it is changed comes last: {all:?}"
+        );
+        assert!(super::facts(&state, "nothing", 0).is_empty());
+    }
+
+    /// The other nodes say their settings as they are now.
+    #[test]
+    fn the_feature_nodes_say_their_settings() {
+        let (_dir, state) = crate::features::bot::tests::state();
+        let usage = super::facts(&state, "feature_usage_readings", 0).join("\n");
+        assert!(usage.contains("under 15 minutes old"), "{usage}");
+        assert!(
+            usage.contains("while you're away to read its usage: on"),
+            "{usage}"
+        );
+        let note = super::facts(&state, "feature_progress_note", 0).join("\n");
+        assert!(note.contains("progress note (on)"), "{note}");
+        let watches = super::facts(&state, "feature_watches", 0).join("\n");
+        assert!(watches.contains("You have 0 watching"), "{watches}");
+    }
+}

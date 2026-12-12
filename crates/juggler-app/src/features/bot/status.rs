@@ -45,7 +45,11 @@ pub fn lines(state: &Arc<AppState>, area: &str, now_ms: i64) -> Vec<String> {
         "alerts" => alerts(state, now_ms),
         "notification_centre" => notifications(state, now_ms),
         "backups" => backups(state, now_ms),
-        _ => Vec::new(),
+        // 0.5.9 (AJ-E3872): a feature node's live facts.
+        _ => area
+            .strip_prefix("feature:")
+            .map(|key| super::features::facts(state, key, now_ms))
+            .unwrap_or_default(),
     }
 }
 

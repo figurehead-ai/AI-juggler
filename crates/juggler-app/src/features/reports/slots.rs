@@ -28,7 +28,7 @@ pub const OWNER: &str = "reports";
 /// The row's title.
 pub const TITLE: &str = "Bot report";
 /// The times the rows were last made for (`09:00,13:00,18:00`).
-const MADE_KEY: &str = "reports.slots_made";
+pub(crate) const MADE_KEY: &str = "reports.slots_made";
 /// The default times of day (§2.1).
 pub const DEFAULT_TIMES: [ClockTime; 3] = [
     ClockTime::new(9, 0),
