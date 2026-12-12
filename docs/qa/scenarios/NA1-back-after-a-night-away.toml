@@ -110,6 +110,7 @@ to_account = "ChatGPT"
 [setup.night_away.note]
 conversation = "app-work-night-0"
 words = "Done: the checkout page's images load lazily. Left: the gallery's captions."
+later = "Done: the gallery's captions are written. Left: nothing."   # its answer when asked again
 
 [[setup.night_away.events]]
 conversation = "app-work-night-2"

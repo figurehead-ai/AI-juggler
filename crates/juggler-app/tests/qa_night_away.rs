@@ -142,7 +142,17 @@ fn brief_of(prompt: &str) -> Option<String> {
             Some(format!("{} {did}", r["session"].as_str()?))
         })
         .collect();
-    let progress = if shows.is_empty() {
+    let note = head["its agent's own note (data)"]
+        .as_str()
+        .map(|note| unquoted(&Value::from(note)));
+    let done = note.as_deref().and_then(|note| {
+        let done = note.split_once("Done:")?.1;
+        let done = done.split("Left:").next()?.trim().trim_end_matches('.');
+        (!done.is_empty()).then(|| done.to_owned())
+    });
+    let progress = if let (true, Some(done)) = (shows.is_empty(), &done) {
+        format!("{project} is {stands}{measured}: its agent says {done}.")
+    } else if shows.is_empty() {
         format!("{project} is {stands}{measured}.")
     } else {
         format!("{project} is {stands}{measured}: {}.", shows.join(", and "))
@@ -161,13 +171,12 @@ fn brief_of(prompt: &str) -> Option<String> {
             )
         })
         .collect();
-    let left = head["its agent's own note (data)"]
-        .as_str()
-        .map(|note| unquoted(&Value::from(note)))
+    let left = note
         .and_then(|note| {
             note.split_once("Left:")
                 .map(|(_, left)| left.trim().trim_end_matches('.').to_owned())
         })
+        .filter(|left| !left.is_empty() && left != "nothing")
         .map_or_else(
             || "none".to_owned(),
             |left| format!("Its agent says {left} are left."),
@@ -217,6 +226,8 @@ impl BotModel for BriefsFromFacts {
 struct AnswersAtOnce {
     session: String,
     words: String,
+    /// Its answer when asked again.
+    later: String,
     /// Each time the report asked about the note's session: its state
     /// then (what the note's own rules decide by).
     seen: std::sync::Mutex<Vec<String>>,
@@ -245,11 +256,21 @@ impl Asker for AnswersAtOnce {
         _route: Route,
         _since: &str,
     ) -> Result<(), String> {
-        self.asked.lock().unwrap().push(turn.asked_ms);
+        // Its first answer as the scenario words it, a later one moved
+        // on: what was left is done (an agent's note says where it is now).
+        let words = {
+            let mut asked = self.asked.lock().unwrap();
+            asked.push(turn.asked_ms);
+            if asked.len() == 1 {
+                self.words.clone()
+            } else {
+                self.later.clone()
+            }
+        };
         if juggler_app::features::reports::notes::received_at(
             state,
             &turn.session,
-            &self.words,
+            &words,
             turn.asked_ms + MIN,
         ) {
             Ok(())
@@ -569,6 +590,10 @@ fn asker_of(state: &Arc<AppState>, night: &Value, now: i64) -> AnswersAtOnce {
             .and_then(|note| key_of(state, &Value::Object(note.clone()), now))
             .unwrap_or_default(),
         words: night["note"]["words"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
+        later: night["note"]["later"]
             .as_str()
             .unwrap_or_default()
             .to_owned(),
