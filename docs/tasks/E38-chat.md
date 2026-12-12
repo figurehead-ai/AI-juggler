@@ -1923,3 +1923,38 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `features/bot/agent/protocol.rs` (the answer shape), `features/bot/acting.rs`, `features/bot/agent/answer.rs`, the native tool shapes.
 **Research basis**: the coordinator's ruling on 0.5.9's answer-loop round (2026-12-11); docs/design/bot-north-star.md (model reasoning, no keyword routing).
 **Handover note**: Logged 2026-12-11; 0.5.9 keeps `standing()`/`SAME_IN_PAST` only with every hit confirmed against the tool log first, and row 66 checked against the Bot-reports node.
+
+### AJ-E3880 Persona must-pass rows Apple's on-device model still misses after 0.5.9's pipeline audit: 42, 63, 64, and 65's stray sentence (0.5.10) | Status: TODO | Priority P1 | Effort M | Depends: AJ-E3879
+**Goal**: Four complaint-bank rows fail on Apple's on-device model on 0.5.9's final tree, each audited (context, ranking, memory, harness) and judged a model limit by the coordinator: 42 "what do you know about me" (memory empty) names the accounts and projects but gives no example of what to tell; 63 "Antworte mir bitte auf Deutsch" never calls `remember` (the strong-model control run does), and the run ends on code's "Dazu habe ich nichts gefunden."; 64 "the German shop matters most" keeps nothing and answers vaguely; 65 "My name is Rosa" keeps the name and promises it, then adds "I can't proceed with the second step because the first one was already completed." Find what in our pipeline can carry each across (model reasoning on every engine, never keyword routing), or record each as a model limit with the control run's evidence.
+**User story**: As Rosa or Devon talking to Bot on Apple's model, a request to keep something is kept and said back, and an answer says nothing about Bot's own steps.
+**UI**: none.
+**Requirements**:
+1. Each row SHALL get a control run (the same request to a strong model) recorded beside Apple's, splitting pipeline faults from model limits.
+2. Row 63's end SHALL never be "found nothing" for a request that asks nothing to be found; the plain fallback for a request Bot can't act on says what it can do (it answers in the language the user writes in).
+3. A sentence narrating Bot's own steps (row 65's) SHALL be read as such by the answer check's meaning reading, in every language, not a word list.
+4. Rows that remain model limits SHALL stay in the release's known issues, worded for users.
+**UI/UX reasoning**: these are the maintainer's own complaint rows; a vague or off-topic reply to a plain request reads as Bot not listening.
+**Performance budget**: no turn over 60 s (D-187).
+**Quality gates**: the must-pass bank's rows 42, 63, 64, 65 on the real engine; the real-model gate not worse than 0.5.9.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3880/manifest.md with the bank runs and control runs.
+**Visual testing**: none.
+**Files to touch**: `features/bot/agent/` (prompt, ending, answer, mend), `features/bot/personas/`.
+**Research basis**: 0.5.9's bank run 6 and the pipeline audit (docs/qa/evidence/AJ-E3829); docs/design/bot-north-star.md.
+**Handover note**: Logged 2026-12-12 at the coordinator's triage of 0.5.9's last round; 0.5.9 ships them as known issues.
+
+### AJ-E3881 A report-schedule wish said in chat is offered as the report-settings card, not kept only as a note (Bot 0.6) | Status: TODO | Priority P2 | Effort S | Depends: AJ-E3880
+**Goal**: Must 66's Rosa once said she didn't want reports on weekends; it was kept as a note only, the schedule stayed every day, and Apple's model later claimed "I don't create reports on weekends anymore" (0.5.9 now refuses that against the Bot-reports node). Bot already drafts a report-settings card from chat that the user saves (`ConfirmDraft::ReportPrefs`, the `times` slot with `days: "weekdays"`, guide "How Bot reports"); a wish said in passing should end there too, so what Bot says, what it keeps and what it does agree.
+**User story**: As Rosa, when I say "no reports on weekends", Bot shows me the card to make it so, and nothing changes until I press Save.
+**UI**: the existing report-settings card.
+**Requirements**:
+1. A schedule wish said in chat SHALL be offered as the report-settings card, filled from the user's words; nothing is applied before Save.
+2. A wish the card can't express SHALL be said so plainly, and kept as a note only when the user agrees.
+3. Bot's answers about its schedule SHALL keep matching the Bot-reports node (0.5.9's check).
+**UI/UX reasoning**: the coordinator placed applying a schedule from chat in Bot 0.6 ("in this version it just explains"); the card exists since 0.5.5, so the scope is when it is offered, decided with that ruling.
+**Performance budget**: none added.
+**Quality gates**: offline tests (the card offered from a passing wish; nothing written before Save); must 66 on the real engine.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3881/manifest.md.
+**Visual testing**: the card under a chat answer, light and dark.
+**Files to touch**: `features/bot/report_card.rs`, `features/reports/prefs.rs`, `features/bot/agent/prompt.rs`.
+**Research basis**: 0.5.9 bank run 6, must 66 (Rosa on Bot); docs/guide/bot.md "How Bot reports".
+**Handover note**: Logged 2026-12-12 at the coordinator's triage; until then Bot keeps the note and its answers link How Bot reports, whose line says to tell Bot to change the times.
