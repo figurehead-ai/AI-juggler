@@ -300,6 +300,7 @@ pub fn due(
             .collect();
         let place = places.iter().find(|place| {
             apps.contains(&place.app_id)
+                && dev_lab_allows(place)
                 && place.given.is_some()
                 && !place.keep_alive
                 && crate::features::places::tool_folder(state, place).as_deref()
@@ -317,6 +318,28 @@ pub fn due(
             adapter,
         })
     })
+}
+
+/// D-197's lab guard (as D-196's for the progress note): a Dev-identity
+/// build (AI Juggler Dev, debug or release-mode, on the real HOME beside
+/// the installed Nightly) opens only the profiles named in
+/// `AIJ_USAGE_LAB_APPS` (App ids, `app:claude-app:<folder>`), and with no
+/// list none, so a Dev walk never opens the user's own Claude app
+/// profiles while they're away. Nightly, Beta and Stable builds compile
+/// none of it (the runtime guardrails test holds it).
+#[cfg(aij_dev_identity)]
+fn dev_lab_allows(place: &crate::features::places::book::KnownPlace) -> bool {
+    let id = crate::features::places::book::place_id(&place.app_id, place.instance_dir.as_deref());
+    crate::features::reports::notes::dev_lab::allows_in(
+        std::env::var("AIJ_USAGE_LAB_APPS").ok().as_deref(),
+        Some(id.as_str()),
+    )
+}
+
+/// A shipped edition's build: every profile the rules allow.
+#[cfg(not(aij_dev_identity))]
+const fn dev_lab_allows(_place: &crate::features::places::book::KnownPlace) -> bool {
+    true
 }
 
 /// The cadence's turn (the probe's pass, when no probe run is due): the

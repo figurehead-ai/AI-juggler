@@ -274,6 +274,29 @@ fn a_dev_build_asks_only_the_lab_and_a_shipped_build_has_no_seam() {
         route < gate && gate < first_code,
         "the gate comes before any route"
     );
+    // The same guard on D-197's usage launch: a Dev build opens only the
+    // lab's Claude app profiles; a shipped build's stand-in reads nothing.
+    assert_eq!(
+        sorted(files_with("AIJ_USAGE_LAB_APPS")),
+        [
+            "features/quota/app_launch.rs",
+            "features/quota/app_launch_tests.rs"
+        ]
+    );
+    let launch = file("features/quota/app_launch.rs");
+    assert!(launch.contains("#[cfg(aij_dev_identity)]\nfn dev_lab_allows("));
+    let shipped_fn = launch
+        .find("#[cfg(not(aij_dev_identity))]\nconst fn dev_lab_allows(")
+        .expect("a shipped build's stand-in");
+    let shipped_end = shipped_fn + launch[shipped_fn..].find("\n}\n").unwrap();
+    assert!(
+        !launch[shipped_fn..shipped_end].contains("env::"),
+        "a shipped build reads no list"
+    );
+    assert!(
+        launch.contains("&& dev_lab_allows(place)"),
+        "every profile it opens passes the gate"
+    );
     assert_eq!(
         notes.matches("dev_lab::").count(),
         1,

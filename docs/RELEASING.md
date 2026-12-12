@@ -382,8 +382,10 @@ it asks only the Apps named in `AIJ_NOTE_LAB_APPS`, and with no list asks
 nobody. So a walk on the real HOME, beside the installed Nightly, never
 puts the question into your own sessions or asks them twice; nobody has to
 remember to turn the switch off. Only the progress-note lab sets the list
-(the Dev lab CLI App and aij-test). Nightly, Beta and Stable builds have no
-such code.
+(the Dev lab CLI App and aij-test). The same holds for opening a closed
+Claude app profile to read its usage while you're away (D-197): a Dev build
+opens only the profiles named in `AIJ_USAGE_LAB_APPS`, and with no list
+none. Nightly, Beta and Stable builds have no such code.
 
 ## Each release
 

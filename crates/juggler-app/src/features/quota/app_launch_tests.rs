@@ -144,3 +144,26 @@ fn the_lid_is_read_from_ioreg() {
     assert!(!clamshell_closed(open));
     assert!(!clamshell_closed(""));
 }
+
+/// D-197's lab guard: a Dev-identity build (a test build is one) opens no
+/// Claude app profile for a usage reading unless the lab's list names it,
+/// so a Dev walk on the real HOME never opens the user's own profiles.
+#[cfg(aij_dev_identity)]
+#[test]
+fn a_dev_build_opens_no_profile_without_the_lab_list() {
+    assert!(
+        std::env::var("AIJ_USAGE_LAB_APPS").is_err(),
+        "this test runs with no lab list"
+    );
+    let place: crate::features::places::book::KnownPlace =
+        serde_json::from_value(serde_json::json!({
+            "app_id": "claude-app",
+            "name": "Claude app",
+            "bundle": "/Applications/Claude.app",
+            "given": "/p/Work",
+            "instance_dir": "/p/Work",
+            "seen_ms": 0
+        }))
+        .unwrap();
+    assert!(!super::dev_lab_allows(&place));
+}
