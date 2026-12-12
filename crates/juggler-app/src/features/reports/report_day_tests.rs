@@ -544,6 +544,24 @@ fn a_window_moving_only_through_a_note_still_gets_its_report() {
     assert_eq!(written, Written::Nothing, "turns alone are not a report");
 }
 
+/// NA1 (12:29): the same window with nothing else to cite, no Account
+/// low either: the briefer returned no sentence when nothing was news,
+/// before its groups, and the report the note earned was refused.
+#[test]
+fn a_note_alone_is_briefed_with_nothing_else_to_cite() {
+    let mut day = without_merge(Variant::Plain);
+    day.outcomes
+        .retain(|o| o.id == id_of("lazy-images") || !o.is_news());
+    for o in &mut day.outcomes {
+        o.runway_left = None;
+    }
+    assert!(day.news().is_empty(), "nothing else is news");
+    let fake = Fake::with(Box::new(unmerged));
+    let (_, report, _, written) = run_on(&day, &fake);
+    assert_eq!(written, Written::Posted(ID.into()));
+    assert!(!report.sentences.is_empty());
+}
+
 /// Row 57 (the coordinator's audit of the real-model run, where the stuck
 /// question lost its options): the waiting record's briefing is given its
 /// question in its agent's words (data), its options and its 403 among

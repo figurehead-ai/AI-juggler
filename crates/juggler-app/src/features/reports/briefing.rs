@@ -597,9 +597,11 @@ pub fn unnamed_evidence(texts: &[&String], cited: &[u32], project: &Project<'_>)
                 || o.holds(super::outcome::Claim::Closed)
                 || o.is_need()
         })
-        .filter(|(at, (_, row))| {
-            let named =
-                row.title.is_empty() || texts.iter().any(|t| t.contains(row.title.as_str()));
+        .filter(|(at, (o, row))| {
+            let named = names(o, row).next().is_none()
+                || texts
+                    .iter()
+                    .any(|t| names(o, row).any(|name| t.contains(name)));
             let is_cited =
                 cited.is_empty() || u32::try_from(at + 1).is_ok_and(|n| cited.contains(&n));
             !(named && is_cited)
@@ -611,9 +613,21 @@ pub fn unnamed_evidence(texts: &[&String], cited: &[u32], project: &Project<'_>)
 /// `decision` names one of the project's sessions that waits on the
 /// user, as written.
 fn asks_of_a_waiting_session(decision: &str, project: &Project<'_>) -> bool {
-    project.records.iter().any(|(o, row)| {
-        o.is_need() && !row.title.is_empty() && decision.contains(row.title.as_str())
-    })
+    project
+        .records
+        .iter()
+        .any(|(o, row)| o.is_need() && names(o, row).any(|name| decision.contains(name)))
+}
+
+/// What a record is named by, as written: its row's title and its
+/// outcome's name (NA1: a session with no title of its own is "Untitled
+/// session" in its row and "invoice-cli · started 1:29 AM" everywhere it
+/// is told, so a decision naming it was taken for an invented ask and its
+/// evidence for unnamed). Empty ones name nothing.
+fn names<'r>(o: &'r Outcome, row: &'r Row) -> impl Iterator<Item = &'r str> {
+    [row.title.as_str(), o.name.as_str()]
+        .into_iter()
+        .filter(|name| !name.trim().is_empty())
 }
 
 /// The brief without its decisions for sessions that don't wait on the
@@ -721,8 +735,9 @@ pub fn sentences(brief: &Brief, project: &Project<'_>) -> Vec<Sentence> {
 
 /// NA1 (the night-away lab): each need is told once, by its decision.
 /// `said` is a brief's sentences, its progress first and its last
-/// `decisions` its decision lines. A progress that cites a need a
-/// decision cites is dropped: a cited need is held to its state, so it
+/// `decisions` its decision lines; `by_code` the records (places in the
+/// project's) code's own lines tell after them. A progress that cites a
+/// need a decision or code's line tells is dropped: a cited need is held to its state, so it
 /// said it again ("“shop” is held up: “…” stopped with an error." beside
 /// "“…” in “shop” stopped with an error."). The other records it cited
 /// that no sentence left tells are returned (places in the project's),
@@ -731,6 +746,7 @@ pub fn sentences(brief: &Brief, project: &Project<'_>) -> Vec<Sentence> {
 pub fn told_once(
     mut said: Vec<Sentence>,
     decisions: usize,
+    by_code: &[usize],
     project: &Project<'_>,
 ) -> (Vec<Sentence>, Vec<usize>) {
     let need = |id: &str| {
@@ -743,6 +759,11 @@ pub fn told_once(
         .iter()
         .skip(said.len().saturating_sub(decisions).max(1))
         .flat_map(|s| s.rows.iter().map(|row| row.id.clone()))
+        .chain(
+            by_code
+                .iter()
+                .filter_map(|at| project.records.get(*at).map(|(_, row)| row.id.clone())),
+        )
         .filter(|id| need(id))
         .collect();
     let retells = said
@@ -758,6 +779,7 @@ pub fn told_once(
         .filter(|row| !decided.contains(&row.id))
         .filter(|row| !said.iter().any(|s| s.rows.iter().any(|r| r.id == row.id)))
         .filter_map(|row| project.records.iter().position(|(_, r)| r.id == row.id))
+        .filter(|at| !by_code.contains(at))
         .collect();
     (said, untold)
 }

@@ -475,7 +475,7 @@ fn a_need_is_told_once_by_its_decision() {
         &[&decision],
         &[1],
     );
-    let (said, untold) = told_once(sentences(&pair, &project), 1, &project);
+    let (said, untold) = told_once(sentences(&pair, &project), 1, &[], &project);
     assert_eq!(said.len(), 1, "{said:?}");
     assert_eq!(said[0].text, decision);
     assert!(untold.is_empty());
@@ -496,14 +496,55 @@ fn a_need_is_told_once_by_its_decision() {
         &[&decision],
         &[1, 2],
     );
-    let (said, untold) = told_once(sentences(&both, &project), 1, &project);
+    let (said, untold) = told_once(sentences(&both, &project), 1, &[], &project);
     assert_eq!(said.len(), 1, "{said:?}");
     assert_eq!(untold, [1]);
     // With no decision, progress tells the need itself.
     let alone = brief(Verdict::Stuck, &pair.progress, &[], &[1]);
     let first = &records[..1];
     let g = grouped(first, None);
-    let (said, _) = told_once(sentences(&alone, &plain(&g, first)), 0, &plain(&g, first));
+    let (said, _) = told_once(
+        sentences(&alone, &plain(&g, first)),
+        0,
+        &[],
+        &plain(&g, first),
+    );
+    assert_eq!(said.len(), 1);
+}
+
+/// NA1 (11:09): an untitled session is "Untitled session" in its row and
+/// "invoice-cli · started 1:29 AM" where it is told. Its decision was
+/// taken for an invented ask (matched by title alone) and dropped, code's
+/// line told it instead, and the progress told it a second time. Now the
+/// brief holds, and a progress whose need code's line tells is dropped.
+#[test]
+fn an_untitled_sessions_decision_is_its_own() {
+    let named = "invoice-cli \u{b7} started 1:29 AM";
+    let mut asks = outcome(named, "asks", "invoice-cli");
+    asks.task = None;
+    let mut row = session(named, BotState::AsksYou, "invoice-cli");
+    row.title = "Untitled session".to_owned();
+    let records = vec![(asks, row)];
+    let g = grouped(&records, None);
+    let project = plain(&g, &records);
+    let night = brief(
+        Verdict::WaitingOnYou,
+        "\u{201c}invoice-cli\u{201d} is waiting on you.",
+        &[&format!(
+            "\u{201c}{named}\u{201d} is waiting on your answer."
+        )],
+        &[1],
+    );
+    assert_eq!(holds(&night, &project), Ok(()));
+    let (said, untold) = told_once(sentences(&night, &project), 1, &[], &project);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].text.contains(named));
+    assert!(untold.is_empty());
+    // With no decision, code's line tells the need: the progress goes.
+    let bare = brief(Verdict::WaitingOnYou, &night.progress, &[], &[1]);
+    let (said, _) = told_once(sentences(&bare, &project), 0, &[0], &project);
+    assert!(said.is_empty(), "{said:?}");
+    let (said, _) = told_once(sentences(&bare, &project), 0, &[], &project);
     assert_eq!(said.len(), 1);
 }
 

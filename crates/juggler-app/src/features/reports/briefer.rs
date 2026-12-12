@@ -92,7 +92,8 @@ impl<'a> Briefer<'a> {
         {
             // Its first sentence is the progress, the rest its decisions.
             let decisions = draft.sentences.len().saturating_sub(1);
-            let (sentences, missing) = briefing::told_once(draft.sentences, decisions, project);
+            let (sentences, missing) =
+                briefing::told_once(draft.sentences, decisions, &[], project);
             return Ok(Briefed {
                 sentences,
                 route: "loop",
@@ -127,6 +128,7 @@ impl<'a> Briefer<'a> {
                         let (sentences, missing) = briefing::told_once(
                             briefing::sentences(&brief, project),
                             brief.decisions.len(),
+                            &[],
                             project,
                         );
                         return Ok(Briefed {
@@ -152,18 +154,15 @@ impl<'a> Briefer<'a> {
             }
         }
         if let Some(brief) = partial {
+            let mut missing =
+                briefing::unnamed_evidence(&briefing::texts(&brief), &brief.records, project);
             let (sentences, untold) = briefing::told_once(
                 briefing::sentences(&brief, project),
                 brief.decisions.len(),
+                &missing,
                 project,
             );
-            let mut missing =
-                briefing::unnamed_evidence(&briefing::texts(&brief), &brief.records, project);
-            let more: Vec<usize> = untold
-                .into_iter()
-                .filter(|at| !missing.contains(at))
-                .collect();
-            missing.extend(more);
+            missing.extend(untold);
             return Ok(Briefed {
                 sentences,
                 route: "model",
@@ -382,10 +381,11 @@ fn records_of(group: &Group, news: &[(Outcome, Row)], seed: &Seed) -> Vec<(Outco
 
 impl Drafter for Briefer<'_> {
     fn draft(&self, seed: &Seed, told: Option<&str>) -> Drafted {
+        // No early return on no news (NA1, 12:29): the writer writes a
+        // window whose agent answered its note (D-196), and its groups
+        // brief what only moved or was noted (`records_of`); returning
+        // here posted nothing and refused the report.
         let news = super::single::records(seed);
-        if news.is_empty() {
-            return Drafted::Draft(Draft::default());
-        }
         let minute = seed.due.end_ms / 60_000;
         let mut used = seed.openers.clone();
         let mut sentences = Vec::new();
