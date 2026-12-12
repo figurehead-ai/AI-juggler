@@ -402,9 +402,11 @@ fn the_groups_list_their_sessions_notes() {
     assert_eq!(s.notes_of(group), ["Done: retries."]);
 }
 
-/// Debug builds are fail-closed: a note goes only to an App on the lab's
-/// list (`dev_lab::VAR`), and with no list to none (AI Juggler Dev on the
-/// real HOME never asks the user's own sessions).
+/// Dev-identity builds (a test build is one) are fail-closed: a note goes
+/// only to an App on the lab's list (`dev_lab::VAR`), and with no list to
+/// none (AI Juggler Dev on the real HOME never asks the user's own
+/// sessions).
+#[cfg(aij_dev_identity)]
 #[test]
 fn a_debug_build_asks_only_the_lab_apps_and_none_without_a_list() {
     use super::dev_lab::allows_in;
@@ -419,7 +421,7 @@ fn a_debug_build_asks_only_the_lab_apps_and_none_without_a_list() {
     assert!(!allows_in(Some("lab-cli-2"), Some("lab-cli")));
     assert!(allows_in(Some("lab-cli"), Some("lab-cli")));
     assert!(allows_in(Some("aij-test, lab-cli"), Some("lab-cli")));
-    // The real routes, in this (debug) test build with no list set.
+    // The real routes, in this (Dev-identity) test build with no list set.
     assert!(
         std::env::var(super::dev_lab::VAR).is_err(),
         "this test runs with no lab list"

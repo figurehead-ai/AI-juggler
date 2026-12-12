@@ -373,6 +373,18 @@ What differs from an app built on this Mac with `just app`, for a walk:
 | Toolchain | The release build's pinned tauri-cli, pnpm and Node (`.github/actions/macos-app-toolchain`), the runner's Xcode SDK | Closer to the release than a local build |
 | First open | Checked on the runner in a real window, through System Events (the runner's Accessibility and Automation grants); a probe fails the job with that reason if a runner lacks them | The headless `first_open_measure` runs first either way |
 
+**Dev walks never ask your sessions (D-196).** Bot's progress note ("Ask
+each agent for a progress note", on by default) sends one question into
+idle sessions before a report. Every AI Juggler Dev build, debug or
+release-mode, this release candidate included, is a Dev-identity build
+(`aij_dev_identity`, `crates/juggler-app/build_support/dev_identity.rs`):
+it asks only the Apps named in `AIJ_NOTE_LAB_APPS`, and with no list asks
+nobody. So a walk on the real HOME, beside the installed Nightly, never
+puts the question into your own sessions or asks them twice; nobody has to
+remember to turn the switch off. Only the progress-note lab sets the list
+(the Dev lab CLI App and aij-test). Nightly, Beta and Stable builds have no
+such code.
+
 ## Each release
 
 **Work in batches (D-137, a standing rule).** Every release, walk and design check:

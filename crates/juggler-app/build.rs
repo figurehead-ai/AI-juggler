@@ -5,6 +5,9 @@
 // hand an error to.
 #![allow(clippy::expect_used)]
 
+#[path = "build_support/dev_identity.rs"]
+mod dev_identity;
+
 fn main() {
     // AJ-E2003: the app's own commands get permissions, so a window may
     // call only what its capability file grants (`capabilities/`).
@@ -16,6 +19,21 @@ fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("tauri-build");
     crash_sender();
+    dev_identity_cfg();
+}
+
+/// D-196: `aij_dev_identity` on every Dev-identity build (debug or
+/// release-mode Dev), off on the shipped editions' release builds, so a
+/// Nightly, Beta or Stable binary has no lab seam
+/// (`build_support/dev_identity.rs`).
+fn dev_identity_cfg() {
+    println!("cargo::rustc-check-cfg=cfg(aij_dev_identity)");
+    println!("cargo::rerun-if-env-changed=AIJ_EDITION");
+    let profile = std::env::var("PROFILE").unwrap_or_default();
+    let edition = std::env::var("AIJ_EDITION").ok();
+    if dev_identity::dev_identity(&profile, edition.as_deref()) {
+        println!("cargo::rustc-cfg=aij_dev_identity");
+    }
 }
 
 /// `permissions/generated-main-window.toml`: the main window's set, every

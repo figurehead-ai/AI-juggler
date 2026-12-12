@@ -44,6 +44,9 @@ fn shipped() -> Vec<(String, String)> {
         .collect()
 }
 
+#[path = "../build_support/dev_identity.rs"]
+mod dev_identity;
+
 fn files_with(needle: &str) -> Vec<String> {
     shipped()
         .into_iter()
@@ -221,34 +224,51 @@ fn sorted(mut files: Vec<String>) -> Vec<String> {
     files
 }
 
-/// D-196's lab guard: debug builds (AI Juggler Dev on the real HOME, its
-/// walks and hand checks) are fail-closed: the one gate, first in the
-/// app's route, asks only the lab's Apps, none without a list; the list
-/// and its environment read are compiled into debug builds only, so a
-/// release build has no seam.
+/// D-196's lab guard: every Dev-identity build (AI Juggler Dev, debug or
+/// release-mode: its walks and hand checks on the real HOME) is
+/// fail-closed: the one gate, first in the app's route, asks only the
+/// lab's Apps, none without a list; the shipped editions' builds (Nightly,
+/// Beta and Stable) compile none of it, so they have no seam and no env
+/// read.
 #[test]
-fn a_debug_build_asks_only_the_lab_and_a_release_has_no_seam() {
+fn a_dev_build_asks_only_the_lab_and_a_shipped_build_has_no_seam() {
+    // Which builds are Dev: decided at build time by the same function
+    // build.rs uses.
+    use dev_identity::dev_identity;
+    // Dev: a debug build, and a release-mode Dev build (no edition, or dev).
+    assert!(dev_identity("debug", None));
+    assert!(
+        dev_identity("debug", Some("nightly")),
+        "a debug build is always Dev"
+    );
+    assert!(dev_identity("release", None));
+    assert!(dev_identity("release", Some("dev")));
+    // Shipped: Main (beta and stable) and Nightly release builds: no seam.
+    assert!(!dev_identity("release", Some("main")));
+    assert!(!dev_identity("release", Some("nightly")));
+    let build = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/build.rs")).unwrap();
+    assert!(build.contains("if dev_identity::dev_identity(&profile, edition.as_deref()) {\n        println!(\"cargo::rustc-cfg=aij_dev_identity\");"));
     let notes = file("features/reports/notes.rs");
     assert_eq!(
         sorted(files_with("AIJ_NOTE_LAB_APPS")),
         ["features/reports/notes.rs"]
     );
     let module = notes
-        .find("#[cfg(debug_assertions)]\npub(crate) mod dev_lab {")
-        .expect("the lab list is a debug-only module");
+        .find("#[cfg(aij_dev_identity)]\npub(crate) mod dev_lab {")
+        .expect("the lab list is a Dev-only module");
     let module_end = module + notes[module..].find("\n}\n").expect("the module ends");
     assert_eq!(notes.matches("std::env::var(").count(), 1);
     let read = notes.find("std::env::var(").unwrap();
     assert!(
         module < read && read < module_end,
-        "the list is read only in the debug-only module"
+        "the list is read only in the Dev-only module"
     );
     let route = notes
         .find("impl Asker for Live {\n    fn route(&self, state: &Arc<AppState>, row: &Row) -> Result<Route, Skip> {")
         .expect("the app's route");
     let gate = notes
-        .find("#[cfg(debug_assertions)]\n        if !dev_lab::allows(row.app_id.as_deref()) {\n            return Err(Skip::Failed);")
-        .expect("the gate is debug-only and refuses");
+        .find("#[cfg(aij_dev_identity)]\n        if !dev_lab::allows(row.app_id.as_deref()) {\n            return Err(Skip::Failed);")
+        .expect("the gate is Dev-only and refuses");
     let first_code = route + notes[route..].find("if row.desktop").unwrap();
     assert!(
         route < gate && gate < first_code,

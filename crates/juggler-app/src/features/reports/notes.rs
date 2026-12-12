@@ -280,11 +280,12 @@ pub struct Live;
 
 impl Asker for Live {
     fn route(&self, state: &Arc<AppState>, row: &Row) -> Result<Route, Skip> {
-        // A debug build (AI Juggler Dev, walks and hand checks on the real
-        // HOME) asks only the lab's Apps, and none without a list
-        // (fail-closed); release builds have no such code. The one gate:
-        // a note is marked and sent only on the route this returns.
-        #[cfg(debug_assertions)]
+        // A Dev-identity build (AI Juggler Dev, debug or release-mode: walks
+        // and hand checks on the real HOME, beside the installed Nightly)
+        // asks only the lab's Apps, and none without a list (fail-closed);
+        // the shipped editions' builds have no such code. The one gate: a
+        // note is marked and sent only on the route this returns.
+        #[cfg(aij_dev_identity)]
         if !dev_lab::allows(row.app_id.as_deref()) {
             return Err(Skip::Failed);
         }
@@ -338,13 +339,14 @@ impl Asker for Live {
     }
 }
 
-/// Debug builds only (fail-closed): the Apps a progress note may go to,
-/// named in `AIJ_NOTE_LAB_APPS` (App ids, comma-separated). With no list,
-/// a debug build asks no session, so AI Juggler Dev on the real HOME never
-/// puts the question into the user's own sessions; the lab names the Dev
-/// lab CLI App and aij-test. Release builds compile none of this (the
-/// runtime guardrails test holds both).
-#[cfg(debug_assertions)]
+/// Dev-identity builds only (fail-closed; `build_support/dev_identity.rs`):
+/// the Apps a progress note may go to, named in `AIJ_NOTE_LAB_APPS` (App
+/// ids, comma-separated). With no list, AI Juggler Dev asks no session, so
+/// a Dev walk on the real HOME never puts the question into the user's own
+/// sessions (nor asks them twice beside the installed Nightly); the lab
+/// names the Dev lab CLI App and aij-test. Nightly, Beta and Stable
+/// builds compile none of this (the runtime guardrails test holds it).
+#[cfg(aij_dev_identity)]
 pub(crate) mod dev_lab {
     /// The list's environment variable.
     pub(crate) const VAR: &str = "AIJ_NOTE_LAB_APPS";
