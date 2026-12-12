@@ -231,12 +231,13 @@ impl Drafter for Briefer<'_> {
                 records,
                 about: self.about.map(|about| about(group)).unwrap_or_default(),
                 avoid: briefing::most_used(&today),
+                notes: seed.notes_of(group),
             };
             let code = code_lines(&project, &mut used, minute);
             let Ok(briefed) = self.brief(&project, told) else {
                 return Drafted::Failed("engine");
             };
-            agent_words |= briefed.agent_words;
+            agent_words |= briefed.agent_words || !project.notes.is_empty();
             let (said, route) = (briefed.sentences, briefed.route);
             let (said, route) = if said.is_empty() {
                 (code.clone(), "code")

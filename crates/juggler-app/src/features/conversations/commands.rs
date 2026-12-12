@@ -208,7 +208,12 @@ fn rows_of(
                 started_from: marks.parent(&conversation.tool, &summary.id),
                 app: None,
                 started_ms: summary.started_ms,
-                last_activity_ms: summary.last_ms,
+                // D-196: a progress note's turn is the note's, never the
+                // session's news: its last activity (the list's unread mark,
+                // Home's "review" need) is what it did before the ask.
+                last_activity_ms: summary
+                    .last_ms
+                    .map(|at| state.notes.activity_before(&summary.id, at)),
                 tokens: crate::features::sessions::read_model::tokens_info(summary.tokens),
                 // AJ-E1520: `features::subagents::count` fills it; null until read.
                 subtask_count: None,

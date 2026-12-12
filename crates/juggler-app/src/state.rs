@@ -76,6 +76,9 @@ pub struct AppState {
     /// E18: messages between agents — the delivery worker, who is typing
     /// where, and the last note each session got. The rest is storage.
     pub messages: crate::features::messages::Messages,
+    /// 0.5.9 (D-196): the progress notes Bot asked of agents, by their
+    /// turn (ids and times): every activity reader skips a note's turn.
+    pub notes: crate::features::reports::note_turns::NoteTurns,
     /// AJ-E2401: the Processes view's one model of apps, sessions and
     /// their processes, rebuilt on the 2 s tick. Lock ordering: its own
     /// lock is never held while another is taken.
@@ -515,6 +518,7 @@ impl AppState {
             agent_bridge: crate::features::agent_bridge::Bridge::default(),
             runtime: crate::features::runtime::Runtimes::default(),
             messages: crate::features::messages::Messages::default(),
+            notes: crate::features::reports::note_turns::NoteTurns::default(),
             processes: crate::features::processes::Processes::default(),
             floor: crate::features::floor::Floor::default(),
             tasks: crate::features::tasks::Tasks::default(),

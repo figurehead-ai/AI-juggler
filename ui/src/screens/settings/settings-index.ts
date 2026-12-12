@@ -45,6 +45,7 @@ export const SETTINGS_INDEX: readonly IndexEntry[] = [
   { pane: "ai-models", anchor: "ai-recommended", title: `Recommended for ${THIS_MACHINE_IN_TEXT}`, words: "ai model recommended apple intelligence on-device download use it turn reviews chat written answers beta jobs each job uses feed bot reports digest watches pick automatic" },
   { pane: "ai-models", anchor: "ai-others", title: "Other models", words: "ai models download size memory speed licence verdict figures" },
   { pane: "ai-models", anchor: "ai-installed", title: "Installed", words: "ai models installed disk space remove delete free up storage" },
+  { pane: "ai-models", anchor: "bot-reports", title: "Bot reports", words: "bot reports ask each agent progress note briefing question idle turn account usage limit" },
   { pane: "agent-access", anchor: "agent-pools", title: "Pools", words: "pool access level agents messages tasks seal" },
   { pane: "agent-access", anchor: "agent-rules", title: "Rules you made", words: "rules pool allow deny agent" },
   { pane: "agent-access", anchor: "agent-tools", title: "Agent tools", words: "mcp agent tools bridge messages tasks shared documents off" },

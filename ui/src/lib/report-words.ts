@@ -7,6 +7,7 @@
  */
 import type { BotReportInfo } from "../types/generated/BotReportInfo";
 import type { NeedLine } from "../types/generated/NeedLine";
+import type { ReportNote } from "../types/generated/ReportNote";
 import type { ReportProgress } from "../types/generated/ReportProgress";
 import type { ReportVerdict } from "../types/generated/ReportVerdict";
 
@@ -102,6 +103,24 @@ export function whyNow(report: Pick<BotReportInfo, "trigger">): string {
   }
 }
 
+/** D-196 (briefings §6, §12): a progress note under its report, said
+ * of `name` (its project, or its session where a project has several):
+ * "Asked shop-api's agent at 7:58 PM". A skip says why in code's plain
+ * words ("its account is near its limit"); none says who started what. */
+export function noteWords(note: Pick<ReportNote, "outcome" | "at_ms" | "why">, name: string): string {
+  const asked = `Asked ${name}'s agent${note.at_ms == null ? "" : ` at ${clockWords(note.at_ms)}`}`;
+  switch (note.outcome) {
+    case "answered":
+      return asked;
+    case "worked":
+      return `${asked}; it started working instead of answering`;
+    case "late":
+      return `${asked}; its answer comes in the next report`;
+    default:
+      return note.why ? `Didn't ask ${name}'s agent: ${note.why}` : `Didn't ask ${name}'s agent`;
+  }
+}
+
 export const REPORT = {
   bot: "Bot",
   checked: "checked",
@@ -119,5 +138,6 @@ export const REPORT = {
   cite: (n: number, name: string) => `${n}: open ${name}`,
   gap: (at: number) => `No report for ${clockWords(at)}`,
   gapAll: "what happened is under All",
+  notesLabel: "Progress notes",
   stillWorking: (n: number) => (n === 1 ? "1 session still working" : `${n} sessions still working`),
 } as const;

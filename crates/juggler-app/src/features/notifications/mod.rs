@@ -389,6 +389,10 @@ fn utc_hour(now_ms: i64) -> i64 {
 
 /// A session's status now (`SessionStatus::as_str`); shows what is due.
 pub fn session_status(state: &Arc<AppState>, session_id: &str, status: &str) {
+    // D-196: a progress note's turn running is the note's, never told.
+    if status == "running" && state.notes.quiet_now(session_id) {
+        return;
+    }
     // AJ-E3814: the observation bus hears every status a session enters.
     crate::features::observe::publish_for_session(
         state,
@@ -421,6 +425,17 @@ struct Keyed {
     working: bool,
 }
 
+impl Notifier {
+    /// A test's look at whether a session in the user's own apps is
+    /// mid-turn to the switches (working, not yet idle).
+    #[cfg(test)]
+    pub(crate) fn working_for_test(&self, key: &str) -> bool {
+        self.keyed
+            .lock()
+            .is_ok_and(|keyed| keyed.get(key).is_some_and(|k| k.working))
+    }
+}
+
 /// 0.5.7 (D-176): what the live look saw a session in the user's own
 /// apps do (`row`, its index row; `None` once nothing lists it), told as
 /// [`session_status`] tells every other session: the same kinds, under
@@ -438,6 +453,19 @@ pub fn conversation_moved(
     events: &[crate::features::observe::Observed],
 ) {
     use crate::features::observe::{Observed, SessionState};
+    // D-196: a progress note's turn (working, then idle) is never told as
+    // a turn that finished.
+    let quiet: Vec<Observed>;
+    let events = if state.notes.quiet_now(key) {
+        quiet = events
+            .iter()
+            .filter(|e| !crate::features::observe::is_note_routine(e))
+            .cloned()
+            .collect();
+        quiet.as_slice()
+    } else {
+        events
+    };
     let row = row.filter(|row| crate::features::sessions::seen::listed(row));
     let mut told: Option<Option<Kind>> = None;
     if let Ok(mut keyed) = state.notifier.keyed.lock() {

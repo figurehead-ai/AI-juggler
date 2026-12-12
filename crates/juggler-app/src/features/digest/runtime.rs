@@ -249,8 +249,11 @@ fn active_since(state: &Arc<AppState>, start: i64, now: i64) -> Vec<(String, i64
             let at = row.last_activity_ms.filter(|at| *at >= start)?;
             Some((crate::features::sessions::seen::key_of(&row), at))
         });
+    // D-196: a progress note's turn is never the activity that seeds a
+    // report.
     own.chain(outside)
         .map(|(key, at)| (key, at.min(now)))
+        .filter(|(key, at)| !state.notes.covers(key, *at))
         .collect()
 }
 

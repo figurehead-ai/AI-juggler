@@ -45,10 +45,11 @@ pub const SERVER_NAME: &str = "juggler";
 /// AI Juggler's own tools, all of them: the ones a launch pre-allows
 /// (D-30) and nothing else. E18 adds messages and shared docs; E19 the
 /// pool's tasks.
-pub const TOOLS: [&str; 14] = [
+pub const TOOLS: [&str; 15] = [
     "whoami",
     "pool_roster",
     "set_status",
+    "progress_note",
     "send_message",
     "read_inbox",
     "ack",
@@ -67,6 +68,12 @@ pub const CARDS_URI: &str = "juggler://pool/cards";
 
 /// The longest status line an agent may set (a line, not a note).
 pub const STATUS_MAX: usize = 140;
+
+/// D-196: the longest progress note, in characters (2 to 3 lines).
+pub const NOTE_TEXT_MAX: usize = 600;
+
+/// D-196: the most lines a progress note keeps.
+pub const NOTE_LINES_MAX: usize = 3;
 
 /// E18: the longest message body, in characters (the app's rule,
 /// `juggler_core::messaging::BODY_MAX`; a test keeps them equal).
@@ -108,6 +115,9 @@ pub enum Call {
     PoolRoster,
     /// Set my own status line (my card's "says").
     SetStatus,
+    /// D-196: answer Bot's progress-note question (2 to 3 lines), only
+    /// while one was asked of this session.
+    ProgressNote,
     /// My pool's context cards.
     Cards,
     /// E18: write to a member, the pool or the user.
@@ -143,6 +153,7 @@ impl Call {
             "whoami" => Some(Self::Whoami),
             "pool_roster" => Some(Self::PoolRoster),
             "set_status" => Some(Self::SetStatus),
+            "progress_note" => Some(Self::ProgressNote),
             "send_message" => Some(Self::SendMessage),
             "read_inbox" => Some(Self::ReadInbox),
             "ack" => Some(Self::Ack),
@@ -588,6 +599,27 @@ impl Response {
             reason: Some(reason.into()),
         }
     }
+}
+
+/// D-196: a progress note as it is sent: at most [`NOTE_LINES_MAX`]
+/// non-empty lines, no control characters in a line, at most
+/// [`NOTE_TEXT_MAX`] characters (cut on a character).
+#[must_use]
+pub fn clean_note(text: &str) -> String {
+    let lines: Vec<String> = text
+        .lines()
+        .map(|line| {
+            line.chars()
+                .map(|c| if c.is_control() { ' ' } else { c })
+                .collect::<String>()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|line| !line.is_empty())
+        .take(NOTE_LINES_MAX)
+        .collect();
+    lines.join("\n").chars().take(NOTE_TEXT_MAX).collect()
 }
 
 /// A status line as it is kept: one line, no control characters, at most

@@ -61,6 +61,9 @@ pub struct Seed {
     /// tasks done of total, or its plan file's checklist. Read before the
     /// run; a project without one has none (never a guess).
     pub progress: std::collections::HashMap<String, super::groups::Progress>,
+    /// The progress notes asked for this report (§6, D-196): each with its
+    /// line under the report and the agent's answer, as data.
+    pub notes: Vec<super::notes::Note>,
 }
 
 impl Seed {
@@ -91,6 +94,7 @@ impl Seed {
             outcomes,
             before: Vec::new(),
             progress,
+            notes: Vec::new(),
         }
     }
 
@@ -104,7 +108,27 @@ impl Seed {
             .filter(|o| self.in_scope(&o.id))
             .map(|o| (o, self.rows.iter().find(|r| r.id == o.id)))
             .collect();
-        super::groups::group(&records, &self.progress, &self.cared)
+        let mut groups = super::groups::group(&records, &self.progress, &self.cared);
+        // §6: each group lists the notes of its sessions.
+        for group in &mut groups {
+            group.notes = self
+                .notes
+                .iter()
+                .filter(|n| group.records.contains(&n.line.session_id))
+                .map(|n| n.line.clone())
+                .collect();
+        }
+        groups
+    }
+
+    /// The agents' own notes for `group`'s sessions (data, never orders).
+    #[must_use]
+    pub fn notes_of(&self, group: &super::groups::Group) -> Vec<String> {
+        self.notes
+            .iter()
+            .filter(|n| group.records.contains(&n.line.session_id))
+            .filter_map(|n| n.answer.clone())
+            .collect()
     }
 
     /// The goal in the app's own words (§4.1), never the user's or an

@@ -96,6 +96,11 @@ pub struct ReportGroupInfo {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub progress: Option<Progress>,
+    /// §6 (D-196): the progress notes Bot asked of its sessions' agents
+    /// ("Asked shop-api's agent at 7:58 PM"), and the skips worth saying.
+    #[serde(default)]
+    #[ts(as = "Option<Vec<super::notes::NoteLine>>", optional)]
+    pub notes: Vec<super::notes::NoteLine>,
 }
 
 impl ReportGroupInfo {
@@ -150,6 +155,7 @@ impl ReportGroupInfo {
                         .cloned()
                         .collect(),
                     progress: group.progress.clone(),
+                    notes: group.notes.clone(),
                 }
             })
             .collect();

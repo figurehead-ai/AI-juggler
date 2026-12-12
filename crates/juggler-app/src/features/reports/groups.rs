@@ -203,6 +203,10 @@ pub struct Group {
     /// The model writes it (one of the first [`WRITTEN_MAX`]); otherwise
     /// it is counted in the code-written closing line.
     pub written: bool,
+    /// §6 (D-196): the progress notes asked of its sessions, and the
+    /// skips the report says ("I can't ask the Codex app's agents yet").
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<super::notes::NoteLine>,
 }
 
 /// The report's records grouped and ranked, with each project's measured
@@ -231,6 +235,7 @@ pub fn group<S: std::hash::BuildHasher>(
                     verdict: Verdict::Quiet,
                     progress: None,
                     written: false,
+                    notes: Vec::new(),
                 },
             ));
             groups.len() - 1

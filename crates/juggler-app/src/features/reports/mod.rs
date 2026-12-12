@@ -16,6 +16,8 @@ pub mod commands;
 pub mod groups;
 pub mod model;
 pub mod next;
+pub mod note_turns;
+pub mod notes;
 pub mod outcome;
 pub mod outline;
 pub mod prefs;

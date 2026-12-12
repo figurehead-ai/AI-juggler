@@ -1867,3 +1867,21 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `crates/juggler-app/src/features/quota/{probe.rs,probe_guard.rs,app_launch.rs,mod.rs}`, `features/places/start.rs`, `features/bot/commands.rs`, `crates/juggler-adapters/src/{claude_code.rs,claude_limits.rs,codex.rs,codex_usage.rs,grok_build.rs,grok_usage.rs}`, `crates/juggler-platform/src/apps.rs`, `ui/src/lib/quotaWindow.ts`, `ui/src/screens/settings/AccountsPane.tsx`.
 **Research basis**: The maintainer's ruling (2026-12-11): every Account under 15 minutes through each tool's own refresh route; passive-only reading overruled; never spend quota to read.
 **Handover note**: Built 2026-12-11. The hidden launch is the maintainer's route (b); the lab showed the Claude app comes forward when opened, so it waits for the maintainer's call (a brief visible opening, or none). `get_usage` stays on the roadmap; Codex's readings from its local server still carry "(experimental)".
+
+### AJ-E3877 The Codex app's agents give their progress note: Route K's identity probe, then a pull `progress_note` (0.5.10 or later, after the probe) | Status: TODO | Priority P2 | Effort M | Depends: AJ-E3876
+**Goal**: Bot's briefings (docs/design/bot-briefings.md §6, §12; D-196) can't ask the Codex app's agents for a progress note today: the Codex app has no inbox wake. Route K (docs/research/desktop-pool-members.md: `[mcp_servers.juggler]` in the App's `config.toml`) would let its agents reach AI Juggler's tools, pull only. This item runs Route K's identity probe and, once it passes, lets a Codex app session answer an open note with `progress_note` the next time it calls AI Juggler's tools.
+**User story**: As a vibe-coder with the Codex app beside Claude, my morning briefing has the Codex agents' own words too, not only their turns and tasks.
+**UI**: no new surface (the report's "Progress notes" list stops saying "I can't ask the Codex app's agents yet" once it works).
+**Requirements**:
+1. Route K's identity probe SHALL pass in a lab Codex app (the caller attested as the session it says it is, by the connector's same rules) before anything is built on it.
+2. Pull only: nothing wakes a Codex app session; an open note is offered when its agent next calls AI Juggler's tools, and answered with `progress_note` (the same tool, bound and caller as today).
+3. The note keeps every D-196 rule: the setting, idle only, never interrupt, skipped near the limit, never fed back to any reader, stored as data.
+4. The honest words (§12) stay until a Codex app session can actually be reached; never a promise before.
+**UI/UX reasoning**: One App kind missing from a briefing makes it uneven; the fix is a real route, not a different wording.
+**Performance budget**: None added (a pull at the agent's own call).
+**Quality gates**: The probe's lab result recorded; `reports::notes` tests with a Codex app fake; the never-feed-back test unchanged.
+**Evidence/validation proof**: The probe's lab run in the item's evidence; a live note from a lab Codex app session.
+**Visual testing**: None.
+**Files to touch**: `crates/juggler-app/src/features/reports/notes.rs` (the Codex app's route), the Codex adapter's connector seam, `features/connector/`.
+**Research basis**: docs/research/desktop-pool-members.md Route K; docs/design/bot-briefings.md §12 ("A roadmap item tracks Route K's probe and a pull `progress_note`").
+**Handover note**: Logged 2026-12-11 with briefings step 5 (D-196), which ships the honest words for the Codex app.

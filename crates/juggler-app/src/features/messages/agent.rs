@@ -101,6 +101,7 @@ pub fn answer(
         Call::Whoami
         | Call::PoolRoster
         | Call::SetStatus
+        | Call::ProgressNote
         | Call::Cards
         | Call::TasksList
         | Call::TaskGet

@@ -82,6 +82,7 @@ fn plain<'g>(g: &'g Group, records: &[(Outcome, Row)]) -> Project<'g> {
         records: records.to_vec(),
         about: Vec::new(),
         avoid: Vec::new(),
+        notes: Vec::new(),
     }
 }
 
@@ -115,6 +116,7 @@ fn the_call_reads_the_project_and_its_questions() {
         records: records.clone(),
         about: vec!["A documentation site for the shop.".into()],
         avoid: vec!["_ is".into()],
+        notes: Vec::new(),
     };
     let lines = facts(&project);
     assert!(lines[0].contains("“docs-site”"), "{}", lines[0]);
@@ -138,6 +140,7 @@ fn the_call_reads_the_project_and_its_questions() {
         records: shop_api(),
         about: Vec::new(),
         avoid: Vec::new(),
+        notes: Vec::new(),
     };
     let lines = facts(&project);
     assert!(
@@ -203,6 +206,7 @@ fn the_verdict_agrees_with_the_state() {
         records,
         about: Vec::new(),
         avoid: Vec::new(),
+        notes: Vec::new(),
     };
     assert!(verdict_holds(Verdict::WaitingOnYou, &asking));
     assert!(verdict_holds(Verdict::Stuck, &asking));
@@ -217,6 +221,7 @@ fn the_verdict_agrees_with_the_state() {
         records: records.clone(),
         about: Vec::new(),
         avoid: Vec::new(),
+        notes: Vec::new(),
     };
     assert!(verdict_holds(Verdict::Moving, &measured));
     assert!(
@@ -230,6 +235,7 @@ fn the_verdict_agrees_with_the_state() {
         records,
         about: Vec::new(),
         avoid: Vec::new(),
+        notes: Vec::new(),
     };
     assert!(verdict_holds(Verdict::Done, &all));
 }
@@ -245,6 +251,7 @@ fn a_figure_is_the_projects_own_measure() {
         records: records.clone(),
         about: Vec::new(),
         avoid: Vec::new(),
+        notes: Vec::new(),
     };
     let holds_with = |text: &str| figures_hold(&brief(Verdict::Moving, text, &[], &[1]), &project);
     assert!(holds_with(
@@ -261,6 +268,7 @@ fn a_figure_is_the_projects_own_measure() {
         records,
         about: Vec::new(),
         avoid: Vec::new(),
+        notes: Vec::new(),
     };
     let b = brief(Verdict::Moving, "“docs-site” is about 40% done.", &[], &[1]);
     assert!(!figures_hold(&b, &unmeasured));

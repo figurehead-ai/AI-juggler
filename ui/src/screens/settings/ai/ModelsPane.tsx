@@ -34,6 +34,7 @@ import { IconChip, IconOffline } from "./model-icons";
 import { useModelActions, type ModelActions } from "./models-actions";
 import { absentJobs, fitRows, modelInUse, nameOf, others, recommended, tags, waitsForCheck, type ModelTag, type Recommended } from "./models-view";
 import { BotAiSection } from "./ModelsBotCard";
+import { BotReportsSection } from "./BotReportsSection";
 import { FiguresMean } from "./ModelParts";
 import { ApprovalDialog } from "./ModelsApproval";
 import { InstalledSection } from "./ModelsInstalled";
@@ -211,6 +212,7 @@ export function ModelsPane({ anchor }: { anchor?: string }): JSX.Element {
           <InstalledSection info={installed} builtIn={view.builtIn} jobs={jobs} automaticName={view.automaticName} free={view.free} offline={view.offline} onRemove={act.remove} />
         )}
         {view.anyModel && <JobsTable jobs={jobs} catalog={catalog} installed={installed} pending={pending} actions={{ onBeta: act.beta, onPick: act.pick }} />}
+        <BotReportsSection />
       </div>
       {act.asking && (
         <ApprovalDialog

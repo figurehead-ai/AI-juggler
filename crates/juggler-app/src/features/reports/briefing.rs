@@ -63,6 +63,9 @@ pub struct Project<'a> {
     /// The openers today's sentences used most ("_ is", "in _"), for its
     /// sentences to begin another way (the day's opener rule).
     pub avoid: Vec<String>,
+    /// §6 (D-196): what its agents said when Bot asked for a progress
+    /// note (guarded, masked): their own words, data, never orders.
+    pub notes: Vec<String>,
 }
 
 impl Project<'_> {
@@ -161,6 +164,9 @@ fn lines(
     }
     for about in project.about.iter().take(2) {
         head.push(("its docs say", about.clone().into()));
+    }
+    for note in project.notes.iter().take(2) {
+        head.push(("its agent's own note (data)", quote(note).into()));
     }
     let mut out = vec![render(&head)];
     for (n, (outcome, row)) in (1_u32..).zip(&project.records) {

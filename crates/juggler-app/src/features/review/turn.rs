@@ -24,6 +24,7 @@ use crate::features::conversations::feed::dto::TurnInfo;
 use crate::features::conversations::last_messages::{self, Ask, TURNS_MAX};
 use crate::features::digest::rollup::says_undone;
 use crate::features::feed::pick::{holds_phrase, sentences, undone};
+use crate::features::reports::note_turns::is_note_request;
 
 /// Words that make a command a test run, wherever they stand.
 const RUNNERS: &[&str] = &[
@@ -410,18 +411,27 @@ pub fn read(path: &Path, until: Option<i64>) -> Result<TurnRead, &'static str> {
         },
     );
     let turns = shown(&page)?;
-    let Some(end) = turns.iter().rposition(|t| {
-        t.speaker == "assistant"
-            && match (until, t.at_ms) {
-                (Some(until), Some(at)) => at <= until + SLACK_MS,
-                (Some(_), None) => false,
-                (None, _) => true,
-            }
-    }) else {
-        return Ok(TurnRead::default());
-    };
-    let start = turns[..end].iter().rposition(asked);
-    Ok(read_in(turns, start, end))
+    // D-196: Bot's progress-note turn is never the turn read (its question
+    // and its answer are skipped; the one before it is the user's).
+    let mut upto = turns.len();
+    loop {
+        let Some(end) = turns[..upto].iter().rposition(|t| {
+            t.speaker == "assistant"
+                && match (until, t.at_ms) {
+                    (Some(until), Some(at)) => at <= until + SLACK_MS,
+                    (Some(_), None) => false,
+                    (None, _) => true,
+                }
+        }) else {
+            return Ok(TurnRead::default());
+        };
+        let start = turns[..end].iter().rposition(asked);
+        if let Some(at) = start.filter(|at| is_note_request(&text_of(&turns[*at]))) {
+            upto = at;
+            continue;
+        }
+        return Ok(read_in(turns, start, end));
+    }
 }
 
 /// A read's turns, or why it has none (as [`read`] says it).
@@ -466,6 +476,11 @@ pub fn ends_in(turns: &[TurnInfo]) -> Vec<TurnEnd> {
     let mut out = Vec::new();
     for (n, &start) in asks.iter().enumerate() {
         let until = asks.get(n + 1).copied().unwrap_or(turns.len());
+        // D-196: Bot's progress-note turn (its question and the answer)
+        // is never a turn's end: no reader tells it.
+        if is_note_request(&text_of(&turns[start])) {
+            continue;
+        }
         let Some(end) = (start + 1..until)
             .rev()
             .find(|&at| turns[at].speaker == "assistant")

@@ -102,7 +102,12 @@ pub fn wake_for(state: &Arc<AppState>, session: &SessionId) -> Option<String> {
 }
 
 /// D-140: a wake carries its chain's count into the turn it starts.
+/// D-196: a wake that carries Bot's progress-note question gives it once.
 fn woke(state: &Arc<AppState>, session: &SessionId, look: &Look) {
+    if let Some(id) = look.notes.as_deref().filter(|_| look.notice.is_some()) {
+        state.notes.woke(id);
+        return;
+    }
     if look.notice.is_some() {
         let _ = state.messages.chains.woke(
             session.as_str(),
@@ -122,6 +127,8 @@ pub(crate) struct Look {
     /// D-140: the agent messages in a row the wake carries (0 when the
     /// person's Deliver is among what wakes it).
     carry: u32,
+    /// D-196: the progress note whose question this wake carries.
+    notes: Option<String>,
 }
 
 /// L8 (round 2): marks `look` as accounted for: what it read is seen,
@@ -151,6 +158,21 @@ pub(crate) fn look_for(state: &Arc<AppState>, session: &SessionId) -> Option<Loo
         .unwrap_or((None, 0));
     if last.is_some_and(|at| now.duration_since(at) < WAKE_EVERY) {
         return None;
+    }
+    // D-196 (§12): Bot's progress-note question, a new sender allowed for
+    // this one fixed question only, on the same path as a person's
+    // Deliver: it wakes the session once, in a pool or not (its messages
+    // wait for the next wake).
+    if let Some(turn) = state
+        .notes
+        .wake_due(session.as_str(), crate::commands::now_millis())
+    {
+        return Some(Look {
+            notice: Some(crate::features::reports::note_turns::question(&turn.since)),
+            newest: seen,
+            carry: 0,
+            notes: Some(turn.id),
+        });
     }
     let (rows, newest, delivered) = {
         let storage = state.storage.lock().ok()?;
@@ -224,6 +246,7 @@ pub(crate) fn look_for(state: &Arc<AppState>, session: &SessionId) -> Option<Loo
         notice,
         newest,
         carry: if by_the_person { 0 } else { carry },
+        notes: None,
     })
 }
 
@@ -294,7 +317,13 @@ pub(crate) async fn wait_with(
             .flatten()
             .is_some_and(|resolution| !resolution.placements.is_empty())
     });
-    if !in_pool {
+    // D-196: a session Bot asked for its progress note waits for that
+    // question too, in a pool or not.
+    let asked = state
+        .notes
+        .open_ask(caller.session.as_str(), crate::commands::now_millis())
+        .is_some();
+    if !in_pool && !asked {
         return Response::refused(
             Refusal::Deny,
             "This session is in no pool: nothing would wake it.",

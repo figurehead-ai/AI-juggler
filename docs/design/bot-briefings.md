@@ -262,7 +262,7 @@ Researched by a Sonnet agent, verified by Opus against the code and the lab proo
   blocked on the per-thread identity probe (C2, which needs a lab Codex sign-in).
 - **0.5.9:** no note asked of Codex app threads. The briefing uses their closing words and turns (the
   rollout reader, built), and says so: "I can't ask the Codex app's agents yet; this uses their
-  turns and tasks." A roadmap item tracks Route K's probe and a pull `progress_note`.
+  turns and tasks." A roadmap item (AJ-E3877) tracks Route K's probe and a pull `progress_note`.
 
 **Other desktop apps** (Cursor, Kiro, Antigravity, Kimi): no route (`desktop_apps.json`). They get the
 same honest words. Hermes has a gateway reply route, used as for CLI apps.

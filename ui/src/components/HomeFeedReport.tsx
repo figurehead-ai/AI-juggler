@@ -25,12 +25,12 @@
  * normal ink with its link (its loud copy is the pinned zone's, D-117).
  */
 import { useEffect, useId, useRef, useState, type JSX } from "react";
-import { IconBot, IconCheckCircle, IconSparkle } from "./bot/bot-icons";
+import { IconBot, IconCheckCircle, IconMessage, IconSparkle } from "./bot/bot-icons";
 import { FoldChevron } from "./controls/FoldChevron";
 import { POST } from "./HomeFeedParts";
 import { exactWhen } from "../lib/feed-words";
 import { lean } from "../lib/feed-leans";
-import { REPORT, clockWords, needWords, progressWords, reportTitle, verdictWords, whyNow, windowWords } from "../lib/report-words";
+import { REPORT, clockWords, needWords, noteWords, progressWords, reportTitle, verdictWords, whyNow, windowWords } from "../lib/report-words";
 import { reportPin, reportReact, reportSeen, reportWrong, reportsOpened } from "../lib/ipc/reports";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 import type { BotReportInfo } from "../types/generated/BotReportInfo";
@@ -166,6 +166,30 @@ function GapLine({ item, report, onAll, rowKey }: { item: FeedItemInfo; report: 
   );
 }
 
+/** D-196: the progress notes Bot asked for this report, one line each
+ * ("Asked shop-api's agent at 7:58 PM"), with the skips worth saying, in
+ * "How this report was made". Nothing when none were asked. */
+function NotesList({ report }: { report: BotReportInfo }): JSX.Element | null {
+  const lines = (report.groups ?? []).flatMap((group) => {
+    const notes = group.notes ?? [];
+    const several = notes.length > 1;
+    return notes.map((note) => {
+      const cite = report.cites.find((c) => c.id === note.session_id);
+      const name = several && cite ? `${group.title} (${cite.name})` : group.title;
+      return { key: `${note.session_id}:${note.outcome}`, words: noteWords(note, name) };
+    });
+  });
+  if (lines.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 px-3 py-2" data-testid="report-notes">
+      <p className="flex items-center gap-2"><IconMessage width={14} height={14} />{REPORT.notesLabel}</p>
+      <ul className="flex flex-col gap-0.5 pl-6">
+        {lines.map((line) => <li key={line.key}>{line.words}</li>)}
+      </ul>
+    </div>
+  );
+}
+
 export function HomeFeedReport({ item, report, when, now, pos, rowKey, onOpen, onAll }: {
   item: FeedItemInfo;
   report: BotReportInfo;
@@ -284,6 +308,7 @@ function Posted({ item, report, when, now, pos, rowKey, onOpen, seenRef }: {
                 ))}
               </p>
             </div>
+            <NotesList report={report} />
             <p className="flex flex-wrap gap-2 px-3 py-2">
               {report.sentences.map((sentence, n) => (
                 <button key={n} type="button" className={wrong.has(n) ? ACTION_ON : ACTION} aria-pressed={wrong.has(n)} onClick={() => markWrong(n, sentence.text)} data-testid="report-wrong">

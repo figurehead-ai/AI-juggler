@@ -16,7 +16,7 @@ import { ownPost } from "./HomeFeedOwnPost";
 import { OPEN_APP } from "../lib/apps";
 import type { CardActions } from "./HomeFeedCard";
 import { feedItem } from "../preview/feed";
-import { REPORT, needWords, reportTitle, windowWords } from "../lib/report-words";
+import { REPORT, needWords, noteWords, reportTitle, windowWords } from "../lib/report-words";
 import type { BotReportInfo } from "../types/generated/BotReportInfo";
 
 afterEach(cleanup);
@@ -246,3 +246,51 @@ describe("a briefing (0.5.9)", () => {
     window.removeEventListener(OPEN_APP, onApp);
   });
 });
+
+describe("a briefing's progress notes (D-196)", () => {
+  it("lists who was asked and when, and the skips worth saying, under How this report was made", () => {
+    const asked = EVENING - 62 * 60_000;
+    const r = briefing({
+      groups: [
+        { kind: "project", id: "proj-shop", title: "shop-api", verdict: "waiting_on_you", sentences: [0], needs: [], notes: [{ session_id: "s-pay", outcome: "answered", at_ms: asked }] },
+        { kind: "project", id: "proj-docs", title: "docs-site", verdict: "moving", sentences: [1, 2], needs: [], notes: [{ session_id: "s-search", outcome: "late", at_ms: asked }] },
+        { kind: "app", id: "app-codex", title: "Codex, no project", verdict: "done", sentences: [3], needs: [], notes: [{ session_id: "s-import", outcome: "skipped", why: "I can't ask the Codex app's agents yet; this uses their turns and tasks" }] },
+      ],
+    });
+    draw(r);
+    expect(screen.queryByTestId("report-notes")).toBeNull();
+    fireEvent.click(screen.getByTestId("report-status"));
+    const notes = within(screen.getByTestId("report-notes")).getAllByRole("listitem").map((li) => li.textContent);
+    expect(notes).toEqual([
+      noteWords({ outcome: "answered", at_ms: asked }, "shop-api"),
+      noteWords({ outcome: "late", at_ms: asked }, "docs-site"),
+      "Didn't ask Codex, no project's agent: I can't ask the Codex app's agents yet; this uses their turns and tasks",
+    ]);
+    expect(notes[0]).toMatch(/^Asked shop-api's agent at \d{1,2}:\d{2}/);
+    expect(notes[1]).toContain("its answer comes in the next report");
+  });
+
+  it("says nothing of notes when none were asked", () => {
+    draw(briefing());
+    fireEvent.click(screen.getByTestId("report-status"));
+    expect(screen.queryByTestId("report-notes")).toBeNull();
+  });
+
+  it("names the session where a project's several agents were asked", () => {
+    const r = briefing({
+      groups: [
+        { kind: "project", id: "proj-docs", title: "docs-site", verdict: "moving", sentences: [1], needs: [], notes: [
+          { session_id: "s-search", outcome: "worked", at_ms: EVENING },
+          { session_id: "s-pay", outcome: "skipped", why: "its account is near its limit" },
+        ] },
+      ],
+    });
+    draw(r);
+    fireEvent.click(screen.getByTestId("report-status"));
+    const notes = within(screen.getByTestId("report-notes")).getAllByRole("listitem").map((li) => li.textContent);
+    expect(notes[0]).toContain("Asked docs-site (Search page)'s agent at");
+    expect(notes[0]).toContain("it started working instead of answering");
+    expect(notes[1]).toBe("Didn't ask docs-site (Drop the payments table)'s agent: its account is near its limit");
+  });
+});
+

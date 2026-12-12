@@ -420,6 +420,7 @@ fn seed(
         },
         outcomes,
         before: Vec::new(),
+        notes: Vec::new(),
         progress: std::collections::HashMap::new(),
         rows,
         scope: day.scope.clone(),

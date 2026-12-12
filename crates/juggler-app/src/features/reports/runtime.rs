@@ -308,7 +308,10 @@ pub fn report(
             .ok()
         })
         .map(|()| crate::features::digest::store::subject_key(rollup.end_ms));
-    let seed = seed_for(state, due, rollup, digest_subject);
+    let mut seed = seed_for(state, due, rollup, digest_subject);
+    // §6 (D-196): each idle agent of the window asked for its note, behind
+    // the user's setting; the report waits for them at most 90 s.
+    seed.notes = super::notes::gather(state, &seed, now);
     let service = crate::features::ai::service::shared();
     let model = crate::features::bot::model::Live::new(service, state);
     let lane = due.trigger.lane();
@@ -411,6 +414,7 @@ fn seed_for(
         progress,
         outcomes,
         before: Vec::new(),
+        notes: Vec::new(),
     }
 }
 

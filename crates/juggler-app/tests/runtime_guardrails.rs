@@ -206,3 +206,107 @@ fn only_the_users_send_reaches_a_session_from_the_composer() {
         "the state is checked again just before the keys go"
     );
 }
+
+fn file(rel: &str) -> String {
+    shipped()
+        .into_iter()
+        .find(|(path, _)| path == rel)
+        .unwrap_or_else(|| panic!("{rel} is shipped"))
+        .1
+}
+
+fn sorted(mut files: Vec<String>) -> Vec<String> {
+    files.sort();
+    files.dedup();
+    files
+}
+
+/// D-196 (briefings §6): the one automatic send. Only a person's gesture
+/// sends into a session (the composer's `reply_send`, a Deliver, a
+/// runtime turn), and Bot's tools only draft (D-194); the single path
+/// that sends by itself is Bot's progress note: `reports::notes` behind
+/// its setting calls `reply::send_note`, which sends only the one fixed
+/// question; a desktop session gets the same question through its
+/// connector's wake. Nothing else reaches a session's input.
+#[test]
+fn the_progress_note_is_the_only_automatic_send() {
+    // Only the report's notes call it, once, and only while the user's
+    // setting is on.
+    assert_eq!(
+        sorted(files_with("send_note(")),
+        ["features/reply/mod.rs", "features/reports/notes.rs"]
+    );
+    let notes = file("features/reports/notes.rs");
+    assert_eq!(notes.matches("reply::send_note(").count(), 1);
+    let gate = notes.find("if !on {").expect("the setting gates it");
+    let asks = notes.find("asker.ask(").expect("it asks");
+    assert!(gate < asks, "the setting is read before anything is asked");
+    // It sends only the fixed question: it takes no text.
+    let reply = file("features/reply/mod.rs");
+    let at = reply.find("pub(crate) fn send_note(").unwrap();
+    let body = &reply[at..];
+    let body = &body[..body[1..].find("\npub").map_or(body.len(), |end| end + 1)];
+    let signature: String = body[..body.find('{').unwrap()]
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert_eq!(
+        signature,
+        "pub(crate) fn send_note( state: &Arc<AppState>, session: &str, since: &str, ) -> Result<&'static str, String>",
+        "it takes no text: the words are the fixed question's"
+    );
+    assert!(body.contains("note_turns::question(since)"));
+    assert!(body.contains("sender: \"Bot\""));
+    let typed = body.find("typed::type_turn(").unwrap();
+    assert!(
+        body[..typed].contains("terminal_ready(state, &id)"),
+        "its state is checked again just before the keys go"
+    );
+    // The connector's wake carries it only for a note the report marked.
+    let desktop = file("features/agent_bridge/desktop.rs");
+    assert_eq!(desktop.matches("note_turns::question(").count(), 1);
+    assert!(desktop.contains("state\n        .notes\n        .wake_due("));
+    // Nothing else reaches a session's input.
+    assert_eq!(
+        sorted(
+            files_with("driver.turn(")
+                .into_iter()
+                .chain(files_with(".turn(TurnInput"))
+                .collect()
+        ),
+        [
+            "features/messages/delivery.rs",
+            "features/reply/mod.rs",
+            "features/runtime/commands.rs",
+        ],
+        "a turn goes in only from a person's send or Deliver, or the note"
+    );
+    assert_eq!(
+        sorted(files_with("type_turn(")),
+        [
+            "features/messages/delivery.rs",
+            "features/reply/mod.rs",
+            "features/runtime/typed.rs",
+        ],
+        "typed only from a person's send or Deliver, or the note"
+    );
+    // Bot and the AI features only draft: none reaches a send.
+    for (rel, text) in shipped() {
+        let drafts_only = rel.starts_with("features/bot/")
+            || rel.starts_with("features/ai/")
+            || (rel.starts_with("features/reports/") && rel != "features/reports/notes.rs");
+        if !drafts_only {
+            continue;
+        }
+        for needle in [
+            "send_note(",
+            "send_impl(",
+            "driver.turn(",
+            "type_turn(",
+            "delivery::deliver",
+            "write_input",
+        ] {
+            assert!(!text.contains(needle), "{rel} reaches a send: {needle}");
+        }
+    }
+}
