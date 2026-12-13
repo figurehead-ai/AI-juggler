@@ -9,7 +9,7 @@
 //!   drop the request and the answer that follows it.
 //! - **The mark** ([`NoteTurns`]): each note we send is recorded by its
 //!   id, its session and its time, and stays open from the ask until its
-//!   answer (or [`LATE_MAX`]) plus [`GRACE`]. Every reader of live events
+//!   answer (or `LATE_MAX`) plus `GRACE`. Every reader of live events
 //!   (the observation bus, notifications, needs, the session's last
 //!   activity, the digest's resume seeding) skips what a session does
 //!   while its note turn is open ([`NoteTurns::covers`]).

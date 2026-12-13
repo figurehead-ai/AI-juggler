@@ -171,7 +171,7 @@ const NAMED_SEEDS: usize = 6;
 /// talked-about records were given): the keys of the records whose name
 /// the question says whole (its words in a row, case aside; a session's
 /// or a pool's name before its pasted detail), longest name first, at most
-/// [`NAMED_SEEDS`]. A hidden name never matches.
+/// `NAMED_SEEDS`. A hidden name never matches.
 #[must_use]
 pub fn named_in(world: &World, question: &str) -> Vec<String> {
     fn words(text: &str) -> String {

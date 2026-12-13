@@ -550,7 +550,7 @@ pub fn chosen(
 }
 
 /// Whether the guide is the clear answer to `question`: its passage then
-/// leads the smart context ([`WORDS_CLEAR`], [`MEANT_CLEAR`]).
+/// leads the smart context (`WORDS_CLEAR`, `MEANT_CLEAR`).
 #[must_use]
 pub fn clear_answer(
     question: &str,

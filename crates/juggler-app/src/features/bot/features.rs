@@ -34,7 +34,7 @@ pub struct Feature {
 
 /// Bot reports: the schedule, the window each covers, when one is written
 /// and the next. Its section is Bot's own reports topic
-/// ([`super::about::TOPICS`]), already ranked with every section.
+/// (`about::TOPICS`), already ranked with every section.
 pub const REPORTS: Feature = Feature {
     section: super::about::TOPICS[1],
     name: "Bot reports",

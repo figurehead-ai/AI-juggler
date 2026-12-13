@@ -530,7 +530,7 @@ pub struct RememberArgs {
     /// and reports in (`de`, `en`, `de-AT`), filled by the model only when
     /// they say so; `none` (or blank) for anything else (kept under its
     /// one key). Apple's schema makes every field required, so "nothing"
-    /// is a value the model can choose ([`chosen`]).
+    /// is a value the model can choose (`chosen`).
     pub reply_language: String,
 }
 

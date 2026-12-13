@@ -592,8 +592,8 @@ pub fn resolve_ranked(
 }
 
 /// 0.5.9 (AJ-E3872): `line` with each of its records' `handles` after
-/// that record's quoted name, its own first ("pool “Release” [r1]: 3
-/// tasks …: “Tag the release” [r4] ready"); its own record, when the
+/// that record's quoted name, its own first ("pool “Release” \[r1\]: 3
+/// tasks …: “Tag the release” \[r4\] ready"); its own record, when the
 /// line doesn't quote its name, before the line's why, else at its end.
 #[must_use]
 pub fn cite(line: &str, rows: &[BotRowInfo], handles: &[String]) -> String {

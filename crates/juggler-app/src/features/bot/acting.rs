@@ -179,7 +179,7 @@ fn standing(word: &str) -> bool {
 /// on a record ("I stopped", "I'll pause"), or `None`. A candidate only:
 /// the answer check confirms it against the turn's tool log (an act a
 /// tool did is said as done). Bot's standing practice in the plain
-/// present ("I create a report at 9:00 AM") claims no act ([`standing`]).
+/// present ("I create a report at 9:00 AM") claims no act (`standing`).
 #[must_use]
 pub fn claimed_act(text: &str) -> Option<String> {
     // Bot's own words only: a quoted question ("“Should I delete the old
