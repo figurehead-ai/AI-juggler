@@ -41,6 +41,13 @@ reconciler = { max-threads = 1 }     # real process trees and a soak budget
 # Timing-sensitive tests: one at a time, never beside each other.
 timing = { max-threads = 1 }
 
+# 0.5.9: PD4's stop test reads This Mac, which asks macOS's services;
+# one that never answered held it 33 minutes. It takes seconds: past
+# two minutes it fails, never hangs (the login item's read is bounded too).
+[[profile.default.overrides]]
+filter = 'binary_id(juggler-app::qa_scenario_seed) & test(=pd4s_stopped_leftover_leaves_every_count_at_the_next_tick)'
+slow-timeout = { period = "30s", terminate-after = 4 }
+
 [[profile.default.overrides]]
 filter = 'binary_id(juggler-app::guardrails)'
 test-group = 'guardrails'
