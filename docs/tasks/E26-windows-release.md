@@ -456,3 +456,19 @@
 **Files to touch**: `.github/workflows/nightly.yml`, `promote.yml`, `ci.yml`, `visual-sweep.yml`, `scripts/promotion_rules.py`, `scripts/release_version.py`, `docs/plan/QUALITY.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `docs/tasks/README.md`, `docs/RELEASING.md`, `docs/qa/gate-beta.md`, `README.md`, `docs/SPEC.md` (§1's platform row).
 **Research basis**: D-52 (the maintainer: "Once we make the initial release than every feature is built all the time for each OS."); `docs/RELEASING.md` (D-20, D-24, D-23); `.github/workflows/nightly.yml:158` (the feed's `platforms`), `promote.yml:203-205` (its assertions); `docs/plan/EPICS.md` M8-2.
 **Handover note**: Once Windows has shipped, a Windows-only failure stops the release for every OS; that is the point (no OS lags behind). Keep the Windows jobs fast enough that this isn't felt every night, and never mark a feature "unsupported on Windows" to get a release out without the maintainer's word.
+
+### AJ-E2617 Windows builds warning-free: the Unix-only code behind its seam | Status: TODO | Priority P2 | Effort S | Depends: AJ-E2602
+**Goal**: `cargo check --workspace --all-targets` on Windows prints no warning, so a real Windows break stands out in CI's log instead of sitting among old noise.
+**User story**: As the maintainer, when build-windows fails I read one error, not six warnings first.
+**Requirements**:
+1. The six warnings build-windows printed on PR 293 (0.5.9, run 49144707268), all older than 0.5.9, SHALL be gone: `juggler-agentbridge/src/client.rs:9` unused `Read` and `Write`, `client.rs:13` unused `MAX_RESPONSE`; `juggler-platform/src/user.rs:208` unused `link`; `juggler-platform/src/room.rs:308` `written` never used; `juggler-adapters/tests/codex_environment.rs:406` `snapshot_no_links` never used.
+2. Each SHALL be fixed by putting the Unix-only code behind its OS seam (`#[cfg(unix)]` on the item or its import, or moved into the platform's own module), never by `#[allow(unused)]` on code that runs on Windows.
+3. build-windows' check step SHALL then run with `-D warnings`, so a new Windows-only warning fails the PR that adds it.
+**UI/UX reasoning**: None (build hygiene).
+**Performance budget**: None.
+**Quality gates**: build-windows green with `-D warnings`; `just verify-static` (platform-lint) on macOS.
+**Evidence/validation proof**: the build-windows log of the PR, no `warning:` line from our crates.
+**Visual testing**: None.
+**Files to touch**: `crates/juggler-agentbridge/src/client.rs`, `crates/juggler-platform/src/user.rs`, `crates/juggler-platform/src/room.rs`, `crates/juggler-adapters/tests/codex_environment.rs`, `.github/workflows/ci.yml` (build-windows' check step).
+**Research basis**: D-52 (every feature on every OS once Windows ships); the 0.5.9 PR's build-windows log, where these sat beside the one real error (`qa_night_away.rs`'s Unix permissions, fixed in 0.5.9).
+**Handover note**: 0.5.10. Check each with the Windows job, not on macOS: these are warnings only Windows sees.

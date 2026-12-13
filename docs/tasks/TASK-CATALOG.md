@@ -377,6 +377,7 @@
 | AJ-E2614 | The Windows installer, signing and updates | E26-windows-release.md | P0 | L | AJ-E2601, AJ-E2604 |
 | AJ-E2615 | Windows' dedicated first release (its first Beta) | E26-windows-release.md | P0 | M | AJ-E2602, AJ-E2603, AJ-E2604, AJ-E2605, AJ-E2606, AJ-E2607, AJ-E2608, AJ-E2609, AJ-E2610, AJ-E2611, AJ-E2612, AJ-E2613, AJ-E2614 |
 | AJ-E2616 | Windows in every release: the shared flow and every shipped OS | E26-windows-release.md | P0 | M | AJ-E2615 |
+| AJ-E2617 | Windows builds warning-free: the Unix-only code behind its seam | E26-windows-release.md | P2 | S | AJ-E2602 |
 | AJ-E2701 | The Linux bring-up's decisions | E27-linux-release.md | P0 | S | — |
 | AJ-E2702 | CI that proves Linux as a desktop app | E27-linux-release.md | P0 | M | — |
 | AJ-E2703 | The Linux lab: a throwaway user, read-only, the open questions answered | E27-linux-release.md | P0 | M | — |
@@ -596,5 +597,5 @@
 | AJ-E3879 | Bot states its own acts: the answer tool's structured `did` list, checked against the tool log in every language; retire `claimed_act`'s word lists | E38-chat.md | P1 | M | AJ-E3878 |
 | AJ-E3880 | Persona must-pass rows Apple's on-device model still misses after 0.5.9's pipeline audit: 42, 63, 64, and 65's stray sentence | E38-chat.md | P1 | M | AJ-E3879 |
 | AJ-E3881 | A report-schedule wish said in chat is offered as the report-settings card, not kept only as a note (Bot 0.6) | E38-chat.md | P2 | S | AJ-E3880 |
-Total: 594 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+Total: 595 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.
