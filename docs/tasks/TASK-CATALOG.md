@@ -232,6 +232,7 @@
 | AJ-E1556 | No tooltip or tip is clipped, and nothing overlaps one | E15-spec-gaps.md | P1 | S | — |
 | AJ-E1557 | The rail is calm: no bullet before a session, a state mark only when there is one, and a subagents icon that reads as helpers | E15-spec-gaps.md | P1 | S | AJ-E1554 |
 | AJ-E1558 | Settings, edit and selection pages in rich mode and colour (D-126, PAT-COLOR), audited, fixed and enforced | E15-spec-gaps.md | P0 | L | AJ-E1550 |
+| AJ-E1559 | An app's icon never waits for ever: its read has a deadline however the on-screen observer behaves | E15-spec-gaps.md | P2 | S | AJ-E1552 |
 | AJ-E1601 | Accounts on a compatible endpoint: OpenCode Go and Kimi on Claude Code and Codex | E16-more-tools.md | P0 | S | AJ-E1521 |
 | AJ-E1602 | OpenCode CLI | E16-more-tools.md | P0 | M | AJ-E1521 |
 | AJ-E1603 | Kimi Code CLI | E16-more-tools.md | P0 | M | AJ-E1521 |
@@ -598,5 +599,5 @@
 | AJ-E3879 | Bot states its own acts: the answer tool's structured `did` list, checked against the tool log in every language; retire `claimed_act`'s word lists | E38-chat.md | P1 | M | AJ-E3878 |
 | AJ-E3880 | Persona must-pass rows Apple's on-device model still misses after 0.5.9's pipeline audit: 42, 63, 64, and 65's stray sentence | E38-chat.md | P1 | M | AJ-E3879 |
 | AJ-E3881 | A report-schedule wish said in chat is offered as the report-settings card, not kept only as a note (Bot 0.6) | E38-chat.md | P2 | S | AJ-E3880 |
-Total: 596 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+Total: 597 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.
