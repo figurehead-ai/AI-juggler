@@ -537,15 +537,11 @@ pub fn strays(
     out
 }
 
-/// This user's process (`None` where the system can't say): the kernel
-/// gives a process's task record only to its own user.
+/// This user's process (`None` where the system can't say), as the
+/// system tells it (`juggler_proc_list::yours`: macOS and Linux).
 #[must_use]
 pub fn mine(pid: u32) -> Option<bool> {
-    if cfg!(target_os = "macos") {
-        Some(juggler_proc_list::task(pid).is_some())
-    } else {
-        None
-    }
+    juggler_proc_list::yours(pid)
 }
 
 #[cfg(test)]

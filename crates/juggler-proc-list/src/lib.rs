@@ -126,6 +126,34 @@ pub fn task(pid: u32) -> Option<Task> {
     }
 }
 
+/// Whether `pid` is this user's process; `None` where the system can't
+/// say (it's gone, or the system hides it).
+///
+/// macOS gives a process's task record only to its own user. On Linux a
+/// process's `/proc/<pid>` belongs to its user (root's for a non-dumpable
+/// one, so a set-uid program reads as not this user's). 0.5.9: Linux said
+/// `None` for every process, so a user's own outsized process read "not
+/// yours", never counted or offered for stopping (PR 293's tests shard).
+#[must_use]
+pub fn yours(pid: u32) -> Option<bool> {
+    #[cfg(target_os = "macos")]
+    {
+        Some(task(pid).is_some())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        let theirs = std::fs::metadata(format!("/proc/{pid}")).ok()?.uid();
+        let ours = std::fs::metadata("/proc/self").ok()?.uid();
+        Some(theirs == ours)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+        None
+    }
+}
+
 /// AJ-E3013 (L4): `pid`'s pid version (`p_idversion`): changes when the pid
 /// is reused, and equals a local socket peer's audit-token pid version
 /// while that peer is the process at `pid`. `None` when it's gone, isn't
@@ -377,6 +405,23 @@ mod macos {
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, reason = "test code")]
+
+    /// 0.5.9: this process and its child are this user's, on macOS and
+    /// Linux alike; a pid that isn't there can't be said to be.
+    #[test]
+    #[cfg(unix)]
+    fn this_process_and_its_child_are_yours() {
+        assert_eq!(super::yours(std::process::id()), Some(true));
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("5")
+            .spawn()
+            .unwrap();
+        assert_eq!(super::yours(child.id()), Some(true));
+        let _ = child.kill();
+        let _ = child.wait();
+        #[cfg(not(target_os = "macos"))]
+        assert_eq!(super::yours(u32::MAX), None);
+    }
 
     /// AJ-E3013 (L4): a live process has a pid version; a gone pid none.
     #[test]

@@ -3756,9 +3756,11 @@ fn pd4s_stopped_leftover_leaves_every_count_at_the_next_tick() {
     let change = juggler_app::features::processes::tick(&app).expect("the first graph");
     common::own_table::assert_own_read(&app);
     // 0.5.9, PR 293's Linux shard read (1, 0, 1) where macOS reads
-    // (2, 1, 1): what the tick's table held of the idle process (None:
-    // not in it; else its facts, its size being this test's own 12 GiB)
-    // and whether it is alive now, so a failure says why.
+    // (2, 1, 1): this said the idle process was in the table, alive, at
+    // 12 GiB, yet not counted: Linux couldn't say a process was the user's
+    // (`juggler_proc_list::yours`). What the tick's table held of it (None:
+    // not in it; else its facts, its size being this test's own) and
+    // whether it is alive now, so a failure says why.
     let idle_read = app.supervisor.snapshot_table().map(|table| {
         table.facts.get(&outsized.0).map(|f| {
             format!(
