@@ -541,6 +541,9 @@ pub fn refresh_before_answer(state: &Arc<AppState>, budget: Duration) -> usize {
     while !left().is_zero() && setting_on(state, ALLOWED_KEY).unwrap_or(false) {
         // A background run in flight: its folder is asked already.
         if RUNNING.load(Ordering::Acquire) {
+            // poll: the background usage run ending (a flag, no event to
+            // wait on); bounded by `budget` (BEFORE_ANSWER, 6 s), once per
+            // Bot question, off the main thread.
             std::thread::sleep(Duration::from_millis(100));
             continue;
         }
