@@ -2157,8 +2157,9 @@ for (const theme of THEMES) {
           await expect(window_).not.toContainText("0% left");
         }
         if (state === "stale") {
-          await expect(window_).toContainText("18% left");
-          await expect(window_).toContainText("as of 22 min ago");
+          // 0.5.9: a reading older than 15 minutes is old, so the figure
+          // carries its age (D-181), "18% left 22 min ago".
+          await expect(window_).toContainText("18% left 22 min ago");
         }
         await page.screenshot({
           path: resolve(GALLERY, `26-quota/usage-${state}-${vp.name}-${theme}.png`),
