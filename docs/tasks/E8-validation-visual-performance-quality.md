@@ -435,3 +435,21 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Visual testing**: n/a.
 **Files to touch**: `scripts/sign_macos.sh`, its test.
 **Research basis**: run 48699963471 attempt 1's log (job "build / sign nightly"); AJ-E2028's retry rule.
+
+### AJ-E826 A test shard never runs on a cut-short archive: the nextest archive checked, and fetched again, before the tests | Status: PLANNED (0.5.10) | Priority P2 | Effort S | Depends: AJ-E825
+**Goal**: A CI test shard fails only for a test, never because its copy of the build's test archive arrived incomplete.
+**User story**: As the maintainer, a red test shard means a test failed; I never re-run shards because a download was cut short.
+**UI**: no (CI tooling)
+**Requirements**:
+1. Each `tests (n/6)` job SHALL check the downloaded `nextest.tar.zst` before nextest reads it: its sha256 against the digest the upload reported (the artifact's own), or at least `zstd -t` over the whole file.
+2. On a failed check it SHALL fetch the artifact again, up to 3 tries in all, printing each try's size and digest; the last failure stops with "the test archive arrived incomplete" and both digests, never a nextest extraction error.
+3. Only that check and its retry are added: a nextest failure after a good archive still fails the shard at once.
+4. A script check (a truncated archive, then a good one) proves both paths without a runner.
+**Why (2026-12-13, PR 293's run 49150131866 on dbdbd5bc1)**: tests (3/6), (5/6) and (6/6) exited 96 with "error extracting archive … incomplete frame". The download step said success after 32 s but never printed its "SHA256 digest of downloaded artifact" and "completed" lines. The same artifact (same id, size 2,596,520,778 and digest) extracted cleanly in shards 1, 2 and 4, all of whose 1,124 tests passed.
+**UI/UX reasoning**: n/a.
+**Quality gates**: the script check; actionlint and shellcheck on what changes.
+**Evidence/validation proof**: the check's output; a CI run's log showing the archive's checked digest in every shard.
+**Visual testing**: n/a.
+**Files to touch**: `.github/workflows/ci.yml` (the tests job's download step), a small script under `scripts/` with its check.
+**Research basis**: run 49150131866's shard logs (jobs 151198421488, 151198421517, 151198421539 against 151198421447); AJ-E825's retry-only-the-proven rule.
+
