@@ -462,18 +462,34 @@ pub struct Weighed {
     pub newest_ms: Option<i64>,
 }
 
+impl Weighed {
+    /// What it is read as: its Account, else the folder alone.
+    #[must_use]
+    pub fn key(&self) -> String {
+        self.account.clone().unwrap_or_else(|| self.id.clone())
+    }
+}
+
+/// Each Account's (or lone folder's) newest reading over `folders`: an
+/// Account is as fresh as its freshest folder.
+#[must_use]
+pub fn freshest(folders: &[Weighed]) -> HashMap<String, Option<i64>> {
+    let mut newest: HashMap<String, Option<i64>> = HashMap::new();
+    for folder in folders {
+        let slot = newest.entry(folder.key()).or_insert(None);
+        *slot = (*slot).max(folder.newest_ms);
+    }
+    newest
+}
+
 /// 0.5.9 (usage freshness): the folder to ask now, if any. An Account is
 /// as fresh as its freshest folder; one older than [`EVERY_MS`] (or never
 /// read) is due, the stalest first, through a folder it is on for that
 /// wasn't asked in that long. Used lately or not: no "in use" gate.
 #[must_use]
 pub fn due(folders: &[Weighed], now_ms: i64) -> Option<String> {
-    let key = |f: &Weighed| f.account.clone().unwrap_or_else(|| f.id.clone());
-    let mut freshest: HashMap<String, Option<i64>> = HashMap::new();
-    for folder in folders {
-        let slot = freshest.entry(key(folder)).or_insert(None);
-        *slot = (*slot).max(folder.newest_ms);
-    }
+    let key = Weighed::key;
+    let freshest = freshest(folders);
     let old = |at: Option<i64>| at.is_none_or(|at| now_ms.saturating_sub(at) >= EVERY_MS);
     folders
         .iter()

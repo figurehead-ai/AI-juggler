@@ -38,6 +38,7 @@ use super::model::Seed;
 use super::note_turns::{self, NoteTurn};
 use crate::features::ai::tools::Row;
 use crate::features::bot::dto::BotState;
+use crate::features::conversations::places::HostRegistry;
 use crate::state::AppState;
 
 /// The setting: "Ask each agent for a progress note" (on unless `off`).
@@ -394,14 +395,7 @@ fn app_name(state: &Arc<AppState>, row: &Row) -> String {
         .as_deref()
         .and_then(|id| state.storage.lock().ok()?.apps().get(id).ok().flatten());
     let host = app.as_ref().and_then(|app| {
-        let adapter = state
-            .registry
-            .get(&juggler_core::model::HarnessId::new(app.tool.as_str()))?;
-        adapter
-            .host_apps()
-            .into_iter()
-            .find(|host| app.host_app_id.as_deref() == Some(host.id.as_str()))
-            .map(|host| host.shown_name().to_owned())
+        HostRegistry::host_name(&state.registry, &app.tool, app.host_app_id.as_deref())
     });
     match host {
         Some(name) => format!("the {name} app"),

@@ -29,6 +29,22 @@ fn said(text: &str, rows: &[Row]) -> Sentence {
     }
 }
 
+/// No stated scope, and UTC: the rules most tests read.
+static NO_SCOPE: Scope = Scope {
+    only: Vec::new(),
+    skip: Vec::new(),
+};
+static UTC: TimeZone = TimeZone::UTC;
+
+/// The rules over `outcomes`, with no stated scope, in UTC, failures not
+/// first.
+fn over(outcomes: &[super::super::outcome::Outcome]) -> Rules<'_> {
+    Rules {
+        outcomes,
+        ..rules(&NO_SCOPE, &UTC, false)
+    }
+}
+
 fn rules<'a>(scope: &'a Scope, zone: &'a TimeZone, failure_first: bool) -> Rules<'a> {
     Rules {
         window: WINDOW,
@@ -269,12 +285,7 @@ fn a_sentence_says_only_what_its_records_did() {
             ..Outcome::default()
         },
     ];
-    let scope = Scope::default();
-    let zone = TimeZone::UTC;
-    let r = Rules {
-        outcomes: &outcomes,
-        ..rules(&scope, &zone, false)
-    };
+    let r = over(&outcomes);
     let check = |text: &str, rows: &[Row]| sentence_ok(&said(text, rows), &r);
     let api_only = std::slice::from_ref(&api);
     assert_eq!(
@@ -306,10 +317,7 @@ fn a_sentence_says_only_what_its_records_did() {
         state: "idle".into(),
         ..Outcome::default()
     }];
-    let r = Rules {
-        outcomes: &quiet,
-        ..rules(&scope, &zone, false)
-    };
+    let r = over(&quiet);
     assert_eq!(
         sentence_ok(
             &said(
@@ -325,10 +333,7 @@ fn a_sentence_says_only_what_its_records_did() {
         noted: true,
         ..quiet[0].clone()
     }];
-    let r = Rules {
-        outcomes: &noted,
-        ..rules(&scope, &zone, false)
-    };
+    let r = over(&noted);
     assert_eq!(
         sentence_ok(
             &said(
@@ -500,12 +505,7 @@ fn record_words_fail_only_outside_the_names() {
         state: "finished".into(),
         ..Outcome::default()
     }];
-    let scope = Scope::default();
-    let zone = TimeZone::UTC;
-    let r = Rules {
-        outcomes: &outcomes,
-        ..rules(&scope, &zone, false)
-    };
+    let r = over(&outcomes);
     let rows = std::slice::from_ref(&fix);
     assert_eq!(
         sentence_ok(
@@ -723,12 +723,7 @@ fn a_needs_question_gives_its_numbers_to_that_need_only() {
             ..Outcome::default()
         },
     ];
-    let scope = Scope::default();
-    let zone = TimeZone::UTC;
-    let r = Rules {
-        outcomes: &outcomes,
-        ..rules(&scope, &zone, false)
-    };
+    let r = over(&outcomes);
     assert_eq!(
         sentence_ok(
             &said(

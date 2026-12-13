@@ -12,7 +12,7 @@ use crate::features::ai::memory::RedactionSecrets;
 use crate::features::bot::dto::{BotRowKind, BotState};
 use crate::features::bot::fake::Fake;
 use crate::features::bot::world::tests_support::row;
-use crate::features::digest::scheduler::{Due, Trigger};
+use crate::features::digest::scheduler::Trigger;
 use crate::features::reports::writer::{Written, write};
 
 const HOUR: i64 = 3_600_000;
@@ -44,14 +44,7 @@ fn session(name: &str, state: &str, project: &str) -> (Row, Outcome) {
 
 fn seed(items: Vec<(Row, Outcome)>, cared: Vec<String>) -> Seed {
     let (rows, outcomes): (Vec<Row>, Vec<Outcome>) = items.into_iter().unzip();
-    let due = Due {
-        start_ms: DAY + 9 * HOUR,
-        end_ms: DAY + 13 * HOUR,
-        agents: rows.iter().map(|r| r.id.clone()).collect(),
-        trigger: Trigger::Progress,
-        important: Vec::new(),
-        long: false,
-    };
+    let due = crate::features::reports::fleet::progress_due(DAY + 9 * HOUR, DAY + 13 * HOUR, &rows);
     Seed {
         prefs_lines: vec!["Reports only about web-app".to_owned()],
         cared,

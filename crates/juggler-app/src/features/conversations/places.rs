@@ -112,6 +112,24 @@ impl HostRegistry {
         Self::new(apps)
     }
 
+    /// The shown name of `tool`'s host app `host_app_id` ("Codex" for the
+    /// Codex app), as that tool's adapter declares it; none without an id
+    /// or such a host.
+    #[must_use]
+    pub fn host_name(
+        registry: &juggler_adapter::AdapterRegistry,
+        tool: &str,
+        host_app_id: Option<&str>,
+    ) -> Option<String> {
+        let id = host_app_id?;
+        registry
+            .get(&juggler_core::model::HarnessId::new(tool))?
+            .host_apps()
+            .into_iter()
+            .find(|host| host.id == id)
+            .map(|host| host.shown_name().to_owned())
+    }
+
     /// The app whose bundle folder is `bundle` (`Terminal.app`).
     #[must_use]
     pub fn by_bundle(&self, bundle: &str) -> Option<&HostApp> {

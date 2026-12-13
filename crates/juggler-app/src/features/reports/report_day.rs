@@ -39,15 +39,21 @@ use super::groups::Progress;
 use super::model::Seed;
 use super::notes::{Note, NoteLine};
 use super::outcome::Outcome;
-use crate::features::ai::tools::Row;
-use crate::features::bot::dto::{BotRowKind, BotState};
-use crate::features::bot::world::tests_support::row;
-use crate::features::digest::rollup::{DigestInfo, DigestLineInfo};
-use crate::features::digest::scheduler::{Due, Trigger};
-use crate::features::observe::TaskState;
+use crate::features::{
+    ai::tools::Row,
+    bot::{
+        dto::{BotRowKind, BotState},
+        world::tests_support::row,
+    },
+    digest::{
+        rollup::{DigestInfo, DigestLineInfo},
+        scheduler::{Due, Trigger},
+    },
+    observe::TaskState,
+};
 
-pub const MIN: i64 = 60_000;
-pub const HOUR: i64 = 60 * MIN;
+/// The replays' one clock: a minute and an hour, as the fleet's.
+pub use super::fleet::{HOUR, MIN};
 /// The day's midnight (UTC).
 pub const DAY: i64 = 500 * 24 * HOUR;
 

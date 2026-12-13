@@ -45,12 +45,7 @@ struct Lab {
 /// two pools, "Team" (at Full) and "Other".
 fn lab() -> Lab {
     let dir = tempfile::tempdir().unwrap();
-    let state = crate::test_support::state_with(
-        dir.path().join("data"),
-        vec![Arc::new(juggler_adapters::fake::FakeHarnessAdapter::new(
-            "/bin/true",
-        ))],
-    );
+    let state = crate::test_support::fake_terminal_state(dir.path().join("data"));
     let (team, other) = {
         let storage = state.storage.lock().unwrap();
         storage

@@ -129,6 +129,34 @@ fn draft(sentences: &[(&str, &[Row])]) -> Drafted {
     })
 }
 
+/// `said` about `seed`'s first record, with code's two lines for it as
+/// the fallbacks, written as `id` and read back.
+fn written(
+    storage: &Storage,
+    seed: &Seed,
+    said: &[&str],
+    fallbacks: &[String],
+    id: &str,
+) -> juggler_core::storage::memory::reports::ReportRow {
+    let first = seed.rows[0].clone();
+    let pairs: Vec<(&str, &[Row])> = said
+        .iter()
+        .map(|text| (*text, std::slice::from_ref(&first)))
+        .collect();
+    let Drafted::Draft(mut d) = draft(&pairs) else {
+        unreachable!()
+    };
+    d.fallbacks = fallbacks
+        .iter()
+        .map(|text| Sentence {
+            text: text.clone(),
+            rows: vec![first.clone()],
+        })
+        .collect();
+    write_with(storage, &Scripted::new(vec![Drafted::Draft(d)]), seed, id);
+    storage.bot_reports().get(id).unwrap().unwrap()
+}
+
 fn write_with(storage: &Storage, drafter: &Scripted, seed: &Seed, id: &str) -> Written {
     write(
         storage,
@@ -414,32 +442,19 @@ fn another_readers_dropped_sentence_is_drafted_again_first() {
 fn a_fallback_never_tells_a_record_twice() {
     let storage = Storage::open_in_memory().unwrap();
     let s = progress_seed();
-    let api = s.rows[0].clone();
-    let Drafted::Draft(mut d) = draft(&[
-        (
+    let row = written(
+        &storage,
+        &s,
+        &[
             "\u{201c}api\u{201d} is \u{201c}done\u{201d}.",
-            std::slice::from_ref(&api),
-        ),
-        (
             "\u{201c}api\u{201d} finished after 2 turns.",
-            std::slice::from_ref(&api),
-        ),
-    ]) else {
-        unreachable!()
-    };
-    d.fallbacks = vec![
-        Sentence {
-            text: "\u{201c}api\u{201d} finished.".into(),
-            rows: vec![api.clone()],
-        },
-        Sentence {
-            text: "\u{201c}api\u{201d} finished after 2 turns.".into(),
-            rows: vec![api.clone()],
-        },
-    ];
-    let drafter = Scripted::new(vec![Drafted::Draft(d)]);
-    write_with(&storage, &drafter, &s, "r-once");
-    let row = storage.bot_reports().get("r-once").unwrap().unwrap();
+        ],
+        &[
+            "\u{201c}api\u{201d} finished.".to_owned(),
+            "\u{201c}api\u{201d} finished after 2 turns.".to_owned(),
+        ],
+        "r-once",
+    );
     assert_eq!(
         row.sentences.matches("\u{201c}api\u{201d}").count(),
         1,
@@ -461,32 +476,19 @@ fn a_fallback_never_tells_an_untitled_session_twice() {
     let named = "api \u{b7} started 2:05 AM";
     s.outcomes[0].name = named.to_owned();
     s.rows[0].title = "Untitled session".to_owned();
-    let api = s.rows[0].clone();
-    let Drafted::Draft(mut d) = draft(&[
-        (
+    let row = written(
+        &storage,
+        &s,
+        &[
             "\u{201c}api\u{201d} is \u{201c}done\u{201d}.",
-            std::slice::from_ref(&api),
-        ),
-        (
             &format!("\u{201c}{named}\u{201d} finished."),
-            std::slice::from_ref(&api),
-        ),
-    ]) else {
-        unreachable!()
-    };
-    d.fallbacks = vec![
-        Sentence {
-            text: format!("In \u{201c}api\u{201d}, \u{201c}{named}\u{201d} finished."),
-            rows: vec![api.clone()],
-        },
-        Sentence {
-            text: format!("\u{201c}{named}\u{201d} finished."),
-            rows: vec![api.clone()],
-        },
-    ];
-    let drafter = Scripted::new(vec![Drafted::Draft(d)]);
-    write_with(&storage, &drafter, &s, "r-untitled");
-    let row = storage.bot_reports().get("r-untitled").unwrap().unwrap();
+        ],
+        &[
+            format!("In \u{201c}api\u{201d}, \u{201c}{named}\u{201d} finished."),
+            format!("\u{201c}{named}\u{201d} finished."),
+        ],
+        "r-untitled",
+    );
     assert_eq!(row.state, "posted");
     assert_eq!(row.sentences.matches(named).count(), 1, "{}", row.sentences);
 }
@@ -504,33 +506,20 @@ fn a_fallback_never_retells_a_need_its_decision_told() {
     s.outcomes[0].need_new = true;
     s.outcomes[0].name = named.to_owned();
     s.rows[0].title = "Untitled session".to_owned();
-    let api = s.rows[0].clone();
-    let Drafted::Draft(mut d) = draft(&[
-        // Refused: a quoted name no record has.
-        (
+    let row = written(
+        &storage,
+        &s,
+        &[
+            // Refused: a quoted name no record has.
             "\u{201c}nowhere\u{201d} is held up.",
-            std::slice::from_ref(&api),
-        ),
-        (
             "In \u{201c}api\u{201d}, the session stopped with an error.",
-            std::slice::from_ref(&api),
-        ),
-    ]) else {
-        unreachable!()
-    };
-    d.fallbacks = vec![
-        Sentence {
-            text: format!("\u{201c}{named}\u{201d} stopped with an error."),
-            rows: vec![api.clone()],
-        },
-        Sentence {
-            text: "In \u{201c}api\u{201d}, the session stopped with an error.".to_owned(),
-            rows: vec![api.clone()],
-        },
-    ];
-    let drafter = Scripted::new(vec![Drafted::Draft(d)]);
-    write_with(&storage, &drafter, &s, "r-need-once");
-    let row = storage.bot_reports().get("r-need-once").unwrap().unwrap();
+        ],
+        &[
+            format!("\u{201c}{named}\u{201d} stopped with an error."),
+            "In \u{201c}api\u{201d}, the session stopped with an error.".to_owned(),
+        ],
+        "r-need-once",
+    );
     assert_eq!(row.state, "posted");
     assert_eq!(
         row.sentences.matches("stopped with an error").count(),

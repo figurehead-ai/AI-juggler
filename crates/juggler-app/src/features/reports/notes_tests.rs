@@ -16,7 +16,6 @@ use jiff::tz::TimeZone;
 use super::*;
 use crate::features::bot::dto::{BotRowKind, BotState};
 use crate::features::bot::world::tests_support::row;
-use crate::features::digest::scheduler::{Due, Trigger};
 use crate::features::reports::outcome::Outcome;
 
 const HOUR: i64 = 3_600_000;
@@ -24,12 +23,7 @@ const NOW: i64 = 100 * 24 * HOUR;
 
 fn state() -> (tempfile::TempDir, Arc<AppState>) {
     let dir = tempfile::tempdir().unwrap();
-    let state = crate::test_support::state_with(
-        dir.path().join("data"),
-        vec![Arc::new(juggler_adapters::fake::FakeHarnessAdapter::new(
-            "/bin/true",
-        ))],
-    );
+    let state = crate::test_support::fake_terminal_state(dir.path().join("data"));
     (dir, state)
 }
 
@@ -249,14 +243,7 @@ fn seed_at(rows: Vec<Row>, now: i64) -> Seed {
             ..Outcome::default()
         })
         .collect();
-    let due = Due {
-        start_ms: now - 2 * HOUR,
-        end_ms: now,
-        agents: rows.iter().map(|r| r.id.clone()).collect(),
-        trigger: Trigger::Progress,
-        important: Vec::new(),
-        long: false,
-    };
+    let due = crate::features::reports::fleet::progress_due(now - 2 * HOUR, now, &rows);
     Seed::plain(due, rows, outcomes, std::collections::HashMap::new())
 }
 

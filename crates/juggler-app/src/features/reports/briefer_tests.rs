@@ -79,6 +79,15 @@ fn careful(request: &crate::features::ai::engine::Request) -> Result<String, AiF
     Ok(answer.to_string())
 }
 
+/// The evening (both projects) as `fake` briefs it, in UTC.
+fn evening_said(fake: &Fake) -> Vec<String> {
+    sentences_of(
+        &Briefer::new(fake, Lane::Background)
+            .in_zone(TimeZone::UTC)
+            .draft(&evening(), None),
+    )
+}
+
 fn sentences_of(drafted: &Drafted) -> Vec<String> {
     match drafted {
         Drafted::Draft(draft) => draft.sentences.iter().map(|s| s.text.clone()).collect(),
@@ -439,8 +448,7 @@ fn a_brief_that_leaves_out_its_evidence_gets_codes_line() {
         };
         Ok(answer.to_string())
     }));
-    let briefer = Briefer::new(&fake, Lane::Background).in_zone(TimeZone::UTC);
-    let said = sentences_of(&briefer.draft(&evening(), None));
+    let said = evening_said(&fake);
     let docs: Vec<&String> = said.iter().filter(|s| s.contains("docs-site")).collect();
     assert!(docs.iter().any(|s| s.contains("12 of its 14")), "{said:?}");
     assert!(

@@ -238,15 +238,10 @@ fn the_tool_log_reads_both_protocols() {
         usage: Usage::default(),
         calls,
     };
+    let seeded = seed(Variant::Plain);
+    let groups = seeded.groups();
     let briefing = crate::features::reports::briefing::request(
-        &crate::features::reports::briefing::Project {
-            group: &seed(Variant::Plain).groups()[0],
-            records: Vec::new(),
-            about: Vec::new(),
-            avoid: Vec::new(),
-            notes: Vec::new(),
-            lang: crate::features::bot::dto::BotLang::En,
-        },
+        &crate::features::reports::briefing::tests::plain(&groups[0], &[]),
         None,
         0,
     );

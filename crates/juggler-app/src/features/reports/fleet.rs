@@ -38,6 +38,19 @@ use crate::features::digest::scheduler::{Due, Heard, Prefs, Scheduler};
 
 pub const MIN: i64 = 60_000;
 pub const HOUR: i64 = 60 * MIN;
+/// A progress report's window from `start_ms` to `end_ms` over `rows`'
+/// agents, with nothing important in it.
+pub fn progress_due(start_ms: i64, end_ms: i64, rows: &[Row]) -> Due {
+    Due {
+        start_ms,
+        end_ms,
+        agents: rows.iter().map(|r| r.id.clone()).collect(),
+        trigger: crate::features::digest::scheduler::Trigger::Progress,
+        important: Vec::new(),
+        long: false,
+    }
+}
+
 /// The replayed day's midnight (UTC; the fixture's zone is UTC).
 pub const DAY: i64 = 400 * 24 * HOUR;
 

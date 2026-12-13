@@ -77,7 +77,10 @@ fn evening() -> Vec<(Outcome, Row)> {
 
 /// `g`'s project over `records`, with nothing about it and no opener to
 /// avoid.
-fn plain<'g>(g: &'g Group, records: &[(Outcome, Row)]) -> Project<'g> {
+pub(in crate::features::reports) fn plain<'g>(
+    g: &'g Group,
+    records: &[(Outcome, Row)],
+) -> Project<'g> {
     Project {
         group: g,
         records: records.to_vec(),
@@ -114,12 +117,9 @@ fn the_call_reads_the_project_and_its_questions() {
     let records = docs_site();
     let g = grouped(&records, Some((12, 14)));
     let project = Project {
-        group: &g,
-        records: records.clone(),
         about: vec!["A documentation site for the shop.".into()],
         avoid: vec!["_ is".into()],
-        notes: Vec::new(),
-        lang: crate::features::bot::dto::BotLang::En,
+        ..plain(&g, &records)
     };
     let lines = facts(&project);
     assert!(lines[0].contains("“docs-site”"), "{}", lines[0]);
@@ -138,14 +138,7 @@ fn the_call_reads_the_project_and_its_questions() {
     );
 
     let unmeasured = grouped(&shop_api(), None);
-    let project = Project {
-        group: &unmeasured,
-        records: shop_api(),
-        about: Vec::new(),
-        avoid: Vec::new(),
-        notes: Vec::new(),
-        lang: crate::features::bot::dto::BotLang::En,
-    };
+    let project = plain(&unmeasured, &shop_api());
     let lines = facts(&project);
     assert!(
         lines[0].contains("none: describe it, never number it"),
@@ -205,14 +198,7 @@ fn an_answer_is_read_only_in_its_shape() {
 fn the_verdict_agrees_with_the_state() {
     let records = shop_api();
     let g = grouped(&records, None);
-    let asking = Project {
-        group: &g,
-        records,
-        about: Vec::new(),
-        avoid: Vec::new(),
-        notes: Vec::new(),
-        lang: crate::features::bot::dto::BotLang::En,
-    };
+    let asking = plain(&g, &records);
     assert!(verdict_holds(Verdict::WaitingOnYou, &asking));
     assert!(verdict_holds(Verdict::Stuck, &asking));
     assert!(!verdict_holds(Verdict::Moving, &asking));
@@ -221,14 +207,7 @@ fn the_verdict_agrees_with_the_state() {
 
     let records = docs_site();
     let g = grouped(&records, Some((12, 14)));
-    let measured = Project {
-        group: &g,
-        records: records.clone(),
-        about: Vec::new(),
-        avoid: Vec::new(),
-        notes: Vec::new(),
-        lang: crate::features::bot::dto::BotLang::En,
-    };
+    let measured = plain(&g, &records);
     assert!(verdict_holds(Verdict::Moving, &measured));
     assert!(
         !verdict_holds(Verdict::Done, &measured),
@@ -236,14 +215,7 @@ fn the_verdict_agrees_with_the_state() {
     );
     assert!(!verdict_holds(Verdict::WaitingOnYou, &measured));
     let g = grouped(&records, Some((14, 14)));
-    let all = Project {
-        group: &g,
-        records,
-        about: Vec::new(),
-        avoid: Vec::new(),
-        notes: Vec::new(),
-        lang: crate::features::bot::dto::BotLang::En,
-    };
+    let all = plain(&g, &records);
     assert!(verdict_holds(Verdict::Done, &all));
 }
 
@@ -253,14 +225,7 @@ fn the_verdict_agrees_with_the_state() {
 fn a_figure_is_the_projects_own_measure() {
     let records = docs_site();
     let g = grouped(&records, Some((12, 14)));
-    let project = Project {
-        group: &g,
-        records: records.clone(),
-        about: Vec::new(),
-        avoid: Vec::new(),
-        notes: Vec::new(),
-        lang: crate::features::bot::dto::BotLang::En,
-    };
+    let project = plain(&g, &records);
     let holds_with = |text: &str| figures_hold(&brief(Verdict::Moving, text, &[], &[1]), &project);
     assert!(holds_with(
         "“docs-site” is nearly done: 12 of its 14 tasks are finished."
@@ -271,14 +236,7 @@ fn a_figure_is_the_projects_own_measure() {
     assert!(!holds_with("“docs-site” has 11 of 14 tasks done."));
 
     let g = grouped(&records, None);
-    let unmeasured = Project {
-        group: &g,
-        records,
-        about: Vec::new(),
-        avoid: Vec::new(),
-        notes: Vec::new(),
-        lang: crate::features::bot::dto::BotLang::En,
-    };
+    let unmeasured = plain(&g, &records);
     let b = brief(Verdict::Moving, "“docs-site” is about 40% done.", &[], &[1]);
     assert!(!figures_hold(&b, &unmeasured));
     assert_eq!(holds(&b, &unmeasured), Err(Miss::Figure));
@@ -351,14 +309,7 @@ fn the_loops_facts_name_records_by_their_handles() {
 fn a_decision_names_its_session() {
     let records = shop_api();
     let g = grouped(&records, None);
-    let asking = Project {
-        group: &g,
-        records,
-        about: Vec::new(),
-        avoid: Vec::new(),
-        notes: Vec::new(),
-        lang: crate::features::bot::dto::BotLang::En,
-    };
+    let asking = plain(&g, &records);
     let progress = "\u{201c}shop-api\u{201d} waits on you.";
     let named = brief(
         Verdict::WaitingOnYou,
@@ -382,14 +333,7 @@ fn a_decision_names_its_session() {
     // page” asks you to close a task" names it, and is an invented ask.
     let records = docs_site();
     let g = grouped(&records, Some((12, 14)));
-    let closed = Project {
-        group: &g,
-        records,
-        about: Vec::new(),
-        avoid: Vec::new(),
-        notes: Vec::new(),
-        lang: crate::features::bot::dto::BotLang::En,
-    };
+    let closed = plain(&g, &records);
     let told =
         "\u{201c}Search page\u{201d} closed a task in \u{201c}docs-site\u{201d}, 12 of 14 done.";
     assert_eq!(
@@ -422,14 +366,7 @@ fn what_a_note_says_is_left_is_told() {
     let mut records = docs_site();
     records[0].0.noted = true;
     let g = grouped(&records, Some((12, 14)));
-    let project = Project {
-        group: &g,
-        records: records.clone(),
-        about: Vec::new(),
-        avoid: Vec::new(),
-        notes: Vec::new(),
-        lang: crate::features::bot::dto::BotLang::En,
-    };
+    let project = plain(&g, &records);
     let text = r#"{"verdict":"moving","progress":"“Search page” closed a task in “docs-site”.","left":"Its agent says the docs index is left.","decisions":[],"records":[1]}"#;
     let b = parse(&generated(text)).unwrap();
     let said = sentences(&b, &project);
@@ -442,14 +379,7 @@ fn what_a_note_says_is_left_is_told() {
     .unwrap();
     assert!(none.left.is_empty());
     records[0].0.noted = false;
-    let unnoted = Project {
-        group: &g,
-        records,
-        about: Vec::new(),
-        avoid: Vec::new(),
-        notes: Vec::new(),
-        lang: crate::features::bot::dto::BotLang::En,
-    };
+    let unnoted = plain(&g, &records);
     assert_eq!(sentences(&b, &unnoted).len(), 1);
 }
 
@@ -553,14 +483,7 @@ fn an_untitled_sessions_decision_is_its_own() {
 fn an_invented_ask_is_dropped_whole() {
     let records = docs_site();
     let g = grouped(&records, Some((12, 14)));
-    let project = Project {
-        group: &g,
-        records,
-        about: Vec::new(),
-        avoid: Vec::new(),
-        notes: Vec::new(),
-        lang: crate::features::bot::dto::BotLang::En,
-    };
+    let project = plain(&g, &records);
     let invented = brief(
         Verdict::Moving,
         "\u{201c}docs-site\u{201d} is moving, with 12 of its 14 tasks done.",

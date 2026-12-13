@@ -257,12 +257,8 @@ pub fn due(
     hosts: &HostRegistry,
     mac: &dyn Watch,
 ) -> Option<Planned> {
-    let key = |f: &super::probe::Weighed| f.account.clone().unwrap_or_else(|| f.id.clone());
-    let mut freshest: HashMap<String, Option<i64>> = HashMap::new();
-    for folder in folders {
-        let slot = freshest.entry(key(folder)).or_insert(None);
-        *slot = (*slot).max(folder.newest_ms);
-    }
+    let key = super::probe::Weighed::key;
+    let freshest = super::probe::freshest(folders);
     let older = |at: Option<i64>, span: i64| at.is_none_or(|at| now_ms.saturating_sub(at) >= span);
     let mut candidates: Vec<(i64, &super::probe::Weighed)> = folders
         .iter()
