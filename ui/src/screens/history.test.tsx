@@ -278,8 +278,11 @@ describe("AJ-E1007 replay", () => {
       processes: [{ pid: 48230, role: "helper", state: "exited", exit_kind: "reaped", first_seen_ms: T, last_seen_ms: T }],
     };
     render(<ReplayDialog sessionId="s1" tool="claude-code" onClose={() => {}} />);
-    await waitFor(() => expect(document.body.querySelector("[data-testid='replay-turns']")).not.toBeNull());
-    const turns = [...document.body.querySelectorAll<HTMLElement>("[data-testid='replay-turns'] [data-testid='last-turn']")];
+    // The turns themselves, not only their list: under load the list can
+    // be there a moment before its turns are drawn.
+    const drawn = () => [...document.body.querySelectorAll<HTMLElement>("[data-testid='replay-turns'] [data-testid='last-turn']")];
+    await waitFor(() => expect(drawn().length).toBeGreaterThan(0));
+    const turns = drawn();
     // Yours on the right, the agent's two messages as one turn; the
     // system line isn't part of the conversation.
     expect(turns.map((turn) => turn.dataset.speaker)).toEqual(["you", "assistant", "you"]);
