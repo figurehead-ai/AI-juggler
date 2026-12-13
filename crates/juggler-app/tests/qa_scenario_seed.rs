@@ -3755,10 +3755,27 @@ fn pd4s_stopped_leftover_leaves_every_count_at_the_next_tick() {
     juggler_app::features::processes::tick::processes_tick(&app);
     let change = juggler_app::features::processes::tick(&app).expect("the first graph");
     common::own_table::assert_own_read(&app);
+    // 0.5.9, PR 293's Linux shard read (1, 0, 1) where macOS reads
+    // (2, 1, 1): what the tick's table held of the idle process (None:
+    // not in it; else its facts, its size being this test's own 12 GiB)
+    // and whether it is alive now, so a failure says why.
+    let idle_read = app.supervisor.snapshot_table().map(|table| {
+        table.facts.get(&outsized.0).map(|f| {
+            format!(
+                "{} zombie={} rss={} ppid={:?}",
+                f.name, f.zombie, f.rss_bytes, f.ppid
+            )
+        })
+    });
+    let idle_alive = std::process::Command::new("/bin/kill")
+        .args(["-0", &outsized.0.to_string()])
+        .status()
+        .is_ok_and(|status| status.success());
     assert_eq!(
         counts(&app),
         (2, 1, 1),
-        "the leftover and the outsized one to clean up; the leftover listed"
+        "the leftover and the outsized one to clean up; the leftover listed (the idle process {}: in the tick's table {idle_read:?}, alive now {idle_alive})",
+        outsized.0
     );
     // This Mac sampled (its 5 s tick), and Needs you worked out from it.
     juggler_app::features::processes::after_change(&app, &change);
