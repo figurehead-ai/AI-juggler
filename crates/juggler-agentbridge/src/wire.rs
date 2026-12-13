@@ -626,10 +626,8 @@ pub fn clean_status(text: &str) -> String {
 /// Every bounded line the bridge sends or keeps starts here.
 #[must_use]
 pub(crate) fn flat_line(text: &str) -> String {
-    text.chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .collect::<String>()
-        .split_whitespace()
+    text.split(|c: char| c.is_whitespace() || c.is_control())
+        .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
 }
