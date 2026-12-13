@@ -608,14 +608,7 @@ impl Response {
 pub fn clean_note(text: &str) -> String {
     let lines: Vec<String> = text
         .lines()
-        .map(|line| {
-            line.chars()
-                .map(|c| if c.is_control() { ' ' } else { c })
-                .collect::<String>()
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ")
-        })
+        .map(flat_line)
         .filter(|line| !line.is_empty())
         .take(NOTE_LINES_MAX)
         .collect();
@@ -626,14 +619,19 @@ pub fn clean_note(text: &str) -> String {
 /// [`STATUS_MAX`] characters (cut on a character, never mid-way).
 #[must_use]
 pub fn clean_status(text: &str) -> String {
-    let line: String = text
-        .chars()
+    flat_line(text).chars().take(STATUS_MAX).collect()
+}
+
+/// One line, uncut: control characters as spaces, runs of space as one.
+/// Every bounded line the bridge sends or keeps starts here.
+#[must_use]
+pub(crate) fn flat_line(text: &str) -> String {
+    text.chars()
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect::<String>()
         .split_whitespace()
         .collect::<Vec<_>>()
-        .join(" ");
-    line.chars().take(STATUS_MAX).collect()
+        .join(" ")
 }
 
 #[cfg(test)]

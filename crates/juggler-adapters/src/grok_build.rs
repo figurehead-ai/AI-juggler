@@ -595,13 +595,10 @@ impl ToolQuota for GrokBuildAdapter {
     }
     fn plan_usage(
         &self,
-        account: &juggler_core::model::Account,
+        account: &Account,
     ) -> Option<Result<juggler_adapter::plan_usage::PlanReading, String>> {
-        self.plan_usage_offered(&account.state_dir).then(|| {
-            let bin = juggler_adapter::ToolDiscovery::locate(self)
-                .ok_or_else(|| "Grok Build isn't installed here".to_owned())?;
-            crate::grok_usage::usage(&bin, &account.state_dir)
-        })
+        let missing = "Grok Build isn't installed here";
+        crate::common::probe::plan_usage_from_bin(self, account, missing, crate::grok_usage::usage)
     }
 }
 
