@@ -389,3 +389,15 @@
 4. NA1's check grows: "a report is on page 1 of All after a day of notices", on the lab after a day of real-time notices.
 **Size**: about half a day plus tests (the notices query, the cursor, the UI's count from the server instead of the loaded items).
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3715/manifest.md`; the NA1 walk under All.
+
+### AJ-E3716 The Needs you lens never says "nothing" under needs Home already shows | Status: TODO (0.5.10; found 2026-12-13 on the 0.5.9 NA1 walk) | Priority P2 | Effort S | Depends: AJ-E3713
+**Found** on the NA1 walk (light, 2026-12-13): with "Needs you now ×3" listed in Home's panel, the feed's Needs you lens read "Nothing under Needs you yet." (`HomeFeed.tsx`'s empty state, `Nothing under {filteredAs} yet.`), right below the three. The lens filters the feed's posts; the panel holds the needs themselves, so both are right by their own rule, but together they read as a contradiction. The coordinator ruled it ships in 0.5.9 as is.
+**UI**: yes (the Needs you lens's empty state, or what the lens lists)
+**Usability reasoning** (Opus, PAT-USE): (1) someone back at their Mac picks Needs you to see what waits on them; (2) they see the needs above and the lens below, never "nothing" beside them; (3) one place for needs stays the panel (no second list of the same rows), so the lens's empty state points to it; (4) with no needs at all, the lens's empty state stays as now; (5) no system prompt; (6) nothing surprising: the count in the panel and the lens's words agree.
+**Requirements**:
+1. When the panel lists needs and the lens has no posts, the lens's empty state SHALL say where they are, in one plain sentence (e.g. "Everything that needs you is above."), not "Nothing under Needs you yet."; or the lens lists the needs' own posts, if the design calls for it (decided first, one of the two, recorded).
+2. With no needs and no posts, the empty state stays as it is.
+3. Tests: both cases; the NA1 walk's Needs you step reads the new words.
+**Quality gates**: vitest for HomeFeed; verify-static; the gallery's Needs you capture checked by eye.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3716/manifest.md`; the NA1 walk under Needs you.
+
