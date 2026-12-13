@@ -72,6 +72,8 @@ mod capability_fixture;
 #[cfg(test)]
 pub(crate) mod fake;
 #[cfg(test)]
+mod fake_embeddings;
+#[cfg(test)]
 mod open_targets_tests;
 #[cfg(test)]
 mod personas;

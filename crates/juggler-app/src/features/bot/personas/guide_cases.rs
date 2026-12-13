@@ -15,6 +15,8 @@
 
 use super::bank::{Case, Screen};
 use super::harness::here_of;
+use crate::features::ai::engine::{Request, Stop};
+use crate::features::ai::run::{AiEngineStatusInfo, AiFailure, Generated};
 use crate::features::bot::fake::Fake;
 use crate::features::bot::model::BotModel;
 use crate::features::bot::real_model_tests as rm;
@@ -134,24 +136,22 @@ fn rows_46_to_48_carry_their_guide_section_offline() {
     assert!(missed.is_empty(), "{missed:#?}");
 }
 
-/// The fake's generations with the real helper's embeddings.
+/// The fake's generations with the real helper's embeddings (its
+/// language recognizer off: the words read the language, as the fake's
+/// do).
 struct Embedded {
     fake: Fake,
     apple: crate::features::bot::fake::AppleHelper,
 }
 
 impl BotModel for Embedded {
-    fn status(&self) -> crate::features::ai::run::AiEngineStatusInfo {
+    fn status(&self) -> AiEngineStatusInfo {
         let mut status = self.fake.status();
         status.engine = Some("apple_builtin (helper, guide cases)".to_owned());
         status
     }
 
-    fn generate(
-        &self,
-        request: &crate::features::ai::engine::Request,
-        stop: &crate::features::ai::engine::Stop,
-    ) -> Result<crate::features::ai::run::Generated, crate::features::ai::run::AiFailure> {
+    fn generate(&self, request: &Request, stop: &Stop) -> Result<Generated, AiFailure> {
         self.fake.generate(request, stop)
     }
 
@@ -159,13 +159,7 @@ impl BotModel for Embedded {
         self.fake.runs_steps()
     }
 
-    fn embed(
-        &self,
-        texts: &[String],
-        language: &str,
-    ) -> Result<Vec<crate::features::ai::engine::Embedding>, String> {
-        self.apple.embed(texts, language)
-    }
+    crate::features::bot::model::inner_model_reads!(apple);
 }
 
 impl Requests for Embedded {
@@ -188,7 +182,7 @@ fn rows_46_to_48_carry_their_guide_section_by_meaning() {
             fake: Fake::new(),
             apple: crate::features::bot::fake::AppleHelper::probed(
                 "apple_builtin (guide cases)",
-                true,
+                false,
             ),
         })
     });

@@ -272,20 +272,7 @@ const READ_ASIDE: [&str; 3] = [
 /// A fake embedding that reads [`READ_ASIDE`] beside the aside turns'
 /// lines, work beside the work lines, every other text apart.
 fn everything_aside(text: &str) -> crate::features::ai::engine::Embedding {
-    use super::agent::sense::{ASIDE, WORK};
-    let mut v = vec![0.0_f32; 64];
-    let at = if READ_ASIDE.contains(&text) || ASIDE.lines.contains(&text) {
-        0
-    } else if WORK.lines.contains(&text) {
-        1
-    } else {
-        2 + text.bytes().map(usize::from).sum::<usize>() % 62
-    };
-    v[at] = 1.0;
-    crate::features::ai::engine::Embedding {
-        sentence: v,
-        words: None,
-    }
+    super::fake_embeddings::aside_or_work(text, &READ_ASIDE, &[])
 }
 
 /// 228 and 229 (the told turns) and 214 (a named record): never set

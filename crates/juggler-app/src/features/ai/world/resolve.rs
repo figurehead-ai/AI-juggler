@@ -206,14 +206,13 @@ fn row_facts(row: &BotRowInfo, now_ms: i64) -> Vec<(Option<Facet>, String)> {
     if let Some(used) = row.used_percent {
         // The window's reset beside its own figure, so it can't read as
         // another window's.
-        let resets = row
-            .resets_at_ms
-            .filter(|at| *at > now_ms && now_ms > 0)
-            .map(|at| format!(", resets in {}", until_words(now_ms, at)))
-            .unwrap_or_default();
         facts.push((
             Some(Facet::Usage),
-            format!("{}{resets}", usage_words(row, used)),
+            format!(
+                "{}{}",
+                usage_words(row, used),
+                resets_words(now_ms, row.resets_at_ms)
+            ),
         ));
         // Each other window it tracks, with when it resets.
         for window in row
@@ -227,16 +226,12 @@ fn row_facts(row: &BotRowInfo, now_ms: i64) -> Vec<(Option<Facet>, String)> {
                 "five-hour"
             };
             let left = 100_u32.saturating_sub(window.used_percent);
-            let resets = window
-                .resets_at_ms
-                .filter(|at| *at > now_ms && now_ms > 0)
-                .map(|at| format!(", resets in {}", until_words(now_ms, at)))
-                .unwrap_or_default();
             facts.push((
                 Some(Facet::Usage),
                 format!(
-                    "its {name} window {left}% left ({}% used){resets}",
-                    window.used_percent
+                    "its {name} window {left}% left ({}% used){}",
+                    window.used_percent,
+                    resets_words(now_ms, window.resets_at_ms)
                 ),
             ));
         }
@@ -257,6 +252,15 @@ fn row_facts(row: &BotRowInfo, now_ms: i64) -> Vec<(Option<Facet>, String)> {
         facts.push((None, sign_in.clone()));
     }
     facts
+}
+
+/// ", resets in …" for a window whose reset is still ahead; nothing for
+/// one already past or unknown.
+fn resets_words(now_ms: i64, resets_at_ms: Option<i64>) -> String {
+    resets_at_ms
+        .filter(|at| *at > now_ms && now_ms > 0)
+        .map(|at| format!(", resets in {}", until_words(now_ms, at)))
+        .unwrap_or_default()
 }
 
 /// "in 2 hours", "in 40 minutes": how long until `at_ms`.

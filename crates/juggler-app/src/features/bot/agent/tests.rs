@@ -502,23 +502,10 @@ const REMEMBERS: &str = "what do you remember about me?";
 const NEEDS: &str = "what needs me";
 pub(super) const ASIDES: [&str; 2] = ["thx", "what's a webhook"];
 
-/// A fake embedding: the aside turns beside [`ASIDE`]'s lines, the work
-/// ones beside [`WORK`]'s, every other text apart.
+/// A fake embedding: the aside turns ([`ASIDES`]) beside the aside
+/// lines, the work ones beside the work lines, every other text apart.
 pub(super) fn aside_or_work(text: &str) -> crate::features::ai::engine::Embedding {
-    use crate::features::bot::agent::sense::{ASIDE, WORK};
-    let mut v = vec![0.0_f32; 64];
-    let at = if ASIDES.contains(&text) || ASIDE.lines.contains(&text) {
-        0
-    } else if [STUFF, REMEMBERS, NEEDS].contains(&text) || WORK.lines.contains(&text) {
-        1
-    } else {
-        2 + text.bytes().map(usize::from).sum::<usize>() % 62
-    };
-    v[at] = 1.0;
-    crate::features::ai::engine::Embedding {
-        sentence: v,
-        words: None,
-    }
+    crate::features::bot::fake_embeddings::aside_or_work(text, &ASIDES, &[STUFF, REMEMBERS, NEEDS])
 }
 
 /// The coordinator's ruling on must 43 ("whats up with my stuff" on Home

@@ -109,6 +109,15 @@ macro_rules! inner_model_answers {
             self.$inner.runs_steps()
         }
 
+        crate::features::bot::model::inner_model_reads!($inner);
+    };
+}
+pub(crate) use inner_model_answers;
+
+/// A model whose reads of text (embeddings, languages) are another's
+/// (`self.$inner`), as they are on that engine.
+macro_rules! inner_model_reads {
+    ($inner:ident) => {
         fn embed(
             &self,
             texts: &[String],
@@ -125,7 +134,7 @@ macro_rules! inner_model_answers {
         }
     };
 }
-pub(crate) use inner_model_answers;
+pub(crate) use inner_model_reads;
 
 /// The app's model: Bot's job through `service`'s broker, for one
 /// question.

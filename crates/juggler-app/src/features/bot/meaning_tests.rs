@@ -10,29 +10,9 @@ use std::rc::Rc;
 
 use super::*;
 use crate::features::bot::fake::{AppleHelper, Fake};
+use crate::features::bot::fake_embeddings::by_words as words_vector;
 use crate::features::bot::seed::{self, Here};
 use crate::features::bot::tools::count::NEEDS_SECTION;
-
-/// A fake embedding by the text's words, each word one of 256 places
-/// (its letters summed): texts that share words are near; nothing else
-/// is. Enough to test the scoring, never a model.
-fn words_vector(text: &str) -> Embedding {
-    let mut v = vec![0.0_f32; 256];
-    for word in text
-        .to_lowercase()
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| w.len() > 2)
-    {
-        let at = word.bytes().map(usize::from).sum::<usize>() % 256;
-        if let Some(x) = v.get_mut(at) {
-            *x += 1.0;
-        }
-    }
-    Embedding {
-        sentence: v,
-        words: None,
-    }
-}
 
 #[test]
 fn a_question_ranks_the_section_it_means_and_the_descriptions_are_embedded_once() {

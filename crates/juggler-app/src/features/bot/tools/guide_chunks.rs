@@ -339,7 +339,7 @@ pub fn ranked_by_meaning(near: &[(Owner, f32, &str)], n: usize) -> Vec<(usize, f
         }
     }
     let all = chunks();
-    let mut out: Vec<(usize, f32, String)> = chunk_best
+    let out: Vec<(usize, f32, String)> = chunk_best
         .into_iter()
         .filter_map(|(c, (own, line))| {
             let page = page_index(all.get(c)?.page);
@@ -347,9 +347,18 @@ pub fn ranked_by_meaning(near: &[(Owner, f32, &str)], n: usize) -> Vec<(usize, f
             Some((c, own + PAGE_WEIGHT * page_near, line.to_owned()))
         })
         .collect();
-    out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    out.truncate(n);
-    out
+    best_first(out, n, |(c, score, _)| (*c, *score))
+}
+
+/// `scored` best first by the score `key` reads (a tie by the lower
+/// chunk index), at most `n`.
+fn best_first<T>(mut scored: Vec<T>, n: usize, key: impl Fn(&T) -> (usize, f32)) -> Vec<T> {
+    scored.sort_by(|a, b| {
+        let ((a_at, a_score), (b_at, b_score)) = (key(a), key(b));
+        b_score.total_cmp(&a_score).then(a_at.cmp(&b_at))
+    });
+    scored.truncate(n);
+    scored
 }
 
 /// The floor a chunk's meaning score must reach to come in: nearer the
@@ -396,7 +405,7 @@ pub fn by_words(question: &str, n: usize) -> Vec<(usize, f32)> {
     };
     let idfs: Vec<f64> = asked.iter().map(idf).collect();
     let most: f64 = idfs.iter().map(|i| i * 2.2).sum();
-    let mut out: Vec<(usize, f32)> = docs
+    let out: Vec<(usize, f32)> = docs
         .iter()
         .enumerate()
         .map(|(i, doc)| {
@@ -418,9 +427,7 @@ pub fn by_words(question: &str, n: usize) -> Vec<(usize, f32)> {
         })
         .filter(|(_, s)| *s > 0.0)
         .collect();
-    out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    out.truncate(n);
-    out
+    best_first(out, n, |&scored| scored)
 }
 
 /// Each chunk's words for [`by_words`], built once.

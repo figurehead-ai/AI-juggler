@@ -5,10 +5,14 @@
     reason = "a test: a failed step fails the test"
 )]
 
+use std::sync::Arc;
+
 use super::user_card::{Told, lines};
 use super::world::World;
 use super::world::tests_support::row as named;
-use crate::features::bot::dto::{BotRowInfo, BotRowKind};
+use crate::features::bot::dto::{BotMemoryInfo, BotRowInfo, BotRowKind};
+use crate::features::bot::memory;
+use crate::state::AppState;
 
 const NOW: i64 = 1_800_000_000_000;
 const DAY: i64 = 24 * 60 * 60_000;
@@ -96,25 +100,57 @@ fn nothing_known_is_no_card() {
     assert!(lines(&Told::default(), &World::default()).is_empty());
 }
 
+/// A fresh app (its data folder kept while it lives) and its world, for
+/// what the user tells Bot about themselves.
+struct Fresh {
+    _dir: tempfile::TempDir,
+    state: Arc<AppState>,
+    world: World,
+}
+
+impl Fresh {
+    fn new() -> Self {
+        let (dir, state) = crate::features::bot::tests::state();
+        let world = crate::features::bot::world::gather(&state).unwrap();
+        Self {
+            _dir: dir,
+            state,
+            world,
+        }
+    }
+
+    /// `remember` (the name's or the reply language's) keeping `what`,
+    /// told in `turn`: the memory it kept.
+    fn told<E: std::fmt::Debug>(
+        &self,
+        remember: impl Fn(&Arc<AppState>, &World, &str, &str) -> Result<Option<BotMemoryInfo>, E>,
+        what: &str,
+        turn: &str,
+    ) -> BotMemoryInfo {
+        remember(&self.state, &self.world, what, turn)
+            .unwrap()
+            .unwrap()
+    }
+
+    /// The card as Bot's reads give it.
+    fn card(&self) -> Vec<String> {
+        use crate::features::ai::tools::reads::Reads as _;
+        crate::features::bot::tools::app_reads::AppReads::new(&self.state, self.world.now_ms)
+            .user_card()
+    }
+}
+
 /// The name is kept once, under its one key, from the structured field; a
 /// new name replaces it (its version kept), and the card says it first.
 #[test]
 fn a_name_is_kept_under_one_key_and_leads_the_card() {
-    use crate::features::ai::tools::reads::Reads as _;
-    use crate::features::bot::memory;
-    let (_dir, state) = crate::features::bot::tests::state();
-    let world = crate::features::bot::world::gather(&state).unwrap();
-    memory::remember_name(&state, &world, "Sam", "t1")
-        .unwrap()
-        .unwrap();
-    let kept = memory::remember_name(&state, &world, "Alex", "t2")
-        .unwrap()
-        .unwrap();
+    let app = Fresh::new();
+    app.told(memory::remember_name, "Sam", "t1");
+    let kept = app.told(memory::remember_name, "Alex", "t2");
     assert_eq!(kept.key, memory::NAME_KEY);
     assert_eq!(kept.text, "Your name is Alex.");
     assert_eq!(kept.versions, 1);
-    let card =
-        crate::features::bot::tools::app_reads::AppReads::new(&state, world.now_ms).user_card();
+    let card = app.card();
     assert_eq!(
         card.first().map(String::as_str),
         Some("- Your name is Alex (you asked me to call you that).")
@@ -126,25 +162,17 @@ fn a_name_is_kept_under_one_key_and_leads_the_card() {
 /// card says it after the name, by the language's name.
 #[test]
 fn a_reply_language_is_kept_under_one_key_and_shown_on_the_card() {
-    use crate::features::ai::tools::reads::Reads as _;
-    use crate::features::bot::memory;
-    let (_dir, state) = crate::features::bot::tests::state();
-    let world = crate::features::bot::world::gather(&state).unwrap();
-    memory::remember_lang(&state, &world, "en", "t1")
-        .unwrap()
-        .unwrap();
-    let kept = memory::remember_lang(&state, &world, "de", "t2")
-        .unwrap()
-        .unwrap();
+    let app = Fresh::new();
+    app.told(memory::remember_lang, "en", "t1");
+    let kept = app.told(memory::remember_lang, "de", "t2");
     assert_eq!(kept.key, memory::LANG_KEY);
     assert_eq!(kept.text, "You want my answers and reports in German.");
     assert_eq!(kept.versions, 1);
     assert_eq!(
-        memory::kept_lang(&state.storage.lock().unwrap()).as_deref(),
+        memory::kept_lang(&app.state.storage.lock().unwrap()).as_deref(),
         Some("de")
     );
-    let card =
-        crate::features::bot::tools::app_reads::AppReads::new(&state, world.now_ms).user_card();
+    let card = app.card();
     assert!(
         card.iter()
             .any(|l| l == "- You want my answers and reports in German (you asked me to)."),
@@ -169,7 +197,7 @@ fn a_reply_language_is_kept_under_one_key_and_shown_on_the_card() {
 /// sentence or a POSIX locale is refused.
 #[test]
 fn a_language_tag_is_bcp47_shaped() {
-    use crate::features::bot::memory::lang_tag;
+    use memory::lang_tag;
     assert_eq!(lang_tag("de").as_deref(), Some("de"));
     assert_eq!(lang_tag(" DE-at ").as_deref(), Some("de-AT"));
     assert_eq!(lang_tag("en-US").as_deref(), Some("en-US"));
@@ -194,22 +222,14 @@ fn a_language_tag_is_bcp47_shaped() {
 /// card drops them.
 #[test]
 fn the_name_and_the_reply_language_can_be_forgotten() {
-    use crate::features::ai::tools::reads::Reads as _;
-    use crate::features::bot::memory;
-    let (_dir, state) = crate::features::bot::tests::state();
-    let world = crate::features::bot::world::gather(&state).unwrap();
-    memory::remember_name(&state, &world, "Sam", "t1")
-        .unwrap()
-        .unwrap();
-    memory::remember_lang(&state, &world, "de", "t2")
-        .unwrap()
-        .unwrap();
+    let app = Fresh::new();
+    app.told(memory::remember_name, "Sam", "t1");
+    app.told(memory::remember_lang, "de", "t2");
     assert!(memory::forgettable(memory::NAME_KEY));
     assert!(memory::forgettable(memory::LANG_KEY));
-    memory::forget(&state, memory::NAME_KEY).unwrap();
-    memory::forget(&state, memory::LANG_KEY).unwrap();
-    assert_eq!(memory::kept_lang(&state.storage.lock().unwrap()), None);
-    let card =
-        crate::features::bot::tools::app_reads::AppReads::new(&state, world.now_ms).user_card();
+    memory::forget(&app.state, memory::NAME_KEY).unwrap();
+    memory::forget(&app.state, memory::LANG_KEY).unwrap();
+    assert_eq!(memory::kept_lang(&app.state.storage.lock().unwrap()), None);
+    let card = app.card();
     assert!(card.is_empty(), "{card:?}");
 }

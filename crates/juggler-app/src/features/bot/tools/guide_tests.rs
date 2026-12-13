@@ -143,34 +143,14 @@ fn the_passages_come_by_score_from_their_start() {
     );
 }
 
-/// A fake embedding by the text's words, each word one of 256 places:
-/// texts that share words are near (enough to test the plumbing, never a
-/// model).
-fn words_vector(text: &str) -> crate::features::ai::engine::Embedding {
-    let mut v = vec![0.0_f32; 256];
-    for word in text
-        .to_lowercase()
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| w.len() > 2)
-    {
-        let at = word.bytes().map(usize::from).sum::<usize>() % 256;
-        if let Some(x) = v.get_mut(at) {
-            *x += 1.0;
-        }
-    }
-    crate::features::ai::engine::Embedding {
-        sentence: v,
-        words: None,
-    }
-}
-
 /// The meaning path end to end on a fake embedder: the guide's lines are
 /// embedded with the question's vector, each chunk scored with its page,
 /// and the passage comes from the best.
 #[test]
 fn the_meaning_path_ranks_the_chunks_end_to_end() {
     use crate::features::bot::dto::BotLang;
-    let model = crate::features::bot::fake::Fake::new().with_embedder(Box::new(words_vector));
+    let model = crate::features::bot::fake::Fake::new()
+        .with_embedder(Box::new(crate::features::bot::fake_embeddings::by_words));
     // One of the "Monthly caps" section's own sentences, so the fake's
     // nearness is sure of it.
     let question = "Nothing is ever stopped.";

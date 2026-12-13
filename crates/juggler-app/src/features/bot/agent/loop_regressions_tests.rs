@@ -20,6 +20,8 @@ use std::sync::Arc;
 use crate::features::bot::commands::bot_ask_with;
 use crate::features::bot::dto::{BotAskInput, BotOutcome, BotTurnInfo};
 use crate::features::bot::fake::{Fake, ScriptStep};
+// The words shown.
+use crate::features::bot::real_model_tests::words_of as words;
 use crate::state::AppState;
 
 fn input(question: &str) -> BotAskInput {
@@ -41,21 +43,6 @@ fn kept_under(state: &Arc<AppState>, key: &str) -> Option<String> {
 
 fn asked(state: &Arc<AppState>, question: &str, fake: &Fake) -> BotTurnInfo {
     bot_ask_with(state, &input(question), fake).unwrap()
-}
-
-/// The words shown.
-fn words(turn: &BotTurnInfo) -> String {
-    turn.written
-        .as_ref()
-        .map(|w| {
-            w.parts
-                .iter()
-                .map(|p| p.text.clone())
-                .collect::<Vec<_>>()
-                .join(" ")
-        })
-        .or_else(|| turn.general.as_ref().map(|g| g.text.clone()))
-        .unwrap_or_default()
 }
 
 /// Every prompt the fake was sent, the step's instructions and shape
