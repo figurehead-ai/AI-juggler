@@ -171,10 +171,35 @@ describe("a briefing (0.5.9)", () => {
       "docs-site is nearly done: the search page is finished.2",
       "Its agent says the changelog and a link check are left.2",
     ]);
-    expect(within(groups[0]!).getByTestId("report-need").textContent).toBe(`Drop the payments table ${needWords({ key: "asks" })}: “Drop the old payments table?”`);
+    // Its sentence cites the waiting session, so it is the telling: the
+    // row under it is the session's link and its question, not "asks you"
+    // again (NA1, 10:51).
+    expect(within(groups[0]!).getByTestId("report-need").textContent).toBe("Drop the payments table: “Drop the old payments table?”");
+    expect(within(groups[0]!).getByTestId("report-need").dataset.told).toBe("above");
     // The need is said once, in its group, never again on top.
     expect(within(words).getAllByTestId("report-need")).toHaveLength(1);
     expect(within(groups[3]!).queryAllByTestId("report-sentence")).toHaveLength(0);
+  });
+
+  it("NA1 10:51: a need under a decision line that cites it is its link, its state not said again; uncited, it keeps its state", () => {
+    const need = { key: "asks", session_id: "s-inv", name: "invoice-cli · started 1:11 AM", at_ms: EVENING - 60_000 } as const;
+    const told = briefing({
+      needs: [need],
+      sentences: [{ text: "“invoice-cli · started 1:11 AM” is waiting on your answer.", cites: [0] }],
+      cites: [{ kind: "session", id: "s-inv", name: "invoice-cli · started 1:11 AM" }],
+      groups: [{ kind: "project", id: "proj-inv", title: "invoice-cli", verdict: "waiting_on_you", sentences: [0], needs: [need] }],
+      rest: null,
+    });
+    draw(told);
+    const row = screen.getByTestId("report-need");
+    expect(row.textContent).toBe("invoice-cli · started 1:11 AM");
+    expect(row.textContent).not.toContain(needWords(need));
+    expect(within(row).getByRole("button", { name: "invoice-cli · started 1:11 AM" })).toBeTruthy();
+    cleanup();
+    // The same words citing another record (a task of the same name): the
+    // match is by the cite's kind and id, so the row keeps its state.
+    draw({ ...told, cites: [{ kind: "task", id: "s-inv", name: "invoice-cli · started 1:11 AM" }] });
+    expect(screen.getByTestId("report-need").textContent).toBe(`invoice-cli · started 1:11 AM ${needWords(need)}`);
   });
 
   it("a measured figure only where one was measured", () => {

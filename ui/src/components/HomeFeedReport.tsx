@@ -82,13 +82,29 @@ function useSeen(id: string): React.RefObject<HTMLElement | null> {
 type Open = (cite: Pick<ReportCite, "kind" | "id" | "account_key">) => void;
 
 /** A needs line: code's words, the session's name its link, the agent's
- * own question quoted as theirs. */
-function NeedRow({ line, onOpen }: { line: NeedLine; onOpen: Open }): JSX.Element {
+ * own question quoted as theirs. Under a decision line that cites this
+ * session (`told`), the line above is the telling: the row is its link,
+ * the name and its question, never its state again (NA1, 10:51: "is
+ * waiting on your answer." then "… asks you"). */
+function NeedRow({ line, onOpen, told = false }: { line: NeedLine; onOpen: Open; told?: boolean }): JSX.Element {
   return (
-    <p data-testid="report-need">
-      <button type="button" className={LINK} onClick={() => onOpen({ kind: "session", id: line.session_id })}>{line.name}</button> {needWords(line)}
+    <p data-testid="report-need" data-told={told ? "above" : undefined}>
+      <button type="button" className={LINK} onClick={() => onOpen({ kind: "session", id: line.session_id })}>{line.name}</button>
+      {!told && <> {needWords(line)}</>}
       {line.why && <span className="text-muted">: “{line.why}”</span>}
     </p>
+  );
+}
+
+/** The sessions a group's sentences cite, by the cite's own id (never by
+ * matching words). */
+function citedSessions(group: ReportGroupInfo, report: BotReportInfo): Set<string> {
+  return new Set(
+    group.sentences
+      .flatMap((n) => report.sentences[n]?.cites ?? [])
+      .map((at) => report.cites[at])
+      .filter((cite): cite is ReportCite => cite?.kind === "session")
+      .map((cite) => cite.id),
   );
 }
 
@@ -112,6 +128,7 @@ function SentenceRow({ sentence, cites, onOpen }: { sentence: ReportSentence; ci
  * its sentences and its needs lines. */
 function GroupRows({ group, report, onOpen }: { group: ReportGroupInfo; report: BotReportInfo; onOpen: Open }): JSX.Element {
   const target = group.id && (group.kind === "project" || group.kind === "app") ? { kind: group.kind, id: group.id } : null;
+  const told = citedSessions(group, report);
   return (
     <div className="flex flex-col gap-1" data-testid="report-group" data-verdict={group.verdict}>
       <p className="flex flex-wrap items-baseline gap-x-1.5" data-testid="report-group-head">
@@ -127,7 +144,7 @@ function GroupRows({ group, report, onOpen }: { group: ReportGroupInfo; report: 
         const sentence = report.sentences[n];
         return sentence ? <SentenceRow key={n} sentence={sentence} cites={report.cites} onOpen={onOpen} /> : null;
       })}
-      {group.needs.map((line) => <NeedRow key={`${line.key}:${line.session_id}`} line={line} onOpen={onOpen} />)}
+      {group.needs.map((line) => <NeedRow key={`${line.key}:${line.session_id}`} line={line} onOpen={onOpen} told={told.has(line.session_id)} />)}
     </div>
   );
 }
