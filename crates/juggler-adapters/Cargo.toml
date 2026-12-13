@@ -35,10 +35,11 @@ toml = { workspace = true }
 # AJ-E1508: one setting set and taken out of a config.toml, the rest kept.
 toml_edit = "0.25.17"
 zstd = { workspace = true }
+# AJ-E3876: Grok's background socket checked through the OS seam (local_ipc);
+# ADR-0031's live-move tests use it too (`apps::send_link`).
+juggler-platform = { version = "0.5.0", path = "../juggler-platform" }
 
 [dev-dependencies]
-# ADR-0031: the live move sends its link to one process (`apps::send_link`).
-juggler-platform = { version = "0.5.0", path = "../juggler-platform" }
 # The real-size switch run drives the real pipeline (tests/switch_real_size.rs).
 juggler-handover = { version = "0.5.0", path = "../juggler-handover" }
 # D-128: the compat tests resolve a remote section as the app does.

@@ -41,7 +41,9 @@ juggler-platform = ["juggler-login-item"]
 # D-128, ADR-0035 §2: the adapters' compat section (each adapter declares
 # the features it gates; the remote file narrows or kills them).
 juggler-adapter = ["juggler-core", "juggler-platform", "juggler-remote-config"]
-juggler-adapters = ["juggler-adapter", "juggler-core"]
+# AJ-E3876: a tool's own background socket is checked through the OS seam
+# (local_ipc: the user's own, never a link), as juggler-adapter does.
+juggler-adapters = ["juggler-adapter", "juggler-core", "juggler-platform"]
 juggler-supervisor = ["juggler-adapter", "juggler-core", "juggler-proc-list", "juggler-vm-stats"]
 juggler-handover = ["juggler-adapter", "juggler-core", "juggler-platform"]
 juggler-link = []

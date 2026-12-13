@@ -25,12 +25,13 @@ const MAX_OUTPUT: u64 = 64 * 1024;
 /// Grok's background service's socket in its home.
 const LEADER_SOCKET: &str = "leader.sock";
 
-/// Whether Grok's background service runs for `home` now (its socket).
+/// Whether Grok's background service runs for `home` now: its socket is
+/// there and is the user's own (never a link).
 #[must_use]
 pub fn service_running(home: &Path) -> bool {
-    use std::os::unix::fs::FileTypeExt as _;
-    std::fs::symlink_metadata(home.join(LEADER_SOCKET))
-        .is_ok_and(|meta| meta.file_type().is_socket())
+    juggler_platform::user::current().is_ok_and(|me| {
+        juggler_platform::local_ipc::endpoint_is_ours(&home.join(LEADER_SOCKET), me)
+    })
 }
 
 /// The plan's usage in `grok usage --json`'s output, read at `now_ms`:
