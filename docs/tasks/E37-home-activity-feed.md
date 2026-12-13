@@ -378,3 +378,14 @@
 7. Calm surfaces, PAT-COLOR; paged or infinite (instant-and-paged); keyboard j/k between posts, l/m for more/less.
 8. Tests: preference writes through the gate; ranking changes after a "less"; thread grouping; filters; the template fallback; the real-model check for AI stories.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3713/manifest.md`.
+
+### AJ-E3715 A day of notices never pushes the overnight reports off Home's first page: folds on the server, across the paging cursor | Status: TODO (0.5.10; found 2026-12-13 on the 0.5.9 NA1 lab) | Priority P1 | Effort M | Depends: AJ-E3712, AJ-E3870
+**Found** on the NA1 lab ("back after a night away", 2026-12-13): after Dev had run a day on the seeded lab, Home's All lens filled its first page (30 items, `FEED_PAGE`) with about ten "Over now: your Mac is under memory pressure" notices, crash pick-ups and digests. The 7 overnight Bot reports (05:01–13:01) were all on page 2, behind "Load more". With an engine, Home opens on the Bot reports lens (D-169), so the maintainer's reports stay on top; the gap is under All.
+**Done in 0.5.9:** the UI folds a day of one This Mac alert into one card ("Over now: your Mac is under memory pressure (9 times)": rollup `tm:<alert>:L<level>`, a day's window, `features/feed/items.rs`). It folds only what is loaded, so the folded notices still take page 1's slots.
+**Requirements**:
+1. The notice read folds a day's notices of one rollup key into one item on the server (the newest, with its count and first time), so a page of 30 is 30 cards' worth of things.
+2. The paging cursor stays exact: no item twice, none skipped, when a fold straddles a page or a new notice joins a fold already read (as `a_cursor_never_repeats_or_skips_even_when_items_arrive_between_pages`).
+3. Nothing at level 3 folds; a report is never folded.
+4. NA1's check grows: "a report is on page 1 of All after a day of notices", on the lab after a day of real-time notices.
+**Size**: about half a day plus tests (the notices query, the cursor, the UI's count from the server instead of the loaded items).
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3715/manifest.md`; the NA1 walk under All.

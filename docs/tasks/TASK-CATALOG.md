@@ -515,6 +515,7 @@
 | AJ-E3711 | On-device summary lines: detection, the three tiers, the automatic fetch, the notice and the Settings switch (B build) | E37-home-activity-feed.md | P0 | XL | AJ-E3710 |
 | AJ-E3712 | The digest: a cross-agent scheduler, the feed's digest item, consolidated notifications and the non-AI rollup | E37-home-activity-feed.md | P0 | XL | AJ-E3702, AJ-E3708, AJ-E3802, AJ-E3819 |
 | AJ-E3713 | Home's feed tells the story: posts with a gesture bar, threads instead of rows, a feed that learns from more and less | E37-home-activity-feed.md | P0 | L | AJ-E3701, AJ-E3831, ADR-0037 |
+| AJ-E3715 | A day of notices never pushes the overnight reports off Home's first page: folds on the server, across the paging cursor | E37-home-activity-feed.md | P1 | M | AJ-E3712, AJ-E3870 |
 | AJ-E3801 | The AI-jobs router: the ADR (jobs, engines, capabilities) | E38-chat.md | P0 | M | AJ-E3710 |
 | AJ-E3802 | The router and the seam: jobs, engines, capabilities, hidden when no engine | E38-chat.md | P0 | L | AJ-E3801, AJ-E3708 |
 | AJ-E3803 | Disk rules: one downloaded model, approval for more, Settings total and Remove, free-disk margin | E38-chat.md | P0 | M | AJ-E3802 |
@@ -595,5 +596,5 @@
 | AJ-E3879 | Bot states its own acts: the answer tool's structured `did` list, checked against the tool log in every language; retire `claimed_act`'s word lists | E38-chat.md | P1 | M | AJ-E3878 |
 | AJ-E3880 | Persona must-pass rows Apple's on-device model still misses after 0.5.9's pipeline audit: 42, 63, 64, and 65's stray sentence | E38-chat.md | P1 | M | AJ-E3879 |
 | AJ-E3881 | A report-schedule wish said in chat is offered as the report-settings card, not kept only as a note (Bot 0.6) | E38-chat.md | P2 | S | AJ-E3880 |
-Total: 593 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+Total: 594 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

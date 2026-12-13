@@ -192,7 +192,7 @@ do = "All lens: read every card from the top down to the divider and below it; s
 expect = "Every Bot report posted overnight is its own card, newest first, each once; the digest under the divider holds the session endings and needs, never a Bot report and never \"more updates\" standing for reports; no row reads \"Something changed.\" or another generic phrase"
 
 [[steps]]
-do = "Bot reports lens; screenshot"
+do = "Bot reports lens; screenshot (lens not walked on the lab: first-run priming not run, so Bot has no engine there and the lens is hidden by design, D-144; walked on the installed Nightly, Beta gate 12)"
 expect = "Only Bot reports, newest first, each once, five or more since the last look; no divider and no digest on this lens"
 
 [[steps]]
@@ -212,7 +212,7 @@ do = "Sessions lens; screenshot"
 expect = "The night's sessions in the Desktop profiles and the CLI apps alike, by their own titles; the personal profile's at its limit; the endings as Finished, the error as Failed; the blog session's switch from Claude Code to Codex once, as made just before you came back"
 
 [[steps]]
-do = "Bot › Reports view; screenshot"
+do = "Bot › Reports view; screenshot (lens not walked on the lab: first-run priming not run, so Bot has no engine there and the view is hidden by design, D-144; walked on the installed Nightly, Beta gate 12)"
 expect = "The same reports as the Bot reports lens, in the same order, each once; none missing, none doubled"
 
 [[steps]]

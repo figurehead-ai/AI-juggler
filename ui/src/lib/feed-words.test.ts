@@ -109,6 +109,9 @@ describe("D-118 R10 — the feed's sentences", () => {
     expect(said(rollupSentence("finished", 4, head))).toBe("finished 4 sessions in trip-notes");
     expect(said(rollupSentence("task_done", 3, head))).toBe("finished 3 tasks");
     expect(said(rollupSentence("message", 4, item({ kind: "message", subject: "Export flow" })))).toBe("4 messages in Export flow");
+    // 0.5.9 (NA1): a day of one This Mac alert folds into one card that says it and how often.
+    const over = item({ kind: "this_mac" }, { line: "Over now: your Mac is under memory pressure" });
+    expect(said(rollupSentence("this_mac", 9, over))).toBe("Over now: your Mac is under memory pressure (9 times)");
   });
 
   it("digests what happened by kind, broken first", () => {

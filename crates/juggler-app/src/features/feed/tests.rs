@@ -307,6 +307,37 @@ fn every_rollup_key_carries_its_level_so_nothing_broken_folds_into_a_quiet_one()
 }
 
 #[test]
+fn a_day_of_one_mac_alert_is_one_rollup_per_alert_never_one_card_each() {
+    let storage = store();
+    let over = |key: &str, at: i64| notice(&storage, key, "this-mac", false, "{}", at);
+    for hour in 0..9 {
+        over(&format!("this-mac:memory:{hour}"), T0 + hour * 3_600_000);
+    }
+    over("this-mac:swap:1", T0 + 1_800_000);
+    let items = read(&storage, None, 30, &FeedFiltersInfo::default()).items;
+    let keys: HashSet<(Option<&str>, i64)> = items
+        .iter()
+        .filter(|item| item.kind == "this_mac")
+        .map(|item| (item.rollup.as_deref(), item.rollup_window_ms))
+        .collect();
+    let level = items
+        .iter()
+        .find(|item| item.kind == "this_mac")
+        .unwrap()
+        .level;
+    let memory = format!("tm:memory:L{level}");
+    let swap = format!("tm:swap:L{level}");
+    assert_eq!(
+        keys,
+        HashSet::from([
+            (Some(memory.as_str()), super::items::DAY_MS),
+            (Some(swap.as_str()), super::items::DAY_MS),
+        ]),
+        "one key per alert, a day's window: {items:?}"
+    );
+}
+
+#[test]
 fn the_filters_narrow_by_chip_project_pool_and_account_and_my_acts_wait_to_be_asked() {
     let storage = store();
     day(&storage);
