@@ -488,9 +488,15 @@ fn switch(state: &Arc<AppState>, night: &Value) {
         Some("strip"),
         &[],
     ) {
+        // The log names no record by its id (CodeQL, PR 293): the
+        // Account by its shown label, the session by what happened to it.
         Ok(done) => println!(
-            "night: {session} switched to {to} (now {})",
-            done.session_id
+            "night: the night's session switched to {to} ({})",
+            if done.session_id == session {
+                "the same session"
+            } else {
+                "a new session"
+            }
         ),
         Err(error) => panic!("NA1: the switch failed: {:?}", error.wire()),
     }
@@ -581,7 +587,11 @@ fn events_of(state: &Arc<AppState>, night: &Value, now: i64) -> Vec<(i64, String
         .filter_map(|event| {
             let at = (now - event["minutes_ago"].as_i64().unwrap() * MIN) / MIN * MIN;
             let Some(key) = key_of(state, event, now) else {
-                println!("night: no session for {event}; left out");
+                println!(
+                    "night: no session for a \"{}\" event {} min ago; left out",
+                    event["event"].as_str().unwrap_or_default(),
+                    event["minutes_ago"].as_i64().unwrap_or_default()
+                );
                 return None;
             };
             Some((at, key, observed(event["event"].as_str().unwrap())))
@@ -609,7 +619,14 @@ fn asker_of(state: &Arc<AppState>, night: &Value, now: i64) -> AnswersAtOnce {
         seen: std::sync::Mutex::default(),
         asked: std::sync::Mutex::default(),
     };
-    println!("night: the note's session is {}", asker.session);
+    println!(
+        "night: the note's session {}",
+        if asker.session.is_empty() {
+            "isn't in the lab"
+        } else {
+            "is found"
+        }
+    );
     asker
 }
 
@@ -626,10 +643,10 @@ fn check_night(state: &Arc<AppState>, night: &Value, look: i64, now: i64, asker:
         .into_iter()
         .filter(|row| row.posted_ms.is_some_and(|at| at >= look))
         .collect();
-    for row in posted.iter().rev() {
+    for (n, row) in posted.iter().rev().enumerate() {
         println!(
             "night: report {} at {}: {}, {} ({} sentences)",
-            row.id,
+            n + 1,
             hhmm(row.posted_ms.unwrap_or_default()),
             row.state,
             row.engine
@@ -662,7 +679,7 @@ fn check_night(state: &Arc<AppState>, night: &Value, look: i64, now: i64, asker:
         "NA1: reports refused overnight: {:?}",
         refused
             .iter()
-            .map(|r| (&r.id, &r.refusal))
+            .map(|r| (hhmm(r.created_ms), &r.refusal))
             .collect::<Vec<_>>()
     );
     assert!(
@@ -711,8 +728,8 @@ fn told_once(posted: &[juggler_core::storage::memory::reports::ReportRow]) {
                 .collect();
             assert!(
                 by.len() <= 1,
-                "NA1: report {} tells {} ({}) twice: {by:?}",
-                row.id,
+                "NA1: the report at {} tells {} ({}) twice: {by:?}",
+                hhmm(row.posted_ms.unwrap_or_default()),
                 cite["name"],
                 cite["state"]
             );
@@ -780,8 +797,8 @@ fn told_once_on_screen(posted: &[juggler_core::storage::memory::reports::ReportR
             let times = tellings.iter().filter(|id| **id == need.session_id).count();
             assert!(
                 times <= 1,
-                "NA1: report {} shows {} ({}) {times} times on Home",
-                row.id,
+                "NA1: the report at {} shows {} ({}) {times} times on Home",
+                hhmm(row.posted_ms.unwrap_or_default()),
                 need.name,
                 need.key
             );
@@ -864,7 +881,19 @@ fn one_card_per_alert(state: &Arc<AppState>, seeded: &[EndedAlert]) {
             None => cards.push((key, item.at_ms, 1)),
         }
     }
-    let said: Vec<String> = cards.iter().map(|(k, _, n)| format!("{k} ×{n}")).collect();
+    // A rollup key names the alert and its level; an item on its own is
+    // said as such, never by its id.
+    let said: Vec<String> = cards
+        .iter()
+        .map(|(k, _, n)| {
+            let label = if k.starts_with("alone:") {
+                "one notice"
+            } else {
+                k.as_str()
+            };
+            format!("{label} ×{n}")
+        })
+        .collect();
     println!(
         "night: {} This Mac alerts over, {} on Home: {}",
         seeded.len(),
