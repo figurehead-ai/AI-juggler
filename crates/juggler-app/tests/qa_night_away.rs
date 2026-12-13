@@ -29,6 +29,10 @@
     clippy::panic,
     reason = "a lab seeder: a failed step fails the setup, and it reports what it did"
 )]
+// The lab is this Mac's (scripts/qa/lab_scenario.sh), and the night's
+// stand-in tools are `/bin/sh` scripts made executable: Unix only, as the
+// other tests that run stand-in tools (build-windows checked it first).
+#![cfg(unix)]
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -39,12 +43,17 @@ use juggler_app::features::ai::tools::Row;
 use juggler_app::features::bot::model::BotModel;
 use juggler_app::features::conversations::procs::{Proc, Table};
 use juggler_app::features::conversations::scan::Os;
+use juggler_app::features::feed::commands::feed_page_impl;
+use juggler_app::features::feed::dto::FeedFiltersInfo;
+use juggler_app::features::notifications::sources;
 use juggler_app::features::observe::{
     EndKind, Observation, Observed, SessionState, Subject, TurnOutcome,
 };
 use juggler_app::features::reports::note_turns::NoteTurn;
 use juggler_app::features::reports::notes::{Asker, Route, Skip};
 use juggler_app::features::reports::runtime::Runner;
+use juggler_app::machine_alerts::{EndedAlert, OverloadAlertInfo};
+use juggler_app::paging::PageRequest;
 use juggler_app::state::{AppState, default_registry};
 use serde_json::Value;
 
@@ -710,6 +719,172 @@ fn told_once(posted: &[juggler_core::storage::memory::reports::ReportRow]) {
         }
     }
     println!("night: no report tells a need twice");
+    told_once_on_screen(posted);
+}
+
+/// The same, as Home's card draws each report (NA1, 10:51: "“invoice-cli
+/// · started 1:11 AM” is waiting on your answer." then "invoice-cli ·
+/// started 1:11 AM asks you"): read as the card gets it
+/// (`BotReportInfo::of`) and counted as `HomeFeedReport.tsx` draws it.
+/// A need line under a group whose sentences cite its session is that
+/// session's link (its state isn't drawn); every other need line draws its
+/// state. Each waiting session is told at most once on screen. By the
+/// cite's kind and id, never by words.
+fn told_once_on_screen(posted: &[juggler_core::storage::memory::reports::ReportRow]) {
+    use juggler_app::features::reports::source::BotReportInfo;
+    for row in posted {
+        let report = BotReportInfo::of(row);
+        let cited_by = |sentences: &[u32]| -> Vec<String> {
+            sentences
+                .iter()
+                .filter_map(|n| report.sentences.get(*n as usize))
+                .flat_map(|sentence| sentence.cites.iter())
+                .filter_map(|at| report.cites.get(*at as usize))
+                .filter(|cite| cite.kind == "session")
+                .map(|cite| cite.id.clone())
+                .collect()
+        };
+        let every: Vec<u32> = (0..u32::try_from(report.sentences.len()).unwrap()).collect();
+        // Each sentence that cites a session tells it once.
+        let mut tellings: Vec<String> = cited_by(&every);
+        let groups = report.groups.clone().unwrap_or_default();
+        let grouped: Vec<(&str, &str)> = groups
+            .iter()
+            .flat_map(|g| {
+                g.needs
+                    .iter()
+                    .map(|n| (n.key.as_str(), n.session_id.as_str()))
+            })
+            .collect();
+        // Needs no group holds are drawn on top, with their state.
+        tellings.extend(
+            report
+                .needs
+                .iter()
+                .filter(|n| n.key != "working")
+                .filter(|n| !grouped.contains(&(n.key.as_str(), n.session_id.as_str())))
+                .map(|n| n.session_id.clone()),
+        );
+        // A group's need draws its state unless the group's sentences cite it.
+        for group in &groups {
+            let cited = cited_by(&group.sentences);
+            tellings.extend(
+                group
+                    .needs
+                    .iter()
+                    .filter(|n| !cited.contains(&n.session_id))
+                    .map(|n| n.session_id.clone()),
+            );
+        }
+        for need in report.needs.iter().filter(|n| n.key != "working") {
+            let times = tellings.iter().filter(|id| **id == need.session_id).count();
+            assert!(
+                times <= 1,
+                "NA1: report {} shows {} ({}) {times} times on Home",
+                row.id,
+                need.name,
+                need.key
+            );
+        }
+    }
+    println!("night: no report shows a need twice on Home");
+}
+
+/// The night's This Mac alerts (`[[night_away.mac_alerts]]`): `times` of
+/// one alert, the first half an hour into the night and then one every
+/// `every_minutes`, each over after ten minutes. Each is told over
+/// through This Mac's own path (`sources::machine_alerts`) at the minute
+/// it ended, as the app tells it.
+fn mac_alerts_of(night: &Value, look: i64, now: i64) -> Vec<EndedAlert> {
+    let mut out = Vec::new();
+    for alert in night["mac_alerts"].as_array().into_iter().flatten() {
+        let every = alert["every_minutes"].as_i64().unwrap_or(60) * MIN;
+        for n in 0..alert["times"].as_i64().unwrap_or(1) {
+            let since_ms = look + 30 * MIN + n * every;
+            let ended_ms = since_ms + 10 * MIN;
+            if ended_ms > now {
+                break;
+            }
+            out.push(EndedAlert {
+                alert: OverloadAlertInfo {
+                    key: alert["key"].as_str().unwrap().to_owned(),
+                    kind: alert["key"].as_str().unwrap().to_owned(),
+                    title: alert["title"].as_str().unwrap().to_owned(),
+                    detail: alert["detail"].as_str().unwrap_or_default().to_owned(),
+                    session_id: None,
+                    place: None,
+                    subject_name: None,
+                    subject_bytes: None,
+                    subject_estimate: false,
+                    subject_cpu: None,
+                    subject_windows: None,
+                    other_apps: Vec::new(),
+                    since_ms,
+                },
+                ended_ms,
+            });
+        }
+    }
+    out.sort_by_key(|ended| ended.ended_ms);
+    out
+}
+
+/// One card per alert per day on Home's All (NA1: ten "Over now: your Mac
+/// is under memory pressure" cards): the feed's This Mac items, read
+/// through the page command, folded newest first as the UI folds them
+/// (`feed-rollup.ts` `cardsOf`: one rollup key within its window).
+fn one_card_per_alert(state: &Arc<AppState>, seeded: &[EndedAlert]) {
+    if seeded.is_empty() {
+        return;
+    }
+    let mut items = Vec::new();
+    let mut request = PageRequest::default();
+    for _ in 0..20 {
+        let page = feed_page_impl(state, &request, &FeedFiltersInfo::default()).unwrap();
+        items.extend(
+            page.items
+                .into_iter()
+                .filter(|item| item.kind == "this_mac"),
+        );
+        let Some(next) = page.next_cursor else { break };
+        request.cursor = Some(next);
+    }
+    // Rollup key → (the open card's newest time, how many it holds).
+    let mut cards: Vec<(String, i64, usize)> = Vec::new();
+    for item in &items {
+        let key = item
+            .rollup
+            .clone()
+            .unwrap_or_else(|| format!("alone:{}", item.id));
+        match cards
+            .iter_mut()
+            .find(|(k, head, _)| *k == key && head - item.at_ms <= item.rollup_window_ms)
+        {
+            Some(card) => card.2 += 1,
+            None => cards.push((key, item.at_ms, 1)),
+        }
+    }
+    let said: Vec<String> = cards.iter().map(|(k, _, n)| format!("{k} ×{n}")).collect();
+    println!(
+        "night: {} This Mac alerts over, {} on Home: {}",
+        seeded.len(),
+        cards.len(),
+        said.join(", ")
+    );
+    assert_eq!(
+        items.len(),
+        seeded.len(),
+        "NA1: every alert told over is in the feed"
+    );
+    let kinds: std::collections::BTreeSet<&str> = seeded
+        .iter()
+        .map(|ended| ended.alert.key.as_str())
+        .collect();
+    assert_eq!(
+        cards.len(),
+        kinds.len(),
+        "NA1: one card per alert in a night, never one each: {said:?}"
+    );
 }
 
 /// The agent's note was asked, answered, and what it says is left is told.
@@ -767,6 +942,8 @@ fn replay_the_night() {
     let times = settle(&state, night, look, now);
     let events = events_of(&state, night, now);
     let asker = asker_of(&state, night, now);
+    let alerts = mac_alerts_of(night, look, now);
+    let mut told_over = 0;
     // Most reports are briefed as a model briefs them; the third one
     // posted is drafted by a model that gives nothing, so the walk sees
     // code's own lines too.
@@ -803,6 +980,11 @@ fn replay_the_night() {
             juggler_app::features::digest::runtime::heard(&state, &observations);
             next += 1;
         }
+        while told_over < alerts.len() && alerts[told_over].ended_ms <= at {
+            let ended = &alerts[told_over];
+            sources::machine_alerts(&state, std::slice::from_ref(ended), ended.ended_ms);
+            told_over += 1;
+        }
         let model: &dyn BotModel = if u64::from(posted()) + 1 == fallback_at {
             &nothing
         } else {
@@ -824,4 +1006,5 @@ fn replay_the_night() {
 
     switch(&state, night);
     check_night(&state, night, look, now, &asker);
+    one_card_per_alert(&state, &alerts);
 }
