@@ -549,6 +549,31 @@ fn a_window_moving_only_through_a_note_still_gets_its_report() {
 /// before its groups, and the report the note earned was refused.
 #[test]
 fn a_note_alone_is_briefed_with_nothing_else_to_cite() {
+    let (report, written) = note_alone();
+    assert_eq!(written, Written::Posted(ID.into()));
+    assert!(!report.sentences.is_empty());
+}
+
+/// NA1 (12:11): that note-only window's report said "checked 0 records"
+/// beside its citation: the count was the window's news alone. It counts
+/// what the briefing read (its records, the note's session, every cited
+/// row), so a report that cites anything never says 0.
+#[test]
+fn a_note_only_window_counts_what_it_read_never_zero_beside_a_cite() {
+    let (report, written) = note_alone();
+    assert_eq!(written, Written::Posted(ID.into()));
+    let cited = report.cites.len();
+    assert!(cited > 0, "it cites the note's session");
+    assert!(
+        report.records_checked as usize >= cited,
+        "checked {} records beside {cited} cited",
+        report.records_checked
+    );
+}
+
+/// The window whose only news is the note `lazy-images`' agent answered,
+/// no Account low either, briefed and written.
+fn note_alone() -> (BotReportInfo, Written) {
     let mut day = without_merge(Variant::Plain);
     day.outcomes
         .retain(|o| o.id == id_of("lazy-images") || !o.is_news());
@@ -558,8 +583,7 @@ fn a_note_alone_is_briefed_with_nothing_else_to_cite() {
     assert!(day.news().is_empty(), "nothing else is news");
     let fake = Fake::with(Box::new(unmerged));
     let (_, report, _, written) = run_on(&day, &fake);
-    assert_eq!(written, Written::Posted(ID.into()));
-    assert!(!report.sentences.is_empty());
+    (report, written)
 }
 
 /// Row 57 (the coordinator's audit of the real-model run, where the stuck

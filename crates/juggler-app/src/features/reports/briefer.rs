@@ -392,11 +392,24 @@ impl Drafter for Briefer<'_> {
         let mut fallbacks = Vec::new();
         let mut routes = Vec::new();
         let mut agent_words = false;
+        // NA1 (12:11): what the briefing read, each record once: the
+        // window's news, each group's records and the sessions whose note
+        // it read. A window briefed from a note alone said "checked 0
+        // records" beside its citation.
+        let mut read: std::collections::BTreeSet<String> =
+            news.iter().map(|(outcome, _)| outcome.id.clone()).collect();
         for group in seed.groups().iter().filter(|g| g.written) {
             let records = records_of(group, &news, seed);
             if records.is_empty() {
                 continue;
             }
+            read.extend(records.iter().map(|(outcome, _)| outcome.id.clone()));
+            read.extend(
+                seed.notes
+                    .iter()
+                    .filter(|n| n.answer.is_some() && group.records.contains(&n.line.session_id))
+                    .map(|n| n.line.session_id.clone()),
+            );
             let mut today = seed.openers.clone();
             today.extend(
                 sentences
@@ -444,8 +457,13 @@ impl Drafter for Briefer<'_> {
         }
         let by_model = routes.iter().any(|(_, route)| *route != "code");
         *self.routes.borrow_mut() = routes;
+        read.extend(
+            sentences
+                .iter()
+                .flat_map(|s| s.rows.iter().map(|row| row.id.clone())),
+        );
         Drafted::Draft(Draft {
-            records_checked: u32::try_from(news.len()).unwrap_or(u32::MAX),
+            records_checked: u32::try_from(read.len()).unwrap_or(u32::MAX),
             // The model by its id when it wrote any group; code's lines
             // alone are posted with no model named (D-182).
             model: by_model

@@ -373,7 +373,10 @@ fn post(
                 sentences: &json(&sentences),
                 cites: &json(&cites),
                 digest_subject: seed.digest_subject.as_deref(),
-                records_checked: i64::from(draft.records_checked),
+                // Never fewer than it cites: a report that cites anything
+                // never says it checked 0 records (NA1, 12:11).
+                records_checked: i64::from(draft.records_checked)
+                    .max(i64::try_from(cites.len()).unwrap_or(i64::MAX)),
                 engine: draft.model.as_deref(),
                 prefs_rev: None,
                 has_agent_words: draft.has_agent_words,
