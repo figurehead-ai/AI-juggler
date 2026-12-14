@@ -517,3 +517,228 @@ fn after_a_restart_mid_absence_the_next_report_spans_from_the_last_posted_one() 
     );
     assert!(inner.scheduler.changed() >= 1);
 }
+
+/// A report the user saw, its window ending at `end`.
+fn seen_report(state: &AppState, end: i64) {
+    use juggler_core::storage::memory::reports::{NewReport, PostedReport};
+    let storage = state.storage.lock().unwrap();
+    let topic = storage.chat().reports_topic(0).unwrap();
+    storage
+        .bot_reports()
+        .insert_writing(&NewReport {
+            id: "seen",
+            conversation_id: &topic,
+            trigger: "scheduled",
+            trigger_ids: "[]",
+            window_start_ms: end - 3_600_000,
+            window_end_ms: end,
+            prompt_version: 1,
+            now_ms: end,
+            ..NewReport::default()
+        })
+        .unwrap();
+    storage
+        .bot_reports()
+        .post(
+            "seen",
+            &PostedReport {
+                needs: "[]",
+                sentences: r#"[{"text":"x.","cites":[0]}]"#,
+                cites: "[]",
+                now_ms: end,
+                ..PostedReport::default()
+            },
+        )
+        .unwrap();
+}
+
+/// 0.5.10 (the maintainer's install: the last report at 20:44, then none
+/// for 10 hours after the update to 0.5.9 started): the app starts with
+/// the last report seen hours ago and sessions active since. One report
+/// covering the whole time is due at once, as on a return, without
+/// waiting for the bus to hear anything; and only one.
+#[test]
+fn started_after_a_night_one_report_is_due_at_once_and_only_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let (state, _) = own_apps(dir.path());
+    let now = crate::commands::now_millis();
+    let evening = now - 10 * 3_600_000;
+    seen_report(&state, evening);
+    started_at(&state, now);
+    assert_eq!(state.digests.changed(), 2, "both sessions active since");
+    assert_eq!(state.digests.due_at(), Some(now), "one report at once");
+    assert_eq!(state.schedules.transient_due(super::TRANSIENT), Some(now));
+    let day = super::super::clock::day_start(now, &crate::features::schedule::zone::local());
+    let due = state
+        .digests
+        .shared
+        .lock()
+        .unwrap()
+        .scheduler
+        .take(now, day)
+        .unwrap();
+    assert_eq!(due.trigger, super::super::scheduler::Trigger::Returned);
+    assert_eq!(due.start_ms, evening, "from the last report seen");
+    assert_eq!(due.agents.len(), 2);
+    // Started again in the same run: nothing more.
+    started_at(&state, now + 60_000);
+    publish(&state);
+    assert_eq!(state.digests.due_at(), None, "one report, once");
+}
+
+/// 0.5.10: a restart soon after a report (an update an hour after it)
+/// makes no report of its own: the window resumes and waits for its
+/// triggers.
+#[test]
+fn started_soon_after_a_report_waits_for_its_triggers() {
+    let dir = tempfile::tempdir().unwrap();
+    let (state, _) = own_apps(dir.path());
+    let now = crate::commands::now_millis();
+    seen_report(&state, now - 3_600_000);
+    started_at(&state, now);
+    assert_eq!(state.digests.changed(), 2, "the sessions are carried");
+    assert_eq!(state.digests.due_at(), None, "a change alone isn't due");
+}
+
+/// 0.5.10: the catch-up report waits while the user is away (an app
+/// restarted with no one at the Mac), and comes once on their return.
+#[test]
+fn started_while_away_the_catch_up_waits_for_the_return() {
+    let dir = tempfile::tempdir().unwrap();
+    let (state, _) = own_apps(dir.path());
+    let now = crate::commands::now_millis();
+    seen_report(&state, now - 10 * 3_600_000);
+    state
+        .notifier
+        .presence()
+        .set_last_input_for_test(now - 3 * 3_600_000);
+    started_at(&state, now);
+    assert_eq!(state.digests.due_at(), None, "away: nothing for no one");
+    assert!(state.notifier.presence().input(now, 0));
+    returned(&state, now);
+    assert_eq!(state.digests.due_at(), Some(now), "one report on return");
+}
+
+/// 0.5.10 (found in `slot_on`: the slot was asked before the window
+/// resumed, so a 9:00 time of day that came before anything was heard
+/// after a restart found nothing changed and was dropped): a time of day
+/// right after a restart, with nothing heard, still takes its report.
+#[test]
+fn a_time_of_day_after_a_restart_with_nothing_heard_takes_its_report() {
+    let dir = tempfile::tempdir().unwrap();
+    let (state, _) = own_apps(dir.path());
+    let now = crate::commands::now_millis();
+    let before = now - 90 * 60_000;
+    seen_report(&state, before);
+    slot_on(&state, now, None);
+    assert_eq!(
+        state
+            .digests
+            .shared
+            .lock()
+            .unwrap()
+            .scheduler
+            .window_start(),
+        Some(now),
+        "the time of day took a report covering the sessions since the last"
+    );
+}
+
+/// 0.5.10 (the NA1 replay with a restart: the report due after it was
+/// taken and then dropped, as nothing the bus heard before the restart
+/// was kept, so no agent was gathered): after a restart the report on
+/// return is written, each session told by where it stands now, and one
+/// with nothing to say doesn't count against the day's reports.
+#[test]
+fn the_report_after_a_restart_tells_each_session_as_it_stands_now() {
+    use crate::features::conversations::scan::State;
+    let dir = tempfile::tempdir().unwrap();
+    let (state, _) = own_apps(dir.path());
+    crate::test_support::live_look(
+        &state,
+        &[
+            ("acc-1", "claude-code", "c-docs", State::AsksYou),
+            ("acc-1", "claude-code", "c-api", State::Working),
+        ],
+    );
+    let now = crate::commands::now_millis();
+    seen_report(&state, now - 10 * 3_600_000);
+    started_at(&state, now);
+    let day = super::super::clock::day_start(now, &crate::features::schedule::zone::local());
+    let (due, events) = {
+        let mut inner = state.digests.shared.lock().unwrap();
+        let due = inner.scheduler.take(now, day).unwrap();
+        let events: BTreeMap<String, Vec<(i64, Observed)>> = due
+            .agents
+            .iter()
+            .map(|agent| {
+                (
+                    agent.clone(),
+                    inner.window.remove(agent).unwrap_or_default(),
+                )
+            })
+            .collect();
+        (due, events)
+    };
+    let docs = crate::features::sessions::seen::source_key("acc-1", "c-docs");
+    assert!(
+        events[&docs].iter().any(|(_, event)| *event
+            == Observed::StateEntered {
+                state: SessionState::AsksYou
+            }),
+        "where it stands now is kept for the window"
+    );
+    let writers = Writers::for_tests();
+    assert!(
+        make_with(&state, &writers.digest, &due, events),
+        "the report after the restart is written"
+    );
+    let shown = digests_in_feed(&state, &FeedFiltersInfo::default());
+    assert_eq!(shown.len(), 1);
+    assert!(shown[0].lines.iter().any(|line| line.session_id == docs));
+}
+
+/// 0.5.10: what the bus heard is kept on disk on the app's tick, so a
+/// restart (an update) resumes with it: the session that stopped with an
+/// error before the restart still makes its Important report due after,
+/// with the facts that tell it.
+#[test]
+fn what_the_bus_heard_before_a_restart_is_kept_and_resumed() {
+    let dir = tempfile::tempdir().unwrap();
+    let now = crate::commands::now_millis();
+    let key = crate::features::sessions::seen::source_key("acc-1", "c-docs");
+    {
+        let (state, obs) = own_apps(dir.path());
+        seen_report(&state, now - 30 * 60_000);
+        started_at(&state, now - 20 * 60_000);
+        heard(
+            &state,
+            &[obs(
+                &key,
+                Observed::Ended {
+                    how: EndKind::Error,
+                },
+            )],
+        );
+        keep(&state);
+    }
+    // The next run, on the same data, a minute on (the heard event is
+    // stamped on own_apps' clock, read just after `now`).
+    let now = now + 60_000;
+    let state = crate::test_support::bare_state(dir.path().join("data"));
+    started_at(&state, now);
+    let inner = state.digests.shared.lock().unwrap();
+    assert!(
+        inner.window[&key].iter().any(|(_, event)| *event
+            == Observed::Ended {
+                how: EndKind::Error
+            }),
+        "what was heard before the restart is resumed"
+    );
+    let day = super::super::clock::day_start(now, &crate::features::schedule::zone::local());
+    assert_eq!(
+        inner.scheduler.due_at(day).map(|(_, trigger)| trigger),
+        Some(super::super::scheduler::Trigger::Important),
+        "and still makes its report due"
+    );
+}

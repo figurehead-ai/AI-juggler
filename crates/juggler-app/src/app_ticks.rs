@@ -107,6 +107,10 @@ pub(crate) fn spawn_read_model_ticks(
         // D-175: whether the user is at this Mac (input, the lock), for
         // the reports' away and return.
         features::notifications::presence::tick(&quota_state);
+        // 0.5.10: the reports' window resumed once a run, at start, so a
+        // restart or an update never leaves the reports waiting on the
+        // next thing the bus hears (a flag after the first).
+        features::digest::runtime::started(&quota_state);
     });
     let live_app = conversations_app.clone();
     features::conversations::spawn_tick(conversations_app, index_state.clone());

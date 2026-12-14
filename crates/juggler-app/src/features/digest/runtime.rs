@@ -36,6 +36,9 @@ use crate::state::AppState;
 pub const ON_KEY: &str = "digest.on";
 /// Observations kept per agent between two digests (the oldest go first).
 const EVENTS_KEPT: usize = 64;
+/// 0.5.10: the app setting the window's observations are kept in between
+/// two runs, so a restart (an update) loses at most the last tick's.
+pub const WINDOW_KEY: &str = "digest.window";
 
 /// The digest is on (the user's switch; on unless turned off).
 #[must_use]
@@ -53,6 +56,8 @@ struct Inner {
     made: u64,
     /// The window's start was read from the reports kept (once a run).
     resumed: bool,
+    /// The window changed since it was last kept ([`keep`]).
+    dirty: bool,
 }
 
 type Shared = Bell<Inner>;
@@ -76,6 +81,16 @@ impl Digests {
         self.writer
             .get_or_init(|| state.memory_writers.take_digest())
             .as_ref()
+    }
+
+    /// 0.5.10: what this run held in memory (the scheduler, the window
+    /// the bus heard) dropped, as the next run starts without it; the
+    /// writer stays. The night-away lab's replay restarts the app with it
+    /// in one test process, where a second state gets no writers.
+    pub fn forget(&self) {
+        if let Ok(mut inner) = self.shared.lock() {
+            *inner = Inner::default();
+        }
     }
 
     /// Digests made since the app started.
@@ -169,6 +184,7 @@ pub fn heard(state: &Arc<AppState>, observations: &[Observation]) {
             events.push((obs.at_ms, obs.event.clone()));
             any = true;
         }
+        inner.dirty |= any;
     }
     if any {
         publish(state);
@@ -201,6 +217,55 @@ pub fn returned(state: &AppState, now: i64) {
     publish(state);
 }
 
+/// 0.5.10 (found on the maintainer's install: no report for 10 hours
+/// after updating to 0.5.9): AI Juggler started, or restarted for an
+/// update. The window resumes at once ([`resume`]), never only when the
+/// bus first hears something, and its next due time is published. Called
+/// on the app's 30 s tick; after the first call it only looks at a flag.
+pub fn started(state: &Arc<AppState>) {
+    started_at(state, crate::commands::now_millis());
+}
+
+/// [`started`] at `now` (a test's or the night-away replay's clock).
+pub fn started_at(state: &Arc<AppState>, now: i64) {
+    if resume(state, now) {
+        publish(state);
+    }
+    keep(state);
+}
+
+/// 0.5.10: the window's observations kept on disk when they changed (the
+/// app's 30 s tick), so the next run resumes with what this one heard:
+/// what made a report due (a failure, a need, progress) and the facts it
+/// tells, never only that something changed.
+pub fn keep(state: &Arc<AppState>) {
+    let kept: Option<Vec<(String, i64, Observed)>> =
+        state.digests.shared.lock().ok().and_then(|mut inner| {
+            std::mem::replace(&mut inner.dirty, false).then(|| {
+                inner
+                    .window
+                    .iter()
+                    .flat_map(|(session, events)| {
+                        events
+                            .iter()
+                            .map(move |(at, event)| (session.clone(), *at, event.clone()))
+                    })
+                    .collect()
+            })
+        });
+    let Some(kept) = kept else {
+        return;
+    };
+    let Ok(json) = serde_json::to_string(&kept) else {
+        return;
+    };
+    if let Ok(storage) = state.storage.lock()
+        && let Err(error) = storage.app_settings().set(WINDOW_KEY, &json)
+    {
+        tracing::warn!("reports: the window wasn't kept: {error}");
+    }
+}
+
 /// 0.5.7 (found on Dev): once a run, where the next window starts, read
 /// from the reports kept: the last one the user saw
 /// ([`juggler_core::storage::memory::BotReportsRepo::shown_until`]), so
@@ -209,7 +274,16 @@ pub fn returned(state: &AppState, now: i64) {
 /// since then, in AI Juggler and in the user's own apps alike (D-175),
 /// are carried as changed: what the bus heard before the restart is gone
 /// with it, and each is read again for the window's facts.
-fn resume(state: &Arc<AppState>, now: i64) {
+///
+/// 0.5.10: a change alone fires no report, and a return heard before the
+/// restart was lost with it. So when the last report the user saw is
+/// [`AWAY_MS`] old or more and sessions were active since, one catch-up
+/// report is due at once, as on a return (still never while the user is
+/// away, nor inside quiet hours: [`Scheduler::due_at`] holds it).
+/// `true` when this call resumed (the first of the run).
+///
+/// [`AWAY_MS`]: crate::features::notifications::AWAY_MS
+fn resume(state: &Arc<AppState>, now: i64) -> bool {
     // Taken before reading, so a read that hears the bus never comes
     // back in here.
     let first = state
@@ -218,43 +292,138 @@ fn resume(state: &Arc<AppState>, now: i64) {
         .lock()
         .is_ok_and(|mut inner| !std::mem::replace(&mut inner.resumed, true));
     if !first {
-        return;
+        return false;
     }
-    let start = state
+    let (start, kept) = state
         .storage
         .lock()
         .ok()
-        .and_then(|storage| storage.bot_reports().shown_until().ok())
-        .flatten();
+        .map(|storage| {
+            let start = storage.bot_reports().shown_until().ok().flatten();
+            let kept: Vec<(String, i64, Observed)> = storage
+                .app_settings()
+                .get(WINDOW_KEY)
+                .ok()
+                .flatten()
+                .and_then(|json| serde_json::from_str(&json).ok())
+                .unwrap_or_default();
+            (start, kept)
+        })
+        .unwrap_or_default();
+    // What the last run heard since the last report seen.
+    let kept: Vec<_> = kept
+        .into_iter()
+        .filter(|(_, at, _)| start.is_none_or(|start| *at >= start) && *at <= now)
+        .collect();
     let active = start
         .map(|start| active_since(state, start, now))
         .unwrap_or_default();
+    let catch_up = !(active.is_empty() && kept.is_empty())
+        && start.is_some_and(|start| now - start >= crate::features::notifications::AWAY_MS);
     if let Ok(mut inner) = state.digests.shared.lock() {
         inner.scheduler.resume_from(start);
-        for (session, at) in active {
+        for (session, at, event) in kept {
+            inner.scheduler.heard(&session, heard_as(&event), at);
+            let events = inner.window.entry(session).or_default();
+            if events.len() >= EVENTS_KEPT {
+                events.remove(0);
+            }
+            events.push((at, event));
+        }
+        for (session, at, now_in) in active {
             inner.scheduler.heard(&session, Heard::Change, at);
+            // 0.5.10: what the bus heard is gone with the restart; where
+            // the session stands now is kept for the window's facts (its
+            // turns are read again from its transcript when it is told).
+            let events = inner.window.entry(session).or_default();
+            if let Some(event) = now_in
+                && events.is_empty()
+            {
+                events.push((at, event));
+            }
+        }
+        if catch_up {
+            inner.scheduler.back(now);
         }
     }
+    if catch_up {
+        tracing::info!(
+            "reports: started with the last report seen {} min ago and sessions active since; one report at once",
+            (now - start.unwrap_or(now)) / 60_000
+        );
+    }
+    true
 }
 
 /// The sessions with activity since `start`, by the key the bus hears
-/// them by, each with its last activity.
-fn active_since(state: &Arc<AppState>, start: i64, now: i64) -> Vec<(String, i64)> {
+/// them by, each with its last activity and where it stands now, as what
+/// the bus would have told of it last.
+fn active_since(
+    state: &Arc<AppState>,
+    start: i64,
+    now: i64,
+) -> Vec<(String, i64, Option<Observed>)> {
     let own = crate::features::conversations::titled_snapshot(state)
         .into_iter()
-        .filter_map(|row| Some((row.id, row.last_activity_ms.filter(|at| *at >= start)?)));
+        .filter_map(|row| {
+            let at = row.last_activity_ms.filter(|at| *at >= start)?;
+            Some((row.id, at, own_state(&row.status)))
+        });
     let outside = crate::features::sessions::seen::outside(state, now)
         .into_iter()
         .filter_map(|row| {
             let at = row.last_activity_ms.filter(|at| *at >= start)?;
-            Some((crate::features::sessions::seen::key_of(&row), at))
+            Some((
+                crate::features::sessions::seen::key_of(&row),
+                at,
+                Some(outside_state(row.state.as_deref())),
+            ))
         });
     // D-196: a progress note's turn is never the activity that seeds a
     // report.
     own.chain(outside)
-        .map(|(key, at)| (key, at.min(now)))
-        .filter(|(key, at)| !state.notes.covers(key, *at))
+        .map(|(key, at, now_in)| (key, at.min(now), now_in))
+        .filter(|(key, at, _)| !state.notes.covers(key, *at))
         .collect()
+}
+
+/// A session of AI Juggler's own, by its status word.
+fn own_state(status: &str) -> Option<Observed> {
+    use crate::features::observe::EndKind;
+    let state = match status {
+        "starting" | "running" => SessionState::Working,
+        "waiting_user" => SessionState::AsksYou,
+        "stuck" => SessionState::Stuck,
+        "quota_blocked" => SessionState::LimitHit,
+        "finished" => SessionState::Finished,
+        "failed" => SessionState::Failed,
+        "stopped" | "handed_over" => {
+            return Some(Observed::Ended {
+                how: EndKind::Stopped,
+            });
+        }
+        _ => return None,
+    };
+    Some(Observed::StateEntered { state })
+}
+
+/// A session in the user's own apps, by its state word (`None`: it isn't
+/// open). One that closed is told as ended, never as finished on its own:
+/// AI Juggler can't read how it ended.
+fn outside_state(word: Option<&str>) -> Observed {
+    use crate::features::observe::EndKind;
+    let state = match word {
+        Some("asks_you") => SessionState::AsksYou,
+        Some("done_review") => SessionState::Finished,
+        Some("idle") => SessionState::Idle,
+        Some("working") => SessionState::Working,
+        _ => {
+            return Observed::Ended {
+                how: EndKind::Unknown,
+            };
+        }
+    };
+    Observed::StateEntered { state }
 }
 
 /// The next report's due time now (away and quiet hours read fresh),
@@ -292,6 +461,10 @@ pub fn slot_on(
     now: i64,
     runner: Option<&crate::features::reports::runtime::Runner<'_>>,
 ) {
+    // 0.5.10: resumed first, so a time of day that comes before anything
+    // is heard after a restart sees the window's changes, never an empty
+    // one (it was dropped).
+    resume(state, now);
     if let Ok(mut inner) = state.digests.shared.lock() {
         inner.scheduler.slot(now);
     }
@@ -352,11 +525,20 @@ pub fn due_now_on(
             return None;
         }
         let due = inner.scheduler.take(now, clock.day_start_ms)?;
+        // 0.5.10: every agent the report is due for is gathered, what the
+        // bus kept of it or not (after a restart nothing was kept): its
+        // row and transcript are read for its facts.
         let events = due
             .agents
             .iter()
-            .filter_map(|agent| inner.window.remove(agent).map(|e| (agent.clone(), e)))
+            .map(|agent| {
+                (
+                    agent.clone(),
+                    inner.window.remove(agent).unwrap_or_default(),
+                )
+            })
             .collect();
+        inner.dirty = true;
         Some((due, events))
     });
     if let Some((due, events)) = taken {
@@ -377,6 +559,7 @@ pub fn due_now_on(
                     events.drain(..over);
                     *window = events;
                 }
+                inner.dirty = true;
             }
         }
     }
@@ -445,13 +628,21 @@ fn gather_at(
         + super::outside::quiet(state, &events);
     let agents = events
         .into_iter()
-        .map(|(session, events)| {
+        .filter_map(|(session, events)| {
             // D-175: a session in the user's own apps, by its source key.
             if let Some(row) = outside.get(&session) {
-                return super::outside::facts(state, row, session, events, window, &budget);
+                return Some(super::outside::facts(
+                    state, row, session, events, window, &budget,
+                ));
             }
             let row = rows.iter().find(|row| row.id == session);
-            AgentFacts {
+            // 0.5.10: an agent carried with nothing heard (after a
+            // restart) is read only when it is a session: a task's or a
+            // pull request's key isn't one, quiet or not.
+            if events.is_empty() && row.is_none() {
+                return None;
+            }
+            Some(AgentFacts {
                 // 0.5.2 G21: as the rail names it (its title, never its
                 // folder with a counter: "web (1)").
                 name: row.map_or_else(
@@ -484,7 +675,7 @@ fn gather_at(
                     }),
                 session,
                 events,
-            }
+            })
         })
         .collect();
     (agents, u32::try_from(quiet).unwrap_or(u32::MAX))
@@ -569,6 +760,8 @@ fn make_on(
     let (agents, quiet) = gather_at(state, events, window, now);
     let digest = rollup(window, &agents, quiet);
     if digest.lines.is_empty() {
+        // Nothing to tell: it doesn't count against the day's reports.
+        nothing_new(state, due.end_ms);
         return false;
     }
     // ADR-0042 §3: where reports are written (an engine routed for them
