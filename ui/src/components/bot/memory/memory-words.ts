@@ -72,7 +72,7 @@ export const MEMORY = {
   watches: (n: number) => `All your watches · ${n}`,
   watchesHelp: "Set here or on the Watches page. They aren’t part of Bot’s memory, and stay when you clear the conversation.",
   forgetAll: "Forget everything",
-  forgetAllHelp: "Clears what you told Bot and what it noticed. Your conversation, sessions, tasks and watches stay.",
+  forgetAllHelp: "Clears what you told Bot and what it noticed. Your conversation, sessions, tasks and watches stay, and so does what you set for reports and the feed.",
   forgetAllAsk: "Forget everything Bot keeps?",
   forgetAllFacts: (told: number, noticed: number) => `${told} things you told Bot and ${noticed} it noticed go, with their links in its map. This can’t be undone.`,
   forgetAllDone: (n: number) => (n === 1 ? "Forgot 1 memory." : `Forgot ${n} memories.`),
