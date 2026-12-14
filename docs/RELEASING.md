@@ -289,7 +289,13 @@ low-load check before a push. A release goes like this:
    UI build, no dependents' tests, no doctests: CI runs them. Its base is the
    branch's upstream (what the push adds) unless `--base` names one. It
    stamps the commit like the other modes, so the pre-push hook accepts it.
-3. **Push, and open or update the release PR to `main`.** CI runs every gate
+3. **Push, and open or update the release PR to `main`.** The release PR
+   stays a **draft** while its work lands (the maintainer, 2026-12-14): a
+   draft runs no CI, so the branch takes pushes freely, each after its own
+   static checks and targeted tests. `verify` fails on a draft by design, so
+   a draft is never green. At the end, after the full preflight on a still
+   tree, `gh pr ready <number>` runs every gate once, on the exact commit
+   that merges; each push after that runs them again. CI runs every gate
    on GitHub's standard runners (free for this public repository; larger
    runners are billed and never used):
 
