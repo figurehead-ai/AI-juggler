@@ -430,15 +430,7 @@ fn coming_back_to_the_mac_makes_one_report_covering_the_time_away() {
     assert!(state.notifier.presence().input(now, 0));
     returned(&state, now);
     assert_eq!(state.digests.due_at(), Some(now), "one report at once");
-    let day = super::super::clock::day_start(now, &crate::features::schedule::zone::local());
-    let due = state
-        .digests
-        .shared
-        .lock()
-        .unwrap()
-        .scheduler
-        .take(now, day)
-        .unwrap();
+    let due = take_at(&state, now);
     assert_eq!(due.trigger, super::super::scheduler::Trigger::Returned);
     assert_eq!(due.agents, vec![key]);
     publish(&state);
@@ -568,15 +560,7 @@ fn started_after_a_night_one_report_is_due_at_once_and_only_one() {
     assert_eq!(state.digests.changed(), 2, "both sessions active since");
     assert_eq!(state.digests.due_at(), Some(now), "one report at once");
     assert_eq!(state.schedules.transient_due(super::TRANSIENT), Some(now));
-    let day = super::super::clock::day_start(now, &crate::features::schedule::zone::local());
-    let due = state
-        .digests
-        .shared
-        .lock()
-        .unwrap()
-        .scheduler
-        .take(now, day)
-        .unwrap();
+    let due = take_at(&state, now);
     assert_eq!(due.trigger, super::super::scheduler::Trigger::Returned);
     assert_eq!(due.start_ms, evening, "from the last report seen");
     assert_eq!(due.agents.len(), 2);
@@ -741,4 +725,17 @@ fn what_the_bus_heard_before_a_restart_is_kept_and_resumed() {
         Some(super::super::scheduler::Trigger::Important),
         "and still makes its report due"
     );
+}
+
+/// The report due at `now`, taken from the scheduler.
+fn take_at(state: &Arc<AppState>, now: i64) -> super::super::scheduler::Due {
+    let day = super::super::clock::day_start(now, &crate::features::schedule::zone::local());
+    state
+        .digests
+        .shared
+        .lock()
+        .unwrap()
+        .scheduler
+        .take(now, day)
+        .unwrap()
 }

@@ -234,7 +234,7 @@ describe("AJ-E1010 updates", () => {
     expect(container.textContent).toContain("Check for updates while AI Juggler Nightly runs");
     // The hint says what "on" does: when it asks, and that nothing installs by itself.
     expect(container.querySelector("[data-testid='pref-update-check-on-launch']")?.textContent).toContain(
-      "Asks for a new version at start, about every 6 hours, and when your Mac wakes. Nothing installs until you choose Install.",
+      "Asks for a new version at start, about every 6 hours, and when your computer wakes. Nothing installs until you choose Install.",
     );
   });
 

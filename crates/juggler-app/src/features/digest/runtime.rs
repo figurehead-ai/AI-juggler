@@ -219,7 +219,7 @@ pub fn returned(state: &AppState, now: i64) {
 
 /// 0.5.10 (found on the maintainer's install: no report for 10 hours
 /// after updating to 0.5.9): AI Juggler started, or restarted for an
-/// update. The window resumes at once ([`resume`]), never only when the
+/// update. The window resumes at once (`resume`), never only when the
 /// bus first hears something, and its next due time is published. Called
 /// on the app's 30 s tick; after the first call it only looks at a flag.
 pub fn started(state: &Arc<AppState>) {

@@ -58,7 +58,7 @@ export function groupRoom(lens: string, group: RailGroup, known: KnownPlaceInfo 
 
 /** Whether the App `appId` (or folder `folder`) is out of usage now, from
  * the shared reads every Out mark uses. */
-export function useOutOfUsage(): (appId: string | null | undefined, folder: string | null | undefined) => boolean {
+function useOutOfUsage(): (appId: string | null | undefined, folder: string | null | undefined) => boolean {
   const { displays } = useQuotaDisplays();
   const accounts = useSubscriptions(0, true, READINGS_EVERY_MS);
   return useCallback((appId, folder) => roomMarkOfApp(appId, folder, accounts, displays, [])?.kind === "out", [accounts, displays]);

@@ -370,13 +370,19 @@ mod schedule_tests {
         assert_eq!(schedule.wait_ms(clocks.wall), TICK_MS);
     }
 
-    #[test]
-    fn a_wake_asks_once_a_minute_later_unless_an_answer_is_recent() {
+    /// A schedule past its launch check, which asked and was answered.
+    fn launched() -> (Clocks, CheckSchedule) {
         let mut clocks = Clocks::new();
         let mut schedule = schedule(&clocks);
         clocks.run(LAUNCH_DELAY_MS);
         assert!(clocks.due(&mut schedule, true, None));
         schedule.done(clocks.wall);
+        (clocks, schedule)
+    }
+
+    #[test]
+    fn a_wake_asks_once_a_minute_later_unless_an_answer_is_recent() {
+        let (mut clocks, mut schedule) = launched();
         let answered = clocks.wall;
         // Asleep 20 minutes, right after the check: no second ask.
         clocks.run(TICK_MS);
@@ -442,11 +448,7 @@ mod schedule_tests {
 
     #[test]
     fn a_clock_set_back_keeps_the_next_turn_within_reach() {
-        let mut clocks = Clocks::new();
-        let mut schedule = schedule(&clocks);
-        clocks.run(LAUNCH_DELAY_MS);
-        assert!(clocks.due(&mut schedule, true, None));
-        schedule.done(clocks.wall);
+        let (mut clocks, mut schedule) = launched();
         // Set back two days: the turn planned on the old clock would be
         // two days and six hours off.
         clocks.wall -= 2 * 24 * 60 * 60_000;
