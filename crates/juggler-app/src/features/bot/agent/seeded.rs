@@ -347,6 +347,13 @@ impl Run<'_, '_> {
                     line.contains(fact) && line.len() < fact.len() + ONE_FACT_SLACK
                 })
             });
+            // 0.5.10: Bot's own topic for the feature (its reports) keeps
+            // its first line, how it is going, first: "is it working or
+            // what?" is answered by it, the node holds the settings.
+            let lead = crate::features::bot::about::topic_lead(feature.section.key);
+            if let Some(at) = self.world.iter().position(|l| l.starts_with(&lead)) {
+                nodes.insert(0, self.world.remove(at));
+            }
             nodes.push(node_line(feature, &why, &facts));
             self.seeded_step(sink, "seeded_status", feature.section.key, &[]);
         }
@@ -1478,12 +1485,20 @@ impl super::Run<'_, '_> {
             || faq::found(&self.goal.question, self.meaning.as_ref())
                 .is_some_and(|(_, by)| by == faq::By::Phrase);
         // 0.5.10 (AJ-E3872 req. 3, "the live fact wins"): a feature node's
-        // facts, read now, stay above the guide's general words too.
+        // facts and Bot's own lines about this user, read now, stay above
+        // the guide's general words too (on a 4K row "is it working or
+        // what?" kept the Tasks page and lost "My reports are mostly
+        // working").
         let mut ready = ready.to_vec();
         ready.extend(
             self.world
                 .iter()
-                .filter(|l| crate::features::bot::features::is_node_line(l))
+                .filter(|l| {
+                    crate::features::bot::features::is_node_line(l)
+                        || crate::features::bot::about::LABELS
+                            .iter()
+                            .any(|label| l.starts_with(label))
+                })
                 .cloned(),
         );
         passage_first(&mut self.world, if clear { &[] } else { &ready });

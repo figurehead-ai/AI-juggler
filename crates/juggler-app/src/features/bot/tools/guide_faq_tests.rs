@@ -10,7 +10,8 @@ fn entry_of(question: &str) -> usize {
     entries()
         .iter()
         .position(|e| e.question == question)
-        .unwrap_or_else(|| panic!("no entry {question:?}"))
+        .ok_or_else(|| format!("no entry {question:?}"))
+        .unwrap()
 }
 
 /// One entry per question of every `asks:` line, none lost; a page's own

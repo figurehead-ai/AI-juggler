@@ -49,7 +49,12 @@ const NOT_GUIDE: &[&str] = &["which session started first"];
 
 /// The first request `model` gets for `question` on `persona`'s fixture
 /// and `screen`.
-fn first_request(model: &dyn Requests, persona: &str, screen: &Screen, question: &str) -> String {
+pub(super) fn first_request(
+    model: &dyn Requests,
+    persona: &str,
+    screen: &Screen,
+    question: &str,
+) -> String {
     let fx = super::fixture(persona).unwrap();
     let mut input = rm::input(question, None);
     input.here = Some(here_of(&fx, screen));
@@ -58,7 +63,7 @@ fn first_request(model: &dyn Requests, persona: &str, screen: &Screen, question:
 }
 
 /// A model whose first request is read back.
-trait Requests {
+pub(super) trait Requests {
     fn model(&self) -> &dyn BotModel;
     fn first_prompt(&self) -> String;
 }

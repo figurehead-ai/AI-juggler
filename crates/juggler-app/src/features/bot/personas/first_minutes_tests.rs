@@ -10,10 +10,9 @@
 //! engine without embeddings gets; on this computer's model they rank by
 //! meaning first.
 
-use super::bank::{Case, Screen};
-use super::harness::here_of;
+use super::bank::Case;
+use super::guide_cases::first_request;
 use crate::features::bot::fake::Fake;
-use crate::features::bot::real_model_tests as rm;
 
 /// Each row, the facts its request must carry and what it must not.
 const ROWS: &[(&str, &[&str], &[&str])] = &[
@@ -69,21 +68,6 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
     ),
 ];
 
-/// The first request the fake gets for `question` on `persona`'s fixture
-/// and `screen`.
-fn first_request(persona: &str, screen: &Screen, question: &str) -> String {
-    let fx = super::fixture(persona).unwrap();
-    let mut input = rm::input(question, None);
-    input.here = Some(here_of(&fx, screen));
-    let fake = Fake::new();
-    crate::features::bot::commands::bot_ask_with(&fx.state, &input, &fake).unwrap();
-    let requests = fake.requests.borrow();
-    requests
-        .first()
-        .map(|r| r.prompt.clone())
-        .unwrap_or_default()
-}
-
 /// The bank's cases of `ROWS`, each with its facts.
 fn cases() -> Vec<(Case, &'static [&'static str], &'static [&'static str])> {
     let all = super::bank::all();
@@ -106,7 +90,7 @@ fn rows_67_to_73_carry_their_facts() {
     let mut missed = Vec::new();
     for (case, must, never) in cases() {
         let question = case.turns.last().unwrap();
-        let prompt = first_request(case.persona, &case.screen, question);
+        let prompt = first_request(&Fake::new(), case.persona, &case.screen, question);
         let at = format!("{} {} {}", case.id, case.persona, case.screen.label());
         for fact in must {
             if !prompt.contains(fact) {

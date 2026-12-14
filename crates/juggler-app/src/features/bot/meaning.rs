@@ -285,6 +285,9 @@ pub fn join(
     }
 }
 
+/// The guide's chunks, best first: each with its score and its nearest line.
+type Ranked = Vec<(usize, f32, String)>;
+
 /// How many guide chunks a meaning keeps, best first (enough that the
 /// best of another page is among them, for the passage's margin).
 pub const GUIDE_RANKED: usize = 64;
@@ -300,7 +303,7 @@ fn nearest_chunks(
     material: &[(super::tools::guide::Owner, String)],
     asked: &Embedding,
     kept: &HashMap<String, Embedding>,
-) -> (Vec<(usize, f32, String)>, Vec<(usize, f32)>) {
+) -> (Ranked, Vec<(usize, f32)>) {
     let vectors: Vec<(super::tools::guide::Owner, &str, &Embedding)> = material
         .iter()
         .filter_map(|(owner, line)| kept.get(line).map(|v| (*owner, line.as_str(), v)))

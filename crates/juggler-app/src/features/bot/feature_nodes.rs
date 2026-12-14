@@ -216,15 +216,15 @@ fn notification_setting_facts(state: &Arc<AppState>, _now_ms: i64) -> Vec<String
         (kinds.digest, "the agent digest"),
     ];
     let said = |on: bool| -> String {
-        let names: Vec<&str> = named
+        let kinds_said: Vec<&str> = named
             .iter()
             .filter(|(is, _)| *is == on)
             .map(|(_, n)| *n)
             .collect();
-        if names.is_empty() {
+        if kinds_said.is_empty() {
             "none".to_owned()
         } else {
-            names.join(", ")
+            kinds_said.join(", ")
         }
     };
     out.push(format!(

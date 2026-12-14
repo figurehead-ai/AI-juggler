@@ -53,7 +53,14 @@ pub const REPORTS: Feature = Feature {
     section: super::about::TOPICS[1],
     name: "Bot reports",
     changed_in: "by telling Bot (\u{201c}a report at 8 on weekdays\u{201d}); the times are listed in Settings \u{203a} Advanced \u{203a} Scheduled work",
-    facts: |state, now_ms| report_facts(state, now_ms, true),
+    // The progress note is its own node.
+    facts: |state, now_ms| {
+        let mut facts = report_facts(state, now_ms, true);
+        if facts.len() > 1 && facts.last() == Some(&progress_note_fact(state)) {
+            facts.pop();
+        }
+        facts
+    },
 };
 
 /// Watches.

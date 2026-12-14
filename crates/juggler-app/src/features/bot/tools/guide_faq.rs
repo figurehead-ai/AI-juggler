@@ -153,51 +153,11 @@ fn word_docs() -> &'static [Vec<String>] {
     })
 }
 
-/// Each entry's words share for `question` (BM25, k1 1.2, b 0.75, as a
-/// share of the most the question's words could score), best first.
+/// Each entry's words share for `question` (the guide's own BM25 share,
+/// `chunks::shares`), best first.
 #[must_use]
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "word counts of a few hundred, read as scores"
-)]
 pub fn by_words(question: &str) -> Vec<(usize, f32)> {
-    let docs = word_docs();
-    let count = docs.len().max(1) as f64;
-    let average = docs.iter().map(Vec::len).sum::<usize>() as f64 / count;
-    let mut asked = terms(question);
-    asked.sort();
-    asked.dedup();
-    if asked.is_empty() {
-        return Vec::new();
-    }
-    let idf = |term: &String| {
-        let holding = docs.iter().filter(|d| d.contains(term)).count() as f64;
-        ((count - holding + 0.5) / (holding + 0.5) + 1.0).ln()
-    };
-    let idfs: Vec<f64> = asked.iter().map(idf).collect();
-    let most: f64 = idfs.iter().map(|i| i * 2.2).sum();
-    let mut out: Vec<(usize, f32)> = docs
-        .iter()
-        .enumerate()
-        .map(|(at, doc)| {
-            let length = doc.len() as f64;
-            let score: f64 = asked
-                .iter()
-                .zip(&idfs)
-                .map(|(term, idf)| {
-                    let tf = doc.iter().filter(|w| *w == term).count() as f64;
-                    if tf == 0.0 {
-                        return 0.0;
-                    }
-                    idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * length / average.max(1.0)))
-                })
-                .sum();
-            #[expect(clippy::cast_possible_truncation, reason = "a share in [0, 1]")]
-            let share = (score / most.max(f64::EPSILON)) as f32;
-            (at, share)
-        })
-        .filter(|(_, s)| *s > 0.0)
-        .collect();
+    let mut out = super::chunks::shares(word_docs(), question);
     out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     out
 }

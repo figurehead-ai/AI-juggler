@@ -135,6 +135,13 @@ pub const LABELS: [&str; 4] = [
 /// its own (the bank3 ablation: without it, it summarised the lines).
 pub const OWN_WORDS: &str = ", in your own words";
 
+/// How a line of Bot's own `topic` starts ("About you, Bot (reports), in
+/// your own words:").
+#[must_use]
+pub fn topic_lead(topic: &str) -> String {
+    format!("{} ({topic}){OWN_WORDS}:", LABELS[3])
+}
+
 impl Source {
     /// Its label.
     #[must_use]
@@ -525,12 +532,11 @@ pub fn retrieved(
                 continue;
             }
             let line = line.trim_start_matches("- ").trim();
-            let own = if source == Source::Topic {
-                OWN_WORDS
+            out.push(if source == Source::Topic {
+                format!("{} {line}", topic_lead(topic))
             } else {
-                ""
-            };
-            out.push(format!("{} ({topic}){own}: {line}", source.label()));
+                format!("{} ({topic}): {line}", source.label())
+            });
         }
     }
     out
