@@ -207,3 +207,103 @@ fn the_context_stays_within_its_budget_on_the_maintainers_shape() {
         "budget (maintainer's shape, debug build): first sync {first:?}; per turn before {before:?}, after {after:?}; context slowest {slowest:?}, largest {largest} tokens (share {SHARE_TOKENS})"
     );
 }
+
+/// 0.5.10 (AJ-E3888, Bot memory v2 §13's gate: "a per-turn cost budget,
+/// measured before and after"): the same shape with Bot memory v2's own
+/// memories in it — three weeks of limit notices on every Account (Account
+/// n hit its limit n times, a burst one day), counted into Events and
+/// Patterns by an upkeep pass, and each project's usual Account said and
+/// then changed (60 States closed, 60 current) — and a turn's whole cost
+/// beside its context: the records' fingerprint, then the context, on
+/// either engine, with memory questions among the asked. It fails when a
+/// turn goes over AJ-E3886's budget: an unchanged turn's sync under 60 ms,
+/// a context build under 400 ms, the context within its share and two
+/// short questions.
+#[test]
+fn a_turn_with_bot_memory_stays_within_its_budget() {
+    let (_dir, state) = state();
+    let world = shape();
+    while super::maintain::sync_entities(&state, &world, &|| false) > 0 {}
+    for (n, account) in world.accounts.iter().enumerate() {
+        for k in 0..n {
+            let ago = i64::try_from(k).unwrap() * 2 * 86_400_000 + 3_600_000;
+            crate::features::bot::personas::maintainer::limit_hit(&state, &account.id, NOW - ago);
+        }
+    }
+    let pass = super::maintain::pass_over(&state, &|| false, &|| Some(world.clone()));
+    assert_eq!(pass.events, (0..13).sum::<usize>(), "{pass:?}");
+    for (n, project) in world.projects.iter().enumerate() {
+        for (k, ago) in [(n, 20), (n + 1, 2)] {
+            crate::features::bot::personas::maintainer::said_usual(
+                &state,
+                &project.id,
+                &world.accounts[k % 13].id,
+                NOW - ago * 86_400_000,
+            );
+        }
+    }
+    assert!(!super::maintain::sync_if_changed(&state, &world));
+    let questions = [
+        "when did Account 12 Max last hit its limit",
+        "how often did Account 7 Max hit its limit this week",
+        "which account does project-9 usually run on",
+        "what do you remember about Account 3 Max",
+        "what is task-42-fix doing",
+        "anything new in team 12",
+        "what needs me now",
+        "thx",
+    ];
+    let (mut sync, mut slowest, mut largest) = (Duration::ZERO, Duration::ZERO, 0);
+    for (n, question) in questions.iter().enumerate() {
+        for on_device in [false, true] {
+            let took = Instant::now();
+            assert!(!super::maintain::sync_if_changed(&state, &world));
+            let synced = took.elapsed();
+            let context = assemble(
+                &state,
+                &Ask {
+                    question,
+                    world: &world,
+                    rows: &[],
+                    screen: None,
+                    vector: None,
+                    topic: None,
+                    recent: &[],
+                    observed: on_device,
+                    facets: &[],
+                },
+            );
+            let built = took.elapsed() - synced;
+            sync = sync.max(synced);
+            slowest = slowest.max(built);
+            let size = crate::features::ai::run::estimate(&context.text);
+            largest = largest.max(size);
+            assert!(synced < UNCHANGED_TURN, "{question}: sync {synced:?}");
+            assert!(built < CONTEXT, "{question}: context {built:?}");
+            assert!(size <= SHARE_TOKENS + 80, "{question}: {size} tokens");
+            assert!(context.lines.len() <= TOP_K, "{question}");
+            // The memory questions carry their memory (the gate would be
+            // empty if they didn't), on the larger engine's ten places. On
+            // this computer's five, this shape's Account names ("Account 7
+            // Max") all match the word "account" and fill them: a ranking
+            // limit of the synthetic shape, written down in AJ-E3888's
+            // manifest; the persona bank's memory rows check this
+            // computer's row on real-shaped names.
+            let said = |words: &str| context.lines.iter().any(|l| l.contains(words));
+            match n {
+                _ if on_device => {}
+                0 => assert!(
+                    said("12 times on 12 days"),
+                    "{question}: {:#?}",
+                    context.lines
+                ),
+                2 => assert!(said("usually runs on"), "{question}: {:#?}", context.lines),
+                _ => {}
+            }
+        }
+    }
+    println!(
+        "budget with Bot memory (maintainer's shape, debug build): {} events, unchanged turn's sync slowest {sync:?}, context slowest {slowest:?}, largest {largest} tokens (share {SHARE_TOKENS})",
+        pass.events
+    );
+}

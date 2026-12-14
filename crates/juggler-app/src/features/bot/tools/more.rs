@@ -624,6 +624,29 @@ fn kept_name(text: &str, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
         .trim_end_matches(['.', '!'])
         .trim_matches(['"', '\u{201c}', '\u{201d}'])
         .trim();
+    // 0.5.10 (AJ-E3888, the setup walk on this computer's model: Bot asked
+    // what to call them, the user said "Sam", the model passed "My name is
+    // Sam" and was refused): a bare answer of a word or two that the
+    // model's text holds whole is the name, the user's own words.
+    let name = cx
+        .user_words
+        .last()
+        .map(|l| l.trim().trim_end_matches(['.', '!']).trim())
+        .filter(|l| !l.is_empty() && l.split_whitespace().count() <= 2 && !from_the_user(name, cx))
+        .filter(|l| {
+            let spaced = |s: &str| {
+                format!(
+                    " {} ",
+                    s.to_lowercase()
+                        .split(|c: char| !c.is_alphanumeric())
+                        .filter(|w| !w.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                )
+            };
+            spaced(name).contains(&spaced(l))
+        })
+        .unwrap_or(name);
     if name.is_empty()
         || name.split_whitespace().count() > 4
         || name.contains(['?', ','])

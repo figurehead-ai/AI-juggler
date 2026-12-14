@@ -375,7 +375,12 @@ pub(crate) fn without_handles(text: &str) -> String {
                 !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())
             }) || crate::features::bot::tools::fixed::FIXED.contains(&inner)
                 || inner == "count"
-                || inner == "about_bot")
+                || inner == "about_bot"
+                // 0.5.10 (AJ-E3888, "what do you remember about Work?" on
+                // this computer's model: a right answer that copied the
+                // context's "(why: named in your question)" was refused
+                // twice): why a line came in says nothing to the user.
+                || inner.starts_with("why:"))
     };
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -780,6 +785,13 @@ mod tests {
             None
         );
         assert_eq!(after_context_echo("- notes: see below"), None);
+        // AJ-E3888: why a line came in is the context's, never the reply's.
+        assert_eq!(
+            tidy(
+                "It resets in 3 days (why: named in your question). Web runs on it (you said, 2 days ago) (why: talked about)."
+            ),
+            "It resets in 3 days. Web runs on it (you said, 2 days ago)."
+        );
     }
 
     /// The real-install check: the Pools screen sent 50 named pools and

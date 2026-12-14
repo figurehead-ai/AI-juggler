@@ -595,7 +595,13 @@ impl Reads for AppReads {
         // AJ-E3871 (§4.1): the setup walk's state, a core line on every
         // call, after who the user is, so a small model keeps its place.
         let (walk, name_known) = crate::features::bot::setup_commands::read(&self.state);
-        if let Some(line) = crate::features::bot::setup::core_line(walk.as_ref(), name_known) {
+        // AJ-E3888 (the real-model walk: "Set up AI Juggler with me", the
+        // window's own words, was answered with the Accounts on this
+        // computer's model, which was never told the walk exists): a walk
+        // not under way says so, and how it starts when the user asks.
+        let line = crate::features::bot::setup::core_line(walk.as_ref(), name_known)
+            .or_else(|| crate::features::bot::setup::idle_line(walk.as_ref()));
+        if let Some(line) = line {
             let at = card
                 .iter()
                 .take_while(|l| {

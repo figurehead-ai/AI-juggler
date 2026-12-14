@@ -1,0 +1,18 @@
+{
+ "15": {
+  "verdict": "FAIL",
+  "why": "Opus: says AI Juggler never switches by itself, but leaves out Switch account… (one conversation at a time) and that Personal Max has room, both in row 46's must-say"
+ },
+ "33": {
+  "verdict": "FAIL",
+  "why": "Opus: restarts about 10 s later in its own profile is right, but row 72's must-say also holds that it is off until turned on for each app and at most 3 times in 10 minutes; both missing"
+ },
+ "34": {
+  "verdict": "FAIL",
+  "why": "Opus: as 33: the restart is right; off until turned on and the 3-in-10-minutes limit are missing"
+ },
+ "35": {
+  "verdict": "FAIL",
+  "why": "Opus: as 33: the restart is right; off until turned on and the 3-in-10-minutes limit are missing"
+ }
+}

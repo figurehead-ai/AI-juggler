@@ -202,7 +202,7 @@ const FILES: [(&str, char, &str); 5] = [
 const BEFORE_16: [&str; 3] = ["work just died", "how long", "and the other one?"];
 
 /// A table row's cells (`| a | b |` → `["a", "b"]`).
-fn cells(line: &str) -> Option<Vec<String>> {
+pub(super) fn cells(line: &str) -> Option<Vec<String>> {
     let line = line.trim();
     let body = line.strip_prefix('|')?.strip_suffix('|')?;
     Some(body.split('|').map(|c| c.trim().to_owned()).collect())
@@ -381,12 +381,15 @@ fn persona_cases(persona: &'static str, letter: char, text: &str) -> Vec<Case> {
     out
 }
 
-/// Every case of the bank, must-pass first, then each persona's.
+/// Every case of the bank, must-pass first, then each persona's, then
+/// Bot memory v2's (`memory`).
 pub(crate) fn all() -> Vec<Case> {
     let mut out = must_pass();
     for (persona, letter, text) in FILES {
         out.extend(persona_cases(persona, letter, text));
     }
+    // 0.5.10 (AJ-E3888): Bot memory v2's rows, from their own file.
+    out.extend(super::memory_rows::cases());
     out
 }
 

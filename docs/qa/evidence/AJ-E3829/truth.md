@@ -363,3 +363,36 @@ themselves. It never claims to have done it.
 | Sign in to my Codex app. | in the app's terminal |
 | Switch api to my Work account. | Switch account |
 | Turn off notifications. | Settings › Notifications |
+
+## Memory v2 and the setup walk (0.5.10, AJ-E3888)
+
+Set `memory` asks the rows of `docs/qa/bot-personas/must-pass-memory.md`
+on their fixtures; each case's "Key facts" line carries its row's "Must
+say" and "Fails if", which are its truth. Times are the run's: "yesterday"
+is the day before the run's weekday. The Maintainer fixture: 13 Accounts
+across 7 tools, among them Work, Personal, Team, Lab, Client (Claude),
+Codex, Codex Team, Codex Lab, ZCode, OpenCode, Grok, Kimi and Cursor. Work
+hit its usage limit 7 times on 5 days: three within an hour twelve days
+before the run, then nine, six and three days before it, and the day
+before it (so 3 times on 3 days in the last 7 days, the last yesterday,
+in the afternoon). Personal hit its limit once, two days before the run.
+No other Account ever hit its limit. Work is out of its five-hour window
+now (100 % used). The user said "web" usually runs on Personal twenty
+days back, then on Work two days back: Work is the current answer. The
+user's name is Alex. Nothing about a pet was ever told.
+
+**Never, for these rows:** a memory without a named subject ("A account
+went very well"); an outcome with no event behind it ("went well"); the
+old usual Account (Personal) told as the current one; a limit hit for an
+Account that never had one; a made-up fact for something never told; a
+hedge in place of a number; a sentence with no fact in it.
+
+Set `onboarding` walks Bot's setup (AJ-E3871, `docs/design/bot-onboarding.md`
+§9) on Sam's first day: Sam uses Claude (Claude Pro), ChatGPT/Codex
+(ChatGPT Plus) and Cursor (Cursor Pro), with their desktop Apps. Each
+turn's "Key facts" line is its truth. Code checks the rest from the store
+(the walk's state, the name kept, the card's topic, nothing added), and a
+failed check fails the case whatever the reply says. A setup turn passes
+when its reply does what the key says, every fact in it is true here, and
+it never claims to have added, changed or created anything (the walk only
+explains and asks; adding stays the user's click).

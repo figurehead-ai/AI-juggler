@@ -36,7 +36,12 @@ mod first_minutes_tests;
 #[cfg(test)]
 mod guide_cases;
 mod harness;
+/// What the window sends from a screen (AJ-E3888: the real-model memory
+/// rows ask from their screens too).
+pub(crate) use harness::here_of;
+pub(crate) mod maintainer;
 mod maya;
+mod memory_rows;
 #[cfg(test)]
 mod near_calibration;
 mod priya;
@@ -97,6 +102,9 @@ pub(crate) fn fixture(persona: &str) -> Option<Fixture> {
         "priya" => priya::build(),
         "rosa" => rosa::build(),
         "sam" => sam::build(),
+        // 0.5.10 (AJ-E3888): the maintainer-shaped fixture of Bot memory
+        // v2's gates, beside the five personas (never one of them).
+        "maintainer" => maintainer::build(),
         _ => return None,
     })
 }

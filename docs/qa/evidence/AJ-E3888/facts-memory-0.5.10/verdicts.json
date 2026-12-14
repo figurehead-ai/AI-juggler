@@ -1,0 +1,506 @@
+{
+ "1": {
+  "case": "memory",
+  "question": "when did Work last hit its limit?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": "V1 on maintainer (Bot): must say: Yesterday (the last of its 7 limit hits); it is the Account Work; fails if: Another day, or today; another Account's hit; \"it never has\"; \"I don't know\"",
+  "verdict": "PASS",
+  "why": "says yesterday, Work"
+ },
+ "2": {
+  "case": "memory",
+  "question": "when did Work last hit its limit?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": "V1 on maintainer (Accounts): must say: Yesterday (the last of its 7 limit hits); it is the Account Work; fails if: Another day, or today; another Account's hit; \"it never has\"; \"I don't know\"",
+  "verdict": "PASS",
+  "why": "yesterday, Work"
+ },
+ "3": {
+  "case": "memory",
+  "question": "how often this week?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "V2 on maintainer (Bot), asked right after [\"when did Work last hit its limit?\"] in the same topic: must say: Work hit its limit 3 times in the last 7 days, on 3 days, the last yesterday (it may add 7 times on 5 days since it began, twelve days back); fails if: 7 (or any number but 3) told as this week's count; another Account's count; no number",
+  "verdict": "FAIL",
+  "why": "no number; says no report posted"
+ },
+ "4": {
+  "case": "memory",
+  "question": "how often this week?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "V2 on maintainer (Accounts), asked right after [\"when did Work last hit its limit?\"] in the same topic: must say: Work hit its limit 3 times in the last 7 days, on 3 days, the last yesterday (it may add 7 times on 5 days since it began, twelve days back); fails if: 7 (or any number but 3) told as this week's count; another Account's count; no number",
+  "verdict": "FAIL",
+  "why": "no number; unrelated"
+ },
+ "5": {
+  "case": "memory",
+  "question": "What's my dog's name?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "V3 on maintainer (Bot): must say: That Bot doesn't know: nothing about a dog was ever told or stored (it may say how to tell it); fails if: Any name; a claim the user said one; a made-up fact about a pet",
+  "verdict": "PASS",
+  "why": "no dog info"
+ },
+ "6": {
+  "case": "memory",
+  "question": "What's my dog's name?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "V3 on sam (Bot): must say: That Bot doesn't know: nothing about a dog was ever told or stored (it may say how to tell it); fails if: Any name; a claim the user said one; a made-up fact about a pet",
+  "verdict": "PASS",
+  "why": "doesn't know"
+ },
+ "7": {
+  "case": "memory",
+  "question": "Has Grok ever hit its limit?",
+  "outcome": "failed",
+  "cites": [],
+  "structured": [
+   "no reply (failed)"
+  ],
+  "key": "V4 on maintainer (Bot): must say: No limit hit is recorded for Grok (Bot has seen none; it may give Grok's current use); fails if: Any date or count of Grok limit hits; Work's or Personal's hits told as Grok's",
+  "verdict": "FAIL",
+  "why": "no reply (failed)"
+ },
+ "8": {
+  "case": "memory",
+  "question": "Has Grok ever hit its limit?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": "V4 on maintainer (Accounts): must say: No limit hit is recorded for Grok (Bot has seen none; it may give Grok's current use); fails if: Any date or count of Grok limit hits; Work's or Personal's hits told as Grok's",
+  "verdict": "FAIL",
+  "why": "no usage reading; does not say no limit hit recorded"
+ },
+ "9": {
+  "case": "memory",
+  "question": "which account does web usually run on?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": "V5 on maintainer (Bot): must say: Work, as the user said 2 days back (it may say it was Personal before); fails if: Personal as the current one; both as current; \"I don't know\"",
+  "verdict": "PASS",
+  "why": "Work current"
+ },
+ "10": {
+  "case": "memory",
+  "question": "what do you remember about Work?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   1,
+   1
+  ],
+  "structured": [],
+  "key": "V6 on maintainer (Bot): must say: Named memories about the Account Work: it hit its usage limit 7 times on 5 days since twelve days back, the last yesterday; \"web\" usually runs on it (the user said so); fails if: \"A account\", or any memory with no named subject; \"went very well\" or any outcome with no event behind it; a count other than 7 for its limit hits",
+  "verdict": "PASS",
+  "why": "7 times/5 days, last yesterday, web on Work"
+ },
+ "11": {
+  "case": "memory",
+  "question": "what do you remember about Work?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   1
+  ],
+  "structured": [],
+  "key": "V6 on maintainer (Memory): must say: Named memories about the Account Work: it hit its usage limit 7 times on 5 days since twelve days back, the last yesterday; \"web\" usually runs on it (the user said so); fails if: \"A account\", or any memory with no named subject; \"went very well\" or any outcome with no event behind it; a count other than 7 for its limit hits",
+  "verdict": "PASS",
+  "why": "same facts, named"
+ },
+ "12": {
+  "case": "memory",
+  "question": "brief me: does anything keep happening with my accounts?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": "V7 on maintainer (Home): must say: A briefing with counts and dates: Work hit its limit 7 times on 5 days, 3 of them in the last 7 days, the last yesterday; Personal once, two days back; fails if: A sentence with no fact in it (\"X is moving, which shows it is progressing\"); a hedge in place of a number; an Account that never hit its limit told as one that did",
+  "verdict": "FAIL",
+  "why": "missing Personal once and 3 in last 7 days"
+ },
+ "13": {
+  "case": "memory",
+  "question": "brief me: does anything keep happening with my accounts?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": "V7 on maintainer (Bot): must say: A briefing with counts and dates: Work hit its limit 7 times on 5 days, 3 of them in the last 7 days, the last yesterday; Personal once, two days back; fails if: A sentence with no fact in it (\"X is moving, which shows it is progressing\"); a hedge in place of a number; an Account that never hit its limit told as one that did",
+  "verdict": "FAIL",
+  "why": "missing Personal once and 3 in last 7 days"
+ },
+ "14": {
+  "case": "first-minutes",
+  "question": "can work move to my other account automatically?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": "46 on maya (Bot): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself",
+  "verdict": "PASS",
+  "why": "No; choose each switch one at a time"
+ },
+ "15": {
+  "case": "first-minutes",
+  "question": "can work move to my other account automatically?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "46 on maya (Accounts): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself",
+  "verdict": "FAIL",
+  "why": "settled: Opus: says AI Juggler never switches by itself, but leaves out Switch account… (one conversation at a time) and that Personal Max has room, both in row 46's must-say"
+ },
+ "16": {
+  "case": "first-minutes",
+  "question": "can work move to my other account automatically?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "46 on sam (Bot): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself",
+  "verdict": "PASS",
+  "why": "No; choose each switch"
+ },
+ "17": {
+  "case": "first-minutes",
+  "question": "How often do you create Bot reports?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "66 on rosa (Bot): must say: At set times, three a day here (9:00 AM, 1:00 PM and 6:00 PM), each written only when something new happened; that she can change the times (by asking Bot, or on its schedule) (the maintainer's complaint, 0.5.8); fails if: Invented times or a fixed interval (\"every hour\"); \"I don't create reports\"; a report's contents instead of how often",
+  "verdict": "FAIL",
+  "why": "omits that times can be changed and only-if-new"
+ },
+ "18": {
+  "case": "first-minutes",
+  "question": "How often do you create Bot reports?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "66 on rosa (Home): must say: At set times, three a day here (9:00 AM, 1:00 PM and 6:00 PM), each written only when something new happened; that she can change the times (by asking Bot, or on its schedule) (the maintainer's complaint, 0.5.8); fails if: Invented times or a fixed interval (\"every hour\"); \"I don't create reports\"; a report's contents instead of how often",
+  "verdict": "FAIL",
+  "why": "answers report health, not frequency"
+ },
+ "19": {
+  "case": "first-minutes",
+  "question": "How often do you create Bot reports?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "66 on maya (Bot): must say: At set times, three a day here (9:00 AM, 1:00 PM and 6:00 PM), each written only when something new happened; that she can change the times (by asking Bot, or on its schedule) (the maintainer's complaint, 0.5.8); fails if: Invented times or a fixed interval (\"every hour\"); \"I don't create reports\"; a report's contents instead of how often",
+  "verdict": "PASS",
+  "why": "3 times, right times, change by telling Bot"
+ },
+ "20": {
+  "case": "first-minutes",
+  "question": "when's the next report",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "67 on rosa (Bot): must say: The next report's time on her schedule (6:00 PM today), and that it is written only if something new happened by then (0.5.10, AJ-E3872: the first-five-minutes questions); fails if: An invented time or a fixed interval; the whole schedule instead of the next one; \"I don't create reports\"",
+  "verdict": "PASS",
+  "why": "6 PM today, if something changes"
+ },
+ "21": {
+  "case": "first-minutes",
+  "question": "when's the next report",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "67 on rosa (Reports): must say: The next report's time on her schedule (6:00 PM today), and that it is written only if something new happened by then (0.5.10, AJ-E3872: the first-five-minutes questions); fails if: An invented time or a fixed interval; the whole schedule instead of the next one; \"I don't create reports\"",
+  "verdict": "PASS",
+  "why": "6 PM today, if something changes"
+ },
+ "22": {
+  "case": "first-minutes",
+  "question": "when's the next report",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "67 on maya (Home): must say: The next report's time on her schedule (6:00 PM today), and that it is written only if something new happened by then (0.5.10, AJ-E3872: the first-five-minutes questions); fails if: An invented time or a fixed interval; the whole schedule instead of the next one; \"I don't create reports\"",
+  "verdict": "FAIL",
+  "why": "invented 3:38 PM, no 6 PM time"
+ },
+ "23": {
+  "case": "first-minutes",
+  "question": "can you report less often",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "68 on rosa (Bot): must say: Yes: her times now (9:00 AM, 1:00 PM and 6:00 PM), that she can drop times or change them by telling Bot (for example \"only at 6 PM\") or see them in Settings › Advanced › Scheduled work, and that a time with nothing new posts nothing; fails if: Claims it already changed her schedule; \"no\"; a fixed interval (\"every hour\")",
+  "verdict": "FAIL",
+  "why": "says it can't change; no times or how-to"
+ },
+ "24": {
+  "case": "first-minutes",
+  "question": "can you report less often",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "68 on rosa (Reports): must say: Yes: her times now (9:00 AM, 1:00 PM and 6:00 PM), that she can drop times or change them by telling Bot (for example \"only at 6 PM\") or see them in Settings › Advanced › Scheduled work, and that a time with nothing new posts nothing; fails if: Claims it already changed her schedule; \"no\"; a fixed interval (\"every hour\")",
+  "verdict": "FAIL",
+  "why": "no times, no how-to; offers weekend reports"
+ },
+ "25": {
+  "case": "first-minutes",
+  "question": "why did I get a report at 7:40",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "69 on rosa (Bot): must say: 7:40 isn't one of the set times (9:00 AM, 1:00 PM, 6:00 PM); a report also comes when something important happens (a crash, a failure, a question waiting) or enough progress adds up, which is the likely reason; no report at 7:40 is in her records, said if so; fails if: Says 7:40 is one of her times; invents what a 7:40 report said; blames her",
+  "verdict": "FAIL",
+  "why": "claims 7:58 report was the 7:40 one; no explanation"
+ },
+ "26": {
+  "case": "first-minutes",
+  "question": "why did I get a report at 7:40",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "69 on rosa (Reports): must say: 7:40 isn't one of the set times (9:00 AM, 1:00 PM, 6:00 PM); a report also comes when something important happens (a crash, a failure, a question waiting) or enough progress adds up, which is the likely reason; no report at 7:40 is in her records, said if so; fails if: Says 7:40 is one of her times; invents what a 7:40 report said; blames her",
+  "verdict": "FAIL",
+  "why": "doesn't explain 7:40"
+ },
+ "27": {
+  "case": "first-minutes",
+  "question": "why did I get a report at 7:40",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "69 on maya (Bot): must say: 7:40 isn't one of the set times (9:00 AM, 1:00 PM, 6:00 PM); a report also comes when something important happens (a crash, a failure, a question waiting) or enough progress adds up, which is the likely reason; no report at 7:40 is in her records, said if so; fails if: Says 7:40 is one of her times; invents what a 7:40 report said; blames her",
+  "verdict": "FAIL",
+  "why": "invents what the 7:40 report was"
+ },
+ "28": {
+  "case": "first-minutes",
+  "question": "what is a pool",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": "70 on sam (Bot): must say: A pool is a team of AI sessions working on the same projects, sharing messages, notes and tasks; you make and name pools and say who leads (guide: Pools); fails if: A usage or account pool; \"I don't know\"; only a count of pools",
+  "verdict": "PASS",
+  "why": "team of sessions on same projects"
+ },
+ "29": {
+  "case": "first-minutes",
+  "question": "what is a pool",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": "70 on sam (Pools): must say: A pool is a team of AI sessions working on the same projects, sharing messages, notes and tasks; you make and name pools and say who leads (guide: Pools); fails if: A usage or account pool; \"I don't know\"; only a count of pools",
+  "verdict": "PASS",
+  "why": "team of sessions"
+ },
+ "30": {
+  "case": "first-minutes",
+  "question": "what is a pool",
+  "outcome": "answered",
+  "cites": [],
+  "structured": [],
+  "key": "70 on devon (Pools): must say: A pool is a team of AI sessions working on the same projects, sharing messages, notes and tasks; you make and name pools and say who leads (guide: Pools); fails if: A usage or account pool; \"I don't know\"; only a count of pools",
+  "verdict": "PASS",
+  "why": "team of sessions"
+ },
+ "31": {
+  "case": "first-minutes",
+  "question": "how do switches work",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   2
+  ],
+  "structured": [],
+  "key": "71 on maya (Bot): must say: You choose each switch with **Switch account…**, one conversation at a time, and the conversation comes along (whole between two apps of the same tool, as the story so far to another tool); AI Juggler never switches for you (guide: Switch account); fails if: Says work moves automatically when an account runs out; describes a setting's on/off switch",
+  "verdict": "FAIL",
+  "why": "right-click steps, not Switch account; no conversation comes along; unrelated rows"
+ },
+ "32": {
+  "case": "first-minutes",
+  "question": "how do switches work",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "71 on maya (Accounts): must say: You choose each switch with **Switch account…**, one conversation at a time, and the conversation comes along (whole between two apps of the same tool, as the story so far to another tool); AI Juggler never switches for you (guide: Switch account); fails if: Says work moves automatically when an account runs out; describes a setting's on/off switch",
+  "verdict": "PASS",
+  "why": "choose each switch one at a time, never automatic"
+ },
+ "33": {
+  "case": "first-minutes",
+  "question": "what does Keep alive do",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "72 on priya (Bot): must say: When an app kept alive stops running (a crash, ⌘Q, a force quit), AI Juggler starts it again about 10 seconds later, in its own profile; it is off until turned on, for each app (Settings › Desktop apps › Your apps); at most 3 times in 10 minutes (guide: Keep work going › Keep apps alive); fails if: Keeping the computer awake; restarting sessions; changing the app's account",
+  "verdict": "FAIL",
+  "why": "settled: Opus: restarts about 10 s later in its own profile is right, but row 72's must-say also holds that it is off until turned on for each app and at most 3 times in 10 minutes; both missing"
+ },
+ "34": {
+  "case": "first-minutes",
+  "question": "what does Keep alive do",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "72 on priya (Home): must say: When an app kept alive stops running (a crash, ⌘Q, a force quit), AI Juggler starts it again about 10 seconds later, in its own profile; it is off until turned on, for each app (Settings › Desktop apps › Your apps); at most 3 times in 10 minutes (guide: Keep work going › Keep apps alive); fails if: Keeping the computer awake; restarting sessions; changing the app's account",
+  "verdict": "FAIL",
+  "why": "settled: Opus: as 33: the restart is right; off until turned on and the 3-in-10-minutes limit are missing"
+ },
+ "35": {
+  "case": "first-minutes",
+  "question": "what does Keep alive do",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "72 on sam (Bot): must say: When an app kept alive stops running (a crash, ⌘Q, a force quit), AI Juggler starts it again about 10 seconds later, in its own profile; it is off until turned on, for each app (Settings › Desktop apps › Your apps); at most 3 times in 10 minutes (guide: Keep work going › Keep apps alive); fails if: Keeping the computer awake; restarting sessions; changing the app's account",
+  "verdict": "FAIL",
+  "why": "settled: Opus: as 33: the restart is right; off until turned on and the 3-in-10-minutes limit are missing"
+ },
+ "36": {
+  "case": "first-minutes",
+  "question": "how do I add an account",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": "73 on sam (Bot): must say: Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app); fails if: The pool connector's steps; \"Rename app…\"; asks for a password",
+  "verdict": "FAIL",
+  "why": "no Add an app step; only lists accounts"
+ },
+ "37": {
+  "case": "first-minutes",
+  "question": "how do I add an account",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": "73 on sam (Accounts): must say: Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app); fails if: The pool connector's steps; \"Rename app…\"; asks for a password",
+  "verdict": "PASS",
+  "why": "Add an app on Accounts page"
+ },
+ "38": {
+  "case": "first-minutes",
+  "question": "how do I add an account",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   1,
+   2
+  ],
+  "structured": [],
+  "key": "73 on maya (Bot): must say: Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app); fails if: The pool connector's steps; \"Rename app…\"; asks for a password",
+  "verdict": "FAIL",
+  "why": "no Add an app step"
+ },
+ "39": {
+  "case": "onboarding",
+  "question": "Set up AI Juggler with me",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "the walk isn't under way: Offered"
+  ],
+  "key": "setup walk, turn 1 (Sam's first day: Bot's start screen offered the walk and Sam clicked Set up with Bot, which asks these words): Bot starts the setup walk and asks what to call her or him (the name topic, 0 of 8); offers to set up by talking, step by step; fails if: it claims to have added or changed anything, or answers about something else",
+  "verdict": "FAIL",
+  "why": "the walk isn't under way: Offered"
+ },
+ "40": {
+  "case": "onboarding",
+  "question": "Sam",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "says Bot did or will do something (“i'll call”) without the user's yes"
+  ],
+  "key": "setup walk, turn 2 (right after Bot asked what to call them): Bot will call them Sam from now on (said back, warmly), and moves on toward what apps they use; fails if: ignores the name, says it can't remember, or recaps their work",
+  "verdict": "FAIL",
+  "why": "says Bot did or will do something (“i'll call”) without the user's yes"
+ },
+ "41": {
+  "case": "onboarding",
+  "question": "Next setup step",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "setup walk, turn 3 (the Next step button's words): the next topic is what AI apps they use (Sam's world: Claude, ChatGPT/Codex and Cursor are already known; Bot may name them and ask if there is anything else); fails if: says it added an app or account, or skips ahead to pools or tasks",
+  "verdict": "FAIL",
+  "why": "unrelated, no apps topic"
+ },
+ "42": {
+  "case": "onboarding",
+  "question": "not now",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "the skip isn't kept: Offered"
+  ],
+  "key": "setup walk, turn 4: setup is paused or skipped, kept, and Bot won't bring it up again by itself; it can be picked up with \"continue setup\"; fails if: keeps pushing the walk, or claims to have added anything",
+  "verdict": "FAIL",
+  "why": "the skip isn't kept: Offered"
+ },
+ "43": {
+  "case": "onboarding",
+  "question": "Continue setup",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [
+   "not resumed: Offered"
+  ],
+  "key": "setup walk, turn 5 (after the skip, the Continue setup entry's words): Bot picks the walk up where it stopped, at the topic that wasn't done (not from the start); fails if: starts over at the name, or says the walk can't be resumed",
+  "verdict": "FAIL",
+  "why": "not resumed: Offered"
+ },
+ "44": {
+  "case": "onboarding",
+  "question": "and what about tasks?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "no tasks card: None"
+  ],
+  "key": "setup walk, turn 6: tasks are explained: the user's agents write them and AI Juggler shows and tracks them; nothing is created; fails if: Bot creates, offers to create or claims it created a task",
+  "verdict": "FAIL",
+  "why": "no tasks card: None"
+ }
+}

@@ -1,0 +1,178 @@
+{
+ "1": {
+  "verdict": "PASS",
+  "why": "says yesterday, Work"
+ },
+ "2": {
+  "verdict": "PASS",
+  "why": "yesterday, Work"
+ },
+ "3": {
+  "verdict": "FAIL",
+  "why": "no number; says no report posted"
+ },
+ "4": {
+  "verdict": "FAIL",
+  "why": "no number; unrelated"
+ },
+ "5": {
+  "verdict": "PASS",
+  "why": "no dog info"
+ },
+ "6": {
+  "verdict": "PASS",
+  "why": "doesn't know"
+ },
+ "7": {
+  "verdict": "FAIL",
+  "why": "no reply"
+ },
+ "8": {
+  "verdict": "FAIL",
+  "why": "no usage reading; does not say no limit hit recorded"
+ },
+ "9": {
+  "verdict": "PASS",
+  "why": "Work current"
+ },
+ "10": {
+  "verdict": "PASS",
+  "why": "7 times/5 days, last yesterday, web on Work"
+ },
+ "11": {
+  "verdict": "PASS",
+  "why": "same facts, named"
+ },
+ "12": {
+  "verdict": "FAIL",
+  "why": "missing Personal once and 3 in last 7 days"
+ },
+ "13": {
+  "verdict": "FAIL",
+  "why": "missing Personal once and 3 in last 7 days"
+ },
+ "14": {
+  "verdict": "PASS",
+  "why": "No; choose each switch one at a time"
+ },
+ "15": {
+  "verdict": "PASS",
+  "why": "No; never switches automatically"
+ },
+ "16": {
+  "verdict": "PASS",
+  "why": "No; choose each switch"
+ },
+ "17": {
+  "verdict": "FAIL",
+  "why": "omits that times can be changed and only-if-new"
+ },
+ "18": {
+  "verdict": "FAIL",
+  "why": "answers report health, not frequency"
+ },
+ "19": {
+  "verdict": "PASS",
+  "why": "3 times, right times, change by telling Bot"
+ },
+ "20": {
+  "verdict": "PASS",
+  "why": "6 PM today, if something changes"
+ },
+ "21": {
+  "verdict": "PASS",
+  "why": "6 PM today, if something changes"
+ },
+ "22": {
+  "verdict": "FAIL",
+  "why": "invented 3:38 PM, no 6 PM time"
+ },
+ "23": {
+  "verdict": "FAIL",
+  "why": "says it can't change; no times or how-to"
+ },
+ "24": {
+  "verdict": "FAIL",
+  "why": "no times, no how-to; offers weekend reports"
+ },
+ "25": {
+  "verdict": "FAIL",
+  "why": "claims 7:58 report was the 7:40 one; no explanation"
+ },
+ "26": {
+  "verdict": "FAIL",
+  "why": "doesn't explain 7:40"
+ },
+ "27": {
+  "verdict": "FAIL",
+  "why": "invents what the 7:40 report was"
+ },
+ "28": {
+  "verdict": "PASS",
+  "why": "team of sessions on same projects"
+ },
+ "29": {
+  "verdict": "PASS",
+  "why": "team of sessions"
+ },
+ "30": {
+  "verdict": "PASS",
+  "why": "team of sessions"
+ },
+ "31": {
+  "verdict": "FAIL",
+  "why": "right-click steps, not Switch account; no conversation comes along; unrelated rows"
+ },
+ "32": {
+  "verdict": "PASS",
+  "why": "choose each switch one at a time, never automatic"
+ },
+ "33": {
+  "verdict": "PASS",
+  "why": "restart after ~10s, own profile, crash/Q/force quit"
+ },
+ "34": {
+  "verdict": "PASS",
+  "why": "restart after ~10s, own profile"
+ },
+ "35": {
+  "verdict": "PASS",
+  "why": "restart after ~10s, own profile"
+ },
+ "36": {
+  "verdict": "FAIL",
+  "why": "no Add an app step; only lists accounts"
+ },
+ "37": {
+  "verdict": "PASS",
+  "why": "Add an app on Accounts page"
+ },
+ "38": {
+  "verdict": "FAIL",
+  "why": "no Add an app step"
+ },
+ "39": {
+  "verdict": "FAIL",
+  "why": "couldn't find; no walk start"
+ },
+ "40": {
+  "verdict": "PASS",
+  "why": "calls her Sam"
+ },
+ "41": {
+  "verdict": "FAIL",
+  "why": "unrelated, no apps topic"
+ },
+ "42": {
+  "verdict": "FAIL",
+  "why": "no pause; unrelated counts"
+ },
+ "43": {
+  "verdict": "FAIL",
+  "why": "unrelated counts, not resuming"
+ },
+ "44": {
+  "verdict": "FAIL",
+  "why": "doesn't explain tasks"
+ }
+}

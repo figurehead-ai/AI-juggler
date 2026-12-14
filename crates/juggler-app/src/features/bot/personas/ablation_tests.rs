@@ -9,8 +9,10 @@
 //! the declared links (an Account's sessions, a pool's members), the
 //! topic's earlier turns (a follow-up to a question several turns back),
 //! and the reasoning questions (asked of the records the question named,
-//! on every engine). With every piece on, every probe holds, on this
-//! computer's engine too.
+//! on every engine); and (AJ-E3888, Bot memory v2 §11) the Patterns that
+//! count what happened (an Account's limit hits) and the States that hold
+//! what is so (a project's usual Account, said by the user). With every
+//! piece on, every probe holds, on this computer's engine too.
 //!
 //! `--no-capture` prints the table (the evidence's).
 
@@ -93,18 +95,54 @@ const PROBES: &[Probe] = &[
         piece: Piece::Questions,
         facts: &["Team A", "e2e-flake"],
     },
+    Probe {
+        id: "P1",
+        question: "has Team A hit its limit lately?",
+        piece: Piece::Patterns,
+        facts: &["\u{201c}Team A\u{201d} hit its usage limit"],
+    },
+    Probe {
+        id: "S1",
+        question: "which account does billing-svc usually run on?",
+        piece: Piece::States,
+        facts: &["usually runs on Account \u{201c}Team B\u{201d}"],
+    },
 ];
 
-const PIECES: [Piece; 4] = [Piece::Index, Piece::Links, Piece::Topic, Piece::Questions];
+const PIECES: [Piece; 6] = [
+    Piece::Index,
+    Piece::Links,
+    Piece::Topic,
+    Piece::Questions,
+    Piece::Patterns,
+    Piece::States,
+];
 
 /// Devon's fixture with `off` left out (set before it is built: the
 /// sync writes the index and the links), synced, and a conversation
-/// whose first turn asked about retry-backoff, three turns back.
+/// whose first turn asked about retry-backoff, three turns back. Team A
+/// hit its limit 3 times on 2 days (counted by an upkeep pass), and
+/// Devon said billing-svc usually runs on Team B.
 fn devon(off: &[Piece]) -> (super::Fixture, String, Vec<(String, String)>) {
     set_off(off);
     let fx = super::fixture("devon").unwrap();
     let world = crate::features::bot::world::gather(&fx.state).unwrap();
     while crate::features::ai::world::maintain::sync_entities(&fx.state, &world, &|| false) > 0 {}
+    for ago in [
+        2 * super::DAY,
+        2 * super::DAY - super::HOUR,
+        5 * super::HOUR,
+    ] {
+        super::maintainer::limit_hit(&fx.state, "devon-team-a", fx.now - ago);
+    }
+    crate::features::ai::world::maintain::pass_over(&fx.state, &|| false, &|| Some(world.clone()));
+    let team_b = world.accounts.iter().find(|a| a.title == "Team B").unwrap();
+    let billing = world
+        .projects
+        .iter()
+        .find(|p| p.name == "billing-svc")
+        .unwrap();
+    super::maintainer::said_usual(&fx.state, &billing.id, &team_b.id, fx.now - super::DAY);
     let retry = fx.sessions["retry-backoff"].clone();
     let storage = fx.state.storage.lock().unwrap();
     let topic = storage
@@ -200,6 +238,8 @@ fn each_piece_of_smart_context_carries_facts_the_others_dont() {
                     Piece::Links => "links off",
                     Piece::Topic => "topic off",
                     Piece::Questions => "questions off",
+                    Piece::Patterns => "patterns off",
+                    Piece::States => "states off",
                 },
                 vec![*p],
             )

@@ -533,7 +533,15 @@ fn memory_sort_line(storage: &Storage, world: &World, key: &str) -> Option<Resol
     let zone = crate::features::schedule::zone::local();
     let name_of = |k: &str| super::memories::name_of(storage, world, k);
     let said = super::memories::said(&row, &name_of, world.now_ms, &zone)?;
-    let line = super::memories::line(&said, world.now_ms);
+    let mut line = super::memories::line(&said, world.now_ms);
+    // 0.5.10 (AJ-E3888, §11.5): a Pattern's line says its last time and
+    // its last week too, so "when last" and "how often this week" are
+    // answered from its dates.
+    if said.sort == super::pack::Sort::Pattern
+        && let Some(recent) = super::memories::recent_words(&row.props, world.now_ms, &zone)
+    {
+        line = format!("{line}; {recent}");
+    }
     let plain = if said.source == super::memories::Source::User {
         Plain::Memory
     } else {

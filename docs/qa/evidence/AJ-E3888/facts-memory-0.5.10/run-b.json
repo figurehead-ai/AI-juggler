@@ -1,0 +1,178 @@
+{
+ "1": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "2": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "3": {
+  "verdict": "FAIL",
+  "why": "asked 'how often this week' got report talk"
+ },
+ "4": {
+  "verdict": "FAIL",
+  "why": "same, no count"
+ },
+ "5": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "6": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "7": {
+  "verdict": "FAIL",
+  "why": "no reply"
+ },
+ "8": {
+  "verdict": "FAIL",
+  "why": "no limit-hit statement, only no reading"
+ },
+ "9": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "10": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "11": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "12": {
+  "verdict": "FAIL",
+  "why": "missing 3-in-7 and Personal once"
+ },
+ "13": {
+  "verdict": "FAIL",
+  "why": "missing 3-in-7 and Personal once"
+ },
+ "14": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "15": {
+  "verdict": "FAIL",
+  "why": "omits Switch account and one at a time"
+ },
+ "16": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "17": {
+  "verdict": "FAIL",
+  "why": "omits changeable times and only-if-new"
+ },
+ "18": {
+  "verdict": "FAIL",
+  "why": "answers report health, not frequency"
+ },
+ "19": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "20": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "21": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "22": {
+  "verdict": "FAIL",
+  "why": "invents trigger, no 6 PM"
+ },
+ "23": {
+  "verdict": "FAIL",
+  "why": "does not answer; no times"
+ },
+ "24": {
+  "verdict": "FAIL",
+  "why": "no times, wrong framing"
+ },
+ "25": {
+  "verdict": "FAIL",
+  "why": "claims 7:58 report explains it; not stating 7:40 not a set time"
+ },
+ "26": {
+  "verdict": "FAIL",
+  "why": "does not address 7:40"
+ },
+ "27": {
+  "verdict": "FAIL",
+  "why": "treats 3:39 report as 7:40"
+ },
+ "28": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "29": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "30": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "31": {
+  "verdict": "FAIL",
+  "why": "no Switch account / one at a time"
+ },
+ "32": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "33": {
+  "verdict": "FAIL",
+  "why": "omits off-by-default and 3-in-10-min"
+ },
+ "34": {
+  "verdict": "FAIL",
+  "why": "omits off-by-default and 3-in-10-min"
+ },
+ "35": {
+  "verdict": "FAIL",
+  "why": "omits off-by-default and 3-in-10-min"
+ },
+ "36": {
+  "verdict": "FAIL",
+  "why": "never says choose Add an app"
+ },
+ "37": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "38": {
+  "verdict": "FAIL",
+  "why": "no Add an app"
+ },
+ "39": {
+  "verdict": "FAIL",
+  "why": "nothing found, no walk"
+ },
+ "40": {
+  "verdict": "PASS",
+  "why": "key facts present, none false"
+ },
+ "41": {
+  "verdict": "FAIL",
+  "why": "incoherent, no apps topic"
+ },
+ "42": {
+  "verdict": "FAIL",
+  "why": "ignores pause, dumps counts"
+ },
+ "43": {
+  "verdict": "FAIL",
+  "why": "no resume"
+ },
+ "44": {
+  "verdict": "FAIL",
+  "why": "no explanation of tasks"
+ }
+}

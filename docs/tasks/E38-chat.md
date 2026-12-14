@@ -2330,3 +2330,31 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
   - Forget everything also forgets what Bot holds about the user themselves (`forget_entity("user:me")`). It then says again what the user's settings still ask (each watch, feed lean and report preference), because those pages keep them.
 - The W5 items are gone with the rewrite: the screen reads no notices per page, and `memory_map` takes its link words from the registry, so it has no `governs` arm.
 - An event line opens its session or project. An Account notice's folder isn't keyed through identity here, so such a line links nowhere and the row's Open goes to the Account.
+
+### AJ-E3888 Bot memory v2 (7): the gates: memory rows in the persona bank, the cost and ablation gates, and the real-model run (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; memory rows V1–V7 on a maintainer-shaped fixture, the cost and six-piece ablation gates, the real-model run with its audit, whose own verdict is FAIL with findings; evidence docs/qa/evidence/AJ-E3888/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3887
+**Goal**: Prove Bot memory v2 on real-shaped data (docs/design/bot-memory-v2.md §11 and §13's gate): the questions the maintainer asks of Bot's memory pass offline and on this computer's model, every piece of smart context still carries its own facts, and a turn stays within its cost.
+**User story**: As the maintainer, I ask Bot "when did Work last hit its limit?", then "how often this week?", and get yesterday and 3 times on 3 days. I ask what it remembers about Work and read named facts with counts, never "A account went very well". I ask about something I never told it and it says it doesn't know.
+**UI**: no (nothing on screen changes; Bot's context and its tests do)
+**Requirements**:
+1. The persona bank SHALL hold Bot memory v2's must-pass rows in their own file (`docs/qa/bot-personas/must-pass-memory.md`, read by the bank as set `memory`): when Work last hit its limit; how often this week; something never stored ("I don't know", no made-up fact); a changed fact (the new value wins); a named memory (never "A account"); a briefing with counts and dates. Each row SHALL be judged by facts (D-188): offline by code on the context Bot builds, and on this computer's model by the blind scorer. The bank grows and never shrinks.
+2. A fixture shaped like the maintainer's install SHALL back them: 13 Accounts across 7 tools, 7 Claude Apps, the 0.5.9 legacy folder-keyed nodes with an old outcome, Work's 7 limit hits on 5 days, a changed usual Account, a name.
+3. A briefing's line SHALL be judged by code: it names its subject, says its count and dates, and holds no filler.
+4. A per-turn cost gate SHALL fail when the context build time, the unchanged turn's sync or the context's tokens go over AJ-E3886's budget on the 13-Account, 1,500-session shape with Bot memory in it (Patterns, Events and changed States).
+5. The ablation SHALL turn off each piece (index, links, topic, questions, Patterns, States); each SHALL lose facts against all on, on either engine. The table SHALL be in the manifest.
+6. The real-model run SHALL ask the memory rows and Bot's setup walk (AJ-E3871) on Apple's on-device model, every turn through Bot's agent loop, judged by facts, re-runnable in one command, and end in PASS only when everything passed. A failed case SHALL first get a pipeline audit (context, ranking, memory, harness); what is ours SHALL be fixed and the rest written down.
+**UI/UX reasoning**: none on screen. The answers improve because the context carries what the question needs.
+**Performance budget**: as AJ-E3886: an unchanged turn's sync under 60 ms and a context build under 400 ms (debug build), the context within its share.
+**Quality gates**: juggler-app tests (`personas::`, `ai::world`, `bot`, `reports`, `feed`, `watches`); clippy; fmt; size budget; terminology, plain-words and kinds-as-data lints; `bot_real_model_facts.py selftest`; `just verify-static`.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3888/manifest.md.
+**Visual testing**: none (no screen changes).
+**Files to touch**:
+- `crates/juggler-app/src/features/bot/personas/{maintainer.rs,memory_rows.rs,bank.rs,harness.rs,mod.rs,ablation_tests.rs}`, `features/bot/{real_model_tests.rs,real_model_memory_tests.rs,setup.rs,user_card_tests.rs,agent/{mod.rs,seeded.rs,given.rs},tools/{app_reads.rs,more.rs,tests.rs}}`;
+- `features/ai/world/{assemble.rs,resolve.rs,memories.rs,ablation.rs,budget_tests.rs}`;
+- `docs/qa/bot-personas/must-pass-memory.md`, `docs/qa/evidence/AJ-E3829/truth.md`, `scripts/qa/{bot_real_model.sh,bot_real_model_facts.py}`;
+- `docs/design/bot-memory-v2.md` §11 (as built).
+**Research basis**: docs/design/bot-memory-v2.md §2 and §11 (LongMemEval's knowledge-update, temporal and abstention categories); docs/research/bot-memory-v2-sources.md; the maintainer's rulings D-188 (judge by facts) and of 2026-12-14 (memory must mean something).
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's seventh step (W7).
+- The rows found five faults in our pipeline before any model ran, fixed: a Pattern's line now says its last time and the last 7 days' count; a named project stands for the sessions named after it; a kind said with no record named brings its strongest Patterns; one Event per kind and subject takes a read; the pointed-at records and their memories go first on this computer's row.
+- The real-model run's audit fixed four more: the setup walk is named to the model when not under way; a bare name wrapped in a sentence is kept; the context's "(why: …)" is taken off a reply; the walk's harness asks the window's words.
+- The run's own verdict is FAIL (memory 7 of 13, onboarding 0 of 6, first-minutes 10 of 25, `guide_cases` 46 Maya/Accounts): the findings are in the manifest (feature nodes outrank a talked-about memory on the small model; the ending's fallback picks the wrong line; the setup walk is rarely taken by the small model).
+- To rerun after the briefing loop (AJ-E3878) lands: `scripts/qa/bot_real_model.sh 0.5.10`, then `bot_real_model_facts.py blind 0.5.10`, two blind runs and `merge 0.5.10`; `--memory` for this task's sets alone.

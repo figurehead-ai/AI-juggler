@@ -70,7 +70,21 @@
 # answer one JSON line, and writes docs/qa/evidence/AJ-E3805/round-<version>.txt;
 # its numbers are an improvement target, not a ship gate.
 #
-#   scripts/qa/bot_real_model.sh <version> [--round]
+# 0.5.10 (AJ-E3888, Bot memory v2 §11): the memory rows of the standing
+# bank (docs/qa/bot-personas/must-pass-memory.md, set "memory": when did
+# Work last hit its limit, how often this week, what was never told, a
+# changed fact, a named memory, a briefing) on their fixtures and
+# screens, and Bot's setup walk (AJ-E3871, set "onboarding": start, the
+# name, the next topic, a skip, "continue setup", tasks), every turn
+# through Bot's agent loop (real_model_tests::memory_v2), each answer one
+# case for the blind scorer (truth.md, "Memory v2" and "Setup walk").
+# With them, the bank's first-five-minutes rows (AJ-E3872: 46, 66 to 73,
+# set "first-minutes") and the guide's rows 46 to 48 by meaning on the
+# helper's embeddings (personas::guide_cases). Each of these cases must
+# pass for the run's PASS. With --memory it asks only these, into
+# docs/qa/evidence/AJ-E3888/real-model-memory-<version>.txt.
+#
+#   scripts/qa/bot_real_model.sh <version> [--round | --memory]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -97,6 +111,54 @@ report="docs/qa/evidence/AJ-E3829/real-model-$version.txt"
 mkdir -p "$(dirname "$report")"
 log="$(mktemp -t bot-real-model-log)"
 trap 'rm -f "$log"; rm -rf "$helper_dir"' EXIT
+# AJ-E3888: Bot memory v2's rows and Bot's setup walk, on their own
+# (--memory) or after the gate's sets.
+memory_tests=(
+  features::bot::real_model_tests::memory_v2::bot_answers_bot_memory_v2_on_the_real_model
+  features::bot::real_model_tests::memory_v2::bot_walks_setup_on_the_real_model
+  features::bot::real_model_tests::memory_v2::bot_answers_the_first_minutes_rows_on_the_real_model
+  features::bot::personas::guide_cases::rows_46_to_48_carry_their_guide_section_by_meaning
+)
+memory_log="$(mktemp -t bot-real-model-memory)"
+trap 'rm -f "$log" "$memory_log"; rm -rf "$helper_dir"' EXIT
+ask_memory() {
+  set +e
+  AIJ_APPLE_AI_HELPER="$helper" scripts/heavy.sh cargo test --offline --locked -p juggler-app --lib -- \
+    --ignored --nocapture --test-threads=1 --exact "${memory_tests[@]}" >"$memory_log" 2>&1
+  memory_status=$?
+  set -e
+  # For a pipeline audit of a failed case: AIJ_KEEP_LOG=<file> keeps the log.
+  [[ -z "${AIJ_KEEP_LOG:-}" ]] || cp "$memory_log" "$AIJ_KEEP_LOG"
+}
+memory_ran() {
+  [[ $memory_status -eq 0 ]] && grep -q "test result: ok. ${#memory_tests[@]} passed" "$memory_log"
+}
+if [[ "${2:-}" == "--memory" ]]; then
+  report="docs/qa/evidence/AJ-E3888/real-model-memory-$version.txt"
+  cases="docs/qa/evidence/AJ-E3888/real-model-memory-$version-cases.jsonl"
+  mkdir -p "$(dirname "$report")"
+  ask_memory
+  grep -oE '\{"(case|run_facts)":.*' "$memory_log" >"$cases" || true
+  {
+    echo "real-model-memory $version"
+    echo "commit $(git rev-parse HEAD)"
+    echo "date $(date -u +%Y-%m-%dT%H:%MZ)"
+    echo "mac $(sw_vers -productVersion) $(uname -m)"
+    grep -oE '^(memory|onboarding|first-minutes) .*' "$memory_log" || true
+    echo "cases: $(grep -c '"case":' "$cases") in $cases"
+    slow="$(grep -oE '"took_ms":[0-9]+' "$memory_log" | awk -F: '$2 > 60000' | wc -l | tr -d ' ')"
+    if [[ "$slow" != 0 ]]; then
+      echo "FAIL the run: $slow turn(s) over 60 s (D-187)"
+    elif memory_ran; then
+      echo "SCORING PENDING: scripts/qa/bot_real_model_facts.py blind $version --memory, two blind runs against truth.md, then merge $version --memory"
+    else
+      echo "FAIL the run: $(grep -m1 -A6 -E 'panicked|error' "$memory_log" | tr '\n' ' ' | cut -c1-400)"
+    fi
+  } >"$report"
+  tail -1 "$report"
+  [[ "$(tail -1 "$report")" == SCORING* ]]
+  exit
+fi
 if [[ "${2:-}" == "--round" ]]; then
   report="docs/qa/evidence/AJ-E3805/round-$version.txt"
   set +e
@@ -141,6 +203,11 @@ set -e
 # cut out.
 cases="docs/qa/evidence/AJ-E3829/real-model-$version-cases.jsonl"
 grep -oE '\{"(case|run_facts)":.*' "$log" >"$cases" || true
+# AJ-E3888: the memory rows and the setup walk, their cases beside the
+# gate's; "memory-run" says whether they ran, for the report's last line.
+ask_memory
+grep -oE '\{"case":.*' "$memory_log" >>"$cases" || true
+memory_ran && memory_run="ran" || memory_run="FAIL the run: the memory rows and the setup walk: $(grep -m1 -A6 -E 'panicked|error' "$memory_log" | tr '\n' ' ' | cut -c1-300)"
 {
   echo "real-model-check $version"
   echo "commit $(git rev-parse HEAD)"
@@ -178,5 +245,15 @@ for q in over:
     echo "FAIL the run: $(grep -m1 -A6 -E 'panicked|not real reports' "$log" | tr '\n' ' ' | cut -c1-400)"
   fi
 } >"$report"
+# AJ-E3888: their lines, and their failure as the run's last line.
+grep -oE '^(memory|onboarding|first-minutes) .*' "$memory_log" >>"$report" || true
+if [[ "$memory_run" != ran && "$(tail -1 "$report")" == SCORING* ]]; then
+  echo "$memory_run" >>"$report"
+elif [[ "$(tail -1 "$report")" == SCORING* ]]; then
+  # The pending line stays last.
+  pending="$(grep -m1 '^SCORING PENDING' "$report")"
+  grep -v '^SCORING PENDING' "$report" >"$report.tmp" && mv "$report.tmp" "$report"
+  echo "$pending" >>"$report"
+fi
 tail -1 "$report"
 [[ "$(tail -1 "$report")" == SCORING* ]]

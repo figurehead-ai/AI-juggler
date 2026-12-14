@@ -1469,6 +1469,24 @@ pub(super) fn passage_first(world: &mut Vec<String>, ready: &[String]) {
     world.splice(below..below, lines);
 }
 
+/// 0.5.10 (AJ-E3888, the memory rows V2 and V5 on this computer's row:
+/// Work's Pattern and web's usual Account gave way for room to a feature's
+/// node, a listing and the guide above them): the records the user pointed
+/// at (on the screen, named, talked about) and what Bot remembers about
+/// them go first, in rank (north star §1); the rest keep their order.
+fn named_up(world: &mut Vec<String>) {
+    const POINTED_AT: [&str; 3] = [
+        "(why: on your screen)",
+        "(why: named in your question)",
+        "(why: talked about)",
+    ];
+    let (mut first, rest): (Vec<String>, Vec<String>) = world
+        .drain(..)
+        .partition(|l| POINTED_AT.iter().any(|why| l.ends_with(why)));
+    first.extend(rest);
+    *world = first;
+}
+
 impl super::Run<'_, '_> {
     /// The passage first when the guide is the question's clear answer
     /// (`clear_answer`, or the question says an FAQ question whole), else
@@ -1479,6 +1497,7 @@ impl super::Run<'_, '_> {
     pub(super) fn passage_up(&mut self, ready: &[String]) {
         use crate::features::bot::tools::guide::clear_answer;
         use crate::features::bot::tools::guide::faq;
+        named_up(&mut self.world);
         // 0.5.10 (AJ-E3872 req. 1): a question that says an FAQ question
         // whole is the guide's clearly too.
         let clear = clear_answer(&self.goal.question, self.meaning.as_ref())

@@ -1,7 +1,9 @@
 //! The smart context's pieces, for the ablation that proves each one
 //! carries facts (Bot memory v2 §13's gate, AJ-E3886): the reasoning
 //! questions, the keyword and phrase index over the graph, the declared
-//! links the sync writes, and the topic's earlier turns. In a build every
+//! links the sync writes, and the topic's earlier turns; and (AJ-E3888,
+//! §11's gate) Bot memory v2's own: the Patterns that count what
+//! happened, and the States that hold what is so. In a build every
 //! piece is always on ([`on`] is `true`); only a test, on its own thread,
 //! can take one out to measure what it adds. No mode ships.
 
@@ -18,6 +20,11 @@ pub enum Piece {
     Links,
     /// The conversation's topic and its earlier turns.
     Topic,
+    /// What happened, counted: Patterns (and the Events under them), in
+    /// the context and in a record's rank.
+    Patterns,
+    /// What holds: States (a project's usual Account, the user's name).
+    States,
 }
 
 #[cfg(test)]

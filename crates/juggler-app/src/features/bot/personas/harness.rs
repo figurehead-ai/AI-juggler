@@ -11,7 +11,7 @@
 //!   features::bot::personas::harness -- --ignored --nocapture --test-threads=1
 //! ```
 //!
-//! - `AIJ_BANK_SET`: `must,conversation,single,mood` (default
+//! - `AIJ_BANK_SET`: `must,conversation,single,mood,memory` (default
 //!   `must,conversation`).
 //! - `AIJ_BANK_PERSONA`: `maya,devon,…` (default all five).
 //! - `AIJ_BANK_ITEMS`: bank ids (`5,11,M-C2,D12,Angry`; default all).
@@ -73,7 +73,7 @@ fn re(kind: RefKind, id: &str, name: &str) -> BotRef {
 /// the pools it lists, a pool's or session's page the record it is
 /// about, a header screen its label. What Bot remembers sits inside the
 /// Bot page and sets no place of its own: it sends "Bot".
-pub(super) fn here_of(fx: &Fixture, screen: &Screen) -> BotHere {
+pub(crate) fn here_of(fx: &Fixture, screen: &Screen) -> BotHere {
     let max = crate::features::bot::agent::given::HERE_MAX;
     let at = |name: &str| BotHere {
         screen: name.to_owned(),
@@ -462,7 +462,8 @@ fn the_persona_bank_on_the_real_engine() {
         listed("AIJ_BANK_ITEMS"),
     );
     let started = std::time::Instant::now();
-    for persona in PERSONAS {
+    // 0.5.10 (AJ-E3888): the memory rows' maintainer-shaped fixture too.
+    for persona in PERSONAS.into_iter().chain(["maintainer"]) {
         let mine: Vec<&Case> = cases.iter().filter(|c| c.persona == persona).collect();
         if mine.is_empty() {
             continue;

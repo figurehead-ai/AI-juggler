@@ -333,6 +333,72 @@ pub fn counted_words(pattern: &Value, now_ms: i64, zone: &TimeZone) -> Option<St
     Some(format!("{} {on} since {since}", pack::times_words(count)))
 }
 
+/// The days a Pattern's "lately" counts back.
+pub const RECENT_DAYS: i64 = 7;
+
+/// 0.5.10 (AJ-E3888, §11.5's gate: "when did Work last hit its limit?"
+/// and "how often this week?" were asked of a line that said only the
+/// span): a Pattern's last time and its last [`RECENT_DAYS`] days, from
+/// its dated evidence, for a model's line: "last time yesterday at 3:10
+/// PM; 3 times on 3 days in the last 7 days" ("at least" when the kept
+/// evidence doesn't reach back that far). `None` without a last time.
+#[must_use]
+pub fn recent_words(pattern: &Value, now_ms: i64, zone: &TimeZone) -> Option<String> {
+    let last = int(pattern, "last_seen");
+    let zoned = |ms: i64| {
+        jiff::Timestamp::from_millisecond(ms)
+            .ok()
+            .map(|t| t.to_zoned(zone.clone()))
+    };
+    let (at, today) = (zoned(last).filter(|_| last > 0)?, zoned(now_ms)?);
+    let hour = match at.hour() % 12 {
+        0 => 12,
+        h => h,
+    };
+    let half = if at.hour() < 12 { "AM" } else { "PM" };
+    let when = super::outcome_reason::when_words(at.date(), today.date());
+    let mut out = format!("last time {when} at {hour}:{:02} {half}", at.minute());
+    let since = now_ms - RECENT_DAYS * 86_400_000;
+    let kept: Vec<i64> = pattern
+        .get("evidence")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(|e| e.get("at").and_then(Value::as_i64))
+                .collect()
+        })
+        .unwrap_or_default();
+    let recent: Vec<i64> = kept.iter().copied().filter(|at| *at >= since).collect();
+    let days: std::collections::BTreeSet<jiff::civil::Date> = recent
+        .iter()
+        .filter_map(|ms| zoned(*ms).map(|z| z.date()))
+        .collect();
+    // The kept list is the newest; when all of it is in the window and
+    // more happened, the window may hold more.
+    let partial = recent.len() == kept.len() && int(pattern, "evidence_total") > len_i64(&kept);
+    let count = u64::try_from(recent.len()).unwrap_or(0);
+    let on = if days.len() == 1 {
+        "on 1 day".to_owned()
+    } else {
+        format!("on {} days", days.len())
+    };
+    let recent_words = if count == 0 {
+        format!("; none in the last {RECENT_DAYS} days")
+    } else {
+        format!(
+            "; {}{} {on} in the last {RECENT_DAYS} days",
+            if partial { "at least " } else { "" },
+            pack::times_words(count)
+        )
+    };
+    out.push_str(&recent_words);
+    Some(out)
+}
+
+fn len_i64(list: &[i64]) -> i64 {
+    i64::try_from(list.len()).unwrap_or(i64::MAX)
+}
+
 /// The Pattern learned with the record whose node is `memory_key`
 /// (learning's, `derived_from` it), when there is one.
 #[must_use]

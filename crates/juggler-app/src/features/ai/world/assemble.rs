@@ -57,6 +57,18 @@ const RECENCY_WEIGHT: f32 = 0.3;
 const RECENCY_HALF_LIFE_MS: f32 = 86_400_000.0;
 
 /// 1 for a record active now, halving each [`RECENCY_HALF_LIFE_MS`].
+/// The smart-context piece that carries the memory node `key` when a test
+/// took it out ([`super::ablation`]); `None` in a build, always.
+fn ablated(key: &str) -> Option<super::ablation::Piece> {
+    use super::ablation::{Piece, on};
+    let piece = match super::pack::kind_of_key(key)?.sort {
+        super::pack::Sort::Pattern | super::pack::Sort::Event => Piece::Patterns,
+        super::pack::Sort::State => Piece::States,
+        _ => return None,
+    };
+    (!on(piece)).then_some(piece)
+}
+
 fn recency(now_ms: i64, at_ms: i64) -> f32 {
     #[expect(
         clippy::cast_precision_loss,
@@ -356,6 +368,24 @@ pub fn named_in(world: &World, question: &str) -> Vec<String> {
             found.push((first.len(), row_key(row)));
         }
     }
+    // 0.5.10 (AJ-E3888, the memory bank's V5: "which account does web
+    // usually run on?" seeded six sessions called "web · started …" and
+    // never the project "web" they belong to): a project the question
+    // names stands for the sessions named only after it.
+    let projects: Vec<String> = world
+        .projects
+        .iter()
+        .map(|p| words(&p.name))
+        .filter(|name| asked.contains(name.as_str()))
+        .collect();
+    found.retain(|(_, key)| {
+        !world.sessions.iter().any(|row| {
+            row_key(row) == *key
+                && projects.contains(&words(
+                    row.title.split(" \u{b7} ").next().unwrap_or(&row.title),
+                ))
+        })
+    });
     found.sort_by_key(|(len, _)| std::cmp::Reverse(*len));
     let mut keys: Vec<String> = Vec::new();
     for (_, key) in found {
@@ -364,6 +394,57 @@ pub fn named_in(world: &World, question: &str) -> Vec<String> {
         }
     }
     keys
+}
+
+/// How far back [`kind_patterns`] looks: a Pattern last seen before
+/// this no longer "keeps happening".
+const KIND_PATTERNS_MS: i64 = 30 * 86_400_000;
+
+/// The strongest current Patterns about records of each entity kind the
+/// question says by name ("my accounts", "a session"), at most
+/// [`MEMORIES_PER_SEED`] a kind, each with its seed weight: AJ-E3888.
+fn kind_patterns(
+    reader: &juggler_core::storage::memory::world::WorldReader<'_>,
+    question: &str,
+    now: i64,
+) -> Vec<(String, f32)> {
+    let Some(pattern) = super::pack::Sort::Pattern.node_kind() else {
+        return Vec::new();
+    };
+    let asked = words(question);
+    let said: Vec<&str> = super::pack::entity_kinds()
+        .filter(|kind| {
+            asked.contains(&format!(" {kind} ")) || asked.contains(&format!(" {kind}s "))
+        })
+        .collect();
+    if said.is_empty() {
+        return Vec::new();
+    }
+    let mut rows: Vec<gyrus::NodeRow> = reader
+        .between(pattern, (now - KIND_PATTERNS_MS, now), WALK_CAP)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|row| row.valid_to.is_none() && !row.archived)
+        .collect();
+    rows.sort_by(|a, b| super::pattern::by_strength(b, a, now));
+    let mut out = Vec::new();
+    for kind in said {
+        let about = |row: &&gyrus::NodeRow| {
+            // `pattern:<event kind>:<subject key>`
+            row.key
+                .splitn(3, ':')
+                .nth(2)
+                .and_then(super::pack::kind_of_key)
+                .is_some_and(|k| k.name == kind)
+        };
+        out.extend(
+            rows.iter()
+                .filter(about)
+                .take(MEMORIES_PER_SEED)
+                .map(|row| (row.key.clone(), MEMORY_SEED)),
+        );
+    }
+    out
 }
 
 fn why(via: Via, hops: usize, seed: Option<&str>) -> String {
@@ -442,11 +523,27 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         .filter(|(key, _)| key != super::link::USER_KEY)
         .cloned()
         .collect();
+    let named_none = records.is_empty();
     for (key, weight) in records {
         for row in super::memories::about(&reader, &key, MEMORIES_PER_SEED) {
-            if Some(row.kind.as_str()) != event_kind && !given.iter().any(|(k, _)| *k == row.key) {
+            if Some(row.kind.as_str()) != event_kind
+                && ablated(&row.key).is_none()
+                && !given.iter().any(|(k, _)| *k == row.key)
+            {
                 memory_of.insert(row.key.clone(), key.clone());
                 given.push((row.key, weight * MEMORY_SEED));
+            }
+        }
+    }
+    // 0.5.10 (AJ-E3888, the memory bank's V7: "does anything keep
+    // happening with my accounts?" named no record, and a Pattern has no
+    // words of its own to be found by): a question that says a kind of
+    // record (the pack's entity kinds, one or many) and names none of
+    // them brings that kind's strongest Patterns of the last weeks.
+    if named_none && super::ablation::on(super::ablation::Piece::Patterns) {
+        for (key, weight) in kind_patterns(&reader, ask.question, now) {
+            if !given.iter().any(|(k, _)| *k == key) {
+                given.push((key, weight));
             }
         }
     }
@@ -540,7 +637,9 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             .and_then(|n| super::pack::kind_of_key(&n.key))
             .is_some_and(|k| k.sort == super::pack::Sort::Entity);
         if entity && let Some(key) = snap.node(r.node).map(|n| n.key.to_string()) {
-            r.score *= 1.0 + SALIENCE_WEIGHT * super::memories::salience(&reader, &key, now);
+            if super::ablation::on(super::ablation::Piece::Patterns) {
+                r.score *= 1.0 + SALIENCE_WEIGHT * super::memories::salience(&reader, &key, now);
+            }
             // Among what the walk reached (a record named is its own seed).
             if let Some(at) = active.get(&key).filter(|_| !r.path.is_empty()) {
                 r.score *= 1.0 + RECENCY_WEIGHT * recency(now, *at);
@@ -556,7 +655,6 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     let mut keys: Vec<String> = Vec::new();
     let mut rows: Vec<Vec<BotRowInfo>> = Vec::new();
     let mut seen_lines = BTreeSet::new();
-    let mut families: BTreeSet<String> = BTreeSet::new();
     let mut questions: Vec<String> = Vec::new();
     let mut candidates: Vec<(usize, bool, String)> = Vec::new();
     let mut stated = false;
@@ -583,9 +681,23 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     // that can't be read is counted as skipped and takes no place (it
     // used to use one up, and was dropped without a word).
     let mut order: Vec<(&ops::Why, Resolved)> = Vec::new();
+    let mut families: BTreeSet<String> = BTreeSet::new();
     for why_it in &explained {
         if order.len() >= TOP_K * 2 {
             break;
+        }
+        if ablated(&why_it.key).is_some() {
+            continue;
+        }
+        // 0.5.10 (AJ-E3888, the cost gate on the maintainer's shape: a
+        // dozen Accounts' limit hits filled every read with their Events,
+        // and a project's usual Account was never read): one Event of a
+        // kind about a subject, the best ranked, before it takes a read;
+        // its Pattern says how often.
+        if let Some(family) = event_family(&why_it.key)
+            && !families.insert(family)
+        {
+            continue;
         }
         match resolve_ranked(
             &storage,
@@ -639,13 +751,6 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
                     .recent
                     .iter()
                     .any(|(q, _)| super::resolve::quoted(q) == resolved.name))
-        {
-            continue;
-        }
-        // 0.5.10: one Event of a kind about a subject, the best ranked;
-        // its Pattern says how often.
-        if let Some(family) = event_family(&why_it.key)
-            && !families.insert(family)
         {
             continue;
         }

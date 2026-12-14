@@ -899,6 +899,18 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
             "{language}"
         );
     }
+    // 0.5.10 (AJ-E3888, the setup walk on this computer's model): the
+    // user's bare answer, wrapped by the model in a sentence, is the name.
+    let out = keeps(
+        "Sam",
+        serde_json::json!({"text": "My name is Sam", "about": "Sam", "kind": "name"}),
+    )
+    .unwrap();
+    assert!(
+        matches!(&out.draft, Some(crate::features::ai::tools::ConfirmDraft::Remember { name: Some(n), .. }) if n == "Sam"),
+        "{:?}",
+        out.draft
+    );
     // A question keeps nothing: repeated whole, or ending in "?"; and a
     // name is the name alone, one the user said.
     for (message, args) in [

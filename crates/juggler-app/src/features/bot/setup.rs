@@ -436,6 +436,24 @@ pub fn core_line(walk: Option<&Walk>, name_known: bool) -> Option<String> {
     ))
 }
 
+/// 0.5.10 (AJ-E3888): the line for a walk not under way (never offered,
+/// offered, skipped or paused; none once done): that it isn't, and that
+/// it starts or resumes only when the user asks, through `draft`. Short,
+/// as it costs every call its tokens; it never asks the model to offer.
+#[must_use]
+pub fn idle_line(walk: Option<&Walk>) -> Option<String> {
+    let state = walk.map_or(BotSetupState::None, |w| w.state);
+    let how = match state {
+        BotSetupState::Walking | BotSetupState::Done => return None,
+        BotSetupState::None | BotSetupState::Offered => "not started",
+        BotSetupState::Skipped => "skipped",
+        BotSetupState::Paused => "paused",
+    };
+    Some(format!(
+        "- Setting AI Juggler up with you is {how}. Only if the user asks to set up or continue: draft what=setup, words=start."
+    ))
+}
+
 /// The card a proposed topic shows (its id, place and title; the UI
 /// holds its buttons' words), and why it can't run yet when it can't.
 #[must_use]
