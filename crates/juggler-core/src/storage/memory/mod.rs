@@ -97,6 +97,7 @@ mod secure;
 mod store;
 mod types;
 pub mod world;
+mod world_forget;
 pub mod world_names;
 
 #[cfg(test)]
@@ -119,6 +120,7 @@ pub use types::{
     Priority, RecordText, Refusal, Scope, SecretScan, SettingLabel, SourceKind, Tier,
     UNTRUSTED_KEY, Untrusted, Writers, code_like,
 };
+pub use world_forget::{WORLD_TOMBSTONE, WorldForget, WorldForgotten};
 
 impl super::Storage {
     /// The memory store (ADR-0037). V54's tables must be there

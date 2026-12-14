@@ -286,7 +286,15 @@ pub(super) fn forget_in(
     if !installed(tx)? {
         return Ok(None);
     }
-    let memory: Vec<String> = subjects.iter().map(|s| memory_key(s)).collect();
+    // A world memory's tombstone names its node (Bot memory v2, 0.5.10);
+    // a record's, its subject's `memory` node.
+    let memory: Vec<String> = subjects
+        .iter()
+        .map(|s| {
+            s.strip_prefix(super::world_forget::WORLD_TOMBSTONE)
+                .map_or_else(|| memory_key(s), str::to_owned)
+        })
+        .collect();
     let mut keys = with_derived(tx, &memory)?;
     let mut stmt = tx.prepare_cached("SELECT id FROM chat_turns WHERE redacted = 1")?;
     let turns = stmt.query_map([], |row| row.get::<_, String>(0))?;
@@ -299,7 +307,7 @@ pub(super) fn forget_in(
 /// `keys` and what was derived from them: a fact a forgotten memory's
 /// words became, the preference, behaviour or rule learned with an
 /// `observed` record (0.5.7). They carry what the memory held: they go too.
-fn with_derived(conn: &Connection, keys: &[String]) -> Result<Vec<String>, MemoryError> {
+pub(super) fn with_derived(conn: &Connection, keys: &[String]) -> Result<Vec<String>, MemoryError> {
     let mut out = keys.to_vec();
     let mut derived = conn.prepare_cached(
         "SELECT s.key FROM gyrus_links l
@@ -315,7 +323,7 @@ fn with_derived(conn: &Connection, keys: &[String]) -> Result<Vec<String>, Memor
 }
 
 /// gyrus's forget of these keys, in the caller's transaction.
-fn forget_keys(
+pub(super) fn forget_keys(
     tx: &Connection,
     keys: &[String],
 ) -> Result<(gyrus::Pending, gyrus::Erased), MemoryError> {
