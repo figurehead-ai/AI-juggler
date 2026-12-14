@@ -226,7 +226,6 @@ struct Briefed {
 fn loop_sentences(said: Vec<Sentence>, project: &Project<'_>) -> Vec<Sentence> {
     let facts = super::facts::Facts::of_project(project);
     let ours = |row: &Row| project.records.iter().any(|(_, r)| r.id == row.id);
-    let name = project.name();
     let mut kept: Vec<Sentence> = Vec::new();
     for sentence in said {
         let text = curly_names(
@@ -244,7 +243,10 @@ fn loop_sentences(said: Vec<Sentence>, project: &Project<'_>) -> Vec<Sentence> {
                 })
                 .map(|(_, r)| r.clone())
                 .collect();
-            if named.is_empty() && text.contains(name.as_str()) {
+            // One that names only the project, or nothing (Rosa's day:
+            // "The agent notes … the checkout page's images left"), is
+            // about the project: the run was given only its records.
+            if named.is_empty() {
                 project.records.iter().map(|(_, r)| r.clone()).collect()
             } else {
                 named

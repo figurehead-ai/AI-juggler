@@ -572,3 +572,65 @@ fn the_loops_plain_reply_briefs_the_project() {
         "curly names: {said:?}"
     );
 }
+
+/// 0.5.10 (the blind scorers, Rosa's report day): the loop told the
+/// agent's note on its own ("The agent notes … with the checkout page's
+/// images left"), and it must reach the report.
+#[test]
+fn the_loops_note_sentence_reaches_the_report() {
+    use crate::features::reports::report_day::{Variant, seed};
+    let day = seed(Variant::Plain);
+    let looper = |project: &Project<'_>| {
+        // The loop hands its answer over sentence by sentence.
+        let texts: &[&str] = match project.name().as_str() {
+            "fernleaf-shop" => &[
+                "\u{201c}fernleaf-shop\u{201d} is moving, with \u{201c}lazy-images\u{201d} having its pull request merged.",
+                "\u{201c}discount-codes\u{201d} is still open.",
+                "The agent notes lazy loading for the product grid and gallery, with the checkout page's images left, and nothing blocks them.",
+            ],
+            "tidewater-admin" => &[
+                "\u{201c}tidewater-admin\u{201d} is moving with 12 of 14 tasks done, and \u{201c}export-bookings\u{201d} closed a task.",
+            ],
+            _ => &["The session \u{201c}calendar-sync\u{201d} is waiting on your answer."],
+        };
+        Some(Draft {
+            sentences: texts
+                .iter()
+                .map(|text| Sentence {
+                    text: (*text).to_owned(),
+                    rows: Vec::new(),
+                })
+                .collect(),
+            ..Draft::default()
+        })
+    };
+    let fake = Fake::with(Box::new(careful));
+    let briefer = Briefer::new(&fake, Lane::Background)
+        .in_zone(TimeZone::UTC)
+        .with_loop(&looper);
+    let storage = Storage::open_in_memory().unwrap();
+    let written = write(
+        &storage,
+        &briefer,
+        &day,
+        &TimeZone::UTC,
+        &RedactionSecrets,
+        "loop-note",
+        crate::features::reports::report_day::END,
+    )
+    .unwrap();
+    let row = storage.bot_reports().get("loop-note").unwrap().unwrap();
+    let said: Vec<String> = serde_json::from_str::<serde_json::Value>(&row.sentences)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["text"].as_str().unwrap().to_owned())
+        .collect();
+    let routes = briefer.routes.borrow().clone();
+    assert!(
+        said.iter()
+            .any(|s| s.contains("checkout page's images left")),
+        "{written:?} {routes:?} {said:?}"
+    );
+}
