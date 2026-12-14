@@ -304,7 +304,9 @@ mod tests {
     use super::*;
 
     /// `bytes` written to a new file `path` and on the disk (blocks are
-    /// allocated by then, so a measure reads them).
+    /// allocated by then, so a measure reads them). Unix's tests only
+    /// (AJ-E2617).
+    #[cfg(unix)]
     fn written(path: &Path, bytes: &[u8]) {
         use std::io::Write as _;
         let mut file = std::fs::File::create(path).unwrap();

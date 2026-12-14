@@ -264,6 +264,7 @@
 | AJ-E2505 | PASS4 | 2026-11-06 | [manifest](AJ-E2505/manifest.md) |
 | AJ-E2506 | PASS3 | 2026-11-06 | [manifest](AJ-E2506/manifest.md) |
 | AJ-E2507 | PASS4 | 2026-11-06 | [manifest](AJ-E2507/manifest.md) |
+| AJ-E2617 | PASS3 | 2026-12-14 | [manifest](AJ-E2617/manifest.md) |
 | AJ-E2801 | PASS7 | 2026-11-07 | [manifest](AJ-E2801/manifest.md) |
 | AJ-E2802 | PASS8 | 2026-11-06 | [manifest](AJ-E2802/manifest.md) |
 | AJ-E2803 | PASS8 | 2026-11-07 | [manifest](AJ-E2803/manifest.md) |

@@ -1457,10 +1457,19 @@ jobs:
     if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'build-windows')
     runs-on: windows-latest
     timeout-minutes: 60
+    # AJ-E2617: no warning from our crates on Windows (dependencies' are
+    # capped by Cargo), so a new Windows-only one fails the change that
+    # adds it instead of sitting in the log beside a real error. For the
+    # check and the build alike, so neither rebuilds the other's crates.
+    # The linker's own notes aren't our code's warnings.
+    env:
+      RUSTFLAGS: -D warnings -A linker-messages
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      # `-dw`: built with the flags above (a cache built without them
+      # would be rebuilt on every run and never saved again).
       - name: Cargo cache
         id: cargo-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -1470,8 +1479,8 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target
-          key: ${{ runner.os }}-${{ github.job }}-cargo-lt-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml') }}
-          restore-keys: ${{ runner.os }}-${{ github.job }}-cargo-lt-
+          key: ${{ runner.os }}-${{ github.job }}-cargo-lt-dw-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: ${{ runner.os }}-${{ github.job }}-cargo-lt-dw-
       # Cross-platform readiness §5.1: the tests compile on Windows too (a
       # Unix-only test must say `#![cfg(unix)]`); running them comes with
       # the Windows seams (§5.4).

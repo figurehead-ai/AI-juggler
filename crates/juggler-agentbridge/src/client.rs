@@ -6,11 +6,10 @@
 //! same user. The app checks the other side: the caller's user, then the
 //! key.
 
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crate::wire::{Args, Call, MAX_RESPONSE, Refusal, Request, Response, SOCKET_ENV, TOKEN_ENV};
+use crate::wire::{Args, Call, Refusal, Request, Response, SOCKET_ENV, TOKEN_ENV};
 
 /// How long a call may take before the bridge gives up (the app answers
 /// in well under 50 ms; this is for an app that's stuck).
@@ -195,6 +194,9 @@ pub fn post_lines(socket: &Path, text: &str, wait: Duration) -> Result<(), CallE
 /// writing side closed, and the answer read when `answer` says so.
 #[cfg(unix)]
 fn talk(socket: &Path, text: &str, wait: Duration, answer: bool) -> Result<Vec<u8>, CallError> {
+    // AJ-E2617: the socket's I/O is Unix's alone, so are its imports.
+    use crate::wire::MAX_RESPONSE;
+    use std::io::{Read, Write};
     use std::os::unix::net::UnixStream;
     if !trusted_socket(socket) {
         return Err(CallError::Unreachable(format!(
