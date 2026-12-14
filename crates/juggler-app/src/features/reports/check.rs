@@ -41,7 +41,7 @@
 //!     dropped, but no sentence is dropped for having none, and its
 //!     need-state rule holds for an English reader only (another reader's
 //!     need is drawn by code's needs line and the group's verdict).
-//! 11. **A fact in every sentence** (AJ-E3878, 0.5.10: "“booknyx” is
+//! 11. **A fact in every sentence** (AJ-E3878, 0.5.10: "“shop-api” is
 //!     moving, and the fact that it is described as moving shows it is
 //!     progressing." was posted): a sentence that tells nothing its cited
 //!     records, their agents' notes or the project's docs hold, beyond

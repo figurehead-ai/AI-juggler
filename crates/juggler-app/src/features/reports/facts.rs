@@ -1,5 +1,5 @@
 //! AJ-E3878 (0.5.10, the maintainer's 7:00 AM report): **every sentence
-//! carries a fact.** Apple's model posted "“booknyx” is moving, and the
+//! carries a fact.** Apple's model posted "“shop-api” is moving, and the
 //! fact that it is described as moving shows it is progressing.": every
 //! check passed it, for it said nothing false. Here a sentence holds only
 //! when it tells something the window's records, an agent's own note or

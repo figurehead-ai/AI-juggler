@@ -11,7 +11,7 @@
 //!   a session still working; "landing-site" has its docs and an agent
 //!   that ended turns and wrote nothing; "cli-tools" has no docs, and its
 //!   one session ended a turn and works on. The day the maintainer's 0.5.9
-//!   report fell to "“booknyx” is moving, and the fact that it is
+//!   report fell to "“shop-api” is moving, and the fact that it is
 //!   described as moving shows it is progressing."
 //! - **NA1's night** ([`night`]): the night-away lab's projects (shop,
 //!   blog, invoice-cli; `docs/qa/scenarios/NA1-back-after-a-night-away.toml`)

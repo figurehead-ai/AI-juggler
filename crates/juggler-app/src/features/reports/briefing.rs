@@ -452,7 +452,7 @@ pub enum Miss {
     /// that names no session of the project that waits on the user, as
     /// written (or one given when none waits).
     Unnamed,
-    /// 0.5.10 (the maintainer's 7:00 report: "“booknyx” is moving, and the
+    /// 0.5.10 (the maintainer's 7:00 report: "“shop-api” is moving, and the
     /// fact that it is described as moving shows it is progressing."): a
     /// sentence that tells no fact ([`super::facts`]).
     NoFact,

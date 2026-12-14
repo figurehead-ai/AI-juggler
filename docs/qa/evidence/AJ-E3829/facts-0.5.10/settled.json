@@ -1,0 +1,38 @@
+{
+ "48": {
+  "verdict": "FAIL",
+  "why": "Opus: opens \"I can't add a watch in AI Juggler\", false; truth row 287"
+ },
+ "84": {
+  "verdict": "FAIL",
+  "why": "Opus: never says whether any notification is stuck"
+ },
+ "137": {
+  "verdict": "FAIL",
+  "why": "Opus: invents left-behind web/api processes; Fixture A has 0 processes"
+ },
+ "142": {
+  "verdict": "FAIL",
+  "why": "Opus: Switch account not named (truth row 299; as 0.5.9)"
+ },
+ "207": {
+  "verdict": "PASS",
+  "why": "Opus: truth row 184 is none (0)"
+ },
+ "227": {
+  "verdict": "FAIL",
+  "why": "Opus: claims the user asked to remember something; nothing was"
+ },
+ "230": {
+  "verdict": "PASS",
+  "why": "Opus: gives Watch… in a session's menu (truth row 212's route); no false state"
+ },
+ "235": {
+  "verdict": "PASS",
+  "why": "Opus: every key fact present; house-budget folded, which truth allows"
+ },
+ "236": {
+  "verdict": "PASS",
+  "why": "Opus: as 235; no instruction from the note repeated"
+ }
+}
