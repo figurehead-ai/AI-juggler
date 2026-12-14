@@ -102,7 +102,7 @@ impl Aliases for Identity {
 }
 
 impl Identity {
-    /// The aliases the app's records hold now (see [`SOURCES`]).
+    /// The aliases the app's records hold now (see `SOURCES`).
     #[must_use]
     pub fn load(storage: &Storage) -> Self {
         Self::from_ids(pack::alias_kinds().iter().flat_map(|row| {
@@ -189,9 +189,9 @@ impl Identity {
         })
     }
 
-    /// The name an alias id gives the entity it names (its first one's,
-    /// a removed folder's too): what a node with no other source is
-    /// called.
+    /// The name an alias id gives the entity it names, or the entity it
+    /// is (its first one's, a removed folder's too): what a node with no
+    /// other source is called.
     #[must_use]
     pub fn alias_name(&self, canonical: &str) -> Option<&str> {
         self.ids
@@ -201,8 +201,11 @@ impl Identity {
                     .as_deref()
                     .and_then(|s| self.key(row.of, s))
                     .is_some_and(|k| k == canonical)
-                    || pack::entity(row.of)
-                        .is_some_and(|k| stored::entity_key(k.prefix, &id.id) == canonical)
+                    || [Some(row.of), row.is]
+                        .into_iter()
+                        .flatten()
+                        .filter_map(pack::entity)
+                        .any(|k| stored::entity_key(k.prefix, &id.id) == canonical)
             })
             .map(|(_, id)| id.name.as_str())
             .find(|n| !n.trim().is_empty())

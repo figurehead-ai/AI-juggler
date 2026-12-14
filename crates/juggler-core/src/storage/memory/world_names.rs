@@ -7,7 +7,7 @@
 //!   account". gyrus replaces a node's props on every write, and most
 //!   writers (a turn's citations, a memory's entities) don't know the
 //!   name: the gate carries the stored snapshot into any write of the node
-//!   that holds none ([`keep_names`]). Only a write that names it changes
+//!   that holds none (`keep_names`). Only a write that names it changes
 //!   it.
 //! - **The reads:** the stored entity nodes of some kinds with their props
 //!   and lifecycle columns ([`WorldReader::nodes_of`]), and the one-time

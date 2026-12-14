@@ -217,6 +217,10 @@ fn every_folder_is_a_profile_linked_to_its_account() {
         id.alias_name(&entity_key("account", "gemini-1")),
         Some("Gemini")
     );
+    assert_eq!(
+        id.alias_name(&entity_key("profile", "claude-old")),
+        Some("Old work")
+    );
 }
 
 /// The aliases come from the stored folders, removed ones too.
