@@ -373,6 +373,13 @@ pub trait Reads: Send + Sync {
         Vec::new()
     }
 
+    /// AJ-E3871: setting AI Juggler up with Bot, as kept (none: never
+    /// offered), and whether the user's name is known (its topic then
+    /// counts as done). None and false by default.
+    fn setup_walk(&self) -> (Option<crate::features::bot::setup::Walk>, bool) {
+        (None, false)
+    }
+
     /// 0.5.6 smart context (`docs/design/bot-north-star.md` §2): what
     /// the world model, the memories (stated, and noticed on this
     /// computer) and Bot's own facts connect to the question, one line

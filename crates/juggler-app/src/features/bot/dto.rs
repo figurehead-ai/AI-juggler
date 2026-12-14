@@ -822,6 +822,22 @@ pub enum BotCard {
         /// web-app").
         labels: Vec<String>,
     },
+    /// AJ-E3871: a step of setting AI Juggler up with Bot (`bot::setup`):
+    /// its button opens the app's own flow; only the user's click does.
+    Setup {
+        /// The topic's id (`bot::setup::TOPICS`).
+        topic: String,
+        /// Its place in "3 of 8" (the name is 0).
+        number: u32,
+        /// How many "3 of 8" counts.
+        of: u32,
+        /// Its title, in plain words.
+        title: String,
+        /// The guide page it teaches from.
+        page: String,
+        /// Why it can't run yet, with the fix (shown disabled, D-127).
+        blocked: Option<String>,
+    },
 }
 
 /// ADR-0040 §6, §10: a background job the user started, as its topic and

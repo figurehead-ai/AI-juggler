@@ -526,6 +526,38 @@ pub fn lang_record(tag: &str, turn: &str, now_ms: i64) -> NewRecord {
     )
 }
 
+/// AJ-E3871: keeps a note under `key` the user's own click or words set
+/// (setting AI Juggler up with Bot), in Bot's words to them, `payload`
+/// its state; from the chat turn `turn` when a turn's draft set it.
+/// `Ok(None)`: the gate refused it.
+///
+/// # Errors
+///
+/// As [`remember`].
+pub fn keep_note(
+    state: &Arc<AppState>,
+    (key, text): (&str, String),
+    payload: serde_json::Value,
+    turn: Option<&str>,
+    now_ms: i64,
+) -> AppResult<Option<BotMemoryInfo>> {
+    let mut record = told(
+        (Kind::Note, key.to_owned()),
+        RecordText::Trusted(text),
+        Vec::new(),
+        payload,
+        (turn.unwrap_or_default(), now_ms),
+    );
+    record.source_id = turn.map(str::to_owned);
+    let world = World {
+        now_ms,
+        ..World::default()
+    };
+    in_store(state, |storage, writer, graph| {
+        write_record(storage, writer, &world, &record, graph)
+    })
+}
+
 /// The language tag the user asked Bot to answer and report in (the
 /// [`LANG_KEY`] note's value), when they did.
 #[must_use]
@@ -760,7 +792,11 @@ pub fn list(state: &Arc<AppState>) -> AppResult<BotMemoriesInfo> {
 // 0.5.9 (AJ-E3873, AJ-E3878): the name and the reply language are the
 // user's own words about themselves: shown as told, and forgotten like any
 // other (the card then drops them).
-const FORGETTABLE: &[&str] = &["alias:", "focus:", "note:", "feed:", "name:", "lang:"];
+// AJ-E3871: setting AI Juggler up with Bot (`setup:user`) is the user's
+// own too: forgetting it makes the walk offerable again.
+const FORGETTABLE: &[&str] = &[
+    "alias:", "focus:", "note:", "feed:", "name:", "lang:", "setup:",
+];
 
 /// Whether `key` is a memory the user stated (Forget's own rule).
 #[must_use]

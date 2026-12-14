@@ -203,6 +203,17 @@ pub(super) fn card_of(end: &RunEnd) -> Option<super::dto::BotCard> {
     }
 }
 
+/// The card a question's turn shows: [`card_of`]'s, or (AJ-E3871) a
+/// setup step's, from the walk before this turn.
+fn turn_card(state: &AppState, world: &World, end: &RunEnd) -> Option<super::dto::BotCard> {
+    match &end.draft {
+        Some(crate::features::ai::tools::ConfirmDraft::Setup { act }) => {
+            super::setup_commands::card_for(state, world, act)
+        }
+        _ => card_of(end),
+    }
+}
+
 /// 0.5.6 (the coordinator's ruling: the link, never the words): an answer
 /// that read what Bot keeps or how it reports links that screen under it.
 fn about_bot_link(end: &RunEnd, general: bool) -> Option<super::dto::BotShortcut> {
@@ -393,7 +404,7 @@ pub fn answer(
         ..ask.meta
     };
     meta.answered_by(shown.written.as_ref(), shown.general.as_ref());
-    meta.card = card_of(&end);
+    meta.card = turn_card(state, ask.world, &end);
     if shown.unknown.is_none() {
         meta.shortcut = about_bot_link(&end, shown.general.is_some());
     }
@@ -456,6 +467,11 @@ fn kept_memory(
         }
         Some(ConfirmDraft::Forget { key, .. }) => {
             super::memory::forget(state, key)?;
+            Ok(None)
+        }
+        // AJ-E3871: the setup walk's step, kept as the user's own memory.
+        Some(ConfirmDraft::Setup { act }) => {
+            super::setup_commands::apply(state, act, turn, world.now_ms)?;
             Ok(None)
         }
         _ => Ok(None),

@@ -20,6 +20,8 @@ import { BotActions, BotStatusLine, BotWorkingLine } from "./BotStatus";
 import { RefChipsSent } from "./BotRefChip";
 import { BotJobRow, JOB } from "./BotJob";
 import { BotReportCard } from "./BotReportCard";
+import { BotSetupCard } from "./BotSetupCard";
+import { BotSetupFoot } from "./BotSetupParts";
 import { useHarness } from "../../lib/bot-harness";
 import { Marked } from "./Marked";
 import { useBotNav } from "./bot-nav";
@@ -228,11 +230,14 @@ function Response({ turn, now, latest, find, onWatch, said, onUndo }: { turn: Bo
 }
 
 /** Row 3: the card a run drafted (ADR-0042 §6.2's report preferences,
- * on the newest answer, until it is saved or closed), else the actions. */
+ * AJ-E3871's setup step, on the newest answer, until it is saved or
+ * closed), else the actions. */
 function CardOrActions({ turn, latest, said, onWatch }: { turn: BotTurnInfo; latest: boolean; said: boolean; onWatch?: (row: BotRowInfo) => void }): JSX.Element | null {
   const [closed, setClosed] = useState(false);
   const card = turn.card?.card === "report_prefs" ? turn.card : null;
   if (card && latest && !closed) return <BotReportCard changes={card.changes} labels={card.labels} onClose={() => setClosed(true)} />;
+  // AJ-E3871: a step of setting AI Juggler up with Bot.
+  if (turn.card?.card === "setup" && latest && !closed) return <BotSetupCard card={turn.card} onClose={() => setClosed(true)} />;
   return <BotActions turn={turn} latest={latest} said={said} onWatch={onWatch} />;
 }
 
@@ -287,6 +292,7 @@ export function BotTurn({ turn, now, latest, find, current, onWatch }: { turn: B
     <div className="flex flex-col gap-[18px]" data-testid="bot-turn" data-turn={turn.id} data-outcome={turn.outcome}>
       <Question turn={turn} find={find} current={current ?? false} />
       <Answer turn={turn} now={now} latest={latest} find={find} onWatch={onWatch} />
+      {latest && <BotSetupFoot turn={turn} />}
     </div>
   );
 }

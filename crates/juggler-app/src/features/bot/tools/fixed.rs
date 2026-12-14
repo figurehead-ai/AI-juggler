@@ -10,7 +10,7 @@
 //! |---|---|
 //! | `records` | counts, finds and opens the user's records; usage, settings, status, history, a pool's messages |
 //! | `world` | what Bot knows and was told (memories, facts, rules), by relevance |
-//! | `draft` | a watch, a reminder or a report setting for the user's confirm (their own words only) |
+//! | `draft` | a watch, a reminder, a report setting or (AJ-E3871) a setup step for the user's confirm (their own words only) |
 //! | `remember`, `forget` | keep in mind, or forget, what the user asks to (their words; a memory's handle) |
 //!
 //! `about_bot` and `guide` are their own tools ([`super::about`],
@@ -480,7 +480,7 @@ impl AgentTool for World {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct DraftArgs {
-    /// `watch`, `reminder` or `report`.
+    /// `watch`, `reminder`, `report` or (AJ-E3871) `setup`.
     pub what: String,
     /// A report's setting to change (`reports::prefs::SLOTS`), or blank.
     pub slot: String,
@@ -495,7 +495,7 @@ pub struct DraftArgs {
 
 const DRAFT: ToolSpec = ToolSpec::draft(
     "draft",
-    "Offer a watch on a session or account, a reminder, or a change to how Bot's reports work; the user confirms it on a card. Use their own words.",
+    "Offer a watch on a session or account, a reminder, a change to how Bot's reports work, or a step of setting AI Juggler up; the user confirms it on a card. Use their own words.",
     || {
         let mut slots = vec!["none"];
         slots.extend(crate::features::reports::prefs::SLOTS);
@@ -504,8 +504,8 @@ const DRAFT: ToolSpec = ToolSpec::draft(
             &[
                 (
                     "what",
-                    "watch, reminder or report.",
-                    shape::one_of("DraftWhat", &["watch", "reminder", "report"]),
+                    "watch, reminder, report or setup.",
+                    shape::one_of("DraftWhat", &["watch", "reminder", "report", "setup"]),
                 ),
                 (
                     "ref",
@@ -514,7 +514,7 @@ const DRAFT: ToolSpec = ToolSpec::draft(
                 ),
                 (
                     "words",
-                    "What to watch for or be reminded of, in the user's words; a report setting's value (short, normal or detailed; a number; 09:00-19:00; 09:00,17:00); else blank.",
+                    "What to watch for or be reminded of, in the user's words; a report setting's value (short, normal or detailed; a number; 09:00-19:00; 09:00,17:00); setup: start, a step's id, skip <id>, skip or later; else blank.",
                     shape::text(),
                 ),
                 (
@@ -560,7 +560,9 @@ impl AgentTool for Draft {
                 &json!({ "slot": args.slot.trim(), "subject": args.handle.trim(), "value": args.words.trim() }),
                 cx,
             ),
-            _ => Err(bad("what", "watch, reminder or report")),
+            // AJ-E3871: a step of setting AI Juggler up with Bot.
+            "setup" => super::setup_draft::draft(&args.words, cx),
+            _ => Err(bad("what", "watch, reminder, report or setup")),
         }
     }
 }

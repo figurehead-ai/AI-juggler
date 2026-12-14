@@ -275,7 +275,11 @@ impl Run<'_, '_> {
         };
         if self.aside {
             self.you.retain(|line| {
-                line.starts_with("- Your name is ") || line.starts_with("- You want my answers")
+                line.starts_with("- Your name is ")
+                    || line.starts_with("- You want my answers")
+                    // AJ-E3871: "skip" or "later" in the setup walk may
+                    // read as an aside; the walk's line stays.
+                    || line.starts_with(crate::features::bot::setup::LINE_LEAD)
             });
         }
     }

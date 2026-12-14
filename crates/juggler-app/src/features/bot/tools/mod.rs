@@ -14,6 +14,7 @@
 //! | [`fixed`] | 0.5.6's fixed set: `records`, `world`, `draft` |
 //! | [`about`] | 0.5.6's `about_bot`: Bot's memory, reports and model |
 //! | [`spend`] | 0.5.7's `spend`: plans and usage at list prices, by account, project and period |
+//! | [`setup_draft`] | AJ-E3871's `draft` `what: setup`: a step of setting AI Juggler up |
 //! | [`app_reads`] | the app's `Reads`, over its read models |
 
 pub mod about;
@@ -29,6 +30,7 @@ pub mod records;
 pub mod report_draft;
 pub mod reports;
 pub mod settings;
+pub mod setup_draft;
 pub mod spend;
 pub mod status;
 

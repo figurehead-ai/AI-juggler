@@ -154,6 +154,17 @@ ALLOWED = (
     # own snapshot, the world model's match).
     "crate::features::ai::world::resolve::cite",
     "crate::features::ai::world::assemble::named_in",
+    # AJ-E3871: setting AI Juggler up with Bot: the walk's topics, state
+    # and acts (data and pure rules). `draft`'s setup step only drafts:
+    # the turn applies it after the run (`run_turn::kept_memory`).
+    "crate::features::bot::setup::COUNTED",
+    "crate::features::bot::setup::SetupAct",
+    "crate::features::bot::setup::Topic",
+    "crate::features::bot::setup::Walk",
+    "crate::features::bot::setup::act_of",
+    "crate::features::bot::setup::number",
+    "crate::features::bot::setup::topic",
+    "crate::features::bot::setup::LINE_LEAD",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
@@ -191,6 +202,11 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::bot::user_card::Told",
     "crate::features::bot::user_card::TOLD_MAX",
     "crate::features::bot::user_card::lines",
+    # AJ-E3871: the setup walk's state read for the card's core line (a
+    # read of Bot's own memory note) and the line itself (pure).
+    "crate::features::bot::setup::KEY",
+    "crate::features::bot::setup::core_line",
+    "crate::features::bot::setup_commands::read",
     # ADR-0042 §6.2: the stated report preferences, a pure read.
     "crate::features::reports::prefs::read",
     # 0.5.5 J22: a pool's messages read without marking any read, and the

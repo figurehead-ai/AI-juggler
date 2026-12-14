@@ -450,9 +450,23 @@ fn bot_memory_is_bots_one_write_and_only_to_its_own_store() {
     let memory = file("features/bot/memory.rs");
     let gate = fn_body(&memory, "in_store");
     assert!(gate.contains("memory_writers") && gate.contains(".with_memory("));
-    // The user's name and their reply language each go through that one
-    // gate, to their own key's note.
-    for keyed in ["remember_name", "remember_lang"] {
+    // AJ-E3871: a setup step the turn drafted is applied there too, as
+    // the walk's one note (`setup:user`) through the same gate.
+    assert!(apply.contains("super::setup_commands::apply("));
+    let setup = file("features/bot/setup_commands.rs");
+    assert!(fn_body(&setup, "keep").contains("super::memory::keep_note("));
+    for needle in [
+        ".settings(",
+        ".accounts(",
+        ".tasks(",
+        ".pools(",
+        "os_prompt",
+    ] {
+        assert!(!setup.contains(needle), "setup reaches {needle}");
+    }
+    // The user's name, their reply language and the setup walk each go
+    // through that one gate, to their own key's note.
+    for keyed in ["remember_name", "remember_lang", "keep_note"] {
         let body = fn_body(&memory, keyed);
         assert!(
             body.contains("in_store(state,") && body.contains("write_record("),

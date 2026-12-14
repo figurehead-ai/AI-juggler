@@ -250,6 +250,13 @@ pub enum ConfirmDraft {
         /// The changes, as Save sends them.
         changes: Vec<crate::features::reports::prefs::ReportPrefChange>,
     },
+    /// AJ-E3871: a step of setting AI Juggler up with Bot, applied when
+    /// the turn is kept (a topic's card, or a skip or pause the user
+    /// asked for in this turn).
+    Setup {
+        /// What it asks for.
+        act: crate::features::bot::setup::SetupAct,
+    },
 }
 
 /// What one call returns (ADR-0040 §3.1).

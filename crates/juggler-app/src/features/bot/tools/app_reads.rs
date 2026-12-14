@@ -591,12 +591,34 @@ impl Reads for AppReads {
                             .and_then(serde_json::Value::as_str)
                             .map(str::to_owned)
                     });
+                } else if record.subject_key == crate::features::bot::setup::KEY {
+                    // AJ-E3871: the walk's own line below, never a told
+                    // thing.
                 } else if told.facts.len() < TOLD_MAX {
                     told.facts.push(text);
                 }
             }
         }
-        lines(&told, &world)
+        let mut card = lines(&told, &world);
+        // AJ-E3871 (§4.1): the setup walk's state, a core line on every
+        // call, after who the user is, so a small model keeps its place.
+        let (walk, name_known) = crate::features::bot::setup_commands::read(&self.state);
+        if let Some(line) = crate::features::bot::setup::core_line(walk.as_ref(), name_known) {
+            let at = card
+                .iter()
+                .take_while(|l| {
+                    l.starts_with("- Your name is ") || l.starts_with("- You want my answers")
+                })
+                .count();
+            let rest = card.split_off(at);
+            card.push(line);
+            card.extend(rest);
+        }
+        card
+    }
+
+    fn setup_walk(&self) -> (Option<crate::features::bot::setup::Walk>, bool) {
+        crate::features::bot::setup_commands::read(&self.state)
     }
 
     fn about_bot(&self, topic: &str, on_device: bool) -> Result<Vec<String>, ToolError> {

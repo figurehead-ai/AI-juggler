@@ -8,13 +8,14 @@
  * Settings › AI › Models, with its Skip for now; this step never offers
  * an engine or a download of its own. With Bot ready, one line says so.
  */
-import { useState, type JSX } from "react";
+import { useEffect, useState, type JSX } from "react";
 import { EngineSetup } from "../ai/EngineSetup";
 import { BuiltInAiCard, useFirstCheckOffer } from "../ai/BuiltInAiCard";
 import { IconBot } from "../bot/bot-icons";
 import { IconCheck } from "../icons-controls";
 import { IconSessions, IconShield, IconUsage } from "../icons";
 import { useAiJob, isShown, type AiJobInfo } from "../../lib/ai-availability";
+import { setupOffered } from "../../lib/bot-setup";
 
 const DOES = [
   { icon: IconSessions, title: "Answers about your work", text: "What needs you, what changed in a project, which sessions ran today, how much each account has left." },
@@ -27,6 +28,20 @@ export function botStanding(chat: AiJobInfo | null): "ready" | "waiting" | "setu
   if (chat?.state === "ready") return "ready";
   if (isShown(chat)) return "waiting";
   return "setup";
+}
+
+/** AJ-E3871 (§10): with Bot ready, the offer to set the rest up with Bot
+ * in a conversation, said here once (it counts as Bot's one offer, so
+ * Bot's start screen then keeps only its quiet entry). */
+function BotWalkOffer(): JSX.Element {
+  useEffect(() => {
+    void setupOffered();
+  }, []);
+  return (
+    <p className="text-body text-ink-2" data-testid="setup-bot-walk">
+      Bot can also set the rest up with you in a conversation, one step at a time: open Bot (⌘J) and choose Set up with Bot.
+    </p>
+  );
 }
 
 /** Bot ready: said once; else the shared engine setup (AJ-E3823). */
@@ -42,10 +57,13 @@ function BotEngine({ onSkip, onChosen }: { onSkip: () => void; onChosen: () => v
   }
   if (standing === "ready") {
     return (
-      <output className="flex items-center gap-2 rounded-[14px] bg-surface p-5 text-body font-medium text-ink" data-testid="setup-bot-engine" data-standing={standing}>
-        <IconCheck width={16} height={16} strokeWidth={2.4} aria-hidden="true" className="text-success" />
-        Bot is ready{chat?.model_name ? `, on ${chat.model_name}` : ""}.
-      </output>
+      <div className="flex flex-col gap-2 rounded-[14px] bg-surface p-5" data-testid="setup-bot-engine" data-standing={standing}>
+        <output className="flex items-center gap-2 text-body font-medium text-ink">
+          <IconCheck width={16} height={16} strokeWidth={2.4} aria-hidden="true" className="text-success" />
+          Bot is ready{chat?.model_name ? `, on ${chat.model_name}` : ""}.
+        </output>
+        <BotWalkOffer />
+      </div>
     );
   }
   return (
@@ -56,6 +74,7 @@ function BotEngine({ onSkip, onChosen }: { onSkip: () => void; onChosen: () => v
 }
 
 export function MeetBotStep({ onSkip, onChosen }: { onSkip: () => void; onChosen: () => void }): JSX.Element {
+  const ready = botStanding(useAiJob("chat")) === "ready";
   return (
     <div className="flex flex-col gap-5" data-testid="setup-bot">
       <div className="flex items-start gap-3">
@@ -78,6 +97,11 @@ export function MeetBotStep({ onSkip, onChosen }: { onSkip: () => void; onChosen
         ))}
       </ul>
       <BotEngine onSkip={onSkip} onChosen={onChosen} />
+      {!ready && (
+        <p className="text-meta text-muted" data-testid="setup-bot-later">
+          Once an AI model is set up, Bot can walk you through the rest of setup in a conversation.
+        </p>
+      )}
     </div>
   );
 }

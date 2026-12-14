@@ -4,7 +4,8 @@
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { APP_LAUNCH_KEY, AccountsPane } from "./AccountsPane";
+import { AccountsPane } from "./AccountsPane";
+import { APP_LAUNCH_KEY } from "./UsageReadingsSwitch";
 import { appSettingGet, appSettingSet } from "../../lib/ipc/settings";
 import { ActionHostProvider } from "../../components/ItemMenu";
 

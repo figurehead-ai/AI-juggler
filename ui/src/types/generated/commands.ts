@@ -35,6 +35,7 @@ import type { BotMemoryMapInfo } from "./BotMemoryMapInfo";
 import type { BotMemorySummaryInfo } from "./BotMemorySummaryInfo";
 import type { BotMentionInfo } from "./BotMentionInfo";
 import type { BotPageInfo } from "./BotPageInfo";
+import type { BotSetupInfo } from "./BotSetupInfo";
 import type { BotStepLineInfo } from "./BotStepLineInfo";
 import type { BotTopicInfo } from "./BotTopicInfo";
 import type { BotTopicUsageInfo } from "./BotTopicUsageInfo";
@@ -497,6 +498,16 @@ export interface Commands {
   bot_run_steps: { args: { run: string; page: PageRequest }; result: Page<BotStepLineInfo> };
   /** Read features::bot::search::bot_search */
   bot_search: { args: { text: string }; result: SearchRecordsInfo };
+  /** Write features::bot::setup_commands::bot_setup_again */
+  bot_setup_again: { args: Record<string, never>; result: BotSetupInfo };
+  /** Read features::bot::setup_commands::bot_setup_get */
+  bot_setup_get: { args: Record<string, never>; result: BotSetupInfo };
+  /** Write features::bot::setup_commands::bot_setup_mark */
+  bot_setup_mark: { args: { topic: string; act: string }; result: BotSetupInfo };
+  /** Write features::bot::setup_commands::bot_setup_offered */
+  bot_setup_offered: { args: Record<string, never>; result: BotSetupInfo };
+  /** Write features::bot::setup_commands::bot_setup_skip */
+  bot_setup_skip: { args: Record<string, never>; result: BotSetupInfo };
   /** Write features::bot::commands::bot_stop */
   bot_stop: { args: { ask: string }; result: boolean };
   /** Read features::bot::commands::bot_topic_usage */

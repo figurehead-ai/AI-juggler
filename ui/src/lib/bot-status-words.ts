@@ -186,6 +186,7 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   remembered: ([text]) => `Kept ${quoted(text)} in mind`,
   forgot: ([text]) => `Forgot ${quoted(text)}`,
   drafted_report_prefs: ([label]) => (label ? `Drafted a report setting: ${quoted(label)}` : "Drafted a report setting"),
+  drafted_setup: ([title]) => (title ? `Offered a setup step: ${quoted(title)}` : "Changed how setup goes"),
   asked_helper: ([task]) => `Looked into ${quoted(task)} on its own`,
   noted: () => "Noted something",
 };

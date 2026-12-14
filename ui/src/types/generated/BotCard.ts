@@ -15,4 +15,28 @@ changes: Array<ReportPrefChange>,
  * Each change's setting name, code's words ("Reports only about
  * web-app").
  */
-labels: Array<string>, };
+labels: Array<string>, } | { "card": "setup", 
+/**
+ * The topic's id (`bot::setup::TOPICS`).
+ */
+topic: string, 
+/**
+ * Its place in "3 of 8" (the name is 0).
+ */
+number: number, 
+/**
+ * How many "3 of 8" counts.
+ */
+of: number, 
+/**
+ * Its title, in plain words.
+ */
+title: string, 
+/**
+ * The guide page it teaches from.
+ */
+page: string, 
+/**
+ * Why it can't run yet, with the fix (shown disabled, D-127).
+ */
+blocked: string | null, };

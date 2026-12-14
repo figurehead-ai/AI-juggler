@@ -387,5 +387,8 @@ export const BOT_AI = {
   /** AJ-E3819 R2: Bot's memory has one place, Bot's own page. */
   memories: "What Bot remembers",
   memoriesWhere: "see, edit or forget it in Bot",
+  // AJ-E3871: the quiet way back into setting up with Bot.
+  setupAgain: "Set up again",
+  setupAgainWhere: "go through setting AI Juggler up with Bot from the first step",
 };
 
