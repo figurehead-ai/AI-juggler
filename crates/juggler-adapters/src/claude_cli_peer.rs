@@ -25,15 +25,12 @@
 //! refused with the reason. Nothing here trusts the caller's environment
 //! or words.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use juggler_adapter::live::ctime_utc_secs;
-use juggler_adapter::peer::{
-    AppPeer, AppPlace, AttestedSession, MAX_HOPS, PeerVerdict, ProcStep, same_start_strict,
-};
+use juggler_adapter::peer::{AppPeer, AppPlace, AttestedSession, PeerVerdict, ProcStep};
 
 use crate::claude_peer::{
-    ENTRY_MAX, Entry, TOOL_REQUIREMENT, entry_still_names, plain_folder, plain_id, record,
+    Found, TOOL_REQUIREMENT, entry_still_names, plain_folder, registry_entry,
 };
 
 /// The entrypoints a terminal Claude Code records: an interactive session
@@ -92,42 +89,19 @@ pub fn tool_binary(exe: &Path) -> bool {
 /// The verdict for `chain` (the caller first) in the CLI App at `place`.
 #[must_use]
 pub fn attest(place: &AppPlace<'_>, chain: &[ProcStep]) -> PeerVerdict {
-    if chain.is_empty() {
-        return PeerVerdict::no("the caller's process isn't known");
-    }
-    for step in chain.iter().skip(1).take(MAX_HOPS) {
-        let rel = PathBuf::from("sessions").join(format!("{}.json", step.pid));
-        match record(place.config_dir, &rel, ENTRY_MAX) {
-            Ok(None) => {} // not a Claude Code process of this folder
-            Ok(Some(bytes)) => return from_entry(&bytes, *step),
-            Err(()) => {
-                return PeerVerdict::no(
-                    "Claude Code's session record isn't a plain file of this app's folder",
-                );
-            }
-        }
-    }
-    PeerVerdict::no("the caller wasn't started by a Claude Code session of this CLI app")
-}
-
-/// The verdict from the registry entry `bytes`, for the process `step`.
-fn from_entry(bytes: &[u8], step: ProcStep) -> PeerVerdict {
-    let Ok(entry) = serde_json::from_slice::<Entry>(bytes) else {
-        return PeerVerdict::no("Claude Code's session record couldn't be read");
+    let Found {
+        entry,
+        conversation,
+        step,
+    } = match registry_entry(
+        place.config_dir,
+        chain,
+        "this app's folder",
+        "the caller wasn't started by a Claude Code session of this CLI app",
+    ) {
+        Ok(found) => found,
+        Err(verdict) => return verdict,
     };
-    if entry.pid != Some(u64::from(step.pid)) {
-        return PeerVerdict::no("Claude Code's session record names another process");
-    }
-    let Some(conversation) = entry.session_id.filter(|id| plain_id(id)) else {
-        return PeerVerdict::no("Claude Code's session record has no session id");
-    };
-    let started = entry.proc_start.as_deref().and_then(ctime_utc_secs);
-    if !same_start_strict(started, step.start_secs) {
-        return PeerVerdict::Unattested {
-            reason: "Claude Code's session record doesn't match its process (it ended, or the pid was reused)".to_owned(),
-            stale: Some(conversation),
-        };
-    }
     if !entry
         .entrypoint
         .as_deref()
@@ -148,28 +122,13 @@ fn from_entry(bytes: &[u8], step: ProcStep) -> PeerVerdict {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::claude_peer::tests::{Lab, START, START_TEXT, entry, lab, step};
+    use std::path::PathBuf;
 
-    const START_TEXT: &str = "Mon Oct 26 07:33:20 2026";
-    const START: i64 = 1_793_000_000;
-
-    struct Lab {
-        _root: tempfile::TempDir,
-        config: PathBuf,
-    }
-
-    fn lab() -> Lab {
-        let root = tempfile::tempdir().unwrap();
-        let config = root.path().join("config");
-        std::fs::create_dir_all(config.join("sessions")).unwrap();
-        Lab {
-            _root: root,
-            config,
-        }
-    }
-
-    fn entry(lab: &Lab, pid: u32, body: &str) {
-        std::fs::write(lab.config.join(format!("sessions/{pid}.json")), body).unwrap();
-    }
+    // The registry walk (a hook under `sh`, never three steps up, a reused
+    // pid named stale, a process outside the session, links) is
+    // `claude_peer::registry_entry`, shared with the Claude app profile's
+    // route and tested there; these are the CLI kind's own checks.
 
     fn cli_entry(lab: &Lab, pid: u32, start: &str, entrypoint: &str) {
         entry(
@@ -186,10 +145,6 @@ mod tests {
             config_dir: &lab.config,
             instance_dir: None,
         }
-    }
-
-    fn step(pid: u32, start_secs: i64) -> ProcStep {
-        ProcStep { pid, start_secs }
     }
 
     fn verdict_of(lab: &Lab) -> PeerVerdict {
@@ -214,26 +169,6 @@ mod tests {
                 "{entrypoint}"
             );
         }
-        // A hook under `sh` too, and never three steps up.
-        let hook = [
-            step(5001, START + 9),
-            step(5000, START + 8),
-            step(4242, START),
-        ];
-        assert!(matches!(
-            attest(&place(&lab), &hook),
-            PeerVerdict::Attested(_)
-        ));
-        let far = [
-            step(5002, START + 9),
-            step(5001, START + 9),
-            step(5000, START + 8),
-            step(4242, START),
-        ];
-        assert!(matches!(
-            attest(&place(&lab), &far),
-            PeerVerdict::Unattested { .. }
-        ));
     }
 
     #[test]
@@ -255,79 +190,31 @@ mod tests {
     }
 
     #[test]
-    fn a_reused_pid_is_refused_and_named_stale() {
+    fn a_stale_entry_or_a_forged_shape_is_refused() {
         let lab = lab();
         cli_entry(&lab, 4242, START_TEXT, "cli");
-        let verdict = attest(
-            &place(&lab),
-            &[step(5000, START + 3700), step(4242, START + 3600)],
-        );
-        assert_eq!(
-            verdict,
-            PeerVerdict::Unattested {
-                reason: "Claude Code's session record doesn't match its process (it ended, or the pid was reused)".into(),
-                stale: Some("conv-1".into()),
-            }
-        );
-        entry(
-            &lab,
-            4242,
-            r#"{"pid":4242,"sessionId":"conv-1","entrypoint":"cli"}"#,
-        );
-        assert!(
-            matches!(verdict_of(&lab), PeerVerdict::Unattested { .. }),
-            "no procStart is never a match"
-        );
-    }
-
-    #[test]
-    fn a_process_outside_the_session_or_a_forged_shape_is_refused() {
-        let lab = lab();
-        cli_entry(&lab, 4242, START_TEXT, "cli");
-        let outsider = [step(7000, START + 60), step(6000, START - 600), step(1, 0)];
         assert!(matches!(
-            attest(&place(&lab), &outsider),
-            PeerVerdict::Unattested { .. }
+            attest(
+                &place(&lab),
+                &[step(5000, START + 3700), step(4242, START + 3600)]
+            ),
+            PeerVerdict::Unattested { stale: Some(_), .. }
         ));
-        assert!(matches!(
-            attest(&place(&lab), &[step(4242, START)]),
-            PeerVerdict::Unattested { .. }
-        ));
-        entry(
-            &lab,
-            4242,
-            &format!(
+        for forged in [
+            format!(
                 r#"{{"pid":4243,"sessionId":"conv-1","procStart":"{START_TEXT}","entrypoint":"cli"}}"#
             ),
-        );
-        assert!(
-            matches!(verdict_of(&lab), PeerVerdict::Unattested { .. }),
-            "a record naming another pid"
-        );
-        entry(
-            &lab,
-            4242,
-            &format!(
+            format!(
                 r#"{{"pid":4242,"sessionId":"../x","procStart":"{START_TEXT}","entrypoint":"cli"}}"#
             ),
-        );
-        assert!(matches!(verdict_of(&lab), PeerVerdict::Unattested { .. }));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn links_are_never_followed() {
-        let lab = lab();
-        let elsewhere = lab.config.join("elsewhere.json");
-        std::fs::write(
-            &elsewhere,
-            format!(
-                r#"{{"pid":4242,"sessionId":"conv-1","procStart":"{START_TEXT}","entrypoint":"cli"}}"#
-            ),
-        )
-        .unwrap();
-        std::os::unix::fs::symlink(&elsewhere, lab.config.join("sessions/4242.json")).unwrap();
-        assert!(matches!(verdict_of(&lab), PeerVerdict::Unattested { .. }));
+            r#"{"pid":4242,"sessionId":"conv-1","entrypoint":"cli"}"#.to_owned(),
+        ] {
+            entry(&lab, 4242, &forged);
+            assert!(
+                matches!(verdict_of(&lab), PeerVerdict::Unattested { .. }),
+                "{forged}"
+            );
+        }
     }
 
     #[test]

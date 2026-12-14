@@ -274,11 +274,7 @@ fn a_keyless_call_without_a_peer_or_an_attestation_is_refused() {
     let refused = super::calls::handle(&state, &line);
     assert_eq!(refused.refused, Some(Refusal::Unattested));
     // A real peer that no desktop App holds: refused, never trusted.
-    let peer = juggler_platform::local_ipc::Peer {
-        pid: Some(std::process::id()),
-        pid_version: juggler_proc_list::pid_version(std::process::id()),
-        accepted: std::time::SystemTime::now(),
-    };
+    let peer = own_peer();
     let refused = super::calls::handle_line_from(&state, &line, Some(peer));
     assert_eq!(refused.refused, Some(Refusal::Unattested), "{refused:?}");
     assert!(
@@ -292,6 +288,16 @@ fn a_keyless_call_without_a_peer_or_an_attestation_is_refused() {
             .is_none(),
         "nothing kept"
     );
+}
+
+/// This test process as the socket's peer, accepted now.
+pub(super) fn own_peer() -> juggler_platform::local_ipc::Peer {
+    let me = std::process::id();
+    juggler_platform::local_ipc::Peer {
+        pid: Some(me),
+        pid_version: juggler_proc_list::pid_version(me),
+        accepted: std::time::SystemTime::now(),
+    }
 }
 
 /// `secs` as Claude Code records `procStart` (`ps -o lstart` in UTC).
@@ -332,7 +338,6 @@ fn this_processs_own_chain_is_attested_end_to_end_and_its_call_is_answered() {
     let state = claude_state(dir.path());
     let config = dir.path().join("config");
     let instance = dir.path().join("instance");
-    let me = std::process::id();
     let (parent, parent_start) = stand_in(&config, r#""status":"idle","kind":"interactive""#);
     std::fs::create_dir_all(instance.join("claude-code-sessions/a/o")).unwrap();
     std::fs::write(
@@ -347,11 +352,7 @@ fn this_processs_own_chain_is_attested_end_to_end_and_its_call_is_answered() {
         join_desktop(&storage, &pool, CONVERSATION.into());
         pool
     };
-    let peer = juggler_platform::local_ipc::Peer {
-        pid: Some(me),
-        pid_version: juggler_proc_list::pid_version(me),
-        accepted: std::time::SystemTime::now(),
-    };
+    let peer = own_peer();
     // M1: the registry entry above was written by a "script" for its own
     // parent (this test's runner): that process isn't this App's signed
     // Claude Code, so the call is refused.
@@ -414,7 +415,6 @@ fn the_first_call_finds_the_sessions_project_and_name_before_any_index() {
     let instance = dir.path().join("aij-test");
     let web = dir.path().join("lab/web");
     std::fs::create_dir_all(&web).unwrap();
-    let me = std::process::id();
     stand_in(&config, r#""status":"busy""#);
     std::fs::create_dir_all(instance.join("claude-code-sessions/a/o")).unwrap();
     let record = |cwd: Option<&Path>| {
@@ -446,11 +446,7 @@ fn the_first_call_finds_the_sessions_project_and_name_before_any_index() {
             .unwrap();
         (pool, project)
     };
-    let peer = juggler_platform::local_ipc::Peer {
-        pid: Some(me),
-        pid_version: juggler_proc_list::pid_version(me),
-        accepted: std::time::SystemTime::now(),
-    };
+    let peer = own_peer();
     super::attest::ACCEPT_ANY_TOOL.with(|accept| accept.set(true));
     let whoami = || {
         let line =

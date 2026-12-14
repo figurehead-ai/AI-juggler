@@ -1004,8 +1004,8 @@ mod tests {
     }
 
     /// A made-up system: each pid's parent, and the requirements the code
-    /// running as it meets.
-    fn lineage(rows: &[(u32, u32, &[&str])]) -> Result<u32, String> {
+    /// running as it meets; `check` is asked with it.
+    fn made_up<T>(rows: &[(u32, u32, &[&str])], check: impl FnOnce(&System<'_>) -> T) -> T {
         let meets: HashMap<u32, Vec<String>> = rows
             .iter()
             .map(|(pid, _, met)| (*pid, met.iter().map(|one| (*one).to_owned()).collect()))
@@ -1017,14 +1017,15 @@ mod tests {
                 .is_some_and(|met| met.iter().any(|one| one == requirement))
         };
         let parent_of = |pid: u32| parents.get(&pid).copied();
-        host_of_tool(
-            400,
-            requirements(),
-            &System {
-                satisfies: &satisfies,
-                parent_of: &parent_of,
-            },
-        )
+        check(&System {
+            satisfies: &satisfies,
+            parent_of: &parent_of,
+        })
+    }
+
+    /// The host above pid 400 in a made-up system.
+    fn lineage(rows: &[(u32, u32, &[&str])]) -> Result<u32, String> {
+        made_up(rows, |system| host_of_tool(400, requirements(), system))
     }
 
     #[test]
@@ -1098,29 +1099,8 @@ mod tests {
     /// files say.
     #[test]
     fn a_cli_apps_witness_is_the_tools_running_code_alone() {
-        let system = |rows: &[(u32, u32, &[&str])]| -> Result<Option<u32>, String> {
-            let meets: HashMap<u32, Vec<String>> = rows
-                .iter()
-                .map(|(pid, _, met)| (*pid, met.iter().map(|one| (*one).to_owned()).collect()))
-                .collect();
-            let parents: HashMap<u32, u32> =
-                rows.iter().map(|(pid, ppid, _)| (*pid, *ppid)).collect();
-            let satisfies = |pid: u32, requirement: &str| {
-                meets
-                    .get(&pid)
-                    .is_some_and(|met| met.iter().any(|one| one == requirement))
-            };
-            let parent_of = |pid: u32| parents.get(&pid).copied();
-            witness(
-                400,
-                TOOL,
-                None,
-                &System {
-                    satisfies: &satisfies,
-                    parent_of: &parent_of,
-                },
-            )
-        };
+        let system =
+            |rows: &[(u32, u32, &[&str])]| made_up(rows, |system| witness(400, TOOL, None, system));
         // Under a shell, a terminal app, or launchd: no app is asked for.
         assert_eq!(system(&[(400, 300, &[TOOL]), (300, 1, &[])]), Ok(None));
         assert_eq!(system(&[(400, 1, &[TOOL])]), Ok(None));

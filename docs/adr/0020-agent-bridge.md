@@ -600,7 +600,7 @@ a terminal's own words and hand steps.
 **The CLI check.** It has the same first witness as a Code-tab session:
 the parent's (then grandparent's) registry entry
 `<config>/sessions/<pid>.json`, in the CLI App's own folder, read through
-the no-link walk. Its `entrypoint` must be a terminal one (`cli`, or
+the no-link walk. Both kinds use one walk (`claude_peer::registry_entry`). Its `entrypoint` must be a terminal one (`cli`, or
 `sdk-cli` for `claude -p`). A Code tab's `claude-desktop` is its desktop
 App's, never this one's. Its `procStart` must equal the process's real
 start time (±1 s). The `*.key` files are never opened.
@@ -670,9 +670,9 @@ it. A launched session's PTY wake is unchanged.
 | **S** a same-user process forges a CLI registry entry for its own parent | the parent's running code must meet Claude Code's pinned requirement; no path or name counts | `a_terminal_sessions_own_chain_reads_and_sends_pool_messages_through_its_cli_app` (the runner's forged entry refused), `a_cli_apps_witness_is_the_tools_running_code_alone` |
 | **S** an unsigned Claude Code (npm under Node) claims to be one | its running code is Node's; refused with the reason | `a_cli_apps_witness_is_the_tools_running_code_alone` |
 | **S** a Code-tab or SDK session claims the CLI App on its folder | only `cli`/`sdk-cli` entrypoints; a `claude-desktop` entry is the desktop App's | `a_code_tab_or_sdk_session_isnt_a_cli_apps`, `a_cli_app_is_a_candidate_and_its_registry_decides` |
-| **S** pid reuse | strict `procStart`; a mismatch is named stale and the kept facts are dropped | `a_reused_pid_is_refused_and_named_stale`, `a_terminal_sessions_own_chain_…` |
+| **S** pid reuse | strict `procStart`; a mismatch is named stale and the kept facts are dropped | `a_stale_entry_or_a_forged_shape_is_refused`, `a_reused_pid_is_refused_and_named_stale` (the shared walk), `a_terminal_sessions_own_chain_…` |
 | **S** two Apps on the same folder both claim a session | refused: "more than one app claims this session" | `a_terminal_sessions_own_chain_…` |
-| **S/T** links and shapes | no-link walk, owner and size checked, plain ids only | `links_are_never_followed`, `a_process_outside_the_session_or_a_forged_shape_is_refused` |
+| **S/T** links, shapes and processes outside the session | one registry walk for both kinds (`claude_peer::registry_entry`): no-link reads, owner and size checked, plain ids only, the parent or grandparent only | `a_stale_entry_or_a_forged_shape_is_refused`; the shared walk's `links_are_never_followed`, `a_process_outside_the_session_is_refused`, `a_hook_under_sh_is_attested_and_three_steps_up_is_not` |
 | **I** secrets | the `*.key` files are never named or opened | `the_key_files_are_never_named` |
 | **T** old ids kept in storage | V67 rewrites them; neither prefix can be a session record's id | `the_minted_id_names_no_app_kind_and_v67_rewrites_kept_rows`, `attested_sessions` |
 | **E** a CLI member does more than a keyed one | the same `allowed()`, levels and talk rules | `attested_calls_go_through_the_same_decision` (unchanged) |

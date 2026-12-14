@@ -271,6 +271,31 @@ pub(crate) fn cli_app(
         .unwrap()
 }
 
+/// A pool "Team" with the terminal session `s-cli` and the conversation
+/// `id` of folder `folder` as its members (the attested-member tests'
+/// shape); its id.
+pub(crate) fn team_with_conversation(
+    storage: &juggler_core::storage::Storage,
+    folder: &str,
+    id: &str,
+) -> String {
+    use juggler_core::storage::{MemberRef, PoolRole};
+    let pool = storage.pools().create("Team", None).unwrap().id;
+    for member in [
+        MemberRef::Session(SessionId::new("s-cli")),
+        MemberRef::Conversation {
+            folder: folder.into(),
+            id: id.into(),
+        },
+    ] {
+        storage
+            .pools()
+            .join(&pool, &member, &[], PoolRole::Member, None)
+            .unwrap();
+    }
+    pool
+}
+
 /// The facts an attestation keeps for `conversation`'s Code-tab session
 /// in the profile of folder `folder`, of App `app`.
 pub(crate) fn desktop_facts(

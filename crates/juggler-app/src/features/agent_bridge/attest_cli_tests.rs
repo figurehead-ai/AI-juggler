@@ -10,11 +10,10 @@ use std::sync::Arc;
 
 use juggler_agentbridge::wire::Refusal;
 use juggler_core::agent_access::AccessLevel;
-use juggler_core::model::SessionId;
+use juggler_core::storage::Storage;
 use juggler_core::storage::attested::attested_id;
-use juggler_core::storage::{MemberRef, PoolRole, Storage};
 
-use super::attest_tests::ctime;
+use super::attest_tests::{ctime, own_peer};
 use crate::state::AppState;
 
 const FOLDER: &str = "acc-term";
@@ -60,19 +59,7 @@ fn team(storage: &Storage, dir: &Path) -> String {
         ))
         .unwrap();
     crate::test_support::cli_session(storage, dir);
-    let pool = storage.pools().create("Team", None).unwrap().id;
-    for member in [
-        MemberRef::Session(SessionId::new("s-cli")),
-        MemberRef::Conversation {
-            folder: FOLDER.into(),
-            id: CONVERSATION.into(),
-        },
-    ] {
-        storage
-            .pools()
-            .join(&pool, &member, &[], PoolRole::Member, None)
-            .unwrap();
-    }
+    let pool = crate::test_support::team_with_conversation(storage, FOLDER, CONVERSATION);
     storage
         .agent_access()
         .set_level(&pool, AccessLevel::Full, &std::collections::BTreeSet::new())
@@ -196,11 +183,7 @@ fn a_terminal_sessions_own_chain_reads_and_sends_pool_messages_through_its_cli_a
         .unwrap();
         pool
     };
-    let peer = juggler_platform::local_ipc::Peer {
-        pid: Some(me),
-        pid_version: juggler_proc_list::pid_version(me),
-        accepted: std::time::SystemTime::now(),
-    };
+    let peer = own_peer();
     // D-198: the entry above names this test's runner, which isn't
     // Anthropic's signed Claude Code: a forger, refused.
     let forged = super::attest::attest(&state, peer).unwrap_err();

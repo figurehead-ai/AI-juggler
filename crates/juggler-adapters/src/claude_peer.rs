@@ -201,6 +201,82 @@ pub(crate) fn record(root: &Path, rel: &Path, max: u64) -> Result<Option<Vec<u8>
     read_in(root, rel, Expect::owned(max)).map_err(|_| ())
 }
 
+/// What the shared registry walk found: the first Claude Code entry above
+/// the caller in a folder, checked for its pid, a plain session id and its
+/// process's real start; `conversation` is the session it names.
+pub(crate) struct Found {
+    pub(crate) entry: Entry,
+    pub(crate) conversation: String,
+    pub(crate) step: ProcStep,
+}
+
+/// The registry walk both App kinds share: for the caller's parent, then
+/// its grandparent (a hook runs under `sh`), Claude Code's entry
+/// `<config_dir>/sessions/<pid>.json` through the no-link walk, checked
+/// ([`Found`]). `whose` names the folder in the refusal ("this profile's");
+/// `none` is the refusal when no step has an entry.
+///
+/// # Errors
+///
+/// The verdict that ends the walk: no caller, a record that isn't a plain
+/// file, can't be read or names another process, or no session id; a stale
+/// entry names its conversation (`Unattested { stale }`).
+pub(crate) fn registry_entry(
+    config_dir: &Path,
+    chain: &[ProcStep],
+    whose: &str,
+    none: &str,
+) -> Result<Found, PeerVerdict> {
+    if chain.is_empty() {
+        return Err(PeerVerdict::no("the caller's process isn't known"));
+    }
+    for step in chain.iter().skip(1).take(MAX_HOPS) {
+        let rel = PathBuf::from("sessions").join(format!("{}.json", step.pid));
+        match record(config_dir, &rel, ENTRY_MAX) {
+            Ok(None) => {} // not a Claude Code process of this folder
+            Ok(Some(bytes)) => return checked(&bytes, *step),
+            Err(()) => {
+                return Err(PeerVerdict::no(format!(
+                    "Claude Code's session record isn't a plain file of {whose}"
+                )));
+            }
+        }
+    }
+    Err(PeerVerdict::no(none))
+}
+
+/// The entry `bytes` for the process `step`, checked ([`Found`]).
+fn checked(bytes: &[u8], step: ProcStep) -> Result<Found, PeerVerdict> {
+    let Ok(entry) = serde_json::from_slice::<Entry>(bytes) else {
+        return Err(PeerVerdict::no(
+            "Claude Code's session record couldn't be read",
+        ));
+    };
+    if entry.pid != Some(u64::from(step.pid)) {
+        return Err(PeerVerdict::no(
+            "Claude Code's session record names another process",
+        ));
+    }
+    let Some(conversation) = entry.session_id.clone().filter(|id| plain_id(id)) else {
+        return Err(PeerVerdict::no(
+            "Claude Code's session record has no session id",
+        ));
+    };
+    let started = entry.proc_start.as_deref().and_then(ctime_utc_secs);
+    if !same_start_strict(started, step.start_secs) {
+        // A pid reused since, or a record of another shape: never trusted.
+        return Err(PeerVerdict::Unattested {
+            reason: "Claude Code's session record doesn't match its process (it ended, or the pid was reused)".to_owned(),
+            stale: Some(conversation),
+        });
+    }
+    Ok(Found {
+        entry,
+        conversation,
+        step,
+    })
+}
+
 /// The verdict for `chain` (the caller first) in the App at `place`.
 #[must_use]
 pub fn attest(place: &AppPlace<'_>, chain: &[ProcStep]) -> PeerVerdict {
@@ -210,40 +286,24 @@ pub fn attest(place: &AppPlace<'_>, chain: &[ProcStep]) -> PeerVerdict {
     let Some(instance_dir) = place.instance_dir else {
         return PeerVerdict::no("this Claude app profile's own folder isn't known");
     };
-    for step in chain.iter().skip(1).take(MAX_HOPS) {
-        let rel = PathBuf::from("sessions").join(format!("{}.json", step.pid));
-        match record(place.config_dir, &rel, ENTRY_MAX) {
-            Ok(None) => {} // not a Claude Code process of this profile
-            Ok(Some(bytes)) => return from_entry(instance_dir, &bytes, *step),
-            Err(()) => {
-                return PeerVerdict::no(
-                    "Claude Code's session record isn't a plain file of this profile's",
-                );
-            }
-        }
+    match registry_entry(
+        place.config_dir,
+        chain,
+        "this profile's",
+        "the caller wasn't started by a Code-tab session of this Claude app profile",
+    ) {
+        Ok(found) => from_entry(instance_dir, found),
+        Err(verdict) => verdict,
     }
-    PeerVerdict::no("the caller wasn't started by a Code-tab session of this Claude app profile")
 }
 
-/// The verdict from the registry entry `bytes`, for the process `step`.
-fn from_entry(instance_dir: &Path, bytes: &[u8], step: ProcStep) -> PeerVerdict {
-    let Ok(entry) = serde_json::from_slice::<Entry>(bytes) else {
-        return PeerVerdict::no("Claude Code's session record couldn't be read");
-    };
-    if entry.pid != Some(u64::from(step.pid)) {
-        return PeerVerdict::no("Claude Code's session record names another process");
-    }
-    let Some(conversation) = entry.session_id.filter(|id| plain_id(id)) else {
-        return PeerVerdict::no("Claude Code's session record has no session id");
-    };
-    let started = entry.proc_start.as_deref().and_then(ctime_utc_secs);
-    if !same_start_strict(started, step.start_secs) {
-        // A pid reused since, or a record of another shape: never trusted.
-        return PeerVerdict::Unattested {
-            reason: "Claude Code's session record doesn't match its process (it ended, or the pid was reused)".to_owned(),
-            stale: Some(conversation),
-        };
-    }
+/// The verdict from a checked registry entry.
+fn from_entry(instance_dir: &Path, found: Found) -> PeerVerdict {
+    let Found {
+        entry,
+        conversation,
+        step,
+    } = found;
     if entry.entrypoint.as_deref() != Some(DESKTOP_ENTRYPOINT) {
         return PeerVerdict::no("the session isn't one of the Claude app's Code tab");
     }
@@ -358,19 +418,21 @@ fn app_record(instance_dir: &Path, host: &str) -> AppRecord {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    const START_TEXT: &str = "Mon Oct 26 07:33:20 2026";
-    const START: i64 = 1_793_000_000; // START_TEXT, checked below
+    pub(crate) const START_TEXT: &str = "Mon Oct 26 07:33:20 2026";
+    pub(crate) const START: i64 = 1_793_000_000; // START_TEXT, checked below
 
-    struct Lab {
+    /// A profile's folders in a temporary root (the CLI peer's tests use
+    /// its config folder alone).
+    pub(crate) struct Lab {
         _root: tempfile::TempDir,
-        config: PathBuf,
+        pub(crate) config: PathBuf,
         instance: PathBuf,
     }
 
-    fn lab() -> Lab {
+    pub(crate) fn lab() -> Lab {
         let root = tempfile::tempdir().unwrap();
         let config = root.path().join("config");
         let instance = root.path().join("instance");
@@ -383,7 +445,7 @@ mod tests {
         }
     }
 
-    fn entry(lab: &Lab, pid: u32, body: &str) {
+    pub(crate) fn entry(lab: &Lab, pid: u32, body: &str) {
         std::fs::write(lab.config.join(format!("sessions/{pid}.json")), body).unwrap();
     }
 
@@ -413,7 +475,7 @@ mod tests {
         }
     }
 
-    fn step(pid: u32, start_secs: i64) -> ProcStep {
+    pub(crate) fn step(pid: u32, start_secs: i64) -> ProcStep {
         ProcStep { pid, start_secs }
     }
 

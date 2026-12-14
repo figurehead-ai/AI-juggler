@@ -400,10 +400,16 @@ fn a_cli_app_takes_the_same_connector_as_a_desktop_one() {
             "New sessions in this app get it when they start; sessions open now get it when they next start."
         )
     );
+    // The same new files, each in the CLI App's own folder.
     let preview = super::preview_impl(&lab.state, &cli).unwrap();
-    assert!(preview.refused.is_none());
-    assert!(preview.files.iter().all(|file| file.action == "create"));
-    assert!(preview.files[0].path.starts_with(&*term.to_string_lossy()));
+    assert_eq!(preview.refused, None);
+    let folder = term.to_string_lossy();
+    assert!(
+        preview
+            .files
+            .iter()
+            .all(|file| file.action == "create" && file.path.starts_with(&*folder))
+    );
     let added = super::add_impl(&lab.state, &cli).unwrap();
     assert_eq!(added.state, "current");
     assert!(

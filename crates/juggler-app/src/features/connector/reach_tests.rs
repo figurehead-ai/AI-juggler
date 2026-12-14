@@ -64,19 +64,7 @@ fn lab() -> Lab {
             )
             .unwrap();
         apps.set_folder(&app, Some(FOLDER)).unwrap();
-        let pool = storage.pools().create("Team", None).unwrap().id;
-        for member in [
-            MemberRef::Session(SessionId::new("s-cli")),
-            MemberRef::Conversation {
-                folder: FOLDER.into(),
-                id: CONVERSATION.into(),
-            },
-        ] {
-            storage
-                .pools()
-                .join(&pool, &member, &[], PoolRole::Member, None)
-                .unwrap();
-        }
+        let pool = crate::test_support::team_with_conversation(&storage, FOLDER, CONVERSATION);
         (app, pool)
     };
     Lab {
