@@ -5,9 +5,9 @@
  * noticed and the ones its check left out; moved up, stepped down, put
  * away, folded, merged), newest first, 20 a page in the shared window.
  * The memories a pass moved and what it put away are listed as they are
- * now (each opens as a list row does); which items moved up a tier,
- * stepped down or were merged isn't recorded, only how many, and the log
- * says so. Loaded only when Upkeep is chosen.
+ * now (each opens as a list row does), the first 5 of each pass; tier
+ * steps and merges are counted only, and the log says so. Loaded only
+ * when Upkeep is chosen.
  */
 import { useCallback, useState, type JSX } from "react";
 import { WindowedRows } from "../../WindowedRows";

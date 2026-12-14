@@ -131,5 +131,5 @@ export const DREAMS = {
   movedMore: (n: number) => `and ${n} more`,
   putAway: "Put away in this pass",
   putAwayMore: (n: number) => `and ${n} more`,
-  notRecorded: "Which memories moved up a tier, stepped down or were merged isn’t recorded, only how many.",
+  notRecorded: "Each pass names up to 5 patterns and ideas it moved. Tier steps and merges are counted only.",
 } as const;

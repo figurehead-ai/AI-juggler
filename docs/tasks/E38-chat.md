@@ -2268,3 +2268,54 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 - Built on events and patterns (AJ-E3884), which writes `supersedes` and `contradicts`: one gather per pass feeds its reflections too, and its own no-rating of pointers stands.
 - Left for consumers (W4): Earlier lines overlap the ledger; the rank and the skipped list; graph meaning's words hash on the node. The ablation probe "who is working in Release 3.2?" also showed twelve "Bot (reports)" about-lines in the context, which the rank should cut. A small index keeps every word, so "work max" also brings in "Personal Max" (`class_e_refusals_…` now names ChatGPT Plus for its unread Account). A walk's ties go to the older node id, so the sync writes new nodes in the records' order (newest sessions first); recency belongs in the rank.
 - Left for the screen (W6): the 500-notice re-read per page; `memory_map`'s `governs` arm.
+
+### AJ-E3887 Bot memory v2 (6): the memory screen and map: named memories with counts, dates and the events they rest on (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; rows are named memories with counts, dates and their events, grouped by subject, with a collapsible subjects column and Correct, Forget and Open; evidence docs/qa/evidence/AJ-E3887/manifest.md) | Priority P0 | Effort L | Depends: AJ-E3884
+**Goal**: Bot memory v2's screen step (docs/design/bot-memory-v2.md §9). What Bot remembers lists memories, never things. Patterns, facts, what you said, watches, rules and what Bot noticed each read as the sentence Bot itself uses, with its counts, dates and the events it rests on, grouped by what they are about.
+**User story**: As the maintainer, I open What Bot remembers and read "Account “Work Max” hit its usage limit 7 times on 5 days since 3 Nov, mostly Thursday afternoon · from 7 events". I open it to see those 7 dated events and correct or forget it. I never see "A account went very well" or a score.
+**UI**: yes (What Bot remembers, its map and its upkeep log; the gallery family `99-bot-memory`)
+**Usability reasoning** (Opus, 2026-12-14, PAT-USE, also in `memory_screen.rs`'s module doc; checked on the built screen in the gallery):
+- (1) the user's question is "what does Bot think it knows about my work, and is it right?";
+- (2) a row answers who, what, how often and since when in its first line, and its second line says how sure (from N events) and where it came from;
+- (3) grouped by subject, because people check memory about one thing at a time;
+- (4) the actions are the user's corrections: Correct, Forget, Open;
+- (5) a Forget that can't run is disabled with its reason, never hidden;
+- (6) the subjects column is collapsible like every side panel, and the list is paged.
+**Requirements**:
+1. The screen SHALL list memories: patterns, States (facts), Notes (you said), Commitments (watches), Procedures (rules) and reflections (Bot noticed), never entities as rows. Entities SHALL be the chips on rows, the subject filters and the map's nodes. The listed kinds SHALL come from the registry as data; core SHALL hold no kind names.
+2. Each row's first line SHALL be the sentence Bot itself uses, built from the registry's template and the stored values.
+3. The second line SHALL hold:
+   - the sort word (Pattern, Fact, You said, Watch, Rule, Bot noticed);
+   - the other things it names, as chips that filter;
+   - "from N events", which opens to the dated list, each line linking to its source while that still exists;
+   - where it came from;
+   - when Bot last used it;
+   - its tier.
+4. Rows SHALL be grouped by subject, one header per thing, with sort filters and their counts. A "What it's about" column SHALL filter by subject; it collapses with the shared toggle, ⌥⌘B and the slim edge. Search SHALL cover the sentences. Lists SHALL be paged.
+5. Each row SHALL offer Forget (its own way per sort, or disabled with the reason), Correct (a note in the user's words that supersedes) and Open (the subject's page).
+6. No row without a named subject and a what-and-when SHALL be built: core leaves out a subject with no name snapshot, and the view model refuses the rest.
+7. Upkeep SHALL read the new pass fields (events counted, rolled up, shaped, ideas confirmed, contradicted, retired and reflected) and name what moved.
+**UI/UX reasoning**: see the UI line's PAT-USE. Built to the mock-up `feed-x-reports-055/5-memory.html` (row shape, actions, side column); grouped by subject as §9 says.
+**Performance budget**: a page is 20 rows by keyset (subject, rank, id), and the subjects column 12 a page. Names are read once per page for that page's keys. An opened item reads at most 10 events and 3 uses. Nothing reads the notices per page.
+**Quality gates**:
+- juggler-core tests (`screen`, `world::the_memory`) and juggler-app tests (`memory_screen`, `dreaming`, `pack::`, `about`, `learning`, bindings);
+- vitest (`components/bot`, `lib`, `preview`) and tsc;
+- clippy and fmt;
+- the kinds-as-data baseline (lowered by 8 lines);
+- size budget, ui, terminology and plain-words lints;
+- axe on every 1280 gallery capture.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3887/manifest.md.
+**Visual testing**: `docs/qa/evidence/_gallery/99-bot-memory/` (memories, memoryopen, memorymap, upkeep and forget; both themes at 1280 and 1024), with its critique and the notes in `docs/qa/0.5.10-baselines.md`.
+**Files to touch**:
+- `crates/juggler-core/src/storage/memory/{screen.rs,screen_tests.rs,tests/world.rs}`;
+- `crates/juggler-app/src/features/bot/{memory_screen.rs,memory_screen_tests.rs,dream_log.rs,memory_map.rs,memory_commands.rs}`;
+- `features/ai/world/pack/*`, `lib.rs`, `dev_bridge/routes.rs`;
+- `ui/src/components/bot/memory/*`, `BotMemories.tsx`, `BotPage.tsx`;
+- `ui/src/lib/{ipc/bot-memory-screen.ts,bot-memory-items.ts,bot-memory.ts,side-panel.ts}`, `ui/src/preview/{bot,bot-memory}.ts`;
+- `scripts/check_kinds_as_data.baseline`.
+**Research basis**: docs/design/bot-memory-v2.md §3 and §9; docs/research/bot-memory-v2-sources.md (general events, so a memory reads as a counted pattern rather than a score); the maintainer's ruling of 2026-12-14 (named, consolidated facts with counts and event links).
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's sixth step (W6).
+- Outside the screen's own files:
+  - `dreaming.rs`: the moved verb "rolled up" had a space, so the log refused the whole pass's line. Verbs are codes now ("rolled_up").
+  - `about.rs` and `learning_tests.rs`: the smallest change to the new counts API (`kept_counts`, `summary`).
+- The W5 items are gone with the rewrite: the screen reads no notices per page, and `memory_map` takes its link words from the registry, so it has no `governs` arm.
+- An event line opens its session or project. An Account notice's folder isn't keyed through identity here, so such a line links nowhere and the row's Open goes to the Account.
