@@ -22,3 +22,12 @@ R5: the gallery family `away-reports-gallery` (Bot reports lens and All, dark an
 with the baseline retake of this release; checked by eye there.
 
 R6: the night-away walk is recorded in docs/RELEASING.md (Each release) as a gate from 0.5.9 on.
+
+## 0.5.10 (usability review, 2026-12-14, release/0.5.10, Opus)
+
+The digest's rows were ordered by importance, then newest, so the gallery's times read 4:13, 5:13,
+3:13 AM. They are now grouped under the section-label pattern, oldest first in each.
+
+| R | Verdict | Proof |
+|---|---|---|
+| R7 | PASS | `ui/src/lib/feed-away-reports.test.ts` › "the away digest groups its rows by importance, oldest first in each" (3): "Needs you" (level 2 or more) then "Also while you were away", times ascending in each; the top three keep their choice and are drawn grouped; one group has no heading. `ui/src/components/home-feed-rows.test.tsx` › R5: the drawn digest's rows read broke, a2, a1 under the two headings, and Show all lists broke, a4, a3, a2, a1. Gallery `_gallery/99-away-reports/all-1280-{dark,light}.png` re-shot and checked by eye (Needs you: 12:13 AM; Also: Yesterday 11:13 PM, 1:13 AM); the spec holds the group words. |

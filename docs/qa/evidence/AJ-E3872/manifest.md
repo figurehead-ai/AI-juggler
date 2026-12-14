@@ -11,6 +11,10 @@ world-model `guide` nodes and a FAQ are not built yet.
 R2: PARTIAL — the reports topic's live facts (times, triggers) are reached by the maintainer's own
 words: `topics_matched("How often do you create bot reports?")` and "When do Bot reports come?" now
 match `reports` (`about::tests`). Features as world-model nodes are still to come.
+2026-12-12 (df1750633): features as world-model nodes read live, `bot/features.rs`: Bot reports,
+watches, usage readings, the progress note (`features::tests::{the_reports_node_reads_its_schedule_live,the_feature_nodes_say_their_settings}`).
+Still PARTIAL: the Floor, cleanup, alerts and the Notification Centre, backups, AI models and
+notification settings have no node yet.
 
 R3: PASS (the guide part) — `guide::passage` puts the guide's passage into every call's smart
 context when the guide is sure of it (the question names its page, its title or its heading:
@@ -56,7 +60,12 @@ but hedges "I cannot confirm" instead of "AI Juggler never switches for you" (4.
 account questions, the profile question, "thx" and "tell me a joke" are must-pass items 46 to 50.
 These two questions are no longer held out of the calibration.
 
-R4: TODO — in-app links to the guide page or the settings page.
+R4 (2026-12-14, release/0.5.10, Opus): the places a teaching answer names are in-app links, by id.
+
+| R | Verdict | Proof |
+|---|---|---|
+| R4 | PASS | `ui/src/lib/bot-places.test.ts` (9): a Settings path opens its pane and section by the key Settings' own links take (`targetOf`), as far as Settings has it ("Settings › Accounts › Add an app" links "Settings › Accounts"); System Settings, unknown paths and plain mentions stay words; a quoted guide title with its section, "the guide's <title>" and a heading found on one page only link `guide:<page>#<anchor>`, only in an answer that speaks of the guide; every page of the list links. `ui/src/components/bot/bot-place-links.test.tsx` (3): through the shell's `BotNavProvider`, a click sends `aij:open-settings` with `usage-readings`, and the guide route gets `{kind: "guide", id: "accounts#add-an-app"}`; the words are unchanged; nothing links in an answer naming nothing the app has. Rust: `trust::guide_pages::tests::{every_page_has_its_title_and_its_sections_their_anchors,anchors_follow_the_repository_s_rule,guide_pages_ts_is_written}` and `trust::tests::a_guide_section_opens_only_for_a_known_page_and_a_plain_anchor` (every bundled page and each section's anchor opens; an unknown page doesn't). Gallery `_gallery/99-bot-place-links/teach-{dark,light}-1280.png`, checked by eye; `bot-gallery.spec.ts` › teach holds both links' targets. |
+
 
 R5: PASS — the passage comes from the smart context on every engine, whether or not a tool runs.
 
