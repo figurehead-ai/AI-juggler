@@ -634,3 +634,82 @@ fn the_loops_note_sentence_reaches_the_report() {
         "{written:?} {routes:?} {said:?}"
     );
 }
+
+/// 0.5.10 (the blind scorers, Rosa's German report): what her agent's
+/// note says is left comes from the model's structured `left`, in the
+/// reader's language, whether or not the loop told it; nothing reads its
+/// words.
+#[test]
+fn the_notes_left_reaches_a_german_report_from_the_structured_field() {
+    use crate::features::reports::report_day::{Variant, seed};
+    let day = seed(Variant::German);
+    let looper = |project: &Project<'_>| {
+        let texts: &[&str] = match project.name().as_str() {
+            "fernleaf-shop" => &[
+                "\u{201e}lazy-images\u{201c} in \u{201e}fernleaf-shop\u{201c} hat einen gemergten Pull Request.",
+            ],
+            "tidewater-admin" => &[
+                "\u{201e}export-bookings\u{201c} in \u{201e}tidewater-admin\u{201c} hat eine Aufgabe erledigt.",
+            ],
+            _ => &["\u{201e}calendar-sync\u{201c} wartet auf deine Antwort."],
+        };
+        Some(Draft {
+            sentences: texts
+                .iter()
+                .map(|text| Sentence {
+                    text: (*text).to_owned(),
+                    rows: Vec::new(),
+                })
+                .collect(),
+            ..Draft::default()
+        })
+    };
+    let structured = |request: &crate::features::ai::engine::Request| {
+        let answer = if request.prompt.contains("fernleaf-shop") {
+            serde_json::json!({
+                "verdict": "moving",
+                "progress": "\u{201e}fernleaf-shop\u{201c} kommt voran.",
+                "left": "Laut seinem Agenten fehlen noch die Bilder der Checkout-Seite.",
+                "decisions": [],
+                "records": [1]
+            })
+        } else {
+            serde_json::json!({"verdict": "moving", "progress": "", "left": "none", "decisions": [], "records": []})
+        };
+        Ok::<String, AiFailure>(answer.to_string())
+    };
+    let fake = Fake::with(Box::new(structured));
+    let briefer = Briefer::new(&fake, Lane::Background)
+        .in_zone(TimeZone::UTC)
+        .with_loop(&looper);
+    let storage = Storage::open_in_memory().unwrap();
+    let written = write(
+        &storage,
+        &briefer,
+        &day,
+        &TimeZone::UTC,
+        &RedactionSecrets,
+        "loop-left-de",
+        crate::features::reports::report_day::END,
+    )
+    .unwrap();
+    let row = storage.bot_reports().get("loop-left-de").unwrap().unwrap();
+    let said: Vec<String> = serde_json::from_str::<serde_json::Value>(&row.sentences)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["text"].as_str().unwrap().to_owned())
+        .collect();
+    let routes = briefer.routes.borrow().clone();
+    assert!(
+        said.iter().any(|s| s.contains("Checkout-Seite")),
+        "{written:?} {routes:?} {said:?}"
+    );
+    assert!(
+        routes
+            .iter()
+            .any(|(p, r)| p == "fernleaf-shop" && *r == "loop"),
+        "{routes:?}"
+    );
+}

@@ -374,9 +374,10 @@ fn number_word(word: &str) -> Option<u32> {
 }
 
 /// A word that makes the number before it a time or a percent, not a
-/// count.
+/// count. German sets its percent sign apart and may close a bracket on
+/// it ("(86 %)").
 fn not_a_count(next_raw: &str, next: &str) -> bool {
-    next_raw == "%" || matches!(next, "am" | "pm" | "percent" | "prozent" | "uhr")
+    next_raw.starts_with('%') || matches!(next, "am" | "pm" | "percent" | "prozent" | "uhr")
 }
 
 /// The numbers the sentence states (its records' names taken out first,
@@ -630,7 +631,7 @@ pub(super) fn stated_percents(text: &str) -> Vec<Option<u32>> {
         let digits = raw.trim_start_matches(|c: char| !c.is_ascii_digit());
         if digits.contains('%') {
             out.push(digits.split('%').next().and_then(|n| n.parse::<u32>().ok()));
-        } else if next == "%"
+        } else if next.starts_with('%')
             || matches!(
                 next.trim_matches(|c: char| !c.is_alphanumeric()),
                 "percent" | "prozent"

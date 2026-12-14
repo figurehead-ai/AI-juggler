@@ -413,6 +413,10 @@ fn a_german_sentence_is_kept_for_what_it_holds() {
             "Seit 10:30 wartet \u{201e}calendar-sync\u{201c} auf dich.",
             asks,
         ),
+        (
+            "\u{201e}tidewater-admin\u{201c} hat 12 von 14 Aufgaben erledigt (86 %).",
+            closed,
+        ),
     ] {
         assert_eq!(check(text, rows), Ok(()), "{text}");
     }

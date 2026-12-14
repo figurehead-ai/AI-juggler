@@ -81,6 +81,63 @@ impl<'a> Briefer<'a> {
         self
     }
 
+    /// What a project's agent said is left, from the model's structured
+    /// briefing (its `left` field, written in the reader's language), as
+    /// a sentence citing the records whose agent gave a note. 0.5.10 (the
+    /// blind scorers, Rosa's German report): asked in the loop's question,
+    /// the "left" was told or not by chance, and told in German it can't
+    /// be checked by any English words; the shape's own field says it.
+    fn noted_left(&self, project: &Project<'_>) -> Option<Sentence> {
+        if !project.records.iter().any(|(o, _)| o.noted) {
+            return None;
+        }
+        let facts = super::facts::Facts::of_project(project);
+        let mut note: Option<String> = None;
+        for retry in 0..2 {
+            let request = briefing::request(project, note.as_deref(), retry);
+            let stop = Stop::at(Instant::now() + written::DEADLINE * 2);
+            let generated = self
+                .model
+                .generate_in(&request, &stop, Some(self.lane))
+                .ok()?;
+            if !generated.draft.calls.is_empty() {
+                note = Some("Call no tool: answer only in the shape asked for.".into());
+                continue;
+            }
+            let Some(brief) = briefing::parse(&generated.draft) else {
+                note = Some("Answer in the shape asked for, every field filled.".into());
+                continue;
+            };
+            let left = briefing::sentences(&brief, project)
+                .into_iter()
+                .find(|s| s.text == brief.left && !s.text.is_empty())?;
+            let figure = Brief {
+                verdict: project.group.verdict,
+                progress: left.text.clone(),
+                left: String::new(),
+                decisions: Vec::new(),
+                records: Vec::new(),
+            };
+            return (briefing::figures_hold(&figure, project)
+                && facts.says(&left.text, &left.rows, project.lang))
+            .then_some(left);
+        }
+        None
+    }
+
+    /// The loop's sentences with the note's "left" after the first, when
+    /// they hold and don't already say it.
+    fn with_noted_left(&self, said: &mut Vec<Sentence>, project: &Project<'_>) {
+        if loop_holds(said, project)
+            && let Some(left) = self.noted_left(project)
+        {
+            let before: Vec<&str> = said.iter().map(|s| s.text.as_str()).collect();
+            if !crate::features::bot::repeats::all_said(&left.text, &before) {
+                said.insert(1.min(said.len()), left);
+            }
+        }
+    }
+
     /// One project's sentences, how they were written, and whether the
     /// loop read agents' own words; `Err` when the engine failed.
     fn brief(&self, project: &Project<'_>, told: Option<&str>) -> Result<Briefed, ()> {
@@ -110,6 +167,7 @@ impl<'a> Briefer<'a> {
                 said.insert(0, line);
                 said.truncate(1 + briefing::DECISIONS_MAX);
             }
+            self.with_noted_left(&mut said, project);
             if loop_holds(&said, project) {
                 let texts: Vec<&String> = said.iter().map(|s| &s.text).collect();
                 let mut missing = briefing::unnamed_evidence(&texts, &[], project);
@@ -298,8 +356,10 @@ fn curly_names(text: &str, project: &Project<'_>) -> String {
 /// citing its records only (by [`loop_sentences`]).
 fn loop_holds(said: &[Sentence], project: &Project<'_>) -> bool {
     let ours = |row: &Row| project.records.iter().any(|(_, r)| r.id == row.id);
+    // Its progress, the note's "left" and its decisions: the structured
+    // brief's own shape (`briefing::sentences`).
     !said.is_empty()
-        && said.len() <= 1 + briefing::DECISIONS_MAX
+        && said.len() <= 2 + briefing::DECISIONS_MAX
         && said
             .iter()
             .all(|s| !s.rows.is_empty() && s.rows.iter().all(ours))
