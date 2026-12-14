@@ -702,10 +702,15 @@ fn spans(text: &str, rules: &Rules<'_>) -> Vec<(i64, i64)> {
         let (Ok(mut hour), Ok(minute)) = (hour.parse::<i64>(), minute.parse::<i64>()) else {
             continue;
         };
-        match words
+        let next = words
             .next()
-            .map(|w| w.trim_matches(|c: char| !c.is_ascii_alphabetic()))
-        {
+            .map(|w| w.trim_matches(|c: char| !c.is_ascii_alphabetic()));
+        // 0.5.10 (AJ-E3885): "since 1 Dec" is a date, a span from then to
+        // now (a remembered pattern's start), never an hour of the day.
+        if next.is_some_and(|w| MONTHS.iter().any(|m| w.starts_with(m))) {
+            continue;
+        }
+        match next {
             Some("pm") if hour < 12 => hour += 12,
             Some("am") if hour == 12 => hour = 0,
             _ => {}
@@ -729,6 +734,11 @@ fn without_names(sentence: &Sentence, rules: &Rules<'_>) -> String {
         .filter(|name| !name.trim().is_empty());
     names.fold(sentence.text.clone(), |text, name| text.replace(name, ""))
 }
+
+/// A month's first three letters, as "since 1 Dec" says it.
+const MONTHS: [&str; 12] = [
+    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+];
 
 fn times_hold(text: &str, rules: &Rules<'_>) -> bool {
     let (start, end) = rules.window;

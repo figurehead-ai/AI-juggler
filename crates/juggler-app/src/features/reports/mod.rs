@@ -22,6 +22,7 @@ pub mod outcome;
 pub mod outline;
 pub mod prefs;
 pub mod reader;
+pub mod remembered;
 pub mod runtime;
 pub mod single;
 pub mod slots;

@@ -396,12 +396,15 @@ fn seed_for(
     rollup: DigestInfo,
     digest_subject: Option<String>,
 ) -> Seed {
-    let rows: Vec<crate::features::ai::tools::Row> = crate::features::bot::world::gather(state)
+    let world = crate::features::bot::world::gather(state).ok();
+    let rows: Vec<crate::features::ai::tools::Row> = world
+        .as_ref()
         .map(|world| {
             world
                 .sessions
-                .into_iter()
+                .iter()
                 .filter(|row| due.agents.contains(&row.id))
+                .cloned()
                 .collect()
         })
         .unwrap_or_default();
@@ -429,7 +432,7 @@ fn seed_for(
     } = noticed(state);
     prefs_lines.extend(noticed);
     // §1 (amended): what each record did, from the window's facts.
-    let outcomes = rollup
+    let mut outcomes: Vec<super::outcome::Outcome> = rollup
         .lines
         .iter()
         .map(|line| {
@@ -437,6 +440,15 @@ fn seed_for(
             super::outcome::Outcome::of(line, row)
         })
         .collect();
+    // Bot memory v2 §10a: what Bot remembers of the window (its events,
+    // each new or a repeat by its pattern), on the records it is about.
+    super::remembered::remember_into(
+        state,
+        world.as_ref(),
+        (due.start_ms, due.end_ms),
+        &rows,
+        &mut outcomes,
+    );
     let progress = progress_for(state, &rows);
     Seed {
         due: due.clone(),
