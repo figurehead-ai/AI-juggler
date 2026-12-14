@@ -450,12 +450,20 @@ impl<'c> MemoryScreen<'c> {
     ///
     /// Storage failures.
     pub fn count_kinds(&self, kinds: &[&str]) -> Result<u64, MemoryError> {
-        let n: i64 = self.conn.query_row(
+        self.count_of(
             "SELECT COUNT(*) FROM gyrus_nodes
              WHERE archived_at IS NULL AND kind IN (SELECT value FROM json_each(?1))",
-            [serde_json::json!(kinds).to_string()],
-            |row| row.get(0),
-        )?;
+            kinds,
+        )
+    }
+
+    /// `sql`'s one count, `kinds` as its JSON list `?1`.
+    fn count_of(&self, sql: &str, kinds: &[&str]) -> Result<u64, MemoryError> {
+        let n: i64 = self
+            .conn
+            .query_row(sql, [serde_json::json!(kinds).to_string()], |row| {
+                row.get(0)
+            })?;
         Ok(n64(n))
     }
 
@@ -466,14 +474,12 @@ impl<'c> MemoryScreen<'c> {
     ///
     /// Storage failures.
     pub fn current_records(&self, kinds: &[&str]) -> Result<u64, MemoryError> {
-        let n: i64 = self.conn.query_row(
+        self.count_of(
             "SELECT COUNT(*) FROM memory_records
              WHERE superseded_by IS NULL AND untrusted = 0
                AND kind IN (SELECT value FROM json_each(?1))",
-            [serde_json::json!(kinds).to_string()],
-            |row| row.get(0),
-        )?;
-        Ok(n64(n))
+            kinds,
+        )
     }
 
     /// One node by its key, as stored (not as a row: no subject, no sort).
@@ -708,6 +714,49 @@ fn filter_sql() -> String {
     FILTER_SQL.replace("HAY", HAY_SQL)
 }
 
+/// A filter's named parameters with the listing's (`subject`: the
+/// filter's, or none for the subjects' own reads).
+struct Bound<'a> {
+    listing: &'a Listing,
+    tier: &'static str,
+    sort: Option<&'a str>,
+    subject: Option<&'a str>,
+    terms: Option<String>,
+}
+
+impl<'a> Bound<'a> {
+    fn new(listing: &'a Listing, filter: &ScreenFilter<'a>, subject: Option<&'a str>) -> Self {
+        Self {
+            listing,
+            tier: filter.tier(),
+            sort: filter.sort,
+            subject,
+            terms: filter.terms(),
+        }
+    }
+
+    /// Its parameters, then `more`.
+    fn with<'p>(
+        &'p self,
+        more: &[(&'static str, &'p dyn rusqlite::ToSql)],
+    ) -> Vec<(&'static str, &'p dyn rusqlite::ToSql)> {
+        let l = self.listing;
+        let mut out: Vec<(&'static str, &'p dyn rusqlite::ToSql)> = vec![
+            (":listed", &l.listed),
+            (":mins", &l.mins),
+            (":says", &l.says),
+            (":you", &l.you),
+            (":reflection", &l.reflection),
+            (":tier", &self.tier),
+            (":sort", &self.sort),
+            (":subject", &self.subject),
+            (":terms", &self.terms),
+        ];
+        out.extend_from_slice(more);
+        out
+    }
+}
+
 impl Listed<'_, '_> {
     /// The rows' common table, then `tail`.
     fn sql(tail: &str) -> String {
@@ -774,19 +823,21 @@ impl Listed<'_, '_> {
              ORDER BY subject ASC, rnk DESC, id DESC LIMIT :limit",
             filter_sql()
         ));
-        let l = self.listing;
+        let bound = Bound::new(self.listing, filter, filter.subject);
+        let (a_subject, a_rank, a_id) =
+            (after.map(|a| a.0), after.map(|a| a.1), after.map(|a| a.2));
+        let limit = limit.clamp(1, PAGE_MAX);
         let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt
             .query_map(
-                named_params! {
-                    ":listed": l.listed, ":mins": l.mins, ":says": l.says, ":you": l.you,
-                    ":reflection": l.reflection,
-                    ":tier": filter.tier(), ":sort": filter.sort, ":subject": filter.subject,
-                    ":terms": filter.terms(),
-                    ":a_subject": after.map(|a| a.0), ":a_rank": after.map(|a| a.1),
-                    ":a_id": after.map(|a| a.2),
-                    ":limit": limit.clamp(1, PAGE_MAX),
-                },
+                bound
+                    .with(&[
+                        (":a_subject", &a_subject),
+                        (":a_rank", &a_rank),
+                        (":a_id", &a_id),
+                        (":limit", &limit),
+                    ])
+                    .as_slice(),
                 item_row,
             )?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -803,17 +854,10 @@ impl Listed<'_, '_> {
             "SELECT COUNT(*) FROM items WHERE {}",
             filter_sql()
         ));
-        let l = self.listing;
-        let n: i64 = self.conn.query_row(
-            &sql,
-            named_params! {
-                ":listed": l.listed, ":mins": l.mins, ":says": l.says, ":you": l.you,
-                ":reflection": l.reflection,
-                ":tier": filter.tier(), ":sort": filter.sort, ":subject": filter.subject,
-                ":terms": filter.terms(),
-            },
-            |row| row.get(0),
-        )?;
+        let bound = Bound::new(self.listing, filter, filter.subject);
+        let n: i64 = self
+            .conn
+            .query_row(&sql, bound.with(&[]).as_slice(), |row| row.get(0))?;
         Ok(n64(n))
     }
 
@@ -859,19 +903,18 @@ impl Listed<'_, '_> {
              ORDER BY n DESC, subject ASC LIMIT :limit",
             filter_sql()
         ));
-        let l = self.listing;
+        let bound = Bound::new(self.listing, filter, None);
+        let (a_n, a_key) = (
+            after.map(|a| i64::try_from(a.0).unwrap_or(i64::MAX)),
+            after.map(|a| a.1),
+        );
+        let limit = limit.clamp(1, PAGE_MAX);
         let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt
             .query_map(
-                named_params! {
-                    ":listed": l.listed, ":mins": l.mins, ":says": l.says, ":you": l.you,
-                    ":reflection": l.reflection,
-                    ":tier": filter.tier(), ":sort": filter.sort, ":subject": None::<&str>,
-                    ":terms": filter.terms(),
-                    ":a_n": after.map(|a| i64::try_from(a.0).unwrap_or(i64::MAX)),
-                    ":a_key": after.map(|a| a.1),
-                    ":limit": limit.clamp(1, PAGE_MAX),
-                },
+                bound
+                    .with(&[(":a_n", &a_n), (":a_key", &a_key), (":limit", &limit)])
+                    .as_slice(),
                 |row| {
                     Ok(SubjectRow {
                         key: row.get(0)?,
@@ -893,17 +936,10 @@ impl Listed<'_, '_> {
             "SELECT COUNT(DISTINCT subject) FROM items WHERE {}",
             filter_sql()
         ));
-        let l = self.listing;
-        let n: i64 = self.conn.query_row(
-            &sql,
-            named_params! {
-                ":listed": l.listed, ":mins": l.mins, ":says": l.says, ":you": l.you,
-                ":reflection": l.reflection,
-                ":tier": filter.tier(), ":sort": filter.sort, ":subject": None::<&str>,
-                ":terms": filter.terms(),
-            },
-            |row| row.get(0),
-        )?;
+        let bound = Bound::new(self.listing, filter, None);
+        let n: i64 = self
+            .conn
+            .query_row(&sql, bound.with(&[]).as_slice(), |row| row.get(0))?;
         Ok(n64(n))
     }
 

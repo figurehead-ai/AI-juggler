@@ -19,6 +19,7 @@ import type { BotTurnInfo } from "../types/generated/BotTurnInfo";
 import { FORGET_AND_BACKUPS } from "../lib/bot-backup-words";
 import { STATES as MODEL_STATES, jobs as modelJobs } from "./ai-models";
 import { memoryWorld } from "./bot-memory";
+import { blankRow } from "../lib/bot-row-blank";
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -27,11 +28,7 @@ export const BOT_NOW = new Date(2026, 10, 19, 11, 30).getTime();
 const at = (h: number, m: number, daysAgo = 0) => new Date(2026, 10, 19 - daysAgo, h, m).getTime();
 
 function row(over: Partial<BotRowInfo> & Pick<BotRowInfo, "kind" | "id" | "title">): BotRowInfo {
-  return {
-    name_hidden: false, state: null, at_ms: null, started_ms: null, provider: null, app_id: null, app_label: null, desktop: false, project: null, project_id: null,
-    pool: null, pool_id: null, holder: null, files_changed: null, branch: null, used_percent: null, window: null, resets_at_ms: null, blocked_by: null, quote: null,
-    then_state: null, gone: false, ...over,
-  };
+  return { ...blankRow(over), ...over };
 }
 
 const session = (id: string, title: string, app: string, project: string, over: Partial<BotRowInfo> = {}) =>

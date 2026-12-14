@@ -9,6 +9,7 @@ import type { BotRowInfo } from "../types/generated/BotRowInfo";
 import type { BotMemoryInfo } from "../types/generated/BotMemoryInfo";
 import type { BotMemoryItemInfo } from "../types/generated/BotMemoryItemInfo";
 import { MEMORY_REGISTRY } from "../types/generated/memoryRegistry";
+import { blankRow } from "./bot-row-blank";
 
 /** The user as a row's subject (the registry's self-named entity). */
 export const YOU: BotMemoryChipInfo = { key: "user:me", kind: "user", word: "You", name: "You", row: null, id: "me", gone: false };
@@ -24,32 +25,5 @@ export function toldItem(memory: BotMemoryInfo): BotMemoryItemInfo {
  * Account's page is keyed by its Account, the thing's id. */
 export function chipRow(chip: BotMemoryChipInfo): BotRowInfo | null {
   if (chip.row === null || chip.gone) return null;
-  return {
-    kind: chip.row,
-    id: chip.id,
-    title: chip.name,
-    name_hidden: false,
-    state: null,
-    at_ms: null,
-    started_ms: null,
-    provider: null,
-    app_id: null,
-    app_label: null,
-    desktop: false,
-    project: null,
-    project_id: null,
-    pool: null,
-    pool_id: null,
-    holder: null,
-    files_changed: null,
-    branch: null,
-    used_percent: null,
-    window: null,
-    resets_at_ms: null,
-    blocked_by: null,
-    quote: null,
-    then_state: null,
-    gone: false,
-    account_key: chip.id,
-  };
+  return { ...blankRow({ kind: chip.row, id: chip.id, title: chip.name }), account_key: chip.id };
 }

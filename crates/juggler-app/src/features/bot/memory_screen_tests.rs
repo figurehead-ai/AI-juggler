@@ -67,6 +67,23 @@ fn opened(state: &Arc<AppState>, storage: &Storage, key: &str) -> BotMemoryDetai
 
 /// What the user told Bot is listed as "You said" under You, counted in
 /// its sort and tier, and opens with why it's kept and what it's about.
+/// The map around `key`, as the screen draws it.
+fn map_around(
+    state: &Arc<AppState>,
+    storage: &Storage,
+    key: &str,
+    hops: u32,
+    per_hop: u32,
+) -> memory_map::BotMemoryMapInfo {
+    let graph = state.world.graph().unwrap();
+    let snap = state.world.ready(state, storage).unwrap();
+    let namer = Namer {
+        storage,
+        now_ms: NOW,
+    };
+    memory_map::around(&snap, graph.pack(), &namer, key, hops, per_hop)
+}
+
 #[test]
 fn a_told_memory_is_listed_counted_and_opened() {
     let (_dir, state) = state();
@@ -106,13 +123,7 @@ fn a_told_memory_is_listed_counted_and_opened() {
     let own = &alias.memory.as_ref().unwrap().key;
     assert_eq!(node_key(&storage, own), alias.key);
     assert_eq!(node_key(&storage, &alias.key), alias.key);
-    let graph = state.world.graph().unwrap();
-    let snap = state.world.ready(&state, &storage).unwrap();
-    let namer = Namer {
-        storage: &storage,
-        now_ms: NOW,
-    };
-    let map = memory_map::around(&snap, graph.pack(), &namer, &alias.key, 1, 6);
+    let map = map_around(&state, &storage, &alias.key, 1, 6);
     assert_eq!(map.nodes[0].key, alias.key);
     assert_eq!(
         map.nodes[0].name, "the payments agent",
@@ -120,6 +131,7 @@ fn a_told_memory_is_listed_counted_and_opened() {
     );
     assert!(map.nodes.iter().any(|n| n.key == "session:s-web"));
     assert_eq!(map.edges[0].words, "about", "the registry's words");
+    let graph = state.world.graph().unwrap();
     let opened = detail(&storage, Some(graph.pack()), &alias.key, map, NOW)
         .unwrap()
         .unwrap();
@@ -162,20 +174,14 @@ fn the_map_is_bounded_and_counts_what_it_leaves_out() {
             .link(gyrus::NewLink::new(&key, "part_of", "project:hub", "test"));
     }
     state.world.write(&state, &storage, &batch, NOW).unwrap();
-    let graph = state.world.graph().unwrap();
-    let snap = state.world.ready(&state, &storage).unwrap();
-    let namer = Namer {
-        storage: &storage,
-        now_ms: NOW,
-    };
-    let map = memory_map::around(&snap, graph.pack(), &namer, "project:hub", 9, 99);
+    let map = map_around(&state, &storage, "project:hub", 9, 99);
     // One step out at most 12 of its 40 sessions; a session's only link
     // is the hub, so further steps add nothing.
     assert_eq!(map.nodes.len(), 1 + memory_map::PER_HOP_MAX as usize);
     assert_eq!(map.nodes[0].more, 40 - memory_map::PER_HOP_MAX);
     assert_eq!(map.nodes[1].name, "A session");
     assert_eq!(map.edges[0].words, "part of");
-    let unknown = memory_map::around(&snap, graph.pack(), &namer, "session:nope", 2, 6);
+    let unknown = map_around(&state, &storage, "session:nope", 2, 6);
     assert!(unknown.nodes.is_empty());
 }
 

@@ -769,15 +769,14 @@ pub fn page(
     let screen = storage.memory_screen();
     let listed = screen.listed(listing());
     let rows = listed
-        .page(filter, after, u32::try_from(limit).unwrap_or(u32::MAX))
+        .page(filter, after, at_most(limit))
         .map_err(storage_error)?;
-    let next_cursor = (rows.len() == limit)
-        .then(|| rows.last())
-        .flatten()
-        .and_then(|row| {
-            let subject = row.subject.clone()?;
-            Some(SortKey::new(vec![-row.rank(), row.id], subject).cursor())
-        });
+    let next_cursor = next_after(&rows, limit, |row| {
+        Some(SortKey::new(
+            vec![-row.rank(), row.id],
+            row.subject.clone()?,
+        ))
+    });
     let total = listed.total(filter).map_err(storage_error)?;
     let (names, links) = names_for(storage, &rows);
     Ok(Page {
@@ -788,6 +787,20 @@ pub fn page(
         next_cursor,
         total: Some(total),
     })
+}
+
+/// A page's size as storage reads it.
+fn at_most(limit: usize) -> u32 {
+    u32::try_from(limit).unwrap_or(u32::MAX)
+}
+
+/// The next page's cursor: the last row's key, when the page is full.
+fn next_after<T>(rows: &[T], limit: usize, key: impl Fn(&T) -> Option<SortKey>) -> Option<String> {
+    if rows.len() == limit {
+        rows.last().and_then(key).map(|k| k.cursor())
+    } else {
+        None
+    }
 }
 
 /// One page of the subjects the filtered memories are about, most first.
@@ -818,18 +831,14 @@ pub fn subjects(
         .transpose()?;
     let listed = storage.memory_screen().listed(listing());
     let rows = listed
-        .subjects(filter, after, u32::try_from(limit).unwrap_or(u32::MAX))
+        .subjects(filter, after, at_most(limit))
         .map_err(storage_error)?;
-    let next_cursor = (rows.len() == limit)
-        .then(|| rows.last())
-        .flatten()
-        .map(|r| {
-            SortKey::new(
-                vec![-i64::try_from(r.rows).unwrap_or(i64::MAX)],
-                r.key.clone(),
-            )
-            .cursor()
-        });
+    let next_cursor = next_after(&rows, limit, |r| {
+        Some(SortKey::new(
+            vec![-i64::try_from(r.rows).unwrap_or(i64::MAX)],
+            r.key.clone(),
+        ))
+    });
     let total = listed.subject_count(filter).map_err(storage_error)?;
     let keys: BTreeSet<String> = rows.iter().map(|r| r.key.clone()).collect();
     let names = Names::read(storage, &keys);

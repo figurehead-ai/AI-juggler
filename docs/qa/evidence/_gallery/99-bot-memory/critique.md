@@ -1,4 +1,4 @@
-<!-- captures: 1746813fd765 -->
+<!-- captures: 61233318d801 -->
 # 99-bot-memory: What Bot remembers, as named memories (Bot memory v2 §9)
 
 Design critique (D-57, Opus, 2026-12-14) of AJ-E3887, the memory screen rebuilt on Bot memory v2. Compared with the mock-up `AIJuggler-design-refs/feed-x-reports-055/5-memory.html`, the calm kit and the 0.5.6 screen it replaces. Captured by `ui/tests/visual/bot-gallery.spec.ts` (`AIJ_BOT_OUT`, the states `memories`, `memoryopen`, `memorymap`, `upkeep`, `forget`) on the preview's real-shaped data: generic Accounts Work Max and Personal, session api, projects web-app and acme-shop. Both themes, 1280×860 and 1024×860, 20 captures, each opened by eye. axe reports 0 critical or serious findings on each 1280 capture.
@@ -61,3 +61,8 @@ Lowest: 4. Fixed in this round:
 - Evidence dates were the long "Tuesday, November 17 11:30 AM"; they now use the app's past-time rule ("Tue 11:30 AM", "Thu, Nov 12 9:30 AM").
 - Upkeep said "1 duplicates merged".
 - Upkeep claimed which memories moved "isn't recorded"; it now says each pass names up to 5.
+
+## What Bot noticed, subject first (Opus, 2026-12-14)
+
+The coordinator's check of `memories-dark-1280`: a reflection read "About Account “Work Max”, Bot sees: it runs out on …", repeating what its "Bot noticed" sort already says. The registry's one template for reflections is now "{subject} {object}". The model writes what follows the subject's name (reflect.rs), and a subject it writes anyway is left out. The row reads "Account “Work Max” runs out on the days acme-shop’s agents run overnight", like every other row. All 20 captures were taken again; `memories`, `upkeep` and `memorymap` in both themes were opened by eye. Scores unchanged; line 12 (Words) is now cleaner.
+

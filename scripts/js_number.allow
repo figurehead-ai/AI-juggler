@@ -472,6 +472,7 @@ BotMemoryItemInfo.at_ms                            # ms epoch, < 2^53 until year
 BotMemoryItemInfo.away_ms                          # ms epoch, < 2^53 until year 287396 (0.5.6 memory screen)
 BotMemoryItemInfo.used_ms                          # ms epoch, < 2^53 until year 287396 (0.5.6 memory screen)
 BotMemoryUseInfo.at_ms                             # ms epoch, < 2^53 until year 287396 (0.5.6 memory screen)
+BotMemoryEvidenceInfo.at_ms                        # ms epoch, < 2^53 until year 287396 (0.5.10 memory screen)
 BotMemoryVersionInfo.at_ms                         # ms epoch, < 2^53 until year 287396 (0.5.6 memory screen)
 MoveProgressInfo.done                              # a move's bytes (or steps) so far, < 2^53 (9 PB); 0.4.9's move progress
 MoveProgressInfo.total                             # a move's total bytes (or steps), < 2^53 (9 PB); 0.4.9's move progress

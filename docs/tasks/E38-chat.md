@@ -2308,7 +2308,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**:
 - `crates/juggler-core/src/storage/memory/{screen.rs,screen_tests.rs,tests/world.rs}`;
 - `crates/juggler-app/src/features/bot/{memory_screen.rs,memory_screen_tests.rs,dream_log.rs,memory_map.rs,memory_commands.rs}`;
-- `features/ai/world/pack/*`, `lib.rs`, `dev_bridge/routes.rs`;
+- `features/ai/world/pack/*`, `features/ai/world/reflect.rs`, `lib.rs`, `dev_bridge/routes.rs`;
 - `ui/src/components/bot/memory/*`, `BotMemories.tsx`, `BotPage.tsx`;
 - `ui/src/lib/{ipc/bot-memory-screen.ts,bot-memory-items.ts,bot-memory.ts,side-panel.ts}`, `ui/src/preview/{bot,bot-memory}.ts`;
 - `scripts/check_kinds_as_data.baseline`.
@@ -2317,5 +2317,6 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 - Outside the screen's own files:
   - `dreaming.rs`: the moved verb "rolled up" had a space, so the log refused the whole pass's line. Verbs are codes now ("rolled_up").
   - `about.rs` and `learning_tests.rs`: the smallest change to the new counts API (`kept_counts`, `summary`).
+- What Bot noticed says its subject first: the registry's insight sentence is "{subject} {object}" (it was "About {subject}, Bot sees: {object}"). `reflect.rs` asks the model for the rest of the sentence after the first cited pattern's subject and leaves out a subject it writes anyway (W3's file, changed at the source on the coordinator's ruling).
 - The W5 items are gone with the rewrite: the screen reads no notices per page, and `memory_map` takes its link words from the registry, so it has no `governs` arm.
 - An event line opens its session or project. An Account notice's folder isn't keyed through identity here, so such a line links nowhere and the row's Open goes to the Account.

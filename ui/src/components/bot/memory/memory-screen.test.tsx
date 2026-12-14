@@ -55,7 +55,10 @@ describe("the memory screen", () => {
     expect(limit.textContent).toContain("from 7 events");
     expect(within(limit).getByTestId("bot-memory-chip").textContent).toBe("Project acme-shop");
     expect(within(limit).getByTestId("bot-memory-tier").textContent).toBe("Mid-term");
-    expect(within(rowOf("Bot sees")).getByTestId("bot-memory-sort").textContent).toBe("Bot noticed");
+    // What Bot noticed says its subject first; its sort says who noticed.
+    const noticed = rowOf("runs out on the days");
+    expect(within(noticed).getByTestId("bot-memory-text").textContent).toBe("Account “Work Max” runs out on the days acme-shop’s agents run overnight");
+    expect(within(noticed).getByTestId("bot-memory-sort").textContent).toBe("Bot noticed");
   });
 
   it("groups rows by what they are about, one header per thing, You among them", async () => {
