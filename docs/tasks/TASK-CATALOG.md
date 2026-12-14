@@ -605,5 +605,6 @@
 | AJ-E3882 | Bot memory v2 (1): the registry: every kind is a pack row | E38-chat.md | P0 | M | AJ-E3875 |
 | AJ-E3883 | Bot memory v2 (2): one key per thing: Accounts re-keyed, names kept, old nodes migrated | E38-chat.md | P0 | L | AJ-E3882 |
 | AJ-E3884 | Bot memory v2 (3): what happened is an Event; repeats become one Pattern with counts and dates | E38-chat.md | P0 | L | AJ-E3883 |
-Total: 603 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3886 | Bot memory v2 (5): the world model's smart context fully on: questions on every engine, declared links written, the phrase index filled | E38-chat.md | P0 | M | AJ-E3883 |
+Total: 604 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.
