@@ -142,6 +142,7 @@
 | AJ-E1023 | Choosing a tool inside Add account (D-25) | E10-derived-workflows-and-beta.md | P1 | S | AJ-E306, AJ-E1022 |
 | AJ-E1024 | Use setups where they are; partial bring-in is the user's call (ADR-0018) | E10-derived-workflows-and-beta.md | P0 | M | AJ-E1018, AJ-E307 |
 | AJ-E1025 | Plain words in the inspector views; no task codes on screen (D-25) | E10-derived-workflows-and-beta.md | P1 | S | AJ-E407, AJ-E408, AJ-E1019 |
+| AJ-E1026 | A running AI Juggler learns of a new version without a restart | E10-derived-workflows-and-beta.md | P1 | S | AJ-E1010 |
 | AJ-E1101 | Decision D-19, ADR-0015, doc amendments, the schema copy | E11-usage-statistics.md | P0 | S | — |
 | AJ-E1102 | The juggler-stats crate: modes, overrides, counting, local store, the cargo feature | E11-usage-statistics.md | P0 | M | AJ-E1101 |
 | AJ-E1103 | Wire the events into the app | E11-usage-statistics.md | P0 | M | AJ-E1102 |
@@ -600,5 +601,5 @@
 | AJ-E3879 | Bot states its own acts: the answer tool's structured `did` list, checked against the tool log in every language; retire `claimed_act`'s word lists | E38-chat.md | P1 | M | AJ-E3878 |
 | AJ-E3880 | Persona must-pass rows Apple's on-device model still misses after 0.5.9's pipeline audit: 42, 63, 64, and 65's stray sentence | E38-chat.md | P1 | M | AJ-E3879 |
 | AJ-E3881 | A report-schedule wish said in chat is offered as the report-settings card, not kept only as a note (Bot 0.6) | E38-chat.md | P2 | S | AJ-E3880 |
-Total: 598 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+Total: 599 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.
