@@ -153,7 +153,8 @@ fn every_predicate_quality_and_form_is_valid() {
     for p in predicates() {
         let n = p.name;
         assert!(
-            p.sentence.contains("{subject}") && p.sentence.contains("{object}"),
+            p.sentence.contains("{subject}")
+                && (p.sentence.contains("{object}") || p.sentence.contains("{rest}")),
             "{n}"
         );
         for s in p.subjects {

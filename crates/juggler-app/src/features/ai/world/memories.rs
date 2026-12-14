@@ -97,21 +97,36 @@ pub fn sentence(
     now_ms: i64,
     zone: &TimeZone,
 ) -> Option<String> {
-    let props = &row.props;
-    match memory_sort(&row.kind)? {
+    sentence_of(&row.kind, &row.props, name_of, now_ms, zone)
+}
+
+/// [`sentence`] by a node's kind and props: the memory screen's rows are
+/// read through it too, so Bot and the screen say a memory alike.
+#[must_use]
+pub fn sentence_of(
+    kind: &str,
+    props: &Value,
+    name_of: &dyn Fn(&str) -> Option<String>,
+    now_ms: i64,
+    zone: &TimeZone,
+) -> Option<String> {
+    match memory_sort(kind)? {
         Sort::Pattern => super::outcome_reason::pattern_line(props, name_of, now_ms, zone),
         Sort::Event => super::outcome_reason::event_line(props, name_of, now_ms, zone),
         Sort::State => {
             let p = pack::predicate(text(props, "predicate")?)?;
             let subject = name_of(text(props, "subject")?)?;
-            let object = text(props, "object")?;
+            let raw = text(props, "object")?;
             let object = match p.object {
-                Object::Kinds(_) => name_of(object)?,
-                Object::Value => super::resolve::quoted(object),
+                Object::Kinds(_) => name_of(raw)?,
+                Object::Value => super::resolve::quoted(raw),
             };
             pack::render(p.sentence, |at| match at {
                 SUBJECT => Some(subject.clone()),
                 OBJECT => Some(object.clone()),
+                // The rest of a sentence the subject begins (a
+                // reflection's words), as written: not a quoted value.
+                REST => Some(raw.to_owned()),
                 _ => None,
             })
         }
@@ -132,6 +147,9 @@ pub fn sentence(
 const SUBJECT: &str = "subject";
 /// A State's object placeholder.
 const OBJECT: &str = "object";
+/// A State's placeholder for its object's words as the rest of the
+/// sentence its subject begins ("{subject} {rest}").
+const REST: &str = "rest";
 
 /// Who a memory's words are, for its line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

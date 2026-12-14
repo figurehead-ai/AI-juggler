@@ -146,7 +146,8 @@ pub const PREDICATES: &[Predicate] = &[
     },
     // Dreaming's reflections (§3, §8.4): one sentence about the subject
     // of the first pattern it cites, its name first ("Account “Work Max”
-    // runs out on …"); the model writes what follows the name, every name
+    // runs out on …"); the model writes what follows the name (`{rest}`:
+    // its words as written, never a quoted value), every name
     // and number checked against the patterns it cites; on probation until
     // a later pattern agrees. The row's sort already says "Bot noticed".
     Predicate {
@@ -158,7 +159,7 @@ pub const PREDICATES: &[Predicate] = &[
         cardinality: Cardinality::Multi,
         live: false,
         link: None,
-        sentence: "{subject} {object}",
+        sentence: "{subject} {rest}",
         importance: 0.5,
         from_records: &[],
     },

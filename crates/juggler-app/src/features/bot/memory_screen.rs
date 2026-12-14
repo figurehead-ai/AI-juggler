@@ -66,7 +66,7 @@ use super::memory_map::BotMemoryMapInfo;
 use crate::error::{AppError, AppResult};
 use crate::features::ai::memory::memory_error;
 use crate::features::ai::world::lifecycle::RETIRED_AT as RETIRED;
-use crate::features::ai::world::outcome_reason;
+use crate::features::ai::world::memories;
 use crate::features::ai::world::pack::{self, Said, Sort};
 use crate::features::ai::world::resolve::quoted;
 use crate::paging::{Page, PageRequest, SortKey};
@@ -564,35 +564,16 @@ pub fn sentence(storage: &Storage, names: &Names, row: &ItemRow, now_ms: i64) ->
             let turn = storage.chat().turn(id).ok().flatten()?;
             (!turn.redacted).then_some(turn.question)
         }
-        Said::Label => (!row.untrusted).then(|| row.label.clone()),
-        Said::Pattern => outcome_reason::pattern_line(&row.props, &name_of, now_ms, &zone),
-        Said::Event => outcome_reason::event_line(&row.props, &name_of, now_ms, &zone),
-        Said::State => state_line(row, &name_of),
+        // The one memory API's sentence (Bot says it alike); a node
+        // with no form or predicate of its own by its trusted label.
+        Said::Label => memories::sentence_of(&row.kind, &row.props, &name_of, now_ms, &zone)
+            .or_else(|| (!row.untrusted).then(|| row.label.clone())),
+        Said::Pattern | Said::Event | Said::State => {
+            memories::sentence_of(&row.kind, &row.props, &name_of, now_ms, &zone)
+        }
     }?;
     let text = text.trim();
     (!text.is_empty()).then(|| text.to_owned())
-}
-
-/// A State's sentence: its predicate's, its subject and object named
-/// ("Project “web” usually runs on Account “Work”").
-fn state_line(row: &ItemRow, name_of: &dyn Fn(&str) -> Option<String>) -> Option<String> {
-    let props = &row.props;
-    let p = pack::predicate(props.get("predicate")?.as_str()?)?;
-    let subject = props.get("subject")?.as_str()?;
-    let object = props.get("object").and_then(Value::as_str);
-    pack::render(p.sentence, |place| match place {
-        "subject" => name_of(subject),
-        "object" => object.and_then(|o| {
-            if pack::kind_of_key(o).is_some_and(|k| k.sort == Sort::Entity) {
-                name_of(o)
-            } else if !row.label.trim().is_empty() && !row.untrusted {
-                Some(row.label.clone())
-            } else {
-                Some(o.to_owned())
-            }
-        }),
-        _ => None,
-    })
 }
 
 fn int(props: &Value, name: &str) -> i64 {
@@ -1182,6 +1163,14 @@ const FORGET_PAGE: u32 = 200;
 ///
 /// Storage failures (each page is all or nothing).
 pub fn forget_everything(state: &Arc<AppState>) -> AppResult<BotForgotAllInfo> {
+    // What Bot holds about the user themselves (their name and language as
+    // States, what they asked for in reports and the feed, AJ-E3885) goes
+    // too; it takes the storage lock itself, so before ours.
+    crate::features::ai::memory::forget_entity(
+        state,
+        crate::features::ai::world::link::USER_KEY,
+        &Actor::User,
+    )?;
     let storage = crate::commands::lock_storage_arc(state)?;
     let now = crate::commands::now_millis();
     let store = storage.memory();
@@ -1224,6 +1213,12 @@ pub fn forget_everything(state: &Arc<AppState>) -> AppResult<BotForgotAllInfo> {
     }
     let noticed = crate::features::learning::forget_learned(&storage, now)?;
     out.noticed += u32::try_from(noticed).unwrap_or(u32::MAX);
+    // What the user's settings still ask (each watch, feed lean and report
+    // preference) is kept by its own page: said again, as it is now, so
+    // Bot still knows it (a watch is forgotten on the Watches page).
+    crate::features::watches::memory::all(state, &storage);
+    crate::features::feed::commands::prefs::memory_all(state, &storage);
+    crate::features::reports::prefs::memory_all(state, &storage);
     crate::backup::drop_staged(&storage, &state.data_dir)?;
     Ok(out)
 }

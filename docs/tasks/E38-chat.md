@@ -2317,6 +2317,9 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 - Outside the screen's own files:
   - `dreaming.rs`: the moved verb "rolled up" had a space, so the log refused the whole pass's line. Verbs are codes now ("rolled_up").
   - `about.rs` and `learning_tests.rs`: the smallest change to the new counts API (`kept_counts`, `summary`).
-- What Bot noticed says its subject first: the registry's insight sentence is "{subject} {object}" (it was "About {subject}, Bot sees: {object}"). `reflect.rs` asks the model for the rest of the sentence after the first cited pattern's subject and leaves out a subject it writes anyway (W3's file, changed at the source on the coordinator's ruling).
+- What Bot noticed says its subject first: the registry's insight sentence is "{subject} {rest}" (it was "About {subject}, Bot sees: {object}"; `{rest}` is the words as written, never a quoted value). `reflect.rs` asks the model for the rest of the sentence after the first cited pattern's subject and leaves out a subject it writes anyway (W3's file, changed at the source on the coordinator's ruling).
+- On W4 (AJ-E3885):
+  - The rows' sentences come from the one memory API, `memories::sentence_of` (the kind and props of a node), so Bot and the screen say a memory alike. The screen's own State sentence is gone.
+  - Forget everything also forgets what Bot holds about the user themselves (`forget_entity("user:me")`). It then says again what the user's settings still ask (each watch, feed lean and report preference), because those pages keep them.
 - The W5 items are gone with the rewrite: the screen reads no notices per page, and `memory_map` takes its link words from the registry, so it has no `governs` arm.
 - An event line opens its session or project. An Account notice's folder isn't keyed through identity here, so such a line links nowhere and the row's Open goes to the Account.

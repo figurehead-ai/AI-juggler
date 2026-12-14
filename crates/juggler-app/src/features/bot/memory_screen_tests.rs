@@ -286,11 +286,39 @@ fn forget_everything_empties_the_tiles() {
     let (_dir, state) = state();
     remember(&state, "call web the payments agent");
     remember(&state, "shop matters most");
+    // What Bot holds about the user themselves (AJ-E3885): a State from
+    // a feed lean the user no longer keeps.
+    {
+        use crate::features::ai::world::stated;
+        let storage = state.storage.lock().unwrap();
+        let saved = stated::Saved {
+            module: "feed",
+            record: "feed:lean-gone",
+            version: 1,
+            at_ms: NOW,
+        };
+        let lean = stated::state("feed_leaning", "release posts", &saved);
+        assert!(stated::say(&state, &storage, &lean, &saved).is_some());
+        assert_eq!(about_you(&storage), 1);
+    }
     let done = forget_everything(&state).unwrap();
     assert_eq!(done.told, 2);
     let storage = state.storage.lock().unwrap();
     let counts = summary(&storage).unwrap();
     assert_eq!((counts.told, counts.long), (0, 0));
+    assert_eq!(about_you(&storage), 0, "the user's own States go too");
+}
+
+/// How many memories are about the user, current or not.
+fn about_you(storage: &Storage) -> i64 {
+    storage
+        .raw_conn()
+        .query_row(
+            "SELECT COUNT(*) FROM gyrus_nodes WHERE json_extract(props, '$.subject') = 'user:me'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
 }
 
 /// Session nodes of the user's work, each stopped with an error at the
