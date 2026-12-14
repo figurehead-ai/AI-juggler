@@ -771,13 +771,31 @@ fn a_report_drafted_again_keeps_the_notes_left() {
         Ok::<String, AiFailure>(answer.to_string())
     };
     let fake = Fake::with(Box::new(structured));
-    let briefer = Briefer::new(&fake, Lane::Background)
-        .in_zone(TimeZone::UTC)
-        .with_loop(&looper);
+    // A briefer per draft, as the runtime's drafter builds them; what it
+    // checked is kept by the drafter.
+    struct PerDraft<'a> {
+        fake: &'a Fake,
+        looper: &'a Looper<'a>,
+        lefts: Lefts,
+    }
+    impl Drafter for PerDraft<'_> {
+        fn draft(&self, seed: &Seed, told: Option<&str>) -> Drafted {
+            Briefer::new(self.fake, Lane::Background)
+                .in_zone(TimeZone::UTC)
+                .with_loop(self.looper)
+                .keeping(&self.lefts)
+                .draft(seed, told)
+        }
+    }
+    let drafter = PerDraft {
+        fake: &fake,
+        looper: &looper,
+        lefts: Lefts::default(),
+    };
     let storage = Storage::open_in_memory().unwrap();
     let written = write(
         &storage,
-        &briefer,
+        &drafter,
         &day,
         &TimeZone::UTC,
         &RedactionSecrets,

@@ -44,10 +44,15 @@ pub struct Briefer<'a> {
     about: Option<&'a About<'a>>,
     /// Each group's route, in order (never stored).
     pub routes: RefCell<Routes>,
-    /// Each project's checked "left" sentence ([`Self::noted_left`]), by
-    /// its name and records, kept for a report drafted again.
-    lefts: RefCell<std::collections::BTreeMap<String, Sentence>>,
+    /// Each project's checked "left" sentence ([`Self::noted_left`]), kept
+    /// for the report drafted again: the caller's, when its drafter
+    /// outlives one draft (the runtime builds a briefer per draft).
+    lefts: Lefts,
+    kept: Option<&'a Lefts>,
 }
+
+/// Checked "left" sentences by project name and records.
+pub type Lefts = std::sync::Mutex<std::collections::BTreeMap<String, Sentence>>;
 
 impl<'a> Briefer<'a> {
     /// A drafter on `model`, its structured calls in `lane`.
@@ -60,8 +65,26 @@ impl<'a> Briefer<'a> {
             looper: None,
             about: None,
             routes: RefCell::new(Vec::new()),
-            lefts: RefCell::new(std::collections::BTreeMap::new()),
+            lefts: Lefts::default(),
+            kept: None,
         }
+    }
+
+    /// The same, its checked "left" sentences kept in `lefts`, which
+    /// outlive it.
+    #[must_use]
+    pub fn keeping(mut self, lefts: &'a Lefts) -> Self {
+        self.kept = Some(lefts);
+        self
+    }
+
+    /// The checked "left" sentence of `project`, when one was kept.
+    fn kept_left(&self, project: &Project<'_>) -> Option<Sentence> {
+        let lefts = self.kept.unwrap_or(&self.lefts);
+        lefts
+            .lock()
+            .ok()
+            .and_then(|lefts| lefts.get(&left_key(project)).cloned())
     }
 
     /// The same, its code lines' time words in `zone`.
@@ -95,8 +118,8 @@ impl<'a> Briefer<'a> {
         if !project.records.iter().any(|(o, _)| o.noted) {
             return None;
         }
-        if let Some(left) = self.lefts.borrow().get(&left_key(project)) {
-            return Some(left.clone());
+        if let Some(left) = self.kept_left(project) {
+            return Some(left);
         }
         let facts = super::facts::Facts::of_project(project);
         let mut note: Option<String> = None;
@@ -127,10 +150,8 @@ impl<'a> Briefer<'a> {
             };
             let holds = briefing::figures_hold(&figure, project)
                 && facts.says(&left.text, &left.rows, project.lang);
-            if holds {
-                self.lefts
-                    .borrow_mut()
-                    .insert(left_key(project), left.clone());
+            if holds && let Ok(mut lefts) = self.kept.unwrap_or(&self.lefts).lock() {
+                lefts.insert(left_key(project), left.clone());
             }
             return holds.then_some(left);
         }
@@ -157,7 +178,7 @@ impl<'a> Briefer<'a> {
     /// in other words no fact of the note's holds, and it was dropped).
     fn sentences_of(&self, brief: &Brief, project: &Project<'_>) -> Vec<Sentence> {
         let mut sentences = briefing::sentences(brief, project);
-        let Some(kept) = self.lefts.borrow().get(&left_key(project)).cloned() else {
+        let Some(kept) = self.kept_left(project) else {
             return sentences;
         };
         match sentences

@@ -56,6 +56,9 @@ pub struct AgentDrafter<'a> {
     lane: Lane,
     zone: jiff::tz::TimeZone,
     now_ms: i64,
+    /// Each project's checked "left" sentence, for the report drafted
+    /// again (a briefer lives for one draft).
+    lefts: super::briefer::Lefts,
 }
 
 impl<'a> AgentDrafter<'a> {
@@ -68,6 +71,7 @@ impl<'a> AgentDrafter<'a> {
             lane,
             zone: crate::features::schedule::zone::local(),
             now_ms,
+            lefts: super::briefer::Lefts::default(),
         }
     }
 
@@ -164,7 +168,8 @@ impl AgentDrafter<'_> {
         let briefer = Briefer::new(self.model, self.lane)
             .in_zone(self.zone.clone())
             .with_loop(&ask_loop)
-            .with_about(&about);
+            .with_about(&about)
+            .keeping(&self.lefts);
         let drafted = briefer.draft(seed, told);
         let routes = briefer.routes.borrow();
         let any = |r: &str| routes.iter().any(|(_, route)| *route == r);
