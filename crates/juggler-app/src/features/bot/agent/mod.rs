@@ -24,6 +24,7 @@ pub mod answer;
 pub mod asked;
 pub mod budget;
 mod counted;
+pub mod did;
 mod disclaims;
 mod ending;
 mod fields;

@@ -7,6 +7,15 @@
 //! speaking of itself and pass; "I stopped “api”", "I've paused it" and
 //! "I'll pause it" claim an act and are sent back.
 //!
+//! 0.5.10 (AJ-E3879): an answer that states its acts (the `answer` tool's
+//! `did` list, `agent::did`) is held to the turn's tool log by that list,
+//! in every language, and never read here. This reading stays for what
+//! states none: a native engine's plain reply (its `answer` is never
+//! shown; asking Apple's on-device model to state a reply's acts in a
+//! second call refused right answers, docs/qa/evidence/AJ-E3879/parity.md),
+//! the written lines with no answer tool (a feed line, a turn review, a
+//! report), and the real-model gate's audit of what was shown.
+//!
 //! The rule: a first-person subject ("I", "we", "ich", "wir"), then at
 //! most a few helping words ("have", "just", "already", "will", "can"),
 //! then a verb that acts on a record. A promise ("I'll …", "I will …",

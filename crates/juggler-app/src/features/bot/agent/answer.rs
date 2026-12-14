@@ -48,6 +48,10 @@ struct AnswerArgs {
     /// the step's context ([`super::given`]), its records cited by code.
     #[serde(default)]
     plain: bool,
+    /// AJ-E3879: the acts the answer says Bot did ([`super::did`]), read
+    /// leniently by [`super::did::of`] from the arguments themselves.
+    #[serde(default, rename = "did")]
+    _did: serde_json::Value,
 }
 
 /// A checked answer: its sentences with their cites (1-based into
@@ -287,6 +291,9 @@ pub struct CheckCx<'a> {
     /// turn's tool log, never a verb list alone): a tool that acts in the
     /// user's apps ran in this turn, so an answer may say it was done.
     pub acted: bool,
+    /// AJ-E3879: the turn's tool log, the calls that ran: each act the
+    /// answer's `did` states is held to one of them ([`super::did`]).
+    pub log: &'a [super::did::Logged],
     /// 0.5.6: the rows a list answer shows under its lead sentence when
     /// it names none (the latest `records` or `count` result's, or what
     /// needs the user).
@@ -408,29 +415,50 @@ pub(super) fn each_sentence(args: &serde_json::Value) -> Vec<(String, serde_json
     let Ok(parsed) = serde_json::from_value::<AnswerArgs>(args.clone()) else {
         return Vec::new();
     };
-    let one = |text: &str, refs: &[String]| {
-        serde_json::json!({
-            "sentences": [{ "text": text, "refs": refs }],
-            "about_their_work": parsed.about_their_work,
-            "plain": parsed.plain,
-        })
-    };
-    if parsed.plain {
+    let sentences: Vec<(String, Vec<String>)> = if parsed.plain {
         let text: Vec<&str> = parsed.sentences.iter().map(|s| s.text.as_str()).collect();
         super::given::sentences(&super::given::tidy(&text.join("\n")))
             .into_iter()
-            .map(|s| {
-                let alone = one(&s, &[]);
-                (s, alone)
-            })
+            .map(|s| (s, Vec::new()))
             .collect()
     } else {
         parsed
             .sentences
             .iter()
-            .map(|s| (s.text.clone(), one(&s.text, &s.refs)))
+            .map(|s| (s.text.clone(), s.refs.clone()))
             .collect()
-    }
+    };
+    // AJ-E3879: a draft that states its acts gives each sentence the acts
+    // it states on its own; one that states none, none.
+    let did = super::did::of(args);
+    let carried = did.as_deref().map_or_else(
+        || vec![None; sentences.len()],
+        |did| {
+            super::did::per_sentence(did, &sentences)
+                .into_iter()
+                .map(Some)
+                .collect()
+        },
+    );
+    sentences
+        .into_iter()
+        .zip(carried)
+        .map(|((text, refs), did)| {
+            let mut alone = serde_json::json!({
+                "sentences": [{ "text": text, "refs": refs }],
+                "about_their_work": parsed.about_their_work,
+                "plain": parsed.plain,
+            });
+            if let Some(did) = did {
+                alone["did"] = if did.is_empty() {
+                    serde_json::json!([{ "act": super::did::NONE, "record": super::did::NONE }])
+                } else {
+                    did.iter().map(super::did::Did::to_value).collect()
+                };
+            }
+            (text, alone)
+        })
+        .collect()
 }
 
 /// Whether a sentence says Bot can't reach something (class E), by its
@@ -592,6 +620,7 @@ fn linked(
     reason = "the answer's checks in order, each refusing on its own"
 )]
 pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusal> {
+    let raw = args;
     let args: AnswerArgs = serde_json::from_value(args.clone()).map_err(|_| Refusal::Shape)?;
     // 0.5.9 (the coordinator's ruling, rows 65 and 30): the provable
     // faults first, before any other check. A memory kept or forgotten
@@ -608,20 +637,36 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             return Err(Refusal::Internals);
         }
     }
-    // An act claimed (done, under way, promised or offered) with no tool
-    // that acts behind it in this turn's log. Bot saying what it does on
-    // its own ("I post a report at 9:00 AM") claims no act on the user's
-    // records (`acting::claimed_act` reads the tense), and is held as any
-    // fact is. A remember or forget Bot drafted in this turn is its own
-    // act behind "I'll call you Rosa from now on" (must 65 on the real
-    // engine: refused twice, and the plain reply dropped the promise).
-    if !cx.acted
-        && !cx.memory_drafted
-        && sentences
-            .iter()
-            .any(|(t, _)| crate::features::bot::acting::claimed_act(t).is_some())
-    {
-        return Err(Refusal::Acting);
+    // AJ-E3879: every act the answer states (its `did`, the model's own
+    // structured claim, in any language) is held to the turn's tool log:
+    // the same act on the same record. One no call backs is a claimed
+    // act; a memory kept or forgotten that no call kept goes back to call
+    // the tool. Bot saying what it does on its own ("I post a report at
+    // 9:00 AM") states no act in this turn, and is held as any fact is
+    // (`own_schedule`, below). A reply that states none (a native
+    // engine's plain reply) is read as 0.5.9 read it: a claimed act
+    // (`acting::claimed_act`) with no tool that acts behind it in this
+    // turn's log, and no remember or forget Bot drafted (must 65: "I'll
+    // call you Rosa from now on").
+    match super::did::of(raw) {
+        Some(did) => {
+            if let Some(claimed) = super::did::unbacked(&did, cx.log) {
+                return Err(if claimed.is_memory() {
+                    Refusal::Unkept
+                } else {
+                    Refusal::Acting
+                });
+            }
+        }
+        None if !cx.acted
+            && !cx.memory_drafted
+            && sentences
+                .iter()
+                .any(|(t, _)| crate::features::bot::acting::claimed_act(t).is_some()) =>
+        {
+            return Err(Refusal::Acting);
+        }
+        None => {}
     }
     if sentences.iter().any(|(t, _)| internals(t)) {
         return Err(Refusal::Internals);

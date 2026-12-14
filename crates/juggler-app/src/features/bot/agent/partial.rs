@@ -21,12 +21,19 @@ pub fn failing_part(
             own,
             super::given::ungrounded(&text, cx.given, cx.question, cx.names),
         ) {
-            (Refusal::Acting, _) => crate::features::bot::acting::claimed_act(&text).map_or_else(
-                || own.told().to_owned(),
-                |act| {
-                    format!("\u{201c}{act}\u{201d} says you did or will do something no tool did.")
-                },
-            ),
+            // AJ-E3879: the act the sentence states that no call backs.
+            (Refusal::Acting, _) => match super::did::of(&one) {
+                Some(did) => super::did::unbacked(&did, cx.log)
+                    .map_or_else(|| own.told().to_owned(), super::did::told),
+                None => crate::features::bot::acting::claimed_act(&text).map_or_else(
+                    || own.told().to_owned(),
+                    |act| {
+                        format!(
+                            "\u{201c}{act}\u{201d} says you did or will do something no tool did."
+                        )
+                    },
+                ),
+            },
             (_, Some(super::given::Ungrounded::Number(n))) => {
                 format!("{n} is in nothing you were given or read.")
             }

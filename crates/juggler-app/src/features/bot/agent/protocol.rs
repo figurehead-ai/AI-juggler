@@ -34,9 +34,19 @@ pub const ANSWER: &str = "answer";
 /// The Draft tool that offers a background job (§3.3).
 pub const START_JOB: &str = "start_background_job";
 
-/// The `answer` tool's arguments' shape.
+/// The `answer` tool's arguments' shape; the acts its `did` list names
+/// are the app's registry's ([`answer_shape_for`]).
 #[must_use]
 pub fn answer_shape() -> Value {
+    answer_shape_for(&super::did::acts(
+        &crate::features::ai::tools::registry::shared(),
+    ))
+}
+
+/// [`answer_shape`], its `did` list naming `acts` (AJ-E3879: last, so the
+/// model states what its sentences say it did, once they are written).
+#[must_use]
+pub fn answer_shape_for(acts: &[&str]) -> Value {
     let fields = [
         (
             "sentences",
@@ -61,6 +71,11 @@ pub fn answer_shape() -> Value {
             "about_their_work",
             "True when the answer is about the user's sessions, tasks, accounts or other work.",
             shape::yes_no(),
+        ),
+        (
+            "did",
+            "What your answer says you did in this turn: each the tool that did it and the record it touched; one entry with act none when you only read and answered.",
+            super::did::shape(acts),
         ),
     ];
     shape::object("Answer", &fields)
@@ -202,7 +217,7 @@ pub fn offer(registry: &ToolRegistry, holds: Holds, out: &[String]) -> Vec<Offer
     offered.push(Offered {
         name: ANSWER,
         summary: "Give the final answer, citing the handles of the records each sentence rests on.",
-        args: answer_shape(),
+        args: answer_shape_for(&super::did::acts(registry)),
     });
     offered
 }

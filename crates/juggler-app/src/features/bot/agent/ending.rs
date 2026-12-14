@@ -455,6 +455,7 @@ impl Run<'_, '_> {
             .unwrap_or_default();
         let env = self.environment();
         let reports = self.cx.reads.report_schedule();
+        let log = self.tool_log();
         f(&CheckCx {
             refs: &self.refs,
             lang: self.goal.lang,
@@ -485,6 +486,7 @@ impl Run<'_, '_> {
                             .any(|spec| spec.name == name && spec.access.acts())
                     })
             }),
+            log: &log,
             judge: answer::Judge {
                 tone,
                 fallback,
