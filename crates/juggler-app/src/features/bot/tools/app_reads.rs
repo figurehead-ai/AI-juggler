@@ -30,6 +30,11 @@ pub struct AppReads {
     /// The feed posts this run's reads walked (AJ-E3805 R7: a tool's cost
     /// in rows read).
     walked: AtomicUsize,
+    /// 0.5.10 (AJ-E3886): the conversation's topic and its last exchanges
+    /// (already sent as the history), so the world model's context seeds
+    /// from the topic's own earlier turns; none for a run that isn't a
+    /// conversation's (a report, a sub-agent).
+    topic: Option<(String, Vec<(String, String)>)>,
 }
 
 impl AppReads {
@@ -55,8 +60,11 @@ impl AppReads {
                 rows,
                 screen,
                 vector,
-                topic: None,
-                recent: &[],
+                topic: self.topic.as_ref().map(|(topic, _)| topic.as_str()),
+                recent: self
+                    .topic
+                    .as_ref()
+                    .map_or(&[][..], |(_, recent)| recent.as_slice()),
                 observed,
                 facets,
             },
@@ -71,7 +79,17 @@ impl AppReads {
             now_ms,
             world: OnceLock::new(),
             walked: AtomicUsize::new(0),
+            topic: None,
         }
+    }
+
+    /// The reads for a conversation's turn: its topic and its last
+    /// exchanges seed the world model's context (the topic's earlier
+    /// turns, never those already sent as the history).
+    #[must_use]
+    pub fn in_topic(mut self, topic: Option<&str>, recent: &[(String, String)]) -> Self {
+        self.topic = topic.map(|topic| (topic.to_owned(), recent.to_vec()));
+        self
     }
 
     /// Whether this run's snapshot of the records has been read.
@@ -483,7 +501,7 @@ impl Reads for AppReads {
         &self,
         ask: &crate::features::ai::tools::reads::SmartAsk<'_>,
     ) -> Result<Vec<(String, Vec<BotRowInfo>)>, ToolError> {
-        use crate::features::ai::world::questions::{self, Questions};
+        use crate::features::ai::world::questions;
         let crate::features::ai::tools::reads::SmartAsk {
             question,
             on_device,
@@ -509,33 +527,6 @@ impl Reads for AppReads {
             })
             .collect();
         let bare = |line: String| (line, Vec::new());
-        // 0.5.7 (D-184, X4): the questions of the nodes that went in, which
-        // this read used to drop. D-186: the mode is how an engine on this
-        // computer gets them (the ablation measured Apple's): none, listed,
-        // numbered for its answer's `checks`, or answered in a call of
-        // their own before the draft (the loop takes those lines out).
-        // Other engines, unmeasured, keep them listed as D-184 shipped.
-        let mode = if on_device {
-            questions::questions_mode()
-        } else {
-            Questions::Passive
-        };
-        match mode {
-            Questions::Off => {}
-            Questions::Vetted => {
-                out.extend(context.asked.iter().map(questions::vet_line).map(bare));
-            }
-            Questions::Passive | Questions::Answered => {
-                out.extend(
-                    context
-                        .questions
-                        .iter()
-                        .enumerate()
-                        .map(|(at, q)| questions::question_line(at, q, mode == Questions::Answered))
-                        .map(bare),
-                );
-            }
-        }
         out.extend(
             crate::features::bot::about::retrieved(
                 &self.state,
@@ -551,9 +542,20 @@ impl Reads for AppReads {
         // 0.5.9 (AJ-E3872, "passages, not titles"): the guide's best one or
         // two passages for the question, by meaning (words without
         // embeddings), when one reaches the floor; never a page's title
-        // alone. Last, so the vet lines' indices still name their lines
-        // (the run moves it up once they're answered).
+        // alone. Last (the run moves it up, `seeded::passage_first`).
         out.extend(super::guide::passage(question, meaning).map(bare));
+        // 0.5.7 (D-184, X4): the questions of the nodes that went in, which
+        // this read used to drop. 0.5.10 (AJ-E3886, north star §1 step 6
+        // and §4): listed on every engine, the one on this computer too,
+        // for the model to reason over, never answered by code; last, so
+        // on a small row they give way before any fact.
+        out.extend(
+            context
+                .questions
+                .iter()
+                .map(|q| questions::question_line(q))
+                .map(bare),
+        );
         Ok(out)
     }
 

@@ -283,14 +283,16 @@ fn class_e_refusals_are_sent_back_with_the_read_that_answers_them() {
     }
     // 0.5.9 (the coordinator's ruling: a provable fault first): an
     // Account named that the step wasn't given goes back for that first.
+    // (0.5.10, AJ-E3886: "Personal Max" shares "max" with the question,
+    // so the keyword index gives it now; ChatGPT Plus shares no word.)
     let told = told_after(
         "maya",
         "Accounts",
         "how much room on work max",
-        "I don't have exact room numbers for \u{201c}Work Max\u{201d} or \u{201c}Personal Max\u{201d}.",
+        "I don't have exact room numbers for \u{201c}Work Max\u{201d} or \u{201c}ChatGPT Plus\u{201d}.",
     );
     assert!(
-        told.contains("\u{201c}personal max\u{201d} is in nothing you were given or read"),
+        told.contains("\u{201c}chatgpt plus\u{201d} is in nothing you were given or read"),
         "{told}"
     );
 }

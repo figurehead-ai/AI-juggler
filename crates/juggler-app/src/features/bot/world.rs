@@ -303,6 +303,9 @@ pub fn session_row<S: BuildHasher>(
             .as_deref()
             .map(|b| guarded_into(b, removed).0)
             .filter(|b| !b.is_empty()),
+        // 0.5.10 (AJ-E3886): the folder it signs in with, so the world
+        // model links it to that folder's Account (`uses_account`).
+        folders: row.account_id.clone().into_iter().collect(),
         ..empty_row(BotRowKind::Session, row.id.clone(), title)
     }
 }
@@ -459,6 +462,10 @@ pub fn outside_row<S: BuildHasher>(
             .as_deref()
             .map(|b| guarded_into(b, removed).0)
             .filter(|b| !b.is_empty()),
+        folders: Some(row.account_id.clone())
+            .filter(|f| !f.is_empty())
+            .into_iter()
+            .collect(),
         ..empty_row(BotRowKind::Session, seen::key_of(row), title)
     }
 }

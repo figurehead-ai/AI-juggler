@@ -566,7 +566,6 @@ impl Run<'_, '_> {
             window: self.window,
             on_device: self.cx.on_device,
             answer_only: true,
-            checks: super::protocol::answered_checks(&self.world),
             ..Holds::default()
         };
         let offered = protocol::offer(self.cx.registry, holds, &self.out);

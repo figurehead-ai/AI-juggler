@@ -34,20 +34,10 @@ pub const ANSWER: &str = "answer";
 /// The Draft tool that offers a background job (§3.3).
 pub const START_JOB: &str = "start_background_job";
 
-/// The `answer` tool's arguments' shape; with `checks`, a yes or no to
-/// each numbered question first (v2, D-186: guided output writes the
-/// properties in order, so the model answers them before it writes).
+/// The `answer` tool's arguments' shape.
 #[must_use]
-pub fn answer_shape(checks: u32) -> Value {
-    let mut fields = Vec::new();
-    if checks > 0 {
-        fields.push((
-            "checks",
-            "Your yes or no to each Check, in order, before you write; never said.",
-            shape::list(shape::yes_no(), checks, checks),
-        ));
-    }
-    fields.extend([
+pub fn answer_shape() -> Value {
+    let fields = [
         (
             "sentences",
             "One to three short sentences, each with the handles of the records it rests on.",
@@ -72,7 +62,7 @@ pub fn answer_shape(checks: u32) -> Value {
             "True when the answer is about the user's sessions, tasks, accounts or other work.",
             shape::yes_no(),
         ),
-    ]);
+    ];
     shape::object("Answer", &fields)
 }
 
@@ -144,22 +134,6 @@ pub struct Holds {
     /// `note` is offered: a background job's working notes, which its
     /// next slice resumes from (§6.3); a question's run has none.
     pub note: bool,
-    /// v2 (D-186): the reasoning questions the smart context numbered
-    /// for this engine to answer ([`answered_checks`]); `answer` then asks
-    /// a yes or no to each, before its sentences.
-    pub checks: u32,
-}
-
-/// The questions in the smart context (`world`) the model answers in its
-/// answer's `checks` (v2, D-186), at most 3.
-#[must_use]
-pub fn answered_checks(world: &[String]) -> u32 {
-    let n = world
-        .iter()
-        .filter(|line| crate::features::ai::world::questions::is_answered_question(line))
-        .count()
-        .min(3);
-    u32::try_from(n).unwrap_or(3)
 }
 
 fn note_shape() -> Value {
@@ -228,7 +202,7 @@ pub fn offer(registry: &ToolRegistry, holds: Holds, out: &[String]) -> Vec<Offer
     offered.push(Offered {
         name: ANSWER,
         summary: "Give the final answer, citing the handles of the records each sentence rests on.",
-        args: answer_shape(holds.checks),
+        args: answer_shape(),
     });
     offered
 }

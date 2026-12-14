@@ -1,7 +1,8 @@
 //! The world model's upkeep inside ADR-0037's maintenance (§2.3), run by
 //! the one scheduler ([`crate::features::schedule::upkeep`]: at an idle
 //! moment an hour after the last; the entities alone also two minutes
-//! after launch and before each Bot turn, [`sync_entities`]), never while
+//! after launch, and before a Bot turn whose records changed,
+//! [`sync_if_changed`]), never while
 //! an AI job is starting or answering; each batch at most [`BATCH`] writes in one short
 //! writer hold, at most [`PASS`] a pass, stopping as soon as a job
 //! arrives (the next pass carries on from its cursor). One
@@ -21,7 +22,9 @@
 //! patterns, patterns' shape, reflections on probation); then, when Bot
 //! has AI, the memory score's rating of new items ([`super::rate`], 0.5.7)
 //! and the model's reflections over the strongest patterns
-//! ([`super::reflect`]), each logged as its own event.
+//! ([`super::reflect`]), each logged as its own event; the nodes due
+//! their meaning are embedded then too (0.5.10, AJ-E3886: not on every
+//! turn). The records are read once a pass (§13.9).
 //!
 //! 0.5.10 (Bot memory v2 §7): what happened since the last pass is written
 //! as Events and their Patterns ([`super::outcomes`]), never as an
@@ -94,14 +97,18 @@ fn chunks(batch: &gyrus::Batch) -> Vec<gyrus::Batch> {
 /// One pass (see the module). `busy` says a job arrived: the pass stops
 /// at the next batch.
 pub fn pass(state: &Arc<AppState>, busy: &dyn Fn() -> bool) -> Passed {
-    let out = pass_over(state, busy, &|| {
-        crate::features::bot::world::gather(state).ok()
-    });
-    if !out.stopped && !busy() {
-        rate_new(state, busy);
-    }
-    if !out.stopped && !busy() {
-        reflect_new(state, busy);
+    // 0.5.10 (AJ-E3886, Bot memory v2 §13.9): the records read once per
+    // pass, for the sync, the meanings and the rating alike.
+    let world = crate::features::bot::world::gather(state).ok();
+    let out = pass_over(state, busy, &|| world.clone());
+    if !out.stopped
+        && !busy()
+        && let Some(world) = world.as_ref()
+    {
+        with_ai(state, world, busy);
+        if !busy() {
+            reflect_new(state, world, busy);
+        }
     }
     out
 }
@@ -128,7 +135,11 @@ fn consolidate(state: &Arc<AppState>, out: &mut Passed, busy: &dyn Fn() -> bool,
 /// Dreaming's reflections on Bot's own engine, when Bot has AI (no AI
 /// for Bot: nothing is asked), logged as one `memory.reflected` event
 /// with the keys kept.
-fn reflect_new(state: &Arc<AppState>, busy: &dyn Fn() -> bool) {
+fn reflect_new(
+    state: &Arc<AppState>,
+    world: &crate::features::bot::world::World,
+    busy: &dyn Fn() -> bool,
+) {
     use crate::features::ai::service;
     let routed = service::route_on(
         service::shared(),
@@ -138,11 +149,8 @@ fn reflect_new(state: &Arc<AppState>, busy: &dyn Fn() -> bool) {
     if routed.is_err() {
         return;
     }
-    let Ok(world) = crate::features::bot::world::gather(state) else {
-        return;
-    };
     let model = crate::features::bot::model::Live::new(service::shared(), state);
-    let done = super::reflect::pass(state, &model, &world, busy);
+    let done = super::reflect::pass(state, &model, world, busy);
     if !done.asked {
         return;
     }
@@ -172,9 +180,14 @@ fn aliases(state: &AppState) -> Box<dyn super::pack::Aliases> {
     }
 }
 
-/// The memory score's second step, on Bot's own engine, when Bot has AI
-/// (no AI for Bot: nothing is asked).
-fn rate_new(state: &Arc<AppState>, busy: &dyn Fn() -> bool) {
+/// What needs Bot's own engine, when Bot has AI (none: nothing is
+/// asked): the nodes due their meaning embedded (0.5.10: in the upkeep,
+/// not on every turn), then the memory score's second step.
+fn with_ai(
+    state: &Arc<AppState>,
+    world: &crate::features::bot::world::World,
+    busy: &dyn Fn() -> bool,
+) {
     use crate::features::ai::service;
     let routed = service::route_on(
         service::shared(),
@@ -184,11 +197,12 @@ fn rate_new(state: &Arc<AppState>, busy: &dyn Fn() -> bool) {
     if routed.is_err() {
         return;
     }
-    let Ok(world) = crate::features::bot::world::gather(state) else {
-        return;
-    };
     let model = crate::features::bot::model::Live::new(service::shared(), state);
-    let rated = super::rate::pass(state, &model, &world, busy);
+    let _ = crate::features::bot::graph_meaning::fill_all(state, &model, world, SYNC_BATCHES);
+    if busy() {
+        return;
+    }
+    let rated = super::rate::pass(state, &model, world, busy);
     if rated == super::rate::Rated::default() {
         return;
     }
@@ -440,8 +454,36 @@ pub fn sync_entities(
     }
     // 0.5.10: one key per thing before the entities are written.
     super::migrate::step(state, graph, Some(world), state.notifier.clock().now);
-    entities_into(state, graph, world, busy, &mut out);
+    if entities_into(state, graph, world, busy, &mut out) {
+        state.world.mark_synced(link::fingerprint(world));
+    }
     out.entities
+}
+
+/// 0.5.10 (AJ-E3886, Bot memory v2 §13.9: every turn diffed the whole
+/// world against the index): [`sync_entities`] only when the records'
+/// names and relations changed since the last whole sync (their
+/// fingerprint, read from the records already in hand: no index or
+/// database read when nothing changed). `true` when it synced.
+pub fn sync_if_changed(state: &Arc<AppState>, world: &crate::features::bot::world::World) -> bool {
+    if state.world.synced() == Some(link::fingerprint(world)) && still_there(state, world) {
+        return false;
+    }
+    sync_entities(state, world, &|| false);
+    true
+}
+
+/// The records' nodes are still in the index (a forget or an erase took
+/// none away since the sync): every Account and project, and the newest
+/// sessions, looked up in the snapshot the turn's context reads anyway.
+fn still_there(state: &Arc<AppState>, world: &crate::features::bot::world::World) -> bool {
+    let Ok(storage) = state.storage.lock() else {
+        return false;
+    };
+    let Some(snap) = state.world.ready(state, &storage) else {
+        return true;
+    };
+    link::spot_keys(world).all(|key| snap.id_of(&key).is_some())
 }
 
 /// The most batches the first sync embeds (2,048 nodes; the rest a
@@ -470,7 +512,12 @@ pub fn sync_soon(state: &Arc<AppState>) {
             );
             if routed.is_ok() {
                 let model = crate::features::bot::model::Live::new(service::shared(), &state);
-                let _ = crate::features::bot::graph_meaning::fill_all(&state, &model, SYNC_BATCHES);
+                let _ = crate::features::bot::graph_meaning::fill_all(
+                    &state,
+                    &model,
+                    &world,
+                    SYNC_BATCHES,
+                );
             }
         });
 }

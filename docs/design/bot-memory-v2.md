@@ -300,6 +300,13 @@ Gate (§11 grows):
 - the north star's smart-context steps each proven live on the persona bank: phrase search hits graph nodes, Earlier lines reach context, questions are attached on-device, walks follow written links;
 - a per-turn cost budget, measured before and after.
 
+As built (AJ-E3886, 0.5.10):
+- Questions: one path. Every engine, this computer's included, gets the questions of the records the context holds, listed last as "Check for yourself, never say it: …", one per record before any second one. The Off, Passive, Vetted and Answered modes and `agent/vet.rs` are deleted; the answer shape has no `checks`.
+- Links written at sync: `uses_account` session → Account (its folder), `member_of` session → pool (the memberships), `works_on` session → task (the tasks it works on; session → project is `part_of` already, so `works_on` names the task). A whole relation the records no longer hold is unlinked (`Op::Unlink`; `Op::Close` is node-only). `governs` is removed: no Procedure uses it. Profile → Account `uses_account` is the identity step's (§5); `supersedes` and `contradicts` the events step's (§7). `profile_of` is left to the step that needs it.
+- Index: every entity is searchable, its label its name snapshot (§5; a session's or pool's head before " · "), so a profile is found by its folder's name; every memory node is labelled with its sentence. A rename rewrites the label once, and a node whose label isn't its name is written once more. Function words never match on their own, whatever the index's size.
+- Waste: the turn syncs only when the records' fingerprint changed (or a node it names went missing), and the vector fill runs then and in upkeep; one gather per upkeep pass; only memory sorts are rated (project no longer is); `about` counts with `COUNT(*)`. The memory screen's 500-notice re-read is the screen step's.
+- Gate: `personas::ablation_tests` (Devon's bank, judged by facts in the context; each piece off loses exactly the facts only it carries, every piece on carries all, on either engine) and `ai::world::budget_tests` (13 Accounts, 1,500 sessions: an unchanged turn's sync about 2 ms after vs about 40 ms before, debug build).
+
 ## 14. What stays
 
 - gyrus's store, authority and user-permanence rules;

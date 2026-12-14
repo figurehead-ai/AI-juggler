@@ -16,11 +16,11 @@
 | Type | What it is |
 |---|---|
 | `Sort` | The 8 sorts, fixed in code: `Entity`, `Event`, `Pattern`, `State`, `Quality`, `Note`, `Commitment`, `Procedure`. `Sort::node_kind()` is the gyrus kind a v2 memory of that sort is stored as (`event`, `pattern`, `state`, `note`, `commitment`, `procedure`); an entity is stored as its own kind, and a quality is never a node. `Sort::word()` is the memory screen's word ("Pattern", "Fact", "You said", "Watch", "Rule"). `REFLECTION_WORD` is "Bot noticed". |
-| `NodeKind` | A gyrus node kind: `name`, `sort`, `prefix` (`turn` for `turn_summary`), words (`word`, `plural`, `a_word`), `family`, gyrus rules (`half_life`, `importance`, `rated`, `tiers`, `mergeable`, `searchable`, `walk`, `max_links`, `questions`), `embedded`, `name_from` (the resolver in `resolve.rs`'s `NAME_FROM`). Entity-only fields: `strong_key`, `alias_keys`, `dormant_after`, `retire_when` (days), `cited_by_turns`, `row` (the `BotRowKind` wire name), and `listed_when_kept` (0.5.9's screen; the screen workstream retires it). |
+| `NodeKind` | A gyrus node kind: `name`, `sort`, `prefix` (`turn` for `turn_summary`), words (`word`, `plural`, `a_word`), `family`, gyrus rules (`half_life`, `importance`, `rated`, `tiers`, `mergeable`, `searchable`, `walk`, `max_links`, `questions`), `embedded`, `name_from` (the resolver in `resolve.rs`'s `NAME_FROM`). Entity-only fields: `strong_key`, `alias_keys`, `dormant_after`, `retire_when` (days), `cited_by_turns`, `row` (the `BotRowKind` wire name), and `listed_when_kept` (0.5.9's screen; the screen workstream retires it), and `name_head` (0.5.10, AJ-E3886: its name in the keyword index is the head before " · ", the detail left out). Every entity is `searchable` since AJ-E3886: its name is its label. |
 | `EventKind` | `name`, `roles: &[Role]`, `subject_role`, `bucket: Bucket` (`Hour`/`Day`/`Week`), `qualities`, `fields` (other values its sentence names), `outcome` (default word on the `outcome` dimension), `retention`, `pattern_min`, `sentence`, `half_life`, `importance`, `sources: &[Source]`. |
 | `Role` | `name`, `kind` (an entity kind), `required`, `share` (how much of the outcome it feels, 0..=1). |
 | `Source` | `Notice { kind, key_suffix }`, `Module(name)`, `User`, `Model`. |
-| `Predicate` | `name`, `subjects`, `object: Object` (`Kinds(&[…])` or `Value`), `cardinality` (`Functional`/`Multi`), `live` (never stored as a State, read at context time), `link` (the gyrus link that carries it), `sentence`, `importance`, `from_records: &[(subject, object, Field)]`. |
+| `Predicate` | `name`, `subjects`, `object: Object` (`Kinds(&[…])` or `Value`), `cardinality` (`Functional`/`Multi`), `live` (never stored as a State, read at context time), `link` (the gyrus link that carries it), `sentence`, `importance`, `from_records: &[(subject, object, Field)]`. A `Field` is a row's own field (`Project`, `App`, `Pool`) or, since AJ-E3886, a relation the sync reads beside the rows (`Account` from the session's folder, `Pools` from the memberships, `Tasks` from the tasks a session works on). |
 | `QualityDim` | `name`, `scale: Scale` (`Ordinal(&[…])` lowest first, or `Numeric { unit, min, max }`), `words` (one per ordinal value, or one `{value}` template). |
 | `FormKind` | A Note, Commitment or Procedure kind: `name`, `sort`, `fields`, `sentence`, `importance`. |
 | `LinkKind` | A gyrus link kind: `name`, `from`, `to` (empty means any kind). |
@@ -108,7 +108,7 @@ let rule = pack::form_key("learned_rule", &["a session stalls", "check its accou
 - **Events and patterns:** the write path writes `event`/`pattern` nodes keyed above, with `involves` links (props `role`) and `instance_of`. `outcomes::batch` still reinforces entities (0.5.7's model), now reading its table from the event kinds.
 - **Consumers:**
   - `graph_meaning::words_of`'s session/pool name split;
-  - `questions::LIVE`;
+  - `questions::LIVE` (done in AJ-E3886: the registry's questions go to every engine; `questions.rs` holds no table);
   - `memory_map::kind_name`;
   - core `screen.rs` `ITEM_KINDS`/`LISTED_SQL` (core can't read the app's registry; pass the kinds in, or query by sort);
   - the UI's `familyOf`/`KIND_WORDS` (read `MEMORY_REGISTRY`).

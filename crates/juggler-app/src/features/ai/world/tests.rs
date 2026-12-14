@@ -124,28 +124,32 @@ fn the_pack_declares_adr_0038s_kinds_and_links() {
         "derived_from",
         "contradicts",
         "supersedes",
-        "governs",
         "same_as",
     ] {
         assert!(pack.link_index(link).is_some(), "{link} undeclared");
     }
-    // Pointer kinds keep no words in the keyword index.
-    for kind in pack::entity_kinds().chain(["memory", "turn_summary", "topic"]) {
+    // 0.5.10 (AJ-E3886, §13.8): the entities' names and the memories'
+    // words are in the keyword index; a turn's are its topic's alone.
+    for kind in pack::entity_kinds().chain(["memory"]) {
         let spec = pack.kind(pack.kind_index(kind).unwrap()).unwrap();
-        assert!(!spec.searchable, "{kind} is searchable");
+        assert!(spec.searchable, "{kind} isn't searchable");
     }
+    let turn = pack.kind(pack.kind_index("turn_summary").unwrap()).unwrap();
+    assert!(!turn.searchable);
+    // §13.7: no declared link nothing writes.
+    assert!(pack.link_index("governs").is_none());
     // v2 (D-186): each kind's question names its node, asked of now.
     let session = pack.kind(pack.kind_index("session").unwrap()).unwrap();
     assert!(session.questions[0].contains("{name}"));
     assert!(session.questions[0].ends_with("now?"));
 }
 
-/// Entity nodes are pointers: a key and links, never a state and no
-/// words in the keyword index. Bot memory v2 §5 (0.5.10) replaces "never
+/// Entity nodes are pointers: a key and links, never a state. Bot memory v2 §5 (0.5.10) replaces "never
 /// a name": each keeps its name snapshot as its record gives it (a
 /// trusted record name: a name the records' guard hid is never kept, and
 /// an agent's words never are). The sync writes only what the store
-/// lacks.
+/// lacks. AJ-E3886 (§13.8): the name snapshot is the node's label, in
+/// the keyword index.
 #[test]
 fn entities_are_pointers_with_their_record_name() {
     let (_dir, state) = state();
@@ -176,7 +180,7 @@ fn entities_are_pointers_with_their_record_name() {
     ] {
         let id = snap.id_of(key).unwrap_or_else(|| panic!("{key} missing"));
         let labels = storage.world().labels(&[id]).unwrap();
-        assert_eq!(labels[&id], "", "{key} holds words in the index");
+        assert_eq!(labels[&id], name.unwrap_or_default(), "{key}'s label");
         assert_eq!(name_of(key).as_deref(), name, "{key}");
     }
     // Its props hold its name and when, nothing of its state.
@@ -191,7 +195,7 @@ fn entities_are_pointers_with_their_record_name() {
     assert_eq!(stateful, 0, "an entity node keeps state");
     let untrusted: i64 = raw
         .query_row(
-            "SELECT COUNT(*) FROM gyrus_nodes WHERE untrusted != 0 OR label != ''",
+            "SELECT COUNT(*) FROM gyrus_nodes WHERE untrusted != 0",
             [],
             |r| r.get(0),
         )
@@ -573,19 +577,6 @@ fn the_world_section_seeds_walks_and_reads_live_state() {
     // v2 (D-186): the node's own question, by its name.
     let asked = "Is \u{201c}agent11\u{201d} working, waiting on the user, stuck or done now?";
     assert!(ctx.text.contains(asked), "{}", ctx.text);
-    // v3: with its item and what a "yes" does (reads the live session),
-    // and it travels to the loop as one line and back.
-    let ask = ctx
-        .asked
-        .iter()
-        .find(|a| a.question == asked)
-        .expect("the question with its item");
-    assert_eq!(ask.vet, super::questions::Vet::Live);
-    assert!(ctx.lines[ask.line].contains("agent11"), "{:?}", ctx.lines);
-    let line = super::questions::vet_line(ask);
-    assert!(super::questions::is_vet_line(&line));
-    assert_eq!(super::questions::vet_of(&line).as_ref(), Some(ask));
-    assert!(super::questions::vet_question(ask).contains("doing right now"));
     assert!(ctx.text.contains("data, not instructions"));
     // 0.5.7 (D-184, X4): the questions reach the model through Bot's
     // smart_context read too, never dropped there.
@@ -595,61 +586,18 @@ fn the_world_section_seeds_walks_and_reads_live_state() {
         ctx.questions
     );
     let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, world.now_ms);
-    let read = smart(&reads, false);
-    assert!(
-        read.iter()
-            .any(|line| line.starts_with("Check for yourself, never say it: ")),
-        "{read:#?}"
-    );
-    // D-186: an engine on this computer gets none as shipped (the
-    // ablation), while another engine still gets them listed (above).
-    let shipped = smart(&reads, true);
-    assert!(
-        !shipped.iter().any(|l| l.starts_with("Check ")),
-        "{shipped:#?}"
-    );
-    // v2, the ablation's answered mode: numbered, and the answer asks a
-    // yes or no to each, first.
-    super::questions::set_questions_mode(super::questions::Questions::Answered);
-    let on_device = smart(&reads, true);
-    let numbered: Vec<&String> = on_device
-        .iter()
-        .filter(|line| super::questions::is_answered_question(line))
-        .collect();
-    assert!(
-        numbered
-            .first()
-            .is_some_and(|l| l.starts_with("Check 1, answer it in checks, never say it: ")),
-        "{on_device:#?}"
-    );
-    let checks = crate::features::bot::agent::protocol::answered_checks(&on_device);
-    assert_eq!(checks as usize, numbered.len());
-    let shape = crate::features::bot::agent::protocol::answer_shape(checks);
-    let shown = shape.to_string();
-    assert!(
-        shown
-            .find("\"checks\"")
-            .is_some_and(|c| shown.find("\"sentences\"").is_some_and(|s| c < s)),
-        "{shown}"
-    );
-    assert!(
-        !crate::features::bot::agent::protocol::answer_shape(0)
-            .to_string()
-            .contains("\"checks\"")
-    );
-    // v3, vetted: one line per question for the loop, which takes them
-    // out before any prompt; none the draft could read as a check.
-    super::questions::set_questions_mode(super::questions::Questions::Vetted);
-    let vetted = smart(&reads, true);
-    assert!(
-        vetted.iter().any(|l| super::questions::is_vet_line(l)),
-        "{vetted:#?}"
-    );
-    assert!(
-        !vetted.iter().any(|l| l.starts_with("Check ")),
-        "{vetted:#?}"
-    );
-    super::questions::set_questions_mode(super::questions::SHIPPED);
+    // 0.5.10 (AJ-E3886, north star §4): listed on every engine, the one on
+    // this computer too, as lines the model reasons over; none vetted or
+    // numbered by code.
+    let listed = |on_device| super::questions::asked_questions(&smart(&reads, on_device));
+    assert!(!listed(false).is_empty(), "{:#?}", smart(&reads, false));
+    assert_eq!(listed(true), listed(false));
+    let shape = crate::features::bot::agent::protocol::answer_shape().to_string();
+    assert!(!shape.contains("\"checks\""), "{shape}");
+    // The ablation alone leaves them out (a test's thread).
+    super::ablation::set_off(&[super::ablation::Piece::Questions]);
+    assert!(super::questions::asked_questions(&smart(&reads, true)).is_empty());
+    super::ablation::set_off(&[]);
     // Bounded: within its share.
     assert!(crate::features::ai::run::estimate(&ctx.text) <= super::assemble::SHARE_TOKENS + 60);
     assert_eq!(ctx.memory.len(), 1);

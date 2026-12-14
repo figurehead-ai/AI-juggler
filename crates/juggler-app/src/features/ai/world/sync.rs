@@ -3,14 +3,22 @@
 //! [`super::identity`], linked as the records relate them, each with its
 //! **name snapshot**.
 //!
-//! - **Pointers with a name.** A node holds no state and no words in the
-//!   keyword index: what it is doing is read live ([`super::resolve`]).
-//!   It does keep its name as the records last gave it (`props.name`,
-//!   `props.name_as_of`), so a node whose source is gone still reads as
-//!   itself, and is shown or retired on purpose, never "A account". A name
-//!   is a record's name (a session's, a project's, a folder's), through
-//!   the records' guard, never a transcript's words; a name the guard hid
-//!   isn't kept.
+//! - **Pointers with a name.** A node holds no state: what it is doing is
+//!   read live ([`super::resolve`]). It does keep its name as the records
+//!   last gave it (`props.name`, `props.name_as_of`), so a node whose
+//!   source is gone still reads as itself, and is shown or retired on
+//!   purpose, never "A account". A name is a record's name (a session's, a
+//!   project's, a folder's), through the records' guard, never a
+//!   transcript's words; a name the guard hid isn't kept.
+//! - **Named in the keyword index** (0.5.10, AJ-E3886, §13.8): the name
+//!   snapshot is the node's label (a session's or pool's head before
+//!   " · ", [`super::pack::NodeKind::name_head`]), so phrase search
+//!   reaches the graph; a node whose label isn't its name is written
+//!   again once.
+//! - **The declared links** (AJ-E3886, §13.7): beside a row's own fields,
+//!   `uses_account`, `member_of` and `works_on` from [`Relations`]; a
+//!   relation read whole that the records no longer hold is unlinked (a
+//!   task moved between pools keeps one `part_of`).
 //! - **Written on change only:** a new entity, a new name, or one back
 //!   after it went missing, dormant or retired ([`super::lifecycle`]);
 //!   a sync over an unchanged world writes nothing.
@@ -24,11 +32,12 @@ use gyrus::{Batch, NewLink, NewNode, Snapshot};
 use juggler_core::storage::Storage;
 use juggler_core::storage::memory::world_names::{NAME_AS_OF_PROP, NAME_PROP, StoredEntity};
 
+use super::ablation::{Piece, on};
 use super::identity::Identity;
 use super::lifecycle::LIFE_PROPS;
-use super::link::pointer;
-use super::pack::{self, Aliases as _, Field};
-use crate::features::bot::dto::BotRowInfo;
+use super::link::{label_of, pointer};
+use super::pack::{self, Aliases as _};
+pub use super::relations::Relations;
 use crate::features::bot::world::{NAME_MAX, World};
 
 /// One entity as the records give it now.
@@ -102,13 +111,30 @@ fn name_of(name: Option<&str>, hidden: bool) -> Option<String> {
     (!hidden && !name.is_empty() && name.chars().count() <= NAME_MAX).then(|| name.to_owned())
 }
 
-/// The id a record's `field` holds, and the name the record gives it.
-fn field_of(row: &BotRowInfo, field: Field) -> Option<(&str, Option<&str>)> {
-    match field {
-        Field::Project => Some((row.project_id.as_deref()?, row.project.as_deref())),
-        Field::App => Some((row.app_id.as_deref()?, row.app_label.as_deref())),
-        Field::Pool => Some((row.pool_id.as_deref()?, row.pool.as_deref())),
-    }
+/// Entity `kind`'s label for `name` (its head when the kind's name is
+/// the part before " · "); none without a name, or with the index's piece
+/// off (the ablation).
+fn label_for(kind: &str, name: Option<&str>) -> String {
+    let Some(name) = name.filter(|_| on(Piece::Index)) else {
+        return String::new();
+    };
+    let head = if pack::entity(kind).is_some_and(|k| k.name_head) {
+        name.split(" \u{b7} ").next().unwrap_or(name)
+    } else {
+        name
+    };
+    label_of(head.trim())
+}
+
+/// The label a node with these props has: its name snapshot's.
+fn label_of_props(kind: &str, props: &serde_json::Value) -> String {
+    label_for(
+        kind,
+        props
+            .get(NAME_PROP)
+            .and_then(serde_json::Value::as_str)
+            .filter(|n| !n.trim().is_empty()),
+    )
 }
 
 /// A link between two entities: (source key, link kind, target key).
@@ -118,16 +144,45 @@ pub type Link = (String, &'static str, String);
 /// between them (each once).
 #[must_use]
 pub fn seen(world: &World, identity: &Identity) -> (BTreeMap<String, Seen>, Vec<Link>) {
+    let seen = seen_with(world, identity, &Relations::of(world));
+    (seen.nodes, seen.links)
+}
+
+/// A relation read whole: (source key, link kind, the other end's kind).
+pub type Whole = (String, &'static str, &'static str);
+
+/// What [`seen_with`] finds.
+#[derive(Debug, Default)]
+pub struct Sighting {
+    /// The entities by canonical key.
+    pub nodes: BTreeMap<String, Seen>,
+    /// Their keys in the records' order (newest sessions first), the order
+    /// new nodes are written in: a walk's tie goes to the older node id.
+    pub order: Vec<String>,
+    /// The links between them, each once.
+    pub links: Vec<Link>,
+    /// The relations read whole, each once.
+    pub whole: Vec<Whole>,
+}
+
+/// [`seen`] with the declared links from `relations`, the relations read
+/// whole, and the records' order.
+#[must_use]
+pub fn seen_with(world: &World, identity: &Identity, relations: &Relations) -> Sighting {
     let mut nodes: BTreeMap<String, Seen> = BTreeMap::new();
+    let mut order: Vec<String> = Vec::new();
     let mut add = |kind: &'static str, id: &str, name: Option<String>| -> Option<String> {
         let key = identity.key(kind, id)?;
         let strong = identity
             .strong_id(kind, id)
             .unwrap_or_else(|| id.to_owned());
-        let entry = nodes.entry(key.clone()).or_insert(Seen {
-            kind,
-            id: strong,
-            name: None,
+        let entry = nodes.entry(key.clone()).or_insert_with(|| {
+            order.push(key.clone());
+            Seen {
+                kind,
+                id: strong,
+                name: None,
+            }
         });
         if entry.name.is_none() {
             entry.name = name;
@@ -135,6 +190,7 @@ pub fn seen(world: &World, identity: &Identity) -> (BTreeMap<String, Seen>, Vec<
         Some(key)
     };
     let mut links: Vec<Link> = Vec::new();
+    let mut whole: Vec<Whole> = Vec::new();
     if let Some(project) =
         pack::entity_of_row(crate::features::bot::dto::BotRowKind::Project.wire())
     {
@@ -162,10 +218,14 @@ pub fn seen(world: &World, identity: &Identity) -> (BTreeMap<String, Seen>, Vec<
             continue;
         };
         for (link, object, field) in pack::record_links(kind.name) {
-            if let Some((id, name)) = field_of(row, field)
-                && let Some(other) = add(object, id, name_of(name, false))
-            {
-                links.push((own.clone(), link, other));
+            let (ids, is_whole) = relations.ids(row, field);
+            for (id, name) in ids {
+                if let Some(other) = add(object, &id, name_of(name, false)) {
+                    links.push((own.clone(), link, other));
+                }
+            }
+            if is_whole {
+                whole.push((own.clone(), link, object));
             }
         }
     }
@@ -182,7 +242,14 @@ pub fn seen(world: &World, identity: &Identity) -> (BTreeMap<String, Seen>, Vec<
     }
     let mut once = BTreeSet::new();
     links.retain(|l| once.insert(l.clone()));
-    (nodes, links)
+    let mut once = BTreeSet::new();
+    whole.retain(|w| once.insert(w.clone()));
+    Sighting {
+        nodes,
+        order,
+        links,
+        whole,
+    }
 }
 
 /// A stored entity's node written again with these props, changing
@@ -192,6 +259,8 @@ pub fn seen(world: &World, identity: &Identity) -> (BTreeMap<String, Seen>, Vec<
 pub fn rewrite(kind: &str, id: &str, key: &str, props: serde_json::Value) -> NewNode {
     let mut node = pointer(kind, id, 0);
     key.clone_into(&mut node.key);
+    // A write sets the label: the name snapshot's, kept.
+    node.label = gyrus::Label::Trusted(label_of_props(kind, &props));
     node.props = props;
     node.tier = gyrus::Tier::Short;
     node.priority = 0;
@@ -227,6 +296,7 @@ fn node(key: &str, seen: &Seen, stored: Option<&StoredEntity>, now: i64) -> NewN
     }
     NewNode {
         key: key.to_owned(),
+        label: gyrus::Label::Trusted(label_of_props(seen.kind, &props)),
         props,
         ..fresh
     }
@@ -240,7 +310,8 @@ fn changed(seen: &Seen, stored: &StoredEntity) -> bool {
         .as_deref()
         .is_some_and(|n| stored.name() != Some(n));
     let marked = LIFE_PROPS.iter().any(|p| stored.props.get(*p).is_some());
-    renamed || marked || stored.archived || stored.valid_to.is_some()
+    let label = label_for(seen.kind, seen.name.as_deref().or_else(|| stored.name()));
+    renamed || marked || stored.archived || stored.valid_to.is_some() || stored.label != label
 }
 
 /// `true` when `snap` has the link.
@@ -263,11 +334,17 @@ pub fn entities_batch(
     identity: &Identity,
     known: &Known<'_>,
     pack: &gyrus::Pack,
+    relations: &Relations,
     now: i64,
 ) -> Batch {
-    let (nodes, links) = seen(world, identity);
+    let Sighting {
+        nodes,
+        order,
+        links,
+        whole,
+    } = seen_with(world, identity, relations);
     let mut batch = Batch::new();
-    for (key, seen) in &nodes {
+    for (key, seen) in order.iter().filter_map(|k| Some((k, nodes.get(k)?))) {
         match known.get(key) {
             Some(stored) if !changed(seen, stored) => {}
             None if known.indexed(key) => {}
@@ -276,12 +353,50 @@ pub fn entities_batch(
             }
         }
     }
-    for (src, link, dst) in links {
-        if !has_link(known.snap, pack, &src, link, &dst) {
-            batch.link(NewLink::new(&src, link, &dst, "records"));
+    for (src, link, dst) in &links {
+        if !has_link(known.snap, pack, src, link, dst) {
+            batch.link(NewLink::new(src, link, dst, "records"));
+        }
+    }
+    if let Some(snap) = known.snap {
+        let kept: BTreeSet<Link> = links.into_iter().collect();
+        for (src, link, object) in whole {
+            for dst in stale(snap, pack, &src, link, object, &kept) {
+                batch.op(gyrus::Op::Unlink {
+                    src: src.clone(),
+                    kind: link.to_owned(),
+                    dst,
+                });
+            }
         }
     }
     batch
+}
+
+/// The `link` links from `src` to a node of kind `object` that the
+/// records no longer hold (`kept`: the ones they hold), by key.
+fn stale(
+    snap: &Snapshot,
+    pack: &gyrus::Pack,
+    src: &str,
+    link: &'static str,
+    object: &str,
+    kept: &BTreeSet<Link>,
+) -> Vec<String> {
+    let (Some(s), Some(l), Some(k)) = (
+        snap.id_of(src),
+        pack.link_index(link),
+        pack.kind_index(object),
+    ) else {
+        return Vec::new();
+    };
+    snap.out(s, l)
+        .iter()
+        .filter_map(|edge| snap.node(edge.other))
+        .filter(|other| other.kind == k)
+        .map(|other| other.key.to_string())
+        .filter(|dst| !kept.contains(&(src.to_owned(), link, dst.clone())))
+        .collect()
 }
 
 /// [`entities_batch`] over what `storage` holds now (its aliases, its
@@ -296,5 +411,6 @@ pub fn batch(
 ) -> Batch {
     let identity = Identity::load(storage);
     let known = Known::read(storage, snap);
-    entities_batch(world, &identity, &known, pack, now)
+    let relations = Relations::read(storage, world);
+    entities_batch(world, &identity, &known, pack, &relations, now)
 }

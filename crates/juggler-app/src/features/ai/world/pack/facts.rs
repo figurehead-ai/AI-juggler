@@ -79,27 +79,42 @@ pub const PREDICATES: &[Predicate] = &[
             "{subject} runs in {object}",
         )
     },
-    live(
-        "uses_account",
-        &["app", "profile", "session"],
-        &["account"],
-        Cardinality::Functional,
-        "{subject} uses {object}",
-    ),
-    live(
-        "member_of",
-        &["session"],
-        &["pool"],
-        Cardinality::Multi,
-        "{subject} is in {object}",
-    ),
-    live(
-        "works_on",
-        &["user", "session"],
-        &["project", "task"],
-        Cardinality::Multi,
-        "{subject} works on {object}",
-    ),
+    // 0.5.10 (AJ-E3886, Bot memory v2 §13.7): the declared links the sync
+    // writes from the records, so the walks that follow them (an
+    // Account's sessions, a pool's members, a task's sessions) reach
+    // something. A profile's links come with the profile nodes (§5).
+    Predicate {
+        from_records: &[("session", "account", Field::Account)],
+        ..live(
+            "uses_account",
+            &["app", "profile", "session"],
+            &["account"],
+            Cardinality::Functional,
+            "{subject} uses {object}",
+        )
+    },
+    Predicate {
+        from_records: &[("session", "pool", Field::Pools)],
+        ..live(
+            "member_of",
+            &["session"],
+            &["pool"],
+            Cardinality::Multi,
+            "{subject} is in {object}",
+        )
+    },
+    // A session's project is `part_of`'s; `works_on` is the work item it
+    // took on (a task), never the same fact twice under two links.
+    Predicate {
+        from_records: &[("session", "task", Field::Tasks)],
+        ..live(
+            "works_on",
+            &["user", "session"],
+            &["project", "task"],
+            Cardinality::Multi,
+            "{subject} works on {object}",
+        )
+    },
     live(
         "profile_of",
         &["profile"],

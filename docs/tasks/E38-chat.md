@@ -2120,3 +2120,34 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
   - Patterns, events and insights aren't listed yet.
   - The `memory.maintained` payload has new fields (`events`, `waiting`, `settled`, `rolled_up`, `shaped`, `reflections`, `moved`, `moved_more`), and `memory.reflected` is a new log event. `BotDreamInfo` doesn't read them yet.
 - W2's move clears the old outcomes and rewinds `outcomes::AFTER`, so the kept notices replay as Events onto canonical keys.
+
+### AJ-E3886 Bot memory v2 (5): the world model's smart context fully on: questions on every engine, declared links written, the phrase index filled (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; questions on every engine, links and index written at sync, ablation and cost gates; evidence docs/qa/evidence/AJ-E3886/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3883
+**Goal**: Turn on every part of the north star's smart context that 0.5.9 shipped switched off (docs/design/bot-memory-v2.md §13.6–§13.9, docs/design/bot-north-star.md): reasoning questions on every engine, the links the pack declares, the keyword and phrase index over the graph, and the conversation's earlier turns. Remove the per-turn waste §13.9 names, and prove each piece live and the turn's cost within budget.
+**User story**: As someone with many Accounts, sessions and pools, I ask "what is running on Team B?" or "how are the tokens coming along?" and Bot's context already holds that Account's sessions or the session I half-named. On this Mac's own model too, Bot is told what to check about each record before it answers, and a turn costs no more for my many sessions.
+**UI**: no (nothing on screen changes; the status word for the deleted Vetted step stays in `ui/src/lib/bot-status-words.ts`, so turns saved before 0.5.10 still read right)
+**Requirements**:
+1. Reasoning questions SHALL go to every engine, this computer's included, as part of the context it reasons over, never routed by keywords. The registry SHALL give the questions (several per kind allowed), and each record in context gets its first question before any record gets a second. The Off, Passive, Vetted and Answered modes SHALL be deleted with `agent/vet.rs`, leaving no dead mode.
+2. The sync SHALL write the declared links from the records: `uses_account` (session → Account, by its folder), `member_of` (session → pool), `works_on` (session → task). A whole relation the records no longer hold (a task moved between pools, a session that left its pool) SHALL be unlinked. `governs` SHALL be removed, since nothing writes it.
+3. The keyword and phrase index SHALL hold every entity's name (a session's or pool's name without its detail, an Account's folder names too) and every memory's sentence. A rename SHALL rewrite one label. Function words SHALL never match on their own.
+4. The conversation's topic SHALL reach the context (`app_reads.rs`'s `topic: None` fixed): earlier turns of the topic are seeds and Earlier lines.
+5. The waste §13.9 names SHALL be removed: no whole-world diff or vector fill on a turn whose records didn't change; one gather per upkeep pass; only memory sorts rated; `about`'s counts by `COUNT(*)`.
+6. An ablation SHALL prove each piece live on the persona bank, judged by facts: the context with every piece on carries every probe's fact on either engine, and each piece left out loses the facts only it carries.
+7. A per-turn cost budget SHALL hold on the maintainer's shape (13 Accounts, 1,500 sessions), measured before and after.
+**UI/UX reasoning**: none on screen. The answers improve because the context carries what the question needs.
+**Performance budget**: an unchanged turn's sync: a fingerprint over the records plus a spot check, under 60 ms in a debug build (measured about 2 ms vs about 40 ms before); a context build under 400 ms (measured 22 ms at worst); the context within its share plus the question lines.
+**Quality gates**: juggler-app, juggler-core and gyrus tests; clippy; fmt; size budget; terminology, plain-words and kinds-as-data lints; `just verify-static`.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3886/manifest.md.
+**Visual testing**: none (no screen changes).
+**Files to touch**:
+- `crates/juggler-app/src/features/ai/world/{ablation.rs,assemble.rs,link.rs,sync.rs,relations.rs,maintain.rs,mod.rs,questions.rs,pack.rs,pack/*,tests.rs,links_tests.rs,budget_tests.rs}`;
+- `features/bot/{tools/app_reads.rs,run_turn.rs,graph_meaning.rs,memory.rs,world.rs,dto.rs,about.rs,agent/*,personas/{harness.rs,ablation_tests.rs,mod.rs}}`;
+- `crates/gyrus/src/ops.rs`, `crates/juggler-core/src/storage/memory/{store.rs,world_names.rs}`;
+- `scripts/check_kinds_as_data.baseline`;
+- `docs/design/bot-memory-v2.md` §13 (as built), `docs/design/bot-memory-v2-registry-api.md`.
+**Research basis**: docs/design/bot-memory-v2.md §13; docs/design/bot-north-star.md; ablation as the standard way to show a retrieval component carries weight (docs/research/bot-memory-v2-sources.md).
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's fifth step (W5).
+- Design calls: `works_on` is session → task, because session → project is `part_of` already. Questions are listed last in the context, after the facts they are about. The rosa must-pass row ("What do you remember about me?") lost its memory lines once memories were indexed, because "you" matched every label; gyrus's keyword query now drops function words.
+- Built on identity (AJ-E3883): the label is the name snapshot (`sync.rs`), so a profile node is labelled with its folder's name; a node whose label isn't its name is written once more.
+- Built on events and patterns (AJ-E3884), which writes `supersedes` and `contradicts`: one gather per pass feeds its reflections too, and its own no-rating of pointers stands.
+- Left for consumers (W4): Earlier lines overlap the ledger; the rank and the skipped list; graph meaning's words hash on the node. The ablation probe "who is working in Release 3.2?" also showed twelve "Bot (reports)" about-lines in the context, which the rank should cut. A small index keeps every word, so "work max" also brings in "Personal Max" (`class_e_refusals_…` now names ChatGPT Plus for its unread Account). A walk's ties go to the older node id, so the sync writes new nodes in the records' order (newest sessions first); recency belongs in the rank.
+- Left for the screen (W6): the 500-notice re-read per page; `memory_map`'s `governs` arm.

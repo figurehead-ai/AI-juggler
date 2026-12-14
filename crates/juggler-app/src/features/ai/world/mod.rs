@@ -16,6 +16,7 @@
 //!   through its strong key ([`identity`], [`sync`], [`lifecycle`],
 //!   [`migrate`]: Bot memory v2 §5, §12).
 
+pub mod ablation;
 pub mod assemble;
 pub mod dreaming;
 pub mod event;
@@ -32,13 +33,18 @@ pub mod pattern;
 pub mod questions;
 pub mod rate;
 pub mod reflect;
+pub mod relations;
 pub mod resolve;
 pub mod sync;
 
 #[cfg(test)]
+mod budget_tests;
+#[cfg(test)]
 mod dreaming_tests;
 #[cfg(test)]
 mod gate_tests;
+#[cfg(test)]
+mod links_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -74,6 +80,10 @@ pub struct WorldModel {
     /// after a launch each record's vector is checked once
     /// ([`crate::features::bot::graph_meaning`]).
     embedded_as: std::sync::Mutex<std::collections::HashMap<gyrus::NodeId, u64>>,
+    /// 0.5.10 (AJ-E3886): the fingerprint of the records the last whole
+    /// sync wrote ([`link::fingerprint`]), so a turn whose records didn't
+    /// change skips the sync ([`maintain::sync_if_changed`]).
+    synced: std::sync::Mutex<Option<u64>>,
 }
 
 impl std::fmt::Debug for WorldModel {
@@ -100,6 +110,20 @@ impl WorldModel {
             warming: AtomicBool::new(false),
             unembeddable: std::sync::Mutex::default(),
             embedded_as: std::sync::Mutex::default(),
+            synced: std::sync::Mutex::default(),
+        }
+    }
+
+    /// The fingerprint of the records the last whole sync wrote.
+    #[must_use]
+    pub fn synced(&self) -> Option<u64> {
+        self.synced.lock().ok().and_then(|s| *s)
+    }
+
+    /// Notes that the records with `fingerprint` are all in the index.
+    pub fn mark_synced(&self, fingerprint: u64) {
+        if let Ok(mut s) = self.synced.lock() {
+            *s = Some(fingerprint);
         }
     }
 

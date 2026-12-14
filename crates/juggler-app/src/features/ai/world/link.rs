@@ -6,9 +6,17 @@
 //!   node's alias, so it is found by exactly those words and forgotten
 //!   with it. Nothing moves: the record stays where it is.
 //! - **The entities** (sessions, Apps, projects, pools, tasks, Accounts)
-//!   are pointer nodes linked as the records relate them: a session
-//!   `part_of` its project and `runs_in` its App, a task `part_of` its pool
-//!   and project, a pool `part_of` its project ([`super::sync`], 0.5.10).
+//!   are pointer nodes linked as the records relate them (the registry's
+//!   predicates, `from_records`): a session `part_of` its project, `runs_in`
+//!   its App, `uses_account` the Account its folder signs in to,
+//!   `member_of` its pools and `works_on` the tasks it worked; a task
+//!   `part_of` its pool and project, a pool `part_of` its project. A
+//!   relation the records no longer hold is unlinked (a task moved between
+//!   pools keeps one `part_of`). Each node's label is its name snapshot,
+//!   in the keyword index ([`super::sync`]; 0.5.10, AJ-E3886).
+//! - **A memory node's label** is its record's words (trusted records
+//!   only: an agent's never get a node), in the keyword index too, so
+//!   phrase search over the graph reaches what the user said.
 //! - **A Chat turn** is a `turn_summary` node `part_of` its `topic`,
 //!   `asked_about` the records its answer rested on.
 //!
@@ -26,9 +34,11 @@ use juggler_core::storage::memory::world::{
 use juggler_core::storage::memory::{Authority, EntityKind, EntityRef, Kind, Record, Tier};
 
 use crate::features::bot::dto::BotRowKind;
+use crate::features::bot::world::World;
 
-/// The setting that says the one-time pass is done.
-pub const LINKED_SETTING: &str = "world.linked_v1";
+/// The setting that says the one-time pass is done (v2, 0.5.10: once more,
+/// so every memory node gets its record's words as its label).
+pub const LINKED_SETTING: &str = "world.linked_v2";
 /// The most records one batch of the one-time pass links (one short hold).
 pub const LINK_BATCH: u32 = 100;
 
@@ -55,6 +65,15 @@ pub(super) fn pointer(kind: &str, id: &str, now: i64) -> NewNode {
         props: stored::entity_props(kind, id),
         ..NewNode::new(kind, &key_of(kind, id), Label::none(), now)
     }
+}
+
+/// The most characters of a label (gyrus's bound).
+const LABEL_CHARS: usize = gyrus::types::LABEL_MAX;
+
+/// `text` cut to a label's bound, on one line.
+pub(super) fn label_of(text: &str) -> String {
+    let one: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    one.chars().take(LABEL_CHARS).collect()
 }
 
 const fn tier_of(tier: Tier) -> GTier {
@@ -84,6 +103,8 @@ pub struct MemoryFacts<'a> {
     pub as_of_ms: i64,
     /// The user's own name for an entity (an alias preference's label).
     pub alias: Option<&'a str>,
+    /// Its words (0.5.10: the node's label, in the keyword index).
+    pub text: &'a str,
     /// The entities it names.
     pub entities: &'a [EntityRef],
 }
@@ -103,6 +124,7 @@ pub fn record_batch(facts: &MemoryFacts<'_>) -> Option<Batch> {
         untrusted,
         as_of_ms,
         alias,
+        text,
         entities,
     } = *facts;
     if untrusted || matches!(kind, Kind::Digest) {
@@ -115,6 +137,14 @@ pub fn record_batch(facts: &MemoryFacts<'_>) -> Option<Batch> {
         Authority::Agent | Authority::Bot => return None,
     };
     let key = memory_key(subject_id);
+    // 0.5.10 (AJ-E3886, Bot memory v2 §13.8): the record's words are the
+    // node's label, in the keyword index, so the north star's phrase
+    // search reaches what the user said (a trusted record only: above).
+    let label = if super::ablation::on(super::ablation::Piece::Index) {
+        Label::Trusted(label_of(text))
+    } else {
+        Label::none()
+    };
     let mut batch = Batch::new();
     batch.node(NewNode {
         tier: tier_of(tier),
@@ -122,7 +152,7 @@ pub fn record_batch(facts: &MemoryFacts<'_>) -> Option<Batch> {
         authority,
         aliases: alias.map(|a| vec![a.to_owned()]).unwrap_or_default(),
         props: serde_json::json!({ "record": kind.as_str() }),
-        ..NewNode::new("memory", &key, Label::none(), as_of_ms)
+        ..NewNode::new("memory", &key, label, as_of_ms)
     });
     let mut seen = BTreeSet::new();
     for entity in entities {
@@ -151,8 +181,62 @@ pub fn stored_batch(record: &Record, entities: &[EntityRef]) -> Option<Batch> {
         untrusted: record.untrusted,
         as_of_ms: record.as_of_ms,
         alias,
+        text: &record.text,
         entities,
     })
+}
+
+/// 0.5.10 (AJ-E3886): the records' names and relations as one number, so
+/// a turn tells at once whether the sync has anything to write
+/// ([`super::maintain::sync_if_changed`]); a state, a time or a reading
+/// changing (what is read live) never moves it.
+#[must_use]
+pub fn fingerprint(world: &World) -> u64 {
+    use std::hash::{Hash as _, Hasher as _};
+    let mut hasher = std::hash::DefaultHasher::new();
+    for project in &world.projects {
+        (&project.id, &project.name).hash(&mut hasher);
+    }
+    for row in world
+        .pools
+        .iter()
+        .chain(&world.sessions)
+        .chain(&world.tasks)
+        .chain(&world.accounts)
+    {
+        (
+            row.kind.wire(),
+            &row.id,
+            &row.title,
+            row.name_hidden,
+            &row.project_id,
+            &row.app_id,
+            &row.pool_id,
+            &row.folders,
+            &row.folder_names,
+        )
+            .hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
+/// The keys a turn checks are still in the index before it trusts the
+/// fingerprint: every Account and project, and the 20 newest sessions.
+pub fn spot_keys(world: &World) -> impl Iterator<Item = String> + '_ {
+    world
+        .projects
+        .iter()
+        .map(|p| key_of("project", &p.id))
+        .chain(
+            world
+                .accounts
+                .iter()
+                .chain(world.sessions.iter().take(20))
+                .filter_map(|row| {
+                    let kind = super::pack::entity_of_row(row.kind.wire())?;
+                    Some(key_of(kind.name, &row.id))
+                }),
+        )
 }
 
 /// A confidence of 0..=1 as gyrus keeps it.

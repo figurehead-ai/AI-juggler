@@ -251,6 +251,11 @@ pub struct NodeKind {
     pub listed_when_kept: bool,
     /// Entity: the Bot row kind (wire name) whose rows are records of it.
     pub row: Option<&'static str>,
+    /// Entity: its name is the part of its record's title before
+    /// " · " (the rest is detail: "web · started 2:54 AM", "api · all
+    /// sessions"); its node's label, in the keyword index, is the name
+    /// alone (0.5.10, AJ-E3886).
+    pub name_head: bool,
 }
 
 impl NodeKind {
@@ -284,11 +289,14 @@ impl NodeKind {
             cited_by_turns: false,
             listed_when_kept: false,
             row: None,
+            name_head: false,
         }
     }
 
-    /// An entity kind: a pointer node (no label in the keyword index,
-    /// never archived), keyed by `strong_key`, read now by `name_from`.
+    /// An entity kind: a pointer node (its state read now by `name_from`,
+    /// never stored), never archived, keyed by `strong_key`; its label is
+    /// its name as last synced, in the keyword index (0.5.10, AJ-E3886:
+    /// Bot memory v2 §13.8, so phrase search reaches the graph).
     #[must_use]
     pub const fn entity(
         name: &'static str,
@@ -299,7 +307,6 @@ impl NodeKind {
             strong_key,
             name_from,
             tiers: KEEP,
-            searchable: false,
             ..Self::new(name, Sort::Entity)
         }
     }
@@ -489,6 +496,13 @@ pub enum Field {
     App,
     /// Its pool.
     Pool,
+    /// The Account its folder is signed in to (a session's sign-in, read
+    /// through the Accounts' folders).
+    Account,
+    /// The pools it is a member of now (the pools' own membership rules).
+    Pools,
+    /// The tasks it worked (the tasks' own session links).
+    Tasks,
 }
 
 /// A quality dimension's scale.

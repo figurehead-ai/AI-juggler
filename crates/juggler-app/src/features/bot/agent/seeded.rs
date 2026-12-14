@@ -137,14 +137,13 @@ impl Run<'_, '_> {
     /// reads beside the facts it was given, and wrote them): a
     /// background run whose caller gave it its facts holds those facts
     /// only. True when it did.
-    pub(super) fn given_only(&mut self, sink: &mut dyn RunSink) -> bool {
+    pub(super) fn given_only(&mut self) -> bool {
         if self.goal.context.is_empty() || self.cx.kind != RunKind::Background {
             return false;
         }
         self.card.clear();
         self.you.clear();
         self.world = self.goal.context.clone();
-        self.vet(sink);
         true
     }
 

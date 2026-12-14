@@ -264,7 +264,8 @@ pub struct BotRowInfo {
     pub account_key: Option<String>,
     /// AJ-E3875: an Account's folders (`accounts.id`), in the Accounts
     /// screen's order: its usage, watches and sessions are kept under
-    /// them; never sent or kept.
+    /// them; a session's (0.5.10), the one folder it signs in with; never
+    /// sent or kept.
     #[serde(skip)]
     #[ts(skip)]
     pub folders: Vec<String>,

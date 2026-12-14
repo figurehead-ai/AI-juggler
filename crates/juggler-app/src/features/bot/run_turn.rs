@@ -314,13 +314,18 @@ pub fn answer(
         context: Vec::new(),
     };
     // 0.5.7 (D-184): the records as they relate now, in the world model
-    // before the walk (nothing written when nothing changed), so a first
-    // question on a fresh install walks the user's records.
-    crate::features::ai::world::maintain::sync_entities(state, ask.world, &|| false);
-    // 0.5.7 (north star §1): the world model's labels embedded a few at
-    // a time, so the question's meaning seeds the walk beside its words.
-    super::graph_meaning::fill(state, model, super::graph_meaning::FILL_PER_TURN);
-    let reads_now = super::tools::app_reads::AppReads::new(state, now);
+    // before the walk, so a first question on a fresh install walks the
+    // user's records. 0.5.10 (AJ-E3886, Bot memory v2 §13.9): only when
+    // they changed since the last sync (a fingerprint, no diff), and only
+    // then the changed nodes' meanings embedded, so the question's meaning
+    // seeds the walk beside its words; the upkeep catches up the rest.
+    if crate::features::ai::world::maintain::sync_if_changed(state, ask.world) {
+        super::graph_meaning::fill_in(state, model, ask.world, super::graph_meaning::FILL_PER_TURN);
+    }
+    // 0.5.10 (AJ-E3886): the conversation's topic seeds the context with
+    // its own earlier turns (production passed none, so none ever did).
+    let reads_now = super::tools::app_reads::AppReads::new(state, now)
+        .in_topic(turns.first().map(|t| t.topic.as_str()), &goal.thread.recent);
     let registry = crate::features::ai::tools::registry::shared();
     let cx = RunCx {
         reads: &reads_now,

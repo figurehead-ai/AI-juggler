@@ -8,7 +8,8 @@
 //! its words ([`gyrus::ops::seed`], fused by rank).
 //!
 //! - **Bounded:** at most [`FILL_PER_TURN`] nodes a turn, newest first,
-//!   embedded in one call before the run; the rest on the next turns.
+//!   embedded in one call before the run, and only on a turn whose
+//!   records changed (0.5.10); the rest in the upkeep.
 //!   Two minutes after launch every node due is embedded off any turn
 //!   ([`fill_all`], from the first world sync), so a turn rarely embeds.
 //! - **Kept by its words:** a vector is stored once and kept while its
@@ -80,6 +81,20 @@ pub fn fill(state: &Arc<AppState>, model: &dyn BotModel, most: usize) -> usize {
     let Ok(world) = super::world::gather(state) else {
         return 0;
     };
+    fill_in(state, model, &world, most)
+}
+
+/// [`fill`] against records already read (`world`): a turn's own read,
+/// or the upkeep pass's one (0.5.10, AJ-E3886: never a second gather).
+pub fn fill_in(
+    state: &Arc<AppState>,
+    model: &dyn BotModel,
+    world: &super::world::World,
+    most: usize,
+) -> usize {
+    if most == 0 || state.world.graph().is_none() {
+        return 0;
+    }
     let skip = state.world.unembeddable();
     let keyed = state.world.embedded_as();
     let mut due: Vec<(gyrus::NodeId, String, u64)> = Vec::new();
@@ -108,7 +123,7 @@ pub fn fill(state: &Arc<AppState>, model: &dyn BotModel, most: usize) -> usize {
                 .unwrap_or_default()
         };
         for (id, key) in missing {
-            match words_of(&storage, &world, &key) {
+            match words_of(&storage, world, &key) {
                 Some(text) => {
                     let at = words_key(&text);
                     due.push((id, text, at));
@@ -120,7 +135,7 @@ pub fn fill(state: &Arc<AppState>, model: &dyn BotModel, most: usize) -> usize {
             if due.len() >= most {
                 break;
             }
-            if let Some(text) = words_of(&storage, &world, &key) {
+            if let Some(text) = words_of(&storage, world, &key) {
                 let at = words_key(&text);
                 if keyed.get(&id) != Some(&at) {
                     due.push((id, text, at));
@@ -168,11 +183,17 @@ fn words_key(text: &str) -> u64 {
 }
 
 /// Every node due embedded, a batch at a time, up to `batches` batches of
-/// [`FILL_PER_TURN`] (the first sync after launch, off any turn).
-pub fn fill_all(state: &Arc<AppState>, model: &dyn BotModel, batches: usize) -> usize {
+/// [`FILL_PER_TURN`] (the first sync after launch and the upkeep, off any
+/// turn), against one read of the records (`world`).
+pub fn fill_all(
+    state: &Arc<AppState>,
+    model: &dyn BotModel,
+    world: &super::world::World,
+    batches: usize,
+) -> usize {
     let mut stored = 0;
     for _ in 0..batches {
-        let now = fill(state, model, FILL_PER_TURN);
+        let now = fill_in(state, model, world, FILL_PER_TURN);
         if now == 0 {
             break;
         }

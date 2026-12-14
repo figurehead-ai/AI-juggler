@@ -30,11 +30,11 @@
 //! Rated by the model while dreaming: preferences, behaviour, patterns,
 //! memories, facts and rules (what has words to judge).
 //!
-//! **Reasoning questions** (v2, D-186): one per kind, a template whose
-//! `{name}` is the node's own name, filled in at assembly
-//! ([`super::assemble`]): "Is “blog-rss” working, waiting on the user,
-//! stuck or done now?". No step words ("read its live state"): the
-//! model said them back.
+//! **Reasoning questions** (v2, D-186; 0.5.10, AJ-E3886): one or more per
+//! kind, a template whose `{name}` is the node's own name, filled in at
+//! assembly ([`super::assemble`]) and sent to every engine: "Is
+//! “blog-rss” working, waiting on the user, stuck or done now?". No step
+//! words ("read its live state"): the model said them back.
 
 mod events;
 mod facts;
@@ -110,8 +110,9 @@ pub fn pack() -> gyrus::Result<Pack> {
     for link in links() {
         builder = builder.link(LinkSpec::new(link.name, link.from, link.to));
     }
+    // 0.5.10 (AJ-E3886, Bot memory v2 §13.7): no `governs` link: nothing
+    // writes one, and no Procedure uses it.
     builder
-        .rules("rule", "governs")
         .same_as("same_as")
         .fold(Fold {
             child: "turn_summary".into(),

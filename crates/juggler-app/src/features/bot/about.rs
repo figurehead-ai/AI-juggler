@@ -169,11 +169,8 @@ fn memory_lines(
         return;
     };
     let store = storage.memory();
-    let count = |kind: Kind| {
-        store
-            .current_of_kind(kind, None, 10_000)
-            .map_or(0, |r| u64::try_from(r.len()).unwrap_or(0))
-    };
+    // 0.5.10 (AJ-E3886, Bot memory v2 §13.9): counted, never loaded.
+    let count = |kind: Kind| store.count_current(kind).unwrap_or(0);
     let told = count(Kind::Note) + count(Kind::Preference);
     let mut newest: Vec<(i64, String)> = Vec::new();
     for kind in [Kind::Note, Kind::Preference] {

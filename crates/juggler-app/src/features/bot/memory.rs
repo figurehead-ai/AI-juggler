@@ -609,6 +609,7 @@ fn write_record(
                         untrusted: record.text.is_untrusted(),
                         as_of_ms: record.as_of_ms,
                         alias: alias.as_deref(),
+                        text: record.text.as_str(),
                         entities: &record.entities,
                     },
                 )

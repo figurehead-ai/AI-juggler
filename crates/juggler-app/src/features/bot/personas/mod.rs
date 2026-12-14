@@ -24,6 +24,8 @@
 )]
 
 #[cfg(test)]
+mod ablation_tests;
+#[cfg(test)]
 mod answers_tests;
 #[cfg(test)]
 mod audit;

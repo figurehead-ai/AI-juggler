@@ -67,7 +67,8 @@ fn every_node_kind_is_valid() {
                 !k.strong_key.is_empty(),
                 "{n}: an entity names its strong key"
             );
-            assert!(!k.searchable, "{n}: a pointer keeps no words in the index");
+            // 0.5.10 (AJ-E3886, §13.8): its name is in the keyword index.
+            assert!(k.searchable, "{n}: an entity's name is searchable");
         } else {
             assert!(
                 k.strong_key.is_empty() && k.alias_keys.is_empty(),

@@ -93,6 +93,8 @@ pub struct StoredEntity {
     pub valid_to: Option<i64>,
     /// The outcome strength 0.5.7–0.5.9 folded into it.
     pub intensity: f32,
+    /// Its label in the keyword index (0.5.10, AJ-E3886: its name).
+    pub label: String,
 }
 
 impl StoredEntity {
@@ -137,7 +139,7 @@ impl WorldReader<'_> {
         }
         let mut stmt = self.conn.prepare_cached(
             "SELECT kind, key, props, as_of, last_used, archived_at IS NOT NULL, valid_to,
-                    intensity
+                    intensity, label
                FROM gyrus_nodes WHERE kind = ?1 ORDER BY key",
         )?;
         let mut out = Vec::new();
@@ -153,6 +155,7 @@ impl WorldReader<'_> {
                     archived: row.get(5)?,
                     valid_to: row.get(6)?,
                     intensity: narrow(row.get(7)?),
+                    label: row.get(8)?,
                 })
             })?;
             for row in rows {

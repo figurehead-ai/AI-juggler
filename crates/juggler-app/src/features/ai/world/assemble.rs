@@ -26,7 +26,6 @@ use juggler_core::storage::memory::{
     Authority, KeywordRetriever, Kind, RecallQuery, RecallReason, Retriever, Scope,
 };
 
-use super::questions::{Asked, LIVE, Vet};
 use super::resolve::{FacetScores, LEADS, Plain, Resolved, resolve_ranked};
 use crate::features::ai::run::estimate;
 use crate::features::bot::dto::{BotRowInfo, BotRowKind, BotWorldItemInfo};
@@ -99,11 +98,10 @@ pub struct WorldContext {
     pub keys: Vec<String>,
     /// 0.5.7 (D-184, the pipeline audit's X4: no request carried one):
     /// the reasoning questions of the nodes that went in, at most
-    /// `QUESTIONS`, for the loop to send beside the lines.
+    /// `QUESTIONS`, for the loop to send beside the lines on every engine
+    /// (0.5.10, AJ-E3886: from the registry's kinds, the floor question
+    /// too).
     pub questions: Vec<String>,
-    /// v3 (D-186): the same questions with their items (`questions`
-    /// holds the floor question too).
-    pub asked: Vec<Asked>,
     /// 0.5.9 (AJ-E3872): each line's records (beside [`Self::lines`], one
     /// for one): its own first, then those it says it holds (a project's
     /// sessions, a pool's tasks), so each is cited by its handle.
@@ -358,7 +356,13 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             ));
         }
     }
-    if let Some(topic) = ask.topic {
+    // 0.5.10 (AJ-E3886, Bot memory v2 §10a: production passed no topic,
+    // so no earlier turn ever reached the context): the topic's node
+    // seeds its own turns.
+    let topic = ask
+        .topic
+        .filter(|_| super::ablation::on(super::ablation::Piece::Topic));
+    if let Some(topic) = topic {
         given.push((topic_key(topic), 0.6));
     }
     let seeds = storage
@@ -392,7 +396,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     let mut rows: Vec<Vec<BotRowInfo>> = Vec::new();
     let mut seen_lines = BTreeSet::new();
     let mut questions: Vec<String> = Vec::new();
-    let mut candidates: Vec<(bool, Asked)> = Vec::new();
+    let mut candidates: Vec<(usize, bool, String)> = Vec::new();
     let mut stated = false;
     let mut used: Vec<NodeId> = Vec::new();
     let mut spent = 0u32;
@@ -458,7 +462,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         // Topics are separate chats: another topic's questions stay there,
         // and the last exchanges already went as the history.
         if resolved.plain == Plain::Earlier
-            && (resolved.topic.as_deref() != ask.topic
+            && (resolved.topic.as_deref() != topic
                 || ask
                     .recent
                     .iter()
@@ -515,24 +519,10 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             || (why_it.seed != super::link::USER_KEY
                 && (why_it.rule.is_none()
                     || (why_it.path.len() <= 1 && matches!(why_it.via, Via::Alias | Via::Given))));
-        for q in why_it.questions.iter().filter(|_| asks) {
+        for (round, q) in why_it.questions.iter().filter(|_| asks).enumerate() {
             let q = node_question(q, &resolved.name);
-            if !candidates.iter().any(|(_, c)| c.question == q) {
-                let kind = why_it.kind.as_str();
-                candidates.push((
-                    super::pack::is_entity(kind),
-                    Asked {
-                        question: q,
-                        line: lines.len().saturating_sub(1),
-                        vet: if LIVE.contains(&kind) {
-                            Vet::Live
-                        } else {
-                            Vet::Pin
-                        },
-                        kind: kind.to_owned(),
-                        name: resolved.name.clone(),
-                    },
-                ));
+            if !candidates.iter().any(|(_, _, c)| *c == q) {
+                candidates.push((round, super::pack::is_entity(why_it.kind.as_str()), q));
             }
         }
         if asks
@@ -549,15 +539,14 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     // A live record's question before a memory's (the ablation: memories'
     // questions were the ones said back), each in rank; the floor question
     // takes a free place only, never the asked-about record's own.
-    candidates.sort_by_key(|(entity, _)| !*entity);
-    let asked: Vec<Asked> = candidates
-        .into_iter()
-        .map(|(_, a)| a)
-        .take(QUESTIONS)
-        .collect();
-    questions.extend(asked.iter().map(|a| a.question.clone()));
-    if stated && questions.len() < QUESTIONS {
-        questions.push(USER_QUESTION.to_owned());
+    // 0.5.10: each node's first question before any node's second (a kind
+    // may have several).
+    candidates.sort_by_key(|(round, entity, _)| (*round, !*entity));
+    if super::questions::attached() {
+        questions.extend(candidates.into_iter().map(|(_, _, q)| q).take(QUESTIONS));
+        if stated && questions.len() < QUESTIONS {
+            questions.push(USER_QUESTION.to_owned());
+        }
     }
     if lines.is_empty() {
         return out;
@@ -585,7 +574,6 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     out.keys = keys;
     out.rows = rows;
     out.questions = questions;
-    out.asked = asked;
     out
 }
 

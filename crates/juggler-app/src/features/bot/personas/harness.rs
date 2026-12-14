@@ -442,16 +442,17 @@ fn the_persona_bank_on_the_real_engine() {
             std::env::var("AIJ_BANK_NO_MODEL").is_ok_and(|v| v == "1"),
         );
     }
-    // `AIJ_BANK_QUESTIONS` (the ablation, D-186): off, passive, answered
-    // or vetted (v3); unset, as shipped.
+    // `AIJ_BANK_QUESTIONS=off` (the ablation, AJ-E3886): the reasoning
+    // questions left out; unset, as shipped (listed on every engine).
     let questions = std::env::var("AIJ_BANK_QUESTIONS").unwrap_or_default();
-    crate::features::ai::world::questions::set_questions_mode(match questions.as_str() {
-        "off" => crate::features::ai::world::questions::Questions::Off,
-        "passive" => crate::features::ai::world::questions::Questions::Passive,
-        "answered" => crate::features::ai::world::questions::Questions::Answered,
-        "vetted" => crate::features::ai::world::questions::Questions::Vetted,
-        _ => crate::features::ai::world::questions::SHIPPED,
-    });
+    {
+        use crate::features::ai::world::ablation::{Piece, set_off};
+        set_off(if questions == "off" {
+            &[Piece::Questions]
+        } else {
+            &[]
+        });
+    }
     let mut out = format!(
         "# Bot persona bank, real engine (unscored)\n\nquestions {questions:?} \u{b7} commit {} \u{b7} {} cases \u{b7} sets {:?} \u{b7} personas {:?} \u{b7} items {:?}\n",
         option_env!("AIJ_COMMIT").unwrap_or("(see git log)"),

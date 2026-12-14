@@ -62,6 +62,7 @@ pub const KINDS: &[NodeKind] = &[
         embedded: true,
         family: Family::Memory,
         walk: &[Walk::out("about", 1, 2)],
+        questions: &["Does the habit {name} bear on what is asked now?"],
         name_from: "habits",
         ..NodeKind::new("behaviour", Sort::Pattern).words("Habit", "habits", "A habit")
     },
@@ -92,8 +93,12 @@ pub const KINDS: &[NodeKind] = &[
         row: Some("task"),
         dormant_after: Some(30.0),
         retire_when: Some(30.0),
-        walk: &[Walk::out("part_of", 2, 2), Walk::inward("about", 1, 3)],
-        questions: &["Is {name} still open, or blocked?"],
+        walk: &[
+            Walk::out("part_of", 2, 2),
+            Walk::inward("about", 1, 3),
+            Walk::inward("works_on", 1, 3),
+        ],
+        questions: &["Is {name} still open, or blocked?", "Who holds {name} now?"],
         ..NodeKind::entity("task", "task id", "tasks").words("Task", "tasks", "A task")
     },
     NodeKind {
@@ -110,6 +115,7 @@ pub const KINDS: &[NodeKind] = &[
             Walk::inward("profile_of", 1, 4),
             Walk::out("uses_account", 1, 2),
         ],
+        questions: &["Is {name} open now, and which of its sessions bear on this?"],
         ..NodeKind::entity("app", "App id", "apps").words("App", "Apps", "An App")
     },
     NodeKind {
@@ -143,7 +149,10 @@ pub const KINDS: &[NodeKind] = &[
             Walk::inward("uses_account", 1, 4),
             Walk::inward("about", 1, 3),
         ],
-        questions: &["Does {name} have room for this now?"],
+        questions: &[
+            "Does {name} have room for this now?",
+            "Which sessions run on {name} now?",
+        ],
         ..NodeKind::entity("account", "Account id", "accounts").words(
             "Account",
             "Accounts",
@@ -164,10 +173,15 @@ pub const KINDS: &[NodeKind] = &[
             Walk::out("runs_in", 1, 1).decay(0.8),
             Walk::out("member_of", 1, 2),
             Walk::out("uses_account", 1, 1),
+            Walk::out("works_on", 1, 2),
             Walk::inward("about", 2, 4),
             Walk::inward("asked_about", 1, 3),
         ],
-        questions: &["Is {name} working, waiting on the user, stuck or done now?"],
+        questions: &[
+            "Is {name} working, waiting on the user, stuck or done now?",
+            "Which Account does {name} run on, and has it room?",
+        ],
+        name_head: true,
         ..NodeKind::entity("session", "session id", "sessions").words(
             "Session",
             "sessions",
@@ -189,6 +203,8 @@ pub const KINDS: &[NodeKind] = &[
             Walk::inward("about", 1, 3),
             Walk::out("part_of", 1, 1),
         ],
+        questions: &["Which of {name}'s sessions and tasks bear on this?"],
+        name_head: true,
         ..NodeKind::entity("pool", "pool id", "pools").words("Pool", "pools", "A pool")
     },
     NodeKind {
@@ -196,7 +212,6 @@ pub const KINDS: &[NodeKind] = &[
         importance: 0.4,
         rated: true,
         tiers: ASKED,
-        searchable: false,
         mergeable: true,
         embedded: true,
         family: Family::Memory,
@@ -231,6 +246,7 @@ pub const KINDS: &[NodeKind] = &[
         embedded: true,
         family: Family::Fact,
         walk: &[Walk::out("about", 1, 2)],
+        questions: &["Does the rule {name} apply to what is asked now?"],
         name_from: "rules",
         ..NodeKind::new("rule", Sort::Procedure).words("Rule", "rules", "A rule")
     },
@@ -277,12 +293,14 @@ pub const KINDS: &[NodeKind] = &[
         name_from: "turns",
         ..NodeKind::new("turn_summary", Sort::Event).words("Question", "questions", "A question")
     },
-    // Bot memory v2's sorts (§3): written by the write path (§7).
+    // Bot memory v2's sorts (§3): written by the write path (§7). Their
+    // sentence is their label, in the keyword index (0.5.10, §13.8:
+    // trusted words only; an agent's are never indexed).
     NodeKind {
         half_life: 30.0,
         tiers: ASKED,
-        searchable: false,
         family: Family::Memory,
+        questions: &["Does {name} change your answer?"],
         walk: &[
             Walk::out("about", 1, 2),
             Walk::out("involves", 1, 4),
@@ -295,8 +313,8 @@ pub const KINDS: &[NodeKind] = &[
         importance: 0.4,
         rated: true,
         tiers: ASKED,
-        searchable: false,
         family: Family::Memory,
+        questions: &["Does {name} bear on what is asked now?"],
         walk: &[
             Walk::out("about", 1, 3),
             Walk::out("involves", 1, 4),
@@ -310,8 +328,8 @@ pub const KINDS: &[NodeKind] = &[
         importance: 0.4,
         rated: true,
         tiers: ASKED,
-        searchable: false,
         family: Family::Fact,
+        questions: &["Does {name} still hold now?"],
         walk: &[
             Walk::out("about", 1, 3),
             Walk::out("involves", 1, 3),
@@ -326,9 +344,9 @@ pub const KINDS: &[NodeKind] = &[
         importance: 0.5,
         rated: true,
         tiers: KEEP,
-        searchable: false,
         mergeable: true,
         family: Family::Memory,
+        questions: &["Does {name} change your answer?"],
         walk: &[Walk::out("about", 2, 4), Walk::out("supersedes", 1, 1)],
         ..NodeKind::new("note", Sort::Note).words("Note", "notes", "A note")
     },
@@ -336,8 +354,8 @@ pub const KINDS: &[NodeKind] = &[
         half_life: 365.0,
         importance: 0.6,
         tiers: KEEP,
-        searchable: false,
         family: Family::Memory,
+        questions: &["Is {name} due, or met, now?"],
         walk: &[Walk::out("about", 1, 3), Walk::out("involves", 1, 3)],
         ..NodeKind::new("commitment", Sort::Commitment).words("Watch", "watches", "A watch")
     },
@@ -346,8 +364,8 @@ pub const KINDS: &[NodeKind] = &[
         importance: 0.6,
         rated: true,
         tiers: KEEP,
-        searchable: false,
         family: Family::Fact,
+        questions: &["Does {name} apply to what is asked now?"],
         walk: &[Walk::out("about", 1, 3), Walk::out("derived_from", 1, 3)],
         ..NodeKind::new("procedure", Sort::Procedure).words("Rule", "rules", "A rule")
     },
@@ -467,11 +485,6 @@ pub const LINKS: &[LinkKind] = &[
         name: "supersedes",
         from: &["fact", "memory", "state", "note", "procedure"],
         to: &["fact", "memory", "state", "note", "procedure"],
-    },
-    LinkKind {
-        name: "governs",
-        from: &["rule"],
-        to: &[],
     },
     LinkKind {
         name: "same_as",

@@ -48,11 +48,6 @@ struct AnswerArgs {
     /// the step's context ([`super::given`]), its records cited by code.
     #[serde(default)]
     plain: bool,
-    /// v2 (D-186): the model's yes or no to each reasoning question, in
-    /// order, written before its sentences; kept in the step's arguments,
-    /// never shown.
-    #[serde(default, rename = "checks")]
-    _checks: Vec<bool>,
 }
 
 /// A checked answer: its sentences with their cites (1-based into

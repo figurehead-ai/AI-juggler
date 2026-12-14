@@ -39,7 +39,6 @@ mod room;
 mod seeded;
 pub mod sense;
 mod subs;
-mod vet;
 pub use seeded::Place;
 
 #[cfg(test)]
@@ -602,7 +601,7 @@ impl Run<'_, '_> {
                 goal.lang,
             );
         }
-        if self.given_only(sink) {
+        if self.given_only() {
             return;
         }
         self.card_aside();
@@ -612,7 +611,6 @@ impl Run<'_, '_> {
         } else {
             goal.context.clone()
         };
-        self.vet(sink);
         // 0.5.9 ("tell me a joke" read a blocked task): asides hold no records.
         self.world
             .retain(|l| !self.aside || crate::features::bot::tools::guide::kept_on_aside(l));
@@ -671,7 +669,6 @@ impl Run<'_, '_> {
                 // ran the must-pass run's slowest turns (to 41.8 s).
                 answer_only: self.redraft_only,
                 note: self.cx.kind == RunKind::Background,
-                checks: protocol::answered_checks(&self.world),
             };
             let offered = protocol::offer(self.cx.registry, holds, &self.out);
             let calls = match self.generate(&offered, sink) {
