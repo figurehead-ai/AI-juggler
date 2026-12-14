@@ -116,12 +116,19 @@ impl Presence {
     }
 }
 
-/// A stored entity's node written again with one more mark.
-fn marked(entity: &StoredEntity, mark: &str, now: i64) -> Option<gyrus::NewNode> {
+/// A stored entity's registered kind and its record's id (its `id` prop,
+/// else its key after the kind).
+pub(super) fn kind_and_id(entity: &StoredEntity) -> Option<(&'static pack::NodeKind, &str)> {
     let kind = pack::entity(&entity.kind)?;
     let id = entity
         .prop("id")
         .or_else(|| entity.key.split_once(':').map(|(_, rest)| rest))?;
+    Some((kind, id))
+}
+
+/// A stored entity's node written again with one more mark.
+fn marked(entity: &StoredEntity, mark: &str, now: i64) -> Option<gyrus::NewNode> {
+    let (kind, id) = kind_and_id(entity)?;
     let mut props = entity.props.as_object().cloned().unwrap_or_default();
     props.insert(mark.to_owned(), serde_json::json!(now));
     Some(rewrite(

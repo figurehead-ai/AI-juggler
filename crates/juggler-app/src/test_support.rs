@@ -366,6 +366,23 @@ pub(crate) fn holding(dir: &std::path::Path, canary: &str) -> Vec<std::path::Pat
         .collect()
 }
 
+/// The WAL folded into `state`'s database, then the files in `dir` that
+/// still hold `canary` (see [`holding`]).
+pub(crate) fn holding_after_checkpoint(
+    state: &crate::state::AppState,
+    dir: &std::path::Path,
+    canary: &str,
+) -> Vec<std::path::PathBuf> {
+    state
+        .storage
+        .lock()
+        .expect("the store")
+        .raw_conn()
+        .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+        .expect("a checkpoint");
+    holding(dir, canary)
+}
+
 /// The Rust sources under `dir`.
 pub(crate) fn rust_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     files_under(dir)

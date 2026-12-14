@@ -19,8 +19,10 @@ use super::echo::{self, LocalClock, Unnamed};
 use super::model::{Watch, WatchId};
 use super::store::{self, Stored, WatchStore};
 use super::words::{self, Lang};
-use crate::features::ai::world::pack::Sort;
-use crate::features::ai::world::stated::{self, Saved};
+use crate::features::ai::world::{
+    pack::Sort,
+    stated::{self, Saved},
+};
 use crate::state::AppState;
 
 /// The module whose settings these are (the evidence's first part).

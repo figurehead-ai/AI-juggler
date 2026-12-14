@@ -120,10 +120,7 @@ fn app_name(storage: &Storage, id: &str) -> Option<String> {
 /// The name any surviving record gives `entity`: its kind's module's
 /// record, then an alias's (a removed folder's name).
 fn surviving_name(storage: &Storage, identity: &Identity, entity: &StoredEntity) -> Option<String> {
-    let kind = pack::entity(&entity.kind)?;
-    let id = entity
-        .prop("id")
-        .or_else(|| entity.key.split_once(':').map(|(_, rest)| rest))?;
+    let (kind, id) = super::lifecycle::kind_and_id(entity)?;
     RECORD_NAMES
         .iter()
         .filter(|(name, _)| !kind.name_from.is_empty() && *name == kind.name_from)

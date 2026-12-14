@@ -43,6 +43,18 @@ pub const PER_PASS: usize = 40;
 /// How long one call may take.
 const CALL: Duration = Duration::from_secs(30);
 
+/// `request` asked of Bot's engine on the background lane, within
+/// [`CALL`]: the answer's text when the engine finished it (none when it
+/// failed or stopped short; the upkeep asks again next pass).
+pub(super) fn asked_in_background(model: &dyn BotModel, request: &Request) -> Option<String> {
+    let stop = Stop::at(Instant::now() + CALL);
+    model
+        .generate_in(request, &stop, Some(Lane::Background))
+        .ok()
+        .filter(|g| g.draft.finish == crate::features::ai::engine::Finish::Stop)
+        .map(|g| g.draft.text)
+}
+
 /// What one pass did (numbers only, for the upkeep's log).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Rated {
@@ -254,12 +266,8 @@ pub fn pass(
         if !items.is_empty() {
             out.asked += items.len();
             let lines: Vec<String> = items.iter().map(|i| i.line.clone()).collect();
-            let stop = Stop::at(Instant::now() + CALL);
-            let answered = model
-                .generate_in(&request(&lines), &stop, Some(Lane::Background))
-                .ok()
-                .filter(|g| g.draft.finish == crate::features::ai::engine::Finish::Stop)
-                .and_then(|g| parse(&g.draft.text, items.len()));
+            let answered = asked_in_background(model, &request(&lines))
+                .and_then(|text| parse(&text, items.len()));
             let Some(ratings) = answered else {
                 // The engine failed or answered in another shape: the
                 // items are asked again next pass.

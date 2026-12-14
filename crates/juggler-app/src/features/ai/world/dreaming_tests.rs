@@ -16,7 +16,8 @@ use gyrus::Batch;
 use jiff::tz::TimeZone;
 use juggler_core::storage::NewNotice;
 
-use super::gate::{Candidate, Live, Named, Provenance, What, Words, Writer, Written};
+use super::gate::{Candidate, Live, Named, Provenance, What, Words, Written};
+use super::test_support::write_through_gate;
 use super::tests::state;
 use super::{dreaming, outcomes, pack};
 use crate::state::AppState;
@@ -121,15 +122,7 @@ fn a_reflection_is_promoted_when_its_pattern_agrees_and_retired_when_it_is_gone(
     session(&state);
     failures(&state, 0, &[MON + 10 * HOUR, MON + DAY + 10 * HOUR]);
     let reflect = |words: &str| {
-        let storage = state.storage.lock().unwrap();
-        let snap = state.world.ready(&state, &storage).unwrap();
-        let live = Live {
-            snap: &snap,
-            reader: storage.world(),
-        };
-        let utc = TimeZone::UTC;
-        let mut writer = Writer::new(&live, &pack::NoAliases, &utc);
-        let written = writer.write(&Candidate {
+        let thought = Candidate {
             what: What::State {
                 predicate: "insight".to_owned(),
                 subject: Named::key("session:s-web"),
@@ -140,15 +133,9 @@ fn a_reflection_is_promoted_when_its_pattern_agrees_and_retired_when_it_is_gone(
             provenance: Provenance::Model {
                 cites: vec![pattern_key()],
             },
-        });
-        let batch = writer.finish();
-        drop(snap);
-        state
-            .world
-            .write(&state, &storage, &batch, MON + 2 * DAY)
-            .unwrap();
-        match written {
-            Written::Added(key) => key,
+        };
+        match write_through_gate(&state, &[thought], MON + 2 * DAY).pop() {
+            Some(Written::Added(key)) => key,
             other => panic!("{other:?}"),
         }
     };

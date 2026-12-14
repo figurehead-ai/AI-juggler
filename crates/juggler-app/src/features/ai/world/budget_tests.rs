@@ -21,8 +21,7 @@ use std::time::{Duration, Instant};
 use super::assemble::{Ask, SHARE_TOKENS, TOP_K, assemble};
 use super::tests::state;
 use crate::features::bot::dto::{BotRowInfo, BotRowKind, BotState};
-use crate::features::bot::world::tests_support::row;
-use crate::features::bot::world::{Named, World};
+use crate::features::bot::world::{Named, World, tests_support::row};
 
 const NOW: i64 = 1_795_521_600_000;
 

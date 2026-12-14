@@ -19,7 +19,6 @@
 
 use std::fmt::Write as _;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use gyrus::{Batch, NodeRow};
 use jiff::tz::TimeZone;
@@ -31,8 +30,8 @@ use super::event::int;
 use super::gate::{Candidate, Live, Named, Provenance, What, Words, Writer, Written};
 use super::pack::{self, NoAliases, Sort};
 use super::{outcome_reason, pattern};
-use crate::features::ai::broker::{BG_OUTPUT_MAX, Lane};
-use crate::features::ai::engine::{Decoding, Finish, Request, Stop};
+use crate::features::ai::broker::BG_OUTPUT_MAX;
+use crate::features::ai::engine::{Decoding, Request};
 use crate::features::bot::model::BotModel;
 use crate::features::bot::world::World;
 use crate::state::AppState;
@@ -47,8 +46,6 @@ const READ: usize = 2_000;
 pub const AT_LEAST: usize = 2;
 /// The longest insight, in characters.
 pub const MAX_CHARS: usize = 200;
-/// How long one call may take.
-const CALL: Duration = Duration::from_secs(30);
 
 /// What one pass did (numbers only, for the upkeep's log).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -263,14 +260,6 @@ fn offered(state: &AppState, world: &World, now_ms: i64, zone: &TimeZone) -> Vec
     let Ok(rows) = reader.of_kind(kind, 0, READ) else {
         return Vec::new();
     };
-    let strength = |row: &NodeRow| {
-        let half = row
-            .props
-            .get("half_life")
-            .and_then(Value::as_f64)
-            .unwrap_or(30.0);
-        gyrus::score::as_of_now(row.intensity, now_ms.saturating_sub(row.as_of), half)
-    };
     let mut rows: Vec<NodeRow> = rows
         .into_iter()
         .filter(|row| {
@@ -284,11 +273,7 @@ fn offered(state: &AppState, world: &World, now_ms: i64, zone: &TimeZone) -> Vec
                 && int(&row.props, REFLECTED) != count
         })
         .collect();
-    rows.sort_by(|a, b| {
-        strength(b)
-            .total_cmp(&strength(a))
-            .then(int(&b.props, COUNT).cmp(&int(&a.props, COUNT)))
-    });
+    rows.sort_by(|a, b| pattern::by_strength(b, a, now_ms));
     let name_of = |key: &str| outcome_reason::entity_words(&storage, world, key);
     rows.into_iter()
         .filter_map(|row| {
@@ -315,12 +300,8 @@ pub fn pass(
     }
     let lines: Vec<String> = offered.iter().map(|o| o.line.clone()).collect();
     out.asked = true;
-    let stop = Stop::at(Instant::now() + CALL);
-    let answered = model
-        .generate_in(&request(&lines), &stop, Some(Lane::Background))
-        .ok()
-        .filter(|g| g.draft.finish == Finish::Stop)
-        .and_then(|g| checked(&g.draft.text, &lines));
+    let answered = super::rate::asked_in_background(model, &request(&lines))
+        .and_then(|text| checked(&text, &lines));
     let Some((insights, dropped)) = answered else {
         // Asked again next pass.
         out.failed = true;

@@ -19,9 +19,9 @@
 use std::sync::Arc;
 
 use gyrus::{Label, NewNode};
-use juggler_core::storage::NewNotice;
 use juggler_core::storage::memory::world::entity_key;
 
+use super::test_support::limit_notice;
 use super::tests::state;
 use super::{maintain, memories, pack};
 use crate::features::ai::tools::reads::Reads as _;
@@ -100,23 +100,10 @@ fn maintainer(state: &Arc<AppState>, now_ms: i64) -> World {
     }
 }
 
-/// A limit notice on `folder`, `ago` ms before `now_ms`.
+/// A limit notice on `folder` at `at`.
 fn limit_hit(state: &Arc<AppState>, folder: &str, at: i64) {
     let storage = state.storage.lock().unwrap();
-    storage
-        .notices()
-        .record(
-            &NewNotice {
-                key: format!("limit:{folder}:{at}"),
-                kind: "limit".to_owned(),
-                origin: "app".to_owned(),
-                title: "a generic line".to_owned(),
-                data: format!(r#"{{"target": {{"account_id": "{folder}"}}}}"#),
-                ..Default::default()
-            },
-            at,
-        )
-        .unwrap();
+    limit_notice(&storage, format!("limit:{folder}:{at}"), folder, at);
 }
 
 /// Work hit its limit 7 times on 5 days (a burst of 3 in one hour on the
@@ -135,6 +122,33 @@ fn hits(state: &Arc<AppState>, now_ms: i64) {
         limit_hit(state, folder, now_ms - n * DAY);
     }
     limit_hit(state, "claude-personal", now_ms - 2 * DAY);
+}
+
+/// The maintainer's shape at the real clock, kept by one upkeep pass
+/// (Work's and Personal's limit hits first, when `with_hits`).
+struct Kept {
+    _dir: tempfile::TempDir,
+    state: Arc<AppState>,
+    now_ms: i64,
+    world: World,
+    pass: maintain::Passed,
+}
+
+fn kept(with_hits: bool) -> Kept {
+    let (dir, state) = state();
+    let now_ms = now();
+    let world = maintainer(&state, now_ms);
+    if with_hits {
+        hits(&state, now_ms);
+    }
+    let pass = maintain::pass_over(&state, &|| false, &|| Some(world.clone()));
+    Kept {
+        _dir: dir,
+        state,
+        now_ms,
+        world,
+        pass,
+    }
 }
 
 /// The smart context's lines for `question` over the records `world`
@@ -180,11 +194,13 @@ fn lines(state: &Arc<AppState>, question: &str, about: &[BotRowInfo]) -> Vec<Str
 /// own; an Account that never hit its limit gets no such line (§11.6).
 #[test]
 fn a_named_accounts_pattern_says_how_often_and_since_when() {
-    let (_dir, state) = state();
-    let now_ms = now();
-    let world = maintainer(&state, now_ms);
-    hits(&state, now_ms);
-    let pass = maintain::pass_over(&state, &|| false, &|| Some(world.clone()));
+    let Kept {
+        _dir,
+        state,
+        world,
+        pass,
+        ..
+    } = kept(true);
     assert_eq!(pass.events, 8, "{pass:?}");
     let work = account_id("anthropic", "w1");
     {
@@ -220,11 +236,13 @@ fn a_named_accounts_pattern_says_how_often_and_since_when() {
 /// one, before Grok, with none, when the question names all three.
 #[test]
 fn an_accounts_patterns_raise_its_rank() {
-    let (_dir, state) = state();
-    let now_ms = now();
-    let world = maintainer(&state, now_ms);
-    hits(&state, now_ms);
-    maintain::pass_over(&state, &|| false, &|| Some(world.clone()));
+    let Kept {
+        _dir,
+        state,
+        now_ms,
+        world,
+        ..
+    } = kept(true);
     let key = |hash: &str| entity_key("account", &account_id("anthropic", hash));
     {
         let storage = state.storage.lock().unwrap();
@@ -253,10 +271,13 @@ fn an_accounts_patterns_raise_its_rank() {
 /// among the lines.
 #[test]
 fn a_node_that_cant_be_read_is_said_as_skipped() {
-    let (_dir, state) = state();
-    let now_ms = now();
-    let world = maintainer(&state, now_ms);
-    maintain::pass_over(&state, &|| false, &|| Some(world.clone()));
+    let Kept {
+        _dir,
+        state,
+        now_ms,
+        world,
+        ..
+    } = kept(false);
     let gone = "s-gone";
     {
         let storage = state.storage.lock().unwrap();
@@ -293,10 +314,9 @@ fn a_node_that_cant_be_read_is_said_as_skipped() {
 /// State is said with whose it is; forgetting the name forgets its State.
 #[test]
 fn the_users_name_and_language_are_states() {
-    let (_dir, state) = state();
-    let now_ms = now();
-    let world = maintainer(&state, now_ms);
-    maintain::pass_over(&state, &|| false, &|| Some(world.clone()));
+    let Kept {
+        _dir, state, world, ..
+    } = kept(false);
     let memory = crate::features::bot::memory::remember_name;
     memory(&state, &world, "Sam", "t-1").unwrap().unwrap();
     crate::features::bot::memory::remember_lang(&state, &world, "de", "t-2")
@@ -360,11 +380,12 @@ fn the_users_name_and_language_are_states() {
 /// §10a, §13.9: about counts each memory sort by SQLite and says it.
 #[test]
 fn about_counts_each_sort() {
-    let (_dir, state) = state();
-    let now_ms = now();
-    let world = maintainer(&state, now_ms);
-    hits(&state, now_ms);
-    maintain::pass_over(&state, &|| false, &|| Some(world.clone()));
+    let Kept {
+        _dir,
+        state,
+        now_ms,
+        ..
+    } = kept(true);
     let said = crate::features::bot::about::lines(&state, "memory", false, now_ms, &[]);
     let line = said
         .iter()

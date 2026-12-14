@@ -200,22 +200,10 @@ pub fn entity_reason(
 ) -> Option<String> {
     let kind = pack::Sort::Pattern.node_kind()?;
     let rows = reader.linked_to(key, INVOLVES, kind, PATTERNS_READ).ok()?;
-    let strength = |row: &gyrus::NodeRow| {
-        let half = row
-            .props
-            .get("half_life")
-            .and_then(Value::as_f64)
-            .unwrap_or(30.0);
-        gyrus::score::as_of_now(row.intensity, now_ms.saturating_sub(row.as_of), half)
-    };
     let best = rows
         .iter()
         .filter(|row| pattern::subject(&row.props) == Some(key))
-        .max_by(|a, b| {
-            strength(a)
-                .total_cmp(&strength(b))
-                .then(int(&a.props, "count").cmp(&int(&b.props, "count")))
-        })?;
+        .max_by(|a, b| pattern::by_strength(a, b, now_ms))?;
     let compose = |name: &str| {
         let mut props = best.props.clone();
         // The reason is short: its usual day and time are the row's.

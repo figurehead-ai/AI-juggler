@@ -711,20 +711,12 @@ fn the_replayed_notices_are_events_on_the_account_a_folder_names() {
         folders(&storage);
         for (n, folder) in ["claude-max", "claude-max-app"].iter().enumerate() {
             let at = NOW - (3 - i64::try_from(n).unwrap()) * DAY;
-            storage
-                .notices()
-                .record(
-                    &juggler_core::storage::NewNotice {
-                        key: format!("limit:{folder}"),
-                        kind: "limit".to_owned(),
-                        origin: "app".to_owned(),
-                        title: "a generic line".to_owned(),
-                        data: format!(r#"{{"target": {{"account_id": "{folder}"}}}}"#),
-                        ..Default::default()
-                    },
-                    at,
-                )
-                .unwrap();
+            crate::features::ai::world::test_support::limit_notice(
+                &storage,
+                format!("limit:{folder}"),
+                folder,
+                at,
+            );
         }
     }
     let pass = maintain::pass_over(&state, &|| false, &|| Some(world.clone()));

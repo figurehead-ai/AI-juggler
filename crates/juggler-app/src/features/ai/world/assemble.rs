@@ -276,12 +276,7 @@ fn words(text: &str) -> String {
 pub fn unnamed_words(world: &World, question: &str) -> String {
     let mut asked = words(question);
     let mut names: Vec<String> = world
-        .accounts
-        .iter()
-        .chain(&world.sessions)
-        .chain(&world.tasks)
-        .chain(&world.pools)
-        .filter(|row| !row.name_hidden)
+        .named_rows()
         .map(|row| row.title.as_str())
         .chain(world.projects.iter().map(|p| p.name.as_str()))
         .map(|name| words(name.split(" \u{b7} ").next().unwrap_or(name)))

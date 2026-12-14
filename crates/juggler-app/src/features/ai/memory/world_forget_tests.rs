@@ -10,6 +10,7 @@ use juggler_core::storage::memory::Actor;
 
 use crate::features::ai::world::gate::{Candidate, Named, Provenance, What, Words, Written};
 use crate::features::ai::world::link::USER_KEY;
+use crate::features::ai::world::test_support::user_action;
 
 const CANARY: &str = "qzxwvsortcanary";
 const NOW: i64 = 1_797_249_600_000;
@@ -43,16 +44,11 @@ fn every_sort_is_really_deleted() {
     let data = dir.path().to_path_buf();
     let state = crate::test_support::bare_state(data.clone());
     let learned = Candidate {
-        what: What::Event {
-            kind: "action_observed".to_owned(),
-            roles: vec![("user".to_owned(), "me".to_owned())],
-            qualities: Vec::new(),
-            fields: vec![
-                ("what".to_owned(), said("opened")),
-                // The thing acted on: `action_observed` splits by it.
-                ("about".to_owned(), Words::trusted(ABOUT)),
-            ],
-        },
+        what: user_action(vec![
+            ("what".to_owned(), said("opened")),
+            // The thing acted on: `action_observed` splits by it.
+            ("about".to_owned(), Words::trusted(ABOUT)),
+        ]),
         at_ms: NOW,
         provenance: Provenance::Module {
             name: crate::features::learning::MODULE.to_owned(),
@@ -143,12 +139,6 @@ fn every_sort_is_really_deleted() {
     // The user forgets their own entity's memories: the rest goes.
     let gone = super::forget_entity(&state, USER_KEY, &Actor::User).unwrap();
     assert_eq!(gone.nodes, 3, "{:?}", kinds(&state));
-    let storage = state.storage.lock().unwrap();
-    storage
-        .raw_conn()
-        .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
-        .unwrap();
-    drop(storage);
-    let holding = crate::test_support::holding(&data, CANARY);
+    let holding = crate::test_support::holding_after_checkpoint(&state, &data, CANARY);
     assert!(holding.is_empty(), "these still hold it: {holding:?}");
 }

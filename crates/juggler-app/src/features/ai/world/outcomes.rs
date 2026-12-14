@@ -189,52 +189,12 @@ pub fn still_waiting(was: &[(i64, i64)], waiting: &[i64], now_ms: i64) -> Vec<(i
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
 
-    use std::collections::{HashMap, HashSet};
-
     use serde_json::json;
 
     use super::*;
     use crate::features::ai::world::event::int;
     use crate::features::ai::world::pack::{AliasMap, NoAliases};
-
-    /// What a test's world holds: entity keys, and the props written.
-    #[derive(Default)]
-    pub(crate) struct Held {
-        pub entities: HashSet<String>,
-        pub props: HashMap<String, Value>,
-    }
-
-    impl Stored for Held {
-        fn has(&self, key: &str) -> bool {
-            self.entities.contains(key) || self.props.contains_key(key)
-        }
-
-        fn props(&self, key: &str) -> Option<Value> {
-            self.props.get(key).cloned()
-        }
-
-        fn states_about(&self, _subject: &str) -> Vec<(String, Value)> {
-            Vec::new()
-        }
-    }
-
-    impl Held {
-        fn with(keys: &[&str]) -> Self {
-            Self {
-                entities: keys.iter().map(|k| (*k).to_owned()).collect(),
-                props: HashMap::new(),
-            }
-        }
-
-        /// Takes a written batch in, as the store would.
-        fn take(&mut self, batch: &Batch) {
-            for op in &batch.ops {
-                if let gyrus::Op::Upsert(node) = op {
-                    self.props.insert(node.key.clone(), node.props.clone());
-                }
-            }
-        }
-    }
+    use crate::features::ai::world::test_support::Held;
 
     /// 2026-12-01 00:00 UTC, a Tuesday.
     const DEC_1: i64 = 1_796_083_200_000;

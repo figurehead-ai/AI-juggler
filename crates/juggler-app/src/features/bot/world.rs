@@ -114,6 +114,17 @@ impl World {
             .and_then(|r| r.pool.clone())
     }
 
+    /// The rows whose names may be said: every Account, session, task and
+    /// pool the guard didn't hide.
+    pub fn named_rows(&self) -> impl Iterator<Item = &BotRowInfo> {
+        self.accounts
+            .iter()
+            .chain(&self.sessions)
+            .chain(&self.tasks)
+            .chain(&self.pools)
+            .filter(|row| !row.name_hidden)
+    }
+
     /// Every row, by kind and id.
     #[must_use]
     pub fn find(&self, kind: BotRowKind, id: &str) -> Option<&BotRowInfo> {

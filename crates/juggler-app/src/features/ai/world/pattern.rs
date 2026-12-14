@@ -44,6 +44,23 @@ fn counts(props: &Value, name: &str, len: usize) -> Vec<i64> {
     out
 }
 
+/// Which of two patterns is the stronger now: its outcome's strength
+/// faded to `now_ms` (its own half-life, else 30 days), then its count.
+#[must_use]
+pub fn by_strength(a: &gyrus::NodeRow, b: &gyrus::NodeRow, now_ms: i64) -> std::cmp::Ordering {
+    let strength = |row: &gyrus::NodeRow| {
+        let half = row
+            .props
+            .get("half_life")
+            .and_then(Value::as_f64)
+            .unwrap_or(30.0);
+        gyrus::score::as_of_now(row.intensity, now_ms.saturating_sub(row.as_of), half)
+    };
+    strength(a)
+        .total_cmp(&strength(b))
+        .then(int(&a.props, "count").cmp(&int(&b.props, "count")))
+}
+
 /// The days a pattern lists, newest first.
 #[must_use]
 pub fn days(props: &Value) -> Vec<String> {

@@ -170,12 +170,7 @@ pub fn by_name(world: &crate::features::bot::world::World, aliases: &[Row], said
             .to_owned()
     };
     let mut all: Vec<Issued> = world
-        .accounts
-        .iter()
-        .chain(&world.sessions)
-        .chain(&world.tasks)
-        .chain(&world.pools)
-        .filter(|row| !row.name_hidden)
+        .named_rows()
         .map(|row| Issued {
             kind: RefKind::of_row(row.kind),
             id: row.id.clone(),

@@ -308,18 +308,18 @@ mod tests {
             !data.join("restore-staging").exists(),
             "the staged backup is still there"
         );
-        let storage = state.storage.lock().unwrap();
-        let token = storage.app_settings().get("restore_token").unwrap();
+        let token = state
+            .storage
+            .lock()
+            .unwrap()
+            .app_settings()
+            .get("restore_token")
+            .unwrap();
         assert!(
             token.unwrap_or_default().is_empty(),
             "the confirmation stands"
         );
-        storage
-            .raw_conn()
-            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
-            .unwrap();
-        drop(storage);
-        let holding = crate::test_support::holding(&data, CANARY);
+        let holding = crate::test_support::holding_after_checkpoint(&state, &data, CANARY);
         assert!(holding.is_empty(), "these still hold it: {holding:?}");
     }
 

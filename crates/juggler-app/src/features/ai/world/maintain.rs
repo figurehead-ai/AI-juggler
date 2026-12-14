@@ -106,9 +106,6 @@ pub fn pass(state: &Arc<AppState>, busy: &dyn Fn() -> bool) -> Passed {
         && let Some(world) = world.as_ref()
     {
         with_ai(state, world, busy);
-        if !busy() {
-            reflect_new(state, world, busy);
-        }
     }
     out
 }
@@ -132,40 +129,11 @@ fn consolidate(state: &Arc<AppState>, out: &mut Passed, busy: &dyn Fn() -> bool,
     out.consolidated = done;
 }
 
-/// Dreaming's reflections on Bot's own engine, when Bot has AI (no AI
-/// for Bot: nothing is asked), logged as one `memory.reflected` event
-/// with the keys kept.
-fn reflect_new(
-    state: &Arc<AppState>,
-    world: &crate::features::bot::world::World,
-    busy: &dyn Fn() -> bool,
-) {
-    use crate::features::ai::service;
-    let routed = service::route_on(
-        service::shared(),
-        state,
-        crate::features::ai::dto::AiJob::Bot.job(),
-    );
-    if routed.is_err() {
-        return;
-    }
-    let model = crate::features::bot::model::Live::new(service::shared(), state);
-    let done = super::reflect::pass(state, &model, world, busy);
-    if !done.asked {
-        return;
-    }
+/// One `memory.<verb>` event in the AI log, `payload` its numbers.
+fn logged(state: &AppState, verb: &'static str, payload: serde_json::Value) {
     if let Ok(storage) = state.storage.lock() {
-        let mut event = NewEvent::new(
-            state.notifier.clock().now,
-            Stream::Memory,
-            "reflected",
-            Actor::App,
-        );
-        event.payload = serde_json::json!({
-            "kept": done.kept,
-            "dropped": done.dropped,
-            "failed": done.failed,
-        });
+        let mut event = NewEvent::new(state.notifier.clock().now, Stream::Memory, verb, Actor::App);
+        event.payload = payload;
         let _ = storage.ai_log().append(&event, None);
     }
 }
@@ -182,7 +150,9 @@ fn aliases(state: &AppState) -> Box<dyn super::pack::Aliases> {
 
 /// What needs Bot's own engine, when Bot has AI (none: nothing is
 /// asked): the nodes due their meaning embedded (0.5.10: in the upkeep,
-/// not on every turn), then the memory score's second step.
+/// not on every turn), then the memory score's second step, logged as one
+/// `memory.rated` event, then dreaming's reflections, logged as one
+/// `memory.reflected` event with the keys kept.
 fn with_ai(
     state: &Arc<AppState>,
     world: &crate::features::bot::world::World,
@@ -203,24 +173,33 @@ fn with_ai(
         return;
     }
     let rated = super::rate::pass(state, &model, world, busy);
-    if rated == super::rate::Rated::default() {
+    if rated != super::rate::Rated::default() {
+        logged(
+            state,
+            "rated",
+            serde_json::json!({
+                "asked": rated.asked,
+                "rated": rated.rated,
+                "gone": rated.gone,
+                "failed": rated.failed,
+                "stopped": rated.stopped,
+            }),
+        );
+    }
+    if busy() {
         return;
     }
-    if let Ok(storage) = state.storage.lock() {
-        let mut event = NewEvent::new(
-            state.notifier.clock().now,
-            Stream::Memory,
-            "rated",
-            Actor::App,
+    let done = super::reflect::pass(state, &model, world, busy);
+    if done.asked {
+        logged(
+            state,
+            "reflected",
+            serde_json::json!({
+                "kept": done.kept,
+                "dropped": done.dropped,
+                "failed": done.failed,
+            }),
         );
-        event.payload = serde_json::json!({
-            "asked": rated.asked,
-            "rated": rated.rated,
-            "gone": rated.gone,
-            "failed": rated.failed,
-            "stopped": rated.stopped,
-        });
-        let _ = storage.ai_log().append(&event, None);
     }
 }
 

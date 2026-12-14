@@ -334,11 +334,7 @@ fn a_named_record_answers_with_its_own_state() {
     );
 }
 
-pub(super) fn state() -> (tempfile::TempDir, Arc<AppState>) {
-    let dir = tempfile::tempdir().unwrap();
-    let state = crate::test_support::bare_state(dir.path().to_path_buf());
-    (dir, state)
-}
+pub(super) use crate::test_support::temp_state as state;
 
 /// 0.5.2 G37: a pool "Team" holding these tasks (id, title, status).
 pub(super) fn seed_tasks(

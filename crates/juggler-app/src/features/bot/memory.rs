@@ -471,12 +471,27 @@ pub fn remember_name(
     name: &str,
     turn: &str,
 ) -> AppResult<Option<BotMemoryInfo>> {
-    let record = name_record(name, turn, world.now_ms);
+    told_and_kept(
+        state,
+        world,
+        &name_record(name, turn, world.now_ms),
+        NAME_KEY,
+    )
+}
+
+/// Keeps `record`, what the user told about themselves under `key`, and
+/// its State on the user's node once the gate took it.
+fn told_and_kept(
+    state: &Arc<AppState>,
+    world: &World,
+    record: &NewRecord,
+    key: &str,
+) -> AppResult<Option<BotMemoryInfo>> {
     let kept = in_store(state, |storage, writer, graph| {
-        write_record(storage, writer, world, &record, graph)
+        write_record(storage, writer, world, record, graph)
     })?;
     if kept.is_some() {
-        told_as_state(state, NAME_KEY);
+        told_as_state(state, key);
     }
     Ok(kept)
 }
@@ -510,14 +525,12 @@ pub fn remember_lang(
     tag: &str,
     turn: &str,
 ) -> AppResult<Option<BotMemoryInfo>> {
-    let record = lang_record(tag, turn, world.now_ms);
-    let kept = in_store(state, |storage, writer, graph| {
-        write_record(storage, writer, world, &record, graph)
-    })?;
-    if kept.is_some() {
-        told_as_state(state, LANG_KEY);
-    }
-    Ok(kept)
+    told_and_kept(
+        state,
+        world,
+        &lang_record(tag, turn, world.now_ms),
+        LANG_KEY,
+    )
 }
 
 /// 0.5.10 (Bot memory v2 §10a): the predicates the user's name and

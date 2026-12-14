@@ -16,20 +16,16 @@ use gyrus::Batch;
 use jiff::tz::TimeZone;
 
 use super::*;
-use crate::features::ai::world::gate::{Candidate, Live, Provenance, What, Writer, Written};
+use crate::features::ai::world::gate::Written;
+use crate::features::ai::world::test_support::{session_failed, write_through_gate};
 use crate::features::bot::dto::{BotRowKind, BotState};
 use crate::features::bot::world::tests_support::row;
+use crate::test_support::temp_state as state;
 
 const HOUR: i64 = 3_600_000;
 const DAY: i64 = 24 * HOUR;
 /// Monday 30 Nov 2026, 00:00 UTC.
 const MON: i64 = 1_795_996_800_000;
-
-fn state() -> (tempfile::TempDir, Arc<AppState>) {
-    let dir = tempfile::tempdir().unwrap();
-    let state = crate::test_support::bare_state(dir.path().to_path_buf());
-    (dir, state)
-}
 
 /// The persona bank's maintainer-shaped sessions: `s-web` (project
 /// `shop-web`) and `s-api` (project `shop-api`), as an entities pass
@@ -49,38 +45,16 @@ fn sessions(state: &Arc<AppState>) {
 /// `session` stopped with an error at each of `times`, through the write
 /// path.
 fn failed(state: &Arc<AppState>, session: &str, first: i64, times: &[i64]) {
-    let storage = state.storage.lock().unwrap();
-    let snap = state.world.ready(state, &storage).unwrap();
-    let live = Live {
-        snap: &snap,
-        reader: storage.world(),
-    };
-    let utc = TimeZone::UTC;
-    let mut writer = Writer::new(&live, &crate::features::ai::world::pack::NoAliases, &utc);
-    for (n, at) in times.iter().enumerate() {
-        let id = first + i64::try_from(n).unwrap();
-        let written = writer.write(&Candidate {
-            what: What::Event {
-                kind: "session_failed".to_owned(),
-                roles: vec![("session".to_owned(), session.to_owned())],
-                qualities: Vec::new(),
-                fields: Vec::new(),
-            },
-            at_ms: *at,
-            provenance: Provenance::Notice {
-                kind: "failed".to_owned(),
-                key: format!("failed:{session}:{id}"),
-                id,
-            },
-        });
+    let candidates: Vec<_> = (first..)
+        .zip(times)
+        .map(|(id, at)| session_failed(session, id, *at))
+        .collect();
+    for written in write_through_gate(state, &candidates, MON) {
         assert!(
             matches!(written, Written::Added(_) | Written::Counted(_)),
             "{written:?}"
         );
     }
-    let batch = writer.finish();
-    drop(snap);
-    state.world.write(state, &storage, &batch, MON).unwrap();
 }
 
 fn session_row(id: &str, project: &str) -> Row {
