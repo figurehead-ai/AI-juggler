@@ -218,6 +218,8 @@ READER_ALLOWED = ALLOWED + (
     # read of Bot's own memory note) and the line itself (pure).
     "crate::features::bot::setup::KEY",
     "crate::features::bot::setup::core_line",
+    # AJ-E3888: the line naming a walk not under way (pure).
+    "crate::features::bot::setup::idle_line",
     "crate::features::bot::setup_commands::read",
     # ADR-0042 §6.2: the stated report preferences, a pure read.
     "crate::features::reports::prefs::read",
