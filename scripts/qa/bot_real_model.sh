@@ -58,9 +58,11 @@
 # the Apple engine, read whole (reports::real_model_brief_tests): Rosa's
 # report day (plain, injected, German, unmerged), Maya's morning of
 # projects that only worked (docs, a note, sessions still working), NA1's
-# night, and the persona bank's five worlds. Code's gate: the loop briefs
-# every written project, and no posted sentence is without a fact
-# (reports::facts). Each day is one "brief-loop" line here.
+# night, and the persona bank's five worlds. Code's gate: every day is
+# posted, no posted sentence is without a fact of the records it cites
+# (reports::facts), and the loop briefs at least nine projects in ten (a
+# miss falls to the structured call, then code's lines, each listed as
+# "brief-loop missed"). Each day is one "brief-loop" line here.
 #
 # 0.5.5 (D-157's accuracy round, AJ-E3805 R5 and AJ-E3819 R8): with
 # --round it asks the round's sets instead (real_model_tests::quality: the

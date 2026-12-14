@@ -324,6 +324,16 @@ the persona bank's five worlds):
   the project cites the project's records (the run was given only those), a straight-quoted name is put
   in its curly quotes, and a sentence that cites another project, gives an unmeasured figure or tells no
   fact is dropped; code's lines tell what it left out, and a measured figure the loop didn't give leads.
+- **The question asked for what wasn't there.** It always asked for "what its agent's own note says"
+  and "one sentence for each thing waiting on me". On a project whose sessions only worked, with no
+  note and nothing waiting, Apple's model obliged by inventing: the docs became "the agent's note",
+  and a session that only worked "asks whether the project is moving". The checks dropped those
+  sentences, rightly, and the project fell to code's line. The question is now built from the
+  project's own facts (`briefing::loop_question`): a note is asked for only when one came, a wait
+  only when a session waits (its question only when it asks one), and a quiet project is asked what
+  its sessions did and what its docs say it is for. "Cite the records' handles" also led the model to
+  write "(handle r1)" in its prose, refused twice as internals; the question now says to cite by
+  handle in the answer, never in a sentence.
 - **Why each loop answer was judged as it was** is logged (`report drafted … judged="answer,…"`), so
   a refusal on a real install names its check.
 - **Sessions still working get no note** (never interrupted). The still-working line says so: "3

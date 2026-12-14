@@ -272,13 +272,44 @@ pub fn loop_question(project: &Project<'_>) -> String {
     // 0.5.9 (the report-day gate: Apple's model answered the questions
     // this listed as a numbered Q&A, refused, and every project fell to
     // the single call): what the sentences say, never questions to echo.
+    // 0.5.10 (Maya's morning, recorded): asked for a note and for what
+    // waits whatever the facts held, Apple's model called the docs "the
+    // agent's note" and made up asks for sessions that only worked; so it
+    // is asked only for what this project's facts hold.
+    let ended = project.records.iter().any(|(o, _)| {
+        o.holds(super::outcome::Claim::Finished) || o.holds(super::outcome::Claim::Closed)
+    });
+    let waits = project.records.iter().any(|(o, _)| o.is_need());
+    let mut shows: Vec<&str> = Vec::new();
+    if ended {
+        shows.push("what finished or closed");
+    }
+    if !project.notes.is_empty() {
+        shows.push("its agent's note on what is done and left, as theirs");
+    }
+    if !ended && !waits {
+        shows.push("what its sessions did, from their facts");
+    }
+    if !project.about.is_empty() {
+        shows.push("what its docs (never a note) say it is for");
+    }
+    if shows.is_empty() {
+        shows.push("what waits on me");
+    }
+    let then = if waits {
+        "Then a sentence for each thing waiting on me: its session and what it waits for (a question only if its facts give one)."
+    } else {
+        "Nothing in it waits on me: tell no question or wait."
+    };
     format!(
-        "Brief me on {name} for this window; its facts are given above: call no tool. \
-         Write one to three plain sentences, no list and no headings. \
-         The first names {name} and says where it stands and what shows it: what finished or closed, and what its agent's own note says is done and left, as theirs. \
-         Give a number only from its measured progress, never another. \
-         Then one sentence for each thing waiting on me, naming its session and saying what its question asks. \
-         Name each session as written, in quotation marks, and quote nothing else; cite the records' handles."
+        "Brief me on {name} from the facts above; call no tool. \
+         One to three plain sentences, no list or headings. \
+         The first names {name}, where it stands and what shows it: {}. \
+         Numbers only from its measured progress or its facts. \
+         {then} \
+         Name each session as written, in quotation marks, quoting nothing else; \
+         cite records by handle in the answer, never in a sentence.",
+        shows.join("; ")
     )
 }
 

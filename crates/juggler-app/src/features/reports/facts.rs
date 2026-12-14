@@ -376,6 +376,9 @@ impl Facts {
             said.push_str(need);
             said.push(' ');
             said.push_str(need_terms(&outcome.state));
+            // Every need waits on the user ("“export-bookings” waits on
+            // you": a stop, a limit or a stuck session, not only a question).
+            said.push_str(" waits needs");
         }
         if outcome.turns.is_some() {
             said.push_str(" ended turns");
