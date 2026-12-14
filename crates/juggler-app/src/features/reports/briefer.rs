@@ -44,6 +44,9 @@ pub struct Briefer<'a> {
     about: Option<&'a About<'a>>,
     /// Each group's route, in order (never stored).
     pub routes: RefCell<Routes>,
+    /// Each project's checked "left" sentence ([`Self::noted_left`]), by
+    /// its name and records, kept for a report drafted again.
+    lefts: RefCell<std::collections::BTreeMap<String, Sentence>>,
 }
 
 impl<'a> Briefer<'a> {
@@ -57,6 +60,7 @@ impl<'a> Briefer<'a> {
             looper: None,
             about: None,
             routes: RefCell::new(Vec::new()),
+            lefts: RefCell::new(std::collections::BTreeMap::new()),
         }
     }
 
@@ -91,6 +95,9 @@ impl<'a> Briefer<'a> {
         if !project.records.iter().any(|(o, _)| o.noted) {
             return None;
         }
+        if let Some(left) = self.lefts.borrow().get(&left_key(project)) {
+            return Some(left.clone());
+        }
         let facts = super::facts::Facts::of_project(project);
         let mut note: Option<String> = None;
         for retry in 0..2 {
@@ -118,9 +125,14 @@ impl<'a> Briefer<'a> {
                 decisions: Vec::new(),
                 records: Vec::new(),
             };
-            return (briefing::figures_hold(&figure, project)
-                && facts.says(&left.text, &left.rows, project.lang))
-            .then_some(left);
+            let holds = briefing::figures_hold(&figure, project)
+                && facts.says(&left.text, &left.rows, project.lang);
+            if holds {
+                self.lefts
+                    .borrow_mut()
+                    .insert(left_key(project), left.clone());
+            }
+            return holds.then_some(left);
         }
         None
     }
@@ -136,6 +148,26 @@ impl<'a> Briefer<'a> {
                 said.insert(1.min(said.len()), left);
             }
         }
+    }
+
+    /// A structured brief's sentences with the "left" an earlier draft of
+    /// this report checked in place of its own (0.5.10, Rosa's German
+    /// report: the first draft's loop told the note's "left" and passed;
+    /// drafted again for two other sentences, the structured call told it
+    /// in other words no fact of the note's holds, and it was dropped).
+    fn sentences_of(&self, brief: &Brief, project: &Project<'_>) -> Vec<Sentence> {
+        let mut sentences = briefing::sentences(brief, project);
+        let Some(kept) = self.lefts.borrow().get(&left_key(project)).cloned() else {
+            return sentences;
+        };
+        match sentences
+            .iter()
+            .position(|s| !brief.left.is_empty() && s.text == brief.left)
+        {
+            Some(at) => sentences[at] = kept,
+            None => sentences.insert(1.min(sentences.len()), kept),
+        }
+        sentences
     }
 
     /// One project's sentences, how they were written, and whether the
@@ -208,7 +240,7 @@ impl<'a> Briefer<'a> {
                 Some(brief) => match briefing::holds(&brief, project) {
                     Ok(()) => {
                         let (sentences, missing) = briefing::told_once(
-                            briefing::sentences(&brief, project),
+                            self.sentences_of(&brief, project),
                             brief.decisions.len(),
                             &[],
                             project,
@@ -242,7 +274,7 @@ impl<'a> Briefer<'a> {
             let mut missing =
                 briefing::unnamed_evidence(&briefing::texts(&brief), &brief.records, project);
             let (sentences, untold) = briefing::told_once(
-                briefing::sentences(&brief, project),
+                self.sentences_of(&brief, project),
                 brief.decisions.len(),
                 &missing,
                 project,
@@ -262,6 +294,12 @@ impl<'a> Briefer<'a> {
             missing: Vec::new(),
         })
     }
+}
+
+/// A project's key for its kept "left": its name and its records.
+fn left_key(project: &Project<'_>) -> String {
+    let ids: Vec<&str> = project.records.iter().map(|(_, r)| r.id.as_str()).collect();
+    format!("{}\u{1f}{}", project.name(), ids.join("\u{1f}"))
 }
 
 /// One project as it was briefed.

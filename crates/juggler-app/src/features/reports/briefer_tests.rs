@@ -713,3 +713,97 @@ fn the_notes_left_reaches_a_german_report_from_the_structured_field() {
         "{routes:?}"
     );
 }
+
+/// 0.5.10 (Rosa's German report on Apple's model): the first draft told
+/// the note's "left" and it passed; two other sentences were dropped, so
+/// the report was drafted again, and the structured call told the "left"
+/// in words no fact of the note holds ("Warenkorbseite"). The checked one
+/// is kept.
+#[test]
+fn a_report_drafted_again_keeps_the_notes_left() {
+    use crate::features::reports::report_day::{Variant, seed};
+    let day = seed(Variant::German);
+    let looper = |project: &Project<'_>| {
+        let texts: &[&str] = match project.name().as_str() {
+            "fernleaf-shop" => &[
+                "\u{201e}lazy-images\u{201c} in \u{201e}fernleaf-shop\u{201c} hat einen gemergten Pull Request.",
+            ],
+            // Apple's own, each dropped by the report's check (a task
+            // closed told as the session ended; a state quoted as a name).
+            "tidewater-admin" => &[
+                "\u{201c}tidewater-admin\u{201d} ist in dem Projekt bewegt, mit 12 von 14 Aufgaben abgeschlossen (86%)\u{2014}das zeigt die Aufzeichnung \u{201e}r1\u{201c}. Die Sitzung \u{201e}export-bookings\u{201c} ist beendet.",
+            ],
+            _ => &[
+                "\u{201e}tidewater-booking\u{201c} steht \u{201e}waiting on you\u{201c}; gemessene Fortschritte: keine. \u{201e}calendar-sync\u{201c} wartet auf deine Antwort, da \u{201e}Google Calendar returns 403 for the shared calendar. Should I switch to a service account, or ask the owner to re-share it?\u{201c}",
+            ],
+        };
+        Some(Draft {
+            sentences: texts
+                .iter()
+                .map(|text| Sentence {
+                    text: (*text).to_owned(),
+                    rows: Vec::new(),
+                })
+                .collect(),
+            ..Draft::default()
+        })
+    };
+    let asked = std::rc::Rc::new(std::cell::Cell::new(0_u32));
+    let counted = std::rc::Rc::clone(&asked);
+    let structured = move |request: &crate::features::ai::engine::Request| {
+        let answer = if request.prompt.contains("fernleaf-shop") {
+            counted.set(counted.get() + 1);
+            let left = if counted.get() == 1 {
+                "Seine Agentin sagt, dass die Bilder auf der Checkout-Seite noch \u{fc}brig sind."
+            } else {
+                "Sein Agent sagt, dass die Bilder f\u{fc}r die Warenkorbseite noch offen sind."
+            };
+            serde_json::json!({
+                "verdict": "moving",
+                "progress": "\u{201e}lazy-images\u{201c} in \u{201e}fernleaf-shop\u{201c} hat einen gemergten Pull Request.",
+                "left": left,
+                "decisions": [],
+                "records": [1]
+            })
+        } else {
+            serde_json::json!({"verdict": "moving", "progress": "", "left": "none", "decisions": [], "records": []})
+        };
+        Ok::<String, AiFailure>(answer.to_string())
+    };
+    let fake = Fake::with(Box::new(structured));
+    let briefer = Briefer::new(&fake, Lane::Background)
+        .in_zone(TimeZone::UTC)
+        .with_loop(&looper);
+    let storage = Storage::open_in_memory().unwrap();
+    let written = write(
+        &storage,
+        &briefer,
+        &day,
+        &TimeZone::UTC,
+        &RedactionSecrets,
+        "loop-left-de-again",
+        crate::features::reports::report_day::END,
+    )
+    .unwrap();
+    let row = storage
+        .bot_reports()
+        .get("loop-left-de-again")
+        .unwrap()
+        .unwrap();
+    let said: Vec<String> = serde_json::from_str::<serde_json::Value>(&row.sentences)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["text"].as_str().unwrap().to_owned())
+        .collect();
+    assert!(asked.get() >= 2, "drafted again: {}", asked.get());
+    assert!(
+        said.iter().any(|s| s.contains("Checkout-Seite")),
+        "{written:?} {said:?}"
+    );
+    assert!(
+        !said.iter().any(|s| s.contains("Warenkorbseite")),
+        "{said:?}"
+    );
+}

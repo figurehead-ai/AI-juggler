@@ -342,3 +342,16 @@ the persona bank's five worlds):
 - **The header reads the latest word**: a report posted after the last time of day's check (an event's
   or the user's return) replaces "Checked at …: nothing new since …", and a past day is said as a
   sentence says it ("Checked yesterday at 6:00 PM: nothing new since yesterday's 5:04 PM report").
+- **What a note says is left is the briefing's own field.** Asked in the loop's question, the
+  "left" was told or not by chance, and Rosa's German report left it out; a check by English words
+  can't see a German note. When a project's records carry a note, the structured briefing is asked
+  once more for its `left` field, written in the reader's language, and that sentence follows the
+  loop's first one, citing the noted records (`briefer::noted_left`). It passes the same checks as
+  every sentence and is skipped when the loop already said it (`bot::repeats::all_said`). A report
+  drafted again (another reader's dropped sentence is redrafted, not told in code's English) keeps
+  the "left" the first draft checked: on Apple's model the second structured call told it in other
+  words ("Warenkorbseite" for the note's checkout page), which no fact of the note holds.
+- **Nothing is said twice** (Bot's answers too). The model put the Floor's fact line in its own
+  sentence and code added the line again. Once code's lines are in, a clause whose words and
+  numbers an earlier clause already holds is left out (`bot::repeats`), by words, in any language;
+  the gate fails a clause said twice (`gate_case::said_twice`, must-pass 74).
