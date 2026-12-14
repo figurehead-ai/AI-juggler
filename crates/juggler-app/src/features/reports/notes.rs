@@ -696,6 +696,28 @@ pub fn gather(state: &Arc<AppState>, seed: &Seed, now_ms: i64) -> Vec<Note> {
     )
 }
 
+/// AJ-E3878 (0.5.10, the maintainer: "3 sessions still working; their
+/// notes come in the next report"): the window's sessions not asked for
+/// their note because they were working, with the setting on. Each is
+/// asked in a later report, once idle with a turn in its window
+/// ([`decide`]: a working session is never interrupted); none when the
+/// setting is off.
+#[must_use]
+pub fn asked_next(state: &crate::state::AppState, seed: &Seed) -> u32 {
+    let on = state.storage.lock().is_ok_and(|storage| enabled(&storage));
+    if !on {
+        return 0;
+    }
+    let busy = seed
+        .groups()
+        .iter()
+        .flat_map(|group| group.records.iter())
+        .filter_map(|id| seed.rows.iter().find(|r| r.id == *id))
+        .filter(|row| row.state == Some(BotState::Working))
+        .count();
+    u32::try_from(busy).unwrap_or(u32::MAX)
+}
+
 /// [`gather`] with its routes, its wait and its zone given (tests).
 pub fn gather_with(
     state: &Arc<AppState>,

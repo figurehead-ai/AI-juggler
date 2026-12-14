@@ -192,9 +192,14 @@ fn a_briefing_that_misses_is_retried_then_code_writes_it() {
 fn the_loop_briefs_first_when_it_holds() {
     let fake = Fake::with(Box::new(careful));
     let looper = |project: &Project<'_>| {
-        let row = project.records[0].1.clone();
+        let (outcome, row) = project.records[0].clone();
+        // 0.5.10: a loop sentence tells a fact of its record (rule 11).
+        let did = outcome
+            .did()
+            .or_else(|| outcome.need_words(false).map(str::to_owned))
+            .unwrap_or_default();
         let text = format!(
-            "“{}” is where the loop says it is, with “{}”.",
+            "“{}” is where the loop says it is: “{}” {did}.",
             project.name(),
             row.title
         );
@@ -213,7 +218,7 @@ fn the_loop_briefs_first_when_it_holds() {
     let said = sentences_of(&briefer.draft(&evening(), None));
     assert_eq!(
         said[0],
-        "“shop-api” is where the loop says it is, with “Drop payments table”."
+        "“shop-api” is where the loop says it is: “Drop payments table” is waiting on your answer."
     );
     let routes = briefer.routes.borrow().clone();
     assert_eq!(
@@ -477,5 +482,93 @@ fn a_german_readers_code_lines_are_german() {
                 .to_owned()
         ),
         "{said:?}"
+    );
+}
+
+/// 0.5.10 (AJ-E3878 step 6, Apple's loop recorded): the loop's answer is
+/// a plain reply, its sentences cited by the records they name; one that
+/// names only the project cites the project's records, a straight-quoted
+/// name gets its curly quotes, and the agent's question, quoted as
+/// written, is posted with its session.
+#[test]
+fn the_loops_plain_reply_briefs_the_project() {
+    use crate::features::reports::report_day::{Variant, id_of, seed};
+    let day = seed(Variant::Plain);
+    let rows = day.rows.clone();
+    let row = |name: &str| rows.iter().find(|r| r.id == id_of(name)).unwrap().clone();
+    let looper = |project: &Project<'_>| {
+        let sentences = match project.name().as_str() {
+            "tidewater-booking" => vec![
+                Sentence {
+                    text: "\"tidewater-booking\" is waiting on you: \"calendar-sync\" stopped at a 403 from Google Calendar.".to_owned(),
+                    rows: Vec::new(),
+                },
+                Sentence {
+                    text: format!(
+                        "\u{201c}calendar-sync\u{201d} asks: \u{201c}{}\u{201d}",
+                        crate::features::reports::report_day::QUESTION
+                    ),
+                    rows: vec![row("calendar-sync")],
+                },
+            ],
+            "tidewater-admin" => vec![Sentence {
+                text: "You have 12 measured tasks done for \"tidewater-admin\", and \"export-bookings\" closed a task.".to_owned(),
+                rows: vec![row("export-bookings")],
+            }],
+            _ => vec![Sentence {
+                text: "\u{201c}fernleaf-shop\u{201d} is moving, the fact that it moves shows progress.".to_owned(),
+                rows: Vec::new(),
+            }],
+        };
+        Some(Draft {
+            sentences,
+            ..Draft::default()
+        })
+    };
+    let fake = Fake::with(Box::new(careful));
+    let briefer = Briefer::new(&fake, Lane::Background)
+        .in_zone(TimeZone::UTC)
+        .with_loop(&looper);
+    let storage = Storage::open_in_memory().unwrap();
+    let written = write(
+        &storage,
+        &briefer,
+        &day,
+        &TimeZone::UTC,
+        &RedactionSecrets,
+        "loop-plain",
+        crate::features::reports::report_day::END,
+    )
+    .unwrap();
+    assert!(matches!(written, Written::Posted(_)), "{written:?}");
+    let row = storage.bot_reports().get("loop-plain").unwrap().unwrap();
+    let said: Vec<String> = serde_json::from_str::<serde_json::Value>(&row.sentences)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["text"].as_str().unwrap().to_owned())
+        .collect();
+    let routes = briefer.routes.borrow().clone();
+    assert_eq!(
+        routes[0],
+        ("tidewater-booking".to_owned(), "loop"),
+        "{routes:?} {said:?}"
+    );
+    assert!(
+        said.iter().any(|s| s.contains("service account")),
+        "the question: {said:?}"
+    );
+    assert!(
+        said.iter().any(|s| s.contains("12 of its 14")),
+        "the measured line leads: {said:?}"
+    );
+    assert!(
+        said.iter().all(|s| !s.contains("the fact that")),
+        "no filler: {said:?}"
+    );
+    assert!(
+        said.iter().all(|s| !s.contains('"')),
+        "curly names: {said:?}"
     );
 }

@@ -13,6 +13,7 @@ pub mod briefer;
 pub mod briefing;
 pub mod check;
 pub mod commands;
+pub mod facts;
 pub mod groups;
 pub mod model;
 pub mod next;
@@ -31,6 +32,10 @@ pub mod writer;
 
 #[cfg(test)]
 mod gate_case;
+#[cfg(test)]
+mod morning;
+#[cfg(test)]
+mod real_model_brief_tests;
 #[cfg(test)]
 mod real_model_loop_tests;
 #[cfg(test)]

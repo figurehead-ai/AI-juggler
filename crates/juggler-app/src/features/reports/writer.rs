@@ -69,7 +69,9 @@ pub fn write(
         .iter()
         .filter_map(|g| g.progress.as_ref().map(|p| (p.done, p.total)))
         .collect();
+    let facts = super::facts::Facts::of_seed(seed);
     let rules = Rules {
+        facts: Some(&facts),
         window: (seed.due.start_ms, seed.due.end_ms),
         zone,
         scope: &seed.scope,
@@ -240,9 +242,15 @@ fn drafted(
         {
             verdict = fall_back(&draft, &verdict, rules);
         }
-        // §5.3: more than half dropped, by either check, posts nothing.
+        // §5.3: more than half dropped, by either check, posts nothing
+        // (an empty sentence, rule 11, is no fault of the facts).
         let total = draft.sentences.len() + draft.unchecked;
-        if (verdict.dropped.len() + draft.unchecked) * 2 > total {
+        let faults = verdict
+            .dropped
+            .iter()
+            .filter(|(_, why)| *why != check::Dropped::Empty)
+            .count();
+        if (faults + draft.unchecked) * 2 > total {
             verdict.posted = false;
         }
         let posted = verdict.posted;

@@ -505,3 +505,42 @@ fn a_debug_build_asks_only_the_lab_apps_and_none_without_a_list() {
         assert_eq!(Live.route(&state, &row), Err(Skip::Failed), "{}", row.id);
     }
 }
+
+/// 0.5.10 (the maintainer: "3 sessions still working; their notes come in
+/// the next report"): a working session is never interrupted; the report
+/// says its note comes next, and the next report asks it once it is idle
+/// with a turn in its window. With the setting off, nothing is promised.
+#[test]
+fn a_working_session_is_asked_in_the_next_report_once_idle() {
+    let (_dir, state) = state();
+    let now = crate::commands::now_millis();
+    let mut busy = idle("busy");
+    busy.state = Some(BotState::Working);
+    let mut first = seed_at(vec![busy.clone(), idle("calm")], now);
+    for o in first.outcomes.iter_mut() {
+        o.state = "working".into();
+    }
+    assert_eq!(asked_next(&state, &first), 1);
+    first.notes_next = asked_next(&state, &first);
+    let working = first
+        .lines()
+        .into_iter()
+        .find(|l| l.key == "working")
+        .unwrap();
+    assert_eq!((working.count, working.notes_next), (Some(2), Some(1)));
+    // The next report: it went idle and ended a turn in its window.
+    busy.state = Some(BotState::Idle);
+    let next = seed_at(vec![busy], now + 2 * HOUR);
+    let picked = decide(&facts(&next.rows[0]), now + 2 * HOUR);
+    assert_eq!(picked, Ok(Route::Driven));
+    assert_eq!(asked_next(&state, &next), 0);
+    // The setting off: no note is promised.
+    state
+        .storage
+        .lock()
+        .unwrap()
+        .app_settings()
+        .set(SETTING_KEY, "off")
+        .unwrap();
+    assert_eq!(asked_next(&state, &first), 0);
+}

@@ -139,5 +139,13 @@ export const REPORT = {
   gap: (at: number) => `No report for ${clockWords(at)}`,
   gapAll: "what happened is under All",
   notesLabel: "Progress notes",
-  stillWorking: (n: number) => (n === 1 ? "1 session still working" : `${n} sessions still working`),
+  /** 0.5.10: with the progress-note setting on, a working session isn't
+   * interrupted: its note is asked once it's idle, in the next report. */
+  stillWorking: (n: number, notesNext?: number | null) => {
+    const base = n === 1 ? "1 session still working" : `${n} sessions still working`;
+    const next = Math.min(notesNext ?? 0, n);
+    if (next <= 0) return base;
+    if (next === n) return `${base}; ${n === 1 ? "its note comes" : "their notes come"} in the next report`;
+    return `${base}; ${next === 1 ? "1 note comes" : `${next} notes come`} in the next report`;
+  },
 } as const;

@@ -67,6 +67,14 @@ pub struct Seed {
     /// AJ-E3878: the reader's language, read once for the report
     /// ([`super::reader`]): the model writes in it, the check reads it.
     pub reader: super::reader::Reader,
+    /// AJ-E3878 (0.5.10): what each project's docs say it is for and plans
+    /// (About and Plan digests, by project id), read before the run: the
+    /// briefing's facts, and words a sentence may carry as a fact.
+    pub docs: std::collections::HashMap<String, Vec<String>>,
+    /// AJ-E3878 (0.5.10): sessions not asked for their note because they
+    /// were working (the setting on): asked in the next report once idle,
+    /// and said so beside the still-working line.
+    pub notes_next: u32,
 }
 
 impl Seed {
@@ -99,6 +107,8 @@ impl Seed {
             progress,
             notes: Vec::new(),
             reader: super::reader::Reader::default(),
+            docs: std::collections::HashMap::new(),
+            notes_next: 0,
         }
     }
 
@@ -275,6 +285,7 @@ impl Seed {
                 key: "working".to_owned(),
                 count: Some(working),
                 at_ms: self.due.end_ms,
+                notes_next: (self.notes_next > 0).then_some(self.notes_next.min(working)),
                 ..NeedLine::default()
             });
         }
@@ -305,6 +316,7 @@ impl Seed {
                     .then(|| line.quote.clone())
                     .flatten(),
                 count: None,
+                notes_next: None,
             })
             .collect()
     }
@@ -332,6 +344,12 @@ pub struct NeedLine {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub count: Option<u32>,
+    /// AJ-E3878 (0.5.10): of the still working, the sessions whose
+    /// progress notes come in the next report (working now, never
+    /// interrupted; asked once idle).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub notes_next: Option<u32>,
 }
 
 /// A record a sentence cites, kept with the report.

@@ -328,6 +328,7 @@ fn a_scheduled_report_has_its_totals_projects_and_runway() {
         needs: s.needs().len(),
         measured: &[],
         lang: crate::features::bot::dto::BotLang::En,
+        facts: None,
     };
     for line in &lines {
         let rows = line

@@ -41,6 +41,13 @@
 //!     dropped, but no sentence is dropped for having none, and its
 //!     need-state rule holds for an English reader only (another reader's
 //!     need is drawn by code's needs line and the group's verdict).
+//! 11. **A fact in every sentence** (AJ-E3878, 0.5.10: "“booknyx” is
+//!     moving, and the fact that it is described as moving shows it is
+//!     progressing." was posted): a sentence that tells nothing its cited
+//!     records, their agents' notes or the project's docs hold, beyond
+//!     names and its verdict, is dropped ([`super::facts`]). Such a drop
+//!     is no fault of the report's facts, so it never counts toward
+//!     "more than half dropped": the group keeps its verdict and link.
 
 use jiff::tz::TimeZone;
 use juggler_core::storage::memory::SecretScan;
@@ -104,6 +111,8 @@ pub enum Dropped {
     Claim,
     /// It breaks off before its end, or quotes nothing.
     Broken,
+    /// It tells no fact: only names, its verdict and words about itself.
+    Empty,
 }
 
 impl Dropped {
@@ -119,6 +128,7 @@ impl Dropped {
             Self::Secret => "secret",
             Self::Claim => "claim",
             Self::Broken => "broken",
+            Self::Empty => "empty",
         }
     }
 
@@ -141,6 +151,9 @@ impl Dropped {
             }
             Self::Broken => {
                 "End every sentence cleanly: no dash, comma or colon before its full stop."
+            }
+            Self::Empty => {
+                "Every sentence must tell a fact from the facts given: what a session did, what its agent's own words or note say, or what the project's docs say it is for; never only that it is moving or how it stands."
             }
         }
     }
@@ -172,6 +185,9 @@ pub struct Rules<'a> {
     /// AJ-E3878: the reader's language, resolved once per report
     /// ([`super::reader`]): rule 7's need-state words hold for English.
     pub lang: BotLang,
+    /// Rule 11 (0.5.10): the window's facts a sentence must tell one of;
+    /// none skips the rule (a check of code's own lines alone).
+    pub facts: Option<&'a super::facts::Facts>,
 }
 
 /// The report's verdict.
@@ -227,7 +243,12 @@ pub fn check(sentences: &[Sentence], rules: &Rules<'_>) -> Verdict {
         && !kept
             .first()
             .is_some_and(|first| first.rows.iter().any(failed));
-    let posted = !kept.is_empty() && dropped.len() * 2 <= sentences.len() && !emphasis_missed;
+    // Rule 11: an empty sentence is no fault of the facts.
+    let faults = dropped
+        .iter()
+        .filter(|(_, why)| *why != Dropped::Empty)
+        .count();
+    let posted = !kept.is_empty() && faults * 2 <= sentences.len() && !emphasis_missed;
     Verdict {
         kept,
         dropped,
@@ -279,6 +300,11 @@ pub fn sentence_ok(sentence: &Sentence, rules: &Rules<'_>) -> Result<(), Dropped
         || rules.secrets.mask(&sentence.text) != sentence.text
     {
         return Err(Dropped::Secret);
+    }
+    if let Some(facts) = rules.facts
+        && !facts.says(&sentence.text, &sentence.rows, rules.lang)
+    {
+        return Err(Dropped::Empty);
     }
     Ok(())
 }

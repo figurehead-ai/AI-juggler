@@ -56,6 +56,7 @@ fn rules<'a>(scope: &'a Scope, zone: &'a TimeZone, failure_first: bool) -> Rules
         needs: 0,
         measured: &[],
         lang: BotLang::En,
+        facts: None,
     }
 }
 

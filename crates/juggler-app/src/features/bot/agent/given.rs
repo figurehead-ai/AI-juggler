@@ -366,7 +366,7 @@ fn list_item(line: &str) -> Option<&str> {
 /// `text` without the handles and tool names a model echoes from its
 /// context ("\[r1\]", "\[r1, r2\]", "(@2)", "(`about_bot`)"): the records it
 /// names are cited by code, so a handle says nothing to the user.
-fn without_handles(text: &str) -> String {
+pub(crate) fn without_handles(text: &str) -> String {
     let handle = |inner: &str| {
         let inner = inner.trim();
         !inner.is_empty()

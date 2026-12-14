@@ -417,6 +417,10 @@ pub enum Miss {
     /// that names no session of the project that waits on the user, as
     /// written (or one given when none waits).
     Unnamed,
+    /// 0.5.10 (the maintainer's 7:00 report: "“booknyx” is moving, and the
+    /// fact that it is described as moving shows it is progressing."): a
+    /// sentence that tells no fact ([`super::facts`]).
+    NoFact,
 }
 
 impl Miss {
@@ -429,6 +433,7 @@ impl Miss {
             Self::Empty => "empty",
             Self::Evidence => "evidence",
             Self::Unnamed => "unnamed",
+            Self::NoFact => "no_fact",
         }
     }
 
@@ -455,6 +460,7 @@ impl Miss {
             }
             Self::Evidence => "Say what shows it, naming each session as written: the one that finished or closed, and each one that waits on you with what it is waiting for (it asks you, it stopped with an error, it is at its limit, it is stuck).".to_owned(),
             Self::Unnamed => "Give a decision only for a session that waits on you: one sentence that names it as written, in its quotation marks, and says what it asks you. A session that doesn't wait on you gets none.".to_owned(),
+            Self::NoFact => "Every sentence must tell a fact from the facts above: what a session did (its turns, what its agent's last words or note say), or what its docs say the project is for. Never say only that it is moving or how it stands.".to_owned(),
         }
     }
 }
@@ -677,6 +683,13 @@ pub fn holds(brief: &Brief, project: &Project<'_>) -> Result<(), Miss> {
     }
     if !evidence_holds(brief, project) {
         return Err(Miss::Evidence);
+    }
+    let facts = super::facts::Facts::of_project(project);
+    if !texts(brief)
+        .iter()
+        .all(|text| facts.says(text, &[], project.lang))
+    {
+        return Err(Miss::NoFact);
     }
     Ok(())
 }

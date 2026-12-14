@@ -82,9 +82,24 @@ impl<'a> Recorder<'a> {
                 .borrow_mut()
                 .extend(calls_of(request, &generated.draft));
         }
+        // 0.5.10 (AJ-E3878 step 6): the calls with their arguments (a
+        // native call's draft text is empty) and the instructions' size,
+        // so a refused loop answer can be read whole.
+        let calls: Vec<serde_json::Value> = generated.as_ref().map_or_else(
+            |_| Vec::new(),
+            |g| {
+                g.draft
+                    .calls
+                    .iter()
+                    .map(|c| serde_json::json!({"name": c.name, "arguments": c.arguments}))
+                    .collect()
+            },
+        );
         self.generations.borrow_mut().push(serde_json::json!({
+            "instructions_chars": request.instructions.chars().count(),
             "prompt": request.prompt,
             "draft": generated.as_ref().map_or_else(|e| format!("(failed: {e:?})"), |g| g.draft.text.clone()),
+            "calls": calls,
         }));
     }
 }

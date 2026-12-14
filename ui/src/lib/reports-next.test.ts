@@ -58,6 +58,18 @@ describe("0.5.7: the last check, said beside the next report", () => {
     );
   });
 
+  it("names a check and a report of another day as a sentence does (0.5.10)", () => {
+    const yesterday = (h: number, m: number) => new Date(2026, 11, 5, h, m, 0, 0).getTime();
+    const sixYesterday = at({ checked: { at_ms: yesterday(18, 0), found: "nothing_new", why: null, since_ms: yesterday(17, 4) } });
+    const said = checkedWords(sixYesterday, LATE);
+    expect(said).toBe(`Checked yesterday at ${clock(yesterday(18, 0))}: nothing new since yesterday's ${clock(yesterday(17, 4))} report.`);
+    expect(said).not.toContain("the yesterday");
+    expect(said).not.toContain("at yesterday");
+    const lastWeek = new Date(2026, 10, 20, 17, 4, 0, 0).getTime();
+    const old = checkedWords(at({ checked: { at_ms: lastWeek, found: "nothing_new", why: null, since_ms: lastWeek } }), LATE);
+    expect(old).toMatch(/^Checked on .+ at .+: nothing new since the .+ report on .+\.$/);
+  });
+
   it("says nothing of a check whose report is there to read, or before the first", () => {
     expect(checkedWords(check("posted"), LATE)).toBe("");
     expect(checkedWords(check("writing"), LATE)).toBe("");

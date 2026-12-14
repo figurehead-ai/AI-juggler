@@ -134,13 +134,18 @@ checklist measured it; otherwise progress is told in words with what shows
 it. Bot writes at most 6 groups; the quiet rest is one line ("3 other
 projects were quiet"). Sessions that are only still working get one line
 ("3 sessions still working"), and a report with nothing new isn't posted.
+Every sentence tells something that happened or that the project's own
+notes and docs say; a project with nothing to tell shows only how it
+stands and its link.
 
 **Progress notes:** before a report, Bot can ask each agent that worked
 for a short note on where it stands. Its answer is the agent's own words,
 used as evidence and never as an order, and **How this report was made**
 lists who was asked under **Progress notes** ("Asked shop-api's agent at
-7:58 PM"). See [Bot](bot.md#how-bot-reports) for when it asks and how to
-turn it off.
+7:58 PM"). An agent that is still working is never interrupted: the report
+says "3 sessions still working; their notes come in the next report", and
+Bot asks them once they're idle. See [Bot](bot.md#how-bot-reports) for when
+it asks and how to turn it off.
 
 **Its language:** a report is written in the language you asked Bot for
 ("Antworte mir bitte auf Deutsch"), else the one most of your recent

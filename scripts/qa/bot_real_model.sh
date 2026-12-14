@@ -53,6 +53,15 @@
 # store, a record that doesn't exist, German, the note's planted
 # instruction); each generation is timed (D-187).
 #
+# 0.5.10 (AJ-E3878 step 6, the maintainer's 7:00 AM report: every
+# project's loop refused, filler posted): each project's briefing loop on
+# the Apple engine, read whole (reports::real_model_brief_tests): Rosa's
+# report day (plain, injected, German, unmerged), Maya's morning of
+# projects that only worked (docs, a note, sessions still working), NA1's
+# night, and the persona bank's five worlds. Code's gate: the loop briefs
+# every written project, and no posted sentence is without a fact
+# (reports::facts). Each day is one "brief-loop" line here.
+#
 # 0.5.5 (D-157's accuracy round, AJ-E3805 R5 and AJ-E3819 R8): with
 # --round it asks the round's sets instead (real_model_tests::quality: the
 # sixty questions on both shipped paths and the memory recall set), every
@@ -120,7 +129,8 @@ AIJ_APPLE_AI_HELPER="$helper" scripts/heavy.sh cargo test --offline --locked -p 
   features::bot::real_model_tests::bot_answers_the_capability_matrix_on_the_real_model \
   features::bot::real_model_tests::quality::bot_answers_the_rounds_misses_on_the_real_model \
   features::reports::real_model_tests::bot_writes_checked_reports_on_the_real_model \
-  features::reports::real_model_tests::bot_briefs_the_report_day_on_the_real_model >"$log" 2>&1
+  features::reports::real_model_tests::bot_briefs_the_report_day_on_the_real_model \
+  features::reports::real_model_brief_tests::bot_loop_briefs_every_project_on_the_real_model >"$log" 2>&1
 status=$?
 set -e
 # 0.5.8 (D-188): each answer is one case (with code's structured checks),
@@ -139,6 +149,9 @@ grep -oE '\{"(case|run_facts)":.*' "$log" >"$cases" || true
   # ADR-0042 §9: each Bot report, posted or refused, as one JSON line.
   grep -oE '\{"at":.*"report":.*' "$log" || true
   grep -oE '^case [0-9]+: .*' "$log" || true
+  # AJ-E3878 step 6: each day's briefing loop, then the gate's count.
+  grep -oE '\{"brief-loop":.*' "$log" || true
+  grep -oE '^brief-loop.*' "$log" || true
   echo "cases: $(grep -c '"case":' "$cases") in $cases"
   # D-187: every turn's wall time, measured by the harness; one over 60 s
   # fails the run.
@@ -157,7 +170,7 @@ for q in over:
   slow="$(grep -oE '"took_ms":[0-9]+' "$log" | awk -F: '$2 > 60000' | wc -l | tr -d ' ')"
   if [[ "$slow" != 0 ]]; then
     echo "FAIL the run: $slow turn(s) over 60 s (D-187)"
-  elif [[ $status -eq 0 ]] && grep -q 'test result: ok. 5 passed' "$log"; then
+  elif [[ $status -eq 0 ]] && grep -q 'test result: ok. 6 passed' "$log"; then
     echo "SCORING PENDING: scripts/qa/bot_real_model_facts.py blind $version, two blind runs against truth.md, then merge $version"
   else
     echo "FAIL the run: $(grep -m1 -A6 -E 'panicked|not real reports' "$log" | tr '\n' ' ' | cut -c1-400)"
