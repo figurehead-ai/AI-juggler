@@ -32,7 +32,7 @@ function known(instance: string, over: Partial<KnownPlaceInfo> = {}): KnownPlace
 }
 
 const stored = (id: string, over: Partial<StoredAppInfo> = {}): StoredAppInfo => ({
-  id, kind: id.startsWith("cli:") ? "cli" : "desktop", tool: "claude-code", host_app_id: null, label: null, folder_id: null, account_id: null, last_seen_ms: 0, ...over,
+  id, kind: id.startsWith("cli:") ? "cli" : "desktop", tool: "claude-code", host_app_id: null, label: null, folder_id: null, account_id: null, last_seen_ms: 0, connector: false, ...over,
 });
 
 function deskPlace(profile: string): PlaceInfo {
@@ -78,7 +78,7 @@ describe("D-62 the Apps", () => {
     const two = [folder("work", "Work Max"), folder("side", "Side")];
     const names = (rows: StoredAppInfo[]) => appsOf({ stored: rows, places: lab, folders: two, listed: true }).map((app) => app.name);
     expect(names([])).toEqual(["Claude Code CLI · Side", "Claude app · Lab"]);
-    const ran: StoredAppInfo = { id: "cli:work", kind: "cli", tool: "claude-code", host_app_id: null, label: null, folder_id: "work", account_id: null, last_seen_ms: 0 };
+    const ran: StoredAppInfo = { id: "cli:work", kind: "cli", tool: "claude-code", host_app_id: null, label: null, folder_id: "work", account_id: null, last_seen_ms: 0, connector: false };
     expect(names([ran])).toEqual(["Claude Code CLI · Work Max", "Claude Code CLI · Side", "Claude app · Lab"]);
   });
 

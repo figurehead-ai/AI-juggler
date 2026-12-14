@@ -17,27 +17,29 @@ use juggler_core::model::{
 };
 use juggler_core::pools::SessionFacts;
 use juggler_core::storage::Storage;
-use juggler_core::storage::attested::{DESKTOP_PREFIX, desktop_id, is_desktop_id};
+use juggler_core::storage::attested::{
+    ATTESTED_PREFIX, LEGACY_PREFIX, attested_id, is_attested_id,
+};
 
 fn desktop_facts(conversation: &str) -> SessionFacts {
     SessionFacts {
         app: Some("app:claude-app:/p".into()),
         tool: Some("claude-code".into()),
         conversation: Some(("folder-1".into(), conversation.into())),
-        ..SessionFacts::bare(desktop_id("folder-1", conversation), None)
+        ..SessionFacts::bare(attested_id("folder-1", conversation), None)
     }
 }
 
 #[test]
 fn attested_facts_are_read_for_their_id_and_listed_only_while_kept() {
     let storage = Storage::open_in_memory().unwrap();
-    let id = desktop_id("folder-1", "conv-1");
+    let id = attested_id("folder-1", "conv-1");
     assert_ne!(
         id,
-        desktop_id("folder-2", "conv-1"),
+        attested_id("folder-2", "conv-1"),
         "L3: the folder is part of it"
     );
-    assert!(is_desktop_id(id.as_str()));
+    assert!(is_attested_id(id.as_str()));
     assert_eq!(
         storage.sessions().pool_facts_of(&id).unwrap(),
         None,
@@ -74,7 +76,7 @@ fn attested_facts_are_read_for_their_id_and_listed_only_while_kept() {
 fn a_desktop_id_can_never_be_a_session_record() {
     let storage = Storage::open_in_memory().unwrap();
     let record = InstanceRecord {
-        id: SessionId::new(format!("{DESKTOP_PREFIX}conv-2")),
+        id: SessionId::new(format!("{ATTESTED_PREFIX}conv-2")),
         conversation: None,
         profile: ProfileId::new("p"),
         machine: MachineId::new("this-mac"),
@@ -92,4 +94,10 @@ fn a_desktop_id_can_never_be_a_session_record() {
     };
     let refused = storage.sessions().insert(&record).unwrap_err();
     assert!(refused.to_string().contains("session id"), "{refused}");
+    // AJ-E3015: an earlier edition's minted id is never a real one either.
+    let legacy = InstanceRecord {
+        id: SessionId::new(format!("{LEGACY_PREFIX}f/conv-2")),
+        ..record
+    };
+    assert!(storage.sessions().insert(&legacy).is_err());
 }

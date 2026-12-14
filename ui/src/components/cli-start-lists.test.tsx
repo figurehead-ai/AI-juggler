@@ -27,7 +27,7 @@ const PLACE: KnownPlaceInfo = {
   id: "app:claude-app:/p/Work Max", app_id: "claude-app", app: "Claude", instance: "Work Max", profile: "Work Max", label: "Claude · Work Max", app_pid: null, lost: false,
   keep_alive: false, paused: null, account_id: "app-work", seen_ms: 0, cannot_start: null, recent: [], found: false,
 };
-const STORED: StoredAppInfo[] = [{ id: "cli:cc-work", kind: "cli", tool: "claude-code", host_app_id: null, label: null, folder_id: "cc-work", account_id: null, last_seen_ms: 0 }];
+const STORED: StoredAppInfo[] = [{ id: "cli:cc-work", kind: "cli", tool: "claude-code", host_app_id: null, label: null, folder_id: "cc-work", account_id: null, last_seen_ms: 0, connector: false }];
 
 // The live app's rule, with the backend's list (kept per input, as the hooks keep it).
 const offered = new WeakMap<readonly LaunchRecipeInfo[], readonly LaunchRecipeInfo[]>();

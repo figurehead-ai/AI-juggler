@@ -201,7 +201,7 @@ impl<'a> Facts<'a> {
     /// folder and conversation, `storage.attested()`), with its facts; none
     /// for any other id.
     fn attested_key(&self, session: &str) -> Option<(String, juggler_core::pools::SessionFacts)> {
-        if !juggler_core::storage::attested::is_desktop_id(session) {
+        if !juggler_core::storage::attested::is_attested_id(session) {
             return None;
         }
         let facts = self.storage.attested().get(&SessionId::new(session))?;

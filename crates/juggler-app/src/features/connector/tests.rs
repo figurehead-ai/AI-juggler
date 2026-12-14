@@ -7,13 +7,13 @@ use std::sync::Arc;
 use juggler_core::agent_access::AccessLevel;
 use juggler_core::model::SessionId;
 use juggler_core::pools::SessionFacts;
-use juggler_core::storage::attested::desktop_id;
+use juggler_core::storage::attested::attested_id;
 use juggler_core::storage::{MemberRef, PoolRole};
 
 use crate::state::AppState;
 
 struct Lab {
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
     state: Arc<AppState>,
     claude_app: String,
     codex_app: String,
@@ -69,7 +69,7 @@ fn lab() -> Lab {
         (claude, codex)
     };
     Lab {
-        _dir: dir,
+        dir,
         state,
         claude_app,
         codex_app,
@@ -351,7 +351,7 @@ fn a_pools_desktop_members_say_their_connector_connection_and_wake() {
         .put(SessionFacts {
             app: Some(lab.claude_app.clone()),
             conversation: Some(("acc-claude".into(), "conv-1".into())),
-            ..SessionFacts::bare(desktop_id("acc-claude", "conv-1"), None)
+            ..SessionFacts::bare(attested_id("acc-claude", "conv-1"), None)
         });
     lab.state
         .storage
@@ -368,4 +368,142 @@ fn a_pools_desktop_members_say_their_connector_connection_and_wake() {
         "a Codex app thread, even at Full"
     );
     assert!(super::desktop_members_impl(&lab.state, "no-such-pool").is_err());
+}
+
+/// AJ-E3015 R4: a Claude Code CLI App takes the very same connector, with
+/// the same Preview, Add, status and Remove as a Claude app profile: only
+/// its words say when its sessions pick it up. A Codex CLI App stays
+/// Watched with the Codex app's reason; a CLI App of a tool with no
+/// connector says so.
+#[test]
+fn a_cli_app_takes_the_same_connector_as_a_desktop_one() {
+    let lab = lab();
+    let term = lab.dir.path().join("term");
+    std::fs::create_dir_all(&term).unwrap();
+    let (cli, codex_cli) = {
+        let storage = lab.state.storage.lock().unwrap();
+        let cli = crate::test_support::cli_app(&storage, "acc-term", "Terminal", term.clone());
+        let codex_cli = storage
+            .apps()
+            .upsert_cli(juggler_adapters::CODEX_ID, "acc-codex", 1)
+            .unwrap();
+        (cli, codex_cli)
+    };
+    let status = super::status_impl(&lab.state, &cli).unwrap();
+    assert_eq!(status.state, "absent", "{status:?}");
+    assert_eq!(status.unavailable.as_deref(), Some("no_connector"));
+    assert!(status.attests, "its sessions are attested");
+    assert!(!status.can_wake, "it reads at its next turn (D-198)");
+    assert_eq!(
+        status.picked_up.as_deref(),
+        Some(
+            "New sessions in this app get it when they start; sessions open now get it when they next start."
+        )
+    );
+    let preview = super::preview_impl(&lab.state, &cli).unwrap();
+    assert!(preview.refused.is_none());
+    assert!(preview.files.iter().all(|file| file.action == "create"));
+    assert!(preview.files[0].path.starts_with(&*term.to_string_lossy()));
+    let added = super::add_impl(&lab.state, &cli).unwrap();
+    assert_eq!(added.state, "current");
+    assert!(
+        term.join("skills/ai-juggler/.claude-plugin/plugin.json")
+            .is_file()
+    );
+    let removal = super::remove_impl(&lab.state, &cli).unwrap();
+    assert!(removal.kept.is_empty());
+    assert!(!term.join("skills/ai-juggler").exists());
+
+    let codex = super::status_impl(&lab.state, &codex_cli).unwrap();
+    assert_eq!(codex.state, "unavailable");
+    assert_eq!(codex.unavailable.as_deref(), Some("not_offered"));
+    assert!(super::add_impl(&lab.state, &codex_cli).is_err());
+}
+
+/// AJ-E3015: a desktop profile and its folder's CLI App are one folder:
+/// one connector there and one record of it, whichever App added it, so
+/// either says it's in and either's Remove takes it out exactly.
+#[test]
+fn a_profile_and_its_folders_cli_app_share_one_connector() {
+    let lab = lab();
+    let cli = lab
+        .state
+        .storage
+        .lock()
+        .unwrap()
+        .apps()
+        .upsert_cli(juggler_adapters::CLAUDE_CODE_ID, "acc-claude", 1)
+        .unwrap();
+    super::add_impl(&lab.state, &lab.claude_app).unwrap();
+    assert_eq!(
+        super::status_impl(&lab.state, &cli).unwrap().state,
+        "current"
+    );
+    let removal = super::remove_impl(&lab.state, &cli).unwrap();
+    assert!(removal.kept.is_empty());
+    assert!(!lab.claude_config.join("skills/ai-juggler").exists());
+    assert_eq!(
+        super::status_impl(&lab.state, &lab.claude_app)
+            .unwrap()
+            .state,
+        "absent"
+    );
+}
+
+/// AJ-E3015 R4: a CLI App's conversation in a pool shows the same
+/// Watched / Add / connected states as a Claude app's: Watched with Add
+/// before the connector, connected once one of its calls is attested.
+#[test]
+fn a_cli_apps_conversation_has_the_desktop_members_states() {
+    let lab = lab();
+    let term = lab.dir.path().join("term");
+    std::fs::create_dir_all(&term).unwrap();
+    let (cli, pool) = {
+        let storage = lab.state.storage.lock().unwrap();
+        let cli = crate::test_support::cli_app(&storage, "acc-term", "Terminal", term);
+        let pool = storage.pools().create("Team", None).unwrap().id;
+        storage
+            .pools()
+            .join(
+                &pool,
+                &MemberRef::Conversation {
+                    folder: "acc-term".into(),
+                    id: "conv-t".into(),
+                },
+                &[],
+                PoolRole::Member,
+                None,
+            )
+            .unwrap();
+        (cli, pool)
+    };
+    let member = |state: &Arc<AppState>| {
+        super::desktop_members_impl(state, &pool)
+            .unwrap()
+            .into_iter()
+            .find(|one| one.member == "conversation:acc-term/conv-t")
+            .expect("listed")
+    };
+    let before = member(&lab.state);
+    assert_eq!(before.app_id.as_deref(), Some(cli.as_str()));
+    assert_eq!(before.connector, "absent");
+    assert!(!before.connected);
+    super::add_impl(&lab.state, &cli).unwrap();
+    lab.state
+        .storage
+        .lock()
+        .unwrap()
+        .attested()
+        .put(SessionFacts {
+            app: Some(cli.clone()),
+            tool: Some(juggler_adapters::CLAUDE_CODE_ID.into()),
+            conversation: Some(("acc-term".into(), "conv-t".into())),
+            ..SessionFacts::bare(attested_id("acc-term", "conv-t"), None)
+        });
+    let after = member(&lab.state);
+    assert_eq!(after.connector, "current");
+    assert!(after.connected);
+    // D-198: a terminal's inbox isn't proven reachable, so the window
+    // says it reads messages when next used, never that it wakes.
+    assert_eq!(after.wake, "cant_wake");
 }

@@ -270,7 +270,8 @@ pool other than one of its own (D-62). Nothing the caller says is part of
 the attestation.
 
 **The check** (the app, `features/agent_bridge/attest.rs`; the tool's
-part in its adapter, `juggler_adapter::peer::DesktopPeer`):
+part in its adapter, `juggler_adapter::peer::AppPeer`, `DesktopPeer`
+until D-198):
 
 1. **The peer.** At accept, the socket's peer user must be this user
    (`getpeereid`, as before), and the socket's **audit token**
@@ -406,7 +407,7 @@ part in its adapter, `juggler_adapter::peer::DesktopPeer`):
    any of the first three on, a same-user process could start the genuine
    app binary as a Node interpreter running its own script, or under a
    debugger, and it would pass the host check: then the Claude connector
-   must stop being offered (`DesktopPeer::not_offered`) until the check
+   must stop being offered (`AppPeer::not_offered`) until the check
    is rethought. The adapter's test
    `the_installed_claude_apps_fuses_stay_off` reads the installed app's
    fuse wire on every Mac that has it; re-check it with each Claude app
@@ -499,7 +500,7 @@ chain ends at `launchd`) is refused.
 - **The Codex app's connector isn't offered.** Its writer (`[mcp_servers.juggler]`
   in the App's `config.toml`) and its tests stay, but `connector_status`
   and `connector_preview` say `unavailable` ("Codex can't yet tell which
-  thread is calling", from its adapter's `DesktopPeer::not_offered`) and
+  thread is calling", from its adapter's `AppPeer::not_offered`) and
   `connector_add` refuses, until lab probe C2 proves which thread calls.
 - **Probe C2 runs headless, at the CLI's own app-server (option 2,
   2026-11-16).** `scripts/qa/c2_probe.py` starts one `codex app-server`
@@ -573,6 +574,108 @@ its own rate limit on top of ours.
   reads on its next turn (its hooks' note). No token is ever passed
   through a file or to AI Juggler: the hook route the research named
   would need that, and isn't built.
+
+## D-198 addendum: CLI App sessions (AJ-E3015, 2026-12-14)
+
+D-116 attested a Claude app profile's Code-tab sessions. Every session
+in a **CLI App** (Claude Code in a terminal, however that terminal was
+opened) is now attested on the same route, through the same connector.
+There is no split by who opened a session: the only difference is what
+each App kind can technically prove, kept in its adapter. This was decided
+here before the code was written.
+
+**One route, by App kind.** `juggler_adapter::peer::DesktopPeer` became
+`AppPeer` and `DesktopPlace` became `AppPlace` (the config folder, plus
+the instance folder only for a kind that has one). Each adapter answers
+`app_peer(kind)` and `app_connector(kind)`. Claude Code answers the
+desktop kind with `ClaudeAppPeer` and the CLI kind with `ClaudeCliPeer`
+(`crates/juggler-adapters/src/claude_cli_peer.rs`). Codex answers both
+kinds with its existing refusal, which names the reason ("a Codex thread
+can't be told apart yet"), so a Codex CLI App stays Watched with the same
+words as the Codex app. `attest.rs` takes every App the user keeps whose
+adapter has a peer for its kind as a candidate. The connector writes the
+same files into a CLI App's folder (`<config>/skills/ai-juggler/`), with
+a terminal's own words and hand steps.
+
+**The CLI check.** It has the same first witness as a Code-tab session:
+the parent's (then grandparent's) registry entry
+`<config>/sessions/<pid>.json`, in the CLI App's own folder, read through
+the no-link walk. Its `entrypoint` must be a terminal one (`cli`, or
+`sdk-cli` for `claude -p`). A Code tab's `claude-desktop` is its desktop
+App's, never this one's. Its `procStart` must equal the process's real
+start time (±1 s). The `*.key` files are never opened.
+
+**The second witness (R2).** A CLI session has no app record and no app
+above it. The second witness is the tool's own **running** code, checked
+by the kernel (`SecCodeCopyGuestWithAttributes` by pid, then
+`SecCodeCheckValidity`) against the same pinned requirement as the
+desktop route (`com.anthropic.claude-code`, Apple's anchor, Anthropic's
+team Q6L2SF6YDW). The current native installer's binary meets it
+(`~/.local/share/claude/versions/<v>`, hardened runtime). Rules:
+
+- `AppPeer::host()` is `None` for the CLI. The check has no host or
+  helper step, no instance lock and no `runs_instance`, because none of
+  these exist for a terminal. The pid version is still read before and
+  after each check, and the start times and parents are checked again
+  after all of them.
+- `tool_binary` is only a quick filter (a path under a `claude` folder,
+  or named `claude…`). It is never the witness: a same-user process can
+  put anything at any path.
+- **An unsigned install (npm's `cli.js` under Node, a build from source)
+  is refused**, with the reason. Node's running code is Node's, not
+  Claude Code's. A path-based "known install" would be no witness on
+  macOS, where the kernel can give a real one. A file-based route is kept
+  for an OS without a code-signing check, behind its OS seam, when that
+  OS's first release comes (D-52).
+- **A forged registry file fails.** A same-user process that writes
+  `sessions/<its parent's pid>.json` has a parent that isn't Claude
+  Code's signed running code. The forged entry for the test runner
+  itself is refused (`a_terminal_sessions_own_chain_…`). As in D-116,
+  what remains is a same-user process rewriting a **live** session's
+  entry to name another conversation of the same App. That stays inside
+  the OS-user boundary (§4: such a process can already read a launched
+  session's key).
+
+**Launches keep their key (R5).** A session that AI Juggler's Open, New
+session or Continue starts still gets its launch key. The key is a
+stronger proof, it names the exact instance, it carries the PTY wake
+and the switch handover, and it works for a tool that can't take the
+connector (Codex, OpenCode, Grok). Every session of a Claude Code CLI
+App, however it was opened, gets the same tools through the connector.
+When both apply, the plugin's copy lists nothing (`ALREADY_GIVEN`, as
+before), so a session never holds two identities and never sees its tools
+twice. Every feature treats a keyed session and an attested one the same.
+Only the proof differs, and the difference is kept in the adapter.
+
+**Ids and records (R3).** A minted session id no longer names an App
+kind: `attested:<folder>/<conversation>`. Migration V67 rewrites the kept
+`desktop:` ids in `task_sessions`, `task_needs` and `pool_members`. The
+old prefix is still recognised (`is_minted`), so a session record can
+never take either form.
+
+**Shared folders.** A Claude app profile and the CLI App on the same
+config folder share one connector record: one set of files serves both.
+A pool member on that folder is shown under the desktop App.
+
+**Waking.** A CLI App's member reads its messages on its next turn
+(`can_wake` is `false`). It has not been proven live that a terminal
+Claude Code binds the inbox socket a Code tab has. The window says
+"reads messages when you next use it", and Deliver doesn't claim to wake
+it. A launched session's PTY wake is unchanged.
+
+### STRIDE, added for CLI Apps
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| **S** a same-user process forges a CLI registry entry for its own parent | the parent's running code must meet Claude Code's pinned requirement; no path or name counts | `a_terminal_sessions_own_chain_reads_and_sends_pool_messages_through_its_cli_app` (the runner's forged entry refused), `a_cli_apps_witness_is_the_tools_running_code_alone` |
+| **S** an unsigned Claude Code (npm under Node) claims to be one | its running code is Node's; refused with the reason | `a_cli_apps_witness_is_the_tools_running_code_alone` |
+| **S** a Code-tab or SDK session claims the CLI App on its folder | only `cli`/`sdk-cli` entrypoints; a `claude-desktop` entry is the desktop App's | `a_code_tab_or_sdk_session_isnt_a_cli_apps`, `a_cli_app_is_a_candidate_and_its_registry_decides` |
+| **S** pid reuse | strict `procStart`; a mismatch is named stale and the kept facts are dropped | `a_reused_pid_is_refused_and_named_stale`, `a_terminal_sessions_own_chain_…` |
+| **S** two Apps on the same folder both claim a session | refused: "more than one app claims this session" | `a_terminal_sessions_own_chain_…` |
+| **S/T** links and shapes | no-link walk, owner and size checked, plain ids only | `links_are_never_followed`, `a_process_outside_the_session_or_a_forged_shape_is_refused` |
+| **I** secrets | the `*.key` files are never named or opened | `the_key_files_are_never_named` |
+| **T** old ids kept in storage | V67 rewrites them; neither prefix can be a session record's id | `the_minted_id_names_no_app_kind_and_v67_rewrites_kept_rows`, `attested_sessions` |
+| **E** a CLI member does more than a keyed one | the same `allowed()`, levels and talk rules | `attested_calls_go_through_the_same_decision` (unchanged) |
 
 ## Unverified until the spike (AJ-E1701, the maintainer's)
 

@@ -965,12 +965,20 @@ impl ToolRuntime for CodexAdapter {
     fn driven(&self) -> Option<&dyn juggler_adapter::DrivenRuntime> {
         Some(self)
     }
-    /// AJ-E3013: a Codex app thread can't be attested yet (it says why).
-    fn desktop_peer(&self) -> Option<&dyn juggler_adapter::peer::DesktopPeer> {
+    /// AJ-E3013: a Codex app thread can't be attested yet (it says why);
+    /// AJ-E3015: nor a Codex CLI App's session, for the same reason.
+    fn app_peer(
+        &self,
+        _kind: juggler_adapter::peer::AppKind,
+    ) -> Option<&dyn juggler_adapter::peer::AppPeer> {
         Some(&crate::codex_peer::CodexAppPeer)
     }
-    /// AJ-E3013: `[mcp_servers.juggler]` in the App's `config.toml` (Route K).
-    fn desktop_connector(&self) -> Option<&dyn juggler_adapter::connector::DesktopConnector> {
+    /// AJ-E3013: `[mcp_servers.juggler]` in the App's `config.toml` (Route K),
+    /// the same file for the Codex app and its CLI.
+    fn app_connector(
+        &self,
+        _kind: juggler_adapter::peer::AppKind,
+    ) -> Option<&dyn juggler_adapter::connector::AppConnector> {
         Some(&crate::codex_connector::CodexAppConnector)
     }
 }

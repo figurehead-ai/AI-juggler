@@ -36,7 +36,7 @@ const PLACES: KnownPlaceInfo[] = [
     keep_alive: false, paused: null, account_id: "f-team", seen_ms: NOW, cannot_start: null, recent: [], found: false,
   },
 ];
-const stored = (id: string, folder_id: string): StoredAppInfo => ({ id, kind: id.startsWith("cli:") ? "cli" : "desktop", tool: "claude-code", host_app_id: null, label: null, folder_id, account_id: null, last_seen_ms: 0 });
+const stored = (id: string, folder_id: string): StoredAppInfo => ({ id, kind: id.startsWith("cli:") ? "cli" : "desktop", tool: "claude-code", host_app_id: null, label: null, folder_id, account_id: null, last_seen_ms: 0, connector: false });
 const STORED = [stored("cli:f-team", "f-team"), stored(APP, "f-team"), stored("cli:f-work", "f-work")];
 
 vi.mock("../lib/apps", async (original) => {

@@ -13,7 +13,7 @@
 use std::fmt::Write as _;
 
 use juggler_adapter::agent_bridge::{toml_list, toml_string};
-use juggler_adapter::connector::{ConnectorInput, ConnectorPart, ConnectorPlan, DesktopConnector};
+use juggler_adapter::connector::{AppConnector, ConnectorInput, ConnectorPart, ConnectorPlan};
 use juggler_adapter::inventory::GetIt;
 
 /// The config file, inside the App's `CODEX_HOME`.
@@ -22,7 +22,7 @@ pub const CONFIG: &str = "config.toml";
 /// The Codex app's connector.
 pub struct CodexAppConnector;
 
-impl DesktopConnector for CodexAppConnector {
+impl AppConnector for CodexAppConnector {
     fn plan(&self, input: &ConnectorInput<'_>) -> ConnectorPlan {
         plan(input)
     }

@@ -35,7 +35,7 @@ const profile = (name: string, folder: string): KnownPlaceInfo => ({
   keep_alive: false, paused: null, account_id: folder, seen_ms: NOW, cannot_start: null, recent: [], found: false,
 });
 const PLACES = [profile("Work Max", "app-work"), profile("Side", "app-side")];
-const stored = (id: string, folder_id: string): StoredAppInfo => ({ id, kind: id.startsWith("cli:") ? "cli" : "desktop", tool: "claude-code", host_app_id: null, label: null, folder_id, account_id: null, last_seen_ms: 0 });
+const stored = (id: string, folder_id: string): StoredAppInfo => ({ id, kind: id.startsWith("cli:") ? "cli" : "desktop", tool: "claude-code", host_app_id: null, label: null, folder_id, account_id: null, last_seen_ms: 0, connector: false });
 // The backend's list (`apps::users_apps`): no CLI App on either profile's folder.
 const STORED = [stored("cli:cc-work", "cc-work"), stored("cli:cc-personal", "cc-personal"), ...PLACES.map((place) => stored(place.id, place.account_id ?? ""))];
 

@@ -43,4 +43,10 @@ last_seen_ms: number,
  * AJ-E3206: its colour, given once and stored (an index into the
  * UI's `MARK_COLOURS`); the same on every screen that marks it.
  */
-colour_slot?: number | null, };
+colour_slot?: number | null, 
+/**
+ * AJ-E3015 (D-198): its tool takes AI Juggler's connector for its
+ * kind of App (a desktop or a CLI App alike): the window offers Add
+ * for it and its sessions join pools through it.
+ */
+connector: boolean, };

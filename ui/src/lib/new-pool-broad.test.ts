@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { AppModel } from "./apps";
-import { DESKTOP_NOTE, broadCandidates, memberLabel, memberShellWhy, memberTool } from "./new-pool";
+import { CONNECTOR_NOTE, broadCandidates, memberLabel, memberShellWhy, memberTool } from "./new-pool";
 
 const account = (key: string, state: string, display_name: string, account_id: string | null, folders: string[] = []) =>
   ({ key, state, display_name, account_id, profiles: folders.map((id) => ({ id })) }) as never;
@@ -90,7 +90,7 @@ describe("App members to add", () => {
   it("offers a desktop App to add, saying its sessions talk through AI Juggler's connector (AJ-E3013), Watched without it", () => {
     const desktop = rows().find((row) => row.label === "Claude app · Work Max")!;
     expect(desktop.blocked).toBeNull();
-    expect(desktop.note).toBe(DESKTOP_NOTE);
+    expect(desktop.note).toBe(CONNECTOR_NOTE);
   });
 
   it("says nothing more for an App whose sessions AI Juggler starts", () => {

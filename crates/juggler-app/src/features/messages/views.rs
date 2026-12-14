@@ -102,7 +102,7 @@ fn recipient_info(
     let session = session_now(storage, &recipient.recipient_ref);
     let desktop = session
         .as_ref()
-        .is_some_and(|session| juggler_core::storage::attested::is_desktop_id(session.as_str()));
+        .is_some_and(|session| juggler_core::storage::attested::is_attested_id(session.as_str()));
     let driven = session
         .as_ref()
         .is_some_and(|session| super::reachable(state, storage, session));
@@ -500,7 +500,7 @@ pub fn deliver_waiting(state: &Arc<AppState>, session_id: &str) -> AppResult<u32
     };
     // A desktop session's queued copy wakes it through its connector; the
     // delivery worker types into the sessions AI Juggler hosts.
-    if !juggler_core::storage::attested::is_desktop_id(session_id) {
+    if !juggler_core::storage::attested::is_attested_id(session_id) {
         super::delivery::kick(state, &session);
     }
     for pool in pools {

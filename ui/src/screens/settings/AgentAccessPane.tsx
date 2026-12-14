@@ -48,7 +48,7 @@ export function AgentAccessPane({ anchor }: { anchor?: string }): JSX.Element {
       <PaneSection
         id="agent-tools"
         title="Agent tools"
-        footer="Your apps' own settings aren't changed. A CLI app's session gets the tools when it starts with Open, New session or Continue; a Desktop app's sessions get them through AI Juggler's connector (Settings › Desktop apps)."
+        footer="A session gets the tools through AI Juggler's connector in its app, added with your OK from the app's card in a pool: one route for a desktop app and a CLI app alike. A tool that can't take the connector yet gets them when its session starts with Open, New session or Continue."
         card
       >
         <AgentToolsSettings />

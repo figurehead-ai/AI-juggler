@@ -178,7 +178,7 @@ fn a_session_in_the_users_own_app_is_observed_in_its_pools_like_any() {
     let open = seen::outside_open(&state);
     let storage = state.storage.lock().unwrap();
     let facts = Facts::new(&storage, &state).with_outside(open);
-    let attested = juggler_core::storage::attested::desktop_id(ACCOUNT, CONVERSATION);
+    let attested = juggler_core::storage::attested::attested_id(ACCOUNT, CONVERSATION);
     let subject = facts.session_subject(attested.as_str());
     assert_eq!(subject.session.as_deref(), Some(key().as_str()));
     assert_eq!(subject.project.as_deref(), Some(project.as_str()));

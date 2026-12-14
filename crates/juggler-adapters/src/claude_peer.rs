@@ -24,12 +24,13 @@ use std::path::{Path, PathBuf};
 
 use juggler_adapter::live::ctime_utc_secs;
 use juggler_adapter::peer::{
-    AttestedSession, DesktopPeer, DesktopPlace, MAX_HOPS, PeerVerdict, ProcStep, same_start_strict,
+    AppPeer, AppPlace, AttestedSession, HostCheck, MAX_HOPS, PeerVerdict, ProcStep,
+    same_start_strict,
 };
 use juggler_adapter::safe_fs::{Expect, read_in};
 
 /// The largest registry entry read (they're under 1 KiB).
-const ENTRY_MAX: u64 = 16 * 1024;
+pub(crate) const ENTRY_MAX: u64 = 16 * 1024;
 /// The largest app record read (they're tens of KiB).
 const RECORD_MAX: u64 = 2 * 1024 * 1024;
 /// The entrypoint the Claude app's Code tab records.
@@ -62,12 +63,44 @@ const SHIPPED: &str = "claude-code";
 /// A registry entry: the fields attestation reads, nothing else kept.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Entry {
-    pid: Option<u64>,
-    session_id: Option<String>,
+pub(crate) struct Entry {
+    pub(crate) pid: Option<u64>,
+    pub(crate) session_id: Option<String>,
     host_session_id: Option<String>,
-    entrypoint: Option<String>,
-    proc_start: Option<String>,
+    pub(crate) entrypoint: Option<String>,
+    pub(crate) proc_start: Option<String>,
+    /// The session's working folder (a CLI App's session has no app
+    /// record to name it).
+    pub(crate) cwd: Option<String>,
+}
+
+/// `cwd` when it's a plain absolute folder: never `..`, never relative.
+pub(crate) fn plain_folder(cwd: Option<String>) -> Option<PathBuf> {
+    cwd.map(PathBuf::from).filter(|cwd| {
+        cwd.is_absolute()
+            && !cwd
+                .components()
+                .any(|part| matches!(part, std::path::Component::ParentDir))
+    })
+}
+
+/// Whether the registry entry for `pid` in `config_dir` still names
+/// `conversation` for that process, started at `start` (H3).
+pub(crate) fn entry_still_names(
+    config_dir: &Path,
+    pid: u32,
+    conversation: &str,
+    start: i64,
+) -> bool {
+    let rel = PathBuf::from("sessions").join(format!("{pid}.json"));
+    let Ok(Some(bytes)) = record(config_dir, &rel, ENTRY_MAX) else {
+        return false;
+    };
+    serde_json::from_slice::<Entry>(&bytes).is_ok_and(|entry| {
+        entry.pid == Some(u64::from(pid))
+            && entry.session_id.as_deref() == Some(conversation)
+            && same_start_strict(entry.proc_start.as_deref().and_then(ctime_utc_secs), start)
+    })
 }
 
 /// The app's record: its conversation id and whether the app archived
@@ -100,13 +133,7 @@ impl Told {
     fn of(record: Record) -> Option<Self> {
         Some(Self {
             conversation: record.cli_session_id?,
-            // Only a plain absolute folder: never `..`, never relative.
-            cwd: record.cwd.map(PathBuf::from).filter(|cwd| {
-                cwd.is_absolute()
-                    && !cwd
-                        .components()
-                        .any(|part| matches!(part, std::path::Component::ParentDir))
-            }),
+            cwd: plain_folder(record.cwd),
             title: record
                 .title
                 .map(|title| {
@@ -126,8 +153,8 @@ impl Told {
 /// The Claude app's half of the attestation.
 pub struct ClaudeAppPeer;
 
-impl DesktopPeer for ClaudeAppPeer {
-    fn attest(&self, place: &DesktopPlace<'_>, chain: &[ProcStep]) -> PeerVerdict {
+impl AppPeer for ClaudeAppPeer {
+    fn attest(&self, place: &AppPlace<'_>, chain: &[ProcStep]) -> PeerVerdict {
         attest(place, chain)
     }
 
@@ -136,11 +163,11 @@ impl DesktopPeer for ClaudeAppPeer {
         true
     }
 
-    fn still_current(&self, place: &DesktopPlace<'_>, session: &AttestedSession) -> bool {
+    fn still_current(&self, place: &AppPlace<'_>, session: &AttestedSession) -> bool {
         still_current(place, session)
     }
 
-    fn tool_binary(&self, place: &DesktopPlace<'_>, exe: &Path) -> bool {
+    fn tool_binary(&self, place: &AppPlace<'_>, exe: &Path) -> bool {
         tool_binary(place, exe)
     }
 
@@ -148,18 +175,17 @@ impl DesktopPeer for ClaudeAppPeer {
         Some(TOOL_REQUIREMENT)
     }
 
-    fn host_requirement(&self) -> Option<&'static str> {
-        Some(HOST_REQUIREMENT)
-    }
-
-    fn helper_requirement(&self) -> Option<&'static str> {
-        Some(HELPER_REQUIREMENT)
+    fn host(&self) -> Option<HostCheck> {
+        Some(HostCheck {
+            host: HOST_REQUIREMENT,
+            helper: HELPER_REQUIREMENT,
+        })
     }
 }
 
 /// An id as the registry and the app write them: letters, digits, `-`
 /// and `_`, not empty, not long. Nothing else is ever joined to a path.
-fn plain_id(id: &str) -> bool {
+pub(crate) fn plain_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= ID_MAX
         && id
@@ -171,21 +197,24 @@ fn plain_id(id: &str) -> bool {
 /// `root`, never through a link, a regular file of `root`'s owner no one
 /// else can write, at most `max` bytes, all checked on the opened file.
 /// `Ok(None)`: not there.
-fn record(root: &Path, rel: &Path, max: u64) -> Result<Option<Vec<u8>>, ()> {
+pub(crate) fn record(root: &Path, rel: &Path, max: u64) -> Result<Option<Vec<u8>>, ()> {
     read_in(root, rel, Expect::owned(max)).map_err(|_| ())
 }
 
 /// The verdict for `chain` (the caller first) in the App at `place`.
 #[must_use]
-pub fn attest(place: &DesktopPlace<'_>, chain: &[ProcStep]) -> PeerVerdict {
+pub fn attest(place: &AppPlace<'_>, chain: &[ProcStep]) -> PeerVerdict {
     if chain.is_empty() {
         return PeerVerdict::no("the caller's process isn't known");
     }
+    let Some(instance_dir) = place.instance_dir else {
+        return PeerVerdict::no("this Claude app profile's own folder isn't known");
+    };
     for step in chain.iter().skip(1).take(MAX_HOPS) {
         let rel = PathBuf::from("sessions").join(format!("{}.json", step.pid));
         match record(place.config_dir, &rel, ENTRY_MAX) {
             Ok(None) => {} // not a Claude Code process of this profile
-            Ok(Some(bytes)) => return from_entry(place, &bytes, *step),
+            Ok(Some(bytes)) => return from_entry(instance_dir, &bytes, *step),
             Err(()) => {
                 return PeerVerdict::no(
                     "Claude Code's session record isn't a plain file of this profile's",
@@ -197,7 +226,7 @@ pub fn attest(place: &DesktopPlace<'_>, chain: &[ProcStep]) -> PeerVerdict {
 }
 
 /// The verdict from the registry entry `bytes`, for the process `step`.
-fn from_entry(place: &DesktopPlace<'_>, bytes: &[u8], step: ProcStep) -> PeerVerdict {
+fn from_entry(instance_dir: &Path, bytes: &[u8], step: ProcStep) -> PeerVerdict {
     let Ok(entry) = serde_json::from_slice::<Entry>(bytes) else {
         return PeerVerdict::no("Claude Code's session record couldn't be read");
     };
@@ -224,7 +253,7 @@ fn from_entry(place: &DesktopPlace<'_>, bytes: &[u8], step: ProcStep) -> PeerVer
     else {
         return PeerVerdict::no("Claude Code's session record names no app session");
     };
-    match app_record(place.instance_dir, &host) {
+    match app_record(instance_dir, &host) {
         AppRecord::Archived => {
             // M1: an archived conversation isn't a live member.
             PeerVerdict::no("the Claude app archived this session")
@@ -232,7 +261,7 @@ fn from_entry(place: &DesktopPlace<'_>, bytes: &[u8], step: ProcStep) -> PeerVer
         AppRecord::Of(told) if told.conversation == conversation => {
             PeerVerdict::Attested(AttestedSession {
                 conversation,
-                host_session: host,
+                host_session: Some(host),
                 tool_pid: step.pid,
                 tool_start: step.start_secs,
                 cwd: told.cwd,
@@ -252,8 +281,11 @@ fn from_entry(place: &DesktopPlace<'_>, bytes: &[u8], step: ProcStep) -> PeerVer
 /// profile's own folder, in `claude-code/<version>/…`, the bundle's
 /// `Contents/MacOS/claude` (the folder's real path: no link on the way).
 #[must_use]
-pub fn tool_binary(place: &DesktopPlace<'_>, exe: &Path) -> bool {
-    let Ok(root) = std::fs::canonicalize(place.instance_dir.join(SHIPPED)) else {
+pub fn tool_binary(place: &AppPlace<'_>, exe: &Path) -> bool {
+    let Some(Ok(root)) = place
+        .instance_dir
+        .map(|dir| std::fs::canonicalize(dir.join(SHIPPED)))
+    else {
         return false;
     };
     exe.strip_prefix(&root)
@@ -266,23 +298,19 @@ pub fn tool_binary(place: &DesktopPlace<'_>, exe: &Path) -> bool {
 /// and the app's record still names its conversation, not archived (H3,
 /// round 2: archiving a conversation drops its kept facts at once).
 #[must_use]
-pub fn still_current(place: &DesktopPlace<'_>, session: &AttestedSession) -> bool {
-    let rel = PathBuf::from("sessions").join(format!("{}.json", session.tool_pid));
-    let Ok(Some(bytes)) = record(place.config_dir, &rel, ENTRY_MAX) else {
+pub fn still_current(place: &AppPlace<'_>, session: &AttestedSession) -> bool {
+    let (Some(instance_dir), Some(host)) = (place.instance_dir, session.host_session.as_deref())
+    else {
         return false;
     };
-    let registry = serde_json::from_slice::<Entry>(&bytes).is_ok_and(|entry| {
-        entry.pid == Some(u64::from(session.tool_pid))
-            && entry.session_id.as_deref() == Some(session.conversation.as_str())
-            && same_start_strict(
-                entry.proc_start.as_deref().and_then(ctime_utc_secs),
-                session.tool_start,
-            )
-    });
-    registry
-        && plain_id(&session.host_session)
+    entry_still_names(
+        place.config_dir,
+        session.tool_pid,
+        &session.conversation,
+        session.tool_start,
+    ) && plain_id(host)
         && matches!(
-            app_record(place.instance_dir, &session.host_session),
+            app_record(instance_dir, host),
             AppRecord::Of(told) if told.conversation == session.conversation
         )
 }
@@ -378,10 +406,10 @@ mod tests {
         .unwrap();
     }
 
-    fn place(lab: &Lab) -> DesktopPlace<'_> {
-        DesktopPlace {
+    fn place(lab: &Lab) -> AppPlace<'_> {
+        AppPlace {
             config_dir: &lab.config,
-            instance_dir: &lab.instance,
+            instance_dir: Some(&lab.instance),
         }
     }
 
@@ -420,7 +448,7 @@ mod tests {
             verdict,
             PeerVerdict::Attested(AttestedSession {
                 conversation: "conv-1".into(),
-                host_session: "local_abc-1".into(),
+                host_session: Some("local_abc-1".into()),
                 tool_pid: 4242,
                 tool_start: START,
                 cwd: None,

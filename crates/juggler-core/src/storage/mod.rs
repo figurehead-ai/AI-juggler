@@ -935,6 +935,7 @@ const MIGRATIONS: &[&str] = &[
     V64,
     V65,
     memory::reports::V66,
+    attested::V67,
 ];
 
 /// Owner-only (`0600`) on Unix: AI Juggler's data and its copies are no one

@@ -27,7 +27,7 @@ const SIDE: KnownPlaceInfo = {
   id: "app:claude-app:/p/Side", app_id: "claude-app", app: "Claude", instance: "Side", profile: "Side", label: "Claude · Side", app_pid: null, lost: false,
   keep_alive: false, paused: null, account_id: "app-side", seen_ms: 0, cannot_start: null, recent: [], found: false,
 };
-const cli = (folder: string, label: string | null = null): StoredAppInfo => ({ id: `cli:${folder}`, kind: "cli", tool: "claude-code", host_app_id: null, label, folder_id: folder, account_id: null, last_seen_ms: 0 });
+const cli = (folder: string, label: string | null = null): StoredAppInfo => ({ id: `cli:${folder}`, kind: "cli", tool: "claude-code", host_app_id: null, label, folder_id: folder, account_id: null, last_seen_ms: 0, connector: false });
 const STORED = [cli("cc-work"), cli("cc-personal", "Home terminal")];
 
 // The live app's rules, with the backend's list (kept per input, as the hooks keep them).

@@ -41,7 +41,7 @@ describe("AJ-E3013: the connector's consent card", () => {
     expect(ask.querySelector("h3")?.textContent).toBe("Add AI Juggler's connector to Claude · Work so its sessions can talk in this pool");
     expect(ask.textContent).toContain(CONNECTOR.consequence);
     expect(ask.textContent).toContain("For example:");
-    expect(screen.getByTestId("c-docs").textContent).toBe("How desktop apps join a pool ↗");
+    expect(screen.getByTestId("c-docs").textContent).toBe("How apps join a pool ↗");
     await act(async () => fireEvent.click(screen.getByTestId("c-add")));
     // The preview: each file in a line, its exact text in a fold; nothing written yet.
     const files = screen.getAllByTestId("c-file");

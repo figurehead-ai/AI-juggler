@@ -1,9 +1,11 @@
-//! AJ-E3013 (D-116, ADR-0020's D-116 addendum): a keyless call, attested.
+//! AJ-E3013 (D-116, ADR-0020's D-116 addendum) and AJ-E3015 (D-198, its
+//! CLI addendum): a keyless call, attested, from a session of a Desktop or
+//! a CLI App alike, however that session was opened.
 //!
-//! A desktop app's session never holds a key: no launch gave it one.
-//! When its bridge (AI Juggler's connector, added with the user's consent)
-//! calls with an empty key, the app works out who it is from the system,
-//! never from anything the caller says, on **every** call:
+//! A session no launch gave a key holds none. When its bridge (AI
+//! Juggler's connector, added with the user's consent) calls with an empty
+//! key, the app works out who it is from the system, never from anything
+//! the caller says, on **every** call:
 //!
 //! 1. the peer's pid and the time of the accept (the socket);
 //! 2. its parent chain, from the kernel's own records
@@ -11,12 +13,15 @@
 //!    readable as this user's, started no later than the accept; its
 //!    parent and grandparent listed, not zombies, each started no later
 //!    than its child (`chain_of`);
-//! 3. every desktop App the user added, with a config folder, whose tool's
-//!    adapter can attest ([`juggler_adapter::peer::DesktopPeer`]): exactly
-//!    one must say this chain is one of its sessions.
+//! 3. every App the user has, of either kind, with a config folder, whose
+//!    tool's adapter can attest that kind ([`juggler_adapter::peer::AppPeer`]):
+//!    exactly one must say this chain is one of its sessions;
+//! 4. the second witness for its kind: the tool's own running code, and
+//!    for a desktop App the app's own running main process above it
+//!    (`verify_tool`).
 //!
 //! Then its facts (App, Account, Tool, Mac, conversation, project) are
-//! kept under a minted `desktop:<conversation>` id in
+//! kept under a minted `attested:<folder>/<conversation>` id in
 //! [`juggler_core::storage::attested`], which this file alone writes, and
 //! the call carries on exactly as a keyed one. Anything short of all that
 //! is a refusal with the reason, never a fallback.
@@ -27,11 +32,11 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use juggler_adapter::SharedAdapter;
-use juggler_adapter::peer::{DesktopPlace, MAX_HOPS, PeerVerdict, ProcStep};
+use juggler_adapter::peer::{AppKind, AppPeer, AppPlace, MAX_HOPS, PeerVerdict, ProcStep};
 use juggler_core::model::{AccountId, HarnessId, ProjectId, SessionId};
 use juggler_core::pools::SessionFacts;
 use juggler_core::storage::MemberRef;
-use juggler_core::storage::attested::desktop_id;
+use juggler_core::storage::attested::attested_id;
 use juggler_platform::local_ipc::Peer;
 use juggler_proc_list::Listed;
 
@@ -39,12 +44,12 @@ use crate::features::ownership::instance::lock_holder;
 use crate::features::ownership::{InstanceKey, ProcId, instance_arg};
 use crate::state::AppState;
 
-/// An attested desktop caller.
+/// An attested caller, of a Desktop or a CLI App.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DesktopCaller {
-    /// Its minted session id (`desktop:<conversation>`).
+pub struct AttestedCaller {
+    /// Its minted session id (`attested:<folder>/<conversation>`).
     pub session: SessionId,
-    /// The desktop App (`apps.id`).
+    /// Its App (`apps.id`).
     pub app_id: String,
     /// The App's config folder row.
     pub folder: String,
@@ -62,7 +67,7 @@ pub struct DesktopCaller {
     pub facts: SessionFacts,
 }
 
-impl DesktopCaller {
+impl AttestedCaller {
     /// The member ref others address it by (its Watched member's).
     #[must_use]
     pub fn member_ref(&self) -> String {
@@ -74,16 +79,18 @@ impl DesktopCaller {
     }
 }
 
-/// A desktop App that may hold the caller.
+/// An App that may hold the caller.
 pub(crate) struct Candidate {
     /// `apps.id`.
     pub app_id: String,
+    /// Its kind.
+    pub kind: AppKind,
     /// Its config folder row.
     pub folder: String,
     /// That folder on disk.
     pub config_dir: PathBuf,
-    /// The app instance's own folder.
-    pub instance_dir: PathBuf,
+    /// A desktop App's instance folder; `None` for a CLI App.
+    pub instance_dir: Option<PathBuf>,
     /// Its tool's adapter.
     pub adapter: SharedAdapter,
     /// Its host app's registry id (`claude-app`).
@@ -162,8 +169,24 @@ pub(crate) fn chain_of(
     Ok(chain)
 }
 
-/// The desktop Apps the user added that have a config folder and a tool
-/// whose adapter can attest.
+impl Candidate {
+    /// Its tool's half of the attestation, for its kind.
+    pub(crate) fn peer(&self) -> Option<&dyn AppPeer> {
+        self.adapter.app_peer(self.kind)
+    }
+
+    /// Where it keeps its files.
+    pub(crate) fn place(&self) -> AppPlace<'_> {
+        AppPlace {
+            config_dir: &self.config_dir,
+            instance_dir: self.instance_dir.as_deref(),
+        }
+    }
+}
+
+/// The Apps the user has, of either kind, that have a config folder and a
+/// tool whose adapter can attest that kind (one rule for both: no App is
+/// left out for how its sessions are opened).
 pub(crate) fn candidates(state: &Arc<AppState>) -> Vec<Candidate> {
     let Ok(storage) = state.storage.lock() else {
         return Vec::new();
@@ -173,25 +196,29 @@ pub(crate) fn candidates(state: &Arc<AppState>) -> Vec<Candidate> {
     };
     let home = juggler_platform::user::home();
     apps.into_iter()
-        .filter(|app| app.kind == "desktop" && !app.hidden && app.is_users())
+        .filter(|app| !app.hidden && app.is_users())
         .filter_map(|app| {
+            let kind = AppKind::of_row(&app.kind)?;
             let folder = app.folder_id.clone()?;
             let adapter = state.registry.get(&HarnessId::new(app.tool.as_str()))?;
-            adapter.desktop_peer()?;
+            adapter.app_peer(kind)?;
             let config_dir = storage
                 .accounts()
                 .get(&AccountId::new(folder.clone()))
                 .ok()?
                 .state_dir;
+            // Only a desktop App has an instance of its own.
             let instance_dir = if let Some(dir) = app.instance_dir.as_deref() {
-                PathBuf::from(dir)
-            } else {
-                let host = app.host_app_id.as_deref()?;
+                Some(PathBuf::from(dir))
+            } else if let Some(host) = app.host_app_id.as_deref() {
                 let found = adapter.host_apps().into_iter().find(|h| h.id == host)?;
-                home.as_ref()?.join(found.default_instance?)
+                Some(home.as_ref()?.join(found.default_instance?))
+            } else {
+                None
             };
             Some(Candidate {
                 app_id: app.id,
+                kind,
                 folder,
                 config_dir,
                 instance_dir,
@@ -217,14 +244,10 @@ pub(crate) fn decide(
     let mut stale: Vec<(usize, String)> = Vec::new();
     let mut why = None;
     for (at, candidate) in candidates.iter().enumerate() {
-        let Some(peer) = candidate.adapter.desktop_peer() else {
+        let Some(peer) = candidate.peer() else {
             continue;
         };
-        let place = DesktopPlace {
-            config_dir: &candidate.config_dir,
-            instance_dir: &candidate.instance_dir,
-        };
-        match peer.attest(&place, chain) {
+        match peer.attest(&candidate.place(), chain) {
             PeerVerdict::Attested(session) => found.push((at, session)),
             PeerVerdict::Unattested {
                 reason,
@@ -237,10 +260,10 @@ pub(crate) fn decide(
     }
     let verdict = match found.len() {
         1 => Ok(found.remove(0)),
-        0 => Err(why.unwrap_or_else(|| {
-            "no desktop app AI Juggler knows has added its connector".to_owned()
-        })),
-        _ => Err("more than one desktop app claims this session".to_owned()),
+        0 => {
+            Err(why.unwrap_or_else(|| "no app AI Juggler knows has added its connector".to_owned()))
+        }
+        _ => Err("more than one app claims this session".to_owned()),
     };
     (verdict, stale)
 }
@@ -256,8 +279,9 @@ pub(crate) struct System<'a> {
     pub parent_of: &'a dyn Fn(u32) -> Option<u32>,
 }
 
-/// M1: the requirements an App's adapter pins
-/// ([`juggler_adapter::peer::DesktopPeer::tool_requirement`] and the rest).
+/// M1: the requirements a desktop App's adapter pins
+/// ([`juggler_adapter::peer::AppPeer::tool_requirement`] and
+/// [`juggler_adapter::peer::AppPeer::host`]).
 #[derive(Clone, Copy)]
 pub(crate) struct Requirements<'a> {
     /// The tool's running program.
@@ -398,24 +422,57 @@ thread_local! {
     pub(crate) static ACCEPT_ANY_TOOL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// M1 (security review, rounds 1 and 2): the tool process the registry
-/// names must be this App's own Claude Code, its **running** code signed
-/// by its maker, running under this App instance's own **running** main
-/// process:
+/// M1 and D-198 (AJ-E3015): the second witness, by the running code only.
+/// The tool's running code must meet `tool`; for a desktop App (`host`
+/// given) the App's own main process must stand above it
+/// ([`host_of_tool`]): its pid. A CLI App has no app above its tool, so
+/// the tool's own signature is the whole of it (`None`). A same-user
+/// process that forges a registry entry for its own parent fails here:
+/// that parent's running code isn't its maker's Claude Code.
+///
+/// # Errors
+///
+/// Why not, in words.
+pub(crate) fn witness(
+    tool_pid: u32,
+    tool: &str,
+    host: Option<juggler_adapter::peer::HostCheck>,
+    system: &System<'_>,
+) -> Result<Option<u32>, String> {
+    match host {
+        Some(check) => host_of_tool(
+            tool_pid,
+            Requirements {
+                tool,
+                host: check.host,
+                helper: check.helper,
+            },
+            system,
+        )
+        .map(Some),
+        None if (system.satisfies)(tool_pid, tool) => Ok(None),
+        None => Err("the session's running program isn't its maker's Claude Code".to_owned()),
+    }
+}
+
+/// M1 (security review, rounds 1 and 2) and D-198: the tool process the
+/// registry names must be the App's own Claude Code, its **running** code
+/// signed by its maker; for a desktop App, running under that App
+/// instance's own **running** main process:
 /// - its executable has no link on its path and sits where the App keeps
-///   its tool ([`juggler_adapter::peer::DesktopPeer::tool_binary`]): a
+///   its tool ([`juggler_adapter::peer::AppPeer::tool_binary`]): a
 ///   filter, never the proof;
-/// - the code running as the tool, and as the App's main process above it
-///   (its parent, or its grandparent through one of the App's own signed
-///   helpers), meets the requirements the adapter pins
-///   ([`host_of_tool`]): the kernel's code-signing check of the running
-///   code by pid ([`juggler_platform::code_sign::running_satisfies`]),
-///   each pid's version read before and after it;
+/// - the code running as the tool (and, for a desktop App, as the App's
+///   main process above it: its parent, or its grandparent through one of
+///   the App's own signed helpers) meets the requirements the adapter pins
+///   ([`witness`]): the kernel's code-signing check of the running code
+///   by pid ([`juggler_platform::code_sign::running_satisfies`]), each
+///   pid's version read before and after it;
 /// - every process checked is still the one first listed (start time and
 ///   parent) once the checks are done ([`still_the_same`]);
-/// - that main process runs this App's instance: its arguments say so,
-///   read strictly ([`runs_instance`]), and it holds the instance's own
-///   lock ([`held_by`]).
+/// - for a desktop App, that main process runs this App's instance: its
+///   arguments say so, read strictly ([`runs_instance`]), and it holds the
+///   instance's own lock ([`held_by`]).
 ///
 /// # Errors
 ///
@@ -430,17 +487,10 @@ fn verify_tool(
         return Ok(());
     }
     use crate::features::conversations::procs;
-    let peer = candidate
-        .adapter
-        .desktop_peer()
+    let peer = candidate.peer().ok_or("this app's tool can't be checked")?;
+    let tool = peer
+        .tool_requirement()
         .ok_or("this app's tool can't be checked")?;
-    let (Some(tool), Some(host), Some(helper)) = (
-        peer.tool_requirement(),
-        peer.host_requirement(),
-        peer.helper_requirement(),
-    ) else {
-        return Err("this app's tool can't be checked".to_owned());
-    };
     let exe = procs::some(&[session.tool_pid])
         .remove(&session.tool_pid)
         .and_then(|process| process.exe)
@@ -448,11 +498,7 @@ fn verify_tool(
     if std::fs::canonicalize(&exe).ok().as_ref() != Some(&exe) {
         return Err("the session's program is reached through a link".to_owned());
     }
-    let place = DesktopPlace {
-        config_dir: &candidate.config_dir,
-        instance_dir: &candidate.instance_dir,
-    };
-    if !peer.tool_binary(&place, &exe) {
+    if !peer.tool_binary(&candidate.place(), &exe) {
         return Err("the session's process isn't this app's own Claude Code".to_owned());
     }
     // Each pid's version as its check saw it, for the last check below.
@@ -473,21 +519,22 @@ fn verify_tool(
         satisfies: &satisfies,
         parent_of: &parent_of,
     };
-    let host_pid = host_of_tool(
-        session.tool_pid,
-        Requirements { tool, host, helper },
-        &system,
-    )?;
-    let mut checked = vec![session.tool_pid, host_pid];
-    if let Some(parent) = parent_of(session.tool_pid).filter(|parent| *parent != host_pid) {
-        checked.push(parent);
+    let host_pid = witness(session.tool_pid, tool, peer.host(), &system)?;
+    let mut checked = vec![session.tool_pid];
+    if let Some(host_pid) = host_pid {
+        checked.push(host_pid);
+        if let Some(parent) = parent_of(session.tool_pid).filter(|parent| *parent != host_pid) {
+            checked.push(parent);
+        }
     }
     // The verified main process's arguments, read before the last check
     // that it's still the same process.
-    let args = procs::some(&[host_pid])
-        .remove(&host_pid)
-        .map(|process| process.args)
-        .unwrap_or_default();
+    let args = host_pid.map(|host_pid| {
+        procs::some(&[host_pid])
+            .remove(&host_pid)
+            .map(|process| process.args)
+            .unwrap_or_default()
+    });
     let now: HashMap<u32, Listed> = juggler_proc_list::list()
         .ok_or("this system doesn't list its processes")?
         .into_iter()
@@ -503,6 +550,10 @@ fn verify_tool(
     if !same {
         return Err("a process checked ended or changed while it was checked".to_owned());
     }
+    let (Some(host_pid), Some(args)) = (host_pid, args) else {
+        // A CLI App: no app instance to tell (D-198).
+        return Ok(());
+    };
     let app = candidate
         .host_app_id
         .as_deref()
@@ -514,8 +565,12 @@ fn verify_tool(
                 .find(|app| app.id == id)
         })
         .ok_or("this app's own app isn't known")?;
+    let instance_dir = candidate
+        .instance_dir
+        .as_deref()
+        .ok_or("this app's profile can't be told")?;
     let home = juggler_platform::user::home().unwrap_or_default();
-    let instance = runs_instance(&args, &app, &home, &candidate.instance_dir)?;
+    let instance = runs_instance(&args, &app, &home, instance_dir)?;
     let lock = app
         .instance_lock
         .as_deref()
@@ -540,7 +595,7 @@ pub(crate) fn running_in(
     }
 }
 
-/// Run 3 (aij-test quit, its App still "1 open now"): the kept desktop
+/// Run 3 (aij-test quit, its App still "1 open now"): the kept attested
 /// sessions checked now against their tools' registries and the process
 /// table, as `sweep` does on a call: one whose process ended goes at
 /// once, one still running stays open. The live view's tick runs it
@@ -579,7 +634,7 @@ pub fn sweep_now(state: &Arc<AppState>) -> bool {
     went
 }
 
-/// H3: drops at once what is kept for each attested desktop session whose
+/// H3: drops at once what is kept for each attested session whose
 /// tool's registry no longer names it (the entry gone, or its process's
 /// start time changed), whose process ended (`running`: the pid gone or
 /// its start time another), or whose kept facts ran out. One still named
@@ -604,14 +659,9 @@ pub(crate) fn sweep(state: &Arc<AppState>, candidates: &[Candidate], running: Ru
             .iter()
             .find(|candidate| candidate.app_id == app_id)
             .is_some_and(|candidate| {
-                let place = DesktopPlace {
-                    config_dir: &candidate.config_dir,
-                    instance_dir: &candidate.instance_dir,
-                };
                 candidate
-                    .adapter
-                    .desktop_peer()
-                    .is_some_and(|peer| peer.still_current(&place, &session))
+                    .peer()
+                    .is_some_and(|peer| peer.still_current(&candidate.place(), &session))
             });
         let fresh = state.storage.lock().is_ok_and(|storage| {
             storage
@@ -680,7 +730,7 @@ fn project_at(state: &Arc<AppState>, cwd: &std::path::Path) -> Option<ProjectId>
 /// # Errors
 ///
 /// Why it isn't attested, in words: the call is refused with them.
-pub fn attest(state: &Arc<AppState>, peer: Peer) -> Result<DesktopCaller, String> {
+pub fn attest(state: &Arc<AppState>, peer: Peer) -> Result<AttestedCaller, String> {
     attest_inner(state, peer).inspect_err(|why| log_refusal(why))
 }
 
@@ -744,14 +794,14 @@ fn log_refusal(why: &str) {
     }
 }
 
-fn attest_inner(state: &Arc<AppState>, peer: Peer) -> Result<DesktopCaller, String> {
+fn attest_inner(state: &Arc<AppState>, peer: Peer) -> Result<AttestedCaller, String> {
     let candidates = candidates(state);
     let table: HashMap<u32, Listed> = juggler_proc_list::list()
         .ok_or("this system doesn't list its processes")?
         .into_iter()
         .map(|process| (process.pid, process))
         .collect();
-    // H3: whatever else this call turns out to be, every desktop session
+    // H3: whatever else this call turns out to be, every attested session
     // kept now is checked against its tool's registry and the process
     // table again.
     sweep(state, &candidates, &running_in(Some(&table)));
@@ -762,16 +812,17 @@ fn attest_inner(state: &Arc<AppState>, peer: Peer) -> Result<DesktopCaller, Stri
         for (at, conversation) in &gone {
             storage
                 .attested()
-                .forget(&desktop_id(&candidates[*at].folder, conversation));
+                .forget(&attested_id(&candidates[*at].folder, conversation));
         }
     }
     let (at, session) = verdict?;
     let candidate = &candidates[at];
-    // M1: the registry's word isn't enough: its process must be this App's
-    // own Claude Code, its running code signed by its maker, under the
-    // App's own running main process for this instance.
+    // M1 and D-198: the registry's word isn't enough: its process must be
+    // the App's own Claude Code, its running code signed by its maker
+    // (and for a desktop App, under its own running main process for this
+    // instance).
     verify_tool(candidate, &session, &table)?;
-    let id = desktop_id(&candidate.folder, &session.conversation);
+    let id = attested_id(&candidate.folder, &session.conversation);
     let kept_project = state
         .storage
         .lock()
@@ -829,17 +880,14 @@ fn attest_inner(state: &Arc<AppState>, peer: Peer) -> Result<DesktopCaller, Stri
             (candidate.app_id.clone(), session.clone()),
         );
     }
-    Ok(DesktopCaller {
+    Ok(AttestedCaller {
         session: id,
         app_id: candidate.app_id.clone(),
         folder: candidate.folder.clone(),
         conversation: session.conversation,
         tool_pid: session.tool_pid,
         tool_start: session.tool_start,
-        can_wake: candidate
-            .adapter
-            .desktop_peer()
-            .is_some_and(juggler_adapter::peer::DesktopPeer::can_wake),
+        can_wake: candidate.peer().is_some_and(AppPeer::can_wake),
         facts,
     })
 }
@@ -1041,6 +1089,67 @@ mod tests {
         assert_eq!(
             lineage(&[(400, 300, &[]), (300, 1, &[HOST])]),
             Err("the session's running program isn't its maker's Claude Code".to_owned())
+        );
+    }
+
+    /// D-198 (AJ-E3015 R2): a CLI App's second witness is the tool's own
+    /// running code, with no app above it; a forged registry entry for a
+    /// parent whose running code isn't Claude Code fails, whatever the
+    /// files say.
+    #[test]
+    fn a_cli_apps_witness_is_the_tools_running_code_alone() {
+        let system = |rows: &[(u32, u32, &[&str])]| -> Result<Option<u32>, String> {
+            let meets: HashMap<u32, Vec<String>> = rows
+                .iter()
+                .map(|(pid, _, met)| (*pid, met.iter().map(|one| (*one).to_owned()).collect()))
+                .collect();
+            let parents: HashMap<u32, u32> =
+                rows.iter().map(|(pid, ppid, _)| (*pid, *ppid)).collect();
+            let satisfies = |pid: u32, requirement: &str| {
+                meets
+                    .get(&pid)
+                    .is_some_and(|met| met.iter().any(|one| one == requirement))
+            };
+            let parent_of = |pid: u32| parents.get(&pid).copied();
+            witness(
+                400,
+                TOOL,
+                None,
+                &System {
+                    satisfies: &satisfies,
+                    parent_of: &parent_of,
+                },
+            )
+        };
+        // Under a shell, a terminal app, or launchd: no app is asked for.
+        assert_eq!(system(&[(400, 300, &[TOOL]), (300, 1, &[])]), Ok(None));
+        assert_eq!(system(&[(400, 1, &[TOOL])]), Ok(None));
+        // The forger: a script that wrote `sessions/<its pid>.json`.
+        assert_eq!(
+            system(&[(400, 300, &[]), (300, 1, &[])]),
+            Err("the session's running program isn't its maker's Claude Code".to_owned())
+        );
+        // Another of the maker's programs isn't Claude Code either.
+        assert!(system(&[(400, 1, &[HOST, HELPER])]).is_err());
+        // A desktop App's witness still needs its app above the tool.
+        let desktop = juggler_adapter::peer::HostCheck {
+            host: HOST,
+            helper: HELPER,
+        };
+        let satisfies = |pid: u32, requirement: &str| pid == 400 && requirement == TOOL;
+        let parent_of = |_: u32| Some(1);
+        assert!(
+            witness(
+                400,
+                TOOL,
+                Some(desktop),
+                &System {
+                    satisfies: &satisfies,
+                    parent_of: &parent_of,
+                }
+            )
+            .is_err(),
+            "a Code-tab session's Claude Code with no Claude app above it"
         );
     }
 

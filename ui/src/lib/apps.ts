@@ -16,6 +16,7 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
 import { appName, cliAppId, cliAppKey, cliAppWord, desktopProfile } from "./app-name";
 import { appOfTool } from "./app-of";
 import { APPS_CHANGED, appsList, type StoredAppInfo } from "./ipc/apps";
+import { accountsList } from "./ipc/accounts";
 import type { KnownPlaceInfo } from "./ipc/places";
 import { useKnownPlaces } from "./places";
 import { knownAppWord, knownKey, knownPlaceMark } from "./rail-apps";
@@ -54,6 +55,10 @@ export interface AppModel {
   place: KnownPlaceInfo | null;
   /** AJ-E3206: its one colour's slot, as stored (lib/marks). */
   slot: number;
+  /** AJ-E3015: its tool takes AI Juggler's connector for its kind of App
+   * (its adapter says; a desktop or a CLI App alike). Absent: not read
+   * yet (`takesConnector`). */
+  connector?: boolean;
 }
 
 /** The folders that are CLI Apps. D-84 (rc22, A3): a desktop profile's
@@ -152,6 +157,12 @@ export interface TargetApp {
   mark: RailPlace | null;
 }
 
+/** AJ-E3015 (D-198): whether an App takes AI Juggler's connector, as its
+ * tool's adapter says for its kind (the stored row's `connector`), a
+ * desktop or a CLI App alike; until that's read, a desktop App is offered
+ * as before and a CLI App isn't. */
+export const takesConnector = (app: AppModel): boolean => app.connector ?? app.kind === "desktop";
+
 /** The Apps: CLI ones in the folders' order, then the desktop ones as
  * the places list them. */
 export function appsOf({
@@ -188,6 +199,7 @@ export function appsOf({
       accountId: row?.account_id ?? null,
       place: null,
       slot: row?.colour_slot ?? folder.app_colour_slot ?? appSlot(id),
+      connector: row?.connector ?? false,
     });
   }
   for (const place of places) {
@@ -209,6 +221,9 @@ export function appsOf({
       accountId: row?.account_id ?? null,
       place,
       slot: row?.colour_slot ?? place.colour_slot ?? appSlot(place.id),
+      // Until the stored row is read, a desktop App is offered as before;
+      // the connector's own status says when it can't take one.
+      connector: row?.connector ?? true,
     });
   }
   return out;
@@ -260,6 +275,24 @@ export function useApps(folders: readonly AccountInfo[] = NO_FOLDERS): AppModel[
     () => (places === null ? null : appsOf({ stored: stored ?? [], places, folders, listed: hasLiveBackend() })),
     [stored, places, folders],
   );
+}
+
+/** The sign-in folders, one read for the surfaces that have none of their
+ * own to give `useApps` (each folder is a CLI App's). */
+const FOLDERS: SharedRead<AccountInfo[]> = sharedRead(async () => {
+  try {
+    return await accountsList();
+  } catch {
+    return FOLDERS.peek() ?? [];
+  }
+});
+
+/** AJ-E3015: every App, the CLI ones too, for a surface that isn't given
+ * the folders (a pool's inspector and connector rows): a CLI App is found
+ * by its id as a desktop one is (`null` until the places are read). */
+export function useEveryApp(): AppModel[] | null {
+  const folders = useSharedRead(FOLDERS, { maxAgeMs: 5_000 });
+  return useApps(folders ?? NO_FOLDERS);
 }
 
 /** The Apps as read now, for `targetApp` and `cliRecipes`: the backend's

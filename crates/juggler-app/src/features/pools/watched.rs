@@ -24,7 +24,7 @@ fn continued(storage: &Storage) -> AppResult<HashMap<String, String>> {
         .into_iter()
         // AJ-E3013: an attested desktop session isn't continued in AI
         // Juggler: its conversation stays its member (connected).
-        .filter(|facts| !juggler_core::storage::attested::is_desktop_id(facts.session.as_str()))
+        .filter(|facts| !juggler_core::storage::attested::is_attested_id(facts.session.as_str()))
         .filter_map(|facts| {
             let (folder, id) = facts.conversation?;
             Some((format!("{folder}/{id}"), facts.session.as_str().to_owned()))

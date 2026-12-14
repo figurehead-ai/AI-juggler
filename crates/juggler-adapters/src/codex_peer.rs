@@ -6,17 +6,19 @@
 //! (`docs/research/desktop-pool-members.md` §4.4). Until a lab probe proves
 //! a way (request metadata, or the thread's shell), every keyless call
 //! from it is refused, and its threads can't be woken (no per-thread
-//! inbox). A Codex app thread stays Watched in 0.4.6 (D-119).
+//! inbox). A Codex app thread stays Watched in 0.4.6 (D-119). AJ-E3015
+//! (D-198): a Codex CLI App's session too, for the same reason: Codex
+//! keeps no record that ties a tool's process to its thread.
 
-use juggler_adapter::peer::{DesktopPeer, DesktopPlace, PeerVerdict, ProcStep};
+use juggler_adapter::peer::{AppPeer, AppPlace, PeerVerdict, ProcStep};
 
 /// The Codex app's half of the attestation: none yet.
 pub struct CodexAppPeer;
 
-impl DesktopPeer for CodexAppPeer {
-    fn attest(&self, _place: &DesktopPlace<'_>, _chain: &[ProcStep]) -> PeerVerdict {
+impl AppPeer for CodexAppPeer {
+    fn attest(&self, _place: &AppPlace<'_>, _chain: &[ProcStep]) -> PeerVerdict {
         PeerVerdict::no(
-            "a Codex app thread can't be told apart yet: every thread's tools run under one app-server",
+            "a Codex thread can't be told apart yet: nothing Codex records ties a tool's process to its thread",
         )
     }
 
@@ -42,9 +44,9 @@ mod tests {
     #[test]
     fn a_codex_app_thread_is_never_attested_nor_woken() {
         let dir = std::path::Path::new("/nonexistent");
-        let place = DesktopPlace {
+        let place = AppPlace {
             config_dir: dir,
-            instance_dir: dir,
+            instance_dir: Some(dir),
         };
         let chain = [
             ProcStep {

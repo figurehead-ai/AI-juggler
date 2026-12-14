@@ -10,7 +10,7 @@ use juggler_agentbridge::wire::{Args, Call, Refusal, Request};
 use juggler_core::agent_access::{AccessLevel, AgentAction};
 use juggler_core::model::SessionId;
 use juggler_core::pools::SessionFacts;
-use juggler_core::storage::attested::desktop_id;
+use juggler_core::storage::attested::attested_id;
 use juggler_core::storage::{MemberRef, PoolRole, Storage};
 
 use crate::state::AppState;
@@ -119,9 +119,9 @@ fn desktop_facts() -> SessionFacts {
 
 /// Desktop member `n` as its attestation answers: its tool's process
 /// `tool_pid`, started at `tool_start`.
-pub(super) fn caller(n: u32, tool_pid: u32, tool_start: i64) -> super::attest::DesktopCaller {
-    super::attest::DesktopCaller {
-        session: desktop_id(FOLDER, &conversation(n)),
+pub(super) fn caller(n: u32, tool_pid: u32, tool_start: i64) -> super::attest::AttestedCaller {
+    super::attest::AttestedCaller {
+        session: attested_id(FOLDER, &conversation(n)),
         app_id: "app:claude-app:/x".into(),
         folder: FOLDER.into(),
         conversation: conversation(n),
@@ -196,7 +196,7 @@ fn registry_entry(config: &Path, pid: u32, body: &str) {
 fn attested_facts_resolve_like_a_cli_sessions_and_only_while_kept() {
     let dir = tempfile::tempdir().unwrap();
     let (state, pool) = lab(dir.path());
-    let desk = desktop_id(FOLDER, CONVERSATION);
+    let desk = attested_id(FOLDER, CONVERSATION);
     let cli = SessionId::new("s-cli");
     let in_no_pool = |state: &Arc<AppState>| {
         let storage = state.storage.lock().unwrap();
@@ -287,7 +287,7 @@ fn a_keyless_call_without_a_peer_or_an_attestation_is_refused() {
             .lock()
             .unwrap()
             .sessions()
-            .pool_facts_of(&desktop_id(FOLDER, CONVERSATION))
+            .pool_facts_of(&attested_id(FOLDER, CONVERSATION))
             .unwrap()
             .is_none(),
         "nothing kept"
@@ -295,7 +295,7 @@ fn a_keyless_call_without_a_peer_or_an_attestation_is_refused() {
 }
 
 /// `secs` as Claude Code records `procStart` (`ps -o lstart` in UTC).
-fn ctime(secs: i64) -> String {
+pub(super) fn ctime(secs: i64) -> String {
     const DAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -361,7 +361,7 @@ fn this_processs_own_chain_is_attested_end_to_end_and_its_call_is_answered() {
     // (it is tested on its own).
     super::attest::ACCEPT_ANY_TOOL.with(|accept| accept.set(true));
     let caller = super::attest::attest(&state, peer).unwrap();
-    assert_eq!(caller.session, desktop_id(FOLDER, CONVERSATION));
+    assert_eq!(caller.session, attested_id(FOLDER, CONVERSATION));
     assert_eq!(caller.tool_pid, parent);
     assert!(caller.can_wake);
     let line =
@@ -372,7 +372,7 @@ fn this_processs_own_chain_is_attested_end_to_end_and_its_call_is_answered() {
     assert_eq!(result["pool"]["id"], pool.as_str());
     assert_eq!(
         result["session_id"],
-        desktop_id(FOLDER, CONVERSATION).as_str()
+        attested_id(FOLDER, CONVERSATION).as_str()
     );
     // The registry going stale (pid reused) refuses the next call and
     // drops what was kept.
@@ -392,7 +392,7 @@ fn this_processs_own_chain_is_attested_end_to_end_and_its_call_is_answered() {
             .lock()
             .unwrap()
             .attested()
-            .get(&desktop_id(FOLDER, CONVERSATION))
+            .get(&attested_id(FOLDER, CONVERSATION))
             .is_none()
     );
 }
@@ -563,7 +563,7 @@ fn message(state: &Arc<AppState>, pool: &str, id: &str, sender: &str, kind: &str
 fn a_wake_needs_the_pools_waking_rule_and_keeps_to_its_budget() {
     let dir = tempfile::tempdir().unwrap();
     let (state, pool) = attested_lab(dir.path());
-    let desk = desktop_id(FOLDER, CONVERSATION);
+    let desk = attested_id(FOLDER, CONVERSATION);
     // Nothing yet, and nothing before this point counts.
     assert_eq!(super::desktop::wake_for(&state, &desk), None);
     std::thread::sleep(std::time::Duration::from_millis(5));
@@ -600,7 +600,7 @@ fn a_persons_message_or_a_paused_pool_never_wakes() {
         .agent_access()
         .set_level(&pool, AccessLevel::Full, &std::collections::BTreeSet::new())
         .unwrap();
-    let desk = desktop_id(FOLDER, "conv-desk-1");
+    let desk = attested_id(FOLDER, "conv-desk-1");
     assert_eq!(super::desktop::wake_for(&state, &desk), None);
     std::thread::sleep(std::time::Duration::from_millis(5));
     message(
@@ -631,10 +631,10 @@ fn a_call_carries_its_own_attested_facts() {
     let dir = tempfile::tempdir().unwrap();
     let (state, _) = attested_lab(dir.path());
     let storage = state.storage.lock().unwrap();
-    let desk = desktop_id(FOLDER, CONVERSATION);
+    let desk = attested_id(FOLDER, CONVERSATION);
     assert!(super::calls::whose(&storage, &desk, None).is_err());
     let other = SessionFacts {
-        session: desktop_id("another-folder", CONVERSATION),
+        session: attested_id("another-folder", CONVERSATION),
         ..desktop_facts()
     };
     assert!(
@@ -738,7 +738,7 @@ impl Kept {
     }
 
     fn kept(&self) -> bool {
-        let desk = desktop_id(FOLDER, CONVERSATION);
+        let desk = attested_id(FOLDER, CONVERSATION);
         self.state
             .storage
             .lock()
@@ -816,7 +816,7 @@ fn a_desktop_session_stops_counting_as_open_when_its_registry_entry_goes() {
     let member = format!("conversation:{FOLDER}/{CONVERSATION}");
     let open = || {
         let storage = lab.state.storage.lock().unwrap();
-        let desk = desktop_id(FOLDER, CONVERSATION);
+        let desk = attested_id(FOLDER, CONVERSATION);
         storage
             .attested()
             .fresh()
@@ -981,7 +981,7 @@ pub(super) fn conversation(n: u32) -> String {
 pub(super) fn facts_of(n: u32) -> SessionFacts {
     SessionFacts {
         conversation: Some((FOLDER.into(), conversation(n))),
-        ..SessionFacts::bare(desktop_id(FOLDER, &conversation(n)), None)
+        ..SessionFacts::bare(attested_id(FOLDER, &conversation(n)), None)
     }
 }
 
@@ -1082,7 +1082,7 @@ fn a_notice_is_dropped_when_the_conversation_changed_during_the_wait() {
     // L8 (round 2): it was the re-attestation that dropped it, before
     // anything was marked: the old conversation's message is still due
     // and its wake budget unspent.
-    let due = super::desktop::wake_for(&state, &desktop_id(FOLDER, &conversation(2)));
+    let due = super::desktop::wake_for(&state, &attested_id(FOLDER, &conversation(2)));
     assert!(
         due.is_some_and(|notice| notice.contains("Planner")),
         "nothing marked seen, no wake spent"

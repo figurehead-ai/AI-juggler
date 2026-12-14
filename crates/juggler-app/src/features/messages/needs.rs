@@ -819,7 +819,7 @@ fn person_delivers(state: &Arc<AppState>, storage: &Storage, message: &Message) 
         .filter(|r| r.recipient_ref != SENDER_USER && r.state == RecipientState::Held)
         .any(|r| match super::session_now(storage, &r.recipient_ref) {
             Some(session) => {
-                juggler_core::storage::attested::is_desktop_id(session.as_str())
+                juggler_core::storage::attested::is_attested_id(session.as_str())
                     || super::reachable(state, storage, &session)
             }
             None => !r.recipient_ref.starts_with("conversation:"),

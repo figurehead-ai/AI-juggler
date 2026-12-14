@@ -1,15 +1,17 @@
-//! AJ-E3013 (D-116, ADR-0020's D-116 addendum): who a caller with no key
-//! is, as a desktop App's adapter attests it.
+//! AJ-E3013 (D-116, ADR-0020's D-116 addendum) and AJ-E3015 (D-198, its
+//! CLI addendum): who a caller with no key is, as an App's adapter
+//! attests it, for either App kind.
 //!
-//! AI Juggler doesn't start a desktop app's sessions, so their bridge
-//! never holds a key. The app attests such a caller instead, on every
-//! call: it takes the peer's pid from the socket, its parent chain from
-//! the kernel's own records ([`ProcStep`]), and asks each desktop App's
-//! adapter whether that chain is one of the App's sessions, from the
-//! tool's own records ([`DesktopPeer::attest`]). The adapter's answer is
-//! [`PeerVerdict::Attested`] only when every check holds; anything less is
+//! A session AI Juggler didn't launch never holds a key. The app attests
+//! such a caller instead, on every call: it takes the peer's pid from the
+//! socket, its parent chain from the kernel's own records ([`ProcStep`]),
+//! and asks each App's adapter, for that App's kind ([`AppKind`]), whether
+//! that chain is one of the App's sessions, from the tool's own records
+//! ([`AppPeer::attest`]). The adapter's answer is [`PeerVerdict::Attested`]
+//! only when every check holds; anything less is
 //! [`PeerVerdict::Unattested`], with the reason. Nothing the caller says
-//! is part of it.
+//! is part of it. A Desktop App and a CLI App differ only in what their
+//! tool technically records, which their adapter knows.
 
 use std::path::Path;
 
@@ -23,15 +25,47 @@ pub struct ProcStep {
     pub start_secs: i64,
 }
 
-/// Where a desktop App keeps its files: the tool's config folder it runs
-/// with (Claude Code's `CLAUDE_CONFIG_DIR`, Codex's `CODEX_HOME`) and the
-/// app's own data folder (its `--user-data-dir`).
+/// The two kinds of App (the maintainer's rule, 2026-12-06): a Desktop
+/// app, and a CLI app (a wrapper around a terminal CLI). An App row's
+/// `kind` is one of [`AppKind::word`]; what each kind can do is its tool's
+/// adapter's to say ([`crate::ToolRuntime::app_peer`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum AppKind {
+    /// A desktop app (or one of its profiles).
+    Desktop,
+    /// A terminal CLI, however its sessions are opened.
+    Cli,
+}
+
+impl AppKind {
+    /// The kind an App row's `kind` names (`None`: neither).
+    #[must_use]
+    pub fn of_row(kind: &str) -> Option<Self> {
+        [Self::Desktop, Self::Cli]
+            .into_iter()
+            .find(|one| one.word() == kind)
+    }
+
+    /// Its word in an App row.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Desktop => "desktop",
+            Self::Cli => "cli",
+        }
+    }
+}
+
+/// Where an App keeps its files: the tool's config folder it runs with
+/// (Claude Code's `CLAUDE_CONFIG_DIR`, Codex's `CODEX_HOME`) and, for a
+/// desktop App, the app's own data folder (its `--user-data-dir`).
 #[derive(Clone, Copy, Debug)]
-pub struct DesktopPlace<'a> {
+pub struct AppPlace<'a> {
     /// The tool's config folder.
     pub config_dir: &'a Path,
-    /// The app instance's own folder.
-    pub instance_dir: &'a Path,
+    /// The app instance's own folder: a desktop App's; `None` for a CLI
+    /// App, which has none.
+    pub instance_dir: Option<&'a Path>,
 }
 
 /// The session an adapter found.
@@ -39,8 +73,9 @@ pub struct DesktopPlace<'a> {
 pub struct AttestedSession {
     /// The tool's own conversation id (Claude Code's `sessionId`).
     pub conversation: String,
-    /// The app's own id for it (the Claude app's `local_<id>`).
-    pub host_session: String,
+    /// The app's own id for it (the Claude app's `local_<id>`); `None` for
+    /// a CLI App's session, which no app records.
+    pub host_session: Option<String>,
     /// The tool's process the caller descends from.
     pub tool_pid: u32,
     /// That process's start time, epoch seconds, as the kernel lists it.
@@ -85,15 +120,27 @@ impl PeerVerdict {
 /// server is its child; a hook runs under `sh`, so a grandchild.
 pub const MAX_HOPS: usize = 2;
 
-/// A desktop App's half of the attestation (Claude: its session registry
-/// and the app's own record; Codex: none yet).
-pub trait DesktopPeer: Send + Sync {
+/// M1: what the app above a desktop App's tool must be, by its running
+/// code only (never a path or a name).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HostCheck {
+    /// What the App's own main process must meet.
+    pub host: &'static str,
+    /// What the one helper that may stand between it and the tool must
+    /// meet.
+    pub helper: &'static str,
+}
+
+/// An App's half of the attestation, for its kind (Claude: its session
+/// registry, plus the app's own record for a desktop App; Codex: none
+/// yet).
+pub trait AppPeer: Send + Sync {
     /// Whether the caller whose chain is `chain` (the caller first, then
     /// its parent and grandparent, as the kernel lists them) is one of
     /// the sessions of the App at `place`. Reads only the tool's own
     /// records, never a secret, and never trusts anything the caller
     /// said.
-    fn attest(&self, place: &DesktopPlace<'_>, chain: &[ProcStep]) -> PeerVerdict;
+    fn attest(&self, place: &AppPlace<'_>, chain: &[ProcStep]) -> PeerVerdict;
 
     /// Whether this App's sessions can be woken by a pool message (D-119):
     /// `false` when no session of it has an inbox AI Juggler's connector
@@ -103,7 +150,7 @@ pub trait DesktopPeer: Send + Sync {
     /// M1: whether `exe` (a running process's real executable, no link on
     /// its path) is this App's own copy of the tool: where the App keeps
     /// it under its own folder. `false` (the default): nothing passes.
-    fn tool_binary(&self, place: &DesktopPlace<'_>, exe: &Path) -> bool {
+    fn tool_binary(&self, place: &AppPlace<'_>, exe: &Path) -> bool {
         let _ = (place, exe);
         false
     }
@@ -115,16 +162,13 @@ pub trait DesktopPeer: Send + Sync {
         None
     }
 
-    /// M1: the requirement the App's own main process must meet (its
-    /// bundle identifier, Apple's anchor, its maker's team): the host is
-    /// known by its verified signature only, never by a path or a name.
-    fn host_requirement(&self) -> Option<&'static str> {
-        None
-    }
-
-    /// M1: the requirement a helper of the App must meet when it stands
-    /// between the App and the tool (the App's own team).
-    fn helper_requirement(&self) -> Option<&'static str> {
+    /// M1: the app above the tool, for a desktop App: the requirements its
+    /// own main process and the one helper that may stand between it and
+    /// the tool must meet (bundle identifier, Apple's anchor, its maker's
+    /// team). `None` (the default, and a CLI
+    /// App's: no app runs its tool): the tool's own running code is the
+    /// whole of the second witness (D-198).
+    fn host(&self) -> Option<HostCheck> {
         None
     }
 
@@ -132,7 +176,7 @@ pub trait DesktopPeer: Send + Sync {
     /// tool's own records name for its process (its registry entry still
     /// there, for the same conversation, with the same start time).
     /// `false` (the default) drops what was kept for it at once.
-    fn still_current(&self, place: &DesktopPlace<'_>, session: &AttestedSession) -> bool {
+    fn still_current(&self, place: &AppPlace<'_>, session: &AttestedSession) -> bool {
         let _ = (place, session);
         false
     }
@@ -162,7 +206,15 @@ pub fn same_start_strict(recorded: Option<i64>, actual: i64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::same_start_strict;
+    use super::{AppKind, same_start_strict};
+
+    #[test]
+    fn an_app_rows_kind_is_one_of_two() {
+        for kind in [AppKind::Desktop, AppKind::Cli] {
+            assert_eq!(AppKind::of_row(kind.word()), Some(kind));
+        }
+        assert_eq!(AppKind::of_row("terminal"), None);
+    }
 
     #[test]
     fn nothing_recorded_is_never_the_same_process() {

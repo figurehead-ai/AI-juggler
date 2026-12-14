@@ -17,7 +17,7 @@ import { lineEndRef, poolEdgeTalk, poolJoin, poolRules, poolSetTalk, resetPrevie
 import * as poolCanvasIpc from "../../lib/ipc/pool-canvas";
 import { setPools } from "../../lib/pools";
 import { previewPoolsInfo, resetPreviewPools } from "../../lib/ipc/pools";
-import { DESKTOP_NOTE, draftOf, type Candidate, type Draft } from "../../lib/new-pool";
+import { CONNECTOR_NOTE, draftOf, type Candidate, type Draft } from "../../lib/new-pool";
 import { templateById } from "../../lib/pool-templates";
 import { firstPrompt } from "../../lib/pool-sentences";
 import { STEP_WORDS } from "../../lib/pool-words";
@@ -56,13 +56,13 @@ describe("round 7 #2: the connector on Who's in's own row", () => {
   });
 
   it("checked, one line says it needs the connector, with Preview and add (D-126); one click is the consent card's own preview, Cancel brings the line back, then added", async () => {
-    const row: Candidate = { ref: `app:${WORK}`, kind: "app", label: "Claude app · Work Max", detail: "none open now", group: "all", reach: "later", blocked: null, note: DESKTOP_NOTE, lastMs: 0 };
+    const row: Candidate = { ref: `app:${WORK}`, kind: "app", label: "Claude app · Work Max", detail: "none open now", group: "all", reach: "later", blocked: null, note: CONNECTOR_NOTE, lastMs: 0 };
     const candidates = { session: [], app: [row], account: [], tool: [], mac: [], everyone: [] } as Record<MemberKind, Candidate[]>;
     let draft: Draft = { ...draftOf(templateById("blank"), null), members: [] };
     const view = render(<NewPoolWho draft={draft} onDraft={(next) => (draft = next)} candidates={candidates} onFix={() => undefined} />);
     // Not in yet: what joining means, said once for the list (#9), and the
     // row's own state in a word.
-    expect(screen.getByTestId("new-pool-desktop-note").textContent).toBe(DESKTOP_NOTE);
+    expect(screen.getByTestId("new-pool-desktop-note").textContent).toBe(CONNECTOR_NOTE);
     expect((await screen.findByTestId("new-pool-candidate-reach")).textContent).toBe("Watched");
     fireEvent.click(within(screen.getByTestId("new-pool-candidate")).getByRole("checkbox"));
     view.rerender(<NewPoolWho draft={draft} onDraft={(next) => (draft = next)} candidates={candidates} onFix={() => undefined} />);

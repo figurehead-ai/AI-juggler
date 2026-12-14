@@ -45,6 +45,10 @@ pub struct StoredAppInfo {
     /// UI's `MARK_COLOURS`); the same on every screen that marks it.
     #[ts(optional = nullable)]
     pub colour_slot: Option<u8>,
+    /// AJ-E3015 (D-198): its tool takes AI Juggler's connector for its
+    /// kind of App (a desktop or a CLI App alike): the window offers Add
+    /// for it and its sessions join pools through it.
+    pub connector: bool,
 }
 
 /// Every App the user hasn't hidden ([`users_apps`]): a CLI App per
@@ -79,6 +83,7 @@ pub fn list_impl(state: &Arc<AppState>) -> AppResult<Vec<StoredAppInfo>> {
     Ok(users_apps(storage.apps().list()?, &in_use, &counted)
         .into_iter()
         .map(|app| StoredAppInfo {
+            connector: crate::features::connector::takes_connector(state, &app),
             account_id: if app.kind == "desktop" {
                 own.get(&app.id).cloned().flatten()
             } else {
