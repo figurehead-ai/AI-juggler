@@ -289,15 +289,19 @@ low-load check before a push. A release goes like this:
    UI build, no dependents' tests, no doctests: CI runs them. Its base is the
    branch's upstream (what the push adds) unless `--base` names one. It
    stamps the commit like the other modes, so the pre-push hook accepts it.
-3. **Push, and open or update the release PR to `main`.** The release PR
-   stays a **draft** while its work lands (the maintainer, 2026-12-14): a
-   draft runs no CI, so the branch takes pushes freely, each after its own
-   static checks and targeted tests. `verify` fails on a draft by design, so
-   a draft is never green. At the end, after the full preflight on a still
-   tree, `gh pr ready <number>` runs every gate once, on the exact commit
-   that merges; each push after that runs them again. CI runs every gate
-   on GitHub's standard runners (free for this public repository; larger
-   runners are billed and never used):
+3. **Push, and open or update the release PR to `main`.** CI runs after a
+   merge to `main` only, never on a pull request (the maintainer,
+   2026-12-14): the release branch takes pushes freely while its work
+   lands, each after the pre-push hook's preflight and its own targeted
+   tests. Before the merge, the full preflight on a still tree is the gate.
+   After the merge, CI runs every gate below on `main`. What only GitHub's
+   runners prove (Linux, Windows, the release candidate's build) is proven
+   there: fix anything red on the release branch and merge again before the
+   next Nightly. Nightly builds only a commit CI passed (its `CI passed`
+   job, `scripts/ci_green.py`: `verify` and a full run green on that exact
+   commit); a scheduled run on a commit CI hasn't passed builds nothing and
+   says why. CI runs on GitHub's standard runners (free for this public
+   repository; larger runners are billed and never used):
 
    | Check | What runs |
    |---|---|
@@ -677,8 +681,10 @@ dashboards.
 
 ## Happo's visual review (advisory, 0.4.3)
 
-Happo compares each pull request's screens with its base. It is advisory:
-never a required check. Its key lives only in the maintainer's Keychain
+Happo reports every commit on `main` (since 2026-12-14 it doesn't run on
+pull requests: CI runs after a merge only), so a release's screens are
+compared with the `main` commit before its merge. It is advisory: never a
+required check. Its key lives only in the maintainer's Keychain
 (item `-a happo -s aij-happo`, `apiKey:apiSecret`), never in GitHub or the
 repository, so resolving runs on this Mac, as a step of each release after
 the visual baselines are adopted:

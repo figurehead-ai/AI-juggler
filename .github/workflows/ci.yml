@@ -17,22 +17,21 @@ name: CI
 # skipped by its `if:` reports success to the ruleset, so a docs-only
 # change passes every required check with only the lints run.
 
+# CI runs after a merge to main, never on a pull request (the maintainer,
+# 2026-12-14): a release branch takes many pushes while its work lands,
+# and a run on each one spent GitHub's runners on commits nobody merges.
+# The gate before a merge is local: the pre-push hook's preflight on every
+# push to release/*, and the full preflight on a still tree before the
+# merge (docs/RELEASING.md). What only GitHub's runners prove (Linux,
+# Windows, the release candidate's build) is proven here after the merge;
+# anything red is fixed on the release branch and merged again, and
+# Nightly builds only a commit this workflow passed (nightly.yml's
+# ci-green job). The pull-request branches below (`pull_request` events,
+# a PR's base) stay for a run started by hand on one and are otherwise
+# idle.
 on:
   push:
     branches: [main]
-  # Every pull request, whatever its base: main and the release/* branches
-  # (one PR per release), so the Linux and Windows jobs see release/*
-  # code before it merges.
-  # A draft pull request runs nothing (the maintainer, 2026-12-14): a
-  # release branch takes many pushes while its work lands, and CI on each
-  # one spent runners on commits nobody merges. Work pushes to the draft
-  # freely; marking it ready (ready_for_review) runs every gate once, on the
-  # exact commit that merges, and every push after that runs as before.
-  # On a draft, `plan` is skipped and every job after it with it, but
-  # `verify` (main's required check) still runs and fails, so a draft is
-  # never green: GitHub counts a skipped required check as passed.
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   # Every night every job runs on main whatever the push skipped (below),
   # and main's build caches, the release candidate's release build among
   # them, are saved afresh, so a pull request's first run starts warm
@@ -81,8 +80,6 @@ jobs:
   # answers. Anything else, and the weekly run, runs every job.
   plan:
     name: plan
-    # A draft pull request runs nothing (see `on:`).
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -731,15 +728,10 @@ jobs:
       - name: Every part passed
         env:
           NEEDS: ${{ toJSON(needs) }}
-          DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
           TESTED: ${{ needs.plan.outputs.tested }}
           JOBS: ${{ needs.plan.outputs.jobs }}
         run: |
           set -euo pipefail
-          if [ "$DRAFT" = true ]; then
-            echo "::error::A draft pull request runs no gates; mark it ready for review to run them on this commit."
-            exit 1
-          fi
           [ "$(jq -r .plan.result <<<"$NEEDS")" = success ] || { echo "::error::plan didn't pass"; exit 1; }
           if [ -n "$TESTED" ]; then
             echo "verify: passed on $TESTED, the same tree (see plan)." >> "$GITHUB_STEP_SUMMARY"
@@ -915,7 +907,7 @@ jobs:
   visual:
     name: visual
     needs: [plan, visual-shard]
-    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container:
@@ -1057,7 +1049,7 @@ jobs:
     permissions:
       contents: read
     needs: [plan, a11y-shard]
-    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

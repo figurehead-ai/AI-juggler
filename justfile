@@ -179,6 +179,7 @@ release-selftest:
     python3 scripts/ci_scope.py --check
     python3 scripts/release_version.py --selftest
     python3 scripts/release_ships.py --selftest
+    python3 scripts/ci_green.py --selftest
     python3 scripts/nightly_notes.py --selftest
     python3 scripts/downgrade_note.py --selftest
     python3 scripts/promotion_rules.py --selftest

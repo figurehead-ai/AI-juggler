@@ -86,11 +86,10 @@ pnpm --dir ui build                      # typecheck + production bundle
 pnpm --dir ui exec playwright test       # visual states + a11y (for UI changes)
 ```
 
-CI runs every one of them on each pull request, split across GitHub's
-runners ([ADR-0025](docs/adr/0025-heavy-gates-on-github-runners.md)).
-A draft pull request runs none of them: mark it ready for review when it
-is done, and CI runs every gate on that commit (`verify`, the required
-check, fails on a draft so a draft is never green).
+CI runs every one of them after a merge to `main`, split across GitHub's
+runners ([ADR-0025](docs/adr/0025-heavy-gates-on-github-runners.md)); it
+doesn't run on pull requests, so the local checks are the gate before a
+merge, and Nightly builds only a commit CI passed.
 Before a push to `main` or a `release/*` branch, run the fast local check
 on the commit you're pushing:
 

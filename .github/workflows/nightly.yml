@@ -35,8 +35,61 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # CI runs after a merge to main only (ci.yml's `on:` says why), so a
+  # red main must never ship: the nightly builds a commit only when CI
+  # passed it (verify and a full run, scripts/ci_green.py). A scheduled run
+  # on a commit CI hasn't passed (not run yet, still running, or red)
+  # builds nothing and says why; a run started by hand fails.
+  ci-green:
+    name: CI passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      green: ${{ steps.check.outputs.green }}
+      why: ${{ steps.check.outputs.why }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Did CI pass this commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -uo pipefail
+          runs="$RUNNER_TEMP/check-runs.jsonl"
+          if ! gh api --paginate "repos/$REPO/commits/$SHA/check-runs?per_page=100" \
+              --jq '.check_runs[] | {id, name, status, conclusion}' > "$runs"; then
+            echo "::error::Couldn't read the check runs of $SHA."
+            exit 1
+          fi
+          if why="$(python3 scripts/ci_green.py verdict < "$runs")"; then
+            green=true
+          else
+            code=$?
+            [ "$code" = 1 ] || { echo "::error::ci_green.py couldn't read the check runs (exit $code)."; exit 1; }
+            green=false
+          fi
+          {
+            echo "green=$green"
+            echo "why=$why"
+          } >> "$GITHUB_OUTPUT"
+          echo "$why ($SHA)." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$green" != true ] && [ "$EVENT" != schedule ]; then
+            echo "::error::$why ($SHA): the nightly builds only a commit CI passed."
+            exit 1
+          fi
+
   plan:
     name: plan
+    needs: ci-green
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -69,6 +122,8 @@ jobs:
           REPO: ${{ github.repository }}
           FORCE: ${{ inputs.force || false }}
           EVENT: ${{ github.event_name }}
+          GREEN: ${{ needs.ci-green.outputs.green }}
+          WHY: ${{ needs.ci-green.outputs.why }}
         run: |
           set -euo pipefail
           ref="$(git rev-parse HEAD)"
@@ -93,7 +148,12 @@ jobs:
             if [ "$n" = 1 ]; then echo "1 file"; else echo "$n files"; fi
           }
           skip=false
-          if [ "$EVENT" = "schedule" ] && [ -n "$newest" ] && [ -z "$shipping" ]; then
+          if [ "$GREEN" != "true" ]; then
+            # ci-green: CI hasn't passed this commit (a hand-started run
+            # already failed there).
+            skip=true
+            echo "No nightly today: $WHY ($ref)." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$EVENT" = "schedule" ] && [ -n "$newest" ] && [ -z "$shipping" ]; then
             # The scheduled run only: a build identical to $newest would
             # take the number the next real release needs (v0.1.5, v0.1.7).
             skip=true
