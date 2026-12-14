@@ -107,6 +107,7 @@
 | AJ-E824 | Dependabot #276's four held-back UI packages, as a round of their own (0.5.9) | E8-validation-visual-performance-quality.md | P2 | M | AJ-E2007 |
 | AJ-E825 | A busy runner can't fail a release at the disk image's last step: hdiutil convert retried on "Resource temporarily unavailable" (0.5.9) | E8-validation-visual-performance-quality.md | P1 | S | AJ-E2028 |
 | AJ-E826 | A test shard never runs on a cut-short archive: the nextest archive checked, and fetched again, before the tests | E8-validation-visual-performance-quality.md | P2 | S | AJ-E825 |
+| AJ-E827 | The alerts tick never holds the storage lock for a second: the readings are read first, the machines stepped after | E8-validation-visual-performance-quality.md | P2 | S | AJ-E611 |
 | AJ-E901 | SPEC §3 domain-model rewrite (Provider/Instance/Switch Graph/ledger) | E9-docs-adrs-and-plan-rewrite.md | P0 | M | — |
 | AJ-E902 | SPEC §5 supervisor/ledger + §6 two-clock usage rewrite | E9-docs-adrs-and-plan-rewrite.md | P0 | M | AJ-E901 |
 | AJ-E903 | SPEC §7 Switching rewrite (Switch Graph, pack v2, divergence) | E9-docs-adrs-and-plan-rewrite.md | P0 | M | AJ-E901 |
@@ -601,5 +602,5 @@
 | AJ-E3879 | Bot states its own acts: the answer tool's structured `did` list, checked against the tool log in every language; retire `claimed_act`'s word lists | E38-chat.md | P1 | M | AJ-E3878 |
 | AJ-E3880 | Persona must-pass rows Apple's on-device model still misses after 0.5.9's pipeline audit: 42, 63, 64, and 65's stray sentence | E38-chat.md | P1 | M | AJ-E3879 |
 | AJ-E3881 | A report-schedule wish said in chat is offered as the report-settings card, not kept only as a note (Bot 0.6) | E38-chat.md | P2 | S | AJ-E3880 |
-Total: 599 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+Total: 600 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

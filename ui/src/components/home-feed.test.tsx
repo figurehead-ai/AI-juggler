@@ -50,9 +50,9 @@ class SeeAll implements IntersectionObserver {
   }
 }
 
-function feed({ stacked = false, scroller = () => null as HTMLElement | null, open = vi.fn(() => true), projects = [] as typeof MOCK_PROJECTS } = {}) {
+function feed({ stacked = false, scroller = () => null as HTMLElement | null, open = vi.fn(() => true), projects = [] as typeof MOCK_PROJECTS, needsShown = 0 } = {}) {
   return render(
-    <HomeFeed stacked={stacked} now={NOW} nameOf={() => null} quiet onNewSession={vi.fn()} onOpenApp={vi.fn()} toReview={0} onReviewAll={vi.fn()} scroller={scroller}
+    <HomeFeed stacked={stacked} now={NOW} nameOf={() => null} quiet onNewSession={vi.fn()} onOpenApp={vi.fn()} toReview={0} onReviewAll={vi.fn()} scroller={scroller} needsShown={needsShown}
       facets={{ projects, accounts: [], subscriptions: [], pools: null }} actions={{ open, review: vi.fn(), railOf: () => null }} />,
   );
 }
@@ -305,6 +305,26 @@ describe("0.5.1 F56 — an empty feed shows no filters (D-127)", () => {
     expect(screen.queryByTestId("feed-empty-mine")).toBeNull();
     fireEvent.click(screen.getByTestId("feed-show-all"));
     await waitFor(() => expect(screen.getAllByTestId("feed-card")).toHaveLength(2));
+  });
+
+  // 0.5.10 (the NA1 walk: "Nothing under Needs you yet" right below
+  // "Needs you now ×3"): the lens points to the needs listed above.
+  it("the Needs you lens with nothing posted points to the needs Home lists above, never 'nothing'", async () => {
+    seed(many(2));
+    feed({ needsShown: 3 });
+    await waitFor(() => expect(screen.getAllByTestId("feed-card")).toHaveLength(2));
+    fireEvent.click(screen.getByRole("button", { name: "Needs you" }));
+    const empty = await screen.findByTestId("feed-empty");
+    expect(empty.textContent).toContain("Everything that needs you is listed above, under Needs you now.");
+    expect(empty.textContent).not.toContain("Nothing under");
+  });
+
+  it("the Needs you lens with no needs anywhere still says nothing is there", async () => {
+    seed(many(2));
+    feed({ needsShown: 0 });
+    await waitFor(() => expect(screen.getAllByTestId("feed-card")).toHaveLength(2));
+    fireEvent.click(screen.getByRole("button", { name: "Needs you" }));
+    expect((await screen.findByTestId("feed-empty")).textContent).toContain("Nothing under Needs you yet.");
   });
 });
 
