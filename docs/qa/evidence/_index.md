@@ -432,7 +432,7 @@
 | AJ-E3869 | (no claims yet) | 2026-12-11 | [manifest](AJ-E3869/manifest.md) |
 | AJ-E3870 | PASS1 | 2026-12-14 | [manifest](AJ-E3870/manifest.md) |
 | AJ-E3871 | PASS7 | 2026-12-14 | [manifest](AJ-E3871/manifest.md) |
-| AJ-E3872 | PASS1 | 2026-12-14 | [manifest](AJ-E3872/manifest.md) |
+| AJ-E3872 | PASS8 | 2026-12-14 | [manifest](AJ-E3872/manifest.md) |
 | AJ-E3873 | (no claims yet) | 2026-12-11 | [manifest](AJ-E3873/manifest.md) |
 | AJ-E3874 | PASS2 | 2026-12-14 | [manifest](AJ-E3874/manifest.md) |
 | AJ-E3875 | (no claims yet) | 2026-12-11 | [manifest](AJ-E3875/manifest.md) |
