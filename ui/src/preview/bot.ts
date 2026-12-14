@@ -156,6 +156,27 @@ export const STATES: Record<string, BotPreviewState> = {
     open: "panel",
     width: 1280,
   },
+  // AJ-E3872 R4: a teaching answer whose named places are links: a
+  // Settings path (to its section) and a guide section.
+  teach: {
+    name: "teach",
+    bot: {
+      turns: newest(
+        turn("t11", "How do I add another Claude profile, and keep its usage fresh?", at(10, 58), {
+          outcome: "general",
+          general: {
+            text: "From the guide’s “Accounts and apps” › Add an app: choose Add an app on the Accounts page, then pick the tool; a fresh app starts empty. Its usage stays fresh on its own; to let AI Juggler open a closed profile briefly while you’re away, see Settings › Accounts › Usage readings.",
+            off_topic: false,
+            model_name: SYSTEM_MODEL,
+          },
+        }),
+      ),
+      count: COUNT,
+    },
+    jobs: BETA_ON,
+    open: "panel",
+    width: 1280,
+  },
   // D-144: with no AI ready, only "Set up Bot" (AJ-E3823's guide).
   nomodel: { name: "nomodel", bot: { turns: [] }, jobs: NO_ENGINE, catalog: MODEL_STATES.noapple?.catalog, open: "panel", width: 1280 },
   setupready: { name: "setupready", bot: { turns: [] }, jobs: BETA_OFF, catalog: MODEL_STATES.models?.catalog, open: "panel", width: 1280 },

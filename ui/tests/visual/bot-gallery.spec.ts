@@ -133,6 +133,13 @@ const BEFORE: Record<string, (page: Page) => Promise<void>> = {
   menu: async (page) => {
     await page.getByTestId("bot-more").click();
   },
+  // AJ-E3872 R4: the guide section and the Settings path are links.
+  teach: async (page) => {
+    const links = page.getByTestId("bot-place-link");
+    await expect(links).toHaveCount(2);
+    await expect(links.nth(0)).toHaveAttribute("data-place", "guide:accounts#add-an-app");
+    await expect(links.nth(1)).toHaveAttribute("data-place", "settings:usage-readings");
+  },
   forget: async (page) => {
     await page.getByTestId("bot-memory-forget").first().click();
     await expect(page.getByTestId("bot-forget-backups")).not.toBeEmpty();

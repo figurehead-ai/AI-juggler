@@ -3,7 +3,9 @@
  * back after a night away with Bot reports posted meanwhile. Under All,
  * the reports stay cards in the stream and the "While you were away"
  * digest takes only the rest; under Bot reports there is no divider and
- * no digest. No row anywhere reads "Something changed.".
+ * no digest. No row anywhere reads "Something changed.". 0.5.10: the
+ * digest's rows are grouped, "Needs you" over "Also while you were away",
+ * oldest first in each.
  */
 import { type Locator, type Page } from "@playwright/test";
 import { expect, gate, test } from "./happo";
@@ -71,6 +73,11 @@ for (const theme of ["dark", "light"] as const) {
     if ((await page.getByTestId("feed-digest-all").count()) > 0) await page.getByTestId("feed-digest-all").click();
     const digest = await ids(page, "feed-digest-item");
     expect(digest.filter((id) => id.startsWith("r:"))).toEqual([]);
+    // 0.5.10: grouped by how much each matters, the order seen; one group
+    // alone has no heading. Within each, oldest first.
+    const labels = await page.getByTestId("feed-digest-group-label").allTextContents();
+    expect(labels.length === 0 || labels.length === 2).toBe(true);
+    if (labels.length) expect(labels).toEqual(["Needs you", "Also while you were away"]);
     await expect(page.getByTestId("feed-digest-words")).not.toContainText(/more update/);
     await expect(page.getByTestId("feed")).not.toContainText(/Something changed/);
     await page.getByTestId("feed-away").scrollIntoViewIfNeeded();
