@@ -417,6 +417,22 @@ fn item_with_reason(
     Some((item, reason))
 }
 
+/// A row as the list shows it. 0.5.10 (the maintainer called the screen
+/// absurd: "Account … went very well", nothing else): an entity whose only
+/// content is its score, with nothing specific that happened to it, is no
+/// memory row; it stays on the map and under its entity.
+fn listed(
+    storage: &Storage,
+    row: &ItemRow,
+    world: Option<&super::world::World>,
+) -> Option<BotMemoryItemInfo> {
+    let (item, reason) = item_with_reason(storage, row, world)?;
+    let score_only = OUTCOME_KINDS.contains(&row.kind.as_str())
+        && row.label.trim().is_empty()
+        && reason.is_none();
+    (!score_only).then_some(item)
+}
+
 /// One page of the list, newest use first.
 ///
 /// # Errors
@@ -456,7 +472,7 @@ pub fn page(
     Ok(Page {
         items: rows
             .iter()
-            .filter_map(|row| item_named(storage, row, world))
+            .filter_map(|row| listed(storage, row, world))
             .collect(),
         next_cursor,
         total: Some(total),

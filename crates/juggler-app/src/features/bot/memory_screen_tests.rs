@@ -315,11 +315,13 @@ fn web_detail(state: &Arc<AppState>, storage: &Storage, world: &World) -> BotMem
     .unwrap()
 }
 
-/// 0.5.7: an entity of the user's work is listed while the score keeps it
-/// for what happened in it (at the engrain line), named from the records,
-/// with why ("failed hard"); one with a slight outcome stays a pointer.
+/// 0.5.10 (the maintainer's screen: "Account … went very well" and
+/// "A account", nothing else): an entity whose only content is its score,
+/// with nothing specific that happened to it in the notices, is no memory
+/// row, named or not; it still opens under its entity, with why the score
+/// keeps it.
 #[test]
-fn an_entity_kept_for_an_outcome_is_listed_by_name_with_why() {
+fn an_entity_with_only_its_score_is_no_memory_row() {
     let (_dir, state) = state();
     let storage = state.storage.lock().unwrap();
     failed(
@@ -329,18 +331,14 @@ fn an_entity_kept_for_an_outcome_is_listed_by_name_with_why() {
     );
     let filter = filter_of(None, None, None).unwrap();
     let world = world();
-    let listed = page(&storage, &filter, &PageRequest::first(PAGE), Some(&world)).unwrap();
-    assert_eq!(listed.total, Some(1), "only the one kept for its outcome");
-    let web = &listed.items[0];
-    assert_eq!(web.text, "Session \u{201c}web\u{201d}");
-    assert_eq!(
-        (web.source.as_str(), web.kept.clone()),
-        ("facts", vec!["failed hard".to_owned()])
-    );
-    assert!(named_live(web));
-    // Without the records it is named by kind (never dropped).
-    let plain = page(&storage, &filter, &PageRequest::first(PAGE), None).unwrap();
-    assert_eq!(plain.items[0].text, "A session");
+    for world in [Some(&world), None] {
+        let listed = page(&storage, &filter, &PageRequest::first(PAGE), world).unwrap();
+        assert!(
+            listed.items.iter().all(|i| !i.key.starts_with("session:")),
+            "{:?}",
+            listed.items.iter().map(|i| &i.text).collect::<Vec<_>>()
+        );
+    }
     let opened = web_detail(&state, &storage, &world);
     assert!(
         opened

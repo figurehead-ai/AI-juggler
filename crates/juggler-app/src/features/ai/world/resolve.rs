@@ -629,8 +629,18 @@ pub fn row_of<'a>(world: &'a World, key: &str) -> Option<&'a BotRowInfo> {
     }
 }
 
+/// 0.5.10: a row by its own id, or, for an Account, by one of its folders:
+/// an outcome lands on `account:<folder>` (a session's account id is its
+/// folder), and the maintainer's memory screen read "A account" for
+/// every one of them.
 fn find<'a>(rows: &'a [BotRowInfo], kind: &str, key: &str) -> Option<&'a BotRowInfo> {
-    rows.iter().find(|r| entity_matches(kind, &r.id, key))
+    rows.iter()
+        .find(|r| entity_matches(kind, &r.id, key))
+        .or_else(|| {
+            rows.iter().find(|r| {
+                kind == "account" && r.folders.iter().any(|f| entity_matches(kind, f, key))
+            })
+        })
 }
 
 /// A fact, rule or question node's own label as a note.

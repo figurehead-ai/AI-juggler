@@ -1163,3 +1163,23 @@ fn smart(reads: &crate::features::bot::tools::app_reads::AppReads, on_device: bo
         ))
         .unwrap()
 }
+
+/// 0.5.10 (the maintainer's memory screen: seven rows read "A account"):
+/// an outcome lands on `account:<folder>`, a session's account id; it
+/// resolves to the Account that folder signs in to, by its name. A key
+/// no Account holds resolves to nothing.
+#[test]
+fn an_account_key_by_its_folder_resolves_to_the_account() {
+    let (_dir, state) = state();
+    let mut world = world();
+    world.accounts[0].folders = vec!["claude-code-folder-1".into()];
+    let storage = state.storage.lock().unwrap();
+    for key in [
+        "account:claude-code-folder-1".to_owned(),
+        juggler_core::storage::memory::world::entity_key("account", "claude-code-folder-1"),
+    ] {
+        let account = resolve::resolve(&storage, &world, &key, None).unwrap();
+        assert_eq!(account.name, "Work", "{key}");
+    }
+    assert!(resolve::resolve(&storage, &world, "account:no-such-folder", None).is_none());
+}
