@@ -603,5 +603,6 @@
 | AJ-E3880 | Persona must-pass rows Apple's on-device model still misses after 0.5.9's pipeline audit: 42, 63, 64, and 65's stray sentence | E38-chat.md | P1 | M | AJ-E3879 |
 | AJ-E3881 | A report-schedule wish said in chat is offered as the report-settings card, not kept only as a note (Bot 0.6) | E38-chat.md | P2 | S | AJ-E3880 |
 | AJ-E3882 | Bot memory v2 (1): the registry: every kind is a pack row | E38-chat.md | P0 | M | AJ-E3875 |
-Total: 601 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3883 | Bot memory v2 (2): one key per thing: Accounts re-keyed, names kept, old nodes migrated | E38-chat.md | P0 | L | AJ-E3882 |
+Total: 602 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.
