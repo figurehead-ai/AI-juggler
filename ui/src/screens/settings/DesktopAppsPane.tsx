@@ -139,7 +139,7 @@ export function PlaceRow({ place, name: named, linked = true, onForgot }: { plac
   const running = place.app_pid !== null;
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   // Why Forget can't be done now, when it can't.
-  const forgetWhy = running ? "Quit it first: while it runs, it's remembered again at once" : place.keep_alive ? "Turn Keep alive off first: it would start it again" : null;
+  const forgetWhy = running ? "Quit it first: while it runs, it's offered again at once" : place.keep_alive ? "Turn Keep alive off first: it would start it again" : null;
   const open = () => {
     setError(null);
     showToast({ id: "go-to", message: running ? `Bringing ${name} forward…` : `Starting ${name}…` });
@@ -188,7 +188,7 @@ export function PlaceRow({ place, name: named, linked = true, onForgot }: { plac
               finding is on: its folder, or Find profiles, decides. */}
           {/* The rerun: a running app had no ⋯ at all. It's there now,
               its Forget greyed with the reason (a running app is
-              remembered again at once). */}
+              offered again at once, D-84). */}
           {!place.found && (
             <>
               <button

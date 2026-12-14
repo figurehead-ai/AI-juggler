@@ -893,7 +893,9 @@ pub fn answer_offer(state: &Arc<AppState>, id: &str, add: bool) -> AppResult<Lin
     Ok(linked)
 }
 
-/// Forgets `id` (it's remembered again the next time it runs).
+/// Forgets `id`. D-84 (no automatic adding): seen running again, it comes
+/// back only as an offer ("Found on this computer") that the user adds or
+/// declines; it is never listed, opened or kept alive by itself.
 ///
 /// # Errors
 ///

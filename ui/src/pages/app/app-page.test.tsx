@@ -219,7 +219,15 @@ describe("D-62 the App page", () => {
 
   it("one AI Juggler doesn't know now says so", async () => {
     page("app:claude-app:/nowhere");
-    expect((await screen.findByTestId("app-page-gone")).textContent).toContain("doesn't know this app");
+    const gone = (await screen.findByTestId("app-page-gone")).textContent ?? "";
+    expect(gone).toContain("doesn't know this app");
+    // AJ-E3874 (a), D-84: a forgotten app comes back only as an offer.
+    expect(gone).toContain("offers it to you to add");
+    expect(gone).toContain("isn't added back by itself");
+    expect(gone).not.toMatch(/comes back the next time/);
+    // AJ-E3874 (b): the button names what it opens, the Accounts screen
+    // with each account's apps (there is no list of Apps apart from it).
+    expect(screen.getByTestId("page-gone-back").textContent).toBe("Show accounts and apps");
     // AJ-E3874: never a dead end: the list it was looked for in.
     const back = vi.fn();
     window.addEventListener("aij:open-accounts", back);

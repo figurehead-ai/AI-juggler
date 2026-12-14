@@ -57,6 +57,11 @@ import { useShownConversations } from "../../lib/shown-apps";
 import { askQuit, askRestart, restartCounts } from "../../components/RestartApp";
 import { showGoTo } from "../../lib/go-to";
 
+/** The not-found state's words (D-84: it comes back only as an offer). */
+const GONE_WORDS = "AI Juggler doesn't know this app now: its folder was removed, or it was forgotten. If it runs again, AI Juggler offers it to you to add; it isn't added back by itself.";
+/** The way back: the Accounts screen, each account with its apps. */
+const GONE_BACK = "Show accounts and apps";
+
 export function AppPage({
   id,
   sessions,
@@ -89,10 +94,14 @@ export function AppPage({
   if (!app) {
     return (
       <div className="flex flex-col items-start gap-3 p-6" data-testid="app-page-gone">
-        <p className="text-meta text-ink-2">AI Juggler doesn't know this app now: its folder was removed, or it was forgotten. It comes back the next time it runs.</p>
-        {/* AJ-E3874: never a dead end; the list it was looked for in. */}
+        {/* D-84 (no automatic adding): a forgotten app seen running again is
+            offered, never listed by itself (`places::forget`). */}
+        <p className="text-meta text-ink-2">{GONE_WORDS}</p>
+        {/* AJ-E3874: never a dead end. There is no list of Apps apart from
+            the Accounts screen, which lists each account with its apps, so
+            the button names what it opens. */}
         <Button size="sm" variant="secondary" onClick={openAccountsList} data-testid="page-gone-back">
-          Show all apps
+          {GONE_BACK}
         </Button>
       </div>
     );
