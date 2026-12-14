@@ -11,15 +11,6 @@ use super::setup::{BotSetupInfo, BotSetupState, SetupAct, Walk, info, topic};
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
-/// Now, epoch ms.
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()
-        .and_then(|elapsed| i64::try_from(elapsed.as_millis()).ok())
-        .unwrap_or_default()
-}
-
 /// The walk as kept (none: never offered).
 #[must_use]
 pub fn walk_of(storage: &juggler_core::storage::Storage) -> Option<Walk> {
@@ -106,7 +97,7 @@ pub fn offered_impl(state: &Arc<AppState>) -> AppResult<BotSetupInfo> {
     if walk.is_none() {
         let offered = Walk {
             state: BotSetupState::Offered,
-            at_ms: now_ms(),
+            at_ms: crate::commands::now_millis(),
             ..Walk::default()
         };
         keep(state, &offered, None)?;
@@ -131,7 +122,7 @@ pub fn mark_impl(state: &Arc<AppState>, topic_id: &str, act: &str) -> AppResult<
     };
     let (walk, name) = read(state);
     let walk = walk.unwrap_or_default();
-    let now = now_ms();
+    let now = crate::commands::now_millis();
     let next = match act {
         "done" => walk.marked_done(topic.id, now, name),
         "skip" => walk.applied(&SetupAct::SkipTopic(topic.id.to_owned()), now, name),
@@ -153,9 +144,9 @@ pub fn mark_impl(state: &Arc<AppState>, topic_id: &str, act: &str) -> AppResult<
 /// Storage failures.
 pub fn skip_impl(state: &Arc<AppState>) -> AppResult<BotSetupInfo> {
     let (walk, name) = read(state);
-    let next = walk
-        .unwrap_or_default()
-        .applied(&SetupAct::SkipAll, now_ms(), name);
+    let next =
+        walk.unwrap_or_default()
+            .applied(&SetupAct::SkipAll, crate::commands::now_millis(), name);
     keep(state, &next, None)?;
     Ok(info(Some(&next), name))
 }
