@@ -325,40 +325,48 @@ pub async fn feed_lean(
                 subject: "memory",
                 message: "unavailable".to_owned(),
             })??;
-        // 0.5.10 (Bot memory v2 §10a): and Bot's memory of it.
         if let Some(lean) = &kept {
-            memory_of(state, &storage, lean);
-        }
-        // ADR-0042 §7.1: the lean is a stated preference and an
-        // observation: on its project when it names one, else its group.
-        if kept.is_some() {
-            let signal = if ask.lean == "more" {
-                "more_like"
-            } else {
-                "less_like"
-            };
-            let (kind, id) = ask
-                .project
-                .as_deref()
-                .map_or(("group", ask.group.as_str()), |project| {
-                    ("project", project)
-                });
-            crate::features::learning::record_in(
-                &storage,
-                &crate::features::learning::Act {
-                    signal,
-                    surface: "feed",
-                    subject_kind: kind,
-                    subject_id: id,
-                    grp: Some(ask.group.as_str()),
-                    report_id: None,
-                },
-                now,
-            );
+            kept_also(state, &storage, &ask, lean, now);
         }
         Ok(kept)
     })
     .await
+}
+
+/// What a kept lean is besides (0.5.10, Bot memory v2 §10a): Bot's
+/// memory of it, and (ADR-0042 §7.1) an observation, on its project when
+/// it names one, else its group.
+fn kept_also(
+    state: &Arc<AppState>,
+    storage: &Storage,
+    ask: &FeedLeanAsk,
+    lean: &FeedLeanInfo,
+    now: i64,
+) {
+    memory_of(state, storage, lean);
+    let signal = if ask.lean == "more" {
+        "more_like"
+    } else {
+        "less_like"
+    };
+    let (kind, id) = ask
+        .project
+        .as_deref()
+        .map_or(("group", ask.group.as_str()), |project| {
+            ("project", project)
+        });
+    crate::features::learning::record_in(
+        storage,
+        &crate::features::learning::Act {
+            signal,
+            surface: "feed",
+            subject_kind: kind,
+            subject_id: id,
+            grp: Some(ask.group.as_str()),
+            report_id: None,
+        },
+        now,
+    );
 }
 
 /// The leans kept (the feed ranks and folds by them).

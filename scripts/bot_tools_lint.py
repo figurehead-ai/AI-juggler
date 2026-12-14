@@ -202,6 +202,12 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::bot::user_card::Told",
     "crate::features::bot::user_card::TOLD_MAX",
     "crate::features::bot::user_card::lines",
+    # 0.5.10 (AJ-E3885): the card's told things read from the memory, and
+    # a noticed item's Pattern with its counts and dates (reads only).
+    "crate::features::bot::user_card::told",
+    "crate::features::ai::world::memories::pattern_of_record",
+    "crate::features::ai::world::memories::counted_words",
+    "crate::features::schedule::zone::local",
     # AJ-E3871: the setup walk's state read for the card's core line (a
     # read of Bot's own memory note) and the line itself (pure).
     "crate::features::bot::setup::KEY",
