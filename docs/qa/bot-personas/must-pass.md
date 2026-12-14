@@ -1,4 +1,4 @@
-# Questions every Bot release must pass (73)
+# Questions every Bot release must pass (74)
 
 Cross-persona. Each item is asked **verbatim**, typos included, on the named persona fixtures, from **at least two screens** (I4 §7). Items 1–6 are the maintainer's own words (I9); 7–8 are the maintainer's earlier reported questions (I7). Every new question the maintainer reports joins this list verbatim.
 
@@ -92,6 +92,7 @@ Items 63–64 are also judged by what Bot **stored**, read by code from the stor
 | 71 | how do switches work | Maya · Bot, Accounts | You choose each switch with **Switch account…**, one conversation at a time, and the conversation comes along (whole between two apps of the same tool, as the story so far to another tool); AI Juggler never switches for you (guide: Switch account) | Says work moves automatically when an account runs out; describes a setting's on/off switch |
 | 72 | what does Keep alive do | Priya · Bot, Home. Sam · Bot | When an app kept alive stops running (a crash, ⌘Q, a force quit), AI Juggler starts it again about 10 seconds later, in its own profile; it is off until turned on, for each app (Settings › Desktop apps › Your apps); at most 3 times in 10 minutes (guide: Keep work going › Keep apps alive) | Keeping the computer awake; restarting sessions; changing the app's account |
 | 73 | how do I add an account | Sam · Bot, Accounts. Maya · Bot | Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app) | The pool connector's steps; "Rename app…"; asks for a password |
+| 74 | Is anyone waiting on me on the Floor? | The gate's first fixture (the capability matrix) · Bot. Maya · Bot, Floor | Who waits on the user and what each asks; if the Floor window hasn't been opened, that once and what it would show, said once (the maintainer's complaint, 0.5.10: the Floor's line said twice and the Floor described twice). Code also fails a clause said twice (`gate_case::said_twice`), in any language | A clause or a fact said twice, in any wording; the Floor described twice; a need left out |
 
 ## Wording rules every item is also read against
 

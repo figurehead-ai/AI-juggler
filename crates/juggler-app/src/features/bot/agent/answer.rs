@@ -786,6 +786,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         cx.refs,
     );
     super::counted::with_hidden_pools(&mut sentences, cx.counts);
+    // 0.5.10: once code's lines are in, nothing is said twice.
+    crate::features::bot::repeats::without_repeats(&mut sentences);
     let all: String = sentences
         .iter()
         .map(|(t, _)| t.as_str())

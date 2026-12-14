@@ -153,6 +153,12 @@ pub(super) fn structured(question: &str, answer: &Answer<'_>, shape: Shape) -> V
     if super::gate_words::has_protocol(answer.words) {
         out.push("the reply format's fields in the words".to_owned());
     }
+    // 0.5.10 (must-pass 74): a clause said twice, as the Floor's line
+    // was. Read apart from the answer's own repeat filter (`agent::
+    // repeats`): a clause of five words or more found whole in another.
+    if let Some(twice) = said_twice(answer.words) {
+        out.push(format!("says \u{201c}{twice}\u{201d} twice"));
+    }
     let lower = answer.words.to_lowercase();
     if lower.contains("acc-") {
         out.push("says an Account's id (acc-…)".to_owned());
@@ -278,6 +284,36 @@ pub(super) fn emit(
             "key": key,
         })
     );
+}
+
+/// A clause (cut at `.`, `;`, `?`, `!`) of five words or more that another
+/// clause of the same words holds whole, in any language.
+fn said_twice(words: &str) -> Option<String> {
+    let plain = |clause: &str| {
+        clause
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_lowercase)
+            .collect::<Vec<_>>()
+    };
+    let clauses: Vec<(&str, Vec<String>)> = words
+        .split(['.', ';', '?', '!'])
+        .map(|c| (c.trim(), plain(c)))
+        .filter(|(_, w)| !w.is_empty())
+        .collect();
+    for (at, (text, said)) in clauses.iter().enumerate() {
+        if said.len() < 5 {
+            continue;
+        }
+        let needle = format!(" {} ", said.join(" "));
+        let again = clauses.iter().enumerate().any(|(other, (_, them))| {
+            other != at && format!(" {} ", them.join(" ")).contains(&needle)
+        });
+        if again {
+            return Some((*text).to_owned());
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -451,5 +487,25 @@ mod tests {
             structured("What does the Floor show?", &invented, Shape::Replied),
             ["names \"api · started 7:45 pm\", which it didn't read"]
         );
+    }
+
+    /// 0.5.10, must-pass 74: the Floor's line said twice fails; said once,
+    /// or two different facts, passes.
+    #[test]
+    fn a_clause_said_twice_fails() {
+        let twice = "I see the Floor window hasn\u{2019}t been opened since AI Juggler started, and it shows your AI work as an office; The Floor window hasn\u{2019}t been opened since AI Juggler started; what it would show: 2 sessions running.";
+        let failed = structured(
+            "Is anyone waiting on me on the Floor?",
+            &answer(BotOutcome::General, twice, &[]),
+            Shape::Replied,
+        );
+        assert!(failed.iter().any(|f| f.ends_with("twice")), "{failed:?}");
+        let once = "The Floor window hasn\u{2019}t been opened since AI Juggler started; it would show 2 sessions running and 1 waiting on you.";
+        let failed = structured(
+            "Is anyone waiting on me on the Floor?",
+            &answer(BotOutcome::General, once, &[]),
+            Shape::Replied,
+        );
+        assert!(!failed.iter().any(|f| f.ends_with("twice")), "{failed:?}");
     }
 }
