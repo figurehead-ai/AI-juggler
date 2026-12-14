@@ -3,7 +3,6 @@
 # conversion step) that moves it onto WindowedList, or why it stays small.
 # It only shrinks: a converted list's line must leave (a stale line fails).
 ui/src/components/AgentTools.tsx:rows.profiles  # bounded: the app profiles set up on this Mac (§4, checked and bounded)
-ui/src/components/HomeFeedAway.tsx:things  # bounded: the feed items kept (at most 10 pages, J20 step 3) that came while away; three until Show all
 ui/src/components/NoticeMutes.tsx:list.items  # J20 A2: muted senders, set by the user one by one (dozens), Load more
 ui/src/components/SwitchGraph.tsx:trailingFailed  # bounded: one step's failed switches, in one work of a page (works page by cursor, J20 U7)
 ui/src/components/switch/MovesDoor.tsx:moves  # bounded: MoveRows' plain-array form, for a few rows a caller holds; the Moves screens pass the paged list and draw through WindowedRows (J20 U6)

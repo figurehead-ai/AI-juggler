@@ -47,6 +47,7 @@ AJ_AXE_GALLERY=1 AJ_A11Y_EVIDENCE=1 pnpm exec playwright test \
   tests/visual/bot-gallery.spec.ts \
   tests/visual/bot-breakdown-gallery.spec.ts \
   tests/visual/bot-setup-gallery.spec.ts \
+  tests/visual/usage-readings-gallery.spec.ts \
   tests/visual/side-panels-gallery.spec.ts \
   tests/visual/caret-mark.spec.ts \
   tests/visual/cursor.spec.ts \

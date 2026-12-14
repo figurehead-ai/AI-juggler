@@ -446,7 +446,7 @@ fn page_title(page: &'static str) -> &'static str {
 
 /// `text` with each markdown link said as its words ("[Moves](moves.md)"
 /// as "Moves").
-fn link_texts(text: &str) -> String {
+pub(crate) fn link_texts(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(open) = rest.find('[') {

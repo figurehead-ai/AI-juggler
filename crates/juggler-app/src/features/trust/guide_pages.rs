@@ -7,7 +7,7 @@
 //! guide's “Accounts” › Add an app") is linked by the UI to it by id
 //! (`ui/src/lib/bot-places.ts`), through the guide route
 //! (`trust_open("guide", "accounts#add-an-app")`). Like the command map,
-//! [`tests::guide_pages_ts_is_written`] writes the list for the UI
+//! `tests::guide_pages_ts_is_written` writes the list for the UI
 //! (`ui/src/types/generated/guidePages.ts`) when `cargo test` runs, and
 //! `scripts/ts_types_fresh.sh` fails when what it wrote isn't committed,
 //! so the UI never names a page or section the guide doesn't have.
@@ -108,23 +108,13 @@ fn page(id: &'static str, body: &str) -> GuidePage {
     }
 }
 
-/// A heading as it reads: no emphasis, code marks or link targets.
+/// A heading as it reads: no emphasis, code marks or link targets (the
+/// guide's own reading of a link, as Bot's passages say it).
 fn plain(words: &str) -> String {
-    let mut out = String::with_capacity(words.len());
-    let mut rest = words.trim();
-    while let Some(open) = rest.find('[') {
-        let Some(close) = rest[open..].find("](").map(|at| open + at) else {
-            break;
-        };
-        let Some(end) = rest[close..].find(')').map(|at| close + at) else {
-            break;
-        };
-        out.push_str(&rest[..open]);
-        out.push_str(&rest[open + 1..close]);
-        rest = &rest[end + 1..];
-    }
-    out.push_str(rest);
-    out.replace(['*', '`'], "").trim().to_owned()
+    crate::features::bot::tools::guide::link_texts(words.trim())
+        .replace(['*', '`'], "")
+        .trim()
+        .to_owned()
 }
 
 /// GitHub's anchor for a heading: lower case, punctuation dropped (but
@@ -166,11 +156,14 @@ mod tests {
     /// isn't committed.
     #[test]
     fn guide_pages_ts_is_written() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../ui/src/types/generated/guidePages.ts");
-        let text = rendered();
-        if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-            std::fs::write(&path, text).unwrap();
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../ui/src/types/generated")
+            .join("guidePages.ts");
+        let wanted = rendered();
+        // Only a change is written, so a run leaves the file's time alone.
+        let stale = std::fs::read_to_string(&file).map_or(true, |kept| kept != wanted);
+        if stale {
+            std::fs::write(&file, wanted).unwrap();
         }
     }
 
