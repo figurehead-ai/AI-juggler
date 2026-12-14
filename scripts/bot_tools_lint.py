@@ -147,6 +147,9 @@ ALLOWED = (
     "crate::features::bot::features::sections",
     "crate::features::bot::features::area",
     "crate::features::bot::features::node_line",
+    # 0.5.10 (AJ-E3872): string tests on a world line, no read or write.
+    "crate::features::bot::features::is_node_line",
+    "crate::features::bot::about::topic_lead",
     # Bot's own topics' sections (constants), ranked the same way.
     "crate::features::bot::about::TOPICS",
     # 0.5.9 (AJ-E3872): a line's records cited by their handles (pure

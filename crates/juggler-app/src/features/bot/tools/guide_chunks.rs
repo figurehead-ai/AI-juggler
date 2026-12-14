@@ -382,7 +382,7 @@ pub const WORDS_CLOSE: f32 = 0.05;
 /// The fallback without embeddings: each chunk's BM25 over its words,
 /// its heading's twice, its section's `asks:` and its page's title and
 /// `asks:`, as a share of the most the question's words could score
-/// ([`shares`]): best first, at most `n`.
+/// (`shares`): best first, at most `n`.
 #[must_use]
 pub fn by_words(question: &str, n: usize) -> Vec<(usize, f32)> {
     best_first(shares(word_docs(), question), n, |&scored| scored)

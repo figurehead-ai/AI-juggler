@@ -17,7 +17,7 @@
 //!   entry pointing elsewhere by [`WORDS_BY`] (the fallback every engine
 //!   without embeddings gets).
 //!
-//! The one entry found becomes one line ([`line`]): the question as the
+//! The one entry found becomes one line ([`line()`]): the question as the
 //! guide asks it and where the guide answers it, with that section's
 //! opening when no guide passage came, for the model to read, cite as a
 //! link or leave. Beside a passage from its own page it adds nothing (the
