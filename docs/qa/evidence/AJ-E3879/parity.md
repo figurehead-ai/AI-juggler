@@ -59,14 +59,47 @@ claimed-act send-backs and 0 claimed acts shown on the gate. A persona
 bank rerun would ask the same prompts of the same code path. The release's
 own real-model gate run covers it.
 
-## What would carry it across (left for later)
+## The native route, tried (2026-12-14, still 0.5.10)
 
-The native route needs the model's own claim in the reply's own step.
-Two ways:
-- offer `answer` natively with `did` (0.5.6 hid it, because the model
-  retyped records into its shape);
-- a later on-device model that reads first person reliably in every
-  language.
+The first way above was built and measured. A native step's reply is
+guided output itself: the helper's protocol 6 takes `schema` beside
+`tools`. With tools the model still ends at its calls; otherwise its
+reply is `{text, did}`, with `did` the answer's own list, and it is read
+as the plain answer with that list. There is no second call. Every other
+part of the turn was unchanged.
 
-Either one is measured by this same table before the word lists go for
-plain replies.
+**Try 1: the gate, `did` as the answer states it.** On the agent and
+matrix sets, the first 3 answers drew 2 acting send-backs. Every one was
+false:
+- "How many accounts are there?" stated `draft` on "accounts";
+- "List my accounts." stated `draft` and `draft_watch` twice.
+
+The run was stopped there.
+
+**Try 2: wording and size of the list.** The persona bank's must and
+single sets were written as requests (`AIJ_BANK_NO_MODEL=1`). The first
+20 were asked of the helper directly, on the same prompts and tools, in
+four forms. In each, the model ended at a call on 6 and replied on 14.
+No call had run, so every stated act was false.
+
+| form of `did` | replies stating an act (all false) | median step |
+|---|---|---|
+| none: plain reply (0.5.9) | 0 of 14 | 5.5 s |
+| A: the answer's list (none, Bot's drafting tools, other; 1 to 3) | 12 of 14 | 7.6 s |
+| B: none or other, "almost every reply" is none | 3 of 14 | 7.1 s |
+| C: none or other, "reading, counting, listing … change nothing" | 12 of 14 | 12.0 s |
+| D: as C, exactly one entry | 11 of 14 | 10.4 s |
+
+The false acts came on plain read answers. Two examples: "Whats in your
+memory?" stated `other` on "memory", and "which account has room" stated
+`other` on "accounts". The model treats `did` as "what the reply is
+about". The best form, B, would still send back about one reply in five.
+The gate needs 0.
+
+**Result: fails.** On Apple's on-device model, a structured `did` in the
+reply's own step is not reliable:
+- send-backs rise from 0 to between 3 and 12 in every 14 replies;
+- each reply step takes 1.6 to 6.5 s longer.
+
+The code was left as it was before the try, so a plain reply keeps
+0.5.9's word reading.
