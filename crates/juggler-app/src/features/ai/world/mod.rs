@@ -25,6 +25,7 @@ pub mod identity;
 pub mod lifecycle;
 pub mod link;
 pub mod maintain;
+pub mod memories;
 pub mod migrate;
 pub mod outcome_reason;
 pub mod outcomes;

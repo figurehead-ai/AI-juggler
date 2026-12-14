@@ -252,6 +252,48 @@ pub fn nodes_of_kind(
         .collect::<rusqlite::Result<_>>()?)
 }
 
+/// Up to `limit` nodes of `kind` last stated (`as_of`) in `from..=to`,
+/// the latest first, archived ones left out (a host's "what happened in
+/// this window"; aliases left out).
+///
+/// # Errors
+///
+/// SQLite errors.
+pub fn nodes_of_kind_between(
+    conn: &Connection,
+    kind: &str,
+    (from, to): (i64, i64),
+    limit: usize,
+) -> Result<Vec<NodeRow>> {
+    Ok(conn
+        .prepare_cached(&format!(
+            "SELECT {NODE_COLUMNS} FROM gyrus_nodes
+             WHERE kind = ?1 AND as_of >= ?2 AND as_of <= ?3 AND archived_at IS NULL
+             ORDER BY as_of DESC, id DESC LIMIT ?4"
+        ))?
+        .query_map(
+            params![kind, from, to, i64::try_from(limit).unwrap_or(i64::MAX)],
+            node_row,
+        )?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+/// How many nodes of `kind` there are, those still valid (no `valid_to`)
+/// and not archived (counted by SQLite, never loaded).
+///
+/// # Errors
+///
+/// SQLite errors.
+pub fn count_of_kind(conn: &Connection, kind: &str) -> Result<u64> {
+    let n: i64 = conn
+        .prepare_cached(
+            "SELECT COUNT(*) FROM gyrus_nodes
+             WHERE kind = ?1 AND valid_to IS NULL AND archived_at IS NULL",
+        )?
+        .query_row([kind], |row| row.get(0))?;
+    Ok(u64::try_from(n).unwrap_or(0))
+}
+
 /// Up to `limit` nodes of `kind` with a `link` to the node `key`, the
 /// latest first (aliases left out).
 ///

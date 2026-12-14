@@ -798,6 +798,32 @@ impl<'c> WorldReader<'c> {
         gyrus::store::linked_to(self.conn, key, link, kind, limit).map_err(gyrus_error)
     }
 
+    /// Up to `limit` nodes of `kind` last stated in `from..=to` (epoch
+    /// ms), the latest first: the events of a briefing's window (Bot
+    /// memory v2 §10a).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn between(
+        &self,
+        kind: &str,
+        window: (i64, i64),
+        limit: usize,
+    ) -> Result<Vec<gyrus::NodeRow>, MemoryError> {
+        gyrus::store::nodes_of_kind_between(self.conn, kind, window, limit).map_err(gyrus_error)
+    }
+
+    /// How many current nodes of `kind` there are (counted by SQLite:
+    /// about's memory lines, §13.9).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn count(&self, kind: &str) -> Result<u64, MemoryError> {
+        gyrus::store::count_of_kind(self.conn, kind).map_err(gyrus_error)
+    }
+
     /// The labels of these nodes (the few a context shows).
     ///
     /// # Errors

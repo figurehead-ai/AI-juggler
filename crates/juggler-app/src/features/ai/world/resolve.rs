@@ -500,6 +500,13 @@ pub fn resolve_ranked(
 ) -> Option<Resolved> {
     let row = super::pack::kind_of_key(key)?;
     let (_, id) = key.split_once(':')?;
+    // Bot memory v2 (§10a, 0.5.10): an Event, Pattern, State, Note,
+    // Commitment or Procedure node is said by its sort's sentence, read
+    // from its stored values (the registry's templates); no module owns
+    // it.
+    if row.name_from.is_empty() && super::memories::memory_sort(row.name).is_some() {
+        return memory_sort_line(storage, world, key);
+    }
     let resolver = NAME_FROM
         .iter()
         .find(|(name, _)| !row.name_from.is_empty() && *name == row.name_from)?
@@ -512,6 +519,34 @@ pub fn resolve_ranked(
         id,
         label,
         scores,
+    })
+}
+
+/// A v2 memory node's line (Bot memory v2 §10a): its sentence with whose
+/// it is and when ([`super::memories::line`]); `None` when it can't be
+/// said whole, is closed, or holds words that aren't trusted.
+fn memory_sort_line(storage: &Storage, world: &World, key: &str) -> Option<Resolved> {
+    let row = storage.world().node(key).ok().flatten()?;
+    if row.untrusted {
+        return None;
+    }
+    let zone = crate::features::schedule::zone::local();
+    let name_of = |k: &str| super::memories::name_of(storage, world, k);
+    let said = super::memories::said(&row, &name_of, world.now_ms, &zone)?;
+    let line = super::memories::line(&said, world.now_ms);
+    let plain = if said.source == super::memories::Source::User {
+        Plain::Memory
+    } else {
+        Plain::Note
+    };
+    Some(Resolved {
+        plain,
+        name: said.sentence.clone(),
+        line,
+        record: None,
+        topic: None,
+        rows: Vec::new(),
+        holds: Vec::new(),
     })
 }
 
