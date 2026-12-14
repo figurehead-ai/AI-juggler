@@ -134,6 +134,14 @@ doing (working, waiting for you, asking a question) through Claude Code's
 own hooks. They're added to that launch only, in AI Juggler's folder, and
 never written into the app's own folder.
 
+**In a pool**, a session has the pool's tools through its app's
+connector, one route for each kind of app: a Claude app profile's, or a
+Claude Code CLI app's settings folder. Every session of that app, opened
+here or in a terminal of your own, takes part the same way. A tool that
+can't take the connector yet gets the tools when it starts with **Open**,
+**New session** or **Continue**. See
+[Apps in a pool](pools.md#apps-in-a-pool).
+
 ## Answering a session's questions
 
 When a session asks something, it's on top under **Needs you**, on Home and

@@ -160,6 +160,17 @@ Out mark and its notices show it, named by where it came from: "64% left
 5-hour and weekly windows count; a week on one model shows on the
 session's own page.
 
+### Pool messages and your limits
+
+A pool's messages reach a session through its app's connector, one route
+for each kind of app ([Apps in a pool](pools.md#apps-in-a-pool)). A session
+answers between your turns only when it can be woken, which depends on its
+app's kind, and only when the pool's waking rule allows it. Its card in the
+pool says which ("Reads messages on its next turn", or "Can't be woken: it
+reads messages when you next use it"). Each wake counts against that
+account's limits like any turn; a message read on your next turn spends
+nothing extra.
+
 ## When an account runs out
 
 <!-- asks: What happens when I hit my usage cap? | What if I hit my limit? | Why did Claude stop talking to me? | Do I lose my work when the limit is reached? -->

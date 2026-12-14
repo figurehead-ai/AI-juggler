@@ -292,6 +292,10 @@ linux/gallery/99-carry-choice/last-1280x800-dark.png
 linux/gallery/99-debug-mode/section-1280x800-dark.png
 linux/gallery/99-desktop-connector/card-1280x800-dark.png
 linux/gallery/99-desktop-connector/card-1280x800-light.png
+linux/gallery/99-desktop-connector/cli-app-1280x800-dark.png
+linux/gallery/99-desktop-connector/cli-app-1280x800-light.png
+linux/gallery/99-desktop-connector/cli-new-pool-1280x800-dark.png
+linux/gallery/99-desktop-connector/cli-new-pool-1280x800-light.png
 linux/gallery/99-desktop-connector/guide-1280x800-dark.png
 linux/gallery/99-desktop-connector/guide-1280x800-light.png
 linux/gallery/99-desktop-connector/members-1280x800-dark.png

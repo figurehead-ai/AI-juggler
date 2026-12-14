@@ -16,6 +16,9 @@
  *   and its app's connector with Remove.
  * - new-pool: New pool's Who's in with the Claude app profile in it, the
  *   same consent card beside who's in.
+ * - cli-app, cli-new-pool (AJ-E3015, D-198): a Claude Code CLI App in the
+ *   pool has the same Watched state, Add and consent card as a Claude app
+ *   profile, and Who's in offers it the same connector line.
  *
  * Both themes, 1280×800; axe 0 critical/serious on each.
  */
@@ -26,6 +29,7 @@ import { resolve } from "node:path";
 import { expect, gate, GATE_NOW, test } from "./axe-gallery";
 import { goTo } from "./fixtures";
 import { canvasSeed } from "./fixtures/pool-canvas";
+import { MOCK_ACCOUNTS } from "../../src/preview/fixtures";
 
 const OUT = resolve(process.cwd(), "../docs/qa/evidence/_gallery/99-desktop-connector");
 test.beforeAll(() => mkdirSync(OUT, { recursive: true }));
@@ -297,11 +301,64 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByTestId("canvas-palette-kind").click();
     await page.getByRole("menuitemradio", { name: /^Apps/ }).click();
     await expect(page.getByTestId("canvas-palette-more-note")).toHaveCount(1);
-    await expect(page.getByTestId("canvas-palette-more-note")).toContainText("Sessions in a desktop app talk in the pool once AI Juggler's connector");
+    await expect(page.getByTestId("canvas-palette-more-note")).toContainText("Sessions in an app talk in the pool once AI Juggler's connector");
     const personal = page.getByTestId("canvas-palette-more-item").filter({ hasText: "Claude app · Personal" });
     await expect(personal.getByTestId("canvas-palette-more-reach")).toHaveText("Can talk");
     await expect(page.getByTestId("canvas-palette-more-item").filter({ hasText: "a small helper" })).toHaveCount(0);
     await axe(page, `add a session ${theme}`);
     await shoot(page, `add-a-session-1280x800-${theme}.png`);
+  });
+}
+
+// AJ-E3015 (D-198): a Claude Code CLI App (its own folder, no desktop
+// profile on it) in the pool: the same Watched state and Add as a Claude
+// app profile, its consent card, and Who's in's connector line.
+const TERMINAL = "cli:claude-terminal";
+
+function cliApp(t0: number) {
+  const base = seed(t0);
+  const rules = poolRules(t0, 0)[POOL]!.members;
+  const terminal = { ...MOCK_ACCOUNTS[0]!, id: "claude-terminal", label: "Side projects", plan: null, subscription_id: "acct:preview:k-claude-terminal", app_colour_slot: 2, account_colour_slot: 0 };
+  const members = base.__AIJ_DESKTOP_MEMBERS__[POOL]!;
+  return {
+    __AIJ_FIXTURE__: { ...base.__AIJ_FIXTURE__, accounts: [...MOCK_ACCOUNTS, terminal] },
+    __AIJ_STORED_APPS__: [{ id: TERMINAL, kind: "cli", tool: "claude-code", host_app_id: null, label: null, folder_id: "claude-terminal", account_id: null, last_seen_ms: 0, connector: true }],
+    __AIJ_CONNECTOR__: {
+      [PERSONAL]: { state: "current" },
+      [TERMINAL]: { state: "absent", folder: "/Users/you/.claude-terminal", picked_up: "New sessions in this app get it when they start; sessions open now get it when they next start.", can_wake: false },
+    },
+    __AIJ_POOL_RULES__: { [POOL]: { members: [{ member: `app:${TERMINAL}`, kind: "app", role: "member", level: null, joined_at: t0 - 3_600_000, sessions: 0, session_ids: [] }, ...rules] } },
+    __AIJ_DESKTOP_MEMBERS__: { [POOL]: [{ member: `app:${TERMINAL}`, app_id: TERMINAL, connector: "absent", connected: false, wake: "cant_wake" }, ...members] },
+  };
+}
+
+for (const theme of ["dark", "light"] as const) {
+  test(`a CLI App in a pool: Watched with Add, its consent card, and Who's in — ${theme}`, gate(`99-cli-connector-${theme}`), async ({ page }) => {
+    await open(page, theme, cliApp(GATE_NOW));
+    await poolPage(page);
+    const node = page.locator(`[data-rule-ref="app:${TERMINAL}"]`);
+    await expect(node.getByTestId("canvas-rule-wake")).toHaveText("Watched: its app has no AI Juggler connector");
+    const add = page.getByTestId("canvas-rule-connector-add");
+    await expect(add).toHaveCount(2);
+    await add.first().click();
+    const card = page.getByTestId("inspect-connector");
+    await expect(card.locator("h4")).toContainText("Add AI Juggler's connector to");
+    await expect(card.locator("h4")).toContainText("Side projects");
+    await expect(page.getByTestId("inspect-rule-reach")).toContainText("Watched: its app has no AI Juggler connector");
+    await axe(page, `cli app ${theme}`);
+    await shoot(page, `cli-app-1280x800-${theme}.png`);
+
+    await goTo(page, "Pools");
+    await page.getByTestId("pools-new").click();
+    for (let n = 0; n < 4 && !(await page.getByTestId("new-pool-step-who").isVisible()); n += 1) await page.getByTestId("new-pool-next").click();
+    const row = page.locator(`[data-testid="new-pool-candidate"][data-ref="app:${TERMINAL}"]`);
+    await row.locator("label").first().click();
+    await expect(row.getByRole("checkbox")).toBeChecked();
+    const notice = row.getByTestId("new-pool-connector");
+    await expect(notice).toHaveAttribute("data-state", "absent");
+    await expect(notice.getByTestId("new-pool-connector-line")).toContainText("needs AI Juggler's connector to message the team.");
+    await expect(notice.getByRole("button", { name: "Preview and add" })).toBeVisible();
+    await axe(page, `cli new pool ${theme}`);
+    await shoot(page, `cli-new-pool-1280x800-${theme}.png`);
   });
 }

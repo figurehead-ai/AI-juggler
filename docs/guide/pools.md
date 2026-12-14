@@ -53,13 +53,13 @@ sentence ("New sessions in web join as Member and may Work together").
    session you start there joins by itself, now and later. Under it, your
    apps as cards: each app's logo, **Desktop app** or **Terminal**, its
    profile, and what's open of it there now ("1 open in web"). Tick one
-   and every session it starts there joins. A desktop app that still needs
-   AI Juggler's connector says so in one line under the cards ("Claude ·
-   Work needs AI Juggler's connector to message the team. You see the
-   exact change before anything is written."), with **Preview and add**:
-   one click shows exactly what AI Juggler would write, then **Add to
-   Claude · Work** writes it (see [Desktop apps in a
-   pool](#desktop-apps-in-a-pool)). Under them, the sessions open now that
+   and every session it starts there joins. An app, desktop or terminal,
+   that still needs AI Juggler's connector says so in one line under the
+   cards ("Claude · Work needs AI Juggler's connector to message the team.
+   You see the exact change before anything is written."), with **Preview
+   and add**: one click shows exactly what AI Juggler would write, then
+   **Add to Claude · Work** writes it (see [Apps in a
+   pool](#apps-in-a-pool)). Under them, the sessions open now that
    your choice brings in. **Sessions** picks single sessions open now;
    **More** adds a whole account, tool or Mac.
 
@@ -279,20 +279,28 @@ or app in **Settings › Agent access › Agent tools**. After
 **Not now**, or with them off for the pool's project or app, the pool
 says so in its setup checklist, with **Turn on team tools**.
 
-## Desktop apps in a pool
+## Apps in a pool
 
-A session in the Claude app's Code tab is a pool member like a terminal
-one: it reads and sends the pool's messages, shared notes and tasks, under
-the pool's rules. It does that through **AI Juggler's connector**, which
-you add to that app profile once, with your OK.
+Every session of an app is a pool member the same way, whichever kind of
+app it is and however it was opened: from AI Juggler, from a terminal of
+your own, or in the app itself. It reads and sends the pool's messages,
+shared notes and tasks, under the pool's rules, through **AI Juggler's
+connector**, which you add to that app once, with your OK. One route for
+each kind of app:
 
-When a Claude app profile, or one of its sessions, is in a pool without
-the connector, its card says **Watched: its app has no AI Juggler
-connector**, with **Add**. Watched means shown and counted, without the
+- **A Claude app profile** (a desktop app): the connector goes into that
+  profile's own Claude Code settings, and every Code-tab session of the
+  profile has the pool's tools.
+- **A Claude Code CLI app** (a terminal app): the connector goes into that
+  app's own Claude Code settings folder, and every session that runs on
+  that folder has the pool's tools, in any terminal.
+
+When an app, or one of its sessions, is in a pool without the connector,
+its card says **Watched: its app has no AI Juggler connector**, with
+**Add**. Watched means shown and counted, without the
 pool's tools. **Add** opens one card: "Add AI Juggler's connector to
 Claude · Work so its sessions can talk in this pool", what it does, an
-example, and this section. In New pool's Who's in, a desktop app you
-tick says it in one line, with **Preview and add**, which opens straight
+example, and this section. Xtick says it in one line, with **Preview and add**, which opens straight
 on what Add would write.
 
 - **Add** first says in one sentence what it does ("This adds a small
@@ -300,27 +308,37 @@ on what Add would write.
   2 new files in its own settings folder; nothing of yours changes."),
   with each file and its exact text under **Show the files**. Nothing is
   written until you click **Add to Claude · Work**. It
-  writes only AI Juggler's own folder in that profile's Claude Code
+  writes only AI Juggler's own folder in that app's Claude Code
   settings: its pool tools and a note on new messages. Never a secret,
-  never your Keychain, and nothing of yours changes.
+  never your Keychain, and nothing of yours changes. A Claude app profile
+  and the CLI app on the same settings folder share one connector: add it
+  in either and both have it.
 - **After Add**: a running session picks it up at its next start; new
   sessions have it at once. AI Juggler doesn't restart a session for you.
 - **Remove** shows exactly what it deletes first. If you changed one of
   its files since, Remove leaves that file and names it.
 - **Show me how to add it by hand** shows the steps to install AI Juggler's
-  plugin from the app (**+ › Add plugins**), with a **Copy** button for
-  the command. While the steps are open, AI Juggler watches for it and
-  says when it's done: the connector is there, or one of the app's
-  sessions called AI Juggler.
+  plugin from the app (in the Claude app, **+ › Add plugins**; in a
+  terminal, `/plugin`), with a **Copy** button for the command. While the
+  steps are open, AI Juggler watches for it and says when it's done: the
+  connector is there, or one of the app's sessions called AI Juggler.
 
 Once connected, a member's card says how a new message reaches it:
 **Wakes on new messages** (the pool lets its members be woken: at Full,
-or a rule you made) or **Reads messages on its next turn**. AI Juggler
-never types into the app's window.
+or a rule you made) or **Reads messages on its next turn**. A Claude app
+profile's sessions can be woken; a CLI app's read at their next turn.
+AI Juggler never types into the app's window or your terminal.
 
-The ChatGPT Codex app can't take the connector yet (AI Juggler can't tell
-which of its threads is calling), and its threads can't be woken: they
-stay Watched, and their cards say so.
+How AI Juggler knows which session is calling: it asks your computer,
+never the caller. The calling process must sit under a Claude Code
+session that Claude Code itself recorded in that app's settings folder,
+started when the record says, and that Claude Code must be the program
+Anthropic signed (for a Claude app profile, also running under the Claude
+app). Anything short of that is refused, and the card says why.
+
+Codex, as the ChatGPT Codex app or as a CLI app, can't take the connector
+yet (AI Juggler can't tell which of its threads is calling), and its
+threads can't be woken: they stay Watched, and their cards say so.
 
 To carry on a Watched session in AI Juggler instead, use **Continue as
 CLI** in its card's menu: a new process here resumes it, with the pool's
@@ -329,11 +347,12 @@ tools.
 ## What agents may do
 
 Agents reach their pool through AI Juggler's agent tools, once you say
-yes. A Claude app session gets them through AI Juggler's connector (see
-Desktop apps in a pool). A CLI session needs a key in its process, which
-it gets when it opens through **New session**, **Open** or **Continue as
-CLI**; a CLI session that's already running without one is in the pool
-without its tools until it's continued that way. You set **what these sessions may do
+yes. A session of a Claude app profile or a Claude Code CLI app gets them
+through AI Juggler's connector in its app, the same however it was opened
+(see [Apps in a pool](#apps-in-a-pool)). An app whose tool can't take the
+connector yet (Codex, and other tools' CLI apps) has them in a session
+that runs with them from its start: **New session**, **Open** and
+**Continue as CLI** start one so. You set **what these sessions may do
 on their own**, in the app only, per pool, each project's own pool too (on
 the pool's page, and every pool at once in **Settings › Agent access**):
 
@@ -563,16 +582,16 @@ itself.
 
 ### The Claude Code plugin
 
-You don't need it for a pool: a CLI session with a key, and a Claude app
-session with the connector, already have the pool's tools. The optional **AI Juggler** plugin for Claude Code adds the
-same tools and a skill that teaches an agent to take, work and give back a
-pool's tasks.
+You don't need it for a pool: AI Juggler's connector already gives every
+session of its app the pool's tools. The optional **AI Juggler** plugin
+for Claude Code adds the same tools and a skill that teaches an agent to
+take, work and give back a pool's tasks.
 
-It works only while AI Juggler runs, and only in a session that has an AI
-Juggler key. In any other session each tool says why it can't help (the
-session has no AI Juggler key, or AI Juggler isn't running), so it
-never acts for a session AI Juggler doesn't know. The plugin holds no key
-and reads none.
+It works only while AI Juggler runs, and only in a session AI Juggler can
+tell apart (as in [Apps in a pool](#apps-in-a-pool)). In any other session
+each tool says why it can't help (AI Juggler can't tell which session is
+calling, or AI Juggler isn't running), so it never acts for a session AI
+Juggler doesn't know. The plugin holds no key and reads none.
 
 To add it, in Claude Code:
 

@@ -305,6 +305,7 @@
 | AJ-E3012 | PASS2 | 2026-11-16 | [manifest](AJ-E3012/manifest.md) |
 | AJ-E3013 | PASS5 | 2026-11-21 | [manifest](AJ-E3013/manifest.md) |
 | AJ-E3014 | PASS18 | 2026-11-20 | [manifest](AJ-E3014/manifest.md) |
+| AJ-E3015 | PASS7 | 2026-12-14 | [manifest](AJ-E3015/manifest.md) |
 | AJ-E302 | PASS12 | 2026-10-17 | [manifest](AJ-E302/manifest.md) |
 | AJ-E303 | PASS10 | 2026-10-17 | [manifest](AJ-E303/manifest.md) |
 | AJ-E304 | PASS12 | 2026-10-17 | [manifest](AJ-E304/manifest.md) |
