@@ -498,97 +498,190 @@ pub fn resolve_ranked(
     label: Option<&str>,
     scores: FacetScores<'_>,
 ) -> Option<Resolved> {
-    let (kind, id) = key.split_once(':')?;
-    let now = world.now_ms;
-    let is = |k: &str, candidate: &str| entity_matches(k, candidate, key);
-    match kind {
-        "session" => {
-            find(&world.sessions, "session", key).map(|r| record(Plain::Session, r, now, scores))
-        }
-        "task" => find(&world.tasks, "task", key).map(|r| record(Plain::Task, r, now, scores)),
-        "account" => {
-            find(&world.accounts, "account", key).map(|r| record(Plain::Account, r, now, scores))
-        }
-        "project" => {
-            let id = world
-                .projects
+    let row = super::pack::kind_of_key(key)?;
+    let (_, id) = key.split_once(':')?;
+    let resolver = NAME_FROM
+        .iter()
+        .find(|(name, _)| !row.name_from.is_empty() && *name == row.name_from)?
+        .1;
+    resolver(&Ask {
+        storage,
+        world,
+        kind: row.name,
+        key,
+        id,
+        label,
+        scores,
+    })
+}
+
+/// What a resolver is asked: the node, and what reads it.
+struct Ask<'a> {
+    storage: &'a Storage,
+    world: &'a World,
+    /// The node's kind (the registry's name).
+    kind: &'a str,
+    key: &'a str,
+    /// The key after its prefix.
+    id: &'a str,
+    label: Option<&'a str>,
+    scores: FacetScores<'a>,
+}
+
+/// A module's resolver: its node as one line, read now.
+type Resolver = fn(&Ask<'_>) -> Option<Resolved>;
+
+/// Bot memory v2 §4: the resolvers, keyed by the `name_from` the
+/// registry's kinds name (one function per module that owns what they
+/// point at). A kind with none (a topic, the user, a v2 memory until its
+/// sentence resolver) is structure only, no line.
+const NAME_FROM: &[(&str, Resolver)] = &[
+    ("sessions", sessions),
+    ("tasks", tasks),
+    ("accounts", accounts),
+    ("projects", projects),
+    ("apps", apps),
+    ("pools", pools),
+    ("memories", memories),
+    ("turns", turns),
+    ("observed", observed_said),
+    ("habits", observed_done),
+    ("rules", rules),
+    ("labels", labels),
+];
+
+/// The resolver names [`NAME_FROM`] holds (the registry's test checks
+/// every kind's `name_from` is one).
+#[must_use]
+pub fn resolvers() -> Vec<&'static str> {
+    NAME_FROM.iter().map(|(name, _)| *name).collect()
+}
+
+fn sessions(ask: &Ask<'_>) -> Option<Resolved> {
+    find(&ask.world.sessions, ask.kind, ask.key)
+        .map(|r| record(Plain::Session, r, ask.world.now_ms, ask.scores))
+}
+
+fn tasks(ask: &Ask<'_>) -> Option<Resolved> {
+    find(&ask.world.tasks, ask.kind, ask.key)
+        .map(|r| record(Plain::Task, r, ask.world.now_ms, ask.scores))
+}
+
+fn accounts(ask: &Ask<'_>) -> Option<Resolved> {
+    find(&ask.world.accounts, ask.kind, ask.key)
+        .map(|r| record(Plain::Account, r, ask.world.now_ms, ask.scores))
+}
+
+fn projects(ask: &Ask<'_>) -> Option<Resolved> {
+    let world = ask.world;
+    let id = world
+        .projects
+        .iter()
+        .map(|p| p.id.as_str())
+        .chain(
+            world
+                .sessions
                 .iter()
-                .map(|p| p.id.as_str())
-                .chain(
-                    world
-                        .sessions
-                        .iter()
-                        .filter_map(|r| r.project_id.as_deref()),
-                )
-                .chain(world.tasks.iter().filter_map(|r| r.project_id.as_deref()))
-                .find(|p| is("project", p))?;
-            let name = world.project_name(id).or_else(|| {
-                world
-                    .projects
-                    .iter()
-                    .find(|p| p.id == id)
-                    .map(|p| p.name.clone())
-            })?;
-            Some(project_line(world, id, &name, scores))
-        }
-        "app" => world
-            .sessions
+                .filter_map(|r| r.project_id.as_deref()),
+        )
+        .chain(world.tasks.iter().filter_map(|r| r.project_id.as_deref()))
+        .find(|p| entity_matches(ask.kind, p, ask.key))?;
+    let name = world.project_name(id).or_else(|| {
+        world
+            .projects
             .iter()
-            .find(|r| r.app_id.as_deref().is_some_and(|a| is("app", a)))
-            .and_then(|r| r.app_label.clone())
-            .map(|name| named(Plain::App, &name, format!("App {}", quoted(&name)))),
-        "pool" => {
-            let id = world
+            .find(|p| p.id == id)
+            .map(|p| p.name.clone())
+    })?;
+    Some(project_line(world, id, &name, ask.scores))
+}
+
+fn apps(ask: &Ask<'_>) -> Option<Resolved> {
+    ask.world
+        .sessions
+        .iter()
+        .find(|r| {
+            r.app_id
+                .as_deref()
+                .is_some_and(|a| entity_matches(ask.kind, a, ask.key))
+        })
+        .and_then(|r| r.app_label.clone())
+        .map(|name| named(Plain::App, &name, format!("App {}", quoted(&name))))
+}
+
+fn pools(ask: &Ask<'_>) -> Option<Resolved> {
+    let world = ask.world;
+    let id = world
+        .pools
+        .iter()
+        .map(|p| p.id.as_str())
+        .chain(world.tasks.iter().filter_map(|r| r.pool_id.as_deref()))
+        .find(|p| entity_matches(ask.kind, p, ask.key))?;
+    world
+        .pool_name(id)
+        .or_else(|| {
+            world
                 .pools
                 .iter()
-                .map(|p| p.id.as_str())
-                .chain(world.tasks.iter().filter_map(|r| r.pool_id.as_deref()))
-                .find(|p| is("pool", p))?;
-            world
-                .pool_name(id)
-                .or_else(|| {
-                    world
-                        .pools
-                        .iter()
-                        .find(|p| p.id == id)
-                        .map(|p| p.title.clone())
-                })
-                .map(|name| pool_line(world, id, &name, scores))
-        }
-        "memory" => memory_line(storage, world, id),
-        "turn" => {
-            let turn = storage.chat().turn(id).ok().flatten()?;
-            // A forgotten turn, or one whose answer the user marked wrong
-            // (AJ-E1548 #2: never sent back), is no line.
-            let flagged = serde_json::from_str::<serde_json::Value>(&turn.entities)
-                .ok()
-                .and_then(|meta| meta.get("flagged").and_then(serde_json::Value::as_bool))
-                .unwrap_or(false);
-            if turn.redacted || flagged || turn.question.trim().is_empty() {
-                return None;
-            }
-            Some(Resolved {
-                plain: Plain::Earlier,
-                name: quoted(&turn.question),
-                line: format!(
-                    "earlier you asked {} ({})",
-                    quoted(&turn.question),
-                    age_words(world.now_ms, turn.at_ms)
-                ),
-                record: None,
-                topic: Some(turn.topic),
-                rows: Vec::new(),
-                holds: Vec::new(),
-            })
-        }
-        "preference" | "behaviour" | "rule" => match observed(storage, id) {
-            Some(record) => observed_line(storage, world, kind, &record),
-            None if kind == "rule" => note(label),
-            None => None,
-        },
-        "fact" | "question" => note(label),
-        _ => None,
+                .find(|p| p.id == id)
+                .map(|p| p.title.clone())
+        })
+        .map(|name| pool_line(world, id, &name, ask.scores))
+}
+
+fn memories(ask: &Ask<'_>) -> Option<Resolved> {
+    memory_line(ask.storage, ask.world, ask.id)
+}
+
+fn turns(ask: &Ask<'_>) -> Option<Resolved> {
+    let turn = ask.storage.chat().turn(ask.id).ok().flatten()?;
+    // A forgotten turn, or one whose answer the user marked wrong
+    // (AJ-E1548 #2: never sent back), is no line.
+    let flagged = serde_json::from_str::<serde_json::Value>(&turn.entities)
+        .ok()
+        .and_then(|meta| meta.get("flagged").and_then(serde_json::Value::as_bool))
+        .unwrap_or(false);
+    if turn.redacted || flagged || turn.question.trim().is_empty() {
+        return None;
     }
+    Some(Resolved {
+        plain: Plain::Earlier,
+        name: quoted(&turn.question),
+        line: format!(
+            "earlier you asked {} ({})",
+            quoted(&turn.question),
+            age_words(ask.world.now_ms, turn.at_ms)
+        ),
+        record: None,
+        topic: Some(turn.topic),
+        rows: Vec::new(),
+        holds: Vec::new(),
+    })
+}
+
+/// A preference learned with an observed record: the record's words.
+fn observed_said(ask: &Ask<'_>) -> Option<Resolved> {
+    let record = observed(ask.storage, ask.id)?;
+    observed_line(ask.storage, ask.world, &record, false)
+}
+
+/// A behaviour learned with an observed record: what the user did.
+fn observed_done(ask: &Ask<'_>) -> Option<Resolved> {
+    let record = observed(ask.storage, ask.id)?;
+    observed_line(ask.storage, ask.world, &record, true)
+}
+
+/// A rule: learned with an observed record, else its own label.
+fn rules(ask: &Ask<'_>) -> Option<Resolved> {
+    match observed(ask.storage, ask.id) {
+        Some(record) => observed_line(ask.storage, ask.world, &record, false),
+        None => note(ask.label),
+    }
+}
+
+/// A fact or question node's own label.
+fn labels(ask: &Ask<'_>) -> Option<Resolved> {
+    note(ask.label)
 }
 
 /// 0.5.9 (AJ-E3872): `line` with each of its records' `handles` after
@@ -614,34 +707,44 @@ pub fn cite(line: &str, rows: &[BotRowInfo], handles: &[String]) -> String {
     out
 }
 
-/// The row of `kind` whose node key is `key`.
+/// A module's records as Bot rows.
+type RowsOf = fn(&World) -> &[BotRowInfo];
+
+/// The records a module lists as Bot rows, keyed by the registry's
+/// `name_from` (the kinds Bot cites with a handle).
+const ROWS: &[(&str, RowsOf)] = &[
+    ("sessions", |w| &w.sessions),
+    ("tasks", |w| &w.tasks),
+    ("accounts", |w| &w.accounts),
+    ("pools", |w| &w.pools),
+];
+
 /// The record a node key names, when it is one Bot cites with a handle (a
 /// session, task, Account or pool).
 #[must_use]
 pub fn row_of<'a>(world: &'a World, key: &str) -> Option<&'a BotRowInfo> {
-    let (kind, _) = key.split_once(':')?;
-    match kind {
-        "session" => find(&world.sessions, kind, key),
-        "task" => find(&world.tasks, kind, key),
-        "account" => find(&world.accounts, kind, key),
-        "pool" => find(&world.pools, kind, key),
-        _ => None,
-    }
+    let row = super::pack::kind_of_key(key)?;
+    let rows = ROWS.iter().find(|(name, _)| *name == row.name_from)?.1;
+    find(rows(world), row.name, key)
 }
 
-/// 0.5.10: a row by its own id, or, for an Account, by one of its folders:
-/// an outcome lands on `account:<folder>` (a session's account id is its
+/// 0.5.10: a row by its own id, or, for a kind whose folders are aliases
+/// (an Account, the registry's `alias_keys`), by one of its folders: an
+/// outcome lands on `account:<folder>` (a session's account id is its
 /// folder), and the maintainer's memory screen read "A account" for
 /// every one of them.
 fn find<'a>(rows: &'a [BotRowInfo], kind: &str, key: &str) -> Option<&'a BotRowInfo> {
+    let by_folder = super::pack::entity(kind).is_some_and(|k| k.alias_keys.contains(&FOLDER_ALIAS));
     rows.iter()
         .find(|r| entity_matches(kind, &r.id, key))
         .or_else(|| {
-            rows.iter().find(|r| {
-                kind == "account" && r.folders.iter().any(|f| entity_matches(kind, f, key))
-            })
+            rows.iter()
+                .find(|r| by_folder && r.folders.iter().any(|f| entity_matches(kind, f, key)))
         })
 }
+
+/// The alias key a row's folders are (an Account's, §5).
+const FOLDER_ALIAS: &str = "folder";
 
 /// A fact, rule or question node's own label as a note.
 fn note(label: Option<&str>) -> Option<Resolved> {
@@ -657,11 +760,11 @@ fn note(label: Option<&str>) -> Option<Resolved> {
 fn observed_line(
     storage: &Storage,
     world: &World,
-    kind: &str,
     record: &juggler_core::storage::memory::Record,
+    done: bool,
 ) -> Option<Resolved> {
     let mut line = memory_line(storage, world, &record.subject_id)?;
-    if kind == "behaviour" {
+    if done {
         let why = record
             .payload
             .get("why")

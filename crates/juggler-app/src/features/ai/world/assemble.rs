@@ -145,21 +145,17 @@ pub struct Ask<'a> {
 }
 
 fn row_key(row: &BotRowInfo) -> String {
-    let kind = match row.kind {
-        BotRowKind::Session => "session",
-        BotRowKind::Task => "task",
-        BotRowKind::Account => "account",
-        BotRowKind::FeedItem => "feed_item",
-        BotRowKind::Pool => "pool",
-        BotRowKind::App => "app",
-        BotRowKind::Project => "project",
-        BotRowKind::Memory => {
-            return juggler_core::storage::memory::world::memory_key(&row.id);
-        }
-    };
+    if row.kind == BotRowKind::Memory {
+        return juggler_core::storage::memory::world::memory_key(&row.id);
+    }
     // 0.5.7: the one encoding the writers use (an App's folder, with its
-    // space, is looked up by the same key it was stored by).
-    juggler_core::storage::memory::world::entity_key(kind, &row.id)
+    // space, is looked up by the same key it was stored by), through the
+    // registry's key function (Bot memory v2 §4); a feed post is no
+    // entity, so its key matches no node.
+    let wire = row.kind.wire();
+    super::pack::entity_of_row(wire)
+        .and_then(|kind| super::pack::entity_key(kind.name, &row.id))
+        .unwrap_or_else(|| juggler_core::storage::memory::world::entity_key(wire, &row.id))
 }
 
 /// The most records a question's own words name that seed the walk.
@@ -212,10 +208,9 @@ pub fn named_in(world: &World, question: &str) -> Vec<String> {
         consider(&row.title, row_key(row));
     }
     for project in &world.projects {
-        consider(
-            &project.name,
-            juggler_core::storage::memory::world::entity_key("project", &project.id),
-        );
+        if let Some(key) = super::pack::entity_key("project", &project.id) {
+            consider(&project.name, key);
+        }
     }
     // 0.5.7 (the coordinator, must 38: "move login to team B" had the
     // session login-flow only "close in meaning", below three tasks): a
@@ -525,7 +520,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             if !candidates.iter().any(|(_, c)| c.question == q) {
                 let kind = why_it.kind.as_str();
                 candidates.push((
-                    super::pack::ENTITY_KINDS.contains(&kind),
+                    super::pack::is_entity(kind),
                     Asked {
                         question: q,
                         line: lines.len().saturating_sub(1),

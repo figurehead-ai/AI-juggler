@@ -130,10 +130,7 @@ fn the_pack_declares_adr_0038s_kinds_and_links() {
         assert!(pack.link_index(link).is_some(), "{link} undeclared");
     }
     // Pointer kinds keep no words in the keyword index.
-    for kind in pack::ENTITY_KINDS
-        .iter()
-        .chain(&["memory", "turn_summary", "topic"])
-    {
+    for kind in pack::entity_kinds().chain(["memory", "turn_summary", "topic"]) {
         let spec = pack.kind(pack.kind_index(kind).unwrap()).unwrap();
         assert!(!spec.searchable, "{kind} is searchable");
     }

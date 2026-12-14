@@ -1,0 +1,502 @@
+//! The node kinds and link kinds (ADR-0038 §2, Bot memory v2 §3–§4), as
+//! rows. Each row is a gyrus kind with its sort; [`super::pack`] builds
+//! gyrus's pack from them, so a new kind is a row here, never Rust
+//! elsewhere.
+//!
+//! - **Entities** are pointers: a key and links, never a state. Each
+//!   names the module that reads it now (`name_from`).
+//! - **Today's memory kinds** (`memory`, `fact`, `rule`, `question`,
+//!   `preference`, `behaviour`, `turn_summary`) carry the sort v2 gives
+//!   what they hold; the consumers move them onto the v2 kinds below.
+//! - **v2's memory kinds** (`event`, `pattern`, `state`, `note`,
+//!   `commitment`, `procedure`): one gyrus kind per sort; which event,
+//!   predicate or note it is sits in the node's props (`kind`) and key.
+//!
+//! The memory score's rules per kind (0.5.7, ADR-0038's 2026-12-07
+//! amendment) are kept as they were: the user 1; what the user prefers,
+//! rules and Accounts 0.6; projects and tasks 0.5; memories, facts and
+//! behaviour 0.4; the rest 0.3; a turn's summary 0.2.
+
+use super::types::{ASKED, Family, KEEP, LinkKind, NodeKind, Sort, Walk};
+
+/// A project's sessions, two steps in.
+const SESSIONS_OF: Walk = Walk::inward("part_of", 2, 6).decay(0.6);
+
+/// Every node kind.
+pub const KINDS: &[NodeKind] = &[
+    NodeKind {
+        half_life: 365.0,
+        importance: 1.0,
+        walk: &[
+            Walk::out("prefers", 1, 6),
+            Walk::out("works_on", 2, 4),
+            Walk::out("behaves", 1, 3),
+        ],
+        ..NodeKind::entity("user", "me", "").words("You", "you", "You")
+    },
+    NodeKind {
+        half_life: 180.0,
+        importance: 0.6,
+        rated: true,
+        tiers: KEEP,
+        searchable: false,
+        embedded: true,
+        family: Family::Memory,
+        walk: &[Walk::out("about", 1, 3).decay(0.9)],
+        questions: &["Does {name} apply to what is asked now?"],
+        name_from: "observed",
+        ..NodeKind::new("preference", Sort::State).words(
+            "Preference",
+            "preferences",
+            "A preference",
+        )
+    },
+    NodeKind {
+        half_life: 90.0,
+        importance: 0.4,
+        rated: true,
+        embedded: true,
+        family: Family::Memory,
+        walk: &[Walk::out("about", 1, 2)],
+        name_from: "habits",
+        ..NodeKind::new("behaviour", Sort::Pattern).words("Habit", "habits", "A habit")
+    },
+    NodeKind {
+        half_life: 60.0,
+        importance: 0.5,
+        rated: true,
+        embedded: true,
+        listed_when_kept: true,
+        cited_by_turns: true,
+        row: Some("project"),
+        dormant_after: Some(90.0),
+        retire_when: Some(30.0),
+        walk: &[SESSIONS_OF, Walk::inward("about", 2, 4)],
+        questions: &["Do the sessions of {name} bear on this?"],
+        ..NodeKind::entity("project", "project id", "projects").words(
+            "Project",
+            "projects",
+            "A project",
+        )
+    },
+    NodeKind {
+        half_life: 14.0,
+        importance: 0.5,
+        embedded: true,
+        listed_when_kept: true,
+        cited_by_turns: true,
+        row: Some("task"),
+        dormant_after: Some(30.0),
+        retire_when: Some(30.0),
+        walk: &[Walk::out("part_of", 2, 2), Walk::inward("about", 1, 3)],
+        questions: &["Is {name} still open, or blocked?"],
+        ..NodeKind::entity("task", "task id", "tasks").words("Task", "tasks", "A task")
+    },
+    NodeKind {
+        half_life: 90.0,
+        embedded: true,
+        listed_when_kept: true,
+        cited_by_turns: true,
+        row: Some("app"),
+        dormant_after: Some(90.0),
+        retire_when: Some(30.0),
+        walk: &[
+            Walk::inward("runs_in", 1, 6).decay(0.6),
+            Walk::inward("about", 1, 3),
+            Walk::inward("profile_of", 1, 4),
+            Walk::out("uses_account", 1, 2),
+        ],
+        ..NodeKind::entity("app", "App id", "apps").words("App", "Apps", "An App")
+    },
+    NodeKind {
+        half_life: 90.0,
+        dormant_after: Some(90.0),
+        retire_when: Some(30.0),
+        walk: &[
+            Walk::out("profile_of", 1, 1),
+            Walk::out("uses_account", 1, 2),
+            Walk::inward("runs_in", 1, 4),
+        ],
+        questions: &["Is {name} the profile in use now?"],
+        ..NodeKind::entity("profile", "profile folder", "").words(
+            "Profile",
+            "profiles",
+            "A profile",
+        )
+    },
+    NodeKind {
+        half_life: 90.0,
+        importance: 0.6,
+        embedded: true,
+        listed_when_kept: true,
+        cited_by_turns: true,
+        row: Some("account"),
+        // §5: folder ids and the old `account:<folder>` keys name it too.
+        alias_keys: &["folder"],
+        dormant_after: Some(90.0),
+        retire_when: Some(30.0),
+        walk: &[
+            Walk::inward("uses_account", 1, 4),
+            Walk::inward("about", 1, 3),
+        ],
+        questions: &["Does {name} have room for this now?"],
+        ..NodeKind::entity("account", "Account id", "accounts").words(
+            "Account",
+            "Accounts",
+            "An Account",
+        )
+    },
+    NodeKind {
+        half_life: 7.0,
+        importance: 0.3,
+        embedded: true,
+        listed_when_kept: true,
+        cited_by_turns: true,
+        row: Some("session"),
+        dormant_after: Some(30.0),
+        retire_when: Some(30.0),
+        walk: &[
+            Walk::out("part_of", 2, 2).decay(0.8),
+            Walk::out("runs_in", 1, 1).decay(0.8),
+            Walk::out("member_of", 1, 2),
+            Walk::out("uses_account", 1, 1),
+            Walk::inward("about", 2, 4),
+            Walk::inward("asked_about", 1, 3),
+        ],
+        questions: &["Is {name} working, waiting on the user, stuck or done now?"],
+        ..NodeKind::entity("session", "session id", "sessions").words(
+            "Session",
+            "sessions",
+            "A session",
+        )
+    },
+    NodeKind {
+        half_life: 30.0,
+        embedded: true,
+        listed_when_kept: true,
+        // ADR-0040 §3.4: a pool an agent's tool read isn't one of the
+        // turn's own records (the world links it later).
+        cited_by_turns: false,
+        row: Some("pool"),
+        dormant_after: Some(60.0),
+        retire_when: Some(30.0),
+        walk: &[
+            Walk::inward("member_of", 1, 6),
+            Walk::inward("about", 1, 3),
+            Walk::out("part_of", 1, 1),
+        ],
+        ..NodeKind::entity("pool", "pool id", "pools").words("Pool", "pools", "A pool")
+    },
+    NodeKind {
+        half_life: 90.0,
+        importance: 0.4,
+        rated: true,
+        tiers: ASKED,
+        searchable: false,
+        mergeable: true,
+        embedded: true,
+        family: Family::Memory,
+        walk: &[
+            Walk::out("about", 2, 4).decay(0.8),
+            Walk::out("derived_from", 1, 2),
+            // 0.5.7: what was learned with an observed record.
+            Walk::inward("derived_from", 1, 2),
+        ],
+        max_links: &[("about", 16)],
+        questions: &["Does {name} change your answer?"],
+        name_from: "memories",
+        ..NodeKind::new("memory", Sort::Note).words("Memory", "memories", "A memory")
+    },
+    NodeKind {
+        half_life: 30.0,
+        importance: 0.4,
+        rated: true,
+        tiers: ASKED,
+        mergeable: true,
+        family: Family::Fact,
+        walk: &[Walk::out("about", 2, 3), Walk::both("contradicts", 1, 2)],
+        questions: &["Does {name} still hold now?"],
+        name_from: "labels",
+        ..NodeKind::new("fact", Sort::State).words("Fact", "facts", "A fact")
+    },
+    NodeKind {
+        half_life: 365.0,
+        importance: 0.6,
+        rated: true,
+        tiers: KEEP,
+        embedded: true,
+        family: Family::Fact,
+        walk: &[Walk::out("about", 1, 2)],
+        name_from: "rules",
+        ..NodeKind::new("rule", Sort::Procedure).words("Rule", "rules", "A rule")
+    },
+    NodeKind {
+        half_life: 14.0,
+        tiers: ASKED,
+        family: Family::Asked,
+        walk: &[Walk::out("about", 1, 3)],
+        name_from: "labels",
+        // ADR-0038's open question: nothing writes one today.
+        ..NodeKind::new("question", Sort::Note).words("Question", "questions", "A question")
+    },
+    NodeKind {
+        half_life: 30.0,
+        family: Family::Asked,
+        walk: &[Walk::inward("part_of", 1, 6).decay(0.8)],
+        ..NodeKind::entity("topic", "topic id", "").words(
+            "Topic",
+            "topics",
+            "A topic of the conversation",
+        )
+    },
+    NodeKind {
+        half_life: 30.0,
+        family: Family::Asked,
+        walk: &[Walk::inward("part_of", 1, 4)],
+        ..NodeKind::entity("conversation", "conversation id", "").words(
+            "Conversation",
+            "conversations",
+            "The conversation",
+        )
+    },
+    NodeKind {
+        half_life: 14.0,
+        importance: 0.2,
+        tiers: ASKED,
+        searchable: false,
+        family: Family::Asked,
+        prefix: "turn",
+        walk: &[
+            Walk::out("asked_about", 1, 4).decay(0.8),
+            Walk::out("part_of", 1, 1),
+        ],
+        name_from: "turns",
+        ..NodeKind::new("turn_summary", Sort::Event).words("Question", "questions", "A question")
+    },
+    // Bot memory v2's sorts (§3): written by the write path (§7).
+    NodeKind {
+        half_life: 30.0,
+        tiers: ASKED,
+        searchable: false,
+        family: Family::Memory,
+        walk: &[
+            Walk::out("about", 1, 2),
+            Walk::out("involves", 1, 4),
+            Walk::out("instance_of", 1, 1),
+        ],
+        ..NodeKind::new("event", Sort::Event).words("Event", "events", "An event")
+    },
+    NodeKind {
+        half_life: 90.0,
+        importance: 0.4,
+        rated: true,
+        tiers: ASKED,
+        searchable: false,
+        family: Family::Memory,
+        walk: &[
+            Walk::out("about", 1, 3),
+            Walk::out("involves", 1, 4),
+            Walk::inward("instance_of", 1, 5),
+            Walk::inward("derived_from", 1, 2),
+        ],
+        ..NodeKind::new("pattern", Sort::Pattern).words("Pattern", "patterns", "A pattern")
+    },
+    NodeKind {
+        half_life: 90.0,
+        importance: 0.4,
+        rated: true,
+        tiers: ASKED,
+        searchable: false,
+        family: Family::Fact,
+        walk: &[
+            Walk::out("about", 1, 3),
+            Walk::out("involves", 1, 3),
+            Walk::both("supersedes", 1, 1),
+            Walk::both("contradicts", 1, 2),
+            Walk::out("derived_from", 1, 3),
+        ],
+        ..NodeKind::new("state", Sort::State).words("Fact", "facts", "A fact")
+    },
+    NodeKind {
+        half_life: 180.0,
+        importance: 0.5,
+        rated: true,
+        tiers: KEEP,
+        searchable: false,
+        mergeable: true,
+        family: Family::Memory,
+        walk: &[Walk::out("about", 2, 4), Walk::out("supersedes", 1, 1)],
+        ..NodeKind::new("note", Sort::Note).words("Note", "notes", "A note")
+    },
+    NodeKind {
+        half_life: 365.0,
+        importance: 0.6,
+        tiers: KEEP,
+        searchable: false,
+        family: Family::Memory,
+        walk: &[Walk::out("about", 1, 3), Walk::out("involves", 1, 3)],
+        ..NodeKind::new("commitment", Sort::Commitment).words("Watch", "watches", "A watch")
+    },
+    NodeKind {
+        half_life: 365.0,
+        importance: 0.6,
+        rated: true,
+        tiers: KEEP,
+        searchable: false,
+        family: Family::Fact,
+        walk: &[Walk::out("about", 1, 3), Walk::out("derived_from", 1, 3)],
+        ..NodeKind::new("procedure", Sort::Procedure).words("Rule", "rules", "A rule")
+    },
+];
+
+/// The entity kinds a link between things may join.
+const ENTITIES: &[&str] = &[
+    "user",
+    "session",
+    "app",
+    "profile",
+    "project",
+    "account",
+    "pool",
+    "task",
+    "topic",
+    "conversation",
+];
+
+/// The memory kinds that say something about a subject.
+const SAYERS: &[&str] = &[
+    "memory",
+    "fact",
+    "preference",
+    "behaviour",
+    "question",
+    "rule",
+    "event",
+    "pattern",
+    "state",
+    "note",
+    "commitment",
+    "procedure",
+];
+
+/// Every link kind, with its allowed ends (empty: any kind).
+pub const LINKS: &[LinkKind] = &[
+    LinkKind {
+        name: "prefers",
+        from: &["user"],
+        to: &["preference", "rule"],
+    },
+    LinkKind {
+        name: "behaves",
+        from: &["user"],
+        to: &["behaviour"],
+    },
+    LinkKind {
+        name: "works_on",
+        from: &["user", "session"],
+        to: &["project", "task"],
+    },
+    LinkKind {
+        name: "about",
+        from: SAYERS,
+        to: &[],
+    },
+    LinkKind {
+        name: "part_of",
+        from: &["session", "task", "pool", "turn_summary", "conversation"],
+        to: &["project", "pool", "topic", "conversation"],
+    },
+    LinkKind {
+        name: "runs_in",
+        from: &["session"],
+        to: &["app", "profile"],
+    },
+    LinkKind {
+        name: "profile_of",
+        from: &["profile"],
+        to: &["app"],
+    },
+    LinkKind {
+        name: "uses_account",
+        from: &["app", "profile", "session"],
+        to: &["account"],
+    },
+    LinkKind {
+        name: "member_of",
+        from: &["session"],
+        to: &["pool"],
+    },
+    LinkKind {
+        name: "asked_about",
+        from: &["turn_summary", "question"],
+        to: &[
+            "session", "app", "profile", "project", "account", "pool", "task", "memory",
+        ],
+    },
+    LinkKind {
+        name: "derived_from",
+        from: &[
+            "fact",
+            "memory",
+            "preference",
+            "behaviour",
+            "rule",
+            "pattern",
+            "state",
+            "procedure",
+        ],
+        to: &[
+            "memory",
+            "turn_summary",
+            "event",
+            "pattern",
+            "state",
+            "note",
+        ],
+    },
+    LinkKind {
+        name: "contradicts",
+        from: &["fact", "memory", "state", "procedure"],
+        to: &["fact", "memory", "state", "pattern", "procedure"],
+    },
+    LinkKind {
+        name: "supersedes",
+        from: &["fact", "memory", "state", "note", "procedure"],
+        to: &["fact", "memory", "state", "note", "procedure"],
+    },
+    LinkKind {
+        name: "governs",
+        from: &["rule"],
+        to: &[],
+    },
+    LinkKind {
+        name: "same_as",
+        from: &["memory", "fact"],
+        to: &["memory", "fact"],
+    },
+    // v2 (§3, §7): an event's, pattern's or state's other roles (the
+    // link's props say which role), an event's pattern, and a name match
+    // that is only a candidate (§5: never merged on a name alone).
+    LinkKind {
+        name: "involves",
+        from: &[
+            "event",
+            "pattern",
+            "state",
+            "note",
+            "commitment",
+            "procedure",
+        ],
+        to: ENTITIES,
+    },
+    LinkKind {
+        name: "instance_of",
+        from: &["event"],
+        to: &["pattern"],
+    },
+    LinkKind {
+        name: "maybe_same",
+        from: ENTITIES,
+        to: ENTITIES,
+    },
+];

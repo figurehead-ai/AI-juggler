@@ -36,6 +36,25 @@ pub enum BotRowKind {
     Project,
 }
 
+impl BotRowKind {
+    /// Its wire name (as serde writes it): the name the world model's
+    /// registry knows its rows by
+    /// ([`crate::features::ai::world::pack::entity_of_row`]).
+    #[must_use]
+    pub const fn wire(self) -> &'static str {
+        match self {
+            Self::Session => "session",
+            Self::Task => "task",
+            Self::Account => "account",
+            Self::Memory => "memory",
+            Self::FeedItem => "feed_item",
+            Self::Pool => "pool",
+            Self::App => "app",
+            Self::Project => "project",
+        }
+    }
+}
+
 /// A row's state, from the owning module's facts. Never merged: each row
 /// says its own (the lead is built from these, one clause per state).
 #[derive(

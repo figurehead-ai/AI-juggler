@@ -210,6 +210,10 @@ jobs:
         run: |
           python3 -I scripts/growing_list_lint.py --selftest
           python3 -I scripts/growing_list_lint.py
+      - name: Kinds are data, never a match over kind names outside the registry (Bot memory v2)
+        run: |
+          python3 -I scripts/check_kinds_as_data.py --selftest
+          python3 -I scripts/check_kinds_as_data.py
       - name: No UI or guide text says how, where or whether something was tested (D-168)
         run: |
           python3 -I scripts/testing_provenance_lint.py --selftest

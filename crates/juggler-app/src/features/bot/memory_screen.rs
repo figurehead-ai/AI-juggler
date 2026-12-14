@@ -237,12 +237,16 @@ pub fn item_of(storage: &Storage, row: &ItemRow) -> Option<BotMemoryItemInfo> {
 /// an outcome): the page command reads them only when a page holds one.
 #[must_use]
 pub fn named_live(item: &BotMemoryItemInfo) -> bool {
-    OUTCOME_KINDS.contains(&item.kind.as_str())
+    kept_for_outcome(&item.kind)
 }
 
-/// The entity kinds the list shows while the score keeps one for an
-/// outcome (`juggler_core`'s screen lists them).
-const OUTCOME_KINDS: [&str; 6] = ["session", "account", "project", "task", "pool", "app"];
+/// An entity kind the list shows while the score keeps one for an
+/// outcome (`juggler_core`'s screen lists them): the registry's
+/// `listed_when_kept` (Bot memory v2 §4; the screen's move to v2's rows
+/// retires it).
+fn kept_for_outcome(kind: &str) -> bool {
+    crate::features::ai::world::pack::kind(kind).is_some_and(|k| k.listed_when_kept)
+}
 
 /// An entity's name, read live from the records (`world`).
 fn entity_name(
@@ -395,7 +399,7 @@ fn item_with_reason(
             item.text = turn.question;
             item.at_ms = turn.at_ms;
         }
-        (kind, _) if OUTCOME_KINDS.contains(&kind) && row.label.trim().is_empty() => {
+        (kind, _) if kept_for_outcome(kind) && row.label.trim().is_empty() => {
             let name = entity_name(storage, world, row);
             item.text = entity_text(row, name.as_deref())?;
             reason = world
@@ -427,9 +431,7 @@ fn listed(
     world: Option<&super::world::World>,
 ) -> Option<BotMemoryItemInfo> {
     let (item, reason) = item_with_reason(storage, row, world)?;
-    let score_only = OUTCOME_KINDS.contains(&row.kind.as_str())
-        && row.label.trim().is_empty()
-        && reason.is_none();
+    let score_only = kept_for_outcome(&row.kind) && row.label.trim().is_empty() && reason.is_none();
     (!score_only).then_some(item)
 }
 
@@ -640,7 +642,7 @@ fn why_kept_by_source(row: &ItemRow, record: Option<&Record>, reason: Option<&st
             "One of your questions, kept so Bot can follow the conversation and what it was about."
                 .to_owned()
         }
-        (Source::Facts, _) if OUTCOME_KINDS.contains(&row.kind.as_str()) => match reason {
+        (Source::Facts, _) if kept_for_outcome(&row.kind) => match reason {
             Some(reason) => format!(
                 "Bot keeps this for what happened in it: {reason}. It fades as that grows old."
             ),

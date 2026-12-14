@@ -17,7 +17,7 @@
 //! - **What is embedded:** a node is a pointer to its record (ADR-0038
 //!   §2: no label), so its record's own words are: an entity's kind and
 //!   name ("account Work Max"), a memory's or a noticed habit's text
-//!   ([`EMBEDDED`]). Never an agent's own words (an untrusted record has
+//!   ([`embedded`]). Never an agent's own words (an untrusted record has
 //!   no node), never a turn.
 //! - **Forgotten with the node:** forgetting a node drops its vector
 //!   (`gyrus::store::forget_in`).
@@ -38,23 +38,19 @@ use crate::state::AppState;
 pub const FILL_PER_TURN: usize = 64;
 
 /// The node kinds embedded: the entities, and what the user said or Bot
-/// noticed (never a turn's summary or a topic).
-pub const EMBEDDED: &[&str] = &[
-    "session",
-    "task",
-    "account",
-    "project",
-    "app",
-    "pool",
-    "memory",
-    "preference",
-    "behaviour",
-    "rule",
-];
+/// noticed (never a turn's summary or a topic): the registry's
+/// `embedded` kinds (Bot memory v2 §4).
+#[must_use]
+pub fn embedded() -> &'static [&'static str] {
+    crate::features::ai::world::pack::embedded_kinds()
+}
 
 /// The kinds named with their kind word, so "how many pools" is near a
-/// pool ("pool Nightly batch"); a memory is its own words.
-const ENTITIES: &[&str] = &["session", "task", "account", "project", "app", "pool"];
+/// pool ("pool Nightly batch"): the embedded entities; a memory is its
+/// own words.
+fn entities() -> &'static [&'static str] {
+    crate::features::ai::world::pack::embedded_entity_kinds()
+}
 
 /// The least cosine (Apple's sentence embeddings) a node's words need to
 /// seed by meaning. Set on phrasings written for it, none from the bank
@@ -73,7 +69,7 @@ pub const NEAR_BAND: f32 = 0.06;
 
 /// Embeds up to `most` nodes with `model` and stores their vectors:
 /// first the nodes with no vector yet (their records' words,
-/// [`EMBEDDED`]), then the records whose words changed since their vector
+/// [`embedded`]), then the records whose words changed since their vector
 /// was made (a renamed session; checked once a launch, then on each
 /// change, by their words' hash). Returns how many were stored (0 when the engine
 /// has no embeddings, the graph isn't installed or nothing is due).
@@ -94,7 +90,7 @@ pub fn fill(state: &Arc<AppState>, model: &dyn BotModel, most: usize) -> usize {
         };
         let reader = storage.world();
         let missing = reader
-            .by_vector(EMBEDDED, most, &skip, gyrus::store::Vectored::Missing)
+            .by_vector(embedded(), most, &skip, gyrus::store::Vectored::Missing)
             .unwrap_or_default();
         let room = most.saturating_sub(missing.len());
         // A memory's words never change (an edit is a new record); a
@@ -103,7 +99,12 @@ pub fn fill(state: &Arc<AppState>, model: &dyn BotModel, most: usize) -> usize {
             Vec::new()
         } else {
             reader
-                .by_vector(ENTITIES, usize::MAX, &skip, gyrus::store::Vectored::Stored)
+                .by_vector(
+                    entities(),
+                    usize::MAX,
+                    &skip,
+                    gyrus::store::Vectored::Stored,
+                )
                 .unwrap_or_default()
         };
         for (id, key) in missing {
@@ -203,7 +204,7 @@ pub(crate) fn words_of(
     if name.is_empty() {
         return None;
     }
-    Some(if ENTITIES.contains(&kind) {
+    Some(if entities().contains(&kind) {
         format!("{kind} {name}")
     } else {
         name.to_owned()

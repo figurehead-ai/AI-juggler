@@ -10,8 +10,8 @@
 //!   list and Earlier), each once, by a cursor (app setting
 //!   [`AFTER`]), [`PER_READ`] at a time until caught up, inside the idle
 //!   upkeep (a question or the pass's write budget stops it).
-//! - **Rules, no model call:** [`outcome`]'s table, from the design,
-//!   over the kinds the notices really hold (checked on Dev's database,
+//! - **Rules, no model call:** [`outcome`]'s table, the registry's event
+//!   kinds (Bot memory v2 §4), over the kinds the notices really hold (checked on Dev's database,
 //!   read-only, 2026-12-07: failed, limit, pr, stuck, finished, quota).
 //!   Failures and successes are weighed alike by their strength; the sign
 //!   (valence) is kept for questions only.
@@ -21,7 +21,6 @@
 
 use gyrus::{Batch, Op, Snapshot};
 use juggler_core::storage::Notice;
-use juggler_core::storage::memory::world::entity_key;
 
 use crate::features::notifications::centre::NoticeTarget;
 
@@ -29,27 +28,16 @@ use crate::features::notifications::centre::NoticeTarget;
 pub const AFTER: &str = "world.outcomes_after";
 /// Notices read at a time (the upkeep reads on until caught up).
 pub const PER_READ: usize = 500;
-/// How much of a session's outcome its project feels.
-const PROJECT_SHARE: f32 = 0.6;
 
 /// How strong a notice's outcome is, and its sign; `None` for a notice
-/// that records no outcome (a reminder, a digest, a sign-in).
+/// that records no outcome (a reminder, a digest, a sign-in). Bot memory
+/// v2 §4: the table is the registry's event kinds (`pack/events.rs`): the
+/// event a notice is, its `importance` and its outcome's sign.
 #[must_use]
 pub fn outcome(kind: &str, key: &str) -> Option<(f32, i8)> {
-    Some(match kind {
-        // The work was stopped by a limit or a cap.
-        "limit" | "cap" => (0.6, -1),
-        // A session stopped with an error.
-        "failed" => (0.5, -1),
-        // A crash AI Juggler restarted; a session that may be stuck; an
-        // Account running out of room.
-        "restarted" | "stuck" | "quota" => (0.3, -1),
-        // A pull request merged (closed unmerged records no outcome).
-        "pr" if key.ends_with(":merged") => (0.4, 1),
-        // A session finished its work.
-        "finished" => (0.2, 1),
-        _ => return None,
-    })
+    let event = super::pack::event_for_notice(kind, key)?;
+    let valence = super::pack::valence("outcome", event.outcome?)?;
+    Some((event.importance, valence))
 }
 
 fn target_of(notice: &Notice) -> NoticeTarget {
@@ -60,34 +48,58 @@ fn target_of(notice: &Notice) -> NoticeTarget {
         .unwrap_or_default()
 }
 
-/// The world-model keys a notice's outcome lands on (its session,
-/// Account and project), each with its strength there and the sign;
-/// empty for a notice that records no outcome.
+/// The world-model keys a notice's outcome lands on (its event kind's
+/// roles the notice names: its session, Account and project), each with
+/// its strength there (the role's share) and the sign; empty for a
+/// notice that records no outcome.
 #[must_use]
 pub fn ends(notice: &Notice) -> Vec<(String, f32, i8)> {
+    let Some(event) = super::pack::event_for_notice(&notice.kind, &notice.key) else {
+        return Vec::new();
+    };
     let Some((strength, valence)) = outcome(&notice.kind, &notice.key) else {
         return Vec::new();
     };
+    let named = role_ids(notice);
+    event
+        .roles
+        .iter()
+        .filter_map(|role| {
+            let id = named
+                .iter()
+                .find(|(name, _)| *name == role.name)
+                .and_then(|(_, id)| id.as_deref())
+                .filter(|id| !id.is_empty())?;
+            let key = super::pack::entity_key(role.kind, id)?;
+            Some((key, strength * role.share, valence))
+        })
+        .collect()
+}
+
+/// The ids a notice names, by the role they fill: its session (a
+/// session in the user's own app is named by its Account and
+/// conversation, as the world's rows name it), its Account and its
+/// project.
+fn role_ids(notice: &Notice) -> [(&'static str, Option<String>); 3] {
     let target = target_of(notice);
     let project = target
         .project_id
         .clone()
         .or_else(|| notice.project_id.clone());
-    // A session in the user's own app is named by its Account and
-    // conversation, as the world's rows name it.
     let session = crate::features::feed::page::session_of(&target);
     [
-        ("session", session.as_deref(), strength),
-        ("account", target.account_id.as_deref(), strength),
-        ("project", project.as_deref(), strength * PROJECT_SHARE),
+        (SESSION_ROLE, session),
+        (ACCOUNT_ROLE, target.account_id),
+        (PROJECT_ROLE, project),
     ]
-    .into_iter()
-    .filter_map(|(kind, id, x)| {
-        let id = id.filter(|id| !id.is_empty())?;
-        Some((entity_key(kind, id), x, valence))
-    })
-    .collect()
 }
+
+/// The roles a notice's target fills (`pack/events.rs`'s outcome roles).
+const SESSION_ROLE: &str = "session";
+/// See [`SESSION_ROLE`].
+const ACCOUNT_ROLE: &str = "account";
+/// See [`SESSION_ROLE`].
+const PROJECT_ROLE: &str = "project";
 
 /// The reinforcements for `notices` over the nodes `snap` holds, and the
 /// last row read.
@@ -112,6 +124,7 @@ pub fn batch(notices: &[Notice], snap: &Snapshot) -> (Batch, Option<i64>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use juggler_core::storage::memory::world::entity_key;
 
     fn notice(id: i64, kind: &str, data: &str) -> Notice {
         Notice {

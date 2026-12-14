@@ -1,7 +1,16 @@
-//! AI Juggler's kind pack (ADR-0038 §2): the node kinds, the link kinds
-//! with their allowed ends, each kind's walk rules, decay, tiers and
-//! reasoning questions. gyrus is generic; this is what makes it Bot's map
-//! of the user's work.
+//! AI Juggler's kind pack (ADR-0038 §2), grown into Bot memory's
+//! **registry** (`docs/design/bot-memory-v2.md` §3–§4; the contract the
+//! other workstreams code against: `docs/design/bot-memory-v2-registry-api.md`).
+//! gyrus is generic; this is what makes it Bot's map of the user's work.
+//!
+//! **Kinds are data.** The eight sorts are fixed in code ([`Sort`]); every
+//! kind is a row: node kinds and link kinds ([`kinds`], [`links`]), event
+//! kinds ([`events`]), predicates ([`predicates`]), quality dimensions
+//! ([`qualities`]), and Note, Commitment and Procedure kinds ([`forms`]).
+//! Code reads a kind's rules here ([`kind`],
+//! [`event`], [`sort_of`] …) and keys every node with [`entity_key_in`]
+//! and its siblings, never with a `match` over kind names of its own
+//! (`scripts/check_kinds_as_data.py` keeps it that way).
 //!
 //! **Entity nodes are pointers.** A `session`, `app`, `profile`,
 //! `project`, `account`, `pool` or `task` node holds the entity's id (its
@@ -27,247 +36,76 @@
 //! stuck or done now?". No step words ("read its live state"): the
 //! model said them back.
 
-use gyrus::{Fold, KindSpec, LinkSpec, Pack, TierRules, WalkRule};
+mod events;
+mod facts;
+mod kinds;
+mod lookup;
+mod types;
+mod ui;
 
-/// The kinds whose node is a pointer to an entity a module owns.
-pub const ENTITY_KINDS: &[&str] = &[
-    "session", "app", "profile", "project", "account", "pool", "task",
-];
+#[cfg(test)]
+mod tests;
 
-/// A tier rule that never archives (what the user stated, entities).
-const KEEP: TierRules = TierRules {
-    promote_short_after: 2,
-    promote_mid_after: 5,
-    demote_after_days: 30.0,
-    archive_after_days: None,
+use gyrus::{Fold, KindSpec, LinkSpec, Pack};
+
+pub use lookup::{
+    AliasMap, Aliases, NoAliases, bucket_key, embedded_entity_kinds, embedded_kinds, entity,
+    entity_key, entity_key_in, entity_kinds, entity_of_row, event, event_for_notice, event_key,
+    events, form, form_key, forms, is_entity, kind, kind_of_key, kinds, links, names, pattern_key,
+    pattern_sentence, placeholders, predicate, predicates, qualities, quality, record_links, rekey,
+    render, sort_of, state_key, times_words, valence,
+};
+pub use types::{
+    ASKED, Bucket, Cardinality, EventKind, Family, Field, FormKind, KEEP, LinkKind, NodeKind,
+    Object, Predicate, QualityDim, REFLECTION_WORD, Role, Scale, Sort, Source, Walk,
+};
+pub use ui::{
+    MemoryRegistryInfo, RegistryEventInfo, RegistryKindInfo, RegistryNameInfo, RegistrySortInfo,
+    registry_info, registry_ts,
 };
 
-/// ADR-0037 §2's tiers for what was asked: idle 30 days decays, 30 more
-/// archives (here: kept, out of walks, rather than deleted).
-const ASKED: TierRules = TierRules {
-    promote_short_after: 2,
-    promote_mid_after: 5,
-    demote_after_days: 30.0,
-    archive_after_days: Some(60.0),
-};
-
-/// A pointer kind: no label in the keyword index, never archived.
-fn entity(name: &str, half_life: f64) -> KindSpec {
-    KindSpec::new(name)
-        .half_life(half_life)
-        .tiers(KEEP)
-        .not_searchable()
+/// A node kind's row as gyrus takes it.
+fn spec(row: &NodeKind) -> KindSpec {
+    let mut spec = KindSpec::new(row.name)
+        .half_life(row.half_life)
+        .importance(row.importance)
+        .tiers(row.tiers);
+    if row.rated {
+        spec = spec.rated();
+    }
+    if row.mergeable {
+        spec = spec.mergeable();
+    }
+    if !row.searchable {
+        spec = spec.not_searchable();
+    }
+    for walk in row.walk {
+        spec = spec.walk(walk.rule());
+    }
+    for (link, n) in row.max_links {
+        spec = spec.max_links(link, *n);
+    }
+    for question in row.questions {
+        spec = spec.question(question);
+    }
+    spec
 }
 
-/// The pack.
+/// The pack gyrus runs on, built from the registry's node and link kinds.
 ///
 /// # Errors
 ///
 /// A pack that doesn't hold together (a test builds it, so a build that
 /// ships has one that does).
-#[expect(clippy::too_many_lines, reason = "one declaration, kind by kind")]
 pub fn pack() -> gyrus::Result<Pack> {
-    let sessions_of = WalkRule::inward("part_of", 2, 6).decay(0.6);
-    Pack::builder()
-        .kind(
-            KindSpec::new("user")
-                .half_life(365.0)
-                .importance(1.0)
-                .tiers(KEEP)
-                .not_searchable()
-                .walk(WalkRule::out("prefers", 1, 6))
-                .walk(WalkRule::out("works_on", 2, 4))
-                .walk(WalkRule::out("behaves", 1, 3)),
-        )
-        .kind(
-            KindSpec::new("preference")
-                .half_life(180.0)
-                .importance(0.6)
-                .rated()
-                .tiers(KEEP)
-                .not_searchable()
-                .walk(WalkRule::out("about", 1, 3).decay(0.9))
-                .question("Does {name} apply to what is asked now?"),
-        )
-        .kind(
-            KindSpec::new("behaviour")
-                .half_life(90.0)
-                .importance(0.4)
-                .rated()
-                .walk(WalkRule::out("about", 1, 2)),
-        )
-        .kind(
-            entity("project", 60.0)
-                .importance(0.5)
-                .rated()
-                .walk(sessions_of.clone())
-                .walk(WalkRule::inward("about", 2, 4))
-                .question("Do the sessions of {name} bear on this?"),
-        )
-        .kind(
-            entity("task", 14.0)
-                .importance(0.5)
-                .walk(WalkRule::out("part_of", 2, 2))
-                .walk(WalkRule::inward("about", 1, 3))
-                .question("Is {name} still open, or blocked?"),
-        )
-        .kind(
-            entity("app", 90.0)
-                .walk(WalkRule::inward("runs_in", 1, 6).decay(0.6))
-                .walk(WalkRule::inward("about", 1, 3))
-                .walk(WalkRule::inward("profile_of", 1, 4))
-                .walk(WalkRule::out("uses_account", 1, 2)),
-        )
-        .kind(
-            entity("profile", 90.0)
-                .walk(WalkRule::out("profile_of", 1, 1))
-                .walk(WalkRule::out("uses_account", 1, 2))
-                .walk(WalkRule::inward("runs_in", 1, 4))
-                .question("Is {name} the profile in use now?"),
-        )
-        .kind(
-            entity("account", 90.0)
-                .importance(0.6)
-                .walk(WalkRule::inward("uses_account", 1, 4))
-                .walk(WalkRule::inward("about", 1, 3))
-                .question("Does {name} have room for this now?"),
-        )
-        .kind(
-            entity("session", 7.0)
-                .importance(0.3)
-                .walk(WalkRule::out("part_of", 2, 2).decay(0.8))
-                .walk(WalkRule::out("runs_in", 1, 1).decay(0.8))
-                .walk(WalkRule::out("member_of", 1, 2))
-                .walk(WalkRule::out("uses_account", 1, 1))
-                .walk(WalkRule::inward("about", 2, 4))
-                .walk(WalkRule::inward("asked_about", 1, 3))
-                .question("Is {name} working, waiting on the user, stuck or done now?"),
-        )
-        .kind(
-            entity("pool", 30.0)
-                .walk(WalkRule::inward("member_of", 1, 6))
-                .walk(WalkRule::inward("about", 1, 3))
-                .walk(WalkRule::out("part_of", 1, 1)),
-        )
-        .kind(
-            KindSpec::new("memory")
-                .half_life(90.0)
-                .importance(0.4)
-                .rated()
-                .tiers(ASKED)
-                .not_searchable()
-                .mergeable()
-                .walk(WalkRule::out("about", 2, 4).decay(0.8))
-                .walk(WalkRule::out("derived_from", 1, 2))
-                // 0.5.7: what was learned with an observed record.
-                .walk(WalkRule::inward("derived_from", 1, 2))
-                .max_links("about", 16)
-                .question("Does {name} change your answer?"),
-        )
-        .kind(
-            KindSpec::new("fact")
-                .half_life(30.0)
-                .importance(0.4)
-                .rated()
-                .tiers(ASKED)
-                .mergeable()
-                .walk(WalkRule::out("about", 2, 3))
-                .walk(WalkRule::both("contradicts", 1, 2))
-                .question("Does {name} still hold now?"),
-        )
-        .kind(
-            KindSpec::new("rule")
-                .half_life(365.0)
-                .importance(0.6)
-                .rated()
-                .tiers(KEEP)
-                .walk(WalkRule::out("about", 1, 2)),
-        )
-        .kind(
-            KindSpec::new("question")
-                .half_life(14.0)
-                .tiers(ASKED)
-                .walk(WalkRule::out("about", 1, 3)),
-        )
-        .kind(
-            KindSpec::new("topic")
-                .half_life(30.0)
-                .tiers(KEEP)
-                .not_searchable()
-                .walk(WalkRule::inward("part_of", 1, 6).decay(0.8)),
-        )
-        .kind(
-            KindSpec::new("conversation")
-                .half_life(30.0)
-                .tiers(KEEP)
-                .not_searchable()
-                .walk(WalkRule::inward("part_of", 1, 4)),
-        )
-        .kind(
-            KindSpec::new("turn_summary")
-                .half_life(14.0)
-                .importance(0.2)
-                .tiers(ASKED)
-                .not_searchable()
-                .walk(WalkRule::out("asked_about", 1, 4).decay(0.8))
-                .walk(WalkRule::out("part_of", 1, 1)),
-        )
-        .link(LinkSpec::new("prefers", &["user"], &["preference", "rule"]))
-        .link(LinkSpec::new("behaves", &["user"], &["behaviour"]))
-        .link(LinkSpec::new("works_on", &["user"], &["project", "task"]))
-        .link(LinkSpec::new(
-            "about",
-            &[
-                "memory",
-                "fact",
-                "preference",
-                "behaviour",
-                "question",
-                "rule",
-            ],
-            &[],
-        ))
-        .link(LinkSpec::new(
-            "part_of",
-            &["session", "task", "pool", "turn_summary", "conversation"],
-            &["project", "pool", "topic", "conversation"],
-        ))
-        .link(LinkSpec::new("runs_in", &["session"], &["app", "profile"]))
-        .link(LinkSpec::new("profile_of", &["profile"], &["app"]))
-        .link(LinkSpec::new(
-            "uses_account",
-            &["app", "profile", "session"],
-            &["account"],
-        ))
-        .link(LinkSpec::new("member_of", &["session"], &["pool"]))
-        .link(LinkSpec::new(
-            "asked_about",
-            &["turn_summary", "question"],
-            &[
-                "session", "app", "profile", "project", "account", "pool", "task", "memory",
-            ],
-        ))
-        .link(LinkSpec::new(
-            "derived_from",
-            &["fact", "memory", "preference", "behaviour", "rule"],
-            &["memory", "turn_summary"],
-        ))
-        .link(LinkSpec::new(
-            "contradicts",
-            &["fact", "memory"],
-            &["fact", "memory"],
-        ))
-        .link(LinkSpec::new(
-            "supersedes",
-            &["fact", "memory"],
-            &["fact", "memory"],
-        ))
-        .link(LinkSpec::new("governs", &["rule"], &[]))
-        .link(LinkSpec::new(
-            "same_as",
-            &["memory", "fact"],
-            &["memory", "fact"],
-        ))
+    let mut builder = Pack::builder();
+    for row in kinds() {
+        builder = builder.kind(spec(row));
+    }
+    for link in links() {
+        builder = builder.link(LinkSpec::new(link.name, link.from, link.to));
+    }
+    builder
         .rules("rule", "governs")
         .same_as("same_as")
         .fold(Fold {

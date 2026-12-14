@@ -434,6 +434,7 @@
 | AJ-E3875 | (no claims yet) | 2026-12-11 | [manifest](AJ-E3875/manifest.md) |
 | AJ-E3876 | (no claims yet) | 2026-12-11 | [manifest](AJ-E3876/manifest.md) |
 | AJ-E3878 | (no claims yet) | 2026-12-11 | [manifest](AJ-E3878/manifest.md) |
+| AJ-E3882 | PASS5 | 2026-12-14 | [manifest](AJ-E3882/manifest.md) |
 | AJ-E401 | PASS9 | 2026-10-13 | [manifest](AJ-E401/manifest.md) |
 | AJ-E402 | PASS11 | 2026-10-13 | [manifest](AJ-E402/manifest.md) |
 | AJ-E403 | PASS10 | 2026-10-13 | [manifest](AJ-E403/manifest.md) |

@@ -618,11 +618,18 @@ fn keep(state: &Arc<AppState>, turn: &NoteTurn) {
     });
     let mut batch = gyrus::Batch::new();
     batch.node(node);
-    if let Some(project) = &turn.project {
+    // Bot memory v2 §4: the project's key from the registry's one key
+    // function (a hand-built `project:` key missed a project whose id
+    // holds a space).
+    if let Some(project) = turn
+        .project
+        .as_deref()
+        .and_then(|p| crate::features::ai::world::pack::entity_key("project", p))
+    {
         batch.link(gyrus::NewLink::new(
             &key,
             "about",
-            &format!("project:{project}"),
+            &project,
             &format!("agent-note:{}", turn.id),
         ));
     }

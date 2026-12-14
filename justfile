@@ -62,6 +62,9 @@ verify-static:
     python3 -I scripts/testing_provenance_lint.py
     python3 -I scripts/kill_by_port_lint.py --selftest
     python3 -I scripts/kill_by_port_lint.py
+    # Bot memory v2 §4: kinds are data (no new match over kind names outside the registry).
+    python3 -I scripts/check_kinds_as_data.py --selftest
+    python3 -I scripts/check_kinds_as_data.py
     scripts/heavy.sh --selftest
     python3 scripts/helper_identity_lint.py --selftest
     python3 scripts/helper_identity_lint.py

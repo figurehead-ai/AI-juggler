@@ -628,7 +628,7 @@ pub(super) fn graph_words(fx: &super::Fixture) -> Vec<(String, String)> {
     storage
         .world()
         .by_vector(
-            graph_meaning::EMBEDDED,
+            graph_meaning::embedded(),
             10_000,
             &std::collections::HashSet::new(),
             gyrus::store::Vectored::Missing,

@@ -1958,3 +1958,50 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `features/bot/report_card.rs`, `features/reports/prefs.rs`, `features/bot/agent/prompt.rs`.
 **Research basis**: 0.5.9 bank run 6, must 66 (Rosa on Bot); docs/guide/bot.md "How Bot reports".
 **Handover note**: Logged 2026-12-12 at the coordinator's triage; until then Bot keeps the note and its answers link How Bot reports, whose line says to tell Bot to change the times.
+
+### AJ-E3882 Bot memory v2 (1): the registry: every kind is a pack row (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; evidence docs/qa/evidence/AJ-E3882/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3875
+**Goal**: The first step of Bot memory v2 (docs/design/bot-memory-v2.md §3–§4): the world pack becomes the registry every other v2 step builds on. The eight sorts are fixed in code, and every kind is a row: node kinds, link kinds, event kinds, predicates, quality dimensions, and Note, Commitment and Procedure kinds. One key function gives every entity key, and a lint keeps new kind matches out of the code.
+**User story**: As the maintainer, I add a kind of happening Bot should remember as one row, and the app keys it, words it and walks it without Rust in ten files. The memory screen can never again say "A account" because a kind's name lives in one place.
+**UI**: no (the registry's words reach the UI as generated data; the screen's move to them is the screen step's)
+**Requirements**:
+1. The registry SHALL hold a row for every kind that exists today, with what the design's §4 names:
+   - node kinds (account, session, project, task, pool, app, profile, user, topic, conversation, memory, fact, rule, question, preference, behaviour, turn summary, and v2's event, pattern, state, note, commitment and procedure), each with its sort and the entity fields strong key, alias keys, name source, dormant and retire periods, walk, questions and searchable;
+   - event kinds with roles, subject role, bucket, qualities, retention, pattern threshold, sentence, half-life, importance and source;
+   - predicates with subject and object kinds, cardinality, live, sentence and importance;
+   - quality dimensions with scale and words;
+   - Note, Commitment and Procedure kinds.
+   gyrus's pack SHALL be built from these rows.
+2. ONE key function SHALL give every entity key: the strong key, an alias read as its strong key, an unknown kind or an empty id refused. Event, pattern, state and form keys SHALL be built from the subject's entity key.
+3. The lookups the other steps need SHALL exist and be written down in docs/design/bot-memory-v2-registry-api.md:
+   - a kind by name or key;
+   - a name's sort;
+   - an event's bucket for a time;
+   - the sentence template filled whole or not at all;
+   - the outcome a notice records.
+   The UI-facing part SHALL be exported through ts-rs, with the data generated into `ui/src/types/generated/memoryRegistry.ts`.
+4. Today's `match kind` sites the design lists SHALL read the registry, with existing tests' behaviour kept:
+   - the screen's listed kinds;
+   - `ENTITY_KINDS` and `EMBEDDED`;
+   - `resolve`'s per-kind lookup, now a `name_from` table of one resolver per module;
+   - `outcomes::ends` and its outcome table;
+   - `link.rs`'s entity and turn batches;
+   - `reports/notes.rs`'s hand-built project key.
+5. `scripts/check_kinds_as_data.py` (with `--selftest`) SHALL fail on a new string match over registered kind names where Bot's memory is read or written, outside the registry and adapters. Today's leftovers SHALL be in a baseline that only shrinks, each naming the step that removes it. It SHALL run in `just verify-static` and CI's static job.
+**UI/UX reasoning**: none of its own. It removes the cause of the "A account" rows: names and kinds kept in one place, so the screen step can refuse a row without a named subject.
+**Performance budget**: Rows are `const` data. The lookups are linear scans over about 60 rows, and the derived lists are computed once (`LazyLock`). No change per turn.
+**Quality gates**: juggler-app lib tests (`ai::world`, `memory_screen`, `graph_meaning`, `reports::notes`, `bot::world`, personas, learning); clippy; the lint's selftest and run; `ts_types_fresh`.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3882/manifest.md.
+**Visual testing**: none (no screen changes).
+**Files to touch**:
+- `crates/juggler-app/src/features/ai/world/{pack.rs,pack/*,resolve.rs,link.rs,outcomes.rs,assemble.rs,tests.rs}`;
+- `features/bot/{graph_meaning.rs,memory_screen.rs,dto.rs,personas/harness.rs}`, `features/reports/notes.rs`;
+- `scripts/check_kinds_as_data.{py,baseline}`, `justfile`, `.github/workflows/ci.yml`;
+- `ui/src/types/generated/` (Memory*, Registry*, `memoryRegistry.ts`).
+**Research basis**: docs/design/bot-memory-v2.md §3, §4, §13.1; docs/research/bot-memory-v2-sources.md ("types are data"; Cognee's closed label schemas; strong-key entity resolution, Fellegi–Sunter, Christen).
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's first step. The brief named this AJ-E3880, which was already taken by the on-device must-pass task (and AJ-E3881 too), so it is AJ-E3882.
+- Left for the later steps, with the lint baseline naming each site:
+  - identity: aliases filled from the folder → Account map; `profile` nodes and their resolver;
+  - events and patterns: the write path; outcome reasons;
+  - consumers: Bot's tools, learning, reports, watches, graph meaning's names;
+  - world model: `questions::LIVE` and the Vetted path;
+  - screen: core `ITEM_KINDS`/`LISTED_SQL`, `memory_map`, the UI's `familyOf`/`KIND_WORDS`, and retiring `listed_when_kept`.

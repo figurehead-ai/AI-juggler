@@ -33,21 +33,38 @@ pub const LINKED_SETTING: &str = "world.linked_v1";
 /// The most records one batch of the one-time pass links (one short hold).
 pub const LINK_BATCH: u32 = 100;
 
-/// An entity's node key ([`stored::entity_key`], the one encoding).
+/// An entity's node key ([`key_of`]).
 #[must_use]
 pub fn entity_key(kind: EntityKind, id: &str) -> String {
-    stored::entity_key(kind.as_str(), id)
+    key_of(kind.as_str(), id)
+}
+
+/// Entity `kind` `id`'s node key through the registry's one key function
+/// ([`super::pack::entity_key`]); an empty id (which names nothing) keeps
+/// the stored encoding it always had.
+fn key_of(kind: &str, id: &str) -> String {
+    super::pack::entity_key(kind, id).unwrap_or_else(|| stored::entity_key(kind, id))
 }
 
 /// A pointer node (no label, no state) for entity `kind` `id`, keyed by
-/// [`stored::entity_key`]; a hashed key's node keeps the real id in its
-/// props. (Where an embedding would go, `vector` stays `None`: no
-/// on-device embedder yet, ADR-0038 §3.)
+/// [`key_of`]; a hashed key's node keeps the real id in its props.
+/// (Where an embedding would go, `vector` stays `None`: no on-device
+/// embedder yet, ADR-0038 §3.)
 fn pointer(kind: &str, id: &str, now: i64) -> NewNode {
     NewNode {
         tier: GTier::Long,
         props: stored::entity_props(kind, id),
-        ..NewNode::new(kind, &stored::entity_key(kind, id), Label::none(), now)
+        ..NewNode::new(kind, &key_of(kind, id), Label::none(), now)
+    }
+}
+
+/// The id a record's `field` holds.
+fn field_id(row: &BotRowInfo, field: super::pack::Field) -> Option<&str> {
+    use super::pack::Field;
+    match field {
+        Field::Project => row.project_id.as_deref(),
+        Field::App => row.app_id.as_deref(),
+        Field::Pool => row.pool_id.as_deref(),
     }
 }
 
@@ -175,7 +192,7 @@ pub fn entities_batch(
     let mut batch = Batch::new();
     let mut nodes: BTreeSet<String> = BTreeSet::new();
     let mut node = |batch: &mut Batch, kind: &str, id: &str| {
-        let key = stored::entity_key(kind, id);
+        let key = key_of(kind, id);
         let known = snap.is_some_and(|s| s.id_of(&key).is_some());
         if !known && nodes.insert(key.clone()) {
             batch.node(pointer(kind, id, now));
@@ -186,50 +203,25 @@ pub fn entities_batch(
     for project in &world.projects {
         node(&mut batch, "project", &project.id);
     }
-    for pool in &world.pools {
-        let own = node(&mut batch, "pool", &pool.id);
-        if let Some(project) = &pool.project_id {
-            let p = node(&mut batch, "project", project);
-            links.push((own, "part_of", p));
-        }
-    }
-    let rows: Vec<&BotRowInfo> = world
-        .sessions
+    // Bot memory v2 §4: each record's kind and links come from the
+    // registry (its row kind's entity, the predicates' `from_records`).
+    // A feed post or a memory isn't an entity; the lists hold no others.
+    let rows = world
+        .pools
         .iter()
+        .chain(&world.sessions)
         .chain(&world.tasks)
-        .chain(&world.accounts)
-        .collect();
+        .chain(&world.accounts);
     for row in rows {
-        let own = match row.kind {
-            BotRowKind::Session => node(&mut batch, "session", &row.id),
-            BotRowKind::Task => node(&mut batch, "task", &row.id),
-            BotRowKind::Account => {
-                node(&mut batch, "account", &row.id);
-                continue;
-            }
-            // A feed post or a pool read by an agent's tool isn't one of
-            // the turn's own records (ADR-0040: the world links them later).
-            BotRowKind::Memory
-            | BotRowKind::FeedItem
-            | BotRowKind::Pool
-            | BotRowKind::App
-            | BotRowKind::Project => continue,
+        let Some(kind) = super::pack::entity_of_row(row.kind.wire()) else {
+            continue;
         };
-        if let Some(project) = &row.project_id {
-            let p = node(&mut batch, "project", project);
-            links.push((own.clone(), "part_of", p));
-        }
-        if row.kind == BotRowKind::Session
-            && let Some(app) = &row.app_id
-        {
-            let a = node(&mut batch, "app", app);
-            links.push((own.clone(), "runs_in", a));
-        }
-        if row.kind == BotRowKind::Task
-            && let Some(pool) = &row.pool_id
-        {
-            let p = node(&mut batch, "pool", pool);
-            links.push((own.clone(), "part_of", p));
+        let own = node(&mut batch, kind.name, &row.id);
+        for (link, object, field) in super::pack::record_links(kind.name) {
+            if let Some(id) = field_id(row, field) {
+                let other = node(&mut batch, object, id);
+                links.push((own.clone(), link, other));
+            }
         }
     }
     let mut seen = BTreeSet::new();
@@ -330,7 +322,7 @@ pub fn observed_batch(record: &Record) -> Option<Batch> {
             "observed",
         ));
     if derived.subject_kind == "project" {
-        let project = stored::entity_key("project", &derived.subject_id);
+        let project = key_of("project", &derived.subject_id);
         batch
             .node(pointer("project", &derived.subject_id, at))
             .link(NewLink::new(&behaviour, "about", &project, "observed"))
@@ -378,19 +370,19 @@ pub fn turn_batch(
         .node(NewNode::new("turn_summary", &turn, Label::none(), now))
         .link(NewLink::new(&turn, "part_of", &topic, "turn"));
     let mut seen = BTreeSet::new();
-    for (kind, id) in about.iter().take(8) {
-        let kind = match kind {
-            BotRowKind::Session => "session",
-            BotRowKind::Task => "task",
-            BotRowKind::Account => "account",
-            // 0.5.5 J22: an App or a project an answer cited.
-            BotRowKind::App => "app",
-            BotRowKind::Project => "project",
-            // A memory's own node is the user's (written with its record);
-            // a turn never writes it, and its link waits for the upkeep.
-            BotRowKind::Memory | BotRowKind::FeedItem | BotRowKind::Pool => continue,
+    for (row, id) in about.iter().take(8) {
+        // The registry's kinds an answer's citation links (0.5.5 J22: an
+        // App or a project too). A memory's own node is the user's
+        // (written with its record); a turn never writes it, and its link
+        // waits for the upkeep; a pool an agent's tool read is linked
+        // later.
+        let Some(kind) = super::pack::entity_of_row(row.wire())
+            .filter(|k| k.cited_by_turns)
+            .map(|k| k.name)
+        else {
+            continue;
         };
-        let key = stored::entity_key(kind, id);
+        let key = key_of(kind, id);
         if seen.insert(key.clone()) {
             batch.node(pointer(kind, id, now)).link(NewLink::new(
                 &turn,
