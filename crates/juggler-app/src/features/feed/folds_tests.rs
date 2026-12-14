@@ -134,16 +134,23 @@ fn all() -> FeedFiltersInfo {
 
 /// Every page of All from the top, `limit` at a time.
 fn walk(storage: &Storage, limit: u32) -> Vec<FeedItemInfo> {
-    let mut items = Vec::new();
-    let mut cursor: Option<String> = None;
-    loop {
-        let page = read(storage, cursor.as_deref(), limit, &all());
-        items.extend(page.items);
-        match page.next_cursor {
-            Some(next) => cursor = Some(next),
-            None => return items,
-        }
+    walk_on(storage, read(storage, None, limit, &all()), limit)
+}
+
+/// `first` and every page after it, `limit` at a time.
+fn walk_on(
+    storage: &Storage,
+    first: crate::paging::Page<FeedItemInfo>,
+    limit: u32,
+) -> Vec<FeedItemInfo> {
+    let mut items = first.items;
+    let mut cursor = first.next_cursor;
+    while let Some(at) = cursor {
+        let next = read(storage, Some(&at), limit, &all());
+        items.extend(next.items);
+        cursor = next.next_cursor;
     }
+    items
 }
 
 /// How many notices each fold stands for, by its key.
@@ -309,13 +316,7 @@ fn a_new_notice_joining_a_fold_already_read_repeats_and_skips_nothing() {
     // Meanwhile the alert is over once more, and a message comes.
     over(&storage, "memory_pressure", day + 9 * HOUR);
     message(&storage, "msg-new", "status", day + 9 * HOUR + MIN);
-    let mut walked = first.items.clone();
-    let mut cursor = first.next_cursor;
-    while let Some(at) = cursor {
-        let next = read(&storage, Some(&at), 3, &all());
-        walked.extend(next.items);
-        cursor = next.next_cursor;
-    }
+    let walked = walk_on(&storage, first, 3);
     let seen = ids(&walked);
     assert_eq!(
         seen.iter().collect::<HashSet<_>>().len(),
@@ -365,13 +366,7 @@ fn a_new_notice_joining_a_fold_not_yet_read_skips_nothing() {
     let first = read(&storage, None, 3, &all());
     assert!(first.items.iter().all(|item| item.kind == "message"));
     over(&storage, "memory_pressure", day + 5 * HOUR);
-    let mut walked = first.items.clone();
-    let mut cursor = first.next_cursor;
-    while let Some(at) = cursor {
-        let next = read(&storage, Some(&at), 3, &all());
-        walked.extend(next.items);
-        cursor = next.next_cursor;
-    }
+    let walked = walk_on(&storage, first, 3);
     let folds: Vec<&FeedItemInfo> = walked
         .iter()
         .filter(|item| item.kind == "this_mac")
