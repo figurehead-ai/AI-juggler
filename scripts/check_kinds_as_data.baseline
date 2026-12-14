@@ -4,8 +4,6 @@
 # One line per file and rule: `path rule count  # workstream (design §)`.
 # It only shrinks: lower a count with its fix (`check_kinds_as_data.py --print`).
 crates/juggler-app/src/features/ai/world/link.rs compare 2  # consumers (§10a Learning): an observed record's subject kind
-crates/juggler-app/src/features/ai/world/outcome_reason.rs arm 1  # events and patterns (§7): outcome reasons read Events
-crates/juggler-app/src/features/ai/world/outcome_reason.rs compare 1  # events and patterns (§7): outcome reasons read Events
 crates/juggler-app/src/features/ai/world/questions.rs table 1  # world model (§13.6): questions::LIVE from the registry
 crates/juggler-app/src/features/ai/world/resolve.rs compare 1  # consumers (§10a Learning): an observed record's subject kind
 crates/juggler-app/src/features/bot/about.rs arm 1  # consumers (§10a): about counts per sort

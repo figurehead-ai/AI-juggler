@@ -1,94 +1,30 @@
-//! Why the memory score keeps an entity, in plain and specific words
-//! (0.5.7): the outcome behind it, how often or when, and the thing it
-//! happened to, read from the notices the score was built from.
-//! "Lab hit its limit 3 times this week", "A session on shop failed
-//! yesterday", "A pull request on web merged on Wednesday". Successes have
-//! the same shape as failures.
+//! What happened, in plain and specific words (Bot memory v2 §9, 0.5.10):
+//! an Event or a Pattern said as the sentence Bot itself uses, built by
+//! code from the registry's template and the stored values. "Account
+//! “Work” hit its usage limit 7 times on 5 days since 1 Dec, mostly
+//! Thursday afternoon". Never "went very well": a quality is said only
+//! on its named event.
 //!
-//! - **One outcome:** the strongest of those behind the item now, each
-//!   notice's strength faded by its age as the score fades it
-//!   ([`gyrus::score::as_of_now`]).
-//! - **Composed by code** from the outcome table's kinds; no model call.
-//! - **Short:** at most [`MAX_CHARS`] characters; a long name is
-//!   shortened, never the outcome or its count.
+//! - **A pattern** ([`pattern_line`]): its event kind's sentence, how
+//!   often, on how many days, since when, and its usual day and time.
+//! - **An event** ([`event_line`]): the sentence, how often in its bucket
+//!   and when ("3 times today", "on Friday", "on 20 Nov").
+//! - **An entity** ([`entity_reason`]): the strongest pattern about it
+//!   now, short (the memory screen's reason until its rows are memories).
+//! - A sentence is whole or isn't said: a name or value it needs and
+//!   can't have leaves it out (no "A account").
 
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
-use juggler_core::storage::Notice;
+use juggler_core::storage::memory::world::WorldReader;
+use serde_json::Value;
 
-use super::outcomes::{ends, outcome};
+use super::event::{int, text};
+use super::pack;
+use super::pattern;
 
-/// The longest reason, in characters.
+/// The longest entity reason, in characters.
 pub const MAX_CHARS: usize = 60;
-
-/// The notice kinds the outcome table weighs (see [`outcome`]).
-pub const KINDS: [&str; 8] = [
-    "limit",
-    "cap",
-    "failed",
-    "restarted",
-    "stuck",
-    "quota",
-    "pr",
-    "finished",
-];
-
-/// One outcome, as the words name it (`limit` and `cap` read alike).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Happened {
-    Limit,
-    Failed,
-    Restarted,
-    Stuck,
-    Quota,
-    Merged,
-    Finished,
-}
-
-fn happened(notice: &Notice) -> Option<Happened> {
-    outcome(&notice.kind, &notice.key)?;
-    Some(match notice.kind.as_str() {
-        "limit" | "cap" => Happened::Limit,
-        "failed" => Happened::Failed,
-        "restarted" => Happened::Restarted,
-        "stuck" => Happened::Stuck,
-        "quota" => Happened::Quota,
-        "pr" => Happened::Merged,
-        "finished" => Happened::Finished,
-        _ => return None,
-    })
-}
-
-/// What happened to `name` (a node of `node_kind`), the subject and verb
-/// of the reason, for one time (`many` false) or several.
-fn subject(what: Happened, node_kind: &str, name: &str, many: bool) -> String {
-    let within = if node_kind == "account" { "in" } else { "on" };
-    let sessions = if many { "Sessions" } else { "A session" };
-    match (what, node_kind) {
-        (Happened::Limit, "account") => format!("{name} hit its limit"),
-        (Happened::Limit, "session") => format!("{name} hit a limit"),
-        (Happened::Limit, _) => format!("Work on {name} hit a limit"),
-        (Happened::Quota, "account") => format!("{name} ran low on room"),
-        (Happened::Quota, _) => format!("The account for {name} ran low on room"),
-        (Happened::Merged, "session") => format!("{name} got a pull request merged"),
-        (Happened::Merged, "account") if many => format!("Pull requests from {name} merged"),
-        (Happened::Merged, "account") => format!("A pull request from {name} merged"),
-        (Happened::Merged, _) if many => format!("Pull requests on {name} merged"),
-        (Happened::Merged, _) => format!("A pull request on {name} merged"),
-        (other, "session") => format!("{name} {}", verb(other)),
-        (other, _) => format!("{sessions} {within} {name} {}", verb(other)),
-    }
-}
-
-fn verb(what: Happened) -> &'static str {
-    match what {
-        Happened::Failed => "failed",
-        Happened::Restarted => "crashed and restarted",
-        Happened::Stuck => "got stuck",
-        Happened::Finished => "finished their work",
-        Happened::Limit | Happened::Quota | Happened::Merged => "",
-    }
-}
 
 /// A month's short English name (`1` is "Jan"); empty past December.
 pub(crate) fn month_short(m: i8) -> &'static str {
@@ -101,16 +37,10 @@ pub(crate) fn month_short(m: i8) -> &'static str {
 }
 
 fn weekday(day: jiff::civil::Weekday) -> &'static str {
-    use jiff::civil::Weekday as W;
-    match day {
-        W::Monday => "Monday",
-        W::Tuesday => "Tuesday",
-        W::Wednesday => "Wednesday",
-        W::Thursday => "Thursday",
-        W::Friday => "Friday",
-        W::Saturday => "Saturday",
-        W::Sunday => "Sunday",
-    }
+    pattern::WEEKDAYS
+        .get(usize::try_from(day.to_monday_zero_offset()).unwrap_or(0))
+        .copied()
+        .unwrap_or("")
 }
 
 fn date_of(ms: i64, zone: &TimeZone) -> Option<Date> {
@@ -126,7 +56,8 @@ fn days_between(earlier: Date, later: Date) -> i32 {
 }
 
 /// "20 Nov", with the year when it isn't this year's.
-fn day_month(day: Date, today: Date) -> String {
+#[must_use]
+pub fn day_month(day: Date, today: Date) -> String {
     if day.year() == today.year() {
         format!("{} {}", day.day(), month_short(day.month()))
     } else {
@@ -134,9 +65,10 @@ fn day_month(day: Date, today: Date) -> String {
     }
 }
 
-/// When one outcome happened: "today", "yesterday", "on Friday" (this
-/// past week), "on 20 Nov".
-fn once_words(at: Date, today: Date) -> String {
+/// When something happened: "today", "yesterday", "on Friday" (this past
+/// week), "on 20 Nov".
+#[must_use]
+pub fn when_words(at: Date, today: Date) -> String {
     match days_between(at, today) {
         0 => "today".to_owned(),
         1 => "yesterday".to_owned(),
@@ -145,20 +77,103 @@ fn once_words(at: Date, today: Date) -> String {
     }
 }
 
-/// How often and since when: "3 times this week" (this calendar week,
-/// from Monday), "3 times since Friday", "3 times since 20 Nov".
-fn times_words(count: usize, first: Date, today: Date) -> String {
-    let monday = today
-        .checked_sub(jiff::Span::new().days(i64::from(today.weekday().to_monday_zero_offset())))
-        .unwrap_or(today);
-    if first >= monday {
-        format!("{count} times this week")
-    } else if days_between(first, today) <= 6 {
-        format!("{count} times since {}", weekday(first.weekday()))
+/// A value a memory's sentence names: an entity key said by `name_of`,
+/// any other words as they are.
+fn said(value: &str, name_of: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    if pack::kind_of_key(value).is_some_and(|k| k.sort == pack::Sort::Entity) {
+        name_of(value)
     } else {
-        format!("{count} times since {}", day_month(first, today))
+        Some(value.to_owned())
     }
 }
+
+/// A pattern's sentence (§9's first line): "Account “Work” hit its usage
+/// limit 7 times on 5 days since 1 Dec, mostly Thursday afternoon".
+/// `name_of` says an entity key in the user's words (`Account “Work”`);
+/// `None` when the pattern can't be said whole.
+#[must_use]
+pub fn pattern_line(
+    props: &Value,
+    name_of: &dyn Fn(&str) -> Option<String>,
+    now_ms: i64,
+    zone: &TimeZone,
+) -> Option<String> {
+    let kind = text(props, "event")?;
+    let subject = pattern::subject(props)?;
+    let count = u64::try_from(int(props, "count")).ok()?;
+    let days = u64::try_from(int(props, "distinct_days")).ok()?;
+    let today = date_of(now_ms, zone)?;
+    let since = day_month(date_of(int(props, "first_seen"), zone)?, today);
+    let fill = |p: &str| {
+        if p == SUBJECT {
+            return name_of(subject);
+        }
+        props
+            .pointer(&format!("/same/{p}"))
+            .and_then(Value::as_str)
+            .and_then(|v| said(v, name_of))
+    };
+    let line = pack::pattern_sentence(kind, count, days, &since, fill)?;
+    Some(match pattern::shape(props, now_ms, zone).when_words() {
+        Some(when) => format!("{line}, {when}"),
+        None => line,
+    })
+}
+
+/// An event's sentence: "Account “Work” hit its usage limit 3 times
+/// today", "Session “web” stopped with an error on Friday".
+#[must_use]
+pub fn event_line(
+    props: &Value,
+    name_of: &dyn Fn(&str) -> Option<String>,
+    now_ms: i64,
+    zone: &TimeZone,
+) -> Option<String> {
+    let row = pack::event(text(props, "event")?)?;
+    let subject = text(props, "subject")?;
+    let fill = |p: &str| {
+        if p == SUBJECT {
+            return name_of(subject);
+        }
+        props
+            .pointer(&format!("/roles/{p}"))
+            .or_else(|| props.pointer(&format!("/fields/{p}")))
+            .or_else(|| props.pointer(&format!("/qualities/{p}")))
+            .and_then(Value::as_str)
+            .and_then(|v| said(v, name_of))
+    };
+    let what = pack::render(row.sentence, fill)?;
+    let today = date_of(now_ms, zone)?;
+    let when = when_words(date_of(int(props, "last"), zone)?, today);
+    let count = u64::try_from(int(props, "count")).ok()?;
+    Some(if count > 1 {
+        format!("{what} {} {when}", pack::times_words(count))
+    } else {
+        format!("{what} {when}")
+    })
+}
+
+/// An entity key in the user's words, read now from its module
+/// (`Account “Work”`, `Session “web”`); `None` when it can't be named.
+#[must_use]
+pub fn entity_words(
+    storage: &juggler_core::storage::Storage,
+    world: &crate::features::bot::world::World,
+    key: &str,
+) -> Option<String> {
+    let kind = pack::kind_of_key(key).filter(|k| k.sort == pack::Sort::Entity)?;
+    let name = super::resolve::resolve(storage, world, key, None)?.name;
+    if name.trim().is_empty() {
+        return None;
+    }
+    Some(format!("{} {}", kind.word, super::resolve::quoted(&name)))
+}
+
+/// A sentence's subject placeholder.
+const SUBJECT: &str = "subject";
+
+/// The patterns read for one entity's reason.
+const PATTERNS_READ: usize = 50;
 
 /// `name` shortened to `chars` characters, with an ellipsis.
 fn shortened(name: &str, chars: usize) -> String {
@@ -169,205 +184,137 @@ fn shortened(name: &str, chars: usize) -> String {
     format!("{}\u{2026}", kept.trim_end())
 }
 
-/// Why `node_key` (a node of `node_kind`, named `name`) is kept, from the
-/// outcome `notices` behind it; `None` when none of them lands on it.
-/// Each notice's strength is faded by its age over `half_life_days`, the
-/// node kind's, and the strongest outcome is the one named.
+/// What happened to the entity `key` (named `name`), from the strongest
+/// pattern about it now (its outcome's strength faded to now, then its
+/// count): "Lab hit its usage limit 3 times on 2 days since 20 Nov",
+/// at most [`MAX_CHARS`] characters (a long name is shortened, never the
+/// count). `None` when no pattern is about it. Entities carry no outcome
+/// of their own (§7.6): this is read from their memories.
 #[must_use]
-pub fn reason(
-    node_key: &str,
-    node_kind: &str,
+pub fn entity_reason(
+    reader: &WorldReader<'_>,
+    key: &str,
     name: &str,
-    notices: &[Notice],
     now_ms: i64,
-    half_life_days: f64,
     zone: &TimeZone,
 ) -> Option<String> {
-    // (outcome, faded strength, count, first, last) per outcome.
-    let mut seen: Vec<(Happened, f32, usize, i64, i64)> = Vec::new();
-    for notice in notices {
-        let Some(what) = happened(notice) else {
-            continue;
-        };
-        let Some((_, x, _)) = ends(notice).into_iter().find(|(key, _, _)| key == node_key) else {
-            continue;
-        };
-        let faded =
-            gyrus::score::as_of_now(x, now_ms.saturating_sub(notice.created_at), half_life_days);
-        let at = notice.created_at;
-        match seen.iter_mut().find(|(w, ..)| *w == what) {
-            Some(entry) => {
-                entry.1 += faded;
-                entry.2 += 1;
-                entry.3 = entry.3.min(at);
-                entry.4 = entry.4.max(at);
-            }
-            None => seen.push((what, faded, 1, at, at)),
-        }
-    }
-    let (what, _, count, first, last) = seen
-        .into_iter()
-        .max_by(|a, b| a.1.total_cmp(&b.1).then(a.4.cmp(&b.4)))?;
-    let today = date_of(now_ms, zone)?;
-    let when = if count == 1 {
-        once_words(date_of(last, zone)?, today)
-    } else {
-        times_words(count, date_of(first, zone)?, today)
+    let kind = pack::Sort::Pattern.node_kind()?;
+    let rows = reader.linked_to(key, INVOLVES, kind, PATTERNS_READ).ok()?;
+    let strength = |row: &gyrus::NodeRow| {
+        let half = row
+            .props
+            .get("half_life")
+            .and_then(Value::as_f64)
+            .unwrap_or(30.0);
+        gyrus::score::as_of_now(row.intensity, now_ms.saturating_sub(row.as_of), half)
     };
-    let compose = |name: &str| format!("{} {when}", subject(what, node_kind, name, count > 1));
-    let full = compose(name);
+    let best = rows
+        .iter()
+        .filter(|row| pattern::subject(&row.props) == Some(key))
+        .max_by(|a, b| {
+            strength(a)
+                .total_cmp(&strength(b))
+                .then(int(&a.props, "count").cmp(&int(&b.props, "count")))
+        })?;
+    let compose = |name: &str| {
+        let mut props = best.props.clone();
+        // The reason is short: its usual day and time are the row's.
+        props["weekdays"] = Value::Null;
+        props["hours"] = Value::Null;
+        let own = |k: &str| (k == key).then(|| name.to_owned());
+        pattern_line(&props, &own, now_ms, zone)
+    };
+    let full = compose(name)?;
     let over = full.chars().count().saturating_sub(MAX_CHARS);
     if over == 0 {
         return Some(full);
     }
     let room = name.chars().count().saturating_sub(over).max(4);
-    Some(compose(&shortened(name, room)))
+    compose(&shortened(name, room))
 }
+
+/// The link from a memory to the entities it is about.
+const INVOLVES: &str = "involves";
 
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
 
-    use super::*;
-    use juggler_core::storage::memory::world::entity_key;
+    use serde_json::json;
 
-    /// 2026-11-24 (a Tuesday), noon UTC.
-    const NOW: i64 = 1_795_521_600_000;
+    use super::*;
+
+    /// 2026-12-14 12:00 UTC, a Monday.
+    const NOW: i64 = 1_797_249_600_000;
     const DAY: i64 = 86_400_000;
 
-    fn notice(id: i64, kind: &str, key: &str, target: &str, days_ago: i64) -> Notice {
-        Notice {
-            id,
-            key: key.to_owned(),
-            kind: kind.to_owned(),
-            data: format!(r#"{{"target": {target}}}"#),
-            created_at: NOW - days_ago * DAY,
-            ..Notice::default()
+    fn names(key: &str) -> Option<String> {
+        match key {
+            "account:acct-work" => Some("Account \u{201c}Work\u{201d}".to_owned()),
+            "account:acct-home" => Some("Account \u{201c}Home\u{201d}".to_owned()),
+            _ => None,
         }
     }
 
-    fn of(key: &str, kind: &str, name: &str, notices: &[Notice]) -> String {
-        reason(key, kind, name, notices, NOW, 90.0, &TimeZone::UTC).unwrap()
+    /// The maintainer's example: seven limit hits on five days, said with
+    /// the count, the days, since when and the usual time.
+    #[test]
+    fn a_pattern_says_what_how_often_and_since_when() {
+        let props = json!({
+            "event": "limit_hit",
+            "subject": "account:acct-work",
+            "count": 7,
+            "distinct_days": 5,
+            "first_seen": NOW - 13 * DAY,
+            "weekdays": [0, 0, 0, 6, 1, 0, 0],
+            "hours": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,2,0,0,0,0,0,0,0,0],
+        });
+        assert_eq!(
+            pattern_line(&props, &names, NOW, &TimeZone::UTC).unwrap(),
+            "Account \u{201c}Work\u{201d} hit its usage limit 7 times on 5 days since 1 Dec, \
+             mostly Thursday afternoon"
+        );
+        // A subject that can't be named isn't said at all.
+        let mut gone = props.clone();
+        gone["subject"] = json!("account:acct-gone");
+        assert_eq!(pattern_line(&gone, &names, NOW, &TimeZone::UTC), None);
     }
 
-    /// Each reason names the outcome, how often or when, and the node.
+    /// A value every occurrence had is named; one that varied makes the
+    /// sentence unsayable rather than wrong.
     #[test]
-    fn a_reason_names_the_outcome_the_count_or_time_and_the_node() {
-        let lab = r#"{"account_id": "acct-lab"}"#;
-        let limits = [
-            notice(1, "limit", "limit:1", lab, 0),
-            notice(2, "limit", "limit:2", lab, 1),
-            notice(3, "limit", "limit:3", lab, 1),
-        ];
-        assert_eq!(
-            of(
-                &entity_key("account", "acct-lab"),
-                "account",
-                "Lab",
-                &limits
-            ),
-            "Lab hit its limit 3 times this week"
+    fn a_pattern_names_only_what_every_occurrence_had() {
+        let mut props = json!({
+            "event": "switch_done",
+            "subject": "account:acct-work",
+            "count": 3,
+            "distinct_days": 2,
+            "first_seen": NOW - 2 * DAY,
+            "same": { "to_account": "account:acct-home" },
+        });
+        let line = pattern_line(&props, &names, NOW, &TimeZone::UTC).unwrap();
+        assert!(
+            line.contains("moved to Account \u{201c}Home\u{201d} 3 times"),
+            "{line}"
         );
-        let shop = r#"{"session_id": "s-1", "project_id": "p-shop"}"#;
-        let failed = [notice(4, "failed", "failed:s-1", shop, 1)];
-        assert_eq!(
-            of(&entity_key("project", "p-shop"), "project", "shop", &failed),
-            "A session on shop failed yesterday"
-        );
-        assert_eq!(
-            of(
-                &entity_key("session", "s-1"),
-                "session",
-                "checkout",
-                &failed
-            ),
-            "checkout failed yesterday"
-        );
-        // A success has the same shape.
-        let merged = [notice(
-            5,
-            "pr",
-            "pr:gh/web#4:merged",
-            r#"{"project_id": "p-web"}"#,
-            6,
-        )];
-        assert_eq!(
-            of(&entity_key("project", "p-web"), "project", "web", &merged),
-            "A pull request on web merged on Wednesday"
-        );
-        let older = [
-            notice(6, "failed", "failed:a", shop, 20),
-            notice(7, "failed", "failed:b", shop, 9),
-        ];
-        assert_eq!(
-            of(&entity_key("project", "p-shop"), "project", "shop", &older),
-            "Sessions on shop failed 2 times since 4 Nov"
-        );
+        props["same"]["to_account"] = Value::Null;
+        assert_eq!(pattern_line(&props, &names, NOW, &TimeZone::UTC), None);
     }
 
-    /// The strongest outcome now is named: a limit outweighs two finishes,
-    /// an old failure fades below a recent merge.
+    /// An event says how often in its day and when.
     #[test]
-    fn the_strongest_outcome_now_is_the_one_named() {
-        let lab = r#"{"account_id": "acct-lab", "project_id": "p-web"}"#;
-        let notices = [
-            notice(1, "finished", "f:1", lab, 0),
-            notice(2, "finished", "f:2", lab, 0),
-            notice(3, "limit", "limit:1", lab, 2),
-            notice(4, "digest", "d:1", lab, 0),
-        ];
+    fn an_event_says_how_often_and_when() {
+        let props = json!({
+            "event": "session_failed",
+            "subject": "session:s-web",
+            "count": 2,
+            "last": NOW - DAY,
+        });
+        let name =
+            |k: &str| (k == "session:s-web").then(|| "Session \u{201c}web\u{201d}".to_owned());
         assert_eq!(
-            of(
-                &entity_key("account", "acct-lab"),
-                "account",
-                "Lab",
-                &notices
-            ),
-            "Lab hit its limit on Sunday"
+            event_line(&props, &name, NOW, &TimeZone::UTC).unwrap(),
+            "Session \u{201c}web\u{201d} stopped with an error twice yesterday"
         );
-        let web = r#"{"project_id": "p-web"}"#;
-        let faded = [
-            notice(5, "failed", "failed:x", web, 400),
-            notice(6, "pr", "pr:gh/web#9:merged", web, 0),
-        ];
-        assert_eq!(
-            of(&entity_key("project", "p-web"), "project", "web", &faded),
-            "A pull request on web merged today"
-        );
-    }
-
-    /// Nothing behind the node: no reason. A long name is shortened; the
-    /// outcome and its count never are.
-    #[test]
-    fn short_and_only_from_what_landed_on_the_node() {
-        let other = [notice(
-            1,
-            "failed",
-            "failed:s",
-            r#"{"account_id": "acct-b"}"#,
-            0,
-        )];
-        assert_eq!(
-            reason(
-                &entity_key("account", "acct-a"),
-                "account",
-                "A",
-                &other,
-                NOW,
-                90.0,
-                &TimeZone::UTC
-            ),
-            None
-        );
-        let long = "a very long project name that goes on and on and on";
-        let shop = r#"{"project_id": "p-long"}"#;
-        let failed = [
-            notice(2, "failed", "failed:1", shop, 0),
-            notice(3, "failed", "failed:2", shop, 1),
-        ];
-        let words = of(&entity_key("project", "p-long"), "project", long, &failed);
-        assert!(words.chars().count() <= MAX_CHARS, "{words}");
-        assert!(words.ends_with("failed 2 times this week"), "{words}");
-        assert!(words.contains('\u{2026}'), "{words}");
     }
 }

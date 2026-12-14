@@ -757,6 +757,47 @@ impl<'c> WorldReader<'c> {
         gyrus::store::by_vector(self.conn, kinds, limit, skip, which).map_err(gyrus_error)
     }
 
+    /// One node as stored, by key (its props: an event's or pattern's
+    /// counts and dates, Bot memory v2 §7).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn node(&self, key: &str) -> Result<Option<gyrus::NodeRow>, MemoryError> {
+        gyrus::store::node_by_key(self.conn, key).map_err(gyrus_error)
+    }
+
+    /// Up to `limit` nodes of `kind` after the id `after`, in id order
+    /// (dreaming's pass over one kind, a page at a time).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn of_kind(
+        &self,
+        kind: &str,
+        after: gyrus::NodeId,
+        limit: usize,
+    ) -> Result<Vec<gyrus::NodeRow>, MemoryError> {
+        gyrus::store::nodes_of_kind(self.conn, kind, after, limit).map_err(gyrus_error)
+    }
+
+    /// Up to `limit` nodes of `kind` with a `link` to the node `key`, the
+    /// latest first (the patterns about an entity).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn linked_to(
+        &self,
+        key: &str,
+        link: &str,
+        kind: &str,
+        limit: usize,
+    ) -> Result<Vec<gyrus::NodeRow>, MemoryError> {
+        gyrus::store::linked_to(self.conn, key, link, kind, limit).map_err(gyrus_error)
+    }
+
     /// The labels of these nodes (the few a context shows).
     ///
     /// # Errors

@@ -260,6 +260,8 @@ impl Identity {
             },
             Op::Archive { key } => Op::Archive { key: to(key) },
             Op::Restore { key } => Op::Restore { key: to(key) },
+            Op::Settle { key } => Op::Settle { key: to(key) },
+            Op::Remove { key } => Op::Remove { key: to(key) },
             Op::Maintain {
                 key,
                 tier,
@@ -351,6 +353,8 @@ fn keys(op: &Op) -> Vec<&str> {
         Op::Close { key, .. }
         | Op::Archive { key }
         | Op::Restore { key }
+        | Op::Settle { key }
+        | Op::Remove { key }
         | Op::Maintain { key, .. }
         | Op::Reinforce { key, .. }
         | Op::Rate { key, .. } => vec![key.as_str()],

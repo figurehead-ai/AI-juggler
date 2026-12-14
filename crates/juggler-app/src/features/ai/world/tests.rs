@@ -1012,12 +1012,13 @@ fn sessions_at(state: &std::sync::Arc<crate::state::AppState>, keys: &[&str], at
     state.world.write(state, &storage, &b, at).unwrap();
 }
 
-/// 0.5.7, the memory score's outcomes: the upkeep reads each notice once
-/// and writes a failure as its session's intensity, which engrains the
-/// session at once (mid-term at 0.5); a notice that records no outcome,
-/// or names a node the world doesn't hold, writes nothing.
+/// Bot memory v2 (0.5.10): the upkeep reads each notice once and writes
+/// what happened as an Event and its Pattern, linked to the session it
+/// happened to; the session itself is never scored (an outcome an older
+/// build left on it is cleared). A notice that records no outcome writes
+/// nothing; one whose subject the world doesn't hold yet waits.
 #[test]
-fn the_upkeep_engrains_a_session_a_failure_happened_to() {
+fn the_upkeep_writes_what_happened_as_events_never_on_the_entity() {
     let (_dir, state) = state();
     // The upkeep runs on the wall clock: this failure has just happened.
     let wall = crate::commands::now_millis();
@@ -1045,29 +1046,61 @@ fn the_upkeep_engrains_a_session_a_failure_happened_to() {
             r#"{"account_id": "a-x"}"#,
             wall,
         );
+        // 0.5.9 left a score on the session.
+        storage
+            .raw_conn()
+            .execute(
+                "UPDATE gyrus_nodes SET intensity = 0.9, valence = 1 WHERE key = 'session:s-run'",
+                [],
+            )
+            .unwrap();
+        storage.world().build(state.world.graph().unwrap()).unwrap();
     }
     let passed = super::maintain::pass(&state, &|| false);
-    assert_eq!(passed.outcomes, 1, "{passed:?}");
+    assert_eq!((passed.events, passed.waiting), (1, 1), "{passed:?}");
     {
         let storage = state.storage.lock().unwrap();
         let snap = state.world.ready(&state, &storage).unwrap();
         let run = snap.node(snap.id_of("session:s-run").unwrap()).unwrap();
-        assert!((run.intensity - 0.5).abs() < 1e-3, "{}", run.intensity);
-        assert_eq!(run.valence, -1);
-        assert_eq!(run.tier, gyrus::Tier::Mid, "engrained at once");
+        assert_eq!((run.intensity, run.valence), (0.0, 0), "never scored");
+        let pattern = super::pack::pattern_key("session_failed", "session:s-run").unwrap();
+        let row = storage.world().node(&pattern).unwrap().unwrap();
+        assert_eq!(row.props["count"], 1);
+        assert_eq!(row.props["tally"]["outcome"]["bad"], 1);
+        let about = storage
+            .world()
+            .linked_to("session:s-run", "involves", "pattern", 10)
+            .unwrap();
+        assert_eq!(about.len(), 1);
+        let event = super::pack::event_key(
+            "session_failed",
+            "session:s-run",
+            wall,
+            &crate::features::schedule::zone::local(),
+        )
+        .unwrap();
+        assert!(snap.id_of(&event).is_some());
+        // The old score is cleared by the identity move (once) or by
+        // dreaming (any left after it).
+        assert_eq!(
+            passed.migrated.cleared + passed.dreamed.settled,
+            1,
+            "the old score cleared"
+        );
     }
     let again = super::maintain::pass(&state, &|| false);
-    assert_eq!(again.outcomes, 0, "each notice is read once");
+    assert_eq!(again.events, 0, "each notice is read once");
+    assert_eq!(again.waiting, 1, "the unknown account still waits");
 }
 
-/// The upgrade real users take: a 0.5.6 database with months of notices,
-/// and Bot's world written fresh by 0.5.7's first pass. That first pass
-/// reads every old notice, but each counts by when it happened: a failure
-/// three months ago adds next to nothing and engrains nothing, a failure
-/// an hour ago engrains its session; neither node is made fresher than
-/// it was. One pass reads every kept notice, past one read's worth.
+/// The upgrade real users take: weeks of notices read by the first
+/// pass. Each failure counts on its pattern by when it happened: twelve
+/// weekly failures months ago are one pattern of 12 on 12 days whose
+/// events are rolled up at once (past their retention), and calm (no
+/// tier of their own); a failure an hour ago engrains its pattern. One
+/// pass reads every kept notice, past one read's worth.
 #[test]
-fn the_first_pass_after_an_upgrade_engrains_by_real_time() {
+fn the_first_pass_after_an_upgrade_counts_by_real_time() {
     let (_dir, state) = state();
     let wall = crate::commands::now_millis();
     let day = 86_400_000;
@@ -1106,25 +1139,43 @@ fn the_first_pass_after_an_upgrade_engrains_by_real_time() {
         );
     }
     let passed = super::maintain::pass(&state, &|| false);
-    assert_eq!(passed.outcomes, 13, "{passed:?}");
+    assert_eq!(passed.events, 13, "{passed:?}");
+    assert_eq!(passed.consolidated.rolled_up, 12, "{passed:?}");
     let storage = state.storage.lock().unwrap();
     let snap = state.world.ready(&state, &storage).unwrap();
-    let node = |key: &str| snap.node(snap.id_of(key).unwrap()).unwrap().clone();
-    let (old, recent) = (node(old), node(recent));
-    assert!(old.intensity < gyrus::types::TRIVIAL, "{}", old.intensity);
-    assert_eq!(
-        old.tier,
-        gyrus::Tier::Short,
-        "months-old failures engrain nothing"
+    let pattern = |session: &str| {
+        let key = super::pack::pattern_key("session_failed", session).unwrap();
+        let row = storage.world().node(&key).unwrap().unwrap();
+        let entry = snap.node(snap.id_of(&key).unwrap()).unwrap().clone();
+        (row, entry)
+    };
+    let (old_row, old_entry) = pattern(old);
+    assert_eq!(old_row.props["count"], 12);
+    assert_eq!(old_row.props["distinct_days"], 12);
+    assert_eq!(old_row.props["rolled_up"], 12);
+    assert_eq!(old_row.props["evidence_total"], 12);
+    let pack = state.world.graph().unwrap().pack();
+    assert!(
+        gyrus::score::intensity_now(pack, &old_entry, wall) < gyrus::types::TRIVIAL,
+        "months-old failures have calmed"
     );
-    assert!(recent.intensity > 0.49, "{}", recent.intensity);
+    assert_eq!(old_entry.tier, gyrus::Tier::Short);
+    let (_, recent_entry) = pattern(recent);
+    assert!(
+        gyrus::score::intensity_now(pack, &recent_entry, wall) > 0.45,
+        "{}",
+        recent_entry.intensity
+    );
     assert_eq!(
-        recent.tier,
+        recent_entry.tier,
         gyrus::Tier::Mid,
         "an hour-old failure engrains"
     );
-    assert_eq!(old.as_of, wall - day, "no fresher than it was");
-    assert_eq!(recent.as_of, wall - 3_600_000, "as of its outcome");
+    for session in [old, recent] {
+        let node = snap.node(snap.id_of(session).unwrap()).unwrap();
+        assert_eq!(node.intensity, 0.0, "{session} is never scored");
+        assert_eq!(node.as_of, wall - day, "no fresher than it was");
+    }
 }
 
 /// 0.5.7 (the bank's "thx" on Home): the user's own name for a record

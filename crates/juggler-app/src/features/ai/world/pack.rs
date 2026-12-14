@@ -27,7 +27,7 @@
 //! Accounts (money and limits) 0.6; projects and tasks (the user's work)
 //! 0.5; memories, facts and behaviour 0.4; apps, profiles, sessions,
 //! pools, topics and questions 0.3 (the default); a turn's summary 0.2.
-//! Rated by the model while dreaming: preferences, behaviour, projects,
+//! Rated by the model while dreaming: preferences, behaviour, patterns,
 //! memories, facts and rules (what has words to judge).
 //!
 //! **Reasoning questions** (v2, D-186): one per kind, a template whose
@@ -75,6 +75,11 @@ fn spec(row: &NodeKind) -> KindSpec {
     }
     if row.mergeable {
         spec = spec.mergeable();
+    }
+    // Bot memory v2 §7.6: an entity is a pointer: no outcome, no score of
+    // its own; what happened to it is an Event or Pattern linked to it.
+    if row.sort == Sort::Entity {
+        spec = spec.pointer();
     }
     if !row.searchable {
         spec = spec.not_searchable();

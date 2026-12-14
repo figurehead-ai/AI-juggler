@@ -90,11 +90,12 @@ fn world() -> World {
     }
 }
 
-fn node(kind: &str, id: &str, intensity: f32) -> NewNode {
+/// An entity node as 0.5.9 wrote it. Its folded outcome (`intensity`)
+/// is set by [`fold_outcomes`] straight in the store: since 0.5.10 the
+/// gate refuses an outcome on an entity (Bot memory v2 §7.6).
+fn node(kind: &str, id: &str, _intensity: f32) -> NewNode {
     let key = entity_key(kind, id);
     NewNode {
-        intensity,
-        valence: -1,
         props: juggler_core::storage::memory::world::entity_props(kind, id),
         tier: gyrus::Tier::Long,
         ..NewNode::new(kind, &key, Label::none(), NOW - 20 * DAY)
@@ -105,10 +106,32 @@ fn node(kind: &str, id: &str, intensity: f32) -> NewNode {
 /// outcome folded in), two Accounts 0.5.9 already keyed by their own id,
 /// and facts and a turn about the legacy ones. Written before the
 /// folders are known, as 0.5.9 wrote them.
+/// 0.5.7–0.5.9's outcomes folded into entity nodes, written as those
+/// builds left them (the gate refuses them now), the index rebuilt.
+fn fold_outcomes(state: &Arc<AppState>, storage: &Storage, outcomes: &[(String, f32)]) {
+    for (key, intensity) in outcomes {
+        storage
+            .raw_conn()
+            .execute(
+                "UPDATE gyrus_nodes SET intensity = ?1, valence = -1 WHERE key = ?2",
+                rusqlite::params![f64::from(*intensity), key],
+            )
+            .unwrap();
+    }
+    storage.world().build(state.world.graph().unwrap()).unwrap();
+}
+
 fn legacy_graph(state: &Arc<AppState>) {
     let storage = state.storage.lock().unwrap();
     state.world.ready(state, &storage).unwrap();
     let mut b = Batch::new();
+    let mut outcomes: Vec<(String, f32)> = LIVE
+        .iter()
+        .map(|(folder, _, _)| (entity_key("account", folder), 0.6))
+        .collect();
+    outcomes.extend(STALE.iter().map(|id| (entity_key("account", id), 0.4)));
+    outcomes.extend(["w1", "c1"].map(|h| (entity_key("account", &acct(h)), 0.5)));
+    outcomes.push((entity_key("session", "s-1"), 0.5));
     for (folder, _, _) in LIVE {
         b.node(node("account", folder, 0.6));
     }
@@ -151,6 +174,7 @@ fn legacy_graph(state: &Arc<AppState>) {
         .world
         .write_counted(state, &storage, &b, NOW - 20 * DAY);
     assert_eq!(refused, 0);
+    fold_outcomes(state, &storage, &outcomes);
     storage
         .app_settings()
         .set(super::super::outcomes::AFTER, "50")
@@ -670,4 +694,53 @@ fn the_persona_banks_accounts_still_resolve() {
         );
         assert_eq!(unnamed, 0, "{persona}");
     }
+}
+
+/// Bot memory v2 §7 with §12 (0.5.10, AJ-E3884): the notices kept from
+/// before the move are replayed by the upkeep as Events onto canonical
+/// keys: two limit hits recorded on Work's two folders (a CLI profile and
+/// a Desktop app) are one Pattern on the Work Account, counted twice,
+/// and no account node carries an outcome after it.
+#[test]
+fn the_replayed_notices_are_events_on_the_account_a_folder_names() {
+    let (_dir, state) = state();
+    legacy_graph(&state);
+    let world = world();
+    {
+        let storage = state.storage.lock().unwrap();
+        folders(&storage);
+        for (n, folder) in ["claude-max", "claude-max-app"].iter().enumerate() {
+            let at = NOW - (3 - i64::try_from(n).unwrap()) * DAY;
+            storage
+                .notices()
+                .record(
+                    &juggler_core::storage::NewNotice {
+                        key: format!("limit:{folder}"),
+                        kind: "limit".to_owned(),
+                        origin: "app".to_owned(),
+                        title: "a generic line".to_owned(),
+                        data: format!(r#"{{"target": {{"account_id": "{folder}"}}}}"#),
+                        ..Default::default()
+                    },
+                    at,
+                )
+                .unwrap();
+        }
+    }
+    let pass = maintain::pass_over(&state, &|| false, &|| Some(world.clone()));
+    assert!(pass.migrated.ran, "{pass:?}");
+    assert_eq!(pass.events, 2, "{pass:?}");
+    let storage = state.storage.lock().unwrap();
+    let work = entity_key("account", &acct("w1"));
+    let key = super::super::pack::pattern_key("limit_hit", &work).unwrap();
+    let pattern = storage.world().node(&key).unwrap().unwrap();
+    assert_eq!(pattern.props["count"], 2);
+    assert_eq!(pattern.props["distinct_days"], 2);
+    assert_eq!(
+        count(
+            &storage,
+            "SELECT COUNT(*) FROM gyrus_nodes WHERE kind = 'account' AND (intensity > 0 OR valence <> 0)"
+        ),
+        0
+    );
 }

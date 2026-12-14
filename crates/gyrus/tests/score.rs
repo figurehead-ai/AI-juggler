@@ -32,6 +32,13 @@ fn pack() -> Pack {
                 .importance(0.1),
         )
         .kind(KindSpec::new("session").tiers(tiers).not_searchable())
+        .kind(
+            KindSpec::new("account")
+                .tiers(tiers)
+                .not_searchable()
+                .pointer()
+                .rated(),
+        )
         .build()
         .unwrap()
 }
@@ -176,19 +183,23 @@ fn fading_curves_by_importance_and_intensity() {
     }
     write(&graph, &db, &b);
     let pack = pack();
-    // The curves: an intense node's half-life is stretched 2.8×; an
-    // important one starts higher and holds its priority twice as long.
+    // The curves (0.5.10: an outcome fades over the node's half-life): 30
+    // days after an outcome of 0.9 it is 0.45, so the half-life is
+    // stretched 1.9×; an important node starts higher and holds its
+    // priority twice as long.
     let plain = entry(&graph, "note:plain_40");
     let intense = entry(&graph, "note:intense_40");
     let important = entry(&graph, "note:important_40");
     let at30 = |e: &NodeEntry| score::recency(&pack, e, e.as_of + 30 * DAY);
     assert!((at30(&plain) - 0.5).abs() < 1e-9);
-    assert!((at30(&intense) - 0.5f64.powf(1.0 / 2.8)).abs() < 1e-6);
+    assert!((at30(&intense) - 0.5f64.powf(1.0 / 1.9)).abs() < 1e-6);
     assert!(score::score(&pack, &important, NOW) > score::score(&pack, &plain, NOW));
     assert!(score::score(&pack, &intense, NOW) > score::score(&pack, &plain, NOW));
-    assert_eq!(score::hold_days(&pack, &plain, 30.0), 30.0);
-    assert_eq!(score::hold_days(&pack, &important, 30.0), 60.0);
-    assert!((score::hold_days(&pack, &intense, 30.0) - 84.0).abs() < 1e-4);
+    assert_eq!(score::hold_days(&pack, &plain, 30.0, NOW), 30.0);
+    assert_eq!(score::hold_days(&pack, &important, 30.0, NOW), 60.0);
+    // 40 days on, 0.9 × 0.5^(4/3) ≈ 0.357 is left: × 1.714.
+    let held = score::hold_days(&pack, &intense, 30.0, NOW);
+    assert!((held - 51.43).abs() < 0.01, "{held}");
     dreamed(&graph, &db);
     let tier = |key: &str| {
         let e = entry(&graph, key);
@@ -198,9 +209,10 @@ fn fading_curves_by_importance_and_intensity() {
     assert_eq!(tier("note:plain_40"), (Tier::Mid, 0));
     assert_eq!(tier("note:important_40"), (Tier::Long, 1));
     assert_eq!(tier("note:intense_40"), (Tier::Long, 1));
-    // Idle 70: the important one fades too; the intense one still holds.
+    // Idle 70: the important one fades too, and so does the intense one:
+    // its outcome has calmed to 0.18 (it no longer holds it 84 days).
     assert_eq!(tier("note:important_70"), (Tier::Mid, 0));
-    assert_eq!(tier("note:intense_70"), (Tier::Long, 1));
+    assert_eq!(tier("note:intense_70"), (Tier::Mid, 0));
 }
 
 #[test]
@@ -400,4 +412,148 @@ fn an_old_outcome_read_late_counts_by_when_it_happened() {
     });
     write(&graph, &db, &seen);
     assert_eq!(entry(&graph, "seen").as_of, NOW - 50 * DAY);
+}
+
+/// Bot memory v2 (0.5.10): a pointer (a thing its host reads live) carries
+/// no outcome of its own. An outcome written on it, or reinforced, is
+/// refused; one stored before is cleared by the idle pass, which leaves
+/// its tier alone; it is never offered for rating.
+#[test]
+fn a_pointer_carries_no_outcome_of_its_own() {
+    let (db, graph) = graph();
+    let mut b = Batch::new();
+    b.node(NewNode::new("account", "account:work", Label::none(), NOW));
+    write(&graph, &db, &b);
+    let mut hit = Batch::new();
+    hit.op(reinforce("account:work", 0.9, -1));
+    assert!(matches!(
+        graph.write(&db.conn, &hit, NOW),
+        Err(Error::Refused(Refusal::Pointer))
+    ));
+    let mut scored = Batch::new();
+    scored.node(NewNode {
+        intensity: 0.8,
+        valence: 1,
+        ..NewNode::new("account", "account:home", Label::none(), NOW)
+    });
+    assert!(matches!(
+        graph.write(&db.conn, &scored, NOW),
+        Err(Error::Refused(Refusal::Pointer))
+    ));
+    // One stored by an older build (straight in SQLite) is cleared.
+    db.conn
+        .execute(
+            "UPDATE gyrus_nodes SET intensity = 0.9, valence = 1 WHERE key = 'account:work'",
+            [],
+        )
+        .unwrap();
+    graph.build(&db.conn).unwrap();
+    let before = entry(&graph, "account:work");
+    assert_eq!(score::intensity_now(graph.pack(), &before, NOW), 0.0);
+    let counts = dreamed(&graph, &db);
+    assert_eq!(counts.settled, 1, "{counts:?}");
+    let after = entry(&graph, "account:work");
+    assert_eq!((after.intensity, after.valence), (0.0, 0));
+    assert_eq!(after.tier, before.tier, "a pointer keeps its tier");
+    let snap = graph.snapshot().unwrap();
+    let (asked, _) = dream::to_rate(&snap, graph.pack(), 0, 10);
+    assert!(asked.is_empty(), "a pointer is never rated");
+}
+
+/// An outcome fades over the node's own half-life (an event kind's, props
+/// `half_life`), and a repeat adds to what is left of it; once it has
+/// calmed, the idle pass clears it.
+#[test]
+fn an_outcome_fades_by_the_nodes_own_half_life() {
+    let (db, graph) = graph();
+    let mut b = Batch::new();
+    b.node(NewNode {
+        props: serde_json::json!({ "half_life": 7.0 }),
+        ..note("note:weekly", 14)
+    })
+    .node(note("note:monthly", 14));
+    for key in ["note:weekly", "note:monthly"] {
+        b.op(Op::Reinforce {
+            key: key.into(),
+            intensity: 0.8,
+            valence: -1,
+            at: Some(NOW - 14 * DAY),
+        });
+    }
+    write(&graph, &db, &b);
+    let pack = graph.pack().clone();
+    let weekly = entry(&graph, "note:weekly");
+    assert_eq!(weekly.half_life, Some(7.0));
+    // Stored as it was then; read 14 days on, halved twice by its own
+    // half-life, the other by its kind's 30 days.
+    assert_eq!(weekly.intensity, 0.8);
+    let w = score::intensity_now(&pack, &weekly, NOW);
+    assert!((w - 0.2).abs() < 1e-3, "{w}");
+    let monthly = entry(&graph, "note:monthly");
+    let fourteen = 0.8 * 0.5f32.powf(14.0 / 30.0);
+    assert!((score::intensity_now(&pack, &monthly, NOW) - fourteen).abs() < 1e-3);
+    // As of now, 14 more days: halved twice more for the weekly one.
+    let later = NOW + 14 * DAY;
+    let w = score::intensity_now(&pack, &weekly, later);
+    assert!((w - 0.05).abs() < 1e-3, "{w}");
+    // A repeat adds to what is left: 0.05 + 0.8 × 0.95 = 0.81.
+    let mut again = Batch::new();
+    again.op(reinforce("note:weekly", 0.8, -1));
+    graph.write(&db.conn, &again, later).unwrap();
+    let repeated = entry(&graph, "note:weekly");
+    assert!(
+        (repeated.intensity - 0.81).abs() < 1e-3,
+        "{}",
+        repeated.intensity
+    );
+    // Two months of quiet: calmed below the line, it is cleared.
+    let quiet = later + 60 * DAY;
+    let snap = graph.snapshot().unwrap();
+    let planned = dream::plan(&db.conn, &snap, &pack, &DreamOpts::new(quiet, 500)).unwrap();
+    drop(snap);
+    assert!(
+        planned
+            .batch
+            .ops
+            .iter()
+            .any(|op| matches!(op, Op::Settle { key } if key == "note:weekly")),
+        "{:?}",
+        planned.batch.ops
+    );
+}
+
+/// A consolidated memory is removed as a forget removes it, links and
+/// all; what the user stated never is.
+#[test]
+fn remove_deletes_a_node_with_its_links_but_never_what_the_user_said() {
+    let (db, graph) = graph();
+    let mut b = Batch::new();
+    b.node(note("note:old_day", 0)).node(NewNode {
+        authority: Authority::User,
+        ..note("note:told", 0)
+    });
+    write(&graph, &db, &b);
+    let mut gone = Batch::new();
+    gone.op(Op::Remove {
+        key: "note:old_day".into(),
+    });
+    write(&graph, &db, &gone);
+    assert!(graph.snapshot().unwrap().id_of("note:old_day").is_none());
+    let count: i64 = db
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM gyrus_nodes WHERE key = 'note:old_day'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 0);
+    let mut told = Batch::new();
+    told.op(Op::Remove {
+        key: "note:told".into(),
+    });
+    assert!(matches!(
+        graph.write(&db.conn, &told, NOW),
+        Err(Error::Refused(Refusal::LowerAuthority))
+    ));
 }

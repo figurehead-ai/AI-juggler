@@ -129,6 +129,22 @@ pub const PREDICATES: &[Predicate] = &[
         importance: 0.5,
         from_records: &[],
     },
+    // Dreaming's reflections (§3, §8.4): one sentence the model wrote from
+    // the patterns it cites, every name and number checked against them;
+    // on probation until a later pattern agrees.
+    Predicate {
+        name: "insight",
+        subjects: &[
+            "user", "session", "app", "profile", "project", "account", "pool", "task",
+        ],
+        object: Object::Value,
+        cardinality: Cardinality::Multi,
+        live: false,
+        link: None,
+        sentence: "About {subject}, Bot sees: {object}",
+        importance: 0.5,
+        from_records: &[],
+    },
     about_you(
         "name_is",
         Cardinality::Functional,

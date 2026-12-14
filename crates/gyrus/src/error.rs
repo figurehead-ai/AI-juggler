@@ -41,6 +41,9 @@ pub enum Refusal {
     Range,
     /// More links of a kind than the source kind allows.
     TooManyLinks,
+    /// An outcome on a pointer kind (a thing its host reads live carries
+    /// no score of its own: what happened to it is a memory of its own).
+    Pointer,
 }
 
 impl Refusal {
@@ -58,6 +61,7 @@ impl Refusal {
             Self::AgentNotUntrusted => "agent_not_untrusted",
             Self::Range => "range",
             Self::TooManyLinks => "too_many_links",
+            Self::Pointer => "pointer",
         }
     }
 }

@@ -99,6 +99,10 @@ impl Default for TierRules {
 
 /// One node kind's rules.
 #[derive(Clone, Debug, PartialEq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent per-kind rules a pack declares, not a state"
+)]
 pub struct KindSpec {
     /// Its name.
     pub name: String,
@@ -123,6 +127,12 @@ pub struct KindSpec {
     /// Dreaming asks the model how much a node of it matters (its words or
     /// what it points at can be read for the question).
     pub rated: bool,
+    /// A pointer kind: a thing its host reads live (a session, an
+    /// account). It carries no outcome and no score of its own: an outcome
+    /// on it is refused, the idle pass leaves its tier alone and clears an
+    /// old outcome, and it is never rated. What happened to it is a memory
+    /// of its own (an event, a pattern) linked to it.
+    pub pointer: bool,
 }
 
 impl KindSpec {
@@ -140,6 +150,7 @@ impl KindSpec {
             searchable: true,
             importance: 0.3,
             rated: false,
+            pointer: false,
         }
     }
 
@@ -154,6 +165,13 @@ impl KindSpec {
     #[must_use]
     pub const fn rated(mut self) -> Self {
         self.rated = true;
+        self
+    }
+
+    /// A pointer kind (see [`KindSpec::pointer`]'s field).
+    #[must_use]
+    pub const fn pointer(mut self) -> Self {
+        self.pointer = true;
         self
     }
 

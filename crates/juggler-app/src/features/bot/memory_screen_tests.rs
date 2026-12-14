@@ -282,23 +282,44 @@ fn the_list_and_the_item_say_why_the_score_keeps_it() {
     assert!(!told.why_kept.contains("rates"), "{}", told.why_kept);
 }
 
-/// Session nodes of the user's work, each struck by a failure of the
-/// given intensity at `NOW`.
-fn failed(state: &Arc<AppState>, storage: &Storage, sessions: &[(&str, f32)]) {
+/// Session nodes of the user's work, each stopped with an error at the
+/// given times, written as Bot memory v2 writes them (0.5.10): the
+/// failures are Events and a Pattern linked to the session, which itself
+/// carries no score.
+fn failed(state: &Arc<AppState>, storage: &Storage, sessions: &[(&str, &[i64])]) {
+    use crate::features::ai::world::{gate, outcomes, pack};
     let mut batch = gyrus::Batch::new();
-    for &(key, x) in sessions {
+    for &(key, _) in sessions {
         batch.node(gyrus::NewNode {
             authority: gyrus::Authority::App,
             ..gyrus::NewNode::new("session", key, gyrus::Label::none(), NOW)
         });
-        batch.op(gyrus::Op::Reinforce {
-            key: key.to_owned(),
-            intensity: x,
-            valence: -1,
-            at: None,
-        });
     }
     state.world.write(state, storage, &batch, NOW).unwrap();
+    let mut notices = Vec::new();
+    for &(key, times) in sessions {
+        let id = key.trim_start_matches("session:");
+        for (n, at) in times.iter().enumerate() {
+            let notice = juggler_core::storage::NewNotice {
+                key: format!("failed:{id}:{n}"),
+                kind: "failed".to_owned(),
+                origin: "app".to_owned(),
+                title: "A session stopped with an error".to_owned(),
+                data: format!(r#"{{"target": {{"session_id": "{id}"}}}}"#),
+                ..juggler_core::storage::NewNotice::default()
+            };
+            storage.notices().record(&notice, *at).unwrap();
+        }
+    }
+    notices.extend(storage.notices().after(0, 100).unwrap());
+    let snap = state.world.ready(state, storage).unwrap();
+    let live = gate::Live {
+        snap: &snap,
+        reader: storage.world(),
+    };
+    let (written, _) = outcomes::batch(&notices, &live, &pack::NoAliases, &jiff::tz::TimeZone::UTC);
+    drop(snap);
+    state.world.write(state, storage, &written, NOW).unwrap();
 }
 
 /// The detail of the `web` session's node, named from `world`.
@@ -316,10 +337,10 @@ fn web_detail(state: &Arc<AppState>, storage: &Storage, world: &World) -> BotMem
 }
 
 /// 0.5.10 (the maintainer's screen: "Account … went very well" and
-/// "A account", nothing else): an entity whose only content is its score,
-/// with nothing specific that happened to it in the notices, is no memory
-/// row, named or not; it still opens under its entity, with why the score
-/// keeps it.
+/// "A account", nothing else): an entity is never a memory row of its own
+/// (Bot memory v2: it carries no score; what happened to it is a Pattern),
+/// named or not; it still opens under its entity, and claims no outcome
+/// of its own.
 #[test]
 fn an_entity_with_only_its_score_is_no_memory_row() {
     let (_dir, state) = state();
@@ -327,7 +348,10 @@ fn an_entity_with_only_its_score_is_no_memory_row() {
     failed(
         &state,
         &storage,
-        &[("session:s-web", 0.8), ("session:s-calm", 0.3)],
+        &[
+            ("session:s-web", &[NOW - 3_600_000]),
+            ("session:s-calm", &[]),
+        ],
     );
     let filter = filter_of(None, None, None).unwrap();
     let world = world();
@@ -343,63 +367,39 @@ fn an_entity_with_only_its_score_is_no_memory_row() {
     assert!(
         opened
             .why_kept
-            .starts_with("Bot keeps this for what happened in it."),
+            .starts_with("Bot keeps this for what happened in it"),
         "{}",
         opened.why_kept
     );
-    assert!(
-        opened
-            .why_kept
-            .contains("It failed hard, so it fades 2.6\u{d7} slower."),
-        "{}",
-        opened.why_kept
-    );
+    assert!(!opened.why_kept.contains("slower"), "{}", opened.why_kept);
 }
 
-/// 0.5.7: the reason names what happened, from the notices behind it:
-/// the outcome, how often or when, and the node, in place of the general
-/// word; the detail says it too.
+/// 0.5.10 (Bot memory v2): what happened to an entity is said from the
+/// strongest Pattern about it: the outcome, how often, on how many days
+/// and since when, with its name; never a general word or a score.
 #[test]
 fn an_entity_kept_for_an_outcome_says_what_happened_in_plain_words() {
     let (_dir, state) = state();
     let storage = state.storage.lock().unwrap();
-    failed(&state, &storage, &[("session:s-web", 0.8)]);
     let day = 86_400_000;
-    for (key, at) in [("failed:1", NOW - day), ("failed:2", NOW - 2 * day)] {
-        storage
-            .notices()
-            .record(
-                &juggler_core::storage::NewNotice {
-                    key: key.to_owned(),
-                    kind: "failed".to_owned(),
-                    origin: "app".to_owned(),
-                    title: "A session stopped with an error".to_owned(),
-                    data: r#"{"target": {"session_id": "s-web"}}"#.to_owned(),
-                    ..juggler_core::storage::NewNotice::default()
-                },
-                at,
-            )
-            .unwrap();
-    }
-    let filter = filter_of(None, None, None).unwrap();
-    let world = world();
-    let listed = page(&storage, &filter, &PageRequest::first(PAGE), Some(&world)).unwrap();
-    let web = &listed.items[0];
-    assert_eq!(web.text, "Session \u{201c}web\u{201d}");
-    let reason = web.kept.last().unwrap();
-    assert!(reason.starts_with("web failed 2 times"), "{reason}");
-    assert!(reason.chars().count() <= 60, "{reason}");
-    assert!(
-        !web.kept.iter().any(|w| w == "failed hard"),
-        "{:?}",
-        web.kept
+    failed(
+        &state,
+        &storage,
+        &[("session:s-web", &[NOW - day, NOW - 2 * day])],
     );
+    let world = world();
     let opened = web_detail(&state, &storage, &world);
+    let reason = opened
+        .why_kept
+        .strip_prefix("Bot keeps this for what happened in it: ")
+        .and_then(|r| r.split_once(". "))
+        .map(|(r, _)| r.to_owned())
+        .unwrap_or_default();
     assert!(
-        opened.why_kept.starts_with(&format!(
-            "Bot keeps this for what happened in it: {reason}."
-        )),
+        reason.starts_with("web stopped with an error twice on 2 days since "),
         "{}",
         opened.why_kept
     );
+    assert!(reason.chars().count() <= 60, "{reason}");
+    assert!(!opened.why_kept.contains("slower"), "{}", opened.why_kept);
 }

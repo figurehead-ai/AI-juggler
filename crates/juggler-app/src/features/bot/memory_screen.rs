@@ -283,50 +283,21 @@ fn entity_text(row: &ItemRow, name: Option<&str>) -> Option<String> {
     ))
 }
 
-/// The world model's pack, for its kinds' half-lives (built once).
-fn world_pack() -> Option<&'static gyrus::Pack> {
-    static PACK: std::sync::OnceLock<Option<gyrus::Pack>> = std::sync::OnceLock::new();
-    PACK.get_or_init(|| crate::features::ai::world::pack::pack().ok())
-        .as_ref()
-}
-
-/// Notices read for one reason, at most.
-const REASON_READS: usize = 500;
-
-/// What happened to an entity kept for an outcome, specific and short
-/// ("Lab hit its limit 3 times this week"), from the notices of the last
-/// two half-lives of its kind (at most a year); see
-/// [`crate::features::ai::world::outcome_reason`].
+/// What happened to an entity, specific and short ("Lab hit its usage
+/// limit 3 times on 2 days since 20 Nov"), from the strongest pattern
+/// about it (Bot memory v2: an entity carries no outcome of its own; see
+/// [`crate::features::ai::world::outcome_reason::entity_reason`]).
 fn outcome_reason(
     storage: &Storage,
     world: &super::world::World,
     row: &ItemRow,
     name: &str,
 ) -> Option<String> {
-    use crate::features::ai::world::outcome_reason as words;
-    let half = world_pack()
-        .and_then(|p| p.kind(p.kind_index(&row.kind)?))
-        .map_or(30.0, |k| k.half_life_days);
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "at most a year in ms fits an i64"
-    )]
-    let window_ms = ((half * 2.0).min(365.0) * 86_400_000.0) as i64;
-    let notices = storage
-        .notices()
-        .of_kinds_since(
-            &words::KINDS,
-            world.now_ms.saturating_sub(window_ms),
-            REASON_READS,
-        )
-        .ok()?;
-    words::reason(
+    crate::features::ai::world::outcome_reason::entity_reason(
+        &storage.world(),
         &row.key,
-        &row.kind,
         name,
-        &notices,
         world.now_ms,
-        half,
         &crate::features::schedule::zone::local(),
     )
 }

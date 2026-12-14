@@ -352,6 +352,10 @@ export const MEMORY_REGISTRY: MemoryRegistryInfo = {
       "sort": "state"
     },
     {
+      "name": "insight",
+      "sort": "state"
+    },
+    {
       "name": "name_is",
       "sort": "state"
     },

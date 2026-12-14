@@ -17,6 +17,9 @@
 //!   [`migrate`]: Bot memory v2 §5, §12).
 
 pub mod assemble;
+pub mod dreaming;
+pub mod event;
+pub mod gate;
 pub mod identity;
 pub mod lifecycle;
 pub mod link;
@@ -25,11 +28,17 @@ pub mod migrate;
 pub mod outcome_reason;
 pub mod outcomes;
 pub mod pack;
+pub mod pattern;
 pub mod questions;
 pub mod rate;
+pub mod reflect;
 pub mod resolve;
 pub mod sync;
 
+#[cfg(test)]
+mod dreaming_tests;
+#[cfg(test)]
+mod gate_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

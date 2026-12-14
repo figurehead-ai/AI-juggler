@@ -12,6 +12,10 @@
 //!   `commitment`, `procedure`): one gyrus kind per sort; which event,
 //!   predicate or note it is sits in the node's props (`kind`) and key.
 //!
+//! Bot memory v2 §7.6: every entity kind is a gyrus pointer (no outcome,
+//! no score of its own, never rated); its importance is only where a
+//! walk starts from it.
+//!
 //! The memory score's rules per kind (0.5.7, ADR-0038's 2026-12-07
 //! amendment) are kept as they were: the user 1; what the user prefers,
 //! rules and Accounts 0.6; projects and tasks 0.5; memories, facts and
@@ -64,7 +68,7 @@ pub const KINDS: &[NodeKind] = &[
     NodeKind {
         half_life: 60.0,
         importance: 0.5,
-        rated: true,
+        // §10a: no rating of entity pointers (their memories are rated).
         embedded: true,
         listed_when_kept: true,
         cited_by_turns: true,

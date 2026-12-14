@@ -12,12 +12,21 @@
 //! records ([`super::link::link_existing`]); one key per thing (0.5.10,
 //! [`super::migrate`]: the one-time move, then any alias-keyed node
 //! merged); the entities as the records relate them now, with their names
-//! ([`super::sync`]), and their lifecycle ([`super::lifecycle`]); the
-//! outcomes; the `memory` nodes whose record is gone, forgotten;
-//! then the idle pass ("dreaming": tiers, decay, archive, duplicates,
-//! folds, weak links; [`gyrus::dream`]); then, when Bot has AI, the
-//! memory score's rating of new items ([`super::rate`], 0.5.7), logged as
-//! its own `memory.rated` event, counts only.
+//! ([`super::sync`]), and their lifecycle ([`super::lifecycle`]); what
+//! happened since the last pass, as Events and their Patterns; the
+//! `memory` nodes whose record is gone, forgotten; then the idle pass
+//! ("dreaming": tiers, decay, fading outcomes, archive, duplicates, folds,
+//! weak links; [`gyrus::dream`]); then Bot memory v2's consolidation
+//! (0.5.10, [`super::dreaming`]: old events rolled up into their
+//! patterns, patterns' shape, reflections on probation); then, when Bot
+//! has AI, the memory score's rating of new items ([`super::rate`], 0.5.7)
+//! and the model's reflections over the strongest patterns
+//! ([`super::reflect`]), each logged as its own event.
+//!
+//! 0.5.10 (Bot memory v2 §7): what happened since the last pass is written
+//! as Events and their Patterns ([`super::outcomes`]), never as an
+//! entity's score. The pass's one log event says what moved per item (ids
+//! and verbs), not only counts.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -38,7 +47,7 @@ pub const BATCH: usize = 200;
 pub const PASS: usize = 2_000;
 
 /// What one pass did (numbers only).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Passed {
     /// The index was built in this pass.
     pub built: bool,
@@ -50,8 +59,12 @@ pub struct Passed {
     pub entities: usize,
     /// Memory nodes whose record was gone, forgotten.
     pub dangling: usize,
-    /// 0.5.7: outcomes written as intensity (the memory score).
-    pub outcomes: usize,
+    /// 0.5.10: notices written as events (new or counted).
+    pub events: usize,
+    /// 0.5.10: notices waiting for their subject.
+    pub waiting: usize,
+    /// 0.5.10: Bot memory v2's consolidation.
+    pub consolidated: super::dreaming::Consolidated,
     /// The idle pass's counts.
     pub dreamed: DreamCounts,
     /// Writes in all (tried).
@@ -87,7 +100,76 @@ pub fn pass(state: &Arc<AppState>, busy: &dyn Fn() -> bool) -> Passed {
     if !out.stopped && !busy() {
         rate_new(state, busy);
     }
+    if !out.stopped && !busy() {
+        reflect_new(state, busy);
+    }
     out
+}
+
+/// Bot memory v2's consolidation (§8, [`super::dreaming`]), in what is
+/// left of the pass's write budget.
+fn consolidate(state: &Arc<AppState>, out: &mut Passed, busy: &dyn Fn() -> bool, now_ms: i64) {
+    if busy() || out.writes >= PASS {
+        return;
+    }
+    let Ok(storage) = state.storage.lock() else {
+        return;
+    };
+    let zone = crate::features::schedule::zone::local();
+    let (batch, done) = super::dreaming::plan(&storage.world(), now_ms, &zone, PASS - out.writes);
+    out.writes += batch.ops.len();
+    if !batch.is_empty() {
+        counted(out, state, &storage, &batch, now_ms);
+    }
+    out.stopped |= done.stopped;
+    out.consolidated = done;
+}
+
+/// Dreaming's reflections on Bot's own engine, when Bot has AI (no AI
+/// for Bot: nothing is asked), logged as one `memory.reflected` event
+/// with the keys kept.
+fn reflect_new(state: &Arc<AppState>, busy: &dyn Fn() -> bool) {
+    use crate::features::ai::service;
+    let routed = service::route_on(
+        service::shared(),
+        state,
+        crate::features::ai::dto::AiJob::Bot.job(),
+    );
+    if routed.is_err() {
+        return;
+    }
+    let Ok(world) = crate::features::bot::world::gather(state) else {
+        return;
+    };
+    let model = crate::features::bot::model::Live::new(service::shared(), state);
+    let done = super::reflect::pass(state, &model, &world, busy);
+    if !done.asked {
+        return;
+    }
+    if let Ok(storage) = state.storage.lock() {
+        let mut event = NewEvent::new(
+            state.notifier.clock().now,
+            Stream::Memory,
+            "reflected",
+            Actor::App,
+        );
+        event.payload = serde_json::json!({
+            "kept": done.kept,
+            "dropped": done.dropped,
+            "failed": done.failed,
+        });
+        let _ = storage.ai_log().append(&event, None);
+    }
+}
+
+/// The aliases every key of the upkeep goes through (§5): the identity
+/// step's folder → Account map, so an event on a folder lands on its
+/// Account ([`super::identity::Identity::key`]).
+fn aliases(state: &AppState) -> Box<dyn super::pack::Aliases> {
+    match state.storage.lock() {
+        Ok(storage) => Box::new(super::identity::Identity::load(&storage)),
+        Err(_) => Box::new(super::pack::NoAliases),
+    }
 }
 
 /// The memory score's second step, on Bot's own engine, when Bot has AI
@@ -204,10 +286,10 @@ pub fn pass_over(
         }
         lifecycle_into(state, graph, world, &mut out);
     }
-    // 0.5.7: what happened since the last pass, as the intensity of the
-    // nodes it happened to (before dreaming, so a strong outcome engrains
-    // its node in this pass).
-    outcomes(state, graph, &mut out, busy, now());
+    // 0.5.10: what happened since the last pass, as Events and their
+    // Patterns (before dreaming, so a strong pattern engrains in this
+    // pass).
+    outcomes(state, &mut out, busy, now());
     // A memory node whose record is gone (cleared another way) goes.
     if let Ok(storage) = state.storage.lock() {
         out.dangling = storage
@@ -246,6 +328,7 @@ pub fn pass_over(
             None => break,
         }
     }
+    consolidate(state, &mut out, busy, now());
     finish(state, out)
 }
 
@@ -392,15 +475,45 @@ pub fn sync_soon(state: &Arc<AppState>) {
         });
 }
 
-/// The notices since the cursor, as reinforcements (see
-/// [`super::outcomes`]); the cursor moves past what was read.
-fn outcomes(
-    state: &Arc<AppState>,
-    graph: &gyrus::Graph,
-    out: &mut Passed,
-    busy: &dyn Fn() -> bool,
-    now_ms: i64,
-) {
+/// The notices since the cursor (and those still waiting for their
+/// subject), as Events and Patterns (see [`super::outcomes`]); the cursor
+/// moves past what was read.
+fn outcomes(state: &Arc<AppState>, out: &mut Passed, busy: &dyn Fn() -> bool, now_ms: i64) {
+    use super::outcomes as ev;
+    let zone = crate::features::schedule::zone::local();
+    let aliases = aliases(state);
+    // Those that waited for their subject first, then the new ones.
+    let mut waiting: Vec<i64> = Vec::new();
+    let was = {
+        let Ok(storage) = state.storage.lock() else {
+            return;
+        };
+        let was = ev::waiting_of(
+            storage
+                .app_settings()
+                .get(ev::WAITING)
+                .ok()
+                .flatten()
+                .as_deref(),
+        );
+        let notices: Vec<_> = was
+            .iter()
+            .filter_map(|(id, _)| storage.notices().get(*id).ok().flatten())
+            .collect();
+        if !notices.is_empty() {
+            write_events(
+                state,
+                &storage,
+                &notices,
+                &*aliases,
+                &zone,
+                out,
+                &mut waiting,
+                now_ms,
+            );
+        }
+        was
+    };
     // Read by chunks until caught up (the first pass after an upgrade
     // reads every kept notice; Dev had 1,342), the lock let go between
     // chunks; a question, or the pass's write budget, stops it, and the
@@ -408,41 +521,79 @@ fn outcomes(
     loop {
         if busy() || out.writes >= PASS {
             out.stopped |= busy();
-            return;
+            break;
         }
         let Ok(storage) = state.storage.lock() else {
-            return;
+            break;
         };
         let after = storage
             .app_settings()
-            .get(super::outcomes::AFTER)
+            .get(ev::AFTER)
             .ok()
             .flatten()
             .and_then(|v| v.parse::<i64>().ok())
             .unwrap_or(0);
-        let Ok(notices) = storage.notices().after(after, super::outcomes::PER_READ) else {
-            return;
+        let Ok(notices) = storage.notices().after(after, ev::PER_READ) else {
+            break;
         };
-        let Ok(snap) = graph.snapshot() else {
-            return;
-        };
-        let (batch, last) = super::outcomes::batch(&notices, &snap);
-        drop(snap);
-        if !batch.is_empty() {
-            out.outcomes += batch.ops.len();
-            out.writes += batch.ops.len();
-            counted(out, state, &storage, &batch, now_ms);
-        }
+        let last = write_events(
+            state,
+            &storage,
+            &notices,
+            &*aliases,
+            &zone,
+            out,
+            &mut waiting,
+            now_ms,
+        );
         let Some(last) = last else {
-            return;
+            break;
         };
-        let _ = storage
-            .app_settings()
-            .set(super::outcomes::AFTER, &last.to_string());
-        if notices.len() < super::outcomes::PER_READ {
-            return;
+        let _ = storage.app_settings().set(ev::AFTER, &last.to_string());
+        if notices.len() < ev::PER_READ {
+            break;
         }
     }
+    let kept = ev::still_waiting(&was, &waiting, now_ms);
+    out.waiting = kept.len();
+    if let Ok(storage) = state.storage.lock() {
+        let _ = storage.app_settings().set(
+            ev::WAITING,
+            &serde_json::to_string(&kept).unwrap_or_default(),
+        );
+    }
+}
+
+/// Writes the events `notices` record through the write path, adding to
+/// `out` and `waiting`; the last notice row read.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one pass's state, passed through"
+)]
+fn write_events(
+    state: &Arc<AppState>,
+    storage: &juggler_core::storage::Storage,
+    notices: &[juggler_core::storage::Notice],
+    aliases: &dyn super::pack::Aliases,
+    zone: &jiff::tz::TimeZone,
+    out: &mut Passed,
+    waiting: &mut Vec<i64>,
+    now_ms: i64,
+) -> Option<i64> {
+    let snap = state.world.ready(state, storage)?;
+    let live = super::gate::Live {
+        snap: &snap,
+        reader: storage.world(),
+    };
+    let (batch, read) = super::outcomes::batch(notices, &live, aliases, zone);
+    drop(snap);
+    waiting.extend(read.waiting.iter().copied());
+    if !batch.is_empty() {
+        out.events += read.added + read.counted;
+        out.writes += batch.ops.len();
+        counted(out, state, storage, &batch, now_ms);
+    }
+    read.last
 }
 
 const fn add(total: &mut DreamCounts, more: DreamCounts) {
@@ -456,6 +607,7 @@ const fn add(total: &mut DreamCounts, more: DreamCounts) {
     total.merged += more.merged;
     total.pruned += more.pruned;
     total.engrained += more.engrained;
+    total.settled += more.settled;
 }
 
 /// The pass's one log event, counts only.
@@ -468,13 +620,27 @@ fn finish(state: &Arc<AppState>, out: Passed) -> Passed {
             Actor::App,
         );
         let d = out.dreamed;
+        let out = &out;
         event.payload = serde_json::json!({
             "world": {
                 "built": out.built,
                 "uses": out.uses,
                 "entities": out.entities,
                 "dangling": out.dangling,
-                "outcomes": out.outcomes,
+                "events": out.events,
+                "waiting": out.waiting,
+                "settled": d.settled,
+                "rolled_up": out.consolidated.rolled_up,
+                "shaped": out.consolidated.shaped,
+                "reflections": {
+                    "promoted": out.consolidated.promoted,
+                    "contradicted": out.consolidated.contradicted,
+                    "retired": out.consolidated.retired,
+                },
+                "moved": out.consolidated.moved.iter()
+                    .map(|(key, verb)| serde_json::json!({ "key": key, "verb": verb }))
+                    .collect::<Vec<_>>(),
+                "moved_more": out.consolidated.moved_more,
                 "promoted": d.promoted,
                 "decayed": d.decayed,
                 "salience": d.salience,
