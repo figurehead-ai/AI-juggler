@@ -575,9 +575,27 @@ impl<'a> Writer<'a> {
         let Some(at) = event::Moment::of(c.at_ms, self.zone) else {
             return Written::Refused(Refused::NoWhen);
         };
+        // A kind that splits by values (`split_by`) needs each: what tells
+        // one of its subject's doings from another.
+        let mut split: Vec<&str> = Vec::new();
+        for name in ev.split_by {
+            let value = keyed
+                .iter()
+                .find(|(r, _)| r == name)
+                .map(|(_, k)| k.as_str())
+                .or_else(|| {
+                    said.iter()
+                        .find(|(f, _)| f == name)
+                        .map(|(_, t)| t.as_str())
+                });
+            let Some(value) = value else {
+                return Written::Refused(Refused::Incomplete);
+            };
+            split.push(value);
+        }
         let (Some(event_key), Some(pattern_key)) = (
-            pack::event_key(ev.name, &subject, c.at_ms, self.zone),
-            pack::pattern_key(ev.name, &subject),
+            pack::event_key_split(ev.name, &subject, &split, c.at_ms, self.zone),
+            pack::pattern_key_split(ev.name, &subject, &split),
         ) else {
             return Written::Refused(Refused::NoSubject);
         };
@@ -597,9 +615,12 @@ impl<'a> Writer<'a> {
             half_life: ev.half_life,
         };
         let before = self.current(&event_key);
-        let Some((props, change)) = event::occur(before.as_ref(), &occurrence) else {
+        let Some((mut props, change)) = event::occur(before.as_ref(), &occurrence) else {
             return Written::Known(event_key);
         };
+        // Its pattern's key, so dreaming's roll-up finds the pattern of a
+        // kind that splits by values.
+        props[PATTERN] = json!(pattern_key);
         let valence = on
             .iter()
             .find(|(d, _)| d == OUTCOME)
@@ -914,6 +935,8 @@ pub const PROBATION_CONFIDENCE: f32 = 0.5;
 
 /// A memory's occurrence count prop.
 const COUNT: &str = "count";
+/// An event's prop naming its pattern's key.
+pub const PATTERN: &str = "pattern";
 /// The dimension an event's outcome is on.
 const OUTCOME: &str = "outcome";
 /// A sentence's subject placeholder, and the subject role of a State's

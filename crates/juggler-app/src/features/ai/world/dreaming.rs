@@ -162,7 +162,11 @@ fn roll_up(
         if age < ev.retention || row.authority == Authority::User {
             return true;
         }
-        let pattern_key = text(&row.props, "subject").and_then(|s| pack::pattern_key(ev.name, s));
+        // An event names its pattern (0.5.10: a kind that splits by
+        // values has one per value); one written before by its subject.
+        let pattern_key = text(&row.props, super::gate::PATTERN)
+            .map(str::to_owned)
+            .or_else(|| text(&row.props, "subject").and_then(|s| pack::pattern_key(ev.name, s)));
         if let Some(key) = pattern_key {
             match patterns.iter_mut().find(|(p, _)| p.key == key) {
                 Some((_, n)) => *n += 1,

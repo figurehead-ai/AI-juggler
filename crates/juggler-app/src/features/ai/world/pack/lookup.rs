@@ -366,17 +366,49 @@ pub fn event_key(
     at_ms: i64,
     zone: &jiff::tz::TimeZone,
 ) -> Option<String> {
+    event_key_split(kind, subject_key, &[], at_ms, zone)
+}
+
+/// [`event_key`] for a kind that splits by values ([`EventKind::split_by`]):
+/// `split` holds them, in the row's order (empty for a kind that
+/// doesn't). `None` when their number isn't the row's.
+#[must_use]
+pub fn event_key_split(
+    kind: &str,
+    subject_key: &str,
+    split: &[&str],
+    at_ms: i64,
+    zone: &jiff::tz::TimeZone,
+) -> Option<String> {
     let row = event(kind)?;
+    if split.len() != row.split_by.len() {
+        return None;
+    }
     let bucket = bucket_key(row.bucket, at_ms, zone)?;
-    memory_key(Sort::Event, &[row.name, &bucket, subject_key])
+    let mut parts = vec![row.name, bucket.as_str(), subject_key];
+    parts.extend_from_slice(split);
+    memory_key(Sort::Event, &parts)
 }
 
 /// The key of the pattern of event `kind` about `subject_key`: one per
 /// (event kind, subject).
 #[must_use]
 pub fn pattern_key(kind: &str, subject_key: &str) -> Option<String> {
+    pattern_key_split(kind, subject_key, &[])
+}
+
+/// [`pattern_key`] for a kind that splits by values: one per (event
+/// kind, subject, `split`), `split` in [`EventKind::split_by`]'s order.
+/// `None` when their number isn't the row's.
+#[must_use]
+pub fn pattern_key_split(kind: &str, subject_key: &str, split: &[&str]) -> Option<String> {
     let row = event(kind)?;
-    memory_key(Sort::Pattern, &[row.name, subject_key])
+    if split.len() != row.split_by.len() {
+        return None;
+    }
+    let mut parts = vec![row.name, subject_key];
+    parts.extend_from_slice(split);
+    memory_key(Sort::Pattern, &parts)
 }
 
 /// The key of the State `subject_key` `predicate` `object` (an entity key

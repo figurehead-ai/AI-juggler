@@ -20,6 +20,7 @@
 //!   database (every backup scrub and the cloud copy empty them), and an
 //!   observed record never travels as a setting.
 
+pub mod behaviour;
 pub mod commands;
 pub mod derive;
 
@@ -429,6 +430,9 @@ pub fn pass(state: &Arc<AppState>) -> Passed {
                 .inspect_err(|error| tracing::debug!(%error, "learning: the pass stopped"))
                 .unwrap_or_default();
             link_written(state, &storage, &keys, now);
+            // Bot memory v2 §10a: each act an Event, each thing acted on
+            // a behaviour Pattern.
+            let _ = behaviour::pass(state, &storage, now);
             passed
         },
     )

@@ -59,6 +59,7 @@ const fn kind(name: &'static str, subject_role: &'static str, roles: &'static [R
         half_life: 30.0,
         importance: 0.3,
         sources: &[],
+        split_by: &[],
     }
 }
 
@@ -237,9 +238,13 @@ pub const EVENTS: &[EventKind] = &[
             &[Role::of("user", "user"), Role::of("topic", "topic")],
         )
     },
+    // What Bot noticed the user do (ADR-0042 §7.2): one event per
+    // observation of an act, one Pattern per thing acted on (`about`, its
+    // code: the feed group or the record), its words in `what`.
     EventKind {
         sentence: "{subject} {what}",
-        fields: &["what"],
+        fields: &["what", "about"],
+        split_by: &["about"],
         importance: 0.4,
         half_life: 90.0,
         sources: &[Source::Module("learning")],

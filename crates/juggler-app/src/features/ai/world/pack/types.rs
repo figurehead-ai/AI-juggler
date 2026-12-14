@@ -441,6 +441,15 @@ pub struct EventKind {
     pub importance: f32,
     /// What writes it.
     pub sources: &'static [Source],
+    /// The roles or fields whose value is part of what happened, beside
+    /// its kind and subject (0.5.10, AJ-E3885): one Event per bucket and
+    /// one Pattern per (kind, subject, these values). Empty for most
+    /// kinds: an Account's limit hits are one Pattern. A kind whose
+    /// subject does many different things (the user: what Bot noticed
+    /// them do) names the value that tells them apart, so "you acted on
+    /// release posts" and "you acted on project web" never fold into one
+    /// count.
+    pub split_by: &'static [&'static str],
 }
 
 /// How many objects a predicate holds for one subject at a time.

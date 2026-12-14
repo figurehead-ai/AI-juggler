@@ -9,7 +9,7 @@
 //!   registry's template filled from the stored values, every entity it
 //!   names in the user's words, read now from its module or, for one that
 //!   is gone, from its name snapshot (§5). Never "A account".
-//! - **Who said it and when** ([`said`], [`line`]): a memory's line for a
+//! - **Who said it and when** ([`said`], [`line()`]): a memory's line for a
 //!   model carries its source ("you said", "Bot noticed, not confirmed")
 //!   and its age or its span, composed by code.
 //! - **Reads by subject and by window** ([`about`], [`happened`]), and a

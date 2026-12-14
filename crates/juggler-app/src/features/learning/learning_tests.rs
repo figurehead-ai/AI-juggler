@@ -801,3 +801,114 @@ fn rail_pins_and_opens_are_observed() {
         "off: nothing more"
     );
 }
+
+/// Bot memory v2 §10a (0.5.10, AJ-E3885): each act the user did is an
+/// Event, and each thing they act on is its own behaviour Pattern (the
+/// registry's `split_by`), with the acts' own count, distinct days and
+/// dates: three opens of release posts on three days count 3 on 3 days,
+/// and a fourth group's acts never fold into it. A pass reads only new
+/// acts (the count never doubles). The Pattern is derived from its
+/// observed record, so the item's Forget takes it, and the next pass
+/// takes its events.
+#[test]
+fn what_the_user_does_becomes_a_behaviour_pattern_with_its_counts() {
+    use crate::features::ai::world::link::USER_KEY;
+    use juggler_core::storage::memory::world::memory_key;
+    let (_dir, state) = world_state();
+    let now = crate::commands::now_millis();
+    {
+        let storage = state.storage.lock().unwrap();
+        for day in 0..3 {
+            let at = now - (2 - day) * DAY - HOUR;
+            assert!(record_in(
+                &storage,
+                &act("opened", "group", "release", Some("release")),
+                at
+            ));
+        }
+        assert!(record_in(
+            &storage,
+            &act("dismissed", "group", "chat", Some("chat")),
+            now - HOUR
+        ));
+    }
+    pass(&state);
+    let release = Observation {
+        subject_kind: "group".to_owned(),
+        subject_id: "release".to_owned(),
+        grp: Some("release".to_owned()),
+        ..Observation::default()
+    };
+    let chat = Observation {
+        subject_id: "chat".to_owned(),
+        grp: Some("chat".to_owned()),
+        ..release.clone()
+    };
+    let (key, other) = (
+        behaviour::pattern_of(&release).unwrap(),
+        behaviour::pattern_of(&chat).unwrap(),
+    );
+    assert_ne!(key, other, "two things acted on, two patterns");
+    let props = |key: &str| {
+        let storage = state.storage.lock().unwrap();
+        storage.world().node(key).unwrap().map(|row| row.props)
+    };
+    let p = props(&key).expect("the release posts' pattern");
+    assert_eq!(p["count"], 3, "{p}");
+    assert_eq!(p["distinct_days"], 3, "{p}");
+    assert_eq!(p["subject"], USER_KEY, "the user is its bearer");
+    assert!(
+        p["same"]["what"]
+            .as_str()
+            .unwrap()
+            .contains("\u{201c}release\u{201d} posts"),
+        "{p}"
+    );
+    assert_eq!(props(&other).unwrap()["count"], 1);
+    let events = {
+        let storage = state.storage.lock().unwrap();
+        storage
+            .world()
+            .linked_to(&key, "instance_of", "event", 10)
+            .unwrap()
+    };
+    assert_eq!(
+        events.len(),
+        3,
+        "one event a day, each linked to its pattern"
+    );
+    // Read again: no new act, no new count.
+    pass(&state);
+    assert_eq!(
+        props(&key).unwrap()["count"],
+        3,
+        "a pass reads only new acts"
+    );
+    // The pattern rests on the observed record; its Forget takes both.
+    let record = {
+        let storage = state.storage.lock().unwrap();
+        storage
+            .memory()
+            .current(&behaviour::about_of(&release))
+            .unwrap()
+    };
+    if let Some(record) = record {
+        assert!(linked(
+            &state,
+            &key,
+            "derived_from",
+            &memory_key(&record.subject_id)
+        ));
+        {
+            let storage = state.storage.lock().unwrap();
+            assert!(forget_one(&storage, &record.subject_key, now).unwrap());
+        }
+        assert!(props(&key).is_none(), "the item's forget takes its pattern");
+        pass(&state);
+        assert_eq!(
+            node_count(&state, &events[0].key),
+            0,
+            "the next pass takes its events"
+        );
+    }
+}
