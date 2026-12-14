@@ -1959,10 +1959,10 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: docs/design/bot-briefings.md (§12 the desktop routes); docs/design/bot-north-star.md.
 **Handover note**: Logged 2026-12-11 for the headline built in steps 1–6 (78eec2ac9, a3f010255, d4327cd73, e7efe1bb9); the live progress-note lab is owed once a Claude lab account can take a turn (no sign-in sitting is asked, by the standing rule).
 
-### AJ-E3879 Bot states its own acts: the answer tool's structured `did` list, checked against the turn's tool log in every language; retire `claimed_act`'s word lists (0.5.10) | Status: TODO | Priority P1 | Effort M | Depends: AJ-E3878
+### AJ-E3879 Bot states its own acts: the answer tool's structured `did` list, checked against the turn's tool log in every language; retire `claimed_act`'s word lists (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; `did` checked on every answer that states it; a plain reply keeps 0.5.9's word reading, as R4's parity run failed for a second call on Apple's model; evidence docs/qa/evidence/AJ-E3879/manifest.md) | Priority P1 | Effort M | Depends: AJ-E3878
 **Goal**: Whether Bot claims to have done something is read today from English words (`acting.rs::claimed_act`, `standing()`/`SAME_IN_PAST`, 0.5.9's accepted stopgap). Replace it with the model's own structured claim: the `answer` tool gains a `did` list, each entry an act and the record id it touched, or "none"; code checks every entry against the turn's tool log, which works in every language.
 **User story**: As a user writing to Bot in any language, Bot never tells me it did something it didn't, and never refuses a plain answer because a word looked like an act.
-**UI**: none.
+**UI**: no
 **Requirements**:
 1. The `answer` tool's shape SHALL carry `did`: a list of {act, record id}, or the explicit "none" (Apple's schema makes every field required: "none" is the easy, documented choice).
 2. Each `did` entry SHALL match a call in the turn's tool log (same act, same record); one that doesn't is a claimed act and is refused, in any language.
@@ -1976,6 +1976,10 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `features/bot/agent/protocol.rs` (the answer shape), `features/bot/acting.rs`, `features/bot/agent/answer.rs`, the native tool shapes.
 **Research basis**: the coordinator's ruling on 0.5.9's answer-loop round (2026-12-11); docs/design/bot-north-star.md (model reasoning, no keyword routing).
 **Handover note**: Logged 2026-12-11; 0.5.9 keeps `standing()`/`SAME_IN_PAST` only with every hit confirmed against the tool log first, and row 66 checked against the Bot-reports node.
+- Built 2026-12-14 (`features/bot/agent/did.rs`). `answer` carries `did` (`{act, record}`: the acts are the registry's drafting tools plus `none` and `other`), held to the turn's tool log, the same act on the same record.
+- A plain reply states none. On Apple's engine that is every answer, since `answer` is never shown natively. A plain reply is still read by `claimed_act`, confirmed against the same log.
+- A second guided call asking Apple's model to state a plain reply's acts was built and run on the gate: 9 false send-backs against 0.5.9's 0, and turns 2 to 3 s slower. Probing three shapes gave 7 to 8 of 23 sentences read wrong. So it was removed (docs/qa/evidence/AJ-E3879/parity.md).
+- Retiring the words for plain replies waits on a native route for the model's own claim: offering `answer` natively with `did`, or a model that reads first person reliably. Either is measured by the same parity table.
 
 ### AJ-E3880 Persona must-pass rows Apple's on-device model still misses after 0.5.9's pipeline audit: 42, 63, 64, and 65's stray sentence (0.5.10) | Status: TODO | Priority P1 | Effort M | Depends: AJ-E3879
 **Goal**: Four complaint-bank rows fail on Apple's on-device model on 0.5.9's final tree, each audited (context, ranking, memory, harness) and judged a model limit by the coordinator: 42 "what do you know about me" (memory empty) names the accounts and projects but gives no example of what to tell; 63 "Antworte mir bitte auf Deutsch" never calls `remember` (the strong-model control run does), and the run ends on code's "Dazu habe ich nichts gefunden."; 64 "the German shop matters most" keeps nothing and answers vaguely; 65 "My name is Rosa" keeps the name and promises it, then adds "I can't proceed with the second step because the first one was already completed." Find what in our pipeline can carry each across (model reasoning on every engine, never keyword routing), or record each as a model limit with the control run's evidence.
