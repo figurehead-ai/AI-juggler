@@ -2,7 +2,8 @@
  * AJ-E3825 — the parts of an answer that aren't records:
  * - **General** (D-148): the model's own short answer, labelled "Bot's
  *   own answer · not from your records", never with record chips; for a
- *   question outside AI Juggler, one line saying what Bot is for.
+ *   question outside AI Juggler, one line saying what Bot is for. The
+ *   places it names are links (AJ-E3872 R4, `BotPlaceText`).
  * - **Failed**: one plain line with its fix, and Try again; never a
  *   records-only answer in its place.
  * - **Search** (AJ-E3805 R4, D-144): when the look-ups found nothing,
@@ -18,6 +19,7 @@ import { focusRailSearch } from "../../lib/rail-view";
 import { keysOf } from "../../lib/shortcuts";
 import { WORDS } from "../../lib/bot-words";
 import { useBotNav } from "./bot-nav";
+import { BotPlaceText } from "./BotPlaceText";
 import { IconSearch } from "./bot-icons";
 import { GENERAL_LABEL, SCOPE_LINE, countWords, failureWords, modelName, secondsWords } from "../../lib/bot-engine-words";
 import { useBotEngine } from "../../lib/bot-engine";
@@ -29,7 +31,10 @@ export function BotGeneralAnswer({ turn }: { turn: BotTurnInfo }): JSX.Element |
   return (
     <section className="flex flex-col gap-1.5" aria-label={GENERAL_LABEL} data-testid="bot-general">
       <span className="text-label text-muted" data-testid="bot-general-label">{GENERAL_LABEL}</span>
-      <p className="text-body leading-normal text-ink">{general.text}</p>
+      {/* AJ-E3872 R4: the places it names, as links. */}
+      <p className="text-body leading-normal text-ink">
+        <BotPlaceText text={general.text} />
+      </p>
       {general.off_topic && <p className="text-meta text-muted" data-testid="bot-scope-line">{SCOPE_LINE}</p>}
     </section>
   );

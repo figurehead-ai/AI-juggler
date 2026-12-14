@@ -24,7 +24,7 @@ function answered(row: BotRowInfo): BotTurnInfo {
 
 function mount(row: BotRowInfo) {
   const openRow = vi.fn();
-  const nav: BotNav = { openRow, goTo: null, openShortcut: () => undefined, openSettings: () => undefined };
+  const nav: BotNav = { openRow, goTo: null, openShortcut: () => undefined, openSettings: () => undefined, openPlace: () => undefined };
   render(
     <BotNavContext.Provider value={nav}>
       <BotActions turn={answered(row)} latest said={false} />

@@ -6,6 +6,7 @@
 import { createContext, useContext } from "react";
 import type { BotRowInfo } from "../../types/generated/BotRowInfo";
 import type { BotShortcut } from "../../types/generated/BotShortcut";
+import type { PlaceTarget } from "../../lib/bot-places";
 
 export interface BotNav {
   /** The record's page. */
@@ -16,6 +17,9 @@ export interface BotNav {
   openShortcut: (shortcut: BotShortcut) => void;
   /** Settings › AI (or one of its panes). */
   openSettings: (pane?: "ai-models" | "ai") => void;
+  /** AJ-E3872 R4: a place an answer names, by its id (a Settings pane or
+   * section, a guide page or section). */
+  openPlace: (target: PlaceTarget) => void;
 }
 
 const NONE: BotNav = {
@@ -23,6 +27,7 @@ const NONE: BotNav = {
   goTo: null,
   openShortcut: () => undefined,
   openSettings: () => undefined,
+  openPlace: () => undefined,
 };
 
 export const BotNavContext = createContext<BotNav>(NONE);

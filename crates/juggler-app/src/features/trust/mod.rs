@@ -4,6 +4,7 @@
 //! address, from the tool's adapter or the page's own claims list.
 
 pub mod commands;
+pub mod guide_pages;
 
 use std::sync::Arc;
 
@@ -11,22 +12,6 @@ use crate::state::AppState;
 
 /// Where the repository's files and its private report live.
 const REPOSITORY: &str = "https://github.com/figurehead-ai/AI-juggler";
-/// The user guide's pages the app links to (docs/guide).
-const GUIDE_PAGES: &[&str] = &[
-    "switching",
-    "accounts",
-    "first-run",
-    "pools",
-    "ai-models",
-    "notifications",
-    "processes",
-    // AJ-E3404: the reply area's "What does this mean?" for a session AI
-    // Juggler can't send to.
-    "sessions-and-the-terminal",
-    // AJ-E3617: the legend's "What the colours mean".
-    "colours",
-];
-
 /// The claims the page shows, as the app was built with them.
 const CLAIMS: &str = include_str!("../../../../../ui/src/lib/trust-claims.json");
 
@@ -78,10 +63,12 @@ pub fn link_url(state: &Arc<AppState>, kind: &str, id: &str) -> Option<String> {
         // shown now with that id, on our website only.
         "notice" => crate::features::notices::link_url(state, id),
         // A section of the user guide ("switching#keep-or-stop-the-
-        // original"): a page the guide has, and a plain anchor.
+        // original"): a page the guide has, and a plain anchor. AJ-E3872
+        // R4: every page bundled for Bot (Bot's answers and its setup
+        // walk link any of them), one list (`guide_pages`).
         "guide" => {
             let (page, anchor) = id.split_once('#').unwrap_or((id, ""));
-            let known = GUIDE_PAGES.contains(&page);
+            let known = guide_pages::known(page);
             let plain = anchor
                 .chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
@@ -148,6 +135,17 @@ mod tests {
             None,
             "a plain anchor only"
         );
+        assert_eq!(link_url(&state, "guide", "no-such-page"), None);
+        // AJ-E3872 R4 (and AJ-E3871's walk, which links bot, tasks,
+        // keep-work-going and whats-open): every bundled page and each of
+        // its sections opens.
+        for page in guide_pages::pages() {
+            assert!(link_url(&state, "guide", page.id).is_some(), "{}", page.id);
+            for section in &page.sections {
+                let id = format!("{}#{}", page.id, section.anchor);
+                assert!(link_url(&state, "guide", &id).is_some(), "{id}");
+            }
+        }
     }
 
     #[test]
