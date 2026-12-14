@@ -1744,10 +1744,10 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: The coordinator's root cause (feed-rollup.ts `splitAway`, feed-words.ts `sentence()` fallback), checked against the code.
 **Handover note**: Found by the maintainer on 0.5.8 ("this is not a bot report"), logged by the coordinator's order 2026-12-11. Briefings step 4 replaces these surfaces; the night-away walk runs with it.
 
-### AJ-E3871 Bot onboarding: setting up AI Juggler by talking to Bot, skippable and resumable (0.5.10, design first) | Status: TODO (design for review: docs/design/bot-onboarding.md) | Priority P1 | Effort L | Depends: AJ-E3872
+### AJ-E3871 Bot onboarding: setting up AI Juggler by talking to Bot, skippable and resumable (0.5.10, design first) | Status: DONE (2026-12-14, release/0.5.10; built to docs/design/bot-onboarding.md; evidence docs/qa/evidence/AJ-E3871/manifest.md) | Priority P1 | Effort L | Depends: AJ-E3872
 **Goal**: A new or returning user sets AI Juggler up in a conversation with Bot: what they use, adding it, the Mac permissions with our priming, keep running, pools, reports and notifications, a tour. Each step is proposed by Bot and confirmed by the user's own click.
 **User story**: As a vibe-coder on day one with three Claude profiles and Codex, I tell Bot what I use and click through its proposals, learning what each thing is for. I can skip at any point, and Bot remembers that and never nags.
-**UI**: yes (Bot's walk cards, Bot's empty state "Continue setup")
+**UI**: yes (Bot's walk cards, Bot's empty state "Continue setup"). The six usability answers (PAT-USE) are written in `crates/juggler-app/src/features/bot/setup.rs`'s module doc, for the cards, the line under Bot's newest answer and the start screen's offer and entry.
 **Requirements**:
 1. The design (docs/design/bot-onboarding.md) SHALL be reviewed by the coordinator and the maintainer before any build.
 2. Every action SHALL be a card the user clicks that opens the app's own flow; nothing added automatically (D-127, the no-automatic-adding ruling); no system prompt without its priming sheet (PAT-OSP).
@@ -1763,7 +1763,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Visual testing**: Each topic's card, both themes.
 **Files to touch**: to be settled by the design review.
 **Research basis**: The maintainer's ruling 2026-12-11 (relayed by the coordinator); the tasks ruling the same day; the onboarding hand-holding ruling (2026-11-23); D-127; PAT-OSP.
-**Handover note**: Logged 2026-12-11 by the coordinator's order; design written, waiting on review. Must not slow 0.5.9.
+**Handover note**: Logged 2026-12-11 by the coordinator's order; design written, waiting on review. Must not slow 0.5.9. Built 2026-12-14 on release/0.5.10: the walk's topics are a table (`bot/setup.rs`), its state one note in Bot's memory (`setup:user`), every turn a run of Bot's loop that drafts the step (`draft`, `what: setup`), the card built by code; the window's offer, cards, line under the answer and Set up again in `ui/src/components/bot/BotSetup*.tsx`. From AJ-E3872 it uses the guide passage of each topic's page in the step's facts and links the page from the card (that task's req. 4 for the walk). Left: §11's measurement (offered, started, finished, skipped at which topic) needs new usage-statistics kinds and their privacy notes; a follow-up.
 
 ### AJ-E3872 Bot's knowledge base: the guide and AI Juggler's own features as world-model nodes in every call's context (0.5.9) | Status: IN PROGRESS (2026-12-11, release/0.5.9) | Priority P0 | Effort M | Depends: AJ-E3836
 **Goal**: Bot answers "how often do you create bot reports", "when's the next report" and "how do I add an account" from AI Juggler's own guide and its live feature facts, on every engine.
