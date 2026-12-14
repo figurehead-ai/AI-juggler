@@ -6,15 +6,23 @@
  *
  * - The icon is read by the backend from the app's bundle, once it is on
  *   screen, and kept in memory for every row that shows the same app.
- * - Until it arrives, a quiet square holds its place.
+ * - Until it arrives, a quiet square holds its place; on screen, never
+ *   past the read's deadline (AJ-E1552, AJ-E1559), then the letters.
  * - When the app isn't installed or its icon can't be read, a clean one-
  *   letter mark stands in at every size, centred and never cut off, at
  *   12 px or more.
  * - The profile is never drawn on it (`ProfileBadge`, beside it).
  *
  * Decorative (`alt=""`): the app's name is always beside it in words.
+ *
+ * Usability (PAT-USE, AJ-E1559): everyone sees app icons on Home, the rail
+ * and Your apps and expects the app's own; a newcomer sees it or its
+ * letters, never a lasting grey square; every icon goes through
+ * `AppIconTile`; with no icon to be had, the letters; no system prompt;
+ * an icon off screen is still read only once it comes on screen
+ * (AJ-E805), but one on screen never waits past the read's deadline.
  */
-import { memo, useEffect, useRef, useState, type JSX, type ReactNode } from "react";
+import { memo, useEffect, useState, type JSX, type ReactNode } from "react";
 import { useLoadDeadline } from "../lib/loading";
 import { appIconRead, type AppIconAsk, type AppIconPixels } from "../lib/ipc/appIcons";
 import { IconJuggler } from "./icons";
@@ -101,21 +109,85 @@ export function useAppIcon(ask: AppIconAsk, px: AppIconPixels, visible: boolean)
   return read;
 }
 
-/** Whether `element` is on screen yet (always, without an observer). */
-function useOnScreen(element: React.RefObject<HTMLElement | null>, skip: boolean): boolean {
+/** AJ-E1559: how long an icon waits for the observer before it checks
+ * its own place on screen. */
+export const PLACE_CHECK_MS = 500;
+
+/** Whether `node` is drawn where it can be seen: it has a size, and some of
+ * it is inside the window and inside every box around it that clips. */
+export function inView(node: HTMLElement): boolean {
+  const box = node.getBoundingClientRect();
+  if (box.width === 0 || box.height === 0) return false;
+  let top = Math.max(box.top, 0);
+  let left = Math.max(box.left, 0);
+  let bottom = Math.min(box.bottom, window.innerHeight);
+  let right = Math.min(box.right, window.innerWidth);
+  for (let up = node.parentElement; up && bottom > top && right > left; up = up.parentElement) {
+    const style = getComputedStyle(up);
+    if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+    const clip = up.getBoundingClientRect();
+    top = Math.max(top, clip.top);
+    left = Math.max(left, clip.left);
+    bottom = Math.min(bottom, clip.bottom);
+    right = Math.min(right, clip.right);
+  }
+  return bottom > top && right > left;
+}
+
+/** The icons still waiting to be seen, checked again (once a frame at
+ * most) whenever anything scrolls or the window resizes: one listener for
+ * all of them. */
+const waiting = new Set<() => void>();
+let checkQueued = false;
+function checkWaiting(): void {
+  if (checkQueued) return;
+  checkQueued = true;
+  requestAnimationFrame(() => {
+    checkQueued = false;
+    for (const check of [...waiting]) check();
+  });
+}
+function watchPlace(check: () => void): () => void {
+  if (waiting.size === 0) {
+    window.addEventListener("scroll", checkWaiting, { capture: true, passive: true });
+    window.addEventListener("resize", checkWaiting, { passive: true });
+  }
+  waiting.add(check);
+  return () => {
+    waiting.delete(check);
+    if (waiting.size === 0) {
+      window.removeEventListener("scroll", checkWaiting, { capture: true });
+      window.removeEventListener("resize", checkWaiting);
+    }
+  };
+}
+
+/** Whether the element the returned ref holds is on screen yet (always,
+ * without an observer). AJ-E1559: it watches the element the ref holds
+ * now (a new node is watched afresh, never a stale one), and an observer
+ * that never reports can't keep an icon in view waiting: its own place
+ * is checked a moment after it is drawn and whenever the page scrolls. */
+export function useOnScreen(skip: boolean): [boolean, (node: HTMLElement | null) => void] {
+  const [node, setNode] = useState<HTMLElement | null>(null);
   const [seen, setSeen] = useState(skip || typeof IntersectionObserver === "undefined");
   useEffect(() => {
-    if (seen || !element.current) return;
+    if (seen || !node) return;
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        setSeen(true);
-        observer.disconnect();
-      }
+      if (entries.some((entry) => entry.isIntersecting)) setSeen(true);
     }, { rootMargin: "120px" });
-    observer.observe(element.current);
-    return () => observer.disconnect();
-  }, [element, seen]);
-  return seen;
+    observer.observe(node);
+    const check = () => {
+      if (inView(node)) setSeen(true);
+    };
+    const later = setTimeout(check, PLACE_CHECK_MS);
+    const unwatch = watchPlace(check);
+    return () => {
+      observer.disconnect();
+      clearTimeout(later);
+      unwatch();
+    };
+  }, [node, seen]);
+  return [seen, setNode];
 }
 
 /** macOS rounds an app's square at about 22.5 % of its side. */
@@ -175,10 +247,9 @@ export const AppIconTile = memo(function AppIconTile({
    * icon to be had (a tool's allowed mark, its filled letter mark). */
   fallback?: ReactNode;
 }): JSX.Element {
-  const box = useRef<HTMLSpanElement | null>(null);
   const px = pixelsFor(size);
   const cached = keyOf({ appId, appPid }, px);
-  const visible = useOnScreen(box, cached !== null && icons.has(cached));
+  const [visible, box] = useOnScreen(cached !== null && icons.has(cached));
   const { url, done } = useIconRead({ appId, appPid }, px, visible, name);
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [url]);

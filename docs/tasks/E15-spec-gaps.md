@@ -950,7 +950,7 @@ Step 2, "Sign in": (1) a newcomer signing in expects the provider's own page, no
 4. An Opus side-by-side critique in both themes before any baseline.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E1558/manifest.md`.
 
-### AJ-E1559 An app's icon never waits for ever: its read has a deadline however the on-screen observer behaves | Status: PLANNED (0.5.10) | Priority P2 | Effort S | Depends: AJ-E1552
+### AJ-E1559 An app's icon never waits for ever: its read has a deadline however the on-screen observer behaves | Status: DONE (2026-12-14, release/0.5.10; the icon checks its own place when the observer is silent, and watches its current node; evidence docs/qa/evidence/AJ-E1559/manifest.md) | Priority P2 | Effort S | Depends: AJ-E1552
 **Goal**: AJ-E1552's rule (nothing loads for ever) holds for every app icon: a skeleton square becomes the icon or its letters within the deadline, on screen or not.
 **User story**: As someone glancing at Home or the rail, I never see a grey square where an app's icon should be.
 **UI**: yes (the app icon's loading state only; no new words)
