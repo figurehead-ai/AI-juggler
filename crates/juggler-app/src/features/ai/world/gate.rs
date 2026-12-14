@@ -88,6 +88,15 @@ pub enum Provenance {
         /// The turn's id.
         turn: String,
     },
+    /// The user's own setting, saved on a screen (a watch, a feed lean, a
+    /// report preference; §10a): the user's authority, its evidence the
+    /// setting's record and version (`watches:w-1@v2`).
+    Setting {
+        /// The module that keeps the setting.
+        module: String,
+        /// Its record and version.
+        id: String,
+    },
     /// Dreaming's reflection, citing the memories it rests on.
     Model {
         /// The node keys it cites.
@@ -103,13 +112,14 @@ impl Provenance {
             Self::Notice { id, .. } => format!("notice:{id}"),
             Self::Module { name, id } => format!("{name}:{id}"),
             Self::User { turn } => format!("turn:{turn}"),
+            Self::Setting { module, id } => format!("{module}:{id}"),
             Self::Model { cites } => cites.join(","),
         }
     }
 
     fn authority(&self) -> Authority {
         match self {
-            Self::User { .. } => Authority::User,
+            Self::User { .. } | Self::Setting { .. } => Authority::User,
             Self::Model { .. } => Authority::Model,
             Self::Notice { .. } | Self::Module { .. } => Authority::App,
         }
@@ -120,6 +130,7 @@ impl Provenance {
             Self::Notice { kind, .. } => kind.trim().is_empty(),
             Self::Module { name, id } => name.trim().is_empty() || id.trim().is_empty(),
             Self::User { turn } => turn.trim().is_empty(),
+            Self::Setting { module, id } => module.trim().is_empty() || id.trim().is_empty(),
             Self::Model { cites } => cites.iter().all(|c| c.trim().is_empty()),
         }
     }
@@ -131,7 +142,8 @@ impl Provenance {
                 kind == k && key_suffix.is_none_or(|s| key.ends_with(s))
             }
             (Source::Module(name), Self::Module { name: n, .. }) => name == n,
-            (Source::User, Self::User { .. }) | (Source::Model, Self::Model { .. }) => true,
+            (Source::User, Self::User { .. } | Self::Setting { .. })
+            | (Source::Model, Self::Model { .. }) => true,
             _ => false,
         })
     }
@@ -691,12 +703,23 @@ impl<'a> Writer<'a> {
             return Written::Refused(Refused::Incomplete);
         };
         let evidence = c.provenance.evidence();
+        let label = match (&object_key, value) {
+            (None, Some(Words::Trusted(text))) => Label::Trusted(text.trim().to_owned()),
+            _ => Label::none(),
+        };
         if let Some(props) = self.current(&key) {
             let mut props = props;
             if !add_evidence(&mut props, &evidence, c.at_ms) {
                 return Written::Known(key);
             }
-            self.put(self.restated(&key, props, c, p.importance));
+            // A re-say keeps the words its label holds (0.5.10: it was
+            // written empty, out of the keyword index), and is current
+            // again (a closed State said again holds again).
+            let from = props.get("valid_from").and_then(Value::as_i64);
+            let mut node = self.restated(&key, props, c, p.importance);
+            node.label = label;
+            node.valid_from = from.or(Some(c.at_ms));
+            self.put(node);
             return Written::Counted(key);
         }
         let mut props = json!({
@@ -708,10 +731,6 @@ impl<'a> Writer<'a> {
         });
         self.on_probation(c, &mut props);
         add_evidence(&mut props, &evidence, c.at_ms);
-        let label = match (&object_key, value) {
-            (None, Some(Words::Trusted(text))) => Label::Trusted(text.trim().to_owned()),
-            _ => Label::none(),
-        };
         let mut node = self.restated(&key, props, c, p.importance);
         node.label = label;
         node.valid_from = Some(c.at_ms);
@@ -818,7 +837,10 @@ impl<'a> Writer<'a> {
             if !add_evidence(&mut props, &evidence, c.at_ms) {
                 return Written::Known(key);
             }
-            self.put(self.restated(&key, props, c, f.importance));
+            // A re-say keeps its sentence as its label (0.5.10).
+            let mut node = self.restated(&key, props, c, f.importance);
+            node.label = Label::Trusted(sentence);
+            self.put(node);
             return Written::Counted(key);
         }
         let mut props = json!({ "form": f.name, "subject": subject_key, "said_at": c.at_ms });

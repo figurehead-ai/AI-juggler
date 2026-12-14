@@ -36,6 +36,7 @@ pub mod rate;
 pub mod reflect;
 pub mod relations;
 pub mod resolve;
+pub mod stated;
 pub mod sync;
 
 #[cfg(test)]
@@ -46,6 +47,8 @@ mod dreaming_tests;
 mod gate_tests;
 #[cfg(test)]
 mod links_tests;
+#[cfg(test)]
+mod stated_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

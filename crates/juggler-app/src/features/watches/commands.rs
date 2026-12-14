@@ -592,6 +592,11 @@ fn write(
         )?
     };
     let ended = info.state == WatchStateInfo::Ended;
+    // 0.5.10 (Bot memory v2 §10a): the watch as Bot's memory, a
+    // Commitment of the user's, current while it is asked for.
+    if let Ok(storage) = state.storage.lock() {
+        super::memory::sync(state, &storage, &registry, &stored, ended, now.now_ms);
+    }
     // 0.5.2 G32: a group target's open sessions, armed from now for what
     // counts from the start (idle for).
     let open = if stored

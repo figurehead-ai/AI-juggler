@@ -481,6 +481,68 @@ pub fn save(
     Ok(keys)
 }
 
+/// The module whose settings report preferences are (their memory's
+/// evidence).
+const MODULE: &str = "reports";
+/// The registry's predicate a report preference is, about the user.
+const REPORT_PREF: &str = "report_pref";
+
+/// 0.5.10 (Bot memory v2 §10a): the report preference kept under `key`,
+/// as Bot's memory: a `report_pref` State on the user's node in its
+/// setting's words, said by the user's own setting; a new value closes
+/// the one before.
+pub fn memory_of(state: &std::sync::Arc<crate::state::AppState>, storage: &Storage, key: &str) {
+    let Ok(Some(record)) = storage.memory().current(key) else {
+        return;
+    };
+    let saved = crate::features::ai::world::stated::Saved {
+        module: MODULE,
+        record: key,
+        version: record.as_of_ms,
+        at_ms: record.as_of_ms,
+    };
+    crate::features::ai::world::stated::say(
+        state,
+        storage,
+        &crate::features::ai::world::stated::state(REPORT_PREF, &record.text, &saved),
+        &saved,
+    );
+}
+
+/// The report preference under `key` was forgotten at `at_ms`: its memory
+/// closes.
+pub fn memory_forgot(
+    state: &std::sync::Arc<crate::state::AppState>,
+    storage: &Storage,
+    key: &str,
+    at_ms: i64,
+) {
+    let saved = crate::features::ai::world::stated::Saved {
+        module: MODULE,
+        record: key,
+        version: at_ms,
+        at_ms,
+    };
+    crate::features::ai::world::stated::unsay(
+        state,
+        storage,
+        crate::features::ai::world::pack::Sort::State,
+        &saved,
+    );
+}
+
+/// Every report preference kept, as its memory (the one-time pass over
+/// those kept before 0.5.10); how many.
+pub fn memory_all(state: &std::sync::Arc<crate::state::AppState>, storage: &Storage) -> usize {
+    let Ok(prefs) = read(storage) else {
+        return 0;
+    };
+    for (key, _) in &prefs.rows {
+        memory_of(state, storage, key);
+    }
+    prefs.rows.len()
+}
+
 #[cfg(test)]
 #[path = "prefs_tests.rs"]
 mod tests;

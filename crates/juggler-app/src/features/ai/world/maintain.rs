@@ -304,6 +304,9 @@ pub fn pass_over(
     // Patterns (before dreaming, so a strong pattern engrains in this
     // pass).
     outcomes(state, &mut out, busy, now());
+    // 0.5.10 (Bot memory v2 §10a): the watches and preferences kept
+    // before this version, once, as the user's Commitments and States.
+    super::stated::migrate(state);
     // A memory node whose record is gone (cleared another way) goes.
     if let Ok(storage) = state.storage.lock() {
         out.dangling = storage

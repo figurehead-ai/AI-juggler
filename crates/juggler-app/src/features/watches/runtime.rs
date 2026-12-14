@@ -915,6 +915,9 @@ pub fn record(state: &Arc<AppState>, outcome: &Outcome) {
         }
         for expiry in &outcome.ended {
             let _ = store.log_end(expiry);
+            // 0.5.10 (Bot memory v2 §10a): an ended watch's Commitment
+            // closes.
+            super::memory::ended(state, &storage, &expiry.watch, expiry.at_ms);
         }
     }
     crate::features::notifications::watch_alerts::fired(state, &outcome.fires);

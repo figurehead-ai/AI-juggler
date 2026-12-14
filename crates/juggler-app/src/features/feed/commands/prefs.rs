@@ -18,6 +18,8 @@ use juggler_core::storage::memory::{
 
 use crate::error::{AppError, AppResult};
 use crate::features::ai::memory::{RedactionSecrets, memory_error};
+use crate::features::ai::world::pack::Sort;
+use crate::features::ai::world::stated::{self, Saved};
 use crate::state::AppState;
 
 /// The groups a post's kind falls in: what "the kind of event" a lean
@@ -110,6 +112,61 @@ fn group_words(group: &str) -> Option<&'static str> {
         .find(|(code, _)| *code == group)
         .map(|(_, words)| *words)
 }
+
+/// A lean's words: "Fewer switch posts", "More usage posts in web-app";
+/// `None` for a lean or group that isn't one.
+fn lean_words(lean: &str, group: &str, about: Option<&str>) -> Option<String> {
+    let words = group_words(group)?;
+    let lean = match lean {
+        "more" => "More",
+        "less" => "Fewer",
+        _ => return None,
+    };
+    let about = about
+        .map(str::trim)
+        .filter(|a| !a.is_empty())
+        .map(|a| format!(" in {a}"))
+        .unwrap_or_default();
+    Some(format!("{lean} {words} posts{about}"))
+}
+
+/// The registry's predicate a lean is, about the user (Bot memory v2
+/// §10a).
+const LEANING: &str = "feed_leaning";
+
+/// 0.5.10 (Bot memory v2 §10a): a lean kept, as Bot's memory: a
+/// `feed_leaning` State on the user's node, said by the user's own
+/// setting; a new lean on its scope closes the one before.
+pub fn memory_of(state: &Arc<AppState>, storage: &Storage, lean: &FeedLeanInfo) {
+    let Some(words) = lean_words(&lean.lean, &lean.group, lean.about.as_deref()) else {
+        return;
+    };
+    let saved = Saved {
+        module: MODULE,
+        record: &lean.key,
+        version: lean.at_ms,
+        at_ms: lean.at_ms,
+    };
+    stated::say(
+        state,
+        storage,
+        &stated::state(LEANING, &words, &saved),
+        &saved,
+    );
+}
+
+/// Every lean kept, as its memory (the one-time pass over the leans kept
+/// before 0.5.10); how many.
+pub fn memory_all(state: &Arc<AppState>, storage: &Storage) -> usize {
+    let leans = leans_in(storage).unwrap_or_default();
+    for lean in &leans {
+        memory_of(state, storage, lean);
+    }
+    leans.len()
+}
+
+/// The module whose settings leans are (their memory's evidence).
+const MODULE: &str = "feed";
 
 /// The record a lean is kept as, `None` when the ask isn't one.
 #[must_use]
@@ -268,6 +325,10 @@ pub async fn feed_lean(
                 subject: "memory",
                 message: "unavailable".to_owned(),
             })??;
+        // 0.5.10 (Bot memory v2 §10a): and Bot's memory of it.
+        if let Some(lean) = &kept {
+            memory_of(state, &storage, lean);
+        }
         // ADR-0042 §7.1: the lean is a stated preference and an
         // observation: on its project when it names one, else its group.
         if kept.is_some() {
@@ -328,6 +389,18 @@ pub async fn feed_unlean(state: tauri::State<'_, Arc<AppState>>, key: String) ->
         });
     }
     crate::ipc::blocking(state.inner(), "feed", move |state| {
+        // 0.5.10 (Bot memory v2 §10a): the lean's memory is no longer
+        // what the user wants.
+        if let Ok(storage) = state.storage.lock() {
+            let at_ms = juggler_core::model::Timestamp::now().millis();
+            let saved = Saved {
+                module: MODULE,
+                record: &key,
+                version: at_ms,
+                at_ms,
+            };
+            stated::unsay(state, &storage, Sort::State, &saved);
+        }
         crate::features::ai::memory::forget(state, &key, &Actor::User).map(|_| ())
     })
     .await
