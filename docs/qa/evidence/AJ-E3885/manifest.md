@@ -17,7 +17,8 @@ Status: **DONE** (2026-12-14, release/0.5.10).
 | R7 | PASS | core `world_forget.rs` (`forget_world`, `gyrus:<key>` tombstones that the backup scrub and restore apply through `forget_in`); `ai/memory/mod.rs` `forget_entity`; `retrieval.rs` recall through gyrus `about` links. Tests: core `world_forget::{forgetting_an_entity_takes_its_memories_and_tombstones_them, forgetting_what_bot_learned_takes_model_and_learned_memories, recall_by_entity_goes_through_the_world_model}`; app `ai::memory::world_forget_tests::every_sort_is_really_deleted` (the canary over every sort). |
 | R8 | PASS | Maintainer-shaped fixture (13 Accounts across 7 tools, 7 Claude folders on 5, 8 limit hits with a burst of 3): §11.2, §11.4, §11.5, §11.6 in `consumers_tests`. Persona bank: `consumers_tests::the_persona_banks_accounts_bring_their_patterns` (each persona's Account: "3 times on 2 days since"). Judged by facts: names, counts, days present; no limit claim about Grok. |
 
-Quality gates (see the hand-back report for the runs):
+Quality gates (run 2026-12-14 on the branch rebased onto release/0.5.10 at f5301aa95):
+- juggler-app lib: 3224 passed; juggler-core and gyrus: 534 passed;
 - `cargo nextest run -p juggler-app --lib` (the targeted sets, then the full suite);
 - `cargo nextest run -p juggler-core --lib`, `-p gyrus`;
 - clippy `-p gyrus -p juggler-core -p juggler-app --all-targets -D warnings`;

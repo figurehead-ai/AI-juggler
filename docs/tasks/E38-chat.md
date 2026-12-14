@@ -2192,7 +2192,13 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 6. A watch SHALL be a Commitment while it is asked for; a feed lean and a report preference SHALL be States of the user, written by code from the user's own setting.
 7. Forget, erase and backup SHALL cover every sort, events included; `memory_entities` SHALL stay as the frozen rows of records, and recall by a record SHALL go through the world model's links.
 8. Tests SHALL cover each rule on a fixture shaped like the maintainer's install (13 Accounts across 7 tools, limit hits over two weeks with a burst) and on the persona bank, judged by facts: names, counts, days and dates present and right; a claim never made absent.
-**UI/UX reasoning** (PAT-USE): the "Left out …" line sits with the other smart-context steps in What Bot looked at, in the same words pattern ("Brought in …", "Checked …"). It only appears when something was left out. It names up to 3 records and counts the rest, so a gap in an answer has a visible reason instead of a silent drop.
+**Usability reasoning** (Opus, 2026-12-14, for the one new step line; checked against its words in `bot-status-words.ts` and the vitest):
+(1) Anyone who opens What Bot looked at under an answer: they expect the list of what Bot read, in plain words, so they can see why an answer is thin.
+(2) A newcomer sees one more line beside "Brought in …": "Left out 2 linked records it couldn’t read now (Session “old-branch”, …)". "Linked records" are records tied to what was asked; the names are ones they already know. Nothing to download or choose.
+(3) Value: a gap in an answer has a visible reason (the record is gone) instead of a silent drop; it lives only in What Bot looked at, the one place that lists what Bot read.
+(4) When nothing was left out the line isn't there, like the other "Brought in" lines that appear only when something came in; with no AI engine there is no run, so no line.
+(5) None.
+(6) Watch for a count that reads as an error ("left out" is not "failed"), and for names of records the user deleted on purpose: they are named once, by the name they had.
 **Performance budget**:
 - Seeding reads at most 3 memories per named record.
 - Salience reads at most 20 patterns per ranked entity.
