@@ -38,7 +38,7 @@
 //!   merged (the less used into the more used).
 //! - **Prune** a link weaker than `prune_below` whose ends are both idle.
 //! - **Outcomes fade** (Bot memory v2, 0.5.10): an outcome that has
-//!   calmed below [`SETTLED`](crate::score::SETTLED) as of now is cleared
+//!   calmed below [`crate::score::SETTLED`] as of now is cleared
 //!   ([`Op::Settle`]), and so is any outcome on a pointer.
 //! - **Pointers keep their tier** (a session, an account: its host reads
 //!   it live and says when it is gone): the score moves only memories,

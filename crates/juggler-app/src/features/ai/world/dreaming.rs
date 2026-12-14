@@ -16,7 +16,7 @@
 //!    pattern agrees), contradicted and put away when one it cites is now
 //!    happening less, and retired when one it cites is gone.
 //!
-//! Every move is logged per item, ids and verbs ([`Consolidated::moved`]),
+//! Every move is logged per item, ids and verbs (`Consolidated.moved`),
 //! so "What Bot did while idle" can say it.
 
 use gyrus::{Authority, Batch, Label, NewLink, NewNode, NodeRow, Op, Tier};
