@@ -476,12 +476,30 @@ impl Reads for AppReads {
             .into_iter()
             .map(|(_, label)| label)
             .collect();
+        // 0.5.10 (Bot memory v2 §10a): what Bot noticed, with the counts
+        // and dates its behaviour Pattern rests on.
+        let zone = crate::features::schedule::zone::local();
+        let reader = storage.world();
         let noticed = storage
             .memory()
             .current_of_kind(Kind::Observed, None, 50)
             .map_err(failed)?
             .into_iter()
-            .map(|record| record.text)
+            .map(|record| {
+                let key = juggler_core::storage::memory::world::memory_key(&record.subject_id);
+                crate::features::ai::world::memories::pattern_of_record(&reader, &key)
+                    .and_then(|p| {
+                        crate::features::ai::world::memories::counted_words(
+                            &p.props,
+                            self.now_ms,
+                            &zone,
+                        )
+                    })
+                    .map_or_else(
+                        || record.text.clone(),
+                        |counted| format!("{} (seen {counted})", record.text),
+                    )
+            })
             .collect();
         Ok((stated, noticed))
     }
@@ -560,45 +578,16 @@ impl Reads for AppReads {
     }
 
     fn user_card(&self) -> Vec<String> {
-        use crate::features::bot::memory::{LANG_KEY, NAME_KEY, info_of};
-        use crate::features::bot::user_card::{TOLD_MAX, Told, lines};
+        use crate::features::bot::user_card::{TOLD_MAX, lines, told};
         let Ok(world) = self.world() else {
             return Vec::new();
         };
-        let mut told = Told::default();
-        if let Ok(storage) = self.state.storage.lock()
-            && let Ok(records) = storage.memory().current_of_kind(
-                juggler_core::storage::memory::Kind::Note,
-                None,
-                12,
-            )
-        {
-            for record in &records {
-                let text = info_of(record, 0).text;
-                if record.subject_key == NAME_KEY {
-                    told.name = told.name.take().or_else(|| {
-                        record
-                            .payload
-                            .get("value")
-                            .and_then(serde_json::Value::as_str)
-                            .map(str::to_owned)
-                    });
-                } else if record.subject_key == LANG_KEY {
-                    told.lang = told.lang.take().or_else(|| {
-                        record
-                            .payload
-                            .get("value")
-                            .and_then(serde_json::Value::as_str)
-                            .map(str::to_owned)
-                    });
-                } else if record.subject_key == crate::features::bot::setup::KEY {
-                    // AJ-E3871: the walk's own line below, never a told
-                    // thing.
-                } else if told.facts.len() < TOLD_MAX {
-                    told.facts.push(text);
-                }
-            }
-        }
+        let told = self
+            .state
+            .storage
+            .lock()
+            .map(|storage| told(&storage, TOLD_MAX))
+            .unwrap_or_default();
         let mut card = lines(&told, &world);
         // AJ-E3871 (§4.1): the setup walk's state, a core line on every
         // call, after who the user is, so a small model keeps its place.
@@ -685,6 +674,10 @@ impl Reads for AppReads {
             }
         }
         Ok(out)
+    }
+
+    fn smart_skipped(&self, question: &str) -> Vec<String> {
+        self.state.world.skipped_for(question)
     }
 }
 

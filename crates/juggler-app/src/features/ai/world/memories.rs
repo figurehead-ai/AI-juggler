@@ -292,6 +292,43 @@ pub fn repeat(pattern: &Value, since_ms: i64) -> Repeat {
     }
 }
 
+/// 0.5.10: "11 times on 5 days since 1 Dec", the counts and dates a
+/// Pattern rests on (a tool's evidence beside a sentence the user knows
+/// in other words); `None` without a count.
+#[must_use]
+pub fn counted_words(pattern: &Value, now_ms: i64, zone: &TimeZone) -> Option<String> {
+    let count = u64::try_from(int(pattern, "count"))
+        .ok()
+        .filter(|n| *n > 0)?;
+    let days = u64::try_from(int(pattern, "distinct_days")).unwrap_or(0);
+    let day = |ms: i64| {
+        jiff::Timestamp::from_millisecond(ms)
+            .ok()
+            .map(|t| t.to_zoned(zone.clone()).date())
+    };
+    let since = super::outcome_reason::day_month(day(int(pattern, "first_seen"))?, day(now_ms)?);
+    let on = if days == 1 {
+        "on 1 day".to_owned()
+    } else {
+        format!("on {days} days")
+    };
+    Some(format!("{} {on} since {since}", pack::times_words(count)))
+}
+
+/// The Pattern learned with the record whose node is `memory_key`
+/// (learning's, `derived_from` it), when there is one.
+#[must_use]
+pub fn pattern_of_record(reader: &WorldReader<'_>, memory_key: &str) -> Option<NodeRow> {
+    reader
+        .linked_to(memory_key, DERIVED_FROM, Sort::Pattern.node_kind()?, 1)
+        .ok()?
+        .into_iter()
+        .find(|row| row.valid_to.is_none())
+}
+
+/// The link from what was learned to the record it was learned with.
+const DERIVED_FROM: &str = "derived_from";
+
 /// The patterns read for one entity's salience.
 const SALIENCE_READ: usize = 20;
 

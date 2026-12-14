@@ -14,6 +14,9 @@ use crate::features::ai::world::link::USER_KEY;
 const CANARY: &str = "qzxwvsortcanary";
 const NOW: i64 = 1_797_249_600_000;
 
+/// The thing the learned act was on (its observed record's subject key).
+const ABOUT: &str = "feed:release";
+
 fn said(text: &str) -> Words {
     Words::trusted(&format!("{text} {CANARY} here"))
 }
@@ -44,7 +47,11 @@ fn every_sort_is_really_deleted() {
             kind: "action_observed".to_owned(),
             roles: vec![("user".to_owned(), "me".to_owned())],
             qualities: Vec::new(),
-            fields: vec![("what".to_owned(), said("opened"))],
+            fields: vec![
+                ("what".to_owned(), said("opened")),
+                // The thing acted on: `action_observed` splits by it.
+                ("about".to_owned(), Words::trusted(ABOUT)),
+            ],
         },
         at_ms: NOW,
         provenance: Provenance::Module {
@@ -89,8 +96,12 @@ fn every_sort_is_really_deleted() {
             NOW,
         );
         // Bot's reflection on the pattern, citing it.
-        let pattern =
-            crate::features::ai::world::pack::pattern_key("action_observed", USER_KEY).unwrap();
+        let pattern = crate::features::ai::world::pack::pattern_key_split(
+            "action_observed",
+            USER_KEY,
+            &[ABOUT],
+        )
+        .unwrap();
         out.extend(crate::features::ai::world::memories::write(
             &state,
             &storage,

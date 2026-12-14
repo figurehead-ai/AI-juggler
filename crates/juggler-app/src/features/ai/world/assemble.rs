@@ -39,6 +39,44 @@ pub const SHARE_TOKENS: u32 = 320;
 pub const TOP_K: usize = 10;
 /// The most nodes a walk keeps.
 pub const WALK_CAP: usize = 48;
+/// 0.5.10 (Bot memory v2 §10a): the memories of each sort about one
+/// seeded record that seed the walk beside it.
+const MEMORIES_PER_SEED: usize = 3;
+/// How strongly a memory about a seeded record seeds, times its record's.
+const MEMORY_SEED: f32 = 0.7;
+/// How much an entity's salience (from its Patterns, 0..=1) raises its
+/// rank: at most half again.
+const SALIENCE_WEIGHT: f32 = 0.5;
+
+/// A node the context couldn't read, in words: its kind and its name
+/// snapshot (`Session “web”`), or its kind alone; `None` for a node that
+/// is structure only (a topic, the user: never a line by design).
+fn skipped_words(
+    reader: &juggler_core::storage::memory::world::WorldReader<'_>,
+    key: &str,
+) -> Option<String> {
+    let kind = super::pack::kind_of_key(key)?;
+    let readable = !kind.name_from.is_empty() || super::memories::memory_sort(kind.name).is_some();
+    if !readable {
+        return None;
+    }
+    let name = reader
+        .node(key)
+        .ok()
+        .flatten()
+        .and_then(|row| {
+            row.props
+                .get(juggler_core::storage::memory::world_names::NAME_PROP)
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        })
+        .filter(|n| !n.trim().is_empty());
+    Some(match name {
+        Some(name) => format!("{} {}", kind.word, super::resolve::quoted(&name)),
+        None => kind.a_word.to_owned(),
+    })
+}
+
 /// The most reasoning questions attached (v2.1, D-186: 2, and only of the
 /// nodes the question itself brought in; the ablation's run with 3, from
 /// any node, had Apple's model say them back and drag unrelated memories
@@ -106,6 +144,12 @@ pub struct WorldContext {
     /// for one): its own first, then those it says it holds (a project's
     /// sessions, a pool's tasks), so each is cited by its handle.
     pub rows: Vec<Vec<BotRowInfo>>,
+    /// 0.5.10 (Bot memory v2 §10a): the nodes the walk ranked in that
+    /// couldn't be read now (what they point at is gone and no module
+    /// names them), said by their kind and their name snapshot when they
+    /// keep one. They take no place among the lines; "What Bot looked at"
+    /// says they were left out, never silently.
+    pub skipped: Vec<String>,
 }
 
 /// What the section is assembled from.
@@ -311,6 +355,23 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     if observed {
         given.push((super::link::USER_KEY.to_owned(), 0.3));
     }
+    // 0.5.10 (Bot memory v2 §10a): what Bot remembers about the records
+    // the screen, the conversation and the question name (their Patterns,
+    // States, Notes and Commitments) seeds the walk beside them, a little
+    // below the records themselves.
+    // Each seeds at its record's own weight times [`MEMORY_SEED`], and is
+    // said as brought in for its record ("about you", "talked about").
+    let reader = storage.world();
+    let mut memory_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let records: Vec<(String, f32)> = given.clone();
+    for (key, weight) in records {
+        for row in super::memories::about(&reader, &key, MEMORIES_PER_SEED) {
+            if !given.iter().any(|(k, _)| *k == row.key) {
+                memory_of.insert(row.key.clone(), key.clone());
+                given.push((row.key, weight * MEMORY_SEED));
+            }
+        }
+    }
     // ADR-0037's retrieval for the words: each recalled memory's node.
     let mut matched: Vec<(String, f32)> = Vec::new();
     let memories = storage.memory();
@@ -386,7 +447,20 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         return WorldContext::default();
     }
     let reached = ops::expand(&snap, pack, &seeds, &Walk::new(WALK_CAP, now));
-    let top = ops::rank(&snap, &reached, TOP_K * 2);
+    // 0.5.10 (Bot memory v2 §7.6, §10a): every node the walk reached,
+    // ranked, an entity raised by the salience its Patterns give it now
+    // (never a score written on it).
+    let mut top = ops::rank(&snap, &reached, WALK_CAP);
+    for r in &mut top {
+        let entity = snap
+            .node(r.node)
+            .and_then(|n| super::pack::kind_of_key(&n.key))
+            .is_some_and(|k| k.sort == super::pack::Sort::Entity);
+        if entity && let Some(key) = snap.node(r.node).map(|n| n.key.to_string()) {
+            r.score *= 1.0 + SALIENCE_WEIGHT * super::memories::salience(&reader, &key, now);
+        }
+    }
+    top.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.node.cmp(&b.node)));
     let explained = ops::explain(&snap, pack, &top);
     let ids: Vec<NodeId> = top.iter().map(|r| r.node).collect();
     let labels = storage.world().labels(&ids).unwrap_or_default();
@@ -417,19 +491,29 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     // project's line before the session's): every node read now, then the
     // ones holding what the question asks about first (from
     // [`LEADS`]), the walk's rank kept otherwise.
-    let mut order: Vec<(&ops::Why, Resolved)> = explained
-        .iter()
-        .filter_map(|why_it| {
-            resolve_ranked(
-                &storage,
-                ask.world,
-                &why_it.key,
-                labels.get(&why_it.node).map(String::as_str),
-                ask.facets,
-            )
-            .map(|resolved| (why_it, resolved))
-        })
-        .collect();
+    // 0.5.10 (§10a): read in rank order until `TOP_K * 2` are read; a node
+    // that can't be read is counted as skipped and takes no place (it
+    // used to use one up, and was dropped without a word).
+    let mut order: Vec<(&ops::Why, Resolved)> = Vec::new();
+    for why_it in &explained {
+        if order.len() >= TOP_K * 2 {
+            break;
+        }
+        match resolve_ranked(
+            &storage,
+            ask.world,
+            &why_it.key,
+            labels.get(&why_it.node).map(String::as_str),
+            ask.facets,
+        ) {
+            Some(resolved) => order.push((why_it, resolved)),
+            None => {
+                if let Some(said) = skipped_words(&reader, &why_it.key) {
+                    out.skipped.push(said);
+                }
+            }
+        }
+    }
     // The screen's record stays on top (north star §1).
     let lead = |(why_it, resolved): &(&ops::Why, Resolved)| {
         if screen_key.as_deref() == Some(why_it.key.as_str()) {
@@ -487,14 +571,16 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             "on your screen".clone_into(&mut it.why);
         } else if why_it.path.is_empty()
             && matches!(why_it.via, Via::Given)
-            && !in_question.contains(&why_it.seed)
+            && !in_question.contains(memory_of.get(&why_it.seed).unwrap_or(&why_it.seed))
         {
+            // A memory seeded for a record is said as its record's.
+            let origin = memory_of.get(&why_it.seed).unwrap_or(&why_it.seed);
             // The final bank (must 16, 32, 41): every record given was
             // "named in your question", the ones talked about before, the
             // user's own node and the topic's too; Bot said so back.
-            let from = if talked.contains(&why_it.seed) {
+            let from = if talked.contains(origin) {
                 "talked about"
-            } else if why_it.seed == super::link::USER_KEY {
+            } else if origin == super::link::USER_KEY {
                 "about you"
             } else {
                 "the current topic"
@@ -548,6 +634,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             questions.push(USER_QUESTION.to_owned());
         }
     }
+    state.world.note_skipped(ask.question, &out.skipped);
     if lines.is_empty() {
         return out;
     }

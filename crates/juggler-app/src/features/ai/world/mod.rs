@@ -42,6 +42,8 @@ pub mod sync;
 #[cfg(test)]
 mod budget_tests;
 #[cfg(test)]
+mod consumers_tests;
+#[cfg(test)]
 mod dreaming_tests;
 #[cfg(test)]
 mod gate_tests;
@@ -88,6 +90,9 @@ pub struct WorldModel {
     /// sync wrote ([`link::fingerprint`]), so a turn whose records didn't
     /// change skips the sync ([`maintain::sync_if_changed`]).
     synced: std::sync::Mutex<Option<u64>>,
+    /// 0.5.10 (Bot memory v2 §10a): the last context's question and the
+    /// nodes it couldn't read, for "What Bot looked at".
+    skipped: std::sync::Mutex<(String, Vec<String>)>,
 }
 
 impl std::fmt::Debug for WorldModel {
@@ -115,6 +120,7 @@ impl WorldModel {
             unembeddable: std::sync::Mutex::default(),
             embedded_as: std::sync::Mutex::default(),
             synced: std::sync::Mutex::default(),
+            skipped: std::sync::Mutex::default(),
         }
     }
 
@@ -129,6 +135,26 @@ impl WorldModel {
         if let Ok(mut s) = self.synced.lock() {
             *s = Some(fingerprint);
         }
+    }
+
+    /// Notes what the context for `question` couldn't read (see
+    /// [`assemble::WorldContext::skipped`]).
+    pub fn note_skipped(&self, question: &str, skipped: &[String]) {
+        if let Ok(mut last) = self.skipped.lock() {
+            *last = (question.to_owned(), skipped.to_vec());
+        }
+    }
+
+    /// What the last context for `question` couldn't read (none when the
+    /// last context was another question's).
+    #[must_use]
+    pub fn skipped_for(&self, question: &str) -> Vec<String> {
+        self.skipped
+            .lock()
+            .ok()
+            .filter(|last| last.0 == question)
+            .map(|last| last.1.clone())
+            .unwrap_or_default()
     }
 
     /// The words each node's vector was embedded from this launch (their

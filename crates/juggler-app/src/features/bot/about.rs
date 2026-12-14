@@ -226,6 +226,9 @@ fn memory_lines(
     ));
     let installed = storage.world().installed();
     kept_lines(&storage, installed, out);
+    if installed {
+        out.extend(sorts_line(&storage.world()).map(|line| (Source::Bot, line)));
+    }
     let held = if installed {
         storage.memory_screen().record_nodes().unwrap_or_default()
     } else {
@@ -286,6 +289,28 @@ fn kept_lines(
             ),
         ));
     }
+}
+
+/// 0.5.10 (Bot memory v2 §10a, §13.9): what Bot keeps of what happened
+/// and what holds, per memory sort, each counted by SQLite (`COUNT(*)`,
+/// never loaded): "I keep 4 patterns, 9 events and 2 facts from what
+/// happened in your work." None when it keeps none.
+fn sorts_line(reader: &juggler_core::storage::memory::world::WorldReader<'_>) -> Option<String> {
+    use crate::features::ai::world::{memories, pack};
+    let said: Vec<String> = memories::MEMORY_SORTS
+        .iter()
+        .filter_map(|sort| {
+            let kind = pack::kind(sort.node_kind()?)?;
+            let n = reader.count(kind.name).ok().filter(|n| *n > 0)?;
+            Some(plural(n, &kind.word.to_lowercase(), kind.plural))
+        })
+        .collect();
+    (!said.is_empty()).then(|| {
+        format!(
+            "- From what happened and what you set, I keep {}.",
+            joined(&said)
+        )
+    })
 }
 
 /// How long learning from what the user does has run: since the first act

@@ -215,7 +215,8 @@ pub struct Migrated {
     pub ran: bool,
     /// Watches written as Commitments.
     pub watches: usize,
-    /// Feed leans and report preferences written as States.
+    /// Feed leans, report preferences, and the user's name and language
+    /// written as States.
     pub prefs: usize,
 }
 
@@ -239,7 +240,8 @@ pub fn migrate(state: &Arc<AppState>) -> Migrated {
         ran: true,
         watches: crate::features::watches::memory::all(state, &storage),
         prefs: crate::features::feed::commands::prefs::memory_all(state, &storage)
-            + crate::features::reports::prefs::memory_all(state, &storage),
+            + crate::features::reports::prefs::memory_all(state, &storage)
+            + crate::features::bot::memory::told_states_all(state, &storage),
     };
     let _ = storage.app_settings().set(SETTING, "1");
     out

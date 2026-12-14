@@ -37,6 +37,64 @@ pub struct Told {
     pub facts: Vec<String>,
 }
 
+/// The most memories about the user read for the card.
+const ABOUT_READ: usize = 20;
+
+/// 0.5.10 (Bot memory v2 §10a): what the user told Bot, for the card:
+/// their name and language from the States on their own node (functional
+/// predicates: the current one), the record as it was kept before 0.5.10
+/// when no State says it yet; the newest `facts_max` other things they
+/// told Bot to keep.
+#[must_use]
+pub fn told(storage: &juggler_core::storage::Storage, facts_max: usize) -> Told {
+    use super::memory::{LANG_KEY, LANGUAGE_IS, NAME_IS, NAME_KEY, info_of, lang_of_state};
+    use crate::features::ai::world::{link::USER_KEY, memories, pack::Sort};
+    use juggler_core::storage::memory::Kind;
+    let mut out = Told::default();
+    if storage.world().installed() {
+        let state_kind = Sort::State.node_kind().unwrap_or_default();
+        for row in memories::about(&storage.world(), USER_KEY, ABOUT_READ)
+            .into_iter()
+            .filter(|row| row.kind == state_kind && row.authority == gyrus::Authority::User)
+        {
+            let predicate = row
+                .props
+                .get("predicate")
+                .and_then(serde_json::Value::as_str);
+            let Some(value) = row.props.get("object").and_then(serde_json::Value::as_str) else {
+                continue;
+            };
+            if predicate == Some(NAME_IS) && out.name.is_none() {
+                out.name = Some(value.to_owned());
+            } else if predicate == Some(LANGUAGE_IS) && out.lang.is_none() {
+                out.lang = lang_of_state(value);
+            }
+        }
+    }
+    let Ok(records) = storage.memory().current_of_kind(Kind::Note, None, 12) else {
+        return out;
+    };
+    let value = |record: &juggler_core::storage::memory::Record| {
+        record
+            .payload
+            .get("value")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned)
+    };
+    for record in &records {
+        if record.subject_key == NAME_KEY {
+            out.name = out.name.take().or_else(|| value(record));
+        } else if record.subject_key == LANG_KEY {
+            out.lang = out.lang.take().or_else(|| value(record));
+        } else if record.subject_key == super::setup::KEY {
+            // AJ-E3871: the setup walk's own line, never a told thing.
+        } else if out.facts.len() < facts_max {
+            out.facts.push(info_of(record, 0).text);
+        }
+    }
+    out
+}
+
 /// One quoted name, neutral (as every listing says a record's name).
 fn quoted(name: &str) -> String {
     format!("\u{201c}{}\u{201d}", super::written::neutral(name))

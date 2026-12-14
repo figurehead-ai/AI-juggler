@@ -397,6 +397,14 @@ pub trait Reads: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// 0.5.10 (Bot memory v2 §10a): what the last smart context for
+    /// `question` ranked in and couldn't read now, in words (`Session
+    /// “web”`), so What Bot looked at says it was left out.
+    fn smart_skipped(&self, question: &str) -> Vec<String> {
+        let _ = question;
+        Vec::new()
+    }
+
     /// [`Self::smart_context`]'s lines, each with the records it names,
     /// its own first (0.5.7, the control run, must 38: the loop cites each
     /// with a handle, as every other section does; 0.5.9: a project's
