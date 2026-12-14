@@ -390,7 +390,7 @@
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E1025/`.
 **Research basis**: D-25 (plain words, progressive disclosure); D-06 (the six tabs and honest empties stay); the maintainer's lesson: walk every changed control in the browser before calling it done.
 
-### AJ-E1026 A running AI Juggler learns of a new version without a restart | Status: TODO (0.5.10; found 2026-12-14) | Priority P1 | Effort S | Depends: AJ-E1010
+### AJ-E1026 A running AI Juggler learns of a new version without a restart | Status: DONE (2026-12-14, release/0.5.10; found 2026-12-14; evidence docs/qa/evidence/AJ-E1026/manifest.md) | Priority P1 | Effort S | Depends: AJ-E1010
 **Found** 2026-12-14: the maintainer's Nightly has run since Dec 11, and 0.5.9 (published Dec 14 02:31Z) went unseen for 8+ hours. The app asks the feed only once, 5 s after launch (`updates.rs` `spawn_launch_check` → `launch_check`, gated by `check_on_launch`), so an app left running never hears of a new version.
 **Goal**: An AI Juggler left running hears of a new version within hours, and after the Mac wakes, still with only the calm update notice and never an install the user didn't choose.
 **User story**: As someone who keeps AI Juggler open for days, I see "A new version is ready" the same day it ships, without quitting the app to find out.

@@ -6,6 +6,9 @@
 //! before any install; progress is reported at least every 5 %; install
 //! waits while a switch is in flight; "Restart to update" waits while a
 //! session is live, a switch is in flight or a bring-in is under way.
+//! AJ-E1026, on a fake clock: a running app hears of a new version at the
+//! next turn and after a wake, never with checks piling up, never with
+//! the setting off, never loudly on a failure.
 //! The real updater plugin against local fixtures is `updates_plugin.rs`.
 
 #![allow(
@@ -595,4 +598,334 @@ fn a_fresh_install_follows_the_channel_it_was_published_to() {
     updates::update_set_channel_impl(&state, "beta").unwrap();
     updates::update_check_impl(&state, &StableKnows(Some(true))).unwrap();
     assert_eq!(updates::update_status_impl(&state).channel, "beta");
+}
+
+// --- AJ-E1026: checks while AI Juggler runs ---------------------------------
+
+/// A feed whose answer the test changes: no newer version, a version, or
+/// unreachable. Counts every request; never expected to download.
+#[derive(Default)]
+struct LiveFeed {
+    answer: std::sync::Mutex<Option<Result<&'static str, ()>>>,
+    checks: AtomicUsize,
+    downloads: AtomicUsize,
+    installs: AtomicUsize,
+}
+
+impl LiveFeed {
+    fn set(&self, answer: Option<Result<&'static str, ()>>) {
+        *self.answer.lock().unwrap() = answer;
+    }
+    fn checks(&self) -> usize {
+        self.checks.load(Ordering::SeqCst)
+    }
+}
+
+impl UpdateFeed for LiveFeed {
+    fn check(&self) -> Result<Option<AnnouncedInfo>, FeedError> {
+        self.checks.fetch_add(1, Ordering::SeqCst);
+        match *self.answer.lock().unwrap() {
+            None => Ok(None),
+            Some(Ok(version)) => Ok(Some(AnnouncedInfo {
+                version: version.into(),
+                notes: format!("What's new in {version}"),
+                date_ms: None,
+                severity: "normal".into(),
+            })),
+            Some(Err(())) => Err(FeedError::new(FailureKind::Network, "offline")),
+        }
+    }
+    fn download(&self, _: &mut dyn FnMut(u64, Option<u64>)) -> Result<Vec<u8>, FeedError> {
+        self.downloads.fetch_add(1, Ordering::SeqCst);
+        Ok(vec![0u8; 16])
+    }
+    fn install(&self, _: &[u8]) -> Result<(), FeedError> {
+        self.installs.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+const MINUTE: i64 = 60_000;
+const HOUR: i64 = 60 * MINUTE;
+
+/// A running app on a fake clock: the wall clock and the monotonic one
+/// move together while awake; only the wall clock moves while asleep.
+struct Running {
+    state: Arc<AppState>,
+    schedule: updates::CheckSchedule,
+    wall: i64,
+    mono: std::time::Instant,
+    asked: Vec<(i64, updates::Asked)>,
+}
+
+impl Running {
+    fn start(state: Arc<AppState>) -> Self {
+        let mono = std::time::Instant::now();
+        let wall = juggler_core::model::Timestamp::now().millis();
+        Self {
+            schedule: updates::CheckSchedule::new(wall, mono, 0x5eed),
+            state,
+            wall,
+            mono,
+            asked: Vec::new(),
+        }
+    }
+    /// Awake for `ms`, looking at the clocks every minute (as the loop
+    /// does at most).
+    fn run(&mut self, feed: &dyn UpdateFeed, ms: i64) {
+        let mut left = ms;
+        while left > 0 {
+            let step = left.min(MINUTE);
+            self.wall += step;
+            self.mono += std::time::Duration::from_millis(step as u64);
+            left -= step;
+            let asked = updates::tick(&self.state, feed, &mut self.schedule, self.wall, self.mono);
+            if asked != updates::Asked::No {
+                self.asked.push((self.wall, asked));
+            }
+        }
+    }
+    /// Asleep for `ms`: only the wall clock moves, and nothing looks.
+    fn sleep(&mut self, ms: i64) {
+        self.wall += ms;
+    }
+    fn status(&self) -> updates::UpdateStatusInfo {
+        updates::update_status_impl(&self.state)
+    }
+}
+
+/// Req.1/3/6: a version published while the app runs is announced at the
+/// next turn (about 6 hours on), with the calm "available" state only; a
+/// later turn finding the same version doesn't announce it again; nothing
+/// downloads or installs without Install.
+#[test]
+fn a_running_app_hears_of_a_new_version_at_the_next_turn() {
+    let work = tempfile::tempdir().unwrap();
+    let mut app = Running::start(app_state(work.path(), true));
+    let feed = LiveFeed::default();
+    app.run(&feed, MINUTE);
+    assert_eq!(feed.checks(), 1, "the check at launch");
+    assert_eq!(app.status().state, "up_to_date");
+    let launch = app.asked[0].0;
+
+    // Published an hour later; nothing asks until the next turn.
+    app.run(&feed, HOUR);
+    feed.set(Some(Ok("9.9.0")));
+    app.run(&feed, updates::TURN_MS - updates::JITTER_MS - 2 * HOUR);
+    assert_eq!(feed.checks(), 1, "no ask before the turn");
+    app.run(&feed, 2 * updates::JITTER_MS + 2 * HOUR);
+    assert_eq!(feed.checks(), 2, "asked once at the turn: {:?}", app.asked);
+    let turn = app.asked[1].0 - launch;
+    assert!(
+        (updates::TURN_MS - updates::JITTER_MS..=updates::TURN_MS + updates::JITTER_MS + MINUTE)
+            .contains(&turn),
+        "{turn}"
+    );
+    let status = app.status();
+    assert_eq!(status.state, "available");
+    assert_eq!(status.available.as_ref().unwrap().version, "9.9.0");
+    assert_eq!(status.error, None);
+    assert_eq!(
+        juggler_app::features::notifications::sources::update_notice(&status)
+            .unwrap()
+            .key,
+        "update:9.9.0:available",
+        "the calm notice, keyed by version so it is told once"
+    );
+
+    // The next turn finds the same version: shown as it was, not again.
+    let shown = status.available.clone();
+    app.run(&feed, updates::TURN_MS + updates::JITTER_MS);
+    assert_eq!(feed.checks(), 3);
+    let again = app.status();
+    assert_eq!(again.state, "available");
+    assert_eq!(again.available, shown);
+
+    assert_eq!(feed.downloads.load(Ordering::SeqCst), 0, "never downloads");
+    assert_eq!(feed.installs.load(Ordering::SeqCst), 0, "never installs");
+    // Only Install installs.
+    let installed = updates::update_install_impl(&app.state, &feed, &mut |_| {}).unwrap();
+    assert_eq!(installed.state, "installed");
+    assert_eq!(feed.installs.load(Ordering::SeqCst), 1);
+    // Installed and waiting for a restart: the next turns don't ask.
+    app.run(&feed, updates::TURN_MS + updates::JITTER_MS);
+    assert_eq!(feed.checks(), 3);
+    assert_eq!(app.status().state, "installed");
+}
+
+/// Req.1/2/6: a wake (the wall clock jumping ahead of the monotonic one)
+/// asks once, after the quiet minute; a wake within the hour of an answer
+/// (Check now included) doesn't ask again.
+#[test]
+fn a_wake_asks_once_after_the_quiet_minute() {
+    let work = tempfile::tempdir().unwrap();
+    let mut app = Running::start(app_state(work.path(), true));
+    let feed = LiveFeed::default();
+    app.run(&feed, MINUTE);
+    assert_eq!(feed.checks(), 1);
+
+    // Asleep 30 minutes right after the launch check: no second ask.
+    app.sleep(30 * MINUTE);
+    app.run(&feed, 10 * MINUTE);
+    assert_eq!(feed.checks(), 1, "inside the hour: one call");
+
+    // Awake two hours, asleep eight, then the quiet minute.
+    app.run(&feed, 2 * HOUR);
+    app.sleep(8 * HOUR);
+    feed.set(Some(Ok("9.9.1")));
+    app.run(&feed, MINUTE);
+    assert_eq!(
+        feed.checks(),
+        1,
+        "the jump is seen; the network gets its minute"
+    );
+    app.run(&feed, updates::WAKE_QUIET_MS);
+    assert_eq!(
+        feed.checks(),
+        2,
+        "asked once after the wake: {:?}",
+        app.asked
+    );
+    assert_eq!(app.status().available.unwrap().version, "9.9.1");
+    app.run(&feed, 30 * MINUTE);
+    assert_eq!(feed.checks(), 2, "once");
+
+    // Check now, then a wake ten minutes later: one call between them.
+    app.run(&feed, 3 * HOUR);
+    let before = feed.checks();
+    updates::update_check_at(&app.state, &feed, app.wall).unwrap();
+    app.sleep(10 * MINUTE);
+    app.run(&feed, 5 * MINUTE);
+    assert_eq!(
+        feed.checks(),
+        before + 1,
+        "two triggers inside an hour: one call"
+    );
+}
+
+/// Req.4/5/6: with the setting off, no request on any path: launch, the
+/// regular turns, wakes; a build without the updater key makes none
+/// either, even with the setting on.
+#[test]
+fn the_switch_off_makes_no_call_on_any_path() {
+    let work = tempfile::tempdir().unwrap();
+    let state = app_state(&work.path().join("off"), true);
+    updates::update_set_check_on_launch_impl(&state, false).unwrap();
+    let feed = LiveFeed::default();
+    feed.set(Some(Ok("9.9.2")));
+    let mut app = Running::start(state);
+    app.run(&feed, 2 * MINUTE);
+    app.run(&feed, 13 * HOUR);
+    app.sleep(9 * HOUR);
+    app.run(&feed, 5 * MINUTE);
+    assert!(!updates::launch_check(&app.state, &feed));
+    assert_eq!(feed.checks(), 0, "off: zero requests");
+    assert_eq!(app.status().state, "idle");
+    // Turned back on: it asks at the next look (and only once).
+    updates::update_set_check_on_launch_impl(&app.state, true).unwrap();
+    app.run(&feed, 10 * MINUTE);
+    assert_eq!(feed.checks(), 1);
+
+    let dev_feed = LiveFeed::default();
+    let mut dev = Running::start(app_state(&work.path().join("dev"), false));
+    dev.run(&dev_feed, 13 * HOUR);
+    dev.sleep(9 * HOUR);
+    dev.run(&dev_feed, 5 * MINUTE);
+    assert!(!updates::launch_check(&dev.state, &dev_feed));
+    assert_eq!(dev_feed.checks(), 0, "a development build never asks");
+}
+
+/// Req.2/6: a failing feed is asked once per turn, never in a loop, stays
+/// quiet, and never replaces an update already shown; Check now still
+/// reports its own failure.
+#[test]
+fn a_failing_feed_doesnt_loop_or_replace_an_announced_update() {
+    let work = tempfile::tempdir().unwrap();
+    let mut app = Running::start(app_state(work.path(), true));
+    let feed = LiveFeed::default();
+    feed.set(Some(Err(())));
+    app.run(&feed, MINUTE);
+    assert_eq!(feed.checks(), 1);
+    let quiet = app.status();
+    assert_eq!(quiet.state, "idle", "a failure while running is quiet");
+    assert_eq!(quiet.error, None);
+    // Thirteen hours failing: once per turn, no retry loop.
+    app.run(&feed, 13 * HOUR);
+    assert!((2..=3).contains(&feed.checks()), "{:?}", app.asked);
+    assert!(
+        app.asked
+            .iter()
+            .all(|(_, asked)| *asked == updates::Asked::Failed)
+    );
+
+    // A version is shown; then the feed fails at every turn after.
+    feed.set(Some(Ok("9.9.3")));
+    app.run(&feed, updates::TURN_MS + updates::JITTER_MS);
+    assert_eq!(app.status().state, "available");
+    feed.set(Some(Err(())));
+    let asked = feed.checks();
+    app.run(&feed, 2 * (updates::TURN_MS + updates::JITTER_MS));
+    app.sleep(8 * HOUR);
+    app.run(&feed, 2 * MINUTE);
+    assert!(feed.checks() > asked, "the failing turns did ask");
+    let status = app.status();
+    assert_eq!(status.state, "available", "never replaced by an error");
+    assert_eq!(status.available.unwrap().version, "9.9.3");
+    assert_eq!(status.error, None);
+
+    // Check now reports its own failure, as before.
+    let now = updates::update_check_impl(&app.state, &feed).unwrap();
+    assert_eq!(now.state, "failed");
+    assert!(now.error.is_some());
+    assert_eq!(feed.downloads.load(Ordering::SeqCst), 0);
+    assert_eq!(feed.installs.load(Ordering::SeqCst), 0);
+}
+
+/// Req.2: at most one check in flight — an automatic check doesn't ask
+/// while another check is asking.
+#[test]
+fn an_automatic_check_never_asks_beside_another() {
+    struct Nested {
+        state: Arc<AppState>,
+        inner: LiveFeed,
+        nested: std::sync::Mutex<Option<updates::Asked>>,
+    }
+    impl UpdateFeed for Nested {
+        fn check(&self) -> Result<Option<AnnouncedInfo>, FeedError> {
+            // While this check asks, an automatic one comes due.
+            let now = juggler_core::model::Timestamp::now().millis();
+            *self.nested.lock().unwrap() =
+                Some(updates::running_check_at(&self.state, &self.inner, now));
+            Ok(None)
+        }
+        fn download(&self, _: &mut dyn FnMut(u64, Option<u64>)) -> Result<Vec<u8>, FeedError> {
+            unreachable!()
+        }
+        fn install(&self, _: &[u8]) -> Result<(), FeedError> {
+            unreachable!()
+        }
+    }
+    let work = tempfile::tempdir().unwrap();
+    let state = app_state(work.path(), true);
+    let feed = Nested {
+        state: Arc::clone(&state),
+        inner: LiveFeed::default(),
+        nested: std::sync::Mutex::new(None),
+    };
+    // Under Check now …
+    updates::update_check_impl(&state, &feed).unwrap();
+    assert_eq!(*feed.nested.lock().unwrap(), Some(updates::Asked::No));
+    // … and under another automatic check.
+    let now = juggler_core::model::Timestamp::now().millis();
+    assert_eq!(
+        updates::running_check_at(&state, &feed, now),
+        updates::Asked::Answered
+    );
+    assert_eq!(*feed.nested.lock().unwrap(), Some(updates::Asked::No));
+    assert_eq!(feed.inner.checks(), 0);
+    // Afterwards, checks ask again.
+    assert_eq!(
+        updates::running_check_at(&state, &feed.inner, now),
+        updates::Asked::Answered
+    );
 }

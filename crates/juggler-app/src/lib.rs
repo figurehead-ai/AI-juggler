@@ -1235,9 +1235,10 @@ pub fn run() {
             // AJ-E1202: refresh the Figurehead account only if linked —
             // signed out, nothing runs and nothing is sent.
             figurehead::resume_if_linked(figurehead_state);
-            // AJ-E1010: release builds check for an update in the
-            // background, if the user left that on; never installs.
-            updates::spawn_launch_check(app.handle().clone(), update_state);
+            // AJ-E1010, AJ-E1026: release builds check for an update in
+            // the background (at launch, about every 6 hours, after a
+            // wake), if the user left that on; never installs.
+            updates::spawn_checks(app.handle().clone(), update_state);
             // AJ-E1205: the backup schedule (nothing runs while Cloud
             // backup is off or the recovery code isn't saved).
             // ADR-0037 §1.5: what a crash left goes; kept copies hold no memory.

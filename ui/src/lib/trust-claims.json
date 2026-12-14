@@ -424,9 +424,12 @@
         },
         {
           "id": "updates",
-          "text": "It checks GitHub for updates when it starts, if that's on, or when you choose Check now.",
+          "text": "It checks GitHub for updates when it starts, about every 6 hours while it runs and when your Mac wakes, if that's on, or when you choose Check now.",
           "tests": [
             "crates/juggler-app/tests/updates_plugin.rs::check_off_means_zero_connections_and_on_reaches_the_feed",
+            "crates/juggler-app/tests/updates.rs::a_running_app_hears_of_a_new_version_at_the_next_turn",
+            "crates/juggler-app/tests/updates.rs::a_wake_asks_once_after_the_quiet_minute",
+            "crates/juggler-app/tests/updates.rs::the_switch_off_makes_no_call_on_any_path",
             "crates/juggler-app/tests/trust.rs::the_app_reaches_only_its_own_addresses"
           ]
         },

@@ -30,7 +30,9 @@ channels: Array<string>,
  */
 configured: boolean, 
 /**
- * Check when AI Juggler starts (user setting; on by default).
+ * Check for updates while AI Juggler runs (user setting; on by
+ * default): at start, about every 6 hours and after the computer
+ * wakes. Off, no update request is made at all.
  */
 check_on_launch: boolean, 
 /**

@@ -4,8 +4,17 @@
 //! - **Off unless configured.** The updater exists only in builds that
 //!   carry the release signing public key (`AIJ_UPDATER_PUBKEY`, set by
 //!   the release workflow). Development builds have none and never make
-//!   an update request. With the "check when AI Juggler starts" setting
-//!   off (it is on by default), no request is made either.
+//!   an update request. With the "check for updates while AI Juggler
+//!   runs" setting off (it is on by default), no request is made either:
+//!   not at launch, not on a regular turn, not after a wake.
+//! - **Heard while running** (AJ-E1026). With the setting on, the feed is
+//!   asked 5 s after launch, then about every 6 hours ([`TURN_MS`], give
+//!   or take [`JITTER_MS`]), and once after the computer wakes, a minute
+//!   later ([`WAKE_QUIET_MS`]; a wake is the clock-jump check, D-52). Checks
+//!   never pile up ([`CheckSchedule`]): one at a time, none within
+//!   [`MIN_GAP_MS`] of the last answer, and a failure waits for the next
+//!   turn. A failure while running stays quiet (it never replaces a shown
+//!   update with an error); Check now still reports its own failure.
 //! - **Never silent.** A check only reports: the version and its release
 //!   notes are shown, and nothing is installed until the user chooses
 //!   Install. The app never restarts by itself, and offers "Restart to
@@ -282,7 +291,9 @@ pub struct UpdateStatusInfo {
     pub channels: Vec<String>,
     /// This build can update itself (it carries the signing key).
     pub configured: bool,
-    /// Check when AI Juggler starts (user setting; on by default).
+    /// Check for updates while AI Juggler runs (user setting; on by
+    /// default): at start, about every 6 hours and after the computer
+    /// wakes. Off, no update request is made at all.
     pub check_on_launch: bool,
     /// `idle` | `checking` | `up_to_date` | `available` | `backing_up` |
     /// `downloading` | `installed` | `failed`.
@@ -423,6 +434,10 @@ pub struct UpdateManager {
     /// When the last bring-in ended, epoch ms: a first-run bring-in is a
     /// row of imports, so a short gap between two still counts as running.
     bring_in_ended_ms: std::sync::atomic::AtomicI64,
+    /// Feed checks asking right now (Check now and the automatic ones).
+    checks_in_flight: std::sync::atomic::AtomicUsize,
+    /// When a check last got the feed's answer, epoch ms (0: not yet).
+    last_answer_ms: std::sync::atomic::AtomicI64,
 }
 
 impl Default for UpdateManager {
@@ -453,6 +468,8 @@ impl Default for UpdateManager {
             }),
             bring_ins: std::sync::atomic::AtomicUsize::new(0),
             bring_in_ended_ms: std::sync::atomic::AtomicI64::new(0),
+            checks_in_flight: std::sync::atomic::AtomicUsize::new(0),
+            last_answer_ms: std::sync::atomic::AtomicI64::new(0),
         }
     }
 }
@@ -494,6 +511,53 @@ impl UpdateManager {
                     .load(std::sync::atomic::Ordering::SeqCst)
                 < BRING_IN_GAP_MS
     }
+
+    /// When a check last got the feed's answer, epoch ms.
+    #[must_use]
+    pub fn last_answer_ms(&self) -> Option<i64> {
+        let at = self
+            .last_answer_ms
+            .load(std::sync::atomic::Ordering::SeqCst);
+        (at != 0).then_some(at)
+    }
+
+    fn note_answer(&self, now_ms: i64) {
+        self.last_answer_ms
+            .store(now_ms, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// Check now: always asks, counted as in flight while it does.
+    fn asking(&self) -> AskingGuard<'_> {
+        self.checks_in_flight
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        AskingGuard { manager: self }
+    }
+
+    /// An automatic check: only when no other check is asking right now.
+    fn asking_alone(&self) -> Option<AskingGuard<'_>> {
+        self.checks_in_flight
+            .compare_exchange(
+                0,
+                1,
+                std::sync::atomic::Ordering::SeqCst,
+                std::sync::atomic::Ordering::SeqCst,
+            )
+            .ok()
+            .map(|_| AskingGuard { manager: self })
+    }
+}
+
+/// A check asking the feed (see [`UpdateManager::asking`]).
+struct AskingGuard<'a> {
+    manager: &'a UpdateManager,
+}
+
+impl Drop for AskingGuard<'_> {
+    fn drop(&mut self) {
+        self.manager
+            .checks_in_flight
+            .fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 /// A bring-in under way (see [`UpdateManager::bring_in`]).
@@ -518,6 +582,9 @@ impl Drop for BringInGuard<'_> {
 /// this between two imports is still the same bring-in.
 const BRING_IN_GAP_MS: i64 = 10_000;
 
+/// The "check for updates while AI Juggler runs" setting (stored under
+/// its first name, `update_check_on_launch`): on unless turned off. It
+/// governs every automatic check: at launch, each turn and after a wake.
 pub(crate) fn check_on_launch(state: &Arc<AppState>) -> bool {
     state
         .storage
@@ -597,7 +664,8 @@ pub fn update_set_channel_impl(
     Ok(update_status_impl(state))
 }
 
-/// Core: turns "check when AI Juggler starts" on or off.
+/// Core: turns "check for updates while AI Juggler runs" on or off (the
+/// command keeps its first name; no migration).
 ///
 /// # Errors
 ///
@@ -660,7 +728,7 @@ fn install_failed_message(kind: FailureKind, app: &str, current: &str) -> String
     }
 }
 
-/// Core: asks the feed for a newer version. Never installs.
+/// Core: asks the feed for a newer version (Check now). Never installs.
 ///
 /// # Errors
 ///
@@ -668,6 +736,29 @@ fn install_failed_message(kind: FailureKind, app: &str, current: &str) -> String
 pub fn update_check_impl(
     state: &Arc<AppState>,
     feed: &dyn UpdateFeed,
+) -> AppResult<UpdateStatusInfo> {
+    check_now(state, feed, &|| {
+        juggler_core::model::Timestamp::now().millis()
+    })
+}
+
+/// [`update_check_impl`] answered at `now_ms` (tests on a fake clock).
+///
+/// # Errors
+///
+/// Per [`update_check_impl`].
+pub fn update_check_at(
+    state: &Arc<AppState>,
+    feed: &dyn UpdateFeed,
+    now_ms: i64,
+) -> AppResult<UpdateStatusInfo> {
+    check_now(state, feed, &|| now_ms)
+}
+
+fn check_now(
+    state: &Arc<AppState>,
+    feed: &dyn UpdateFeed,
+    clock: &dyn Fn() -> i64,
 ) -> AppResult<UpdateStatusInfo> {
     if !state.updates.update(|_| {}).configured {
         return Err(AppError::Validation {
@@ -681,9 +772,14 @@ pub fn update_check_impl(
         status.set_state("checking");
         clear_error(status);
     });
+    let asking = state.updates.asking();
     first_channel(state, feed);
     let result = feed.check();
-    let now = juggler_core::model::Timestamp::now().millis();
+    drop(asking);
+    let now = clock();
+    if result.is_ok() {
+        state.updates.note_answer(now);
+    }
     Ok(state.updates.update(|status| {
         status.checked_at_ms = Some(now);
         match result {
@@ -711,14 +807,18 @@ pub fn update_check_impl(
 }
 
 /// Core: the launch-time check — only when configured and the user's
-/// setting is on. Returns whether a request was made.
+/// setting is on. Returns whether a request was made. The same quiet
+/// check as every later one ([`running_check_at`]).
 pub fn launch_check(state: &Arc<AppState>, feed: &dyn UpdateFeed) -> bool {
-    if !state.updates.update(|_| {}).configured || !check_on_launch(state) {
-        return false;
-    }
-    let _ = update_check_impl(state, feed);
-    true
+    running_check_at(state, feed, juggler_core::model::Timestamp::now().millis()) != Asked::No
 }
+
+// The checks while AI Juggler runs (AJ-E1026).
+mod running;
+pub use running::{
+    Asked, CheckSchedule, JITTER_MS, LAUNCH_DELAY_MS, MIN_GAP_MS, TICK_MS, TURN_MS, WAKE_QUIET_MS,
+    running_check_at, spawn_checks, tick,
+};
 
 /// A switch edge is still staged, verified or launched (recently): a
 /// switch is in flight.
@@ -1136,19 +1236,6 @@ fn emit(app: &tauri::AppHandle, status: &UpdateStatusInfo) {
     if let Some(state) = app.try_state::<Arc<AppState>>() {
         crate::features::notifications::sources::update(state.inner(), status);
     }
-}
-
-/// Starts the launch-time check in the background (no wait on launch).
-pub fn spawn_launch_check(app: tauri::AppHandle, state: Arc<AppState>) {
-    if !configured() {
-        return;
-    }
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(5));
-        if launch_check(&state, feed(&app)) {
-            emit(&app, &update_status_impl(&state));
-        }
-    });
 }
 
 /// After an install: re-reads whether a restart has to wait every few

@@ -56,7 +56,7 @@ The same list is in the app: More › **Privacy**, and Settings › Privacy link
 
 - It makes no requests to Anthropic, OpenAI or any other AI provider. Your tools talk to their AI providers themselves. The one exception is a Kimi Code account's limits: AI Juggler asks Kimi Code's own server on your Mac, and that server asks Moonshot (see What it reads).
 - It never sits between your tools and their AI providers: it sets no proxy for them. It sets an AI provider's address only for an account you add through another service, and only the address that service publishes.
-- It checks GitHub for updates when it starts, if that's on, or when you choose Check now.
+- It checks GitHub for updates when it starts, about every 6 hours while it runs and when your Mac wakes, if that's on, or when you choose Check now.
 - Once a day, if that's on, it asks npm's public registry for the newest version of each tool you have an app for, and shows it on that tool's page. It never updates a tool for you.
 - If “Check for configuration updates” is on (Settings › Privacy; on unless you turn it off), it fetches AI Juggler's signed configuration file at most once a day: which tool versions and models work here, and short notices. The request is a plain download that carries nothing about you, and a file that doesn't verify is never used.
 - An AI model is downloaded only after you click Download, from its maker's page or ours, and that site learns only your network address, the file and the time.

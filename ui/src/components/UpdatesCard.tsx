@@ -366,8 +366,8 @@ export function UpdatesCard({ focus = false }: { focus?: boolean } = {}): JSX.El
           <SettingSwitch
             id="update-check-on-launch"
             icon={IconUpdate}
-            label={`Check for updates when ${status.app_name} starts`}
-            hint="A check only looks: nothing installs or restarts until you choose."
+            label={`Check for updates while ${status.app_name} runs`}
+            hint="Asks for a new version at start, about every 6 hours, and when your Mac wakes. Nothing installs until you choose Install."
             checked={status.check_on_launch}
             testId="update-check-on-launch"
             onChange={(on) => void run(() => updateSetCheckOnLaunch(on))}

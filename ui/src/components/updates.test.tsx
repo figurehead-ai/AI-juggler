@@ -231,7 +231,11 @@ describe("AJ-E1010 updates", () => {
     expect(container.querySelector("[data-testid='update-available-channel']")?.textContent).toBe("Nightly");
     expect(container.querySelector("[data-testid='update-check-on-launch']")).not.toBeNull();
     expect(container.textContent).toContain("Backs up AI Juggler Nightly's data first");
-    expect(container.textContent).toContain("Check for updates when AI Juggler Nightly starts");
+    expect(container.textContent).toContain("Check for updates while AI Juggler Nightly runs");
+    // The hint says what "on" does: when it asks, and that nothing installs by itself.
+    expect(container.querySelector("[data-testid='pref-update-check-on-launch']")?.textContent).toContain(
+      "Asks for a new version at start, about every 6 hours, and when your Mac wakes. Nothing installs until you choose Install.",
+    );
   });
 
   it("D-23: AI Juggler Dev says what it is once, with no channel and no check", async () => {
