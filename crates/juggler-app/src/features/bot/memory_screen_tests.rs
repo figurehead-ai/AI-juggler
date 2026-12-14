@@ -538,3 +538,43 @@ fn kept_counts_split_questions_from_what_bot_learned() {
     );
     assert_eq!(kept_counts(&storage), (0, 1));
 }
+
+/// 0.5.10 (W6 left it): an Account notice names a folder, so its evidence
+/// line opened nothing; its key now goes through identity, and the line
+/// opens the Account the folder belongs to. A session still wins.
+#[test]
+fn an_account_notice_names_the_account_its_folder_belongs_to() {
+    let (_dir, state) = state();
+    let storage = state.storage.lock().unwrap();
+    let identity = Identity::from_ids([(
+        pack::alias_kind("folder").unwrap(),
+        crate::features::ai::world::identity::AliasId {
+            id: "claude-work".to_owned(),
+            strong: Some("acct:anthropic:w1".to_owned()),
+            name: "Work Max".to_owned(),
+            gone: false,
+        },
+    )]);
+    for (key, target) in [
+        ("limit:1", r#"{"target": {"account_id": "claude-work"}}"#),
+        (
+            "limit:2",
+            r#"{"target": {"account_id": "claude-work", "session_id": "s-web"}}"#,
+        ),
+    ] {
+        let notice = juggler_core::storage::NewNotice {
+            key: key.to_owned(),
+            kind: "limit".to_owned(),
+            origin: "app".to_owned(),
+            title: "Work hit its usage limit".to_owned(),
+            data: target.to_owned(),
+            ..juggler_core::storage::NewNotice::default()
+        };
+        storage.notices().record(&notice, NOW).unwrap();
+    }
+    let kept = storage.notices().after(0, 10).unwrap();
+    let keys: Vec<Option<String>> = kept.iter().map(|n| source_key(n, &identity)).collect();
+    let account = pack::entity_key("account", "acct:anthropic:w1");
+    let session = pack::entity_key("session", "s-web");
+    assert_eq!(keys, vec![account, session]);
+}

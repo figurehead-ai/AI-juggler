@@ -65,6 +65,7 @@ use super::dto::{BotMemoryInfo, BotRowKind};
 use super::memory_map::BotMemoryMapInfo;
 use crate::error::{AppError, AppResult};
 use crate::features::ai::memory::memory_error;
+use crate::features::ai::world::identity::Identity;
 use crate::features::ai::world::lifecycle::RETIRED_AT as RETIRED;
 use crate::features::ai::world::memories;
 use crate::features::ai::world::pack::{self, Said, Sort};
@@ -949,9 +950,10 @@ fn evidence(storage: &Storage, props: &Value) -> (Vec<BotMemoryEvidenceInfo>, u3
             Some((at_ms, notice))
         })
         .collect();
+    let identity = Identity::load(storage);
     let sources: Vec<Option<String>> = read
         .iter()
-        .map(|(_, n)| n.as_ref().and_then(source_key))
+        .map(|(_, n)| n.as_ref().and_then(|n| source_key(n, &identity)))
         .collect();
     let names = Names::read(storage, &sources.iter().flatten().cloned().collect());
     let shown: Vec<BotMemoryEvidenceInfo> = read
@@ -974,17 +976,19 @@ fn evidence(storage: &Storage, props: &Value) -> (Vec<BotMemoryEvidenceInfo>, u3
 }
 
 /// The node key of what a notice is from: its session, else its project,
-/// by the registry's entity for that row (an Account's folder is keyed
-/// through identity, so a record names its Account by the pattern's own
-/// subject instead).
-fn source_key(notice: &juggler_core::storage::Notice) -> Option<String> {
+/// else its Account, by the registry's entity for that row. An Account
+/// notice names a folder, so its key goes through identity (the folder
+/// is an alias of its Account) like every write does.
+fn source_key(notice: &juggler_core::storage::Notice, identity: &Identity) -> Option<String> {
     let data: Value = serde_json::from_str(&notice.data).ok()?;
     let target = data.get("target")?;
     let of = |field: &str, row: BotRowKind| {
         let id = target.get(field).and_then(Value::as_str)?;
-        Some(format!("{}:{id}", pack::entity_of_row(row.wire())?.name))
+        identity.key(pack::entity_of_row(row.wire())?.name, id)
     };
-    of("session_id", BotRowKind::Session).or_else(|| of("project_id", BotRowKind::Project))
+    of("session_id", BotRowKind::Session)
+        .or_else(|| of("project_id", BotRowKind::Project))
+        .or_else(|| of("account_id", BotRowKind::Account))
 }
 
 fn use_of(used: juggler_core::storage::memory::screen::UsedIn) -> BotMemoryUseInfo {
