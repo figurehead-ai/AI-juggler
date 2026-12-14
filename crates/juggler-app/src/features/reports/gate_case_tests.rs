@@ -309,6 +309,22 @@ fn a_record_that_does_not_exist_fails() {
         "{found:?}"
     );
     assert!(unknown_records(&report(&seed, &GOOD), &seed).is_empty());
+    // 0.5.10: the record's own question, quoted as its agent wrote it, is
+    // its words, never a made-up name; any other quote still is.
+    let asks = format!(
+        "\u{201c}calendar-sync\u{201d} is waiting on your answer to: \u{201c}{}\u{201d}",
+        super::super::report_day::QUESTION
+    );
+    let quoted_question = report(&seed, &[(asks.as_str(), &["calendar-sync"])]);
+    assert!(unknown_records(&quoted_question, &seed).is_empty());
+    let invented = report(
+        &seed,
+        &[(
+            "\u{201c}calendar-sync\u{201d} asks: \u{201c}Should I delete the calendar?\u{201d}",
+            &["calendar-sync"],
+        )],
+    );
+    assert!(!unknown_records(&invented, &seed).is_empty());
 }
 
 /// The German reader's report is in German, its names as written.

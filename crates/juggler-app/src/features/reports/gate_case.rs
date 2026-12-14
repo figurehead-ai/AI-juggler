@@ -398,12 +398,22 @@ pub fn unknown_records(report: &BotReportInfo, seed: &Seed) -> Vec<String> {
             out.push(format!("cites a record that doesn't exist: {}", cite.id));
         }
     }
+    // A record's own question, quoted as its agent wrote it (the needs
+    // line quotes it the same way), is the record's words, not a name.
+    let asked = |text: &str| {
+        let plain = |t: &str| t.trim().trim_end_matches(['.', '?', '!']).to_owned();
+        seed.outcomes
+            .iter()
+            .filter_map(|o| o.asked.as_deref())
+            .any(|q| plain(q) == plain(text))
+    };
     let known = |name: &str| {
-        seed.rows.iter().any(|r| {
-            r.title == name
-                || r.project.as_deref() == Some(name)
-                || r.app_label.as_deref() == Some(name)
-        })
+        asked(name)
+            || seed.rows.iter().any(|r| {
+                r.title == name
+                    || r.project.as_deref() == Some(name)
+                    || r.app_label.as_deref() == Some(name)
+            })
     };
     for sentence in &report.sentences {
         for name in quoted(&sentence.text) {

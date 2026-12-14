@@ -284,9 +284,6 @@ pub fn loop_question(project: &Project<'_>) -> String {
     if ended {
         shows.push("what finished or closed");
     }
-    if !project.notes.is_empty() {
-        shows.push("its agent's note on what is done and left, as theirs");
-    }
     if !ended && !waits {
         shows.push("what its sessions did, from their facts");
     }
@@ -296,6 +293,13 @@ pub fn loop_question(project: &Project<'_>) -> String {
     if shows.is_empty() {
         shows.push("what waits on me");
     }
+    // Rosa's report day: crowded into the first sentence, the note's
+    // "left" was lost; it is a sentence of its own.
+    let noted = if project.notes.is_empty() {
+        ""
+    } else {
+        "Then a sentence on what its agent's note says is done and what is left, as theirs. "
+    };
     let then = if waits {
         "Then a sentence for each thing waiting on me: its session and what it waits for (a question only if its facts give one)."
     } else {
@@ -306,7 +310,7 @@ pub fn loop_question(project: &Project<'_>) -> String {
          One to three plain sentences, no list or headings. \
          The first names {name}, where it stands and what shows it: {}. \
          Numbers only from its measured progress or its facts. \
-         {then} \
+         {noted}{then} \
          Name each session as written, in quotation marks, quoting nothing else; \
          cite records by handle in the answer, never in a sentence.",
         shows.join("; ")
