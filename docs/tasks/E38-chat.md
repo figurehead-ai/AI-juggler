@@ -2047,3 +2047,76 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's second step.
 - W1 had already finished `reports/notes.rs`'s key, so nothing changed there.
 - For the events step (W3): `outcomes::ends` still keys roles with `pack::entity_key`. It and the new write path should call `Identity::key`. Until then, an outcome on a folder id finds no node and is dropped, never written to an old node. The move rewinds `outcomes::AFTER`.
+
+### AJ-E3884 Bot memory v2 (3): what happened is an Event; repeats become one Pattern with counts and dates (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; evidence docs/qa/evidence/AJ-E3884/manifest.md) | Priority P0 | Effort L | Depends: AJ-E3883
+**Goal**: Bot memory v2's events step (docs/design/bot-memory-v2.md §7, §8; §3's Event, Pattern and Quality rows). What happened is written as an Event from the app's own records. Repeats become one Pattern with its counts and dates. While Bot is idle, dreaming consolidates them and reflects over them. An entity never carries an outcome again.
+**User story**: As the maintainer, what Bot remembers about my work names what happened and how often, for example "Account “Work” hit its usage limit 7 times on 5 days since 1 Dec, mostly Thursday afternoon". It never says "A account went very well".
+**UI**: no (the memory screen's rows are the screen step's, W6; this gives them sentences to show)
+**Requirements**:
+1. Code SHALL write Events from the app's records through one write gate, by the registry's event kinds, roles and buckets:
+   - one node per occurrence bucket;
+   - a repeat adds to `count` and to the dated evidence;
+   - qualities sit on the event, never as nodes of their own.
+   The gate SHALL refuse:
+   - anything not declared, or with an untrusted field;
+   - anything without a subject;
+   - a state on a live predicate.
+   It SHALL key every role through the identity function (folder → Account). A notice whose subject the world doesn't hold yet SHALL wait (a small list, dropped after a day).
+2. Each event kind's occurrences about one subject SHALL be one Pattern: count, first and last time, distinct days, the days, weekday and hour tallies, the outcome tally, and what every occurrence shares. A burst on one day SHALL count one day.
+3. `outcomes.rs` SHALL write Events and Patterns, never an outcome on an entity. gyrus SHALL:
+   - mark entity kinds as pointers;
+   - refuse an outcome on one;
+   - never tier, score or rate one;
+   - settle an outcome an older build left on one.
+   Intensity SHALL fade by each node's own half-life, as of when it happened.
+4. Dreaming SHALL:
+   - roll each event past its kind's retention up into its Pattern (counts and dates kept);
+   - store each pattern's shape (rate per week, the usual day and time, trend, worst and last outcome);
+   - write a dream log entry per pass, saying what moved per item.
+5. The model's reflections SHALL be States (`insight`) with:
+   - authority=model;
+   - `derived_from` links to the patterns they cite;
+   - a probation tier.
+   Each SHALL be checked by code: every number and quoted name must be in what it cites. A reflection SHALL be promoted when a later occurrence agrees, contradicted when a cited pattern now happens less, and retired when one is gone. It runs on Bot's own engine in the background lane; no AI for Bot means nothing is asked.
+6. Tests SHALL cover:
+   - each rule;
+   - the maintainer's example (7 limit hits on 5 days → one Pattern with its dates and sentence);
+   - NA1-shaped notices → Events and Patterns with the right counts.
+**UI/UX reasoning**: none of its own. The memory screen's entity reason now comes from the strongest pattern about the entity, never from a score word.
+**Performance budget**:
+- The notices are read past a cursor, 500 at a time.
+- Each pass writes at most its budget; the next pass carries on.
+- Dreaming reads by kind, 200 nodes a page.
+- The model is asked at most once per idle pass, with at most 8 pattern lines.
+**Quality gates**:
+- gyrus tests;
+- juggler-app lib tests (`ai::world` incl. `gate_tests`, `event`, `pattern`, `outcomes`, `outcome_reason`, `dreaming_tests`, `reflect`; `bot::memory_screen`), then the full lib suite;
+- juggler-core lib tests;
+- clippy;
+- `check_kinds_as_data` (baseline lowered by 2);
+- size budget, terminology and plain-words lints.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3884/manifest.md.
+**Visual testing**: none (no screen changes).
+**Files to touch**:
+- `crates/gyrus/src/{pack,index,score,error,types,store,dream}.rs`, `tests/score.rs`;
+- `crates/juggler-app/src/features/ai/world/{gate,gate_tests,event,pattern,outcomes,outcome_reason,dreaming,dreaming_tests,reflect,maintain,rate,identity,migrate_tests,mod,tests}.rs`, `pack.rs`, `pack/{kinds,facts}.rs`;
+- `crates/juggler-core/src/storage/memory/world.rs` (reads by key, kind and link);
+- `features/bot/memory_screen{,_tests}.rs` (the smallest change to the new reason);
+- `scripts/check_kinds_as_data.baseline`;
+- `ui/src/types/generated/memoryRegistry.ts` (the `insight` row).
+**Research basis**: docs/design/bot-memory-v2.md §3, §7, §8; docs/research/bot-memory-v2-sources.md:
+- event semantics (Davidson; frame semantics);
+- general events (Conway);
+- complementary learning systems (consolidation derives, never rewrites);
+- Generative Agents' reflection with citations;
+- arousal-stretched forgetting.
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's third step.
+- For W4 (consumers):
+  - `rate::facts_of` no longer says outcome words. Patterns are rated; projects (pointers) are not.
+  - `resolve` doesn't yet give a line for `event:`/`pattern:`/`state:` keys, so Bot's context and the rating read them by their label or not at all.
+  - `outcome_reason::pattern_line` and `event_line` are the sentences to use.
+- For W6 (screen):
+  - core `memory/screen.rs` still lists entities by `intensity >= 0.45`, which is now never true.
+  - Patterns, events and insights aren't listed yet.
+  - The `memory.maintained` payload has new fields (`events`, `waiting`, `settled`, `rolled_up`, `shaped`, `reflections`, `moved`, `moved_more`), and `memory.reflected` is a new log event. `BotDreamInfo` doesn't read them yet.
+- W2's move clears the old outcomes and rewinds `outcomes::AFTER`, so the kept notices replay as Events onto canonical keys.
