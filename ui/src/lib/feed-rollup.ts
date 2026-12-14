@@ -223,7 +223,8 @@ export interface Away {
   sinceMs: number;
   /** Each thing's kind while away (the digest counts them). */
   kinds: string[];
-  /** The three most important, broken first, then the newest. */
+  /** The three most important (broken first, then the newest); drawn
+   * grouped by [`awayGroups`]. */
   top: FeedThing[];
   /** Every thing while away (Show all). */
   all: FeedThing[];
@@ -262,6 +263,38 @@ export function splitAway(cards: readonly FeedCard[], look: LastLook | null, mor
     stream: [...since, ...reports, ...older],
     away: { index: since.length, sinceMs: look.sinceMs, kinds: all.map((thing) => stateOf(thing).kind), top, all },
   };
+}
+
+/** A group of the away digest's rows under its words (`null`: the only
+ * group, drawn with no heading). */
+export interface AwayGroup {
+  label: string | null;
+  things: FeedThing[];
+}
+
+/** The away digest's group words: what needs the user (broke or waits on
+ * them, D-117 L3 and L2), then the rest. */
+export const AWAY_GROUPS = { needs: "Needs you", rest: "Also while you were away" } as const;
+
+/**
+ * AJ-E3870 (0.5.10 usability review: "4:13, 5:13, 3:13 AM" read as a
+ * bug): the digest's rows grouped by how much they matter, so the order
+ * is seen: what needs the user first ("Needs you": it broke or waits on
+ * them, level 2 or more), then "Also while you were away". Within a
+ * group, oldest first, so every run of times reads in order. One group
+ * alone gets no heading. Which rows are shown (the three most important,
+ * or all) is `splitAway`'s; this only orders and heads them.
+ */
+export function awayGroups(things: readonly FeedThing[]): AwayGroup[] {
+  const oldestFirst = (a: FeedThing, b: FeedThing) => stateOf(a).at_ms - stateOf(b).at_ms || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+  const needs = things.filter((thing) => levelOf(thing) >= 2).sort(oldestFirst);
+  const rest = things.filter((thing) => levelOf(thing) < 2).sort(oldestFirst);
+  if (needs.length === 0) return rest.length ? [{ label: null, things: rest }] : [];
+  if (rest.length === 0) return [{ label: null, things: needs }];
+  return [
+    { label: AWAY_GROUPS.needs, things: needs },
+    { label: AWAY_GROUPS.rest, things: rest },
+  ];
 }
 
 /** Bot's own report: never rolled into the away digest (AJ-E3870). */

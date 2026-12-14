@@ -8,7 +8,7 @@
  * as "Something changed.".
  */
 import { describe, expect, it } from "vitest";
-import { cardsOf, splitAway } from "./feed-rollup";
+import { AWAY_GROUPS, awayGroups, cardsOf, splitAway, stateOf } from "./feed-rollup";
 import { sentence, digestWords } from "./feed-words";
 import { templateStory } from "./feed-story";
 import { feedItem } from "../preview/feed";
@@ -71,6 +71,41 @@ describe("AJ-E3870 — Bot's reports are never rolled into the away digest", () 
     expect(words).toMatch(/^Bot's report: “api” is held up/);
     const story = templateStory(report("x", MIN)).map((part) => part.text).join("");
     expect(story).toMatch(/^Bot's report: /);
+  });
+});
+
+/** 0.5.10 usability review: the digest's rows were ordered by importance,
+ * then newest, so the times read "4:13, 5:13, 3:13 AM", out of order. */
+describe("AJ-E3870 — the away digest groups its rows by importance, oldest first in each", () => {
+  const times = (things: ReturnType<typeof awayGroups>[number]["things"]) => things.map((thing) => stateOf(thing).at_ms);
+  const ascending = (list: number[]) => list.every((at, i) => i === 0 || list[i - 1]! <= at);
+
+  it("what needs you first, under its heading, then the rest; times in order in each", () => {
+    const night = [ended("f5", 5 * HOUR), ended("e4", 6 * HOUR, "failed"), ended("f3", 7 * HOUR), ended("e2", 8 * HOUR, "failed")];
+    const { away } = splitAway(cardsOf(night), LOOK, false);
+    const groups = awayGroups(away!.all);
+    expect(groups.map((group) => group.label)).toEqual([AWAY_GROUPS.needs, AWAY_GROUPS.rest]);
+    expect(groups[0]!.things.map((thing) => thing.head.id)).toEqual(["l:e2", "l:e4"]);
+    expect(groups[1]!.things.map((thing) => thing.head.id)).toEqual(["l:f3", "l:f5"]);
+    for (const group of groups) expect(ascending(times(group.things))).toBe(true);
+  });
+
+  it("the top three keep their choice (most important, then newest) and are drawn grouped", () => {
+    const night = [ended("f5", 5 * HOUR), ended("e4", 6 * HOUR, "failed"), ended("f3", 7 * HOUR), ended("f2", 8 * HOUR)];
+    const { away } = splitAway(cardsOf(night), LOOK, false);
+    expect(away!.top.map((thing) => thing.head.id)).toEqual(["l:e4", "l:f5", "l:f3"]);
+    const groups = awayGroups(away!.top);
+    expect(groups.map((group) => group.things.map((thing) => thing.head.id))).toEqual([["l:e4"], ["l:f3", "l:f5"]]);
+  });
+
+  it("one group alone has no heading", () => {
+    const quiet = awayGroups(splitAway(cardsOf([ended("a", 5 * HOUR), ended("b", 7 * HOUR)]), LOOK, false).away!.all);
+    expect(quiet).toHaveLength(1);
+    expect(quiet[0]!.label).toBeNull();
+    expect(quiet[0]!.things.map((thing) => thing.head.id)).toEqual(["l:b", "l:a"]);
+    const broken = awayGroups(splitAway(cardsOf([ended("a", 5 * HOUR, "failed"), ended("b", 7 * HOUR, "failed")]), LOOK, false).away!.all);
+    expect(broken.map((group) => group.label)).toEqual([null]);
+    expect(awayGroups([])).toEqual([]);
   });
 });
 
