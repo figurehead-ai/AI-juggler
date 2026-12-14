@@ -505,6 +505,7 @@
 | AJ-E822 | (no claims yet) | 2026-12-11 | [manifest](AJ-E822/manifest.md) |
 | AJ-E823 | (no claims yet) | 2026-12-11 | [manifest](AJ-E823/manifest.md) |
 | AJ-E825 | (no claims yet) | 2026-12-11 | [manifest](AJ-E825/manifest.md) |
+| AJ-E826 | PASS4 | 2026-12-14 | [manifest](AJ-E826/manifest.md) |
 | AJ-E901 | (no claims yet) | 2026-10-13 | [manifest](AJ-E901/manifest.md) |
 | AJ-E902 | (no claims yet) | 2026-10-13 | [manifest](AJ-E902/manifest.md) |
 | AJ-E903 | (no claims yet) | 2026-10-13 | [manifest](AJ-E903/manifest.md) |

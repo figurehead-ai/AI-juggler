@@ -436,7 +436,7 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Files to touch**: `scripts/sign_macos.sh`, its test.
 **Research basis**: run 48699963471 attempt 1's log (job "build / sign nightly"); AJ-E2028's retry rule.
 
-### AJ-E826 A test shard never runs on a cut-short archive: the nextest archive checked, and fetched again, before the tests | Status: PLANNED (0.5.10) | Priority P2 | Effort S | Depends: AJ-E825
+### AJ-E826 A test shard never runs on a cut-short archive: the nextest archive checked, and fetched again, before the tests | Status: DONE (2026-12-14, release/0.5.10; the archive checked against the build's digest, fetched again up to 3 tries; evidence docs/qa/evidence/AJ-E826/manifest.md) | Priority P2 | Effort S | Depends: AJ-E825
 **Goal**: A CI test shard fails only for a test, never because its copy of the build's test archive arrived incomplete.
 **User story**: As the maintainer, a red test shard means a test failed; I never re-run shards because a download was cut short.
 **UI**: no (CI tooling)

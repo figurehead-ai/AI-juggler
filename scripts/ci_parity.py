@@ -47,6 +47,11 @@ RUNNER_ONLY = (
     "./scripts/ci/cache_keep_deps.sh",
     # The RC's version stamp (it reads the pull request's branch).
     "./scripts/ci/rc_version.sh",
+    # A test shard's check of its downloaded test archive (AJ-E826): a
+    # local run builds its tests in place, with no archive to fetch. Its
+    # selftest runs in release-selftest.
+    "./scripts/ci/test_archive.sh ",
+    'sha="$(sha256sum "$RUNNER_TEMP/nextest.tar.zst"',
     "df -h",
     "free=",
     "sudo ",

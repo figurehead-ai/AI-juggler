@@ -289,6 +289,7 @@ jobs:
           python3 scripts/signoff_record.py --selftest
           python3 scripts/apple_retry.py --selftest
           bash scripts/sign_macos.sh --selftest
+          bash scripts/ci/test_archive.sh --selftest
           python3 scripts/updater_sig_check.py --selftest
       - name: Tool capabilities manifest
         run: python3 scripts/capabilities.py check
@@ -421,6 +422,10 @@ jobs:
     if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'rust-build')
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # The archive's sha256, which every test shard checks its copy against
+    # before nextest reads it (AJ-E826).
+    outputs:
+      archive_sha256: ${{ steps.archive-digest.outputs.sha256 }}
     env:
       # No debug info: a failing test still names its file and line (the
       # panic carries them), and the archive every partition downloads is
@@ -467,6 +472,13 @@ jobs:
         run: |
           cargo nextest run --archive-file "$RUNNER_TEMP/nextest.tar.zst" --workspace-remap . -E 'test(/export_bindings/)' --no-tests=warn
           ./scripts/ts_types_fresh.sh
+      - name: The archive's digest, for the shards' check (AJ-E826)
+        id: archive-digest
+        run: |
+          set -euo pipefail
+          sha="$(sha256sum "$RUNNER_TEMP/nextest.tar.zst" | cut -d' ' -f1)"
+          echo "test archive: $(wc -c <"$RUNNER_TEMP/nextest.tar.zst") bytes, sha256 $sha"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: nextest-archive
@@ -509,6 +521,10 @@ jobs:
     if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'rust-test')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # actions: read lets the archive check fetch this run's artifact again.
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -547,6 +563,15 @@ jobs:
         with:
           name: nextest-archive
           path: ${{ runner.temp }}
+      # AJ-E826: run 49150131866's shards 3, 5 and 6 got a cut-short copy
+      # ("incomplete frame") while the download step said success. The
+      # copy is checked against the build's digest and fetched again, up
+      # to 3 tries in all, before nextest reads it.
+      - name: The test archive arrived whole
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE_SHA256: ${{ needs.rust-build.outputs.archive_sha256 }}
+        run: ./scripts/ci/test_archive.sh "$RUNNER_TEMP/nextest.tar.zst" "$ARCHIVE_SHA256"
       # The archive unpacks into target/ here, where the build had it.
       # --no-fail-fast: every failing test in one run (#198 took four runs
       # to show four problems). Outside a full run, only the tests of the
