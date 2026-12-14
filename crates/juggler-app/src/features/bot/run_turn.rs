@@ -282,6 +282,21 @@ fn asked_lang(state: &AppState) -> Option<super::dto::BotLang> {
     crate::features::reports::reader::of_locale(&tag)
 }
 
+/// 0.5.10: the exchanges the history sends whole, then the questions the
+/// ledger lists, so the smart context says neither again as "earlier".
+fn already_given(
+    recent: &[(String, String)],
+    turns: &[juggler_core::storage::memory::Turn],
+) -> Vec<(String, String)> {
+    let mut given = recent.to_vec();
+    for question in super::ledger::covered(turns, super::talked::RECENT) {
+        if !given.iter().any(|(q, _)| *q == question) {
+            given.push((question, String::new()));
+        }
+    }
+    given
+}
+
 /// Answers `ask` through the loop (0.5.6: Bot's only path): the turn as
 /// the window shows it. An engine whose window holds no `BotStep` row
 /// can't run Bot's steps: the turn says so (too long), nothing else
@@ -335,8 +350,10 @@ pub fn answer(
     }
     // 0.5.10 (AJ-E3886): the conversation's topic seeds the context with
     // its own earlier turns (production passed none, so none ever did).
-    let reads_now = super::tools::app_reads::AppReads::new(state, now)
-        .in_topic(turns.first().map(|t| t.topic.as_str()), &goal.thread.recent);
+    let reads_now = super::tools::app_reads::AppReads::new(state, now).in_topic(
+        turns.first().map(|t| t.topic.as_str()),
+        &already_given(&goal.thread.recent, &turns),
+    );
     let registry = crate::features::ai::tools::registry::shared();
     let cx = RunCx {
         reads: &reads_now,

@@ -413,3 +413,82 @@ fn the_persona_banks_accounts_bring_their_patterns() {
         );
     }
 }
+
+/// AJ-E3886's "max" case: a record the question names whole seeds by its
+/// name; its words are no keyword search for the others sharing one.
+#[test]
+fn a_named_records_words_search_for_nothing_else() {
+    let mut world = maintainer_rows(&["Work Max", "Personal Max"]);
+    world.projects.push(crate::features::bot::world::Named {
+        id: "p-web".to_owned(),
+        name: "web".to_owned(),
+    });
+    assert_eq!(
+        super::assemble::unnamed_words(&world, "How much room on Work Max?"),
+        "how much room on"
+    );
+    assert_eq!(
+        super::assemble::unnamed_words(&world, "is web on work max or personal max"),
+        "is on or"
+    );
+    assert_eq!(
+        super::assemble::unnamed_words(&world, "which max plan"),
+        "which max plan"
+    );
+}
+
+/// Accounts named `names`, nothing else.
+fn maintainer_rows(names: &[&str]) -> World {
+    World {
+        now_ms: now(),
+        accounts: names
+            .iter()
+            .enumerate()
+            .map(|(n, name)| BotRowInfo {
+                id: format!("acct-{n}"),
+                ..row(BotRowKind::Account, name, None)
+            })
+            .collect(),
+        ..World::default()
+    }
+}
+
+/// AJ-E3886's walks: of two sessions alike in all but when they last
+/// moved, the one active now ranks first, though the old one was written
+/// first (a tie went to the lower node id).
+#[test]
+fn a_session_active_now_ranks_before_an_old_one() {
+    let (_dir, state) = state();
+    let now_ms = now();
+    let session = |id: &str, title: &str, at: i64| BotRowInfo {
+        id: id.to_owned(),
+        project: Some("web".to_owned()),
+        project_id: Some("p-web".to_owned()),
+        at_ms: Some(at),
+        ..row(
+            BotRowKind::Session,
+            title,
+            Some(crate::features::bot::dto::BotState::Idle),
+        )
+    };
+    let world = World {
+        now_ms,
+        sessions: vec![
+            session("s-old", "footer copy", now_ms - 20 * DAY),
+            session("s-new", "header copy", now_ms - HOUR),
+        ],
+        projects: vec![crate::features::bot::world::Named {
+            id: "p-web".to_owned(),
+            name: "web".to_owned(),
+        }],
+        ..World::default()
+    };
+    maintain::pass_over(&state, &|| false, &|| Some(world.clone()));
+    let said = context(&state, &world, "what is going on in web?", &[]);
+    let at = |name: &str| {
+        said.iter()
+            .position(|l| l.starts_with(&format!("session \u{201c}{name}\u{201d}")))
+            .unwrap_or_else(|| panic!("no {name}: {said:#?}"))
+    };
+    assert!(at("header copy") < at("footer copy"), "{said:#?}");
+}

@@ -2179,7 +2179,12 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
    - seed the Patterns, States, Notes and Commitments about every record the question, the screen or the talk names;
    - raise an entity's rank by the salience derived from its Patterns at rank time (never stored on the entity);
    - give a sort-aware line for `event:`, `pattern:`, `state:` (an `insight` included) and form keys: the sentence, whose it is and when;
-   - count and name each ranked node it can't read now, take no line's place with it, and show it as a step in What Bot looked at.
+   - count and name each ranked node it can't read now, take no line's place with it, and show it as a step in What Bot looked at;
+   - give at most one Event line per event kind and subject (its Pattern says how often);
+   - raise a session, task or pool the walk reached by its own last activity, so an active record ranks before an old one;
+   - search by keyword only with the question's words outside the record names it says whole, so "work max" doesn't bring "Personal Max";
+   - leave out an "earlier you asked" line for a question the history or the ledger already gives.
+   A topic about Bot itself (its reports, memory, privacy) SHALL come in by words alone only when more than half of the question's words match it.
 2. Bot's tools SHALL return sentences with their evidence: the user card reads the name and language States; `report_prefs`' noticed lines carry the behaviour Pattern's count, days and first date; `about` counts each memory sort by `COUNT(*)`.
 3. The user's name and language SHALL be functional States on `user:me` (authority user, `derived_from` their Note record): a re-say closes the old one, a forget takes them, and an upgraded install writes them once.
 4. Briefings SHALL read the window's Events and the Patterns (new or repeated) through the memory API, and an agent's progress note SHALL be a counted Event that never quotes the agent's words as trusted.
@@ -2208,7 +2213,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 - `crates/juggler-core/src/storage/memory/{world,world_forget,retrieval,mod}.rs`, `tests/world_forget.rs`;
 - `crates/juggler-app/src/features/ai/world/{memories,assemble,resolve,stated,stated_tests,consumers_tests,gate,maintain,dreaming,mod}.rs`, `pack.rs`, `pack/{events,lookup,types}.rs`;
 - `features/ai/memory/{mod,world_forget_tests}.rs`, `features/ai/tools/reads.rs`;
-- `features/bot/{about,memory,user_card}.rs`, `bot/agent/{mod,seeded}.rs`, `bot/tools/app_reads.rs` (the smallest change: the skipped list, the card and the noticed counts);
+- `features/bot/{about,memory,user_card,ledger,ledger_tests,run_turn}.rs`, `bot/agent/{mod,skipped}.rs`, `bot/tools/app_reads.rs`;
 - `features/learning/{mod,behaviour,learning_tests}.rs`;
 - `features/reports/{remembered,remembered_tests,notes,notes_tests,check,outcome,runtime,prefs,commands,mod}.rs` (only what reads memory);
 - `features/watches/{memory,mod,runtime,commands}.rs`, `features/feed/commands/prefs.rs`;
@@ -2218,7 +2223,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 - Generative Agents' retrieval (recency × importance × relevance, with salience derived at read time);
 - complementary learning systems (Patterns derived from Events, never rewritten).
 **Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's fourth step.
-- Done by AJ-E3886 (W5), not here: the topic passed to the tools, `graph_meaning` off the per-turn path, and `about`'s record counts by `COUNT(*)`.
+- Done by AJ-E3886 (W5), not here: the topic passed to the tools, `graph_meaning` off the per-turn path, and `about`'s record counts by `COUNT(*)`. Taken over from W5's notes and done here: recency in the rank, a Bot topic needing more than a half match by words, the "max" word noise, and the Earlier lines that overlapped the ledger.
 - Kept as it was, on purpose: an alias stays on its Note's memory node, not the entity's. gyrus has no un-alias, so an alias on the entity would outlive the forget of the words that made it.
 - Left for later: `graph_meaning`'s words hash kept on the node needs a gyrus schema change. A watch ended while the runtime loads isn't closed until the next pass. Two lean scopes with the same words share one State. `link.rs` still writes the old observed nodes beside the Patterns.
 - For W6 (screen): Forget everything should also call `forget_entity("user:me")`. `BotDreamInfo` doesn't read the new fields.

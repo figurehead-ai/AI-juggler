@@ -245,3 +245,21 @@ fn a_remembered_answer_never_contradicts_live_facts() {
     assert!(by("docs").gone, "removed: no longer here");
     assert!(by("m1").gone, "a forgotten memory reads as gone");
 }
+
+/// 0.5.10: the questions the history and the ledger give are the newest
+/// kept turns, `recent` whole and then the "Asked" lines; a redacted turn
+/// isn't one, and older turns are left to the smart context.
+#[test]
+fn the_covered_questions_are_the_history_and_the_asked_lines() {
+    let turns: Vec<Turn> = (0..12)
+        .map(|n| Turn {
+            redacted: n == 1,
+            ..turn(n, &format!("q{n}"), "answered", &[], "")
+        })
+        .collect();
+    let covered = super::covered(&turns, 3);
+    assert_eq!(covered.len(), 3 + ASKED_LINES);
+    assert_eq!(covered.first().map(String::as_str), Some("q0"));
+    assert!(!covered.contains(&"q1".to_owned()));
+    assert!(!covered.contains(&"q11".to_owned()));
+}

@@ -42,11 +42,55 @@ pub const WALK_CAP: usize = 48;
 /// 0.5.10 (Bot memory v2 §10a): the memories of each sort about one
 /// seeded record that seed the walk beside it.
 const MEMORIES_PER_SEED: usize = 3;
-/// How strongly a memory about a seeded record seeds, times its record's.
-const MEMORY_SEED: f32 = 0.7;
+/// How strongly a memory about a seeded record seeds, times its record's:
+/// above what one step of the walk reaches from it (0.7), so "how often did
+/// Work hit its limit?" has Work's Pattern before Work's sessions.
+const MEMORY_SEED: f32 = 0.9;
 /// How much an entity's salience (from its Patterns, 0..=1) raises its
 /// rank: at most half again.
 const SALIENCE_WEIGHT: f32 = 0.5;
+
+/// How much a record's own last activity raises its rank: at most a
+/// third again, for one active now.
+const RECENCY_WEIGHT: f32 = 0.3;
+/// The age at which that is halved: a day.
+const RECENCY_HALF_LIFE_MS: f32 = 86_400_000.0;
+
+/// 1 for a record active now, halving each [`RECENCY_HALF_LIFE_MS`].
+fn recency(now_ms: i64, at_ms: i64) -> f32 {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "an age in ms, far below 2^24 days"
+    )]
+    let age = (now_ms - at_ms).max(0) as f32;
+    0.5_f32.powf(age / RECENCY_HALF_LIFE_MS)
+}
+
+/// Each session's, task's and pool's key with its last activity, from
+/// the records (a node's own time is when it was synced, not when its
+/// record last moved).
+fn last_active(world: &World) -> std::collections::HashMap<String, i64> {
+    world
+        .sessions
+        .iter()
+        .chain(&world.tasks)
+        .chain(&world.pools)
+        .filter_map(|row| row.at_ms.map(|at| (row_key(row), at)))
+        .collect()
+}
+
+/// An Event's kind and subject, its bucket left out
+/// (`event:<kind>:<bucket>:<subject>` → `<kind>:<subject>`); `None` for
+/// any other node.
+fn event_family(key: &str) -> Option<String> {
+    let kind = super::pack::kind_of_key(key)?;
+    if kind.sort != super::pack::Sort::Event {
+        return None;
+    }
+    let mut parts = key.splitn(4, ':');
+    let (_, event, _, subject) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+    Some(format!("{event}:{subject}"))
+}
 
 /// A node the context couldn't read, in words: its kind and its name
 /// snapshot (`Session “web”`), or its kind alone; `None` for a node that
@@ -172,8 +216,9 @@ pub struct Ask<'a> {
     pub vector: Option<&'a [f32]>,
     /// The current topic.
     pub topic: Option<&'a str>,
-    /// The topic's last exchanges, already sent as the history (not
-    /// repeated as earlier questions).
+    /// The topic's last exchanges, already sent as the history, and the
+    /// questions the ledger lists (0.5.10): not repeated as earlier
+    /// questions.
     pub recent: &'a [(String, String)],
     /// What Bot noticed from what the user does is recalled too: an
     /// on-device engine only (§7.5; north star §3, memories stated and
@@ -200,6 +245,55 @@ fn row_key(row: &BotRowInfo) -> String {
         .unwrap_or_else(|| juggler_core::storage::memory::world::entity_key(wire, &row.id))
 }
 
+/// `text` in lower case, its words one space apart and padded with one,
+/// so a name is found whole (`" work max "`).
+fn words(text: &str) -> String {
+    let spaced: String = text
+        .to_lowercase()
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                c
+            } else {
+                ' '
+            }
+        })
+        .collect();
+    let joined: Vec<&str> = spaced
+        .split_whitespace()
+        .map(|w| w.trim_matches('.'))
+        .filter(|w| !w.is_empty())
+        .collect();
+    format!(" {} ", joined.join(" "))
+}
+
+/// 0.5.10 (AJ-E3886's "max" case: "how much room on work max" seeded App
+/// "Personal Max" by the word "max"): the question's words with every
+/// record name it says whole taken out, for the keyword search. A named
+/// record is seeded by its name already; its words alone are no search
+/// for the others that share one.
+#[must_use]
+pub fn unnamed_words(world: &World, question: &str) -> String {
+    let mut asked = words(question);
+    let mut names: Vec<String> = world
+        .accounts
+        .iter()
+        .chain(&world.sessions)
+        .chain(&world.tasks)
+        .chain(&world.pools)
+        .filter(|row| !row.name_hidden)
+        .map(|row| row.title.as_str())
+        .chain(world.projects.iter().map(|p| p.name.as_str()))
+        .map(|name| words(name.split(" \u{b7} ").next().unwrap_or(name)))
+        .filter(|name| name.trim().chars().count() >= 3 && asked.contains(name.as_str()))
+        .collect();
+    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    for name in names {
+        asked = asked.replace(name.as_str(), " ");
+    }
+    asked.trim().to_owned()
+}
+
 /// The most records a question's own words name that seed the walk.
 const NAMED_SEEDS: usize = 6;
 
@@ -212,25 +306,6 @@ const NAMED_SEEDS: usize = 6;
 /// `NAMED_SEEDS`. A hidden name never matches.
 #[must_use]
 pub fn named_in(world: &World, question: &str) -> Vec<String> {
-    fn words(text: &str) -> String {
-        let spaced: String = text
-            .to_lowercase()
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || matches!(c, '-' | '_' | '.') {
-                    c
-                } else {
-                    ' '
-                }
-            })
-            .collect();
-        let joined: Vec<&str> = spaced
-            .split_whitespace()
-            .map(|w| w.trim_matches('.'))
-            .filter(|w| !w.is_empty())
-            .collect();
-        format!(" {} ", joined.join(" "))
-    }
     let asked = words(question);
     let mut found: Vec<(usize, String)> = Vec::new();
     let mut consider = |name: &str, key: String| {
@@ -363,10 +438,18 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     // said as brought in for its record ("about you", "talked about").
     let reader = storage.world();
     let mut memory_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    let records: Vec<(String, f32)> = given.clone();
+    // Not the user's own node (given lightly, its own walk reaches what
+    // Bot learned of how they work; seeding all of it crowded the records
+    // asked about), and no single Event: the Pattern says how often.
+    let event_kind = super::pack::Sort::Event.node_kind();
+    let records: Vec<(String, f32)> = given
+        .iter()
+        .filter(|(key, _)| key != super::link::USER_KEY)
+        .cloned()
+        .collect();
     for (key, weight) in records {
         for row in super::memories::about(&reader, &key, MEMORIES_PER_SEED) {
-            if !given.iter().any(|(k, _)| *k == row.key) {
+            if Some(row.kind.as_str()) != event_kind && !given.iter().any(|(k, _)| *k == row.key) {
                 memory_of.insert(row.key.clone(), key.clone());
                 given.push((row.key, weight * MEMORY_SEED));
             }
@@ -426,13 +509,14 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     if let Some(topic) = topic {
         given.push((topic_key(topic), 0.6));
     }
+    let search = unnamed_words(ask.world, ask.question);
     let seeds = storage
         .world()
         .seed(
             &snap,
             pack,
             &SeedQuery {
-                text: ask.question,
+                text: &search,
                 given: &given,
                 matched: &matched,
                 k: 12,
@@ -450,6 +534,10 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     // 0.5.10 (Bot memory v2 §7.6, §10a): every node the walk reached,
     // ranked, an entity raised by the salience its Patterns give it now
     // (never a score written on it).
+    // AJ-E3886's walks: a tie went to the lower node id, so "what is
+    // running on Team B?" walked to old finished sessions; a reached
+    // record's own last activity now raises it too.
+    let active = last_active(ask.world);
     let mut top = ops::rank(&snap, &reached, WALK_CAP);
     for r in &mut top {
         let entity = snap
@@ -458,6 +546,10 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             .is_some_and(|k| k.sort == super::pack::Sort::Entity);
         if entity && let Some(key) = snap.node(r.node).map(|n| n.key.to_string()) {
             r.score *= 1.0 + SALIENCE_WEIGHT * super::memories::salience(&reader, &key, now);
+            // Among what the walk reached (a record named is its own seed).
+            if let Some(at) = active.get(&key).filter(|_| !r.path.is_empty()) {
+                r.score *= 1.0 + RECENCY_WEIGHT * recency(now, *at);
+            }
         }
     }
     top.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.node.cmp(&b.node)));
@@ -469,6 +561,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     let mut keys: Vec<String> = Vec::new();
     let mut rows: Vec<Vec<BotRowInfo>> = Vec::new();
     let mut seen_lines = BTreeSet::new();
+    let mut families: BTreeSet<String> = BTreeSet::new();
     let mut questions: Vec<String> = Vec::new();
     let mut candidates: Vec<(usize, bool, String)> = Vec::new();
     let mut stated = false;
@@ -551,6 +644,13 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
                     .recent
                     .iter()
                     .any(|(q, _)| super::resolve::quoted(q) == resolved.name))
+        {
+            continue;
+        }
+        // 0.5.10: one Event of a kind about a subject, the best ranked;
+        // its Pattern says how often.
+        if let Some(family) = event_family(&why_it.key)
+            && !families.insert(family)
         {
             continue;
         }

@@ -38,6 +38,7 @@ mod read_back;
 mod room;
 mod seeded;
 pub mod sense;
+mod skipped;
 mod subs;
 pub use seeded::Place;
 

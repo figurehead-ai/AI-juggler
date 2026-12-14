@@ -474,10 +474,17 @@ pub fn topics_meant(
     question: &str,
     meaning: Option<&super::meaning::Meaning>,
 ) -> Vec<&'static str> {
+    // 0.5.10 (AJ-E3886's walk: "who is working in Release 3.2?" brought
+    // a dozen lines about Bot's reports by "working" alone): by words
+    // alone, a topic about Bot itself needs more than half of the
+    // question's words; one word of two needs the meaning too, as it does
+    // with an engine that has one.
     TOPICS
         .iter()
         .filter(|topic| {
             super::seed::seeded_by(topic, question, super::seed::Here::default(), meaning).is_some()
+                && (meaning.is_some()
+                    || super::seed::score(topic, question, None) > super::seed::RANKS)
         })
         .map(|topic| topic.key)
         .collect()
@@ -549,6 +556,8 @@ mod tests {
     #[test]
     fn a_question_about_bot_brings_its_topic_in() {
         assert_eq!(topics_matched("What's in your memory?"), ["memory"]);
+        // 0.5.10: one shared word of two is no question about Bot.
+        assert!(topics_matched("who is working in Release 3.2?").is_empty());
         // 0.5.7: the maintainer's other phrasings of the same question.
         assert_eq!(topics_matched("What do you remember about me?"), ["memory"]);
         assert_eq!(

@@ -1153,31 +1153,6 @@ impl Run<'_, '_> {
         }
     }
 
-    /// 0.5.10 (Bot memory v2 §10a): what the smart context ranked in and
-    /// couldn't read now is a step, so What Bot looked at says how many
-    /// were left out and which, never silently.
-    pub(super) fn give_skipped(&mut self, sink: &mut dyn RunSink) {
-        let skipped = self.cx.reads.smart_skipped(&self.goal.question);
-        if skipped.is_empty() {
-            return;
-        }
-        let mut args = vec![skipped.len().to_string()];
-        args.extend(skipped.into_iter().take(SKIPPED_NAMED));
-        self.record(
-            sink,
-            StepRecord {
-                kind: Some(StepKind::Tool),
-                tool: Some("smart_context".to_owned()),
-                outcome: "ok".to_owned(),
-                line: StepLine {
-                    key: "seeded_skipped",
-                    args,
-                },
-                ..StepRecord::default()
-            },
-        );
-    }
-
     /// 0.5.7: what the smart context brought in about Bot itself (its
     /// memory, its reports, its model) is a step, so What Bot looked at
     /// shows it and the answer links its screen; its lines are what Bot
@@ -1463,9 +1438,6 @@ fn record_words(world: &crate::features::bot::world::World) -> Vec<String> {
     }
     known
 }
-
-/// The most skipped nodes a "left out" step names (the rest are counted).
-const SKIPPED_NAMED: usize = 3;
 
 /// The smart context read before the first step (north star §1): the
 /// screen's record on top and the records talked about seed the world
