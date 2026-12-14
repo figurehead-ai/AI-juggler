@@ -387,6 +387,57 @@ fn session_of(row: &Row<'_>) -> rusqlite::Result<Option<FeedSession>> {
     }))
 }
 
+/// The most rows one [`FeedRepo::notice_run`] reads: a day of one kind
+/// (an alert told over once a minute all day is 1,440).
+pub const RUN_ROWS: usize = 2_000;
+
+/// A read of resolved notices with their sessions, narrowed to `scope`;
+/// `None` for a pool alone (a pool's notices are its messages and tasks:
+/// their own reads).
+fn notices_in(scope: &FeedScope) -> Option<Query> {
+    if scope.pool.is_some() && scope.project.is_none() && scope.folders.is_none() {
+        return None;
+    }
+    let columns = NOTICE_COLUMNS
+        .split(", ")
+        .map(|column| format!("n.{}", column.trim()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let mut query = Query::new(&format!(
+        "SELECT {columns}, {SESSION_COLUMNS} FROM notices n \
+         LEFT JOIN instances s ON s.id = json_extract(n.data, '$.target.session_id') {SESSION_JOINS} \
+         WHERE n.resolved_at IS NOT NULL"
+    ));
+    if let Some(id) = &scope.project {
+        query.and(
+            "(n.project_id = ? OR s.project = ?)",
+            vec![Box::new(id.clone()), Box::new(id.clone())],
+        );
+    }
+    if let Some(folders) = &scope.folders {
+        let (marks, values) = either_in(folders);
+        query.and(
+            &format!("(p.account_id IN ({marks}) OR json_extract(n.data, '$.target.account_id') IN ({marks}))"),
+            values,
+        );
+    }
+    Some(query)
+}
+
+/// A notice row as the feed places it (at its `resolved_at`).
+fn feed_notice(row: &Row<'_>) -> rusqlite::Result<FeedNotice> {
+    let notice = notice_row(row)?;
+    Ok(FeedNotice {
+        key: FeedKey {
+            at_ms: notice.resolved_at.unwrap_or(notice.created_at),
+            source: rank::NOTICES,
+            rowid: notice.id,
+        },
+        session: session_of(row)?,
+        notice,
+    })
+}
+
 /// The project and folders clauses for a read whose session is `s`.
 fn session_scope(query: &mut Query, scope: &FeedScope, project: &str) {
     if let Some(id) = &scope.project {
@@ -420,23 +471,12 @@ impl FeedRepo<'_> {
         answered: &[String],
         limit: usize,
     ) -> Result<Vec<FeedNotice>, CoreError> {
-        if scope.pool.is_some() && scope.project.is_none() && scope.folders.is_none() {
-            // A pool's notices are its messages and tasks: their own reads.
-            return Ok(Vec::new());
-        }
-        let columns = NOTICE_COLUMNS
-            .split(", ")
-            .map(|column| format!("n.{}", column.trim()))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let mut query = Query::new(&format!(
-            "SELECT {columns}, {SESSION_COLUMNS} FROM notices n \
-             LEFT JOIN instances s ON s.id = json_extract(n.data, '$.target.session_id') {SESSION_JOINS} \
-             WHERE n.resolved_at IS NOT NULL"
-        ));
         if earlier.is_empty() && answered.is_empty() {
             return Ok(Vec::new());
         }
+        let Some(mut query) = notices_in(scope) else {
+            return Ok(Vec::new());
+        };
         let (earlier_marks, mut values) = in_list(earlier);
         let (answered_marks, answered_values) = in_list(answered);
         values.extend(answered_values);
@@ -444,33 +484,60 @@ impl FeedRepo<'_> {
             &format!("((n.needs = 0 AND n.kind IN ({earlier_marks})) OR (n.needs = 1 AND n.kind IN ({answered_marks})))"),
             values,
         );
-        if let Some(id) = &scope.project {
-            query.and(
-                "(n.project_id = ? OR s.project = ?)",
-                vec![Box::new(id.clone()), Box::new(id.clone())],
-            );
-        }
-        if let Some(folders) = &scope.folders {
-            let (marks, values) = either_in(folders);
-            query.and(
-                &format!("(p.account_id IN ({marks}) OR json_extract(n.data, '$.target.account_id') IN ({marks}))"),
-                values,
-            );
-        }
         query
             .page("n.resolved_at", "n.id", before, rank::NOTICES, limit)
-            .rows(self.conn, |row| {
-                let notice = notice_row(row)?;
-                Ok(FeedNotice {
-                    key: FeedKey {
-                        at_ms: notice.resolved_at.unwrap_or(notice.created_at),
-                        source: rank::NOTICES,
-                        rowid: notice.id,
-                    },
-                    session: session_of(row)?,
-                    notice,
-                })
-            })
+            .rows(self.conn, feed_notice)
+    }
+
+    /// AJ-E3715: the notices of one stored `kind` (never a need) that
+    /// happened in `[from_ms, to_ms)` with an id at most `upto_id`, in the
+    /// read's `scope`, newest first, at most [`RUN_ROWS`]: a day of one
+    /// kind, which the feed folds into one item per repeat.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::Storage`] on SQLite failures.
+    pub fn notice_run(
+        &self,
+        scope: &FeedScope,
+        kind: &str,
+        (from_ms, to_ms): (i64, i64),
+        upto_id: i64,
+    ) -> Result<Vec<FeedNotice>, CoreError> {
+        let Some(mut query) = notices_in(scope) else {
+            return Ok(Vec::new());
+        };
+        query.and(
+            "n.needs = 0 AND n.kind = ? AND n.resolved_at >= ? AND n.resolved_at < ? AND n.id <= ?",
+            vec![
+                Box::new(kind.to_owned()),
+                Box::new(from_ms),
+                Box::new(to_ms),
+                Box::new(upto_id),
+            ],
+        );
+        query
+            .sql
+            .push_str(" ORDER BY n.resolved_at DESC, n.id DESC LIMIT ?");
+        query
+            .values
+            .push(Box::new(i64::try_from(RUN_ROWS).unwrap_or(i64::MAX)));
+        query.rows(self.conn, feed_notice)
+    }
+
+    /// AJ-E3715: the newest notice's id (0 with none): where a reader's
+    /// walk through the feed's pages started, so a fold it reads later
+    /// counts no notice written after.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::Storage`] on SQLite failures.
+    pub fn newest_notice_id(&self) -> Result<i64, CoreError> {
+        Ok(self
+            .conn
+            .query_row("SELECT COALESCE(MAX(id), 0) FROM notices", [], |row| {
+                row.get(0)
+            })?)
     }
 
     /// The agent digests not yet expired at `now_ms`, newest first, after

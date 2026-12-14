@@ -390,6 +390,7 @@
 | AJ-E3709 | FAIL4 PASS22 UNPROVEN5 | 2026-11-30 | [manifest](AJ-E3709/manifest.md) |
 | AJ-E3712 | PASS7 | 2026-11-30 | [manifest](AJ-E3712/manifest.md) |
 | AJ-E3713 | PASS9 | 2026-11-30 | [manifest](AJ-E3713/manifest.md) |
+| AJ-E3715 | PASS5 | 2026-12-14 | [manifest](AJ-E3715/manifest.md) |
 | AJ-E3716 | PASS3 | 2026-12-14 | [manifest](AJ-E3716/manifest.md) |
 | AJ-E3801 | PASS5 | 2026-11-16 | [manifest](AJ-E3801/manifest.md) |
 | AJ-E3802 | PASS8 | 2026-11-28 | [manifest](AJ-E3802/manifest.md) |

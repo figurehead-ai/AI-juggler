@@ -808,17 +808,22 @@ fn told_once_on_screen(posted: &[juggler_core::storage::memory::reports::ReportR
 }
 
 /// The night's This Mac alerts (`[[night_away.mac_alerts]]`): `times` of
-/// one alert, the first half an hour into the night and then one every
-/// `every_minutes`, each over after ten minutes. Each is told over
-/// through This Mac's own path (`sources::machine_alerts`) at the minute
-/// it ended, as the app tells it.
+/// one alert, the first half an hour into the night (or `from_minutes_ago`
+/// before now: AJ-E3715's day of notices after the reports) and then one
+/// every `every_minutes`, each over after `lasts_minutes` (10). Each is
+/// told over through This Mac's own path (`sources::machine_alerts`) at
+/// the minute it ended, as the app tells it.
 fn mac_alerts_of(night: &Value, look: i64, now: i64) -> Vec<EndedAlert> {
     let mut out = Vec::new();
     for alert in night["mac_alerts"].as_array().into_iter().flatten() {
         let every = alert["every_minutes"].as_i64().unwrap_or(60) * MIN;
+        let first = alert["from_minutes_ago"]
+            .as_i64()
+            .map_or(look + 30 * MIN, |ago| now - ago * MIN);
+        let lasts = alert["lasts_minutes"].as_i64().unwrap_or(10) * MIN;
         for n in 0..alert["times"].as_i64().unwrap_or(1) {
-            let since_ms = look + 30 * MIN + n * every;
-            let ended_ms = since_ms + 10 * MIN;
+            let since_ms = first + n * every;
+            let ended_ms = since_ms + lasts;
             if ended_ms > now {
                 break;
             }
@@ -846,10 +851,11 @@ fn mac_alerts_of(night: &Value, look: i64, now: i64) -> Vec<EndedAlert> {
     out
 }
 
-/// One card per alert per day on Home's All (NA1: ten "Over now: your Mac
-/// is under memory pressure" cards): the feed's This Mac items, read
-/// through the page command, folded newest first as the UI folds them
-/// (`feed-rollup.ts` `cardsOf`: one rollup key within its window).
+/// One item per alert per local day on Home's All (NA1: ten "Over now:
+/// your Mac is under memory pressure" cards; AJ-E3715: folded on the
+/// server): the feed's This Mac items, read through the page command,
+/// each standing for its day's repeats (`facts.times`), every alert told
+/// over counted once across the pages.
 fn one_card_per_alert(state: &Arc<AppState>, seeded: &[EndedAlert]) {
     if seeded.is_empty() {
         return;
@@ -866,53 +872,65 @@ fn one_card_per_alert(state: &Arc<AppState>, seeded: &[EndedAlert]) {
         let Some(next) = page.next_cursor else { break };
         request.cursor = Some(next);
     }
-    // Rollup key → (the open card's newest time, how many it holds).
-    let mut cards: Vec<(String, i64, usize)> = Vec::new();
-    for item in &items {
-        let key = item
-            .rollup
-            .clone()
-            .unwrap_or_else(|| format!("alone:{}", item.id));
-        match cards
-            .iter_mut()
-            .find(|(k, head, _)| *k == key && head - item.at_ms <= item.rollup_window_ms)
-        {
-            Some(card) => card.2 += 1,
-            None => cards.push((key, item.at_ms, 1)),
-        }
-    }
-    // A rollup key names the alert and its level; an item on its own is
-    // said as such, never by its id.
-    let said: Vec<String> = cards
+    let said: Vec<String> = items
         .iter()
-        .map(|(k, _, n)| {
-            let label = if k.starts_with("alone:") {
-                "one notice"
-            } else {
-                k.as_str()
-            };
-            format!("{label} ×{n}")
+        .map(|item| {
+            format!(
+                "{} ×{}",
+                item.facts.line.as_deref().unwrap_or("one notice"),
+                item.facts.times.unwrap_or(1)
+            )
         })
         .collect();
     println!(
         "night: {} This Mac alerts over, {} on Home: {}",
         seeded.len(),
-        cards.len(),
+        items.len(),
         said.join(", ")
     );
+    let told: u32 = items.iter().map(|item| item.facts.times.unwrap_or(1)).sum();
     assert_eq!(
-        items.len(),
+        usize::try_from(told).unwrap(),
         seeded.len(),
-        "NA1: every alert told over is in the feed"
+        "NA1: every alert told over is in the feed, once"
     );
-    let kinds: std::collections::BTreeSet<&str> = seeded
+    let zone = jiff::tz::TimeZone::system();
+    let days: std::collections::BTreeSet<(&str, i64)> = seeded
         .iter()
-        .map(|ended| ended.alert.key.as_str())
+        .map(|ended| {
+            let day = juggler_app::features::feed::usage_days::day_of(ended.ended_ms, &zone)
+                .unwrap()
+                .start_ms;
+            (ended.alert.key.as_str(), day)
+        })
         .collect();
     assert_eq!(
-        cards.len(),
-        kinds.len(),
-        "NA1: one card per alert in a night, never one each: {said:?}"
+        items.len(),
+        days.len(),
+        "NA1: one item per alert a day, never one each: {said:?}"
+    );
+}
+
+/// AJ-E3715 (NA1 after a day of notices): page one of All holds every
+/// report posted since the last look, however many notices came after
+/// them (the 0.5.9 lab: all seven were on page two, behind the day's
+/// "Over now" notices).
+fn reports_on_page_one(state: &Arc<AppState>, look: i64) {
+    let request = PageRequest::first(juggler_app::features::feed::page::FEED_PAGE);
+    let page = feed_page_impl(state, &request, &FeedFiltersInfo::default()).unwrap();
+    let reports = page
+        .items
+        .iter()
+        .filter(|item| item.kind == "bot_report")
+        .count();
+    let posted = usize::try_from(posted_since(state, look)).unwrap();
+    println!(
+        "night: page one of All holds {reports} of the {posted} reports since the last look, among {} items",
+        page.items.len()
+    );
+    assert!(
+        reports > 0 && reports == posted,
+        "NA1: every report is on page one of All after a day of notices"
     );
 }
 
@@ -1190,4 +1208,5 @@ fn replay_the_night() {
     switch(&state, night);
     check_night(&state, night, look, now, &asker);
     one_card_per_alert(&state, &alerts);
+    reports_on_page_one(&state, look);
 }

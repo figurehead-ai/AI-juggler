@@ -36,7 +36,7 @@ import { TurnReview } from "./TurnReview";
 import { FeedSummary } from "./FeedSummary";
 import { exactWhen, feedWhen, rollupSentence, said, sentence } from "../lib/feed-words";
 import { attachmentOf, changesOf, excerptOf, postAuthor, story, type Attachment, type PostAuthor, type StoryPart } from "../lib/feed-story";
-import { stateOf, threadOf, type FeedCard, type FeedThing } from "../lib/feed-rollup";
+import { foldedSentence, stateOf, threadOf, timesOf, type FeedCard, type FeedThing } from "../lib/feed-rollup";
 import { isTurnPost, limitOnly, ROLLUP_NAMED, rollupStory, statusOf, threadStory, turnStory, type Told } from "../lib/feed-standup";
 import { LimitChoices } from "./HomeFeedLimit";
 import type { RailItem } from "../lib/rail-items";
@@ -70,13 +70,14 @@ const ENDED = new Set(["finished", "failed", "crashed", "ended", "stopped"]);
 /** A rollup shows this many of its things before "Show all". */
 const SAMPLES = 3;
 
-/** When a card happened: a rollup from its oldest to its newest. */
+/** When a card happened: a rollup (or a day's folded repeats, AJ-E3715)
+ * from its oldest to its newest. */
 export function whenOf(card: FeedCard, now: number): string {
   const newest = card.head.at_ms;
-  const oldest = card.things[card.things.length - 1]!.head.at_ms;
+  const oldest = card.rolled ? card.things[card.things.length - 1]!.head.at_ms : (card.head.facts.first_ms ?? newest);
   // AJ-E2314 L5: never "2 min–2 min": a range only when its ends read apart.
   const [from, to] = [feedWhen(oldest, now), feedWhen(newest, now)];
-  return card.rolled && from !== to ? `${from}–${to}` : to;
+  return from !== to ? `${from}–${to}` : to;
 }
 
 /** The item's pool, as a thing to open (a pool chip). */
@@ -216,6 +217,7 @@ function toldOf(card: FeedCard, post: FeedItemInfo, follow: readonly FeedItemInf
     if (heads.every(isTurnPost)) return { parts: rollupStory(author.place ?? author.name, heads, now), told: null };
     return { parts: asStory(rollupSentence(card.head.kind, card.things.length, card.head, heads), author), told: null };
   }
+  if (timesOf(post) > 1) return { parts: asStory(foldedSentence(post), author), told: null };
   if (!isTurnPost(post)) return { parts: story(post, follow), told: null };
   const told = follow.length > 0 ? threadStory(post, follow, now) : turnStory(post);
   return { parts: [...told.lead, ...told.rest], told };
@@ -317,7 +319,9 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
   const own = ownPost(item, actions, now, pos, rowKey);
   if (own) return own;
   const id = `feed-${item.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
-  const thread = card.rolled ? null : threadOf(card.things[0]!);
+  // AJ-E3715: a day's folded repeats are one post, their newest (an older read of it is no follow-up).
+  const folded = !card.rolled && item.facts.times != null;
+  const thread = card.rolled || folded ? null : threadOf(card.things[0]!);
   const post = thread?.post ?? item;
   const author = postAuthor(post, places);
   const view = viewOf(card, post, thread?.follow, author, now);
@@ -326,7 +330,7 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
   const excerpt = excerptOfCard(card, post, view, ai);
   const open = () => void actions.open(item);
   const finished = !card.rolled && item.kind === "finished" ? item.target.session_id : null;
-  const when = card.rolled ? whenOf(card, now) : feedWhen(post.at_ms, now);
+  const when = card.rolled || folded ? whenOf(card, now) : feedWhen(post.at_ms, now);
   return (
     <article
       aria-labelledby={`${id}-who ${id}-what`}

@@ -15,8 +15,8 @@ import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { overnightSummary, overnightSummarySeen } from "../lib/ipc/park";
 import { sharedRead, useSharedRead } from "../lib/shared-read";
 import { clock } from "../lib/time-words";
-import { MARK_HINTS, digestWords, exactWhen, feedWhen, said, sentence } from "../lib/feed-words";
-import { stateOf, type Away, type LastLook } from "../lib/feed-rollup";
+import { MARK_HINTS, digestWords, exactWhen, feedWhen, said } from "../lib/feed-words";
+import { foldedSentence, stateOf, type Away, type LastLook } from "../lib/feed-rollup";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 
 /** The last look, kept between Home's openings. */
@@ -110,7 +110,7 @@ export function HomeFeedAway({ away, now, onOpen, pos, rowKey }: { away: Away; n
             return (
               <li key={thing.key} className="flex items-baseline gap-3 text-meta text-ink-2">
                 <button type="button" onClick={() => void onOpen(item)} className="min-w-0 rounded text-left outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-digest-item" data-feed-ids={thing.items.map((one) => one.id).join(" ")}>
-                  {said(sentence(item))}
+                  {said(foldedSentence(item))}
                 </button>
                 <time className="ml-auto shrink-0 text-label text-muted" title={exactWhen(item.at_ms)}>{feedWhen(item.at_ms, now)}</time>
               </li>

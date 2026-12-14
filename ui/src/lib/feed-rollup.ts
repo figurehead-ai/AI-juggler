@@ -18,9 +18,28 @@
  *
  * Folded over every page loaded so far, so a rollup that straddles a page
  * boundary is still one card. Pure: the tests hold it to these rules.
+ *
+ * 5. **A day's repeats come folded** (AJ-E3715): the server folds a day of
+ *    one notice ("Over now: your Mac is under memory pressure") into its
+ *    newest, with its count (`facts.times`) and first time, so a page of
+ *    30 is 30 things. Its key is the fold's `coalesce`, so a fold read
+ *    again with a newer notice is still one card, its newest.
  */
 import type { FeedItemInfo } from "./ipc/feed";
+import { rollupSentence, sentence, type Part } from "./feed-words";
 import { same } from "./same";
+
+/** AJ-E3715: the notices a folded item stands for (1 for any other). */
+export function timesOf(item: FeedItemInfo): number {
+  return item.facts.times ?? 1;
+}
+
+/** An item's sentence, with how often when it stands for a day's repeats
+ * ("… (9 times)", the count the server folded). */
+export function foldedSentence(item: FeedItemInfo): Part[] {
+  const times = timesOf(item);
+  return times > 1 ? rollupSentence(item.kind, times, item) : sentence(item);
+}
 
 /** One thing: its items, newest first (`head` is the newest). */
 export interface FeedThing {

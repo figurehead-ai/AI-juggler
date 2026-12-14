@@ -2,12 +2,15 @@
 //! page's start, at most a page each, merged newest first and cut to the
 //! page. The cursor names the last item's place ([`FeedKey`]), so items
 //! written meanwhile never shift, repeat or skip what was shown. Never a
-//! load-all: a page reads at most `limit` rows from each source.
+//! load-all: a page reads at most `limit` rows from each source, beyond
+//! the notices a day's fold holds (AJ-E3715, [`super::folds`]: a page of
+//! 30 is 30 things, and its cursor carries where the walk began).
 
 use juggler_core::storage::Storage;
 use juggler_core::storage::feed::{FeedKey, FeedScope, rank as feed_rank};
 
 use super::dto::{FeedFiltersInfo, FeedItemInfo};
+use super::folds::Folding;
 use super::items::{
     self, ENDINGS, MESSAGE_KINDS, MINE, TASK_CHANGES, in_chip, in_state, stored_for,
 };
@@ -31,6 +34,10 @@ pub struct Ask {
     /// The sessions running now (the Running chip keeps their items);
     /// `None` when it isn't asked.
     pub running: Option<std::collections::HashSet<String>>,
+    /// AJ-E3715: the newest notice id when the walk's first page was read
+    /// (the cursor carries it): a day's fold counts none written after it
+    /// ([`super::folds`]). `None`: every notice.
+    pub as_of: Option<i64>,
 }
 
 impl Ask {
@@ -60,6 +67,7 @@ impl Ask {
                 .clone()
                 .filter(|state| !state.is_empty() && state != "all"),
             running: None,
+            as_of: None,
         }
     }
 
@@ -206,14 +214,42 @@ impl FeedSource for Notices {
         } else {
             Vec::new()
         };
-        let rows = storage
-            .feed()
-            .notices(before, &ask.scope, &earlier, &answered, limit)?;
-        Ok(Read::of(&rows, limit, |row| {
-            items::of_notice(row).map(|item| (row.key, item))
-        }))
+        // AJ-E3715: a day's repeats are one item, so the read goes on
+        // past the notices a fold holds until it has a page of things.
+        let mut folding = Folding::new(storage, &ask.scope, before, ask.as_of.unwrap_or(i64::MAX));
+        let batch = limit.max(FOLD_BATCH);
+        let mut out = Vec::new();
+        let mut start = before;
+        loop {
+            let rows = storage
+                .feed()
+                .notices(start, &ask.scope, &earlier, &answered, batch)?;
+            for row in &rows {
+                if let Some(item) = folding.tell(row)? {
+                    out.push((row.key, item));
+                    if out.len() >= limit {
+                        return Ok(Read {
+                            items: out,
+                            full: true,
+                        });
+                    }
+                }
+            }
+            match rows.last() {
+                Some(last) if rows.len() >= batch => start = Some(last.key),
+                _ => {
+                    return Ok(Read {
+                        items: out,
+                        full: false,
+                    });
+                }
+            }
+        }
     }
 }
+
+/// The notices a read scans at a time while it folds (AJ-E3715).
+const FOLD_BATCH: usize = 100;
 
 impl FeedSource for Lifecycle {
     fn read(
@@ -309,30 +345,46 @@ pub const SOURCES: &[&dyn FeedSource] = &[
 ];
 
 /// An item's cursor: its key's numbers (time, rank and row id, each
-/// negated so the list's ascending order is newest first) and its id.
+/// negated so the list's ascending order is newest first), then the
+/// walk's `as_of` (AJ-E3715, [`Ask::as_of`]), and its id.
 #[must_use]
-pub fn cursor_of(key: FeedKey, id: &str) -> String {
-    SortKey::new([-key.at_ms, -key.source, -key.rowid], id).cursor()
+pub fn cursor_of(key: FeedKey, id: &str, as_of: i64) -> String {
+    SortKey::new([-key.at_ms, -key.source, -key.rowid, as_of], id).cursor()
 }
 
-/// The key a cursor names.
+/// The key a cursor names and the walk's `as_of` (none in a cursor from
+/// before 0.5.10).
+///
+/// # Errors
+///
+/// [`crate::error::AppError::Validation`] for a cursor this app didn't make.
+pub fn start_of(cursor: &str) -> AppResult<(FeedKey, Option<i64>)> {
+    let key = SortKey::parse(cursor)?;
+    let (at, source, rowid, as_of) = match key.ranks.as_slice() {
+        [at, source, rowid] => (*at, *source, *rowid, None),
+        [at, source, rowid, as_of] => (*at, *source, *rowid, Some(*as_of)),
+        _ => {
+            return Err(AppError::Validation {
+                subject: "page",
+                message: "That list moved on; read it again from the top.".to_owned(),
+            });
+        }
+    };
+    let key = FeedKey {
+        at_ms: -at,
+        source: -source,
+        rowid: -rowid,
+    };
+    Ok((key, as_of))
+}
+
+/// The key a cursor names ([`start_of`]).
 ///
 /// # Errors
 ///
 /// [`crate::error::AppError::Validation`] for a cursor this app didn't make.
 pub fn key_of(cursor: &str) -> AppResult<FeedKey> {
-    let key = SortKey::parse(cursor)?;
-    match key.ranks.as_slice() {
-        [at, source, rowid] => Ok(FeedKey {
-            at_ms: -at,
-            source: -source,
-            rowid: -rowid,
-        }),
-        _ => Err(AppError::Validation {
-            subject: "page",
-            message: "That list moved on; read it again from the top.".to_owned(),
-        }),
-    }
+    start_of(cursor).map(|(key, _)| key)
 }
 
 /// One page: every source read past the start, merged, cut to `limit`.
@@ -363,8 +415,15 @@ pub fn page_for(
     more: Read,
 ) -> AppResult<Page<FeedItemInfo>> {
     let limit = request.limit_or(FEED_PAGE);
-    let before = request.cursor.as_deref().map(key_of).transpose()?;
-    let ask = ask.clone();
+    let start = request.cursor.as_deref().map(start_of).transpose()?;
+    let before = start.map(|(key, _)| key);
+    let mut ask = ask.clone();
+    // AJ-E3715: the walk's first page fixes the notices its folds count.
+    let as_of = match start {
+        Some((_, as_of)) => as_of.unwrap_or(i64::MAX),
+        None => storage.feed().newest_notice_id()?,
+    };
+    ask.as_of = Some(as_of);
     let mut full = more.full;
     let mut placed = more.items;
     for source in SOURCES.iter().filter(|source| !source.last()) {
@@ -389,7 +448,9 @@ pub fn page_for(
     // The cursor is the last item read, kept or not, so a page whose items
     // a filter drops still moves on.
     let next_cursor = if over || full {
-        placed.last().map(|(key, item)| cursor_of(*key, &item.id))
+        placed
+            .last()
+            .map(|(key, item)| cursor_of(*key, &item.id, as_of))
     } else {
         None
     };

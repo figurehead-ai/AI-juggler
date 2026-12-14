@@ -12,10 +12,10 @@ use super::dto::{FeedFiltersInfo, FeedItemInfo};
 use super::page::{self, Read};
 use crate::paging::PageRequest;
 
-const T0: i64 = 1_800_000_000_000;
+pub(super) const T0: i64 = 1_800_000_000_000;
 
 /// A store with two Accounts, a project, a pool, a thread and a task.
-fn store() -> Storage {
+pub(super) fn store() -> Storage {
     let storage = Storage::open_in_memory().unwrap();
     seed(&storage);
     storage
@@ -44,7 +44,7 @@ fn seed(storage: &Storage) {
         .unwrap();
 }
 
-fn session(storage: &Storage, id: &str, profile: &str, project: &str, started: i64) {
+pub(super) fn session(storage: &Storage, id: &str, profile: &str, project: &str, started: i64) {
     storage
         .raw_conn()
         .execute(
@@ -55,7 +55,7 @@ fn session(storage: &Storage, id: &str, profile: &str, project: &str, started: i
         .unwrap();
 }
 
-fn ended(storage: &Storage, id: &str, event: &str, at: i64) {
+pub(super) fn ended(storage: &Storage, id: &str, event: &str, at: i64) {
     storage
         .raw_conn()
         .execute(
@@ -65,7 +65,7 @@ fn ended(storage: &Storage, id: &str, event: &str, at: i64) {
         .unwrap();
 }
 
-fn notice(storage: &Storage, key: &str, kind: &str, needs: bool, data: &str, at: i64) {
+pub(super) fn notice(storage: &Storage, key: &str, kind: &str, needs: bool, data: &str, at: i64) {
     storage
         .raw_conn()
         .execute(
@@ -99,7 +99,7 @@ fn task_event(storage: &Storage, detail: &str, at: i64) {
         .unwrap();
 }
 
-fn message(storage: &Storage, id: &str, kind: &str, at: i64) {
+pub(super) fn message(storage: &Storage, id: &str, kind: &str, at: i64) {
     storage
         .raw_conn()
         .execute(
@@ -152,7 +152,7 @@ fn day(storage: &Storage) {
     message(storage, "msg-note", "note", T0 + 481_000);
 }
 
-fn read(
+pub(super) fn read(
     storage: &Storage,
     cursor: Option<&str>,
     limit: u32,
@@ -165,7 +165,7 @@ fn read(
     page::page(storage, &request, filters, Read::default()).unwrap()
 }
 
-fn kinds(items: &[FeedItemInfo]) -> Vec<&str> {
+pub(super) fn kinds(items: &[FeedItemInfo]) -> Vec<&str> {
     items.iter().map(|item| item.kind.as_str()).collect()
 }
 
@@ -304,37 +304,6 @@ fn every_rollup_key_carries_its_level_so_nothing_broken_folds_into_a_quiet_one()
         "a review request is a note"
     );
     assert_eq!(review.facts.thread_count, Some(7), "a note is only counted");
-}
-
-#[test]
-fn a_day_of_one_mac_alert_is_one_rollup_per_alert_never_one_card_each() {
-    let storage = store();
-    let over = |key: &str, at: i64| notice(&storage, key, "this-mac", false, "{}", at);
-    for hour in 0..9 {
-        over(&format!("this-mac:memory:{hour}"), T0 + hour * 3_600_000);
-    }
-    over("this-mac:swap:1", T0 + 1_800_000);
-    let items = read(&storage, None, 30, &FeedFiltersInfo::default()).items;
-    let keys: HashSet<(Option<&str>, i64)> = items
-        .iter()
-        .filter(|item| item.kind == "this_mac")
-        .map(|item| (item.rollup.as_deref(), item.rollup_window_ms))
-        .collect();
-    let level = items
-        .iter()
-        .find(|item| item.kind == "this_mac")
-        .unwrap()
-        .level;
-    let memory = format!("tm:memory:L{level}");
-    let swap = format!("tm:swap:L{level}");
-    assert_eq!(
-        keys,
-        HashSet::from([
-            (Some(memory.as_str()), super::items::DAY_MS),
-            (Some(swap.as_str()), super::items::DAY_MS),
-        ]),
-        "one key per alert, a day's window: {items:?}"
-    );
 }
 
 #[test]
