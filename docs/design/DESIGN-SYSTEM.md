@@ -175,6 +175,15 @@ Before and after, a feed post's body: dark 12.17:1 (`#d2d8e1` on the card `#151a
 | L1 Note | `--level-1-done` = `--color-success`, `--level-1-live` = `--color-live` | Good to know; no action now. | A quiet glyph in its hue; words stay neutral. |
 | L0 Calm | the text levels | The normal running picture. | No hue. |
 
+**Out of usage, in the rail (0.5.10):** while an App's Account is out of usage, the App's row in the left navigation (its name and app word, never its icon) and its session rows' words take red's quiet step for words: a muted tint, never the danger word, seen at a glance without reading. A pair, as `ink-2` and `muted` are, so the row keeps its hierarchy. It reads the one Out mark every App wears (`roomMarkOfApp`, adapter neutral: Desktop and CLI Apps of every provider alike); the words stay ("Paused: out of usage, resets …", the Out mark's title in the row's name), so colour is never alone (PAT-COLOR-5). Ratios are WCAG 2 contrast, computed from the token values by `ui/src/lib/out-of-usage-contrast.test.ts`; the rail is the surface at 30 % over canvas (canvas-hi at its top), a hovered row the surface at 60 % over that, the hover fill the ink at 5 %:
+
+| Token | Dark | Light | Job | Rail, rail top, hovered row, hover fill, surface, selected (dark / light) |
+|---|---|---|---|---|
+| `--color-out-of-usage` | `#f3bfba` | `#7e302d` | An out App's name, its session rows' titles (`OUT_NAME`) | 11.60, 11.20, 10.97, 9.98, 10.78, 8.28 / 8.07, 7.71, 8.42, 6.97, 8.94, 6.95 |
+| `--color-out-of-usage-muted` | `#e6a49e` | `#963633` | The words beside them: the app word, the when line, the state word (`OUT_WORDS`) | 9.09, 8.78, 8.60, 7.82, 8.45, 6.49 / 6.59, 6.30, 6.88, 5.69, 7.31, 5.68 |
+
+The selected row keeps its fill and its semibold words; hover keeps its fill step. Low room is not tinted (amber's job, its own mark). `ui/src/components/out-of-usage.ts` holds the classes, the reasoning (PAT-USE) and the read.
+
 **Identity:** each App has one colour (its profile badge and dot, `lib/mark-hues`), given once and the same on every screen. Accounts beside an App are neutral. Other groupings use icons, marks and tags, never a second colour. (D-69, SPEC §9.3 AJ-E3206)
 
 **Lines (PAT-SURF):** `--color-border-subtle` (the ink at 7 % dark, 9 % light: 1.16–1.2:1), used only where tone can't separate: a rule inside an area, an input's or a floating layer's rim. `--color-hairline` is the same line (an alias, so every existing hairline is calm). `--color-frame` is a card's or filled control's frame: transparent, faint under Increase Contrast. `--color-selected-edge`: transparent, `selected-ring` under Increase Contrast. `--color-divider` (the one rail/main split in calm screens, the FlowLayout step column and foot). `--color-focus` and `--color-attention` (both the accent) are the only accent lines: keyboard focus and a rare true-attention state.
@@ -715,7 +724,7 @@ The maintainer's amendment to AJ-E1550 (2026-11-23): "You keep going from one ex
 
 | Hue | Means | Soft step (calm: a tint and words) | Strong step (attention: a bar, a fill that must be seen) |
 |---|---|---|---|
-| Red | Out, blocked, failed | `danger-soft` + `danger` words | `danger-strong` (`#db2943` dark, `#c50031` light) |
+| Red | Out, blocked, failed | `danger-soft` + `danger` words; an App out of usage in the rail: `out-of-usage` / `-muted` words, no tint behind them (§3.1) | `danger-strong` (`#db2943` dark, `#c50031` light) |
 | Amber | Needs you, running low | `warning` words and their mark on the neutral tone (`surface-2`): never `warning-soft` behind words (0.5.1 F76; the kit's one warning chip, `WARNING_CHIP`) | `warning-strong` (`#d37e01`, `#b46d10`) |
 | Green | Healthy, done, ready, signed in | `success-soft` + `success` words | `success-strong` (`#09af51`, `#006e30`) |
 | Teal | Working, live, activity | `live-soft` + `live` words | `live-strong` (`#059eb1`, `#028f95`) |
@@ -740,7 +749,7 @@ The soft and the text colours are the AA tokens of §3.1 (4.5:1 on every surface
 **Validated, not judged by eye.** The dataviz palette validator (`validate_palette.js`, run locally, both themes, against each theme's surface) checks the identity slots and the strong semantic set: lightness band, chroma floor, normal-vision ΔE ≥ 15 between neighbours, CVD separation, 3:1 on the surface. Both pass after AJ-E1550 (identity slots 3 and 7 replaced; the strong set new); the CVD warnings (6.3–6.8, the legal floor band) are covered because status never relies on colour alone: a word or an icon goes with every hue. The output is in `docs/qa/evidence/AJ-E1550/manifest.md`.
 
 **Rules:**
-- **PAT-COLOR-1.** Each hue above has one meaning, on every screen. A status colour is drawn only through its semantic tokens (`danger`, `warning`, `success`, `live`, `accent`, their `-soft` and `-strong`), never a raw palette colour.
+- **PAT-COLOR-1.** Each hue above has one meaning, on every screen. A status colour is drawn only through its semantic tokens (`danger`, `warning`, `success`, `live`, `accent`, their `-soft` and `-strong`; red's quiet words for an App out of usage, `out-of-usage` and `-muted`), never a raw palette colour.
 - **PAT-COLOR-2.** Calm states use the soft step; what needs attention uses the strong step. Amber is never a fill behind words (COL-5); its strong step is a bar or a mark. A chip, pill or tag that says a warning is the neutral chip's tone with amber words and their mark (`WARNING_CHIP` in `primitives.tsx`, the one source: Chip, Pill, the session header's state, the room chip). A figure's change on the period before (▲ 28%) is a plain fact, the neutral chip, never amber or green (COL-4; AJ-E3608, 2026-11-30).
 - **PAT-COLOR-3.** Identity colours only on small identity marks, never for state; each use outside the marks' own components is listed and reviewed.
 - **PAT-COLOR-4.** App icons are never desaturated or faded; state is the dot, the words and the order.

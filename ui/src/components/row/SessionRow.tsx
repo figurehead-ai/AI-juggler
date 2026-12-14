@@ -43,6 +43,7 @@ import { RowShell } from "./RowShell";
 import { needWait } from "../../lib/waiting";
 import { PlaceLine, RowSubagents, appWords } from "./RowParts";
 import { TwoPlacesNote, twoPlacesWords } from "./TwoPlacesNote";
+import { OUT_NAME, OUT_WORDS } from "../out-of-usage";
 
 export type RowDensity = "cozy" | "compact" | "list";
 
@@ -85,6 +86,9 @@ export interface SessionRowProps {
   slim?: boolean;
   /** Which menu it has (a list's ended session: its history entry's). */
   menuKind?: "session" | "history" | "conversation";
+  /** 0.5.10: the rail: its App's Account is out of usage, so its words
+   * take the quiet red tint (`out-of-usage`), as its App's row does. */
+  outOfUsage?: boolean;
 }
 
 /** How long it has waited on you (AJ-E3307: Home's and the bell's rule,
@@ -152,8 +156,11 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
   // D-117 (amends D-47 point 2): in the rail a need keeps its place and
   // its word, in normal ink beside its level's mark; the loud copy is its
   // Needs you row. Titles are medium ink-2, the selected row semibold ink.
-  const railWord = state.level >= 2 ? "text-ink-2" : "text-muted";
-  const railTitle = props.selected ? "font-semibold text-ink" : "font-medium text-ink-2";
+  // 0.5.10: its App out of usage, its words in the quiet red tint (the
+  // selected row keeps its fill and weight; AA on both, styles.css).
+  const out = props.outOfUsage === true;
+  const railWord = out ? (state.level >= 2 ? OUT_NAME : OUT_WORDS) : state.level >= 2 ? "text-ink-2" : "text-muted";
+  const railTitle = (props.selected ? "font-semibold " : "font-medium ") + (out ? OUT_NAME : props.selected ? "text-ink" : "text-ink-2");
   const exception = low ? (
     <span className={"ml-auto shrink-0 text-label " + lowTone} data-level={lowLevel}>{low}</span>
   ) : heavy ? (
@@ -161,7 +168,7 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
       {heavy}
     </span>
   ) : null;
-  const shell = { item, selected: props.selected ?? false, onSelect: props.onSelect, label, arrange: props.arrange, tools: props.tools, below: props.below ?? (two ? <TwoPlacesNote two={two} title={title} /> : undefined), slim: props.slim, menuKind: props.menuKind, data: { "data-level": String(state.level), "data-need": item.need ?? undefined, "data-state": item.state, ...props.data }, buttonData: props.buttonData, depth: props.depth };
+  const shell = { item, selected: props.selected ?? false, onSelect: props.onSelect, label, arrange: props.arrange, tools: props.tools, below: props.below ?? (two ? <TwoPlacesNote two={two} title={title} /> : undefined), slim: props.slim, menuKind: props.menuKind, data: { "data-level": String(state.level), "data-need": item.need ?? undefined, "data-state": item.state, "data-out-of-usage": out ? "true" : undefined, ...props.data }, buttonData: props.buttonData, depth: props.depth };
 
   if (density === "list") {
     return (

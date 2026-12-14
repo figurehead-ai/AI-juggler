@@ -10,6 +10,7 @@
  * on its folder.
  */
 import { RoomChip, useRoomLive, useRoomMark, type RoomWork } from "./RoomChip";
+import { isOut, wordTones } from "./out-of-usage";
 import { useRef, useState, type JSX, type MouseEvent, type ReactNode } from "react";
 import { ariaOf, placeKey } from "../lib/shortcuts";
 import { MenuItem, MenuLine, RowMenu, menuPoint, type MenuAt } from "./RowMenu";
@@ -147,6 +148,8 @@ export function PlaceHeader({
   const mark = useRoomMark(roomOf, [], roomApp);
   const live = useRoomLive(roomOf, roomApp, roomWork, mark !== null);
   const room = mark ? <RoomChip mark={mark} iconOnly live={live} testId="place-room" /> : null;
+  const out = isOut(mark); // 0.5.10: its Account out of usage: its words in the quiet red tint
+  const tone = wordTones(out, "text-ink");
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const extra = useRef<HTMLSpanElement | null>(null);
   useFitWhole(extra); // D-100: its secondary words whole or not at all
@@ -170,6 +173,7 @@ export function PlaceHeader({
       data-testid="place-header"
       data-lit={level >= 2 || lit || current ? "true" : undefined}
       data-rail-selected={current ? "true" : undefined}
+      data-out-of-usage={String(out)}
       data-level={needs > 0 ? level : undefined}
       data-place={place?.key}
       data-order-head={arrange?.group}
@@ -203,7 +207,7 @@ export function PlaceHeader({
               width (cut at their end, the whole name on hover, only when
               nothing else is left to give). An App with no profile
               (ChatGPT) is its name alone. */}
-          <span className={"ml-0.5 min-w-0 truncate text-label font-semibold leading-[18px] text-ink" + (place?.profile ? " shrink-0 max-w-[55%]" : "")} data-testid={place?.profile ? "place-profile" : undefined} title={name}>
+          <span className={"ml-0.5 min-w-0 truncate text-label font-semibold leading-[18px] " + tone.name + (place?.profile ? " shrink-0 max-w-[55%]" : "")} data-testid={place?.profile ? "place-profile" : undefined} title={name}>
             {place?.profile ?? label}
           </span>
           {place?.profile && (
@@ -211,7 +215,7 @@ export function PlaceHeader({
             // up to half the line or so (max 55 %), so a cut header reads
             // "Work Max Claude Cod…", never "Work … Claude Cod…" (the 0.4.1
             // gate's "Wor…").
-            <span className="min-w-0 truncate whitespace-nowrap text-label leading-[18px] text-muted" data-testid="place-app-word" title={name}>
+            <span className={"min-w-0 truncate whitespace-nowrap text-label leading-[18px] " + tone.words} data-testid="place-app-word" title={name}>
               {label}
             </span>
           )}

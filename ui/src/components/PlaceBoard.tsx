@@ -55,6 +55,7 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { RailNeedsHeld } from "./RailNeedsHeld";
 import { HeadCounts, RailFooter, idleSummary } from "./rail-more";
+import { groupRoom, useOutApps } from "./out-of-usage";
 
 interface BoardProps {
   sessions: InstanceInfo[];
@@ -164,6 +165,7 @@ export function PlaceBoard({ sessions, projects, accounts, snooze, now, selected
   // 0.5.6: a header (or an Inactive app) whose page is the one shown is the current one.
   const isCurrent = (page: string | null | undefined): boolean => selectedId !== null && page === selectedId;
   const knownOf = (group: RailGroup) => groupApp(lens, group, places); // 0.4.1: by key, running or not
+  const outApps = useOutApps(lines, (group) => groupRoom(lens, group, knownOf(group))); // 0.5.10: an App out of usage, its rows tinted
   const openPlace = (group: RailGroup) => {
     // A pool's header (and its ⌘ digit) opens the pool's page.
     if (group.poolId !== null) {
@@ -316,7 +318,7 @@ export function PlaceBoard({ sessions, projects, accounts, snooze, now, selected
             shortcut={line.digit ?? undefined}
             onRecent={recentOfGroup(lens, group, places)}
             onNew={lens === "place" && group.key.startsWith("cli|") ? () => window.dispatchEvent(new CustomEvent("aij:new-session", { detail: { accountId: group.items[0]?.accountId ?? null } })) : undefined}
-            {...headerActions(known, group)} roomOf={lens === "pool" ? null : (group.accountId ?? group.items[0]?.accountId)} roomApp={lens === "place" ? (known?.id ?? null) : null} roomWork={{ sessions, own: lens === "place" ? group.items.map((item) => item.key) : [] }} /* H35: by App, its own rows too */ foldable={line.foldable} /* 0.4.3: by App, its App's own folder */
+            {...headerActions(known, group)} {...groupRoom(lens, group, known)} roomWork={{ sessions, own: lens === "place" ? group.items.map((item) => item.key) : [] }} /* H35: by App, its own rows too */ foldable={line.foldable} /* 0.4.3: by App, its App's own folder */
             cluster={<HeadCounts items={group.items} needItems={line.needItems} level={line.level ?? 0} probably={line.probably ?? false} selectedId={selectedId} onSelect={onSelect} />} /* AJ-E1554 R2 */
             folder={folder}
             onChooseFolder={choose}
@@ -333,12 +335,12 @@ export function PlaceBoard({ sessions, projects, accounts, snooze, now, selected
             {...rowOf(line.item)}
             tools
             arrange={arrangeOf("row", line.group.key, line.item.key)}
-            depth={line.depth} parent={line.parent}
+            depth={line.depth} parent={line.parent} outOfUsage={outApps.has(line.group.key)}
           />
         );
       case "plain":
       case "past": // an ended one; under its App (past), nested in its family
-        return <SessionRow {...rowOf(line.item)} depth={line.kind === "past" ? line.depth : undefined} parent={line.kind === "past" ? line.parent : undefined} />;
+        return <SessionRow {...rowOf(line.item)} depth={line.kind === "past" ? line.depth : undefined} parent={line.kind === "past" ? line.parent : undefined} outOfUsage={line.kind === "past" && outApps.has(line.app)} />;
       case "more": return <RailFooter line={line} app={line.words === "more" ? appPageOfGroup(lens, line.group, places) : null} toggle={toggle} />; // AJ-E1554 R4
       case "recent": return <RailCaption>Recent</RailCaption>; // D-103.1: an App with no sessions
       case "all": return <RailAllSessions page={line.group ? appPageOfGroup(lens, line.group, places) : line.idle ? idleAppPage(line.idle) : null} loaded={line.count} onOpen={openAppSessions} />; // 0.4.3 (D-64): its page
