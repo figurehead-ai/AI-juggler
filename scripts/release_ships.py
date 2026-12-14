@@ -70,6 +70,7 @@ RULES: tuple[tuple[str, bool, str], ...] = (
     (".github/actions/macos-app-toolchain/**", True, "the pinned toolchain the release build compiles with"),
     ("scripts/release_version.py", True, "stamps the version into the build"),
     ("scripts/release_ships.py", True, "decides whether the nightly builds"),
+    ("scripts/ci_green.py", True, "decides whether CI passed the commit the nightly builds"),
     ("scripts/install_tauri_cli.sh", True, "the pinned Tauri CLI that builds and signs the updater archive"),
     ("scripts/edition_icon.swift", True, "draws AI Juggler Nightly's icon"),
     ("scripts/sign_macos.sh", True, "signs, notarizes and staples the app; makes the updater archive"),
