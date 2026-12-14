@@ -7,6 +7,7 @@
 import { hasLiveBackend } from "../bridge";
 import { call } from "./transport";
 import type { ProbeStatusInfo } from "../../types/generated/ProbeStatusInfo";
+import type { AppLaunchBlock } from "../../types/generated/AppLaunchBlock";
 
 export type { ProbeStatusInfo };
 
@@ -44,4 +45,15 @@ export async function probeTurnOff(accountId: string): Promise<ProbeStatusInfo> 
 export async function probeRun(accountId: string): Promise<ProbeStatusInfo> {
   if (!hasLiveBackend()) return mock(accountId, { last_run_ms: Date.now(), last_outcome: "refreshed" });
   return call("quota_probe_run", { accountId });
+}
+
+/** AJ-E3876 (D-127 amended): why Usage readings' switch can't act on this
+ * computer (`null`: it can). The preview and the tests read the seam
+ * `__AIJ_APP_LAUNCH_BLOCK__` (none: it can). */
+export async function appLaunchBlock(): Promise<AppLaunchBlock | null> {
+  if (!hasLiveBackend()) {
+    const seeded: AppLaunchBlock | null | undefined = Reflect.get(window, "__AIJ_APP_LAUNCH_BLOCK__");
+    return seeded ?? null;
+  }
+  return call("quota_app_launch_block");
 }

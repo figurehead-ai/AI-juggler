@@ -159,6 +159,68 @@ pub fn on(state: &Arc<AppState>) -> bool {
     })
 }
 
+/// AJ-E3876 (D-127 amended): why the switch can't act on this Mac, so it
+/// is drawn disabled with its reason instead of as a choice that does
+/// nothing. Only what lasts counts (no profile, every one kept alive),
+/// never a passing state (the user here, a profile running now).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub enum AppLaunchBlock {
+    /// No Claude app profile is one of the user's Apps: there is none to
+    /// open (added in Settings › Desktop apps).
+    NoProfile,
+    /// Keep alive is on for every one: each stays open and reads its own
+    /// usage, so none is closed to open.
+    AllKeptAlive,
+}
+
+/// A profile this route may ever open (D-197, D-84): one of the user's
+/// Apps (never an offer they haven't added), of a desktop app whose
+/// adapter refreshes usage by being opened (`apps`), started by its own
+/// folder.
+fn a_profile(place: &KnownPlace, apps: &[String]) -> bool {
+    place.users && place.given.is_some() && apps.contains(&place.app_id)
+}
+
+/// The desktop apps whose adapter refreshes its usage when opened.
+fn refreshing_apps(state: &Arc<AppState>) -> Vec<String> {
+    let registry = &state.registry;
+    registry
+        .ids()
+        .iter()
+        .filter_map(|id| registry.get(id))
+        .filter(|adapter| adapter.limits_app_refreshes())
+        .flat_map(|adapter| adapter.host_apps())
+        .filter(|app| app.kind == juggler_adapter::live::HostKind::Desktop)
+        .map(|app| app.id)
+        .collect()
+}
+
+/// Why it can't act, of `places` and the `apps` that refresh by opening.
+#[must_use]
+pub fn blocked_by(places: &[KnownPlace], apps: &[String]) -> Option<AppLaunchBlock> {
+    let mut profiles = places
+        .iter()
+        .filter(|place| a_profile(place, apps))
+        .peekable();
+    if profiles.peek().is_none() {
+        return Some(AppLaunchBlock::NoProfile);
+    }
+    profiles
+        .all(|place| place.keep_alive)
+        .then_some(AppLaunchBlock::AllKeptAlive)
+}
+
+/// Why it can't act on this Mac now (`None`: it can).
+#[must_use]
+pub fn blocked(state: &Arc<AppState>) -> Option<AppLaunchBlock> {
+    let places: Vec<KnownPlace> =
+        crate::features::places::with_book(state, |book| book.places.values().cloned().collect())
+            .unwrap_or_default();
+    blocked_by(&places, &refreshing_apps(state))
+}
+
 /// Runs one launch to its end (on the caller's thread) and records it.
 pub fn launch(
     state: &Arc<AppState>,
@@ -295,9 +357,8 @@ pub fn due(
             .map(|app| app.id)
             .collect();
         let place = places.iter().find(|place| {
-            apps.contains(&place.app_id)
+            a_profile(place, &apps)
                 && dev_lab_allows(place)
-                && place.given.is_some()
                 && !place.keep_alive
                 && crate::features::places::tool_folder(state, place).as_deref()
                     == Some(account.state_dir.as_path())

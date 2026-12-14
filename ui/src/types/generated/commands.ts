@@ -16,6 +16,7 @@ import type { AiJobInfo } from "./AiJobInfo";
 import type { AlertEventInfo } from "./AlertEventInfo";
 import type { AnswerInput } from "./AnswerInput";
 import type { AppInfo } from "./AppInfo";
+import type { AppLaunchBlock } from "./AppLaunchBlock";
 import type { AppUserInfo } from "./AppUserInfo";
 import type { AppliedInfo } from "./AppliedInfo";
 import type { ApprovalInfo } from "./ApprovalInfo";
@@ -1148,6 +1149,8 @@ export interface Commands {
   providers_list: { args: Record<string, never>; result: ProviderInfo[] };
   /** Read features::quality::commands::quality_rollup */
   quality_rollup: { args: { folders: string[] }; result: AccountQualityInfo };
+  /** Read features::quota::commands::quota_app_launch_block */
+  quota_app_launch_block: { args: Record<string, never>; result: AppLaunchBlock | null };
   /** Read features::quota::capture::quota_capture_preview */
   quota_capture_preview: { args: { accountId: string }; result: CapturePreviewInfo };
   /** Read features::quota::capture::quota_capture_status */

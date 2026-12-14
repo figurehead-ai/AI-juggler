@@ -234,6 +234,7 @@ read_routes! {
     "dashboard_stats" => async_result features::dashboard::commands::dashboard_stats(state);
     "quota_display" => async_result features::quota::commands::quota_display(state; account: String);
     "quota_display_all" => async_result features::quota::commands::quota_display_all(state);
+    "quota_app_launch_block" => async_result features::quota::commands::quota_app_launch_block(state);
     "quota_capture_status" => async_result features::quota::capture::quota_capture_status(state; account_id: String);
     "quota_capture_preview" => async_result features::quota::capture::quota_capture_preview(state; account_id: String);
     "quota_probe_status" => async_result features::quota::probe::quota_probe_status(state; account_id: String);

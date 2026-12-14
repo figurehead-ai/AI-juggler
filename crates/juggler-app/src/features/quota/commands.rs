@@ -82,3 +82,19 @@ pub async fn usage_source_health(
     })
     .await
 }
+
+/// AJ-E3876 (D-127 amended): why Settings › Accounts › Usage readings'
+/// switch can't act on this Mac (`null`: it can), read as the pane opens.
+///
+/// # Errors
+///
+/// Only when the background task fails.
+#[tauri::command]
+pub async fn quota_app_launch_block(
+    state: tauri::State<'_, std::sync::Arc<crate::state::AppState>>,
+) -> AppResult<Option<crate::features::quota::app_launch::AppLaunchBlock>> {
+    crate::ipc::blocking(state.inner(), "read the usage readings switch", |state| {
+        Ok(crate::features::quota::app_launch::blocked(state))
+    })
+    .await
+}
