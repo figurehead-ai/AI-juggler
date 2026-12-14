@@ -140,7 +140,7 @@ describe("the memory screen", () => {
 
   it("Correct starts a note in the user's words; Forget asks or says why it can't; Open opens the thing's page", async () => {
     const opened: BotRowInfo[] = [];
-    const nav: BotNav = { openRow: (row) => opened.push(row), goTo: null, openShortcut: () => undefined, openSettings: () => undefined };
+    const nav: BotNav = { openRow: (row) => opened.push(row), goTo: null, openShortcut: () => undefined, openSettings: () => undefined, openPlace: () => undefined };
     render(
       <BotNavContext.Provider value={nav}>
         <BotMemories />
