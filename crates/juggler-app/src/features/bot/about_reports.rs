@@ -167,7 +167,11 @@ pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) 
 }
 
 /// When the next report can come, in one sentence.
-fn next_words(state: &Arc<AppState>, now_ms: i64, time: &dyn Fn(i64) -> String) -> String {
+pub(crate) fn next_words(
+    state: &Arc<AppState>,
+    now_ms: i64,
+    time: &dyn Fn(i64) -> String,
+) -> String {
     let next = crate::features::reports::next::next(state, now_ms);
     let at = next.next_ms.map(time).unwrap_or_default();
     match (next.state.as_str(), next.waits.as_str()) {

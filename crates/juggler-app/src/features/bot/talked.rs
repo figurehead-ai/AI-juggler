@@ -198,8 +198,11 @@ fn named_in(turn: &Turn, world: Option<&World>) -> Vec<BotRowInfo> {
 /// `row` as the records hold it now; one no longer read keeps only its
 /// kind and name (a state of then never passes as now).
 fn live(row: BotRowInfo, world: Option<&World>) -> BotRowInfo {
-    if let Some(now) = world.and_then(|w| records(w).find(|r| r.kind == row.kind && r.id == row.id))
-    {
+    // AJ-E3875: an Account kept by its folder's id (before 0.5.9) is now
+    // the Account that folder is in.
+    if let Some(now) = world.and_then(|w| {
+        records(w).find(|r| r.kind == row.kind && (r.id == row.id || r.folders.contains(&row.id)))
+    }) {
         return now.clone();
     }
     super::world::empty_row(row.kind, row.id, row.title)

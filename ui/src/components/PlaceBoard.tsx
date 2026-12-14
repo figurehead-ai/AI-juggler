@@ -122,7 +122,9 @@ export function PlaceBoard({ sessions, projects, accounts, snooze, now, selected
   const cliApps = useCliApps(accounts);
   const { offRail, openOffRail } = useOffRail(places);
   const offers = usePlaceOffers(); // D-100: Running, not added; an Add that failed says why
-  useEffect(() => void (offers.note && showToast({ id: "place-offer", message: offers.note })), [offers.note]);
+  useEffect(() => {
+    if (offers.note) showToast({ id: "place-offer", message: offers.note });
+  }, [offers.note]);
   const built = buildLines({ items, view, query: parsed, now, toggled, frozen, accountOf, poolOf, order: orderInputs, others, held: needsNow.held, known: places ?? [], offRail, offers: offers.offers ?? [], cliApps });
   const stable = order.mode !== "latest";
   // New rows and places join the end of the record; gone ones are pruned.
@@ -178,7 +180,10 @@ export function PlaceBoard({ sessions, projects, accounts, snooze, now, selected
       return;
     }
     const pid = group.items.find((item) => item.place.appPid !== null)?.place.appPid;
-    if (pid === null || pid === undefined) return void (known && openGroupApp(known));
+    if (pid === null || pid === undefined) {
+      if (known) openGroupApp(known);
+      return;
+    }
     showToast({ id: "go-to", message: "Bringing it forward…" });
     conversationsBringForward(pid).then(showGoTo, () => showToast({ id: "go-to", message: "Couldn't bring it forward" }));
   };

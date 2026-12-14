@@ -9,13 +9,19 @@
 //!   shown in the Schedules list; each one that runs offers the trigger
 //!   state a scheduled report.
 
+pub mod briefer;
+pub mod briefing;
 pub mod check;
 pub mod commands;
+pub mod groups;
 pub mod model;
 pub mod next;
+pub mod note_turns;
+pub mod notes;
 pub mod outcome;
 pub mod outline;
 pub mod prefs;
+pub mod reader;
 pub mod runtime;
 pub mod single;
 pub mod slots;
@@ -23,9 +29,13 @@ pub mod source;
 pub mod writer;
 
 #[cfg(test)]
+mod gate_case;
+#[cfg(test)]
 mod real_model_loop_tests;
 #[cfg(test)]
 mod real_model_tests;
 
 #[cfg(test)]
 pub(crate) mod fleet;
+#[cfg(test)]
+pub(crate) mod report_day;

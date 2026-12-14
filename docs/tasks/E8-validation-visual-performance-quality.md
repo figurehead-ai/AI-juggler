@@ -326,7 +326,7 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Research basis**: D-128 point 2; D-127.
 **Handover note**: AJ-E818 is the sibling for the `+service` pairs. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN, see the note above.
 
-### AJ-E820 The qa scenario tests read an injected process table, never this Mac's | Status: PLANNED (0.5.9) | Priority P1 | Effort M | Depends: AJ-E3307, AJ-E2407
+### AJ-E820 The qa scenario tests read an injected process table, never this Mac's | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E820/manifest.md) | Priority P1 | Effort M | Depends: AJ-E3307, AJ-E2407
 **Goal**: A scenario test's verdict depends only on its scenario, never on whatever else runs on the Mac (or runner) that runs it.
 **User story**: As the maintainer, a red qa_scenario test means the product broke, not that another project's process grew to 11 GB while the gate ran.
 **UI**: no (test harness)
@@ -344,7 +344,7 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Files to touch**: `crates/juggler-app/tests/qa_scenario_seed.rs`, `crates/juggler-supervisor/src/supervisor.rs`, `crates/juggler-app/src/features/processes/mod.rs`, test support.
 **Research basis**: the 0.5.8 RC preflight; AJ-E2407 (the reconciler's table); 0.5.6 finding 6 (outsized).
 
-### AJ-E821 The walkers' window captures never raise a system dialog on the maintainer's screen | Status: PLANNED (0.5.9) | Priority P1 | Effort S | Depends: AJ-E3514, AJ-E3013, AJ-E1547
+### AJ-E821 The walkers' window captures never raise a system dialog on the maintainer's screen | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E821/manifest.md; the watched live capture runs at the next walk) | Priority P1 | Effort S | Depends: AJ-E3514, AJ-E3013, AJ-E1547
 **Goal**: A walk that captures AI Juggler's (or the Claude app's) window leaves no system dialog behind: the only dialogs on screen are the ones the walk is there to see.
 **User story**: As the maintainer, a walk on my Mac never leaves me a privacy prompt that our own tooling caused and that I have to work out and answer.
 **UI**: no (QA tooling)
@@ -361,3 +361,95 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Files to touch**: `scripts/qa/floor_drive.swift`, `scripts/qa/app_drive.swift`, their docs.
 **Research basis**: the 0.5.8 dialog log (`docs/qa/evidence/os-prompts/0.5.8.md`, row 3's note); macOS's screen-capture consent for a process that captures through `screencapture`.
 **Handover note**: logged by the coordinator's call on 2026-12-10; 0.5.8 has the count filter and the model-level test only.
+
+### AJ-E822 History's first page costs a page, and its test measures that against a full read in the same run | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E822/manifest.md) | Priority P1 | Effort S | Depends: AJ-E817
+**Goal**: A page of History reads about a page's worth, and the test that guards it fails for a slow query, never for a busy Mac.
+**User story**: As someone with years of sessions, History's first page opens at once, however many sessions I've kept; as the maintainer, a red paged-lists test means the query regressed.
+**UI**: no (query and test)
+**Requirements**:
+1. Root-cause first (a suspected bug): `EXPLAIN QUERY PLAN` the paged sessions query (`sessions_page_impl`, its default order: open first, then newest) on the 10 000-session fixture, and check the index on its sort key. If it scans and sorts the whole set before taking the page, fix the query or the index so the first page reads about a page.
+2. `paged_lists::sessions_come_a_page_at_a_time_in_a_stable_order` SHALL time the first page against a full read (`session_infos_snapshot`) in the same run and assert a ratio (the page well under the full read), in place of today's fixed 1 s cap that a busy Mac breaks; the reason goes beside it (AJ-E817 R3).
+3. Its other paged tests get the same check where they carry a clock bound.
+**Why (2026-12-10, 0.5.8's light preflight on 24663d9a2)**: the test failed with "first page took 1.166687292s" while another session linked at about 390 % CPU (the fixture took 38 s, about 8 s normally; alone it passed in 8.7 s). The same run's numbers point further: the first page (1.17 s) took longer than reading every session at once (1.03 s), where a page should be far cheaper. History has read this way since before 0.5.8, so it did not hold the release.
+**UI/UX reasoning**: n/a (query and test); History's first page is a prime surface (instant and paged).
+**Performance budget**: the first page at most a small fraction of the full read on the fixture (the ratio fixed from the root cause's numbers).
+**Quality gates**: the ratio assert; the plan uses the index (no temp B-tree for the order).
+**Evidence/validation proof**: the query plan before and after, and the test's [perf] lines quiet and loaded.
+**Visual testing**: n/a.
+**Files to touch**: `crates/juggler-app/tests/paged_lists.rs`, the sessions read model's paged query, the schema's index if needed.
+**Research basis**: the 0.5.8 preflight log; AJ-E817 (gate tests measure the work, not the clock); the paged lists of the 0.1.5 review (`paged_lists.rs`).
+
+### AJ-E823 Test hooks that switch a privacy gate never ship callable | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E823/manifest.md) | Priority P1 | Effort S | Depends: AJ-E1547
+**Goal**: A release build holds no callable switch that changes what the OS-prompt gate holds or reads.
+**User story**: As the maintainer, the gate that keeps macOS's dialogs explained can't be turned off by any code path in a shipped build, only in tests.
+**UI**: no (build hygiene)
+**Requirements**:
+1. `juggler_platform::os_prompt::set_mounts_for_tests` and its static (`MOUNTS_FOR_TESTS`) SHALL compile only under `#[cfg(any(test, feature = "test-support"))]`, a new `test-support` feature of juggler-platform (it has no `[features]` today).
+2. juggler-app SHALL turn that feature on in `[dev-dependencies]` only (its unit tests call the hook across crates, which `cfg(test)` alone can't reach); the workspace resolver 2 keeps it out of release builds, checked by building the release app and finding no `set_mounts_for_tests` symbol.
+3. The same scan SHALL cover the gate's other test-only hooks (anything named `*_for_tests`, `#[doc(hidden)]` setters in `os_prompt`), each gated the same way or kept with its reason written beside it.
+**Why (2026-12-10, the review of 266b4766b)**: the hook and the static it sets are public and ungated; no production code calls them, but a test hook that switches a privacy gate shouldn't ship callable.
+**UI/UX reasoning**: n/a.
+**Quality gates**: the release build without the symbol; `cargo test` and the guard test unchanged.
+**Evidence/validation proof**: the symbol check's output.
+**Visual testing**: n/a.
+**Files to touch**: `crates/juggler-platform/Cargo.toml`, `crates/juggler-platform/src/os_prompt/mod.rs`, `crates/juggler-app/Cargo.toml`.
+**Research basis**: the 0.5.8 CI batch (266b4766b) and its review.
+
+### AJ-E824 Dependabot #276's four held-back UI packages, as a round of their own | Status: PLANNED (0.5.9) | Priority P2 | Effort M | Depends: AJ-E2007
+**Goal**: The UI's tooling is current: the four packages that 0.5.8 left out of Dependabot #276 come in, each with what it needs.
+**User story**: As the maintainer, the dependency PRs I close as superseded leave nothing behind untracked, and our lint and test tools stay supported.
+**UI**: no (dependencies)
+**Requirements**:
+1. `@playwright/test` 1.64.1 → 1.65.1 SHALL come with a new pinned visual-gate image (by digest) built for it, every baseline compared clean or re-taken with notes, and a11y unchanged.
+2. `@tauri-apps/api` ^2.12.4 → ^2.13 SHALL move only together with the tauri 2.13 crates (one change, the two sides on the same minor).
+3. `oxlint` 1.89.0 → 1.95 and `oxlint-tsgolint` 7.0.2005 → 7.0.2009 SHALL land with their ~120 new findings fixed, or each rule left off with its reason written in the config.
+   *Amended 2026-12-11 (Opus, measured):* 1.95 found 188 more, not 120. 33 of the 34 TypeScript ones (`no-unnecessary-type-assertion`, `no-meaningless-void-operator`) are fixed; the 34th, `void sessionHandover;` in `ui/src/shell/pages.tsx`, keeps a dead command's wrapper imported (the `session_handover` command has had no caller since the E205 switch flow), and taking that command out reaches its capability and trust tests, so it is baselined and its removal is a follow-up. The other 154 are React Compiler rules that were already on under 1.89, with baselines (`refs` 59, `set-state-in-effect` 54, `exhaustive-effect-dependencies` 33, `purity` 25 …): 1.95 detects more of them in unchanged code. Turning them off would drop guards we have, so they stay on, and `ui/lint-baseline.json` takes 1.95's counts for those rules once (new code still can't add any; the debt may only shrink). Paying that debt down is its own item.
+4. Each goes through the supply-chain checks the 0.5.8 round used (lock integrity matching Dependabot's, the delta reviewed); downloads only with the maintainer's yes, per the standing rule.
+**Found on the way (2026-12-11):**
+- The 1.65 image's Node 26 ships no corepack, so every container job now starts the release's own pnpm through `scripts/ci/container_pnpm.sh`: from the gates' volume locally (offline), from npm on CI (checked against `packageManager`'s sha512).
+- `@playwright/test` is pinned exactly (`1.65.1`): a caret took 1.65.2, which the image doesn't carry.
+- tauri 2.13 moves to gtk-rs 0.19, so `rfd` goes 0.16 → 0.18 and tauri-plugin-dialog 2.8 → 2.9, with about 40 more crates (the maintainer's yes, 2026-12-11; cargo's exact list in the commit).
+- The resolve took 54 crates; the maintainer's second yes ("Yes let's do it all") covered all of them, with cargo-deny, cargo-vet, the full Rust tests and a hand check of the dialogs in place of per-crate asks. cargo-deny: soup3's binding-generator scripts named in `deny.toml` (no build script runs them), and RUSTSEC-2024-0370's ignore dropped (gtk-rs 0.19 no longer pulls proc-macro-error). cargo-vet: 65 exemptions moved to their new versions, nine no longer used removed (599 → 593), and source-diff audits for cargo_metadata 0.19.2 → 0.23.1, cfg-expr 0.15.8 → 0.20.11, cssparser 0.37.0 → 0.38.0 and the new objc2-uniform-type-identifiers 0.3.2.
+- Under this Mac's load (averages 15–17 from other work) the visual gate's slow tests time out on the old 1.64.1 image as well as the new one: a control run of the same eight tests failed 7 of 8 on both, so those failures are the machine's, not the image's.
+**Why (2026-12-11, closing #276)**: 0.5.8's fd17eca73 took 11 of #276's 15 packages and left these four out on purpose (new gate image, tauri's minor, the new findings); #276 was closed as superseded in part, so this item keeps them tracked.
+**UI/UX reasoning**: n/a.
+**Quality gates**: the visual and a11y gates on the new image, lint clean, `pnpm` lock integrity, the Rust tests for the tauri move.
+**Evidence/validation proof**: the gate runs and the lint counts before and after.
+**Visual testing**: the full visual gate on the new image.
+**Files to touch**: `ui/package.json`, `ui/pnpm-lock.yaml`, the visual gate's image pin, `Cargo.toml`/`Cargo.lock` for tauri, the oxlint config.
+**Research basis**: fd17eca73's message; Dependabot #276.
+
+### AJ-E825 A busy runner can't fail a release at the disk image's last step: `hdiutil convert` retried on "Resource temporarily unavailable" | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E825/manifest.md) | Priority P1 | Effort S | Depends: AJ-E2028
+**Goal**: A release or Nightly never fails on a transient disk-image error after Apple has already accepted the notarization.
+**User story**: As the maintainer, a Nightly I dispatch publishes on its first try unless something is really wrong; I don't re-run jobs for a busy runner.
+**UI**: no (release tooling)
+**Requirements**:
+1. `scripts/sign_macos.sh`'s `hdi convert` (the read-write image to UDZO) SHALL retry up to 3 tries in all, a few seconds apart, when hdiutil fails with "Resource temporarily unavailable" (EAGAIN) in its stderr, whatever its exit code (it was 1).
+2. Only that message is added: exit 1 with any other stderr still stops at once with the full report, as AJ-E2028 rules (retry only what a real run's log proves); the comment beside `hdi_transient` SHALL name this run as the proof.
+3. Each retry prints its try and hdiutil's first stderr line, as the existing retries do; the last failure prints the full report.
+4. A unit check (a fake `hdiutil` on PATH that fails once with that message, then succeeds; and one that fails with another message) proves both paths without a runner.
+**Why (2026-12-11, 0.5.8's Nightly run 48699963471)**: "sign nightly" failed after notarization was Accepted: `hdiutil convert … rw.dmg -format UDZO` exited 1 with "convert failed - Resource temporarily unavailable"; a re-run of the failed job (attempt 2) was needed.
+**UI/UX reasoning**: n/a.
+**Quality gates**: the fake-hdiutil check; shellcheck on the script.
+**Evidence/validation proof**: the check's output; the next Nightly's sign log.
+**Visual testing**: n/a.
+**Files to touch**: `scripts/sign_macos.sh`, its test.
+**Research basis**: run 48699963471 attempt 1's log (job "build / sign nightly"); AJ-E2028's retry rule.
+
+### AJ-E826 A test shard never runs on a cut-short archive: the nextest archive checked, and fetched again, before the tests | Status: PLANNED (0.5.10) | Priority P2 | Effort S | Depends: AJ-E825
+**Goal**: A CI test shard fails only for a test, never because its copy of the build's test archive arrived incomplete.
+**User story**: As the maintainer, a red test shard means a test failed; I never re-run shards because a download was cut short.
+**UI**: no (CI tooling)
+**Requirements**:
+1. Each `tests (n/6)` job SHALL check the downloaded `nextest.tar.zst` before nextest reads it: its sha256 against the digest the upload reported (the artifact's own), or at least `zstd -t` over the whole file.
+2. On a failed check it SHALL fetch the artifact again, up to 3 tries in all, printing each try's size and digest; the last failure stops with "the test archive arrived incomplete" and both digests, never a nextest extraction error.
+3. Only that check and its retry are added: a nextest failure after a good archive still fails the shard at once.
+4. A script check (a truncated archive, then a good one) proves both paths without a runner.
+**Why (2026-12-13, PR 293's run 49150131866 on dbdbd5bc1)**: tests (3/6), (5/6) and (6/6) exited 96 with "error extracting archive … incomplete frame". The download step said success after 32 s but never printed its "SHA256 digest of downloaded artifact" and "completed" lines. The same artifact (same id, size 2,596,520,778 and digest) extracted cleanly in shards 1, 2 and 4, all of whose 1,124 tests passed.
+**UI/UX reasoning**: n/a.
+**Quality gates**: the script check; actionlint and shellcheck on what changes.
+**Evidence/validation proof**: the check's output; a CI run's log showing the archive's checked digest in every shard.
+**Visual testing**: n/a.
+**Files to touch**: `.github/workflows/ci.yml` (the tests job's download step), a small script under `scripts/` with its check.
+**Research basis**: run 49150131866's shard logs (jobs 151198421488, 151198421517, 151198421539 against 151198421447); AJ-E825's retry-only-the-proven rule.
+

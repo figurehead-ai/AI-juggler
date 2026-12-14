@@ -127,6 +127,7 @@ fn the_bank_context_audit() {
                                 topic: None,
                                 recent: &[],
                                 observed: true,
+                                facets: &[],
                             },
                         )
                     })

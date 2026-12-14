@@ -18,6 +18,8 @@
     clippy::pedantic
 )]
 
+mod common;
+
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -232,6 +234,11 @@ fn lab_past(
             app["script_runs"].as_u64().unwrap_or(0),
             "script",
         ),
+        // AJ-E3870 (NA1): `night = N`, N sessions of the App's own worked
+        // in through the night, one every 110 minutes back from 45 minutes
+        // ago (the night-away replay, tests/qa_night_away.rs, tells what
+        // they did through the report runner).
+        (surface.own, app["night"].as_u64().unwrap_or(0), "night"),
     ];
     if wanted.iter().all(|(_, count, _)| *count == 0) {
         return;
@@ -256,7 +263,11 @@ fn lab_past(
         for n in 0..count {
             let session = lab_uuid(&format!("{id}-{kind}-{n}"));
             let cwd = &cwds[usize::try_from(n).unwrap() % cwds.len()];
-            let ago = (n + 1) * 24 * 60 + if by == StartedBy::Script { 120 } else { 0 };
+            let ago = if kind == "night" {
+                45 + n * 110
+            } else {
+                (n + 1) * 24 * 60 + if by == StartedBy::Script { 120 } else { 0 }
+            };
             let mut args: Vec<std::ffi::OsString> = if surface.tool == "codex" {
                 vec![
                     "codex-thread".into(),
@@ -284,6 +295,12 @@ fn lab_past(
                 args.extend(["--app-record".into(), records.clone().into()]);
             }
             replica(&args);
+        }
+        if kind == "night" {
+            notes.push(format!(
+                "{id}: {count} sessions worked in through the night (NA1's replay tells them)"
+            ));
+            continue;
         }
         notes.push(match by {
             StartedBy::Script => {
@@ -1098,9 +1115,14 @@ fn seed_lab(
         // Persona D3: `days_ago = N`, a session from N days back (History
         // finds it, the rail's today doesn't); its last word half an hour
         // after it started.
+        // NA1: `hours_ago = N`, a session started N hours back (before
+        // the night the replay tells, so a report of 2 AM never names a
+        // session "started 9:44 AM").
         let ago = session["days_ago"]
             .as_u64()
-            .map_or(0, |days| i64::try_from(days).unwrap() * 24 * 3_600_000);
+            .map(|days| days * 24)
+            .or_else(|| session["hours_ago"].as_u64())
+            .map_or(0, |hours| i64::try_from(hours).unwrap() * 3_600_000);
         let started = Timestamp::from_millis(Timestamp::now().millis() - ago);
         let last = Timestamp::from_millis(started.millis() + if ago > 0 { 30 * 60_000 } else { 0 });
         state
@@ -1505,14 +1527,18 @@ fn lab_conversation(
     // open turn has been quiet longer than "Stuck after" (5 min by
     // default): [`OPEN_TURN_QUIET_MINUTES`].
     let open_turn = session["open_turn"].as_bool() == Some(true);
-    let ago_minutes = session["days_ago"].as_u64().map_or(
-        if open_turn {
-            OPEN_TURN_QUIET_MINUTES
-        } else {
-            0
-        },
-        |days| (days * 24 * 60).saturating_sub(30),
-    );
+    let ago_minutes = session["days_ago"]
+        .as_u64()
+        .map(|days| days * 24)
+        .or_else(|| session["hours_ago"].as_u64())
+        .map_or(
+            if open_turn {
+                OPEN_TURN_QUIET_MINUTES
+            } else {
+                0
+            },
+            |hours| (hours * 60).saturating_sub(30),
+        );
     lab_talk(
         state,
         &LabTalk {
@@ -3683,10 +3709,16 @@ fn pd4s_stopped_leftover_leaves_every_count_at_the_next_tick() {
     let app = Arc::new(
         AppState::init_with_registry(lab.path().join("data"), default_registry()).unwrap(),
     );
-    // The lab's own count. The graph reads this Mac's process table too, and
-    // an outsized process anywhere on it (0.5.6 finding 6: 11 GB of another
-    // project's, 2026-12-10) is to clean up and listed, whoever started it;
-    // it isn't this scenario's, so it is left out of both numbers.
+    // AJ-E820: its own process table, never this Mac's: the lab's leftover
+    // (launchd's once its session ended) and an outsized idle process outside
+    // every session (0.5.6 finding 6: 11 GB of another project's on
+    // 2026-12-10), which is to clean up and listed on its own.
+    let own = common::own_table::OwnTable::install(&app);
+    own.keep(pid);
+    let elsewhere = tempfile::tempdir().unwrap();
+    let outsized = common::own_table::Idle::start(elsewhere.path());
+    own.resident(outsized.0, common::own_table::OUTSIZED_BYTES);
+    // (to clean up, of them outsized, listed as left behind).
     let counts = |app: &Arc<AppState>| {
         let graph = app.processes.graph();
         let listed = juggler_app::features::processes::query::rows(
@@ -3707,7 +3739,7 @@ fn pd4s_stopped_leftover_leaves_every_count_at_the_next_tick() {
                 .is_none_or(|process| process.outsized.is_none())
         })
         .count();
-        (graph.counts.to_clean - graph.counts.outsized, listed)
+        (graph.counts.to_clean, graph.counts.outsized, listed)
     };
     // Two ticks: the first reads the slow facts too.
     let leftover_needs = |app: &Arc<AppState>| {
@@ -3716,18 +3748,48 @@ fn pd4s_stopped_leftover_leaves_every_count_at_the_next_tick() {
         centre::open_needs(&storage, Timestamp::now().millis(), tray::NEEDS_LISTED)
             .into_iter()
             .filter(|row| row.kind == "leftovers")
-            .count()
+            .map(|row| row.title)
+            .collect::<Vec<String>>()
     };
+    let left_behind = juggler_app::features::notifications::needs::left_behind_title;
     juggler_app::features::processes::tick::processes_tick(&app);
     let change = juggler_app::features::processes::tick(&app).expect("the first graph");
-    assert_eq!(counts(&app), (1, 1), "the leftover, counted and listed");
+    common::own_table::assert_own_read(&app);
+    // 0.5.9, PR 293's Linux shard read (1, 0, 1) where macOS reads
+    // (2, 1, 1): this said the idle process was in the table, alive, at
+    // 12 GiB, yet not counted: Linux couldn't say a process was the user's
+    // (`juggler_proc_list::yours`). What the tick's table held of it (None:
+    // not in it; else its facts, its size being this test's own) and
+    // whether it is alive now, so a failure says why.
+    let idle_read = app.supervisor.snapshot_table().map(|table| {
+        table.facts.get(&outsized.0).map(|f| {
+            format!(
+                "{} zombie={} rss={} ppid={:?}",
+                f.name, f.zombie, f.rss_bytes, f.ppid
+            )
+        })
+    });
+    let idle_alive = std::process::Command::new("/bin/kill")
+        .args(["-0", &outsized.0.to_string()])
+        .status()
+        .is_ok_and(|status| status.success());
+    assert_eq!(
+        counts(&app),
+        (2, 1, 1),
+        "the leftover and the outsized one to clean up; the leftover listed (the idle process {}: in the tick's table {idle_read:?}, alive now {idle_alive})",
+        outsized.0
+    );
     // This Mac sampled (its 5 s tick), and Needs you worked out from it.
     juggler_app::features::processes::after_change(&app, &change);
     app.notifier.set_this_mac(
         juggler_app::machine_health::this_mac_impl(&app, Timestamp::now().millis()).unwrap(),
     );
     juggler_app::features::notifications::needs::refresh(&app);
-    assert_eq!(leftover_needs(&app), 1, "Needs you: 1 process left running");
+    assert_eq!(
+        leftover_needs(&app),
+        vec![left_behind(2)],
+        "Needs you: both processes to clean up"
+    );
 
     let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let outcome = juggler_app::features::kill::kill_execute_audited(
@@ -3743,48 +3805,74 @@ fn pd4s_stopped_leftover_leaves_every_count_at_the_next_tick() {
     assert!(outcome.all_succeeded, "stopped: {outcome:?}");
     juggler_app::features::processes::tick::processes_tick(&app);
     let change = juggler_app::features::processes::tick(&app);
-    assert_eq!(counts(&app), (0, 0), "nothing to clean up, nothing listed");
-    let change = change.expect("the page and the counts hear of it");
-    // The top bar's count is this Mac's: only its outsized ones remain (none
-    // of the lab's), as `counts` above leaves them out.
+    common::own_table::assert_own_read(&app);
     assert_eq!(
-        change.counts.to_clean,
-        app.processes.graph().counts.outsized,
-        "{change:?}"
+        counts(&app),
+        (1, 1, 0),
+        "only the outsized one to clean up, nothing listed as left behind"
     );
+    let change = change.expect("the page and the counts hear of it");
+    assert_eq!(change.counts.to_clean, 1, "the top bar's count: {change:?}");
     // The same tick: the top bar's count moved, and Needs you (the rail,
     // the bell, Home) follows it, before This Mac's next sample.
     assert!(
         juggler_app::features::processes::after_change(&app, &change),
         "the top bar's count moved"
     );
-    // Needs you lets the lab's leftover go on the same tick: what it still
-    // counts is exactly this Mac's own outsized processes (none of the
-    // lab's), as the top bar's count above. A process of another project
-    // can be outsized while this runs (0.5.8's preflight: a 5.5 GB one).
-    let outsized = app.processes.graph().counts.outsized;
     let (left, _) = app.processes.left_behind().unwrap_or_default();
-    assert_eq!(left, outsized, "only this Mac's outsized ones are left");
-    let titles: Vec<String> = {
-        use juggler_app::features::notifications::{centre, tray};
-        let storage = app.storage.lock().unwrap();
-        centre::open_needs(&storage, Timestamp::now().millis(), tray::NEEDS_LISTED)
-            .into_iter()
-            .filter(|row| row.kind == "leftovers")
-            .map(|row| row.title)
-            .collect()
-    };
-    let expected: Vec<String> = if outsized == 0 {
-        Vec::new()
-    } else {
-        vec![juggler_app::features::notifications::needs::left_behind_title(outsized)]
-    };
-    assert_eq!(titles, expected, "Needs you lets it go on the same tick");
+    assert_eq!(left, 1, "the outsized one is still to clean up");
+    assert_eq!(
+        leftover_needs(&app),
+        vec![left_behind(1)],
+        "Needs you lets the leftover go on the same tick"
+    );
     assert_eq!(
         juggler_app::machine_health::this_mac_impl(&app, Timestamp::now().millis())
             .unwrap()
             .leftover_processes,
         0,
         "This Mac and the rail's need read it too"
+    );
+}
+
+/// AJ-E820 R4: the guard fails a scenario that reads this Mac's table, and
+/// passes once the test's own is in place.
+#[test]
+fn the_own_table_guard_fails_on_this_macs_table() {
+    let (lab, state) = seeded(&scenario_seed("PD4"), "pd4-guard");
+    drop(state);
+    let app = Arc::new(
+        AppState::init_with_registry(lab.path().join("data"), default_registry()).unwrap(),
+    );
+    juggler_app::features::processes::tick::processes_tick(&app);
+    let why = common::own_table::own_read(&app).expect_err("this Mac's table is caught");
+    assert!(why.contains("this machine's process table"), "{why}");
+    common::own_table::OwnTable::install(&app);
+    juggler_app::features::processes::tick::processes_tick(&app);
+    common::own_table::own_read(&app).expect("the test's own table");
+    // Every row but the sentinel is this test process or under it.
+    let table = app.supervisor.snapshot_table().unwrap();
+    let under_this_test = |pid: u32| {
+        let mut cursor = pid;
+        for _ in 0..64 {
+            if cursor == std::process::id() {
+                return true;
+            }
+            match table.facts.get(&cursor).and_then(|facts| facts.ppid) {
+                Some(parent) => cursor = parent,
+                None => return false,
+            }
+        }
+        false
+    };
+    let foreign: Vec<u32> = table
+        .facts
+        .keys()
+        .copied()
+        .filter(|pid| *pid != common::own_table::SENTINEL_PID && !under_this_test(*pid))
+        .collect();
+    assert!(
+        foreign.is_empty(),
+        "rows from outside the test: {foreign:?}"
     );
 }

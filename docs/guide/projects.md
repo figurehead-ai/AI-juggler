@@ -1,8 +1,10 @@
 # Projects
 
+<!-- asks: How do I add a project? | Where do I see all the sessions in one folder? | I moved my project folder, how do I point the app at it? | How do I choose which app new sessions use in a project? | How do I remove a project from the list? | Can I rename a project? -->
+
 Each folder you work in with an AI tool is a project. A project appears by
-itself once a session runs in its folder, from AI Juggler or from any of
-your other apps, so there is nothing to set up.
+itself once a session runs in its folder, in any of your Desktop or CLI
+apps, so there is nothing to set up.
 
 ## The Projects page
 
@@ -38,6 +40,18 @@ Click a project's name anywhere to open its page. Its tabs:
 
 When two sessions work in the same checkout, the page warns that their
 edits can collide, and suggests giving the next one its own worktree.
+
+## Projects on another disk
+
+For each project, AI Juggler reads its branch, its changes and its icon.
+When a project lives on an external, removable or network disk, macOS
+asks before an app reads it, so AI Juggler explains first: **Read your
+projects on another disk** names the disk, and macOS then asks once.
+Until you say go, nothing on that disk is read, and if you decline, those
+projects show without their branch, changes or icon. The explanation is
+offered again where your projects are listed, and any time from
+Settings › Privacy › Folders and disks. Documents, Desktop and Downloads
+are explained the same way.
 
 ## Its own pool
 

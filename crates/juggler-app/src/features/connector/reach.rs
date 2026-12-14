@@ -24,6 +24,7 @@ use juggler_core::model::HarnessId;
 use juggler_core::storage::{App, MemberRef};
 
 use crate::error::AppResult;
+use crate::features::conversations::places::HostRegistry;
 use crate::state::AppState;
 
 /// What a Watched member's state says, for agents.
@@ -97,16 +98,7 @@ impl DesktopConversation {
 /// its instance folder's name ("Claude app · aij-test", as the window
 /// names it).
 fn place_of(state: &Arc<AppState>, app: &App) -> String {
-    let base = state
-        .registry
-        .get(&HarnessId::new(app.tool.as_str()))
-        .and_then(|adapter| {
-            adapter
-                .host_apps()
-                .into_iter()
-                .find(|host| app.host_app_id.as_deref() == Some(host.id.as_str()))
-                .map(|host| host.shown_name().to_owned())
-        })
+    let base = HostRegistry::host_name(&state.registry, &app.tool, app.host_app_id.as_deref())
         .unwrap_or_else(|| app.tool.clone());
     let label = app
         .label

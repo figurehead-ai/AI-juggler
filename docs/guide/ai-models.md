@@ -1,5 +1,7 @@
 # AI models
 
+<!-- asks: Which AI model does the app use on my Mac? | Do I need to download a model? | How much disk space does a model take? | Can I remove a model I don't use? | What does "about 1 line in 5 has something wrong" mean? | Why isn't a bigger model shown for my Mac? -->
+
 <!-- 0.5.5: lands with ADR-0042 -->
 AI Juggler can answer your questions in Bot, sum up an agent's finished
 turn in the feed, write a short review of it, write

@@ -1,5 +1,7 @@
 # Reminders
 
+<!-- asks: How do I set a reminder? | Can Bot remind me about something at 4? | How do I change or pause a reminder? | Where do I see my reminders? | How do I remind myself about a post later? -->
+
 A reminder tells you about something later, at a time you pick: "look at
 this post again in an hour", "check the api tests at 4". It arrives the
 way AI Juggler tells you everything else, and opens what it's about.

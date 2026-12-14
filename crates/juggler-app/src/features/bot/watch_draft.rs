@@ -10,7 +10,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::dto::{BotRowKind, BotTurnInfo};
+use super::dto::{BotRowInfo, BotRowKind, BotTurnInfo};
 use super::world::World;
 use crate::features::ai::engine::Stop;
 use crate::features::ai::jobs;
@@ -94,7 +94,9 @@ fn candidates(state: &Arc<AppState>, world: &World) -> Vec<Candidate> {
         .iter()
         .filter(|row| row.kind == BotRowKind::Account)
     {
-        let target = WatchTarget::Account(row.id.clone());
+        // AJ-E3875: a watch on an Account is kept under its folder (the
+        // one its room is read from first).
+        let target = WatchTarget::Account(watched_folder(row));
         out.push(Candidate {
             offered: offered(state, &target),
             target,
@@ -105,6 +107,12 @@ fn candidates(state: &Arc<AppState>, world: &World) -> Vec<Candidate> {
         });
     }
     out
+}
+
+/// AJ-E3875: the folder an Account's watch is kept under (watches read
+/// a folder's usage): its first; one with none is its own id.
+fn watched_folder(row: &BotRowInfo) -> String {
+    row.folders.first().unwrap_or(&row.id).clone()
 }
 
 /// The form the loop's draft opens (0.5.6): a watch on the record the model
@@ -122,7 +130,13 @@ pub fn of_loop(
     use crate::features::ai::tools::{ConfirmDraft, RefKind};
     let target_of = |kind: RefKind, id: &str| match kind {
         RefKind::Session => Some(WatchTarget::Session(id.to_owned())),
-        RefKind::Account => Some(WatchTarget::Account(id.to_owned())),
+        RefKind::Account => Some(WatchTarget::Account(
+            world
+                .accounts
+                .iter()
+                .find(|row| row.id == id)
+                .map_or_else(|| id.to_owned(), watched_folder),
+        )),
         _ => None,
     };
     match draft {

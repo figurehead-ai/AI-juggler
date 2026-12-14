@@ -27,6 +27,20 @@ const NONE: BotNav = {
 
 export const BotNavContext = createContext<BotNav>(NONE);
 
+/**
+ * AJ-E3874 (the dead Open chip): whether `row` has a page to open. An
+ * Account's page is keyed by its Account (`account_key`), not by the
+ * folder its row is; one signed in to no Account AI Juggler knows has
+ * none. A task opens its pool's board; a feed post and a gone record
+ * open nothing. Nothing offers Open for a row that can't.
+ */
+export function opens(row: BotRowInfo): boolean {
+  if (row.gone) return false;
+  if (row.kind === "account") return Boolean(row.account_key);
+  if (row.kind === "task") return Boolean(row.pool_id);
+  return row.kind !== "feed_item";
+}
+
 export function useBotNav(): BotNav {
   return useContext(BotNavContext);
 }

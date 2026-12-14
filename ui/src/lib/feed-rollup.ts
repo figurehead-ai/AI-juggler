@@ -220,21 +220,34 @@ export interface Away {
  * in the stream) when the last look is under 2 h before the return, was
  * never kept, nothing happened while away, or its boundary isn't loaded
  * yet (more pages follow; the auto pages reach it).
+ *
+ * AJ-E3870 (0.5.8, the maintainer: "this is not a bot report"): Bot's own
+ * reports are never rolled in. A report is already the catch-up, so each
+ * stays a card in the stream at its time, with its unseen mark; the
+ * digest takes only the rest. On the Bot reports lens every card is a
+ * report, so there is no divider and no digest there.
  */
 export function splitAway(cards: readonly FeedCard[], look: LastLook | null, more: boolean): { stream: FeedCard[]; away: Away | null } {
   const none = { stream: [...cards], away: null };
   if (look === null || look.backMs - look.sinceMs < AWAY_MS) return none;
   if (more && !cards.some((card) => card.head.at_ms <= look.sinceMs)) return none;
   const since = cards.filter((card) => card.head.at_ms > look.backMs);
-  const gone = cards.filter((card) => card.head.at_ms <= look.backMs && card.head.at_ms > look.sinceMs);
+  const away = cards.filter((card) => card.head.at_ms <= look.backMs && card.head.at_ms > look.sinceMs);
+  const reports = away.filter(isReport);
+  const gone = away.filter((card) => !isReport(card));
   const older = cards.filter((card) => card.head.at_ms <= look.sinceMs);
   const all = gone.flatMap((card) => card.things);
   if (all.length === 0) return none;
   const top = [...all].sort((a, b) => levelOf(b) - levelOf(a) || stateOf(b).at_ms - stateOf(a).at_ms).slice(0, 3);
   return {
-    stream: [...since, ...older],
+    stream: [...since, ...reports, ...older],
     away: { index: since.length, sinceMs: look.sinceMs, kinds: all.map((thing) => stateOf(thing).kind), top, all },
   };
+}
+
+/** Bot's own report: never rolled into the away digest (AJ-E3870). */
+function isReport(card: FeedCard): boolean {
+  return card.head.kind === "bot_report";
 }
 
 /** Day separators: the index of each card that starts a new day. */

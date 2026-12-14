@@ -1,5 +1,7 @@
 # Sessions and the terminal
 
+<!-- asks: How do I start a new session? | Can I reply to a session from here? | Why can't I send a message to this session? | How do I search what was said in my sessions? | How do I make the terminal text bigger? | A session is asking me a question, where do I answer? -->
+
 ## Your sessions
 
 The list on the left shows the sessions open right now, in every app,
@@ -52,7 +54,7 @@ A session in a desktop app or another terminal can be picked up with
 
 ## The terminal
 
-A session in AI Juggler's own terminal shows it inside its page (how
+When a session's terminal runs inside AI Juggler, its page shows it (how
 else a session can run is [below](#how-a-session-runs)). The strip
 above it says whether it's **Live**, **Reconnecting** (while it catches up
 after the window reopens) or **Ended**, and holds its tools. Each tool's key
@@ -84,8 +86,7 @@ Keeping sessions going when they crash or the Mac would sleep is in
 
 ## How a session runs
 
-A session you start from AI Juggler runs one of two ways, and its page says
-which:
+A CLI app's session runs one of two ways, and its page says which:
 
 - **In a terminal**, the tool's own screen, as when you run it yourself.
   This is how Claude Code and the other tools run.

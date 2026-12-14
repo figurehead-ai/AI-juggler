@@ -1,5 +1,7 @@
 # Processes
 
+<!-- asks: What are those leftover dev servers on my Mac? | How do I stop a process a session left running? | Which program is holding a port? | Can it clean up left-behind processes automatically? | What does "Keep (not a leftover)" do? | Who stopped this process? -->
+
 AI sessions start other programs: dev servers, watchers, test runners,
 MCP servers. Some keep running after the session ends. Processes shows
 what each of your sessions runs, and each app's, what it started, and

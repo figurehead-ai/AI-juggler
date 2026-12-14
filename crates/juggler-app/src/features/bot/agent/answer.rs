@@ -20,13 +20,13 @@ use crate::features::bot::general;
 use crate::features::bot::usage::{self, Verdict};
 use crate::features::bot::written::{self, Decided};
 
-use super::counted::{a_code_total, counted_nouns, counts_said, split_counts};
+#[cfg(test)]
+use super::counted::miscounted;
 pub use super::counted::{count_spoken, unlisted_said};
+use super::counted::{counts_said, miscounted_in, state_key, states_a_count};
 pub(super) use super::disclaims::hedges;
-use super::disclaims::{denies_reach, disclaims_acting, only_disclaims, then_where};
 #[cfg(test)]
 pub use super::disclaims::{denies_reach_for_test, disclaims_acting_for_test};
-use super::mend::without_rows;
 
 /// One sentence as the model gives it.
 #[derive(Debug, Deserialize)]
@@ -89,24 +89,13 @@ pub enum Refusal {
     /// 0.5.6: it said Bot kept or forgot something no `remember` or
     /// `forget` did (the gate: "I kept …" after a refused call).
     Unkept,
-    /// 0.5.6: every sentence listed records or their fields (they show
-    /// as linked rows under the lead sentence).
-    Dump,
-    /// 0.5.6: every sentence hedged against a tool's own result or was a
-    /// disclaimer.
+    /// 0.5.9 (the coordinator's ruling: a draft is never refused for its
+    /// tone): nothing in it was left once its talk of Bot's own steps
+    /// (a read, its arguments, an opener) was taken out.
     Hedge,
     /// 0.5.6: it said a count of a kind the rows shown under it don't
     /// hold ("2 blocked tasks" over 3 rows).
     Miscount,
-    /// 0.5.6: it said there is none more than once.
-    Zero,
-    /// 0.5.6: it said more after asking the user what they mean.
-    AfterAsk,
-    /// 0.5.6: Bot spoke of itself as "Bot" (runs 43 to 46).
-    ThirdPerson,
-    /// 0.5.6 (north star §6): it said a kind's total as if its screen
-    /// listed them all ("You have 82 pools." while Pools lists none).
-    Unlisted,
     /// 0.5.7: it claimed an act, done or promised ("I stopped “api”",
     /// "I'll pause it"); Bot only reads ([`crate::features::bot::acting`]).
     Acting,
@@ -143,15 +132,13 @@ pub enum Refusal {
     /// 0.5.7 (D-184, the control run, must 11 and 24): a figure or label
     /// said against the line the context gave (`super::read_back`).
     ReadBack,
-    /// 0.5.7 (the coordinator, must 38: "I can't directly move the login
-    /// to Team B, but here's what I found" went back as a hedge and the
-    /// redraft dropped the clause): asked to act, Bot disclaimed it
-    /// without "yet" or where the user does it.
-    NotYet,
     /// 0.5.8: a plain reply speaking only of kinds not asked about.
     OtherKind,
-    /// 0.5.8: the act example said for another question.
-    Example,
+    /// 0.5.9 (AJ-E3873, the maintainer's "My name is …" answered with a
+    /// count of sessions): a count of records said to a turn that wasn't
+    /// about them (aside by its meaning, or one that kept a memory), with
+    /// nothing read.
+    Unasked,
 }
 
 impl Refusal {
@@ -167,16 +154,10 @@ impl Refusal {
             Self::Check(code) => code,
             Self::Ungrounded => "ungrounded",
             Self::Unkept => "unkept",
-            Self::Dump => "dump",
             Self::Hedge => "hedge",
-            Self::NotYet => "not_yet",
-            Self::Example => "example",
             Self::OtherKind => "other_kind",
+            Self::Unasked => "unasked",
             Self::Miscount => "miscount",
-            Self::Zero => "zero",
-            Self::AfterAsk => "after_ask",
-            Self::ThirdPerson => "third_person",
-            Self::Unlisted => "unlisted",
             Self::Acting => "acting",
             Self::Internals => "internals",
             Self::Room => "room",
@@ -215,29 +196,16 @@ impl Refusal {
                 "Your reply said a number or a record's name that nothing given here holds. Say only what the context or a tool's result holds, or call a tool to read it first."
             }
             Self::Unkept => {
-                "Your answer said you kept or forgot something, but nothing was kept or forgotten. Call remember (or forget) first, or say it wasn't done."
-            }
-            Self::Dump => {
-                "Your answer listed the records. Answer in one or two short sentences (such as: You have 5 pools.); the records show as linked rows under it."
+                "Your answer said you kept or forgot something, but nothing was kept or forgotten in this turn. If the user asked you just now to keep or forget something, call remember (or forget) with their words; otherwise leave that claim out."
             }
             Self::Miscount => {
                 "Your answer's count doesn't match the records the result holds. Say the number the result gives, of the kind it gives."
             }
             Self::Hedge => {
-                "Lead with what you found, as fact. Leave out doubts about a result and advice the user didn't ask for. Asked to do what you can't do yet: say so in one clause, and where they do it; else leave that out. For how-tos, read the guide. Write sentences, not a markdown list."
-            }
-            Self::Zero => "Your answer said there is none more than once. Say it once.",
-            Self::AfterAsk => {
-                "You asked the user what they mean. End with that question; say nothing after it."
-            }
-            Self::ThirdPerson => {
-                "You are Bot, talking to the user: speak as \u{201c}I\u{201d} to \u{201c}you\u{201d} (such as: I keep your notes.), never of \u{201c}Bot\u{201d} or \u{201c}the user\u{201d}."
-            }
-            Self::Unlisted => {
-                "Your answer said a total as if its screen listed them all. Say how many it lists and how many it doesn't, and why."
+                "Your answer only spoke of your own steps (what you read, how you read it). Answer the question itself, in a sentence or two."
             }
             Self::Acting => {
-                "Your answer said you did or will do something in the user's apps. You only read: say what is, not what you did or will do."
+                "Your answer said you did or will do something to the user's records that no tool did in this conversation. Leave out that claim and keep the rest; what you do on your own (your reports, your memory) you may say as you were given it."
             }
             Self::Internals => {
                 "Your answer named AI Juggler's internals (a tool, a handle or a field). Say it in plain words."
@@ -255,7 +223,7 @@ impl Refusal {
                 "Your answer gave an account a share left or used that its record doesn't: say what is left and used as the record gives them."
             }
             Self::Unread => {
-                "You said you can't read or don't have something you can read: records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads your memory. Read it, then answer."
+                "You said you can't read or don't have something you can read, or that there is none of something nothing read in this conversation showed: records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads your memory. Read it, then answer."
             }
             Self::Language => "The user asked in German: write the whole answer in German.",
             Self::ReadFirst => {
@@ -264,23 +232,24 @@ impl Refusal {
             Self::AskedBack => {
                 "You asked the user what they mean, but what you read bears on it: say what it shows in a sentence or two. Ask only about what it leaves open, naming the choices."
             }
-            Self::NotYet => {
-                "They asked you to do something you can't do yet. Keep that in one clause with \u{201c}yet\u{201d}, then say where they do it, from \u{201c}What the user can do for this\u{201d}: \u{201c}I can't move it for you yet; open the session's menu and choose Switch account.\u{201d} Leave out the rest of what you can't do."
-            }
             Self::ReadBack => {
                 "Your answer said a figure or a label otherwise than the line you were given. Say it as the line does."
             }
             Self::OtherKind => {
                 "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that."
             }
-            Self::Example => {
-                "Your answer repeated the instructions' example, which is about stopping a session, not this question. Answer this question from what you were given: what you can't do yet, and where they do it if the context says."
+            Self::Unasked => {
+                "They didn't ask about their records. Reply to what they said, in a sentence or two, and say no count of their sessions, tasks or Accounts."
             }
         }
     }
 }
 
 /// What the check reads.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is its own fact of the turn the check reads"
+)]
 pub struct CheckCx<'a> {
     /// The run's ref table.
     pub refs: &'a RefTable,
@@ -319,6 +288,10 @@ pub struct CheckCx<'a> {
     /// 0.5.6: a `remember` or `forget` drafted in this run, so the
     /// answer may say what was kept or forgotten.
     pub memory_drafted: bool,
+    /// 0.5.9 (the coordinator's ruling: an act is judged against the
+    /// turn's tool log, never a verb list alone): a tool that acts in the
+    /// user's apps ran in this turn, so an answer may say it was done.
+    pub acted: bool,
     /// 0.5.6: the rows a list answer shows under its lead sentence when
     /// it names none (the latest `records` or `count` result's, or what
     /// needs the user).
@@ -348,6 +321,9 @@ pub struct CheckCx<'a> {
     pub nothing_read: bool,
     /// 0.5.7: what a "none" claim may rest on this run.
     pub grounds: super::counted::Grounds,
+    /// 0.5.9 (must 66): Bot's reports' schedule, that what Bot says of
+    /// it is held to (`own_schedule`).
+    pub reports: Option<&'a crate::features::ai::tools::reads::ReportSchedule>,
 }
 
 fn cleaned(text: &str) -> String {
@@ -416,15 +392,6 @@ fn cite(
     Ok((cited, parts))
 }
 
-/// The tone item a draft is sent back for, as the model wrote it (the
-/// send-back quotes it so the retry changes only that).
-#[must_use]
-pub fn flagged(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<String> {
-    let args: AnswerArgs = serde_json::from_value(args.clone()).ok()?;
-    let (sentences, _) = drafted(&args, cx).ok()?;
-    tone_item(&sentences, cx).map(|(_, text)| text)
-}
-
 /// A draft's words, as one line (what the send-back quotes).
 #[must_use]
 pub fn draft_words(args: &serde_json::Value) -> String {
@@ -469,6 +436,44 @@ pub(super) fn each_sentence(args: &serde_json::Value) -> Vec<(String, serde_json
             .map(|s| (s.text.clone(), one(&s.text, &s.refs)))
             .collect()
     }
+}
+
+/// Whether a sentence says Bot can't reach something (class E), by its
+/// words or, said of Bot itself, by its meaning; never a question back,
+/// nor an act's "not yet" with where the user does it.
+fn denies_a_read(text: &str, sense: &super::sense::Sense<'_>) -> bool {
+    use super::disclaims::{denies_reach, of_itself, then_where};
+    let lower = text.to_lowercase().replace('\u{2019}', "'");
+    let not_yet = crate::features::bot::acting::not_yet(text) || then_where(&lower);
+    if not_yet || sense.asks(text) == Some(super::sense::Asks::Clarify) {
+        return false;
+    }
+    denies_reach(&lower)
+        || (of_itself(&lower) && sense.refused(text) == Some(super::sense::Refused::Reach))
+}
+
+/// 0.5.9 (the coordinator's ruling: a name that isn't a record is a
+/// provable fault): a name the draft quotes that nothing the step was
+/// given holds (no record's title, no fact or read, not the question's
+/// own words). A quote is held to its words, never its spelling.
+fn quotes_the_unseen<'t>(sentences: impl Iterator<Item = &'t str>, cx: &CheckCx<'_>) -> bool {
+    use super::given::lowered_words;
+    let quotes: Vec<String> = sentences
+        .flat_map(crate::features::bot::check::quoted)
+        .map(|q| lowered_words(crate::features::bot::check::name_quoted(&q)))
+        .filter(|q| q.trim().chars().count() >= 3)
+        .collect();
+    if quotes.is_empty() {
+        return false;
+    }
+    let known = [cx.given, cx.read, cx.question]
+        .iter()
+        .map(|text| lowered_words(text))
+        .chain(cx.refs.rows().map(|row| lowered_words(&row.title)))
+        .collect::<Vec<_>>();
+    quotes
+        .iter()
+        .any(|q| !known.iter().any(|text| text.contains(q.as_str())))
 }
 
 /// The reply's sentences with their cites (a plain reply split and held
@@ -533,9 +538,9 @@ fn linked(
         if kept.len() < hints.len() || hints.is_empty() {
             // A handle that names nothing: held to what was given, as a
             // plain reply is (a sentence with none is held as before).
-            if kept.len() < hints.len()
-                && super::given::ungrounded(&text, cx.given, cx.question, cx.names).is_some()
-            {
+            // 0.5.9 (the coordinator's ruling: a number with no source is a
+            // provable fault): a sentence with no handle is held too.
+            if super::given::ungrounded(&text, cx.given, cx.question, cx.names).is_some() {
                 return Err(Refusal::Ungrounded);
             }
             let by_name = super::given::attributed(std::slice::from_ref(&text), cx.refs)
@@ -593,6 +598,13 @@ fn linked(
 )]
 pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusal> {
     let args: AnswerArgs = serde_json::from_value(args.clone()).map_err(|_| Refusal::Shape)?;
+    // 0.5.9 (the coordinator's ruling, rows 65 and 30): the provable
+    // faults first, before any other check. A memory kept or forgotten
+    // that no `remember` or `forget` drafted in this turn (the turn's own
+    // tool log) goes back first, so the redraft is told to keep it.
+    if !cx.memory_drafted && args.sentences.iter().any(|s| claims_memory_change(&s.text)) {
+        return Err(Refusal::Unkept);
+    }
     let (mut sentences, named) = drafted(&args, cx)?;
     if !cx.asked.is_empty() {
         let before = sentences.len();
@@ -601,15 +613,37 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             return Err(Refusal::Internals);
         }
     }
-    // 0.5.7: an act claimed is refused whatever the tone checks are.
-    if sentences
-        .iter()
-        .any(|(t, _)| crate::features::bot::acting::claimed_act(t).is_some())
+    // An act claimed (done, under way, promised or offered) with no tool
+    // that acts behind it in this turn's log. Bot saying what it does on
+    // its own ("I post a report at 9:00 AM") claims no act on the user's
+    // records (`acting::claimed_act` reads the tense), and is held as any
+    // fact is. A remember or forget Bot drafted in this turn is its own
+    // act behind "I'll call you Rosa from now on" (must 65 on the real
+    // engine: refused twice, and the plain reply dropped the promise).
+    if !cx.acted
+        && !cx.memory_drafted
+        && sentences
+            .iter()
+            .any(|(t, _)| crate::features::bot::acting::claimed_act(t).is_some())
     {
         return Err(Refusal::Acting);
     }
     if sentences.iter().any(|(t, _)| internals(t)) {
         return Err(Refusal::Internals);
+    }
+    // 0.5.9 (must 66, the coordinator's condition (b)): a sentence about
+    // Bot's own reports says the days, times and number a day the
+    // Bot-reports node holds ("I don't create reports on weekends
+    // anymore" of an every-day schedule is a fact said wrong).
+    if let Some(schedule) = cx.reports
+        && sentences
+            .iter()
+            .any(|(t, _)| super::own_schedule::contradicts(t, schedule))
+    {
+        return Err(Refusal::Fact);
+    }
+    if quotes_the_unseen(sentences.iter().map(|(t, _)| t.as_str()), cx) {
+        return Err(Refusal::Ungrounded);
     }
     // Each sentence with the records it cites, by id: the Account a
     // sentence credits with room is the one it names, else cites.
@@ -670,6 +704,21 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     if super::counted::none_unread(&sentences, cx) {
         return Err(Refusal::Unread);
     }
+    // Class E (must 31, 32, 35, 9): Bot saying it can't read what its
+    // reads read ("I don't have access to that information") goes back
+    // once to read it, its tools kept. A relevance send-back (the tone
+    // checks only): the fallback keeps the draft as written, so no answer
+    // is lost to it. Never a disclaimer of an act (row 46).
+    // A turn whose own tool did what was asked (a name kept: must 65 on
+    // the real engine, "I can't proceed further as the name was already
+    // remembered") denies no read.
+    if judge.tone
+        && !cx.acted
+        && !cx.memory_drafted
+        && sentences.iter().any(|(t, _)| denies_a_read(t, cx.sense))
+    {
+        return Err(Refusal::Unread);
+    }
     if super::read_back::against(
         sentences.iter().map(|(t, _)| t.as_str()),
         cx.given,
@@ -679,12 +728,10 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     {
         return Err(Refusal::ReadBack);
     }
-    let most = if args.plain {
-        super::given::PLAIN_MAX
-    } else {
-        3
-    };
-    if sentences.is_empty() || sentences.len() > most {
+    // 0.5.9 (the coordinator's ruling, rows 212 and 219): a list or a
+    // which answer is never refused for its length; only an empty one is
+    // no answer.
+    if sentences.is_empty() {
         return Err(Refusal::Shape);
     }
     super::counted::with_account_totals(&mut sentences, cx.account_total);
@@ -704,7 +751,9 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         .map(|(t, _)| t.as_str())
         .collect::<Vec<_>>()
         .join(" ");
-    if cx.judge.tone
+    // 0.5.8: a draft in the wrong language is never shown, the fallback's
+    // sentences included (0.5.9 keeps that: the reader can't read it).
+    if (cx.judge.tone || cx.judge.fallback)
         && cx.lang == crate::features::bot::dto::BotLang::De
         && !cx.sense.in_german(&all)
     {
@@ -715,11 +764,6 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         &all,
     ) {
         return Err(Refusal::Secret);
-    }
-    // Completeness is a tone check: sent back, never blocking the first
-    // draft shown after a failed retry.
-    if !cx.memory_drafted && claims_memory_change(&all) {
-        return Err(Refusal::Unkept);
     }
     // A remember or forget is confirmed in one clean line: what else the
     // reply said is left out.
@@ -768,8 +812,15 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         }
         rows.truncate(LISTED_MAX);
     }
-    if unlisted_said(&all, cx.counts).is_some() {
-        return Err(Refusal::Unlisted);
+    // 0.5.9 (AJ-E3873): a greeting, a thanks or a name is answered as
+    // what it is. The model decides whether to read; with nothing read, a
+    // count of records said to it goes back once (a tone check).
+    if cx.judge.tone
+        && (cx.judge.aside || cx.memory_drafted)
+        && cx.nothing_read
+        && parts.iter().any(|p| states_a_count(&p.text))
+    {
+        return Err(Refusal::Unasked);
     }
     let general = rows.is_empty();
     if args.plain {
@@ -778,7 +829,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         // (asked kinds, a sentence per record's facts) don't apply. It is
         // still Bot's plain words (no link, no markup, no echo of what the
         // guard removed) and says the facts of now as they are.
-        if super::asked::speaks_of_other_kinds(&parts, cx.question) {
+        if cx.judge.tone && super::asked::speaks_of_other_kinds(&parts, cx.question) {
             return Err(Refusal::OtherKind);
         }
         for part in &parts {
@@ -995,7 +1046,7 @@ fn plain_words(text: &str, removed: &[String]) -> bool {
 }
 
 /// The most rows a list answer shows under its lead sentence.
-const LISTED_MAX: usize = 8;
+pub(super) const LISTED_MAX: usize = 8;
 
 /// 0.5.7: AI Juggler's own words a reply must never say: its tools, a
 /// handle, a field (outside a quoted record name).
@@ -1026,119 +1077,34 @@ fn internals(text: &str) -> bool {
             })
 }
 
-/// A sentence that says there is none: "nothing", or "anything" denied
-/// ("I haven't stored anything").
-fn says_nothing(text: &str) -> bool {
-    let lower = text.to_lowercase().replace('\u{2019}', "'");
-    let words: Vec<&str> = lower
-        .split(|c: char| !c.is_alphanumeric() && c != '\'')
-        .collect();
-    words.contains(&"nothing")
-        || (words.contains(&"anything")
-            && words
-                .iter()
-                .any(|w| w.ends_with("n't") || *w == "not" || *w == "no"))
-}
-
-use super::fields::{
-    after_a_disclaimer_lead, third_person, without_a_narrated_lead, without_fields,
-    without_lead_in, without_opener,
-};
+use super::fields::{without_a_narrated_lead, without_fields, without_opener};
 use super::sense::CLARIFY;
 
-/// Whether every item of a list (the words after its lead's colon) is a
-/// record the rows under the answer show: only then may the list go
-/// (the coordinator's guard, run 38: a sentence not wholly rows stays).
-fn covered(list: &str, refs: &RefTable) -> bool {
-    let named = super::given::attributed(&[list.to_owned()], refs);
-    // What the rows show: each one's label (its detail too: "api ·
-    // started 12:26 AM") and fields.
-    let mut shown = String::new();
-    for row in named
-        .iter()
-        .flat_map(|(_, cites)| cites)
-        .filter_map(|h| refs.row(h))
-    {
-        for part in [
-            Some(&row.title),
-            row.project.as_ref(),
-            row.app_label.as_ref(),
-            row.pool.as_ref(),
-            row.branch.as_ref(),
-        ]
-        .into_iter()
-        .flatten()
-        {
-            shown.push(' ');
-            shown.push_str(&part.to_lowercase());
-        }
-    }
-    let words_of = crate::features::review::lines::plain_words;
-    let shown = words_of(&shown);
-    !named.iter().all(|(_, cites)| cites.is_empty())
-        && words_of(list)
-            .iter()
-            .all(|w| matches!(w.as_str(), "and" | "or") || shown.contains(w))
-}
-
-/// What the Check step judges a reply's words by: whether Bot can act on
-/// this turn, and whether the tone checks run.
+/// What the Check step judges a reply's words by.
 #[derive(Clone, Copy, Debug)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each switch is its own fact the check reads"
 )]
 pub struct Judge {
-    /// Whether a tool offered on this turn acts in the user's apps
-    /// ([`crate::features::ai::tools::Access::acts`]); while none does, a
-    /// sentence that only disclaims acting is left out.
-    pub can_act: bool,
-    /// Whether the tone checks run (off on the forced last step).
+    /// Whether the relevance send-backs run (a question back before any
+    /// read, the answer's language, a count said to small talk, other
+    /// kinds than asked): once, on a first draft; off on the forced last
+    /// step and in the fallback, where only a provable fault drops a
+    /// sentence (0.5.9, the coordinator's ruling).
     pub tone: bool,
     /// The first draft shown after a failed send-back: a narrated opener
     /// is left out (the coordinator's ruling, runs 39 and 40).
     pub fallback: bool,
     /// 0.5.7 (the coordinator, must 38): the user asked Bot to do
     /// something (not how to) and the context gave what they can do for
-    /// it: a disclaimer of the act without "yet" or where goes back to
-    /// say both, never to drop it.
+    /// it (the read-back of that line).
     pub act_asked: bool,
-    /// 0.5.8: no step was given the act example's place (a copy).
-    pub example_unseen: bool,
+    /// 0.5.9 (AJ-E3873): the turn isn't about the user's work by its
+    /// meaning (`Run::card_aside`).
+    pub aside: bool,
 }
 
-/// What one sentence is, to the Check step.
-enum Said {
-    /// Kept as written (the pronoun normaliser aside).
-    Keep,
-    /// A list shown as its lead; the records are the rows under it.
-    Lead(String),
-    /// A sentence that only disclaims acting, while Bot can't act: left
-    /// out (the coordinator's ruling B).
-    Drop,
-    /// Sent back to the model with this reason.
-    Back(Refusal),
-}
-
-#[derive(Default)]
-struct Seen {
-    nothing: bool,
-    asked_back: bool,
-}
-
-/// The Check step's reading of the reply's words (north star §2.6).
-///
-/// What changes the answer's tone or meaning is sent back to the model
-/// with its reason, quoting the draft, and the model rewrites: an
-/// announcing lead-in, a hedge, unasked advice, the same zero said twice,
-/// words after a question back. What only moves the model's words into
-/// the rows under the answer is presentation, done here (the gate, runs
-/// 33 and 34: sent back, Apple's model listed again on its one retry, 8 of
-/// 8): a list after its lead shows as that lead, a record's pasted fields
-/// (shown on its row) come out. A sentence that only disclaims acting is
-/// left out while no tool on the turn acts (all of 0.5.6), sent back once
-/// one does. The narrow record-count pronoun normaliser ([`yours`]) is the
-/// one other edit.
 /// Sentences citing nothing, as a draft's tidied parts are kept (the
 /// sense checks' tests too).
 #[cfg(test)]
@@ -1165,7 +1131,20 @@ fn tidied(
     )
 }
 
-/// [`tidied`], refusals also judged by meaning (`sense`).
+/// The Check step's reading of the reply's words (north star §2.6).
+///
+/// 0.5.9 (the coordinator's ruling, the misses audit's 212, 219 and 220,
+/// the complaints' 46 and 65): the words are **never refused for their
+/// tone, a list, a hedge or a disclaimer**, and **never cut inside a
+/// sentence**. Whole sentences are kept, or left out when they only talk
+/// of Bot's own steps (a read, its arguments, what it was given, an
+/// opener announcing what follows, the same sentence twice, a question
+/// back with an answer after it); a lead-in or a trailing source ("as
+/// shown in the records") is taken off a sentence that says something
+/// besides. A disclaimer is kept: on a can or does question it is the
+/// answer ("No, AI Juggler never switches for you."). With nothing left
+/// but that talk, the draft goes back ([`Refusal::Hedge`]). `plain`: the
+/// draft was a plain reply (its cites code's).
 pub(super) fn tidied_with(
     sentences: Vec<(String, Vec<String>)>,
     refs: &RefTable,
@@ -1173,7 +1152,7 @@ pub(super) fn tidied_with(
     judge: Judge,
     sense: &super::sense::Sense<'_>,
 ) -> Result<Vec<(String, Vec<String>)>, Refusal> {
-    let mut seen = Seen::default();
+    let _ = plain;
     let (mut kept, mut dropped) = (Vec::new(), false);
     let last = sentences.len().saturating_sub(1);
     // 0.5.7 (P1, must 33: "I'm not sure what you mean by “codex” — can you
@@ -1199,6 +1178,12 @@ pub(super) fn tidied_with(
         if let Some(said) = super::fields::without_a_narration_lead(&text) {
             text = said;
         }
+        // 0.5.9 (the misses audit, 220: "The pool “Release” has the most
+        // tasks among the 5 pools, as shown in the records." went back as
+        // a hedge): where it was read from comes off; the answer stays.
+        if let Some(said) = super::mend::without_a_pipeline_source(&text) {
+            text = said;
+        }
         // 0.5.7 (P1 run, must 37: "Nothing found. Nothing found."): the
         // same sentence twice is said once.
         let once = text.trim().to_lowercase();
@@ -1206,28 +1191,25 @@ pub(super) fn tidied_with(
             continue;
         }
         said.push(once);
-        // 0.5.7 (the control run, must 24 and 6: "I can't directly
-        // access the spending records …, but here's what I read:" and
-        // "I'm not sure if it's working, but …" sent nearly right drafts
-        // back, the redraft worse): a reach denial or a hedge joined to
-        // what follows is left out in code, never a send-back.
-        if let Some(rest) = after_a_disclaimer_lead(&text) {
+        // 0.5.7 (the control run, must 24 and 6): a reach denial or a
+        // hedge leading what follows ("I can't directly access the
+        // spending records, but here's what I read: …") is a lead-in, off
+        // in code. A disclaimer of an act is never one: on a can or does
+        // question it is the answer (0.5.9, row 46), and it stays whole.
+        if let Some(rest) = super::fields::after_a_disclaimer_lead(&text) {
             text = rest;
         }
-        // 0.5.7 (the control run, must 24: "I read your usage this month:
-        // $1,080.00 …" went back for its opener and the redraft summed the
-        // plans in): an opener is left out in code on every draft, its
-        // label kept when it names what follows ("Your usage this month:").
-        // (With the tone checks off the words stand: ruling C.)
+        // 0.5.7 (the control run, must 24): an opener is left out in code
+        // on every draft, its label kept when it names what follows
+        // ("Your usage this month:"). With the tone checks off the words
+        // stand (ruling C).
         if at == 0 && judge.fallback {
             text = without_opener(&text);
         } else if at == 0 && judge.tone {
             text = without_a_narrated_lead(&text);
         }
-        // 0.5.7 (class E, must 36: "whats a webhook" ended on "I'm not
-        // sure what you mean — can you say more?", the send-back having
-        // told the model to stop at its question): a question back with
-        // an answer after it is the wrong part; the answer stands.
+        // 0.5.7 (class E, must 36): a question back with an answer after
+        // it in the same sentence: the answer stands.
         let lower = text.to_lowercase();
         if let Some(at_ask) = lower.find(CLARIFY) {
             let rest = text.get(at_ask + CLARIFY.len()..).unwrap_or("").trim();
@@ -1237,11 +1219,8 @@ pub(super) fn tidied_with(
                 continue;
             }
         }
-        // 0.5.7 ship bar (must 36, the same in 3 of 3 runs: "I don't have a
-        // direct definition for "webhook" from the given data. I can only
-        // rely on what I know from my training. A webhook is …"): a
-        // sentence about what Bot was given, before an answer, is the
-        // pipeline's talk; the answer stands.
+        // 0.5.7 ship bar (must 36): a sentence about what Bot was given,
+        // before an answer, is the pipeline's talk; the answer stands.
         if at < last && super::fields::speaks_of_inputs(&lower) {
             continue;
         }
@@ -1259,47 +1238,38 @@ pub(super) fn tidied_with(
         if text.is_empty() {
             continue;
         }
-        // 0.5.7 (must 44: "… The empty one is not on the screen yet. What
-        // should I do next?"): an answer's last sentence handing the turn
-        // back (what to do next, anything else) is left out, on every
-        // step, the forced last one too; the answer before it stands.
+        // 0.5.7 (must 44): an answer's last sentence handing the turn back
+        // (what to do next, anything else) is left out; the answer before
+        // it stands.
         if at == last && !kept.is_empty() && sense.asks(&text) == Some(super::sense::Asks::Next) {
             continue;
         }
-        let judged = judged(&text, refs, judge, &mut seen, sense);
-        // 0.5.7 (D-184): a sentence about Bot's own steps (a refused
-        // read, its arguments, "the records mention") is never the user's
-        // answer, wherever it stands; with nothing else left the draft
-        // goes back as a hedge. A sentence the checks send back still goes
-        // back.
-        if matches!(judged, Said::Keep | Said::Lead(_))
-            && super::fields::speaks_of_the_pipeline(&text)
-        {
+        // 0.5.7 (D-184): a sentence about Bot's own steps (a refused read,
+        // its arguments, "the records mention") is never the user's
+        // answer; with nothing else left the draft goes back.
+        if super::fields::speaks_of_the_pipeline(&text) {
             dropped = true;
             continue;
         }
-        match judged {
-            // A row's label pasted into a sentence that lists nothing
-            // comes out after the judging (a list shows as its lead).
-            Said::Keep => {
-                let text = without_rows(&text, refs);
-                if !text.is_empty() {
-                    kept.push((super::counted::yours(text), cites));
-                }
-            }
-            Said::Lead(lead) => kept.push((
-                super::counted::yours(lead),
-                if plain { Vec::new() } else { cites },
-            )),
-            Said::Drop => dropped = true,
-            Said::Back(refusal) => return Err(refusal),
-        }
+        let text = spelled_as_cited(&text, &cites, refs);
+        kept.push((super::counted::yours(text), cites));
     }
-    // A disclaimer alone is no answer: sent back.
     if kept.is_empty() && dropped {
         return Err(Refusal::Hedge);
     }
     Ok(kept)
+}
+
+/// AJ-E3866: `text`'s quoted names in the spelling of the rows `cites`
+/// name, where they differ only in case ([`super::mend::spelled_as_rows`]).
+fn spelled_as_cited(text: &str, cites: &[String], refs: &RefTable) -> String {
+    let titles: Vec<String> = cites
+        .iter()
+        .filter_map(|cited| row_handle(refs, cited))
+        .filter_map(|handle| refs.row(&handle).map(|row| row.title.clone()))
+        .collect();
+    let titles: Vec<&str> = titles.iter().map(String::as_str).collect();
+    super::mend::spelled_as_rows(text, &titles)
 }
 
 /// 0.5.7 (P1): whether a draft's sentences only ask the user back (what
@@ -1317,183 +1287,6 @@ pub(super) fn asks_back_only<'t>(
         any = true;
     }
     any
-}
-
-/// The first sentence a draft is sent back for, with its reason.
-fn tone_item(sentences: &[(String, Vec<String>)], cx: &CheckCx<'_>) -> Option<(Refusal, String)> {
-    let judge = Judge {
-        tone: true,
-        fallback: false,
-        ..cx.judge
-    };
-    let mut seen = Seen::default();
-    let mut only_dropped = None;
-    let mut any_kept = false;
-    for (text, _) in sentences {
-        let text = without_fields(text);
-        if text.is_empty() {
-            continue;
-        }
-        match judged(&text, cx.refs, judge, &mut seen, cx.sense) {
-            Said::Back(refusal) => return Some((refusal, text)),
-            Said::Drop => only_dropped = only_dropped.or(Some(text)),
-            Said::Keep | Said::Lead(_) => any_kept = true,
-        }
-    }
-    only_dropped
-        .filter(|_| !any_kept)
-        .map(|text| (Refusal::Hedge, text))
-}
-
-fn judged(
-    text: &str,
-    refs: &RefTable,
-    judge: Judge,
-    seen: &mut Seen,
-    sense: &super::sense::Sense<'_>,
-) -> Said {
-    use super::sense::Refused;
-    let lower = text.to_lowercase().replace('\u{2019}', "'");
-    // 0.5.7 (class H): "I can't stop sessions yet; use Stop …" answers an
-    // act asked for: never a disclaimer dropped or sent back.
-    let not_yet = crate::features::bot::acting::not_yet(text) || then_where(&lower);
-    // 0.5.7: a refusal by its meaning (the tone checks only), beside the
-    // word classes, which stay the floor; only a sentence Bot says of
-    // itself (the control run, must 19: "The feed thing, “blog-rss,” is
-    // not done." went back twice as a read refused).
-    let meant = if judge.tone && !not_yet && super::disclaims::of_itself(&lower) {
-        sense.refused(text)
-    } else {
-        None
-    };
-    // A lone disclaimer the words catch is left out while Bot can't act;
-    // one only its meaning catches is sent back as a hedge (a sentence
-    // misjudged by meaning costs a redraft, never its words).
-    let disclaims = disclaims_acting(&lower);
-    if !not_yet && disclaims && only_disclaims(&lower) {
-        return if !judge.can_act {
-            Said::Drop
-        } else if judge.tone {
-            Said::Back(Refusal::Hedge)
-        } else {
-            Said::Keep
-        };
-    }
-    if judge.tone {
-        if seen.asked_back {
-            return Said::Back(Refusal::AfterAsk);
-        }
-        // A question back ("I'm not sure what you mean — can you say
-        // more?", judged by meaning) is neither a refusal nor a hedge, though
-        // its "not sure" reads near one by meaning: read_first decides it
-        // (0.5.7, must 43 on Bot and 44 on Home, where it went back as a
-        // hedge and the redraft recapped counts).
-        let asks_back = sense.asks(text) == Some(super::sense::Asks::Clarify);
-        if !asks_back && !not_yet && (denies_reach(&lower) || meant == Some(Refused::Reach)) {
-            return Said::Back(Refusal::Unread);
-        }
-        if judge.example_unseen && lower.contains(super::prompt::ACT_EXAMPLE_PLACE) {
-            return Said::Back(Refusal::Example);
-        }
-        // A disclaimer joined to an answer is a hedge: sent back; asked to
-        // act, it goes back to say "yet" and where, never to drop it.
-        let acts_refused = disclaims || meant == Some(Refused::Act);
-        if !asks_back && !not_yet && acts_refused && judge.act_asked {
-            return Said::Back(Refusal::NotYet);
-        }
-        if !asks_back
-            && (without_lead_in(text) != text || (!not_yet && (hedges(text) || acts_refused)))
-        {
-            return Said::Back(Refusal::Hedge);
-        }
-        if third_person(text) {
-            return Said::Back(Refusal::ThirdPerson);
-        }
-        if says_nothing(text) && std::mem::replace(&mut seen.nothing, true) {
-            return Said::Back(Refusal::Zero);
-        }
-    }
-    seen.asked_back = lower.ends_with(CLARIFY);
-    if super::fields::lists(text, refs) {
-        // The list is what follows the last colon ("… and two tasks are
-        // blocked: “Sign the build” and …").
-        // A colon in a time ("12:18 AM") is no list's colon.
-        let lead = text
-            .rfind(": ")
-            .filter(|at| covered(&text[at + 2..], refs))
-            .map(|at| text[..at].trim())
-            .filter(|l| l.split_whitespace().count() >= 3 && !super::fields::lists(l, refs));
-        return match lead {
-            Some(lead) => Said::Lead(format!("{lead}.")),
-            None if judge.tone => Said::Back(Refusal::Dump),
-            None => Said::Keep,
-        };
-    }
-    Said::Keep
-}
-
-/// The stem of a state's word as an answer says it ("block" in "blocked",
-/// "ask" in "asking").
-const fn state_key(state: crate::features::bot::dto::BotState) -> &'static str {
-    use crate::features::bot::dto::BotState;
-    match state {
-        BotState::AsksYou => "ask",
-        BotState::Stuck => "stuck",
-        BotState::Limit => "limit",
-        BotState::Failed => "fail",
-        BotState::Blocked => "block",
-        BotState::InReview => "review",
-        BotState::Working => "working",
-        BotState::Idle => "idle",
-        BotState::Finished => "finish",
-        BotState::Ended => "ended",
-        BotState::Done => "done",
-        BotState::Ready => "ready",
-        BotState::Todo => "todo",
-        BotState::Cancelled => "cancel",
-    }
-}
-
-#[cfg(test)]
-fn miscounted(text: &str, rows: &[Row]) -> bool {
-    miscounted_in(text, rows, "", &[])
-}
-
-/// [`miscounted`], a code total in `given` aside, and a kind's listed or
-/// hidden part a count gave ("4 on Pools, 1 empty project pool").
-fn miscounted_in(text: &str, rows: &[Row], given: &str, counts: &[count::Count]) -> bool {
-    let words = crate::features::bot::check::words(&super::counted::without_list_marks(text));
-    for (said, kind, noun) in counted_nouns(&words) {
-        if a_code_total(given, &noun, said)
-            || split_counts(counts, kind).any(|(total, listed)| {
-                said == usize::try_from(listed).unwrap_or(usize::MAX)
-                    || said == usize::try_from(total - listed).unwrap_or(usize::MAX)
-            })
-            || (kind == BotRowKind::Pool
-                && counts
-                    .iter()
-                    .filter_map(|c| c.pools.as_ref())
-                    .any(|split| split.sizes().contains(&u32::try_from(said).unwrap_or(0))))
-        {
-            continue;
-        }
-        let of_kind: Vec<&Row> = rows.iter().filter(|r| r.kind == kind).collect();
-        if of_kind.is_empty() || of_kind.len() >= LISTED_MAX {
-            continue;
-        }
-        let stated = of_kind
-            .iter()
-            .filter(|r| {
-                r.state
-                    .is_some_and(|s| words.iter().any(|w| w.starts_with(state_key(s))))
-            })
-            .count();
-        let held = if stated == 0 { of_kind.len() } else { stated };
-        if said != held {
-            return true;
-        }
-    }
-    false
 }
 
 #[cfg(test)]
@@ -1647,17 +1440,43 @@ mod tests {
 
     /// 0.5.6: Bot can't act; the tone checks run.
     const TODAY: Judge = Judge {
-        can_act: false,
         tone: true,
         fallback: false,
         act_asked: false,
-        example_unseen: false,
+        aside: false,
     };
 
-    /// Run 42: a row's label pasted with its state comes out; the lead
-    /// stays, a sentence that was only the row goes. A bare name stays.
+    /// 0.5.9 (AJ-E3866, the 0.5.8 gate's #133): a seeded “Work” [r1] for
+    /// the Account “work” comes out “work”; citing both, it is left.
     #[test]
-    fn a_pasted_row_label_is_taken_out() {
+    fn a_quoted_name_takes_its_cited_rows_spelling() {
+        let mut refs = RefTable::default();
+        let work = refs.issue(&empty_row(BotRowKind::Account, "a1".into(), "work".into()));
+        let capital = refs.issue(&empty_row(BotRowKind::Account, "a2".into(), "Work".into()));
+        let one = |cites: Vec<String>| {
+            tidied(
+                vec![("\u{201c}Work\u{201d} is out of usage.".to_owned(), cites)],
+                &refs,
+                false,
+                TODAY,
+            )
+            .map(|kept| kept[0].0.clone())
+        };
+        assert_eq!(
+            one(vec![work.clone()]),
+            Ok("\u{201c}work\u{201d} is out of usage.".to_owned())
+        );
+        assert_eq!(
+            one(vec![work, capital]),
+            Ok("\u{201c}Work\u{201d} is out of usage.".to_owned())
+        );
+    }
+
+    /// 0.5.9 (the coordinator's ruling: never cut inside a sentence; the
+    /// misses audit's 228, "… is the one named as it is …"): a row's
+    /// label pasted with its state stays whole.
+    #[test]
+    fn a_pasted_row_label_stays_whole() {
         let mut refs = RefTable::default();
         for title in ["api \u{b7} started 12:34 AM", "web \u{b7} started 12:26 AM"] {
             refs.issue(&empty_row(
@@ -1666,39 +1485,16 @@ mod tests {
                 title.to_owned(),
             ));
         }
-        named(&mut refs, &["team-a", "Agency Max \u{b7} old"]);
-        // 0.5.7 (priya 7: "'Agency Max' and (old)'."): an account's " · "
-        // is its real name, never a pasted label.
-        assert_eq!(
-            without_rows("Use \u{201c}Agency Max \u{b7} old\u{201d} for it.", &refs),
-            "Use \u{201c}Agency Max \u{b7} old\u{201d} for it."
-        );
-        assert_eq!(
-            without_rows(
-                "You have 2 sessions: \"api \u{b7} started 12:34 AM\" \u{2014} asks you.",
-                &refs
-            ),
-            "You have 2 sessions."
-        );
-        assert_eq!(
-            without_rows("\"web \u{b7} started 12:26 AM\" \u{2014} working.", &refs),
-            ""
-        );
-        assert_eq!(
-            without_rows("The account \u{201c}team-a\u{201d} runs low.", &refs),
-            "The account \u{201c}team-a\u{201d} runs low."
-        );
-        assert_eq!(
-            without_rows("You have 2 sessions.", &refs),
-            "You have 2 sessions."
-        );
-        assert_eq!(
-            without_rows(
-                "The other one, \u{201c}web \u{b7} started 12:26 AM\u{201d}, is working.",
-                &refs
-            ),
-            "The other one is working."
-        );
+        for whole in [
+            "You have 2 sessions: \"api \u{b7} started 12:34 AM\" \u{2014} asks you.",
+            "The other one, \u{201c}web \u{b7} started 12:26 AM\u{201d}, is working.",
+        ] {
+            assert_eq!(
+                tidied(said(&[whole]), &refs, true, TODAY).unwrap(),
+                said(&[whole]),
+                "{whole}"
+            );
+        }
     }
 
     /// The coordinator's opener ruling (runs 39 and 40) and list guard
@@ -1709,23 +1505,22 @@ mod tests {
     /// "yet" nor where goes back for both, never to be dropped; said with
     /// both it stands. Asked how, or asked whether, is no order.
     #[test]
-    fn asked_to_act_a_bare_disclaimer_goes_back_for_yet_and_where() {
+    fn asked_to_act_a_disclaimer_is_kept() {
         let refs = RefTable::default();
         let asked = Judge {
-            can_act: false,
-            tone: true,
-            fallback: false,
             act_asked: true,
-            example_unseen: false,
+            ..TODAY
         };
-        let draft = "I can't directly move the login to Team B, but Team B has room.";
-        assert_eq!(
-            tidied(said(&[draft]), &refs, true, asked).err(),
-            Some(Refusal::NotYet)
-        );
-        let right =
-            "I can't move it for you yet; open the session's menu and choose Switch account.";
-        assert!(tidied(said(&[right]), &refs, true, asked).is_ok());
+        // 0.5.9 (the coordinator's ruling): never refused for its words.
+        for draft in [
+            "I can't directly move the login to Team B, but Team B has room.",
+            "I can't move it for you yet; open the session's menu and choose Switch account.",
+        ] {
+            assert_eq!(
+                tidied(said(&[draft]), &refs, true, asked).unwrap(),
+                said(&[draft])
+            );
+        }
         let acts = crate::features::bot::acting::asks_to_act;
         assert!(acts("move login to team B"));
         assert!(acts("hide alder"));
@@ -1773,32 +1568,21 @@ mod tests {
         ));
     }
 
-    /// 0.5.8 (the gate: "Turn off notifications." answered "I can't stop
-    /// sessions yet: Stop this session, in its menu."): the instructions'
-    /// example said where no step gave its place goes back; given (the
-    /// question was about stopping a session), it stands.
+    /// 0.5.9 (the coordinator's ruling): the instructions' act example
+    /// said for another question is no provable fault; its words stand
+    /// (the prompt, not the check, steers it).
     #[test]
-    fn the_instructions_example_said_for_another_question_goes_back() {
+    fn the_instructions_example_is_never_refused_for_its_words() {
         let refs = RefTable::default();
         let copied = "I can't stop sessions yet: Stop this session, in its menu.";
-        let unseen = Judge {
-            can_act: false,
-            tone: true,
-            fallback: false,
+        let asked = Judge {
             act_asked: true,
-            example_unseen: true,
+            ..TODAY
         };
         assert_eq!(
-            tidied(said(&[copied]), &refs, true, unseen).err(),
-            Some(Refusal::Example)
+            tidied(said(&[copied]), &refs, true, asked).unwrap(),
+            said(&[copied])
         );
-        let given = Judge {
-            example_unseen: false,
-            ..unseen
-        };
-        assert!(tidied(said(&[copied]), &refs, true, given).is_ok());
-        let right = "I can't change notifications yet: Settings \u{203a} Notifications.";
-        assert!(tidied(said(&[right]), &refs, true, unseen).is_ok());
     }
 
     /// The control run, must 39 and 6: a list's marks are never counts;
@@ -1834,11 +1618,9 @@ mod tests {
         let draft = "I read the records: the API session asks whether to migrate the users table to staging or production. Two tasks are blocked: \u{201c}Sign the build\u{201d} and \u{201c}Write the release notes.\u{201d} The account \u{201c}team-a\u{201d} runs low.";
         let split = super::super::given::sentences(&super::super::given::tidy(draft));
         let fallback = Judge {
-            can_act: false,
             tone: false,
             fallback: true,
-            act_asked: false,
-            example_unseen: false,
+            ..TODAY
         };
         let shown: Vec<String> = tidied(
             said(&split.iter().map(String::as_str).collect::<Vec<_>>()),
@@ -1854,7 +1636,8 @@ mod tests {
             shown,
             [
                 "The API session asks whether to migrate the users table to staging or production.",
-                "Two tasks are blocked.",
+                // 0.5.9: a list stays whole.
+                "Two tasks are blocked: \u{201c}Sign the build\u{201d} and \u{201c}Write the release notes.\u{201d}",
                 "The account \u{201c}team-a\u{201d} runs low.",
             ]
         );
@@ -1879,7 +1662,11 @@ mod tests {
             ),
             ("The session finished, but its tests failed.", None),
         ] {
-            assert_eq!(after_a_disclaimer_lead(draft).as_deref(), kept, "{draft}");
+            assert_eq!(
+                super::super::fields::after_a_disclaimer_lead(draft).as_deref(),
+                kept,
+                "{draft}"
+            );
         }
         // The control run, must 24: an opener is left out in code, its
         // label kept when it names what follows.
@@ -1917,15 +1704,6 @@ mod tests {
             without_opener("I remember two things: \u{201c}A\u{201d} and \u{201c}B\u{201d}."),
             "I remember two things: \u{201c}A\u{201d} and \u{201c}B\u{201d}."
         );
-        // A list item the rows don't show keeps the sentence whole.
-        assert!(covered(
-            " \u{201c}Sign the build\u{201d} and \u{201c}Write the release notes\u{201d}.",
-            &refs
-        ));
-        assert!(!covered(
-            " \u{201c}Sign the build\u{201d} and the deploy script.",
-            &refs
-        ));
     }
 
     /// A record's pasted fields and the protocol's words are taken out;
@@ -2267,31 +2045,28 @@ mod tests {
         }
     }
 
-    /// 0.5.6 (the coordinator's rulings, runs 24, 25, 35, 36): an
-    /// announcing lead-in, unasked advice and a hedge are sent back; a
-    /// sentence that only disclaims acting is left out while Bot can't
-    /// act, sent back once a tool acts (0.6), and sent back when it is
-    /// the whole answer. "I can't find …" is an answer.
+    /// 0.5.9 (the coordinator's ruling, rows 46 and 65): a lead-in,
+    /// unasked advice, a hedge and a disclaimer are kept, never sent back;
+    /// a disclaimer alone is the answer to a can or does question. Talk
+    /// of Bot's own steps still goes, and Bot's internals are never said.
     #[test]
-    fn tone_is_sent_back_and_a_disclaimer_of_acting_left_out_while_bot_cant_act() {
+    fn tone_and_disclaimers_are_kept_whole() {
         let refs = RefTable::default();
         for words in [
-            "I have the following information: The API session asks whether to migrate.",
             "You may need to address these separately.",
             "Bot doesn't directly explain how reports are built.",
-            "The records show 4 accounts, but the data doesn't confirm it.",
             "I can't run the migration, but the api session is waiting.",
-            // Run 46: a plan narrated.
             "I'll now delegate the task to a sub-agent.",
+            "Bot posts a report at 9:00 AM every day.",
         ] {
             assert_eq!(
-                tidied(said(&["Two tasks are blocked.", words]), &refs, true, TODAY),
-                Err(Refusal::Hedge),
+                tidied(said(&["Two tasks are blocked.", words]), &refs, true, TODAY).unwrap(),
+                said(&["Two tasks are blocked.", words]),
                 "{words}"
             );
         }
         // Run 45's opener about Bot's own steps is left out before its
-        // colon (0.5.7, P1); the answer after it stands, with no step back.
+        // colon (0.5.7, P1); the answer after it stands.
         assert_eq!(
             tidied(
                 said(&[
@@ -2317,78 +2092,32 @@ mod tests {
                 TODAY
             )
             .unwrap(),
-            said(&["Two tasks are blocked."])
+            said(&["Two tasks are blocked.", disclaimer])
         );
-        // Once a tool acts (0.6), the same sentence may be true: sent back.
-        let acting = Judge {
-            can_act: true,
-            tone: true,
-            fallback: false,
-            act_asked: false,
-            example_unseen: false,
-        };
         assert_eq!(
-            tidied(
-                said(&["Two tasks are blocked.", disclaimer]),
-                &refs,
-                true,
-                acting
-            ),
-            Err(Refusal::Hedge)
-        );
-        // Alone it is no answer.
-        assert_eq!(
-            tidied(said(&[disclaimer]), &refs, true, TODAY),
-            Err(Refusal::Hedge)
+            tidied(said(&[disclaimer]), &refs, true, TODAY).unwrap(),
+            said(&[disclaimer])
         );
         assert!(!hedges("I can't find a session named billing."));
-        // Runs 43 to 46: Bot spoke of itself as "Bot"; the name of a
-        // screen ("Bot reports are …") is no self.
-        assert_eq!(
-            tidied(
-                said(&["Bot posts a report at 9:00 AM every day."]),
-                &refs,
-                true,
-                TODAY
-            ),
-            Err(Refusal::ThirdPerson)
-        );
-        assert!(!third_person("Bot reports are built from what changed."));
-        assert!(third_person("Bot keeps this conversation short term."));
-        // 0.5.7 (the 0.5.6 Nightly's memory answer): Bot's things as
-        // Bot's, and the user as "the user", are third person; a record's
-        // "waiting on the user" is not.
-        assert!(third_person("Bot's memory includes 18 summaries."));
-        assert!(third_person("I keep what the user told me."));
-        assert!(!third_person("“api” is waiting on the user."));
-        assert!(!third_person(
-            "The api session asks: \u{201c}I drafted the migration for the users table.\u{201d}"
-        ));
-        assert!(!third_person("I keep what you told me."));
         // Its tools, handles and fields are never said; a quoted name is.
         assert!(internals("I read about_bot for that."));
         assert!(internals("Your session r2 is running."));
         assert!(internals("It came in (why: Home)."));
         assert!(!internals("“r2 api” is running."));
         assert!(!internals("You have 2 sessions."));
-        // Run 39: a time's colon is no list's.
+        // Run 39: a time's colon is no list's; the list stays whole.
         let mut named_refs = RefTable::default();
         named(
             &mut named_refs,
             &["api \u{b7} started 12:26 AM", "web \u{b7} started 12:18 AM"],
         );
+        let listed = "You have 2 sessions: api, started 12:26 AM, and web, started 12:18 AM.";
         assert_eq!(
-            tidied(
-                said(&["You have 2 sessions: api, started 12:26 AM, and web, started 12:18 AM."]),
-                &named_refs,
-                true,
-                TODAY
-            )
-            .unwrap(),
-            said(&["You have 2 sessions."])
+            tidied(said(&[listed]), &named_refs, true, TODAY).unwrap(),
+            said(&[listed])
         );
         // Run 37: a narrated opener is left out before its colon (0.5.7,
-        // P1), the answer after it stands; a list's lead stays.
+        // P1), the answer after it stands.
         assert_eq!(
             tidied(
                 said(&["I read the records: the api session asks you."]),
@@ -2398,14 +2127,7 @@ mod tests {
             ),
             Ok(said(&["The api session asks you."]))
         );
-        assert_eq!(
-            without_lead_in("I found 2 blocked tasks: A and B."),
-            "I found 2 blocked tasks: A and B."
-        );
-        // Run 39: a count in words leads a list too.
-        let kept = "I remember two things: \u{201c}A\u{201d} and \u{201c}B.\u{201d}";
-        assert_eq!(without_lead_in(kept), kept);
-        // No offered tool acts in 0.5.6.
+        // No offered tool acts in 0.5.9.
         assert!(
             !crate::features::ai::tools::Access::Read.acts()
                 && !crate::features::ai::tools::Access::Draft.acts()
@@ -2420,11 +2142,8 @@ mod tests {
     fn with_tone_off_the_words_stand() {
         let refs = RefTable::default();
         let off = Judge {
-            can_act: false,
             tone: false,
-            fallback: false,
-            act_asked: false,
-            example_unseen: false,
+            ..TODAY
         };
         let words = said(&[
             "I have the following: The api session asks you.",
@@ -2438,6 +2157,7 @@ mod tests {
                 "I have the following: The api session asks you.",
                 "Nothing else waits.",
                 "Nothing is blocked.",
+                "I cannot run the migration.",
             ])
         );
     }
@@ -2458,40 +2178,16 @@ mod tests {
         ));
     }
 
-    /// 0.5.6 (runs 20, 22): the same zero said twice, in any words, is
-    /// sent back; said once it is the answer.
+    /// 0.5.9 (the coordinator's ruling): the same zero said twice in other
+    /// words is tone, never refused; both stand.
     #[test]
-    fn a_zero_said_twice_is_sent_back() {
+    fn a_zero_said_twice_is_kept() {
         let refs = RefTable::default();
-        for second in [
-            "Long term, I have nothing to remember.",
+        let words = said(&[
+            "I have nothing in my memory yet.",
             "Long term, I haven't stored anything.",
-        ] {
-            assert_eq!(
-                tidied(
-                    said(&["I have nothing in my memory yet.", second]),
-                    &refs,
-                    true,
-                    TODAY
-                ),
-                Err(Refusal::Zero)
-            );
-        }
-        assert_eq!(
-            tidied(
-                said(&[
-                    "I have nothing in my memory yet.",
-                    "Tell me something to remember, and I will."
-                ]),
-                &refs,
-                true,
-                TODAY
-            )
-            .unwrap()
-            .len(),
-            2
-        );
-        assert!(!says_nothing("Is there anything else?"));
+        ]);
+        assert_eq!(tidied(words.clone(), &refs, true, TODAY).unwrap(), words);
     }
 
     /// 0.5.6 (runs 17, 18): words after a question back are sent back.
@@ -2534,8 +2230,9 @@ mod tests {
                 &refs,
                 true,
                 TODAY
-            ),
-            Err(Refusal::Dump)
+            )
+            .unwrap(),
+            said(&["e2e-flake, login-flow and retry-backoff."])
         );
         // The G step audit, maya 1: memories said back are no list.
         let mut kept = RefTable::default();
@@ -2585,11 +2282,11 @@ mod tests {
         ));
     }
 
-    /// Presentation (runs 33, 34): a list after its lead shows as the lead,
-    /// the records as linked rows; a record's pasted fields come out; a
-    /// bare list with no lead is sent back.
+    /// 0.5.9 (the coordinator's ruling, the misses audit's 212 and 219):
+    /// a listing stays whole, its names cited as rows, and a bare list is
+    /// an answer; a record's pasted fields still come out.
     #[test]
-    fn a_listing_shows_as_its_lead_and_a_bare_list_is_sent_back() {
+    fn a_listing_stays_whole() {
         let mut refs = RefTable::default();
         named(&mut refs, &["work", "home", "lab", "spare"]);
         assert_eq!(
@@ -2600,11 +2297,11 @@ mod tests {
                 TODAY
             )
             .unwrap(),
-            said(&["You have 4 accounts."])
+            said(&["You have 4 accounts: work, home, lab and spare."])
         );
         assert_eq!(
-            tidied(said(&["work, home and lab."]), &refs, true, TODAY),
-            Err(Refusal::Dump)
+            tidied(said(&["work, home and lab."]), &refs, true, TODAY).unwrap(),
+            said(&["work, home and lab."])
         );
         // The control run, must 24: a figure beside each name is a
         // breakdown.

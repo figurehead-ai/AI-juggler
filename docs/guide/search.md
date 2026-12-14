@@ -1,5 +1,7 @@
 # Search (⌘K)
 
+<!-- asks: How do I search for a session or a setting? | What is the Command K box for? | Can I run an action from search? | Should I use search or Bot? | How do I preview a result before opening it? -->
+
 ⌘K is the one search for all of AI Juggler: find a session, task, pool,
 app, project, account or setting, run an action, or go to a screen.
 

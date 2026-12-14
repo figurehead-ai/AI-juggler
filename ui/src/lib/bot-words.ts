@@ -200,7 +200,9 @@ export function rowPlace(row: BotRowInfo): string {
   if (row.kind === "pool") return "Pool";
   if (row.kind === "app") return "App";
   if (row.kind === "project") return "Project";
-  return ["Account", row.window === "weekly" ? "this week" : row.window === "five_hour" ? "5-hour window" : null].filter(Boolean).join(" · ");
+  // AJ-E3875: an Account signed in through several apps or profiles names them.
+  const through = row.folder_names && row.folder_names.length > 1 ? `through ${row.folder_names.join(", ")}` : null;
+  return ["Account", row.window === "weekly" ? "this week" : row.window === "five_hour" ? "5-hour window" : null, through].filter(Boolean).join(" · ");
 }
 
 /** What a row's link opens, for its label ("Open web’s page"). */
@@ -333,7 +335,9 @@ export const SHORTCUTS: Record<BotShortcut, { title: string; where: string }> = 
   running: { title: "What’s running", where: "Open now" },
   usage: { title: "Usage", where: "Every account’s usage and costs" },
   memory: { title: "What Bot remembers", where: "See, edit or forget it in Memory" },
-  how_reports: { title: "How Bot reports", where: "Its times and settings, in Memory" },
+  // 0.5.9 (must 66, the maintainer's complaint: an answer on how often
+  // reports come must say the times can be changed): the link says how.
+  how_reports: { title: "How Bot reports", where: "Its times and settings in Memory; tell Bot to change them" },
 };
 
 export { HELP, OUT_OF_SCOPE, WORDS } from "./bot-ui-words";

@@ -14,17 +14,6 @@ use crate::state::AppState;
 /// The newest stated memories quoted.
 const NEWEST: u32 = 5;
 
-/// "9:00 AM", "6:30 PM".
-fn clock(hour: u8, minute: u8) -> String {
-    let (h, half) = match hour {
-        0 => (12, "AM"),
-        1..=11 => (hour, "AM"),
-        12 => (12, "PM"),
-        _ => (hour - 12, "PM"),
-    };
-    format!("{h}:{minute:02} {half}")
-}
-
 /// What the user has of each kind now, by the world model's kind word
 /// (`account`, `session`, …): what Bot's map of their work is said
 /// against ("8 of your 13 accounts"). Empty: no totals known.
@@ -51,7 +40,7 @@ pub fn lines(
         // which reports went out 4th and 5th of 7, under the schedule):
         // what happened to them first, then how they are made.
         super::about_reports::history_lines(state, now_ms, &mut out);
-        report_lines(state, &mut out);
+        report_lines(state, now_ms, &mut out);
     }
     if all || topic == "privacy" {
         super::about_reports::privacy_lines(state, on_device, &mut out);
@@ -199,6 +188,11 @@ fn memory_lines(
     // came from, said to "you": what you told me, then what I noticed from
     // what you do; an empty memory says why, with one thing to try.
     out.push((Source::Told, told_line(told, observed, learning, newest)));
+    // 0.5.9 (complaints audit, 42: the example, the tail of a long line,
+    // was dropped by a small model): what to try is a line of its own.
+    if told == 0 && observed == 0 {
+        out.push((Source::Told, TRY_SAYING.to_owned()));
+    }
     if learning {
         // 0.5.7 (class F, must 1 and 3: an empty memory without why, "what
         // have you learned" without how long): how long learning has run.
@@ -318,12 +312,15 @@ fn learning_line(storage: &juggler_core::storage::Storage, now_ms: i64) -> Strin
     }
 }
 
-/// What the user told Bot, newest first; an empty memory says why, with
-/// one thing to try (0.5.7, class F, must-pass 1).
+/// One thing to try with an empty memory (0.5.7, class F, must-pass 1).
+const TRY_SAYING: &str = "- To have me keep something, try saying: \u{201c}remember that I review pull requests in the morning\u{201d}.";
+
+/// What the user told Bot, newest first; an empty memory says why
+/// ([`TRY_SAYING`] follows it).
 fn told_line(told: u64, observed: u64, learning: bool, newest: Vec<(i64, String)>) -> String {
     if told == 0 && observed == 0 {
         return format!(
-            "- My memory is empty so far: you haven't told me anything to remember{}. Try saying: \u{201c}remember that I review pull requests in the morning\u{201d}.",
+            "- My memory is empty so far: you haven't told me anything to remember{}.",
             if learning {
                 ", and I haven't noticed anything from what you do yet"
             } else {
@@ -366,72 +363,26 @@ fn told_words(record: &juggler_core::storage::memory::Record) -> String {
     }
 }
 
-fn report_lines(state: &Arc<AppState>, out: &mut Vec<String>) {
+/// The reports' schedule as their feature node reads it now
+/// ([`super::features::report_facts`]: the scheduler's own rows, the
+/// window each covers, only when something new happened, the progress
+/// note), then how one is built and the user's report choices.
+fn report_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) {
+    out.extend(
+        super::features::report_facts(state, now_ms, false)
+            .into_iter()
+            .map(|fact| format!("- {fact}.")),
+    );
+    out.push(
+        "- To build one, I read what changed since my last report and write a short line per project, each checked against what AI Juggler knows before it posts."
+            .to_owned(),
+    );
     let prefs = state
         .storage
         .lock()
         .ok()
         .and_then(|storage| crate::features::reports::prefs::read(&storage).ok())
         .unwrap_or_default();
-    let times: Vec<String> = if prefs.times.is_empty() {
-        crate::features::reports::slots::DEFAULT_TIMES.to_vec()
-    } else {
-        prefs.times.clone()
-    }
-    .iter()
-    .map(|t| clock(t.hour, t.minute))
-    .collect();
-    let t = prefs.triggers;
-    // 0.5.6 (the gate's bar): three short lines in Bot's own words, what
-    // is off or unset left out.
-    let mut when: Vec<String> = Vec::new();
-    if t.scheduled {
-        when.push(format!(
-            "at {}{}",
-            joined(&times),
-            if prefs.weekdays {
-                " on weekdays"
-            } else {
-                " every day"
-            }
-        ));
-    }
-    if t.important {
-        when.push("when something important happens".to_owned());
-    }
-    if t.progress {
-        when.push("when enough progress adds up".to_owned());
-    }
-    let quiet = crate::settings_policy::notification_prefs_get_impl(state)
-        .ok()
-        .filter(|n| n.quiet_start != n.quiet_end)
-        .map(|n| {
-            format!(
-                ", never between {} and {} (quiet hours)",
-                clock(u8::try_from(n.quiet_start).unwrap_or(0), 0),
-                clock(u8::try_from(n.quiet_end).unwrap_or(0), 0)
-            )
-        })
-        .unwrap_or_default();
-    let active = prefs
-        .active
-        .map(|(from, to)| {
-            format!(
-                ", only between {} and {} (active hours)",
-                clock(from.hour, from.minute),
-                clock(to.hour, to.minute)
-            )
-        })
-        .unwrap_or_default();
-    out.push(if when.is_empty() {
-        "- My reports are off.".to_owned()
-    } else {
-        format!("- I post a report {}{quiet}{active}.", joined(&when))
-    });
-    out.push(
-        "- To build one, I read what changed since my last report and write a short line per project, each checked against what AI Juggler knows before it posts."
-            .to_owned(),
-    );
     for (_, label) in &prefs.rows {
         out.push(format!("- The user asked: {label}"));
     }
@@ -469,7 +420,9 @@ pub(crate) const TOPICS: [super::seed::Section; 4] = [
         key: "reports",
         // "schedule", never "times": "what time is it" is no question
         // about reports (gate runs 51 and 52).
-        label: "Bot's reports: report schedule, triggers, quiet hours, how a report is built or written, the last report, whether reports are working",
+        // 0.5.9 (AJ-E3872, the maintainer: "How often do you create bot
+        // reports?"): how often they come and when one is created.
+        label: "Bot's reports: report schedule, how often reports come and when Bot creates one, triggers, quiet hours, how a report is built or written, the last report, whether reports are working",
         screens: &[],
     },
     // 0.5.7 (class E, must-pass 21 and 22): what Bot reads, keeps and
@@ -589,6 +542,10 @@ mod tests {
             ["reports"]
         );
         assert_eq!(topics_matched("Which model do you run on?"), ["model"]);
+        // 0.5.9 (AJ-E3872): the maintainer's own words reach the reports'
+        // live facts (their times and what starts one).
+        assert!(topics_matched("How often do you create bot reports?").contains(&"reports"));
+        assert!(topics_matched("When do Bot reports come?").contains(&"reports"));
         assert!(topics_matched("How many pools are there?").is_empty());
         assert!(topics_matched("what is 3+5").is_empty());
         assert!(topics_matched("what time is it").is_empty());
@@ -607,9 +564,10 @@ mod tests {
         assert_eq!(
             said.first().map(String::as_str),
             Some(
-                "- My memory is empty so far: you haven't told me anything to remember, and I haven't noticed anything from what you do yet. Try saying: \u{201c}remember that I review pull requests in the morning\u{201d}."
+                "- My memory is empty so far: you haven't told me anything to remember, and I haven't noticed anything from what you do yet."
             )
         );
+        assert_eq!(said.get(1).map(String::as_str), Some(super::TRY_SAYING));
         assert!(said.contains(&"- I also remember this conversation while it lasts.".to_owned()));
         // Why it is empty: learning has just started.
         assert!(

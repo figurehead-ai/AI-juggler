@@ -47,13 +47,28 @@ pub fn write(
 ) -> Result<Written, CoreError> {
     // §2.1 (amended): the delta against the previous report; nothing new,
     // no report at all.
-    let mut seed = seed.clone().since(previous(store, now_ms)?);
+    // AJ-E3878: a session whose agent answered its note is evidence.
+    let mut seed = seed
+        .clone()
+        .since(previous(store, now_ms)?)
+        .with_notes_marked();
     seed.openers.extend(openers_today(store, now_ms, zone)?);
     let seed = &seed;
-    if !seed.outcomes.is_empty() && seed.news().is_empty() {
+    // An agent's answered progress note is its own account of the window
+    // (D-196): a report is written for it even when nothing else is news.
+    let noted = seed
+        .outcomes
+        .iter()
+        .any(|o| o.noted && seed.in_scope(&o.id));
+    if !seed.outcomes.is_empty() && seed.news().is_empty() && !noted {
         return Ok(Written::Nothing);
     }
     begin(store, seed, id, now_ms)?;
+    let measured: Vec<(u32, u32)> = seed
+        .groups()
+        .iter()
+        .filter_map(|g| g.progress.as_ref().map(|p| (p.done, p.total)))
+        .collect();
     let rules = Rules {
         window: (seed.due.start_ms, seed.due.end_ms),
         zone,
@@ -62,6 +77,8 @@ pub fn write(
         secrets,
         outcomes: &seed.outcomes,
         needs: seed.needs().len(),
+        measured: &measured,
+        lang: seed.reader.lang,
     };
     let (tries, last) = match drafted(drafter, seed, &rules) {
         Ok(tried) => tried,
@@ -207,14 +224,20 @@ fn drafted(
     let mut tries = 0_u32;
     let mut told: Option<String> = None;
     let mut last: Option<(Draft, Verdict)> = None;
-    for _ in 0..2 {
+    for attempt in 0..2 {
         tries += 1;
         let draft = match drafter.draft(seed, told.as_deref()) {
             Drafted::Draft(draft) => draft,
             Drafted::Failed(code) => return Err((code, tries)),
         };
         let mut verdict = check::check(&draft.sentences, rules);
-        if !draft.fallbacks.is_empty() {
+        // Code's lines are English: another reader gets them only on the
+        // last try, the first drafted again with its reasons (0.5.9, the
+        // report-day gate: Rosa's German report was posted in English).
+        let last_try = attempt == 1;
+        if !draft.fallbacks.is_empty()
+            && (rules.lang == crate::features::bot::dto::BotLang::En || last_try)
+        {
             verdict = fall_back(&draft, &verdict, rules);
         }
         // §5.3: more than half dropped, by either check, posts nothing.
@@ -223,9 +246,15 @@ fn drafted(
             verdict.posted = false;
         }
         let posted = verdict.posted;
+        // Another reader's dropped sentence is drafted again rather than
+        // left out, or posted in code's English, on the first try.
+        let redo = !last_try
+            && rules.lang != crate::features::bot::dto::BotLang::En
+            && !draft.fallbacks.is_empty()
+            && !verdict.dropped.is_empty();
         told = Some(verdict.told());
         last = Some((draft, verdict));
-        if posted {
+        if posted && !redo {
             break;
         }
     }
@@ -235,20 +264,69 @@ fn drafted(
 /// D-172: each sentence that failed the check replaced by its draft line
 /// (true of its records by construction), then the whole checked again.
 fn fall_back(draft: &Draft, verdict: &Verdict, rules: &Rules<'_>) -> Verdict {
-    let merged: Vec<check::Sentence> = draft
+    let failed = |at: usize| verdict.dropped.iter().any(|(d, _)| *d == at);
+    // A fallback only adds a record no kept sentence already tells (the
+    // report-day gate: code's line for "export-bookings" was posted twice,
+    // once as a dropped sentence's fallback, once as the brief's repair).
+    // A record is told when a kept sentence names it as written (one that
+    // only cites it, "Its agent says …", tells its note, not its outcome).
+    let mut kept: Vec<&str> = draft
         .sentences
         .iter()
         .enumerate()
-        .map(|(at, sentence)| {
-            let failed = verdict.dropped.iter().any(|(d, _)| *d == at);
-            match draft.fallbacks.get(at) {
-                Some(line) if failed => line.clone(),
-                _ => sentence.clone(),
-            }
-        })
+        .filter(|(at, _)| !failed(*at))
+        .map(|(_, s)| s.text.as_str())
         .collect();
+    // A need is told once (NA1): a record that waits on the user, cited by
+    // a kept sentence, is told; the check holds every sentence that cites
+    // a need to say its state. By record id, never by words.
+    let need = |id: &str| rules.outcomes.iter().any(|o| o.id == id && o.is_need());
+    let mut needs_told: Vec<&str> = draft
+        .sentences
+        .iter()
+        .enumerate()
+        .filter(|(at, _)| !failed(*at))
+        .flat_map(|(_, s)| s.rows.iter().map(|row| row.id.as_str()))
+        .filter(|id| need(id))
+        .collect();
+    let mut merged: Vec<check::Sentence> = Vec::new();
+    for (at, sentence) in draft.sentences.iter().enumerate() {
+        match draft.fallbacks.get(at) {
+            Some(line) if failed(at) => {
+                // NA1: a session with no title of its own is named in the
+                // sentences by its outcome's name ("shop · started 2:05
+                // AM"), never its row's title: its fallback was posted
+                // beside the sentence that already told it. An empty name
+                // tells nothing.
+                let told = |row: &crate::features::ai::tools::Row| {
+                    if needs_told.contains(&row.id.as_str()) {
+                        return true;
+                    }
+                    let outcome = rules.outcomes.iter().find(|o| o.id == row.id);
+                    [Some(row.title.as_str()), outcome.map(|o| o.name.as_str())]
+                        .into_iter()
+                        .flatten()
+                        .filter(|name| !name.trim().is_empty())
+                        .any(|name| kept.iter().any(|k| k.contains(name)))
+                };
+                if line.rows.len() == 1 && line.rows.iter().all(told) {
+                    continue;
+                }
+                kept.push(line.text.as_str());
+                needs_told.extend(
+                    line.rows
+                        .iter()
+                        .map(|row| row.id.as_str())
+                        .filter(|id| need(id)),
+                );
+                merged.push(line.clone());
+            }
+            _ => merged.push(sentence.clone()),
+        }
+    }
     let mut again = check::check(&merged, rules);
     again.fell_back = verdict.dropped.len();
+    again.fell_back_codes = verdict.dropped.iter().map(|(_, why)| why.code()).collect();
     again
 }
 
@@ -280,6 +358,9 @@ fn post(
 ) -> Result<Written, CoreError> {
     let (sentences, cites) = kept(&verdict.kept, seed);
     let lines = seed.lines();
+    // Briefings §7: the window's groups, stored beside the sentences (the
+    // readers that don't know them yet keep working).
+    let groups = seed.groups();
     let mut posted = false;
     store.with(&mut |storage| {
         if let Some(job) = &draft.job_id {
@@ -292,10 +373,14 @@ fn post(
                 sentences: &json(&sentences),
                 cites: &json(&cites),
                 digest_subject: seed.digest_subject.as_deref(),
-                records_checked: i64::from(draft.records_checked),
+                // Never fewer than it cites: a report that cites anything
+                // never says it checked 0 records (NA1, 12:11).
+                records_checked: i64::from(draft.records_checked)
+                    .max(i64::try_from(cites.len()).unwrap_or(i64::MAX)),
                 engine: draft.model.as_deref(),
                 prefs_rev: None,
                 has_agent_words: draft.has_agent_words,
+                groups: &json(&groups),
                 now_ms,
             },
         )?;
@@ -312,6 +397,7 @@ fn post(
                 "dropped": verdict.dropped.len(),
                 "drop_codes": verdict.dropped.iter().map(|(_, why)| why.code()).collect::<Vec<_>>(),
                 "fell_back": verdict.fell_back,
+                "fell_back_codes": verdict.fell_back_codes,
             }),
             now_ms,
         );

@@ -29,4 +29,9 @@ folder?: string | null,
  * Its state when cited (`finished`, `asks`, ...): the next report's
  * delta is taken against it.
  */
-state?: string | null, };
+state?: string | null, 
+/**
+ * AJ-E3874: an Account's page key (its row's `account_key`); a cited
+ * Account without one opens nothing.
+ */
+account_key?: string | null, };

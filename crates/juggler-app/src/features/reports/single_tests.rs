@@ -12,9 +12,7 @@ use crate::features::ai::memory::RedactionSecrets;
 use crate::features::bot::dto::{BotRowKind, BotState};
 use crate::features::bot::fake::Fake;
 use crate::features::bot::world::tests_support::row;
-use crate::features::digest::rollup::DigestInfo;
-use crate::features::digest::scheduler::{Due, Trigger};
-use crate::features::reports::check::Scope;
+use crate::features::digest::scheduler::Trigger;
 use crate::features::reports::writer::{Written, write};
 
 const HOUR: i64 = 3_600_000;
@@ -46,28 +44,11 @@ fn session(name: &str, state: &str, project: &str) -> (Row, Outcome) {
 
 fn seed(items: Vec<(Row, Outcome)>, cared: Vec<String>) -> Seed {
     let (rows, outcomes): (Vec<Row>, Vec<Outcome>) = items.into_iter().unzip();
+    let due = crate::features::reports::fleet::progress_due(DAY + 9 * HOUR, DAY + 13 * HOUR, &rows);
     Seed {
-        due: Due {
-            start_ms: DAY + 9 * HOUR,
-            end_ms: DAY + 13 * HOUR,
-            agents: rows.iter().map(|r| r.id.clone()).collect(),
-            trigger: Trigger::Progress,
-            important: Vec::new(),
-            long: false,
-        },
-        rollup: DigestInfo::default(),
-        rows,
-        scope: Scope::default(),
-        more_on_failures: false,
-        sentences: 3,
         prefs_lines: vec!["Reports only about web-app".to_owned()],
         cared,
-        dislikes: Vec::new(),
-        openers: Vec::new(),
-        digest_subject: None,
-        folders: std::collections::HashMap::new(),
-        outcomes,
-        before: Vec::new(),
+        ..Seed::plain(due, rows, outcomes, std::collections::HashMap::new())
     }
 }
 
@@ -345,6 +326,8 @@ fn a_scheduled_report_has_its_totals_projects_and_runway() {
         secrets: &RedactionSecrets,
         outcomes: &s.outcomes,
         needs: s.needs().len(),
+        measured: &[],
+        lang: crate::features::bot::dto::BotLang::En,
     };
     for line in &lines {
         let rows = line

@@ -153,6 +153,7 @@ pub fn plan(
         how: Start {
             new_instance: host.instance_arg.is_some(),
             background,
+            hidden: false,
         },
         env,
         args,
@@ -171,7 +172,20 @@ pub fn start(
     starter: &dyn Starter,
     background: bool,
 ) -> Result<(), String> {
-    let launch = plan(place, hosts, folder, background)?;
+    start_as(place, hosts, folder, starter, background, false)
+}
+
+/// [`start`], hidden as well when `hidden` (0.5.9, D-197).
+fn start_as(
+    place: &KnownPlace,
+    hosts: &HostRegistry,
+    folder: Option<&Path>,
+    starter: &dyn Starter,
+    background: bool,
+    hidden: bool,
+) -> Result<(), String> {
+    let mut launch = plan(place, hosts, folder, background)?;
+    launch.how.hidden = hidden;
     if !place.bundle.is_dir() {
         return Err(format!("{} isn't installed there any more", place.name));
     }
@@ -199,6 +213,33 @@ pub(crate) fn start_place(
     starter: &dyn Starter,
     background: bool,
 ) -> Result<(), String> {
+    start_place_as(state, place, hosts, starter, background, false)
+}
+
+/// 0.5.9 (D-197): starts `place` hidden and behind, for a brief usage
+/// reading: the same checks and the same one launcher as every door
+/// ([`start_place`]), so it keeps its account's folder.
+///
+/// # Errors
+///
+/// As [`start_place`].
+pub(crate) fn start_hidden(
+    state: &Arc<AppState>,
+    place: &KnownPlace,
+    hosts: &HostRegistry,
+    starter: &dyn Starter,
+) -> Result<(), String> {
+    start_place_as(state, place, hosts, starter, true, true)
+}
+
+fn start_place_as(
+    state: &Arc<AppState>,
+    place: &KnownPlace,
+    hosts: &HostRegistry,
+    starter: &dyn Starter,
+    background: bool,
+    hidden: bool,
+) -> Result<(), String> {
     let folder = super::tool_folder(state, place);
     let id = super::book::place_id(&place.app_id, place.instance_dir.as_deref());
     let launched = {
@@ -214,7 +255,7 @@ pub(crate) fn start_place(
         if let Some(why) = super::why_held_on_disk(state, &id) {
             return Err(why.to_owned());
         }
-        start(place, hosts, folder.as_deref(), starter, background)
+        start_as(place, hosts, folder.as_deref(), starter, background, hidden)
     };
     launched.inspect(|()| crate::features::conversations::look_for_started(state))
 }

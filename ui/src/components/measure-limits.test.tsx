@@ -50,7 +50,7 @@ describe("Measure its limits", () => {
     statuses({ "cc-work": status() });
     vi.spyOn(quotaDisplays, "refresh").mockResolvedValue([]);
     const said: string[] = [];
-    for (const outcome of ["failed", "timed_out", "not_started", "no_change", "signed_out"]) {
+    for (const outcome of ["failed", "timed_out", "not_started", "no_change", "signed_out", "reached_model", "folder_in_use"]) {
       vi.spyOn(probe, "probeRun").mockResolvedValueOnce(status({ last_run_ms: 1, last_outcome: outcome }));
       const view = render(<MeasureLimits folders={["cc-work"]} tool="claude-code" name="Work" readAgainMs={[0]} />);
       fireEvent.click(await view.findByTestId("measure-limits-run"));
@@ -64,6 +64,9 @@ describe("Measure its limits", () => {
       // D-181: it ran but no newer reading came in; its sign-in here ended.
       "Couldn't measure: Claude Code ran, but no newer reading came in.",
       "Couldn't measure: Claude Code's own sign-in here has ended, so it can't measure until it's signed in again.",
+      // 0.5.9: the never-a-prompt guard stopped this build.
+      "Couldn't measure: this version of Claude Code sent its usage command to the model instead of running it, so it isn't asked again until Claude Code updates.",
+      "Couldn't measure: Claude Code is running on this account right now, so it's asked again once that's closed.",
     ]);
   });
 

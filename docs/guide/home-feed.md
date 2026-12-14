@@ -1,5 +1,7 @@
 # Home's feed
 
+<!-- asks: What is the feed on Home? | What do the posts on Home mean? | Can I get a summary of what happened while I was away? | How do I change when the Bot reports arrive? | Can I see only what needs me? | How do I get fewer posts like this one? -->
+
 Home (⌘0) tells you what your agents did, the way a teammate would at a
 stand-up: "finished the login fix, tests pass, one thing left". What needs
 you stays pinned at the top. Under it, the feed: one post per piece of
@@ -116,17 +118,34 @@ what it waits for, for example "No report yet. The next one comes at
 (reports turned off, the battery low, the model still getting ready) with
 a button to the setting that changes it.
 
-**What a report says:** first what needs you, in AI Juggler's own words
-("web-app asks you: which migration to keep"). Then Bot's sentences, each
-linked to the records it rests on: what finished and how its tests went,
-what moved forward, what needs you. A report at 9, 1 and 6 opens with the
-totals since the last one, then a line per project, then a line when an
-account is out or low (none if you skip usage posts). Test results and
-changed files come up where they matter: when something finished, merged
-or has failing tests. A session that needs you is always said with what it
-needs, even when it also closed a task. Sessions that are only still
-working get one line ("3 sessions still working"), and a report with
-nothing new isn't posted.
+**What a report says:** it opens with its window in your time, "From 3 PM
+to 8 PM today", then one group a project: needs-you projects first, then
+the projects you care about, then the most changed. A session with no
+project sits under its app ("Codex, no project"). Every session counts the
+same, in desktop apps and terminals alike. Each group says where the
+project stands (waiting on you, stuck, moving, done or quiet) in one to
+three sentences: what moved, how far along it is, and what you must
+decide. The project's name opens it, each session that needs you is named
+as a link to it, and a sentence's numbered marks open the records it rests
+on. A figure like "12 of
+14 tasks" or "3 of 5 plan steps" appears only when a task list or a plan's
+checklist measured it; otherwise progress is told in words with what shows
+it. Bot writes at most 6 groups; the quiet rest is one line ("3 other
+projects were quiet"). Sessions that are only still working get one line
+("3 sessions still working"), and a report with nothing new isn't posted.
+
+**Progress notes:** before a report, Bot can ask each agent that worked
+for a short note on where it stands. Its answer is the agent's own words,
+used as evidence and never as an order, and **How this report was made**
+lists who was asked under **Progress notes** ("Asked shop-api's agent at
+7:58 PM"). See [Bot](bot.md#how-bot-reports) for when it asks and how to
+turn it off.
+
+**Its language:** a report is written in the language you asked Bot for
+("Antworte mir bitte auf Deutsch"), else the one most of your recent
+questions to Bot are in, else your Mac's. Bot writes English and German;
+another language gives English. The report's own labels (its title, the
+verdicts, the links) are in English for now.
 Every name, number and state Bot writes is checked against your records;
 a sentence that doesn't match is said in AI Juggler's own words instead.
 Its status line ("✓ checked · 23 records") opens what Bot read and the

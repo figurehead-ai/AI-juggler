@@ -857,6 +857,8 @@ const V63: &str = memory::world::V63;
 /// 0.5.7: the one-off repair of a development build's outcome nodes
 /// ([`memory::world::V64`]); changes nothing on a release's database.
 const V64: &str = memory::world::V64;
+/// 0.5.9 (AJ-E822): ended sessions in list order; History's first page reads one page.
+const V65: &str = sessions::RECENT_INDEX;
 
 /// The runner's list: a version is its index + 1. 0.5's `memory::V54` (the memory store and the AI
 /// log, ADR-0037 §1.7) follows 0.4.6's V53, its L1 pieces in place (`scripts/migration_clash.py`'s
@@ -864,7 +866,8 @@ const V64: &str = memory::world::V64;
 /// scheduler's table (AJ-E2027); `feed::V58` the feed's (AJ-E3704); `memory::V59` Bot's runs;
 /// `memory::V60` Bot's reports and the observations it learns from (ADR-0042 §8); V61 the
 /// limit hits linked to no Account (D-171); V62 the cost table's index; V63 the memory score
-/// (ADR-0038, 2026-12-07 amendment); V64 its one-off repair of a development build's outcome nodes.
+/// (ADR-0038, 2026-12-07 amendment); V64 its one-off repair of a development build's outcome nodes;
+/// V65 the sessions' recent-first index (AJ-E822); V66 a report's groups (briefings §7).
 const MIGRATIONS: &[&str] = &[
     V1,
     V2,
@@ -930,6 +933,8 @@ const MIGRATIONS: &[&str] = &[
     V62,
     V63,
     V64,
+    V65,
+    memory::reports::V66,
 ];
 
 /// Owner-only (`0600`) on Unix: AI Juggler's data and its copies are no one

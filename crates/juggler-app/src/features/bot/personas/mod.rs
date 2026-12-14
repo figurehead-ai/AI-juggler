@@ -29,6 +29,8 @@ mod answers_tests;
 mod audit;
 pub(crate) mod bank;
 mod devon;
+#[cfg(test)]
+mod guide_cases;
 mod harness;
 mod maya;
 #[cfg(test)]

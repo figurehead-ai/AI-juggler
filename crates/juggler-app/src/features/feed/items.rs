@@ -450,6 +450,13 @@ fn notice_keys(
             out.rollup = Some(format!("as:{}:L{}", second.unwrap_or("-"), out.level));
             out.rollup_window_ms = DAY_MS;
         }
+        // 0.5.9 (NA1): a day of one This Mac alert's "Over now" is one card
+        // ("… (9 times)"), per alert (memory, swap, processor) and level,
+        // so a returning user's feed isn't ten copies of one sentence.
+        "this_mac" => {
+            out.rollup = Some(format!("tm:{}:L{}", second.unwrap_or("-"), out.level));
+            out.rollup_window_ms = DAY_MS;
+        }
         "finished" => {
             out.rollup = session.map(|s| {
                 verb_key(

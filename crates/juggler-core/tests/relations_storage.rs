@@ -164,8 +164,9 @@ fn an_upgrade_from_v42_adds_the_indexes_and_stamps_with_every_row_kept() {
             .unwrap()
             .map(Result::unwrap)
             .collect();
-        // v43's 17 triggers and 4 indexes, v44's 9 pool triggers.
-        assert_eq!(names.len(), 17 + 4 + 9, "{names:?}");
+        // v43's 17 triggers and 4 indexes, v44's 9 pool triggers, v65's
+        // recent-first index (AJ-E822; made again on the way up).
+        assert_eq!(names.len(), 17 + 4 + 9 + 1, "{names:?}");
         for (kind, name) in names {
             conn.execute_batch(&format!("DROP {} {name};", kind.to_uppercase()))
                 .unwrap();

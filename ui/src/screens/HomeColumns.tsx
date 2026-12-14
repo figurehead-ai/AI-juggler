@@ -33,7 +33,11 @@ const SIDE_LABEL = "Apps and runway";
 /** Each column's hairline once it is scrolled (`.scroll-edge`). */
 const edgeLine = (event: UIEvent<HTMLDivElement>) => event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollTop > 0);
 
-const SCROLLER = "scroll-edge relative min-h-0 min-w-0 overflow-y-auto overscroll-contain px-5 pt-5 pb-10";
+/** 0.5.9: a scroller's top room is its content's, never its own padding:
+ * the edge line sticks below a scroller's padding, so text scrolled into
+ * that band showed above the line, under the title (the briefings
+ * gallery, after a night away). */
+const SCROLLER = "scroll-edge relative min-h-0 min-w-0 overflow-y-auto overscroll-contain px-5 pb-10";
 /** The feed's column: the reading scope, edge to edge, its head on top. */
 const READING = "reading flex min-h-0 min-w-0 flex-col";
 /** The column's room on each side, the head's and the feed's alike. */
@@ -58,7 +62,7 @@ export function HomeColumns({ layout, head, feed, side, edge, mark, feedRef }: {
   useEffect(() => setSideNarrow("home", layout === "narrow"), [layout]);
   const panel = useSide("home");
   const aside = (
-    <aside aria-label={SIDE_LABEL} id={panel.collapsed ? "home-side" : SIDE_PANEL_ID("home")} className="flex min-w-0 flex-col gap-5" data-testid="home-side" data-layout={layout}>
+    <aside aria-label={SIDE_LABEL} id={panel.collapsed ? "home-side" : SIDE_PANEL_ID("home")} className="flex min-w-0 flex-col gap-5 pt-5" data-testid="home-side" data-layout={layout}>
       {side}
     </aside>
   );
@@ -70,8 +74,8 @@ export function HomeColumns({ layout, head, feed, side, edge, mark, feedRef }: {
       <div className={"shrink-0 pt-5 " + GUTTER} data-testid="home-head">
         <div className={MEASURE + " gap-4"}>{head}</div>
       </div>
-      <div ref={feedRef} onScroll={edgeLine} className={"scroll-edge relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pt-4 pb-10 " + GUTTER} data-testid="home-main">
-        <div className={MEASURE + " gap-5"}>{feed}</div>
+      <div ref={feedRef} onScroll={edgeLine} className={"scroll-edge relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-10 " + GUTTER} data-testid="home-main">
+        <div className={MEASURE + " gap-5 pt-4"}>{feed}</div>
       </div>
     </div>
   );

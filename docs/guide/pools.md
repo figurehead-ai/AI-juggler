@@ -1,5 +1,7 @@
 # Pools
 
+<!-- asks: How do I set up a team of agents? | Can my sessions work together on one project? | How do agents send each other messages? | Can several agents split up the work? | What may agents in a team do without asking me? -->
+
 A pool is a team of your AI sessions working on the same projects: a lead
 and two builders on "Checkout redesign", say, and a reviewer checking their
 work.
@@ -326,8 +328,12 @@ tools.
 
 ## What agents may do
 
-Agents reach their pool through AI Juggler's agent tools, in the sessions
-AI Juggler starts once you say yes. You set **what these sessions may do
+Agents reach their pool through AI Juggler's agent tools, once you say
+yes. A Claude app session gets them through AI Juggler's connector (see
+Desktop apps in a pool). A CLI session needs a key in its process, which
+it gets when it opens through **New session**, **Open** or **Continue as
+CLI**; a CLI session that's already running without one is in the pool
+without its tools until it's continued that way. You set **what these sessions may do
 on their own**, in the app only, per pool, each project's own pool too (on
 the pool's page, and every pool at once in **Settings › Agent access**):
 
@@ -391,9 +397,8 @@ it has any.
   the message as its next prompt when you resume it.
 - **Without your click**, a message goes into a session only in a pool at
   **Full**, or by a rule you made, and only up to the pool's hop limit. At
-  the limit the chain pauses and asks you, whoever it's to: a session AI
-  Juggler wakes, a desktop member, or one in a terminal that reads its
-  messages itself.
+  the limit the chain pauses and asks you, whoever it's to: a session a
+  message wakes, or one that reads its messages on its next turn.
 - **New message** writes to one member or to everyone in the pool.
   **Deliver to their sessions** (on by default) also puts it into the
   sessions that take a reply from here. Your message starts the thread's count of
@@ -558,8 +563,8 @@ itself.
 
 ### The Claude Code plugin
 
-You don't need it: a session you start from AI Juggler for a pool already
-has the pool's tools. The optional **AI Juggler** plugin for Claude Code adds the
+You don't need it for a pool: a CLI session with a key, and a Claude app
+session with the connector, already have the pool's tools. The optional **AI Juggler** plugin for Claude Code adds the
 same tools and a skill that teaches an agent to take, work and give back a
 pool's tasks.
 

@@ -79,14 +79,105 @@ func need(_ which: Which) -> (id: CGWindowID, bounds: CGRect) {
     return w
 }
 
-func capture(_ which: Which, _ name: String) -> URL {
+// MARK: AJ-E821: captures and macOS's own dialogs
+//
+// A window capture needs Screen Recording for the app this walker runs
+// under (the Claude app, or a terminal), and macOS asks that app now and
+// then to confirm it ("… is requesting to bypass the system private window
+// picker and directly access your screen and audio", about monthly since
+// macOS 15). No route captures another app's window without that ask: the
+// walker captures only with the access the app already has, names any
+// system dialog that appears with a capture as its own, and captures
+// nothing more until the maintainer has answered it. The same block is in
+// app_drive.swift and floor_drive.swift; change both.
+
+/// The owners of macOS's own consent and sign-in dialogs.
+let systemDialogOwners: Set<String> = [
+    "UserNotificationCenter", "SecurityAgent", "universalAccessAuthWarn",
+    "CoreServicesUIAgent", "ScreenCaptureUI", "TCC",
+]
+
+/// macOS's own dialogs on screen, window id → owner (owners only: reading
+/// another app's window titles would itself need Screen Recording).
+func systemDialogs() -> [Int: String] {
+    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else {
+        return [:]
+    }
+    var found: [Int: String] = [:]
+    for info in list {
+        guard let owner = info[kCGWindowOwnerName as String] as? String, systemDialogOwners.contains(owner),
+              let id = info[kCGWindowNumber as String] as? Int else { continue }
+        found[id] = owner
+    }
+    return found
+}
+
+/// Where a dialog a capture raised is kept until it's answered.
+func heldFile(in folder: URL) -> URL { folder.appendingPathComponent(".capture-held") }
+
+/// Why a capture may not run now, if it may not: no Screen Recording yet
+/// (asking would raise macOS's prompt, the maintainer's to answer), or a
+/// dialog an earlier capture raised still on screen.
+func captureRefusal(in folder: URL, onScreen: [Int: String], allowed: Bool) -> String? {
+    if !allowed {
+        return "not capturing: the app this walker runs under has no Screen Recording access, and asking for it raises macOS's prompt. That's the maintainer's to answer (System Settings › Privacy & Security › Screen & System Audio Recording); run the capture again after."
+    }
+    let held = heldFile(in: folder)
+    guard let text = try? String(contentsOf: held, encoding: .utf8) else { return nil }
+    let ids = text.split(separator: "\n").compactMap { Int($0.split(separator: " ").first ?? "") }
+    let open = ids.filter { onScreen[$0] != nil }
+    if open.isEmpty {
+        try? FileManager.default.removeItem(at: held)  // answered
+        return nil
+    }
+    return "not capturing: the system dialog an earlier capture raised (window \(open.map(String.init).joined(separator: ", "))) is still on screen. It is this walker's own (macOS asking the app it runs under to confirm screen capture); the maintainer answers it, then captures run again."
+}
+
+/// The dialogs `after` has that `before` hadn't, in words, or nil.
+func raisedDialogs(before: [Int: String], after: [Int: String]) -> [Int: String] {
+    after.filter { before[$0.key] == nil }
+}
+
+/// Runs `capture` under the guard: refuses (exit 4) when it may not run,
+/// and when a system dialog appears with it, keeps it in the held file and
+/// says it is this walker's own (exit 4), so it is never left unexplained.
+/// `settle`: look once more a moment later (a picture asked for; the
+/// pictures a verb compares while it times a change look once, so the
+/// timing stays the window's).
+func guardedCapture(in folder: URL, tool: String, settle: Bool, _ capture: () -> Bool) -> Bool {
+    let before = systemDialogs()
+    if let why = captureRefusal(in: folder, onScreen: before, allowed: CGPreflightScreenCaptureAccess()) {
+        FileHandle.standardError.write("\(tool): \(why)\n".data(using: .utf8)!)
+        exit(4)
+    }
+    let ok = capture()
+    var raised = raisedDialogs(before: before, after: systemDialogs())
+    if raised.isEmpty && settle {
+        usleep(100_000)  // one more look: the prompt can follow the capture by a moment
+        raised = raisedDialogs(before: before, after: systemDialogs())
+    }
+    if !raised.isEmpty {
+        let lines = raised.keys.sorted().map { "\($0) \(raised[$0]!)" }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? (lines.joined(separator: "\n") + "\n").write(to: heldFile(in: folder), atomically: true, encoding: .utf8)
+        FileHandle.standardError.write("\(tool): this capture raised a system dialog (window \(lines.joined(separator: ", "))). It is this walker's own: macOS asking the app it runs under to confirm screen capture. Left for the maintainer to answer; no capture runs until then.\n".data(using: .utf8)!)
+        exit(4)
+    }
+    return ok
+}
+
+func capture(_ which: Which, _ name: String, settle: Bool = false) -> URL {
     let file = out.appendingPathComponent(name)
     try? FileManager.default.removeItem(at: file)  // screencapture won't overwrite
-    let task = Process()
-    task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-    task.arguments = ["-x", "-o", "-l\(need(which).id)", file.path]
-    try? task.run()
-    task.waitUntilExit()
+    let id = need(which).id
+    _ = guardedCapture(in: out, tool: "floor_drive", settle: settle) {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        task.arguments = ["-x", "-o", "-l\(id)", file.path]
+        try? task.run()
+        task.waitUntilExit()
+        return task.terminationStatus == 0
+    }
     return file
 }
 
@@ -95,7 +186,7 @@ func capture(_ which: Which, _ name: String) -> URL {
 func shot(_ which: Which) -> String {
     let stamp = Int(Date().timeIntervalSince1970 * 1000)
     let size = need(which).bounds.size
-    let file = capture(which, "\(which == .floor ? "floor" : "main")-\(stamp).png")
+    let file = capture(which, "\(which == .floor ? "floor" : "main")-\(stamp).png", settle: true)
     let task = Process()
     task.executableURL = URL(fileURLWithPath: "/usr/bin/sips")
     task.arguments = ["-z", "\(Int(size.height))", "\(Int(size.width))", file.path]

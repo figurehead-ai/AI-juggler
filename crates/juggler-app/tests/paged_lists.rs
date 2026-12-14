@@ -185,11 +185,14 @@ fn fixture() -> Fixture {
     }
 }
 
+/// Runs `run` and returns what it took in this thread's CPU time (AJ-E822,
+/// AJ-E817: the work, not the clock: a busy Mac stretches the wall clock,
+/// as 0.5.8's preflight did to 1.17 s, not this). Prints both.
 fn timed<T>(what: &str, run: impl FnOnce() -> T) -> (T, Duration) {
-    let started = Instant::now();
+    let (wall, cpu) = (Instant::now(), cpu_time::ThreadTime::now());
     let out = run();
-    let took = started.elapsed();
-    eprintln!("[perf] {what}: {took:?}");
+    let (took, wall) = (cpu.elapsed(), wall.elapsed());
+    eprintln!("[perf] {what}: {took:?} CPU ({wall:?} wall)");
     (out, took)
 }
 
@@ -200,7 +203,7 @@ fn sessions_come_a_page_at_a_time_in_a_stable_order() {
     let all = SessionsQuery::default();
 
     // Before: every row at once (what History and the project tab read).
-    let (rows, _) = timed("before: every session at once (sessions_list)", || {
+    let (rows, full) = timed("before: every session at once (sessions_list)", || {
         juggler_app::features::sessions::read_model::session_infos_snapshot(
             &state.storage.lock().unwrap(),
         )
@@ -208,13 +211,26 @@ fn sessions_come_a_page_at_a_time_in_a_stable_order() {
     });
     assert_eq!(rows.len(), SESSIONS);
 
+    // History asks for its tabs' counts beside the page (`SessionsList`):
+    // the relation counts, built once and kept (AJ-E3102), which the page's
+    // total reads too.
+    let (counts, _) = timed("History's counts (built once, then kept)", || {
+        sessions_counts_impl(state, &all).unwrap()
+    });
+    assert_eq!(counts.all, SESSIONS as u64);
     // Now: the first page.
     let (first, took) = timed("now: History's first page (50 rows)", || {
         sessions_page_impl(state, &all, &PageRequest::default()).unwrap()
     });
     assert_eq!(first.items.len(), 50);
     assert_eq!(first.total, Some(SESSIONS as u64));
-    assert!(took < Duration::from_secs(1), "first page took {took:?}");
+    // AJ-E822: a page costs well under a full read, measured in the same
+    // run (0.5.8: 111 ms against 175 ms, every column of every session
+    // read). Now about a page is read: at most a fifth of the full read.
+    assert!(
+        took * 5 <= full,
+        "first page took {took:?}, a full read {full:?}: not well under it"
+    );
     // Open first, then newest.
     let open = first
         .items
@@ -375,7 +391,7 @@ fn scope_kind_and_search_narrow_the_list_server_side() {
 fn the_cost_table_comes_a_page_at_a_time_and_adds_up() {
     let fx = fixture();
     let state = &fx.state;
-    let (whole, _) = timed("before: the whole cost table (cost_rollups)", || {
+    let (whole, whole_took) = timed("before: the whole cost table (cost_rollups)", || {
         juggler_app::features::cost::cost_rollups_impl(state, None)
     });
     let (first, took) = timed("now: the cost table's first page", || {
@@ -390,7 +406,11 @@ fn the_cost_table_comes_a_page_at_a_time_and_adds_up() {
         .collect();
     assert_eq!(first.items.len(), 50);
     assert_eq!(first.total, Some(session_days.len() as u64));
-    assert!(took < Duration::from_secs(1), "first page took {took:?}");
+    // AJ-E822: against the whole table in the same run (about 1:14 today).
+    assert!(
+        took * 4 < whole_took,
+        "first page took {took:?}, the whole table {whole_took:?}"
+    );
 
     let mut seen = HashSet::new();
     let mut input = 0_u64;

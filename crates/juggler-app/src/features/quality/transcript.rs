@@ -105,7 +105,7 @@ fn scan_rollout_line(
 
 /// Aggregated transcript facts feeding the quality signals.
 pub(crate) struct TranscriptScan {
-    events: Vec<juggler_core::quality::UsageEvent>,
+    pub(crate) events: Vec<juggler_core::quality::UsageEvent>,
     pub(crate) errors: u64,
     pub(crate) turns: u64,
     pub(crate) context_used: Option<u64>,
@@ -147,10 +147,16 @@ pub(crate) fn scan_file(path: Option<&std::path::Path>, now: i64) -> TranscriptS
         return scan;
     };
     let mut rollout_model = None;
+    // D-196: Bot's progress-note turns count for nothing here (no turn, no
+    // tokens, no error, no context figure): the session's own work only.
+    let mut notes = crate::features::reports::note_turns::LineSkip::default();
     for (_, line) in lines {
         let Ok(value) = serde_json::from_slice::<serde_json::Value>(&line) else {
             continue;
         };
+        if notes.skips_value(&value) {
+            continue;
+        }
         if let Some(payload) = value.get("payload") {
             scan_rollout_line(&value, payload, &mut rollout_model, &mut scan, now);
             continue;

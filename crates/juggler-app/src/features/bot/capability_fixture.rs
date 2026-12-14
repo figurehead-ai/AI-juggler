@@ -156,6 +156,7 @@ fn last_report(state: &AppState, now: i64) {
                 engine: Some("apple"),
                 prefs_rev: None,
                 has_agent_words: false,
+                groups: "[]",
                 now_ms: now - 60 * MINUTE,
             },
         )

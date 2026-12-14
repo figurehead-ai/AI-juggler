@@ -1,5 +1,7 @@
 # Rules and MCP servers
 
+<!-- asks: My CLAUDE.md and AGENTS.md are different, can I sync them? | How do I see which MCP servers a project uses? | Can I keep both rules files the same? | Will it change my rules files without asking? | Why does one tool follow a rule and the other doesn't? -->
+
 Each tool reads its own rules file in a project: Claude Code reads
 `CLAUDE.md`, and Codex reads `AGENTS.md`. When you use both, the two drift
 apart. AI Juggler shows you where they differ and keeps them the same, but

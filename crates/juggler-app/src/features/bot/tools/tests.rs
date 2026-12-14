@@ -1,6 +1,7 @@
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
+    clippy::panic,
     reason = "a test: a failed step fails the test"
 )]
 
@@ -703,6 +704,225 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
                 .call(&serde_json::json!({"text": text, "about": ""}), &asked_cx),
             Err(ToolError::Refused(_))
         ));
+    }
+    // 0.5.9 (AJ-E3873, the coordinator's review): the model decides; the
+    // tool keeps a statement the user made, however it was asked, and the
+    // name from the structured field, in any language.
+    let keeps = |message: &str, args: serde_json::Value| {
+        let said = vec![message.to_owned()];
+        let said_cx = ToolCx {
+            user_words: &said,
+            ..cx(&fixture, &refs, &stop, true)
+        };
+        registry.get("remember").unwrap().call(&args, &said_cx)
+    };
+    for (message, name) in [
+        ("Can you call me Sam?", "Sam"),
+        ("Is it OK if you call me Sam?", "Sam"),
+        ("Ich hei\u{df}e Sam", "Sam"),
+        ("My name is Sam Okafor", "Sam Okafor"),
+    ] {
+        let out = keeps(
+            message,
+            serde_json::json!({"text": name, "about": "", "kind": "name"}),
+        )
+        .unwrap_or_else(|e| panic!("{message}: {e:?}"));
+        assert_eq!(
+            out.draft,
+            Some(crate::features::ai::tools::ConfirmDraft::Remember {
+                text: format!("Your name is {name}."),
+                about: None,
+                name: Some(name.to_owned()),
+                reply_language: None,
+            }),
+            "{message}"
+        );
+        assert!(
+            out.facts[0].contains(&format!("I'll call you {name}")),
+            "{:?}",
+            out.facts
+        );
+    }
+    for (message, text, kept) in [
+        (
+            "Could you remember I prefer short answers?",
+            "I prefer short answers",
+            "You prefer short answers",
+        ),
+        (
+            "Do remember that I work nights",
+            "I work nights",
+            "You work nights",
+        ),
+        // A statement that is the whole message is kept too.
+        (
+            "I prefer short answers",
+            "I prefer short answers",
+            "You prefer short answers",
+        ),
+    ] {
+        let out = keeps(message, serde_json::json!({"text": text, "about": ""}))
+            .unwrap_or_else(|e| panic!("{message}: {e:?}"));
+        assert!(
+            matches!(
+                out.draft,
+                Some(crate::features::ai::tools::ConfirmDraft::Remember { ref text, name: None, .. }) if text == kept
+            ),
+            "{message}: {:?}",
+            out.draft
+        );
+    }
+    // 0.5.9 (the coordinator's ruling: no word lists for a language): the
+    // model reads which language the user wants and fills the structured
+    // tag; the tool checks its shape and that the words are the user's,
+    // and drafts it under its own key, in any language the user said it.
+    for (message, text, tag, kept) in [
+        (
+            "Antworte mir bitte auf Deutsch",
+            "Antworte mir bitte auf Deutsch",
+            "de",
+            "de",
+        ),
+        ("Ich bevorzuge Deutsch", "Ich bevorzuge Deutsch", "DE", "de"),
+        (
+            "please stick to German from now on",
+            "please stick to German",
+            "de",
+            "de",
+        ),
+        (
+            "Schreib mir die Berichte auf Englisch",
+            "Schreib mir die Berichte auf Englisch",
+            "en",
+            "en",
+        ),
+        (
+            "R\u{e9}ponds-moi en fran\u{e7}ais",
+            "R\u{e9}ponds-moi en fran\u{e7}ais",
+            "fr",
+            "fr",
+        ),
+        (
+            "answer me in Austrian German",
+            "answer me in Austrian German",
+            "de-at",
+            "de-AT",
+        ),
+    ] {
+        let out = keeps(
+            message,
+            serde_json::json!({"text": text, "about": "", "reply_language": tag}),
+        )
+        .unwrap_or_else(|e| panic!("{message}: {e:?}"));
+        assert!(
+            matches!(
+                out.draft,
+                Some(crate::features::ai::tools::ConfirmDraft::Remember {
+                    ref reply_language,
+                    name: None,
+                    about: None,
+                    ..
+                }) if reply_language.as_deref() == Some(kept)
+            ),
+            "{message}: {:?}",
+            out.draft
+        );
+    }
+    // A note about a German thing is kept as a note: no language.
+    let shop = keeps(
+        "the German shop matters most",
+        serde_json::json!({"text": "the German shop matters most", "about": "", "reply_language": ""}),
+    )
+    .unwrap();
+    assert!(
+        matches!(
+            shop.draft,
+            Some(crate::features::ai::tools::ConfirmDraft::Remember {
+                reply_language: None,
+                ..
+            })
+        ),
+        "{:?}",
+        shop.draft
+    );
+    // Not a tag, or words not the user's: refused, saying what to pass.
+    for (message, args) in [
+        (
+            "Antworte mir bitte auf Deutsch",
+            serde_json::json!({"text": "Antworte mir bitte auf Deutsch", "about": "", "reply_language": "German"}),
+        ),
+        (
+            "Antworte mir bitte auf Deutsch",
+            serde_json::json!({"text": "Antworte mir bitte auf Deutsch", "about": "", "reply_language": "de_DE"}),
+        ),
+        (
+            "what needs me",
+            serde_json::json!({"text": "answer in German", "about": "", "reply_language": "de"}),
+        ),
+    ] {
+        assert!(
+            matches!(keeps(message, args.clone()), Err(ToolError::Refused(_))),
+            "{message}: {args}"
+        );
+    }
+    // 0.5.9 (must 65 on the real engine): the whole sentence is no name,
+    // in any language; the name alone is.
+    for message in ["My name is Rosa", "Ich hei\u{df}e Rosa"] {
+        assert!(
+            matches!(
+                keeps(
+                    message,
+                    serde_json::json!({"text": message, "about": "", "kind": "name"})
+                ),
+                Err(ToolError::Refused(_))
+            ),
+            "{message}"
+        );
+    }
+    // 0.5.9 (must 65 on the real engine): a name call keeps the name, its
+    // language field unread ("My name is Rosa" came with "en": Apple's
+    // schema fills every field, and refusing both kept nothing).
+    for language in ["en", "de"] {
+        let out = keeps(
+            "My name is Rosa",
+            serde_json::json!({"text": "Rosa", "about": "Bot", "kind": "name", "reply_language": language}),
+        )
+        .unwrap_or_else(|e| panic!("{language}: {e:?}"));
+        assert_eq!(
+            out.draft,
+            Some(crate::features::ai::tools::ConfirmDraft::Remember {
+                text: "Your name is Rosa.".to_owned(),
+                about: None,
+                name: Some("Rosa".to_owned()),
+                reply_language: None,
+            }),
+            "{language}"
+        );
+    }
+    // A question keeps nothing: repeated whole, or ending in "?"; and a
+    // name is the name alone, one the user said.
+    for (message, args) in [
+        (
+            "What do you know about me?",
+            serde_json::json!({"text": "What do you know about me", "about": ""}),
+        ),
+        (
+            "What do you know about me?",
+            serde_json::json!({"text": "What do you know about me?", "about": ""}),
+        ),
+        (
+            "My name is Sam",
+            serde_json::json!({"text": "my name is Sam, I think", "about": "", "kind": "name"}),
+        ),
+        (
+            "My name is Sam",
+            serde_json::json!({"text": "Alex", "about": "", "kind": "name"}),
+        ),
+    ] {
+        assert!(
+            matches!(keeps(message, args.clone()), Err(ToolError::Refused(_))),
+            "{message}: {args}"
+        );
     }
     // 0.5.7 (the bank's M18): "forget that shop matters most" sent to
     // remember is pointed at forget.

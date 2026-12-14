@@ -3,8 +3,8 @@
 //! `tests.rs` (the size budget); its helpers are shared.
 
 use super::budget::RunKind;
-use super::tests::{ASIDES, STUFF, aside_or_work, ask, ended_on, goal, web_asks};
-use super::{Outcome, StepKind};
+use super::tests::{ASIDES, STUFF, aside_or_work, ask, ask_saying, ended_on, goal, web_asks};
+use super::{Goal, Outcome, StepKind};
 use crate::features::bot::fake::{Fake, ScriptStep};
 
 /// 0.5.8 (the gate: "List my accounts." answered "You have 4 accounts."
@@ -201,4 +201,133 @@ fn a_count_after_a_long_list_is_still_said() {
         "the count went: {}",
         ended_on(&end)
     );
+}
+
+/// 0.5.9 (AJ-E3873, the maintainer's "My name is …" answered with a count
+/// of sessions): a count of records said to a turn that wasn't about them
+/// (aside by its meaning, or one that kept a memory) with nothing read
+/// goes back once; the redraft answers what they said. A work turn's
+/// count stands.
+#[test]
+fn a_count_said_to_small_talk_goes_back_once() {
+    // The card's own count ("sessions 3"), so only this check refuses it.
+    const COUNTED: &str = "Hello there. You have 3 sessions.";
+    let kept = Fake::steps(vec![
+        ScriptStep::call(
+            "remember",
+            serde_json::json!({"text": "I prefer short answers", "about": ""}),
+        ),
+        ScriptStep::Text(COUNTED.to_owned()),
+        ScriptStep::Text("Short answers it is.".to_owned()),
+    ]);
+    let end = ask_saying(&goal("I prefer short answers"), &kept);
+    assert!(
+        end.steps.iter().any(|s| s.outcome == "unasked"),
+        "{:?}",
+        end.steps
+            .iter()
+            .map(|s| (&s.outcome, &s.tool))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(ended_on(&end), "Short answers it is.");
+    let work = Fake::steps(vec![ScriptStep::Text(COUNTED.to_owned())])
+        .with_embedder(Box::new(aside_or_work));
+    let end = ask(&goal(STUFF), &work, RunKind::Turn);
+    assert!(
+        !end.steps.iter().any(|s| s.outcome == "unasked"),
+        "a work turn's count stands: {}",
+        ended_on(&end)
+    );
+}
+
+/// 0.5.9 (the real model: "thx" was refused twice for its counts, then the
+/// first draft shipped, the user card read back): a draft the check
+/// refused never ships. An aside turn with nothing to show makes one plain
+/// call with nothing read; if that's refused too, code's own line, which
+/// states nothing.
+#[test]
+fn a_refused_draft_never_ships() {
+    let counts = "You have 4321 sessions and 4321 tasks.";
+    let ends = |third: &str| {
+        let fake = Fake::steps(vec![
+            ScriptStep::Text(counts.to_owned()),
+            ScriptStep::Text(counts.to_owned()),
+            ScriptStep::Text(third.to_owned()),
+        ])
+        .with_embedder(Box::new(aside_or_work));
+        let end = ask(&goal(ASIDES[0]), &fake, RunKind::Turn);
+        let code = end
+            .steps
+            .last()
+            .map(|s| s.outcome.clone())
+            .unwrap_or_default();
+        let plain = fake.requests.borrow().get(2).map(|r| r.prompt.clone());
+        (ended_on(&end), code, plain)
+    };
+    // (A text apart from every anchor in the fake's embedding.)
+    let (said, code, plain) = ends("Any time, glad to help.");
+    assert_eq!(
+        (said.as_str(), code.as_str()),
+        ("Any time, glad to help.", "answer_plain")
+    );
+    let plain = plain.unwrap_or_default();
+    assert!(
+        plain.contains("thx") && !plain.contains("4321"),
+        "nothing read: {plain}"
+    );
+    let (said, code, _) = ends(counts);
+    assert_eq!(
+        (said.as_str(), code.as_str()),
+        ("You're welcome.", "answer_quiet")
+    );
+    assert!(!said.contains("4321"));
+}
+
+/// 0.5.9 (the real model: "tell me a joke" read a blocked task the smart
+/// context put beside it): an aside turn's context holds no records; a
+/// work turn's keeps them.
+#[test]
+fn an_aside_turn_holds_no_records() {
+    let line =
+        "task \u{201c}Write the release notes\u{201d} [r1], blocked now (why: close in meaning)";
+    let told = |question: &str| {
+        let fake = Fake::steps(vec![ScriptStep::Text("Sure.".to_owned())])
+            .with_embedder(Box::new(aside_or_work));
+        let mut asked = goal(question);
+        asked.context = vec![line.to_owned()];
+        ask(&asked, &fake, RunKind::Turn);
+        fake.requests.borrow()[0].prompt.clone()
+    };
+    assert!(!told(ASIDES[0]).contains("release notes"));
+    assert!(told(STUFF).contains("release notes"));
+}
+
+/// 0.5.9 (the report-day gate: a project's briefing read "accounts 0",
+/// "What needs you now: nothing" for a project waiting on its user, and
+/// "The Floor shows 0 sessions running", and wrote them): a run its caller
+/// gave its facts holds those facts only.
+#[test]
+fn a_run_given_its_facts_reads_nothing_else() {
+    let fake = Fake::steps(vec![ScriptStep::answer(&[("Done.", &[])], false)]);
+    let goal = Goal {
+        context: vec![
+            "- {\"project\": \"\u{201c}web\u{201d}\", \"as it stands\": \"waiting on you\"}"
+                .to_owned(),
+        ],
+        ..goal(
+            "Brief me on 'web' for this window: is anything waiting on me? Give a number only from its measured progress.",
+        )
+    };
+    let _ = ask(&goal, &fake, RunKind::Background);
+    let prompt = fake.requests.borrow()[0].prompt.clone();
+    assert!(prompt.contains("as it stands"), "{prompt}");
+    for chat in [
+        "What AI Juggler holds now",
+        "What needs you now",
+        "The Floor now",
+        "What the user can do",
+        "About you",
+    ] {
+        assert!(!prompt.contains(chat), "{chat}: {prompt}");
+    }
 }

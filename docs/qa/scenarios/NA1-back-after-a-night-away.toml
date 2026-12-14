@@ -1,0 +1,239 @@
+id = "NA1"
+title = "Back after a night away: Home and the Reports view after five or more Bot reports"
+epic = "E38"
+decisions = ["D-175", "D-196"]
+layers = ["L4"]
+exercises = ["Bot's reports never rolled into the away digest (AJ-E3870)", "per-project briefings on Home (AJ-E3878)", "every lens and the Reports view after a night away"]
+needs = ["lab"]
+sheet = "docs/qa/0.5-walks/NA1.md"
+
+# AJ-E3870, a gate for every release from 0.5.9 (docs/RELEASING.md, Each
+# release): the maintainer's 0.5.8 Nightly showed five Bot reports posted
+# overnight as five rows of "Something changed." under "While you were
+# away", and the newest report card was the previous evening's.
+#
+# The lab is shaped like the maintainer's way of working, with generic
+# names only: sessions in two Claude Desktop profiles (one near its limit)
+# and in two CLI apps (Claude Code, Codex), on several Accounts, worked in
+# through the night: endings, an error, two needs, one at its limit, and
+# a progress note answered, and one switch (Claude Code to Codex).
+#
+# Real writers on a seeded lab, never hand-made rows. After the seeder,
+# tests/qa_night_away.rs replays the night through the app's own report
+# runner on its own clock: the last look through Home's own path (11 h
+# back), the report times through the report settings' Save (every 2 h
+# from the last look), quiet hours off through Settings › Notifications,
+# each event heard as the bus hears it, each report posted at its time by
+# the scheduler, the rollup, the briefings, the checks and the writer.
+# Each project is briefed by a lab model that writes as a model does from
+# the facts its call gives (verdict, progress, what its agent says is left,
+# a decision per need), through the real checks; the third report is
+# drafted by a model that gives nothing, so code's own lines are walked too.
+#
+# `just night-away` sets the lab up, opens AI Juggler Dev on it and prints
+# the walk; `just night-away teardown` ends it.
+
+[setup]
+replica = false
+projects = ["shop", "blog", "invoice-cli"]
+
+[[setup.apps]]
+id = "app-work"
+tool = "claude-desktop"
+account = "Work"
+profile = "work"
+night = 3
+
+[[setup.apps]]
+id = "app-personal"
+tool = "claude-desktop"
+account = "Personal"
+profile = "personal"
+room_used = 92
+night = 1
+
+[[setup.apps]]
+id = "cc"
+tool = "claude-code"
+account = "Max"
+profile = "terminal"
+
+[[setup.apps]]
+id = "cx"
+tool = "codex"
+account = "ChatGPT"
+profile = "default"
+night = 1
+
+[[setup.sessions]]
+id = "s-checkout"
+hours_ago = 12
+app = "cc"
+project = "shop"
+state = "needs-you"
+conversation = true
+
+[[setup.sessions]]
+id = "s-migrate"
+hours_ago = 12
+app = "cx"
+project = "invoice-cli"
+state = "needs-you"
+conversation = true
+
+[[setup.sessions]]
+id = "s-feed"
+hours_ago = 12
+app = "cc"
+project = "blog"
+state = "ended"
+conversation = true
+
+[[setup.sessions]]
+id = "s-tests"
+hours_ago = 12
+app = "cx"
+project = "shop"
+state = "crashed"
+conversation = true
+
+[setup.night_away]
+last_look_hours = 11
+every_hours = 2
+reports_at_least = 5
+fallback_report = 3   # this report is drafted by a model that gives nothing: code's own lines
+
+# 0.5.9: a night of one Mac alert (the NA1 lab's Home showed ten "Over now: your Mac is
+# under memory pressure" cards): told over through This Mac's own path, one card per alert.
+[[setup.night_away.mac_alerts]]
+key = "memory_pressure"
+title = "Your Mac is under memory pressure"
+detail = "macOS reports memory pressure"
+times = 9
+every_minutes = 60
+
+[[setup.night_away.mac_alerts]]
+key = "swap"
+title = "Your Mac is swapping hard"
+detail = "swap is growing — 300 MB a minute"
+times = 1
+
+[setup.night_away.switch]   # after the night, through the switch's own path (stand-in tools)
+session = "s-feed"
+to_account = "ChatGPT"
+
+[setup.night_away.note]
+conversation = "app-work-night-0"
+words = "Done: the checkout page's images load lazily. Left: the gallery's captions."
+later = "Done: the gallery's captions are written. Left: nothing."   # its answer when asked again
+
+[[setup.night_away.events]]
+conversation = "app-work-night-2"
+minutes_ago = 640
+event = "turn"
+
+[[setup.night_away.events]]
+conversation = "app-work-night-2"
+minutes_ago = 600
+event = "ended"
+
+[[setup.night_away.events]]
+session = "s-feed"
+minutes_ago = 560
+event = "turn"
+
+[[setup.night_away.events]]
+session = "s-feed"
+minutes_ago = 540
+event = "ended"
+
+[[setup.night_away.events]]
+conversation = "app-work-night-1"
+minutes_ago = 500
+event = "turn"
+
+[[setup.night_away.events]]
+session = "s-tests"
+minutes_ago = 430
+event = "error"
+
+[[setup.night_away.events]]
+session = "s-checkout"
+minutes_ago = 380
+event = "asks"
+
+[[setup.night_away.events]]
+conversation = "app-personal-night-0"
+minutes_ago = 300
+event = "turn"
+
+[[setup.night_away.events]]
+conversation = "app-personal-night-0"
+minutes_ago = 280
+event = "limit"
+
+[[setup.night_away.events]]
+conversation = "cx-night-0"
+minutes_ago = 240
+event = "turn"
+
+[[setup.night_away.events]]
+conversation = "cx-night-0"
+minutes_ago = 200
+event = "ended"
+
+[[setup.night_away.events]]
+session = "s-migrate"
+minutes_ago = 150
+event = "asks"
+
+[[setup.night_away.events]]
+conversation = "app-work-night-0"
+minutes_ago = 120
+event = "turn"
+
+[[setup.night_away.events]]
+conversation = "app-work-night-1"
+minutes_ago = 60
+event = "turn"
+
+[[steps]]
+do = "After setup, open AI Juggler Dev on the lab (just night-away does both) and go to Home, light appearance first"
+expect = "Home opens on All; \"While you were away\" names the last look 11 hours ago; above it nothing, or only what came since you opened"
+measure = "Home's first paint ≤ 1 s"
+
+[[steps]]
+do = "All lens: read every card from the top down to the divider and below it; screenshot"
+expect = "Every Bot report posted overnight is its own card, newest first, each once; the digest under the divider holds the session endings and needs, never a Bot report and never \"more updates\" standing for reports; no row reads \"Something changed.\" or another generic phrase"
+
+[[steps]]
+do = "Bot reports lens; screenshot (lens not walked on the lab: first-run priming not run, so Bot has no engine there and the lens is hidden by design, D-144; walked on the installed Nightly, Beta gate 12)"
+expect = "Only Bot reports, newest first, each once, five or more since the last look; no divider and no digest on this lens"
+
+[[steps]]
+do = "Open the newest report's card"
+expect = "Briefed by the model: one group per project, each with its verdict and a progress sentence naming its sessions as written; a decision for each session that waits on you, saying what it asks; the group whose agent answered its note says what is left (the gallery's captions) as its agent's; numbers only from measured progress"
+
+[[steps]]
+do = "Open the third report of the night (posted in code's own lines, no model named)"
+expect = "Each project's lines read as plain sentences naming its sessions as written, with what finished, failed or waits on you; nothing generic, nothing claimed a model wrote"
+
+[[steps]]
+do = "Needs you lens; screenshot"
+expect = "The two sessions waiting on you (shop on Claude Code, invoice-cli on Codex), each once, with its question; nothing that doesn't wait on you"
+
+[[steps]]
+do = "Sessions lens; screenshot"
+expect = "The night's sessions in the Desktop profiles and the CLI apps alike, by their own titles; the personal profile's at its limit; the endings as Finished, the error as Failed; the blog session's switch from Claude Code to Codex once, as made just before you came back"
+
+[[steps]]
+do = "Bot › Reports view; screenshot (lens not walked on the lab: first-run priming not run, so Bot has no engine there and the view is hidden by design, D-144; walked on the installed Nightly, Beta gate 12)"
+expect = "The same reports as the Bot reports lens, in the same order, each once; none missing, none doubled"
+
+[[steps]]
+do = "Switch to dark appearance and take the five screenshots again"
+expect = "The same content; text and marks readable in dark"
+
+[[steps]]
+do = "Check every screenshot by eye against the fail list"
+expect = "No report missing or shown twice; no row in generic words (\"Something changed.\"); no digest on the Bot reports lens; no report out of order. Any one of these fails the release"

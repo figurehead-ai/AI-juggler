@@ -561,6 +561,37 @@ fn the_usage_probe_is_claude_codes_own_usage_command_headless() {
     );
 }
 
+/// 0.5.9 (the never-a-prompt guard): a run that stayed local (2.1.x's
+/// result, its counters as a lab run printed them) is told apart from one
+/// that went to the model; output that isn't a result says nothing.
+#[test]
+fn a_usage_run_that_reached_the_model_is_told() {
+    let local = r#"{"type":"result","subtype":"success","is_error":false,"num_turns":0,
+        "total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0},"modelUsage":{},
+        "local_command":"/usage","result":"…"}"#;
+    assert!(!probe_went_to_model(local));
+    for spent in [
+        r#"{"num_turns":1,"total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0},"modelUsage":{}}"#,
+        r#"{"num_turns":0,"total_cost_usd":0.01,"usage":{},"modelUsage":{}}"#,
+        r#"{"num_turns":0,"usage":{"input_tokens":12,"output_tokens":0}}"#,
+        r#"{"num_turns":0,"usage":{"output_tokens":3}}"#,
+        r#"{"num_turns":0,"modelUsage":{"claude-x":{"inputTokens":1}}}"#,
+    ] {
+        assert!(probe_went_to_model(spent), "{spent}");
+    }
+    assert!(probe_went_to_model(&format!(
+        "A warning first\n{}\n",
+        r#"{"num_turns":2}"#
+    )));
+    assert!(!probe_went_to_model(&format!("A warning first\n{local}")));
+    assert!(!probe_went_to_model("3"));
+    assert!(!probe_went_to_model(""));
+    assert!(!probe_went_to_model("Claude Code 2.1: usage …"));
+    let args = usage_probe_args();
+    let at = args.iter().position(|a| a == "--output-format").unwrap();
+    assert_eq!(args[at + 1], "json");
+}
+
 #[test]
 fn the_limit_readers_log_nothing() {
     // What is read is never logged: no logging or printing in the readers
@@ -684,4 +715,20 @@ fn d181_usage_error_output_tells_an_ended_sign_in_from_one_that_will_end() {
     ] {
         assert!(!probe_says_signed_out(fine), "{fine}");
     }
+}
+
+/// 0.5.9 (D-197): the newest time in the Claude app's usage history, read
+/// whoever's it is; nothing when the file is missing or isn't one.
+#[test]
+fn the_apps_newest_usage_reading_time_is_read() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(app_usage_newest_at(dir.path()), None);
+    std::fs::write(
+        dir.path().join(APP_USAGE_FILE),
+        r#"{"samples":[{"t":1000.0,"org":"o"},{"t":3000.5,"org":"p"},{"t":2000}]}"#,
+    )
+    .unwrap();
+    assert_eq!(app_usage_newest_at(dir.path()), Some(3000));
+    std::fs::write(dir.path().join(APP_USAGE_FILE), "not json").unwrap();
+    assert_eq!(app_usage_newest_at(dir.path()), None);
 }

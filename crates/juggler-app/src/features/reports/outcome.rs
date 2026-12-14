@@ -29,6 +29,10 @@ use crate::features::digest::rollup::DigestLineInfo;
 use crate::features::observe::TaskState;
 
 /// One record's outcome in the window.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a separate fact of the window, read on its own"
+)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Outcome {
     /// The record's id (a session's).
@@ -60,6 +64,19 @@ pub struct Outcome {
     pub account: Option<String>,
     /// Its Account's room left, percent, when it crossed low.
     pub runway_left: Option<u8>,
+    /// AJ-E3878: its agent answered this report's progress note (§6): the
+    /// note is the agent's own account of the window, evidence a briefing
+    /// may cite (as theirs, never as an order).
+    pub noted: bool,
+    /// AJ-E3878: its turns' summary as the digest holds it (the feed
+    /// line picked from the agent's checked words, else its last words):
+    /// agent-written, data.
+    pub last_words: Option<String>,
+    /// Row 57 (the coordinator's audit): its need in its agent's own
+    /// words, as the digest's line quotes it: its question (`asks`) or
+    /// its failure (`failure`). Agent-written, data; what a waiting
+    /// record's sentence says it asks.
+    pub asked: Option<String>,
 }
 
 impl Outcome {
@@ -82,7 +99,24 @@ impl Outcome {
             task: line.task,
             restarted: line.restarted,
             merged: false,
+            noted: false,
+            last_words: line.picked.clone().or_else(|| {
+                (line.quote_kind.as_deref() == Some("last"))
+                    .then(|| line.quote.clone())
+                    .flatten()
+            }),
+            asked: matches!(line.quote_kind.as_deref(), Some("asks" | "failure"))
+                .then(|| line.quote.clone())
+                .flatten(),
         }
+    }
+
+    /// AJ-E3878: it worked in the window (turns ended) or its agent
+    /// answered a progress note: what moves a project that has no other
+    /// news, and the evidence its briefing cites.
+    #[must_use]
+    pub const fn moved(&self) -> bool {
+        self.turns.is_some() || self.noted
     }
 
     /// A sentence may cite it: news, a need, or its Account running low.
@@ -130,7 +164,7 @@ impl Outcome {
     /// session that needs the user is never told as progress without it
     /// (the 2026-12-04 rework: "closed a task" alone, for a failed
     /// session, read as all well).
-    fn need_words(&self, after: bool) -> Option<&'static str> {
+    pub(super) fn need_words(&self, after: bool) -> Option<&'static str> {
         Some(match (self.state.as_str(), after) {
             ("failed", false) => "stopped with an error",
             ("failed", true) => "is now stopped with an error",
@@ -312,6 +346,75 @@ impl Outcome {
         })
     }
 
+    /// 0.5.9 (the report-day gate: Rosa's German report fell back to
+    /// these lines in English): its line for a German reader, true of it
+    /// by construction as [`Self::led`]'s, its names as written in German
+    /// quotation marks. None without an outcome.
+    #[must_use]
+    pub fn line_de(&self) -> Option<String> {
+        let mut did: Vec<String> = Vec::new();
+        match self.state.as_str() {
+            "finished" => did.push("ist fertig".into()),
+            "stopped" => did.push("hat angehalten".into()),
+            _ => {}
+        }
+        match self.task {
+            Some(TaskState::Done) => did.push("hat eine Aufgabe erledigt".into()),
+            Some(TaskState::Blocked) => did.push("hat eine blockierte Aufgabe".into()),
+            Some(TaskState::InReview) => did.push("hat eine Aufgabe in Pr\u{fc}fung".into()),
+            None => {}
+        }
+        if self.merged {
+            did.push("hat einen gemergten Pull Request".into());
+        }
+        if self.restarted {
+            did.push("wurde nach einem Absturz neu gestartet".into());
+        }
+        if self.failed.is_some() && did.is_empty() && !self.is_need() {
+            did.push("hat fehlschlagende Tests".into());
+        }
+        let told = self.is_need() && !self.need_new;
+        let need = match self.state.as_str() {
+            "failed" => Some("ist mit einem Fehler angehalten"),
+            "asks" => Some("wartet auf deine Antwort"),
+            "limit" => Some("hat sein Nutzungslimit erreicht"),
+            "stuck" => Some("scheint festzustecken"),
+            _ => None,
+        };
+        if let Some(words) = need
+            && (!did.is_empty() || !told)
+        {
+            did.push(words.into());
+        }
+        if did.is_empty() {
+            return None;
+        }
+        let tests = match (self.failed, self.passed) {
+            (Some(f), Some(p)) => Some(format!("{f} von {} fehlschlagenden Tests", p + f)),
+            (Some(f), None) => Some(format!("{f} fehlschlagenden Tests")),
+            (None, Some(p)) if self.landed() => Some(format!("allen {p} bestandenen Tests")),
+            _ => None,
+        };
+        let files = self.files_changed().map(|n| match n {
+            1 => "1 ge\u{e4}nderten Datei".to_owned(),
+            n => format!("{n} ge\u{e4}nderten Dateien"),
+        });
+        let results = match (tests, files) {
+            (Some(t), Some(f)) => format!(", mit {t} und {f}"),
+            (Some(r), None) | (None, Some(r)) => format!(", mit {r}"),
+            (None, None) => String::new(),
+        };
+        let joined = match did.split_last() {
+            Some((last, rest)) if !rest.is_empty() => format!("{} und {last}", rest.join(", ")),
+            _ => did.join(""),
+        };
+        let name = quote_de(&self.name);
+        Some(match self.project.as_deref() {
+            Some(p) => format!("{name} in {} {joined}{results}.", quote_de(p)),
+            None => format!("{name} {joined}{results}."),
+        })
+    }
+
     /// Its line's facts for the model, after the words to begin with
     /// (without the project when they hold it: told twice, the model said
     /// it twice, "For “api”, “Cart endpoints” closed a task in “api”").
@@ -370,6 +473,24 @@ impl Outcome {
             .into_iter()
             .flatten()
             .filter_map(|n| usize::try_from(n).ok())
+            .collect()
+    }
+
+    /// Row 57 (the coordinator's audit): the numbers its need's own words
+    /// hold ([`Self::asked`]: "returns 403" in the question it asks): a
+    /// sentence telling what it waits on may say them. Only a need's: a
+    /// record's last words or a project's note never make a figure
+    /// allowed (rows 59 and 61: an unmeasured "80% done").
+    #[must_use]
+    pub fn asked_numbers(&self) -> Vec<usize> {
+        if !self.is_need() {
+            return Vec::new();
+        }
+        self.asked
+            .as_deref()
+            .unwrap_or_default()
+            .split(|c: char| !c.is_ascii_digit())
+            .filter_map(|digits| digits.parse::<usize>().ok())
             .collect()
     }
 
@@ -501,20 +622,51 @@ pub fn claims(text: &str) -> Vec<Claim> {
     out
 }
 
-/// The quoted names a sentence uses (“…”).
+/// The quoted names a sentence uses: English “…”, German „…“ and
+/// «…» (AJ-E3878: a German briefing quotes its names the German way).
 #[must_use]
 pub fn quoted(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut rest = text;
-    while let Some(open) = rest.find('\u{201c}') {
-        let after = &rest[open + '\u{201c}'.len_utf8()..];
-        let Some(close) = after.find('\u{201d}') else {
-            break;
-        };
-        out.push(after[..close].to_owned());
-        rest = &after[close + '\u{201d}'.len_utf8()..];
+    split_quotes(text).1
+}
+
+/// The closing mark of a quotation that `c` opens.
+const fn closer(c: char) -> Option<char> {
+    match c {
+        '\u{201c}' => Some('\u{201d}'),
+        '\u{201e}' => Some('\u{201c}'),
+        '\u{ab}' => Some('\u{bb}'),
+        _ => None,
     }
-    out
+}
+
+/// `text` split into its words outside quotation marks (each quotation
+/// a space), the names it quotes in order, and whether a quotation is
+/// left open at its end (it runs to the end, a name too).
+#[must_use]
+pub fn split_quotes(text: &str) -> (String, Vec<String>, bool) {
+    let mut plain = String::new();
+    let mut names = Vec::new();
+    let mut open: Option<(char, String)> = None;
+    for c in text.chars() {
+        match &mut open {
+            None => match closer(c) {
+                Some(close) => open = Some((close, String::new())),
+                None => plain.push(c),
+            },
+            Some((close, name)) if c == *close => {
+                names.push(std::mem::take(name));
+                open = None;
+                plain.push(' ');
+            }
+            Some((_, name)) => name.push(c),
+        }
+    }
+    let unclosed = open.is_some();
+    if let Some((_, name)) = open {
+        names.push(name);
+        plain.push(' ');
+    }
+    (plain, names, unclosed)
 }
 
 /// The claims that name a need's state now (`failed`: an error or a
@@ -542,7 +694,13 @@ pub fn names_state(text: &str, state: &str) -> bool {
 /// A line's facts for the model, in order: `(field, value)`.
 pub type Facts = Vec<(&'static str, serde_json::Value)>;
 
-/// “name”.
+/// `name` in German quotation marks: „name“.
+#[must_use]
+pub fn quote_de(name: &str) -> String {
+    format!("\u{201e}{name}\u{201c}")
+}
+
+/// `name` in quotation marks: “name”.
 #[must_use]
 pub fn quote(name: &str) -> String {
     format!("\u{201c}{name}\u{201d}")

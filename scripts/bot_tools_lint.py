@@ -123,6 +123,37 @@ ALLOWED = (
     # 0.5.7 (class E, must 27): whether a reply is in German (pure words).
     "crate::features::bot::reply_lang::in_german",
     "crate::features::bot::reply_lang::unquoted",
+    # 0.5.9 (AJ-E3873): the user's card heading (a constant) and the fact
+    # a name is kept as (pure text). `remember` and `forget` only draft:
+    # the turn applies the draft to Bot's own memory store after the run
+    # (`run_turn::kept_memory`), Bot's one write, held by the guardrails
+    # test `bot_memory_is_bots_one_write_and_only_to_its_own_store`.
+    "crate::features::bot::user_card::HEADING",
+    "crate::features::bot::memory::name_fact",
+    # 0.5.9 (the coordinator's ruling: no word lists for a language):
+    # `remember`'s structured `reply_language` checked as a BCP-47 tag,
+    # and the fact it is kept as, by the language's name (pure text). Only
+    # drafted; applied by `run_turn::kept_memory` like the name.
+    "crate::features::bot::memory::lang_tag",
+    "crate::features::bot::memory::lang_fact",
+    "crate::features::bot::memory::lang_name",
+    # 0.5.9 (AJ-E3872): the world model's feature nodes, what changed
+    # lately and the facets of a record's line, as sections (constants)
+    # ranked like every section, a node's area and its line (pure text);
+    # their facts are read through `status_read` (`app_reads`).
+    "crate::features::bot::features::FEATURES",
+    "crate::features::bot::features::Feature",
+    "crate::features::bot::features::RECENT",
+    "crate::features::bot::features::sections",
+    "crate::features::bot::features::area",
+    "crate::features::bot::features::node_line",
+    # Bot's own topics' sections (constants), ranked the same way.
+    "crate::features::bot::about::TOPICS",
+    # 0.5.9 (AJ-E3872): a line's records cited by their handles (pure
+    # text), and the records a question names whole (a read of the run's
+    # own snapshot, the world model's match).
+    "crate::features::ai::world::resolve::cite",
+    "crate::features::ai::world::assemble::named_in",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
@@ -140,7 +171,26 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::ai::world::assemble::assemble",
     "crate::features::ai::world::assemble::Ask",
     "crate::features::ai::world::assemble::WorldContext",
+    # 0.5.9 (AJ-E3872): the facets a question asks about (pure, from its
+    # words and meaning), and the feature nodes' facts read now (each from
+    # its own module's read: the scheduler's rows, the settings, the
+    # watches' store).
+    "crate::features::ai::world::resolve::FacetScores",
+    "crate::features::bot::features::facet_scores",
+    "crate::features::bot::features::facts",
+    # 0.5.9 (must 66): the reports' set times and days, read only.
+    "crate::features::bot::features::report_schedule",
     "crate::features::bot::memory::row_of",
+    # 0.5.9 (AJ-E3873): the user's card from the kept notes: a record's
+    # info and the name's key (pure), the card's lines (pure, from read
+    # data).
+    "crate::features::bot::memory::info_of",
+    "crate::features::bot::memory::NAME_KEY",
+    # 0.5.9: the reply language's one key (a constant), for the card.
+    "crate::features::bot::memory::LANG_KEY",
+    "crate::features::bot::user_card::Told",
+    "crate::features::bot::user_card::TOLD_MAX",
+    "crate::features::bot::user_card::lines",
     # ADR-0042 §6.2: the stated report preferences, a pure read.
     "crate::features::reports::prefs::read",
     # 0.5.5 J22: a pool's messages read without marking any read, and the

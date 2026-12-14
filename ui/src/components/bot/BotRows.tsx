@@ -11,7 +11,7 @@ import { useId, useState, type JSX, type ReactNode } from "react";
 import { RowMarkFor } from "./BotRowMark";
 import { RUNWAY_FILL, runwayState } from "../../lib/runway-look";
 import { IconArrowRight, IconBookmark, IconEye } from "./bot-icons";
-import { useBotNav } from "./bot-nav";
+import { opens, useBotNav } from "./bot-nav";
 import { Marked } from "./Marked";
 import { STATE_WORDS, rowLabel, rowPlace, stateLevel, stateSub, WORDS } from "../../lib/bot-words";
 import type { BotRowInfo } from "../../types/generated/BotRowInfo";
@@ -105,10 +105,10 @@ function BotRow({ row, now, find, onWatch, alias }: { row: BotRowInfo; now: numb
       <button
         type="button"
         className="col-span-1 flex min-w-0 flex-col items-start text-left outline-none after:absolute after:inset-0 after:rounded-[10px] focus-visible:after:ring-2 focus-visible:after:ring-accent/60"
-        onClick={() => !row.gone && nav.openRow(row)}
+        onClick={() => opens(row) && nav.openRow(row)}
         aria-describedby={stateId}
         title={rowLabel(row, now)}
-        aria-disabled={row.gone || undefined}
+        aria-disabled={!opens(row) || undefined}
         data-testid="bot-row-open"
       >
         {/* 0.5.2 G74 (RW1 Part T, T4): the column's width at most, so the

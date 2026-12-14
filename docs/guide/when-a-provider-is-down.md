@@ -1,5 +1,7 @@
 # When an AI provider is down
 
+<!-- asks: What do I do when Claude is down? | Does the app notice when a provider has an outage? | How do I move my sessions to another provider? | Why didn't it switch my work automatically? | The AI service is not responding, can I keep working? -->
+
 AI Juggler doesn't detect outages. One failed request isn't an outage, and
 moving work on a false alarm does more harm than moving it by hand. When you
 decide an AI provider is down, move each session you need yourself:

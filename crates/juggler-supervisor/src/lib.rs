@@ -61,6 +61,8 @@ pub use ports::{
     WELL_KNOWN_DEV_PORTS, classify_listeners, well_known_hint,
 };
 pub use ring::OutputRing;
+#[cfg(any(test, feature = "test-support"))]
+pub use supervisor::TableForTests;
 pub use supervisor::{
     CollectorWork, DriverPipes, LiveProcessStats, LiveStatsCollector, ObservedRoot, ObservedTree,
     ProcessBrief, ProcessFacts, ProcessRow, ProcessTable, SpawnedProcess, Supervisor, TreeSample,

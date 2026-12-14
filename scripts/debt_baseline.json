@@ -251,12 +251,6 @@
  "crates/juggler-adapters/src/subtasks.rs": {
   "jscpd:lines": 38
  },
- "crates/juggler-agentbridge/src/hook.rs": {
-  "jscpd:lines": 14
- },
- "crates/juggler-agentbridge/src/wire.rs": {
-  "jscpd:lines": 7
- },
  "crates/juggler-app/src/crash.rs": {
   "jscpd:lines": 13
  },
@@ -374,17 +368,11 @@
  "crates/juggler-app/src/features/runtime/commands.rs": {
   "jscpd:lines": 7
  },
- "crates/juggler-app/src/features/runtime/driver.rs": {
-  "jscpd:lines": 8
- },
  "crates/juggler-app/src/features/runtime/launch.rs": {
   "jscpd:lines": 15
  },
  "crates/juggler-app/src/features/runtime/trust.rs": {
   "jscpd:lines": 12
- },
- "crates/juggler-app/src/features/sessions/limits.rs": {
-  "jscpd:lines": 8
  },
  "crates/juggler-app/src/features/staging/mod.rs": {
   "jscpd:lines": 13
@@ -460,9 +448,6 @@
  },
  "crates/juggler-app/src/usage_stats.rs": {
   "jscpd:lines": 12
- },
- "crates/juggler-core/src/messaging.rs": {
-  "jscpd:lines": 6
  },
  "crates/juggler-core/src/storage/accounts.rs": {
   "jscpd:lines": 20

@@ -373,6 +373,20 @@ What differs from an app built on this Mac with `just app`, for a walk:
 | Toolchain | The release build's pinned tauri-cli, pnpm and Node (`.github/actions/macos-app-toolchain`), the runner's Xcode SDK | Closer to the release than a local build |
 | First open | Checked on the runner in a real window, through System Events (the runner's Accessibility and Automation grants); a probe fails the job with that reason if a runner lacks them | The headless `first_open_measure` runs first either way |
 
+**Dev walks never ask your sessions (D-196).** Bot's progress note ("Ask
+each agent for a progress note", on by default) sends one question into
+idle sessions before a report. Every AI Juggler Dev build, debug or
+release-mode, this release candidate included, is a Dev-identity build
+(`aij_dev_identity`, `crates/juggler-app/build_support/dev_identity.rs`):
+it asks only the Apps named in `AIJ_NOTE_LAB_APPS`, and with no list asks
+nobody. So a walk on the real HOME, beside the installed Nightly, never
+puts the question into your own sessions or asks them twice; nobody has to
+remember to turn the switch off. Only the progress-note lab sets the list
+(the Dev lab CLI App and aij-test). The same holds for opening a closed
+Claude app profile to read its usage while you're away (D-197): a Dev build
+opens only the profiles named in `AIJ_USAGE_LAB_APPS`, and with no list
+none. Nightly, Beta and Stable builds have no such code.
+
 ## Each release
 
 **Work in batches (D-137, a standing rule).** Every release, walk and design check:
@@ -381,6 +395,35 @@ What differs from an app built on this Mac with `just app`, for a walk:
 - fix together, then one build or recapture, then one re-walk;
 - name the exit RC in advance.
 Never round after round of single fixes. See the decision log for the full rule.
+
+**Back after a night away (AJ-E3870), every release from 0.5.9.** Bot's
+reports broke where users meet them first, so a walk on real-shaped data
+gates each release, and briefings' UI work runs it too: real writers on a
+seeded lab, never hand-made rows. `just night-away walk <app>` sets up NA1
+(`docs/qa/scenarios/NA1-back-after-a-night-away.toml`) and opens the
+release candidate's app on it: sessions in two Claude Desktop profiles
+(one near its limit) and in Claude Code and Codex, worked in through the
+night; then `tests/qa_night_away.rs` replays the night through the app's
+own report runner on its own clock: the last look 11 h back through
+Home's own path, the report times through the report settings' Save, each
+event heard as the bus hears it, and five or more Bot reports posted at
+their times by the scheduler, the rollup, the briefings, the checks and
+the writer (a lab model briefs each project from its call's facts, through
+the real checks; one report is drafted by a model that gives nothing, so
+code's own lines are walked too; an agent answers its progress note), and
+one switch is made through the switch's own path on stand-in tools. Walk Home under every lens
+(All, Bot reports, Needs you, Sessions) and the Reports view, light and
+dark, a screenshot of each, checked by eye (`docs/qa/0.5-walks/NA1.md`).
+It fails on a report missing or shown twice, a row in generic words
+("Something changed."), a digest on the Bot reports lens, or a report out
+of order. `just night-away teardown` ends the lab.
+
+**The guide Bot answers from (AJ-E3872), every release from 0.5.9.** Bot
+answers "how do I…" from `docs/guide`, bundled into the app. Run `just
+guide-staleness` and read each page it flags: a Settings path the app no
+longer has, or a page whose code changed in later commits than the page.
+It is a report and never fails; fix a page that no longer says what the
+app does before the release.
 
 **Nightly** needs nothing from you: every day (03:00 UTC) that something
 that ships has changed on `main` since the newest `vX.Y.Z` tag,

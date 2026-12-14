@@ -117,7 +117,9 @@ export function useNavigation() {
   }, []);
   // F7: ⌘K's "Search History for …" opens History searching for it.
   const [historyQuery, setHistoryQuery] = useState("");
-  useEffect(() => void (global !== "history" && setHistoryQuery("")), [global]);
+  useEffect(() => {
+    if (global !== "history") setHistoryQuery("");
+  }, [global]);
   // 0.4.2: the view a link named on the screen it opened (Accounts'
   // "out", Processes' Needs attention), by its id (lib/landing): kept
   // while that screen is open, so it lands the same however it opened.

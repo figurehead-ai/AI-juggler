@@ -40,15 +40,15 @@ describe("AJ-E1505 Settings › Sessions", () => {
     expect(document.getElementById(stuck.getAttribute("aria-describedby")!)!.textContent).toContain("Looks stuck");
     const terminal = screen.getByTestId("settings-terminal");
     expect(terminal.hasAttribute("data-open")).toBe(false);
-    expect((screen.getByLabelText("Font size") as HTMLInputElement).value).toBe("12.5");
-    expect((screen.getByLabelText("Scrollback") as HTMLInputElement).value).toBe("5000");
+    expect(screen.getByLabelText<HTMLInputElement>("Font size").value).toBe("12.5");
+    expect(screen.getByLabelText<HTMLInputElement>("Scrollback").value).toBe("5000");
     // At the defaults, no Reset.
     expect(screen.queryByText(/^Reset to/)).toBeNull();
   });
 
   it("saves on Enter, never mid-typing, and offers Reset until it's back at the default", async () => {
     await renderLoaded();
-    const stuck = screen.getByLabelText("Stuck after") as HTMLInputElement;
+    const stuck = screen.getByLabelText<HTMLInputElement>("Stuck after");
     fireEvent.change(stuck, { target: { value: "1" } });
     expect(stored()).toBeUndefined();
     fireEvent.change(stuck, { target: { value: "10" } });
@@ -68,7 +68,7 @@ describe("AJ-E1505 Settings › Sessions", () => {
 
   it("says why a value outside its range isn't saved, and keeps the old one", async () => {
     await renderLoaded();
-    const scrollback = screen.getByLabelText("Scrollback") as HTMLInputElement;
+    const scrollback = screen.getByLabelText<HTMLInputElement>("Scrollback");
     fireEvent.change(scrollback, { target: { value: "100" } });
     await act(async () => {
       fireEvent.blur(scrollback);

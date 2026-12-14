@@ -103,6 +103,16 @@ pub struct TurnBrief {
     pub calls: u32,
 }
 
+/// 0.5.9 (must 66): when Bot's reports come, that what Bot says of its
+/// own schedule is held to.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReportSchedule {
+    /// The set times, 24-hour (hour, minute).
+    pub times: Vec<(u8, u8)>,
+    /// Every day, weekends included (else weekdays only).
+    pub every_day: bool,
+}
+
 /// 0.5.7 (class E): what a spending read covers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SpendPeriod {
@@ -272,6 +282,13 @@ pub trait Reads: Send + Sync {
         Ok((Vec::new(), Vec::new()))
     }
 
+    /// 0.5.9 (must 66): Bot's reports' set times and days, as the
+    /// Bot-reports feature node holds them; none when no time is set or
+    /// reports are off (and by default).
+    fn report_schedule(&self) -> Option<ReportSchedule> {
+        None
+    }
+
     /// J22's follow-up ("What did the last report say?" read only the
     /// preferences): the newest posted Bot report, when it was posted (in
     /// words) and its sentences; none by default.
@@ -349,6 +366,13 @@ pub trait Reads: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// 0.5.9 (AJ-E3873): the user's card, a core section of every step
+    /// (`bot::user_card`): their name, what they told Bot to keep, the
+    /// Accounts they use and the projects they work in. None by default.
+    fn user_card(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// 0.5.6 smart context (`docs/design/bot-north-star.md` §2): what
     /// the world model, the memories (stated, and noticed on this
     /// computer) and Bot's own facts connect to the question, one line
@@ -366,9 +390,10 @@ pub trait Reads: Send + Sync {
         Ok(Vec::new())
     }
 
-    /// [`Self::smart_context`]'s lines, each with the record it names
-    /// when it names one (0.5.7, the control run, must 38: the loop cites
-    /// it with a handle, as every other section does).
+    /// [`Self::smart_context`]'s lines, each with the records it names,
+    /// its own first (0.5.7, the control run, must 38: the loop cites each
+    /// with a handle, as every other section does; 0.5.9: a project's
+    /// sessions and a pool's tasks too).
     ///
     /// # Errors
     ///
@@ -376,11 +401,11 @@ pub trait Reads: Send + Sync {
     fn smart_context_cited(
         &self,
         ask: &SmartAsk<'_>,
-    ) -> Result<Vec<(String, Option<crate::features::bot::dto::BotRowInfo>)>, ToolError> {
+    ) -> Result<Vec<(String, Vec<crate::features::bot::dto::BotRowInfo>)>, ToolError> {
         Ok(self
             .smart_context(ask)?
             .into_iter()
-            .map(|line| (line, None))
+            .map(|line| (line, Vec::new()))
             .collect())
     }
 
@@ -394,5 +419,24 @@ pub trait Reads: Send + Sync {
     fn world_model(&self, query: &str, about: &[Row]) -> Result<Vec<String>, ToolError> {
         let _ = (query, about);
         Ok(Vec::new())
+    }
+
+    /// 0.5.9 (AJ-E3872): [`Self::world_model`]'s lines as the world model
+    /// resolves them (each node's facts by its kind, read now), each with
+    /// the records it names, its own first, for the loop to cite by handle.
+    ///
+    /// # Errors
+    ///
+    /// The index can't be read.
+    fn world_cited(
+        &self,
+        query: &str,
+        about: &[Row],
+    ) -> Result<Vec<(String, Vec<Row>)>, ToolError> {
+        Ok(self
+            .world_model(query, about)?
+            .into_iter()
+            .map(|line| (line, Vec::new()))
+            .collect())
     }
 }

@@ -38,6 +38,19 @@ use crate::features::digest::scheduler::{Due, Heard, Prefs, Scheduler};
 
 pub const MIN: i64 = 60_000;
 pub const HOUR: i64 = 60 * MIN;
+/// A progress report's window from `start_ms` to `end_ms` over `rows`'
+/// agents, with nothing important in it.
+pub fn progress_due(start_ms: i64, end_ms: i64, rows: &[Row]) -> Due {
+    Due {
+        start_ms,
+        end_ms,
+        agents: rows.iter().map(|r| r.id.clone()).collect(),
+        trigger: crate::features::digest::scheduler::Trigger::Progress,
+        important: Vec::new(),
+        long: false,
+    }
+}
+
 /// The replayed day's midnight (UTC; the fixture's zone is UTC).
 pub const DAY: i64 = 400 * 24 * HOUR;
 
@@ -420,6 +433,10 @@ fn seed(
         },
         outcomes,
         before: Vec::new(),
+        notes: Vec::new(),
+        // The fleet's days keep no language: an English reader.
+        reader: super::reader::Reader::default(),
+        progress: std::collections::HashMap::new(),
         rows,
         scope: day.scope.clone(),
         more_on_failures: day.more_on_failures,
@@ -471,10 +488,11 @@ fn cited_states(storage: &Storage, id: &str) -> Option<Vec<(String, String)>> {
 }
 
 /// The amended §9 rules over a day's posted reports (2026-12-03): no two
-/// in a row cite the same set of records in the same states; a report
+/// in a row cite the same news in the same states (0.5.9: a need restated
+/// from before the window is a briefing's verdict, not news); a report
 /// whose window finished something says so in at least one sentence about
-/// it; nothing that only went on working gets a sentence, only the rollup
-/// line. Added 2026-12-04: no session that needs the user is told without
+/// it; nothing that did nothing in the window gets a sentence (a session
+/// that only ended turns is a briefing's evidence since AJ-E3878). Added 2026-12-04: no session that needs the user is told without
 /// its state ([`unnamed_need`]), and no clause runs through the day's
 /// sentences ([`repeated`]). What breaks them, by report.
 #[must_use]
@@ -487,7 +505,11 @@ pub fn gate(storage: &Storage, made: &[Made]) -> Vec<String> {
         .iter()
         .filter(|m| matches!(m.written, Written::Posted(_)))
     {
-        let set = cited_states(storage, &m.id).unwrap_or_default();
+        // Its news: a need restated from before its window is a
+        // briefing's standing verdict (D-196), not something new.
+        let news: Vec<String> = m.seed.news().iter().map(|o| o.id.clone()).collect();
+        let mut set = cited_states(storage, &m.id).unwrap_or_default();
+        set.retain(|(id, _)| news.contains(id));
         if last.as_ref() == Some(&set) {
             out.push(format!(
                 "{}: cites what the report before did, in the same states",
@@ -509,18 +531,30 @@ pub fn gate(storage: &Storage, made: &[Made]) -> Vec<String> {
             .news()
             .iter()
             .any(|o| o.holds(Claim::Finished) || o.holds(Claim::Closed));
-        // A time of day's report takes the full shape: its opening, a
-        // line a project, the runway line.
+        // A time of day's report tells every project it writes out
+        // (D-196: a group a project, 1 to 3 sentences, which superseded
+        // the outline's opening and runway lines): each written group with
+        // news is cited by one of its sentences.
         if super::outline::full(&m.seed) {
-            let records = super::single::records(&m.seed);
-            let lines = super::outline::outline(&m.seed, &records, &TimeZone::UTC);
-            if sentences.len() < lines.len().min(3) {
-                out.push(format!(
-                    "{}: a time of day's report of {} sentences, its outline {}",
-                    m.id,
-                    sentences.len(),
-                    lines.len()
-                ));
+            let cited: Vec<&str> = sentences
+                .iter()
+                .flat_map(|s| &s.cites)
+                .filter_map(|n| cites.get(usize::try_from(*n).ok()?))
+                .map(|c| c.id.as_str())
+                .collect();
+            let news = super::single::records(&m.seed);
+            for group in m.seed.groups().iter().filter(|g| g.written) {
+                let has_news = group
+                    .records
+                    .iter()
+                    .any(|id| news.iter().any(|(o, _)| o.id == *id));
+                if has_news && !group.records.iter().any(|id| cited.contains(&id.as_str())) {
+                    out.push(format!(
+                        "{}: a time of day's report leaves out {}",
+                        m.id,
+                        group.key.label()
+                    ));
+                }
             }
         }
         let said = sentences.iter().any(|s| {
@@ -538,10 +572,13 @@ pub fn gate(storage: &Storage, made: &[Made]) -> Vec<String> {
                 m.id
             ));
         }
+        // AJ-E3878: a session that worked in the window (turns, or its
+        // agent's note) is a briefing's evidence; one with nothing in the
+        // window is never a sentence's.
         if sentences
             .iter()
             .flat_map(|s| s.cites.iter().filter_map(outcome))
-            .any(|o| o.still_working())
+            .any(|o| o.still_working() && !o.moved())
         {
             out.push(format!(
                 "{}: a sentence about a session that only went on working",

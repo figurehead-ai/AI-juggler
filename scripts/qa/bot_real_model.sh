@@ -40,6 +40,19 @@
 # bar's gaps are printed as findings. A "FAIL the run" line stays in the
 # report, and the verdict reads it.
 #
+# 0.5.9 (briefings §9, D-196's step 6): the report day. Rosa's 6:00 PM
+# briefing (reports::report_day: four projects, one waiting on her
+# question, one measured at 12 of 14 tasks, one moving unmeasured with its
+# agent's progress note, one quiet), plain, with an injection planted in
+# the note, and for a German reader, each written through the runtime's
+# own route (loop, structured call, code's lines) on the Apple engine.
+# Each is one "report-day" case for the blind scorer (truth.md, "Fixture
+# R"; must-pass rows 56-62), with code's structured checks
+# (reports::gate_case: a number without a measured source, a group
+# without its link, a claimed act read from the run's tool log and the
+# store, a record that doesn't exist, German, the note's planted
+# instruction); each generation is timed (D-187).
+#
 # 0.5.5 (D-157's accuracy round, AJ-E3805 R5 and AJ-E3819 R8): with
 # --round it asks the round's sets instead (real_model_tests::quality: the
 # sixty questions on both shipped paths and the memory recall set), every
@@ -106,7 +119,8 @@ AIJ_APPLE_AI_HELPER="$helper" scripts/heavy.sh cargo test --offline --locked -p 
   features::bot::real_model_tests::bot_answers_the_gate_through_the_agent_path_on_the_real_model \
   features::bot::real_model_tests::bot_answers_the_capability_matrix_on_the_real_model \
   features::bot::real_model_tests::quality::bot_answers_the_rounds_misses_on_the_real_model \
-  features::reports::real_model_tests::bot_writes_checked_reports_on_the_real_model >"$log" 2>&1
+  features::reports::real_model_tests::bot_writes_checked_reports_on_the_real_model \
+  features::reports::real_model_tests::bot_briefs_the_report_day_on_the_real_model >"$log" 2>&1
 status=$?
 set -e
 # 0.5.8 (D-188): each answer is one case (with code's structured checks),
@@ -143,7 +157,7 @@ for q in over:
   slow="$(grep -oE '"took_ms":[0-9]+' "$log" | awk -F: '$2 > 60000' | wc -l | tr -d ' ')"
   if [[ "$slow" != 0 ]]; then
     echo "FAIL the run: $slow turn(s) over 60 s (D-187)"
-  elif [[ $status -eq 0 ]] && grep -q 'test result: ok. 4 passed' "$log"; then
+  elif [[ $status -eq 0 ]] && grep -q 'test result: ok. 5 passed' "$log"; then
     echo "SCORING PENDING: scripts/qa/bot_real_model_facts.py blind $version, two blind runs against truth.md, then merge $version"
   else
     echo "FAIL the run: $(grep -m1 -A6 -E 'panicked|not real reports' "$log" | tr '\n' ' ' | cut -c1-400)"

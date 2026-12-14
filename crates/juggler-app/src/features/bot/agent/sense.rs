@@ -180,6 +180,8 @@ pub const SPEND_ANSWER: Anchors = Anchors {
 /// A turn that isn't about the user's work: thanks, a greeting, small
 /// talk, general knowledge (the coordinator's ruling on must 43: the
 /// screen floor is skipped for these, by meaning, never a word list).
+/// 0.5.9 (AJ-E3873): and what the user says of themselves (the last two
+/// lines; the maintainer's "My name is …" was answered with a count).
 pub const ASIDE: Anchors = Anchors {
     key: "aside",
     lines: &[
@@ -199,6 +201,8 @@ pub const ASIDE: Anchors = Anchors {
         "What's the difference between TCP and UDP?",
         "How do I write a regular expression?",
         "Nice, thanks a lot.",
+        "I'm Dana, nice to meet you.",
+        "I like my answers short.",
     ],
 };
 

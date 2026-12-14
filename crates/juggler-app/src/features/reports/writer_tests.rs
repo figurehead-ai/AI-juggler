@@ -57,14 +57,6 @@ fn session(name: &str, state: BotState) -> Row {
 
 fn seed(scope: Scope) -> Seed {
     Seed {
-        due: Due {
-            start_ms: DAY + 9 * HOUR,
-            end_ms: DAY + 13 * HOUR,
-            agents: vec!["api".into(), "web-app".into(), "docs".into()],
-            trigger: Trigger::Scheduled,
-            important: Vec::new(),
-            long: false,
-        },
         rollup: DigestInfo {
             start_ms: DAY + 9 * HOUR,
             end_ms: DAY + 13 * HOUR,
@@ -78,22 +70,24 @@ fn seed(scope: Scope) -> Seed {
             }],
             ..DigestInfo::default()
         },
-        rows: vec![
-            session("api", BotState::Finished),
-            session("web-app", BotState::AsksYou),
-            session("docs", BotState::Finished),
-        ],
         scope,
-        more_on_failures: false,
-        sentences: 3,
-        prefs_lines: Vec::new(),
-        cared: Vec::new(),
-        dislikes: Vec::new(),
-        openers: Vec::new(),
-        digest_subject: None,
-        folders: std::collections::HashMap::new(),
-        outcomes: Vec::new(),
-        before: Vec::new(),
+        ..Seed::plain(
+            Due {
+                start_ms: DAY + 9 * HOUR,
+                end_ms: DAY + 13 * HOUR,
+                agents: vec!["api".into(), "web-app".into(), "docs".into()],
+                trigger: Trigger::Scheduled,
+                important: Vec::new(),
+                long: false,
+            },
+            vec![
+                session("api", BotState::Finished),
+                session("web-app", BotState::AsksYou),
+                session("docs", BotState::Finished),
+            ],
+            Vec::new(),
+            std::collections::HashMap::new(),
+        )
     }
 }
 
@@ -133,6 +127,34 @@ fn draft(sentences: &[(&str, &[Row])]) -> Drafted {
         unchecked: 0,
         fallbacks: Vec::new(),
     })
+}
+
+/// `said` about `seed`'s first record, with code's two lines for it as
+/// the fallbacks, written as `id` and read back.
+fn written(
+    storage: &Storage,
+    seed: &Seed,
+    said: &[&str],
+    fallbacks: &[String],
+    id: &str,
+) -> juggler_core::storage::memory::reports::ReportRow {
+    let first = seed.rows[0].clone();
+    let pairs: Vec<(&str, &[Row])> = said
+        .iter()
+        .map(|text| (*text, std::slice::from_ref(&first)))
+        .collect();
+    let Drafted::Draft(mut d) = draft(&pairs) else {
+        unreachable!()
+    };
+    d.fallbacks = fallbacks
+        .iter()
+        .map(|text| Sentence {
+            text: text.clone(),
+            rows: vec![first.clone()],
+        })
+        .collect();
+    write_with(storage, &Scripted::new(vec![Drafted::Draft(d)]), seed, id);
+    storage.bot_reports().get(id).unwrap().unwrap()
 }
 
 fn write_with(storage: &Storage, drafter: &Scripted, seed: &Seed, id: &str) -> Written {
@@ -307,27 +329,6 @@ fn a_scope_preference_holds_in_the_sentences_and_the_needs() {
     );
 }
 
-/// 0.5.7 (item 1, Dev): the loop's first step names each report line's
-/// records by the handles the run issued, never by raw ids, so the
-/// model's sentences can cite them (its drafts were refused for
-/// `no_refs` and `claim` when it saw only session ids).
-#[test]
-fn the_loops_report_lines_name_records_by_their_handles() {
-    use crate::features::ai::tools::RefTable;
-    let s = progress_seed();
-    let mut refs = RefTable::default();
-    let handles: Vec<String> = s.rows.iter().map(|row| refs.issue(row)).collect();
-    let text = crate::features::reports::runtime::report_lines(&s, &refs, &jiff::tz::TimeZone::UTC);
-    let lines: Vec<&str> = text.lines().skip(1).collect();
-    assert!(!lines.is_empty(), "{text}");
-    for line in &lines {
-        assert!(
-            handles.iter().any(|h| line.contains(&format!("\"{h}\""))),
-            "a line names its records by handle: {line}"
-        );
-    }
-}
-
 /// 0.5.7 (found on Dev): "“Desktop Jive GUI” looks stuck" was told at
 /// 7:35 and again at 7:50, as only the newest report's items counted as
 /// told. Every report posted in the last two hours counts.
@@ -387,5 +388,143 @@ fn what_any_recent_report_told_counts_as_told() {
     assert!(
         !told.iter().any(|(id, _)| id == "docs"),
         "older than two hours: {told:?}"
+    );
+}
+
+/// 0.5.9 (the report-day gate: Rosa's German report was posted in code's
+/// English lines): for a reader who doesn't read English, a sentence the
+/// check drops is drafted again with its reasons before code's English
+/// line takes its place; an English reader's falls back at once.
+#[test]
+fn another_readers_dropped_sentence_is_drafted_again_first() {
+    let storage = Storage::open_in_memory().unwrap();
+    let mut s = progress_seed();
+    s.reader.lang = crate::features::bot::dto::BotLang::De;
+    let api = s.rows[0].clone();
+    let with_fallback = |text: &str| {
+        let Drafted::Draft(mut d) = draft(&[(text, std::slice::from_ref(&api))]) else {
+            unreachable!()
+        };
+        d.fallbacks = vec![Sentence {
+            text: "\u{201c}api\u{201d} finished.".into(),
+            rows: vec![api.clone()],
+        }];
+        Drafted::Draft(d)
+    };
+    let drafter = Scripted::new(vec![
+        with_fallback("\u{201e}api\u{201c} ist \u{201e}fertig\u{201c}."),
+        with_fallback("\u{201e}api\u{201c} ist fertig."),
+    ]);
+    write_with(&storage, &drafter, &s, "r-de");
+    assert_eq!(
+        drafter.told.borrow().len(),
+        2,
+        "drafted again, not posted in English"
+    );
+    let row = storage.bot_reports().get("r-de").unwrap().unwrap();
+    assert!(row.sentences.contains("ist fertig"), "{}", row.sentences);
+
+    let s = progress_seed();
+    let drafter = Scripted::new(vec![with_fallback(
+        "\u{201c}api\u{201d} is \u{201c}done\u{201d}.",
+    )]);
+    write_with(&storage, &drafter, &s, "r-en");
+    assert_eq!(
+        drafter.told.borrow().len(),
+        1,
+        "an English reader falls back at once"
+    );
+}
+
+/// A dropped sentence's fallback only adds a record no kept sentence
+/// already tells: code's line for one record is never posted twice.
+#[test]
+fn a_fallback_never_tells_a_record_twice() {
+    let storage = Storage::open_in_memory().unwrap();
+    let s = progress_seed();
+    let row = written(
+        &storage,
+        &s,
+        &[
+            "\u{201c}api\u{201d} is \u{201c}done\u{201d}.",
+            "\u{201c}api\u{201d} finished after 2 turns.",
+        ],
+        &[
+            "\u{201c}api\u{201d} finished.".to_owned(),
+            "\u{201c}api\u{201d} finished after 2 turns.".to_owned(),
+        ],
+        "r-once",
+    );
+    assert_eq!(
+        row.sentences.matches("\u{201c}api\u{201d}").count(),
+        1,
+        "{}",
+        row.sentences
+    );
+}
+
+/// NA1 (the night-away lab, 2026-12-12): a session with no title of its
+/// own is named in the sentences by its outcome's name ("shop · started
+/// 2:05 AM"), not its row's title, so its fallback was posted beside the
+/// decision that already told it: "At “shop”, “shop · started …” stopped
+/// with an error." then "“shop · started …” stopped with an error in
+/// “shop”." A record told by its outcome's name is told.
+#[test]
+fn a_fallback_never_tells_an_untitled_session_twice() {
+    let storage = Storage::open_in_memory().unwrap();
+    let mut s = progress_seed();
+    let named = "api \u{b7} started 2:05 AM";
+    s.outcomes[0].name = named.to_owned();
+    s.rows[0].title = "Untitled session".to_owned();
+    let row = written(
+        &storage,
+        &s,
+        &[
+            "\u{201c}api\u{201d} is \u{201c}done\u{201d}.",
+            &format!("\u{201c}{named}\u{201d} finished."),
+        ],
+        &[
+            format!("In \u{201c}api\u{201d}, \u{201c}{named}\u{201d} finished."),
+            format!("\u{201c}{named}\u{201d} finished."),
+        ],
+        "r-untitled",
+    );
+    assert_eq!(row.state, "posted");
+    assert_eq!(row.sentences.matches(named).count(), 1, "{}", row.sentences);
+}
+
+/// NA1: code's line for a dropped sentence never tells a need a kept
+/// decision already tells: by record id, whatever its words.
+#[test]
+fn a_fallback_never_retells_a_need_its_decision_told() {
+    let storage = Storage::open_in_memory().unwrap();
+    let mut s = progress_seed();
+    // Its session is untitled, and the kept decision names only its
+    // project: no name check can see it was told.
+    let named = "api \u{b7} started 2:05 AM";
+    s.outcomes[0].state = "failed".to_owned();
+    s.outcomes[0].need_new = true;
+    s.outcomes[0].name = named.to_owned();
+    s.rows[0].title = "Untitled session".to_owned();
+    let row = written(
+        &storage,
+        &s,
+        &[
+            // Refused: a quoted name no record has.
+            "\u{201c}nowhere\u{201d} is held up.",
+            "In \u{201c}api\u{201d}, the session stopped with an error.",
+        ],
+        &[
+            format!("\u{201c}{named}\u{201d} stopped with an error."),
+            "In \u{201c}api\u{201d}, the session stopped with an error.".to_owned(),
+        ],
+        "r-need-once",
+    );
+    assert_eq!(row.state, "posted");
+    assert_eq!(
+        row.sentences.matches("stopped with an error").count(),
+        1,
+        "{}",
+        row.sentences
     );
 }

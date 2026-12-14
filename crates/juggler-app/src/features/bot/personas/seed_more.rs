@@ -103,6 +103,7 @@ impl Seeder {
                     engine: Some("apple"),
                     prefs_rev: None,
                     has_agent_words: false,
+                    groups: "[]",
                     now_ms: at,
                 },
             )

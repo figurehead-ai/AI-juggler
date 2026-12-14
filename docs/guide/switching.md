@@ -1,8 +1,13 @@
 # Switch account
 
-When an account runs out of room, or you'd rather use another tool, you can
-carry a conversation over and keep working. You choose each switch, one
-conversation at a time. AI Juggler never switches for you.
+<!-- asks: How do I carry a conversation to another account? | My account is out of room, how do I keep going? | Can I continue this chat in Codex? | Does AI Juggler switch accounts for me? | How do I switch back to the first account? | What goes along when I switch? | When one account runs out, can it keep going on another? | Can it auto-switch when I hit the limit? | Keep this going on my personal account | Can I keep going with ChatGPT instead? -->
+
+You choose each switch, one conversation at a time, with **Switch
+account…**. AI Juggler never switches for you: work never moves to your
+other account automatically, even when one runs out. When an account runs
+out of room, or you'd rather use another tool, you carry a conversation
+over and keep working. The conversation comes along: whole between two
+apps of the same tool, and as the story so far to another tool.
 
 ## Start a switch
 
@@ -424,8 +429,8 @@ when Codex asks. On an Enterprise or Edu workspace, your admin may have to
 allow it first.
 
 After the switch, whatever this conversation used and the other account
-still has to turn on stays in Settings › Switching › Context packs &
-secrets › **Set up by AI Juggler**, under **Still to turn on**, with the
+still has to turn on stays in Settings › Switching › Handovers and keys ›
+**Set up by AI Juggler**, under **Still to turn on**, with the
 same steps and **Check again**. Each one leaves the list once the account
 has it, or when you choose **Stop reminding me**.
 

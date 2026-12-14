@@ -283,6 +283,15 @@ pub fn publish_for_session(
     events: Vec<Observed>,
     at_ms: i64,
 ) {
+    // D-196: what a session does while Bot's progress note is open (its
+    // turn starting, working, ending) is the note's, never news: no watch,
+    // digest, report or trigger hears it. Its asks, limits and endings
+    // still are.
+    let events: Vec<Observed> = if state.notes.covers(session, at_ms) {
+        events.into_iter().filter(|e| !is_note_routine(e)).collect()
+    } else {
+        events
+    };
     if events.is_empty() {
         return;
     }
@@ -294,6 +303,18 @@ pub fn publish_for_session(
             at_ms,
         },
     );
+}
+
+/// D-196: what a progress note's turn does as routine: it starts working,
+/// goes idle, its turn ends. Never news while the note is open.
+#[must_use]
+pub const fn is_note_routine(event: &Observed) -> bool {
+    matches!(
+        event,
+        Observed::StateEntered {
+            state: SessionState::Working | SessionState::Idle,
+        } | Observed::TurnEnded { .. }
+    )
 }
 
 /// Hands what happened to an account (its room) to the subscribers.

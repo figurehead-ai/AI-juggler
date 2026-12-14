@@ -747,6 +747,14 @@ impl ToolQuota for ClaudeCodeAdapter {
         let mut env = EnvMap::new();
         env.insert(ENV_CONFIG_DIR.to_string(), config_dir_value(state_dir));
         unset_inherited_credentials(&mut env);
+        // 0.5.9 (usage freshness): every run on the cadence does only what
+        // it is run for: no update check or download, no other traffic of
+        // its own (both Claude Code's own documented switches).
+        env.insert("DISABLE_AUTOUPDATER".to_string(), "1".to_string());
+        env.insert(
+            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC".to_string(),
+            "1".to_string(),
+        );
         // An empty folder of AI Juggler's own: run in the profile, Claude
         // would treat it as a project (a trust prompt, a projects/ entry).
         // Named here, made only when the probe runs: reading the spec (to
@@ -767,6 +775,19 @@ impl ToolQuota for ClaudeCodeAdapter {
     }
     fn limits_probe_signed_out(&self, stderr: &str) -> bool {
         crate::claude_limits::probe_says_signed_out(stderr)
+    }
+    fn limits_probe_went_to_model(&self, stdout: &str) -> bool {
+        crate::claude_limits::probe_went_to_model(stdout)
+    }
+    /// D-197: the Claude app fetches its plan usage when it opens. The lab
+    /// (aij-test, 2026-12-11): it comes to the front when opened, so it is
+    /// opened only while the user is away (`quota::app_launch`); opened
+    /// so, its reading came in within 3 seconds.
+    fn limits_app_refreshes(&self) -> bool {
+        true
+    }
+    fn limits_app_reading_at(&self, instance_dir: &Path) -> Option<i64> {
+        crate::claude_limits::app_usage_newest_at(instance_dir)
     }
     fn limit_hit(&self, tail: &str) -> Option<juggler_adapter::live::LimitHit> {
         crate::claude_limits::limit_hit_in_tail(tail)
@@ -1454,5 +1475,25 @@ mod has_run_tests {
         let other = tempfile::tempdir().unwrap();
         std::fs::write(other.path().join(".claude.json"), "{}").unwrap();
         assert!(claude_has_run_in(other.path()));
+    }
+}
+
+#[cfg(test)]
+mod limits_probe_tests {
+    use juggler_adapter::ToolQuota as _;
+
+    /// 0.5.9 (usage freshness): the run on the cadence turns off Claude
+    /// Code's own update check and other traffic, and is still its own
+    /// local `/usage`.
+    #[test]
+    fn the_usage_run_turns_off_updates_and_other_traffic() {
+        let adapter = super::ClaudeCodeAdapter::with_bin("/bin/claude").with_overlays_root("/o");
+        let spec = adapter
+            .limits_probe_spec(std::path::Path::new("/p/claude-code-1"))
+            .unwrap();
+        assert_eq!(spec.env["DISABLE_AUTOUPDATER"], "1");
+        assert_eq!(spec.env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"], "1");
+        assert_eq!(&spec.args[..2], ["-p", "/usage"]);
+        assert!(spec.cwd.ends_with("limits-probe"));
     }
 }

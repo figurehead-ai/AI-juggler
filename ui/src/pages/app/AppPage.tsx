@@ -19,6 +19,7 @@ import { AppIcon } from "../../components/AppIcon";
 import { AppKindBadge } from "../../components/AppKindBadge";
 import { ProfileBadge } from "../../components/ProfileBadge";
 import { Button } from "../../components/primitives";
+import { openAccountsList } from "../../lib/accounts-page";
 import { AskBot } from "../../components/bot/BotButton";
 import { WatchDoor } from "../../components/watches/WatchDoor";
 import { showToast } from "../../components/Toast";
@@ -87,9 +88,13 @@ export function AppPage({
   }
   if (!app) {
     return (
-      <p className="p-6 text-meta text-ink-2" data-testid="app-page-gone">
-        AI Juggler doesn't know this app now: its folder was removed, or it was forgotten. It comes back the next time it runs.
-      </p>
+      <div className="flex flex-col items-start gap-3 p-6" data-testid="app-page-gone">
+        <p className="text-meta text-ink-2">AI Juggler doesn't know this app now: its folder was removed, or it was forgotten. It comes back the next time it runs.</p>
+        {/* AJ-E3874: never a dead end; the list it was looked for in. */}
+        <Button size="sm" variant="secondary" onClick={openAccountsList} data-testid="page-gone-back">
+          Show all apps
+        </Button>
+      </div>
     );
   }
   return <AppBody app={app} apps={apps} sessions={sessions} projects={projects} accounts={accounts} now={now} onOpenSession={onOpenSession} onOpenProject={onOpenProject} onChanged={onChanged ?? (() => {})} />;

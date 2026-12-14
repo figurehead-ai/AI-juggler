@@ -7,6 +7,7 @@
 pub mod abilities;
 pub mod about;
 pub mod about_reports;
+pub mod accounts;
 pub mod acting;
 pub mod agent;
 pub mod background;
@@ -21,6 +22,7 @@ pub mod count;
 pub mod dream_log;
 pub mod dto;
 pub mod environment;
+pub mod features;
 #[cfg(test)]
 mod gate_case;
 #[cfg(test)]
@@ -56,14 +58,23 @@ pub mod status;
 pub mod talked;
 pub mod tools;
 pub mod usage;
+pub mod user_card;
+#[cfg(test)]
+mod user_card_tests;
 pub mod watch_draft;
 pub mod world;
+#[cfg(test)]
+mod world_facts_tests;
 pub mod written;
 
 #[cfg(test)]
 mod capability_fixture;
 #[cfg(test)]
 pub(crate) mod fake;
+#[cfg(test)]
+mod fake_embeddings;
+#[cfg(test)]
+mod open_targets_tests;
 #[cfg(test)]
 mod personas;
 #[cfg(test)]

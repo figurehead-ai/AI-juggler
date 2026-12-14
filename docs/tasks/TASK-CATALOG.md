@@ -102,6 +102,11 @@
 | AJ-E819 | The lab-Mac compatibility run: the adapters' suite on the installed tool versions | E8-validation-visual-performance-quality.md | P1 | M | AJ-E808, AJ-E2022 |
 | AJ-E820 | The qa scenario tests read an injected process table, never this Mac's (0.5.9) | E8-validation-visual-performance-quality.md | P1 | M | AJ-E3307, AJ-E2407 |
 | AJ-E821 | The walkers' window captures never raise a system dialog on the maintainer's screen (0.5.9) | E8-validation-visual-performance-quality.md | P1 | S | AJ-E3514, AJ-E3013, AJ-E1547 |
+| AJ-E822 | History's first page costs a page, and its test measures that against a full read in the same run (0.5.9) | E8-validation-visual-performance-quality.md | P1 | S | AJ-E817 |
+| AJ-E823 | Test hooks that switch a privacy gate never ship callable (0.5.9) | E8-validation-visual-performance-quality.md | P1 | S | AJ-E1547 |
+| AJ-E824 | Dependabot #276's four held-back UI packages, as a round of their own (0.5.9) | E8-validation-visual-performance-quality.md | P2 | M | AJ-E2007 |
+| AJ-E825 | A busy runner can't fail a release at the disk image's last step: hdiutil convert retried on "Resource temporarily unavailable" (0.5.9) | E8-validation-visual-performance-quality.md | P1 | S | AJ-E2028 |
+| AJ-E826 | A test shard never runs on a cut-short archive: the nextest archive checked, and fetched again, before the tests | E8-validation-visual-performance-quality.md | P2 | S | AJ-E825 |
 | AJ-E901 | SPEC §3 domain-model rewrite (Provider/Instance/Switch Graph/ledger) | E9-docs-adrs-and-plan-rewrite.md | P0 | M | — |
 | AJ-E902 | SPEC §5 supervisor/ledger + §6 two-clock usage rewrite | E9-docs-adrs-and-plan-rewrite.md | P0 | M | AJ-E901 |
 | AJ-E903 | SPEC §7 Switching rewrite (Switch Graph, pack v2, divergence) | E9-docs-adrs-and-plan-rewrite.md | P0 | M | AJ-E901 |
@@ -227,6 +232,7 @@
 | AJ-E1556 | No tooltip or tip is clipped, and nothing overlaps one | E15-spec-gaps.md | P1 | S | — |
 | AJ-E1557 | The rail is calm: no bullet before a session, a state mark only when there is one, and a subagents icon that reads as helpers | E15-spec-gaps.md | P1 | S | AJ-E1554 |
 | AJ-E1558 | Settings, edit and selection pages in rich mode and colour (D-126, PAT-COLOR), audited, fixed and enforced | E15-spec-gaps.md | P0 | L | AJ-E1550 |
+| AJ-E1559 | An app's icon never waits for ever: its read has a deadline however the on-screen observer behaves | E15-spec-gaps.md | P2 | S | AJ-E1552 |
 | AJ-E1601 | Accounts on a compatible endpoint: OpenCode Go and Kimi on Claude Code and Codex | E16-more-tools.md | P0 | S | AJ-E1521 |
 | AJ-E1602 | OpenCode CLI | E16-more-tools.md | P0 | M | AJ-E1521 |
 | AJ-E1603 | Kimi Code CLI | E16-more-tools.md | P0 | M | AJ-E1521 |
@@ -373,6 +379,7 @@
 | AJ-E2614 | The Windows installer, signing and updates | E26-windows-release.md | P0 | L | AJ-E2601, AJ-E2604 |
 | AJ-E2615 | Windows' dedicated first release (its first Beta) | E26-windows-release.md | P0 | M | AJ-E2602, AJ-E2603, AJ-E2604, AJ-E2605, AJ-E2606, AJ-E2607, AJ-E2608, AJ-E2609, AJ-E2610, AJ-E2611, AJ-E2612, AJ-E2613, AJ-E2614 |
 | AJ-E2616 | Windows in every release: the shared flow and every shipped OS | E26-windows-release.md | P0 | M | AJ-E2615 |
+| AJ-E2617 | Windows builds warning-free: the Unix-only code behind its seam | E26-windows-release.md | P2 | S | AJ-E2602 |
 | AJ-E2701 | The Linux bring-up's decisions | E27-linux-release.md | P0 | S | — |
 | AJ-E2702 | CI that proves Linux as a desktop app | E27-linux-release.md | P0 | M | — |
 | AJ-E2703 | The Linux lab: a throwaway user, read-only, the open questions answered | E27-linux-release.md | P0 | M | — |
@@ -428,6 +435,7 @@
 | AJ-E3012 | The canvas's selection: one clear treatment, and the inspector always titled by what is selected | E30-pools-redesign.md | P1 | M | AJ-E3008 |
 | AJ-E3013 | Desktop app sessions as full pool members through AI Juggler's connector, added with consent or guided (D-116) | E30-pools-redesign.md | P0 | L | AJ-E3006, AJ-E1902 |
 | AJ-E3014 | 0.4.6's deferred pool and message findings (grid order, project-pool name, hop words, setup panel, names, delete, held messages) | E30-pools-redesign.md | P1 | M | AJ-E3013 |
+| AJ-E3015 | Every CLI session a full pool member through the same connector, however it was started (0.5.10) | E30-pools-redesign.md | P0 | L | AJ-E3013 |
 | AJ-E3101 | What relates to what: the map, each page's tabs, and one list for all of them | E31-everything-links.md | P0 | M | — |
 | AJ-E3102 | Relations made cheap: instance and conversation indexes, and a relation-count cache | E31-everything-links.md | P0 | M | AJ-E3202 |
 | AJ-E3103 | One related-items list and one row, everywhere | E31-everything-links.md | P0 | L | AJ-E3102 |
@@ -510,6 +518,7 @@
 | AJ-E3711 | On-device summary lines: detection, the three tiers, the automatic fetch, the notice and the Settings switch (B build) | E37-home-activity-feed.md | P0 | XL | AJ-E3710 |
 | AJ-E3712 | The digest: a cross-agent scheduler, the feed's digest item, consolidated notifications and the non-AI rollup | E37-home-activity-feed.md | P0 | XL | AJ-E3702, AJ-E3708, AJ-E3802, AJ-E3819 |
 | AJ-E3713 | Home's feed tells the story: posts with a gesture bar, threads instead of rows, a feed that learns from more and less | E37-home-activity-feed.md | P0 | L | AJ-E3701, AJ-E3831, ADR-0037 |
+| AJ-E3715 | A day of notices never pushes the overnight reports off Home's first page: folds on the server, across the paging cursor | E37-home-activity-feed.md | P1 | M | AJ-E3712, AJ-E3870 |
 | AJ-E3801 | The AI-jobs router: the ADR (jobs, engines, capabilities) | E38-chat.md | P0 | M | AJ-E3710 |
 | AJ-E3802 | The router and the seam: jobs, engines, capabilities, hidden when no engine | E38-chat.md | P0 | L | AJ-E3801, AJ-E3708 |
 | AJ-E3803 | Disk rules: one downloaded model, approval for more, Settings total and Remove, free-disk margin | E38-chat.md | P0 | M | AJ-E3802 |
@@ -578,5 +587,17 @@
 | AJ-E3867 | No bare "(." after a cut label (0.5.9, the 0.5.8 gate) | E38-chat.md | P1 | S | AJ-E3829 |
 | AJ-E3868 | The cite check reads a name with punctuation inside its quotes (0.5.9, the 0.5.8 gate) | E38-chat.md | P1 | S | AJ-E3829 |
 | AJ-E3869 | Context lines never echoed into a reply (0.5.9, the 0.5.8 gate) | E38-chat.md | P2 | S | AJ-E3829 |
-Total: 576 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3870 | Bot's reports are never rolled into the away digest; no feed row reads "Something changed." (0.5.9, found on 0.5.8) | E38-chat.md | P1 | S | AJ-E3712 |
+| AJ-E3871 | Bot onboarding: set up by talking to Bot, skippable and resumable (0.5.10, design first) | E38-chat.md | P1 | L | AJ-E3872 |
+| AJ-E3872 | Bot's knowledge base: the guide and its own features as world-model nodes in every call's context (0.5.9) | E38-chat.md | P0 | M | AJ-E3836 |
+| AJ-E3873 | Bot remembers who it talks to: remember for what the user says of themselves, the user's card in every call (0.5.9) | E38-chat.md | P0 | M | AJ-E3836 |
+| AJ-E3874 | Every Bot record opens on its own page; the room claim says how old its reading is (0.5.9, found on 0.5.8) | E38-chat.md | P0 | S | AJ-E3829 |
+| AJ-E3875 | Bot's Accounts are the Accounts screen's: counted, listed and ranked by Account, folders under it (0.5.9, found on 0.5.8) | E38-chat.md | P0 | M | AJ-E3874 |
+| AJ-E3876 | Usage readings kept fresh: every Account under 15 minutes by each tool's own route; ages everywhere; Bot refreshes first (0.5.9, D-197) | E38-chat.md | P0 | L | AJ-E3875 |
+| AJ-E3877 | The Codex app's agents give their progress note: Route K's identity probe, then a pull `progress_note` (after the probe; D-196) | E38-chat.md | P2 | M | AJ-E3876 |
+| AJ-E3878 | Bot's reports are reasoned per-project briefings: groups with links, measured progress only, the agents' own progress notes (0.5.9 headline, D-196) | E38-chat.md | P0 | XL | AJ-E3872, AJ-E3836 |
+| AJ-E3879 | Bot states its own acts: the answer tool's structured `did` list, checked against the tool log in every language; retire `claimed_act`'s word lists | E38-chat.md | P1 | M | AJ-E3878 |
+| AJ-E3880 | Persona must-pass rows Apple's on-device model still misses after 0.5.9's pipeline audit: 42, 63, 64, and 65's stray sentence | E38-chat.md | P1 | M | AJ-E3879 |
+| AJ-E3881 | A report-schedule wish said in chat is offered as the report-settings card, not kept only as a note (Bot 0.6) | E38-chat.md | P2 | S | AJ-E3880 |
+Total: 597 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

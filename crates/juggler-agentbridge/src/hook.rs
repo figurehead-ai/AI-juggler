@@ -36,6 +36,7 @@ use serde_json::Value;
 use crate::client::send_line;
 use crate::wire::{
     HOOK_EVENTS, HookReport, REPORT_TOKEN_ENV, Report, SOCKET_ENV, SUMMARY_MAX, VERSION, WORDS_MAX,
+    flat_line,
 };
 
 /// The events whose hook may print a note (Claude Code adds a hook's
@@ -62,14 +63,7 @@ fn text(value: &Value, pointer: &str) -> Option<String> {
 
 /// One bounded line: control characters as spaces, runs of space as one.
 fn line(text: &str) -> String {
-    let flat: String = text
-        .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    flat.chars().take(SUMMARY_MAX).collect()
+    flat_line(text).chars().take(SUMMARY_MAX).collect()
 }
 
 /// What a tool call asks, in one line: the first of its usual inputs.

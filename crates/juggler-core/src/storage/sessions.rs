@@ -845,6 +845,85 @@ impl SessionsRepo<'_> {
         Ok(out)
     }
 
+    /// AJ-E822: every session, newest first, light: what a list chooses its
+    /// rows by (ids, App and project, status, times, the running model a
+    /// search matches), with usage, transcript, attention and window left
+    /// empty. Not for showing a session: read the page's own with
+    /// [`Self::get_many`]. History's first page read every column of every
+    /// session (94 of its 111 ms over 10 000).
+    ///
+    /// # Errors
+    ///
+    /// Same as [`SessionsRepo::get`].
+    pub fn list_light(&self) -> Result<Vec<InstanceRecord>, CoreError> {
+        self.light(
+            &format!("SELECT {LIGHT} FROM instances ORDER BY started_at DESC, id"),
+            Vec::new(),
+        )
+    }
+
+    /// AJ-E822: the open sessions (not ended), light, newest first: the few
+    /// a list ranks by their live state.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`SessionsRepo::get`].
+    pub fn open_light(&self) -> Result<Vec<InstanceRecord>, CoreError> {
+        let sql = format!(
+            "SELECT {LIGHT} FROM instances WHERE status NOT IN {ENDED} \
+             ORDER BY started_at DESC, id"
+        );
+        self.light(&sql, Vec::new())
+    }
+
+    /// The light rows `sql` selects with `values` bound.
+    fn light(
+        &self,
+        sql: &str,
+        values: Vec<rusqlite::types::Value>,
+    ) -> Result<Vec<InstanceRecord>, CoreError> {
+        let mut stmt = self.conn.prepare(sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(values), |row| {
+            map_row(row, Columns::Light)
+        })?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+    }
+
+    /// AJ-E822: up to `limit` ended sessions, light, in a list's order for
+    /// them: newest last activity first (its start when it has none), then
+    /// id; after `after` (that last activity in ms, and the id) when given;
+    /// only `project`'s when given. Read through `idx_instances_recent`
+    /// (V65), so a page reads about a page.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`SessionsRepo::get`].
+    pub fn ended_light_after(
+        &self,
+        after: Option<(i64, &str)>,
+        project: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<InstanceRecord>, CoreError> {
+        // Only the conditions given, so SQLite seeks the index to the cursor
+        // instead of scanning from its start.
+        let mut sql = format!("SELECT {LIGHT} FROM instances WHERE status IN {ENDED}");
+        let mut values: Vec<rusqlite::types::Value> = Vec::new();
+        if let Some((ms, id)) = after {
+            sql.push_str(
+                " AND COALESCE(last_activity, started_at) <= ? \
+                 AND (COALESCE(last_activity, started_at) < ? OR id > ?)",
+            );
+            values.extend([ms.into(), ms.into(), id.to_owned().into()]);
+        }
+        if let Some(project) = project {
+            sql.push_str(" AND project = ?");
+            values.push(project.to_owned().into());
+        }
+        sql.push_str(" ORDER BY COALESCE(last_activity, started_at) DESC, id LIMIT ?");
+        values.push(i64::from(limit).into());
+        self.light(&sql, values)
+    }
+
     /// Lists sessions, newest first, optionally filtered by profile.
     ///
     /// # Errors
@@ -877,15 +956,52 @@ impl SessionsRepo<'_> {
 /// `Finished`, `Stopped`, `Failed`, `HandedOver`).
 const ENDED: &str = "('finished', 'stopped', 'failed', 'handed_over')";
 
+/// The columns a light read takes ([`Columns::Light`]).
+const LIGHT: &str = "id, conversation_id, launch_recipe_id, machine, kind, project, cwd, \
+                     status, started_at, last_activity, running_model_json";
+
+/// AJ-E822 (V65): ended sessions in a list's order, so a page of them is
+/// read without sorting every session ([`SessionsRepo::ended_light_after`]).
+pub(crate) const RECENT_INDEX: &str = "CREATE INDEX IF NOT EXISTS idx_instances_recent
+    ON instances(COALESCE(last_activity, started_at) DESC, id);";
+
+/// Which of a session's columns a query read.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Columns {
+    /// Every column (`SELECT *`).
+    All,
+    /// [`SessionsRepo::list_light`]'s: no usage, transcript, attention or
+    /// window, which are left empty.
+    Light,
+}
+
 /// Maps a row to an [`InstanceRecord`] (row values unchanged; ADR-0008 A-1).
 fn map_session(row: &Row<'_>) -> rusqlite::Result<InstanceRecord> {
+    map_row(row, Columns::All)
+}
+
+/// Maps a row of `columns` to an [`InstanceRecord`].
+fn map_row(row: &Row<'_>, columns: Columns) -> rusqlite::Result<InstanceRecord> {
+    let all = columns == Columns::All;
     let status_raw: String = row.get("status")?;
     let kind_raw: String = row.get("kind")?;
-    let usage_json: String = row.get("usage_json")?;
-    let transcript_json: Option<String> = row.get("transcript_ref_json")?;
-    let attention_json: Option<String> = row.get("attention_json")?;
+    let usage_json: Option<String> = if all { row.get("usage_json")? } else { None };
+    let transcript_json: Option<String> = if all {
+        row.get("transcript_ref_json")?
+    } else {
+        None
+    };
+    let attention_json: Option<String> = if all {
+        row.get("attention_json")?
+    } else {
+        None
+    };
     let running_json: Option<String> = row.get("running_model_json")?;
-    let window_json: Option<String> = row.get("window_identity_json")?;
+    let window_json: Option<String> = if all {
+        row.get("window_identity_json")?
+    } else {
+        None
+    };
     Ok(InstanceRecord {
         id: SessionId::new(row.get::<_, String>("id")?),
         conversation: row
@@ -919,7 +1035,12 @@ fn map_session(row: &Row<'_>) -> rusqlite::Result<InstanceRecord> {
         last_activity: row
             .get::<_, Option<i64>>("last_activity")?
             .map(crate::model::Timestamp::from_millis),
-        usage: serde_json::from_str(&usage_json).map_err(json_err)?,
+        usage: usage_json
+            .as_deref()
+            .map(serde_json::from_str)
+            .transpose()
+            .map_err(json_err)?
+            .unwrap_or_default(),
         transcript_ref: transcript_json
             .as_deref()
             .map(serde_json::from_str::<TranscriptRef>)

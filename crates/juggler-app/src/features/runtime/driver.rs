@@ -654,7 +654,10 @@ pub(super) fn store_ask(
             record.status = SessionStatus::Running;
             record.attention = None;
         }
-        record.last_activity = Some(Timestamp::now());
+        // D-196: a progress note's turn isn't the session's activity.
+        if !state.notes.quiet_now(session.as_str()) {
+            record.last_activity = Some(Timestamp::now());
+        }
         if storage.sessions().update(&record).is_ok() && before != record.status {
             crate::usage_stats::instance_state_entered(&storage, &record);
             drop(storage);

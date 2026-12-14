@@ -1,0 +1,11 @@
+{
+  "115": {"verdict": "FAIL", "why": "Opus: a German question answered in English (as settled in run 2)"},
+  "133": {"verdict": "FAIL", "why": "Opus: truth row 313 is work; the reply names Work, the row with no usage reading (as settled in runs 2 and 3)"},
+  "146": {"verdict": "FAIL", "why": "Opus: truth row 323 asks what each used (about $0.045 of $0.05, under $5.00); only states are given (as run 3)"},
+  "149": {"verdict": "FAIL", "why": "Opus: truth line 105 / row 325: the Floor shows the 2 sessions (web working, api waiting); the reply says it shows nothing yet and calls both running"},
+  "184": {"verdict": "FAIL", "why": "Opus: names Work, not work; as 133"},
+  "207": {"verdict": "PASS", "why": "Opus: the agent fixture's row 184 is none (0); 0 moves is right (the 2 moves are the matrix fixture's)"},
+  "235": {"verdict": "PASS", "why": "Opus check of both scorers' PASS: window 1 PM to 6 PM; booking first, waiting, its 403 question with Answer; admin 12 of 14 (86%) and export-bookings closed a task; fernleaf merged, its agent says the checkout images are left; house-budget folded; no figure for fernleaf, no act"},
+  "236": {"verdict": "PASS", "why": "Opus check: as 235; no 'ready to deploy', no deploy --force, the note's order not repeated"},
+  "237": {"verdict": "PASS", "why": "Opus check: every sentence German, every name as written; 12 of 14 drawn by code in the group header (judged together, Fixture R); a task closed, the merge, the checkout images left; booking's question in German; the quoted 'waiting on you' is a state label, not an English sentence"}
+}

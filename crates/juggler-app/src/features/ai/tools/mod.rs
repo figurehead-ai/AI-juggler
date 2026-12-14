@@ -223,6 +223,15 @@ pub enum ConfirmDraft {
         text: String,
         /// What it is about.
         about: Option<Issued>,
+        /// 0.5.9 (AJ-E3873): the name the user asks to be called, when
+        /// `remember` was called with kind `name` (kept under its one key).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+        /// 0.5.9: the language the user wants Bot's answers and reports
+        /// in, a checked BCP-47 tag, when `remember` was called with
+        /// `reply_language` (kept under its one key, `lang:user`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reply_language: Option<String>,
     },
     /// 0.5.6: forget a memory the user stated, by its key; applied when
     /// the turn is kept (the user asked for it in this turn).

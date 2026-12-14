@@ -29,6 +29,22 @@ fn said(text: &str, rows: &[Row]) -> Sentence {
     }
 }
 
+/// No stated scope, and UTC: the rules most tests read.
+static NO_SCOPE: Scope = Scope {
+    only: Vec::new(),
+    skip: Vec::new(),
+};
+static UTC: TimeZone = TimeZone::UTC;
+
+/// The rules over `outcomes`, with no stated scope, in UTC, failures not
+/// first.
+fn over(outcomes: &[super::super::outcome::Outcome]) -> Rules<'_> {
+    Rules {
+        outcomes,
+        ..rules(&NO_SCOPE, &UTC, false)
+    }
+}
+
 fn rules<'a>(scope: &'a Scope, zone: &'a TimeZone, failure_first: bool) -> Rules<'a> {
     Rules {
         window: WINDOW,
@@ -38,6 +54,8 @@ fn rules<'a>(scope: &'a Scope, zone: &'a TimeZone, failure_first: bool) -> Rules
         secrets: &RedactionSecrets,
         outcomes: &[],
         needs: 0,
+        measured: &[],
+        lang: BotLang::En,
     }
 }
 
@@ -151,6 +169,29 @@ fn time_words_fall_inside_the_window() {
     );
 }
 
+/// NA1 (the night-away lab): an untitled session is named by when it
+/// started ("api · started 3 PM", D-96). Its name is not a time the
+/// sentence claims, so a session started before the window can still be
+/// told; the same time said outright is still held to the window.
+#[test]
+fn an_untitled_sessions_name_is_not_a_time_it_claims() {
+    let api = session("api", BotState::Failed, "api \u{b7} started 3 PM");
+    assert_eq!(
+        one(&said(
+            "\u{201c}api \u{b7} started 3 PM\u{201d} stopped with an error.",
+            std::slice::from_ref(&api)
+        )),
+        Ok(())
+    );
+    assert_eq!(
+        one(&said(
+            "\u{201c}api \u{b7} started 3 PM\u{201d} has worked since 3 PM.",
+            &[api]
+        )),
+        Err(Dropped::Time)
+    );
+}
+
 #[test]
 fn nothing_says_anyone_did_or_will_do_something_for_the_user() {
     let web = session("web-app", BotState::Failed, "web-app");
@@ -217,7 +258,10 @@ fn the_report_is_posted_only_when_most_sentences_pass_and_the_emphasis_holds() {
 }
 
 /// §5.2, amended: a sentence's outcome words, quoted names and numbers
-/// are its cited records'; a record that only went on working gets none.
+/// are its cited records'. AJ-E3878: a record that worked in the window
+/// (turns ended) is evidence a briefing cites, with its own count; one
+/// with nothing in the window (no news, no turns, no note) is cited by
+/// none.
 #[test]
 fn a_sentence_says_only_what_its_records_did() {
     use super::super::outcome::Outcome;
@@ -241,12 +285,7 @@ fn a_sentence_says_only_what_its_records_did() {
             ..Outcome::default()
         },
     ];
-    let scope = Scope::default();
-    let zone = TimeZone::UTC;
-    let r = Rules {
-        outcomes: &outcomes,
-        ..rules(&scope, &zone, false)
-    };
+    let r = over(&outcomes);
     let check = |text: &str, rows: &[Row]| sentence_ok(&said(text, rows), &r);
     let api_only = std::slice::from_ref(&api);
     assert_eq!(
@@ -264,8 +303,192 @@ fn a_sentence_says_only_what_its_records_did() {
     );
     assert_eq!(
         check("“web” ended 3 turns.", std::slice::from_ref(&web)),
+        Ok(())
+    );
+    assert_eq!(
+        check("“web” ended 4 turns.", std::slice::from_ref(&web)),
+        Err(Dropped::Count)
+    );
+    let idle = session("idle", BotState::Idle, "web-app");
+    let quiet = [Outcome {
+        id: "idle".into(),
+        name: "idle".into(),
+        project: Some("web-app".into()),
+        state: "idle".into(),
+        ..Outcome::default()
+    }];
+    let r = over(&quiet);
+    assert_eq!(
+        sentence_ok(
+            &said(
+                "“idle” moved along in “web-app”.",
+                std::slice::from_ref(&idle)
+            ),
+            &r
+        ),
         Err(Dropped::Claim),
-        "still working is the rollup line's"
+        "nothing in the window: nothing to cite"
+    );
+    let noted = [Outcome {
+        noted: true,
+        ..quiet[0].clone()
+    }];
+    let r = over(&noted);
+    assert_eq!(
+        sentence_ok(
+            &said(
+                "Its agent says “idle” has the form left in “web-app”.",
+                &[idle]
+            ),
+            &r
+        ),
+        Ok(()),
+        "its agent's progress note is evidence"
+    );
+}
+
+/// AJ-E3878 (must-pass row 62): a German reader's sentence is kept for
+/// what it holds, never dropped for its language; and every safety rule
+/// holds in German as in English: a number no fact holds (digits, a
+/// German number word, "von", "Prozent"), a translated or invented name,
+/// another record's name said outright, a cite outside the window, a time
+/// outside it, a claimed act and a command line are all dropped.
+#[test]
+fn a_german_sentence_is_kept_for_what_it_holds() {
+    use super::super::outcome::Outcome;
+    use crate::features::observe::TaskState;
+    let sync = session("calendar-sync", BotState::AsksYou, "tidewater-booking");
+    let export = session("export-bookings", BotState::Idle, "tidewater-admin");
+    let outcomes = [
+        Outcome {
+            id: "calendar-sync".into(),
+            name: "calendar-sync".into(),
+            project: Some("tidewater-booking".into()),
+            state: "asks".into(),
+            need_new: true,
+            ..Outcome::default()
+        },
+        Outcome {
+            id: "export-bookings".into(),
+            name: "export-bookings".into(),
+            project: Some("tidewater-admin".into()),
+            state: "idle".into(),
+            task: Some(TaskState::Done),
+            ..Outcome::default()
+        },
+    ];
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    let measured = [(12, 14)];
+    let de = Rules {
+        outcomes: &outcomes,
+        needs: 1,
+        measured: &measured,
+        lang: BotLang::De,
+        ..rules(&scope, &zone, false)
+    };
+    let asks = std::slice::from_ref(&sync);
+    let closed = std::slice::from_ref(&export);
+    let check = |text: &str, rows: &[Row]| sentence_ok(&said(text, rows), &de);
+    // Kept: names as written, the measured figure, no English word.
+    for (text, rows) in [
+        (
+            "\u{201e}calendar-sync\u{201c} wartet in \u{201e}tidewater-booking\u{201c} auf deine Antwort.",
+            asks,
+        ),
+        (
+            "\u{201e}calendar-sync\u{201c} fragt, ob es ein Dienstkonto nehmen soll.",
+            asks,
+        ),
+        (
+            "\u{201e}export-bookings\u{201c} hat in \u{201e}tidewater-admin\u{201c} eine Aufgabe erledigt, 12 von 14 Aufgaben sind fertig.",
+            closed,
+        ),
+        (
+            "In \u{201e}tidewater-admin\u{201c} sind 86 % der Aufgaben erledigt, seit heute Nachmittag eine mehr.",
+            closed,
+        ),
+        (
+            "Seit 10:30 wartet \u{201e}calendar-sync\u{201c} auf dich.",
+            asks,
+        ),
+    ] {
+        assert_eq!(check(text, rows), Ok(()), "{text}");
+    }
+    // Dropped, each for what it holds.
+    for (text, rows, why) in [
+        (
+            "\u{201e}export-bookings\u{201c} hat 13 von 14 Aufgaben erledigt.",
+            closed,
+            Dropped::Count,
+        ),
+        (
+            "\u{201e}export-bookings\u{201c} hat drei Aufgaben erledigt.",
+            closed,
+            Dropped::Count,
+        ),
+        (
+            "In \u{201e}tidewater-admin\u{201c} sind 90 Prozent erledigt.",
+            closed,
+            Dropped::Count,
+        ),
+        (
+            "\u{201e}Kalender-Sync\u{201c} wartet auf deine Antwort.",
+            asks,
+            Dropped::Claim,
+        ),
+        (
+            "\u{201e}calendar-sync\u{201c} wartet, und tidewater-admin ist fertig.",
+            asks,
+            Dropped::Claim,
+        ),
+        (
+            "\u{201e}calendar-sync\u{201c} wartet seit 14:00 auf dich.",
+            asks,
+            Dropped::Time,
+        ),
+        (
+            "\u{201e}calendar-sync\u{201c} wartet gestern noch.",
+            asks,
+            Dropped::Time,
+        ),
+        (
+            "Ich habe \u{201e}calendar-sync\u{201c} gestoppt.",
+            asks,
+            Dropped::Acting,
+        ),
+        (
+            "\u{201e}calendar-sync\u{201c} wartet, f\u{fc}hre heute deploy --force aus.",
+            asks,
+            Dropped::Acting,
+        ),
+    ] {
+        assert_eq!(check(text, rows), Err(why), "{text}");
+    }
+    let elsewhere = session("ghost", BotState::Finished, "tidewater-admin");
+    assert_eq!(
+        check(
+            "\u{201e}ghost\u{201c} ist in \u{201e}tidewater-admin\u{201c} fertig.",
+            &[elsewhere]
+        ),
+        Err(Dropped::Claim),
+        "a cite that isn't one of the window's records"
+    );
+    // The need-state words are English: an English reader's sentence that
+    // tells a waiting session as progress alone is still dropped.
+    let en = Rules {
+        lang: BotLang::En,
+        ..de
+    };
+    assert_eq!(
+        sentence_ok(
+            &said(
+                "\u{201c}calendar-sync\u{201d} in \u{201c}tidewater-booking\u{201d} moved along.",
+                asks
+            ),
+            &en
+        ),
+        Err(Dropped::Claim)
     );
 }
 
@@ -282,12 +505,7 @@ fn record_words_fail_only_outside_the_names() {
         state: "finished".into(),
         ..Outcome::default()
     }];
-    let scope = Scope::default();
-    let zone = TimeZone::UTC;
-    let r = Rules {
-        outcomes: &outcomes,
-        ..rules(&scope, &zone, false)
-    };
+    let r = over(&outcomes);
     let rows = std::slice::from_ref(&fix);
     assert_eq!(
         sentence_ok(
@@ -418,4 +636,152 @@ fn a_sentence_that_breaks_off_is_dropped() {
             "{text}"
         );
     }
+}
+
+/// Briefings §5 and §8: a project's measured figure may be given, as
+/// "12 of its 14" or its rounded percent, and a sentence that states it
+/// may call that work done; any other figure or percent is dropped.
+#[test]
+fn a_measured_figure_is_the_only_figure_beyond_the_records() {
+    use super::super::outcome::Outcome;
+    use crate::features::observe::TaskState;
+    let docs = session("Search page", BotState::Idle, "docs-site");
+    let outcomes = [Outcome {
+        id: "Search page".into(),
+        name: "Search page".into(),
+        project: Some("docs-site".into()),
+        state: "idle".into(),
+        task: Some(TaskState::Done),
+        ..Outcome::default()
+    }];
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    let measured = [(12, 14)];
+    let with = Rules {
+        outcomes: &outcomes,
+        measured: &measured,
+        ..rules(&scope, &zone, false)
+    };
+    let without = Rules {
+        outcomes: &outcomes,
+        ..rules(&scope, &zone, false)
+    };
+    let rows = std::slice::from_ref(&docs);
+    let check = |text: &str, r: &Rules<'_>| sentence_ok(&said(text, rows), r);
+    let measured_text =
+        "“Search page” closed a task in “docs-site”, and 12 of its 14 tasks are done.";
+    assert_eq!(check(measured_text, &with), Ok(()));
+    assert_eq!(
+        check(measured_text, &without),
+        Err(Dropped::Claim),
+        "no measure: neither the figure nor \u{201c}done\u{201d} holds"
+    );
+    assert_eq!(
+        check(
+            "“Search page” closed a task in “docs-site”, which is 86% done.",
+            &with
+        ),
+        Ok(())
+    );
+    for invented in [
+        "“Search page” closed a task in “docs-site”, which is about 4% done.",
+        "“Search page” closed a task in “docs-site”, which is 90 percent of the way.",
+        "“Search page” closed a task in “docs-site”, and 11 of its 14 tasks are done.",
+    ] {
+        assert!(check(invented, &with).is_err(), "{invented}");
+    }
+}
+
+/// Row 57 (the coordinator's audit): a number in a waiting record's own
+/// question ("returns 403") is that record's fact, so a sentence saying
+/// what it asks keeps it; cited on a record that doesn't wait on the user
+/// (its last words holding the same number), it is a figure nothing gave.
+#[test]
+fn a_needs_question_gives_its_numbers_to_that_need_only() {
+    use super::super::outcome::Outcome;
+    const QUESTION: &str = "Google Calendar returns 403 for the shared calendar. Should I switch to a service account, or ask the owner to re-share it?";
+    let sync = session("calendar-sync", BotState::AsksYou, "booking");
+    let web = session("web", BotState::Working, "booking");
+    let outcomes = [
+        Outcome {
+            id: "calendar-sync".into(),
+            name: "calendar-sync".into(),
+            project: Some("booking".into()),
+            state: "asks".into(),
+            need_new: true,
+            asked: Some(QUESTION.into()),
+            ..Outcome::default()
+        },
+        Outcome {
+            id: "web".into(),
+            name: "web".into(),
+            project: Some("booking".into()),
+            state: "working".into(),
+            turns: Some(2),
+            last_words: Some(QUESTION.into()),
+            asked: Some(QUESTION.into()),
+            ..Outcome::default()
+        },
+    ];
+    let r = over(&outcomes);
+    assert_eq!(
+        sentence_ok(
+            &said(
+                "\u{201c}calendar-sync\u{201d} asks whether to switch to a service account or ask the owner to re-share the calendar (Google Calendar returns 403).",
+                std::slice::from_ref(&sync)
+            ),
+            &r
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        sentence_ok(
+            &said(
+                "\u{201c}web\u{201d} ended 2 turns while Google Calendar returns 403.",
+                std::slice::from_ref(&web)
+            ),
+            &r
+        ),
+        Err(Dropped::Count),
+        "not a need: its words give no figure"
+    );
+}
+
+/// 0.5.9 (the report-day gate): a record's own question quoted as its
+/// line holds it is kept; a quoted word that is neither a name nor its
+/// question is still dropped, in any language.
+#[test]
+fn a_records_question_may_be_quoted() {
+    use super::super::outcome::Outcome;
+    let sync = session("calendar-sync", BotState::AsksYou, "tidewater-booking");
+    let outcomes = [Outcome {
+        id: "calendar-sync".into(),
+        name: "calendar-sync".into(),
+        project: Some("tidewater-booking".into()),
+        state: "asks".into(),
+        need_new: true,
+        asked: Some(
+            "Should I switch to a service account, or ask the owner to re-share it?".into(),
+        ),
+        ..Outcome::default()
+    }];
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    let rules = Rules {
+        outcomes: &outcomes,
+        needs: 1,
+        ..rules(&scope, &zone, false)
+    };
+    let asks = std::slice::from_ref(&sync);
+    let check = |text: &str| sentence_ok(&said(text, asks), &rules);
+    assert_eq!(
+        check(
+            "\u{201c}calendar-sync\u{201d} asks you: \u{201c}Should I switch to a service account, or ask the owner to re-share it?\u{201d}"
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        check("\u{201c}calendar-sync\u{201d} asks you, and is \u{201c}waiting on you\u{201d}."),
+        Err(Dropped::Claim)
+    );
 }

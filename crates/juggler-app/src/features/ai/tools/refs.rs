@@ -369,6 +369,30 @@ impl RefTable {
         self.rows.len()
     }
 
+    /// 0.5.9 (AJ-E3872): the handles [`Self::issue`] gives `rows` when
+    /// they are issued in this order, so a tool's facts name each record
+    /// by the handle the loop issues its rows (the `world` tool).
+    #[must_use]
+    pub fn would_issue(&self, rows: &[Row]) -> Vec<Handle> {
+        let mut fresh: Vec<(RefKind, &str)> = Vec::new();
+        rows.iter()
+            .map(|row| {
+                let kind = RefKind::of_row(row.kind);
+                if let Some(handle) = self.handle_of(kind, &row.id) {
+                    return handle;
+                }
+                let at = fresh
+                    .iter()
+                    .position(|(k, id)| *k == kind && *id == row.id)
+                    .unwrap_or_else(|| {
+                        fresh.push((kind, row.id.as_str()));
+                        fresh.len() - 1
+                    });
+                format!("r{}", self.rows.len() + at + 1)
+            })
+            .collect()
+    }
+
     /// The handle of the row naming `kind` and `id`, if issued.
     #[must_use]
     pub fn handle_of(&self, kind: RefKind, id: &str) -> Option<Handle> {

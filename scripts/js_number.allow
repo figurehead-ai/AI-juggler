@@ -505,4 +505,5 @@ OutsizedInfo.start_time                            # epoch seconds, < 2^53 (0.5.
 ReportsNextInfo.next_ms                            # ms epoch, < 2^53 until year 287396 (D-175)
 ReportsCheckInfo.at_ms                             # ms epoch, < 2^53 until year 287396 (0.5.7, the last check)
 ReportsCheckInfo.since_ms                          # ms epoch, < 2^53 until year 287396 (0.5.7, the last check)
+NoteLine.at_ms                                     # ms epoch, < 2^53 until year 287396 (0.5.9 D-196, when a progress note was asked)
 MovesCheckedInfo.checked_at_ms                     # ms epoch, < 2^53 until year 287396 (0.5.7 D-178, when Moves last checked the formats)

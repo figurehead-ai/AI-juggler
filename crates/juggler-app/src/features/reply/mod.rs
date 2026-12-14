@@ -418,6 +418,83 @@ pub fn send_impl(
     }
 }
 
+/// How a progress note (D-196) can be asked of `session` now: its route's
+/// word (`driven`, `typed`) when it has one and is idle with nothing
+/// asked of the user; `Err` with why not in plain words (`busy`, `asks`);
+/// `Ok(None)` when it has no route here (a desktop app holds it, or a
+/// terminal AI Juggler can't type into, or it ended).
+///
+/// # Errors
+///
+/// `"busy"` while a turn runs, `"asks"` while it asks the user.
+pub(crate) fn note_route(
+    state: &Arc<AppState>,
+    session: &SessionId,
+) -> Result<Option<&'static str>, &'static str> {
+    let Ok(Some(route)) = route_of(state, session) else {
+        return Ok(None);
+    };
+    match route.kind {
+        ReplyRoute::ResumeHere => Ok(None),
+        _ if route.working => Err("busy"),
+        _ if route.waiting == Some(STARTING_WORDS) => Err("busy"),
+        _ if route.waiting.is_some() => Err("asks"),
+        ReplyRoute::Driven => Ok(Some("driven")),
+        ReplyRoute::OwnTerminal => Ok(Some("typed")),
+    }
+}
+
+/// D-196: the one automatic send. Bot's fixed progress-note question
+/// ([`note_turns::question`](crate::features::reports::note_turns::question),
+/// its time `since` filled), never other words, into an idle `session`
+/// on its own route: a driven session's next turn, or typed at its
+/// terminal's idle prompt (checked again just before the keys go, control
+/// characters taken out). Only `reports::notes` calls it, behind the
+/// user's "Ask each agent for a progress note" setting; the runtime
+/// guardrails test holds both.
+///
+/// # Errors
+///
+/// In words, when it can't go now (no route, busy, asking the user).
+pub(crate) fn send_note(
+    state: &Arc<AppState>,
+    session: &str,
+    since: &str,
+) -> Result<&'static str, String> {
+    let question = crate::features::reports::note_turns::question(since);
+    let text = question.as_str();
+    let id = SessionId::new(session);
+    let route = route_of(state, &id)
+        .ok()
+        .flatten()
+        .ok_or_else(|| "no route".to_owned())?;
+    if route.working || route.waiting.is_some() {
+        return Err("busy".to_owned());
+    }
+    match route.kind {
+        ReplyRoute::Driven => {
+            let driver = state
+                .runtime
+                .driver(session)
+                .ok_or_else(|| "no route".to_owned())?;
+            driver.turn(TurnInput {
+                text: text.to_owned(),
+                origin: TurnOrigin::Delivered {
+                    sender: "Bot".to_owned(),
+                },
+                attachments: Vec::new(),
+            })?;
+            Ok("driven")
+        }
+        ReplyRoute::OwnTerminal => {
+            terminal_ready(state, &id).map_err(str::to_owned)?;
+            typed::type_turn(state, &id, &without_controls(text))?;
+            Ok("typed")
+        }
+        ReplyRoute::ResumeHere => Err("no route".to_owned()),
+    }
+}
+
 /// The message to a conversation just continued here, once it takes one
 /// (driven: idle; in a terminal: at its prompt), within [`CONTINUE_WAIT`].
 fn send_once_up(state: &Arc<AppState>, session: &SessionId, text: &str) {

@@ -1,0 +1,169 @@
+//! 0.5.9 (D-197): the launch while away, on a scripted Mac.
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use super::*;
+
+/// A scripted Mac: who is at it at each look, and what was quit.
+struct Script {
+    /// From which look on the user is back.
+    back_from: Option<u32>,
+    /// Whether it can tell at all.
+    tells: bool,
+    looks: AtomicU32,
+    quit: Mutex<Vec<u32>>,
+    alive: bool,
+}
+
+impl Script {
+    fn new() -> Self {
+        Self {
+            back_from: None,
+            tells: true,
+            looks: AtomicU32::new(0),
+            quit: Mutex::new(Vec::new()),
+            alive: true,
+        }
+    }
+    fn quit_pids(&self) -> Vec<u32> {
+        self.quit.lock().unwrap().clone()
+    }
+}
+
+impl Starter for Script {
+    fn trusted(&self, _: &Path) -> Result<(), String> {
+        Ok(())
+    }
+    fn start(&self, _: &crate::features::places::start::Launch) -> Result<(), String> {
+        Ok(())
+    }
+    fn detached(&self, _: u32, _: Option<i64>) -> bool {
+        false
+    }
+    fn quit(&self, pid: u32) -> Result<(), String> {
+        self.quit.lock().unwrap().push(pid);
+        Ok(())
+    }
+    fn alive(&self, _: u32, _: Option<i64>) -> bool {
+        self.alive && self.quit.lock().unwrap().is_empty()
+    }
+}
+
+impl Watch for Script {
+    fn not_now(&self) -> Option<&'static str> {
+        None
+    }
+    fn find(&self, _: &HostRegistry, _: &str, _: &Path, _: i64) -> Option<(u32, Option<i64>)> {
+        Some((42, Some(1)))
+    }
+    fn runs(&self, _: &HostRegistry, _: &str, _: &Path) -> bool {
+        false
+    }
+    fn here(&self) -> Option<Here> {
+        let look = self.looks.fetch_add(1, Ordering::SeqCst);
+        let is_back = self.back_from.is_some_and(|from| look >= from);
+        self.tells.then_some(Here {
+            locked: !is_back,
+            idle_ms: if is_back { 2_000 } else { 600_000 },
+        })
+    }
+    fn pause(&self, _: Duration) {}
+}
+
+#[test]
+fn the_reading_arriving_quits_only_our_process() {
+    let mac = Script::new();
+    let looks = AtomicU32::new(0);
+    let outcome = watch(&mac, 42, Some(1), || {
+        looks.fetch_add(1, Ordering::SeqCst) >= 3
+    });
+    assert_eq!(outcome, "refreshed");
+    assert_eq!(mac.quit_pids(), [42]);
+}
+
+#[test]
+fn no_reading_by_the_cap_is_quit_as_no_change() {
+    let mac = Script::new();
+    assert_eq!(watch(&mac, 42, Some(1), || false), "no_change");
+    assert_eq!(mac.quit_pids(), [42]);
+    // Looked about every half second for 30 seconds, then stopped.
+    let looks = mac.looks.load(Ordering::SeqCst);
+    assert!((55..=65).contains(&looks), "{looks}");
+}
+
+/// The maintainer's ruling: back at the Mac during our launch, it's quit
+/// at once (it's ours; they haven't touched it yet).
+#[test]
+fn the_user_coming_back_quits_it_at_once() {
+    let mut mac = Script::new();
+    mac.back_from = Some(3);
+    assert_eq!(watch(&mac, 42, Some(1), || false), "user_returned");
+    assert_eq!(mac.quit_pids(), [42]);
+}
+
+/// Can't tell whether anyone is there: counted as back, so quit.
+#[test]
+fn not_telling_who_is_there_counts_as_back() {
+    let mut mac = Script::new();
+    mac.tells = false;
+    assert_eq!(watch(&mac, 42, Some(1), || false), "user_returned");
+    assert_eq!(mac.quit_pids(), [42]);
+}
+
+#[test]
+fn away_is_locked_or_five_idle_minutes_and_back_is_input_unlocked() {
+    let here = |locked, idle_ms| Some(Here { locked, idle_ms });
+    assert!(away(here(true, 0)));
+    assert!(away(here(false, 5 * 60_000)));
+    assert!(!away(here(false, 4 * 60_000)));
+    assert!(!away(None), "can't tell is here");
+    assert!(back(here(false, 10_000)));
+    assert!(
+        !back(here(true, 10_000)),
+        "input on the lock screen isn't back"
+    );
+    assert!(!back(here(false, 60_000)));
+    assert!(back(None), "can't tell is back");
+}
+
+#[test]
+fn one_that_ended_on_its_own_is_not_quit() {
+    let mut mac = Script::new();
+    mac.alive = false;
+    assert_eq!(watch(&mac, 42, Some(1), || true), "refreshed");
+    assert_eq!(watch(&mac, 42, Some(1), || false), "no_change");
+    assert!(mac.quit_pids().is_empty());
+}
+
+#[test]
+fn the_lid_is_read_from_ioreg() {
+    let closed = "+-o AppleACPIPlatformExpert\n    |   \"AppleClamshellState\" = Yes\n";
+    let open = "    |   \"AppleClamshellState\" = No\n";
+    assert!(clamshell_closed(closed));
+    assert!(!clamshell_closed(open));
+    assert!(!clamshell_closed(""));
+}
+
+/// D-197's lab guard: a Dev-identity build (a test build is one) opens no
+/// Claude app profile for a usage reading unless the lab's list names it,
+/// so a Dev walk on the real HOME never opens the user's own profiles.
+#[cfg(aij_dev_identity)]
+#[test]
+fn a_dev_build_opens_no_profile_without_the_lab_list() {
+    assert!(
+        std::env::var("AIJ_USAGE_LAB_APPS").is_err(),
+        "this test runs with no lab list"
+    );
+    let place: crate::features::places::book::KnownPlace =
+        serde_json::from_value(serde_json::json!({
+            "app_id": "claude-app",
+            "name": "Claude app",
+            "bundle": "/Applications/Claude.app",
+            "given": "/p/Work",
+            "instance_dir": "/p/Work",
+            "seen_ms": 0
+        }))
+        .unwrap();
+    assert!(!super::dev_lab_allows(&place));
+}

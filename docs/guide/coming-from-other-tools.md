@@ -1,5 +1,7 @@
 # Coming from another tool
 
+<!-- asks: I used Claude Squad before, will my sessions show up? | Can I switch over from Vibe Kanban? | What comes across from my old session manager? | Does it work with cc-switch? | My old tool's worktrees are missing, where are they? | What doesn't get imported from other tools? -->
+
 AI Juggler reads your coding tools' own files, so most of what you did in
 another manager is already there when you open it. This page says what
 comes across from each, and what to do about the rest.

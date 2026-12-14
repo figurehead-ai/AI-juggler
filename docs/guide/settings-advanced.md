@@ -1,5 +1,7 @@
 # Settings › Advanced: backups, data and Debug mode
 
+<!-- asks: How do I back up my data? | How do I restore from a backup? | Can I back up to the cloud? | How long does the app keep its records? | What is Debug mode? | How do I clear the cache? -->
+
 Settings › **Advanced** holds what you rarely need: cleanup defaults, how
 long AI Juggler keeps its records, backups, the local cache, diagnostics,
 scheduled work, Debug mode, the optional Figurehead account and Cloud,

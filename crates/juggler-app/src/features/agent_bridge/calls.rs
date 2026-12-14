@@ -41,7 +41,9 @@ pub const fn action_of(call: Call) -> AgentAction {
     match call {
         Call::Whoami | Call::PoolRoster => AgentAction::ReadRoster,
         Call::Cards => AgentAction::ReadCards,
-        Call::SetStatus => AgentAction::SetStatus,
+        // D-196: a progress note is the session's own words about itself,
+        // as its status is.
+        Call::SetStatus | Call::ProgressNote => AgentAction::SetStatus,
         Call::SendMessage => AgentAction::PostMessage,
         Call::ReadInbox | Call::Ack | Call::ReadDoc => AgentAction::ReadMessages,
         Call::ShareDoc => AgentAction::ShareDoc,
@@ -82,6 +84,7 @@ const fn asks(call: Call) -> &'static str {
         Call::Whoami | Call::PoolRoster => "Seeing who's in the pool",
         Call::Cards => "Seeing the pool's cards",
         Call::SetStatus => "Setting its own status",
+        Call::ProgressNote => "Answering AI Juggler's briefing question",
         Call::SendMessage => "Sending messages",
         Call::ReadInbox | Call::Ack | Call::ReadDoc => "Reading its messages",
         Call::ShareDoc => "Sharing a document",
@@ -197,9 +200,46 @@ fn handle_from(
             "Too many calls in a short time: wait a few seconds.",
         );
     }
+    if let Some(noted) = progress_note(state, &session, &request) {
+        return noted;
+    }
     match answer(state, &session, facts.as_ref(), &request) {
         Ok(result) => Response::ok(result),
         Err(refused) => refused,
+    }
+}
+
+/// D-196 (§12): Bot's progress note, answered by the attested (or keyed)
+/// caller it was asked of: its `progress_note`, or its message to the
+/// user while the question is open (read as the note too, then handled as
+/// any message). Kept only while a note was asked of this session; no
+/// pool needed, nothing else changes. `None`: not a note.
+fn progress_note(
+    state: &Arc<AppState>,
+    session: &SessionId,
+    request: &Request,
+) -> Option<Response> {
+    match request.call {
+        Call::ProgressNote => {
+            let text = wire::clean_note(request.text.as_deref().unwrap_or_default());
+            Some(
+                if crate::features::reports::notes::received(state, session.as_str(), &text) {
+                    Response::ok(json!({"noted": true}))
+                } else {
+                    Response::refused(
+                        Refusal::Deny,
+                        "AI Juggler hasn't asked this session for a briefing, or it already has its answer.",
+                    )
+                },
+            )
+        }
+        Call::SendMessage => {
+            if let Some(send) = request.send.as_ref().filter(|send| send.to == "user") {
+                crate::features::reports::notes::received(state, session.as_str(), &send.body);
+            }
+            None
+        }
+        _ => None,
     }
 }
 
@@ -686,7 +726,8 @@ fn answer(
             }))
         }
         Call::PoolRoster => roster(state, session, &place.pool_id, &pool),
-        Call::SendMessage
+        Call::ProgressNote
+        | Call::SendMessage
         | Call::ReadInbox
         | Call::Ack
         | Call::ShareDoc

@@ -103,8 +103,8 @@ fn computer_facts() -> &'static computer::Facts {
     FACTS.get_or_init(computer::facts)
 }
 
-/// The locale, read once.
-fn locale() -> Option<&'static computer::Locale> {
+/// The locale, read once (a report's reader's language reads it too).
+pub(crate) fn locale() -> Option<&'static computer::Locale> {
     static LOCALE: OnceLock<Option<computer::Locale>> = OnceLock::new();
     LOCALE.get_or_init(computer::locale).as_ref()
 }

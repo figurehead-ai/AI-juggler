@@ -1,28 +1,39 @@
 //! A failed draft's parts (0.5.7, no refusal box): the sentence a
 //! send-back names, and the sentences of a last draft that stand.
 
-use super::answer::{CheckCx, Checked, check, each_sentence};
+use super::answer::{CheckCx, Checked, Refusal, check, each_sentence};
 
 /// 0.5.7 (every send-back names the exact phrase and why): the first
-/// sentence of a draft that fails the check on its own, and what in it
-/// fails: the act it claims, the number or name nothing given holds, or
-/// that sentence's own reason.
+/// sentence of a draft that fails the check on its own **for the same
+/// refusal as the draft** (0.5.9, row 30: "thx" was told another
+/// sentence's instruction, to call remember), and what in it fails: the
+/// act it claims, the number or name nothing given holds, or that
+/// refusal's own reason.
 #[must_use]
-pub fn failing_part(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<(String, String)> {
+pub fn failing_part(
+    args: &serde_json::Value,
+    refusal: Refusal,
+    cx: &CheckCx<'_>,
+) -> Option<(String, String)> {
     each_sentence(args).into_iter().find_map(|(text, one)| {
-        let refusal = check(&one, cx).err()?;
-        let what = if let Some(act) = crate::features::bot::acting::claimed_act(&text) {
-            format!("\u{201c}{act}\u{201d} says you did or will do something; you only read.")
-        } else {
-            match super::given::ungrounded(&text, cx.given, cx.question, cx.names) {
-                Some(super::given::Ungrounded::Number(n)) => {
-                    format!("{n} is in nothing you were given or read.")
-                }
-                Some(super::given::Ungrounded::Name(name)) => {
-                    format!("\u{201c}{name}\u{201d} is in nothing you were given or read.")
-                }
-                None => refusal.told().to_owned(),
+        let own = check(&one, cx).err().filter(|own| *own == refusal)?;
+        let what = match (
+            own,
+            super::given::ungrounded(&text, cx.given, cx.question, cx.names),
+        ) {
+            (Refusal::Acting, _) => crate::features::bot::acting::claimed_act(&text).map_or_else(
+                || own.told().to_owned(),
+                |act| {
+                    format!("\u{201c}{act}\u{201d} says you did or will do something no tool did.")
+                },
+            ),
+            (_, Some(super::given::Ungrounded::Number(n))) => {
+                format!("{n} is in nothing you were given or read.")
             }
+            (_, Some(super::given::Ungrounded::Name(name))) => {
+                format!("\u{201c}{name}\u{201d} is in nothing you were given or read.")
+            }
+            (_, None) => own.told().to_owned(),
         };
         Some((text, what))
     })
@@ -32,22 +43,31 @@ pub fn failing_part(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<(Strin
 /// on their own, checked together; when together they don't, each in
 /// turn is kept if the ones kept so far still pass with it (P4, must 4:
 /// "You haven't made any pools." and the total went for the first
-/// sentence alone). `None` when no sentence passes.
+/// sentence alone). `None` when no sentence passes, or the lead doesn't.
 #[must_use]
 pub fn passing(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<Checked> {
     // Class C ("It's hidden because it is not active yet." alone): a
     // sentence leaning on the one before it goes when that one went.
     let mut before_kept = true;
+    let mut lead_kept = false;
     let kept: Vec<(serde_json::Value, Checked)> = each_sentence(args)
         .into_iter()
-        .filter_map(|(text, one)| {
+        .enumerate()
+        .filter_map(|(at, (text, one))| {
             let ok_one = check(&one, cx)
                 .ok()
                 .filter(|_| before_kept || !super::mend::leans_back(&text));
             before_kept = ok_one.is_some();
+            lead_kept |= at == 0 && before_kept;
             ok_one.map(|c| (one, c))
         })
         .collect();
+    // 0.5.9 (the coordinator's ruling: never a fragment): with the
+    // draft's lead sentence dropped, what is left ("You may need to check
+    // them.") answers nothing; the run ends on code's own words instead.
+    if !lead_kept {
+        return None;
+    }
     let together = |ones: &[&serde_json::Value]| {
         serde_json::json!({
             "sentences": ones.iter().map(|one| one["sentences"][0].clone()).collect::<Vec<_>>(),

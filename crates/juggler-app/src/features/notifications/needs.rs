@@ -859,7 +859,7 @@ pub fn left_behind_detail(paused_sessions: u32) -> String {
 }
 
 /// Reads the sources now (the storage lock is held only to read).
-fn read_sources(state: &Arc<AppState>, now: i64) -> NeedSources {
+pub(crate) fn read_sources(state: &Arc<AppState>, now: i64) -> NeedSources {
     let clock = state.notifier.clock();
     // Read before storage is locked (the book loads from storage).
     let through_app = crate::features::places::handoff::folders_signed_in_through_apps(state);

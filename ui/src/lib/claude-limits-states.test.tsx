@@ -29,7 +29,7 @@ function win(over: Partial<WindowDisplay>): WindowDisplay {
     stale_note_ms: null,
     resets_at_ms: null,
     reset_basis: null,
-    measured_at_ms: NOW - 55 * MIN,
+    measured_at_ms: NOW - 14 * MIN,
     burned_tokens: 1000,
     burned_credits: null,
     headroom_tokens: null,
@@ -47,7 +47,7 @@ describe("Claude limits from its own records", () => {
   it("a measured window says its source and age", () => {
     const view = windowView(win({ source: "desktop_app", source_words: "the Claude app" }));
     expect(view.left).toBe(60);
-    expect(view.words).toBe("60% left · from the Claude app, 55 min ago");
+    expect(view.words).toBe("60% left · from the Claude app, 14 min ago");
   });
 
   it("a reading without a source keeps the old as-of words", () => {

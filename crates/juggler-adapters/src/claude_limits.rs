@@ -220,7 +220,10 @@ pub fn profile_limits_from(bytes: &[u8]) -> Option<ProfileLimits> {
             .fetched_at_ms
             .and_then(|n| n.as_f64())
             .filter(|ms| *ms > 0.0)?;
-        #[allow(clippy::cast_possible_truncation)]
+        #[allow(
+        clippy::cast_possible_truncation,
+        reason = "an epoch-ms time the Claude app wrote as a float: positive, finite, far inside i64"
+    )]
         let fetched_at = fetched_at as i64;
         let windows = cache.utilization?;
         let rows = windows.limits.unwrap_or_default();
@@ -366,7 +369,10 @@ pub fn app_usage_samples_from(
         if sample.get("org").and_then(serde_json::Value::as_str) != Some(sign_in.org.as_str()) {
             continue;
         }
-        #[allow(clippy::cast_possible_truncation)]
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "an epoch-ms time the Claude app wrote as a float: positive, finite, far inside i64"
+        )]
         let Some(ts) = sample
             .get("t")
             .and_then(serde_json::Value::as_f64)
@@ -424,6 +430,28 @@ pub fn app_usage_samples(
         sign_in,
         after_ms,
     )
+}
+
+/// 0.5.9 (D-197): when the newest reading in an app instance's usage
+/// history (`APP_USAGE_FILE`, written by the Claude app when it fetches
+/// the plan's usage) was taken, epoch ms, whoever's it is: a hidden launch
+/// waits for it to move. Nothing but the samples' times is read.
+#[must_use]
+pub fn app_usage_newest_at(instance_dir: &Path) -> Option<i64> {
+    let text =
+        juggler_adapter::live::read_small(&instance_dir.join(APP_USAGE_FILE), APP_USAGE_MAX)?;
+    let history = serde_json::from_str::<History>(&text).ok()?;
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "an epoch-ms time the Claude app wrote as a float: positive, finite, far inside i64"
+    )]
+    history
+        .samples
+        .iter()
+        .filter_map(|sample| sample.get("t").and_then(serde_json::Value::as_f64))
+        .filter(|t| t.is_finite() && *t > 0.0)
+        .map(|t| t as i64)
+        .max()
 }
 
 /// A limit hit, from one transcript line: the window that ran out, used
@@ -641,6 +669,10 @@ pub fn usage_probe_args() -> Vec<String> {
     [
         "-p",
         "/usage",
+        // 0.5.9 (usage freshness, the never-a-prompt guard): its counters
+        // say whether the run stayed local ([`probe_went_to_model`]).
+        "--output-format",
+        "json",
         "--no-session-persistence",
         "--strict-mcp-config",
         "--settings",
@@ -675,6 +707,39 @@ const SIGNED_OUT_WORDS: [&str; 6] = [
 pub fn probe_says_signed_out(stderr: &str) -> bool {
     let said = stderr.to_lowercase();
     SIGNED_OUT_WORDS.iter().any(|words| said.contains(words))
+}
+
+/// 0.5.9 (usage freshness, the never-a-prompt guard): whether a `/usage`
+/// run's JSON result (`stdout`) says it went to the model, a turn taken or
+/// tokens or a cost spent, instead of running Claude Code's own local
+/// command (as 2.1.x does: `num_turns` 0, no tokens, no cost, an empty
+/// `modelUsage`). Read only these counters; the answer's words are never
+/// read, kept or logged. The result is the whole output, or its last line
+/// that is one (a line of text before it, a warning, is passed over).
+/// Output with no such result says nothing (`false`).
+#[must_use]
+pub fn probe_went_to_model(stdout: &str) -> bool {
+    let parse = |text: &str| serde_json::from_str::<serde_json::Value>(text.trim()).ok();
+    let Some(result) = parse(stdout)
+        .or_else(|| stdout.lines().rev().find_map(parse))
+        .filter(serde_json::Value::is_object)
+    else {
+        return false;
+    };
+    let number = |path: &str| {
+        result
+            .pointer(path)
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(0.0)
+    };
+    number("/num_turns") > 0.0
+        || number("/total_cost_usd") > 0.0
+        || number("/usage/input_tokens") > 0.0
+        || number("/usage/output_tokens") > 0.0
+        || result
+            .get("modelUsage")
+            .and_then(serde_json::Value::as_object)
+            .is_some_and(|models| !models.is_empty())
 }
 
 #[cfg(test)]

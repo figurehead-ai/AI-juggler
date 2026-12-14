@@ -620,6 +620,16 @@ fn held_numbers(row: &BotRowInfo) -> Vec<u64> {
         .collect()
 }
 
+/// 0.5.9 (AJ-E3868): the name a quote holds. American style puts the
+/// sentence's comma or full stop inside the closing mark (“the login
+/// fix,”): it is no part of the name.
+pub(super) fn name_quoted(inner: &str) -> &str {
+    inner
+        .trim()
+        .trim_end_matches([',', '.', ';', ':', '!', '?'])
+        .trim_end()
+}
+
 /// The quoted spans in a sentence, in order.
 pub(super) fn quoted(text: &str) -> Vec<String> {
     split_quotes(text).0
@@ -680,7 +690,7 @@ const JOINERS: &[&str] = &["and", "or", "und", "oder"];
 fn word_owners<'r>(text: &str, cited: &[&'r BotRowInfo], n: usize) -> Vec<Vec<&'r BotRowInfo>> {
     let segments = quote_segments(text);
     let named = |name: &str| -> Vec<&'r BotRowInfo> {
-        let name = name.trim().to_lowercase();
+        let name = name_quoted(name).to_lowercase();
         cited
             .iter()
             .copied()
@@ -1201,7 +1211,7 @@ fn check_part(
     // A quoted name is one of the cited records' names, whole.
     let names: Vec<&str> = cited.iter().flat_map(|r| names_of(r)).collect();
     for name in &quoted {
-        let name = name.trim();
+        let name = name_quoted(name);
         if !names
             .iter()
             .any(|n| n.eq_ignore_ascii_case(name) || n.to_lowercase() == name.to_lowercase())
@@ -1811,6 +1821,14 @@ mod tests {
         );
         assert!(matches!(
             one("“payments” is working.", &rows),
+            Err(Refused::Name(_))
+        ));
+        // 0.5.9 (AJ-E3868): the sentence's mark inside the closing quote
+        // isn't part of the name; anything more is.
+        assert_eq!(one("\u{201c}api,\u{201d} is working.", &rows), Ok(()));
+        assert_eq!(one("\u{201c}api.\u{201d} is working.", &rows), Ok(()));
+        assert!(matches!(
+            one("\u{201c}api v2,\u{201d} is working.", &rows),
             Err(Refused::Name(_))
         ));
         // A quoted name is a whole name, never part of one.

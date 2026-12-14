@@ -13,13 +13,14 @@ import { useCallback, type JSX } from "react";
 import { HomeFeedReport } from "../HomeFeedReport";
 import { WindowedList } from "../WindowedList";
 import { BotComposer } from "./BotComposer";
-import { useBotNav } from "./bot-nav";
+import { opens, useBotNav } from "./bot-nav";
 import { IconMessage } from "./bot-icons";
 import { attachRef } from "../../lib/bot-store";
 import { feedPage, type FeedItemInfo } from "../../lib/ipc/feed";
 import { feedWhen } from "../../lib/feed-words";
 import { useWindowedPages, type PageRequest } from "../../lib/paged";
 import type { BotRowInfo } from "../../types/generated/BotRowInfo";
+import type { ReportCite } from "../../types/generated/ReportCite";
 import type { BotRowKind } from "../../types/generated/BotRowKind";
 
 export const REPORTS = {
@@ -35,11 +36,12 @@ export const REPORTS = {
 const FILTERS = { category: "reports", include_mine: true } as const;
 
 /** A cited record as the row its link opens (by kind and id). */
-function citeRow(kind: string, id: string): BotRowInfo | null {
-  const kinds: Record<string, BotRowKind> = { session: "session", task: "task", account: "account", pool: "pool" };
+function citeRow({ kind, id, account_key }: Pick<ReportCite, "kind" | "id" | "account_key">): BotRowInfo | null {
+  // Briefings §2: a group's heading opens its project, or its App.
+  const kinds: Record<string, BotRowKind> = { session: "session", task: "task", account: "account", pool: "pool", project: "project", app: "app" };
   const rowKind = kinds[kind];
   if (!rowKind) return null;
-  return { kind: rowKind, id, title: "", name_hidden: false, state: null, at_ms: null, started_ms: null, provider: null, app_id: null, app_label: null, desktop: false, project: null, project_id: null, pool: null, pool_id: null, holder: null, files_changed: null, branch: null, used_percent: null, window: null, resets_at_ms: null, blocked_by: null, quote: null, then_state: null, gone: false };
+  return { kind: rowKind, id, title: "", name_hidden: false, state: null, at_ms: null, started_ms: null, provider: null, app_id: null, app_label: null, desktop: false, project: null, project_id: null, pool: null, pool_id: null, holder: null, files_changed: null, branch: null, used_percent: null, window: null, resets_at_ms: null, blocked_by: null, quote: null, then_state: null, gone: false, account_key: account_key ?? null };
 }
 
 /** A report's chip name: its title words, at most 32 characters. */
@@ -51,13 +53,13 @@ function chipName(item: FeedItemInfo): string {
 function Report({ item, now, onReply }: { item: FeedItemInfo; now: number; onReply: () => void }): JSX.Element | null {
   const nav = useBotNav();
   if (!item.report) return null;
-  const open = (cite: { kind: string; id: string }) => {
-    const row = citeRow(cite.kind, cite.id);
-    if (row) nav.openRow(row);
+  const open = (cite: Pick<ReportCite, "kind" | "id" | "account_key">) => {
+    const row = citeRow(cite);
+    if (row && opens(row)) nav.openRow(row);
   };
   return (
     <div className="flex flex-col gap-1 border-b border-divider px-4 py-3" data-testid="bot-report">
-      <HomeFeedReport item={item} report={item.report} when={feedWhen(item.at_ms, now)} onOpen={open} onAll={() => undefined} />
+      <HomeFeedReport item={item} report={item.report} when={feedWhen(item.at_ms, now)} now={now} onOpen={open} onAll={() => undefined} />
       {item.report.state === "posted" && (
         <button type="button" className="inline-flex h-7 items-center gap-1.5 self-start rounded-lg px-2 text-meta font-medium text-ink-2 outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60" aria-label={REPORTS.replyTo(chipName(item))} onClick={onReply} data-testid="bot-report-reply">
           <IconMessage width={14} height={14} aria-hidden="true" />

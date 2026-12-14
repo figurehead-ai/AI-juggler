@@ -30,6 +30,13 @@ pub fn line(question: &str) -> Option<String> {
 /// holds no counts, so it gets a heading that asks for none.
 #[must_use]
 pub fn card_piece(card: &[String], aside: bool) -> Piece {
+    // 0.5.9: a run given its facts holds no card, and no heading for one.
+    if card.is_empty() {
+        return Piece {
+            section: "card",
+            ..Piece::default()
+        };
+    }
     let heading = if aside {
         "About Bot itself:"
     } else {

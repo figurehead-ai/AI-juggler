@@ -1120,6 +1120,16 @@ pub trait ToolQuota: ToolIdentity {
         let _ = stderr;
         false
     }
+    /// 0.5.9 (usage freshness, the never-a-prompt guard): whether the probe
+    /// command's standard output (`stdout`, its counters read only to tell
+    /// this, never kept or logged) says the run went to the model, a turn
+    /// or tokens spent, instead of the tool's own local command. Then it is
+    /// never run again on that build of the tool. Default: `false`.
+    #[must_use]
+    fn limits_probe_went_to_model(&self, stdout: &str) -> bool {
+        let _ = stdout;
+        false
+    }
     /// AJ-E1602 (ADR-0019 §2, the quota-source building block): usage from
     /// a tool that keeps it in a store queried by time (a database), not in
     /// files tailed by offset: every message changed at or after `since_ms`
@@ -1196,6 +1206,31 @@ pub trait ToolQuota: ToolIdentity {
     ) -> Option<Result<crate::plan_usage::PlanReading, String>> {
         let _ = account;
         None
+    }
+    /// 0.5.9 (D-197, the second route): whether this tool's own desktop
+    /// app fetches the plan's usage itself when a profile of it opens,
+    /// leaving it in the profile's folder ([`Self::limits_app_reading_at`]).
+    /// Then a closed profile whose folder can't measure with the tool's own
+    /// usage command (its sign-in there ended) may be opened briefly,
+    /// hidden, to refresh it. Default: `false`.
+    #[must_use]
+    fn limits_app_refreshes(&self) -> bool {
+        false
+    }
+    /// When the newest usage reading the desktop app left in its profile
+    /// folder `instance_dir` was taken, epoch ms. Default: `None`.
+    #[must_use]
+    fn limits_app_reading_at(&self, instance_dir: &Path) -> Option<i64> {
+        let _ = instance_dir;
+        None
+    }
+    /// 0.5.9 (D-197): whether [`Self::plan_usage`] must wait until no
+    /// process of this tool holds the account's folder open (Codex: asking
+    /// may renew the sign-in, and two renewals at once can reuse a
+    /// single-use token). Default: `false`.
+    #[must_use]
+    fn plan_usage_waits_for_free_folder(&self) -> bool {
+        false
     }
 }
 

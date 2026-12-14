@@ -1,5 +1,7 @@
 # Tasks
 
+<!-- asks: Where can I see what the agents are working on? | How do I add a task? | Can I see which tasks are blocked? | How do I hand a task to another agent? -->
+
 **Tasks** in the header (⌘⇧T) shows what the agents are working on, in
 every project and pool, in one place. Agents write and run the tasks; you
 see them here and steer them. To add, change or hand over work, tell an
@@ -31,7 +33,8 @@ the list is long.
 
 Click a task to open it beside the board: who has it and their session,
 what it asks, what it waits on and what waits on it, the issue it comes
-from, and its history. Its actions are the pool's own:
+from, and its history, newest first (older events load as you scroll).
+Its actions are the pool's own:
 
 - **Approve** or **Send back…**, on a task in review.
 - **Free it**, when its agent's session has ended or crashed.

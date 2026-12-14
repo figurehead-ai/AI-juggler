@@ -93,7 +93,9 @@ const SINK_SITES: &[(&str, &str)] = &[
     // started itself, ended a second after the work is done if it hasn't
     // gone by then; never anything else.
     ("startup::end_window", CHILD),
-    ("features/quota/probe::run", CHILD),
+    // AJ-E3876: a usage reading's own `claude -p /usage` child, stopped
+    // past its time limit (`run` hands each reading to `run_reading`).
+    ("features/quota/probe::run_reading", CHILD),
     // AJ-E3706: one bounded wait for a child the caller started itself
     // (`lsof` for the open files, the `gh` look-up of E19, git counting a
     // session's commits at its end), stopped past its time limit; never
@@ -167,6 +169,9 @@ const SIGNALLING_COMMANDS: &[(&str, &[&str])] = &[
     ("session_prefs_set", &[CHILD]),
     ("quota_probe_turn_on", &[CHILD]),
     ("quota_probe_run", &[CHILD]),
+    // AJ-E3876: Bot refreshes usage before an answer through the same
+    // reading (its own child, bounded), never anything else.
+    ("bot_ask", &[CHILD]),
     // E19: an issue's title through the user's own `gh` (its own child).
     ("tasks_look_up", &[CHILD]),
     // AJ-E3706: a feed pull request's state, the same `gh` on a click.

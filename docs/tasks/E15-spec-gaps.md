@@ -949,3 +949,22 @@ Step 2, "Sign in": (1) a newcomer signing in expects the provider's own page, no
 3. Enforcement: the critique checklist gets a hard "rich-mode colour" line for create/edit/settings, scored, a 3 blocks; a lint or test flags a settings/edit surface built only from neutral tokens (no icon, no semantic or accent token).
 4. An Opus side-by-side critique in both themes before any baseline.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E1558/manifest.md`.
+
+### AJ-E1559 An app's icon never waits for ever: its read has a deadline however the on-screen observer behaves | Status: PLANNED (0.5.10) | Priority P2 | Effort S | Depends: AJ-E1552
+**Goal**: AJ-E1552's rule (nothing loads for ever) holds for every app icon: a skeleton square becomes the icon or its letters within the deadline, on screen or not.
+**User story**: As someone glancing at Home or the rail, I never see a grey square where an app's icon should be.
+**UI**: yes (the app icon's loading state only; no new words)
+**Usability reasoning** (Opus, PAT-USE): (1) everyone sees app icons on Home, the rail and Your apps and expects the app's own icon; (2) a newcomer sees the icon or its letters, never a lasting grey square; (3) one place: `AppIconTile`, which every icon goes through; (4) no icon to be had: the letters, as today; (5) no system prompt; (6) nothing surprising: an icon off screen is still read only when it comes on screen (AJ-E805), but one counted as on screen never waits past the deadline.
+**Requirements**:
+1. `AppIconTile`'s skeleton (`AppIcon.tsx`, the `!done` branch) SHALL be bounded: the read's deadline (`useLoadDeadline`) runs whenever the skeleton is drawn where it can be seen, not only after `useOnScreen` has reported an intersection; once out of time the letters show.
+2. `useOnScreen` SHALL observe the element the ref holds now (its effect re-runs when the node changes), so a remounted or moved icon isn't left watched through a stale node.
+3. An icon never on screen keeps its still (non-pulsing) placeholder and isn't read (AJ-E805 unchanged), and the skeleton sweep doesn't count it (it isn't shown).
+4. Tests: a stand-in observer that never reports, and one whose node changes, each end in the letters by the deadline; the skeleton sweep passes three runs in a row.
+**Why (2026-12-13, PR 293's run 49150131866 attempt 1, visual (3/4))**: the skeleton sweep (`skeleton-sweep.spec.ts`) found one `app-icon` still a skeleton on its first screen after 15 s; the rerun passed (11.0 s). The path that allows it: the deadline starts only once `useOnScreen` says seen, so an icon whose observer never reports waits without a limit.
+**UI/UX reasoning**: no new surface; the loading state ends as AJ-E1552 rules.
+**Quality gates**: vitest for AppIcon; the skeleton sweep; verify-static.
+**Evidence/validation proof**: the tests' output and three sweep runs.
+**Visual testing**: the skeleton sweep (no gallery change expected).
+**Files to touch**: `ui/src/components/AppIcon.tsx`, its tests.
+**Research basis**: run 49150131866 attempt 1's visual-blob-3 (job 151195188029) error context; AJ-E1552; AJ-E805.
+

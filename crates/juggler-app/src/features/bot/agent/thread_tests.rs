@@ -377,21 +377,24 @@ fn a_long_refused_draft_never_fails_the_question() {
 }
 
 /// Turn budget (the must-pass run's slowest turns came from send-backs):
-/// a draft sent back for its wording gets one redraft as the very next
-/// step, with nothing else offered; a second refusal settles the turn.
+/// a draft sent back gets one redraft as the very next step; a second
+/// refusal settles the turn. 0.5.9 (the coordinator's ruling, rows 65 and
+/// 66): the redraft keeps every tool, since what the send-back asks may
+/// need a read or `remember`.
 #[test]
-fn a_draft_sent_back_for_its_wording_gets_one_redraft_next() {
+fn a_draft_sent_back_gets_one_redraft_next_with_its_tools() {
     let fake = Fake::steps(vec![
-        ScriptStep::Text("I can't confirm it.".to_owned()),
-        ScriptStep::Text("I can't confirm it either.".to_owned()),
-        ScriptStep::Text("3+5 is 8.".to_owned()),
+        ScriptStep::Text("Paris is the capital. You have 4321 pools.".to_owned()),
+        ScriptStep::Text("Paris is the capital. You have 977 pools.".to_owned()),
+        ScriptStep::Text("Paris is the capital.".to_owned()),
     ]);
-    let end = ask(&goal("what is 3+5"), &fake);
+    let end = ask(&goal("what is the capital of France"), &fake);
     let requests = fake.requests.borrow();
     assert_eq!(requests.len(), 2, "one redraft, then the turn settles");
     let offered = serde_json::to_string(&requests[1].tools).unwrap();
     assert!(offered.contains("answer"), "{offered}");
-    assert!(!offered.contains("\"name\":\"records\""), "{offered}");
+    assert!(offered.contains("\"name\":\"records\""), "{offered}");
+    assert!(offered.contains("\"name\":\"remember\""), "{offered}");
     assert!(
         !matches!(end.outcome, Outcome::Failed(_)),
         "{:?}",

@@ -182,6 +182,19 @@ pub(crate) fn state_with(
     std::sync::Arc::new(crate::state::AppState::init_with_registry(data, registry).unwrap())
 }
 
+/// An app state over `data` with the fake terminal tool (`/bin/true`)
+/// registered: sessions a test starts run there and do nothing.
+pub(crate) fn fake_terminal_state(
+    data: std::path::PathBuf,
+) -> std::sync::Arc<crate::state::AppState> {
+    state_with(
+        data,
+        vec![std::sync::Arc::new(
+            juggler_adapters::fake::FakeHarnessAdapter::new("/bin/true"),
+        )],
+    )
+}
+
 /// The terminal session `s-cli` (launch settings `rec`, "Main", on
 /// Account `acc-cli`), running in `dir/w`.
 pub(crate) fn cli_session(storage: &juggler_core::storage::Storage, dir: &std::path::Path) {

@@ -44,6 +44,9 @@ fn shipped() -> Vec<(String, String)> {
         .collect()
 }
 
+#[path = "../build_support/dev_identity.rs"]
+mod dev_identity;
+
 fn files_with(needle: &str) -> Vec<String> {
     shipped()
         .into_iter()
@@ -205,4 +208,281 @@ fn only_the_users_send_reaches_a_session_from_the_composer() {
         checked_at < typed_at,
         "the state is checked again just before the keys go"
     );
+}
+
+fn file(rel: &str) -> String {
+    shipped()
+        .into_iter()
+        .find(|(path, _)| path == rel)
+        .unwrap_or_else(|| panic!("{rel} is shipped"))
+        .1
+}
+
+fn sorted(mut files: Vec<String>) -> Vec<String> {
+    files.sort();
+    files.dedup();
+    files
+}
+
+/// D-196's lab guard: every Dev-identity build (AI Juggler Dev, debug or
+/// release-mode: its walks and hand checks on the real HOME) is
+/// fail-closed: the one gate, first in the app's route, asks only the
+/// lab's Apps, none without a list; the shipped editions' builds (Nightly,
+/// Beta and Stable) compile none of it, so they have no seam and no env
+/// read.
+#[test]
+fn a_dev_build_asks_only_the_lab_and_a_shipped_build_has_no_seam() {
+    // Which builds are Dev: decided at build time by the same function
+    // build.rs uses.
+    use dev_identity::dev_identity;
+    // Dev: a debug build, and a release-mode Dev build (no edition, or dev).
+    assert!(dev_identity("debug", None));
+    assert!(
+        dev_identity("debug", Some("nightly")),
+        "a debug build is always Dev"
+    );
+    assert!(dev_identity("release", None));
+    assert!(dev_identity("release", Some("dev")));
+    // Shipped: Main (beta and stable) and Nightly release builds: no seam.
+    assert!(!dev_identity("release", Some("main")));
+    assert!(!dev_identity("release", Some("nightly")));
+    let build = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/build.rs")).unwrap();
+    assert!(build.contains("if dev_identity::dev_identity(&profile, edition.as_deref()) {\n        println!(\"cargo::rustc-cfg=aij_dev_identity\");"));
+    let notes = file("features/reports/notes.rs");
+    assert_eq!(
+        sorted(files_with("AIJ_NOTE_LAB_APPS")),
+        ["features/reports/notes.rs"]
+    );
+    let module = notes
+        .find("#[cfg(aij_dev_identity)]\npub(crate) mod dev_lab {")
+        .expect("the lab list is a Dev-only module");
+    let module_end = module + notes[module..].find("\n}\n").expect("the module ends");
+    assert_eq!(notes.matches("std::env::var(").count(), 1);
+    let read = notes.find("std::env::var(").unwrap();
+    assert!(
+        module < read && read < module_end,
+        "the list is read only in the Dev-only module"
+    );
+    let route = notes
+        .find("impl Asker for Live {\n    fn route(&self, state: &Arc<AppState>, row: &Row) -> Result<Route, Skip> {")
+        .expect("the app's route");
+    let gate = notes
+        .find("#[cfg(aij_dev_identity)]\n        if !dev_lab::allows(row.app_id.as_deref()) {\n            return Err(Skip::Failed);")
+        .expect("the gate is Dev-only and refuses");
+    let first_code = route + notes[route..].find("if row.desktop").unwrap();
+    assert!(
+        route < gate && gate < first_code,
+        "the gate comes before any route"
+    );
+    // The same guard on D-197's usage launch: a Dev build opens only the
+    // lab's Claude app profiles; a shipped build's stand-in reads nothing.
+    assert_eq!(
+        sorted(files_with("AIJ_USAGE_LAB_APPS")),
+        [
+            "features/quota/app_launch.rs",
+            "features/quota/app_launch_tests.rs"
+        ]
+    );
+    let launch = file("features/quota/app_launch.rs");
+    assert!(launch.contains("#[cfg(aij_dev_identity)]\nfn dev_lab_allows("));
+    let shipped_fn = launch
+        .find("#[cfg(not(aij_dev_identity))]\nconst fn dev_lab_allows(")
+        .expect("a shipped build's stand-in");
+    let shipped_end = shipped_fn + launch[shipped_fn..].find("\n}\n").unwrap();
+    assert!(
+        !launch[shipped_fn..shipped_end].contains("env::"),
+        "a shipped build reads no list"
+    );
+    assert!(
+        launch.contains("&& dev_lab_allows(place)"),
+        "every profile it opens passes the gate"
+    );
+    assert_eq!(
+        notes.matches("dev_lab::").count(),
+        1,
+        "the gate is the list's only use outside its module"
+    );
+}
+
+/// D-196 (briefings §6): the one automatic send. Only a person's gesture
+/// sends into a session (the composer's `reply_send`, a Deliver, a
+/// runtime turn), and Bot's tools only draft (D-194); the single path
+/// that sends by itself is Bot's progress note: `reports::notes` behind
+/// its setting calls `reply::send_note`, which sends only the one fixed
+/// question; a desktop session gets the same question through its
+/// connector's wake. Nothing else reaches a session's input.
+#[test]
+fn the_progress_note_is_the_only_automatic_send() {
+    // Only the report's notes call it, once, and only while the user's
+    // setting is on.
+    assert_eq!(
+        sorted(files_with("send_note(")),
+        ["features/reply/mod.rs", "features/reports/notes.rs"]
+    );
+    let notes = file("features/reports/notes.rs");
+    assert_eq!(notes.matches("reply::send_note(").count(), 1);
+    let gate = notes.find("if !on {").expect("the setting gates it");
+    let asks = notes.find("asker.ask(").expect("it asks");
+    assert!(gate < asks, "the setting is read before anything is asked");
+    // It sends only the fixed question: it takes no text.
+    let reply = file("features/reply/mod.rs");
+    let at = reply.find("pub(crate) fn send_note(").unwrap();
+    let body = &reply[at..];
+    let body = &body[..body[1..].find("\npub").map_or(body.len(), |end| end + 1)];
+    let signature: String = body[..body.find('{').unwrap()]
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert_eq!(
+        signature,
+        "pub(crate) fn send_note( state: &Arc<AppState>, session: &str, since: &str, ) -> Result<&'static str, String>",
+        "it takes no text: the words are the fixed question's"
+    );
+    assert!(body.contains("note_turns::question(since)"));
+    assert!(body.contains("sender: \"Bot\""));
+    let typed = body.find("typed::type_turn(").unwrap();
+    assert!(
+        body[..typed].contains("terminal_ready(state, &id)"),
+        "its state is checked again just before the keys go"
+    );
+    // The connector's wake carries it only for a note the report marked.
+    let desktop = file("features/agent_bridge/desktop.rs");
+    assert_eq!(desktop.matches("note_turns::question(").count(), 1);
+    assert!(desktop.contains("state\n        .notes\n        .wake_due("));
+    // Nothing else reaches a session's input.
+    assert_eq!(
+        sorted(
+            files_with("driver.turn(")
+                .into_iter()
+                .chain(files_with(".turn(TurnInput"))
+                .collect()
+        ),
+        [
+            "features/messages/delivery.rs",
+            "features/reply/mod.rs",
+            "features/runtime/commands.rs",
+        ],
+        "a turn goes in only from a person's send or Deliver, or the note"
+    );
+    assert_eq!(
+        sorted(files_with("type_turn(")),
+        [
+            "features/messages/delivery.rs",
+            "features/reply/mod.rs",
+            "features/runtime/typed.rs",
+        ],
+        "typed only from a person's send or Deliver, or the note"
+    );
+    // Bot and the AI features only draft: none reaches a send.
+    for (rel, text) in shipped() {
+        let drafts_only = rel.starts_with("features/bot/")
+            || rel.starts_with("features/ai/")
+            || (rel.starts_with("features/reports/") && rel != "features/reports/notes.rs");
+        if !drafts_only {
+            continue;
+        }
+        for needle in [
+            "send_note(",
+            "send_impl(",
+            "driver.turn(",
+            "type_turn(",
+            "delivery::deliver",
+            "write_input",
+        ] {
+            assert!(!text.contains(needle), "{rel} reaches a send: {needle}");
+        }
+    }
+}
+
+/// The body of `fn <name>(` in `text`, to its closing brace at column 0.
+fn fn_body<'a>(text: &'a str, name: &str) -> &'a str {
+    let at = text
+        .find(&format!("fn {name}("))
+        .unwrap_or_else(|| panic!("fn {name}"));
+    let end = at + text[at..].find("\n}\n").expect("its end");
+    &text[at..end]
+}
+
+/// 0.5.9 (AJ-E3873, the coordinator's ruling): Bot's one write, the way
+/// the progress note is its one send. The user asked for memory that
+/// lasts, kept at once with Edit and Undo (the guide). `remember` and
+/// `forget` only draft (`ConfirmDraft`); after the run the turn applies
+/// that draft to Bot's own memory store, and nothing else: no settings,
+/// accounts, tasks, sessions or any other feature's state.
+#[test]
+fn bot_memory_is_bots_one_write_and_only_to_its_own_store() {
+    // The tools only draft: no tool file writes (bot-tools also holds
+    // this, path by path).
+    let tools = file("features/bot/tools/more.rs");
+    for draft in ["ConfirmDraft::Remember {", "ConfirmDraft::Forget {"] {
+        assert!(tools.contains(draft), "the tool drafts {draft}");
+    }
+    for needle in [".storage", "memory_writers", ".lock("] {
+        assert!(
+            !tools.contains(needle),
+            "more.rs reaches the store: {needle}"
+        );
+    }
+    // The draft is applied in one place, once the turn is kept.
+    assert_eq!(
+        sorted(files_with("kept_memory(")),
+        ["features/bot/run_turn.rs"]
+    );
+    let turn = file("features/bot/run_turn.rs");
+    assert_eq!(
+        turn.matches("kept_memory(").count(),
+        2,
+        "defined and called once"
+    );
+    let apply = fn_body(&turn, "kept_memory");
+    for call in [
+        "super::memory::remember_name(",
+        "super::memory::remember_lang(",
+        "super::memory::remember(",
+        "super::memory::forget(",
+    ] {
+        assert!(apply.contains(call), "it applies through {call}");
+    }
+    assert!(!apply.contains(".storage"), "it holds no store of its own");
+    // And those write only Bot's memory: its store's records through the
+    // memory writer and the store's write gate (the graph link is its own
+    // memory's), or forget them (and from staged backups).
+    let memory = file("features/bot/memory.rs");
+    let gate = fn_body(&memory, "in_store");
+    assert!(gate.contains("memory_writers") && gate.contains(".with_memory("));
+    // The user's name and their reply language each go through that one
+    // gate, to their own key's note.
+    for keyed in ["remember_name", "remember_lang"] {
+        let body = fn_body(&memory, keyed);
+        assert!(
+            body.contains("in_store(state,") && body.contains("write_record("),
+            "{keyed} writes through the memory gate"
+        );
+    }
+    let write = fn_body(&memory, "write_record");
+    assert!(write.contains("let store = storage.memory();"));
+    assert!(write.contains("store.remember_linked(") && write.contains("store.remember(writer"));
+    let forget = fn_body(&memory, "forget");
+    assert!(forget.contains("crate::features::ai::memory::forget(state, key, &Actor::User)"));
+    let ai = file("features/ai/memory/mod.rs");
+    let erase = fn_body(&ai, "forget");
+    assert!(erase.contains(".memory()\n        .forget_with_world("));
+    for body in [gate, write, forget, erase] {
+        for other in [
+            ".settings(",
+            "app_settings",
+            ".accounts(",
+            ".tasks(",
+            ".sessions(",
+            ".places(",
+            ".pools(",
+            ".messages(",
+            ".chat(",
+            "execute(",
+            "settings_policy",
+            "reply::",
+        ] {
+            assert!(!body.contains(other), "Bot's memory write reaches {other}");
+        }
+    }
 }

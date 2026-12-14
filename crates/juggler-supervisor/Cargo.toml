@@ -10,6 +10,13 @@ repository.workspace = true
 [lints]
 workspace = true
 
+[features]
+# AJ-E820: tests put their own process table in place of the machine's
+# (`Supervisor::set_table_for_tests`), so a scenario's verdict never depends
+# on what else runs beside it. Only dev-dependencies turn it on; resolver 2
+# keeps it out of every shipped build.
+test-support = []
+
 [dependencies]
 tracing = { workspace = true }
 juggler-adapter = { version = "0.5.0", path = "../juggler-adapter" }

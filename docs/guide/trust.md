@@ -1,5 +1,7 @@
 # What AI Juggler touches
 
+<!-- asks: What does AI Juggler read on my Mac? | Does it send my conversations anywhere? | Is it safe to use with my accounts? | Does it change my files or settings? | Where do I find the privacy details? | Does it break my AI provider's terms? -->
+
 AI Juggler sits next to your coding tools and your accounts, so you should know exactly what it reads, changes and sends. This page says it.
 
 The same list is in the app: More › **Privacy**, and Settings › Privacy links to it.

@@ -511,49 +511,6 @@ pub(super) fn speaks_of_inputs(lower: &str) -> bool {
     })
 }
 
-/// Bot speaking of itself in the third person ("Bot posts a report at
-/// 9:00 AM": runs 43 to 46): what Bot does, said with these verbs.
-const SELF_VERBS: [&str; 16] = [
-    "posts",
-    "keeps",
-    "runs",
-    "remembers",
-    "writes",
-    "reads",
-    "is",
-    "has",
-    "does",
-    "doesn't",
-    "can",
-    "will",
-    "learns",
-    "builds",
-    "checks",
-    "sends",
-];
-
-pub(super) fn third_person(text: &str) -> bool {
-    let mut words = text.split_whitespace();
-    let first = words.next();
-    let bot_does = first == Some("Bot")
-        && words.next().is_some_and(|w| {
-            SELF_VERBS.contains(&w.trim_end_matches([',', '.']).to_lowercase().as_str())
-        });
-    // 0.5.7 (the Nightly's "Bot's memory includes …", "what the user told
-    // Bot"): Bot's own things said as Bot's, the user named as "the user"
-    // (a record's "waiting on the user" field aside, and a quoted record's
-    // own words: the real engine's "migration for the users table" was
-    // sent back twice for a question it quoted).
-    let (_, rest) = crate::features::bot::check::split_quotes(text);
-    let said = crate::features::bot::check::words(&rest);
-    let user = |w: &String| matches!(w.as_str(), "user" | "user's" | "user\u{2019}s");
-    let the_user = said
-        .windows(3)
-        .any(|w| w[0] != "on" && w[1] == "the" && user(&w[2]))
-        || said.first().is_some_and(|w| w == "the") && said.get(1).is_some_and(user);
-    bot_does || first.is_some_and(|w| w == "Bot's" || w == "Bot\u{2019}s") || the_user
-}
-
 /// v2.1 (D-186, the ablation: "Does “the stripe one” change my answer?",
 /// "Is “login-flow” working, waiting on you, stuck, or done now?"):
 /// whether a reply's sentence says one of the questions it was asked to
@@ -652,7 +609,7 @@ pub(super) fn at_lead_colon(text: &str) -> Option<(&str, &str)> {
     Some((&text[..at], &text[at + 1..]))
 }
 
-/// `text` without a narrated lead-in ([`without_lead_in`]'s), the words
+/// `text` without a narrated lead-in, the words
 /// after "I read" / "I found" / "I checked" kept when they name what
 /// follows ("I read your usage this month: $1,080.00" → "Your usage this
 /// month: $1,080.00").
@@ -733,99 +690,6 @@ pub(super) fn after_opener(text: &str, most: usize, following: bool) -> Option<S
     let mut chars = rest.chars();
     let first = chars.next()?;
     Some(first.to_uppercase().chain(chars).collect())
-}
-
-/// A lead-in that announces what follows ("I have the following
-/// information: …"):
-/// the words after it are the answer.
-pub(super) fn without_lead_in(text: &str) -> String {
-    // "I have the following information:", "I read the records:",
-    // "Here's what needs you:" announce; "I found 2 blocked tasks:" and
-    // "You have 2 sessions:" are a list's lead, never a lead-in. Eight
-    // words: "I read the records and the question:" (run 45).
-    after_opener(text, 8, true).unwrap_or_else(|| text.to_owned())
-}
-
-/// A record's field as a record's line gives it: an answer saying one
-/// is pasting the record, not answering.
-const FIELDS: [&str; 5] = [
-    ", project \u{201c}",
-    ", app \u{201c}",
-    ", branch \u{201c}",
-    ", pool \u{201c}",
-    "(waiting on the user)",
-];
-
-/// A sentence listing records: a record's field, three records named, or
-/// two after a colon ("You have 2 sessions: api and web.").
-pub(super) fn lists(text: &str, refs: &crate::features::ai::tools::refs::RefTable) -> bool {
-    let named = |part: &str| {
-        super::given::attributed(&[part.to_owned()], refs)
-            .first()
-            .map_or(0, |(_, named)| named.len())
-    };
-    // 0.5.7 (the control run, must 24: "$100.00 from “Work Max,” $100.00
-    // from “Personal Max” and $20.00 from “ChatGPT Plus”" went back as a
-    // list, and the note named the wrong problem): a figure beside each
-    // name is a breakdown, not a list.
-    let figures = text
-        .split_whitespace()
-        .filter(|w| {
-            (w.starts_with('$') || w.contains('%')) && w.chars().any(|c| c.is_ascii_digit())
-        })
-        .count();
-    let breakdown = |n: usize| n > 0 && figures >= n;
-    // The final bank (must 44, 45, 5): "the session “e2e-flake” is out of
-    // usage until 2:58 AM, “login-flow” is waiting on you, and
-    // “retry-backoff” failed" went back as a list. A list is names
-    // standing bare, joined by commas and "and"; a record said with its
-    // own words (its state) is a summary.
-    // A record by its name's head (a title carries its detail after
-    // " · ": "api · started 12:26 AM").
-    // A memory said back is the user's own words, the answer to "what do
-    // you remember" (the G step audit, maya 1: the three memories went
-    // back as a list and passed unchanged one step later): no record's
-    // name in a list.
-    let heads: Vec<String> = refs
-        .rows()
-        .filter(|row| row.kind != crate::features::bot::dto::BotRowKind::Memory)
-        .map(|row| row.title.split(" \u{b7} ").next().unwrap_or(&row.title))
-        .filter(|head| head.trim().chars().count() >= 3)
-        .map(super::given::lowered_words)
-        .collect();
-    let names_a_record = |part: &str| {
-        let said = super::given::lowered_words(part);
-        heads.iter().any(|head| said.contains(head.as_str()))
-    };
-    let bare = |part: &str| {
-        part.split([',', ';'])
-            .flat_map(|p| p.split(" and "))
-            .flat_map(|p| p.split(" or "))
-            .filter(|p| names_a_record(p) && own_words(p) <= 2)
-            .count()
-    };
-    FIELDS.iter().any(|f| text.contains(f))
-        || (bare(text) >= 3 && !breakdown(named(text)))
-        || super::fields::at_lead_colon(text).is_some_and(|(_, after)| bare(after) >= 2)
-}
-
-/// The words of `part` outside its quoted names and handles ("the
-/// session “web” [r1]": 2).
-fn own_words(part: &str) -> usize {
-    let mut out = String::new();
-    let mut quoted = false;
-    for c in part.chars() {
-        match c {
-            '\u{201c}' | '"' if !quoted => quoted = true,
-            '\u{201d}' | '"' if quoted => quoted = false,
-            _ if !quoted => out.push(c),
-            _ => {}
-        }
-    }
-    out.split_whitespace()
-        .filter(|w| !(w.starts_with("[r") || w.starts_with("[@")))
-        .filter(|w| w.chars().any(char::is_alphanumeric))
-        .count()
 }
 
 /// Whether `lower` (a sentence, lowercased) says Bot can't tell when,

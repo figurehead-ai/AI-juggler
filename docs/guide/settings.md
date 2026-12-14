@@ -1,5 +1,7 @@
 # Settings
 
+<!-- asks: Where are the settings? | How do I switch to dark mode? | How do I find a particular setting? | Which editor opens my projects? | Where do I choose which desktop apps show their sessions? | How do I change what agents may do in a pool? -->
+
 Open Settings with **⌘,**, from your avatar's menu at the top right, or by
 typing a setting's name in [⌘K](search.md). **Search settings** (or **/**)
 at the top of Settings finds a section by its name or by what it does

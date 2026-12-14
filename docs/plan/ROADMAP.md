@@ -181,6 +181,8 @@ under D-24.
 | Switches through another service (the `+service` pairs) validated live, or kept Beta-only by a logged choice (D-127, D-128) | AJ-E818 |
 | The sign-in surface fixes the sign-in sitting found; an ended session filed under the App whose own list shows it (D-102) | AJ-E1615, AJ-E2113 |
 | A 64-bit number reaches the window only below 2^53 (done) | AJ-E2024 |
+| Bot onboarding (0.5.10): set up by talking to Bot, each step proposed and confirmed by the user's click, skippable, remembered and resumable, with the guide always in Bot's knowledge; tasks explained only; design first (docs/design/bot-onboarding.md) | AJ-E3871 |
+| Every CLI session a full pool member (0.5.10): the same connector and keyless attestation as the Claude app, for the CLI App kind, so no session's pool tools depend on how it was started; security addendum first | AJ-E3015 |
 | 0.4's open tasks, folded into the first Stable (D-155): an ended session under the App whose list shows it; each App on its own sign-in's Account; pools validated; the release candidate walked whole; persona validation; 0.4.6's deferred findings' R9 | AJ-E2113, AJ-E3210, AJ-E3304, AJ-E3306, AJ-E3307, AJ-E2311 |
 
 
@@ -217,6 +219,7 @@ Bot grows into the orchestrator here too (D-123, D-136), acting through plugins,
 | Area | Tasks |
 |---|---|
 | The Windows first release (D-52): packaging, signing and scope are the maintainer's decisions first | E26 |
+| Bot onboarding also creates tasks with the user, through the shared action registry, each one confirmed (the maintainer's ruling 2026-12-11: "In this version it just explains it, in bot 0.6 when we add control, it should do both") | AJ-E3871's 0.6 step |
 | Bot acts (D-123, D-136, D-164, D-165): the design ruling first, the threat model, the act seam, the hard floor, the modes, plugins, the MCP client, the first plugins, Computer Control, one action registry shared by the UI and Bot, guided processes, the parity checklist and the 0.6 walk batch | AJ-E3837…AJ-E3865 |
 
 ## 0.7 — AI Juggler for Linux

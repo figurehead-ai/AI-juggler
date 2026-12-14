@@ -68,7 +68,7 @@ const fn act(
 }
 
 /// Every action, the registry's order.
-pub const ABILITIES: [Ability; 70] = [
+pub const ABILITIES: [Ability; 71] = [
     // Bot's own acts: it keeps and forgets what the user tells it.
     Ability {
         key: "bot.remember",
@@ -588,6 +588,18 @@ pub const ABILITIES: [Ability; 70] = [
             "remind me about something later",
         ],
     ),
+    // 0.5.9 (the complaints audit, row 48: "How do I add another Claude
+    // profile?" was offered "Rename app…", the table having no way in).
+    act(
+        "screen.add-app",
+        "Add an app",
+        "at the top of the Accounts page (it adds a profile or a tool's sign-in)",
+        &[
+            "add an app or a profile",
+            "add another Claude profile",
+            "set up another sign-in for a tool",
+        ],
+    ),
 ];
 
 /// The most actions a question brings in.
@@ -602,15 +614,12 @@ pub const WORDS_COVER: f32 = 0.9;
 /// Words that point at a record talked about.
 const POINTING: [&str; 7] = ["it", "them", "that", "this", "those", "these", "ones"];
 
-/// The nearness from which an action's meaning brings it in, and the band
-/// under the nearest: set on phrasings written for it
-/// (`tests::calibrate`, none from the bank): no-match questions peak at
-/// 0.41 there, and at 0.45 / 0.06 none seeds an action.
-pub const NEAR_FLOOR: f32 = 0.45;
-/// How far under the nearest an action still comes in.
+/// How far under the nearest an action still comes in (set on phrasings
+/// written for it, `tests::calibrate`).
 pub const NEAR_BAND: f32 = 0.06;
-/// The nearness an action's meaning alone needs, when the question shares
-/// no word of the action's own and names no record: the control run (must
+/// The nearness an action's meaning needs to bring it in (0.5.9: for
+/// every question; a word it shares, or a record it names, no longer
+/// lowers the bar to 0.45, rows 47 and 48): the control run (must
 /// 24: "how much have I spent this month?" brought in "Snooze for an
 /// hour" at 0.503 on Apple's embedder; `tests::calibrate` with the bank's
 /// must questions as negatives).
@@ -651,10 +660,6 @@ pub fn touched(
         .cloned()
         .chain(POINTING.iter().map(|w| (*w).to_owned()))
         .collect();
-    // Whether the question names one of the user's records (a word of it
-    // whole: "hide alder").
-    let asked_words = crate::features::bot::check::words(question);
-    let names_one = names.iter().any(|name| asked_words.contains(name));
     let mut found: Vec<(f32, &'static Ability, super::seed::Why)> = Vec::new();
     for ability in &ABILITIES {
         let words = ability.words.join(", ");
@@ -668,15 +673,15 @@ pub fn touched(
             })
         );
         let by_words = super::seed::relevance_in(&words, question, &covered).filter(|_| own_word);
-        let floor = if own_word || names_one {
-            NEAR_FLOOR
-        } else {
-            MEANING_ONLY_FLOOR
-        };
+        // 0.5.9 (the complaints audit, rows 47 and 48: "Rename account…"
+        // for "what happens when an account runs out?", "Rename app…" for
+        // "add another Claude profile", each let in by one shared word or
+        // a record's name): meaning ranks every action by one floor; the
+        // words bring one in only when they cover the question.
         let by_meaning = near
             .get(ability.key)
             .copied()
-            .filter(|n| *n >= floor && *n >= best - NEAR_BAND);
+            .filter(|n| *n >= MEANING_ONLY_FLOOR && *n >= best - NEAR_BAND);
         let why = match (&by_words, by_meaning) {
             (Some(m), _) if m.score >= WORDS_COVER => Some((m.score, m.why.clone())),
             (_, Some(n)) => Some((n, super::seed::Why::Like(ability.words[0].to_owned()))),
@@ -958,6 +963,8 @@ mod tests {
     fn the_screen_controls_are_where_the_table_says() {
         let feed = include_str!("../../../../../ui/src/components/HomeFeedFilters.tsx");
         assert!(feed.contains("\"Showing:\"") && feed.contains("Every app"));
+        let accounts = include_str!("../../../../../ui/src/screens/Profiles.tsx");
+        assert!(accounts.contains("Add an app"));
         let fleet = include_str!("../../../../../ui/src/screens/FleetScreen.tsx");
         assert!(
             fleet.contains("Add a machine\u{2026}") && fleet.contains("Join a machine\u{2026}")
@@ -966,7 +973,7 @@ mod tests {
 
     /// Phrasings written for the calibration (none from the bank), each
     /// with the action it should bring (`*.x`: any menu's `x`), or none.
-    const CALIBRATION: [(&str, Option<&str>); 49] = [
+    const CALIBRATION: [(&str, Option<&str>); 51] = [
         ("make blog-rss stop", Some("session.stop")),
         ("end that agent now", Some("session.stop")),
         ("shut down the api session", Some("session.stop")),
@@ -1051,6 +1058,12 @@ mod tests {
         ("write me a limerick", None),
         ("why is my mac so slow", None),
         ("what did the last report say", None),
+        // 0.5.9 (the complaints audit, rows 47 and 48).
+        (
+            "How do I add another Claude profile?",
+            Some("screen.add-app"),
+        ),
+        ("what happens when an account runs out?", None),
     ];
 
     /// `*switch`: any **Switch account…**.

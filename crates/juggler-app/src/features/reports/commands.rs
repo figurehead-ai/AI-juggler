@@ -101,7 +101,8 @@ pub fn reports_opened_impl(
     record: &str,
 ) -> AppResult<bool> {
     bad_id(id)?;
-    let kinds = ["session", "task", "account", "pool", "project"];
+    // Briefings §2: a group's heading opens its project, or its App.
+    let kinds = ["session", "task", "account", "pool", "project", "app"];
     if !kinds.contains(&kind) || !juggler_core::storage::memory::code_like(record, 128) {
         return Err(AppError::Validation {
             subject: "report",

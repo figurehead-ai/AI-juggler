@@ -285,7 +285,9 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   }))), [keptCards, stream.shown, nameOf]);
   // R5: what happened while away is the digest's, never a card as well.
   const { stream: cards, away } = useMemo(() => splitAway(all, lastLook, stream.list.hasMore), [all, lastLook, stream.list.hasMore]);
-  useLookedAt(away === null);
+  // AJ-E3870: the Bot reports lens has no digest; looking at it never
+  // spends All's "while you were away".
+  useLookedAt(away === null && !reports.chosen);
   // AJ-E3713 R3: ranked by the leans within each section (the part since
   // the return apart from the part before the last look, and 0.5.7's new
   // posts ("n") apart from the seen, so nothing crosses either line).

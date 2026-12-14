@@ -23,6 +23,7 @@ import { endFactsWords, gapSentence } from "./feed-gap-words";
 import { fallbackStory, isTurnPost, turnLine, turnStory } from "./feed-standup";
 import { commitsStory, noteOf, prStory } from "./feed-shipped";
 import type { FeedItemInfo } from "./ipc/feed";
+import { namedChange, reportWords } from "./feed-kind-words";
 
 /** A story in parts: a `chip` names a thing (it opens it: the item's
  * own, or its pool); `strong` is a measured number. */
@@ -250,7 +251,8 @@ export function templateStory(item: FeedItemInfo, later: readonly FeedItemInfo[]
   const other = STORIES[item.kind];
   // AI Juggler's own notices (This Mac, keep alive, an update, an app
   // found): the line it wrote from the same facts.
-  return other ? other(item) : [words(item.facts.line ?? "Something changed.")];
+  if (item.kind === "bot_report") return [words(`${reportWords(item)}.`)];
+  return other ? other(item) : [words(item.facts.line ?? `${namedChange(item)}.`)];
 }
 
 /** D-149's feed-line job (AJ-E3831): a story for an item, once its

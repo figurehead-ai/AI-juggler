@@ -30,6 +30,7 @@ mod fields;
 pub mod given;
 mod handed;
 mod mend;
+mod own_schedule;
 mod partial;
 pub mod prompt;
 pub mod protocol;
@@ -55,6 +56,7 @@ use serde::Serialize;
 
 use self::answer::Checked;
 use self::budget::{Budget, Reached, RunKind, Used};
+use self::given::{cut_bytes, masked_args};
 use self::protocol::{ANSWER, DELEGATE, Holds, NOTE, Offered, START_JOB};
 use crate::features::ai::broker::{BG_OUTPUT_MAX, Lane};
 use crate::features::ai::context::{self, BOT_STEP, Piece};
@@ -398,6 +400,7 @@ struct Run<'a, 'm> {
     /// user (its line's records).
     listed: Vec<String>,
     world: Vec<String>,
+    you: Vec<String>,
     shown: String,
     engine_name: Option<String>,
     facts_read: Vec<String>,
@@ -412,13 +415,14 @@ struct Run<'a, 'm> {
     /// What the model is told before its one retry (a tone send-back
     /// quotes its draft and names what to change).
     retry: Option<String>,
-    /// The first draft, checked with the tone checks off: shown when the
-    /// retry fails, so a checked answer is never lost to "no words".
+    /// The first draft, checked with the tone checks off: what a
+    /// sub-agent's, background job's or report's run ends on when its
+    /// retry fails (never a chat turn's, 0.5.9).
     fallback: Option<Checked>,
-    /// 0.5.7 (P1): a draft that only asked back, kept only as the last
-    /// resort.
-    asked_back: Option<Checked>,
+    /// A draft was refused this run (the next refusal ends it).
     answer_failed: bool,
+    /// 0.5.7 (P1): a draft was refused for asking back.
+    asked_back: bool,
     /// 0.5.7: the draft sent back needs only rewording, so the next step
     /// is its one redraft, no more reads.
     redraft_only: bool,
@@ -522,11 +526,12 @@ pub fn run_from(
         new_facts: false,
         retry: None,
         fallback: None,
-        asked_back: None,
         answer_failed: false,
+        asked_back: false,
         redraft_only: false,
         first_draft: None,
         about_facts: Vec::new(),
+        you: Vec::new(),
         called_tools: false,
         model_name: None,
         draft: None,
@@ -597,20 +602,30 @@ impl Run<'_, '_> {
                 goal.lang,
             );
         }
+        if self.given_only(sink) {
+            return;
+        }
         self.card_aside();
+        self.give_you();
         self.world = if goal.context.is_empty() {
             seeded::smart_context(cx, goal, self.meaning.as_ref(), &mut self.refs)
         } else {
             goal.context.clone()
         };
         self.vet(sink);
+        // 0.5.9 ("tell me a joke" read a blocked task): asides hold no records.
+        self.world
+            .retain(|l| !self.aside || crate::features::bot::tools::guide::kept_on_aside(l));
         self.give_thread();
         self.give_needs(sink);
+        let before = self.world.len();
         self.give_ready(sink);
+        let ready = self.world[..self.world.len().saturating_sub(before)].to_vec();
         self.give_listing(sink);
         self.give_about(sink);
         self.give_abilities(sink);
         self.give_floor(sink);
+        self.passage_up(&ready);
     }
 
     fn go(&mut self, sink: &mut dyn RunSink) -> Outcome {
@@ -661,8 +676,13 @@ impl Run<'_, '_> {
             let offered = protocol::offer(self.cx.registry, holds, &self.out);
             let calls = match self.generate(&offered, sink) {
                 Ok(calls) => calls,
-                // A retry the model failed shows the checked first draft.
+                // A retry the model failed: a chat turn ends as a failed
+                // draft does (never on the refused draft, 0.5.9); another
+                // run on its checked first draft.
                 Err(Outcome::Failed(failure)) => {
+                    if self.cx.kind == RunKind::Turn && self.answer_failed {
+                        return self.settled(sink, None, Outcome::Failed(failure));
+                    }
                     return self
                         .fallback
                         .take()
@@ -792,6 +812,7 @@ impl Run<'_, '_> {
                 &self.goal.here,
                 self.row.share("here").map_or(0, |s| s.tokens),
             ),
+            given::you_piece(&self.you),
             given::world_piece(&self.world),
             Piece {
                 section: "instructions",
@@ -858,6 +879,7 @@ impl Run<'_, '_> {
         let mut prompt = assembled.text(&[
             "thread",
             "here",
+            "you",
             "goal",
             "card",
             "world",
@@ -1480,22 +1502,4 @@ impl Run<'_, '_> {
 
 fn elapsed_ms(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
-}
-
-/// `text` cut to at most `max` bytes on a character boundary.
-fn cut_bytes(text: &str, max: usize) -> String {
-    let mut end = text.len().min(max);
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    text[..end].to_owned()
-}
-
-/// A call's arguments as kept: secrets masked, at most 2 KB.
-fn masked_args(args: &serde_json::Value) -> String {
-    let text = serde_json::to_string(args).unwrap_or_default();
-    cut_bytes(
-        &crate::features::ai::memory::RedactionSecrets.mask(&text),
-        2048,
-    )
 }

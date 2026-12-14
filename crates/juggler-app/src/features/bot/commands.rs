@@ -138,6 +138,14 @@ pub fn bot_ask_impl(
     input: &BotAskInput,
     ask: Option<&str>,
 ) -> AppResult<BotTurnInfo> {
+    // 0.5.9 (D-197): readings older than their 15 minutes are asked again
+    // first, on every question (no word decides it), so the world the
+    // answer reads is fresh. Here, on the app's own path only: a test's
+    // model never starts a tool.
+    crate::features::quota::probe::refresh_before_answer(
+        state,
+        crate::features::quota::probe::BEFORE_ANSWER,
+    );
     let live = super::model::Live::new(crate::features::ai::service::shared(), state);
     bot_ask_until(state, input, &live, ask)
 }

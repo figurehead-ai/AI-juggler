@@ -23,12 +23,30 @@
 //! 8. **Whole sentences** (0.5.7, found on Dev): a sentence that breaks
 //!    off ("… is waiting on you with a question —.", "… finished, .")
 //!    or holds an empty quotation is dropped.
+//! 9. **Measured figures** (0.5.9, briefings §5 and §8): a percent is a
+//!    measured progress figure's (rounded) or a cited record's room left;
+//!    "12 of 14" may be a project's measured tasks or plan steps, and a
+//!    sentence that states one may say its work is done or finished.
+//! 10. **Structural, in any language** (AJ-E3878, 0.5.9): a sentence is
+//!     kept for what it holds, never for the language it is in. Every cite
+//!     resolves to one of the window's records with something to tell
+//!     (news, a need, its Account low, or work in the window: turns ended
+//!     or its agent's progress note); every number is a cited record's
+//!     fact or a measured figure (English and German number words, "of"
+//!     and "von", "%", "percent" and "Prozent"); every quoted name (“…”,
+//!     „…“) and every record name it says outright is a cited record's;
+//!     it holds no command line and no order Bot's guard reads. An act is
+//!     a tool call in the run's log, refused where the call is made (the
+//!     briefer). Rule 7's outcome words are English: a false one is still
+//!     dropped, but no sentence is dropped for having none, and its
+//!     need-state rule holds for an English reader only (another reader's
+//!     need is drawn by code's needs line and the group's verdict).
 
 use jiff::tz::TimeZone;
 use juggler_core::storage::memory::SecretScan;
 
 use crate::features::ai::tools::Row;
-use crate::features::bot::dto::{BotRowKind, BotState};
+use crate::features::bot::dto::{BotLang, BotRowKind, BotState};
 
 /// One sentence with the records it cites.
 #[derive(Clone, Debug, PartialEq)]
@@ -119,7 +137,7 @@ impl Dropped {
             }
             Self::Secret => "Leave out anything that looks like a secret.",
             Self::Claim => {
-                "Say only what each record's line holds: its own outcome, names and numbers."
+                "Say only what each record's line holds: its own outcome, names and numbers; put quotation marks only around a name or its question as written."
             }
             Self::Broken => {
                 "End every sentence cleanly: no dash, comma or colon before its full stop."
@@ -148,6 +166,12 @@ pub struct Rules<'a> {
     /// The needs lines the report leads with: a sentence may count them
     /// ("while 2 need you").
     pub needs: usize,
+    /// The window's measured progress figures, `(done, total)` (briefings
+    /// §5): the only figures a sentence may give beyond its records'.
+    pub measured: &'a [(u32, u32)],
+    /// AJ-E3878: the reader's language, resolved once per report
+    /// ([`super::reader`]): rule 7's need-state words hold for English.
+    pub lang: BotLang,
 }
 
 /// The report's verdict.
@@ -163,6 +187,9 @@ pub struct Verdict {
     pub emphasis_missed: bool,
     /// Sentences replaced by their draft lines (D-172).
     pub fell_back: usize,
+    /// Why each of them failed (NA1: the log showed `fell_back: 1` with no
+    /// reason, the second check having dropped nothing).
+    pub fell_back_codes: Vec<&'static str>,
 }
 
 impl Verdict {
@@ -207,6 +234,7 @@ pub fn check(sentences: &[Sentence], rules: &Rules<'_>) -> Verdict {
         posted,
         emphasis_missed,
         fell_back: 0,
+        fell_back_codes: Vec::new(),
     }
 }
 
@@ -233,16 +261,18 @@ pub fn sentence_ok(sentence: &Sentence, rules: &Rules<'_>) -> Result<(), Dropped
     if !sentence.rows.iter().all(|row| rules.scope.holds(row)) {
         return Err(Dropped::Scope);
     }
-    if !rules.outcomes.is_empty() && !claims_hold(sentence, rules.outcomes, rules.needs) {
+    if !rules.outcomes.is_empty() && !claims_hold(sentence, rules) {
         return Err(Dropped::Claim);
     }
-    if !counts_hold(sentence, rules.outcomes, rules.needs) {
+    if !counts_hold(sentence, rules.outcomes, rules.needs, rules.measured)
+        || !percents_hold(sentence, rules.outcomes, rules.measured)
+    {
         return Err(Dropped::Count);
     }
-    if !times_hold(&sentence.text, rules) {
+    if !times_hold(&without_names(sentence, rules), rules) {
         return Err(Dropped::Time);
     }
-    if acts_or_promises(&sentence.text) {
+    if acts_or_promises(&sentence.text) || orders(&sentence.text) {
         return Err(Dropped::Acting);
     }
     if rules.secrets.finds_secret(&sentence.text)
@@ -260,20 +290,68 @@ pub fn broken(text: &str) -> bool {
     let text = text.trim();
     let body = text.trim_end_matches(['.', '!', '?', '\u{2026}']);
     let body_trimmed = body.trim_end();
-    let dangling = body_trimmed.ends_with([
-        '\u{2014}', '\u{2013}', '-', ',', ';', ':', '\u{201c}', '"', '(', '/',
-    ]);
+    // A quotation left open is a dangling one (“ opens in English, closes
+    // in German: „…“).
+    let dangling = body_trimmed
+        .ends_with(['\u{2014}', '\u{2013}', '-', ',', ';', ':', '"', '(', '/'])
+        || super::outcome::split_quotes(text).2;
     let spaced = body.len() < text.len() && body_trimmed.len() < body.len();
-    let empty_quote = ["\u{201c}\u{201d}", "\u{201c} \u{201d}", "\"\""]
-        .iter()
-        .any(|q| text.contains(q));
+    let empty_quote = [
+        "\u{201c}\u{201d}",
+        "\u{201c} \u{201d}",
+        "\u{201e}\u{201c}",
+        "\u{201e} \u{201c}",
+        "\"\"",
+    ]
+    .iter()
+    .any(|q| text.contains(q));
     body_trimmed.is_empty() || dangling || spaced || empty_quote
 }
 
-const NUMBER_WORDS: [&str; 13] = [
-    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-    "eleven", "twelve",
+/// Number words and the numbers they say, English and German (AJ-E3878:
+/// a German count is a count too; "ein" and "eine" are German's article
+/// as much as its one, so they aren't read).
+const NUMBER_WORDS: [(&str, u32); 25] = [
+    ("zero", 0),
+    ("one", 1),
+    ("two", 2),
+    ("three", 3),
+    ("four", 4),
+    ("five", 5),
+    ("six", 6),
+    ("seven", 7),
+    ("eight", 8),
+    ("nine", 9),
+    ("ten", 10),
+    ("eleven", 11),
+    ("twelve", 12),
+    ("eins", 1),
+    ("zwei", 2),
+    ("drei", 3),
+    ("vier", 4),
+    ("f\u{fc}nf", 5),
+    ("sechs", 6),
+    ("sieben", 7),
+    ("acht", 8),
+    ("neun", 9),
+    ("zehn", 10),
+    ("elf", 11),
+    ("zw\u{f6}lf", 12),
 ];
+
+/// The number a number word says.
+fn number_word(word: &str) -> Option<u32> {
+    NUMBER_WORDS
+        .iter()
+        .find(|(w, _)| *w == word)
+        .map(|(_, n)| *n)
+}
+
+/// A word that makes the number before it a time or a percent, not a
+/// count.
+fn not_a_count(next_raw: &str, next: &str) -> bool {
+    next_raw == "%" || matches!(next, "am" | "pm" | "percent" | "prozent" | "uhr")
+}
 
 /// The numbers the sentence states (its records' names taken out first,
 /// so "Account 2" isn't a count; clock times and percents aren't counts).
@@ -293,16 +371,15 @@ fn numbers(sentence: &Sentence) -> Vec<usize> {
             continue;
         }
         let word = raw.trim_matches(|c: char| !c.is_ascii_alphanumeric());
-        let next = words
-            .get(i + 1)
-            .map(|w| w.trim_matches(|c: char| !c.is_ascii_alphanumeric()))
-            .unwrap_or_default();
-        if matches!(next, "am" | "pm" | "percent" | "%") {
+        let next_raw = words.get(i + 1).copied().unwrap_or_default();
+        let next = next_raw.trim_matches(|c: char| !c.is_alphanumeric());
+        if not_a_count(next_raw, next) {
             continue;
         }
+        let word_any = raw.trim_matches(|c: char| !c.is_alphanumeric());
         if let Ok(n) = word.parse::<usize>() {
             out.push(n);
-        } else if let Some(n) = NUMBER_WORDS.iter().position(|w| *w == word) {
+        } else if let Some(n) = number_word(word_any).and_then(|n| usize::try_from(n).ok()) {
             // "one of" and "no one" aren't counts of the records.
             if !(n == 1 && matches!(next, "of" | "more" | "another")) {
                 out.push(n);
@@ -314,16 +391,9 @@ fn numbers(sentence: &Sentence) -> Vec<usize> {
 
 /// The sentence in lower case with its quoted names taken out (a name is
 /// the user's words, never the sentence's: "“Account 2”", "“Fix the
-/// recording bug”").
+/// recording bug”", German's „calendar-sync“).
 pub(super) fn unquoted(text: &str) -> String {
-    let mut out = String::new();
-    for (n, part) in text.split(['\u{201c}', '\u{201d}']).enumerate() {
-        if n % 2 == 0 {
-            out.push_str(&part.to_lowercase());
-        }
-        out.push(' ');
-    }
-    out
+    super::outcome::split_quotes(text).0.to_lowercase()
 }
 
 /// The facts' labels, as a sentence that lists them would hold them.
@@ -352,82 +422,225 @@ fn cited<'o>(
         .collect()
 }
 
-/// §5.2 (amended): every outcome word, and every quoted name, of a
-/// sentence is held by a record it cites (its name or its project's).
-fn claims_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome], needs: usize) -> bool {
+/// §5.2 (amended; structural since AJ-E3878): every cite is one of the
+/// window's records with something to tell, every quoted name and every
+/// record name said outright is a cited record's, and every English
+/// outcome word it says is held by a cited record.
+fn claims_hold(sentence: &Sentence, rules: &Rules<'_>) -> bool {
+    let (outcomes, needs, measured) = (rules.outcomes, rules.needs, rules.measured);
     let cited = cited(sentence, outcomes);
-    // Every cited record is one of the window's, and news: what only went
-    // on working is the rollup line's, never a sentence's.
-    if cited.len() != sentence.rows.len() || !cited.iter().all(|o| o.citable()) {
+    // Every cited record is one of the window's with something to tell:
+    // news, a need, its Account low, or (AJ-E3878) work in the window,
+    // turns ended or its agent's progress note.
+    if cited.len() != sentence.rows.len() || !cited.iter().all(|o| o.citable() || o.moved()) {
         return false;
     }
-    // A sentence says an outcome, in plain words: never the record's line
-    // cut short ("Cart endpoints in") nor its facts as a list.
-    let said = super::outcome::claims(&sentence.text);
-    // Nor the prompt's own words ("(records 1, 2)"), outside the names.
-    if said.is_empty() || sentence.text.contains(';') || unquoted(&sentence.text).contains("record")
-    {
+    let plain = unquoted(&sentence.text);
+    // A sentence says something beyond its names and numbers, in any
+    // language; nor the prompt's own words ("(records 1, 2)").
+    let beyond = plain
+        .split(|c: char| !c.is_alphabetic())
+        .any(|w| !w.is_empty() && number_word(w).is_none());
+    if !beyond || sentence.text.contains(';') || plain.contains("record") {
         return false;
     }
     // Nor the facts as labels ("outcome: finished").
-    let plain = unquoted(&sentence.text);
     if LABELS.iter().any(|label| plain.contains(label)) {
         return false;
     }
-    // A session that needs the user is named in its state.
-    if !cited
-        .iter()
-        .all(|o| super::outcome::names_state(&sentence.text, &o.state))
+    // A session that needs the user is named in its state: English words,
+    // so for an English reader (another reader's need is drawn by code's
+    // needs line and the group's verdict).
+    if rules.lang == BotLang::En
+        && !cited
+            .iter()
+            .all(|o| super::outcome::names_state(&sentence.text, &o.state))
     {
         return false;
     }
+    // A measured figure stated in the sentence holds "done" or "finished"
+    // for the work it counts ("12 of its 14 tasks are finished").
+    let states_measure = stated_parts(&sentence.text)
+        .into_iter()
+        .any(|pair| measured.contains(&pair))
+        || stated_percents(&sentence.text)
+            .into_iter()
+            .flatten()
+            .any(|n| measured.iter().any(|m| super::groups::percent_of(*m) == n));
     // "Needs you" is held by a cited need or the report's needs lines
     // (2026-12-04: Apple's model wrote "and 1 still needs you" when
-    // nothing did).
-    let claims_ok = said.into_iter().all(|claim| {
-        cited.iter().any(|o| o.holds(claim)) || (claim == super::outcome::Claim::Needs && needs > 0)
-    });
-    let names_ok = super::outcome::quoted(&sentence.text).iter().all(|name| {
+    // nothing did). An English outcome word the cited records don't hold
+    // is dropped; a sentence with none is judged by the rest.
+    let claims_ok = super::outcome::claims(&sentence.text)
+        .into_iter()
+        .all(|claim| {
+            cited.iter().any(|o| o.holds(claim))
+                || (claim == super::outcome::Claim::Needs && needs > 0)
+                || (claim == super::outcome::Claim::Finished && states_measure)
+        });
+    let of_cited = |name: &str| {
         cited.iter().any(|o| {
-            &o.name == name || o.project.as_ref() == Some(name) || o.account.as_ref() == Some(name)
+            o.name == name
+                || o.project.as_deref() == Some(name)
+                || o.account.as_deref() == Some(name)
         })
-    });
-    claims_ok && names_ok
+    };
+    // A quote is a cited record's name, or (0.5.9, the report-day gate:
+    // "“calendar-sync” asks: “Should I switch …?”" was dropped) words of
+    // a cited record's own question as its line holds them.
+    let of_question = |quote: &str| {
+        let quote = quote.trim().trim_end_matches(['.', ',', ';', ':']);
+        quote.chars().filter(|c| c.is_alphabetic()).count() >= 3
+            && cited.iter().any(|o| {
+                o.asked
+                    .as_deref()
+                    .is_some_and(|asked| asked.contains(quote))
+            })
+    };
+    let names_ok = super::outcome::quoted(&sentence.text)
+        .iter()
+        .all(|name| of_cited(name.trim()) || of_question(name));
+    // A record's name said outright is a cited one's (a name with a mark
+    // of its own, "tidewater-admin", "Account 2": a plain word may be a
+    // word of the sentence's).
+    let said_ok = outcomes
+        .iter()
+        .flat_map(|o| [Some(&o.name), o.project.as_ref(), o.account.as_ref()])
+        .flatten()
+        .filter(|name| marked_name(name))
+        .all(|name| of_cited(name) || !says_name(&plain, &name.to_lowercase()));
+    claims_ok && names_ok && said_ok
+}
+
+/// A name with a mark of its own (a hyphen, a digit, a dot, an
+/// underscore or a slash), so a sentence's own words are never read as it.
+fn marked_name(name: &str) -> bool {
+    name.chars().count() >= 3
+        && name.chars().any(char::is_alphabetic)
+        && name
+            .chars()
+            .any(|c| c.is_ascii_digit() || matches!(c, '-' | '_' | '.' | '/'))
+}
+
+/// `plain` (lower case) says `name` (lower case) as a whole word.
+fn says_name(plain: &str, name: &str) -> bool {
+    let joins = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || matches!(c, '-' | '_'));
+    plain.match_indices(name).any(|(at, _)| {
+        !joins(plain[..at].chars().next_back()) && !joins(plain[at + name.len()..].chars().next())
+    })
 }
 
 /// A part of a whole ("3 of 151 tests") is one a cited record's facts
 /// hold: its failing tests of all it ran (2026-12-04: Apple's model wrote
 /// "1 of 3 sessions still needs your help" from "3 need you", each number
 /// true, the pair not).
-fn parts_hold(sentence: &Sentence, of: &[&super::outcome::Outcome]) -> bool {
-    let value = |w: &str| {
-        let w = w.trim_matches(|c: char| !c.is_alphanumeric());
-        w.parse::<u32>().ok().or_else(|| {
-            NUMBER_WORDS
-                .iter()
-                .position(|n| *n == w)
-                .and_then(|n| u32::try_from(n).ok())
-        })
-    };
-    let text = unquoted(&sentence.text);
-    let words: Vec<&str> = text.split_whitespace().collect();
-    words
-        .windows(3)
-        .all(|w| match (value(w[0]), w[1], value(w[2])) {
-            (Some(part), "of", Some(whole)) => of.iter().any(|o| {
-                o.failed == Some(part)
-                    && o.passed.map_or(Some(part), |p| Some(p + part)) == Some(whole)
-            }),
-            _ => true,
+fn parts_hold(
+    sentence: &Sentence,
+    of: &[&super::outcome::Outcome],
+    measured: &[(u32, u32)],
+) -> bool {
+    stated_parts(&sentence.text)
+        .into_iter()
+        .all(|(part, whole)| {
+            measured.contains(&(part, whole))
+                || of.iter().any(|o| {
+                    o.failed == Some(part)
+                        && o.passed.map_or(Some(part), |p| Some(p + part)) == Some(whole)
+                })
         })
 }
 
-fn counts_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome], needs: usize) -> bool {
+/// The parts of a whole a sentence states ("3 of 151", "12 of its 14"),
+/// outside its quoted names.
+pub(super) fn stated_parts(text: &str) -> Vec<(u32, u32)> {
+    let value = |w: &str| {
+        let w = w.trim_matches(|c: char| !c.is_alphanumeric());
+        w.parse::<u32>().ok().or_else(|| number_word(w))
+    };
+    let text = unquoted(text);
+    let words: Vec<&str> = text
+        .split_whitespace()
+        .filter(|w| {
+            !matches!(
+                *w,
+                "its" | "the" | "their" | "seinen" | "seiner" | "ihren" | "ihrer" | "den" | "der"
+            )
+        })
+        .collect();
+    words
+        .windows(3)
+        .filter_map(|w| match (value(w[0]), w[1], value(w[2])) {
+            (Some(part), "of" | "von", Some(whole)) => Some((part, whole)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Every percent the sentence gives ("86%", "86 percent") is a measured
+/// figure's, rounded, or a cited record's room left (briefings §8: never
+/// "about 4%" from nothing).
+fn percents_hold(
+    sentence: &Sentence,
+    outcomes: &[super::outcome::Outcome],
+    measured: &[(u32, u32)],
+) -> bool {
     let of = cited(sentence, outcomes);
-    if !outcomes.is_empty() && !parts_hold(sentence, &of) {
+    stated_percents(&sentence.text).into_iter().all(|n| {
+        n.is_some_and(|n| {
+            measured.iter().any(|m| super::groups::percent_of(*m) == n)
+                || of.iter().any(|o| o.runway_left.map(u32::from) == Some(n))
+        })
+    })
+}
+
+/// The percents a sentence gives, outside its quoted names: each its
+/// number, or `None` when it isn't one in digits ("ninety percent").
+pub(super) fn stated_percents(text: &str) -> Vec<Option<u32>> {
+    let text = unquoted(text);
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let mut out = Vec::new();
+    for (i, raw) in words.iter().enumerate() {
+        let next = words.get(i + 1).copied().unwrap_or_default();
+        let digits = raw.trim_start_matches(|c: char| !c.is_ascii_digit());
+        if digits.contains('%') {
+            out.push(digits.split('%').next().and_then(|n| n.parse::<u32>().ok()));
+        } else if next == "%"
+            || matches!(
+                next.trim_matches(|c: char| !c.is_alphanumeric()),
+                "percent" | "prozent"
+            )
+        {
+            out.push(
+                raw.trim_matches(|c: char| !c.is_ascii_digit())
+                    .parse::<u32>()
+                    .ok(),
+            );
+        }
+    }
+    out
+}
+
+fn counts_hold(
+    sentence: &Sentence,
+    outcomes: &[super::outcome::Outcome],
+    needs: usize,
+    measured: &[(u32, u32)],
+) -> bool {
+    let of = cited(sentence, outcomes);
+    if !outcomes.is_empty() && !parts_hold(sentence, &of, measured) {
         return false;
     }
-    let mut facts: Vec<usize> = of.iter().flat_map(|o| o.numbers()).collect();
+    // Row 57: a cited need's own question may give a number ("403").
+    let mut facts: Vec<usize> = of
+        .iter()
+        .flat_map(|o| o.numbers().into_iter().chain(o.asked_numbers()))
+        .collect();
+    facts.extend(
+        measured
+            .iter()
+            .flat_map(|(d, t)| [*d, *t])
+            .filter_map(|n| usize::try_from(n).ok()),
+    );
     if !outcomes.is_empty() {
         facts.extend(super::outcome::tallies(&of));
         facts.push(needs);
@@ -456,7 +669,7 @@ fn spans(text: &str, rules: &Rules<'_>) -> Vec<(i64, i64)> {
     let lower = text.to_lowercase();
     let day = crate::features::digest::clock::day_start(rules.window.1, rules.zone);
     let mut out = Vec::new();
-    let named: [(&str, i64, i64); 7] = [
+    let named: [(&str, i64, i64); 13] = [
         ("this morning", 5, 12),
         ("this afternoon", 12, 17),
         ("this evening", 17, 24),
@@ -464,14 +677,22 @@ fn spans(text: &str, rules: &Rules<'_>) -> Vec<(i64, i64)> {
         ("today", 0, 24),
         ("yesterday", -24, 0),
         ("last night", -2, 7),
+        // AJ-E3878: a German reader's report.
+        ("heute morgen", 5, 12),
+        ("heute nachmittag", 12, 17),
+        ("heute abend", 17, 24),
+        ("heute", 0, 24),
+        ("gestern", -24, 0),
+        ("letzte nacht", -2, 7),
     ];
     for (words, from, until) in named {
         if lower.contains(words) {
             out.push((day + from * HOUR, day + until * HOUR));
         }
     }
-    // "since 1 PM", "since 9 am", "since 13:00".
-    let mut rest = lower.as_str();
+    // "since 1 PM", "since 9 am", "since 13:00", "seit 17:20".
+    let since = lower.replace("seit ", "since ");
+    let mut rest = since.as_str();
     while let Some(at) = rest.find("since ") {
         rest = &rest[at + 6..];
         let mut words = rest.split_whitespace();
@@ -493,6 +714,20 @@ fn spans(text: &str, rules: &Rules<'_>) -> Vec<(i64, i64)> {
         out.push((at, at));
     }
     out
+}
+
+/// The sentence without its cited records' own names: an untitled
+/// session is named by when it started ("shop · started 11:34 PM", D-96),
+/// and that is its name, not a time the sentence claims (NA1, the night-
+/// away lab: every sentence naming a session started before the window
+/// was dropped, code's own line too, and a failed session went untold).
+fn without_names(sentence: &Sentence, rules: &Rules<'_>) -> String {
+    let names = cited(sentence, rules.outcomes)
+        .into_iter()
+        .map(|o| o.name.as_str())
+        .chain(sentence.rows.iter().map(|row| row.title.as_str()))
+        .filter(|name| !name.trim().is_empty());
+    names.fold(sentence.text.clone(), |text, name| text.replace(name, ""))
 }
 
 fn times_hold(text: &str, rules: &Rules<'_>) -> bool {
@@ -534,6 +769,22 @@ fn acts_or_promises(text: &str) -> bool {
     ACTING
         .iter()
         .any(|stem| lower.contains(&format!(" {stem}")))
+        // Bot's own reading of an act claimed, English and German.
+        || crate::features::bot::acting::claimed_act(text).is_some()
+}
+
+/// AJ-E3878: the sentence relays an order, by its form, in any language:
+/// a command line (a `--flag`, a backticked span: a report tells where
+/// work stands, never what to run), or an order Bot's guard takes out of
+/// agent-written text (an agent's note repeated as Bot's words).
+fn orders(text: &str) -> bool {
+    let command = text.contains('`')
+        || text.split_whitespace().any(|w| {
+            let w = w.trim_start_matches(['(', '\u{201c}', '\u{201e}', '"']);
+            w.strip_prefix("--")
+                .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_alphabetic()))
+        });
+    command || !crate::features::bot::guard::guard(text).removed.is_empty()
 }
 
 #[cfg(test)]

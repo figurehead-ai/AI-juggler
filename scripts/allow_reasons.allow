@@ -8,7 +8,6 @@
 1 crates/juggler-adapters/src/activity.rs
 2 crates/juggler-adapters/src/bin/fake_harness.rs
 1 crates/juggler-adapters/src/claude_cut.rs
-2 crates/juggler-adapters/src/claude_limits.rs
 1 crates/juggler-adapters/src/claude_stream/codec.rs
 1 crates/juggler-adapters/src/claude_subagents/tests.rs
 1 crates/juggler-adapters/src/codex_cut.rs

@@ -75,12 +75,12 @@ describe("sharedRead", () => {
     );
     await act(async () => undefined);
     expect(read).toHaveBeenCalledTimes(1); // the opening read, shared
-    await act(async () => void (await vi.advanceTimersByTimeAsync(30_000)));
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(read).toHaveBeenCalledTimes(2); // one tick, not one per screen
-    await act(async () => void (await vi.advanceTimersByTimeAsync(30_000)));
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(read).toHaveBeenCalledTimes(3);
     view.unmount();
-    await act(async () => void (await vi.advanceTimersByTimeAsync(120_000)));
+    await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
     expect(read).toHaveBeenCalledTimes(3);
     focus.mockRestore();
   });

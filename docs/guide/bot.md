@@ -1,5 +1,7 @@
 # Bot
 
+<!-- asks: What can I ask Bot? | How do I clear my chat with Bot? | Bot gave me a wrong answer, what do I do? | What does Bot remember about me? | How do I make Bot forget something? | Why does Bot say it doesn't know? -->
+
 Bot is your AI assistant for everything AI Juggler sees. Ask it about
 your work in plain words: what needs you, what finished, what's running,
 how much room an account has. It answers from AI Juggler's own records,
@@ -59,14 +61,24 @@ it again.
 - **Models:** "Which model writes my summaries?", "Which AI features are
   on?"
 - **How to do something in AI Juggler:** "How do I pair another Mac?",
-  "Where do I turn off notifications?" Bot answers from this guide, the
-  one for the version you run, and links to the section.
+  "Where do I turn off notifications?", "How often do you write Bot
+  reports?" Bot answers from this guide, the one for the version you run.
+  When your question names a page or a section of it, Bot has that
+  passage in mind before it answers; where your own setup differs from the
+  guide, what your app is set to wins.
   <!-- 0.5.5: lands with J22 -->
 - **Watches and reminders:** "Tell me when api finishes", "Remind me at 4
   to check the tests". Bot fills these in for you to confirm (below).
 - **What Bot remembers:** "Remember: call web the api agent".
+- **About you:** "My name is Sam", "Call me Sam", "I prefer short
+  answers", "What do you know about me?" See
+  [What Bot knows about you](#what-bot-knows-about-you).
 
 Bot answers questions about AI Juggler. For coding, ask your agent.
+
+Say hello, thank it or tell it your name, and Bot replies in a sentence or
+two, as a person would. It doesn't reel off how many sessions, tasks or
+Accounts you have unless you ask about them.
 
 Bot reads; it doesn't act yet. Ask it to stop a session, clean up, sign
 in, switch an account or turn something off, and it says it can't do that
@@ -80,7 +92,8 @@ you, after you confirm each step, comes in a later version.
 An answer has at most three rows:
 
 1. **The answer.** Each session, task, pool or account it names is a link
-   to its page.
+   to its page. Names are spelled as AI Juggler has them and never
+   translated, whatever language you ask in.
 2. **One status line,** small, such as "✓ checked · looked at 4 pools ·
    1.8 s". Click it for the details: which model wrote the answer, the
    records it checked, the steps Bot took, and **This is wrong**. While
@@ -125,30 +138,75 @@ marks are kept on this Mac only.
 
 Tell Bot something to keep, and it uses it from then on:
 
-- **A name:** "Remember: call web the api agent". Then "is the api agent
-  done?" means web.
+- **Your name:** "My name is Sam" or "Call me Sam", in any language
+  ("Ich heiße Sam" works too). Bot answers warmly, "Nice to meet you, Sam;
+  I'll call you Sam from now on", and greets you by name after that. Your
+  name is kept as one memory: tell Bot a new one and it replaces the old.
+- **How you like answers or how you work:** "I prefer short answers", "I
+  review pull requests in the morning". Just say it; you don't need to
+  start with "Remember".
+- **The language you want:** "Antworte mir bitte auf Deutsch", "please
+  stick to German". Bot keeps it as one memory and writes its answers and
+  [Bot reports](home-feed.md#bot-reports) in it. Bot writes English and
+  German; another language gives English. Only asking for a language sets
+  it: "the German shop matters most" leaves it as it was.
+- **A name for something:** "Remember: call web the api agent". Then "is
+  the api agent done?" means web.
 - **What matters most:** "Remember: shop matters most".
-- **A note:** "Remember: I review pull requests in the morning".
 
-**Remember this…** in the **＋** menu does the same. Right after, Bot
-shows what it kept, with **Edit** and **Undo**. Something that looks like a
-key or a password is never kept.
+A question is never kept. **Remember this…** in the **＋** menu does the
+same as telling Bot. Right after, Bot shows what it kept, with **Edit** and
+**Undo**. Something that looks like a key or a password is never kept.
 
 **What Bot remembers** (in Bot's **More** menu, or the Bot page's second
-tab) lists everything, grouped as **Names you use**, **What matters to
-you** and **Your notes**, each with when you said it, **Edit** and
-**Forget**. It also links to your watches, which aren't part of Bot's
-memory. Everything in it is on this Mac only: never synced, never sent.
+tab) shows everything Bot keeps, where each item came from, why it's kept
+and when Bot last used it:
+
+- **The tiers** across the top: **Now** (the screen you're on and what
+  matches your words, read fresh for each question and never stored),
+  **Short-term** (new, not reused yet), **Mid-term** (reused, so kept
+  longer), **Long-term** and **Put away** (unused for a while: kept, but
+  left out of answers). Click a tier to show only it. What you told Bot is
+  marked **Permanent**: it stays until you change or forget it.
+- **Where it came from** narrows the list to **Told**, **Noticed**,
+  **Asked** or **Facts and rules**, and **Find in memory** searches it.
+  Open an item to see where it came from, why it's kept, its tier, when
+  Bot used it, its older versions and what it's connected to. What you
+  told Bot has **Edit** and **Forget**; your name is there too, as "Your
+  name is Sam."
+- **List, Map or Upkeep.** The Map shows what an item connects to, a few
+  steps at a time. Upkeep lists Bot's tidying: about once an hour, what you
+  keep using moves up a tier, what you don't steps down or is put away,
+  and duplicates are merged. What you told Bot is never changed, merged or
+  put away.
+
+It also links to all your watches, which aren't part of Bot's memory.
+Facts about your sessions and usage are never kept there: Bot reads them
+fresh for each question. Everything in it is on this Mac only: never
+synced, never sent.
+
+## What Bot knows about you
+
+Before every answer, Bot has a short card about you in mind: the name you
+gave it, the newest things you told it to keep, how many Accounts you have
+of each tool, and the projects you worked in this week. Ask "What do you
+know about me?" and Bot answers from that card. It is made from AI
+Juggler's own records each time you ask, on this Mac.
 
 ## Forget something
 
 **Forget** on an item deletes it, including from every earlier answer it
-was used in. Backups made after that leave it out. A backup file you
-exported before still holds it until you delete that file.
+was used in. You can also tell Bot: "Forget my name". Backups made after
+that leave it out. A backup file you exported before still holds it until
+you delete that file.
+
+**Forget everything…**, at the foot of What Bot remembers, clears what you
+told Bot and what it noticed. Your conversation, sessions, tasks and
+watches stay. It can't be undone.
 
 <!-- 0.5.5: lands with ADR-0042 -->
-**Forget what Bot learned** deletes everything Bot learned from what you
-do (below), at once and for good.
+**Forget all it noticed…**, in **What Bot noticed**, deletes everything
+Bot learned from what you do (below), at once and for good.
 
 ## How Bot reports
 
@@ -167,6 +225,15 @@ about web-app", with **Save**, **Change** and **Cancel**. Nothing changes
 until you press **Save**. Your choices show under **How Bot reports** in
 What Bot remembers, where you can edit or forget them.
 
+Before a report, Bot asks each agent that worked since the last one for a
+short progress note, only while the agent is idle and you haven't been in
+its session in the last 5 minutes. The question and the answer are added
+to that session and use one short turn of its account's usage. An account
+near its limit is skipped, and so is an agent asked in the last 3 hours.
+To turn it off, open Settings › AI › Models › Bot reports and turn off **Ask each
+agent for a progress note**; Bot then writes from what the agents already
+said.
+
 ## Bot learns from what you do
 
 <!-- 0.5.5: lands with ADR-0042 -->
@@ -178,9 +245,9 @@ web-app", and puts that first in its reports and answers. Do the same thing
 three times in a day and Bot notices it as an early sign; seen again on
 three different days, it lasts. One that doesn't come up again fades.
 
-- **On by default.** Turn it off in Settings › AI › Bot, **Learn from what
-  I do**. Off stops it at once; the sheet offers **Also forget what Bot
-  learned**.
+- **On by default.** Turn it off in What Bot remembers, with **Learn from
+  how you use AI Juggler** below the list, just above What Bot noticed.
+  Off stops it at once; the sheet offers **Also forget what Bot learned**.
 - **What Bot noticed,** in What Bot remembers, lists each thing it
   learned, with why ("You pinned 4 and opened 11 failure reports about
   web-app in the last 3 weeks") and how sure it is: **Clear pattern** or
@@ -201,6 +268,10 @@ three different days, it lasts. One that doesn't come up again fades.
   or a report choice comes as a card with what it will do; nothing happens
   until you press its button (**Watch**, **Set reminder**, **Save**).
   "Bot acts only through a card like this, after you confirm."
+- **A memory is the one thing it keeps at once.** Tell Bot your name or
+  how you like answers and it keeps that straight away, says what it kept,
+  and offers **Edit** and **Undo**. It's in What Bot remembers from then
+  on, where you can change or forget it.
 - **It never sends your questions anywhere.** They stay on this Mac.
 
 See [Watches](watches.md) and [Reminders](reminders.md) for what those

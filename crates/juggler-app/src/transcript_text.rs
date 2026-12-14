@@ -84,10 +84,17 @@ pub(crate) fn compressed_lines(path: &Path) -> std::io::Result<Vec<(u64, u64, St
 
 /// `(offset, len, text)` for each line of `bytes` with searchable text,
 /// offsets counted from `base`.
-fn lines_of(bytes: &[u8], base: u64) -> Vec<(u64, u64, String)> {
+pub(crate) fn lines_of(bytes: &[u8], base: u64) -> Vec<(u64, u64, String)> {
     let mut out = Vec::new();
     let mut offset = 0usize;
+    // D-196: Bot's progress-note turns (its question and the answer) are
+    // never searchable.
+    let mut notes = crate::features::reports::note_turns::LineSkip::default();
     for line in bytes.split(|byte| *byte == b'\n') {
+        if notes.skips(line) {
+            offset += line.len() + 1;
+            continue;
+        }
         let text = juggler_core::storage::line_text(&String::from_utf8_lossy(line));
         if !text.trim().is_empty() {
             out.push((base + offset as u64, line.len() as u64, text));

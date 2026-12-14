@@ -1,5 +1,7 @@
 # Accounts and apps
 
+<!-- asks: Where do I add a new app or profile? | How do I connect my Claude subscription? | Can I use two Claude logins on one Mac? | How do I add my Codex account? | Which plan am I on and when does it renew? | How do I remove an app I don't use? -->
+
 Two words, kept apart:
 
 - An **account** is a subscription you pay for: a Claude Max plan, a team
@@ -34,7 +36,10 @@ computer** says how many apps each tool has.
 
 ## Add an app
 
-Choose **Add an app** on the Accounts page, then pick the tool.
+Choose **Add an app** on the Accounts page, then pick the tool. Each
+Claude app profile and each Claude Code folder is an app of its own, so
+this is also how you add another profile. A fresh app starts empty, or
+with the same settings as an app you already have (see below).
 
 - **A setup already on this Mac** (one AI Juggler found, or a folder you
   point it to): use it where it is, or make a separate copy, just as on

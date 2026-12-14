@@ -340,7 +340,9 @@ pub fn shown_turns(path: &Path, max: usize) -> Option<Vec<TurnInfo>> {
             ..Ask::default()
         },
     );
-    (page.state == "shown").then_some(page.turns)
+    // D-196: Bot's progress-note turns are left out of every read that
+    // uses them (Bot's quotes, its turn tool): never fed back in.
+    (page.state == "shown").then(|| crate::features::reports::note_turns::without_notes(page.turns))
 }
 
 /// A turn's words: its text blocks, joined.

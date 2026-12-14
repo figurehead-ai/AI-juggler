@@ -18,8 +18,8 @@ use serde_json::{Value, json};
 
 use crate::client::CallError;
 use crate::wire::{
-    Args, BODY_MAX, CARDS_URI, Call, DOC_MAX, DocArgs, InboxArgs, ReadDocArgs, SERVER_NAME,
-    STATUS_MAX, SUBJECT_MAX, SendArgs, clean_status,
+    Args, BODY_MAX, CARDS_URI, Call, DOC_MAX, DocArgs, InboxArgs, NOTE_TEXT_MAX, ReadDocArgs,
+    SERVER_NAME, STATUS_MAX, SUBJECT_MAX, SendArgs, clean_note, clean_status,
 };
 
 /// The protocol revisions this server answers, oldest first.
@@ -198,6 +198,18 @@ pub fn tools() -> Value {
             },
             "annotations": {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
         },
+        {
+            "name": "progress_note",
+            "title": "Answer AI Juggler's briefing question",
+            "description": format!("Answers AI Juggler's briefing question, only when it asked this session for one: in 2 to 3 lines, what's done, what's left and anything blocking (at most {NOTE_TEXT_MAX} characters). It changes nothing else; don't start new work for it."),
+            "inputSchema": {
+                "type": "object",
+                "properties": {"text": {"type": "string", "maxLength": NOTE_TEXT_MAX, "description": "2 to 3 lines: done, left, blocking."}},
+                "required": ["text"],
+                "additionalProperties": false,
+            },
+            "annotations": writes,
+        },
     ]);
     for more in [
         message_tools(&looks, &writes),
@@ -358,6 +370,17 @@ fn args_of(call: Call, arguments: Value) -> Result<Args, String> {
                 ));
             }
             None => return Err("set_status needs its text.".to_owned()),
+        },
+        Call::ProgressNote => match arguments.get("text").and_then(Value::as_str) {
+            Some(text) if text.chars().count() <= NOTE_TEXT_MAX * 2 => {
+                args.text = Some(clean_note(text));
+            }
+            Some(_) => {
+                return Err(format!(
+                    "A progress note is 2 to 3 lines of at most {NOTE_TEXT_MAX} characters."
+                ));
+            }
+            None => return Err("progress_note needs its text.".to_owned()),
         },
         Call::SendMessage => args.send = Some(shape::<SendArgs>("send_message", arguments)?),
         Call::ReadInbox => args.inbox = Some(shape::<InboxArgs>("read_inbox", arguments)?),

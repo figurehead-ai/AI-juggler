@@ -1,0 +1,314 @@
+//! 0.5.9 (AJ-E3872, the real-model gate's misses audit 212–223 and the
+//! complaints audit's 66): the world model gives each node's facts by its
+//! kind, citable, ranked by the question; AI Juggler's features are nodes
+//! with live facts. Offline: Bot's own context, read as the model gets
+//! it (a scripted model's first request), over Fixture A (the counting
+//! fixture: "web" working on branch "main", "api" waiting on the user, the
+//! "Release" pool's three tasks and the "Team" pool) and the persona
+//! fixtures. Fixtures prove code paths; what an answer says is the real
+//! model gate's.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    reason = "a test: a failed step fails the test, with what it read"
+)]
+
+use std::sync::Arc;
+
+use super::dto::{BotAskInput, BotHere};
+use super::fake::{Fake, ScriptStep};
+use crate::state::AppState;
+
+/// `question` asked from `here` (none: Bot's own panel), the model
+/// answering `answer`: the first request's prompt, as the model read it.
+fn told(state: &Arc<AppState>, question: &str, here: Option<BotHere>, answer: &str) -> String {
+    let fake = Fake::steps(vec![
+        ScriptStep::answer(&[(answer, &[])], true),
+        ScriptStep::answer(&[(answer, &[])], true),
+        ScriptStep::answer(&[(answer, &[])], true),
+    ]);
+    super::commands::bot_ask_with(
+        state,
+        &BotAskInput {
+            question: question.into(),
+            scope: None,
+            again: None,
+            refs: Vec::new(),
+            here,
+        },
+        &fake,
+    )
+    .unwrap();
+    fake.requests.borrow()[0].prompt.clone()
+}
+
+/// The one line of `prompt` holding `needle`.
+fn line_with<'a>(prompt: &'a str, needle: &str) -> &'a str {
+    prompt
+        .lines()
+        .find(|l| l.contains(needle))
+        .unwrap_or_else(|| panic!("no line with {needle:?} in:\n{prompt}"))
+}
+
+/// 214: "what branch is web on" names the session and the project "web";
+/// the world model's session line says its branch, first among its facts,
+/// with its handle, and the turn isn't set aside (its context kept).
+#[test]
+fn a_named_sessions_branch_reaches_the_model() {
+    let (_dir, state) = super::real_model_tests::count_state();
+    let prompt = told(&state, "what branch is web on", None, "It is on main.");
+    let line = line_with(&prompt, "on branch \u{201c}main\u{201d}");
+    assert!(line.contains("session \u{201c}web"), "{line}");
+    assert!(
+        line.contains("], on branch"),
+        "the branch leads, after the handle: {line}"
+    );
+    // The `world` tool's own read says the same, with the records to cite.
+    let reads = super::tools::app_reads::AppReads::new(&state, crate::commands::now_millis());
+    let cited =
+        crate::features::ai::tools::reads::Reads::world_cited(&reads, "what branch is web on", &[])
+            .unwrap();
+    let (line, rows) = cited
+        .iter()
+        .find(|(l, _)| l.contains("on branch \u{201c}main\u{201d}"))
+        .unwrap_or_else(|| panic!("{cited:?}"));
+    assert!(line.starts_with("session \u{201c}web"), "{line}");
+    assert_eq!(rows.first().map(|r| r.id.as_str()), Some("s-web"));
+}
+
+/// 215: a project's line names its sessions, each cited.
+#[test]
+fn a_projects_line_names_its_sessions() {
+    let (_dir, state) = super::real_model_tests::count_state();
+    // A turn first: it builds the world graph the `world` tool reads.
+    let _ = told(&state, "which project is api in?", None, "api.");
+    let reads = super::tools::app_reads::AppReads::new(&state, crate::commands::now_millis());
+    let cited = crate::features::ai::tools::reads::Reads::world_cited(
+        &reads,
+        "which project is api in?",
+        &[],
+    )
+    .unwrap();
+    let (line, rows) = cited
+        .iter()
+        .find(|(l, _)| l.starts_with("project \u{201c}api\u{201d}"))
+        .unwrap_or_else(|| panic!("{cited:?}"));
+    assert!(line.contains("its 1 session: \u{201c}api"), "{line}");
+    assert!(rows.iter().any(|r| r.id == "s-api"), "{rows:?}");
+}
+
+/// 221: "what's in the Release pool" gets the pool's tasks by state, each
+/// with its handle.
+#[test]
+fn a_named_pools_tasks_reach_the_model() {
+    let (_dir, state) = super::real_model_tests::count_state();
+    let prompt = told(
+        &state,
+        "what's in the Release pool",
+        None,
+        "It holds three tasks.",
+    );
+    let line = line_with(&prompt, "pool \u{201c}Release\u{201d} [r");
+    assert!(
+        line.contains("3 tasks (") && line.contains("2 blocked") && line.contains("1 ready"),
+        "{line}"
+    );
+    for task in [
+        "Write the release notes",
+        "Sign the build",
+        "Tag the release",
+    ] {
+        assert!(
+            line.contains(&format!("\u{201c}{task}\u{201d} [r")),
+            "{task} cited: {line}"
+        );
+    }
+}
+
+/// 213, 220, 212: the listings say which started first and the start
+/// order, each task's pool and each pool's task count, and never "the
+/// newest: X".
+#[test]
+fn the_listings_say_start_order_pools_and_task_counts() {
+    let (_dir, state) = super::real_model_tests::count_state();
+    let prompt = told(
+        &state,
+        "which session started first",
+        None,
+        "web started first.",
+    );
+    let line = line_with(&prompt, "Every one of your sessions");
+    let first = line
+        .split("; ")
+        .find(|part| part.ends_with("started first"))
+        .unwrap_or_else(|| panic!("{line}"));
+    assert!(
+        first.starts_with("\u{201c}web"),
+        "web started 20 minutes ago, api 12: {line}"
+    );
+    assert!(
+        line.contains("in the order they started: \u{201c}web"),
+        "{line}"
+    );
+    assert!(!line.contains("the newest: "), "{line}");
+    let prompt = told(
+        &state,
+        "which pool has the most tasks",
+        None,
+        "Release has the most.",
+    );
+    let pools = line_with(&prompt, "Every one of your pools");
+    assert!(
+        pools.contains("\u{201c}Release\u{201d} [r") && pools.contains(", 3 tasks"),
+        "{pools}"
+    );
+    assert!(
+        pools.contains("\u{201c}Team\u{201d} [r") && pools.contains(", 0 tasks"),
+        "{pools}"
+    );
+    let prompt = told(&state, "list my tasks", None, "Three tasks.");
+    let tasks = line_with(&prompt, "Every one of your tasks");
+    assert!(tasks.contains("in pool \u{201c}Release\u{201d}"), "{tasks}");
+}
+
+/// 223: "what changed most recently" names no kind; what changed lately
+/// comes in by what it asks (each kind's newest, with when), handled.
+#[test]
+fn what_changed_lately_comes_in_for_a_recent_change_question() {
+    let (_dir, state) = super::real_model_tests::count_state();
+    let prompt = told(
+        &state,
+        "what changed most recently",
+        None,
+        "api began waiting on you.",
+    );
+    let line = line_with(&prompt, "What changed lately, newest first");
+    assert!(line.contains("session \u{201c}api"), "{line}");
+    assert!(line.contains("task \u{201c}"), "each kind's newest: {line}");
+    assert!(line.contains("[r"), "handled: {line}");
+    // A question about something else gets none.
+    let prompt = told(&state, "how many accounts do I have", None, "Four.");
+    assert!(!prompt.contains("What changed lately"), "{prompt}");
+}
+
+/// Must-pass 66 (the maintainer's complaint on 0.5.8: "There is no
+/// information…"): on Rosa's and Maya's fixtures, from Bot and from Home,
+/// "How often do you create Bot reports?" carries the reports' schedule
+/// read now: three a day at 9:00 AM, 1:00 PM and 6:00 PM, each only when
+/// something new happened, and where the times are changed.
+#[test]
+fn how_often_bot_reports_come_is_in_the_context() {
+    for (persona, screen) in [("rosa", None), ("rosa", Some("Home")), ("maya", None)] {
+        let fx = super::personas::fixture(persona).unwrap();
+        let here = screen.map(|s| BotHere {
+            screen: s.to_owned(),
+            ..BotHere::default()
+        });
+        let prompt = told(
+            &fx.state,
+            "How often do you create Bot reports?",
+            here,
+            "Three times a day, at 9:00 AM, 1:00 PM and 6:00 PM, when something new happened.",
+        );
+        assert!(
+            prompt.contains("3 a day, at 9:00 AM, 1:00 PM and 6:00 PM"),
+            "{persona} {screen:?}: {prompt}"
+        );
+        assert!(
+            prompt.contains("only when something new happened"),
+            "{persona}: {prompt}"
+        );
+        assert!(
+            prompt.contains("Scheduled work"),
+            "where it is changed: {prompt}"
+        );
+        assert!(
+            prompt.contains("the 1:00 PM one from 9:00 AM"),
+            "the window each covers: {prompt}"
+        );
+    }
+}
+
+/// The feature nodes rank like any node: the usage readings' and the
+/// watches' facts come for questions about them, read now, and not for a
+/// question about something else.
+#[test]
+fn the_feature_nodes_come_in_by_what_is_asked() {
+    let (_dir, state) = super::real_model_tests::count_state();
+    let prompt = told(
+        &state,
+        "how fresh are my usage readings?",
+        None,
+        "Under 15 minutes old.",
+    );
+    assert!(
+        prompt.contains("Usage readings, a feature of AI Juggler"),
+        "{prompt}"
+    );
+    assert!(prompt.contains("under 15 minutes old"), "{prompt}");
+    let prompt = told(
+        &state,
+        "do my watches tell me during quiet hours?",
+        None,
+        "Not unless set.",
+    );
+    assert!(
+        prompt.contains("Watches, a feature of AI Juggler"),
+        "{prompt}"
+    );
+    let prompt = told(&state, "what branch is web on", None, "main");
+    assert!(!prompt.contains("a feature of AI Juggler"), "{prompt}");
+}
+
+/// The questions [`everything_aside`] reads as asides.
+const READ_ASIDE: [&str; 3] = [
+    "Remember: web matters most",
+    "what branch is web on",
+    "tell me a joke",
+];
+
+/// A fake embedding that reads [`READ_ASIDE`] beside the aside turns'
+/// lines, work beside the work lines, every other text apart.
+fn everything_aside(text: &str) -> crate::features::ai::engine::Embedding {
+    super::fake_embeddings::aside_or_work(text, &READ_ASIDE, &[])
+}
+
+/// 228 and 229 (the told turns) and 214 (a named record): never set
+/// aside, though their meaning reads as one, so their context stays; a
+/// joke still is, and its card keeps only who the user is (the
+/// complaints audit, 30 and 65).
+#[test]
+fn a_told_turn_or_a_named_record_is_never_aside() {
+    let (_dir, state) = super::real_model_tests::count_state();
+    let ask = |question: &str| {
+        let fake = Fake::steps(vec![ScriptStep::answer(&[("Noted.", &[])], true)])
+            .with_embedder(Box::new(everything_aside));
+        let _ = super::commands::bot_ask_with(
+            &state,
+            &BotAskInput {
+                question: question.into(),
+                scope: None,
+                again: None,
+                refs: Vec::new(),
+                here: None,
+            },
+            &fake,
+        );
+        fake.requests.borrow()[0].prompt.clone()
+    };
+    for question in &READ_ASIDE[..2] {
+        let prompt = ask(question);
+        assert!(
+            !prompt.contains("About Bot itself:"),
+            "{question}: {prompt}"
+        );
+    }
+    let joke = ask(READ_ASIDE[2]);
+    assert!(joke.contains("About Bot itself:"), "{joke}");
+    assert!(
+        !joke.contains("- You use "),
+        "no counts beside a joke: {joke}"
+    );
+}

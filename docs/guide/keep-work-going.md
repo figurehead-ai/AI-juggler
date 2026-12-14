@@ -1,5 +1,7 @@
 # Keep work going
 
+<!-- asks: How do I keep my Mac awake while agents work? | Will crashed sessions restart by themselves? | How do I make AI Juggler start when I log in? | Can my apps keep running if they quit? -->
+
 Long sessions shouldn't stop because the Mac fell asleep or a tool crashed.
 These settings live in Settings › Sessions › **Keep work going**.
 

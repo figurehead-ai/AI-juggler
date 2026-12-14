@@ -127,6 +127,10 @@ impl Reads for Counted<'_> {
         Ok(out)
     }
 
+    fn report_schedule(&self) -> Option<crate::features::ai::tools::reads::ReportSchedule> {
+        self.inner.report_schedule()
+    }
+
     fn report_prefs(&self) -> Result<(Vec<String>, Vec<String>), ToolError> {
         let out = self.inner.report_prefs()?;
         self.add(out.0.len() + out.1.len());
@@ -151,6 +155,16 @@ impl Reads for Counted<'_> {
 
     fn world_model(&self, query: &str, about: &[Row]) -> Result<Vec<String>, ToolError> {
         let out = self.inner.world_model(query, about)?;
+        self.add(out.len());
+        Ok(out)
+    }
+
+    fn world_cited(
+        &self,
+        query: &str,
+        about: &[Row],
+    ) -> Result<Vec<(String, Vec<Row>)>, ToolError> {
+        let out = self.inner.world_cited(query, about)?;
         self.add(out.len());
         Ok(out)
     }

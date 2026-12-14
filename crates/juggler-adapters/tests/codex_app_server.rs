@@ -890,3 +890,27 @@ fn a_picture_goes_by_its_file_after_the_words() {
     let caps = adapter.driven().unwrap().compose_caps();
     assert!(caps.images.unwrap().by_file && caps.steer);
 }
+
+/// 0.5.9 (D-197): an account's usage, asked of Codex's own app-server on
+/// its home (`initialize`, `account/rateLimits/read`, stopped): the two
+/// windows it names, measured, with the plan's name.
+#[test]
+fn codex_usage_is_asked_of_its_own_app_server_on_the_accounts_home() {
+    use juggler_core::quota::WindowKind;
+    let home = tempfile::tempdir().unwrap();
+    let reading = juggler_adapters::codex_usage::usage(
+        std::path::Path::new(env!("CARGO_BIN_EXE_fake-codex")),
+        home.path(),
+    )
+    .unwrap();
+    assert_eq!(reading.plan.as_deref(), Some("plus"));
+    let used = |kind: WindowKind| {
+        reading
+            .windows
+            .iter()
+            .find(|(k, _)| *k == kind)
+            .map(|(_, sample)| sample.used_pct)
+    };
+    assert_eq!(used(WindowKind::FiveHour), Some(12.0));
+    assert_eq!(used(WindowKind::Weekly { anchor_ms: None }), Some(40.0));
+}

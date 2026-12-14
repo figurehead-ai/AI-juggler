@@ -12,6 +12,13 @@ use crate::features::ai::tools::{
     Cost, Quoted, StepLine, ToolCx, ToolError, ToolOutput, ToolSpec, TypedTool, line_quote, shape,
 };
 
+#[path = "guide_chunks.rs"]
+mod chunks;
+pub use chunks::{
+    CHUNK_CHARS, Chunk, Owner, PASSAGE_CHARS, PASSAGE_LEAD, by_words, chosen, chunks, clear_answer,
+    kept_on_aside, material, passage, place, plain, ranked_by_meaning,
+};
+
 /// The most characters of one quoted passage a step is shown at once:
 /// an excerpt keeps its matching passage within them.
 pub(crate) const EXTRA_WORDS: usize = 600;
@@ -177,6 +184,10 @@ pub fn sections() -> Vec<Section> {
     for (page, body) in PAGES {
         let mut current: Option<Section> = None;
         for line in body.lines() {
+            // A page's hidden lines (its `asks:` FAQ) are never a passage.
+            if line.trim_start().starts_with("<!--") {
+                continue;
+            }
             let heading = line
                 .strip_prefix("## ")
                 .or_else(|| line.strip_prefix("# "))
@@ -225,6 +236,33 @@ fn verb_group(word: &str) -> Option<u8> {
     })
 }
 
+/// 0.5.9 (AJ-E3872): `question` says `page`'s title word for word ("Tell
+/// me about This Mac", never "add a Mac").
+fn says_title(question: &str, page: &str) -> bool {
+    let words = |text: &str| -> Vec<String> {
+        text.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_lowercase)
+            .collect()
+    };
+    let Some(title) = PAGES
+        .iter()
+        .find(|(name, _)| *name == page)
+        .and_then(|(_, body)| body.lines().find_map(|l| l.strip_prefix("# ")))
+    else {
+        return false;
+    };
+    let title = words(title);
+    !title.is_empty()
+        && words(question)
+            .windows(title.len())
+            .any(|w| w == title.as_slice())
+}
+
+/// What a section of a page whose title the question says gains over the
+/// other pages it names ("Switch account" is Switching, not Accounts).
+const TITLE_FIRST: f64 = 50.0;
+
 /// The other names a page goes by ("add a Mac" asks Fleet, whose page is
 /// "Your other Macs").
 const PAGE_NAMES: &[(&str, &[&str])] = &[("fleet", &["mac", "machine"])];
@@ -232,12 +270,18 @@ const PAGE_NAMES: &[(&str, &[&str])] = &[("fleet", &["mac", "machine"])];
 /// The words that name `page`: its file's words, "-ing" read as the verb
 /// ("switching" as "switch"), and its other names.
 fn page_terms(page: &str) -> Vec<String> {
-    let mut out: Vec<String> = terms(page)
-        .into_iter()
-        .map(|t| match t.strip_suffix("ing") {
-            Some(verb) if verb.len() > 3 => verb.to_owned(),
-            _ => t,
+    // 0.5.9 (AJ-E3872): "-ing" is read off the page's own word before the
+    // plural is ("switching" as "switch"; "settings" stays "setting", it
+    // was "sett"), and the product's name names no page ("AI Juggler"
+    // isn't AI models).
+    let mut out: Vec<String> = page
+        .split('-')
+        .map(|word| match word.strip_suffix("ing") {
+            Some(verb) if verb.len() > 3 => verb,
+            _ => word,
         })
+        .flat_map(terms)
+        .filter(|t| !matches!(t.as_str(), "ai" | "juggler"))
         .collect();
     for (name, also) in PAGE_NAMES {
         if *name == page {
@@ -387,11 +431,55 @@ fn at_a_sentence_end(text: &str, cut: bool) -> String {
 /// (BM25, k1 1.2, b 0.75; a heading's and its page's words count three
 /// times).
 #[must_use]
+pub fn search(query: &str, n: usize) -> Vec<Section> {
+    scored(query, n).into_iter().map(|(_, s)| s).collect()
+}
+
+/// `page`'s title, its `# ` line (its name when it has none).
+fn page_title(page: &'static str) -> &'static str {
+    PAGES
+        .iter()
+        .find(|(name, _)| *name == page)
+        .and_then(|(_, body)| body.lines().find_map(|l| l.strip_prefix("# ")))
+        .map_or(page, str::trim)
+}
+
+/// `text` with each markdown link said as its words ("[Moves](moves.md)"
+/// as "Moves").
+fn link_texts(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        let Some(close) = rest[open..].find("](").map(|c| open + c) else {
+            break;
+        };
+        let Some(end) = rest[close..].find(')').map(|e| close + e) else {
+            break;
+        };
+        out.push_str(&rest[..open]);
+        out.push_str(&rest[open + 1..close]);
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// `text` cut to at most `max` characters at a word, with "…" when cut.
+fn cut_at_word(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_owned();
+    }
+    let cut: String = text.chars().take(max).collect();
+    let at = cut.rfind(' ').unwrap_or(cut.len());
+    format!("{}\u{2026}", cut[..at].trim_end_matches([',', ';', ':']))
+}
+
+/// [`search`]'s sections with their scores, best first.
 #[allow(
     clippy::cast_precision_loss,
     reason = "word counts of a few thousand, read as scores"
 )]
-pub fn search(query: &str, n: usize) -> Vec<Section> {
+fn scored(query: &str, n: usize) -> Vec<(f64, Section)> {
     let all = sections();
     let docs: Vec<Vec<String>> = all
         .iter()
@@ -450,8 +538,10 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
             let object = heading.get(1..).unwrap_or_default();
             let same_verb = (verb.is_some() && heading_verb == verb)
                 || (heading_verb == Some(0) && lead.as_ref().is_some_and(|l| object.contains(l)));
-            let page_named = all.get(i).is_some_and(|s| {
-                page_terms(s.page).iter().any(|t| asked.contains(t))
+            let titled = all.get(i).is_some_and(|s| says_title(query, s.page));
+            let page_named = titled
+                || all.get(i).is_some_and(|s| {
+                    page_terms(s.page).iter().any(|t| asked.contains(t))
                     || (!heading.is_empty()
                         && heading.iter().all(|t| asked.contains(t) && rare(t)))
                     // "Add an app" for "add a app": its verb and all it
@@ -459,10 +549,13 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
                     || (same_verb
                         && !object.is_empty()
                         && object.iter().all(|t| asked.contains(t)))
-            });
+                });
             (
                 if page_named && score > 0.0 {
-                    score + PAGE_FIRST + if same_verb { VERB_FIRST } else { 0.0 }
+                    score
+                        + PAGE_FIRST
+                        + if same_verb { VERB_FIRST } else { 0.0 }
+                        + if titled { TITLE_FIRST } else { 0.0 }
                 } else {
                     score
                 },
@@ -487,7 +580,7 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
     scored
         .into_iter()
         .take(n)
-        .filter_map(|(_, i)| all.get(i).cloned())
+        .filter_map(|(score, i)| all.get(i).cloned().map(|s| (score, s)))
         .collect()
 }
 
@@ -549,177 +642,5 @@ impl TypedTool for Guide {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Every page of `docs/guide` ships in the app (a page added there and
-    /// not listed here fails).
-    #[test]
-    fn every_guide_page_ships() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/guide");
-        let mut on_disk: Vec<String> = std::fs::read_dir(dir)
-            .unwrap()
-            .filter_map(Result::ok)
-            .filter_map(|e| e.file_name().to_str().map(str::to_owned))
-            .filter_map(|n| n.strip_suffix(".md").map(str::to_owned))
-            .collect();
-        on_disk.sort();
-        let mut listed: Vec<String> = PAGES.iter().map(|(p, _)| (*p).to_owned()).collect();
-        listed.sort();
-        assert_eq!(listed, on_disk);
-    }
-
-    /// `query` finds a section of `page` first.
-    fn first_is(query: &str, page: &str) {
-        let found = search(query, SECTIONS);
-        assert!(
-            found.first().is_some_and(|s| s.page == page),
-            "{query}: {:?}",
-            found
-                .iter()
-                .map(|s| (s.page, &s.heading))
-                .collect::<Vec<_>>()
-        );
-    }
-
-    /// A how-to question finds its own page's section first.
-    #[test]
-    fn a_how_to_finds_its_section() {
-        for (query, page) in [
-            ("how do I create a pool", "pools"),
-            ("set a reminder", "reminders"),
-            ("watch a session", "watches"),
-            ("move a session to another account", "moves"),
-        ] {
-            first_is(query, page);
-        }
-        assert!(search("zzqx", SECTIONS).is_empty());
-    }
-
-    /// J22's follow-up: the how-to questions of the kinds and areas Bot
-    /// now reads find their own page first, never Bot's page listing what
-    /// to ask.
-    #[test]
-    fn the_newer_how_tos_find_their_pages() {
-        for (query, page) in [
-            ("How do I set a monthly cap?", "usage-and-limits"),
-            (
-                "How do I set a monthly cap on spending?",
-                "usage-and-limits",
-            ),
-            ("How do I turn off notifications?", "notifications"),
-            ("How do I stop notifications?", "notifications"),
-            ("How do I see which ports are in use?", "processes"),
-            ("How do I sign in to an app?", "first-run"),
-            ("How do I see a session's subagents?", "whats-open"),
-            ("How do I see the pull requests agents opened?", "home-feed"),
-            ("How do I open the Floor?", "the-floor"),
-            ("How do I add a watch?", "watches"),
-        ] {
-            first_is(query, page);
-        }
-    }
-
-    /// A long section's passage that answers the question is kept, past
-    /// the length its start would be cut at.
-    #[test]
-    fn a_long_section_keeps_the_passage_asked_about() {
-        for (query, said) in [
-            (
-                "How do I set a monthly cap?",
-                "choose **Set a monthly cap**",
-            ),
-            (
-                "How do I see the pull requests agents opened?",
-                "with a card for it",
-            ),
-            (
-                "How do I turn off notifications?",
-                "To turn notifications off",
-            ),
-            ("How do I add a watch?", "New watch"),
-        ] {
-            let found = search(query, SECTIONS);
-            let first = found.first().unwrap();
-            let read: String = excerpt(first, query).chars().take(EXTRA_WORDS).collect();
-            assert!(read.contains(said), "{query}: {read}");
-            assert!(excerpt(first, query).chars().count() <= SECTION_CHARS);
-            // The control run, must 23: never cut mid-sentence.
-            let said = excerpt(first, query);
-            assert!(
-                said.ends_with(['.', '!', '?', ':', ')', '`', '*'])
-                    || said.chars().count() < SECTION_CHARS,
-                "{query}: …{}",
-                said.chars()
-                    .rev()
-                    .take(60)
-                    .collect::<String>()
-                    .chars()
-                    .rev()
-                    .collect::<String>()
-            );
-        }
-    }
-
-    /// The control run, must 23: a cut text ends at a sentence end.
-    #[test]
-    fn a_cut_ends_at_a_sentence() {
-        assert_eq!(
-            super::at_a_sentence_end("Pair them. A code shows. It turns pairing off after", true),
-            "Pair them. A code shows."
-        );
-        assert_eq!(super::at_a_sentence_end("Whole text", false), "Whole text");
-        assert_eq!(
-            super::at_a_sentence_end("v1.2 is out\nand more", true),
-            "v1.2 is out"
-        );
-    }
-
-    /// J22's follow-up: each how-to of the capability matrix finds the
-    /// section that says how first, by its verb ("add a watch" → "Make a
-    /// watch", "add a Mac" → "Pair two Macs", "switch a session" → "Start
-    /// a switch", German words read as the guide's).
-    #[test]
-    fn each_how_to_finds_the_section_that_says_how() {
-        for (query, page, heading) in [
-            ("How do I add a account?", "accounts", "Add an app"),
-            ("How do I add a app?", "accounts", "Add an app"),
-            ("How do I add a project?", "projects", "Start a new project"),
-            (
-                "How do I add a session?",
-                "sessions-and-the-terminal",
-                "Start a session",
-            ),
-            ("How do I add a task?", "tasks", "Tasks"),
-            ("How do I add a pool?", "pools", "Make a pool"),
-            ("How do I make a pool?", "pools", "Make a pool"),
-            ("How do I add a watch?", "watches", "Make a watch"),
-            (
-                "How do I add a reminder?",
-                "reminders",
-                "Remind me on a post",
-            ),
-            (
-                "Wie kann ich eine Erinnerung setzen?",
-                "reminders",
-                "Remind me on a post",
-            ),
-            ("How do I add a move?", "moves", "Make a move"),
-            ("How do I add a mac?", "fleet", "Pair two Macs"),
-            (
-                "How do I switch a session to another account?",
-                "switching",
-                "Start a switch",
-            ),
-            ("How do I open the Floor?", "the-floor", "Opening it"),
-        ] {
-            let found = search(query, SECTIONS);
-            let first = found.first().unwrap();
-            assert_eq!(
-                (first.page, first.heading.as_str()),
-                (page, heading),
-                "{query}"
-            );
-        }
-    }
-}
+#[path = "guide_tests.rs"]
+mod tests;

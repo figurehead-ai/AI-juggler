@@ -3,8 +3,10 @@
 
 use std::path::{Path, PathBuf};
 
+use juggler_adapter::plan_usage::PlanReading;
+use juggler_adapter::prelude::{ToolDiscovery, ToolQuota};
 use juggler_adapter::{DiscoveryReport, InstallStatus, VerificationStatus};
-use juggler_core::model::HarnessId;
+use juggler_core::model::{Account, HarnessId};
 
 /// The binary a test pinned, else the file an override variable `var`
 /// names (tests, dev).
@@ -13,6 +15,26 @@ pub(crate) fn pinned_bin(pinned: Option<&PathBuf>, var: &str) -> Option<PathBuf>
         std::env::var_os(var)
             .map(PathBuf::from)
             .filter(|path| path.is_file())
+    })
+}
+
+/// D-197: a signed-in account's plan usage, asked of the installed tool by
+/// `read` (the tool's binary, the account's folder), the one way every
+/// adapter whose tool has its own usage command does: `None` while the
+/// adapter's `plan_usage_offered` says no; `missing` in plain words when
+/// the tool isn't installed here.
+pub(crate) fn plan_usage_from_bin<A>(
+    adapter: &A,
+    account: &Account,
+    missing: &str,
+    read: impl FnOnce(&Path, &Path) -> Result<PlanReading, String>,
+) -> Option<Result<PlanReading, String>>
+where
+    A: ToolQuota + ToolDiscovery,
+{
+    adapter.plan_usage_offered(&account.state_dir).then(|| {
+        let bin = ToolDiscovery::locate(adapter).ok_or_else(|| missing.to_owned())?;
+        read(&bin, &account.state_dir)
     })
 }
 

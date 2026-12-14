@@ -27,7 +27,7 @@ use juggler_core::storage::memory::{
 };
 
 use super::questions::{Asked, LIVE, Vet};
-use super::resolve::{Plain, Resolved, resolve};
+use super::resolve::{FacetScores, LEADS, Plain, Resolved, resolve_ranked};
 use crate::features::ai::run::estimate;
 use crate::features::bot::dto::{BotRowInfo, BotRowKind, BotWorldItemInfo};
 use crate::features::bot::world::World;
@@ -104,6 +104,10 @@ pub struct WorldContext {
     /// v3 (D-186): the same questions with their items (`questions`
     /// holds the floor question too).
     pub asked: Vec<Asked>,
+    /// 0.5.9 (AJ-E3872): each line's records (beside [`Self::lines`], one
+    /// for one): its own first, then those it says it holds (a project's
+    /// sessions, a pool's tasks), so each is cited by its handle.
+    pub rows: Vec<Vec<BotRowInfo>>,
 }
 
 /// What the section is assembled from.
@@ -133,6 +137,11 @@ pub struct Ask<'a> {
     /// on-device engine only (§7.5; north star §3, memories stated and
     /// observed reach answers).
     pub observed: bool,
+    /// 0.5.9 (AJ-E3872): how much the question asks about each fact of a
+    /// record (its branch, its project, a pool's tasks: by its meaning and
+    /// words), so the lines and the facts it is about lead; empty: the
+    /// walk's rank alone.
+    pub facets: FacetScores<'a>,
 }
 
 fn row_key(row: &BotRowInfo) -> String {
@@ -162,8 +171,9 @@ const NAMED_SEEDS: usize = 6;
 /// talked-about records were given): the keys of the records whose name
 /// the question says whole (its words in a row, case aside; a session's
 /// or a pool's name before its pasted detail), longest name first, at most
-/// [`NAMED_SEEDS`]. A hidden name never matches.
-fn named_in(world: &World, question: &str) -> Vec<String> {
+/// `NAMED_SEEDS`. A hidden name never matches.
+#[must_use]
+pub fn named_in(world: &World, question: &str) -> Vec<String> {
     fn words(text: &str) -> String {
         let spaced: String = text
             .to_lowercase()
@@ -384,6 +394,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     let mut out = WorldContext::default();
     let mut lines: Vec<String> = Vec::new();
     let mut keys: Vec<String> = Vec::new();
+    let mut rows: Vec<Vec<BotRowInfo>> = Vec::new();
     let mut seen_lines = BTreeSet::new();
     let mut questions: Vec<String> = Vec::new();
     let mut candidates: Vec<(bool, Asked)> = Vec::new();
@@ -403,7 +414,33 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     } else {
         (TOP_K, best * TAIL)
     };
-    for why_it in &explained {
+    // 0.5.9 (AJ-E3872, the misses audit: "what branch is web on" had the
+    // project's line before the session's): every node read now, then the
+    // ones holding what the question asks about first (from
+    // [`LEADS`]), the walk's rank kept otherwise.
+    let mut order: Vec<(&ops::Why, Resolved)> = explained
+        .iter()
+        .filter_map(|why_it| {
+            resolve_ranked(
+                &storage,
+                ask.world,
+                &why_it.key,
+                labels.get(&why_it.node).map(String::as_str),
+                ask.facets,
+            )
+            .map(|resolved| (why_it, resolved))
+        })
+        .collect();
+    // The screen's record stays on top (north star §1).
+    let lead = |(why_it, resolved): &(&ops::Why, Resolved)| {
+        if screen_key.as_deref() == Some(why_it.key.as_str()) {
+            return f32::MAX;
+        }
+        let score = resolved.score(ask.facets);
+        if score >= LEADS { score } else { 0.0 }
+    };
+    order.sort_by(|a, b| lead(b).total_cmp(&lead(a)));
+    for (why_it, resolved) in order {
         let score = top
             .iter()
             .find(|r| r.node == why_it.node)
@@ -412,14 +449,6 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         if !is_screen && (score < bar || (on_device && why_it.seed == super::link::USER_KEY)) {
             continue;
         }
-        let Some(resolved) = resolve(
-            &storage,
-            ask.world,
-            &why_it.key,
-            labels.get(&why_it.node).map(String::as_str),
-        ) else {
-            continue;
-        };
         // What Bot noticed goes to an on-device engine only (§7.5), the
         // walk's reach included.
         if !observed
@@ -478,6 +507,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             out.memory.push((kind, key, cost));
         }
         lines.push(resolved.line);
+        rows.push(resolved.rows);
         keys.push(why_it.key.clone());
         used.push(why_it.node);
         // v2 (D-186): each node's own question, in the nodes' rank
@@ -558,6 +588,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     out.text = text;
     out.lines = lines;
     out.keys = keys;
+    out.rows = rows;
     out.questions = questions;
     out.asked = asked;
     out

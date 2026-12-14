@@ -1,5 +1,7 @@
 # Notifications
 
+<!-- asks: Where do I see what needs me? | How do I turn off the alerts? | Can I mute notifications at night? | Why did I get a notification? | How do I get told when something finishes? -->
+
 AI Juggler keeps one list of what needs you and what happened, and shows
 it in a few places — always with the same count:
 
@@ -71,7 +73,9 @@ the ones you want:
   resets.
 - **A session finishes its work:** it finished replying and went idle, or
   ended on its own (not when you stop it). With **A Bot report is ready**
-  also on, finishes come in the report instead, unless you're away.
+  also on, finishes come in the report instead, unless you're away. The
+  short turn in which an agent answers Bot's progress note is never told
+  as a finish.
 - **A session leaves something running:** it ended and left processes
   running, such as a dev server.
 - **An account is running low:** it reached your first warning level under

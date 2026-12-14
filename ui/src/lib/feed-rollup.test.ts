@@ -26,6 +26,17 @@ function crashed(id: string, ago: number, folder = "work"): FeedItemInfo {
 }
 
 describe("D-118 R4 — one thing, one card; rollups by key", () => {
+  it("folds a day of one This Mac alert into one card, and keeps another alert apart (0.5.9 NA1)", () => {
+    const over = (alert: string, n: number): FeedItemInfo =>
+      feedItem({ id: `n:${alert}-${n}`, at_ms: NOW - n * HOUR, kind: "this_mac", category: "other", level: 0, coalesce: `n:this-mac:${alert}:${n}`, rollup: `tm:${alert}:L0`, rollup_window_ms: 24 * HOUR, subject: "" });
+    const items = [...Array.from({ length: 9 }, (_, n) => over("memory", n)), over("swap", 3)].sort((a, b) => b.at_ms - a.at_ms);
+    const cards = cardsOf(items);
+    expect(cards.map((card) => [card.head.rollup, card.things.length])).toEqual([
+      ["tm:memory:L0", 9],
+      ["tm:swap:L0", 1],
+    ]);
+  });
+
   it("coalesces a session's ending and its finished notice into one card, at the newest's place", () => {
     const notice = { ...finished("a", 1 * MIN), id: "n:7" };
     const cards = cardsOf([notice, finished("a", 2 * MIN), finished("b", 3 * HOUR)]);

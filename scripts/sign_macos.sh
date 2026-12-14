@@ -44,6 +44,13 @@ retry=(python3 "$here/apple_retry.py" --)
 # (rehearsals and Nightlies, 2026-10-29 to 2026-11-28) have no hdiutil
 # failure. Add a code here only with a real run's log behind it.
 hdi_transient=(16)
+# AJ-E825: and one message, whatever the exit code: "Resource temporarily
+# unavailable" (EAGAIN). 0.5.8's Nightly run 48699963471 (attempt 1, "sign
+# nightly", after notarization was Accepted) stopped on `hdiutil convert
+# ... -format UDZO` with exit 1 and that stderr; its re-run passed. Exit 1
+# with any other stderr still stops at once. Tried at most 3 times.
+hdi_transient_message="Resource temporarily unavailable"
+hdi_message_tries=3
 # hdiutil once, its stdout and stderr kept in "$hdi_dir"; sets hdi_status.
 hdi_run() {
   hdi_dir="${work:?}/hdiutil"
@@ -68,16 +75,28 @@ hdi_is_transient() {
   for code in "${hdi_transient[@]}"; do [ "$1" -eq "$code" ] && return 0; done
   return 1
 }
+# How many tries this failure gets in all: 5 for a transient code, 3 for
+# the transient message, 1 (stop now) for anything else.
+hdi_tries() {
+  if hdi_is_transient "$hdi_status"; then
+    echo 5
+  elif grep -qF -- "$hdi_transient_message" "$hdi_dir/err"; then
+    echo "$hdi_message_tries"
+  else
+    echo 1
+  fi
+}
 hdi() {
-  local attempt
+  local attempt tries
   for attempt in 1 2 3 4 5; do
     hdi_run "$@"
     [ "$hdi_status" -eq 0 ] && return 0
-    if ! hdi_is_transient "$hdi_status" || [ "$attempt" -eq 5 ]; then
+    tries="$(hdi_tries)"
+    if [ "$attempt" -ge "$tries" ]; then
       hdi_report "$@"
       return "$hdi_status"
     fi
-    echo "hdiutil $1: exit $hdi_status, retried (try $attempt of 5): $(head -n 1 "$hdi_dir/err")" >&2
+    echo "hdiutil $1: exit $hdi_status, retried (try $attempt of $tries): $(head -n 1 "$hdi_dir/err")" >&2
     sleep $((attempt * 3))
   done
 }
@@ -134,7 +153,7 @@ STANDIN
     (
       sleep() { :; }
       PATH="$work/bin:$PATH" HDI_CODES="$codes" HDI_CALLS="$work/calls" \
-        HDI_ERR="hdiutil: create failed - stand-in reason $name" \
+        HDI_ERR="hdiutil: create failed - ${case_err:-stand-in reason $name}" \
         hdi create -volname "Some Product" -ov "$work/rw.dmg"
     ) 2>"$log" || status=$?
     calls="$(cat "$work/calls")"
@@ -154,6 +173,13 @@ STANDIN
   check other "1 0" 1 1 "+hdiutil failed (exit 1): hdiutil create -volname Some\\ Product -ov $work/rw.dmg" "+  stderr: hdiutil: create failed - stand-in reason other" "-retried"
   # Busy every time: five tries, then the same failure line.
   check busy "16 16 16 16 16 16" 16 5 "+(try 4 of 5)" "-(try 5 of 5)" "+hdiutil failed (exit 16): hdiutil create" "+  stderr: hdiutil: create failed - stand-in reason busy"
+  # AJ-E825: exit 1 with "Resource temporarily unavailable" (run
+  # 48699963471's): retried, then made.
+  case_err="Resource temporarily unavailable"
+  check eagain "1 0" 0 2 "+exit 1, retried (try 1 of 3): hdiutil: create failed - Resource temporarily unavailable" "-hdiutil failed"
+  # The same every time: three tries, then the failure line.
+  check eagain-busy "1 1 1 1" 1 3 "+(try 2 of 3)" "-(try 3 of 3)" "+hdiutil failed (exit 1): hdiutil create" "+  stderr: hdiutil: create failed - Resource temporarily unavailable"
+  case_err=""
   # Made at once: nothing printed.
   check ok "0" 0 1 "-hdiutil"
   [ "$(cat "$work/ok.log")" = "" ] || { echo "  ok: printed something" >&2; failed=1; }

@@ -80,6 +80,92 @@ pub(crate) struct Case {
     pub screen: Screen,
     /// The turns, verbatim.
     pub turns: Vec<String>,
+    /// 0.5.9: what the store must hold after the turns (a must-pass row's
+    /// **Stored:**), read by code, never from the reply's words.
+    pub stored: Option<Stored>,
+}
+
+/// A must-pass row's expectation on what Bot stored (0.5.9, rows 63–64):
+/// a key's note and its value, read from the store after the row's turns.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Stored {
+    /// The key's current note holds this value (its payload's `value`).
+    Is {
+        /// The memory key (`lang:user`).
+        key: String,
+        /// Its value (`de`).
+        value: String,
+    },
+    /// The key holds nothing.
+    Absent {
+        /// The memory key.
+        key: String,
+    },
+}
+
+impl Stored {
+    /// The marker in a row's "Must say": "**Stored:** `key` = `value`" or
+    /// "**Stored:** no `key`".
+    const MARK: &'static str = "**Stored:** ";
+
+    /// The expectation `cell` states, if any.
+    fn parse(cell: &str) -> Option<Self> {
+        let (_, rest) = cell.split_once(Self::MARK)?;
+        let ticked = |text: &str| -> Option<(String, String)> {
+            let (_, after) = text.split_once('`')?;
+            let (inside, rest) = after.split_once('`')?;
+            Some((inside.to_owned(), rest.to_owned()))
+        };
+        if let Some(absent) = rest.strip_prefix("no ") {
+            let (key, _) = ticked(absent)?;
+            return Some(Self::Absent { key });
+        }
+        let (key, rest) = ticked(rest)?;
+        let rest = rest.trim_start().strip_prefix('=')?;
+        let (value, _) = ticked(rest)?;
+        Some(Self::Is { key, value })
+    }
+
+    /// Whether `state`'s store holds it: `Err` says what it holds instead.
+    pub(crate) fn holds(&self, state: &crate::state::AppState) -> Result<(), String> {
+        let key = match self {
+            Self::Is { key, .. } | Self::Absent { key } => key,
+        };
+        let storage = state
+            .storage
+            .lock()
+            .map_err(|_| "the store is poisoned".to_owned())?;
+        let held = storage
+            .memory()
+            .current(key)
+            .map_err(|e| format!("{key}: {e}"))?
+            .map(|record| {
+                record
+                    .payload
+                    .get("value")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned()
+            });
+        match (self, held) {
+            (Self::Is { value, .. }, Some(got)) if got == *value => Ok(()),
+            (Self::Absent { .. }, None) => Ok(()),
+            (Self::Is { value, .. }, got) => {
+                Err(format!("{key} should hold {value:?}, holds {got:?}"))
+            }
+            (Self::Absent { .. }, Some(got)) => {
+                Err(format!("{key} should be empty, holds {got:?}"))
+            }
+        }
+    }
+
+    /// As the review file says it.
+    pub(crate) fn label(&self) -> String {
+        match self {
+            Self::Is { key, value } => format!("{key} = {value}"),
+            Self::Absent { key } => format!("no {key}"),
+        }
+    }
 }
 
 const MUST_PASS: &str = include_str!("../../../../../../docs/qa/bot-personas/must-pass.md");
@@ -162,10 +248,16 @@ fn must_pass() -> Vec<Case> {
     let mut by_item: Vec<(String, Vec<String>)> = Vec::new();
     let mut out = Vec::new();
     for row in MUST_PASS.lines().filter_map(cells) {
-        let [id, question, places, ..] = row.as_slice() else {
+        let [id, question, places, rest @ ..] = row.as_slice() else {
             continue;
         };
         if id.parse::<u32>().is_err() {
+            continue;
+        }
+        // 0.5.9 (AJ-E3878, rows 56–62): a report row has no question ("(no
+        // question: …)", "(the same report)"); the report day's own
+        // replay and real-model run judge it, never a question to Bot.
+        if question.starts_with('(') {
             continue;
         }
         let mut turns: Vec<String> = Vec::new();
@@ -190,6 +282,7 @@ fn must_pass() -> Vec<Case> {
         };
         turns.push(asked);
         by_item.push((id.clone(), turns.clone()));
+        let stored = rest.first().and_then(|must| Stored::parse(must));
         for part in places.split(". ") {
             let Some((who, screens)) = part.split_once(" \u{b7} ") else {
                 continue;
@@ -202,6 +295,7 @@ fn must_pass() -> Vec<Case> {
                         persona,
                         screen: Screen::parse(screen),
                         turns: turns.clone(),
+                        stored: stored.clone(),
                     });
                 }
             }
@@ -240,6 +334,7 @@ fn persona_cases(persona: &'static str, letter: char, text: &str) -> Vec<Case> {
                         persona,
                         screen,
                         turns: Vec::new(),
+                        stored: None,
                     });
                 } else if line.chars().next().is_some_and(|c| c.is_ascii_digit())
                     && let Some(turn) = quoted(line)
@@ -260,6 +355,7 @@ fn persona_cases(persona: &'static str, letter: char, text: &str) -> Vec<Case> {
                         persona,
                         screen: Screen::parse(screen),
                         turns: vec![typed_words.clone()],
+                        stored: None,
                     });
                 }
             }
@@ -275,6 +371,7 @@ fn persona_cases(persona: &'static str, letter: char, text: &str) -> Vec<Case> {
                         persona,
                         screen: Screen::Home,
                         turns: vec![typed(words)],
+                        stored: None,
                     });
                 }
             }
@@ -293,7 +390,9 @@ pub(crate) fn all() -> Vec<Case> {
     out
 }
 
-/// The bank reads its files whole: 45 must-pass items on their screens,
+/// The bank reads its files whole: 59 must-pass items asked on their
+/// screens (rows 56–62 are the report day's, judged by its own run; rows
+/// 63–65 are judged by what Bot stored, too),
 /// 27 conversations of 113 turns, 156 single questions, 16 mood rows.
 #[test]
 fn the_bank_is_read_whole_and_verbatim() {
@@ -301,7 +400,55 @@ fn the_bank_is_read_whole_and_verbatim() {
     let of = |set: &str| cases.iter().filter(|c| c.set == set).collect::<Vec<_>>();
     let items: std::collections::BTreeSet<&str> =
         of("must").iter().map(|c| c.id.as_str()).collect();
-    assert_eq!(items.len(), 45, "{items:?}");
+    assert_eq!(items.len(), 59, "{items:?}");
+    assert!(
+        !items
+            .iter()
+            .any(|id| id.parse::<u32>().is_ok_and(|n| (56..=62).contains(&n))),
+        "a report row is never asked as a question"
+    );
+    // 0.5.9: rows 63–65 carry their expectation on the store, and no
+    // other row does.
+    let stored: Vec<(&str, &Stored)> = of("must")
+        .iter()
+        .filter_map(|c| c.stored.as_ref().map(|s| (c.id.as_str(), s)))
+        .collect();
+    assert_eq!(
+        stored,
+        [
+            (
+                "63",
+                &Stored::Is {
+                    key: "lang:user".into(),
+                    value: "de".into()
+                }
+            ),
+            (
+                "64",
+                &Stored::Absent {
+                    key: "lang:user".into()
+                }
+            ),
+            (
+                "65",
+                &Stored::Is {
+                    key: "name:user".into(),
+                    value: "Rosa".into()
+                }
+            ),
+        ]
+    );
+    let german = of("must").into_iter().find(|c| c.id == "63").unwrap();
+    assert_eq!(german.turns, ["Antworte mir bitte auf Deutsch"]);
+    assert_eq!((german.persona, &german.screen), ("rosa", &Screen::Bot));
+    assert_eq!(
+        MUST_PASS
+            .lines()
+            .filter(|l| l.contains("Rosa (report day"))
+            .count(),
+        7,
+        "the report day's rows are in the bank's file"
+    );
     let conversations = of("conversation");
     assert_eq!(conversations.len(), 27);
     assert_eq!(

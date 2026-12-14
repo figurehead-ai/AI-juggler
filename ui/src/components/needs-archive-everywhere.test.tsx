@@ -134,7 +134,7 @@ async function surfaces() {
 it("run 2: archived while its event isn't heard, the bell's count leaves with the rail's row", async () => {
   const { bell, rows, history } = await surfaces();
   backend.heard = false;
-  await act(async () => void (await history.instanceArchive("s-x")));
+  await act(async () => { await history.instanceArchive("s-x"); });
   await waitFor(() => expect(rows("rail")).toEqual([]));
   // The walk: the badge stayed at 1 for 50 s, its panel caught up.
   await waitFor(() => expect(bell()).toBe("0"));
@@ -142,11 +142,11 @@ it("run 2: archived while its event isn't heard, the bell's count leaves with th
 
 it("run 1: unarchived while its event isn't heard, the need is back in the rail and the bell at once, as Home has it", async () => {
   const { bell, rows, openHome, history } = await surfaces();
-  await act(async () => void (await history.instanceArchive("s-x")));
+  await act(async () => { await history.instanceArchive("s-x"); });
   await waitFor(() => expect(bell()).toBe("0"));
   expect(rows("rail")).toEqual([]);
   backend.heard = false;
-  await act(async () => void (await history.instanceUnarchive("s-x")));
+  await act(async () => { await history.instanceUnarchive("s-x"); });
   // The walk: no Needs you in the rail and no badge for 22 s and more.
   await waitFor(() => expect(rows("rail")).toEqual(["s:s-x"]));
   await waitFor(() => expect(bell()).toBe("1"));

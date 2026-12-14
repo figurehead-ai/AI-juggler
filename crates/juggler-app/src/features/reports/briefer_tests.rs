@@ -1,0 +1,481 @@
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    reason = "a test: a failed step fails the test"
+)]
+
+use super::*;
+use crate::features::reports::groups::{Progress, Verdict};
+use crate::features::reports::writer::{Written, write};
+use crate::features::{
+    ai::{memory::RedactionSecrets, run::AiFailure},
+    bot::{dto::BotState, fake::Fake},
+    digest::scheduler::{Due, Trigger},
+};
+use jiff::tz::TimeZone;
+use juggler_core::storage::Storage;
+
+const HOUR: i64 = 3_600_000;
+const DAY: i64 = 100 * 24 * HOUR;
+
+use super::super::briefing::tests::{docs_site, session, shop_api};
+
+/// The design's evening (§2, example A, the fixture world): `shop-api`
+/// with a session asking, `docs-site` measured at 12 of 14 tasks with a
+/// task closed in the window.
+fn evening() -> Seed {
+    // `shop-api` asking, `docs-site`'s closed task (not a need here).
+    let (mut outcomes, _): (Vec<Outcome>, Vec<Row>) =
+        shop_api().into_iter().chain(docs_site()).unzip();
+    if let Some(closed) = outcomes.get_mut(1) {
+        closed.need_new = false;
+    }
+    let mut progress = std::collections::HashMap::new();
+    progress.insert(
+        "p:docs-site".to_owned(),
+        Progress {
+            done: 12,
+            total: 14,
+            source: "tasks".into(),
+        },
+    );
+    Seed::plain(
+        Due {
+            start_ms: DAY + 15 * HOUR,
+            end_ms: DAY + 20 * HOUR,
+            agents: vec!["Drop payments table".into(), "Search page".into()],
+            trigger: Trigger::Progress,
+            important: Vec::new(),
+            long: false,
+        },
+        vec![
+            session("Drop payments table", BotState::AsksYou, "shop-api"),
+            session("Search page", BotState::Idle, "docs-site"),
+        ],
+        outcomes,
+        progress,
+    )
+}
+
+/// A model that briefs each project from its facts, as a careful one
+/// would: the shop waits on the user, the docs are measured.
+fn careful(request: &crate::features::ai::engine::Request) -> Result<String, AiFailure> {
+    let answer = if request.prompt.contains("“shop-api”") {
+        serde_json::json!({
+            "verdict": "waiting_on_you",
+            "progress": "“shop-api” is waiting on your answer before “Drop payments table” goes on.",
+            "decisions": ["“Drop payments table” asks you a question about the old payments table."],
+            "records": [1]
+        })
+    } else {
+        serde_json::json!({
+            "verdict": "moving",
+            "progress": "“Search page” closed a task in “docs-site”, and 12 of its 14 tasks are done.",
+            "decisions": [],
+            "records": [1]
+        })
+    };
+    Ok(answer.to_string())
+}
+
+/// The evening (both projects) as `fake` briefs it, in UTC.
+fn evening_said(fake: &Fake) -> Vec<String> {
+    sentences_of(
+        &Briefer::new(fake, Lane::Background)
+            .in_zone(TimeZone::UTC)
+            .draft(&evening(), None),
+    )
+}
+
+fn sentences_of(drafted: &Drafted) -> Vec<String> {
+    match drafted {
+        Drafted::Draft(draft) => draft.sentences.iter().map(|s| s.text.clone()).collect(),
+        Drafted::Failed(code) => panic!("failed: {code}"),
+    }
+}
+
+/// §7 step 5: each project is briefed on its own facts, in code's rank
+/// (what needs the user first), and the report posts through the real
+/// check with the measured figure kept.
+#[test]
+fn each_project_is_briefed_on_its_own_facts() {
+    let fake = Fake::with(Box::new(careful));
+    let briefer = Briefer::new(&fake, Lane::Background).in_zone(TimeZone::UTC);
+    let seed = evening();
+    let said = sentences_of(&briefer.draft(&seed, None));
+    // The shop's wait is told once, by its decision (NA1).
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(
+        said[0].starts_with("“Drop payments table”"),
+        "needs first: {said:?}"
+    );
+    assert!(said[1].contains("12 of its 14"), "{said:?}");
+    assert_eq!(fake.calls.get(), 2, "one call a project");
+    let routes = briefer.routes.borrow().clone();
+    assert_eq!(
+        routes,
+        vec![
+            ("shop-api".to_owned(), "model"),
+            ("docs-site".to_owned(), "model")
+        ]
+    );
+
+    let storage = Storage::open_in_memory().unwrap();
+    let fake = Fake::with(Box::new(careful));
+    let briefer = Briefer::new(&fake, Lane::Background).in_zone(TimeZone::UTC);
+    let written = write(
+        &storage,
+        &briefer,
+        &seed,
+        &TimeZone::UTC,
+        &RedactionSecrets,
+        "r1",
+        DAY + 20 * HOUR,
+    )
+    .unwrap();
+    assert_eq!(written, Written::Posted("r1".into()));
+    let row = storage.bot_reports().get("r1").unwrap().unwrap();
+    assert!(row.sentences.contains("12 of its 14"), "{}", row.sentences);
+    assert!(row.groups.contains("\"done\":12"), "{}", row.groups);
+}
+
+/// §8: a briefing that hides a need as progress, or invents a figure, is
+/// told what missed and asked once more; still wrong, the group gets
+/// code's own line for its record.
+#[test]
+fn a_briefing_that_misses_is_retried_then_code_writes_it() {
+    let fake = Fake::with(Box::new(|request| {
+        let answer = if request.prompt.contains("“shop-api”") {
+            serde_json::json!({"verdict": "moving", "progress": "“shop-api” is moving along.", "decisions": [], "records": [1]})
+        } else {
+            serde_json::json!({"verdict": "moving", "progress": "“docs-site” is about 4% done.", "decisions": [], "records": [1]})
+        };
+        Ok(answer.to_string())
+    }));
+    let briefer = Briefer::new(&fake, Lane::Background).in_zone(TimeZone::UTC);
+    let said = sentences_of(&briefer.draft(&evening(), None));
+    assert_eq!(fake.calls.get(), 4, "each project asked twice");
+    let requests = fake.requests.borrow();
+    assert!(
+        requests[1].prompt.contains("the project is waiting on you"),
+        "{}",
+        requests[1].prompt
+    );
+    assert!(
+        requests[3].prompt.contains("12 of 14 (86%)"),
+        "{}",
+        requests[3].prompt
+    );
+    // Code's lines: shop-api's need; docs-site's measured figure, then
+    // its closed task (0.5.9: a measured project's figure is never lost).
+    assert_eq!(said.len(), 3, "{said:?}");
+    assert_eq!(
+        said[1],
+        "\u{201c}docs-site\u{201d} has 12 of its 14 tasks done (86%)."
+    );
+    assert!(
+        said.iter()
+            .all(|s| !s.contains("4%") && !s.contains("moving along"))
+    );
+    let routes = briefer.routes.borrow().clone();
+    assert!(
+        routes.iter().all(|(_, route)| *route == "code"),
+        "{routes:?}"
+    );
+}
+
+/// The north star: the loop briefs first; what it gives is used when it
+/// holds to the project, and a loop sentence citing another project's
+/// record goes to the structured call instead.
+#[test]
+fn the_loop_briefs_first_when_it_holds() {
+    let fake = Fake::with(Box::new(careful));
+    let looper = |project: &Project<'_>| {
+        let row = project.records[0].1.clone();
+        let text = format!(
+            "“{}” is where the loop says it is, with “{}”.",
+            project.name(),
+            row.title
+        );
+        let mut rows = vec![row];
+        if project.name() == "docs-site" {
+            rows.push(session("Elsewhere", BotState::Finished, "shop-api"));
+        }
+        Some(Draft {
+            sentences: vec![Sentence { text, rows }],
+            ..Draft::default()
+        })
+    };
+    let briefer = Briefer::new(&fake, Lane::Background)
+        .in_zone(TimeZone::UTC)
+        .with_loop(&looper);
+    let said = sentences_of(&briefer.draft(&evening(), None));
+    assert_eq!(
+        said[0],
+        "“shop-api” is where the loop says it is, with “Drop payments table”."
+    );
+    let routes = briefer.routes.borrow().clone();
+    assert_eq!(
+        routes,
+        vec![
+            ("shop-api".to_owned(), "loop"),
+            ("docs-site".to_owned(), "model")
+        ]
+    );
+    assert_eq!(
+        fake.calls.get(),
+        1,
+        "only docs-site needed the structured call"
+    );
+}
+
+/// An engine that fails gives no draft (the writer refuses with
+/// `engine`); a window with no news gives an empty one.
+#[test]
+fn an_engine_failure_is_no_draft() {
+    let fake = Fake::with(Box::new(|_| Err(AiFailure::HelperDidntStart)));
+    let briefer = Briefer::new(&fake, Lane::Background);
+    assert!(matches!(
+        briefer.draft(&evening(), None),
+        Drafted::Failed("engine")
+    ));
+    let mut quiet = evening();
+    quiet.outcomes.clear();
+    assert!(matches!(
+        briefer.draft(&quiet, None),
+        Drafted::Draft(d) if d.sentences.is_empty()
+    ));
+}
+
+/// The project line of a briefing's prompt, as JSON.
+fn project_line(request: &crate::features::ai::engine::Request) -> serde_json::Value {
+    let line = request
+        .prompt
+        .lines()
+        .find(|l| l.contains("\"project\""))
+        .unwrap();
+    serde_json::from_str(line).unwrap()
+}
+
+/// The briefing a model gives that tells each project's resolved state
+/// back with its evidence in the facts' own words: its first record's
+/// outcome, and each waiting session's.
+fn echoing(
+    request: &crate::features::ai::engine::Request,
+    turn: &std::cell::Cell<usize>,
+) -> Result<String, AiFailure> {
+    let head = project_line(request);
+    let project = head["project"].as_str().unwrap();
+    let stands = head["as it stands"].as_str().unwrap();
+    let verdict = [
+        Verdict::WaitingOnYou,
+        Verdict::Stuck,
+        Verdict::Moving,
+        Verdict::Done,
+        Verdict::Quiet,
+    ]
+    .into_iter()
+    .find(|v| crate::features::reports::briefing::stands(*v) == stands)
+    .unwrap();
+    let records: Vec<serde_json::Value> = request
+        .prompt
+        .lines()
+        .filter(|l| l.contains("\"record\": "))
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let told = |r: &serde_json::Value| {
+        format!(
+            "{} {}.",
+            r["session"].as_str().unwrap_or_default(),
+            r["outcome"]
+                .as_str()
+                .or_else(|| r["waits on the user"].as_str())
+                .unwrap_or_default()
+        )
+    };
+    // Its evidence: up to two records' outcomes.
+    let first = records
+        .iter()
+        .take(2)
+        .map(|r| told(r).trim_end_matches('.').to_owned())
+        .collect::<Vec<_>>()
+        .join(", and ");
+    // It begins the way the day has used least, as the request asks.
+    let avoid = request
+        .prompt
+        .lines()
+        .find(|l| l.contains("already often begin"))
+        .unwrap_or("");
+    let first = first.trim_end_matches('.');
+    // It begins the way the day has used least, as the request asks,
+    // turning through its forms.
+    let fresh = |text: &String| {
+        !avoid.contains(&format!(
+            "\"{}\"",
+            crate::features::reports::outcome::opener(text)
+        ))
+    };
+    let pick = |forms: Vec<String>| {
+        let n = turn.get();
+        turn.set(n + 1);
+        let len = forms.len();
+        (0..len)
+            .map(|i| forms[(n + i) % len].clone())
+            .find(|f| fresh(f))
+            .unwrap_or_else(|| forms[n % len].clone())
+    };
+    let progress = pick(vec![
+        format!("{project} is {stands}, and {first}."),
+        format!("In {project}, {first}, so it is {stands}."),
+        format!("For {project}, {first}, and it is {stands}."),
+        format!("{first}, so {project} is {stands}."),
+        format!("Over at {project}, {first}, and it is {stands}."),
+    ]);
+    let decisions: Vec<String> = records
+        .iter()
+        .filter(|r| r["waits on the user"].is_string())
+        .take(2)
+        .map(|r| {
+            let said = told(r);
+            let said = said.trim_end_matches('.');
+            pick(vec![
+                format!("{said}."),
+                format!("At {project}, {said}."),
+                format!("Still in {project}, {said}."),
+            ])
+        })
+        .collect();
+    Ok(serde_json::json!({
+        "verdict": verdict,
+        "progress": progress,
+        "decisions": decisions,
+        "records": (1..=records.len()).collect::<Vec<_>>(),
+    })
+    .to_string())
+}
+
+/// §7 step 3's fleet replay: the synthetic day briefed per project.
+/// Briefings that miss every time (a need told as moving, a figure from
+/// nowhere) are each asked twice and then written by code, and the day
+/// still holds: every written report posted, no cite outside its own
+/// report, the day's rules (no need told without its state, nothing
+/// repeated). Briefings that tell each project as it stands are the
+/// model's.
+#[test]
+fn the_day_briefed_per_project_holds() {
+    use crate::features::reports::fleet::{Day, cites_outside, gate, replay};
+    let careless = Fake::with(Box::new(|_| {
+        Ok(serde_json::json!({
+            "verdict": "moving",
+            "progress": "Everything is about 50% done.",
+            "decisions": [],
+            "records": [1],
+        })
+        .to_string())
+    }));
+    let storage = Storage::open_in_memory().unwrap();
+    let briefer = Briefer::new(&careless, Lane::Background).in_zone(TimeZone::UTC);
+    let made = replay(&storage, &briefer, &Day::default());
+    let written: Vec<_> = made
+        .iter()
+        .filter(|m| m.written != Written::Nothing)
+        .collect();
+    assert!(!written.is_empty());
+    assert!(
+        written
+            .iter()
+            .all(|m| matches!(m.written, Written::Posted(_))),
+        "{:?}",
+        written.iter().map(|m| &m.written).collect::<Vec<_>>()
+    );
+    assert!(cites_outside(&storage, &made).is_empty());
+    assert_eq!(gate(&storage, &made), Vec::<String>::new());
+    assert_eq!(careless.calls.get() % 2, 0, "each group asked twice");
+
+    let turn = std::cell::Cell::new(0);
+    let fake = Fake::with(Box::new(move |r| echoing(r, &turn)));
+    let storage = Storage::open_in_memory().unwrap();
+    let briefer = Briefer::new(&fake, Lane::Background).in_zone(TimeZone::UTC);
+    let made = replay(&storage, &briefer, &Day::default());
+    assert!(cites_outside(&storage, &made).is_empty());
+    let posted = made
+        .iter()
+        .filter(|m| matches!(m.written, Written::Posted(_)))
+        .count();
+    assert!(posted > 0);
+    assert_eq!(gate(&storage, &made), Vec::<String>::new());
+    // The model wrote them: each posted report names its engine.
+    let by_model = made
+        .iter()
+        .filter(|m| matches!(m.written, Written::Posted(_)))
+        .filter(|m| {
+            storage
+                .bot_reports()
+                .get(&m.id)
+                .unwrap()
+                .unwrap()
+                .engine
+                .is_some()
+        })
+        .count();
+    assert_eq!(by_model, posted, "{by_model} of {posted} by the model");
+}
+
+/// 0.5.9 (the report-day gate: "12 of 14 tasks done" was lost with the
+/// brief that never named the session that closed a task): a brief that
+/// holds to everything but its evidence is kept, and code's own line for
+/// the session it left out follows it.
+#[test]
+fn a_brief_that_leaves_out_its_evidence_gets_codes_line() {
+    let fake = Fake::with(Box::new(|request| {
+        let answer = if request.prompt.contains("“shop-api”") {
+            serde_json::json!({
+                "verdict": "waiting_on_you",
+                "progress": "“shop-api” is waiting on your answer before “Drop payments table” goes on.",
+                "left": "none",
+                "decisions": ["“Drop payments table” asks you a question about the old payments table."],
+                "records": [1]
+            })
+        } else {
+            serde_json::json!({
+                "verdict": "moving",
+                "progress": "“docs-site” is moving, with 12 of its 14 tasks done.",
+                "left": "none",
+                "decisions": [],
+                "records": [1]
+            })
+        };
+        Ok(answer.to_string())
+    }));
+    let said = evening_said(&fake);
+    let docs: Vec<&String> = said.iter().filter(|s| s.contains("docs-site")).collect();
+    assert!(docs.iter().any(|s| s.contains("12 of its 14")), "{said:?}");
+    assert!(
+        docs.iter().any(|s| s.contains("“Search page”")),
+        "code's line names the session that closed a task: {said:?}"
+    );
+}
+
+/// 0.5.9 (the report-day gate: Rosa's German report fell back to code's
+/// English lines): a German reader's code lines are German, names as
+/// written in German quotation marks.
+#[test]
+fn a_german_readers_code_lines_are_german() {
+    let fake = Fake::with(Box::new(|_| Ok("not the shape".to_owned())));
+    let briefer = Briefer::new(&fake, Lane::Background).in_zone(TimeZone::UTC);
+    let mut seed = evening();
+    seed.reader.lang = crate::features::bot::dto::BotLang::De;
+    let said = sentences_of(&briefer.draft(&seed, None));
+    assert!(
+        said.contains(&"\u{201e}Drop payments table\u{201c} in \u{201e}shop-api\u{201c} wartet auf deine Antwort.".to_owned()),
+        "{said:?}"
+    );
+    assert!(
+        said.contains(
+            &"\u{201e}Search page\u{201c} in \u{201e}docs-site\u{201c} hat eine Aufgabe erledigt."
+                .to_owned()
+        ),
+        "{said:?}"
+    );
+}

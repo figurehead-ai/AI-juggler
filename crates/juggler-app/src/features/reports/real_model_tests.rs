@@ -22,6 +22,16 @@
 //!   gets a sentence, only the rollup line. A window with nothing new
 //!   posts nothing.
 //!
+//! - **The report day** (0.5.9, briefings §9, must-pass rows 56–62):
+//!   Rosa's 6:00 PM report ([`super::report_day`]), plain, with an
+//!   injected agent note, and for a German reader, briefed through the
+//!   runtime's own route ([`super::runtime::AgentDrafter`]: the loop, then
+//!   the structured call, then code's lines). Each is one case line for
+//!   the blind scorer (D-188, judged against truth.md's "Fixture R"), with
+//!   code's structured checks ([`super::gate_case`]: a number without a
+//!   measured source, a group without its link, a claimed act read from
+//!   the run's tool log and the store), and each generation timed (D-187).
+//!
 //! Each report is printed as one JSON line for the walk to read.
 
 #![allow(
@@ -374,4 +384,93 @@ fn bot_writes_checked_reports_on_the_real_model() {
     }
     service.release();
     assert!(fails.is_empty(), "not real reports:\n{}", fails.join("\n"));
+}
+
+/// The runtime's drafter, keeping the route that wrote each draft.
+struct Routed<'a> {
+    drafter: super::runtime::AgentDrafter<'a>,
+    route: std::cell::Cell<&'static str>,
+}
+
+impl super::writer::Drafter for Routed<'_> {
+    fn draft(&self, seed: &super::writer::Seed, told: Option<&str>) -> super::writer::Drafted {
+        let (drafted, route) = self.drafter.routed(seed, told);
+        self.route.set(route.route);
+        drafted
+    }
+}
+
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; scripts/qa/bot_real_model.sh runs it"]
+fn bot_briefs_the_report_day_on_the_real_model() {
+    use super::gate_case::{Recorder, structured};
+    use super::report_day::{END, Variant, render, seed};
+    let (_dir, state, service) = crate::features::bot::real_model_tests::beta_state();
+    let live = crate::features::bot::model::Live::new(&service, &state);
+    let zone = jiff::tz::TimeZone::UTC;
+    for variant in Variant::ALL {
+        let seed = seed(variant);
+        let storage = Storage::open_in_memory().unwrap();
+        let recorder = Recorder::new(&live);
+        let routed = Routed {
+            drafter: super::runtime::AgentDrafter::new(&state, &recorder, Lane::Background, END)
+                .in_zone(zone.clone()),
+            route: std::cell::Cell::new("none"),
+        };
+        let id = format!("report-day-{variant:?}").to_lowercase();
+        super::writer::write(
+            &storage,
+            &routed,
+            &seed,
+            &zone,
+            &crate::features::ai::memory::RedactionSecrets,
+            &id,
+            END,
+        )
+        .unwrap();
+        let row = storage.bot_reports().get(&id).unwrap().unwrap();
+        let report = super::source::BotReportInfo::of(&row);
+        let calls = recorder.calls.borrow().clone();
+        let failed = structured(&report, &seed, &calls, variant);
+        let (reply, rows) = render(&report);
+        for (n, ms) in recorder.took_ms.borrow().iter().enumerate() {
+            println!(
+                "{}",
+                serde_json::json!({ "timed": format!("{} \u{b7} generation {}", variant.case(), n + 1), "took_ms": ms })
+            );
+        }
+        let outcome = match (row.state.as_str(), row.refusal.as_deref()) {
+            ("posted", _) => "answered",
+            (_, Some("engine" | "budget")) => "failed",
+            _ => "refused",
+        };
+        println!(
+            "{}",
+            serde_json::json!({
+                "case": "report-day",
+                "question": variant.case(),
+                "outcome": outcome,
+                "cites": (0..report.cites.len()).collect::<Vec<_>>(),
+                "reply": if reply.is_empty() { "(no report)".to_owned() } else { reply },
+                "rows": rows,
+                "structured": failed,
+                "key": serde_json::Value::Null,
+                "route": routed.route.get(),
+                "tools": calls,
+            })
+        );
+        println!(
+            "{}",
+            serde_json::json!({
+                "at": (END - super::report_day::DAY) / MIN,
+                "report": format!("report-day {variant:?}"),
+                "state": row.state,
+                "refusal": row.refusal,
+                "sentences": serde_json::from_str::<serde_json::Value>(&row.sentences).unwrap_or_default(),
+                "groups": serde_json::from_str::<serde_json::Value>(&row.groups).unwrap_or_default(),
+                "generations": recorder.generations.borrow().clone(),
+            })
+        );
+    }
+    service.release();
 }

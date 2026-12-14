@@ -57,9 +57,111 @@ pub struct Seed {
     /// then)`: the delta is taken against it (§2.1, amended). Filled by the
     /// writer from the store.
     pub before: Vec<(String, String)>,
+    /// Each project's measured progress (briefings §5), by project id: our
+    /// tasks done of total, or its plan file's checklist. Read before the
+    /// run; a project without one has none (never a guess).
+    pub progress: std::collections::HashMap<String, super::groups::Progress>,
+    /// The progress notes asked for this report (§6, D-196): each with its
+    /// line under the report and the agent's answer, as data.
+    pub notes: Vec<super::notes::Note>,
+    /// AJ-E3878: the reader's language, read once for the report
+    /// ([`super::reader`]): the model writes in it, the check reads it.
+    pub reader: super::reader::Reader,
 }
 
 impl Seed {
+    /// A test's seed: the window `due`, its `rows` and `outcomes`, the
+    /// measured `progress`, and every preference at its default (three
+    /// sentences, no scope, nothing stated or observed).
+    #[cfg(test)]
+    #[must_use]
+    pub fn plain(
+        due: Due,
+        rows: Vec<Row>,
+        outcomes: Vec<Outcome>,
+        progress: std::collections::HashMap<String, super::groups::Progress>,
+    ) -> Self {
+        Self {
+            due,
+            rollup: DigestInfo::default(),
+            rows,
+            scope: Scope::default(),
+            more_on_failures: false,
+            sentences: 3,
+            prefs_lines: Vec::new(),
+            cared: Vec::new(),
+            dislikes: Vec::new(),
+            openers: Vec::new(),
+            digest_subject: None,
+            folders: std::collections::HashMap::new(),
+            outcomes,
+            before: Vec::new(),
+            progress,
+            notes: Vec::new(),
+            reader: super::reader::Reader::default(),
+        }
+    }
+
+    /// `id`'s agent answered this report's progress note.
+    #[must_use]
+    pub fn noted(&self, id: &str) -> bool {
+        self.notes
+            .iter()
+            .any(|n| n.line.session_id == id && n.answer.as_deref().is_some_and(|a| !a.is_empty()))
+    }
+
+    /// This seed with each outcome whose agent answered its note marked
+    /// (AJ-E3878: the note is evidence its briefing may cite).
+    #[must_use]
+    pub fn with_notes_marked(mut self) -> Self {
+        let noted: Vec<bool> = self.outcomes.iter().map(|o| self.noted(&o.id)).collect();
+        for (o, noted) in self.outcomes.iter_mut().zip(noted) {
+            o.noted |= noted;
+        }
+        self
+    }
+
+    /// The window's records in scope, grouped one group a project (or App)
+    /// and ranked (briefings §2), each with its measured progress.
+    #[must_use]
+    pub fn groups(&self) -> Vec<super::groups::Group> {
+        // AJ-E3878: a session whose agent answered its note has moved.
+        let marked: Vec<Outcome> = self
+            .outcomes
+            .iter()
+            .map(|o| Outcome {
+                noted: o.noted || self.noted(&o.id),
+                ..o.clone()
+            })
+            .collect();
+        let records: Vec<(&Outcome, Option<&Row>)> = marked
+            .iter()
+            .filter(|o| self.in_scope(&o.id))
+            .map(|o| (o, self.rows.iter().find(|r| r.id == o.id)))
+            .collect();
+        let mut groups = super::groups::group(&records, &self.progress, &self.cared);
+        // §6: each group lists the notes of its sessions.
+        for group in &mut groups {
+            group.notes = self
+                .notes
+                .iter()
+                .filter(|n| group.records.contains(&n.line.session_id))
+                .map(|n| n.line.clone())
+                .collect();
+        }
+        groups
+    }
+
+    /// The agents' own notes for `group`'s sessions (data, never orders).
+    #[must_use]
+    pub fn notes_of(&self, group: &super::groups::Group) -> Vec<String> {
+        self.notes
+            .iter()
+            .filter(|n| group.records.contains(&n.line.session_id))
+            .filter_map(|n| n.answer.clone())
+            .collect()
+    }
+
     /// The goal in the app's own words (§4.1), never the user's or an
     /// agent's.
     #[must_use]
@@ -256,6 +358,11 @@ pub struct ReportCite {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub state: Option<String>,
+    /// AJ-E3874: an Account's page key (its row's `account_key`); a cited
+    /// Account without one opens nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub account_key: Option<String>,
 }
 
 /// A checked sentence as kept: its words and its cites (indexes into the
@@ -359,6 +466,7 @@ pub(super) fn kept(sentences: &[Sentence], seed: &Seed) -> (Vec<ReportSentence>,
                                     .iter()
                                     .find(|o| o.id == row.id)
                                     .map(|o| o.state.clone()),
+                                account_key: row.account_key.clone(),
                             });
                             cites.len() - 1
                         });

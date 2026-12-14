@@ -587,7 +587,20 @@ impl ToolTranscripts for GrokBuildAdapter {
     }
 }
 
-impl ToolQuota for GrokBuildAdapter {}
+impl ToolQuota for GrokBuildAdapter {
+    /// 0.5.9 (D-197, not live-verified): a signed-in home's plan usage
+    /// from `grok usage --json`, while Grok's background service runs.
+    fn plan_usage_offered(&self, state_dir: &Path) -> bool {
+        grok_login_state(state_dir) == LoginState::SignedIn
+    }
+    fn plan_usage(
+        &self,
+        account: &Account,
+    ) -> Option<Result<juggler_adapter::plan_usage::PlanReading, String>> {
+        let missing = "Grok Build isn't installed here";
+        crate::common::probe::plan_usage_from_bin(self, account, missing, crate::grok_usage::usage)
+    }
+}
 
 impl ToolLive for GrokBuildAdapter {
     fn session_process(

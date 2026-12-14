@@ -283,9 +283,9 @@ describe("D-25 first run — the flow", () => {
     const { findByTestId, getByTestId, queryByTestId } = renderIt({ onDone });
     const found = await findByTestId("first-run-found");
     openMore();
-    const inPlace = within(getByTestId("first-run-placement-in_place")).getByRole("radio") as HTMLInputElement;
+    const inPlace = within(getByTestId("first-run-placement-in_place")).getByRole<HTMLInputElement>("radio");
     openMore();
-    const copy = within(getByTestId("first-run-placement-copy")).getByRole("radio") as HTMLInputElement;
+    const copy = within(getByTestId("first-run-placement-copy")).getByRole<HTMLInputElement>("radio");
     expect(inPlace.checked).toBe(true);
     expect(copy.checked).toBe(false);
     expect(found.textContent).toContain("Nothing is copied or changed");
@@ -308,7 +308,7 @@ describe("D-25 first run — the flow", () => {
     const { findByTestId, getByTestId, queryByTestId } = render(<FirstRun mode="add" provider="codex" onDone={onDone} openLoginTerminal={() => null} />);
     const list = await findByTestId("first-run-found");
     openMore();
-    const inPlace = within(getByTestId("first-run-placement-in_place")).getByRole("radio") as HTMLInputElement;
+    const inPlace = within(getByTestId("first-run-placement-in_place")).getByRole<HTMLInputElement>("radio");
     expect(inPlace.checked).toBe(true);
     openMore();
     expect(getByTestId("first-run-placement-in_place").textContent).toContain("as when you run Codex yourself");
@@ -957,7 +957,7 @@ describe("AJ-E1301 — Codex setups in first run", () => {
     );
     await findByTestId("first-run-group-codex");
     openMore();
-    const inPlace = within(getByTestId("first-run-placement-in_place")).getByRole("radio") as HTMLInputElement;
+    const inPlace = within(getByTestId("first-run-placement-in_place")).getByRole<HTMLInputElement>("radio");
     expect(inPlace.checked).toBe(true);
     openMore();
     expect(getByTestId("first-run-placement-copy")).toBeTruthy();

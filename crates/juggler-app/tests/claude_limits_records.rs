@@ -530,7 +530,7 @@ fn once_ruled_on_the_probe_runs_claude_codes_usage_in_the_profile_and_keeps_no_o
     assert!(probe_dir.is_dir(), "the run makes its folder");
     let ran = std::fs::read_to_string(&record).unwrap();
     assert!(
-        ran.starts_with("-p /usage --no-session-persistence"),
+        ran.starts_with("-p /usage --output-format json --no-session-persistence"),
         "{ran}"
     );
     assert!(
@@ -580,6 +580,147 @@ fn d181_a_run_whose_sign_in_has_ended_says_so_and_one_that_leaves_nothing_says_n
     let (state, account, _, _) = probe_lab(dir.path(), &soon);
     let status = probe::turn_on_impl(&state, &account).unwrap();
     assert_eq!(status.last_outcome.as_deref(), Some("refreshed"));
+}
+
+/// 0.5.9 (the never-a-prompt guard): a run whose counters say it reached
+/// the model stops that build from being asked again, "Measure now"
+/// included; an update (a new program file) is tried again.
+#[test]
+fn a_usage_run_that_reached_the_model_stops_that_build() {
+    use juggler_app::features::quota::probe;
+    let dir = tempfile::tempdir().unwrap();
+    let spent = r#"echo '{"type":"result","num_turns":1,"total_cost_usd":0.02,"usage":{"input_tokens":900,"output_tokens":40},"modelUsage":{"m":{}}}'"#;
+    let (state, account, _, record) = probe_lab(dir.path(), spent);
+    let status = probe::turn_on_impl(&state, &account).unwrap();
+    assert_eq!(status.last_outcome.as_deref(), Some("reached_model"));
+    let runs = || std::fs::read_to_string(&record).unwrap().lines().count();
+    assert_eq!(runs(), 1);
+    let again = probe::run_now_impl(&state, &account).unwrap();
+    assert_eq!(again.last_outcome.as_deref(), Some("reached_model"));
+    assert_eq!(runs(), 1, "a stopped build is never run again");
+    // The tool updates: its program file is new, and it runs locally again.
+    std::fs::write(
+        dir.path().join("claude"),
+        format!(
+            "#!/bin/sh\necho \"$* | $DISABLE_AUTOUPDATER $CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC\" >> '{}'\n{WRITES_A_READING}\n",
+            record.display()
+        ),
+    )
+    .unwrap();
+    let updated = probe::run_now_impl(&state, &account).unwrap();
+    assert_eq!(updated.last_outcome.as_deref(), Some("refreshed"));
+    assert_eq!(runs(), 2);
+    assert!(
+        std::fs::read_to_string(&record)
+            .unwrap()
+            .trim_end()
+            .ends_with("| 1 1"),
+        "updates and other traffic are off for the run"
+    );
+}
+
+/// 0.5.9 (D-197, the coordinator's speed check): a Bot question waits on
+/// no route that hasn't worked this start. A slow tool never asked, and one
+/// whose sign-in ended, add no wait and aren't run. The bound is loose
+/// (2 s against a 5 s tool and a 6 s budget) so a busy machine can't fail
+/// it; that the tool never ran is the proof.
+#[test]
+fn a_question_with_no_refreshable_account_adds_no_wait() {
+    use juggler_app::features::quota::probe;
+    let dir = tempfile::tempdir().unwrap();
+    let (state, _, _, record) = probe_lab(dir.path(), "sleep 5");
+    let started = std::time::Instant::now();
+    assert_eq!(
+        probe::refresh_before_answer(&state, probe::BEFORE_ANSWER),
+        0
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(2),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(
+        !record.exists(),
+        "a route never asked isn't run before a question"
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let ended = "echo 'Failed to authenticate: this login reached its time limit and cannot be renewed.' >&2\nexit 1";
+    let (state, account, _, record) = probe_lab(dir.path(), ended);
+    let status = probe::turn_on_impl(&state, &account).unwrap();
+    assert_eq!(status.last_outcome.as_deref(), Some("signed_out"));
+    let started = std::time::Instant::now();
+    assert_eq!(
+        probe::refresh_before_answer(&state, probe::BEFORE_ANSWER),
+        0
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(2),
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(std::fs::read_to_string(&record).unwrap().lines().count(), 1);
+
+    for (outcome, waits) in [
+        (Some("refreshed"), true),
+        (Some("no_change"), true),
+        (Some("signed_out"), false),
+        (Some("folder_in_use"), false),
+        (Some("reached_model"), false),
+        (Some("failed"), false),
+        (Some("timed_out"), false),
+        (None, false),
+    ] {
+        assert_eq!(probe::answerable(outcome), waits, "{outcome:?}");
+    }
+}
+
+/// 0.5.9 (usage freshness): every Account is kept under 15 minutes old,
+/// used lately or not; an Account is as fresh as its freshest folder; the
+/// stalest goes first; a folder asked in the last 15 minutes waits.
+#[test]
+fn the_cadence_keeps_every_account_fresh_and_counts_its_folders_together() {
+    use juggler_app::features::quota::probe::{EVERY_MS, Weighed, due};
+    let now = 10_000_000_000_i64;
+    let folder = |id: &str, account: Option<&str>, newest: Option<i64>| Weighed {
+        id: id.into(),
+        account: account.map(str::to_owned),
+        on: true,
+        asked_ms: None,
+        newest_ms: newest,
+    };
+    // No use lately and a reading 16 minutes old: due (the "in use" gate
+    // is gone).
+    let old = now - EVERY_MS - 60_000;
+    assert_eq!(
+        due(&[folder("a", None, Some(old))], now).as_deref(),
+        Some("a")
+    );
+    // Fresh: nothing to do.
+    assert_eq!(due(&[folder("a", None, Some(now - 60_000))], now), None);
+    // Two folders of one Account: the fresh one keeps the other from
+    // being asked.
+    let shared = [
+        folder("app", Some("acct:1"), Some(old)),
+        folder("cli", Some("acct:1"), Some(now - 60_000)),
+    ];
+    assert_eq!(due(&shared, now), None);
+    // The stalest Account first; never read is stalest of all.
+    let many = [
+        folder("b", Some("acct:2"), Some(old)),
+        folder("c", Some("acct:3"), Some(old - EVERY_MS)),
+        folder("d", Some("acct:4"), None),
+    ];
+    assert_eq!(due(&many, now).as_deref(), Some("d"));
+    // A folder asked in the last 15 minutes waits; one turned off never
+    // runs; the Account's other folder is tried instead.
+    let mut asked = folder("app", Some("acct:5"), None);
+    asked.asked_ms = Some(now - 60_000);
+    let mut off = folder("web", Some("acct:5"), None);
+    off.on = false;
+    let other = folder("cli", Some("acct:5"), None);
+    assert_eq!(due(&[asked.clone(), off.clone()], now), None);
+    assert_eq!(due(&[asked, off, other], now).as_deref(), Some("cli"));
 }
 
 #[test]

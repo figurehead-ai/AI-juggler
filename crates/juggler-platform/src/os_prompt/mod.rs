@@ -582,11 +582,15 @@ pub fn mounts_from(
 const MOUNTS_FOR: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Mounts a test sets in place of this Mac's ([`set_mounts_for_tests`]).
+/// AJ-E823: in tests only (this crate's, and a dependent's through the
+/// `test-support` feature, which only dev-dependencies turn on): a shipped
+/// build holds no switch that changes what the gate holds.
+#[cfg(any(test, feature = "test-support"))]
 static MOUNTS_FOR_TESTS: std::sync::Mutex<Option<Mounts>> = std::sync::Mutex::new(None);
 
 /// Tests: the gate reads `mounts` instead of this Mac's (`None`: this
 /// Mac's again).
-#[doc(hidden)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn set_mounts_for_tests(mounts: Option<Mounts>) {
     if let Ok(mut slot) = MOUNTS_FOR_TESTS.lock() {
         *slot = mounts;
@@ -778,6 +782,7 @@ fn described(table: &Table) -> Mounts {
 pub fn held_volume(path: &std::path::Path) -> Option<Mount> {
     // A test's mount table applies on every system, so the guard test
     // proves every reader asks the gate wherever it runs (D-52).
+    #[cfg(any(test, feature = "test-support"))]
     if let Some(mounts) = MOUNTS_FOR_TESTS.lock().ok().and_then(|slot| slot.clone()) {
         return held_mount(path, &mounts);
     }

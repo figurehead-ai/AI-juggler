@@ -904,7 +904,24 @@ impl ToolTranscripts for CodexAdapter {
     }
 }
 
-impl ToolQuota for CodexAdapter {}
+impl ToolQuota for CodexAdapter {
+    /// 0.5.9 (D-197): a signed-in home's usage, from Codex's own app-server.
+    fn plan_usage_offered(&self, state_dir: &Path) -> bool {
+        codex_login_state(state_dir) == LoginState::SignedIn
+    }
+    fn plan_usage(
+        &self,
+        account: &Account,
+    ) -> Option<Result<juggler_adapter::plan_usage::PlanReading, String>> {
+        let missing = "Codex's command-line tool isn't installed here";
+        crate::common::probe::plan_usage_from_bin(self, account, missing, crate::codex_usage::usage)
+    }
+    /// Codex renews an old sign-in when asked: never beside another Codex
+    /// on the same home (a single-use renewal token).
+    fn plan_usage_waits_for_free_folder(&self) -> bool {
+        true
+    }
+}
 
 impl ToolLive for CodexAdapter {
     /// A `codex` in a terminal sends no state reports: its own end of turn

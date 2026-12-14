@@ -4508,3 +4508,37 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **After 0.5.8 merges:** close #283, #276 and #259 as superseded, and clean up the fetch caches.
 - **Visual gate:** the gate container installs `--offline` from its node_modules volume. That volume needs the new packages once before the next container run.
 - **Where:** `Cargo.lock`, `crates/juggler-app/Cargo.toml`, `ui/package.json`, `ui/pnpm-lock.yaml`, `supply-chain/`, `scripts/debt_baseline.json`, `.github/workflows/supply-chain.yml`.
+
+### D-196 — Bot briefings' progress note: the setting is standing consent for one fixed question to an idle agent (0.5.9) (2026-12-11)
+
+- **Why:** the maintainer's ruling of 2026-12-10, relayed by the coordinator: "Ask the agent for a progress note" is on by default ("it's a small amount of tokens, and usually users end up asking this all the time anyway"). Until now only a user's own gesture sent into a session (`reply_send`, the runtime guardrails test), and D-194 said Bot's tools only draft.
+- **The ruling:** the setting (Settings › AI › Bot reports, ON by default, its hint stating that it adds a short question and answer to the session and spends a little of that session's account usage) is the standing consent for exactly one fixed question, under the limits of `docs/design/bot-briefings.md` §6:
+  - only to a session that worked in the report's window and is idle now;
+  - never to a session with a question open to the user, a working one, or one asked in the last 3 hours;
+  - at most 6 per report, through the session's existing reply route;
+  - the fixed words only ("…Reply only; don't start new work."), never other words and never an act.
+- **What it does not change:** every other send still needs the user's gesture; D-194's "Bot's tools only draft" holds for everything else. The guardrails test gains exactly this one allowed path.
+- **Shown:** each note is listed under its report ("Asked shop-api's agent at 7:58 PM"). Our question and its answer never count as the user's activity (feed, notifications, digest, watches, unread counts, the next report's changes).
+- **Live tests:** only on aij-test and the Dev lab profiles, never the maintainer's real sessions.
+- **Where:** `docs/design/bot-briefings.md` §6; the reports feature; the runtime guardrails test.
+
+### D-197 — Usage readings kept fresh: each tool's own route on a cadence, and a brief hidden launch for a closed Claude app profile (0.5.9) (2026-12-11)
+
+- **Why:** the maintainer's ruling of 2026-12-11 ("every account's reading under 15 minutes, through each tool's own refresh route; never spend quota to read"), relayed by the coordinator. On the real install only one Claude Account got regular readings; six had last had one 35–42 days before. Two causes: the probe ran only for a profile "in use" in the last hour, and a profile used only through the Claude app keeps a CLI sign-in that ends about a month on (D-181), so its `/usage` run ends `signed_out`.
+- **The ruling, route by route:**
+  - **Every route:** the "in use" gate is gone. Each Account (its folders counted together, AJ-E3875) is asked when its freshest reading is older than 15 minutes, the stalest first, one run at a time, each folder at most every 15 minutes.
+  - **Claude Code (`-p /usage`), kept:** run with the tool's own `DISABLE_AUTOUPDATER=1` and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, and a never-a-prompt guard: its JSON counters (turns, tokens, cost, models) are read; a run that reached the model stops that build of the tool from being asked again until it updates. Claude Code's `get_usage` route goes on the roadmap.
+  - **Codex:** its own `codex app-server` (`initialize`, home checked, `account/rateLimits/read`, then stopped), never while a Codex process holds that home (a token refresh at the same moment could reuse a single-use refresh token).
+  - **Grok Build:** wired the same way, shipped as "not live-verified" (its sign-in isn't in the lab inventory).
+  - **A closed Claude app profile whose CLI sign-in has ended (the maintainer's choice, option b):** a brief hidden launch of that profile through the existing launcher (`CLAUDE_CONFIG_DIR` + `--user-data-dir`), so the Claude app fetches its usage itself and AI Juggler reads the `desktop_app` usage cache it leaves. The six guardrails:
+    1. hidden and without focus; isolation checked by `ps` (our pid, its own folders); any window that appears is closed, recorded, and counts as a test failure;
+    2. only our pid is quit: at the reading, or at a 30-second cap; if the user opens the profile meanwhile, it is handed over and left running (see the lab result below);
+    3. never while the profile is in use or open, on low battery, or with the lid closed; Keep alive is respected;
+    4. at most every 30–60 minutes per Account, one launch at a time;
+    5. reads only the usage cache; never credentials or cookies, never another process's environment (D-37);
+    6. a Settings switch, on by default, whose hint says what "on" does; any OS prompt it can cause is primed first.
+- **Shown:** every reading carries its age wherever it is shown, Bot's answers included; Bot asks for a refresh before it answers from a reading older than 15 minutes.
+- **Live tests:** only on aij-test and the Dev lab profiles; the real install gets a read-only check.
+- **Lab result for the hidden launch (aij-test, 2026-12-11):** the Claude app can't be opened hidden. Launched by the exact command the route builds (`open -n -g -j`, only `CLAUDE_CONFIG_DIR` and its `--user-data-dir`), it was no longer hidden at the first look (`LSLaunchedHidden=true`, `Hidden=false`) and came to the front within a second; it has no hidden start of its own. Guardrail 1 can't hold, so the route is built and tested but offered by no tool: the Claude adapter says no, and the Settings switch shows off and disabled with the reason. Only our process was quit, nothing was left running, and no reading arrived in those seconds. Handing over to a user who opens the profile meanwhile also can't work: the app's own activation can't be told from the user's click, so an app that comes forward is quit. Whether to accept a brief visible opening instead is the maintainer's call.
+- **The maintainer's choice (2026-12-11): "Open it only when you're away".** The same brief launch (up to 30 s, quit at the reading), but only while the Mac is locked or has had no keyboard or mouse input for 5 minutes, checked right before it; it may come to the front, since nobody is at the screen. If the user comes back during it (unlocked, input in the last 30 s), our process is quit at once. Readings may be older through long active stretches, and their age always shows. Built in `app_launch.rs` (`away`, `back`, `user_returned`). The lab while away (aij-test, 2026-12-11, idle 5 minutes): the reading came in 3 seconds after the launch (the profile's newest had been 12 days old); only our process was quit, none was left, and the maintainer's own Claude processes were untouched. So the Claude adapter offers it, and the Settings switch is on by default. A question waits only on a route that has worked this start (`probe::answerable`), so a Bot answer never waits on a route that can't run.
+- **Where:** `crates/juggler-app/src/features/quota/probe.rs`, `probe_guard.rs` and `app_launch.rs`; the Claude Code, Codex and Grok adapters; AJ-E3876.

@@ -284,6 +284,10 @@ linux/gallery/98-pool-setup/setup-who-empty-1280x800-light.png
 linux/gallery/98-pool-setup/setup-who-filled-1280x800-dark.png
 linux/gallery/98-pool-setup/setup-who-filled-1280x800-light.png
 linux/gallery/99-account-quality/measured-1280x800-dark.png
+linux/gallery/99-away-reports/all-1280-dark.png
+linux/gallery/99-away-reports/reports-lens-1280-dark.png
+linux/gallery/99-briefings/home-reports-1280-dark.png
+linux/gallery/99-briefings/home-reports-older-1280-dark.png
 linux/gallery/99-carry-choice/last-1280x800-dark.png
 linux/gallery/99-debug-mode/section-1280x800-dark.png
 linux/gallery/99-desktop-connector/card-1280x800-dark.png

@@ -86,7 +86,7 @@ impl Os for RealOs {
 
 /// The paths `pid` holds open, from `/usr/sbin/lsof` (names only), within
 /// two seconds; `None` when it can't say.
-fn open_files(pid: u32) -> Option<Vec<PathBuf>> {
+pub(crate) fn open_files(pid: u32) -> Option<Vec<PathBuf>> {
     let mut lsof = juggler_adapter::process::helper("/usr/sbin/lsof");
     lsof.args(["-w", "-n", "-P", "-Fn", "-p", &pid.to_string()]);
     let (_, out) = crate::worktree::output_within(lsof, Duration::from_secs(2), u64::MAX)?;

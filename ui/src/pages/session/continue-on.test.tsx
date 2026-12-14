@@ -129,7 +129,7 @@ describe("AJ-E2108 Continue on another account", () => {
     await waitFor(() => expect(screen.getAllByTestId("continue-target").length).toBe(2));
     expect(targets).toHaveBeenCalledWith("conversation:work:c-1");
 
-    const rows = screen.getAllByTestId("continue-target") as HTMLButtonElement[];
+    const rows = screen.getAllByTestId<HTMLButtonElement>("continue-target");
     expect(rows.every((row) => !row.disabled)).toBe(true);
     const codex = rows.find((row) => row.dataset.crossTool === "true");
     expect(codex?.textContent).toContain("Codex Personal");
@@ -198,7 +198,7 @@ describe("AJ-E2108 Continue on another account", () => {
   it("a target the ranking holds back says why and can't be picked", async () => {
     withTargets([target("codex", "Codex Personal", "codex", true, { filtered_reason: "Out of room until 3 pm" })]);
     show(fromConversation(conversation({})));
-    const row = (await screen.findByTestId("continue-target")) as HTMLButtonElement;
+    const row = await screen.findByTestId<HTMLButtonElement>("continue-target");
     expect(row.disabled).toBe(true);
     expect(screen.getByTestId("continue-check").textContent).toContain("Out of room until 3 pm");
   });
