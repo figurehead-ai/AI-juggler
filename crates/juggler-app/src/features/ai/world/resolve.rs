@@ -550,7 +550,7 @@ const NAME_FROM: &[(&str, Resolver)] = &[
     ("labels", labels),
 ];
 
-/// The resolver names [`NAME_FROM`] holds (the registry's test checks
+/// The resolver names `NAME_FROM` holds (the registry's test checks
 /// every kind's `name_from` is one).
 #[must_use]
 pub fn resolvers() -> Vec<&'static str> {

@@ -33,7 +33,7 @@ pub const LINKED_SETTING: &str = "world.linked_v1";
 /// The most records one batch of the one-time pass links (one short hold).
 pub const LINK_BATCH: u32 = 100;
 
-/// An entity's node key ([`key_of`]).
+/// An entity's node key (`key_of`).
 #[must_use]
 pub fn entity_key(kind: EntityKind, id: &str) -> String {
     key_of(kind.as_str(), id)
