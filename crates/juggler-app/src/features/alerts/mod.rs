@@ -3,11 +3,13 @@
 
 pub mod commands;
 pub mod dto;
+#[cfg(test)]
+mod hold_tests;
 pub mod runway;
 
 use crate::features::alerts::dto::AlertEventInfo;
 use crate::features::quota::alert_words::SteppedAlert;
-use crate::features::quota::{alert_words, quota_display_inner};
+use crate::features::quota::{QuotaInputs, alert_words, quota_display_from};
 
 /// The per-(account, window) persisted FSM states (`alert_fsms` KV).
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -36,11 +38,11 @@ pub(crate) fn badge_confidence(badge: Option<&str>) -> juggler_core::model::Conf
 
 /// AJ-E611: one account's two window FSMs + its renewal-approaching
 /// digest line (Req.5 — the subscription clock NEVER steps a window
-/// machine). Pure with respect to Provider surfaces; mutates only the
-/// persisted machine entry and the digest buffer.
+/// machine). AJ-E827: pure, from what [`AlertReads`] read: it mutates only
+/// the machine entry and the digest buffer, and holds no lock.
 fn step_account_alerts(
-    storage: &juggler_core::storage::Storage,
-    account: &juggler_core::model::Account,
+    reads: &AlertReads,
+    folder: &FolderReads,
     now: i64,
     entry: &mut AlertFsmState,
     digest: &mut juggler_core::alerts::Digest,
@@ -49,11 +51,12 @@ fn step_account_alerts(
     use juggler_core::alerts::{AlertEmission, WindowObservation};
 
     let mut out = Vec::new();
+    let account = &folder.account;
     let id = account.id.as_str().to_owned();
     // D-62: one renewal line per Account, however many folders are on it.
-    let owner = |key: &str| storage.terms().owner(key).ok().flatten();
-    let mine = owner(&id);
-    let display = quota_display_inner(storage, account, now);
+    let mine = folder.inputs.signed_in_as().map(str::to_owned);
+    let owner = |key: &str| reads.owners.get(key).cloned().flatten();
+    let display = quota_display_from(&folder.inputs, account, now);
     // AJ-E3704 G3: its room, for the observation bus.
     if let Some((left, measured_at)) = runway::left_of(&display) {
         readings.push(runway::Reading {
@@ -84,7 +87,7 @@ fn step_account_alerts(
         let confidence = badge_confidence(window.badge.as_deref());
         let observation = WindowObservation {
             // AJ-E2904: the user's first and last warnings.
-            levels: crate::settings_policy::quota_levels(storage),
+            levels: reads.levels,
             tte_min: display.forecast.tte_min,
             used_pct: window.percentage,
             confidence,
@@ -148,7 +151,7 @@ pub fn alerts_tick_inner(
 ) -> Vec<AlertEventInfo> {
     let now = juggler_core::model::Timestamp::now().millis();
     let mut readings = Vec::new();
-    let stepped = step_alerts(state, now, local_hour, &mut readings);
+    let stepped = step_alerts(state, now, local_hour, &mut readings, &mut Vec::new());
     publish_room(state, &readings, now);
     alert_words::word_all(state, stepped, now)
 }
@@ -167,50 +170,175 @@ fn publish_room(
     }
 }
 
-/// [`alerts_tick_inner`]'s steps, under the storage lock.
+/// One folder as the tick read it.
+struct FolderReads {
+    account: juggler_core::model::Account,
+    inputs: QuotaInputs,
+}
+
+/// AJ-E827: everything a tick steps from, read under the storage lock in
+/// short holds (one for the machines, the digest and the Accounts, then
+/// one per Account for its readings); the stepping and the quota displays
+/// are worked out with the lock let go.
+struct AlertReads {
+    folders: Vec<FolderReads>,
+    /// The stored machines and digest, as read (`None`: none yet): what
+    /// the write-back compares with, so a newer write is never replaced.
+    machines_blob: Option<String>,
+    digest_blob: Option<String>,
+    /// The user's first and last warning levels (AJ-E2904).
+    levels: juggler_core::alerts::Levels,
+    /// The Account each folder (and each digest line's key) is signed in
+    /// to, for D-62's one renewal line per Account.
+    owners: std::collections::BTreeMap<String, Option<String>>,
+}
+
+fn parsed<T: serde::de::DeserializeOwned + Default>(blob: Option<&String>) -> T {
+    blob.and_then(|blob| serde_json::from_str(blob).ok())
+        .unwrap_or_default()
+}
+
+/// `read` under the storage lock, its hold's length added to `holds`
+/// (`None`: the lock is poisoned).
+fn held<T>(
+    state: &crate::state::AppState,
+    holds: &mut Vec<std::time::Duration>,
+    read: impl FnOnce(&juggler_core::storage::Storage) -> T,
+) -> Option<T> {
+    let storage = state.storage.lock().ok()?;
+    let since = std::time::Instant::now();
+    let out = read(&storage);
+    holds.push(since.elapsed());
+    Some(out)
+}
+
+impl AlertReads {
+    /// The reads, each Account's in a hold of its own: one Account's
+    /// readings and week of usage is a few milliseconds; all of them at
+    /// once held every other reader for a second or two (0.5.8, 0.5.10).
+    fn read(
+        state: &crate::state::AppState,
+        now: i64,
+        holds: &mut Vec<std::time::Duration>,
+    ) -> Option<Self> {
+        let (accounts, mut reads) = held(state, holds, |storage| {
+            let setting = |key| storage.app_settings().get(key).ok().flatten();
+            let digest_blob = setting(ALERT_DIGEST_KEY);
+            let digest: juggler_core::alerts::Digest = parsed(digest_blob.as_ref());
+            let owners = digest
+                .entries
+                .iter()
+                .map(|line| {
+                    let owner = storage.terms().owner(&line.key).ok().flatten();
+                    (line.key.clone(), owner)
+                })
+                .collect();
+            let reads = Self {
+                folders: Vec::new(),
+                machines_blob: setting(ALERT_FSMS_KEY),
+                digest_blob,
+                levels: crate::settings_policy::quota_levels(storage),
+                owners,
+            };
+            (storage.accounts().list().unwrap_or_default(), reads)
+        })?;
+        for account in accounts {
+            let inputs = held(state, holds, |storage| {
+                QuotaInputs::read_own(storage, &account, now)
+            })?;
+            reads.owners.insert(
+                account.id.as_str().to_owned(),
+                inputs.signed_in_as().map(str::to_owned),
+            );
+            reads.folders.push(FolderReads { account, inputs });
+        }
+        Some(reads)
+    }
+}
+
+/// [`alerts_tick_inner`]'s steps. AJ-E827: the storage lock is held only
+/// briefly: to read ([`AlertReads`]), then once to write the machines and
+/// the digest back (with the reset queue and the digest's flush, which
+/// read and write in that one hold). Every quota display is worked out
+/// and every machine stepped in between, with the lock let go. How long
+/// each hold took goes to `holds`.
 fn step_alerts(
     state: &std::sync::Arc<crate::state::AppState>,
     now: i64,
     local_hour: Option<u32>,
     readings: &mut Vec<runway::Reading>,
+    holds: &mut Vec<std::time::Duration>,
 ) -> Vec<SteppedAlert> {
-    let mut out = Vec::new();
-    let Ok(storage) = state.storage.lock() else {
-        return out;
+    let Some(reads) = AlertReads::read(state, now, holds) else {
+        return Vec::new();
     };
-    let accounts = storage.accounts().list().unwrap_or_default();
-    let mut machines: std::collections::BTreeMap<String, AlertFsmState> = storage
-        .app_settings()
-        .get(ALERT_FSMS_KEY)
-        .ok()
-        .flatten()
-        .and_then(|blob| serde_json::from_str(&blob).ok())
-        .unwrap_or_default();
-    let mut digest: juggler_core::alerts::Digest = storage
-        .app_settings()
-        .get(ALERT_DIGEST_KEY)
-        .ok()
-        .flatten()
-        .and_then(|blob| serde_json::from_str(&blob).ok())
-        .unwrap_or_default();
+    let stepped = step_all(&reads, now, readings);
+    write_back(state, &reads, stepped, now, local_hour, holds)
+}
 
-    for account in &accounts {
-        let entry = machines.entry(account.id.as_str().to_owned()).or_default();
-        out.extend(step_account_alerts(
-            &storage,
-            account,
+/// What a tick stepped, to write back.
+struct Stepped {
+    machines: std::collections::BTreeMap<String, AlertFsmState>,
+    digest: juggler_core::alerts::Digest,
+    alerts: Vec<SteppedAlert>,
+}
+
+/// Every Account's machines stepped from `reads`, with no lock held.
+fn step_all(reads: &AlertReads, now: i64, readings: &mut Vec<runway::Reading>) -> Stepped {
+    let mut machines: std::collections::BTreeMap<String, AlertFsmState> =
+        parsed(reads.machines_blob.as_ref());
+    let mut digest: juggler_core::alerts::Digest = parsed(reads.digest_blob.as_ref());
+    let mut alerts = Vec::new();
+    for folder in &reads.folders {
+        let entry = machines
+            .entry(folder.account.id.as_str().to_owned())
+            .or_default();
+        alerts.extend(step_account_alerts(
+            reads,
+            folder,
             now,
             entry,
             &mut digest,
             readings,
         ));
     }
-    if let Ok(blob) = serde_json::to_string(&machines) {
-        let _ = storage.app_settings().set(ALERT_FSMS_KEY, &blob);
+    Stepped {
+        machines,
+        digest,
+        alerts,
     }
+}
 
-    out.extend(queue_and_digest_events(&storage, now, local_hour, digest));
-    out
+/// The stepped machines and digest written back in one hold, with the
+/// reset queue and the digest's flush. R2: when another tick wrote in
+/// between, its machines and digest are newer and stay, and what this
+/// tick stepped from the older ones is dropped (that tick stepped and told
+/// the same); the queue and the flush then run on the newer digest.
+fn write_back(
+    state: &crate::state::AppState,
+    reads: &AlertReads,
+    stepped: Stepped,
+    now: i64,
+    local_hour: Option<u32>,
+    holds: &mut Vec<std::time::Duration>,
+) -> Vec<SteppedAlert> {
+    held(state, holds, |storage| {
+        let setting = |key| storage.app_settings().get(key).ok().flatten();
+        let stored_digest = setting(ALERT_DIGEST_KEY);
+        let unchanged =
+            setting(ALERT_FSMS_KEY) == reads.machines_blob && stored_digest == reads.digest_blob;
+        let (mut out, digest) = if unchanged {
+            if let Ok(blob) = serde_json::to_string(&stepped.machines) {
+                let _ = storage.app_settings().set(ALERT_FSMS_KEY, &blob);
+            }
+            (stepped.alerts, stepped.digest)
+        } else {
+            (Vec::new(), parsed(stored_digest.as_ref()))
+        };
+        out.extend(queue_and_digest_events(storage, now, local_hour, digest));
+        out
+    })
+    .unwrap_or_default()
 }
 
 /// AJ-E611 Req.4/6 tail of the alert pass: reset-queue notifications
@@ -230,15 +358,21 @@ fn queue_and_digest_events(
     digest: juggler_core::alerts::Digest,
 ) -> Vec<SteppedAlert> {
     let mut out = Vec::new();
-    let session_ids: Vec<String> = storage
-        .sessions()
-        .list(None)
-        .unwrap_or_default()
-        .iter()
-        .map(|record| record.id.as_str().to_owned())
-        .collect();
     let usage = storage.usage();
-    for (id, session, account, _resume_at) in usage.pending_resumes(now).unwrap_or_default() {
+    let due = usage.pending_resumes(now).unwrap_or_default();
+    // AJ-E827: the sessions are listed only when a resume is due.
+    let session_ids: Vec<String> = if due.is_empty() {
+        Vec::new()
+    } else {
+        storage
+            .sessions()
+            .list(None)
+            .unwrap_or_default()
+            .iter()
+            .map(|record| record.id.as_str().to_owned())
+            .collect()
+    };
+    for (id, session, account, _resume_at) in due {
         // 0.3.2: another app's session (`conv:…`) has no lineage here.
         if !session.starts_with("conv:") && !session_ids.contains(&session) {
             let _ = usage.set_reset_state(&id, "stale");

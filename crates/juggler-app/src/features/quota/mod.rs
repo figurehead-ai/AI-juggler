@@ -14,6 +14,7 @@ pub mod copied_hits;
 pub mod driven;
 #[cfg(test)]
 mod headline_tests;
+pub mod inputs;
 pub mod past_hits;
 pub mod probe;
 pub mod probe_guard;
@@ -25,6 +26,7 @@ pub mod unlinked;
 /// A window used up (no whole percent left): the core's one rule.
 pub use juggler_core::quota::used_up;
 
+pub use self::inputs::QuotaInputs;
 use crate::features::launch::epoch_today;
 use crate::features::sessions::read_model::confidence_name;
 
@@ -576,69 +578,48 @@ pub fn quota_display_inner(
     // AJ-E3210 (D-135): a folder's display is its own Account's (its CLI
     // sign-in's): another Account's readings taken on it (a Claude app
     // profile's own) never count here.
-    let own = storage
-        .subscriptions()
-        .of_folder(account.id.as_str())
-        .unwrap_or_default();
-    let mut display = quota_display_as(
-        storage,
+    quota_display_from(
+        &QuotaInputs::read_own(storage, account, now_ms),
         account,
         now_ms,
-        juggler_core::storage::SignedInAs::Own(own.as_deref()),
-    );
-    display.signed_in_as = own;
-    display
+    )
 }
 
 /// [`quota_display_inner`] from the readings `who` takes: the folder's own,
 /// or only another Account's (then without the folder's sessions' burn,
 /// which is its own Account's).
 #[must_use]
-#[allow(clippy::too_many_lines)]
 pub fn quota_display_as(
     storage: &juggler_core::storage::Storage,
     account: &juggler_core::model::Account,
     now_ms: i64,
     who: juggler_core::storage::SignedInAs<'_>,
 ) -> QuotaDisplayInfo {
+    quota_display_from(
+        &QuotaInputs::read(storage, account, now_ms, who),
+        account,
+        now_ms,
+    )
+}
+
+/// AJ-E827: the display worked out from what was read
+/// ([`QuotaInputs`]), with no storage: a caller may read under the
+/// storage lock and work this out after letting it go.
+#[must_use]
+#[allow(clippy::too_many_lines)]
+pub fn quota_display_from(
+    inputs: &QuotaInputs,
+    account: &juggler_core::model::Account,
+    now_ms: i64,
+) -> QuotaDisplayInfo {
     use juggler_core::quota::{self, AccountEvaluation, QuotaCap, SubscriptionClock, WindowKind};
     use juggler_core::quota_forecast::{self, ForecastState, RateUnits};
 
     let account_id = account.id.as_str();
-    let settings = storage.app_settings();
-    let usage = storage.usage();
-    let events = if matches!(who, juggler_core::storage::SignedInAs::Only(_)) {
-        Vec::new()
-    } else {
-        usage
-            .events_for_account(account_id, now_ms - quota::WEEK_MS)
-            .unwrap_or_default()
-    };
-    let anchor = settings
-        .get(&juggler_core::storage::anchor_settings_key(account_id))
-        .ok()
-        .flatten()
-        .and_then(|raw| raw.parse::<i64>().ok());
-    // Each sample with where it came from (the reading's source in words):
-    // the last two weeks and the newest before (every use reads the
-    // current window or the newest reading), never the whole history.
-    let since = now_ms - 2 * quota::WEEK_MS;
-    let sourced_five_hour = usage
-        .sourced_samples_since_as(
-            account_id,
-            juggler_core::quota::WindowKind::FiveHour,
-            since,
-            who,
-        )
-        .unwrap_or_default();
-    let sourced_weekly = usage
-        .sourced_samples_since_as(
-            account_id,
-            juggler_core::quota::WindowKind::Weekly { anchor_ms: anchor },
-            since,
-            who,
-        )
-        .unwrap_or_default();
+    let events = &inputs.events;
+    let anchor = inputs.anchor;
+    let sourced_five_hour = &inputs.sourced_five_hour;
+    let sourced_weekly = &inputs.sourced_weekly;
     let samples_five_hour: Vec<_> = sourced_five_hour
         .iter()
         .map(|(sample, _)| *sample)
@@ -646,28 +627,16 @@ pub fn quota_display_as(
     let samples_weekly: Vec<_> = sourced_weekly.iter().map(|(sample, _)| *sample).collect();
     // The weeks on one model only that are current (read in the last week,
     // and still in the newest reading of their source).
-    let model_week_rows: Vec<(String, Vec<_>)> = usage
-        .model_week_samples_as(account_id, who)
-        .unwrap_or_default()
-        .into_iter()
+    let model_week_rows: Vec<&(String, inputs::SourcedSamples)> = inputs
+        .model_week_rows
+        .iter()
         .filter(|(_, rows)| {
-            sources::model_week_current(rows, &[&sourced_five_hour, &sourced_weekly], now_ms)
+            sources::model_week_current(rows, &[sourced_five_hour, sourced_weekly], now_ms)
         })
         .collect();
     let spec = adapter_spec(account.harness.as_str());
-    let cap = |kind: WindowKind| -> QuotaCap {
-        settings
-            .get(&juggler_core::storage::cap_settings_key(account_id, kind))
-            .ok()
-            .flatten()
-            .map(|raw| QuotaCap::decode(&raw))
-            .unwrap_or_default()
-    };
-    // D-62: the renewal its Account is set with (its own until moved).
-    let renewal_date = storage
-        .terms()
-        .applying(account)
-        .map_or_else(|_| account.renewal_date.clone(), |terms| terms.renewal_date);
+    let cap = |kind: WindowKind| -> QuotaCap { inputs.cap(kind) };
+    let renewal_date = inputs.renewal_date.clone();
     let clock = SubscriptionClock {
         entered_by_user: renewal_date.is_some(),
         renewal_date: renewal_date.clone(),
@@ -675,7 +644,7 @@ pub fn quota_display_as(
     };
     let today = epoch_today(now_ms);
     let evaluation = quota::evaluate_account(AccountEvaluation {
-        events: &events,
+        events,
         samples_five_hour: &samples_five_hour,
         samples_weekly: &samples_weekly,
         account: account_id,
@@ -697,11 +666,10 @@ pub fn quota_display_as(
     let stale_note_ms =
         last_measured.filter(|ts| now_ms.saturating_sub(*ts) > quota::STALE_AFTER_MS);
 
-    let runway_five_hour =
-        runway_display(&samples_five_hour, &events, WindowKind::FiveHour, now_ms);
+    let runway_five_hour = runway_display(&samples_five_hour, events, WindowKind::FiveHour, now_ms);
     let runway_weekly = runway_display(
         &samples_weekly,
-        &events,
+        events,
         WindowKind::Weekly { anchor_ms: anchor },
         now_ms,
     );
@@ -760,7 +728,7 @@ pub fn quota_display_as(
     let forecast_cap = cap(WindowKind::FiveHour);
     let resets_at = evaluation.five_hour.resets_at;
     let fc = quota_forecast::forecast(
-        &events,
+        events,
         account_id,
         WindowKind::FiveHour,
         forecast_cap,
@@ -792,13 +760,7 @@ pub fn quota_display_as(
 
     // Renewal (D-12 via E411's label machine; approaching threshold
     // user-tunable 1–30 days, default 7).
-    let warn_days: i64 = settings
-        .get("renewal_warn_days")
-        .ok()
-        .flatten()
-        .and_then(|raw| raw.parse::<i64>().ok())
-        .unwrap_or(7)
-        .clamp(1, 30);
+    let warn_days = inputs.warn_days;
     let renewal = match clock.evaluate(today) {
         juggler_core::quota::RenewalState::Unknown => RenewalDisplay {
             state: "none".to_owned(),
@@ -888,7 +850,7 @@ pub fn quota_display_as(
         // A plan whose own records leave the all-models week out (a team
         // seat) has none: said, never shown as "not measured", and never
         // as "no weekly limit" while a model's own week is there.
-        _ if sources::week_not_reported(&sourced_five_hour, &sourced_weekly, now_ms) => (
+        _ if sources::week_not_reported(sourced_five_hour, sourced_weekly, now_ms) => (
             Some(window_display(
                 &evaluation.five_hour,
                 cap(WindowKind::FiveHour),
@@ -904,7 +866,7 @@ pub fn quota_display_as(
                     .iter()
                     .map(|(model, _)| model.as_str())
                     .collect::<Vec<_>>(),
-                &sourced_five_hour,
+                sourced_five_hour,
                 now_ms,
             )),
         ),
@@ -938,8 +900,8 @@ pub fn quota_display_as(
             window
         })
     };
-    let five_hour = named(five_hour, &sourced_five_hour);
-    let weekly = named(weekly, &sourced_weekly);
+    let five_hour = named(five_hour, sourced_five_hour);
+    let weekly = named(weekly, sourced_weekly);
     // A window read from its own readings alone (a model's week, the
     // month), with its own stale note.
     let own_window = |samples: &[quota::QuotaSample], kind: WindowKind| {
@@ -974,17 +936,10 @@ pub fn quota_display_as(
     let monthly = if unavailable_reason.is_some() {
         None
     } else {
-        let sourced = usage
-            .sourced_samples_since_as(
-                account_id,
-                WindowKind::Monthly,
-                now_ms - quota::MONTH_MS,
-                who,
-            )
-            .unwrap_or_default();
+        let sourced = &inputs.sourced_monthly;
         let samples: Vec<_> = sourced.iter().map(|(sample, _)| *sample).collect();
         (!samples.is_empty())
-            .then(|| named(Some(own_window(&samples, WindowKind::Monthly)), &sourced))
+            .then(|| named(Some(own_window(&samples, WindowKind::Monthly)), sourced))
             .flatten()
     };
     // Each window shown, as the one rule reads it (a window the plan
@@ -1017,7 +972,7 @@ pub fn quota_display_as(
         });
     QuotaDisplayInfo {
         account: account_id.to_owned(),
-        signed_in_as: None,
+        signed_in_as: inputs.signed_in_as.clone(),
         room_back,
         five_hour,
         five_hour_omitted_reason: five_hour_reason,
@@ -1026,7 +981,7 @@ pub fn quota_display_as(
         renewal,
         forecast,
         unavailable_reason,
-        credits: credits_of(storage, account, now_ms),
+        credits: inputs.credits.clone(),
         model_weeks,
         monthly,
         history_reading: false,

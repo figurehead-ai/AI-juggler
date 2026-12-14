@@ -454,7 +454,7 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Research basis**: run 49150131866's shard logs (jobs 151198421488, 151198421517, 151198421539 against 151198421447); AJ-E825's retry-only-the-proven rule.
 
 
-### AJ-E827 The alerts tick never holds the storage lock for a second: the readings are read first, the machines stepped after | Status: PLANNED (0.5.11) | Priority P2 | Effort S | Depends: AJ-E611
+### AJ-E827 The alerts tick never holds the storage lock for a second: the readings are read first, the machines stepped after | Status: DONE (2026-12-14, release/0.5.10; moved from 0.5.11: everything known ships in 0.5.10; reads in holds of ≤13 ms, the machines stepped and the displays worked out with the lock let go; evidence docs/qa/evidence/AJ-E827/manifest.md) | Priority P2 | Effort S | Depends: AJ-E611
 **Goal**: The quota alerts' tick takes the storage lock only for short reads and one write, so the window, Bot and every other tick never wait behind it.
 **User story**: As someone with many Accounts, nothing in AI Juggler stalls for a second or two every time the alerts are stepped.
 **UI**: no (a background tick; what it changes is that nothing waits)

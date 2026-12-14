@@ -773,6 +773,57 @@ impl UsageRepo<'_> {
         since_ms: i64,
         who: SignedInAs<'_>,
     ) -> Result<Vec<(QuotaSample, Option<UsageSource>)>, CoreError> {
+        self.window_since_as(account, kind.as_str(), since_ms, who)
+    }
+
+    /// AJ-E827: [`Self::model_week_samples_as`] from `since_ms` on, with
+    /// each model's newest reading before it, as
+    /// [`Self::sourced_samples_since_as`] reads a window: every use reads
+    /// a model's current week or its newest reading, and three months of
+    /// them (13,000 a model) were read on every alerts tick under the
+    /// storage lock.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn model_week_samples_since_as(
+        &self,
+        account: &str,
+        since_ms: i64,
+        who: SignedInAs<'_>,
+    ) -> Result<Vec<(String, SourcedSamples)>, CoreError> {
+        let prefix = crate::quota::MODEL_WEEK_PREFIX;
+        let prefix_len = i64::try_from(prefix.len()).unwrap_or(i64::MAX);
+        let mut stmt = self.conn.prepare(
+            "SELECT DISTINCT window FROM quota_samples
+             WHERE account = ?1 AND substr(window, 1, ?2) = ?3 ORDER BY window",
+        )?;
+        let windows = stmt
+            .query_map(params![account, prefix_len, prefix], |row| {
+                row.get::<_, String>(0)
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut out = Vec::new();
+        for window in windows {
+            let rows = self.window_since_as(account, &window, since_ms, who)?;
+            if let Some(model) = window.strip_prefix(prefix)
+                && !rows.is_empty()
+            {
+                out.push((model.to_owned(), rows));
+            }
+        }
+        Ok(out)
+    }
+
+    /// One stored window's readings from `since_ms` on, with the newest
+    /// before it, only those `who` takes.
+    fn window_since_as(
+        &self,
+        account: &str,
+        window: &str,
+        since_ms: i64,
+        who: SignedInAs<'_>,
+    ) -> Result<Vec<(QuotaSample, Option<UsageSource>)>, CoreError> {
         let clause = SignedInAs::CLAUSE;
         let mut stmt = self.conn.prepare(&format!(
             "SELECT q.ts, q.used_pct, q.resets_at, q.confidence, s.source, q.last_seen
@@ -786,24 +837,21 @@ impl UsageRepo<'_> {
              ORDER BY q.ts",
         ))?;
         let (mode, tag) = who.params();
-        let rows = stmt.query_map(
-            params![account, kind.as_str(), since_ms, mode, tag],
-            |row| {
-                Ok((
-                    QuotaSample {
-                        ts: row.get(0)?,
-                        used_pct: row.get(1)?,
-                        resets_at: row.get(2)?,
-                        confidence: parse_confidence(&row.get::<_, String>(3)?),
-                        held_until: None,
-                    },
-                    row.get::<_, Option<String>>(4)?
-                        .as_deref()
-                        .and_then(UsageSource::parse),
-                    row.get::<_, Option<i64>>(5)?,
-                ))
-            },
-        )?;
+        let rows = stmt.query_map(params![account, window, since_ms, mode, tag], |row| {
+            Ok((
+                QuotaSample {
+                    ts: row.get(0)?,
+                    used_pct: row.get(1)?,
+                    resets_at: row.get(2)?,
+                    confidence: parse_confidence(&row.get::<_, String>(3)?),
+                    held_until: None,
+                },
+                row.get::<_, Option<String>>(4)?
+                    .as_deref()
+                    .and_then(UsageSource::parse),
+                row.get::<_, Option<i64>>(5)?,
+            ))
+        })?;
         let mut out = Vec::new();
         for row in rows {
             let (sample, source, last_seen) = row?;
