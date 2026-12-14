@@ -21,8 +21,10 @@ use std::sync::Arc;
 use super::seed::Section;
 use crate::state::AppState;
 
-/// A feature node: its section, its name and where it is changed.
-#[derive(Clone, Copy, Debug)]
+/// A feature node: its section, its name, where it is changed and its
+/// reader. 0.5.10 (AJ-E3872 req. 2): the reader is the node's own data
+/// (kinds are data), so a new feature adds a node, never an arm.
+#[derive(Clone, Copy)]
 pub struct Feature {
     /// What it is, ranked against the question (its key is the node's).
     pub section: Section,
@@ -30,6 +32,18 @@ pub struct Feature {
     pub name: &'static str,
     /// Where the user changes it, in the app's own words.
     pub changed_in: &'static str,
+    /// Its facts now, each a short line, read from the module that owns
+    /// them (none when it can't be read).
+    pub facts: fn(&Arc<AppState>, i64) -> Vec<String>,
+}
+
+impl std::fmt::Debug for Feature {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Feature")
+            .field("key", &self.section.key)
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Bot reports: the schedule, the window each covers, when one is written
@@ -39,6 +53,7 @@ pub const REPORTS: Feature = Feature {
     section: super::about::TOPICS[1],
     name: "Bot reports",
     changed_in: "by telling Bot (\u{201c}a report at 8 on weekdays\u{201d}); the times are listed in Settings \u{203a} Advanced \u{203a} Scheduled work",
+    facts: |state, now_ms| report_facts(state, now_ms, true),
 };
 
 /// Watches.
@@ -50,6 +65,7 @@ pub const WATCHES: Feature = Feature {
     },
     name: "Watches",
     changed_in: "on the Watches screen; quiet hours in Settings \u{203a} Notifications",
+    facts: |state, _| watch_facts(state),
 };
 
 /// How fresh the Accounts' usage readings are kept.
@@ -61,6 +77,7 @@ pub const USAGE_READINGS: Feature = Feature {
     },
     name: "Usage readings",
     changed_in: "Settings \u{203a} Accounts \u{203a} Usage readings",
+    facts: |state, _| usage_facts(state),
 };
 
 /// The progress note asked before a report.
@@ -72,10 +89,25 @@ pub const PROGRESS_NOTE: Feature = Feature {
     },
     name: "Progress notes",
     changed_in: "Settings \u{203a} AI \u{203a} Bot reports (\u{201c}Ask each agent for a progress note\u{201d})",
+    facts: |state, _| vec![progress_note_fact(state)],
 };
 
-/// Every feature node.
-pub const FEATURES: [Feature; 4] = [REPORTS, WATCHES, USAGE_READINGS, PROGRESS_NOTE];
+/// Every feature node: Bot's own four here, then AI Juggler's screens and
+/// settings ([`super::feature_nodes`]), each over the answer-ready section
+/// that already named it (one section a feature: two as near in meaning
+/// would cancel each other's margin).
+pub const FEATURES: [Feature; 10] = [
+    REPORTS,
+    WATCHES,
+    USAGE_READINGS,
+    PROGRESS_NOTE,
+    super::feature_nodes::FLOOR,
+    super::feature_nodes::CLEANUP,
+    super::feature_nodes::ALERTS,
+    super::feature_nodes::BACKUPS,
+    super::feature_nodes::AI_MODELS,
+    super::feature_nodes::NOTIFICATION_SETTINGS,
+];
 
 /// 223 (the misses audit: "what changed most recently" had no section):
 /// what changed lately across the user's records, each kind's newest
@@ -177,13 +209,15 @@ pub const FACETS: [(Facet, Section); 8] = [
 ];
 
 /// The sections this module adds to the question's meaning
-/// ([`super::meaning::join`]): the feature nodes' own (the reports topic is
-/// already among the base sections), what changed lately, and the facets.
+/// ([`super::meaning::join`]): the feature nodes' own (the reports topic
+/// and the answer-ready sections are already among the base sections),
+/// what changed lately, and the facets.
 #[must_use]
 pub fn sections() -> Vec<&'static Section> {
+    let base: Vec<&'static str> = super::seed::sections().iter().map(|s| s.key).collect();
     let mut all: Vec<&'static Section> = FEATURES
         .iter()
-        .filter(|f| f.section.key != REPORTS.section.key)
+        .filter(|f| !base.contains(&f.section.key))
         .map(|f| &f.section)
         .collect();
     all.push(&RECENT);
@@ -218,18 +252,15 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
     let Some(feature) = FEATURES.iter().find(|f| f.section.key == key) else {
         return Vec::new();
     };
-    let mut out = match key {
-        "reports" => report_facts(state, now_ms, true),
-        "feature_watches" => watch_facts(state),
-        "feature_usage_readings" => usage_facts(state),
-        "feature_progress_note" => vec![progress_note_fact(state)],
-        _ => Vec::new(),
-    };
+    let mut out = (feature.facts)(state, now_ms);
     if !out.is_empty() {
         let changed = format!(
             "{} is changed {}",
             feature.name,
-            if feature.changed_in.starts_with("by ") || feature.changed_in.starts_with("on ") {
+            if ["by ", "on ", "in "]
+                .iter()
+                .any(|lead| feature.changed_in.starts_with(lead))
+            {
                 feature.changed_in.to_owned()
             } else {
                 format!("in {}", feature.changed_in)
@@ -245,12 +276,21 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
     out
 }
 
+/// Whether `line` is a feature node's ([`node_line`]).
+#[must_use]
+pub fn is_node_line(line: &str) -> bool {
+    line.contains(NODE_MARK)
+}
+
+/// What every node line says after its name.
+const NODE_MARK: &str = ", a feature of AI Juggler, now (read by code;";
+
 /// A feature node's line for the model: its name, that it is AI
 /// Juggler's own feature read just now, why it came in, then its facts.
 #[must_use]
 pub fn node_line(feature: &Feature, why: &str, facts: &[String]) -> String {
     format!(
-        "{}, a feature of AI Juggler, now (read by code; why: {why}): {}.",
+        "{}{NODE_MARK} why: {why}): {}.",
         feature.name,
         facts
             .iter()
@@ -261,7 +301,7 @@ pub fn node_line(feature: &Feature, why: &str, facts: &[String]) -> String {
 }
 
 /// "9:00 AM", "6:30 PM".
-fn clock(hour: u8, minute: u8) -> String {
+pub(super) fn clock(hour: u8, minute: u8) -> String {
     let (h, half) = match hour {
         0 => (12, "AM"),
         1..=11 => (hour, "AM"),

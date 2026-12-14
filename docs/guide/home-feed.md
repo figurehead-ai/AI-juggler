@@ -1,6 +1,6 @@
 # Home's feed
 
-<!-- asks: What is the feed on Home? | What do the posts on Home mean? | Can I get a summary of what happened while I was away? | How do I change when the Bot reports arrive? | Can I see only what needs me? | How do I get fewer posts like this one? -->
+<!-- asks: What is the feed on Home? | What do the posts on Home mean? | Can I get a summary of what happened while I was away? | Can I see only what needs me? | How do I get fewer posts like this one? -->
 
 Home (⌘0) tells you what your agents did, the way a teammate would at a
 stand-up: "finished the login fix, tests pass, one thing left". What needs
@@ -87,6 +87,7 @@ filter, and the feed opens on All.
 
 ## Bot reports
 
+<!-- asks: When is the next report? | Can I get fewer reports? | Why did a report come outside my report times? | How do I change when the Bot reports arrive? -->
 <!-- 0.5.5: lands with ADR-0042 -->
 
 A Bot report is one post that sums up, across every account, app and

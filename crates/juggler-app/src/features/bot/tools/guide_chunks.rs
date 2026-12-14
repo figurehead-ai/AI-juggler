@@ -616,7 +616,7 @@ pub fn place(chunk: &Chunk) -> String {
 /// `chunk`'s plain words from the start, at most `room` characters, cut
 /// at a sentence end (at a word, with "…", when its first sentence is
 /// longer than that).
-fn said(chunk: &Chunk, room: usize) -> String {
+pub(super) fn said(chunk: &Chunk, room: usize) -> String {
     let text = plain(chunk);
     if text.chars().count() <= room {
         return text;
@@ -630,13 +630,20 @@ fn said(chunk: &Chunk, room: usize) -> String {
     }
 }
 
+/// Whether `line` is one of the guide's: its passage or its FAQ entry
+/// (0.5.10, `faq::line`).
+#[must_use]
+pub fn is_guide_line(line: &str) -> bool {
+    line.starts_with(PASSAGE_LEAD) || line.starts_with(super::faq::FAQ_LEAD)
+}
+
 /// 0.5.9: what an aside turn's smart context keeps (it holds no records):
 /// the guide's passage and Bot's own facts (the audit, row 66: "How often
 /// do you create Bot reports?" reads as an aside and lost its "About you,
 /// Bot (reports)" lines).
 #[must_use]
 pub fn kept_on_aside(line: &str) -> bool {
-    line.starts_with(PASSAGE_LEAD)
+    is_guide_line(line)
         || crate::features::bot::about::LABELS
             .iter()
             .any(|label| line.starts_with(label))

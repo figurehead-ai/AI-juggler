@@ -1,6 +1,6 @@
 # Pools
 
-<!-- asks: How do I set up a team of agents? | Can my sessions work together on one project? | How do agents send each other messages? | Can several agents split up the work? | What may agents in a team do without asking me? -->
+<!-- asks: What is a pool? | How do I set up a team of agents? | Can my sessions work together on one project? | How do agents send each other messages? | Can several agents split up the work? | What may agents in a team do without asking me? -->
 
 A pool is a team of your AI sessions working on the same projects: a lead
 and two builders on "Checkout redesign", say, and a reviewer checking their

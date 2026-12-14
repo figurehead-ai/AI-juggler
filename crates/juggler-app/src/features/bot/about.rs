@@ -445,7 +445,7 @@ pub(crate) const TOPICS: [super::seed::Section; 4] = [
         // about reports (gate runs 51 and 52).
         // 0.5.9 (AJ-E3872, the maintainer: "How often do you create bot
         // reports?"): how often they come and when one is created.
-        label: "Bot's reports: report schedule, how often reports come and when Bot creates one, triggers, quiet hours, how a report is built or written, the last report, whether reports are working",
+        label: "Bot's reports: report schedule, how often reports come and when Bot creates one, the next report, triggers, quiet hours, how a report is built or written, the last report, whether reports are working",
         screens: &[],
     },
     // 0.5.7 (class E, must-pass 21 and 22): what Bot reads, keeps and

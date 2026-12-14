@@ -22,6 +22,7 @@ pub mod count;
 pub mod dream_log;
 pub mod dto;
 pub mod environment;
+pub mod feature_nodes;
 pub mod features;
 #[cfg(test)]
 mod gate_case;

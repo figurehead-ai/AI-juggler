@@ -289,7 +289,11 @@ impl Run<'_, '_> {
     /// like every section) with its live facts, read through `status_read`
     /// (Bot's reports' schedule from the scheduler's own rows, the watches,
     /// the usage readings, the progress note). A line of Bot's own topic
-    /// saying only one of its facts gives way to the node.
+    /// saying only one of its facts gives way to the node. 0.5.10: AI
+    /// Juggler's screens and settings too (the Floor, cleanup, alerts and
+    /// the notification centre, backups, AI models, notification
+    /// settings), each with its settings and where they are changed; they
+    /// were answer-ready status lines read in the gathering's ready step.
     fn give_features(&mut self, sink: &mut dyn RunSink) {
         /// A line this much longer than a fact holds more than it.
         const ONE_FACT_SLACK: usize = 80;
@@ -807,50 +811,6 @@ impl Run<'_, '_> {
         {
             self.world.insert(0, line);
             self.seeded_step(sink, "seeded_load", &why.said(), &[]);
-        }
-        self.give_status(sink, &question, here(false), meaning.as_ref());
-    }
-
-    /// 0.5.8: AI Juggler's own state, each screen's status and each
-    /// settings area ([`ready::STATUS`], [`ready::SETTINGS`]), ranked by
-    /// meaning like every section and read only when it comes in.
-    fn give_status(
-        &mut self,
-        sink: &mut dyn RunSink,
-        question: &str,
-        here: crate::features::bot::seed::Here<'_>,
-        meaning: Option<&crate::features::bot::meaning::Meaning>,
-    ) {
-        use crate::features::bot::{ready, seed};
-        let cx = self.cx;
-        let areas = ready::STATUS
-            .iter()
-            .map(|(section, area)| (section, area, true))
-            .chain(
-                ready::SETTINGS
-                    .iter()
-                    .map(|(section, area)| (section, area, false)),
-            );
-        for (section, area, is_status) in areas {
-            let Some(why) = seed::seeded_by(section, question, here, meaning) else {
-                continue;
-            };
-            let lines: Vec<String> = area
-                .iter()
-                .filter_map(|a| {
-                    if is_status {
-                        cx.reads.status(a)
-                    } else {
-                        cx.reads.settings(a)
-                    }
-                    .ok()
-                })
-                .flatten()
-                .collect();
-            if let Some(line) = ready::read_line(section, &why.said(), &lines) {
-                self.world.insert(0, line);
-                self.seeded_step(sink, "seeded_status", section.key, &[]);
-            }
         }
     }
 
@@ -1485,28 +1445,48 @@ pub(super) fn smart_context(
 /// line. A droppable section keeps its first lines: on the 4K row a
 /// passage last was dropped for the listings before it, and one first
 /// dropped the room line "which account has room" needed.
+///
+/// 0.5.10 (AJ-E3872 req. 1): the guide's FAQ line with it, right after
+/// it (or in its place when no passage came).
 pub(super) fn passage_first(world: &mut Vec<String>, ready: &[String]) {
-    let lead = crate::features::bot::tools::guide::PASSAGE_LEAD;
-    if let Some(at) = world.iter().position(|l| l.starts_with(lead)) {
-        let line = world.remove(at);
-        let below = world
-            .iter()
-            .rposition(|l| ready.contains(l))
-            .map_or(0, |last| last + 1);
-        world.insert(below, line);
+    let guide = crate::features::bot::tools::guide::is_guide_line;
+    let lines: Vec<String> = world.iter().filter(|l| guide(l)).cloned().collect();
+    if lines.is_empty() {
+        return;
     }
+    world.retain(|l| !guide(l));
+    let below = world
+        .iter()
+        .rposition(|l| ready.contains(l))
+        .map_or(0, |last| last + 1);
+    world.splice(below..below, lines);
 }
 
 impl super::Run<'_, '_> {
     /// The passage first when the guide is the question's clear answer
-    /// (`clear_answer`), else just below the answer-ready facts code read
-    /// by the question's words (`ready`, the Accounts' room and the like).
+    /// (`clear_answer`, or the question says an FAQ question whole), else
+    /// just below the answer-ready facts code read by the question's words
+    /// (`ready`, the Accounts' room and the like) and the feature nodes'.
     /// At the end of the gathering, after the vet step, whose questions
     /// name lines by place.
     pub(super) fn passage_up(&mut self, ready: &[String]) {
         use crate::features::bot::tools::guide::clear_answer;
-        let clear = clear_answer(&self.goal.question, self.meaning.as_ref());
-        passage_first(&mut self.world, if clear { &[] } else { ready });
+        use crate::features::bot::tools::guide::faq;
+        // 0.5.10 (AJ-E3872 req. 1): a question that says an FAQ question
+        // whole is the guide's clearly too.
+        let clear = clear_answer(&self.goal.question, self.meaning.as_ref())
+            || faq::found(&self.goal.question, self.meaning.as_ref())
+                .is_some_and(|(_, by)| by == faq::By::Phrase);
+        // 0.5.10 (AJ-E3872 req. 3, "the live fact wins"): a feature node's
+        // facts, read now, stay above the guide's general words too.
+        let mut ready = ready.to_vec();
+        ready.extend(
+            self.world
+                .iter()
+                .filter(|l| crate::features::bot::features::is_node_line(l))
+                .cloned(),
+        );
+        passage_first(&mut self.world, if clear { &[] } else { &ready });
     }
 }
 

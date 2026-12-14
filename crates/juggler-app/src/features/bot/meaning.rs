@@ -55,6 +55,10 @@ pub struct Meaning {
     /// each with its score (`guide_chunks::ranked_by_meaning`) and the
     /// line it was nearest (`guide::passage` reads them).
     guide: Vec<(usize, f32, String)>,
+    /// 0.5.10 (AJ-E3872 req. 1): each FAQ entry's nearness to the
+    /// question (`guide::faq::entries`), best first (`guide::faq::found`
+    /// reads them).
+    faq: Vec<(usize, f32)>,
     /// An aside turn's ([`Meaning::set_aside`]).
     aside: bool,
 }
@@ -73,6 +77,21 @@ impl Meaning {
     #[must_use]
     pub fn guide_chunks(&self) -> &[(usize, f32, String)] {
         &self.guide
+    }
+
+    /// 0.5.10 (AJ-E3872 req. 1): each FAQ entry's nearness to the
+    /// question, best first.
+    #[must_use]
+    pub fn faq(&self) -> &[(usize, f32)] {
+        &self.faq
+    }
+
+    /// A meaning with FAQ entry `entry` scored `score` (tests).
+    #[must_use]
+    pub fn with_faq(mut self, entry: usize, score: f32) -> Self {
+        self.faq.push((entry, score));
+        self.faq.sort_by(|a, b| b.1.total_cmp(&a.1));
+        self
     }
 
     /// 0.5.9 (AJ-E3872): an aside turn (a how-to about AI Juggler reads as
@@ -116,6 +135,7 @@ impl Meaning {
             asked: Vec::new(),
             asked_words: None,
             guide: Vec::new(),
+            faq: Vec::new(),
             aside: false,
         }
     }
@@ -202,12 +222,14 @@ pub fn of(
     )
     .map(|(_, kept, _)| nearest_chunks(material, &asked, &kept))
     .unwrap_or_default();
+    let (guide, faq) = guide;
     Some(Meaning {
         margins,
         took_ms,
         asked_words: asked.words,
         asked: asked.sentence,
         guide,
+        faq,
         aside: false,
     })
 }
@@ -272,19 +294,20 @@ pub const GUIDE_RANKED: usize = 64;
 /// a section's clauses are (its sentence vector centred on the mean of
 /// all the lines', midpoint with the content words' when both have them),
 /// then scored by `guide_chunks::ranked_by_meaning`; empty with no
-/// vectors.
+/// vectors. 0.5.10: with each FAQ entry's nearness, best first (its
+/// question is one of the lines).
 fn nearest_chunks(
     material: &[(super::tools::guide::Owner, String)],
     asked: &Embedding,
     kept: &HashMap<String, Embedding>,
-) -> Vec<(usize, f32, String)> {
+) -> (Vec<(usize, f32, String)>, Vec<(usize, f32)>) {
     let vectors: Vec<(super::tools::guide::Owner, &str, &Embedding)> = material
         .iter()
         .filter_map(|(owner, line)| kept.get(line).map(|v| (*owner, line.as_str(), v)))
         .filter(|(_, _, v)| !v.sentence.is_empty())
         .collect();
     let Some(centre) = mean(vectors.iter().map(|(_, _, v)| v.sentence.as_slice())) else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
     let question = minus(&asked.sentence, &centre);
     let near: Vec<(super::tools::guide::Owner, f32, &str)> = vectors
@@ -298,7 +321,20 @@ fn nearest_chunks(
             (*owner, near, *line)
         })
         .collect();
-    super::tools::guide::ranked_by_meaning(&near, GUIDE_RANKED)
+    let by_line: HashMap<&str, f32> = near
+        .iter()
+        .map(|(_, score, line)| (*line, *score))
+        .collect();
+    let mut faq: Vec<(usize, f32)> = super::tools::guide::faq::entries()
+        .iter()
+        .enumerate()
+        .filter_map(|(at, entry)| by_line.get(entry.question.as_str()).map(|s| (at, *s)))
+        .collect();
+    faq.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    (
+        super::tools::guide::ranked_by_meaning(&near, GUIDE_RANKED),
+        faq,
+    )
 }
 
 /// `asked`'s embeddings, and `lines`' (the app's own words, each embedded

@@ -54,6 +54,9 @@ pub const SPEND: Section = Section {
 /// notifications?" were answered with the pool list or "I couldn't find
 /// anything": nothing held AI Juggler's own state): each screen's status,
 /// read by code from its own source (`bot::status`), as a section.
+/// 0.5.10 (AJ-E3872 req. 2): this and the five below are the sections of
+/// AI Juggler's feature nodes (`bot::feature_nodes`), which read their
+/// settings and status now.
 pub const FLOOR: Section = Section {
     key: "status_floor",
     // 0.5.8: "which sessions are on it" seeded it on "how many sessions
@@ -101,20 +104,6 @@ pub const NOTIFY_SETTINGS: Section = Section {
     screens: &[],
 };
 
-/// Each status section and the `bot::status` areas its lines come from.
-pub const STATUS: [(Section, &[&str]); 4] = [
-    (FLOOR, &["floor"]),
-    (CLEANUP, &["cleanup"]),
-    (NOTIFICATION_CENTRE, &["notification_centre", "alerts"]),
-    (BACKUPS, &["backups"]),
-];
-
-/// Each settings section and the settings areas its lines come from.
-pub const SETTINGS: [(Section, &[&str]); 2] = [
-    (AI_SETTINGS, &["ai"]),
-    (NOTIFY_SETTINGS, &["notifications"]),
-];
-
 /// The answer-ready sections.
 pub const SECTIONS: [Section; 10] = [
     ACCOUNTS,
@@ -128,25 +117,6 @@ pub const SECTIONS: [Section; 10] = [
     AI_SETTINGS,
     NOTIFY_SETTINGS,
 ];
-
-/// A status or settings section's one line: its name (the label's head),
-/// why it came in, and its code-written lines.
-#[must_use]
-pub fn read_line(section: &Section, why: &str, lines: &[String]) -> Option<String> {
-    let said: Vec<&str> = lines
-        .iter()
-        .map(|l| l.trim().trim_start_matches("- ").trim())
-        .filter(|l| !l.is_empty())
-        .collect();
-    if said.is_empty() {
-        return None;
-    }
-    let name = section.label.split(':').next().unwrap_or(section.label);
-    Some(format!(
-        "{name} now (read by code; why: {why}): {}",
-        said.join("; ")
-    ))
-}
 
 /// The spend lines a smart context's spend section holds at most.
 pub const SPEND_MAX: usize = 8;

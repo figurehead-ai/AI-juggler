@@ -562,6 +562,9 @@ impl Reads for AppReads {
         // embeddings), when one reaches the floor; never a page's title
         // alone. Last (the run moves it up, `seeded::passage_first`).
         out.extend(super::guide::passage(question, meaning).map(bare));
+        // 0.5.10 (AJ-E3872 req. 1): the guide's FAQ entry the question
+        // finds by phrase, meaning or words, pointing at its section.
+        out.extend(super::guide::faq::line(question, meaning).map(bare));
         // 0.5.7 (D-184, X4): the questions of the nodes that went in, which
         // this read used to drop. 0.5.10 (AJ-E3886, north star §1 step 6
         // and §4): listed on every engine, the one on this computer too,
@@ -698,7 +701,7 @@ fn hour(h: u32) -> String {
 /// 0.5.5 J22 `settings_read`: the allowed settings in `area`, one line each (the allowlist: nothing
 /// else is ever read here).
 #[must_use]
-fn allowed_settings(state: &Arc<AppState>, area: &str) -> Vec<String> {
+pub(crate) fn allowed_settings(state: &Arc<AppState>, area: &str) -> Vec<String> {
     let all = area == "all";
     let mut out = Vec::new();
     if (all || area == "notifications")

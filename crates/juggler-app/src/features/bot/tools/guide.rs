@@ -14,9 +14,11 @@ use crate::features::ai::tools::{
 
 #[path = "guide_chunks.rs"]
 mod chunks;
+#[path = "guide_faq.rs"]
+pub mod faq;
 pub use chunks::{
     CHUNK_CHARS, Chunk, Owner, PASSAGE_CHARS, PASSAGE_LEAD, by_words, chosen, chunks, clear_answer,
-    kept_on_aside, material, passage, place, plain, ranked_by_meaning,
+    is_guide_line, kept_on_aside, material, passage, place, plain, ranked_by_meaning,
 };
 
 /// The most characters of one quoted passage a step is shown at once:

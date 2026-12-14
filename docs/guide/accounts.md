@@ -36,6 +36,8 @@ computer** says how many apps each tool has.
 
 ## Add an app
 
+<!-- asks: How do I add an account? | How do I add another subscription? -->
+
 Choose **Add an app** on the Accounts page, then pick the tool. Each
 Claude app profile and each Claude Code folder is an app of its own, so
 this is also how you add another profile. A fresh app starts empty, or
