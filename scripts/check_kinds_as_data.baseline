@@ -16,9 +16,6 @@ crates/juggler-app/src/features/bot/general.rs table 1  # consumers (§10a Bot t
 crates/juggler-app/src/features/bot/graph_meaning.rs matches 1  # consumers (§10a): graph meaning's names
 crates/juggler-app/src/features/bot/memory.rs arm 3  # consumers (§10a): remember flow, aliases on the entity
 crates/juggler-app/src/features/bot/memory.rs compare 1  # consumers (§10a): remember flow, aliases on the entity
-crates/juggler-app/src/features/bot/memory_map.rs arm 19  # screen (§9, §10a): the map's words from the registry
-crates/juggler-app/src/features/bot/memory_screen.rs arm 8  # screen (§9): rows are memories, built from the registry
-crates/juggler-app/src/features/bot/memory_screen.rs compare 5  # screen (§9): rows are memories, built from the registry
 crates/juggler-app/src/features/bot/report_card.rs arm 5  # consumers (§10a): report settings as States on user:me
 crates/juggler-app/src/features/bot/report_card.rs matches 1  # consumers (§10a): report settings as States on user:me
 crates/juggler-app/src/features/bot/run_turn.rs arm 1  # consumers (§10a Bot tools): tools and checks read the registry
@@ -41,12 +38,7 @@ crates/juggler-app/src/features/reports/prefs.rs table 1  # consumers (§10a Rep
 crates/juggler-app/src/features/watches/cover.rs table 1  # consumers (§10a Watches): watches become Commitments
 crates/juggler-app/src/features/watches/draft.rs arm 5  # consumers (§10a Watches): watches become Commitments
 crates/juggler-core/src/storage/memory/reports.rs table 1  # consumers (§10a Reports): report subjects
-crates/juggler-core/src/storage/memory/screen.rs arm 3  # screen (§12.5): LISTED_SQL/ITEM_KINDS by a registry query
-crates/juggler-core/src/storage/memory/screen.rs table 4  # screen (§12.5): LISTED_SQL/ITEM_KINDS by a registry query
 crates/juggler-core/src/storage/memory/types.rs arm 3  # identity (§5): a record subject key's entity
 crates/juggler-core/src/storage/memory/world.rs table 1  # consumers (§10a Learning): OBSERVED_KINDS
-ui/src/components/bot/memory/MemoryList.tsx compare 2  # consumers (§10a Bot tools): tools and checks read the registry
-ui/src/components/bot/memory/map-layout.ts compare 3  # consumers (§10a Bot tools): tools and checks read the registry
 ui/src/components/bot/memory/map-layout.ts table 1  # consumers (§10a Bot tools): tools and checks read the registry
-ui/src/components/bot/memory/memory-words.ts table 1  # consumers (§10a Bot tools): tools and checks read the registry
 ui/src/lib/bot-memory.ts compare 1  # screen (§10a): a memory's words

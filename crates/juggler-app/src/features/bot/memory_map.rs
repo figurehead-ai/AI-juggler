@@ -7,15 +7,19 @@
 //! and step out from there.
 //!
 //! Read from the in-memory index (a consistent snapshot): no SQL per
-//! node. Names are read live ([`crate::features::ai::world::resolve`]):
-//! a pointer holds no name of its own.
+//! node. Names and words are read for the drawn nodes in one go
+//! ([`Namer`]): an entity by its name snapshot, a memory by the sentence
+//! the list shows; a link's words and a node's word when it has no name
+//! come from the registry (kinds are data).
+
+use std::collections::{BTreeSet, HashMap};
 
 use gyrus::{NodeId, Pack, Snapshot};
 use juggler_core::storage::Storage;
 use serde::Serialize;
 
-use crate::features::ai::world::resolve::resolve;
-use crate::features::bot::world::World;
+use super::memory_screen::{self, Names};
+use crate::features::ai::world::pack::{self, Sort};
 
 /// The most steps out from the focus.
 pub const HOPS_MAX: u32 = 3;
@@ -25,9 +29,6 @@ pub const PER_HOP_MAX: u32 = 12;
 pub const NODES_MAX: usize = 60;
 /// A detail's "Connected to": one step, the closest six.
 pub const DETAIL_NEIGHBOURS: u32 = 6;
-
-/// Nodes' stored labels, by id (what [`around`] asks for the nodes it drew).
-pub type Labels<S> = std::collections::HashMap<NodeId, String, S>;
 
 /// One node on the map.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
@@ -84,71 +85,49 @@ pub struct BotMemoryMapInfo {
     pub ready: bool,
 }
 
-/// A link kind in words, from source to target.
-#[must_use]
-pub fn link_words(kind: &str) -> &'static str {
-    match kind {
-        "about" => "about",
-        "part_of" => "part of",
-        "runs_in" => "runs in",
-        "profile_of" => "profile of",
-        "uses_account" => "uses",
-        "member_of" => "in pool",
-        "asked_about" => "asked about",
-        "derived_from" => "comes from",
-        "contradicts" => "contradicts",
-        "supersedes" => "replaces",
-        "governs" => "applies to",
-        "same_as" => "same as",
-        "prefers" => "prefers",
-        "behaves" => "does",
-        "works_on" => "works on",
-        _ => "linked to",
-    }
-}
-
-/// The kinds the list holds (their nodes open a detail).
-fn is_item(kind: &str) -> bool {
-    juggler_core::storage::memory::screen::ITEM_KINDS.contains(&kind)
-}
-
-/// A node's name when what it points at has none to read now.
-fn kind_name(kind: &str) -> &'static str {
-    match kind {
-        "user" => "You",
-        "topic" => "A topic of the conversation",
-        "conversation" => "The conversation",
-        "session" => "A session",
-        "project" => "A project",
-        "app" => "An App",
-        "profile" => "A profile",
-        "account" => "An Account",
-        "pool" => "A pool",
-        "task" => "A task",
-        "turn_summary" => "A question",
-        "memory" => "A memory",
-        _ => "A note",
-    }
-}
-
-/// Reads names: live records for pointers, the record's words for a
-/// memory, the question for a turn, the label for a fact.
+/// Reads the names of the nodes a map draws, in one go: an entity by its
+/// name snapshot, a memory by its sentence, anything else by its kind's
+/// word ("A session").
 pub struct Namer<'a> {
     /// The store.
     pub storage: &'a Storage,
-    /// The records, read once for the whole map (None: names by kind).
-    pub world: Option<&'a World>,
+    /// Now (a pattern's "since" and "today").
+    pub now_ms: i64,
 }
 
 impl Namer<'_> {
-    fn name(&self, key: &str, kind: &str, label: Option<&str>) -> String {
-        let read = self
-            .world
-            .and_then(|world| resolve(self.storage, world, key, label))
-            .map(|r| r.name);
-        read.filter(|n| !n.trim().is_empty())
-            .unwrap_or_else(|| kind_name(kind).to_owned())
+    /// The names of `keys` that can be said.
+    fn names(&self, keys: &[&str]) -> HashMap<String, String> {
+        let rows = self.storage.memory_screen().items(keys).unwrap_or_default();
+        let mut wanted = BTreeSet::new();
+        for row in &rows {
+            if pack::kind(&row.kind).is_some_and(|k| k.sort == Sort::Entity) {
+                wanted.insert(row.key.clone());
+            }
+            memory_screen::named_in(&row.props, &mut wanted);
+        }
+        let names = Names::read(self.storage, &wanted);
+        rows.iter()
+            .filter_map(|row| {
+                let name = match names.chip(&row.key) {
+                    Some(chip) => chip.name,
+                    None => memory_screen::sentence(self.storage, &names, row, self.now_ms)?,
+                };
+                Some((row.key.clone(), name))
+            })
+            .collect()
     }
+}
+
+/// A node's word when it can't be named ("A session").
+fn kind_name(kind: &str) -> String {
+    pack::kind(kind).map_or_else(|| "A memory".to_owned(), |k| k.a_word.to_owned())
+}
+
+/// A node of this kind is one of the list's memories (it opens a
+/// detail of its own).
+fn is_item(kind: &str) -> bool {
+    pack::listed_kinds().any(|k| k.name == kind)
 }
 
 struct Candidate {
@@ -186,11 +165,10 @@ fn links_of(snap: &Snapshot, id: NodeId, cap: usize) -> (Vec<Candidate>, usize) 
 /// the strongest `per_hop` links (1..=[`PER_HOP_MAX`]) of each node per
 /// step, at most [`NODES_MAX`] nodes. An unknown focus is an empty map.
 #[must_use]
-pub fn around<S: std::hash::BuildHasher>(
+pub fn around(
     snap: &Snapshot,
     pack: &Pack,
     namer: &Namer<'_>,
-    labels: &dyn Fn(&[NodeId]) -> Labels<S>,
     focus: &str,
     hops: u32,
     per_hop: u32,
@@ -242,8 +220,11 @@ pub fn around<S: std::hash::BuildHasher>(
         }
         frontier = next;
     }
-    let ids: Vec<NodeId> = order.iter().map(|(id, _)| *id).collect();
-    let labels = labels(&ids);
+    let keys: Vec<String> = order
+        .iter()
+        .filter_map(|(id, _)| snap.node(*id).map(|e| e.key.to_string()))
+        .collect();
+    let said = namer.names(&keys.iter().map(String::as_str).collect::<Vec<_>>());
     for (id, hop) in order {
         let Some(entry) = snap.node(id) else {
             continue;
@@ -257,7 +238,10 @@ pub fn around<S: std::hash::BuildHasher>(
         let more = links_of(snap, id, 0).1.saturating_sub(drawn);
         map.nodes.push(BotMapNodeInfo {
             key: entry.key.to_string(),
-            name: namer.name(&entry.key, &kind, labels.get(&id).map(String::as_str)),
+            name: said
+                .get(&entry.key.to_string())
+                .cloned()
+                .unwrap_or_else(|| kind_name(&kind)),
             item: is_item(&kind),
             hop,
             tier: entry.tier.as_str().to_owned(),
@@ -274,7 +258,7 @@ pub fn around<S: std::hash::BuildHasher>(
                 from,
                 to,
                 kind: kind.to_owned(),
-                words: link_words(kind).to_owned(),
+                words: pack::link_words(kind).to_owned(),
             });
         }
     }

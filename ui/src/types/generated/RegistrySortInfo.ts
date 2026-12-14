@@ -12,4 +12,8 @@ sort: MemorySort,
 /**
  * Its word ("Pattern", "You said").
  */
-word: string, };
+word: string, 
+/**
+ * Its memories are the memory screen's rows (§9).
+ */
+listed: boolean, };

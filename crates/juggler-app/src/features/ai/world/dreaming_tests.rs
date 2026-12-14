@@ -98,7 +98,7 @@ fn old_events_roll_up_into_their_pattern_with_its_dates_and_shape() {
     let later = thu + 21 * DAY + (retention * 86_400_000.0) as i64 + DAY;
     let done = dream(&state, later);
     assert_eq!(done.rolled_up, 4, "{done:?}");
-    assert!(done.moved.iter().all(|(_, verb)| *verb == "rolled up"));
+    assert!(done.moved.iter().all(|(_, verb)| *verb == "rolled_up"));
     let storage = state.storage.lock().unwrap();
     let reader = storage.world();
     assert!(reader.of_kind("event", 0, 10).unwrap().is_empty());

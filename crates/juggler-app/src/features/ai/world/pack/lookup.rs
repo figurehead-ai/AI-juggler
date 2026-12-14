@@ -13,10 +13,10 @@ use juggler_core::storage::memory::world as stored;
 
 use super::events::EVENTS;
 use super::facts::{FORMS, PREDICATES, QUALITIES};
-use super::kinds::{ALIASES, KINDS, LINKS};
+use super::kinds::{ALIASES, KINDS, LINK_WORDS, LINKS, RECORDS};
 use super::types::{
     AliasKind, Bucket, EventKind, Field, FormKind, LinkKind, NodeKind, Predicate, QualityDim,
-    Scale, Sort, Source,
+    RecordKind, Said, Scale, Sort, Source,
 };
 
 /// Every node kind.
@@ -185,6 +185,39 @@ pub fn alias_kind(name: &str) -> Option<&'static AliasKind> {
 #[must_use]
 pub const fn links() -> &'static [LinkKind] {
     LINKS
+}
+
+/// A link kind in words, read from source to target ("runs in"); "linked
+/// to" for one the registry gives none.
+#[must_use]
+pub fn link_words(name: &str) -> &'static str {
+    LINK_WORDS
+        .iter()
+        .find(|(link, _)| *link == name)
+        .map_or("linked to", |(_, words)| *words)
+}
+
+/// The ADR-0037 record kinds a `memory` node's row may hold, with their
+/// sort.
+#[must_use]
+pub const fn records() -> &'static [RecordKind] {
+    RECORDS
+}
+
+/// The sort of a row whose node points at a record of `name`; `None`: no
+/// row.
+#[must_use]
+pub fn record_sort(name: &str) -> Option<Sort> {
+    RECORDS.iter().find(|r| r.name == name).map(|r| r.sort)
+}
+
+/// The node kinds the memory screen lists (§9): a memory sort's kinds
+/// that hold words of their own or point at what does. Entities and
+/// events are not among them.
+pub fn listed_kinds() -> impl Iterator<Item = &'static NodeKind> {
+    KINDS
+        .iter()
+        .filter(|k| k.sort.listed() && k.said != Said::Pointer)
 }
 
 /// The sort of whatever the registry calls `name`: a node kind, an event

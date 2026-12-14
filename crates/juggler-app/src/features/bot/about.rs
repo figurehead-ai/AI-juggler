@@ -230,7 +230,11 @@ fn memory_lines(
         out.extend(sorts_line(&storage.world()).map(|line| (Source::Bot, line)));
     }
     let held = if installed {
-        storage.memory_screen().record_nodes().unwrap_or_default()
+        let entities: Vec<&str> = crate::features::ai::world::pack::entity_kinds().collect();
+        storage
+            .memory_screen()
+            .record_nodes(&entities)
+            .unwrap_or_default()
     } else {
         Vec::new()
     };
@@ -262,30 +266,27 @@ fn kept_lines(
     installed: bool,
     out: &mut Vec<(Source, String)>,
 ) {
-    let screen = if installed {
-        storage.memory_screen().counts().unwrap_or_default()
+    let (asked, facts) = if installed {
+        super::memory_screen::kept_counts(storage)
     } else {
-        juggler_core::storage::memory::screen::ScreenCounts::default()
+        (0, 0)
     };
-    if screen.asked > 0 {
+    if asked > 0 {
         out.push((
             Source::Bot,
-            if screen.asked == 1 {
+            if asked == 1 {
                 "- I keep a short summary of 1 earlier question of yours.".to_owned()
             } else {
-                format!(
-                    "- I keep short summaries of {} of your earlier questions.",
-                    screen.asked
-                )
+                format!("- I keep short summaries of {asked} of your earlier questions.")
             },
         ));
     }
-    if screen.facts > 0 {
+    if facts > 0 {
         out.push((
             Source::Bot,
             format!(
                 "- I keep {} I learned about your work.",
-                plural(screen.facts, "fact", "facts and rules")
+                plural(facts, "fact", "facts and rules")
             ),
         ));
     }

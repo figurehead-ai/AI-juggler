@@ -51,7 +51,9 @@ pub struct Consolidated {
     pub contradicted: usize,
     /// Reflections whose evidence is gone, retired.
     pub retired: usize,
-    /// (key, verb) per item moved, at most [`MOVED_LOGGED`].
+    /// (key, verb) per item moved, at most [`MOVED_LOGGED`]; the verb is a
+    /// code (`rolled_up`, `promoted`, `contradicted`, `retired`): the log
+    /// refuses words, and with them the whole pass's line.
     pub moved: Vec<(String, &'static str)>,
     /// Items moved past the log's [`MOVED_LOGGED`].
     pub moved_more: usize,
@@ -181,7 +183,7 @@ fn roll_up(
             key: row.key.clone(),
         });
         out.rolled_up += 1;
-        out.moved(&row.key, "rolled up");
+        out.moved(&row.key, "rolled_up");
         true
     });
     for (row, n) in patterns {

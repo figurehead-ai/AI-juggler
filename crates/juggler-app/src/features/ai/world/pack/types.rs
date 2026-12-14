@@ -63,6 +63,39 @@ impl Sort {
         }
     }
 
+    /// Its memories are the memory screen's rows (§9: Patterns, States,
+    /// Notes, Commitments and Procedures, reflections among them). An
+    /// entity is a row's chip, an event its dated evidence, a quality a
+    /// word on its bearer: none is a row of its own.
+    #[must_use]
+    pub const fn listed(self) -> bool {
+        matches!(
+            self,
+            Self::Pattern | Self::State | Self::Note | Self::Commitment | Self::Procedure
+        )
+    }
+
+    /// Its code, as the wire and the screen's filter say it.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Entity => "entity",
+            Self::Event => "event",
+            Self::Pattern => "pattern",
+            Self::State => "state",
+            Self::Quality => "quality",
+            Self::Note => "note",
+            Self::Commitment => "commitment",
+            Self::Procedure => "procedure",
+        }
+    }
+
+    /// The sort a code names.
+    #[must_use]
+    pub fn of_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.code() == code)
+    }
+
     /// The word the memory screen's second line says for it (§9).
     #[must_use]
     pub const fn word(self) -> &'static str {
@@ -82,6 +115,48 @@ impl Sort {
 /// The word for a reflection (a State or Procedure Bot wrote while idle,
 /// `authority = model`, §3): its row says Bot noticed it.
 pub const REFLECTION_WORD: &str = "Bot noticed";
+
+/// The memory screen's code for a reflection (its filter and its rows'
+/// sort): any listed memory the model wrote, whatever its sort.
+pub const REFLECTION: &str = "reflection";
+
+/// Where a node's words come from, so the memory screen and the map say
+/// it without a `match` over kind names (§9: "each row's first line is
+/// the sentence Bot itself uses").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Said {
+    /// A pointer: it holds no words; it is named from its name snapshot
+    /// (an entity: a row's chip, never a row).
+    Pointer,
+    /// The ADR-0037 record it points at holds them (`memory:<subject>`).
+    Record,
+    /// The Chat turn it points at holds them (the question).
+    Turn,
+    /// Its own trusted label (a Note's, a Watch's or a Rule's sentence,
+    /// written whole by the write path).
+    Label,
+    /// Its event kind's sentence, how often, on how many days, since when
+    /// ([`super::super::outcome_reason::pattern_line`]).
+    Pattern,
+    /// Its event kind's sentence, how often in its bucket and when.
+    Event,
+    /// Its predicate's sentence, subject and object named.
+    State,
+}
+
+/// An ADR-0037 record kind a `memory` node points at, and the sort its
+/// row is on the memory screen (§10a: told notes and preferences are
+/// Notes, a watch is a Commitment, what was noticed from the user's own
+/// actions is a Pattern of their behaviour). A record kind not here is
+/// no row (a question, an answer, a digest: their turns and reports
+/// show them).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RecordKind {
+    /// The record kind (`juggler_core`'s `Kind` code).
+    pub name: &'static str,
+    /// The sort its row is.
+    pub sort: Sort,
+}
 
 /// A kind's family on the memory map: its colour group (the map's
 /// categorical marks, COL-10).
@@ -246,9 +321,11 @@ pub struct NodeKind {
     pub retire_when: Option<f64>,
     /// Entity: an answer that cites a record of it links the turn to it.
     pub cited_by_turns: bool,
-    /// Entity (0.5.7–0.5.9's screen, until the memory screen moves to
-    /// v2's rows): listed while the score keeps it for an outcome.
-    pub listed_when_kept: bool,
+    /// Where its words come from (the screen's rows, the map's names).
+    pub said: Said,
+    /// An entity whose word is its name (the user: "You"); every other
+    /// entity is named from its name snapshot, or isn't said.
+    pub self_named: bool,
     /// Entity: the Bot row kind (wire name) whose rows are records of it.
     pub row: Option<&'static str>,
     /// Entity: its name is the part of its record's title before
@@ -287,7 +364,8 @@ impl NodeKind {
             dormant_after: None,
             retire_when: None,
             cited_by_turns: false,
-            listed_when_kept: false,
+            said: Said::Label,
+            self_named: false,
             row: None,
             name_head: false,
         }
@@ -306,6 +384,7 @@ impl NodeKind {
         Self {
             strong_key,
             name_from,
+            said: Said::Pointer,
             tiers: KEEP,
             ..Self::new(name, Sort::Entity)
         }

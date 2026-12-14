@@ -17,6 +17,10 @@ sorts: Array<RegistrySortInfo>,
  */
 reflection_word: string, 
 /**
+ * The screen's code for a reflection (its sort filter).
+ */
+reflection: string, 
+/**
  * The node kinds.
  */
 kinds: Array<RegistryKindInfo>, 

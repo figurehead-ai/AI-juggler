@@ -33,6 +33,7 @@ import type { BotMemoriesInfo } from "./BotMemoriesInfo";
 import type { BotMemoryDetailInfo } from "./BotMemoryDetailInfo";
 import type { BotMemoryItemInfo } from "./BotMemoryItemInfo";
 import type { BotMemoryMapInfo } from "./BotMemoryMapInfo";
+import type { BotMemorySubjectInfo } from "./BotMemorySubjectInfo";
 import type { BotMemorySummaryInfo } from "./BotMemorySummaryInfo";
 import type { BotMentionInfo } from "./BotMentionInfo";
 import type { BotPageInfo } from "./BotPageInfo";
@@ -483,8 +484,12 @@ export interface Commands {
   bot_memory_detail: { args: { key: string }; result: BotMemoryDetailInfo | null };
   /** Write features::bot::memory_commands::bot_memory_forget_all */
   bot_memory_forget_all: { args: Record<string, never>; result: BotForgotAllInfo };
+  /** Write features::bot::memory_commands::bot_memory_forget_item */
+  bot_memory_forget_item: { args: { key: string }; result: void };
   /** Read features::bot::memory_commands::bot_memory_page */
-  bot_memory_page: { args: { tier?: string | null; origin?: string | null; words?: string | null; page: PageRequest }; result: Page<BotMemoryItemInfo> };
+  bot_memory_page: { args: { tier?: string | null; sort?: string | null; subject?: string | null; words?: string | null; page: PageRequest }; result: Page<BotMemoryItemInfo> };
+  /** Read features::bot::memory_commands::bot_memory_subjects */
+  bot_memory_subjects: { args: { tier?: string | null; sort?: string | null; words?: string | null; page: PageRequest }; result: Page<BotMemorySubjectInfo> };
   /** Read features::bot::memory_commands::bot_memory_summary */
   bot_memory_summary: { args: Record<string, never>; result: BotMemorySummaryInfo };
   /** Read features::bot::mention::bot_mention */

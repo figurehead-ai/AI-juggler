@@ -1,12 +1,14 @@
 /**
- * 0.5.6 — the Bot memory screen's words, in one place (the screen, its
- * tests and the gallery read them).
+ * 0.5.6, 0.5.10 — the Bot memory screen's words, in one place (the
+ * screen, its tests and the gallery read them). A kind's and a sort's
+ * words are the registry's (`MEMORY_REGISTRY`): kinds are data.
  */
-import type { MemorySource, MemoryTier } from "../../../lib/ipc/bot-memory-screen";
+import type { MemoryTier } from "../../../lib/ipc/bot-memory-screen";
 import { THIS_MACHINE_IN_TEXT } from "../../../lib/machine-words";
+import { MEMORY_REGISTRY } from "../../../types/generated/memoryRegistry";
 
 export const MEMORY = {
-  lede: "What Bot keeps, where each item came from, why it’s kept and when it was last used. Facts about your sessions and usage are read fresh for each question, never stored.",
+  lede: "What Bot keeps about your work, as it says it: what keeps happening, what holds, what you told it. Each shows how many times it happened and when, where it came from, and when Bot last used it. Your sessions’ and usage’s live state is read fresh for each question, never stored.",
   views: "Show memory as",
   viewList: "List",
   viewMap: "Map",
@@ -26,20 +28,34 @@ export const MEMORY = {
   permanentHelp: "You told Bot this. It stays until you change or forget it.",
   awayHelp: "Unused for a while: kept, left out of answers",
   allTiers: "Show every tier",
-  sources: "Where it came from",
+  sorts: "What kind of memory",
   all: "All",
-  told: "Told",
-  noticed: "Noticed",
-  asked: "Asked",
-  facts: "Facts and rules",
+  list: "What Bot keeps",
   find: "Find in memory",
-  newest: "Newest use first",
+  newest: "By what it’s about, newest use first",
+  subjects: "What it’s about",
+  subjectsHelp: "Pick one to see only its memories.",
+  allSubjects: "Everything",
+  subjectsNone: "Nothing yet.",
+  subjectsMore: "Show more",
+  subjectGone: "no longer in AI Juggler",
+  events: (n: number) => (n === 1 ? "from 1 event" : `from ${n} events`),
+  correct: "Correct",
+  correctAs: (text: string) => `Remember: ${text}`,
+  openThing: "Open",
+  openAs: (word: string, name: string) => `Open ${word} ${name}`,
+  forgetItemAsk: "Forget this memory?",
+  forgetAsk: (text: string) => `Forget “${text}”? Bot learns it again only if it keeps happening.`,
   more: (left: number) => `Show ${Math.min(20, left)} more · ${left} left`,
   empty: "Nothing yet. Say “Remember: shop matters most” in the conversation; what Bot notices and learns shows here too.",
-  noneHere: "Nothing here.",
+  noneHere: "Nothing here. Try another kind of memory or every tier.",
   noneFound: (words: string) => `Nothing in memory holds “${words}”.`,
   close: "Close",
   cameFrom: "Where it came from",
+  evidence: "What it rests on",
+  evidenceNone: "Nothing dated: it holds as a fact.",
+  evidenceGone: "its record is no longer kept",
+  evidenceMore: (n: number) => `and ${n} earlier`,
   whyKept: "Why it’s kept",
   howItMoves: "Its tier",
   usedIn: "When Bot used it",
@@ -67,16 +83,9 @@ export const MEMORY = {
 
 const TIER_WORDS: Record<Exclude<MemoryTier, "away">, string> = { short: MEMORY.short, mid: MEMORY.mid, long: MEMORY.long };
 
-const SOURCE_WORDS: Record<MemorySource, string> = { told: "You said", noticed: "Bot noticed", asked: "You asked", facts: "Fact" };
-
 /** A tier's name ("Short-term"); "" for one this screen doesn't know. */
 export function tierWords(tier: string): string {
   return tier === "short" || tier === "mid" || tier === "long" ? TIER_WORDS[tier] : "";
-}
-
-/** Where an item came from, in words ("You said"). */
-export function sourceWords(source: string): string {
-  return source === "told" || source === "noticed" || source === "asked" || source === "facts" ? SOURCE_WORDS[source] : "";
 }
 
 /** "used 5 times", "used once", "not used yet". */
@@ -84,31 +93,16 @@ export function usesWords(uses: number): string {
   return uses === 0 ? "not used yet" : uses === 1 ? "used once" : `used ${uses} times`;
 }
 
-/** A map link's kind, as a node's kind reads ("Session", "Project"). */
-export const KIND_WORDS: Record<string, string> = {
-  session: "Session",
-  project: "Project",
-  app: "App",
-  profile: "Profile",
-  account: "Account",
-  pool: "Pool",
-  task: "Task",
-  memory: "Memory",
-  turn_summary: "Question",
-  topic: "Topic",
-  conversation: "Conversation",
-  user: "You",
-  fact: "Fact",
-  rule: "Rule",
-  question: "Question",
-  preference: "Preference",
-  behaviour: "Habit",
-};
+/** A node kind's word, as the registry says it ("Session", "Habit");
+ * a kind it doesn't know: none. */
+export function kindWord(kind: string): string {
+  return MEMORY_REGISTRY.kinds.find((k) => k.name === kind)?.word ?? "";
+}
 
 /** The upkeep log's words. */
 export const DREAMS = {
   title: "Upkeep",
-  lede: "About once an hour Bot tidies its memory: what you keep using moves up a tier, what you don’t steps down or is put away, and duplicates are merged. What you told Bot is never changed, merged or put away.",
+  lede: "About once an hour Bot tidies its memory: what happened is counted into its patterns, old events are rolled up into them, Bot’s own ideas are checked against what keeps happening, what you keep using moves up a tier and what you don’t steps down or is put away. What you told Bot is never changed, merged or put away.",
   changesOnly: "Only passes that changed something",
   allPasses: "Every pass",
   filter: "Which passes",
@@ -119,11 +113,23 @@ export const DREAMS = {
   promoted: (n: number) => `${n} moved up a tier`,
   decayed: (n: number) => `${n} stepped down`,
   archived: (n: number) => `${n} put away`,
-  folded: (n: number) => `${n} questions folded into their topic`,
-  merged: (n: number) => `${n} duplicates merged`,
+  folded: (n: number) => (n === 1 ? "1 question folded into its topic" : `${n} questions folded into their topic`),
+  merged: (n: number) => (n === 1 ? "1 duplicate merged" : `${n} duplicates merged`),
   proposed: (n: number) => `${n} marked as probably the same`,
-  pruned: (n: number) => `${n} weak links dropped`,
+  pruned: (n: number) => (n === 1 ? "1 weak link dropped" : `${n} weak links dropped`),
+  events: (n: number) => (n === 1 ? "1 thing that happened counted" : `${n} things that happened counted`),
+  rolledUp: (n: number) => (n === 1 ? "1 old event rolled up into its pattern" : `${n} old events rolled up into their patterns`),
+  shaped: (n: number) => (n === 1 ? "1 pattern’s usual day and time worked out" : `${n} patterns’ usual day and time worked out`),
+  confirmed: (n: number) => `${n} of Bot’s ideas confirmed by what kept happening`,
+  contradicted: (n: number) => `${n} of Bot’s ideas put away: what happened since disagrees`,
+  retired: (n: number) => `${n} of Bot’s ideas retired: what they rested on is gone`,
+  reflected: (n: number) => (n === 1 ? "Bot noticed 1 new thing" : `Bot noticed ${n} new things`),
+  reflectedDropped: (n: number) => `${n} left out: a name or number didn’t match what it cites`,
+  moved: "What moved",
+  movedVerb: { rolled_up: "Rolled up", promoted: "Confirmed", contradicted: "Put away", retired: "Retired" } as Record<string, string>,
+  movedGone: "forgotten since",
+  movedMore: (n: number) => `and ${n} more`,
   putAway: "Put away in this pass",
   putAwayMore: (n: number) => `and ${n} more`,
-  notRecorded: "Which items moved up, stepped down or were merged isn’t recorded, only how many.",
+  notRecorded: "Which memories moved up a tier, stepped down or were merged isn’t recorded, only how many.",
 } as const;

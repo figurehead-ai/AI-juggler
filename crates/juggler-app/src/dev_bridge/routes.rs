@@ -474,6 +474,10 @@ pub const NOT_SERVED: &[(&str, &str)] = &[
         "the memory screen's list is the user's own words (ADR-0037 §9: never off this Mac's own process, as bot_memories); the real window walks it",
     ),
     (
+        "features::bot::memory_commands::bot_memory_subjects",
+        "the memory screen's subjects name what the user's memories are about (ADR-0037 §9, as bot_memories); the real window walks it",
+    ),
+    (
         "features::bot::memory_commands::bot_memory_detail",
         "one memory opened: the user's own words and questions (ADR-0037 §9, as bot_memories); the real window walks it",
     ),

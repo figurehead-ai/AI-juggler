@@ -52,13 +52,14 @@ pub use lookup::{
     AliasMap, Aliases, NoAliases, alias_kind, alias_kinds, bucket_key, embedded_entity_kinds,
     embedded_kinds, entity, entity_key, entity_key_in, entity_kinds, entity_of_row, event,
     event_for_notice, event_key, event_key_split, events, form, form_key, forms, is_entity, kind,
-    kind_of_key, kinds, links, names, pattern_key, pattern_key_split, pattern_sentence,
-    placeholders, predicate, predicates, qualities, quality, record_links, rekey, render, sort_of,
-    state_key, times_words, valence,
+    kind_of_key, kinds, link_words, links, listed_kinds, names, pattern_key, pattern_key_split,
+    pattern_sentence, placeholders, predicate, predicates, qualities, quality, record_links,
+    record_sort, records, rekey, render, sort_of, state_key, times_words, valence,
 };
 pub use types::{
     ASKED, AliasKind, Bucket, Cardinality, EventKind, Family, Field, FormKind, KEEP, LinkKind,
-    NodeKind, Object, Predicate, QualityDim, REFLECTION_WORD, Role, Scale, Sort, Source, Walk,
+    NodeKind, Object, Predicate, QualityDim, REFLECTION, REFLECTION_WORD, RecordKind, Role, Said,
+    Scale, Sort, Source, Walk,
 };
 pub use ui::{
     MemoryRegistryInfo, RegistryEventInfo, RegistryKindInfo, RegistryNameInfo, RegistrySortInfo,

@@ -74,10 +74,7 @@ fn every_node_kind_is_valid() {
                 k.strong_key.is_empty() && k.alias_keys.is_empty(),
                 "{n}: keys are an entity's"
             );
-            assert!(
-                !k.listed_when_kept && !k.cited_by_turns && k.row.is_none(),
-                "{n}"
-            );
+            assert!(!k.self_named && !k.cited_by_turns && k.row.is_none(), "{n}");
             assert!(k.dormant_after.is_none() && k.retire_when.is_none(), "{n}");
         }
     }
@@ -534,5 +531,59 @@ fn row_kinds_wire_names_are_serdes() {
         BotRowKind::Project,
     ] {
         assert_eq!(serde_json::to_value(row).unwrap(), row.wire());
+    }
+}
+
+/// The memory screen's rows come from the registry (§9): the listed
+/// kinds are the memory sorts' (never an entity, never an event), each
+/// says its words some way, a record kind's row is on a listed sort, and
+/// every link kind has its words on the map.
+#[test]
+fn the_screen_reads_its_rows_and_words_from_the_registry() {
+    use super::super::pack::{Said, link_words, listed_kinds, record_sort, records};
+    let listed: Vec<&str> = listed_kinds().map(|k| k.name).collect();
+    assert!(!listed.is_empty());
+    for k in listed_kinds() {
+        assert!(k.sort.listed(), "{}", k.name);
+        assert_ne!(k.said, Said::Pointer, "{}", k.name);
+    }
+    for k in kinds() {
+        if k.sort == Sort::Entity {
+            assert_eq!(k.said, Said::Pointer, "{}: an entity is a chip", k.name);
+            assert!(!listed.contains(&k.name));
+        }
+        if k.sort == Sort::Event {
+            assert!(
+                !listed.contains(&k.name),
+                "{}: an event is evidence",
+                k.name
+            );
+        }
+    }
+    // Exactly the self-named entity is the user.
+    let named: Vec<&str> = kinds()
+        .iter()
+        .filter(|k| k.self_named)
+        .map(|k| k.name)
+        .collect();
+    assert_eq!(named, ["user"]);
+    for r in records() {
+        assert!(r.sort.listed(), "{}", r.name);
+        assert!(
+            juggler_core::storage::memory::Kind::parse(r.name).is_some(),
+            "{}: a record kind",
+            r.name
+        );
+    }
+    assert_eq!(record_sort("asked"), None, "a question asked is no row");
+    for l in links() {
+        assert_ne!(link_words(l.name), "linked to", "{}: words", l.name);
+    }
+    for s in Sort::ALL {
+        assert_eq!(Sort::of_code(s.code()), Some(s));
+        assert_eq!(
+            serde_json::to_value(s).unwrap(),
+            serde_json::json!(s.code())
+        );
     }
 }

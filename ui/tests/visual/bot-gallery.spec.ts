@@ -140,6 +140,11 @@ const BEFORE: Record<string, (page: Page) => Promise<void>> = {
     await expect(links.nth(0)).toHaveAttribute("data-place", "guide:accounts#add-an-app");
     await expect(links.nth(1)).toHaveAttribute("data-place", "settings:usage-readings");
   },
+  memoryopen: async (page) => {
+    await page.getByTestId("bot-memory-text").filter({ hasText: "usage limit" }).click();
+    await expect(page.getByTestId("bot-memory-evidence")).toBeVisible();
+    await page.getByTestId("bot-memory-evidence").scrollIntoViewIfNeeded();
+  },
   forget: async (page) => {
     await page.getByTestId("bot-memory-forget").first().click();
     await expect(page.getByTestId("bot-forget-backups")).not.toBeEmpty();

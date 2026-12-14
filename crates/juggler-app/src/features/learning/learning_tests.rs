@@ -319,7 +319,9 @@ fn acts_become_an_observed_item_on_the_memory_screen_and_in_the_next_answer() {
     cited.project_id = Some(project.into());
     let noticed = |state: &std::sync::Arc<crate::state::AppState>| {
         let storage = state.storage.lock().unwrap();
-        storage.memory_screen().counts().unwrap().noticed
+        crate::features::bot::memory_screen::summary(&storage)
+            .unwrap()
+            .noticed
     };
     assert_eq!(noticed(&state), 0);
     {
@@ -458,7 +460,12 @@ fn a_busy_day_is_noticed_at_once_then_firmed_up_or_let_go() {
     assert_eq!(pass(&state).written, 1);
     let record = {
         let storage = state.storage.lock().unwrap();
-        assert_eq!(storage.memory_screen().counts().unwrap().noticed, 1);
+        assert_eq!(
+            crate::features::bot::memory_screen::summary(&storage)
+                .unwrap()
+                .noticed,
+            1
+        );
         storage
             .memory()
             .current_of_kind(Kind::Observed, None, 10)
@@ -610,7 +617,13 @@ fn what_bot_notices_becomes_world_nodes_and_its_forget_takes_them() {
     );
     let record = {
         let storage = state.storage.lock().unwrap();
-        assert_eq!(storage.memory_screen().counts().unwrap().noticed, 1, "once");
+        assert_eq!(
+            crate::features::bot::memory_screen::summary(&storage)
+                .unwrap()
+                .noticed,
+            1,
+            "once"
+        );
         storage
             .memory()
             .current_of_kind(Kind::Observed, None, 10)
@@ -696,7 +709,12 @@ fn an_older_observed_record_is_linked_and_forget_learned_clears_the_nodes() {
     );
     {
         let storage = state.storage.lock().unwrap();
-        assert_eq!(storage.memory_screen().counts().unwrap().noticed, 2);
+        assert_eq!(
+            crate::features::bot::memory_screen::summary(&storage)
+                .unwrap()
+                .noticed,
+            2
+        );
         forget_learned(&storage, now).unwrap();
     }
     let storage = state.storage.lock().unwrap();

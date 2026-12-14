@@ -1,15 +1,20 @@
 /**
- * 0.5.6 — one memory opened (a list row, or a node on the map): where it
- * came from, why it's kept, its tier and how it moves, when Bot used it,
- * older versions, and what it's connected to (one step out, the closest
- * six, drawn small; each opens on the map). Read only when opened.
+ * 0.5.6, 0.5.10 — one memory opened (a list row, or a node on the map):
+ * where it came from, why it's kept, the dated events it rests on (each
+ * with what its record says while it is kept), its tier and how it moves,
+ * when Bot used it, older versions, and what it's connected to (one step
+ * out, the closest six, drawn small; each opens on the map). Read only
+ * when opened.
  */
 import { LoadingState } from "../../LoadingState";
 import type { LoadState } from "../../../lib/loading";
 import { useEffect, useState, type JSX } from "react";
 import { memoryDetail, type BotMemoryDetailInfo, type BotMemoryMapInfo } from "../../../lib/ipc/bot-memory-screen";
-import { agoWords, clock, dayWords } from "../../../lib/time-words";
-import { KIND_WORDS, MEMORY } from "./memory-words";
+import { agoWords, clock, dayWords, pastWhen } from "../../../lib/time-words";
+import { kindWord, MEMORY } from "./memory-words";
+import { chipRow } from "../../../lib/bot-memory-items";
+import { opens, useBotNav } from "../bot-nav";
+import type { BotMemoryChipInfo } from "../../../types/generated/BotMemoryChipInfo";
 
 const LABEL = "section-label mt-2.5 first:mt-0";
 const LINK = "rounded text-meta font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60";
@@ -70,8 +75,8 @@ function MiniMap({ map, onOpen }: { map: BotMemoryMapInfo; onOpen?: (key: string
       <ul className="flex flex-wrap gap-1.5" aria-label={MEMORY.connected}>
         {around.map((n) => (
           <li key={n.key}>
-            <button type="button" className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-surface-2 px-2 text-label text-ink-2 outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60" onClick={() => onOpen?.(n.key)} aria-label={`${words(n.key)} ${KIND_WORDS[n.kind] ?? ""} ${n.name}: ${MEMORY.onMap}`}>
-              <span className="text-muted">{KIND_WORDS[n.kind] ?? ""}</span>
+            <button type="button" className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-surface-2 px-2 text-label text-ink-2 outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60" onClick={() => onOpen?.(n.key)} aria-label={`${kindWord(n.kind)} ${n.name} (${words(n.key)}): ${MEMORY.onMap}`}>
+              <span className="text-muted">{kindWord(n.kind)}</span>{" "}
               {named(n.name)}
             </button>
           </li>
@@ -99,6 +104,23 @@ export function DetailBody({ detail, now, onMap, narrow = false }: { detail: Bot
         </dd>
         <dt className={LABEL}>{MEMORY.whyKept}</dt>
         <dd className="text-body text-ink-2">{detail.why_kept}</dd>
+        {detail.item.events > 0 && (
+          <>
+            <dt className={LABEL}>{MEMORY.evidence}</dt>
+            <dd className="text-body text-ink-2">
+              <ul className="flex flex-col gap-0.5" data-testid="bot-memory-evidence">
+                {detail.evidence.map((e, i) => (
+                  <li key={`${e.at_ms}-${i}`}>
+                    <span className="tabular-nums">{pastWhen(e.at_ms, now)}</span>
+                    {e.kept ? <>, {e.words}</> : <span className="text-muted">, {MEMORY.evidenceGone}</span>}
+                    <EvidenceSource source={e.source} />
+                  </li>
+                ))}
+                {detail.evidence_more > 0 && <li className="text-meta text-muted">{MEMORY.evidenceMore(detail.evidence_more)}</li>}
+              </ul>
+            </dd>
+          </>
+        )}
         <dt className={LABEL}>{MEMORY.howItMoves}</dt>
         <dd className="text-body text-ink-2">{detail.moves}</dd>
         <dt className={LABEL}>{MEMORY.usedIn}</dt>
@@ -180,5 +202,20 @@ export function MemoryDetail({ itemKey, now, onMap, narrow = false }: { itemKey:
     >
       {detail && <DetailBody detail={detail} now={now} onMap={onMap} narrow={narrow} />}
     </LoadingState>
+  );
+}
+
+/** §9: an event's line opens what its record is from, while that has a page. */
+function EvidenceSource({ source }: { source: BotMemoryChipInfo | null }): JSX.Element | null {
+  const nav = useBotNav();
+  const row = source ? chipRow(source) : null;
+  if (!source || !row || !opens(row)) return null;
+  return (
+    <>
+      {" · "}
+      <button type="button" className={LINK} onClick={() => nav.openRow(row)} aria-label={MEMORY.openAs(source.word, source.name)} data-testid="bot-memory-evidence-source">
+        {source.name}
+      </button>
+    </>
   );
 }

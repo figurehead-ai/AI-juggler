@@ -8,38 +8,47 @@ export const MEMORY_REGISTRY: MemoryRegistryInfo = {
   "sorts": [
     {
       "sort": "entity",
-      "word": "Thing"
+      "word": "Thing",
+      "listed": false
     },
     {
       "sort": "event",
-      "word": "Event"
+      "word": "Event",
+      "listed": false
     },
     {
       "sort": "pattern",
-      "word": "Pattern"
+      "word": "Pattern",
+      "listed": true
     },
     {
       "sort": "state",
-      "word": "Fact"
+      "word": "Fact",
+      "listed": true
     },
     {
       "sort": "quality",
-      "word": "Quality"
+      "word": "Quality",
+      "listed": false
     },
     {
       "sort": "note",
-      "word": "You said"
+      "word": "You said",
+      "listed": true
     },
     {
       "sort": "commitment",
-      "word": "Watch"
+      "word": "Watch",
+      "listed": true
     },
     {
       "sort": "procedure",
-      "word": "Rule"
+      "word": "Rule",
+      "listed": true
     }
   ],
   "reflection_word": "Bot noticed",
+  "reflection": "reflection",
   "kinds": [
     {
       "name": "user",

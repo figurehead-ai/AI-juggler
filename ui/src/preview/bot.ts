@@ -241,6 +241,9 @@ export const STATES: Record<string, BotPreviewState> = {
   menu: { name: "menu", bot: { turns: newest(BLOCKED_NOW), count: COUNT }, jobs: BETA_ON, open: "panel", width: 1280 },
   full: { name: "full", bot: { turns: newest(BLOCKED, SHOP_YESTERDAY), count: COUNT, memories }, jobs: BETA_ON, watches: WATCHES, open: "page", width: 1280 },
   memories: { name: "memories", bot: { turns: newest(BLOCKED), count: COUNT, memories, ...memoryWorld(MEMORIES, BOT_NOW) }, jobs: BETA_ON, open: "page", tab: "memory", width: 1280 },
+  // 0.5.10 (Bot memory v2 §9): a pattern opened in place, with the dated
+  // events it rests on.
+  memoryopen: { name: "memoryopen", bot: { turns: newest(BLOCKED), count: COUNT, memories, ...memoryWorld(MEMORIES, BOT_NOW) }, jobs: BETA_ON, open: "page", tab: "memory", width: 1280 },
   forget: { name: "forget", bot: { turns: newest(BLOCKED), count: COUNT, memories }, jobs: BETA_ON, open: "page", tab: "memory", width: 1280 },
   memorymap: { name: "memorymap", bot: { turns: newest(BLOCKED), count: COUNT, memories, ...memoryWorld(MEMORIES, BOT_NOW) }, jobs: BETA_ON, open: "page", tab: "memory", view: "Map", width: 1280 },
   upkeep: { name: "upkeep", bot: { turns: newest(BLOCKED), count: COUNT, memories, ...memoryWorld(MEMORIES, BOT_NOW) }, jobs: BETA_ON, open: "page", tab: "memory", view: "Upkeep", width: 1280 },

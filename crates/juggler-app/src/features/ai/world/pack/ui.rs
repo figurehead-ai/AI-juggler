@@ -39,6 +39,8 @@ pub struct RegistrySortInfo {
     pub sort: Sort,
     /// Its word ("Pattern", "You said").
     pub word: String,
+    /// Its memories are the memory screen's rows (§9).
+    pub listed: bool,
 }
 
 /// An event kind as the UI needs it.
@@ -72,6 +74,8 @@ pub struct MemoryRegistryInfo {
     pub sorts: Vec<RegistrySortInfo>,
     /// The word a reflection's row says.
     pub reflection_word: String,
+    /// The screen's code for a reflection (its sort filter).
+    pub reflection: String,
     /// The node kinds.
     pub kinds: Vec<RegistryKindInfo>,
     /// The event kinds.
@@ -97,9 +101,11 @@ pub fn registry_info() -> MemoryRegistryInfo {
             .map(|s| RegistrySortInfo {
                 sort: *s,
                 word: s.word().to_owned(),
+                listed: s.listed(),
             })
             .collect(),
         reflection_word: super::types::REFLECTION_WORD.to_owned(),
+        reflection: super::types::REFLECTION.to_owned(),
         kinds: kinds()
             .iter()
             .map(|k| RegistryKindInfo {

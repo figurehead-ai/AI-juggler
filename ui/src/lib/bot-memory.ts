@@ -30,6 +30,14 @@ export function editMemory(memory: BotMemoryInfo): void {
   setDraft(words);
 }
 
+/** 0.5.10, Correct (§9): a memory Bot keeps is set right in the user's
+ * own words, a new note that wins over what Bot learned (Bot's evidence
+ * is never edited); the box starts from Bot's sentence. */
+export function correctMemory(text: string): void {
+  if (botState().mode === "closed") openBot();
+  setDraft(`Remember: ${text}`);
+}
+
 const undone = new Set<string>();
 
 /** Whether the memory a turn kept was undone. */

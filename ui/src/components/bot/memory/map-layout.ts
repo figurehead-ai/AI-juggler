@@ -7,6 +7,8 @@
  */
 import { MARK_COLOURS } from "../../../lib/mark-hues";
 import type { BotMemoryMapInfo } from "../../../lib/ipc/bot-memory-screen";
+import type { MemoryFamily } from "../../../types/generated/MemoryFamily";
+import { MEMORY_REGISTRY } from "../../../types/generated/memoryRegistry";
 import type { Point, View } from "../../../pages/pool/layout";
 
 /** A node's box on the map. */
@@ -16,14 +18,12 @@ export const BOX_H = 36;
 const RING = [0, 210, 400, 580];
 
 /** The kinds' families, coloured as data (categorical, COL-10): what the
- * user or Bot keeps, questions, facts and rules, AI Juggler's records. */
-export type Family = "memory" | "asked" | "fact" | "record";
+ * user or Bot keeps, questions, facts and rules, AI Juggler's records.
+ * Each kind's family is the registry's (kinds are data). */
+export type Family = MemoryFamily;
 
 export function familyOf(kind: string): Family {
-  if (kind === "memory" || kind === "preference" || kind === "behaviour") return "memory";
-  if (kind === "turn_summary" || kind === "topic" || kind === "conversation" || kind === "question") return "asked";
-  if (kind === "fact" || kind === "rule") return "fact";
-  return "record";
+  return MEMORY_REGISTRY.kinds.find((k) => k.name === kind)?.family ?? "record";
 }
 
 const css = (i: number) => {

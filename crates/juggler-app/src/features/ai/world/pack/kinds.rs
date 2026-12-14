@@ -21,7 +21,9 @@
 //! rules and Accounts 0.6; projects and tasks 0.5; memories, facts and
 //! behaviour 0.4; the rest 0.3; a turn's summary 0.2.
 
-use super::types::{ASKED, AliasKind, Family, KEEP, LinkKind, NodeKind, Sort, Walk};
+use super::types::{
+    ASKED, AliasKind, Family, KEEP, LinkKind, NodeKind, RecordKind, Said, Sort, Walk,
+};
 
 /// A project's sessions, two steps in.
 const SESSIONS_OF: Walk = Walk::inward("part_of", 2, 6).decay(0.6);
@@ -36,6 +38,7 @@ pub const KINDS: &[NodeKind] = &[
             Walk::out("works_on", 2, 4),
             Walk::out("behaves", 1, 3),
         ],
+        self_named: true,
         ..NodeKind::entity("user", "me", "").words("You", "you", "You")
     },
     NodeKind {
@@ -71,7 +74,6 @@ pub const KINDS: &[NodeKind] = &[
         importance: 0.5,
         // §10a: no rating of entity pointers (their memories are rated).
         embedded: true,
-        listed_when_kept: true,
         cited_by_turns: true,
         row: Some("project"),
         dormant_after: Some(90.0),
@@ -88,7 +90,6 @@ pub const KINDS: &[NodeKind] = &[
         half_life: 14.0,
         importance: 0.5,
         embedded: true,
-        listed_when_kept: true,
         cited_by_turns: true,
         row: Some("task"),
         dormant_after: Some(30.0),
@@ -104,7 +105,6 @@ pub const KINDS: &[NodeKind] = &[
     NodeKind {
         half_life: 90.0,
         embedded: true,
-        listed_when_kept: true,
         cited_by_turns: true,
         row: Some("app"),
         dormant_after: Some(90.0),
@@ -138,7 +138,6 @@ pub const KINDS: &[NodeKind] = &[
         half_life: 90.0,
         importance: 0.6,
         embedded: true,
-        listed_when_kept: true,
         cited_by_turns: true,
         row: Some("account"),
         // §5: folder ids and the old `account:<folder>` keys name it too.
@@ -163,7 +162,6 @@ pub const KINDS: &[NodeKind] = &[
         half_life: 7.0,
         importance: 0.3,
         embedded: true,
-        listed_when_kept: true,
         cited_by_turns: true,
         row: Some("session"),
         dormant_after: Some(30.0),
@@ -191,7 +189,6 @@ pub const KINDS: &[NodeKind] = &[
     NodeKind {
         half_life: 30.0,
         embedded: true,
-        listed_when_kept: true,
         // ADR-0040 §3.4: a pool an agent's tool read isn't one of the
         // turn's own records (the world links it later).
         cited_by_turns: false,
@@ -224,6 +221,7 @@ pub const KINDS: &[NodeKind] = &[
         max_links: &[("about", 16)],
         questions: &["Does {name} change your answer?"],
         name_from: "memories",
+        said: Said::Record,
         ..NodeKind::new("memory", Sort::Note).words("Memory", "memories", "A memory")
     },
     NodeKind {
@@ -291,6 +289,7 @@ pub const KINDS: &[NodeKind] = &[
             Walk::out("part_of", 1, 1),
         ],
         name_from: "turns",
+        said: Said::Turn,
         ..NodeKind::new("turn_summary", Sort::Event).words("Question", "questions", "A question")
     },
     // Bot memory v2's sorts (§3): written by the write path (§7). Their
@@ -306,6 +305,7 @@ pub const KINDS: &[NodeKind] = &[
             Walk::out("involves", 1, 4),
             Walk::out("instance_of", 1, 1),
         ],
+        said: Said::Event,
         ..NodeKind::new("event", Sort::Event).words("Event", "events", "An event")
     },
     NodeKind {
@@ -321,6 +321,7 @@ pub const KINDS: &[NodeKind] = &[
             Walk::inward("instance_of", 1, 5),
             Walk::inward("derived_from", 1, 2),
         ],
+        said: Said::Pattern,
         ..NodeKind::new("pattern", Sort::Pattern).words("Pattern", "patterns", "A pattern")
     },
     NodeKind {
@@ -337,6 +338,7 @@ pub const KINDS: &[NodeKind] = &[
             Walk::both("contradicts", 1, 2),
             Walk::out("derived_from", 1, 3),
         ],
+        said: Said::State,
         ..NodeKind::new("state", Sort::State).words("Fact", "facts", "A fact")
     },
     NodeKind {
@@ -528,3 +530,48 @@ pub const ALIASES: &[AliasKind] = &[AliasKind {
     is: Some("profile"),
     link: Some("uses_account"),
 }];
+
+/// The ADR-0037 records a `memory` node may point at that are memory
+/// screen rows, with their sort (§10a). The rest (a question asked, the
+/// answer shown, a digest) are the conversation's and the reports'.
+pub const RECORDS: &[RecordKind] = &[
+    RecordKind {
+        name: "note",
+        sort: Sort::Note,
+    },
+    RecordKind {
+        name: "preference",
+        sort: Sort::Note,
+    },
+    RecordKind {
+        name: "standing_request",
+        sort: Sort::Commitment,
+    },
+    RecordKind {
+        name: "observed",
+        sort: Sort::Pattern,
+    },
+];
+
+/// Each link kind in words, read from its source to its target (the
+/// map's lines: "Session “web” runs in App “Claude Code”").
+pub const LINK_WORDS: &[(&str, &str)] = &[
+    ("prefers", "prefers"),
+    ("behaves", "does"),
+    ("works_on", "works on"),
+    ("about", "about"),
+    ("part_of", "part of"),
+    ("runs_in", "runs in"),
+    ("profile_of", "profile of"),
+    ("uses_account", "uses"),
+    ("member_of", "in pool"),
+    ("asked_about", "asked about"),
+    ("derived_from", "comes from"),
+    ("contradicts", "contradicts"),
+    ("supersedes", "replaces"),
+    ("governs", "applies to"),
+    ("same_as", "same as"),
+    ("involves", "about"),
+    ("instance_of", "one of"),
+    ("maybe_same", "maybe the same as"),
+];
