@@ -2170,6 +2170,59 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
   - The `memory.maintained` payload has new fields (`events`, `waiting`, `settled`, `rolled_up`, `shaped`, `reflections`, `moved`, `moved_more`), and `memory.reflected` is a new log event. `BotDreamInfo` doesn't read them yet.
 - W2's move clears the old outcomes and rewinds `outcomes::AFTER`, so the kept notices replay as Events onto canonical keys.
 
+### AJ-E3885 Bot memory v2 (4): the consumers read the new memory: smart context, Bot's tools, briefings, learning, watches and settings, forget (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; evidence docs/qa/evidence/AJ-E3885/manifest.md) | Priority P0 | Effort L | Depends: AJ-E3884
+**Goal**: Bot memory v2's consumers step (docs/design/bot-memory-v2.md §10a, gated by §11). Every part of the app that reads or writes Bot's memory uses the new sorts through one memory API (`ai/world/memories.rs`): a memory is said whole, with whose it is and when.
+**User story**: As the maintainer, when I ask "when did Work last hit its limit?", Bot's context already holds "Account “Work” hit its usage limit 7 times on 5 days since 2 Dec", and a briefing says which of the window's events are new and which repeat. My name, language, watches and settings are memories Bot can name and forget, and Bot tells me when it left a linked record out.
+**UI**: yes (one new step line in What Bot looked at: "Left out 2 linked records it couldn’t read now (Session “old-branch”, …)")
+**Requirements**:
+1. The smart context (`assemble.rs`) SHALL:
+   - seed the Patterns, States, Notes and Commitments about every record the question, the screen or the talk names;
+   - raise an entity's rank by the salience derived from its Patterns at rank time (never stored on the entity);
+   - give a sort-aware line for `event:`, `pattern:`, `state:` (an `insight` included) and form keys: the sentence, whose it is and when;
+   - count and name each ranked node it can't read now, take no line's place with it, and show it as a step in What Bot looked at.
+2. Bot's tools SHALL return sentences with their evidence: the user card reads the name and language States; `report_prefs`' noticed lines carry the behaviour Pattern's count, days and first date; `about` counts each memory sort by `COUNT(*)`.
+3. The user's name and language SHALL be functional States on `user:me` (authority user, `derived_from` their Note record): a re-say closes the old one, a forget takes them, and an upgraded install writes them once.
+4. Briefings SHALL read the window's Events and the Patterns (new or repeated) through the memory API, and an agent's progress note SHALL be a counted Event that never quotes the agent's words as trusted.
+5. Learning's `observed` records SHALL become behaviour Patterns of the user, their counts carried over, each act an Event.
+6. A watch SHALL be a Commitment while it is asked for; a feed lean and a report preference SHALL be States of the user, written by code from the user's own setting.
+7. Forget, erase and backup SHALL cover every sort, events included; `memory_entities` SHALL stay as the frozen rows of records, and recall by a record SHALL go through the world model's links.
+8. Tests SHALL cover each rule on a fixture shaped like the maintainer's install (13 Accounts across 7 tools, limit hits over two weeks with a burst) and on the persona bank, judged by facts: names, counts, days and dates present and right; a claim never made absent.
+**UI/UX reasoning** (PAT-USE): the "Left out …" line sits with the other smart-context steps in What Bot looked at, in the same words pattern ("Brought in …", "Checked …"). It only appears when something was left out. It names up to 3 records and counts the rest, so a gap in an answer has a visible reason instead of a silent drop.
+**Performance budget**:
+- Seeding reads at most 3 memories per named record.
+- Salience reads at most 20 patterns per ranked entity.
+- The skipped list is kept for the last question only.
+- `about`'s counts are one `COUNT(*)` per sort.
+**Quality gates**:
+- juggler-app lib tests (`ai::world::consumers_tests`, `stated_tests`, `ai::memory::world_forget_tests`, `learning`, `reports::remembered`, `reports::notes`), then the full lib suite;
+- juggler-core lib tests (`world_forget`);
+- gyrus tests;
+- clippy;
+- `check_kinds_as_data`;
+- size budget, terminology and plain-words lints;
+- the UI's vitest (`bot-three-rows.test.tsx`) and tsc.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3885/manifest.md.
+**Visual testing**: none (a step line's words only; the screen is unchanged).
+**Files to touch**:
+- `crates/gyrus/src/store.rs` (reads by kind and window, counts);
+- `crates/juggler-core/src/storage/memory/{world,world_forget,retrieval,mod}.rs`, `tests/world_forget.rs`;
+- `crates/juggler-app/src/features/ai/world/{memories,assemble,resolve,stated,stated_tests,consumers_tests,gate,maintain,dreaming,mod}.rs`, `pack.rs`, `pack/{events,lookup,types}.rs`;
+- `features/ai/memory/{mod,world_forget_tests}.rs`, `features/ai/tools/reads.rs`;
+- `features/bot/{about,memory,user_card}.rs`, `bot/agent/{mod,seeded}.rs`, `bot/tools/app_reads.rs` (the smallest change: the skipped list, the card and the noticed counts);
+- `features/learning/{mod,behaviour,learning_tests}.rs`;
+- `features/reports/{remembered,remembered_tests,notes,notes_tests,check,outcome,runtime,prefs,commands,mod}.rs` (only what reads memory);
+- `features/watches/{memory,mod,runtime,commands}.rs`, `features/feed/commands/prefs.rs`;
+- `ui/src/lib/bot-status-words.ts`, `ui/src/components/bot/bot-three-rows.test.tsx`.
+**Research basis**: docs/design/bot-memory-v2.md §10a, §11; docs/research/bot-memory-v2-sources.md:
+- LongMemEval's knowledge-update and temporal categories (a functional State closes; "when" from the Pattern's dates);
+- Generative Agents' retrieval (recency × importance × relevance, with salience derived at read time);
+- complementary learning systems (Patterns derived from Events, never rewritten).
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's fourth step.
+- Done by AJ-E3886 (W5), not here: the topic passed to the tools, `graph_meaning` off the per-turn path, and `about`'s record counts by `COUNT(*)`.
+- Kept as it was, on purpose: an alias stays on its Note's memory node, not the entity's. gyrus has no un-alias, so an alias on the entity would outlive the forget of the words that made it.
+- Left for later: `graph_meaning`'s words hash kept on the node needs a gyrus schema change. A watch ended while the runtime loads isn't closed until the next pass. Two lean scopes with the same words share one State. `link.rs` still writes the old observed nodes beside the Patterns.
+- For W6 (screen): Forget everything should also call `forget_entity("user:me")`. `BotDreamInfo` doesn't read the new fields.
+
 ### AJ-E3886 Bot memory v2 (5): the world model's smart context fully on: questions on every engine, declared links written, the phrase index filled (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; questions on every engine, links and index written at sync, ablation and cost gates; evidence docs/qa/evidence/AJ-E3886/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3883
 **Goal**: Turn on every part of the north star's smart context that 0.5.9 shipped switched off (docs/design/bot-memory-v2.md §13.6–§13.9, docs/design/bot-north-star.md): reasoning questions on every engine, the links the pack declares, the keyword and phrase index over the graph, and the conversation's earlier turns. Remove the per-turn waste §13.9 names, and prove each piece live and the turn's cost within budget.
 **User story**: As someone with many Accounts, sessions and pools, I ask "what is running on Team B?" or "how are the tokens coming along?" and Bot's context already holds that Account's sessions or the session I half-named. On this Mac's own model too, Bot is told what to check about each record before it answers, and a turn costs no more for my many sessions.
