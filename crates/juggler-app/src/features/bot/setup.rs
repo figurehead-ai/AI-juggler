@@ -38,11 +38,12 @@
 //!    setup wizard runs as before and its Meet Bot step says Bot can walk
 //!    them through the rest once a model is set up. A step that can't run
 //!    yet (a pool with no project) shows disabled with its reason and the
-//!    fix (D-127 amended); permissions with nothing to allow say so.
-//! 5. *System prompts:* only topic 3's priming cards (`PermissionsStep`,
-//!    the registry's own words, `osPromptPrime` through the gate) and
-//!    Keep running's login switch (its notice said in its hint); never a
-//!    dialog without its card first (PAT-OSP).
+//!    fix (D-127 amended).
+//! 5. *System prompts:* only topic 3, which opens the setup wizard at its
+//!    Permissions step (its priming cards, the registry's own words,
+//!    `osPromptPrime` through the gate), and Keep running's login switch
+//!    (its notice said in its hint); never a dialog without its card
+//!    first (PAT-OSP).
 //! 6. *What could surprise:* being nagged, or something added behind
 //!    their back. Bot offers the walk once; after a skip it never offers
 //!    again by itself (no notification, badge or feed item); skipping one

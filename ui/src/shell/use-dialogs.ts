@@ -82,12 +82,16 @@ export function useDialogs() {
   // D-25: a fresh install opens on first run (what's here → sign in →
   // computer access); a fresh account and a folder import are its steps.
   const [firstRun, setFirstRun, firstRunAtAccess, setFirstRunAtAccess] = useFirstRun();
-  // F19 (0.5.1): Settings › Desktop apps' Find my apps… opens it too.
+  // F19 (0.5.1): Settings › Desktop apps' Find my apps… opens it too;
+  // AJ-E3871: Bot's permissions step opens it at its Permissions step.
   useEffect(() => {
-    const open = () => setFirstRun(true);
+    const open = (event: Event) => {
+      if (event instanceof CustomEvent && Reflect.get(Object(event.detail), "at") === "access") setFirstRunAtAccess(true);
+      setFirstRun(true);
+    };
     window.addEventListener(FIND_APPS, open);
     return () => window.removeEventListener(FIND_APPS, open);
-  }, [setFirstRun]);
+  }, [setFirstRun, setFirstRunAtAccess]);
   // AJ-E305 flow (b): the New project sheet. Null = closed; a string
   // pre-selects that directory (the Summary's Start here).
   const [newProjectDir, setNewProjectDir] = useState<string | null>(null);

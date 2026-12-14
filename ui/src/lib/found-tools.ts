@@ -73,6 +73,12 @@ export function findMyApps(): void {
   window.dispatchEvent(new CustomEvent(FIND_APPS));
 }
 
+/** AJ-E3871: the setup wizard at its Permissions step (each prompt primed
+ * by its card first, PAT-OSP), as a relaunch for a permission resumes it. */
+export function openSetupPermissions(): void {
+  window.dispatchEvent(new CustomEvent<{ at: "access" }>(FIND_APPS, { detail: { at: "access" } }));
+}
+
 /** Opens Add an app for `tool`, by its id. */
 export function addAppFor(tool: string): void {
   window.dispatchEvent(new CustomEvent<{ tool: string }>(ADD_APP, { detail: { tool } }));

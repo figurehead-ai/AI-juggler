@@ -6,10 +6,10 @@
  * Skip this, Skip setup, and the guide page it teaches from.
  *
  * The button opens the app's own flow, never a copy (§8): Find my apps;
- * the setup wizard's own steps inside the card (Permissions with its
- * priming cards, the registry's words, PAT-OSP; Keep running, with the
- * Usage readings switch; the tour's offer); the pool sheet; Report and
- * Notification settings. Opening it is the step done; Bot then says what
+ * the setup wizard at its Permissions step (each prompt's priming card,
+ * the registry's words, before the system asks: PAT-OSP); the wizard's
+ * Keep running step inside the card, with the Usage readings switch; the
+ * tour's offer; the pool sheet; Report and Notification settings. Opening it is the step done; Bot then says what
  * happened when the user asks for the next step. A step that can't run
  * yet shows its button disabled with the reason and the fix (D-127).
  * The name, what you use and tasks have nothing to click: the box below
@@ -19,19 +19,17 @@
  * module doc, for the card, the line under the newest answer and the
  * start screen's entry.
  */
-import { useEffect, useState, type JSX } from "react";
+import { useState, type JSX } from "react";
 import { ConfirmShell } from "./BotConfirmParts";
 import { Button } from "../primitives";
 import { IconCheck } from "../icons-controls";
-import { PermissionsStep, setupPrompts } from "../setup/PermissionsStep";
 import { KeepRunningStep } from "../setup/KeepRunningStep";
 import { TourOfferStep } from "../setup/TourOfferStep";
 import { UsageReadingsSwitch } from "../../screens/settings/UsageReadingsSwitch";
-import { findMyApps } from "../../lib/found-tools";
+import { findMyApps, openSetupPermissions } from "../../lib/found-tools";
 import { openPoolSheet } from "../../lib/pools";
 import { startTour, TOUR } from "../../lib/tour";
 import { trustOpen } from "../../lib/ipc/trust";
-import { osPromptsList, type OsPromptInfo } from "../../lib/ipc/os-prompts";
 import { errorText } from "../../lib/bridge";
 import { nextSetupStep, setupDone, skipSetup, skipSetupStep, SETUP_TOPICS, SETUP_WORDS, useBotSetup, type SetupTopicWords } from "../../lib/bot-setup";
 import type { BotCard } from "../../types/generated/BotCard";
@@ -44,31 +42,12 @@ const openSettings = (section: string) => window.dispatchEvent(new CustomEvent("
  * the card returns true (the card opens it below its words). */
 const OPENS: Record<string, { primary?: () => boolean; secondary?: () => void }> = {
   add: { primary: () => (findMyApps(), false) },
-  permissions: { primary: () => true },
+  permissions: { primary: () => (openSetupPermissions(), false) },
   keep_running: { primary: () => true },
   pools: { primary: () => (openPoolSheet({ mode: "create" }), false) },
   reports: { primary: () => (openSettings("bot-reports"), false), secondary: () => openSettings("notifications") },
   tour: { primary: () => (startTour(), false) },
 };
-
-/** Topic 3: the wizard's Permissions step, its prompts read once. */
-function Permissions(): JSX.Element {
-  const [prompts, setPrompts] = useState<OsPromptInfo[] | null>(null);
-  useEffect(() => {
-    void osPromptsList().then(
-      (all) => setPrompts(setupPrompts(all)),
-      () => setPrompts([]),
-    );
-  }, []);
-  if (prompts === null) return <p className="text-meta text-muted">Reading what this computer allows…</p>;
-  if (prompts.length === 0)
-    return (
-      <p className="text-body text-ink-2" data-testid="bot-setup-no-permissions">
-        Nothing to allow for the apps you use.
-      </p>
-    );
-  return <PermissionsStep prompts={prompts} setPrompts={setPrompts} />;
-}
 
 const keepValue = () => undefined;
 
@@ -77,14 +56,16 @@ function KeepRunning(): JSX.Element {
   return (
     <div className="flex flex-col gap-3">
       <KeepRunningStep onValue={keepValue} />
-      <UsageReadingsSwitch />
+      {/* Settings' row is a list item: its own list, on the same surface. */}
+      <ul aria-label="Usage readings" className="flex min-w-0 flex-col rounded-card bg-surface p-1.5 inset-ring-1 inset-ring-frame">
+        <UsageReadingsSwitch />
+      </ul>
     </div>
   );
 }
 
 /** The step shown inside the card, when its button opens it there. */
 function Inside({ topic }: { topic: string }): JSX.Element | null {
-  if (topic === "permissions") return <Permissions />;
   if (topic === "keep_running") return <KeepRunning />;
   return null;
 }
@@ -115,7 +96,7 @@ interface Moves {
 }
 
 /** The card's buttons: the step's own (its flow), Next step once it is
- * settled (or when it has nothing to click), Skip this, Skip setup. */
+ * settled (or when it has nothing to click), Skip this. */
 function StepButtons({ words, blocked, settled, inside, done, moves }: { words: SetupTopicWords; blocked: boolean; settled: boolean; inside: boolean; done: boolean; moves: Moves }): JSX.Element {
   const clicks = words.primary !== undefined;
   return (
@@ -131,7 +112,7 @@ function StepButtons({ words, blocked, settled, inside, done, moves }: { words: 
         </Button>
       )}
       {(settled || inside || !clicks) && (
-        <Button size="sm" variant={inside ? "secondary" : "accent"} onClick={() => void nextSetupStep()} data-testid="bot-setup-next">
+        <Button size="sm" variant="accent" onClick={() => void nextSetupStep()} data-testid="bot-setup-next">
           {SETUP_WORDS.nextStep}
         </Button>
       )}
@@ -140,7 +121,18 @@ function StepButtons({ words, blocked, settled, inside, done, moves }: { words: 
           {SETUP_WORDS.skipThis}
         </Button>
       )}
-      <Button size="sm" variant="ghost" onClick={moves.skipAll} data-testid="bot-setup-skip-all">
+    </div>
+  );
+}
+
+/** The card's foot: the guide page it teaches from, and Skip setup. */
+function StepFoot({ page, skipAll }: { page: string; skipAll: () => void }): JSX.Element {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <button type="button" className="rounded-md text-meta text-accent-hi underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-accent/60" onClick={() => void trustOpen({ kind: "guide", id: page })} data-testid="bot-setup-guide">
+        {SETUP_WORDS.guide}
+      </button>
+      <Button size="sm" variant="ghost" onClick={skipAll} data-testid="bot-setup-skip-all">
         {SETUP_WORDS.skipAll}
       </Button>
     </div>
@@ -188,9 +180,7 @@ export function BotSetupCard({ card, onClose }: { card: SetupCard; onClose: () =
       {inside && <Inside topic={card.topic} />}
       <StepState card={card} done={done} skipped={skipped} clicks={words.primary !== undefined} />
       <StepButtons words={words} blocked={card.blocked !== null} settled={done || skipped} inside={inside} done={done} moves={moves} />
-      <button type="button" className="self-start text-meta text-accent-hi underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-accent/60" onClick={() => void trustOpen({ kind: "guide", id: card.page })} data-testid="bot-setup-guide">
-        {SETUP_WORDS.guide}
-      </button>
+      <StepFoot page={card.page} skipAll={moves.skipAll} />
       {error && (
         <p className="text-meta text-danger" role="alert">
           {error}

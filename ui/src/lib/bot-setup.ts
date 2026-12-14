@@ -60,7 +60,7 @@ export const SETUP_TOPICS: Record<string, SetupTopicWords> = {
   name: { does: "Type what I should call you in the box below. I'll remember it, and you can change or forget it in What Bot remembers." },
   apps: { does: "Tell me below which AI apps you use. I'll say which ones I already see; nothing is added." },
   add: { does: "Opens Find my apps, with the apps found on this computer. Nothing is added until you choose.", primary: "Find my apps…" },
-  permissions: { does: "Each one shows the dialog your computer will show and what to click, before it asks. All are optional.", primary: "Show the permissions" },
+  permissions: { does: "Opens setup's Permissions step: each one shows the dialog your computer will show and what to click, before it asks. All are optional.", primary: "Open Permissions…" },
   keep_running: { does: "Switches that take effect at once; change them later in Settings.", primary: "Show the switches" },
   pools: { does: "Opens New pool. Nothing starts until you finish it there.", primary: "Set up a pool…" },
   reports: { does: "Opens the settings; nothing changes until you change it there.", primary: "Report settings", secondary: "Notification settings" },

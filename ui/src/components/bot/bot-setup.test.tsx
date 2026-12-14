@@ -14,6 +14,7 @@ import { BotTurn } from "./BotTurn";
 import { BotSetupCard, type SetupCard } from "./BotSetupCard";
 import { BotSetupEntry } from "./BotSetupParts";
 import { primariesIn } from "../primitives";
+import { FIND_APPS } from "../../lib/found-tools";
 import { resetSetup, setUpAgain, SETUP_TOPICS, SETUP_WORDS } from "../../lib/bot-setup";
 import { SETUP_ORDER, type BotSetupInfo } from "../../lib/ipc/bot-setup";
 import type { BotTurnInfo } from "../../types/generated/BotTurnInfo";
@@ -144,15 +145,17 @@ describe("a step's card", () => {
     expect(screen.getByTestId("bot-setup-blocked").textContent).toBe(blocked);
   });
 
-  it("permissions open the wizard's own step inside the card; with nothing to allow, it says so", async () => {
-    window.__AIJ_OS_PROMPTS__ = [];
+  it("permissions open the setup wizard at its Permissions step, where each prompt is primed first", async () => {
+    const opened: unknown[] = [];
+    const seen = (event: Event) => opened.push(event instanceof CustomEvent ? event.detail : null);
+    window.addEventListener(FIND_APPS, seen);
     render(<BotSetupCard card={card("permissions")} onClose={() => undefined} />);
     await act(async () => {
       fireEvent.click(screen.getByTestId("bot-setup-primary"));
     });
-    expect(await screen.findByTestId("bot-setup-no-permissions")).toBeTruthy();
+    expect(opened).toEqual([{ at: "access" }]);
     expect(calls()).toEqual([["bot_setup_mark", { topic: "permissions", act: "done" }]]);
-    delete window.__AIJ_OS_PROMPTS__;
+    window.removeEventListener(FIND_APPS, seen);
   });
 
   it("tasks: nothing to click, only Next step (AI Juggler never writes a task)", () => {
