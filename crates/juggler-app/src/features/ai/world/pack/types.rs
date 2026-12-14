@@ -545,3 +545,20 @@ pub struct LinkKind {
     /// The target kinds allowed.
     pub to: &'static [&'static str],
 }
+
+/// Bot memory v2 §5: an id space that names an entity of another kind,
+/// as an alias of its strong key: a sign-in folder's id names the
+/// Account it is signed in to. The id is an entity of its own too (the
+/// folder is a profile: its own Desktop or CLI App), linked to the one it
+/// names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AliasKind {
+    /// The id space (what an entity kind's `alias_keys` lists).
+    pub name: &'static str,
+    /// The entity kind its ids name.
+    pub of: &'static str,
+    /// The entity kind each id is itself (`None`: only an alias).
+    pub is: Option<&'static str>,
+    /// The link from that entity to the one it names.
+    pub link: Option<&'static str>,
+}

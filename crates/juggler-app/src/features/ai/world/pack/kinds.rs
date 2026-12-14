@@ -17,7 +17,7 @@
 //! rules and Accounts 0.6; projects and tasks 0.5; memories, facts and
 //! behaviour 0.4; the rest 0.3; a turn's summary 0.2.
 
-use super::types::{ASKED, Family, KEEP, LinkKind, NodeKind, Sort, Walk};
+use super::types::{ASKED, AliasKind, Family, KEEP, LinkKind, NodeKind, Sort, Walk};
 
 /// A project's sessions, two steps in.
 const SESSIONS_OF: Walk = Walk::inward("part_of", 2, 6).decay(0.6);
@@ -500,3 +500,14 @@ pub const LINKS: &[LinkKind] = &[
         to: ENTITIES,
     },
 ];
+
+/// Bot memory v2 §5: the id spaces that are aliases of an entity's strong
+/// key. A sign-in folder's id (and the old `account:<folder>` key built
+/// from it) names its Account; the folder itself is a `profile`, linked
+/// `uses_account` to it.
+pub const ALIASES: &[AliasKind] = &[AliasKind {
+    name: "folder",
+    of: "account",
+    is: Some("profile"),
+    link: Some("uses_account"),
+}];

@@ -13,10 +13,10 @@ use juggler_core::storage::memory::world as stored;
 
 use super::events::EVENTS;
 use super::facts::{FORMS, PREDICATES, QUALITIES};
-use super::kinds::{KINDS, LINKS};
+use super::kinds::{ALIASES, KINDS, LINKS};
 use super::types::{
-    Bucket, EventKind, Field, FormKind, LinkKind, NodeKind, Predicate, QualityDim, Scale, Sort,
-    Source,
+    AliasKind, Bucket, EventKind, Field, FormKind, LinkKind, NodeKind, Predicate, QualityDim,
+    Scale, Sort, Source,
 };
 
 /// Every node kind.
@@ -167,6 +167,18 @@ pub const fn forms() -> &'static [FormKind] {
 #[must_use]
 pub fn form(name: &str) -> Option<&'static FormKind> {
     FORMS.iter().find(|f| f.name == name)
+}
+
+/// Every id space that is an alias of an entity's strong key (§5).
+#[must_use]
+pub const fn alias_kinds() -> &'static [AliasKind] {
+    ALIASES
+}
+
+/// The alias id space `name` (a kind's `alias_keys` entry).
+#[must_use]
+pub fn alias_kind(name: &str) -> Option<&'static AliasKind> {
+    ALIASES.iter().find(|a| a.name == name)
 }
 
 /// Every link kind.

@@ -97,6 +97,7 @@ mod secure;
 mod store;
 mod types;
 pub mod world;
+pub mod world_names;
 
 #[cfg(test)]
 mod tests;

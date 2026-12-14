@@ -306,6 +306,66 @@ fn aliases_resolve_to_the_strong_key() {
     );
 }
 
+/// §5: every id space an entity kind lists as an alias is a row: it
+/// names that kind, and the entity it is itself links to it by a
+/// declared link.
+#[test]
+fn every_alias_space_is_a_row_that_holds_together() {
+    for k in kinds() {
+        for space in k.alias_keys {
+            let row = alias_kind(space);
+            assert!(row.is_some(), "{}: alias {space} has no row", k.name);
+            let row = row.unwrap();
+            assert_eq!(row.of, k.name, "{space} names another kind");
+        }
+    }
+    for row in alias_kinds() {
+        let of = entity(row.of);
+        assert!(of.is_some(), "{}: names no entity", row.name);
+        let of = of.unwrap();
+        assert!(
+            of.alias_keys.contains(&row.name),
+            "{}: {} doesn't list it",
+            row.name,
+            of.name
+        );
+        if let Some(is) = row.is {
+            assert!(is_entity(is), "{}: is {is}, not an entity", row.name);
+            let link = row
+                .link
+                .expect("an id that is an entity links to what it names");
+            let link = links()
+                .iter()
+                .find(|l| l.name == link)
+                .expect("a declared link");
+            assert!(
+                link.from.contains(&is) && link.to.contains(&row.of),
+                "{}: {} can't join them",
+                row.name,
+                link.name
+            );
+        }
+    }
+}
+
+/// §5: every entity kind the records hold is retired when its source is
+/// gone, never kept live as a pointer nothing resolves.
+#[test]
+fn every_records_entity_has_a_lifecycle() {
+    for k in kinds()
+        .iter()
+        .filter(|k| k.sort == Sort::Entity && k.row.is_some())
+    {
+        assert!(
+            k.dormant_after.is_some() && k.retire_when.is_some(),
+            "{}: no lifecycle",
+            k.name
+        );
+        let (dormant, retire) = (k.dormant_after.unwrap(), k.retire_when.unwrap());
+        assert!(dormant > 0.0 && retire > 0.0, "{}", k.name);
+    }
+}
+
 #[test]
 fn an_unknown_kind_is_refused() {
     assert_eq!(entity_key("widget", "x"), None);

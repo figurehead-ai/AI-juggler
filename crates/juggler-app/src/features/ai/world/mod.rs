@@ -12,17 +12,23 @@
 //!   ([`juggler_core::storage::memory::MemoryStore::write_world`]) with
 //!   this module's own writer, taken once at start.
 //! - **Entity nodes are pointers**; what they point at is read live
-//!   ([`resolve`]).
+//!   ([`resolve`]). Each keeps its name snapshot, and is keyed once
+//!   through its strong key ([`identity`], [`sync`], [`lifecycle`],
+//!   [`migrate`]: Bot memory v2 §5, §12).
 
 pub mod assemble;
+pub mod identity;
+pub mod lifecycle;
 pub mod link;
 pub mod maintain;
+pub mod migrate;
 pub mod outcome_reason;
 pub mod outcomes;
 pub mod pack;
 pub mod questions;
 pub mod rate;
 pub mod resolve;
+pub mod sync;
 
 #[cfg(test)]
 mod tests;
@@ -193,6 +199,9 @@ impl WorldModel {
         if batch.is_empty() {
             return Ok(false);
         }
+        // Bot memory v2 §5: a key an alias holds lands on its entity's.
+        let canonical = identity::canonical_for(storage, batch);
+        let batch = canonical.as_ref().unwrap_or(batch);
         storage
             .memory()
             .write_world(writer, &RedactionSecrets, graph, batch, now_ms)
@@ -216,6 +225,8 @@ impl WorldModel {
         if batch.is_empty() {
             return (0, 0);
         }
+        let canonical = identity::canonical_for(storage, batch);
+        let batch = canonical.as_ref().unwrap_or(batch);
         match storage
             .memory()
             .write_world(writer, &RedactionSecrets, graph, batch, now_ms)

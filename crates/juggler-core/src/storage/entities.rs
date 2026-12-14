@@ -490,6 +490,42 @@ impl<'a> SubscriptionsRepo<'a> {
         )?;
         collect(stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?)
     }
+
+    /// Bot memory v2 §5 (0.5.10): every sign-in folder ever kept, removed
+    /// ones too, with the Account it was last read as and its name: Bot's
+    /// memory keys an Account by its own id, and a folder's id (even a
+    /// removed folder's, which older memory still names) is an alias of
+    /// it.
+    ///
+    /// # Errors
+    ///
+    /// The database fails.
+    pub fn folders_ever(&self) -> Result<Vec<SignInFolder>, CoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, subscription_id, label, removed_at IS NOT NULL FROM accounts ORDER BY id",
+        )?;
+        collect(stmt.query_map([], |row| {
+            Ok(SignInFolder {
+                id: row.get(0)?,
+                account: row.get(1)?,
+                label: row.get(2)?,
+                removed: row.get(3)?,
+            })
+        })?)
+    }
+}
+
+/// A sign-in folder as Bot's memory keys it ([`SubscriptionsRepo::folders_ever`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SignInFolder {
+    /// The folder's id (`accounts.id`).
+    pub id: String,
+    /// The Account it was last read as (`None`: none known).
+    pub account: Option<String>,
+    /// Its name in AI Juggler.
+    pub label: String,
+    /// It was removed.
+    pub removed: bool,
 }
 
 const APP_COLUMNS: &str = "id, kind, tool, host_app_id, instance_dir, folder_id, label, hidden, keep_alive, paused_json, launch_json, sessions_json, first_seen, last_seen, added";

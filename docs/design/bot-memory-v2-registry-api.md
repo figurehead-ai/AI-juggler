@@ -116,3 +116,29 @@ let rule = pack::form_key("learned_rule", &["a session stalls", "check its accou
   - retire `listed_when_kept`;
   - rows from `render`/`pattern_sentence`.
 - The baseline names each leftover site and the workstream it belongs to.
+
+## 7. Identity, names and lifecycle (AJ-E3883)
+
+Everything below is `world::identity`, `world::sync`, `world::lifecycle` or `world::migrate`.
+
+- **The identity function.** `Identity::load(&storage)` reads the aliases the records hold now: every sign-in folder ever kept, removed ones too, and the Account it was last read as (core `subscriptions().folders_ever()`). Then `identity.key(kind, id)` gives the canonical key of any id a record holds. A notice's, a runway's or a need's folder becomes its Account's key.
+  - **Call it for every role of a candidate before you write.** Never call `pack::entity_key` on an id a notice holds.
+  - The alias spaces are registry rows (`pack::alias_kinds()`: `folder` names an `account`, is a `profile`, linked `uses_account`).
+- **Every world write is made canonical anyway.** `WorldModel::write`/`write_counted` and the one-time linking run `identity::canonical_for(storage, batch)`, so a node, link, merge or outcome keyed `account:<folder>` lands on the Account's node. The folder id and the old key become its gyrus aliases. A write that goes straight to `write_world` is merged into its Account by the next upkeep pass (`migrate::merge_aliased`).
+- **Name snapshots.**
+  - Every entity node keeps `props.name` and `props.name_as_of` (core `world_names::{NAME_PROP, NAME_AS_OF_PROP}`).
+  - The sync (`sync::entities_batch`) writes them from the records on change only. A name the records' guard hid is never kept.
+  - The gate carries the stored snapshot into any write of the node that names nothing, so a writer that doesn't know the name never erases it.
+  - Read a gone node's name from `props.name`. Never print a kind word in its place.
+- **Lifecycle marks** (`lifecycle::{MISSING_SINCE, DORMANT_SINCE, RETIRED_AT}`):
+  - **Missing:** stamped when the records stop holding the node.
+  - **Retired:** closed (`valid_to`) after the kind's `retire_when`, its name kept. The memories only about it are closed too, except what the user stated.
+  - **Dormant:** archived after `dormant_after`, when the kind's list is read up to a cap.
+  - The sync clears all three when the node is back.
+- **The one-time move** (`migrate::step`, guarded by the app setting `world.identity_v2`):
+  1. re-keys and merges the alias-keyed nodes;
+  2. clears entity intensity and valence, and rewinds `outcomes::AFTER` to replay the kept notices;
+  3. names what is gone from surviving records, or retires it, with `maybe_same` candidates for a name match.
+- **Left for the events step (W3):**
+  - `outcomes::ends` still keys its roles with `pack::entity_key`. Switch it, and the new write path, to `Identity::key`.
+  - The replay after the move reads `outcomes::AFTER`. A new cursor for the event path should be rewound the same way.

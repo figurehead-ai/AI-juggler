@@ -76,7 +76,7 @@ mod fake_embeddings;
 #[cfg(test)]
 mod open_targets_tests;
 #[cfg(test)]
-mod personas;
+pub(crate) mod personas;
 #[cfg(test)]
 mod real_model_guard_tests;
 #[cfg(test)]

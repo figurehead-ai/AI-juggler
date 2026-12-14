@@ -8,7 +8,7 @@
 //! - **The entities** (sessions, Apps, projects, pools, tasks, Accounts)
 //!   are pointer nodes linked as the records relate them: a session
 //!   `part_of` its project and `runs_in` its App, a task `part_of` its pool
-//!   and project, a pool `part_of` its project.
+//!   and project, a pool `part_of` its project ([`super::sync`], 0.5.10).
 //! - **A Chat turn** is a `turn_summary` node `part_of` its `topic`,
 //!   `asked_about` the records its answer rested on.
 //!
@@ -18,15 +18,14 @@
 
 use std::collections::BTreeSet;
 
-use gyrus::{Authority as GAuthority, Batch, Label, NewLink, NewNode, Snapshot, Tier as GTier};
+use gyrus::{Authority as GAuthority, Batch, Label, NewLink, NewNode, Tier as GTier};
 use juggler_core::storage::Storage;
 use juggler_core::storage::memory::world::{
     self as stored, memory_key, observed_key, topic_key, turn_key,
 };
 use juggler_core::storage::memory::{Authority, EntityKind, EntityRef, Kind, Record, Tier};
 
-use crate::features::bot::dto::{BotRowInfo, BotRowKind};
-use crate::features::bot::world::World;
+use crate::features::bot::dto::BotRowKind;
 
 /// The setting that says the one-time pass is done.
 pub const LINKED_SETTING: &str = "world.linked_v1";
@@ -50,21 +49,11 @@ fn key_of(kind: &str, id: &str) -> String {
 /// [`key_of`]; a hashed key's node keeps the real id in its props.
 /// (Where an embedding would go, `vector` stays `None`: no on-device
 /// embedder yet, ADR-0038 §3.)
-fn pointer(kind: &str, id: &str, now: i64) -> NewNode {
+pub(super) fn pointer(kind: &str, id: &str, now: i64) -> NewNode {
     NewNode {
         tier: GTier::Long,
         props: stored::entity_props(kind, id),
         ..NewNode::new(kind, &key_of(kind, id), Label::none(), now)
-    }
-}
-
-/// The id a record's `field` holds.
-fn field_id(row: &BotRowInfo, field: super::pack::Field) -> Option<&str> {
-    use super::pack::Field;
-    match field {
-        Field::Project => row.project_id.as_deref(),
-        Field::App => row.app_id.as_deref(),
-        Field::Pool => row.pool_id.as_deref(),
     }
 }
 
@@ -164,74 +153,6 @@ pub fn stored_batch(record: &Record, entities: &[EntityRef]) -> Option<Batch> {
         alias,
         entities,
     })
-}
-
-fn has_link(snap: Option<&Snapshot>, pack: &gyrus::Pack, src: &str, link: &str, dst: &str) -> bool {
-    let Some(snap) = snap else {
-        return false;
-    };
-    let (Some(s), Some(d), Some(l)) = (snap.id_of(src), snap.id_of(dst), pack.link_index(link))
-    else {
-        return false;
-    };
-    snap.out(s, l).iter().any(|e| e.other == d)
-}
-
-/// The entities the records hold now and how they relate, as the writes
-/// the index lacks (nothing for what it already has, so a pass over an
-/// unchanged world writes nothing). 0.5.7: every project and pool the
-/// records know too, not only those a session or a task reaches; every
-/// key through [`stored::entity_key`], so no id is ever refused.
-#[must_use]
-pub fn entities_batch(
-    world: &World,
-    snap: Option<&Snapshot>,
-    pack: &gyrus::Pack,
-    now: i64,
-) -> Batch {
-    let mut batch = Batch::new();
-    let mut nodes: BTreeSet<String> = BTreeSet::new();
-    let mut node = |batch: &mut Batch, kind: &str, id: &str| {
-        let key = key_of(kind, id);
-        let known = snap.is_some_and(|s| s.id_of(&key).is_some());
-        if !known && nodes.insert(key.clone()) {
-            batch.node(pointer(kind, id, now));
-        }
-        key
-    };
-    let mut links: Vec<(String, &str, String)> = Vec::new();
-    for project in &world.projects {
-        node(&mut batch, "project", &project.id);
-    }
-    // Bot memory v2 §4: each record's kind and links come from the
-    // registry (its row kind's entity, the predicates' `from_records`).
-    // A feed post or a memory isn't an entity; the lists hold no others.
-    let rows = world
-        .pools
-        .iter()
-        .chain(&world.sessions)
-        .chain(&world.tasks)
-        .chain(&world.accounts);
-    for row in rows {
-        let Some(kind) = super::pack::entity_of_row(row.kind.wire()) else {
-            continue;
-        };
-        let own = node(&mut batch, kind.name, &row.id);
-        for (link, object, field) in super::pack::record_links(kind.name) {
-            if let Some(id) = field_id(row, field) {
-                let other = node(&mut batch, object, id);
-                links.push((own.clone(), link, other));
-            }
-        }
-    }
-    let mut seen = BTreeSet::new();
-    for (src, link, dst) in links {
-        if seen.insert((src.clone(), link, dst.clone())) && !has_link(snap, pack, &src, link, &dst)
-        {
-            batch.link(NewLink::new(&src, link, &dst, "records"));
-        }
-    }
-    batch
 }
 
 /// A confidence of 0..=1 as gyrus keeps it.
@@ -430,6 +351,9 @@ pub fn link_existing(
         }
     }
     if !batch.is_empty() {
+        // Bot memory v2 §5: an old record's Account by its folder lands on
+        // the Account.
+        let batch = super::identity::canonical_for(storage, &batch).unwrap_or(batch);
         let _ = storage.memory().write_world(
             writer,
             &crate::features::ai::memory::RedactionSecrets,

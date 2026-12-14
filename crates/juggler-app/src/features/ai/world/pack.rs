@@ -49,15 +49,15 @@ mod tests;
 use gyrus::{Fold, KindSpec, LinkSpec, Pack};
 
 pub use lookup::{
-    AliasMap, Aliases, NoAliases, bucket_key, embedded_entity_kinds, embedded_kinds, entity,
-    entity_key, entity_key_in, entity_kinds, entity_of_row, event, event_for_notice, event_key,
-    events, form, form_key, forms, is_entity, kind, kind_of_key, kinds, links, names, pattern_key,
-    pattern_sentence, placeholders, predicate, predicates, qualities, quality, record_links, rekey,
-    render, sort_of, state_key, times_words, valence,
+    AliasMap, Aliases, NoAliases, alias_kind, alias_kinds, bucket_key, embedded_entity_kinds,
+    embedded_kinds, entity, entity_key, entity_key_in, entity_kinds, entity_of_row, event,
+    event_for_notice, event_key, events, form, form_key, forms, is_entity, kind, kind_of_key,
+    kinds, links, names, pattern_key, pattern_sentence, placeholders, predicate, predicates,
+    qualities, quality, record_links, rekey, render, sort_of, state_key, times_words, valence,
 };
 pub use types::{
-    ASKED, Bucket, Cardinality, EventKind, Family, Field, FormKind, KEEP, LinkKind, NodeKind,
-    Object, Predicate, QualityDim, REFLECTION_WORD, Role, Scale, Sort, Source, Walk,
+    ASKED, AliasKind, Bucket, Cardinality, EventKind, Family, Field, FormKind, KEEP, LinkKind,
+    NodeKind, Object, Predicate, QualityDim, REFLECTION_WORD, Role, Scale, Sort, Source, Walk,
 };
 pub use ui::{
     MemoryRegistryInfo, RegistryEventInfo, RegistryKindInfo, RegistryNameInfo, RegistrySortInfo,

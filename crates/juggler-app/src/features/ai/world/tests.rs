@@ -86,7 +86,7 @@ fn sync(state: &Arc<AppState>, world: &World) {
     let storage = state.storage.lock().unwrap();
     let graph = state.world.graph().unwrap();
     let snap = state.world.ready(state, &storage);
-    let batch = link::entities_batch(world, snap.as_deref(), graph.pack(), NOW);
+    let batch = super::sync::batch(&storage, snap.as_deref(), graph.pack(), world, NOW);
     state.world.write(state, &storage, &batch, NOW).unwrap();
 }
 
@@ -140,37 +140,63 @@ fn the_pack_declares_adr_0038s_kinds_and_links() {
     assert!(session.questions[0].ends_with("now?"));
 }
 
-/// Entity nodes are pointers: a key and links, never a name or a state;
-/// the sync writes only what the index lacks.
+/// Entity nodes are pointers: a key and links, never a state and no
+/// words in the keyword index. Bot memory v2 §5 (0.5.10) replaces "never
+/// a name": each keeps its name snapshot as its record gives it (a
+/// trusted record name: a name the records' guard hid is never kept, and
+/// an agent's words never are). The sync writes only what the store
+/// lacks.
 #[test]
-fn entities_are_pointers_linked_as_the_records_relate_them() {
+fn entities_are_pointers_with_their_record_name() {
     let (_dir, state) = state();
-    let world = world();
+    let mut world = world();
+    // A session whose name the guard hid keeps none.
+    world.sessions[1].name_hidden = true;
     sync(&state, &world);
     let storage = state.storage.lock().unwrap();
     let snap = state.world.ready(&state, &storage).unwrap();
     let graph = state.world.graph().unwrap();
-    for key in [
-        "session:s-web",
-        "project:p-shop",
-        "app:app-term",
-        "task:t-1",
-        "pool:pool-rev",
-        "account:acc-1",
+    let raw = storage.raw_conn();
+    let name_of = |key: &str| -> Option<String> {
+        raw.query_row(
+            "SELECT json_extract(props, '$.name') FROM gyrus_nodes WHERE key = ?1",
+            [key],
+            |r| r.get(0),
+        )
+        .unwrap()
+    };
+    for (key, name) in [
+        ("session:s-web", Some("web")),
+        ("session:s-api", None),
+        ("project:p-shop", Some("shop")),
+        ("app:app-term", Some("Terminal")),
+        ("task:t-1", Some("Review the cart")),
+        ("pool:pool-rev", Some("reviewers")),
+        ("account:acc-1", Some("Work")),
     ] {
         let id = snap.id_of(key).unwrap_or_else(|| panic!("{key} missing"));
         let labels = storage.world().labels(&[id]).unwrap();
-        assert_eq!(labels[&id], "", "{key} holds words");
+        assert_eq!(labels[&id], "", "{key} holds words in the index");
+        assert_eq!(name_of(key).as_deref(), name, "{key}");
     }
-    let raw = storage.raw_conn();
-    let props: i64 = raw
+    // Its props hold its name and when, nothing of its state.
+    let stateful: i64 = raw
         .query_row(
-            "SELECT COUNT(*) FROM gyrus_nodes WHERE props != '{}' OR label != ''",
+            "SELECT COUNT(*) FROM gyrus_nodes, json_each(gyrus_nodes.props)
+              WHERE json_each.key NOT IN ('id', 'name', 'name_as_of')",
             [],
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(props, 0, "an entity node keeps state");
+    assert_eq!(stateful, 0, "an entity node keeps state");
+    let untrusted: i64 = raw
+        .query_row(
+            "SELECT COUNT(*) FROM gyrus_nodes WHERE untrusted != 0 OR label != ''",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(untrusted, 0);
     let part_of = graph.pack().link_index("part_of").unwrap();
     let web = snap.id_of("session:s-web").unwrap();
     assert_eq!(
@@ -182,9 +208,61 @@ fn entities_are_pointers_linked_as_the_records_relate_them() {
     let again = {
         let storage = state.storage.lock().unwrap();
         let snap = state.world.ready(&state, &storage);
-        link::entities_batch(&world, snap.as_deref(), graph.pack(), NOW)
+        super::sync::batch(&storage, snap.as_deref(), graph.pack(), &world, NOW)
     };
     assert!(again.is_empty(), "{:?}", again.ops);
+    // A renamed record renames its node, and only that one.
+    world.accounts[0].title = "Work (team)".into();
+    let renamed = {
+        let storage = state.storage.lock().unwrap();
+        let snap = state.world.ready(&state, &storage);
+        super::sync::batch(&storage, snap.as_deref(), graph.pack(), &world, NOW + 1)
+    };
+    assert_eq!(renamed.ops.len(), 1, "{:?}", renamed.ops);
+    let storage = state.storage.lock().unwrap();
+    state
+        .world
+        .write(&state, &storage, &renamed, NOW + 1)
+        .unwrap();
+    let raw = storage.raw_conn();
+    let (name, as_of): (String, i64) = raw
+        .query_row(
+            "SELECT json_extract(props, '$.name'), json_extract(props, '$.name_as_of')
+               FROM gyrus_nodes WHERE key = 'account:acc-1'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((name.as_str(), as_of), ("Work (team)", NOW + 1));
+}
+
+/// A write that doesn't know a node's name (a turn citing it) keeps the
+/// name snapshot: only a write that names it changes it.
+#[test]
+fn a_write_that_names_nothing_keeps_the_name() {
+    let (_dir, state) = state();
+    let world = world();
+    sync(&state, &world);
+    let storage = state.storage.lock().unwrap();
+    let batch = link::turn_batch(
+        "turn-1",
+        "topic-1",
+        &[(BotRowKind::Account, "acc-1".to_owned())],
+        NOW + 5,
+    );
+    state
+        .world
+        .write(&state, &storage, &batch, NOW + 5)
+        .unwrap();
+    let name: String = storage
+        .raw_conn()
+        .query_row(
+            "SELECT json_extract(props, '$.name') FROM gyrus_nodes WHERE key = 'account:acc-1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(name, "Work");
 }
 
 /// ADR-0037's records are linked as `memory` nodes by the one-time pass;

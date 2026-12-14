@@ -2005,3 +2005,45 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
   - consumers: Bot's tools, learning, reports, watches, graph meaning's names;
   - world model: `questions::LIVE` and the Vetted path;
   - screen: core `ITEM_KINDS`/`LISTED_SQL`, `memory_map`, the UI's `familyOf`/`KIND_WORDS`, and retiring `listed_when_kept`.
+
+### AJ-E3883 Bot memory v2 (2): one key per thing: Accounts re-keyed, names kept, old nodes migrated (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; evidence docs/qa/evidence/AJ-E3883/manifest.md) | Priority P0 | Effort L | Depends: AJ-E3882
+**Goal**: Bot memory v2's identity step (docs/design/bot-memory-v2.md §5, §12 steps 1–3). Each thing Bot remembers is one node under its strong key, and keeps its name. The old folder-keyed Account nodes that the memory screen showed as "A account" move to their Account, once and safely.
+**User story**: As the maintainer, I see each of my Accounts once, by its name, in what Bot remembers. That holds even for an Account or folder I removed, and an old memory about a folder counts for the Account it was signed in to.
+**UI**: no (the memory screen's rows are the screen step's; this gives them a name to show)
+**Requirements**:
+1. An Account SHALL be keyed by its subscription Account id. Every sign-in folder id, removed folders' too, and every old `account:<folder>` key SHALL be an alias of it, read from the folder → Account map. ONE identity function SHALL give the canonical key of any id a record holds, for the write path to call before anything is written. Every world write SHALL be made canonical through the aliases.
+2. Each sign-in folder SHALL be a `profile` entity (its own Desktop or CLI App) linked `uses_account` to its Account. The alias spaces SHALL be registry rows.
+3. Every entity SHALL keep a name snapshot (`props.name`, `props.name_as_of`):
+   - written from the records whenever it changes;
+   - kept by any write that doesn't name the node;
+   - never words from outside a record: a name the records' guard hid isn't kept, and the keyword index holds no entity words.
+4. An entity the records no longer hold SHALL be marked missing. Then, by its kind's row:
+   - retired after `retire_when`: closed, name kept, and the memories only about it closed with it, except what the user stated;
+   - dormant after `dormant_after`: archived, when its kind's list is read up to a cap.
+   Back in the records, it SHALL be written back whole.
+5. `reports/notes.rs` SHALL key its project through the registry's key function.
+6. A one-time upkeep step, guarded by an app setting, SHALL:
+   - re-key and merge the alias-keyed nodes, moving their links and aliases;
+   - clear the outcome numbers folded into entities and replay the kept notices from the start;
+   - name what is gone from any surviving record, or retire it;
+   - link a name match only as a `maybe_same` candidate.
+   It SHALL be idempotent and safe on the maintainer's shape: 14 account nodes, 7 live under folder keys, 7 matching nothing.
+7. Tests SHALL cover each rule, the migration on that shape (a fixture built from the description), and the persona bank's Accounts still resolving.
+**UI/UX reasoning**: none of its own. A nameless or duplicated Account can't reach the screen from the graph any more, and a gone one keeps the name the user knew it by.
+**Performance budget**:
+- The sync writes only on change: an unchanged world writes nothing, as before.
+- The aliases are one read of the folders table, and only for a write that holds an aliased key.
+- The lifecycle is one read of the entity nodes per idle pass, with one write per change.
+- The move runs once.
+**Quality gates**: juggler-app lib tests (`ai::world` incl. `identity`, `migrate`, `pack`; then the full lib suite); juggler-core lib tests; clippy; `check_kinds_as_data`; size budget.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3883/manifest.md.
+**Visual testing**: none (no screen changes).
+**Files to touch**:
+- `crates/juggler-app/src/features/ai/world/{identity,identity_tests,sync,lifecycle,migrate,migrate_tests,link,maintain,mod,tests}.rs`, `pack/{kinds,lookup,types,tests}.rs`, `pack.rs`;
+- `crates/juggler-core/src/storage/{entities.rs,mod.rs}`, `storage/memory/{world.rs,world_names.rs,mod.rs}`;
+- `features/bot/mod.rs` (the persona fixtures reachable from the world's tests);
+- `docs/design/bot-memory-v2-registry-api.md` §7.
+**Research basis**: docs/design/bot-memory-v2.md §5, §12; docs/research/bot-memory-v2-sources.md (strong-key entity resolution: Fellegi–Sunter, Christen; Zep/Graphiti's resolution to an existing id; Wikidata's deprecate-never-delete).
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's second step.
+- W1 had already finished `reports/notes.rs`'s key, so nothing changed there.
+- For the events step (W3): `outcomes::ends` still keys roles with `pack::entity_key`. It and the new write path should call `Identity::key`. Until then, an outcome on a folder id finds no node and is dropped, never written to an old node. The move rewinds `outcomes::AFTER`.

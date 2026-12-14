@@ -9,8 +9,11 @@
 //!
 //! Each pass, in order: build the index if it isn't (lazily, here, after
 //! the paint); apply the queued uses; the one-time linking of ADR-0037's
-//! records ([`super::link::link_existing`]); the entities as the records
-//! relate them now; the `memory` nodes whose record is gone, forgotten;
+//! records ([`super::link::link_existing`]); one key per thing (0.5.10,
+//! [`super::migrate`]: the one-time move, then any alias-keyed node
+//! merged); the entities as the records relate them now, with their names
+//! ([`super::sync`]), and their lifecycle ([`super::lifecycle`]); the
+//! outcomes; the `memory` nodes whose record is gone, forgotten;
 //! then the idle pass ("dreaming": tiers, decay, archive, duplicates,
 //! folds, weak links; [`gyrus::dream`]); then, when Bot has AI, the
 //! memory score's rating of new items ([`super::rate`], 0.5.7), logged as
@@ -60,6 +63,11 @@ pub struct Passed {
     pub refused: usize,
     /// It stopped early for a job.
     pub stopped: bool,
+    /// 0.5.10 (Bot memory v2 §12): the one-time move onto one key per
+    /// thing, and the alias-keyed nodes merged since.
+    pub migrated: super::migrate::Migrated,
+    /// 0.5.10 (§5): entities marked missing, dormant or retired.
+    pub lived: super::lifecycle::Lived,
 }
 
 fn chunks(batch: &gyrus::Batch) -> Vec<gyrus::Batch> {
@@ -181,11 +189,20 @@ pub fn pass_over(
         out.linked = true;
         out.writes += 1;
     }
-    // The entities as the records relate them now.
-    if let Some(world) = world()
-        && !entities_into(state, graph, &world, busy, &mut out)
-    {
+    // 0.5.10 (Bot memory v2 §5, §12): one key per thing first, so the
+    // sync and the outcomes below land on canonical keys.
+    let world = world();
+    if busy() {
+        out.stopped = true;
         return finish(state, out);
+    }
+    out.migrated = super::migrate::step(state, graph, world.as_ref(), now());
+    // The entities as the records relate them now, then their lifecycle.
+    if let Some(world) = &world {
+        if !entities_into(state, graph, world, busy, &mut out) {
+            return finish(state, out);
+        }
+        lifecycle_into(state, graph, world, &mut out);
     }
     // 0.5.7: what happened since the last pass, as the intensity of the
     // nodes it happened to (before dreaming, so a strong outcome engrains
@@ -233,7 +250,7 @@ pub fn pass_over(
 }
 
 /// Writes the entities as `world`'s records relate them now (only what
-/// the index lacks, [`link::entities_batch`]), batch by batch, adding to
+/// the store lacks, [`super::sync::entities_batch`]), batch by batch, adding to
 /// `out`; `false` when it stopped (a job arrived, or the pass's cap).
 fn entities_into(
     state: &Arc<AppState>,
@@ -243,9 +260,13 @@ fn entities_into(
     out: &mut Passed,
 ) -> bool {
     let now = || state.notifier.clock().now;
-    let snap = graph.snapshot().ok();
-    let batch = link::entities_batch(world, snap.as_deref(), graph.pack(), now());
-    drop(snap);
+    let batch = {
+        let Ok(storage) = state.storage.lock() else {
+            return false;
+        };
+        let snap = graph.snapshot().ok();
+        super::sync::batch(&storage, snap.as_deref(), graph.pack(), world, now())
+    };
     for part in chunks(&batch) {
         if busy() || out.writes >= PASS {
             out.stopped = busy();
@@ -259,6 +280,43 @@ fn entities_into(
         counted(out, state, &storage, &part, now());
     }
     true
+}
+
+/// 0.5.10 (Bot memory v2 §5): the entities the records no longer hold,
+/// marked missing, then dormant or retired by their kind's row
+/// ([`super::lifecycle`]).
+fn lifecycle_into(
+    state: &Arc<AppState>,
+    graph: &gyrus::Graph,
+    world: &crate::features::bot::world::World,
+    out: &mut Passed,
+) {
+    let now = state.notifier.clock().now;
+    let batch = {
+        let Ok(storage) = state.storage.lock() else {
+            return;
+        };
+        let identity = super::identity::Identity::load(&storage);
+        let snap = graph.snapshot().ok();
+        let known = super::sync::Known::read(&storage, snap.as_deref());
+        let presence = super::lifecycle::Presence::read(&storage, world, &identity);
+        let (batch, lived) =
+            super::lifecycle::batch(&known, &presence, snap.as_deref(), graph.pack(), now);
+        out.lived = lived;
+        batch
+    };
+    // In short holds, as the sync writes; what the pass's cap leaves is
+    // planned again next pass.
+    for part in chunks(&batch) {
+        if out.writes >= PASS {
+            return;
+        }
+        let Ok(storage) = state.storage.lock() else {
+            return;
+        };
+        out.writes += part.ops.len();
+        counted(out, state, &storage, &part, now);
+    }
 }
 
 /// The scheduler's transient key for the first sync after launch.
@@ -297,6 +355,8 @@ pub fn sync_entities(
     if !super::link_records(state) {
         return 0;
     }
+    // 0.5.10: one key per thing before the entities are written.
+    super::migrate::step(state, graph, Some(world), state.notifier.clock().now);
     entities_into(state, graph, world, busy, &mut out);
     out.entities
 }
@@ -428,6 +488,14 @@ fn finish(state: &Arc<AppState>, out: Passed) -> Passed {
                 "accepted": out.accepted,
                 "refused": out.refused,
                 "stopped": out.stopped,
+                "migrated": out.migrated.ran,
+                "merged": out.migrated.merged,
+                "cleared": out.migrated.cleared,
+                "named": out.migrated.named,
+                "retired": out.migrated.retired + out.lived.retired,
+                "missing": out.lived.missing,
+                "dormant": out.lived.dormant,
+                "closed": out.lived.closed,
             }
         });
         let _ = storage.ai_log().append(&event, None);

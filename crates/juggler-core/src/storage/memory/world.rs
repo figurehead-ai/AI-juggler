@@ -270,6 +270,7 @@ pub(super) fn stage_in(
     batch: &gyrus::Batch,
     now_ms: i64,
 ) -> Result<gyrus::Pending, MemoryError> {
+    let batch = &super::world_names::keep_names(tx, batch);
     let pending = gyrus::store::stage(tx, graph.pack(), batch, now_ms).map_err(gyrus_error)?;
     log_linked(tx, std::slice::from_ref(&pending), now_ms)?;
     Ok(pending)
@@ -385,6 +386,9 @@ impl MemoryStore<'_> {
             tx.commit()?;
             return Err(MemoryError::Refused(Refusal::WrongWriter));
         }
+        // Bot memory v2 §5: a write that doesn't name a node keeps its name.
+        let kept = super::world_names::keep_names(self.conn, batch);
+        let batch = &kept;
         let pack = graph.pack();
         let mut refused: BTreeMap<&'static str, usize> = BTreeMap::new();
         let mut first: Option<Refusal> = None;
@@ -651,7 +655,7 @@ impl MemoryStore<'_> {
 /// [`MemoryStore::write_world`] (the gate).
 #[derive(Debug)]
 pub struct WorldReader<'c> {
-    conn: &'c Connection,
+    pub(super) conn: &'c Connection,
 }
 
 impl<'c> WorldReader<'c> {
