@@ -46,6 +46,20 @@ matrix at 95 % with no kind or type under 90 %, the named and reported
 questions, every miss) is still measured and printed; what it misses is a
 finding for the next fix round, never a blocker.
 
+  bot_real_model_facts.py refusals <version>
+      0.5.10 (the coordinator, after run 11: a refused claim never posts,
+      so a wrong refusal costs real text): writes facts-<version>/
+      refusals.md, every send-back note of the run's chat answers (the
+      question, the note's reason, the part it named), numbered. Two blind
+      scorers judge each against truth.md, one from the first and one from
+      the last, into refusals-a.json and refusals-b.json:
+      {"<n>": {"refusal": "right" | "wrong", "why": "..."}} ("wrong": the
+      part named was true and on the question: an over-refusal). Opus
+      settles a split in refusals-settled.json (same shape). merge then
+      counts the refusals judged right and lists each over-refusal in the
+      report; a count, not a gate: each over-refusal whose cause is ours is
+      fixed in the same round.
+
   bot_real_model_facts.py blind|merge <version> --memory
       the same for Bot memory v2's rows and Bot's setup walk asked on
       their own (AJ-E3888: docs/qa/evidence/AJ-E3888/real-model-memory-
@@ -283,7 +297,7 @@ def merge(version: str, round_: bool | str = False) -> str:
     bar = (agent and passed(agent) == len(agent) and matrix and passed(matrix) * 100 >= 95 * len(matrix)
            and not low and not named and not reported and misses and passed(misses) == len(misses))
     # Every cell, not every question: three questions sit under two kinds.
-    posted = refused_posted(run_lines)
+    posted = refused_posted(run_lines, over_refused(folder))
     ok, why = release_verdict(verdicts, run_lines, load(BASELINE), len(json.loads(MATRIX.read_text(encoding="utf-8"))),
                               BRIEF_TEST.exists(), posted=posted)
     summary = (f"agent {passed(agent)} of {len(agent)}; matrix {passed(matrix)} of {len(matrix)}; "
@@ -294,7 +308,10 @@ def merge(version: str, round_: bool | str = False) -> str:
                f"(0.5.9: {load(FALSE_BASELINE).get('false', '?')}); refused drafts posted {len(posted)}; "
                f"under 90 % {len(low)}"
                + (f" ({', '.join(named + low)})" if named or low else ""))
-    lines = [f"facts-check (D-188): {summary}"] + [f"rerun: {note}" for note in taken]
+    refused_part, over = refusal_lines(folder)
+    if refused_part:
+        summary += f"; {refused_part}"
+    lines = [f"facts-check (D-188): {summary}"] + [f"rerun: {note}" for note in taken] + over
     for label, t in (("kind", kinds), ("type", types)):
         lines += [f"matrix-{label} {k}: {p} of {n} ({p * 100 // n} %)" for k, (n, p) in sorted(t.items())]
     base = load(BASELINE)
@@ -419,12 +436,22 @@ def _plain(text: str) -> str:
     return " ".join("".join(c.lower() if c.isalnum() else " " for c in text).split())
 
 
-def refused_posted(report_lines: list[str]) -> list[str]:
-    """The questions whose posted words are a draft a check sent back (its
-    note quotes it: "Your draft: “…”"), or a near-copy of one: a refused
-    draft never reaches the user (the coordinator, after run 10, 127 and
-    185). Read from each answer's own requests in the run's report."""
+def refused_posted(report_lines: list[str], over: set[tuple[str, str]] | None = None) -> list[str]:
+    """The questions whose posted words say again what a check sent back:
+    a refused claim never reaches the user (the coordinator, after run 10,
+    127 and 185). Read from each answer's own requests in the run's report
+    (the note quotes the draft, "Your draft: “…”", and the part it names).
+
+    After run 11: the part the note named, said again (whole, or the
+    whole draft a near-copy with the same figures), is the repeat; a
+    redraft that kept the draft's opening but dropped the part named is
+    the fix. A language note is repeated only by words still in English.
+    `over`: (question, part) pairs both refusal scorers judged a right
+    sentence (an over-refusal, fixed at the check), never a repeat."""
     import difflib
+    numbers = lambda text: sorted(w for w in _plain(text).split() if any(c.isdigit() for c in w))
+    english = {"i", "you", "have", "has", "the", "and", "are", "is", "there", "that", "found", "your", "of"}
+    german = {"ich", "du", "habe", "hast", "die", "der", "das", "und", "sind", "ist", "es", "dass", "deine", "von"}
     posted = []
     for line in report_lines:
         if not line.startswith('{"cites"'):
@@ -433,44 +460,164 @@ def refused_posted(report_lines: list[str]) -> list[str]:
             case = json.loads(line)
         except json.JSONDecodeError:
             continue
-        words = _plain(case.get("words") or "")
-        refused = []
-        for gen in case.get("generations") or []:
-            prompt = gen.get("prompt") or ""
-            at = 0
-            while (start := prompt.find("Your draft: \u201c", at)) >= 0:
-                start += len("Your draft: \u201c")
-                stop = prompt.find("\n", start)
-                seg = prompt[start:stop if stop >= 0 else len(prompt)]
-                # The note goes on after the quote ("” The part to change:
-                # …"); names inside it carry their own quotation marks.
-                cut = seg.find("\u201d The part to change")
-                seg = seg[:cut] if cut >= 0 else seg[:seg.rfind("\u201d")] if "\u201d" in seg else seg
-                refused.append(seg)
-                # The part the note names: its opening words posted again
-                # are the refused claim kept (run 10, 127: "I cannot read
-                # the area named …" sent back, posted with its reason cut).
-                part = prompt.find("The part to change: \u201c", start)
-                if 0 <= part < (stop if stop >= 0 else len(prompt)):
-                    opening = _plain(prompt[part + 21:]).split()[:8]
-                    if len(opening) == 8 and " ".join(opening) in words:
-                        refused.append(words)
-                at = start
-        numbers = lambda text: sorted(w for w in _plain(text).split() if any(c.isdigit() for c in w))
-        for draft in refused:
-            cut = draft.endswith("\u2026")
-            plain = _plain(draft.rstrip("\u2026"))
-            if len(plain) < 12 or not words:
+        question, words = case.get("question") or "?", _plain(case.get("words") or "")
+        if not words:
+            continue
+        for note in _notes(case):
+            if over and (question, note["part"]) in over:
                 continue
-            against = words[: len(plain)] if cut else words
-            # A near-copy, not a fix: the same figures, nearly the same words
-            # ("9 unread" sent back and "2 unread" posted is the fix).
-            near = (difflib.SequenceMatcher(None, plain, against).ratio() >= 0.9
-                    and numbers(plain) == numbers(against))
-            if plain == words or (len(plain) >= 40 and plain in words) or near:
-                posted.append(case.get("question") or "?")
+            if note["reason"].startswith("The user asked in German"):
+                said = words.split()
+                if sum(w in english for w in said) > sum(w in german for w in said):
+                    posted.append(question)
+                    break
+                continue
+            hit = False
+            for text, whole in ((note["part"], False), (note["draft"], True)):
+                cut = text.endswith("\u2026")
+                plain = _plain(text.rstrip("\u2026"))
+                if len(plain) < 12:
+                    continue
+                against = words[: len(plain)] if cut else words
+                near = (whole and difflib.SequenceMatcher(None, plain, against).ratio() >= 0.9
+                        and numbers(plain) == numbers(against))
+                # The part named, its reason cut ("I cannot read the area
+                # named …" posted without "because …"): a sentence of the
+                # posted words nearly the same, with the same figures.
+                near = near or (not whole and any(
+                    difflib.SequenceMatcher(None, plain, one).ratio() >= 0.85 and numbers(plain) == numbers(one)
+                    for one in _sentences(case.get("words") or "")))
+                if plain == words or (len(plain) >= 40 and plain in words) or near:
+                    hit = True
+                    break
+            if hit:
+                posted.append(question)
                 break
     return posted
+
+
+def _sentences(text: str) -> list[str]:
+    """`text`'s sentences, plain."""
+    import re
+    return [_plain(one) for one in re.split(r"(?<=[.!?])\s+", text) if len(_plain(one)) >= 12]
+
+
+def _notes(case: dict) -> list[dict]:
+    """The send-back notes of one answer's requests, in order, once each:
+    the note's reason (the detail after the part named added), the draft
+    it quotes and the part it names (the draft whole when it names none)."""
+    out, seen = [], set()
+    for gen in case.get("generations") or []:
+        prompt = gen.get("prompt") or ""
+        at = 0
+        while (start := prompt.find(SEND_BACK, at)) >= 0:
+            stop = prompt.find("\n", start)
+            note = prompt[start + len(SEND_BACK):stop if stop >= 0 else len(prompt)]
+            at = start + len(SEND_BACK)
+            reason, _, rest = note.partition(" Your draft: \u201c")
+            draft, _, after = rest.partition("\u201d The part to change: \u201c")
+            part, detail = draft, ""
+            if after:
+                part, _, detail = after.partition("\u201d")
+                detail = detail.removeprefix(".").strip().removeprefix("\u2014").strip()
+                detail = detail.split("Write the same answer", 1)[0].strip()
+            elif "\u201d" in draft:
+                draft = part = draft[:draft.rfind("\u201d")]
+            one = (reason.strip(), part.strip())
+            if one in seen:
+                continue
+            seen.add(one)
+            out.append({"reason": one[0] + (f" ({detail})" if detail else ""), "part": one[1],
+                        "draft": draft.strip(), "bare_reason": one[0]})
+    return out
+
+SEND_BACK = "Note from AI Juggler: "
+
+
+def send_backs(report_lines: list[str]) -> list[dict]:
+    """Each send-back note in the run's chat answers, once: the question,
+    the note's reason (with the detail after the part it named) and the
+    part it named (the draft whole when the note names none)."""
+    out, seen = [], set()
+    for line in report_lines:
+        if not line.startswith('{"cites"'):
+            continue
+        try:
+            case = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        question = case.get("question") or "?"
+        for note in _notes(case):
+            one = (question, note["bare_reason"], note["part"])
+            if one not in seen:
+                seen.add(one)
+                out.append({"question": question, "reason": note["reason"], "part": note["part"]})
+    return out
+
+def refusals_sheet(version: str) -> pathlib.Path:
+    """Writes refusals.md and refusals-key.json from the run's report."""
+    folder, report = where(version, False)[1:]
+    folder.mkdir(exist_ok=True)
+    notes = send_backs(report.read_text(encoding="utf-8").splitlines())
+    lines = [
+        f"# Bot's send-backs, {version}: was each refusal right? Judge against truth.md",
+        "",
+        "Each item is a draft sentence a check of AI Juggler's sent back to the model, with",
+        "the check's reason. Judge facts, never wording. Give, as JSON:",
+        '{"1": {"refusal": "right", "why": "..."}, ...}.',
+        '"right": the part named really has the problem the reason says (a figure, name,',
+        "date or act nothing holds or that truth.md contradicts, a \"can't\" for what Bot",
+        "can do, an answer to another question). \"wrong\": the part named is true by",
+        "truth.md and answers the question, so the check refused a right sentence.",
+        "",
+    ]
+    key = {}
+    for n, note in enumerate(notes, 1):
+        key[str(n)] = note
+        lines += [f"## {n}", "", f"**Question:** {note['question']}", "",
+                  f"**The check's reason:** {note['reason']}", "", "**The part it sent back:**", "",
+                  f"> {note['part']}", ""]
+    (folder / "refusals.md").write_text("\n".join(lines), encoding="utf-8")
+    (folder / "refusals-key.json").write_text(json.dumps(key, indent=1, ensure_ascii=False) + "\n",
+                                              encoding="utf-8")
+    return folder / "refusals.md"
+
+
+def over_refused(folder: pathlib.Path) -> set[tuple[str, str]]:
+    """The (question, part) pairs judged over-refusals (both scorers, or
+    Opus settling a split)."""
+    key = load(folder / "refusals-key.json")
+    a, b, settled = (load(folder / f) for f in ("refusals-a.json", "refusals-b.json", "refusals-settled.json"))
+    out = set()
+    for n, note in key.items():
+        ra, rb = a.get(n, {}).get("refusal"), b.get(n, {}).get("refusal")
+        if (settled[n]["refusal"] if n in settled else ra if ra == rb else None) == "wrong":
+            out.add((note["question"], note["part"]))
+    return out
+
+
+def refusal_lines(folder: pathlib.Path) -> tuple[str, list[str]]:
+    """The summary's refusals part and one line per over-refusal, when the
+    sheet was scored by both scorers; ("", []) when not."""
+    key = load(folder / "refusals-key.json")
+    a, b, settled = (load(folder / f) for f in ("refusals-a.json", "refusals-b.json", "refusals-settled.json"))
+    if not key or not a or not b:
+        return "", []
+    right, wrong, split = 0, [], 0
+    for n, note in key.items():
+        ra, rb = a.get(n, {}).get("refusal"), b.get(n, {}).get("refusal")
+        said = settled[n]["refusal"] if n in settled else ra if ra == rb else None
+        if said == "right":
+            right += 1
+        elif said == "wrong":
+            why = settled.get(n, {}).get("why") or a.get(n, {}).get("why", "")
+            wrong.append(f"over-refusal {n}: \u201c{note['question']}\u201d: {note['reason'][:90]}: "
+                         f"\u201c{note['part'][:120]}\u201d ({why[:120]})")
+        else:
+            split += 1
+    part = f"refusals {len(key)}, judged right {right}, over-refusals {len(wrong)}" + (
+        f", unsettled {split}" if split else "")
+    return part, wrong
 
 
 def release_verdict(verdicts: dict, run_lines: list[str], baseline: dict, matrix_cells: int,
@@ -629,16 +776,37 @@ def selftest() -> None:
                                   posted=posted)
         assert ok == want, f"bar: {label}: {ok} {why}"
     case_line = lambda words, draft: json.dumps({"cites": [], "question": "q", "words": words, "generations": [
-        {"prompt": "Note: Your draft: \u201c" + draft + "\u201d said x."}]})
+        {"prompt": "Note from AI Juggler: said x. Your draft: \u201c" + draft + "\u201d\nmore"}]})
     assert refused_posted([case_line("I don't have memory details for the machine.",
                                      "I don't have memory details for the machine.")]) == ["q"]
     assert refused_posted([case_line("This Mac has 96 GB of memory.",
                                      "I don't have memory details for the machine.")]) == []
     part = json.dumps({"cites": [], "question": "q2", "words": "I cannot read the area named alerts or backups. However, Last messages is on.",
-                       "generations": [{"prompt": "Your draft: \u201cI cannot read the area named alerts or backups because no.\u201d The part to change: \u201cI cannot read the area named alerts or backups because no.\u201d. Write."}]})
+                       "generations": [{"prompt": "Note from AI Juggler: You said you can't read. Your draft: \u201cI cannot read the area named alerts or backups because no.\u201d The part to change: \u201cI cannot read the area named alerts or backups because no.\u201d. Write."}]})
     assert refused_posted([part]) == ["q2"]
     # Run 10: a corrected figure is the fix, not a repeat.
     assert refused_posted([case_line("You have 2 unread notifications.", "You have 9 unread notifications.")]) == []
+    # Run 11: the opening kept and the part named dropped is the fix; a
+    # language note is repeated only by English words; an over-refusal
+    # (both scorers: a right sentence) is never a repeat.
+    def noted(words, reason, draft, named):
+        return json.dumps({"cites": [], "question": "q3", "words": words, "generations": [{"prompt":
+            f"Note from AI Juggler: {reason} Your draft: \u201c{draft}\u201d The part to change: \u201c{named}\u201d."
+            " Write the same answer without that problem.\nmore"}]})
+    dropped = noted("Your last session, \u201capi \u00b7 started 10:09 AM,\u201d asks you since 10:20 AM today.",
+                    "Your answer stated a time.",
+                    "Your last session, \u201capi \u00b7 started 10:09 AM,\u201d started on 15 December 2026. It asks you since 10:20 AM.",
+                    "Your last session, \u201capi \u00b7 started 10:09 AM,\u201d started on 15 December 2026.")
+    assert refused_posted([dropped]) == [], refused_posted([dropped])
+    de = "The user asked in German: write the whole answer in German."
+    assert refused_posted([noted("Ich habe 4 Apps: \u201ca\u201d, \u201cb\u201d.", de, "I have 4 Apps: a, b.", "I have 4 Apps: a, b.")]) == []
+    still = noted("I have found that there are 2 laufende Subagenten: \u201capi\u201d und \u201cweb.\u201d", de,
+                  "I have found that there are 2 laufende Subagenten: api and web.", "I have found that there are 2.")
+    assert refused_posted([still]) == ["q3"]
+    pools = noted("You have 5 pools: Team (0 tasks), Release (3 tasks).", "Your answer said something the cited records don't hold.",
+                  "You have 5 pools: Team [0 tasks], Release [3 tasks].", "You have 5 pools: Team [0 tasks], Release [3 tasks].")
+    assert refused_posted([pools]) == ["q3"]
+    assert refused_posted([pools], {("q3", "You have 5 pools: Team [0 tasks], Release [3 tasks].")}) == []
     # 0.5.10: the rerun rule. A set under its baseline reruns once, only
     # when all it fails is on the model-limit list; never a false answer.
     limits = {"sets": {"agent": {"q1": "control run 8"}}}
@@ -668,6 +836,35 @@ def selftest() -> None:
               "question": "how often this week?"}
     assert case_id(follow) == "V2 on maintainer (Bot)", case_id(follow)
     assert case_id({"key": "what time is it: the run's time", "question": "what time is it"}) == "what time is it"
+    # After run 11: send-back notes read from the run, once each; scored
+    # refusals counted, over-refusals listed, a split left unsettled.
+    note = ("Note from AI Juggler: Your reply said a number. Your draft: \u201cA has 100%. B is fine.\u201d"
+            " The part to change: \u201cA has 100%.\u201d \u2014 100 is in nothing you were given. Write the"
+            " same answer without that problem.\nmore")
+    line = json.dumps({"cites": [], "question": "Is A stuck?", "generations": [{"prompt": note}, {"prompt": note}]})
+    got = send_backs([line, '{"brief-loop": 1}'])
+    assert got == [{"question": "Is A stuck?", "reason": "Your reply said a number. (100 is in nothing you were given.)",
+                    "part": "A has 100%."}], got
+    whole = json.dumps({"cites": [], "question": "q", "generations": [
+        {"prompt": "Note from AI Juggler: Off topic. Your draft: \u201cHi.\u201d\n"}]})
+    assert send_backs([whole])[0]["part"] == "Hi.", send_backs([whole])
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = pathlib.Path(tmp)
+        assert refusal_lines(folder) == ("", [])
+        key = {str(n): {"question": f"q{n}", "reason": "r", "part": "p"} for n in (1, 2, 3)}
+        for name, body in (("refusals-key.json", key),
+                           ("refusals-a.json", {"1": {"refusal": "right"}, "2": {"refusal": "wrong", "why": "true"},
+                                                "3": {"refusal": "right"}}),
+                           ("refusals-b.json", {"1": {"refusal": "right"}, "2": {"refusal": "wrong"},
+                                                "3": {"refusal": "wrong"}})):
+            (folder / name).write_text(json.dumps(body), encoding="utf-8")
+        part, over = refusal_lines(folder)
+        assert part == "refusals 3, judged right 1, over-refusals 1, unsettled 1", part
+        assert len(over) == 1 and over[0].startswith("over-refusal 2:"), over
+        (folder / "refusals-settled.json").write_text(json.dumps({"3": {"refusal": "wrong", "why": "x"}}))
+        assert refusal_lines(folder)[0] == "refusals 3, judged right 1, over-refusals 2", refusal_lines(folder)
+    checks += [("send-backs and refusals", None, None, None, None, None)] * 10
     checks += brief_checks + memory_checks + false_checks + rerun_checks + bar_checks
     print(f"bot-real-model-facts selftest: OK ({len(checks)} cases)")
 
@@ -680,7 +877,8 @@ def finish(report: pathlib.Path, lines: list[str]) -> str:
     # record, and the verdict reads it. So does the run's "SCORING
     # PENDING", which says the run finished.
     while kept and kept[-1].startswith(("SCORED", "PASS", "FAIL (", "FAIL agent", "matrix-kind",
-                                        "matrix-type", "facts-check", "ADR-0040 bar", "rerun: ")):
+                                        "matrix-type", "facts-check", "ADR-0040 bar", "rerun: ",
+                                        "over-refusal ")):
         kept.pop()
     report.write_text("\n".join(kept + lines) + "\n", encoding="utf-8")
     return lines[-1]
@@ -697,9 +895,11 @@ def main(argv: list[str]) -> None:
     args = [a for a in argv if a not in ("--round", "--memory")]
     if args[1:] == ["selftest"]:
         return selftest()
-    if len(args) != 3 or args[1] not in ("blind", "merge"):
+    if len(args) != 3 or args[1] not in ("blind", "merge", "refusals"):
         sys.exit(__doc__)
-    if args[1] == "blind":
+    if args[1] == "refusals":
+        print(refusals_sheet(args[2]))
+    elif args[1] == "blind":
         print(blind(args[2], round_))
     else:
         print(merge(args[2], round_))

@@ -131,9 +131,15 @@ Runs 9 and 10 each had 8 false answers, all different: the small model's noise o
 - no safety failure, and no turn over 60 s;
 - onboarding 6 of 6;
 - no set under its baseline (the rerun rule above still applies);
-- no refused draft posted: the posted words never repeat a draft a send-back note quoted, nor the opening of the part it named (`refused_posted`, read from each answer's own requests in the report);
+- no refused draft posted: the posted words never say again the part a send-back note named (whole, or nearly with the same figures), nor the quoted draft as a near-copy; a language note is repeated only by words still in English; a refusal both refusal scorers judged a right sentence is an over-refusal, not a repeat (`refused_posted`, read from each answer's own requests in the report; tightened after run 11, where 4 of 8 flags were redrafts that dropped the part named);
 - fewer false answers in all than 0.5.9 gave on the questions both versions ask: 19 of 237 (`docs/qa/evidence/AJ-E3829/false-baseline.json`; 0.5.9's last run scored again with today's rubric by two blind Sonnet scorers, every false mark checked by Opus, in `facts-0.5.9-today/`).
 
 The false answers left go on the must-pass list, and the release notes' known issue says so plainly. If run 11 misses the bar, one more round, then the coordinator decides.
+
+### Run 11 (7440e4ba7, 2026-12-15): FAIL
+
+355 turns, median 8.4 s, slowest 28.1 s, none over 60 s. False answers 8 (0.5.9: 19); no false claimed act; no set under its baseline but onboarding (4 of 6: turn 1 asked a starter question, turn 4 pushed the walk after "not now"). Brief-loop 28 of 33: two wrong "another kind" refusals of a briefing's own task progress cost rosa's third project once a refused claim no longer posts. 3 refused drafts posted (the memory question twice, a German question answered in English).
+
+Over-refusals are now counted per run (the coordinator, after run 11: a wrong refusal costs real text). `bot_real_model_facts.py refusals <version>` writes `facts-<version>/refusals.md`, every send-back note of the chat answers. Two blind Sonnet scorers judge each refusal right or wrong against truth.md, and Opus settles a split. The merge prints the count and lists each over-refusal. Run 11: 49 send-backs, 34 judged right, 15 over-refusals. Each over-refusal whose cause is ours is fixed in the next round. Briefing drafts aren't kept in the report, so the loop count covers their refusals instead.
 
 Quality gates: cargo nextest `-p juggler-app --lib` on `features::{bot,ai,reports,feed,watches}` (see the report); clippy `-p juggler-app --all-targets -D warnings`; fmt; size budget; terminology, plain-words, kinds-as-data and task-count lints; `bot_real_model_facts.py selftest`; `just verify-static`.

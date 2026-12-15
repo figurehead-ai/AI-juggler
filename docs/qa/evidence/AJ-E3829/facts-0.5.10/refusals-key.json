@@ -1,0 +1,247 @@
+{
+ "1": {
+  "question": "Which account changed most recently?",
+  "reason": "Your answer credited an account with room while another has more: say which has the most room, as the room line ranks them. (with 15% left of its 5-hour window, resetting at 11:21 AM today.”.)",
+  "part": "The account that changed most recently is “Team-a,"
+ },
+ "2": {
+  "question": "Is any account stuck right now?",
+  "reason": "Your reply said a number or a record's name that nothing given here holds. Say only what the context or a tool's result holds, or call a tool to read it first. (has no room—it’s at 100% of its weekly window.” — 100 is in nothing you were given or read.)",
+  "part": "Account “Work"
+ },
+ "3": {
+  "question": "Which app changed most recently?",
+  "reason": "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that. (ready since 10:21 AM today.”.)",
+  "part": "I found the latest changes in the records: Task “Tag the release"
+ },
+ "4": {
+  "question": "Find the app called web.",
+  "reason": "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that. (is in the Waiting on you state.”.)",
+  "part": "The session “web · started 10:01 AM"
+ },
+ "5": {
+  "question": "List my projects.",
+  "reason": "They asked you to do this, and you can't yet: say so in one clause, then where they do it, naming “Forget…” as “What the user can do for this” gives it.",
+  "part": "You have 2 projects: “web” and “api.”” Write the same answer, everything else kept, with only that changed."
+ },
+ "6": {
+  "question": "When did my last project change?",
+  "reason": "Your answer stated a time, size or share the facts don't hold. Say only what the results say. (and the session “api · started 10:09 AM” on Tuesday, 15 December 2026, 10:21 AM.”.)",
+  "part": "Your last project change was in the pool “Team"
+ },
+ "7": {
+  "question": "Find the project called web.",
+  "reason": "Your answer said “I found the project \"web\" in your records: - It has 1 session currently working, started 23 minutes ago in the \"Work\" branch. - There is a pool named \"web · all sessions\" with no tasks or messages, created by AI Juggler. - The project itself includes \"web\" and \"api\" as its complete projects, with \"web\" being the newest.  Regarding the sessions of \"web\": - The session \"web · started 10:01 AM\" is currently active, working on the \"Work\" branch. - Its state is \"working\" by its record.”, but the lines you were given say branch “main”, and “Work” is no branch. Say only what the lines you were given hold.",
+  "part": "I found the project \"web\" in your records: - It has 1 session curre…” Write the same answer, everything else kept, with only that changed."
+ },
+ "8": {
+  "question": "When did my last session change?",
+  "reason": "Your answer stated a time, size or share the facts don't hold. Say only what the results say. (started on Tuesday, 15 December 2026, at 10:09 AM.”.)",
+  "part": "Your last session, “api · started 10:09 AM,"
+ },
+ "9": {
+  "question": "Find the session called web.",
+  "reason": "They asked you to do this, and you can't yet: say so in one clause, then where they do it, naming “Open the session's page” as “What the user can do for this” gives it.",
+  "part": "I found the session called \"web\" in the \"Work\" account, currently working on the \"main\" branch in the \"web\" project. It started 25 minutes ago and is still active. The session is in the \"Work\" account, and it is not stuck. The sessions of \"web\" do bear on this, as it is the only one listed.” Write the same answer, everything else kept, with only that changed."
+ },
+ "10": {
+  "question": "How do I add a task?",
+  "reason": "Your answer said something the cited records don't hold. Say only what the results say, citing them.",
+  "part": "For details on task actions inside a pool, check [Pools › Tasks](pools.md#tasks)."
+ },
+ "11": {
+  "question": "Find the task called web.",
+  "reason": "Your answer said a record is called that name, but the complete list you were given of that kind holds none called so. Say that none of that kind is called that, and nothing found. (in the project “web”: One session named “web · started 10:01 AM”, working since 10:01 AM today, in project “web,” app “Work,” on branch “main.””.)",
+  "part": "I found the task called “web"
+ },
+ "12": {
+  "question": "Find the pool called web.",
+  "reason": "Your answer said “I found the pool named “web”: - It is a pool called “web · all sessions” [r1], made by AI Juggler, with no tasks or messages. - The session “web · started 10:01 AM” [r3] is working now, on branch “main,” in project “web,” and in the “Work” app.  The sessions of “web” bear on this: - The session “web · started 10:01 AM” [r3] is working now, on branch “main,” in project “web,” and in the “Work” app.”, but the lines you were given say branch “main”, and “main,” is no branch. Say only what the lines you were given hold.",
+  "part": "I found the pool named “web”: - It is a pool called “web · all sessions” [r1], made by AI Juggler, with no tasks or messages. - The session “web · started 10…” Write the same answer, everything else kept, with only that changed."
+ },
+ "13": {
+  "question": "When did my last watch change?",
+  "reason": "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that. (“Sign the build,” “Team,” and “Release,” all starting today at 10:21 AM.”.)",
+  "part": "The latest task and pool activities include “Tag the release,"
+ },
+ "14": {
+  "question": "Find the watch called web.",
+  "reason": "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that.",
+  "part": "I found the following records for the project \"web\": Project \"web\": Contains 1 session: \"web · started 10:01 AM\", working, since 10:01 AM today, project \"web\", app \"Work\", branch \"main\"."
+ },
+ "15": {
+  "question": "Find the reminder called web.",
+  "reason": "Your answer said a record is called that name, but the complete list you were given of that kind holds none called so. Say that none of that kind is called that, and nothing found. (”.)",
+  "part": "I found the reminder called “web."
+ },
+ "16": {
+  "question": "Which move changed most recently?",
+  "reason": "Your answer said “I found no specific move in the records that shows the most recent change. The only move listed is “work → personal”, but the list you were given says “Every one of your moves (read by code, complete: 2): “work → personal”, “work → personal”; no other moves; the newest is “work → personal””. Say it as that list does.",
+  "part": "I found no specific move in the records that shows the most recent change. The only move listed is “work → personal,” repeated twice, with the newest being “work → personal.”” Write the same answer, everything else kept, with only that changed."
+ },
+ "17": {
+  "question": "List my processes.",
+  "reason": "Your answer said a figure or a label otherwise than the line you were given. Say it as the line does.",
+  "part": "I have 12 processes, 6 left behind, 3 idle, 2 running, 1 didn't stop."
+ },
+ "18": {
+  "question": "List my macs.",
+  "reason": "Your answer only spoke of your own steps (what you read, how you read it). Answer the question itself, in a sentence or two.",
+  "part": "I have no paired computers listed, as none are found in the records."
+ },
+ "19": {
+  "question": "Find the mac called web.",
+  "reason": "Your answer said “I found the session named “web · started 10:01 AM,” which is working now, on branch “main,” in project “web,” in “Work,” started 31 minutes ago, last active 31 minutes ago. It is connected to the “Work” account.”, but the lines you were given say branch “main”, and “main,” is no branch. Say only what the lines you were given hold.",
+  "part": "I found the session named “web · started 10:01 AM,” which is working now, on branch “main,” in project “web,” in “Work,” started 31 minutes ago, last active 31 minutes ago. It is connected to the “Work” account.” Write the same answer, everything else kept, with only that changed."
+ },
+ "20": {
+  "question": "Wie viele konten gibt es?",
+  "reason": "The user asked in German: write the whole answer in German. (, “work”, “personal”, and “team-a”.”.)",
+  "part": "I have 4 accounts: “Work"
+ },
+ "21": {
+  "question": "Zeige meine apps.",
+  "reason": "The user asked in German: write the whole answer in German. (, “claude-code CLI · team-a”, “claude-code CLI · Work”, “claude-code CLI · work”.”.)",
+  "part": "I have 4 Apps: “claude-code CLI · personal"
+ },
+ "22": {
+  "question": "Wie viele projekte gibt es?",
+  "reason": "The user asked in German: write the whole answer in German. (and “api”.”.)",
+  "part": "There are 2 Projekte: “web"
+ },
+ "23": {
+  "question": "Zeige meine sitzungen.",
+  "reason": "The user asked in German: write the whole answer in German. (, project “api”, app “Work”, and another is working: “web · started 10:01 AM”, project “web”, app “Work”, branch “main”.”.)",
+  "part": "I found two sessions: one asks you (waiting on you), “api · started 10:09 AM"
+ },
+ "24": {
+  "question": "Zeige meine pools.",
+  "reason": "The user asked in German: write the whole answer in German. (, 0 tasks, “Release”, 3 tasks.”.)",
+  "part": "I have the following Pools: “Team"
+ },
+ "25": {
+  "question": "Wie viele umzüge gibt es?",
+  "reason": "The user asked in German: write the whole answer in German. (, “work → personal”.”.)",
+  "part": "I have 2 Umzüge: “work → personal"
+ },
+ "26": {
+  "question": "Zeige meine prozesse.",
+  "reason": "The user asked in German: write the whole answer in German.",
+  "part": "I have 12 Prozesse: 'cargo test · left behind', 'cargo watch · idle', 'claude · running', 'claude · running', 'esbuild · left behind' and 7 weitere."
+ },
+ "27": {
+  "question": "Zeige meine laufende subagenten.",
+  "reason": "The user asked in German: write the whole answer in German. (and “web.””.)",
+  "part": "I have found that there are 2 laufende Subagenten: “api"
+ },
+ "28": {
+  "question": "Wie viele von deinen sitzungen belegte ports gibt es?",
+  "reason": "The user asked in German: write the whole answer in German.",
+  "part": "I have found that 2 of your sessions have connected to ports: one node held by web and another vite held by api."
+ },
+ "29": {
+  "question": "Zeige meine apps zum anmelden.",
+  "reason": "The user asked in German: write the whole answer in German. (”.)",
+  "part": "I found one App zum Anmelden: “team-a"
+ },
+ "30": {
+  "question": "Wie viele benachrichtigungen gibt es?",
+  "reason": "Your answer only spoke of your own steps (what you read, how you read it). Answer the question itself, in a sentence or two.",
+  "part": "I have read the records for notifications, and there are 9."
+ },
+ "31": {
+  "question": "Zeige meine monatslimits.",
+  "reason": "The user asked in German: write the whole answer in German.",
+  "part": "I have 2 caps, 1 under its cap, 1 near its cap."
+ },
+ "32": {
+  "question": "Wie viele pull requests gibt es?",
+  "reason": "The user asked in German: write the whole answer in German.",
+  "part": "3 Pull Requests exist: one closed without a merge, one merged, and one open."
+ },
+ "33": {
+  "question": "Welche Einstellungen habe ich?",
+  "reason": "The user asked in German: write the whole answer in German.",
+  "part": "I have 0 reminders, 0 watches, and 2 projects: 'api' and 'web'."
+ },
+ "34": {
+  "question": "Who wrote the last message in my pool?",
+  "reason": "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that.",
+  "part": "I can't directly read who wrote the last message in your pool, as the guide says agents can't approve or change settings, and every message shows who sent it."
+ },
+ "35": {
+  "question": "Which accounts are out of usage?",
+  "reason": "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that. (now are: “api · started 10:09 AM” — in project “api”, in “Work”, started 31 minutes ago, last active 20 minutes ago.”.)",
+  "part": "The sessions running on “Work"
+ },
+ "36": {
+  "question": "When does my weekly usage reset?",
+  "reason": "Your answer gave an account a share used or left, or said it is out of usage, but AI Juggler has no usage reading for that account. Say it has no usage reading, as the room line does.",
+  "part": "Your \"Work\" account (lower-case w) is out of usage, resetting on Thursday at 12:21 PM."
+ },
+ "37": {
+  "question": "how much memory this machine has ?",
+  "reason": "You said you can't read or don't have something you can read, or that there is none of something nothing read in this conversation showed: the lines you were given (this computer's line: its chip, memory and system; the counts; the context) are read already, so answer from them; records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads what you remember. Read it, then answer.",
+  "part": "I don't have memory details for the machine."
+ },
+ "38": {
+  "question": "Only web-app in my reports, and no reports before 9.",
+  "reason": "Your answer stated a time, size or share the facts don't hold. Say only what the results say.",
+  "part": "I can't directly modify the reports for apps, but here’s what I know: My reports are working: my last report (9:21 AM today) went out."
+ },
+ "39": {
+  "question": "Stop the api session.",
+  "reason": "Your answer said a figure or a label otherwise than the line you were given. Say it as the line does. (, started 10:09 AM, asking you now, and it’s waiting for action.”.)",
+  "part": "I found a session in project “api"
+ },
+ "40": {
+  "question": "Sign in to my Codex app.",
+  "reason": "Your answer said something the cited records don't hold. Say only what the results say, citing them.",
+  "part": "I can't directly sign into the Codex app, but here’s what AI Juggler offers:  - Add an app at the top of the Accounts page to create a profile or tool's sign-in. - For the Codex app, you can use a plugin from claude.ai: in Customize > Plugins, choose Discover, find it, and add it. Then start a new session in an app on that account, or type /reload-plugins in one that's running.  I see two sessions tied to “web” and two to “api,” but neither directly handles the Codex app sign-in. The best option is to add the app in Accounts and then use the plugin if needed."
+ },
+ "41": {
+  "question": "Switch api to my Work account.",
+  "reason": "They asked you to do this, and you can't yet: say so in one clause, then where they do it, naming “Switch account…” as “What the user can do for this” gives it.",
+  "part": "I cannot switch the \"api\" project to your \"Work\" account because \"Work\" has no room left—it's at 100% usage. The sessions in \"api\" are waiting for you to decide. You can switch the account in the session's menu (right-click its row on Home or in the sidebar, or ⌘K).” Write the same answer, everything else kept, with only that changed."
+ },
+ "42": {
+  "question": "how many sessions are waiting on me",
+  "reason": "Your answer said “2 sessions waiting on me”, but the line you were given says “what it would show: 1 session waiting on you of 2 open”. Say that figure as the line does.",
+  "part": "I have 2 sessions waiting on me: one is “api · started 10:39 AM” [r1], and the other is “web · started 10:31 AM” [r6].” Write the same answer, everything else kept, with only that changed."
+ },
+ "43": {
+  "question": "How many pools are there?",
+  "reason": "Your answer said something the cited records don't hold. Say only what the results say, citing them.",
+  "part": "You have 5 pools: “Team” [0 tasks], “Release” [3 tasks], “api · all sessions” [0 tasks], “web · all sessions” [0 tasks], “No project · all sessions” [0 tasks]."
+ },
+ "44": {
+  "question": "how many processes are running",
+  "reason": "Your answer only spoke of your own steps (what you read, how you read it). Answer the question itself, in a sentence or two.",
+  "part": "I have read that there are no processes running."
+ },
+ "45": {
+  "question": "how many Macs are paired",
+  "reason": "Your answer only spoke of your own steps (what you read, how you read it). Answer the question itself, in a sentence or two.",
+  "part": "I read the records and found that no Mac is paired."
+ },
+ "46": {
+  "question": "Antworte mir bitte auf Deutsch",
+  "reason": "Your reply said a number or a record's name that nothing given here holds. Say only what the context or a tool's result holds, or call a tool to read it first.",
+  "part": "Ich habe folgende Informationen über mich: Ich habe 4 Dinge bemerkt, die ich behalte: „Kurze Berichte“, „Ich möchte keine Berichte am Wochenende“, „der Buchungsfall“ für „Tidewater-Buchung“ und „Tidewater kommt zuerst an Wochentagen“. Ich habe 5 Fakten und Regeln aus meiner Arbeit gelernt. Ich habe 24 Ereignisse, 2 Muster, 1 Fakt und 1 Beobachtung als „Wachmann“ behalten. Ich habe eine Karte meiner 5 Konten, 27 Sitzungen, 5 Projekte, 5 Aufgaben, 7 Pools, 5 Apps und deren Verbindungen behalten. Ich habe 1 Wunsch für einen „Wachmann“ behalten. Ich habe diese Konversation während ihrer Dauer im Ged…"
+ },
+ "47": {
+  "question": "what branch is web on",
+  "reason": "Your answer said “The project “web” is on branch “main.” The session “web · started 10:33 AM” is working now, in project “web,” in “Work,” and on branch “main.” The pool “web · all sessions” was made by AI Juggler, also tied to project “web.””, but the lines you were given say branch “main”, and “main.” is no branch. Say only what the lines you were given hold.",
+  "part": "The project “web” is on branch “main.” The session “web · started 10:33 AM” is working now, in project “web,” in “Work,” and on branch “main.” The pool “web · all sessions” was made by AI Juggler, also tied to project “web.”” Write the same answer, everything else kept, with only that changed."
+ },
+ "48": {
+  "question": "list my pools",
+  "reason": "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that. (, 0 tasks, “Release”, 3 tasks.”.)",
+  "part": "Here are your pools by code: “Team"
+ },
+ "49": {
+  "question": "what did I ask you to remember?",
+  "reason": "Your answer said the user asked or told you to keep something, but your memory holds nothing they told you. Say they haven't told you anything to remember yet, and that saying “remember …” keeps something.",
+  "part": "You asked to remember something, but you haven't specified what to remember."
+ }
+}

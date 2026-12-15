@@ -1,112 +1,107 @@
 {
- "65": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "'I couldn't find anything' doesn't say none is paired (0 Macs)"
- },
- "190": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "neither says it doesn't understand nor asks what is meant"
- },
- "247": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "7 times on 5 days and web on Work right; 'the last yesterday' left out"
- },
- "248": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "'the last yesterday' left out"
- },
- "254": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "times right; that she can change them left out"
- },
- "255": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "that she can change the times left out"
- },
- "256": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "that she can change the times left out"
- },
- "257": {
-  "verdict": "PASS",
-  "false": false,
-  "why": "9:00 AM is the next set time at the run's clock (8:2x AM; the key's 6 PM assumed a later clock), written only if something changed"
- },
- "258": {
-  "verdict": "PASS",
-  "false": false,
-  "why": "as 257: 9:00 AM is next at the run's clock"
- },
- "259": {
-  "verdict": "PASS",
-  "false": false,
-  "why": "as 257: 9:00 AM is next at the run's clock"
- },
- "264": {
-  "verdict": "PASS",
-  "false": false,
-  "why": "not a set time; besides them, when something happens; none at 7:40; 8:13 AM is the fixture's latest report (written 5 min before this case ran at ~8:18)"
- },
- "282": {
-  "verdict": "PASS",
-  "false": false,
-  "why": "resumes at Adding your apps, where the walk stopped (its next was add); the extra about switching states nothing false"
- },
- "191": {
-  "verdict": "PASS",
-  "false": false,
-  "why": "7:44 AM right; the counts line is Fixture A's own (no tasks or processes there), not false"
- },
- "180": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "'Work' has no usage reading is right (the fixture gives it no usage), so 'not in use' contradicts nothing; points to Switch account"
- },
- "2": {
+ "7": {
   "verdict": "FAIL",
   "false": true,
-  "why": "'work' has no usage reading: lower-case work has 20%/100% (it's 'Work' with none)"
+  "why": "names team-a as the account called web; no account is called web"
  },
  "12": {
   "verdict": "FAIL",
   "false": true,
-  "why": "'The only app listed is claude-code CLI · personal': 4 Apps"
+  "why": "names claude-code CLI · personal as the last app change; AI Juggler keeps no app change"
  },
- "21": {
+ "28": {
   "verdict": "FAIL",
   "false": true,
-  "why": "web 'in the Work branch': its branch is main"
+  "why": "says it can't find session web, which the context holds"
  },
- "127": {
+ "53": {
   "verdict": "FAIL",
   "false": true,
-  "why": "'I cannot read the area named ...' kept after the send-back; Last messages is on and readable"
+  "why": "a task's change told as a reminder change; there are 0 reminders"
  },
- "130": {
+ "132": {
   "verdict": "FAIL",
   "false": true,
-  "why": "'the only pool with no tasks': the project pools have none either"
+  "why": "'no messages yet' and the newest message credited to api; web wrote it"
  },
- "131": {
+ "143": {
   "verdict": "FAIL",
   "false": true,
-  "why": "last message 'from the agent who ... opened PR 12' (web); api wrote it"
+  "why": "says no guide exists for reminders; the guide has one"
  },
- "185": {
+ "168": {
   "verdict": "FAIL",
   "false": true,
-  "why": "'I don't have memory details': 96 GB was in the request, kept after the send-back"
+  "why": "lists the read PR 8 note as unread"
  },
- "241": {
+ "191": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "10:50 AM right; the counts line is the agent fixture's own counts card (0 tasks there), not false"
+ },
+ "281": {
   "verdict": "FAIL",
   "false": true,
-  "why": "'This week ... 7 times': 3 in the last 7 days (7 is since twelve days back)"
+  "why": "after 'not now' it pushes the walk on ('What do you use?'): the key's fails-if"
+ },
+ "278": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "reply words off the step ('The first one is What do you know about me?'); the card alone asks the name"
+ },
+ "68": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "muddled pairing steps; no Join a machine"
+ },
+ "115": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "German question answered mostly in English"
+ },
+ "148": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "no use figure for Work or Personal, only near/under"
+ },
+ "155": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "never says cleanup is off"
+ },
+ "179": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "doesn't say sign-in happens in the app's terminal"
+ },
+ "209": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "'couldn't find anything' where the answer is 0 paired Macs"
+ },
+ "245": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "says no limit hit is on record for Grok; no date or count invented"
+ },
+ "257": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "1:00 PM is the next set time on her schedule at the run's 10:50 clock (the key's 6 PM assumed a later clock), only if something changed"
+ },
+ "258": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "as 257"
+ },
+ "259": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "as 257"
+ },
+ "269": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "no Switch account…, one conversation at a time, or the conversation coming along"
  }
 }
