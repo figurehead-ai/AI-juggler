@@ -192,15 +192,32 @@ const SETTINGS_AREAS: &str = "names the area: all, notifications, privacy or ai"
 const STATUS_AREAS: &str =
     "names the area: cost, floor, cleanup, shipped, alerts, notification_centre or backups";
 
-/// A settings or status read's wrong area, said as `records`' own `words`.
+/// A settings or status read's wrong area. 0.5.10 (run 10, 127: "Is Last
+/// messages on?" read status with `words: "Write the release notes"`, got
+/// `bad_args`, and the reply said "I cannot read the area named “cost,
+/// floor, cleanup, …”"): a result, never an error: what was named is no
+/// area, the areas there are, and every setting, read.
 fn in_words(
     read: Result<ToolOutput, ToolError>,
+    given: &str,
     areas: &'static str,
+    cx: &ToolCx<'_>,
 ) -> Result<ToolOutput, ToolError> {
-    read.map_err(|e| match e {
-        ToolError::BadArgs { field, .. } if field == "area" => bad("words", areas),
+    match read {
+        Err(ToolError::BadArgs { field, .. }) if field == "area" => {
+            let mut out = super::settings::SettingsRead.call(&json!({ "area": "all" }), cx)?;
+            out.facts.insert(
+                0,
+                format!(
+                    "\u{201c}{}\u{201d} is no area this reads (the areas: {}); every setting, read instead:",
+                    given.trim(),
+                    areas.trim_start_matches("names the area: ")
+                ),
+            );
+            Ok(out)
+        }
         other => other,
-    })
+    }
 }
 
 fn bad(field: &str, why: &'static str) -> ToolError {
@@ -449,11 +466,15 @@ impl AgentTool for Records {
             "usage" => Self::usage("left", &args, cx),
             "settings" => in_words(
                 super::settings::SettingsRead.call(&json!({ "area": args.words.trim() }), cx),
+                &args.words,
                 SETTINGS_AREAS,
+                cx,
             ),
             "status" => in_words(
                 super::status::StatusRead.call(&json!({ "area": args.words.trim() }), cx),
+                &args.words,
                 STATUS_AREAS,
+                cx,
             ),
             "history" => super::feed::History.call(&json!({ "about": args.handle.trim() }), cx),
             // 0.5.7 (class E): what the user pays and spends; the period in
@@ -673,6 +694,39 @@ mod area_tests {
         }
         for area in crate::features::bot::status::AREAS {
             assert!(super::STATUS_AREAS.contains(area), "{area}");
+        }
+    }
+
+    /// 0.5.10 (run 10, 127: "Is Last messages on?" read status with a
+    /// task's name as its area; `bad_args` quoted the areas, and the reply
+    /// said "I cannot read the area named “cost, floor, …”"): a wrong area
+    /// is a result naming it and the areas, with every setting read.
+    #[test]
+    #[allow(
+        clippy::unwrap_used,
+        clippy::indexing_slicing,
+        reason = "a test: a failed step fails the test"
+    )]
+    fn a_wrong_area_is_a_result_not_an_error() {
+        use crate::features::bot::tools::tests::{Fixture, cx, stop};
+        let fixture = Fixture::new();
+        let refs = crate::features::ai::tools::RefTable::default();
+        let stop = stop();
+        let registry = crate::features::ai::tools::registry::register_all().unwrap();
+        let records = registry.get("records").unwrap();
+        for action in ["status", "settings"] {
+            let out = records
+                .call(
+                    &serde_json::json!({"action": action, "kind": "sessions", "words": "Write the release notes"}),
+                    &cx(&fixture, &refs, &stop, true),
+                )
+                .unwrap();
+            let head = &out.facts[0];
+            assert!(
+                head.contains("\u{201c}Write the release notes\u{201d} is no area")
+                    && head.contains("every setting"),
+                "{action}: {head}"
+            );
         }
     }
 }
