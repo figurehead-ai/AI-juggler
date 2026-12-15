@@ -624,14 +624,7 @@ mod tests {
     use crate::features::bot::fake::{Fake, ScriptStep};
 
     fn input(question: &str) -> BotAskInput {
-        BotAskInput {
-            question: question.to_owned(),
-            scope: None,
-            again: None,
-            refs: Vec::new(),
-            here: None,
-            setup: None,
-        }
+        BotAskInput::asking(question)
     }
 
     /// 0.5.7 (the bank's "whats a webhook"): a general answer after the

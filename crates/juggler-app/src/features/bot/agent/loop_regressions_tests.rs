@@ -25,14 +25,7 @@ use crate::features::bot::real_model_tests::words_of as words;
 use crate::state::AppState;
 
 fn input(question: &str) -> BotAskInput {
-    BotAskInput {
-        question: question.to_owned(),
-        scope: None,
-        again: None,
-        refs: Vec::new(),
-        here: None,
-        setup: None,
-    }
+    BotAskInput::asking(question)
 }
 
 /// The memory kept under `key` (the name's or the reply language's one

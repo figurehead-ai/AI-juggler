@@ -46,7 +46,7 @@ fn drafts(words: &str, said: &str) -> Fake {
 }
 
 /// The card's topic, or none.
-fn card_topic(turn: &BotTurnInfo) -> Option<String> {
+pub(super) fn card_topic(turn: &BotTurnInfo) -> Option<String> {
     match turn.card.as_ref()? {
         BotCard::Setup { topic, .. } => Some(topic.clone()),
         _ => None,

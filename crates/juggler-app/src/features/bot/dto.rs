@@ -998,6 +998,21 @@ pub struct BotAskInput {
     pub setup: Option<String>,
 }
 
+#[cfg(test)]
+impl BotAskInput {
+    /// The question alone, as typed with nothing else on it (tests).
+    pub(crate) fn asking(question: &str) -> Self {
+        Self {
+            question: question.to_owned(),
+            scope: None,
+            again: None,
+            refs: Vec::new(),
+            here: None,
+            setup: None,
+        }
+    }
+}
+
 /// 0.5.6 (`docs/design/bot-north-star.md` §2): the screen a question was
 /// asked from. Bot reads it first and says things as that screen shows
 /// them; it never narrows what Bot may read.

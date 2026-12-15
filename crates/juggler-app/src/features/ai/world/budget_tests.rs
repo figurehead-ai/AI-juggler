@@ -23,6 +23,22 @@ use super::tests::state;
 use crate::features::bot::dto::{BotRowInfo, BotRowKind, BotState};
 use crate::features::bot::world::{Named, World, tests_support::row};
 
+/// A question asked with nothing on screen, no topic and no history: the
+/// budget runs' one shape.
+fn bare_ask<'a>(question: &'a str, world: &'a World, observed: bool) -> Ask<'a> {
+    Ask {
+        question,
+        world,
+        rows: &[],
+        screen: None,
+        vector: None,
+        topic: None,
+        recent: &[],
+        observed,
+        facets: &[],
+    }
+}
+
 const NOW: i64 = 1_795_521_600_000;
 
 /// The most a turn whose records didn't change may spend before its
@@ -171,20 +187,7 @@ fn the_context_stays_within_its_budget_on_the_maintainers_shape() {
     for (n, question) in questions.iter().enumerate() {
         for on_device in [false, true] {
             let took = Instant::now();
-            let context = assemble(
-                &state,
-                &Ask {
-                    question,
-                    world: &world,
-                    rows: &[],
-                    screen: None,
-                    vector: None,
-                    topic: None,
-                    recent: &[],
-                    observed: on_device,
-                    facets: &[],
-                },
-            );
+            let context = assemble(&state, &bare_ask(question, &world, on_device));
             let took = took.elapsed();
             slowest = slowest.max(took);
             let size = crate::features::ai::run::estimate(&context.text);
@@ -259,20 +262,7 @@ fn a_turn_with_bot_memory_stays_within_its_budget() {
             let took = Instant::now();
             assert!(!super::maintain::sync_if_changed(&state, &world));
             let synced = took.elapsed();
-            let context = assemble(
-                &state,
-                &Ask {
-                    question,
-                    world: &world,
-                    rows: &[],
-                    screen: None,
-                    vector: None,
-                    topic: None,
-                    recent: &[],
-                    observed: on_device,
-                    facets: &[],
-                },
-            );
+            let context = assemble(&state, &bare_ask(question, &world, on_device));
             let built = took.elapsed() - synced;
             sync = sync.max(synced);
             slowest = slowest.max(built);

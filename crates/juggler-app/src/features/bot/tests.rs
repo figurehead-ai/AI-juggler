@@ -397,14 +397,7 @@ pub(crate) fn told(state: &Arc<AppState>, question: &str, words: &str) -> super:
     use super::fake::{Fake, ScriptStep};
     super::commands::bot_ask_with(
         state,
-        &BotAskInput {
-            question: question.into(),
-            scope: None,
-            again: None,
-            refs: Vec::new(),
-            here: None,
-            setup: None,
-        },
+        &BotAskInput::asking(question),
         &Fake::steps(vec![
             ScriptStep::call("remember", serde_json::json!({"text": words, "about": ""})),
             ScriptStep::answer(&[("I\u{2019}ll keep that in mind.", &[])], true),
@@ -416,14 +409,7 @@ pub(crate) fn told(state: &Arc<AppState>, question: &str, words: &str) -> super:
 pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnInfo {
     super::commands::bot_ask_with(
         state,
-        &BotAskInput {
-            question: question.into(),
-            scope: None,
-            again: None,
-            refs: Vec::new(),
-            here: None,
-            setup: None,
-        },
+        &BotAskInput::asking(question),
         &super::fake::Fake::new(),
     )
     .unwrap()
@@ -816,19 +802,8 @@ fn remember_ignores_a_stray_link_forget_takes_words_and_unkept_claims_are_refuse
     use super::fake::{Fake, ScriptStep};
     let (_dir, state) = state();
     let ask = |question: &str, steps: Vec<ScriptStep>| {
-        super::commands::bot_ask_with(
-            &state,
-            &BotAskInput {
-                question: question.into(),
-                scope: None,
-                again: None,
-                refs: Vec::new(),
-                here: None,
-                setup: None,
-            },
-            &Fake::steps(steps),
-        )
-        .unwrap()
+        super::commands::bot_ask_with(&state, &BotAskInput::asking(question), &Fake::steps(steps))
+            .unwrap()
     };
     let kept = ask(
         "keep in mind that I like short answers",

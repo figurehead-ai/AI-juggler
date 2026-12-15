@@ -148,10 +148,7 @@ fn holdings(state: &std::sync::Arc<AppState>) -> (usize, usize, usize, usize) {
 
 /// The setup card's topic, if the turn shows one.
 fn card(turn: &BotTurnInfo) -> Option<String> {
-    match turn.card.as_ref()? {
-        BotCard::Setup { topic, .. } => Some(topic.clone()),
-        _ => None,
-    }
+    crate::features::bot::setup_turn_tests::card_topic(turn)
 }
 
 /// The rows shown under a walk turn's answer, then its setup card as the

@@ -286,18 +286,7 @@ fn a_told_turn_or_a_named_record_is_never_aside() {
     let ask = |question: &str| {
         let fake = Fake::steps(vec![ScriptStep::answer(&[("Noted.", &[])], true)])
             .with_embedder(Box::new(everything_aside));
-        let _ = super::commands::bot_ask_with(
-            &state,
-            &BotAskInput {
-                question: question.into(),
-                scope: None,
-                again: None,
-                refs: Vec::new(),
-                here: None,
-                setup: None,
-            },
-            &fake,
-        );
+        let _ = super::commands::bot_ask_with(&state, &BotAskInput::asking(question), &fake);
         fake.requests.borrow()[0].prompt.clone()
     };
     for question in &READ_ASIDE[..2] {
