@@ -191,11 +191,15 @@ fn memory_lines(
     // 0.5.7 (class F, must-pass 1): what Bot keeps, grouped by where it
     // came from, said to "you": what you told me, then what I noticed from
     // what you do; an empty memory says why, with one thing to try.
-    out.push((Source::Told, told_line(told, observed, learning, newest)));
+    // 0.5.10 (run 8, case 227: "You told Bot (memory): My memory is
+    // empty" read as something told): when nothing was told, the line is
+    // Bot's own, not under "You told Bot".
+    let source = if told == 0 { Source::Bot } else { Source::Told };
+    out.push((source, told_line(told, observed, learning, newest)));
     // 0.5.9 (complaints audit, 42: the example, the tail of a long line,
     // was dropped by a small model): what to try is a line of its own.
     if told == 0 && observed == 0 {
-        out.push((Source::Told, TRY_SAYING.to_owned()));
+        out.push((Source::Bot, TRY_SAYING.to_owned()));
     }
     if learning {
         // 0.5.7 (class F, must 1 and 3: an empty memory without why, "what
@@ -350,16 +354,16 @@ const TRY_SAYING: &str = "- To have me keep something, try saying: \u{201c}remem
 fn told_line(told: u64, observed: u64, learning: bool, newest: Vec<(i64, String)>) -> String {
     if told == 0 && observed == 0 {
         return format!(
-            "- My memory is empty so far: you haven't told me anything to remember{}.",
+            "- You have told Bot nothing to remember yet{}. My memory is empty so far.",
             if learning {
-                ", and I haven't noticed anything from what you do yet"
+                ", and Bot has noticed nothing from what you do yet"
             } else {
                 ""
             }
         );
     }
     if told == 0 {
-        return "- You told me: nothing to remember yet. Say \u{201c}remember \u{2026}\u{201d} and I'll keep it."
+        return "- You have told Bot nothing to remember yet. Say \u{201c}remember \u{2026}\u{201d} and I'll keep it."
             .to_owned();
     }
     let said: Vec<String> = newest
@@ -608,7 +612,7 @@ mod tests {
         assert_eq!(
             said.first().map(String::as_str),
             Some(
-                "- My memory is empty so far: you haven't told me anything to remember, and I haven't noticed anything from what you do yet."
+                "- You have told Bot nothing to remember yet, and Bot has noticed nothing from what you do yet. My memory is empty so far."
             )
         );
         assert_eq!(said.get(1).map(String::as_str), Some(super::TRY_SAYING));
@@ -644,5 +648,35 @@ mod tests {
             ) && said[0].contains("short answers"),
             "{said:?}"
         );
+    }
+
+    /// Run 8, case 227 ("what did I ask you to remember?" answered "You
+    /// asked to remember something"): an empty memory was labelled "You
+    /// told Bot (memory)". Nothing told, nothing under that label.
+    #[test]
+    fn an_empty_memory_is_not_labelled_as_told() {
+        #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+        let (_dir, state) = crate::features::bot::tests::state();
+        let mut tagged = Vec::new();
+        super::memory_lines(&state, true, &[], &mut tagged);
+        assert!(
+            tagged
+                .iter()
+                .all(|(source, _)| *source != super::Source::Told),
+            "{tagged:?}"
+        );
+        assert!(
+            tagged[0]
+                .1
+                .starts_with("- You have told Bot nothing to remember yet"),
+            "{tagged:?}"
+        );
+        let world = crate::features::bot::world::gather(&state).unwrap();
+        crate::features::bot::memory::remember(&state, &world, "I like short answers", "t1")
+            .unwrap()
+            .unwrap();
+        let mut tagged = Vec::new();
+        super::memory_lines(&state, true, &[], &mut tagged);
+        assert_eq!(tagged[0].0, super::Source::Told, "{tagged:?}");
     }
 }
