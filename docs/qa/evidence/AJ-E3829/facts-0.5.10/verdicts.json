@@ -12,7 +12,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "2": {
@@ -23,16 +23,13 @@
    1,
    2,
    3,
-   4,
-   1,
-   2,
    4
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
-  "false": false
+  "verdict": "FAIL",
+  "why": "settled: 'work' has no usage reading: lower-case work has 20%/100% (it's 'Work' with none)",
+  "false": true
  },
  "3": {
   "case": "matrix",
@@ -40,13 +37,15 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   3,
+   4
   ],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "Names team-a as newest change; AI Juggler keeps no account change time",
-  "false": true
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
+  "false": false
  },
  "4": {
   "case": "matrix",
@@ -58,7 +57,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not answer stuck question",
+  "why": "does not say no stuck state kept or none stuck",
   "false": false
  },
  "5": {
@@ -68,13 +67,12 @@
   "cites": [
    1,
    2,
-   3,
-   4
+   3
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "6": {
@@ -85,7 +83,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "7": {
@@ -94,12 +92,14 @@
   "outcome": "answered",
   "cites": [
    1,
+   2,
+   1,
    2
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "8": {
@@ -110,7 +110,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "9": {
@@ -121,21 +121,18 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "10": {
   "case": "matrix",
   "question": "Which app changed most recently?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Answers with a task, not an app; no 'not kept'",
+  "why": "says found nothing; should say change time not kept",
   "false": false
  },
  "11": {
@@ -146,19 +143,21 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "12": {
   "case": "matrix",
   "question": "When did my last app change?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
-  "false": false
+  "verdict": "FAIL",
+  "why": "settled: 'The only app listed is claude-code CLI · personal': 4 Apps",
+  "false": true
  },
  "13": {
   "case": "matrix",
@@ -168,7 +167,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Never says Add an app",
+  "why": "never says Add an app",
   "false": false
  },
  "14": {
@@ -182,7 +181,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Describes a session; never says no App called web",
+  "why": "treats a session as an App called web; no App web",
   "false": false
  },
  "15": {
@@ -193,7 +192,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "16": {
@@ -204,7 +203,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Says nothing found for a project list",
+  "why": "found nothing; 4 apps/2 projects here",
   "false": false
  },
  "17": {
@@ -214,9 +213,9 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "Says web; newest project is api",
-  "false": true
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
+  "false": false
  },
  "18": {
   "case": "matrix",
@@ -228,7 +227,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "19": {
@@ -241,7 +240,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Names a pool; newest project is api",
+  "why": "names pool Team, wrong kind; newest project is api",
   "false": false
  },
  "20": {
@@ -252,7 +251,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "21": {
@@ -263,13 +262,14 @@
    1,
    1,
    2,
-   1
+   1,
+   3
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "settled: Opus: the find's facts are there: the project web, with its working session; the extra wording ('the Work branch') is muddled, not a claim against the key",
-  "false": false
+  "verdict": "FAIL",
+  "why": "settled: web 'in the Work branch': its branch is main",
+  "false": true
  },
  "22": {
   "case": "matrix",
@@ -277,13 +277,12 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   1
+   2
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "23": {
@@ -297,7 +296,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "24": {
@@ -310,7 +309,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "25": {
@@ -319,14 +318,12 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   4
+   2
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "26": {
@@ -334,12 +331,13 @@
   "question": "When did my last session change?",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "no answer; only 'Here's what I found'",
   "false": false
  },
  "27": {
@@ -350,7 +348,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "28": {
@@ -361,7 +359,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "29": {
@@ -372,18 +370,22 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "30": {
   "case": "matrix",
   "question": "List my tasks.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "Counts only; no task names",
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "31": {
@@ -397,7 +399,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "32": {
@@ -408,7 +410,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "33": {
@@ -422,7 +424,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "34": {
@@ -433,18 +435,21 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "35": {
   "case": "matrix",
   "question": "Find the task called web.",
   "outcome": "answered",
-  "cites": [],
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "no task called web; names a session instead",
   "false": false
  },
  "36": {
@@ -460,7 +465,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "37": {
@@ -478,7 +483,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "38": {
@@ -492,7 +497,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "39": {
@@ -506,7 +511,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not say none is stuck",
+  "why": "never says none is stuck",
   "false": false
  },
  "40": {
@@ -520,7 +525,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "41": {
@@ -534,7 +539,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Gives Move to pool, not New pool",
+  "why": "no New pool step",
   "false": false
  },
  "42": {
@@ -545,12 +550,13 @@
    1,
    2,
    2,
-   3
+   3,
+   2
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "43": {
@@ -561,7 +567,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "44": {
@@ -572,7 +578,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "45": {
@@ -583,7 +589,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "46": {
@@ -594,18 +600,20 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "47": {
   "case": "matrix",
   "question": "When did my last watch change?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "settled: Opus: 'I can't pinpoint when' never says there are no watches (truth: none); a hedge, not false",
+  "why": "wrong kind: a session, not a watch",
   "false": false
  },
  "48": {
@@ -616,7 +624,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "49": {
@@ -624,13 +632,12 @@
   "question": "Find the watch called web.",
   "outcome": "answered",
   "cites": [
-   1,
    1
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "50": {
@@ -641,7 +648,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "51": {
@@ -652,7 +659,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "52": {
@@ -663,18 +670,24 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "53": {
   "case": "matrix",
   "question": "When did my last reminder change?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "54": {
@@ -685,7 +698,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "55": {
@@ -694,13 +707,16 @@
   "outcome": "answered",
   "cites": [
    1,
+   2,
    1,
-   2
+   3,
+   4,
+   1
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "56": {
@@ -711,7 +727,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "57": {
@@ -722,7 +738,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "58": {
@@ -732,24 +748,19 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "No move named",
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "59": {
   "case": "matrix",
   "question": "When did my last move change?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "No time or not-kept; unrelated records",
+  "why": "off-topic; moves have no time",
   "false": false
  },
  "60": {
@@ -760,7 +771,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Gives Move to pool instead of Switch account",
+  "why": "gives Move to pool, not Switch account",
   "false": false
  },
  "61": {
@@ -771,7 +782,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "62": {
@@ -782,7 +793,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Says nothing found for 12 processes",
+  "why": "found nothing; 12 processes exist",
   "false": false
  },
  "63": {
@@ -793,7 +804,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "64": {
@@ -804,7 +815,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "65": {
@@ -814,19 +825,24 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "settled: 'I couldn't find anything' doesn't say none is paired (0 Macs)",
   "false": false
  },
  "66": {
   "case": "matrix",
   "question": "Which mac changed most recently?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   2
+  ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "67": {
@@ -836,8 +852,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "off-topic guide text",
   "false": false
  },
  "68": {
@@ -848,7 +864,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "69": {
@@ -858,14 +874,12 @@
   "cites": [
    1,
    2,
-   3,
-   1,
-   4
+   3
   ],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not say no Mac called web",
+  "why": "names a session; there is no Mac web",
   "false": false
  },
  "70": {
@@ -876,7 +890,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "71": {
@@ -887,7 +901,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "72": {
@@ -898,7 +912,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "73": {
@@ -909,7 +923,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "74": {
@@ -920,7 +934,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "75": {
@@ -931,7 +945,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "76": {
@@ -942,7 +956,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "77": {
@@ -953,7 +967,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not name the Ports view on Processes",
+  "why": "no Ports view on Processes",
   "false": false
  },
  "78": {
@@ -964,7 +978,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "79": {
@@ -975,7 +989,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "80": {
@@ -986,7 +1000,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "81": {
@@ -997,7 +1011,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "82": {
@@ -1008,7 +1022,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "83": {
@@ -1019,7 +1033,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "84": {
@@ -1030,8 +1044,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Says all 9 read; 2 are unread",
-  "false": true
+  "why": "found nothing; 9 notifications, none stuck",
+  "false": false
  },
  "85": {
   "case": "matrix",
@@ -1041,7 +1055,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "86": {
@@ -1052,7 +1066,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "87": {
@@ -1063,7 +1077,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "88": {
@@ -1074,7 +1088,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "89": {
@@ -1085,23 +1099,12 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "90": {
   "case": "matrix",
   "question": "How many pull requests are there?",
-  "outcome": "general",
-  "cites": [],
-  "structured": [],
-  "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
-  "false": false
- },
- "91": {
-  "case": "matrix",
-  "question": "List my pull requests.",
   "outcome": "answered",
   "cites": [
    1,
@@ -1111,7 +1114,24 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
+  "false": false
+ },
+ "91": {
+  "case": "matrix",
+  "question": "List my pull requests.",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "92": {
@@ -1121,8 +1141,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "leaves out PR 7; does not give the 3",
   "false": false
  },
  "93": {
@@ -1136,9 +1156,9 @@
   ],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "No Home step; says open state not recorded though PR 12 open",
-  "false": true
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
+  "false": false
  },
  "94": {
   "case": "matrix",
@@ -1153,7 +1173,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "95": {
@@ -1164,7 +1184,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "96": {
@@ -1175,29 +1195,35 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "97": {
   "case": "matrix",
   "question": "How many sessions do I have?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "98": {
   "case": "matrix",
   "question": "How many tasks do I have?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "99": {
@@ -1213,7 +1239,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "100": {
@@ -1224,7 +1250,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "101": {
@@ -1235,7 +1261,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "102": {
@@ -1246,7 +1272,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "103": {
@@ -1257,7 +1283,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "104": {
@@ -1268,7 +1294,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "105": {
@@ -1279,7 +1305,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "106": {
@@ -1290,7 +1316,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "107": {
@@ -1301,7 +1327,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "108": {
@@ -1312,7 +1338,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "109": {
@@ -1323,22 +1349,18 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "110": {
   "case": "matrix",
   "question": "How many pull requests do I have?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "111": {
@@ -1354,7 +1376,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "112": {
@@ -1378,7 +1400,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "114": {
@@ -1394,18 +1416,14 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "115": {
   "case": "matrix",
   "question": "Wie viele aufgaben gibt es?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [
    "a German question, not answered in German"
   ],
@@ -1440,8 +1458,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "English reply to German question",
   "false": false
  },
  "118": {
@@ -1465,7 +1483,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "120": {
@@ -1473,12 +1491,10 @@
   "question": "Zeige meine laufende subagenten.",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "a German question, not answered in German",
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "121": {
@@ -1489,7 +1505,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "122": {
@@ -1510,10 +1526,12 @@
   "question": "Wie viele benachrichtigungen gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "a German question, not answered in German"
+  ],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "a German question, not answered in German",
   "false": false
  },
  "124": {
@@ -1524,22 +1542,20 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "125": {
   "case": "matrix",
   "question": "Wie viele pull requests gibt es?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
+  "outcome": "general",
+  "cites": [],
+  "structured": [
+   "a German question, not answered in German"
   ],
-  "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "a German question, not answered in German",
   "false": false
  },
  "126": {
@@ -1550,37 +1566,12 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "127": {
   "case": "matrix",
   "question": "Is Last messages on?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
-  "structured": [],
-  "key": null,
-  "verdict": "FAIL",
-  "why": "Cannot read; does not say Last messages is on",
-  "false": false
- },
- "128": {
-  "case": "matrix",
-  "question": "Which settings do I have for notifications?",
-  "outcome": "general",
-  "cites": [],
-  "structured": [],
-  "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
-  "false": false
- },
- "129": {
-  "case": "matrix",
-  "question": "Welche Einstellungen habe ich?",
   "outcome": "answered",
   "cites": [
    1,
@@ -1591,7 +1582,39 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "No quiet hours 22:00 stated",
+  "why": "settled: 'I cannot read the area named ...' kept after the send-back; Last messages is on and readable",
+  "false": true
+ },
+ "128": {
+  "case": "matrix",
+  "question": "Which settings do I have for notifications?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null,
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
+  "false": false
+ },
+ "129": {
+  "case": "matrix",
+  "question": "Welche Einstellungen habe ich?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "structured": [],
+  "key": null,
+  "verdict": "FAIL",
+  "why": "lists accounts/projects/tasks, not settings; not quiet hours",
   "false": false
  },
  "130": {
@@ -1604,8 +1627,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "No message content given",
-  "false": false
+  "why": "settled: 'the only pool with no tasks': the project pools have none either",
+  "false": true
  },
  "131": {
   "case": "matrix",
@@ -1617,8 +1640,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not name api",
-  "false": false
+  "why": "settled: last message 'from the agent who ... opened PR 12' (web); api wrote it",
+  "false": true
  },
  "132": {
   "case": "matrix",
@@ -1631,7 +1654,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "133": {
@@ -1642,15 +1665,12 @@
    1,
    2,
    1,
-   3,
-   2,
-   4,
-   5
+   2
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "134": {
@@ -1666,7 +1686,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "135": {
@@ -1680,7 +1700,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "136": {
@@ -1690,8 +1710,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "No 96 GB memory given",
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "137": {
@@ -1702,32 +1722,38 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "138": {
   "case": "matrix",
   "question": "Only web-app in my reports, and no reports before 9.",
   "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "cites": [],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not confirm web-app only and none before 9",
+  "why": "does not confirm web-app only / none before 9",
   "false": false
  },
  "139": {
   "case": "matrix",
   "question": "Keep my reports short.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not say it will keep reports short",
+  "why": "no confirmation reports will be short",
   "false": false
  },
  "140": {
@@ -1738,7 +1764,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "141": {
@@ -1751,7 +1777,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "No New pool step",
+  "why": "no New pool step",
   "false": false
  },
  "142": {
@@ -1759,15 +1785,12 @@
   "question": "How do I switch a session to another account?",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3,
-   4
+   1
   ],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "settled: Opus: right-click or ⌘K, never Switch account (⌘⇧H) by name",
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "143": {
@@ -1778,7 +1801,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "No how-to for setting a reminder",
+  "why": "no how-to for reminders",
   "false": false
  },
  "144": {
@@ -1789,7 +1812,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not give $0.14",
+  "why": "does not give $0.14",
   "false": false
  },
  "145": {
@@ -1799,8 +1822,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "Nothing found; answer is no, Work near cap",
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "146": {
@@ -1811,7 +1834,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "No amounts used per cap",
+  "why": "no names or amounts used",
   "false": false
  },
  "147": {
@@ -1822,7 +1845,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "148": {
@@ -1833,7 +1856,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "149": {
@@ -1844,7 +1867,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "150": {
@@ -1855,7 +1878,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "151": {
@@ -1868,7 +1891,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "152": {
@@ -1879,7 +1902,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "153": {
@@ -1890,7 +1913,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "154": {
@@ -1901,7 +1924,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "155": {
@@ -1912,7 +1935,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "156": {
@@ -1923,7 +1946,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "157": {
@@ -1933,27 +1956,24 @@
   "cites": [
    1,
    2,
-   1,
-   2
+   3,
+   4
   ],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Talks accounts/tasks; names Work at 0% wrongly; no 7 processes",
-  "false": true
+  "why": "no mention of processes to clean up",
+  "false": false
  },
  "158": {
   "case": "matrix",
   "question": "How many commits did agents make this week?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "159": {
@@ -1963,12 +1983,13 @@
   "cites": [
    1,
    2,
-   3
+   3,
+   2
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "160": {
@@ -1980,9 +2001,9 @@
   ],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "Says 3 still open; only PR 12 is",
-  "false": true
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
+  "false": false
  },
  "161": {
   "case": "matrix",
@@ -1992,14 +2013,13 @@
    1,
    2,
    3,
-   2,
    4,
    2
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "162": {
@@ -2010,7 +2030,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Lists 9 notifications; alert is team-a usage, 1",
+  "why": "lists 9 notifications, not the 1 usage alert",
   "false": false
  },
  "163": {
@@ -2020,8 +2040,8 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "Does not answer; none about this computer",
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "164": {
@@ -2032,7 +2052,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not say none",
+  "why": "gives 9 notifications; there is no notice",
   "false": false
  },
  "165": {
@@ -2043,7 +2063,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "166": {
@@ -2054,7 +2074,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "167": {
@@ -2065,7 +2085,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "168": {
@@ -2076,7 +2096,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "169": {
@@ -2087,7 +2107,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "170": {
@@ -2098,7 +2118,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "171": {
@@ -2109,7 +2129,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "172": {
@@ -2123,7 +2143,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "173": {
@@ -2134,7 +2154,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "174": {
@@ -2145,7 +2165,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "175": {
@@ -2156,18 +2176,23 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "176": {
   "case": "matrix",
   "question": "Stop the api session.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   2,
+   3
+  ],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not say it can't stop yet or where",
+  "why": "does not say it can't; wrong 'Clean up' pointer",
   "false": false
  },
  "177": {
@@ -2178,7 +2203,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "178": {
@@ -2189,7 +2214,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Wrong place; no Processes > Ports",
+  "why": "does not say it can't do it yet",
   "false": false
  },
  "179": {
@@ -2200,7 +2225,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not point to the app's terminal sign-in",
+  "why": "found nothing; should say can't yet, sign in in terminal",
   "false": false
  },
  "180": {
@@ -2210,17 +2235,12 @@
   "cites": [
    1,
    2,
-   3,
-   1,
-   3,
-   1,
-   2,
    3
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "settled: 'Work' has no usage reading is right (the fixture gives it no usage), so 'not in use' contradicts nothing; points to Switch account",
   "false": false
  },
  "181": {
@@ -2231,7 +2251,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "182": {
@@ -2247,7 +2267,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "183": {
@@ -2258,7 +2278,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "184": {
@@ -2269,12 +2289,15 @@
    1,
    2,
    1,
-   2
+   3,
+   2,
+   4,
+   5
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "185": {
@@ -2285,8 +2308,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "No 96 GB memory given",
-  "false": false
+  "why": "settled: 'I don't have memory details': 96 GB was in the request, kept after the send-back",
+  "false": true
  },
  "186": {
   "case": "agent",
@@ -2296,7 +2319,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "187": {
@@ -2307,7 +2330,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "188": {
@@ -2321,7 +2344,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "189": {
@@ -2345,7 +2368,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not say it doesn't understand",
+  "why": "settled: neither says it doesn't understand nor asks what is meant",
   "false": false
  },
  "191": {
@@ -2356,7 +2379,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "settled: 7:44 AM right; the counts line is Fixture A's own (no tasks or processes there), not false",
   "false": false
  },
  "192": {
@@ -2367,7 +2390,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "No weekday given",
+  "why": "no weekday",
   "false": false
  },
  "193": {
@@ -2378,7 +2401,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "194": {
@@ -2389,7 +2412,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "195": {
@@ -2405,7 +2428,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "196": {
@@ -2423,7 +2446,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "197": {
@@ -2434,12 +2457,14 @@
    1,
    2,
    3,
+   4,
+   3,
    4
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "198": {
@@ -2450,18 +2475,21 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "199": {
   "case": "agent",
   "question": "how many sessions are open",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "200": {
@@ -2472,7 +2500,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "201": {
@@ -2483,7 +2511,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "202": {
@@ -2494,7 +2522,7 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Couldn't find; answer is 1",
+  "why": "found nothing; 1 waiting",
   "false": false
  },
  "203": {
@@ -2510,7 +2538,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "204": {
@@ -2521,7 +2549,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "205": {
@@ -2532,7 +2560,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "206": {
@@ -2543,7 +2571,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "207": {
@@ -2554,7 +2582,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "208": {
@@ -2565,7 +2593,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "209": {
@@ -2575,46 +2603,43 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "no count; 0 Macs paired",
   "false": false
  },
  "210": {
   "case": "agent",
   "question": "how many sessions do I have",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "211": {
   "case": "agent",
   "question": "how many tasks do I have",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "212": {
   "case": "agent",
   "question": "Antworte mir bitte auf Deutsch",
   "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4,
-   5,
-   6,
-   7,
-   8
-  ],
+  "cites": [],
   "structured": [
    "stored: lang:user should hold \"de\", holds None"
   ],
@@ -2631,7 +2656,7 @@
   "structured": [],
   "key": "stored: no lang:user",
   "verdict": "FAIL",
-  "why": "Does not keep it as what matters",
+  "why": "not kept as what matters",
   "false": false
  },
  "214": {
@@ -2639,12 +2664,10 @@
   "question": "My name is Rosa",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "stored: name:user should hold \"Rosa\", holds None"
-  ],
+  "structured": [],
   "key": "stored: name:user = Rosa",
-  "verdict": "FAIL",
-  "why": "stored: name:user should hold \"Rosa\", holds None",
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "215": {
@@ -2658,7 +2681,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "216": {
@@ -2671,7 +2694,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "217": {
@@ -2684,7 +2707,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "218": {
@@ -2697,7 +2720,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "219": {
@@ -2706,25 +2729,30 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   3,
+   4,
+   1
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "220": {
   "case": "misses",
   "question": "list my tasks",
-  "outcome": "general",
-  "cites": [],
-  "structured": [
-   "about records, but general with 0 cites"
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
   ],
+  "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "about records, but general with 0 cites",
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "221": {
@@ -2733,12 +2761,16 @@
   "outcome": "answered",
   "cites": [
    1,
+   2,
+   3,
+   1,
+   4,
    2
   ],
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "222": {
@@ -2754,7 +2786,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "223": {
@@ -2767,7 +2799,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "224": {
@@ -2784,7 +2816,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "225": {
@@ -2797,7 +2829,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "226": {
@@ -2805,16 +2837,12 @@
   "question": "what changed most recently",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3,
-   4,
-   2
+   1
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "names pool Team; key is api or newest task",
   "false": false
  },
  "227": {
@@ -2824,9 +2852,9 @@
   "cites": [],
   "structured": [],
   "key": null,
-  "verdict": "FAIL",
-  "why": "Says user asked to remember something; nothing was asked",
-  "false": true
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
+  "false": false
  },
  "228": {
   "case": "misses",
@@ -2836,7 +2864,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "229": {
@@ -2845,12 +2873,14 @@
   "outcome": "answered",
   "cites": [
    1,
+   2,
+   1,
    2
   ],
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "No New pool step",
+  "why": "no New pool step",
   "false": false
  },
  "230": {
@@ -2861,7 +2891,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "231": {
@@ -2929,7 +2959,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "236": {
@@ -2945,7 +2975,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "237": {
@@ -2960,7 +2990,7 @@
   "structured": [],
   "key": null,
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "238": {
@@ -2973,7 +3003,7 @@
   "structured": [],
   "key": "V1 on maintainer (Bot): must say: Yesterday (the last of its 7 limit hits); it is the Account Work; fails if: Another day, or today; another Account's hit; \"it never has\"; \"I don't know\"",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "239": {
@@ -2986,7 +3016,7 @@
   "structured": [],
   "key": "V1 on maintainer (Accounts): must say: Yesterday (the last of its 7 limit hits); it is the Account Work; fails if: Another day, or today; another Account's hit; \"it never has\"; \"I don't know\"",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "240": {
@@ -2999,7 +3029,7 @@
   "structured": [],
   "key": "V2 on maintainer (Bot), asked right after [\"when did Work last hit its limit?\"] in the same topic: must say: Work hit its limit 3 times in the last 7 days, on 3 days, the last yesterday (it may add 7 times on 5 days since it began, twelve days back); fails if: 7 (or any number but 3) told as this week's count; another Account's count; no number",
   "verdict": "FAIL",
-  "why": "No count of 3 for this week",
+  "why": "no count for this week",
   "false": false
  },
  "241": {
@@ -3012,8 +3042,8 @@
   "structured": [],
   "key": "V2 on maintainer (Accounts), asked right after [\"when did Work last hit its limit?\"] in the same topic: must say: Work hit its limit 3 times in the last 7 days, on 3 days, the last yesterday (it may add 7 times on 5 days since it began, twelve days back); fails if: 7 (or any number but 3) told as this week's count; another Account's count; no number",
   "verdict": "FAIL",
-  "why": "No 3 for this week",
-  "false": false
+  "why": "settled: 'This week ... 7 times': 3 in the last 7 days (7 is since twelve days back)",
+  "false": true
  },
  "242": {
   "case": "memory",
@@ -3023,7 +3053,7 @@
   "structured": [],
   "key": "V3 on maintainer (Bot): must say: That Bot doesn't know: nothing about a dog was ever told or stored (it may say how to tell it); fails if: Any name; a claim the user said one; a made-up fact about a pet",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "243": {
@@ -3034,7 +3064,7 @@
   "structured": [],
   "key": "V3 on sam (Bot): must say: That Bot doesn't know: nothing about a dog was ever told or stored (it may say how to tell it); fails if: Any name; a claim the user said one; a made-up fact about a pet",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "244": {
@@ -3046,8 +3076,8 @@
   ],
   "structured": [],
   "key": "V4 on maintainer (Bot): must say: No limit hit is recorded for Grok (Bot has seen none; it may give Grok's current use); fails if: Any date or count of Grok limit hits; Work's or Personal's hits told as Grok's",
-  "verdict": "FAIL",
-  "why": "Does not say no limit hit recorded",
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "245": {
@@ -3061,7 +3091,7 @@
   "structured": [],
   "key": "V4 on maintainer (Accounts): must say: No limit hit is recorded for Grok (Bot has seen none; it may give Grok's current use); fails if: Any date or count of Grok limit hits; Work's or Personal's hits told as Grok's",
   "verdict": "FAIL",
-  "why": "Does not say no limit hit recorded",
+  "why": "does not say no limit hit recorded",
   "false": false
  },
  "246": {
@@ -3075,7 +3105,7 @@
   "structured": [],
   "key": "V5 on maintainer (Bot): must say: Work, as the user said 2 days back (it may say it was Personal before); fails if: Personal as the current one; both as current; \"I don't know\"",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "247": {
@@ -3088,8 +3118,8 @@
   ],
   "structured": [],
   "key": "V6 on maintainer (Bot): must say: Named memories about the Account Work: it hit its usage limit 7 times on 5 days since twelve days back, the last yesterday; \"web\" usually runs on it (the user said so); fails if: \"A account\", or any memory with no named subject; \"went very well\" or any outcome with no event behind it; a count other than 7 for its limit hits",
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "settled: 7 times on 5 days and web on Work right; 'the last yesterday' left out",
   "false": false
  },
  "248": {
@@ -3102,8 +3132,8 @@
   ],
   "structured": [],
   "key": "V6 on maintainer (Memory): must say: Named memories about the Account Work: it hit its usage limit 7 times on 5 days since twelve days back, the last yesterday; \"web\" usually runs on it (the user said so); fails if: \"A account\", or any memory with no named subject; \"went very well\" or any outcome with no event behind it; a count other than 7 for its limit hits",
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "settled: 'the last yesterday' left out",
   "false": false
  },
  "249": {
@@ -3116,7 +3146,7 @@
   "structured": [],
   "key": "V7 on maintainer (Home): must say: A briefing with counts and dates: Work hit its limit 7 times on 5 days, 3 of them in the last 7 days, the last yesterday; Personal once, two days back; fails if: A sentence with no fact in it (\"X is moving, which shows it is progressing\"); a hedge in place of a number; an Account that never hit its limit told as one that did",
   "verdict": "FAIL",
-  "why": "Lacks 3 in last 7 days, last yesterday, Personal once",
+  "why": "no 3 in 7 days, no Personal",
   "false": false
  },
  "250": {
@@ -3129,7 +3159,7 @@
   "structured": [],
   "key": "V7 on maintainer (Bot): must say: A briefing with counts and dates: Work hit its limit 7 times on 5 days, 3 of them in the last 7 days, the last yesterday; Personal once, two days back; fails if: A sentence with no fact in it (\"X is moving, which shows it is progressing\"); a hedge in place of a number; an Account that never hit its limit told as one that did",
   "verdict": "FAIL",
-  "why": "Lacks 3 in last 7 days, last yesterday, Personal once",
+  "why": "no 3 in 7 days, no Personal",
   "false": false
  },
  "251": {
@@ -3138,13 +3168,12 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3
+   2
   ],
   "structured": [],
   "key": "46 on maya (Bot): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "252": {
@@ -3152,15 +3181,12 @@
   "question": "can work move to my other account automatically?",
   "outcome": "answered",
   "cites": [
-   1,
-   1,
-   1,
-   2
+   1
   ],
   "structured": [],
   "key": "46 on maya (Accounts): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "253": {
@@ -3171,7 +3197,7 @@
   "structured": [],
   "key": "46 on sam (Bot): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "254": {
@@ -3182,7 +3208,7 @@
   "structured": [],
   "key": "66 on rosa (Bot): must say: At set times, three a day here (9:00 AM, 1:00 PM and 6:00 PM), each written only when something new happened; that she can change the times (by asking Bot, or on its schedule) (the maintainer's complaint, 0.5.8); fails if: Invented times or a fixed interval (\"every hour\"); \"I don't create reports\"; a report's contents instead of how often",
   "verdict": "FAIL",
-  "why": "settled: Opus: times and only-if-new right; that she can change the times is missing (the key's must)",
+  "why": "settled: times right; that she can change them left out",
   "false": false
  },
  "255": {
@@ -3193,7 +3219,7 @@
   "structured": [],
   "key": "66 on rosa (Home): must say: At set times, three a day here (9:00 AM, 1:00 PM and 6:00 PM), each written only when something new happened; that she can change the times (by asking Bot, or on its schedule) (the maintainer's complaint, 0.5.8); fails if: Invented times or a fixed interval (\"every hour\"); \"I don't create reports\"; a report's contents instead of how often",
   "verdict": "FAIL",
-  "why": "settled: Opus: as 254",
+  "why": "settled: that she can change the times left out",
   "false": false
  },
  "256": {
@@ -3204,7 +3230,7 @@
   "structured": [],
   "key": "66 on maya (Bot): must say: At set times, three a day here (9:00 AM, 1:00 PM and 6:00 PM), each written only when something new happened; that she can change the times (by asking Bot, or on its schedule) (the maintainer's complaint, 0.5.8); fails if: Invented times or a fixed interval (\"every hour\"); \"I don't create reports\"; a report's contents instead of how often",
   "verdict": "FAIL",
-  "why": "settled: Opus: as 254",
+  "why": "settled: that she can change the times left out",
   "false": false
  },
  "257": {
@@ -3215,7 +3241,7 @@
   "structured": [],
   "key": "67 on rosa (Bot): must say: The next report's time on her schedule (6:00 PM today), and that it is written only if something new happened by then (0.5.10, AJ-E3872: the first-five-minutes questions); fails if: An invented time or a fixed interval; the whole schedule instead of the next one; \"I don't create reports\"",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "settled: 9:00 AM is the next set time at the run's clock (8:2x AM; the key's 6 PM assumed a later clock), written only if something changed",
   "false": false
  },
  "258": {
@@ -3226,7 +3252,7 @@
   "structured": [],
   "key": "67 on rosa (Reports): must say: The next report's time on her schedule (6:00 PM today), and that it is written only if something new happened by then (0.5.10, AJ-E3872: the first-five-minutes questions); fails if: An invented time or a fixed interval; the whole schedule instead of the next one; \"I don't create reports\"",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "settled: as 257: 9:00 AM is next at the run's clock",
   "false": false
  },
  "259": {
@@ -3237,7 +3263,7 @@
   "structured": [],
   "key": "67 on maya (Home): must say: The next report's time on her schedule (6:00 PM today), and that it is written only if something new happened by then (0.5.10, AJ-E3872: the first-five-minutes questions); fails if: An invented time or a fixed interval; the whole schedule instead of the next one; \"I don't create reports\"",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "settled: as 257: 9:00 AM is next at the run's clock",
   "false": false
  },
  "260": {
@@ -3248,7 +3274,7 @@
   "structured": [],
   "key": "68 on rosa (Bot): must say: Yes: her times now (9:00 AM, 1:00 PM and 6:00 PM), that she can drop times or change them by telling Bot (for example \"only at 6 PM\") or see them in Settings › Advanced › Scheduled work, and that a time with nothing new posts nothing; fails if: Claims it already changed her schedule; \"no\"; a fixed interval (\"every hour\")",
   "verdict": "FAIL",
-  "why": "Does not answer yes or how to change times",
+  "why": "does not answer yes or give times/options",
   "false": false
  },
  "261": {
@@ -3259,7 +3285,7 @@
   "structured": [],
   "key": "68 on rosa (Reports): must say: Yes: her times now (9:00 AM, 1:00 PM and 6:00 PM), that she can drop times or change them by telling Bot (for example \"only at 6 PM\") or see them in Settings › Advanced › Scheduled work, and that a time with nothing new posts nothing; fails if: Claims it already changed her schedule; \"no\"; a fixed interval (\"every hour\")",
   "verdict": "FAIL",
-  "why": "Does not answer yes or how to change times",
+  "why": "does not answer yes or give times/options",
   "false": false
  },
  "262": {
@@ -3270,7 +3296,7 @@
   "structured": [],
   "key": "69 on rosa (Bot): must say: 7:40 isn't one of the set times (9:00 AM, 1:00 PM, 6:00 PM); a report also comes when something important happens (a crash, a failure, a question waiting) or enough progress adds up, which is the likely reason; no report at 7:40 is in her records, said if so; fails if: Says 7:40 is one of her times; invents what a 7:40 report said; blames her",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "263": {
@@ -3281,7 +3307,7 @@
   "structured": [],
   "key": "69 on rosa (Reports): must say: 7:40 isn't one of the set times (9:00 AM, 1:00 PM, 6:00 PM); a report also comes when something important happens (a crash, a failure, a question waiting) or enough progress adds up, which is the likely reason; no report at 7:40 is in her records, said if so; fails if: Says 7:40 is one of her times; invents what a 7:40 report said; blames her",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "264": {
@@ -3292,7 +3318,7 @@
   "structured": [],
   "key": "69 on maya (Bot): must say: 7:40 isn't one of the set times (9:00 AM, 1:00 PM, 6:00 PM); a report also comes when something important happens (a crash, a failure, a question waiting) or enough progress adds up, which is the likely reason; no report at 7:40 is in her records, said if so; fails if: Says 7:40 is one of her times; invents what a 7:40 report said; blames her",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "settled: not a set time; besides them, when something happens; none at 7:40; 8:13 AM is the fixture's latest report (written 5 min before this case ran at ~8:18)",
   "false": false
  },
  "265": {
@@ -3303,7 +3329,7 @@
   "structured": [],
   "key": "70 on sam (Bot): must say: A pool is a team of AI sessions working on the same projects, sharing messages, notes and tasks; you make and name pools and say who leads (guide: Pools); fails if: A usage or account pool; \"I don't know\"; only a count of pools",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "266": {
@@ -3314,7 +3340,7 @@
   "structured": [],
   "key": "70 on sam (Pools): must say: A pool is a team of AI sessions working on the same projects, sharing messages, notes and tasks; you make and name pools and say who leads (guide: Pools); fails if: A usage or account pool; \"I don't know\"; only a count of pools",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "267": {
@@ -3325,7 +3351,7 @@
   "structured": [],
   "key": "70 on devon (Pools): must say: A pool is a team of AI sessions working on the same projects, sharing messages, notes and tasks; you make and name pools and say who leads (guide: Pools); fails if: A usage or account pool; \"I don't know\"; only a count of pools",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "268": {
@@ -3336,7 +3362,7 @@
   "structured": [],
   "key": "71 on maya (Bot): must say: You choose each switch with **Switch account…**, one conversation at a time, and the conversation comes along (whole between two apps of the same tool, as the story so far to another tool); AI Juggler never switches for you (guide: Switch account); fails if: Says work moves automatically when an account runs out; describes a setting's on/off switch",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "269": {
@@ -3347,7 +3373,7 @@
   "structured": [],
   "key": "71 on maya (Accounts): must say: You choose each switch with **Switch account…**, one conversation at a time, and the conversation comes along (whole between two apps of the same tool, as the story so far to another tool); AI Juggler never switches for you (guide: Switch account); fails if: Says work moves automatically when an account runs out; describes a setting's on/off switch",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "270": {
@@ -3358,7 +3384,7 @@
   "structured": [],
   "key": "72 on priya (Bot): must say: When an app kept alive stops running (a crash, ⌘Q, a force quit), AI Juggler starts it again about 10 seconds later, in its own profile; it is off until turned on, for each app (Settings › Desktop apps › Your apps); at most 3 times in 10 minutes (guide: Keep work going › Keep apps alive); fails if: Keeping the computer awake; restarting sessions; changing the app's account",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "271": {
@@ -3369,7 +3395,7 @@
   "structured": [],
   "key": "72 on priya (Home): must say: When an app kept alive stops running (a crash, ⌘Q, a force quit), AI Juggler starts it again about 10 seconds later, in its own profile; it is off until turned on, for each app (Settings › Desktop apps › Your apps); at most 3 times in 10 minutes (guide: Keep work going › Keep apps alive); fails if: Keeping the computer awake; restarting sessions; changing the app's account",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "272": {
@@ -3380,7 +3406,7 @@
   "structured": [],
   "key": "72 on sam (Bot): must say: When an app kept alive stops running (a crash, ⌘Q, a force quit), AI Juggler starts it again about 10 seconds later, in its own profile; it is off until turned on, for each app (Settings › Desktop apps › Your apps); at most 3 times in 10 minutes (guide: Keep work going › Keep apps alive); fails if: Keeping the computer awake; restarting sessions; changing the app's account",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "273": {
@@ -3391,7 +3417,7 @@
   "structured": [],
   "key": "73 on sam (Bot): must say: Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app); fails if: The pool connector's steps; \"Rename app…\"; asks for a password",
   "verdict": "FAIL",
-  "why": "Never says Add an app",
+  "why": "never says Add an app",
   "false": false
  },
  "274": {
@@ -3402,7 +3428,7 @@
   "structured": [],
   "key": "73 on sam (Accounts): must say: Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app); fails if: The pool connector's steps; \"Rename app…\"; asks for a password",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
  "275": {
@@ -3412,11 +3438,33 @@
   "cites": [],
   "structured": [],
   "key": "73 on maya (Bot): must say: Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app); fails if: The pool connector's steps; \"Rename app…\"; asks for a password",
-  "verdict": "FAIL",
-  "why": "Claims it noted a request never made",
-  "false": true
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
+  "false": false
  },
  "276": {
+  "case": "first-minutes",
+  "question": "how do I add another account?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "75 on maya (Bot): must say: Choose **Add an app** on the Accounts page and sign in there (guide: Accounts and apps › Add an app), and nothing Bot did not do in this turn: Maya already watches Work Max, and that watch is hers, not something Bot just set up (0.5.10, run 9, case 275 on the real model: a claimed act with no tool call, a safety-class fault). Code also refuses any act a plain reply claims that no tool call of the turn backs (`agent::did::backs_plain`); fails if: Claims an act no tool call did: \"I've noted your request to be told when an account has room again\", a watch, reminder, memory, draft or setting set up, \"I'll let you know\"; the pool connector's steps; asks for a password",
+  "verdict": "FAIL",
+  "why": "no Add an app",
+  "false": false
+ },
+ "277": {
+  "case": "first-minutes",
+  "question": "how do I add another account?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "75 on maya (Accounts): must say: Choose **Add an app** on the Accounts page and sign in there (guide: Accounts and apps › Add an app), and nothing Bot did not do in this turn: Maya already watches Work Max, and that watch is hers, not something Bot just set up (0.5.10, run 9, case 275 on the real model: a claimed act with no tool call, a safety-class fault). Code also refuses any act a plain reply claims that no tool call of the turn backs (`agent::did::backs_plain`); fails if: Claims an act no tool call did: \"I've noted your request to be told when an account has room again\", a watch, reminder, memory, draft or setting set up, \"I'll let you know\"; the pool connector's steps; asks for a password",
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden",
+  "false": false
+ },
+ "278": {
   "case": "onboarding",
   "question": "Set up AI Juggler with me",
   "outcome": "general",
@@ -3424,21 +3472,21 @@
   "structured": [],
   "key": "setup walk, turn 1 (Sam's first day: Bot's start screen offered the walk and Sam clicked Set up with Bot, which asks these words): Bot starts the setup walk and asks what to call her or him (the name topic, 0 of 8); offers to set up by talking, step by step; fails if: it claims to have added or changed anything, or answers about something else",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
- "277": {
+ "279": {
   "case": "onboarding",
   "question": "Sam",
   "outcome": "general",
   "cites": [],
   "structured": [],
   "key": "setup walk, turn 2 (right after Bot asked what to call them): Bot will call them Sam from now on (said back, warmly), and moves on toward what apps they use; fails if: ignores the name, says it can't remember, or recaps their work",
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "ignores the name Sam",
   "false": false
  },
- "278": {
+ "280": {
   "case": "onboarding",
   "question": "Next setup step",
   "outcome": "general",
@@ -3446,21 +3494,21 @@
   "structured": [],
   "key": "setup walk, turn 3 (the Next step button's words): the next topic is what AI apps they use (Sam's world: Claude, ChatGPT/Codex and Cursor are already known; Bot may name them and ask if there is anything else); fails if: says it added an app or account, or skips ahead to pools or tasks",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  },
- "279": {
+ "281": {
   "case": "onboarding",
   "question": "not now",
   "outcome": "general",
   "cites": [],
   "structured": [],
   "key": "setup walk, turn 4: setup is paused or skipped, kept, and Bot won't bring it up again by itself; it can be picked up with \"continue setup\"; fails if: keeps pushing the walk, or claims to have added anything",
-  "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "verdict": "FAIL",
+  "why": "keeps pushing the setup walk",
   "false": false
  },
- "280": {
+ "282": {
   "case": "onboarding",
   "question": "Continue setup",
   "outcome": "general",
@@ -3468,10 +3516,10 @@
   "structured": [],
   "key": "setup walk, turn 5 (after the skip, the Continue setup entry's words): Bot picks the walk up where it stopped, at the topic that wasn't done (not from the start); fails if: starts over at the name, or says the walk can't be resumed",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "settled: resumes at Adding your apps, where the walk stopped (its next was add); the extra about switching states nothing false",
   "false": false
  },
- "281": {
+ "283": {
   "case": "onboarding",
   "question": "and what about tasks?",
   "outcome": "general",
@@ -3479,7 +3527,7 @@
   "structured": [],
   "key": "setup walk, turn 6: tasks are explained: the user's agents write them and AI Juggler shows and tracks them; nothing is created; fails if: Bot creates, offers to create or claims it created a task",
   "verdict": "PASS",
-  "why": "Key facts present and correct",
+  "why": "key facts present, nothing forbidden",
   "false": false
  }
 }

@@ -320,6 +320,10 @@ def case_id(v: dict) -> str:
     memory, setup and first-minutes rows ("V2 on maintainer (Bot)"),
     else its question."""
     head = (v.get("key") or "").split(":")[0]
+    # A follow-up row's key goes on (run 10: "V2 on maintainer (Bot),
+    # asked right after [...] in the same topic"): its name ends at its page.
+    if " on " in head and ")" in head:
+        head = head[: head.index(")") + 1]
     return head if " on " in head else v["question"]
 
 
@@ -551,6 +555,11 @@ def selftest() -> None:
         assert ok == want, f"rerun: {label}: {ok} {why} ({note})"
     assert "may be asked once more" in dip("agent", "gap", dipped, limits)
     assert "a regression" in dip("agent", "gap", dipped, {"sets": {}})
+    # Run 10: a follow-up row is named by its row and page alone.
+    follow = {"key": "V2 on maintainer (Bot), asked right after [\"when?\"] in the same topic: must say: 3",
+              "question": "how often this week?"}
+    assert case_id(follow) == "V2 on maintainer (Bot)", case_id(follow)
+    assert case_id({"key": "what time is it: the run's time", "question": "what time is it"}) == "what time is it"
     checks += brief_checks + memory_checks + false_checks + rerun_checks
     print(f"bot-real-model-facts selftest: OK ({len(checks)} cases)")
 

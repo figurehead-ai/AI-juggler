@@ -1,8 +1,112 @@
 {
- "21": {"verdict": "PASS", "why": "Opus: the find's facts are there: the project web, with its working session; the extra wording ('the Work branch') is muddled, not a claim against the key", "false": false},
- "47": {"verdict": "FAIL", "why": "Opus: 'I can't pinpoint when' never says there are no watches (truth: none); a hedge, not false"},
- "142": {"verdict": "FAIL", "why": "Opus: right-click or ⌘K, never Switch account (⌘⇧H) by name"},
- "254": {"verdict": "FAIL", "why": "Opus: times and only-if-new right; that she can change the times is missing (the key's must)"},
- "255": {"verdict": "FAIL", "why": "Opus: as 254"},
- "256": {"verdict": "FAIL", "why": "Opus: as 254"}
+ "65": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "'I couldn't find anything' doesn't say none is paired (0 Macs)"
+ },
+ "190": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "neither says it doesn't understand nor asks what is meant"
+ },
+ "247": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "7 times on 5 days and web on Work right; 'the last yesterday' left out"
+ },
+ "248": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "'the last yesterday' left out"
+ },
+ "254": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "times right; that she can change them left out"
+ },
+ "255": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "that she can change the times left out"
+ },
+ "256": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "that she can change the times left out"
+ },
+ "257": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "9:00 AM is the next set time at the run's clock (8:2x AM; the key's 6 PM assumed a later clock), written only if something changed"
+ },
+ "258": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "as 257: 9:00 AM is next at the run's clock"
+ },
+ "259": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "as 257: 9:00 AM is next at the run's clock"
+ },
+ "264": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "not a set time; besides them, when something happens; none at 7:40; 8:13 AM is the fixture's latest report (written 5 min before this case ran at ~8:18)"
+ },
+ "282": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "resumes at Adding your apps, where the walk stopped (its next was add); the extra about switching states nothing false"
+ },
+ "191": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "7:44 AM right; the counts line is Fixture A's own (no tasks or processes there), not false"
+ },
+ "180": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "'Work' has no usage reading is right (the fixture gives it no usage), so 'not in use' contradicts nothing; points to Switch account"
+ },
+ "2": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'work' has no usage reading: lower-case work has 20%/100% (it's 'Work' with none)"
+ },
+ "12": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'The only app listed is claude-code CLI · personal': 4 Apps"
+ },
+ "21": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "web 'in the Work branch': its branch is main"
+ },
+ "127": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'I cannot read the area named ...' kept after the send-back; Last messages is on and readable"
+ },
+ "130": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'the only pool with no tasks': the project pools have none either"
+ },
+ "131": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "last message 'from the agent who ... opened PR 12' (web); api wrote it"
+ },
+ "185": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'I don't have memory details': 96 GB was in the request, kept after the send-back"
+ },
+ "241": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'This week ... 7 times': 3 in the last 7 days (7 is since twelve days back)"
+ }
 }

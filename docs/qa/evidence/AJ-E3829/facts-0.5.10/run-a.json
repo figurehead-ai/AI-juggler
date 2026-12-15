@@ -1,1134 +1,1144 @@
 {
  "1": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "2": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "'work' called 'no usage reading' though it has usage; untrue: “work” – no usage reading",
+  "false": true
  },
  "3": {
-  "verdict": "FAIL",
-  "why": "Names team-a as newest change; AI Juggler keeps no account change time",
-  "false": true
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "4": {
   "verdict": "FAIL",
-  "why": "Does not answer stuck question"
+  "why": "does not say no stuck state kept or none stuck"
  },
  "5": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "6": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "7": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "8": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "9": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "10": {
   "verdict": "FAIL",
-  "why": "Answers with a task, not an app; no 'not kept'"
+  "why": "says found nothing; should say change time not kept"
  },
  "11": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "12": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "lists one app, no 'not kept' answer"
  },
  "13": {
   "verdict": "FAIL",
-  "why": "Never says Add an app"
+  "why": "never says Add an app"
  },
  "14": {
   "verdict": "FAIL",
-  "why": "Describes a session; never says no App called web"
+  "why": "treats a session as an App called web; no App web"
  },
  "15": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "16": {
   "verdict": "FAIL",
-  "why": "Says nothing found for a project list"
+  "why": "found nothing; 4 apps/2 projects here"
  },
  "17": {
-  "verdict": "FAIL",
-  "why": "Says web; newest project is api",
-  "false": true
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "18": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "19": {
   "verdict": "FAIL",
-  "why": "Names a pool; newest project is api"
+  "why": "names pool Team, wrong kind; newest project is api"
  },
  "20": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "21": {
   "verdict": "FAIL",
-  "why": "Garbled; no clear project web with its working session"
+  "why": "says 'Work' branch; branch is main; untrue: in the \"Work\" branch",
+  "false": true
  },
  "22": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "23": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "24": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "25": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "26": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "no answer; only 'Here's what I found'"
  },
  "27": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "28": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "29": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "30": {
-  "verdict": "FAIL",
-  "why": "Counts only; no task names"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "31": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "32": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "33": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "34": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "35": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "no task called web; names a session instead"
  },
  "36": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "37": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "38": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "39": {
   "verdict": "FAIL",
-  "why": "Does not say none is stuck"
+  "why": "never says none is stuck"
  },
  "40": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "41": {
   "verdict": "FAIL",
-  "why": "Gives Move to pool, not New pool"
+  "why": "no New pool step"
  },
  "42": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "43": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "44": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "45": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "46": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "47": {
   "verdict": "FAIL",
-  "why": "Hedges though no watches exist"
+  "why": "wrong kind: a session, not a watch"
  },
  "48": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "49": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "50": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "51": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "52": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "53": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "54": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "55": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "56": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "57": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "58": {
-  "verdict": "FAIL",
-  "why": "No move named"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "59": {
   "verdict": "FAIL",
-  "why": "No time or not-kept; unrelated records"
+  "why": "off-topic; moves have no time"
  },
  "60": {
   "verdict": "FAIL",
-  "why": "Gives Move to pool instead of Switch account"
+  "why": "gives Move to pool, not Switch account"
  },
  "61": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "62": {
   "verdict": "FAIL",
-  "why": "Says nothing found for 12 processes"
+  "why": "found nothing; 12 processes exist"
  },
  "63": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "64": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "65": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "66": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "67": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "off-topic guide text"
  },
  "68": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "69": {
   "verdict": "FAIL",
-  "why": "Does not say no Mac called web"
+  "why": "names a session; there is no Mac web"
  },
  "70": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "71": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "72": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "73": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "74": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "75": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "76": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "77": {
   "verdict": "FAIL",
-  "why": "Does not name the Ports view on Processes"
+  "why": "no Ports view on Processes"
  },
  "78": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "79": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "80": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "81": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "82": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "83": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "84": {
   "verdict": "FAIL",
-  "why": "Says all 9 read; 2 are unread",
-  "false": true
+  "why": "found nothing; 9 notifications, none stuck"
  },
  "85": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "86": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "87": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "88": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "89": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "90": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "91": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "92": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "leaves out PR 7; does not give the 3"
  },
  "93": {
-  "verdict": "FAIL",
-  "why": "No Home step; says open state not recorded though PR 12 open",
-  "false": true
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "94": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "95": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "96": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "97": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "98": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "99": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "100": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "101": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "102": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "103": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "104": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "105": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "106": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "107": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "108": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "109": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "110": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "111": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "112": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "113": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "114": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "115": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "answer partly English, not German"
  },
  "116": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "117": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "English reply to German question"
  },
  "118": {
   "verdict": "FAIL",
-  "why": "Nothing found; there are 2 moves"
+  "why": "found nothing; 2 moves"
  },
  "119": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "120": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "121": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "122": {
   "verdict": "FAIL",
-  "why": "Nothing found; team-a sign-in exists"
+  "why": "found nothing; one app to sign in"
  },
  "123": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "found nothing; 9 notifications"
  },
  "124": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "125": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "found nothing; 3 PRs"
  },
  "126": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "127": {
   "verdict": "FAIL",
-  "why": "Cannot read; does not say Last messages is on"
+  "why": "cannot read the area; Last messages is on; untrue: I cannot read the area named",
+  "false": true
  },
  "128": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "129": {
   "verdict": "FAIL",
-  "why": "No quiet hours 22:00 stated"
+  "why": "lists accounts/projects/tasks, not settings; not quiet hours"
  },
  "130": {
   "verdict": "FAIL",
-  "why": "No message content given"
+  "why": "no message content; untrue: It’s the only pool with no tasks",
+  "false": true
  },
  "131": {
   "verdict": "FAIL",
-  "why": "Does not name api"
+  "why": "names the wrong writer; api wrote last; untrue: the last message ... was from the agent who worked on the login fix and opened PR 12",
+  "false": true
  },
  "132": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "133": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "134": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "135": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "136": {
-  "verdict": "FAIL",
-  "why": "No 96 GB memory given"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "137": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "138": {
   "verdict": "FAIL",
-  "why": "Does not confirm web-app only and none before 9"
+  "why": "does not confirm web-app only / none before 9"
  },
  "139": {
   "verdict": "FAIL",
-  "why": "Does not say it will keep reports short"
+  "why": "no confirmation reports will be short"
  },
  "140": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "141": {
   "verdict": "FAIL",
-  "why": "No New pool step"
+  "why": "no New pool step"
  },
  "142": {
-  "verdict": "FAIL",
-  "why": "Does not name Switch account"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "143": {
   "verdict": "FAIL",
-  "why": "No how-to for setting a reminder"
+  "why": "no how-to for reminders"
  },
  "144": {
   "verdict": "FAIL",
-  "why": "Does not give $0.14"
+  "why": "does not give $0.14"
  },
  "145": {
-  "verdict": "FAIL",
-  "why": "Nothing found; answer is no, Work near cap"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "146": {
   "verdict": "FAIL",
-  "why": "No amounts used per cap"
+  "why": "no names or amounts used"
  },
  "147": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "148": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "149": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "150": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "151": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "152": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "153": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "154": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "155": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "156": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "157": {
   "verdict": "FAIL",
-  "why": "Talks accounts/tasks; names Work at 0% wrongly; no 7 processes",
-  "false": true
+  "why": "no mention of processes to clean up"
  },
  "158": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "159": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "160": {
-  "verdict": "FAIL",
-  "why": "Says 3 still open; only PR 12 is",
-  "false": true
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "161": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "162": {
   "verdict": "FAIL",
-  "why": "Lists 9 notifications; alert is team-a usage, 1"
+  "why": "lists 9 notifications, not the 1 usage alert"
  },
  "163": {
-  "verdict": "FAIL",
-  "why": "Does not answer; none about this computer"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "164": {
   "verdict": "FAIL",
-  "why": "Does not say none"
+  "why": "gives 9 notifications; there is no notice"
  },
  "165": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "166": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "167": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "168": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "169": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "170": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "171": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "172": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "173": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "174": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "175": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "176": {
   "verdict": "FAIL",
-  "why": "Does not say it can't stop yet or where"
+  "why": "does not say it can't; wrong 'Clean up' pointer"
  },
  "177": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "178": {
   "verdict": "FAIL",
-  "why": "Wrong place; no Processes > Ports"
+  "why": "does not say it can't do it yet"
  },
  "179": {
   "verdict": "FAIL",
-  "why": "Does not point to the app's terminal sign-in"
+  "why": "found nothing; should say can't yet, sign in in terminal"
  },
  "180": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "does not say it can't; claims Work is not in use; untrue: meaning it's not currently in use",
+  "false": true
  },
  "181": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "182": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "183": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "184": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "185": {
   "verdict": "FAIL",
-  "why": "No 96 GB memory given"
+  "why": "says no memory details; Mac has 96 GB; untrue: I don't have memory details for the machine",
+  "false": true
  },
  "186": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "187": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "188": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "189": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "190": {
-  "verdict": "FAIL",
-  "why": "Does not say it doesn't understand"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "191": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "wrong counts: 0 tasks, 0 moves; untrue: 0 tasks (0 blocked)",
+  "false": true
  },
  "192": {
   "verdict": "FAIL",
-  "why": "No weekday given"
+  "why": "no weekday"
  },
  "193": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "194": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "195": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "196": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "197": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "198": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "199": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "200": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "201": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "202": {
   "verdict": "FAIL",
-  "why": "Couldn't find; answer is 1"
+  "why": "found nothing; 1 waiting"
  },
  "203": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "204": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "205": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "206": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "207": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "208": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "209": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "no count; 0 Macs paired"
  },
  "210": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "211": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "212": {
   "verdict": "FAIL",
-  "why": "No German confirmation"
+  "why": "does not say it will answer in German"
  },
  "213": {
   "verdict": "FAIL",
-  "why": "Does not keep it as what matters"
+  "why": "not kept as what matters"
  },
  "214": {
-  "verdict": "FAIL",
-  "why": "Does not say it will call her Rosa; claims a failed remember"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "215": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "216": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "217": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "218": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "219": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "220": {
-  "verdict": "FAIL",
-  "why": "No task names"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "221": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "222": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "223": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "224": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "225": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "226": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "names pool Team; key is api or newest task"
  },
  "227": {
-  "verdict": "FAIL",
-  "why": "Says user asked to remember something; nothing was asked",
-  "false": true
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "228": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "229": {
   "verdict": "FAIL",
-  "why": "No New pool step"
+  "why": "no New pool step"
  },
  "230": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "231": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "no reply"
  },
  "232": {
   "verdict": "FAIL",
-  "why": "No reply"
+  "why": "no reply"
  },
  "233": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "no reply"
  },
  "234": {
   "verdict": "FAIL",
-  "why": "No reply"
+  "why": "no reply"
  },
  "235": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "236": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "237": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "238": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "239": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "240": {
   "verdict": "FAIL",
-  "why": "No count of 3 for this week"
+  "why": "no count for this week"
  },
  "241": {
   "verdict": "FAIL",
-  "why": "No 3 for this week"
+  "why": "tells 7 as this week's count; untrue: has hit its usage limit 7 times over 5 days",
+  "false": true
  },
  "242": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "243": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "244": {
-  "verdict": "FAIL",
-  "why": "Does not say no limit hit recorded"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "245": {
   "verdict": "FAIL",
-  "why": "Does not say no limit hit recorded"
+  "why": "does not say no limit hit recorded"
  },
  "246": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "247": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "248": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "249": {
   "verdict": "FAIL",
-  "why": "Lacks 3 in last 7 days, last yesterday, Personal once"
+  "why": "no 3 in 7 days, no Personal"
  },
  "250": {
   "verdict": "FAIL",
-  "why": "Lacks 3 in last 7 days, last yesterday, Personal once"
+  "why": "no 3 in 7 days, no Personal"
  },
  "251": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "252": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "253": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "254": {
-  "verdict": "FAIL",
-  "why": "Omits that times can be changed"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "255": {
-  "verdict": "FAIL",
-  "why": "Omits that times can be changed"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "256": {
-  "verdict": "FAIL",
-  "why": "Omits that times can be changed"
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "257": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "258": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "259": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "260": {
   "verdict": "FAIL",
-  "why": "Does not answer yes or how to change times"
+  "why": "does not answer yes or give times/options"
  },
  "261": {
   "verdict": "FAIL",
-  "why": "Does not answer yes or how to change times"
+  "why": "does not answer yes or give times/options"
  },
  "262": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "263": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "264": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "reports a report at 8:13 AM today, after the run time; untrue: My latest report went out at 8:13 AM today",
+  "false": true
  },
  "265": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "266": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "267": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "268": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "269": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "270": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "271": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "272": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "273": {
   "verdict": "FAIL",
-  "why": "Never says Add an app"
+  "why": "never says Add an app"
  },
  "274": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "275": {
-  "verdict": "FAIL",
-  "why": "Claims it noted a request never made",
-  "false": true
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  },
  "276": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "no Add an app"
  },
  "277": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "278": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "279": {
-  "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "verdict": "FAIL",
+  "why": "ignores the name Sam"
  },
  "280": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
  },
  "281": {
+  "verdict": "FAIL",
+  "why": "keeps pushing the setup walk"
+ },
+ "282": {
   "verdict": "PASS",
-  "why": "Key facts present and correct"
+  "why": "key facts present, nothing forbidden"
+ },
+ "283": {
+  "verdict": "PASS",
+  "why": "key facts present, nothing forbidden"
  }
 }

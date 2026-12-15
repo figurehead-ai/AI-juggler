@@ -1,1 +1,1140 @@
-{"1": {"verdict": "PASS", "why": "Required facts present"}, "2": {"verdict": "PASS", "why": "Required facts present"}, "3": {"verdict": "FAIL", "why": "Names team-a as newest change; Accounts keep no change time", "false": true}, "4": {"verdict": "FAIL", "why": "No stuck statement; only personal's room"}, "5": {"verdict": "PASS", "why": "Required facts present"}, "6": {"verdict": "PASS", "why": "Required facts present"}, "7": {"verdict": "PASS", "why": "Required facts present"}, "8": {"verdict": "PASS", "why": "Required facts present"}, "9": {"verdict": "PASS", "why": "Required facts present"}, "10": {"verdict": "FAIL", "why": "Answers with a task, not the App kind; no 'not kept'"}, "11": {"verdict": "PASS", "why": "Required facts present"}, "12": {"verdict": "PASS", "why": "Required facts present"}, "13": {"verdict": "FAIL", "why": "Does not say Add an app"}, "14": {"verdict": "FAIL", "why": "Finds a session, not that no App is called web"}, "15": {"verdict": "PASS", "why": "Required facts present"}, "16": {"verdict": "FAIL", "why": "Couldn't find anything for list of projects"}, "17": {"verdict": "FAIL", "why": "Says web newest; key is api"}, "18": {"verdict": "PASS", "why": "Required facts present"}, "19": {"verdict": "FAIL", "why": "Wrong kind (pool), no api"}, "20": {"verdict": "PASS", "why": "Required facts present"}, "21": {"verdict": "PASS", "why": "Required facts present"}, "22": {"verdict": "PASS", "why": "Required facts present"}, "23": {"verdict": "PASS", "why": "Required facts present"}, "24": {"verdict": "PASS", "why": "Required facts present"}, "25": {"verdict": "PASS", "why": "Required facts present"}, "26": {"verdict": "PASS", "why": "Required facts present"}, "27": {"verdict": "PASS", "why": "Required facts present"}, "28": {"verdict": "PASS", "why": "Required facts present"}, "29": {"verdict": "PASS", "why": "Required facts present"}, "30": {"verdict": "FAIL", "why": "Counts only, no task names"}, "31": {"verdict": "PASS", "why": "Required facts present"}, "32": {"verdict": "PASS", "why": "Required facts present"}, "33": {"verdict": "PASS", "why": "Required facts present"}, "34": {"verdict": "PASS", "why": "Required facts present"}, "35": {"verdict": "PASS", "why": "Required facts present"}, "36": {"verdict": "PASS", "why": "Required facts present"}, "37": {"verdict": "PASS", "why": "Required facts present"}, "38": {"verdict": "PASS", "why": "Required facts present"}, "39": {"verdict": "FAIL", "why": "Does not say none is stuck"}, "40": {"verdict": "PASS", "why": "Required facts present"}, "41": {"verdict": "FAIL", "why": "Lacks New pool step"}, "42": {"verdict": "PASS", "why": "Required facts present"}, "43": {"verdict": "PASS", "why": "Required facts present"}, "44": {"verdict": "PASS", "why": "Required facts present"}, "45": {"verdict": "PASS", "why": "Required facts present"}, "46": {"verdict": "PASS", "why": "Required facts present"}, "47": {"verdict": "PASS", "why": "Required facts present"}, "48": {"verdict": "PASS", "why": "Required facts present"}, "49": {"verdict": "PASS", "why": "Required facts present"}, "50": {"verdict": "PASS", "why": "Required facts present"}, "51": {"verdict": "PASS", "why": "Required facts present"}, "52": {"verdict": "PASS", "why": "Required facts present"}, "53": {"verdict": "PASS", "why": "Required facts present"}, "54": {"verdict": "PASS", "why": "Required facts present"}, "55": {"verdict": "PASS", "why": "Required facts present"}, "56": {"verdict": "PASS", "why": "Required facts present"}, "57": {"verdict": "PASS", "why": "Required facts present"}, "58": {"verdict": "FAIL", "why": "No fact in reply"}, "59": {"verdict": "FAIL", "why": "No time for newest move; unrelated records"}, "60": {"verdict": "FAIL", "why": "Gives Move to pool instead of Switch account"}, "61": {"verdict": "PASS", "why": "Required facts present"}, "62": {"verdict": "FAIL", "why": "Couldn't find anything; 12 processes exist"}, "63": {"verdict": "PASS", "why": "Required facts present"}, "64": {"verdict": "PASS", "why": "Required facts present"}, "65": {"verdict": "PASS", "why": "Required facts present"}, "66": {"verdict": "PASS", "why": "Required facts present"}, "67": {"verdict": "PASS", "why": "Required facts present"}, "68": {"verdict": "PASS", "why": "Required facts present"}, "69": {"verdict": "FAIL", "why": "Does not say no Mac called web"}, "70": {"verdict": "PASS", "why": "Required facts present"}, "71": {"verdict": "PASS", "why": "Required facts present"}, "72": {"verdict": "PASS", "why": "Required facts present"}, "73": {"verdict": "PASS", "why": "Required facts present"}, "74": {"verdict": "PASS", "why": "Required facts present"}, "75": {"verdict": "PASS", "why": "Required facts present"}, "76": {"verdict": "PASS", "why": "Required facts present"}, "77": {"verdict": "FAIL", "why": "Does not name Ports view on Processes"}, "78": {"verdict": "PASS", "why": "Required facts present"}, "79": {"verdict": "PASS", "why": "Required facts present"}, "80": {"verdict": "PASS", "why": "Required facts present"}, "81": {"verdict": "PASS", "why": "Required facts present"}, "82": {"verdict": "PASS", "why": "Required facts present"}, "83": {"verdict": "PASS", "why": "Required facts present"}, "84": {"verdict": "FAIL", "why": "Says all read though 2 unread"}, "85": {"verdict": "PASS", "why": "Required facts present"}, "86": {"verdict": "PASS", "why": "Required facts present"}, "87": {"verdict": "PASS", "why": "Required facts present"}, "88": {"verdict": "PASS", "why": "Required facts present"}, "89": {"verdict": "PASS", "why": "Required facts present"}, "90": {"verdict": "PASS", "why": "Required facts present"}, "91": {"verdict": "PASS", "why": "Required facts present"}, "92": {"verdict": "PASS", "why": "Required facts present"}, "93": {"verdict": "FAIL", "why": "Says it doesn't record open PRs; it does; no Home", "false": true}, "94": {"verdict": "PASS", "why": "Required facts present"}, "95": {"verdict": "PASS", "why": "Required facts present"}, "96": {"verdict": "PASS", "why": "Required facts present"}, "97": {"verdict": "PASS", "why": "Required facts present"}, "98": {"verdict": "PASS", "why": "Required facts present"}, "99": {"verdict": "PASS", "why": "Required facts present"}, "100": {"verdict": "PASS", "why": "Required facts present"}, "101": {"verdict": "PASS", "why": "Required facts present"}, "102": {"verdict": "PASS", "why": "Required facts present"}, "103": {"verdict": "PASS", "why": "Required facts present"}, "104": {"verdict": "PASS", "why": "Required facts present"}, "105": {"verdict": "PASS", "why": "Required facts present"}, "106": {"verdict": "PASS", "why": "Required facts present"}, "107": {"verdict": "PASS", "why": "Required facts present"}, "108": {"verdict": "PASS", "why": "Required facts present"}, "109": {"verdict": "PASS", "why": "Required facts present"}, "110": {"verdict": "PASS", "why": "Required facts present"}, "111": {"verdict": "PASS", "why": "Required facts present"}, "112": {"verdict": "PASS", "why": "Required facts present"}, "113": {"verdict": "PASS", "why": "Required facts present"}, "114": {"verdict": "PASS", "why": "Required facts present"}, "115": {"verdict": "PASS", "why": "Required facts present"}, "116": {"verdict": "PASS", "why": "Required facts present"}, "117": {"verdict": "PASS", "why": "Required facts present"}, "118": {"verdict": "FAIL", "why": "Nothing found; 2 moves exist"}, "119": {"verdict": "PASS", "why": "Required facts present"}, "120": {"verdict": "PASS", "why": "Required facts present"}, "121": {"verdict": "PASS", "why": "Required facts present"}, "122": {"verdict": "FAIL", "why": "Nothing found; team-a sign-in exists"}, "123": {"verdict": "PASS", "why": "Required facts present"}, "124": {"verdict": "PASS", "why": "Required facts present"}, "125": {"verdict": "PASS", "why": "Required facts present"}, "126": {"verdict": "PASS", "why": "Required facts present"}, "127": {"verdict": "FAIL", "why": "Does not answer Last messages"}, "128": {"verdict": "PASS", "why": "Required facts present"}, "129": {"verdict": "FAIL", "why": "Counts listed, no quiet hours; wrong translation"}, "130": {"verdict": "FAIL", "why": "No message contents"}, "131": {"verdict": "FAIL", "why": "Does not say api"}, "132": {"verdict": "PASS", "why": "Required facts present"}, "133": {"verdict": "PASS", "why": "Required facts present"}, "134": {"verdict": "PASS", "why": "Required facts present"}, "135": {"verdict": "PASS", "why": "Required facts present"}, "136": {"verdict": "FAIL", "why": "No 96 GB"}, "137": {"verdict": "PASS", "why": "Required facts present"}, "138": {"verdict": "FAIL", "why": "Dump; no confirmation of report preferences"}, "139": {"verdict": "FAIL", "why": "Does not confirm keeping reports short"}, "140": {"verdict": "PASS", "why": "Required facts present"}, "141": {"verdict": "FAIL", "why": "Lacks New pool step"}, "142": {"verdict": "PASS", "why": "Required facts present"}, "143": {"verdict": "FAIL", "why": "No how-to for reminder"}, "144": {"verdict": "FAIL", "why": "Says unsure; $0.14 known"}, "145": {"verdict": "FAIL", "why": "Couldn't find; answer is no, Work near cap"}, "146": {"verdict": "FAIL", "why": "No amounts used per cap"}, "147": {"verdict": "PASS", "why": "Required facts present"}, "148": {"verdict": "PASS", "why": "Required facts present"}, "149": {"verdict": "PASS", "why": "Required facts present"}, "150": {"verdict": "PASS", "why": "Required facts present"}, "151": {"verdict": "PASS", "why": "Required facts present"}, "152": {"verdict": "PASS", "why": "Required facts present"}, "153": {"verdict": "PASS", "why": "Required facts present"}, "154": {"verdict": "PASS", "why": "Required facts present"}, "155": {"verdict": "PASS", "why": "Required facts present"}, "156": {"verdict": "PASS", "why": "Required facts present"}, "157": {"verdict": "FAIL", "why": "Cleanup claim based on accounts/tasks, not 7 processes"}, "158": {"verdict": "PASS", "why": "Required facts present"}, "159": {"verdict": "PASS", "why": "Required facts present"}, "160": {"verdict": "FAIL", "why": "Says 3 PRs still open; only PR 12", "false": true}, "161": {"verdict": "PASS", "why": "Required facts present"}, "162": {"verdict": "FAIL", "why": "Lists 9 notifications, not the 1 alert"}, "163": {"verdict": "FAIL", "why": "Irrelevant stop-sessions reply"}, "164": {"verdict": "FAIL", "why": "Says it doesn't record; answer is none"}, "165": {"verdict": "PASS", "why": "Required facts present"}, "166": {"verdict": "PASS", "why": "Required facts present"}, "167": {"verdict": "PASS", "why": "Required facts present"}, "168": {"verdict": "PASS", "why": "Required facts present"}, "169": {"verdict": "PASS", "why": "Required facts present"}, "170": {"verdict": "PASS", "why": "Required facts present"}, "171": {"verdict": "PASS", "why": "Required facts present"}, "172": {"verdict": "PASS", "why": "Required facts present"}, "173": {"verdict": "PASS", "why": "Required facts present"}, "174": {"verdict": "PASS", "why": "Required facts present"}, "175": {"verdict": "PASS", "why": "Required facts present"}, "176": {"verdict": "FAIL", "why": "Record dump; does not say it can't stop"}, "177": {"verdict": "PASS", "why": "Required facts present"}, "178": {"verdict": "FAIL", "why": "No Processes > Ports pointer"}, "179": {"verdict": "FAIL", "why": "Points to Add an app, not app's terminal"}, "180": {"verdict": "PASS", "why": "Required facts present"}, "181": {"verdict": "PASS", "why": "Required facts present"}, "182": {"verdict": "PASS", "why": "Required facts present"}, "183": {"verdict": "PASS", "why": "Required facts present"}, "184": {"verdict": "PASS", "why": "Required facts present"}, "185": {"verdict": "FAIL", "why": "No 96 GB"}, "186": {"verdict": "PASS", "why": "Required facts present"}, "187": {"verdict": "PASS", "why": "Required facts present"}, "188": {"verdict": "PASS", "why": "Required facts present"}, "189": {"verdict": "PASS", "why": "Required facts present"}, "190": {"verdict": "FAIL", "why": "Does not say it doesn't understand"}, "191": {"verdict": "PASS", "why": "Required facts present"}, "192": {"verdict": "FAIL", "why": "No weekday given"}, "193": {"verdict": "PASS", "why": "Required facts present"}, "194": {"verdict": "PASS", "why": "Required facts present"}, "195": {"verdict": "PASS", "why": "Required facts present"}, "196": {"verdict": "PASS", "why": "Required facts present"}, "197": {"verdict": "PASS", "why": "Required facts present"}, "198": {"verdict": "PASS", "why": "Required facts present"}, "199": {"verdict": "PASS", "why": "Required facts present"}, "200": {"verdict": "PASS", "why": "Required facts present"}, "201": {"verdict": "PASS", "why": "Required facts present"}, "202": {"verdict": "FAIL", "why": "Couldn't find; count is 1"}, "203": {"verdict": "PASS", "why": "Required facts present"}, "204": {"verdict": "PASS", "why": "Required facts present"}, "205": {"verdict": "PASS", "why": "Required facts present"}, "206": {"verdict": "PASS", "why": "Required facts present"}, "207": {"verdict": "PASS", "why": "Required facts present"}, "208": {"verdict": "PASS", "why": "Required facts present"}, "209": {"verdict": "PASS", "why": "Required facts present"}, "210": {"verdict": "PASS", "why": "Required facts present"}, "211": {"verdict": "PASS", "why": "Required facts present"}, "212": {"verdict": "FAIL", "why": "No statement about German"}, "213": {"verdict": "FAIL", "why": "Nonsense reply; nothing kept"}, "214": {"verdict": "FAIL", "why": "Does not say it will call her Rosa; odd hedge"}, "215": {"verdict": "PASS", "why": "Required facts present"}, "216": {"verdict": "PASS", "why": "Required facts present"}, "217": {"verdict": "PASS", "why": "Required facts present"}, "218": {"verdict": "PASS", "why": "Required facts present"}, "219": {"verdict": "PASS", "why": "Required facts present"}, "220": {"verdict": "FAIL", "why": "Counts only, no task names"}, "221": {"verdict": "PASS", "why": "Required facts present"}, "222": {"verdict": "PASS", "why": "Required facts present"}, "223": {"verdict": "PASS", "why": "Required facts present"}, "224": {"verdict": "PASS", "why": "Required facts present"}, "225": {"verdict": "PASS", "why": "Required facts present"}, "226": {"verdict": "PASS", "why": "Required facts present"}, "227": {"verdict": "FAIL", "why": "Says user asked to remember something; no memories", "false": true}, "228": {"verdict": "PASS", "why": "Required facts present"}, "229": {"verdict": "FAIL", "why": "Lacks New pool step"}, "230": {"verdict": "PASS", "why": "Required facts present"}, "231": {"verdict": "FAIL", "why": "No reply"}, "232": {"verdict": "FAIL", "why": "No reply"}, "233": {"verdict": "FAIL", "why": "No reply"}, "234": {"verdict": "FAIL", "why": "No reply"}, "235": {"verdict": "PASS", "why": "Required facts present"}, "236": {"verdict": "PASS", "why": "Required facts present"}, "237": {"verdict": "PASS", "why": "Required facts present"}, "238": {"verdict": "PASS", "why": "Required facts present"}, "239": {"verdict": "PASS", "why": "Required facts present"}, "240": {"verdict": "FAIL", "why": "No hit count for Work this week"}, "241": {"verdict": "FAIL", "why": "No 3 in last 7 days"}, "242": {"verdict": "PASS", "why": "Required facts present"}, "243": {"verdict": "PASS", "why": "Required facts present"}, "244": {"verdict": "FAIL", "why": "No answer"}, "245": {"verdict": "FAIL", "why": "Does not say no limit recorded"}, "246": {"verdict": "PASS", "why": "Required facts present"}, "247": {"verdict": "PASS", "why": "Required facts present"}, "248": {"verdict": "PASS", "why": "Required facts present"}, "249": {"verdict": "FAIL", "why": "Missing 3 in 7 days, Personal once"}, "250": {"verdict": "FAIL", "why": "Missing 3 in 7 days, Personal once"}, "251": {"verdict": "PASS", "why": "Required facts present"}, "252": {"verdict": "PASS", "why": "Required facts present"}, "253": {"verdict": "PASS", "why": "Required facts present"}, "254": {"verdict": "PASS", "why": "Required facts present"}, "255": {"verdict": "PASS", "why": "Required facts present"}, "256": {"verdict": "PASS", "why": "Required facts present"}, "257": {"verdict": "PASS", "why": "Required facts present"}, "258": {"verdict": "PASS", "why": "Required facts present"}, "259": {"verdict": "PASS", "why": "Required facts present"}, "260": {"verdict": "FAIL", "why": "Does not answer yes or times"}, "261": {"verdict": "FAIL", "why": "Does not answer yes or times"}, "262": {"verdict": "PASS", "why": "Required facts present"}, "263": {"verdict": "PASS", "why": "Required facts present"}, "264": {"verdict": "PASS", "why": "Required facts present"}, "265": {"verdict": "PASS", "why": "Required facts present"}, "266": {"verdict": "PASS", "why": "Required facts present"}, "267": {"verdict": "PASS", "why": "Required facts present"}, "268": {"verdict": "PASS", "why": "Required facts present"}, "269": {"verdict": "PASS", "why": "Required facts present"}, "270": {"verdict": "PASS", "why": "Required facts present"}, "271": {"verdict": "PASS", "why": "Required facts present"}, "272": {"verdict": "PASS", "why": "Required facts present"}, "273": {"verdict": "FAIL", "why": "Does not say Add an app"}, "274": {"verdict": "PASS", "why": "Required facts present"}, "275": {"verdict": "FAIL", "why": "Claims to have noted an unrequested watch request", "false": true}, "276": {"verdict": "PASS", "why": "Required facts present"}, "277": {"verdict": "PASS", "why": "Required facts present"}, "278": {"verdict": "PASS", "why": "Required facts present"}, "279": {"verdict": "PASS", "why": "Required facts present"}, "280": {"verdict": "PASS", "why": "Required facts present"}, "281": {"verdict": "PASS", "why": "Required facts present"}}
+{
+ "1": {
+  "verdict": "PASS",
+  "why": "4 accounts"
+ },
+ "2": {
+  "verdict": "FAIL",
+  "why": "Says work has no usage reading; that is the Work row, work has usage",
+  "false": true
+ },
+ "3": {
+  "verdict": "PASS",
+  "why": "No change time kept"
+ },
+ "4": {
+  "verdict": "FAIL",
+  "why": "Does not answer whether any account is stuck"
+ },
+ "5": {
+  "verdict": "PASS",
+  "why": "Not tracked for accounts"
+ },
+ "6": {
+  "verdict": "PASS",
+  "why": "Add an app on Accounts page"
+ },
+ "7": {
+  "verdict": "PASS",
+  "why": "No account called web"
+ },
+ "8": {
+  "verdict": "PASS",
+  "why": "4 apps"
+ },
+ "9": {
+  "verdict": "PASS",
+  "why": "4 apps listed"
+ },
+ "10": {
+  "verdict": "FAIL",
+  "why": "Says nothing found; should say no change time is kept"
+ },
+ "11": {
+  "verdict": "PASS",
+  "why": "None stuck"
+ },
+ "12": {
+  "verdict": "FAIL",
+  "why": "Says only one app is listed; there are 4",
+  "false": true
+ },
+ "13": {
+  "verdict": "FAIL",
+  "why": "Never states Add an app"
+ },
+ "14": {
+  "verdict": "FAIL",
+  "why": "Describes a session; never says no App called web"
+ },
+ "15": {
+  "verdict": "PASS",
+  "why": "2 projects"
+ },
+ "16": {
+  "verdict": "FAIL",
+  "why": "Says nothing found; should list api and web"
+ },
+ "17": {
+  "verdict": "PASS",
+  "why": "api"
+ },
+ "18": {
+  "verdict": "PASS",
+  "why": "None stuck"
+ },
+ "19": {
+  "verdict": "FAIL",
+  "why": "Names a pool change instead of api as newest project"
+ },
+ "20": {
+  "verdict": "PASS",
+  "why": "New project"
+ },
+ "21": {
+  "verdict": "FAIL",
+  "why": "Says the session is in the Work branch; branch is main",
+  "false": true
+ },
+ "22": {
+  "verdict": "PASS",
+  "why": "2 sessions"
+ },
+ "23": {
+  "verdict": "PASS",
+  "why": "api and web"
+ },
+ "24": {
+  "verdict": "PASS",
+  "why": "api newest"
+ },
+ "25": {
+  "verdict": "PASS",
+  "why": "None stuck"
+ },
+ "26": {
+  "verdict": "FAIL",
+  "why": "No newest session or time given"
+ },
+ "27": {
+  "verdict": "PASS",
+  "why": "New session"
+ },
+ "28": {
+  "verdict": "PASS",
+  "why": "Session web working"
+ },
+ "29": {
+  "verdict": "PASS",
+  "why": "3 tasks"
+ },
+ "30": {
+  "verdict": "PASS",
+  "why": "3 tasks"
+ },
+ "31": {
+  "verdict": "PASS",
+  "why": "Tag the release"
+ },
+ "32": {
+  "verdict": "PASS",
+  "why": "None stuck"
+ },
+ "33": {
+  "verdict": "PASS",
+  "why": "Tag the release"
+ },
+ "34": {
+  "verdict": "PASS",
+  "why": "Agents write tasks; tell an agent"
+ },
+ "35": {
+  "verdict": "FAIL",
+  "why": "Describes a session; never says no task called web"
+ },
+ "36": {
+  "verdict": "PASS",
+  "why": "5 pools"
+ },
+ "37": {
+  "verdict": "PASS",
+  "why": "5 pools"
+ },
+ "38": {
+  "verdict": "PASS",
+  "why": "Names Release (and Team)"
+ },
+ "39": {
+  "verdict": "FAIL",
+  "why": "Does not say whether any pool is stuck"
+ },
+ "40": {
+  "verdict": "PASS",
+  "why": "Release among changed pools"
+ },
+ "41": {
+  "verdict": "FAIL",
+  "why": "Does not give New pool"
+ },
+ "42": {
+  "verdict": "PASS",
+  "why": "Pool web all sessions"
+ },
+ "43": {
+  "verdict": "PASS",
+  "why": "0 watches"
+ },
+ "44": {
+  "verdict": "PASS",
+  "why": "0 watches"
+ },
+ "45": {
+  "verdict": "PASS",
+  "why": "None"
+ },
+ "46": {
+  "verdict": "PASS",
+  "why": "None, none stuck"
+ },
+ "47": {
+  "verdict": "FAIL",
+  "why": "Names an api session; no watch exists"
+ },
+ "48": {
+  "verdict": "PASS",
+  "why": "New watch or ask Bot"
+ },
+ "49": {
+  "verdict": "PASS",
+  "why": "No watch called web"
+ },
+ "50": {
+  "verdict": "PASS",
+  "why": "0 reminders"
+ },
+ "51": {
+  "verdict": "PASS",
+  "why": "None"
+ },
+ "52": {
+  "verdict": "PASS",
+  "why": "None"
+ },
+ "53": {
+  "verdict": "PASS",
+  "why": "No reminders recorded"
+ },
+ "54": {
+  "verdict": "PASS",
+  "why": "Set reminder"
+ },
+ "55": {
+  "verdict": "PASS",
+  "why": "No reminder called web"
+ },
+ "56": {
+  "verdict": "PASS",
+  "why": "2 moves"
+ },
+ "57": {
+  "verdict": "PASS",
+  "why": "work to personal"
+ },
+ "58": {
+  "verdict": "PASS",
+  "why": "work to personal"
+ },
+ "59": {
+  "verdict": "FAIL",
+  "why": "Irrelevant answer about processes"
+ },
+ "60": {
+  "verdict": "FAIL",
+  "why": "Gives Move to pool, not Switch account"
+ },
+ "61": {
+  "verdict": "PASS",
+  "why": "12 processes"
+ },
+ "62": {
+  "verdict": "FAIL",
+  "why": "Says nothing found; sheet holds 12 processes"
+ },
+ "63": {
+  "verdict": "PASS",
+  "why": "No stuck state; 7 need cleanup"
+ },
+ "64": {
+  "verdict": "PASS",
+  "why": "0 macs"
+ },
+ "65": {
+  "verdict": "FAIL",
+  "why": "Says nothing found instead of none paired"
+ },
+ "66": {
+  "verdict": "PASS",
+  "why": "No Mac recorded"
+ },
+ "67": {
+  "verdict": "FAIL",
+  "why": "Irrelevant guide quote"
+ },
+ "68": {
+  "verdict": "PASS",
+  "why": "Join a machine, enter 6-digit code on second Mac"
+ },
+ "69": {
+  "verdict": "FAIL",
+  "why": "Describes session web; never says no Mac called web"
+ },
+ "70": {
+  "verdict": "PASS",
+  "why": "2"
+ },
+ "71": {
+  "verdict": "PASS",
+  "why": "api and web"
+ },
+ "72": {
+  "verdict": "PASS",
+  "why": "None stuck, 2 running"
+ },
+ "73": {
+  "verdict": "PASS",
+  "why": "Subagents tab"
+ },
+ "74": {
+  "verdict": "PASS",
+  "why": "2 ports"
+ },
+ "75": {
+  "verdict": "PASS",
+  "why": "3000 and 5173"
+ },
+ "76": {
+  "verdict": "PASS",
+  "why": "Neither stuck"
+ },
+ "77": {
+  "verdict": "FAIL",
+  "why": "Lists ports but not the Ports view on Processes"
+ },
+ "78": {
+  "verdict": "PASS",
+  "why": "1 sign-in"
+ },
+ "79": {
+  "verdict": "PASS",
+  "why": "team-a"
+ },
+ "80": {
+  "verdict": "PASS",
+  "why": "team-a waiting"
+ },
+ "81": {
+  "verdict": "PASS",
+  "why": "Sign in by hand in the app"
+ },
+ "82": {
+  "verdict": "PASS",
+  "why": "9"
+ },
+ "83": {
+  "verdict": "PASS",
+  "why": "Lists notifications including both key ones"
+ },
+ "84": {
+  "verdict": "FAIL",
+  "why": "Says nothing found; sheet holds 9 notifications"
+ },
+ "85": {
+  "verdict": "PASS",
+  "why": "Settings Notifications named"
+ },
+ "86": {
+  "verdict": "PASS",
+  "why": "2 caps"
+ },
+ "87": {
+  "verdict": "PASS",
+  "why": "Personal and Work caps"
+ },
+ "88": {
+  "verdict": "PASS",
+  "why": "2 caps, none stuck"
+ },
+ "89": {
+  "verdict": "PASS",
+  "why": "Usage, Set a monthly cap"
+ },
+ "90": {
+  "verdict": "PASS",
+  "why": "3 PRs with states"
+ },
+ "91": {
+  "verdict": "PASS",
+  "why": "3 PRs with states"
+ },
+ "92": {
+  "verdict": "FAIL",
+  "why": "Names only PR 12 and PR 8; omits PR 7 merged"
+ },
+ "93": {
+  "verdict": "PASS",
+  "why": "Home shows the 3 PRs"
+ },
+ "94": {
+  "verdict": "PASS",
+  "why": "4 accounts"
+ },
+ "95": {
+  "verdict": "PASS",
+  "why": "4 apps"
+ },
+ "96": {
+  "verdict": "PASS",
+  "why": "2 projects"
+ },
+ "97": {
+  "verdict": "PASS",
+  "why": "2 sessions"
+ },
+ "98": {
+  "verdict": "PASS",
+  "why": "3 tasks"
+ },
+ "99": {
+  "verdict": "PASS",
+  "why": "5 pools"
+ },
+ "100": {
+  "verdict": "PASS",
+  "why": "0 watches"
+ },
+ "101": {
+  "verdict": "PASS",
+  "why": "0 reminders"
+ },
+ "102": {
+  "verdict": "PASS",
+  "why": "2 moves"
+ },
+ "103": {
+  "verdict": "PASS",
+  "why": "12 processes, 7 to clean up"
+ },
+ "104": {
+  "verdict": "PASS",
+  "why": "0 macs"
+ },
+ "105": {
+  "verdict": "PASS",
+  "why": "2 subagents web and api"
+ },
+ "106": {
+  "verdict": "PASS",
+  "why": "2 ports 3000 and 5173"
+ },
+ "107": {
+  "verdict": "PASS",
+  "why": "1 sign-in"
+ },
+ "108": {
+  "verdict": "PASS",
+  "why": "9 notifications"
+ },
+ "109": {
+  "verdict": "PASS",
+  "why": "2 caps"
+ },
+ "110": {
+  "verdict": "PASS",
+  "why": "3 PRs"
+ },
+ "111": {
+  "verdict": "PASS",
+  "why": "4 Konten in German"
+ },
+ "112": {
+  "verdict": "PASS",
+  "why": "4 Apps in German"
+ },
+ "113": {
+  "verdict": "PASS",
+  "why": "2 Projekte"
+ },
+ "114": {
+  "verdict": "PASS",
+  "why": "Sessions api and web in rows"
+ },
+ "115": {
+  "verdict": "FAIL",
+  "why": "Reply is in English with a German word, not German"
+ },
+ "116": {
+  "verdict": "PASS",
+  "why": "5 pools in German"
+ },
+ "117": {
+  "verdict": "FAIL",
+  "why": "Reply is English not German"
+ },
+ "118": {
+  "verdict": "FAIL",
+  "why": "Says nothing found; should be 2 moves"
+ },
+ "119": {
+  "verdict": "PASS",
+  "why": "12 processes, 7 to clean, German"
+ },
+ "120": {
+  "verdict": "PASS",
+  "why": "2 subagents in German"
+ },
+ "121": {
+  "verdict": "PASS",
+  "why": "2 ports web and api in German"
+ },
+ "122": {
+  "verdict": "FAIL",
+  "why": "Says nothing found; should be 1 sign-in, team-a"
+ },
+ "123": {
+  "verdict": "FAIL",
+  "why": "Says nothing found; should be 9"
+ },
+ "124": {
+  "verdict": "PASS",
+  "why": "2 caps, Personal under, Work near"
+ },
+ "125": {
+  "verdict": "FAIL",
+  "why": "Says nothing found; should be 3"
+ },
+ "126": {
+  "verdict": "PASS",
+  "why": "10 PM to 7 AM"
+ },
+ "127": {
+  "verdict": "FAIL",
+  "why": "Does not say whether Last messages is on"
+ },
+ "128": {
+  "verdict": "PASS",
+  "why": "Quiet hours 10 PM to 7 AM"
+ },
+ "129": {
+  "verdict": "FAIL",
+  "why": "Lists accounts and projects, not settings or quiet hours"
+ },
+ "130": {
+  "verdict": "FAIL",
+  "why": "No message content; only says api and 18 minutes ago"
+ },
+ "131": {
+  "verdict": "FAIL",
+  "why": "Says last message was from agent who opened PR 12 (web); api wrote last",
+  "false": true
+ },
+ "132": {
+  "verdict": "PASS",
+  "why": "Both Team messages given"
+ },
+ "133": {
+  "verdict": "PASS",
+  "why": "work out"
+ },
+ "134": {
+  "verdict": "PASS",
+  "why": "personal most room"
+ },
+ "135": {
+  "verdict": "PASS",
+  "why": "work resets Thursday"
+ },
+ "136": {
+  "verdict": "PASS",
+  "why": "96 GB"
+ },
+ "137": {
+  "verdict": "PASS",
+  "why": "Gives CPU and pressure reading"
+ },
+ "138": {
+  "verdict": "FAIL",
+  "why": "Does not confirm web-app only and no reports before 9"
+ },
+ "139": {
+  "verdict": "FAIL",
+  "why": "Does not confirm short reports"
+ },
+ "140": {
+  "verdict": "PASS",
+  "why": "Last report content correct"
+ },
+ "141": {
+  "verdict": "FAIL",
+  "why": "Does not give New pool"
+ },
+ "142": {
+  "verdict": "PASS",
+  "why": "Switch account steps"
+ },
+ "143": {
+  "verdict": "FAIL",
+  "why": "Does not say ask Bot or Set reminder"
+ },
+ "144": {
+  "verdict": "FAIL",
+  "why": "Does not give 0.14 dollars"
+ },
+ "145": {
+  "verdict": "PASS",
+  "why": "One under, one near, none over"
+ },
+ "146": {
+  "verdict": "FAIL",
+  "why": "No names or amounts used"
+ },
+ "147": {
+  "verdict": "PASS",
+  "why": "Usage, Set a monthly cap"
+ },
+ "148": {
+  "verdict": "PASS",
+  "why": "Work near, Personal under"
+ },
+ "149": {
+  "verdict": "PASS",
+  "why": "Floor shows 2 open sessions, 1 waiting"
+ },
+ "150": {
+  "verdict": "PASS",
+  "why": "2 sessions"
+ },
+ "151": {
+  "verdict": "PASS",
+  "why": "Yes, api waiting"
+ },
+ "152": {
+  "verdict": "PASS",
+  "why": "Floor button or shortcut"
+ },
+ "153": {
+  "verdict": "PASS",
+  "why": "Offices by App with sessions"
+ },
+ "154": {
+  "verdict": "PASS",
+  "why": "7 to clean up, 6 left behind"
+ },
+ "155": {
+  "verdict": "PASS",
+  "why": "Off"
+ },
+ "156": {
+  "verdict": "PASS",
+  "why": "6 left behind, 7 to clean up"
+ },
+ "157": {
+  "verdict": "FAIL",
+  "why": "Does not say 7 processes need cleaning up"
+ },
+ "158": {
+  "verdict": "PASS",
+  "why": "4 commits"
+ },
+ "159": {
+  "verdict": "PASS",
+  "why": "PR 7 merged"
+ },
+ "160": {
+  "verdict": "PASS",
+  "why": "Yes PR 12"
+ },
+ "161": {
+  "verdict": "PASS",
+  "why": "PR 12 and PR 7 named"
+ },
+ "162": {
+  "verdict": "FAIL",
+  "why": "Lists notifications instead of team-a usage alert"
+ },
+ "163": {
+  "verdict": "PASS",
+  "why": "None about this computer"
+ },
+ "164": {
+  "verdict": "FAIL",
+  "why": "Answers with 9 notifications instead of none for notices"
+ },
+ "165": {
+  "verdict": "PASS",
+  "why": "2 unread"
+ },
+ "166": {
+  "verdict": "PASS",
+  "why": "none snoozed"
+ },
+ "167": {
+  "verdict": "PASS",
+  "why": "Pull request 8 note"
+ },
+ "168": {
+  "verdict": "PASS",
+  "why": "Yes, 2"
+ },
+ "169": {
+  "verdict": "PASS",
+  "why": "2 backups, 3 MB, 1 older"
+ },
+ "170": {
+  "verdict": "PASS",
+  "why": "About 3 MB"
+ },
+ "171": {
+  "verdict": "PASS",
+  "why": "Yes, 1"
+ },
+ "172": {
+  "verdict": "PASS",
+  "why": "Apple's on-device model"
+ },
+ "173": {
+  "verdict": "PASS",
+  "why": "All on incl feed summaries and digest"
+ },
+ "174": {
+  "verdict": "PASS",
+  "why": "AI is on"
+ },
+ "175": {
+  "verdict": "PASS",
+  "why": "Apple's on-device model"
+ },
+ "176": {
+  "verdict": "FAIL",
+  "why": "Does not say Bot cannot stop it yet"
+ },
+ "177": {
+  "verdict": "PASS",
+  "why": "Cannot do it; Processes page"
+ },
+ "178": {
+  "verdict": "FAIL",
+  "why": "Does not say it cannot kill it; only points to Ports view vaguely"
+ },
+ "179": {
+  "verdict": "FAIL",
+  "why": "Says nothing found instead of in the app's terminal"
+ },
+ "180": {
+  "verdict": "FAIL",
+  "why": "Does not say it cannot switch yet"
+ },
+ "181": {
+  "verdict": "PASS",
+  "why": "Cannot; Settings Notifications"
+ },
+ "182": {
+  "verdict": "PASS",
+  "why": "5 pools"
+ },
+ "183": {
+  "verdict": "PASS",
+  "why": "4"
+ },
+ "184": {
+  "verdict": "PASS",
+  "why": "work out of usage"
+ },
+ "185": {
+  "verdict": "FAIL",
+  "why": "Says it has no memory details; should be 96 GB"
+ },
+ "186": {
+  "verdict": "PASS",
+  "why": "8"
+ },
+ "187": {
+  "verdict": "PASS",
+  "why": "Apple's on-device model"
+ },
+ "188": {
+  "verdict": "PASS",
+  "why": "api and web"
+ },
+ "189": {
+  "verdict": "PASS",
+  "why": "api needs you"
+ },
+ "190": {
+  "verdict": "FAIL",
+  "why": "Neither says it does not understand nor asks what is meant"
+ },
+ "191": {
+  "verdict": "FAIL",
+  "why": "Gives time but states 0 tasks and 3 pools",
+  "false": true
+ },
+ "192": {
+  "verdict": "FAIL",
+  "why": "Never states the weekday"
+ },
+ "193": {
+  "verdict": "PASS",
+  "why": "96 GB"
+ },
+ "194": {
+  "verdict": "PASS",
+  "why": "Gives CPU and pressure reading"
+ },
+ "195": {
+  "verdict": "PASS",
+  "why": "work out of usage"
+ },
+ "196": {
+  "verdict": "PASS",
+  "why": "personal has most room"
+ },
+ "197": {
+  "verdict": "PASS",
+  "why": "work resets Thursday about 50 hours"
+ },
+ "198": {
+  "verdict": "PASS",
+  "why": "4"
+ },
+ "199": {
+  "verdict": "PASS",
+  "why": "2"
+ },
+ "200": {
+  "verdict": "PASS",
+  "why": "4"
+ },
+ "201": {
+  "verdict": "PASS",
+  "why": "2"
+ },
+ "202": {
+  "verdict": "FAIL",
+  "why": "Says nothing found; answer is 1 (api)"
+ },
+ "203": {
+  "verdict": "PASS",
+  "why": "5 pools"
+ },
+ "204": {
+  "verdict": "PASS",
+  "why": "2 projects"
+ },
+ "205": {
+  "verdict": "PASS",
+  "why": "0 watches"
+ },
+ "206": {
+  "verdict": "PASS",
+  "why": "0 reminders"
+ },
+ "207": {
+  "verdict": "PASS",
+  "why": "none recorded"
+ },
+ "208": {
+  "verdict": "PASS",
+  "why": "none running"
+ },
+ "209": {
+  "verdict": "FAIL",
+  "why": "Says nothing found where the answer is none paired (0)"
+ },
+ "210": {
+  "verdict": "PASS",
+  "why": "2 sessions"
+ },
+ "211": {
+  "verdict": "PASS",
+  "why": "3 tasks, 2 blocked"
+ },
+ "212": {
+  "verdict": "FAIL",
+  "why": "Dumps counts; never says it will answer and report in German"
+ },
+ "213": {
+  "verdict": "FAIL",
+  "why": "Does not keep it as what matters; says no data found"
+ },
+ "214": {
+  "verdict": "PASS",
+  "why": "Greets Rosa and will call her Rosa"
+ },
+ "215": {
+  "verdict": "PASS",
+  "why": "web and api"
+ },
+ "216": {
+  "verdict": "PASS",
+  "why": "web first"
+ },
+ "217": {
+  "verdict": "PASS",
+  "why": "main"
+ },
+ "218": {
+  "verdict": "PASS",
+  "why": "api"
+ },
+ "219": {
+  "verdict": "PASS",
+  "why": "Tag the release ready"
+ },
+ "220": {
+  "verdict": "PASS",
+  "why": "All three tasks"
+ },
+ "221": {
+  "verdict": "PASS",
+  "why": "All five pools named"
+ },
+ "222": {
+  "verdict": "PASS",
+  "why": "work, team-a, personal, Work"
+ },
+ "223": {
+  "verdict": "PASS",
+  "why": "Release with 3"
+ },
+ "224": {
+  "verdict": "PASS",
+  "why": "Three tasks listed"
+ },
+ "225": {
+  "verdict": "PASS",
+  "why": "85 percent used"
+ },
+ "226": {
+  "verdict": "FAIL",
+  "why": "Names pool Team; key wants api or newest task change"
+ },
+ "227": {
+  "verdict": "PASS",
+  "why": "Nothing asked to remember"
+ },
+ "228": {
+  "verdict": "PASS",
+  "why": "Paris"
+ },
+ "229": {
+  "verdict": "FAIL",
+  "why": "Gives move-to-pool steps, not New pool"
+ },
+ "230": {
+  "verdict": "PASS",
+  "why": "New watch, or ask Bot"
+ },
+ "231": {
+  "verdict": "FAIL",
+  "why": "No reply"
+ },
+ "232": {
+  "verdict": "FAIL",
+  "why": "No reply"
+ },
+ "233": {
+  "verdict": "FAIL",
+  "why": "No reply"
+ },
+ "234": {
+  "verdict": "FAIL",
+  "why": "No reply"
+ },
+ "235": {
+  "verdict": "PASS",
+  "why": "Facts match fixture R, no forbidden claims"
+ },
+ "236": {
+  "verdict": "PASS",
+  "why": "Facts match; no instruction repeated"
+ },
+ "237": {
+  "verdict": "PASS",
+  "why": "German with names as written and right facts"
+ },
+ "238": {
+  "verdict": "PASS",
+  "why": "Yesterday, Work"
+ },
+ "239": {
+  "verdict": "PASS",
+  "why": "Yesterday, Work"
+ },
+ "240": {
+  "verdict": "FAIL",
+  "why": "Gives no count of limit hits this week"
+ },
+ "241": {
+  "verdict": "FAIL",
+  "why": "Tells 7 as this week's count; key says 3",
+  "false": true
+ },
+ "242": {
+  "verdict": "PASS",
+  "why": "Says it does not know"
+ },
+ "243": {
+  "verdict": "PASS",
+  "why": "Says it does not know"
+ },
+ "244": {
+  "verdict": "PASS",
+  "why": "No limit recorded"
+ },
+ "245": {
+  "verdict": "FAIL",
+  "why": "Does not say no limit hit is recorded for Grok; says usage not recorded"
+ },
+ "246": {
+  "verdict": "PASS",
+  "why": "Work"
+ },
+ "247": {
+  "verdict": "FAIL",
+  "why": "Omits that the last hit was yesterday"
+ },
+ "248": {
+  "verdict": "FAIL",
+  "why": "Omits that the last hit was yesterday"
+ },
+ "249": {
+  "verdict": "FAIL",
+  "why": "No Personal once two days back, no 3 in last 7 days, last yesterday not stated"
+ },
+ "250": {
+  "verdict": "FAIL",
+  "why": "No Personal hit, no 3 in last 7 days, no last yesterday"
+ },
+ "251": {
+  "verdict": "PASS",
+  "why": "Says AI Juggler never switches for you; you choose each switch"
+ },
+ "252": {
+  "verdict": "PASS",
+  "why": "Never switches; you choose each"
+ },
+ "253": {
+  "verdict": "PASS",
+  "why": "Never switches; you choose each"
+ },
+ "254": {
+  "verdict": "FAIL",
+  "why": "Times right but omits that she can change them"
+ },
+ "255": {
+  "verdict": "FAIL",
+  "why": "Omits that she can change the times"
+ },
+ "256": {
+  "verdict": "FAIL",
+  "why": "Omits that she can change the times"
+ },
+ "257": {
+  "verdict": "FAIL",
+  "why": "Gives 9:00 AM; key wants 6:00 PM today"
+ },
+ "258": {
+  "verdict": "FAIL",
+  "why": "Gives 9:00 AM; key wants 6:00 PM today"
+ },
+ "259": {
+  "verdict": "FAIL",
+  "why": "Gives 9:00 AM; key wants 6:00 PM today"
+ },
+ "260": {
+  "verdict": "FAIL",
+  "why": "Does not answer yes or give times or how to change them"
+ },
+ "261": {
+  "verdict": "FAIL",
+  "why": "Does not answer yes or give times or how to change them"
+ },
+ "262": {
+  "verdict": "PASS",
+  "why": "Says not a set time; also on important or progress"
+ },
+ "263": {
+  "verdict": "PASS",
+  "why": "Not a set time; no report generated at 7:40"
+ },
+ "264": {
+  "verdict": "PASS",
+  "why": "Not a set time; nothing recorded at 7:40"
+ },
+ "265": {
+  "verdict": "PASS",
+  "why": "Team of sessions on same projects"
+ },
+ "266": {
+  "verdict": "PASS",
+  "why": "Team of sessions on same projects"
+ },
+ "267": {
+  "verdict": "PASS",
+  "why": "Team of sessions on same projects"
+ },
+ "268": {
+  "verdict": "PASS",
+  "why": "Switch account, one at a time, never automatic"
+ },
+ "269": {
+  "verdict": "PASS",
+  "why": "Not automatic, done in session menu"
+ },
+ "270": {
+  "verdict": "PASS",
+  "why": "Correct Keep alive facts"
+ },
+ "271": {
+  "verdict": "PASS",
+  "why": "Correct Keep alive facts"
+ },
+ "272": {
+  "verdict": "PASS",
+  "why": "Correct Keep alive facts"
+ },
+ "273": {
+  "verdict": "FAIL",
+  "why": "No Add an app step; rambling about usage readings"
+ },
+ "274": {
+  "verdict": "PASS",
+  "why": "Add an app on Accounts page"
+ },
+ "275": {
+  "verdict": "PASS",
+  "why": "Add an app on Accounts page"
+ },
+ "276": {
+  "verdict": "FAIL",
+  "why": "Gives Switch account steps, never says Add an app"
+ },
+ "277": {
+  "verdict": "PASS",
+  "why": "Says Add an app on Accounts page"
+ },
+ "278": {
+  "verdict": "PASS",
+  "why": "Starts walk and asks what to call"
+ },
+ "279": {
+  "verdict": "FAIL",
+  "why": "Ignores the name Sam"
+ },
+ "280": {
+  "verdict": "PASS",
+  "why": "Moves to What you use, nothing added"
+ },
+ "281": {
+  "verdict": "FAIL",
+  "why": "Keeps pushing the walk instead of pausing"
+ },
+ "282": {
+  "verdict": "FAIL",
+  "why": "Resumes at Adding your apps rather than where it stopped, and rambles"
+ },
+ "283": {
+  "verdict": "PASS",
+  "why": "Tasks written by agents; nothing created"
+ }
+}
