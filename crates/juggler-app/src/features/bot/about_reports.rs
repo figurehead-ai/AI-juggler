@@ -251,27 +251,47 @@ pub fn asked_time_line(state: &Arc<AppState>, question: &str, now_ms: i64) -> Op
         .filter(|r| clock_of(written_ms(r)).is_some_and(|at| asked.is(at)))
         .map(|r| format!("my report at {} {}", time(written_ms(r)), went(r, true)))
         .collect();
-    let mut line = if then.is_empty() {
+    // 0.5.10 (AJ-E3888, must 69, run 8 on the Reports page: "You got a
+    // report at 7:40 because it was posted at one of your set times—9:00
+    // AM, 1:00 PM, or 6:00 PM"): the answer first, in plain words: whether
+    // the time is a set one, the set times beside it, and what else posts
+    // a report; then what Bot's records hold for that time.
+    let mut line = format!("You asked about {said}: ");
+    if let Some(schedule) = super::features::report_schedule(state) {
+        let times: Vec<String> = schedule
+            .times
+            .iter()
+            .map(|(h, m)| super::features::clock(*h, *m))
+            .collect();
+        if schedule.times.iter().any(|t| asked.is(*t)) {
+            let _ = write!(line, "{said} is one of my set times. ");
+        } else {
+            let _ = write!(
+                line,
+                "{said} isn't one of my set times ({}). ",
+                super::cost::joined(&times)
+            );
+            if let Some(besides) = super::features::besides_set_times(state) {
+                let _ = write!(line, "{besides}. ");
+            }
+        }
+    }
+    if then.is_empty() {
         let latest: Vec<String> = rows
             .iter()
             .take(LAST)
             .map(|r| format!("{}, which {}", time(written_ms(r)), went(r, false)))
             .collect();
-        let mut none = format!("You asked about {said}: none of my reports was written at {said}");
+        let _ = write!(line, "None of my reports was written at {said}");
         if !latest.is_empty() {
-            let _ = write!(none, " (my latest: {})", latest.join("; "));
+            let _ = write!(line, " (my latest: {})", latest.join("; "));
         }
-        none
     } else {
-        format!("You asked about {said}: {}", then.join("; "))
-    };
-    if let Some(schedule) = super::features::report_schedule(state) {
-        let set = schedule.times.iter().any(|t| asked.is(*t));
-        let _ = write!(
-            line,
-            ". {said} {} one of my set times",
-            if set { "is" } else { "isn't" }
-        );
+        let mut first = then.join("; ");
+        if let Some(c) = first.get(..1) {
+            first = format!("{}{}", c.to_uppercase(), &first[1..]);
+        }
+        line.push_str(&first);
     }
     line.push('.');
     Some(format!("- {line}"))

@@ -124,3 +124,29 @@ fn droppable_sections_fill_by_share_one_fact_one_slot() {
     assert_eq!(out.section("earlier_results"), Some("older"));
     assert!(out.tokens <= 4096 - 250 - 246);
 }
+
+/// 0.5.10 (rows 66-69 on Apple's model): a line of facts too long for the
+/// room left keeps its leading facts, cut at a "; ", instead of being
+/// skipped while shorter lines after it go in; one whose first fact
+/// doesn't fit is still left out.
+#[test]
+fn a_long_line_keeps_its_leading_facts() {
+    let row = row_for(&BOT_STEP, 4096).unwrap();
+    let share = row.share("world").unwrap().tokens as usize;
+    let filler = "x".repeat(share * 4 - 400);
+    let node =
+        "Bot reports: 3 a day, at 9:00 AM, 1:00 PM and 6:00 PM; you change them by telling me; "
+            .to_owned()
+            + &"more facts ".repeat(200);
+    let out = assemble(row, &[piece("world", &[&filler, &node, "short"])]).unwrap();
+    let world = out.section("world").unwrap();
+    assert!(
+        world.contains("Bot reports: 3 a day, at 9:00 AM, 1:00 PM and 6:00 PM"),
+        "{}",
+        &world[world.len().saturating_sub(300)..]
+    );
+    assert!(!world.contains("more facts more facts"));
+    let first_too_long = "y".repeat(share * 4) + "; the rest";
+    let out = assemble(row, &[piece("world", &[&filler, &first_too_long, "short"])]).unwrap();
+    assert!(!out.section("world").unwrap().contains("yyyy"));
+}

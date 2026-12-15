@@ -285,6 +285,28 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
             };
             if tokens_of(&candidate).saturating_add(fold) > share_tokens {
                 cut += 1;
+                // 0.5.10 (AJ-E3888, rows 66-69 on Apple's model: the Bot
+                // reports node, the one the question was about, was skipped
+                // whole while two shorter, weaker nodes after it fitted): a
+                // line of facts joined by "; ", most important first, that
+                // doesn't fit whole keeps its leading facts that do.
+                let fits = |part: &str| {
+                    let joined = if text.is_empty() {
+                        part.to_owned()
+                    } else {
+                        format!("{text}\n{part}")
+                    };
+                    tokens_of(&joined).saturating_add(fold) <= share_tokens
+                };
+                if let Some(part) = leading_facts(item, fits) {
+                    text = if text.is_empty() {
+                        part
+                    } else {
+                        format!("{text}\n{part}")
+                    };
+                    placed_items.push(item.as_str());
+                    kept += 1;
+                }
                 continue;
             }
             text = candidate;
@@ -323,6 +345,17 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
         out.tokens = out.tokens.saturating_sub(tokens);
     }
     Ok(out)
+}
+
+/// The longest lead of `item`'s facts (joined by "; ") that `fits`, ended
+/// with a full stop; none when not even its first fact does.
+fn leading_facts(item: &str, fits: impl Fn(&str) -> bool) -> Option<String> {
+    item.match_indices("; ")
+        .map(|(at, _)| format!("{}.", item[..at].trim_end_matches('.')))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .find(|part| fits(part))
 }
 
 /// Each core section's text and tokens, in the row's order.

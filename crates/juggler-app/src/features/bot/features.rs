@@ -559,6 +559,19 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
     out
 }
 
+/// 0.5.10 (must 69): what posts a report besides its set times, as the
+/// reports' preferences say now, in Bot's own words; none when nothing
+/// else does.
+pub(super) fn besides_set_times(state: &Arc<AppState>) -> Option<String> {
+    let prefs = state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|storage| crate::features::reports::prefs::read(&storage).ok())
+        .unwrap_or_default();
+    other_triggers(&prefs.triggers, true)
+}
+
 /// What posts a report besides its set times (`besides`: said right
 /// after them), in Bot's own words, one fact.
 fn other_triggers(t: &crate::features::digest::scheduler::Prefs, besides: bool) -> Option<String> {

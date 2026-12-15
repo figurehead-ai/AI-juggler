@@ -45,8 +45,9 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
             // 0.5.10 (run 6 invented a 7:40 report's cause from a refused
             // one): code says whether a report was written at the time
             // asked, and which ones were.
-            "You asked about 7:40: none of my reports was written at 7:40",
-            "7:40 isn't one of my set times",
+            // 0.5.10 (run 8 on the Reports page called 7:40 a set time):
+            // the answer leads, with the set times and what else posts one.
+            "You asked about 7:40: 7:40 isn't one of my set times (9:00 AM, 1:00 PM and 6:00 PM). Besides those times, I also post one when something important happens or enough progress adds up. None of my reports was written at 7:40",
         ],
         &["7:40 AM,"],
     ),
