@@ -792,6 +792,24 @@ impl Run<'_, '_> {
     }
 }
 
+impl super::RunEnd {
+    /// No context row fits the model's window: nothing ran.
+    pub(super) fn without_row(carried: super::Carried, now_ms: i64) -> Self {
+        Self {
+            outcome: Outcome::NoRow,
+            steps: Vec::new(),
+            used: carried.used,
+            records_checked: 0,
+            refs: carried.refs,
+            model_name: None,
+            draft: None,
+            notes: carried.notes,
+            now_ms,
+            offset_hours: 0,
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "loop_regressions_tests.rs"]
 mod loop_regressions_tests;

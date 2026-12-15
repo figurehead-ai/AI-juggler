@@ -292,24 +292,6 @@ pub struct RunEnd {
     pub offset_hours: i64,
 }
 
-impl RunEnd {
-    /// No context row fits the model's window: nothing ran.
-    fn without_row(carried: Carried, now_ms: i64) -> Self {
-        Self {
-            outcome: Outcome::NoRow,
-            steps: Vec::new(),
-            used: carried.used,
-            records_checked: 0,
-            refs: carried.refs,
-            model_name: None,
-            draft: None,
-            notes: carried.notes,
-            now_ms,
-            offset_hours: 0,
-        }
-    }
-}
-
 /// A note in the scratchpad (§2.5): working memory, never evidence.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct Note {
