@@ -68,12 +68,12 @@ fn quoted(name: &str) -> String {
 
 /// A counted kind's listing (Apps, watches, processes, …), from its own
 /// page's source: the names it keeps, processes' clean-up split, and the
-/// newest; `None` when it couldn't be read.
+/// newest, with the names; `None` when it couldn't be read.
 fn listed_listing(
     cx: &super::RunCx<'_>,
     kind: crate::features::ai::kinds::Kind,
     noun: &str,
-) -> Option<String> {
+) -> Option<(String, Option<Vec<String>>)> {
     use std::fmt::Write as _;
     let listed = cx
         .reads
@@ -93,11 +93,76 @@ fn listed_listing(
             listed.stuck, listed.left_behind, listed.didnt_stop
         );
     }
-    if let Some((name, _)) = &listed.newest {
-        let _ = write!(beside, "; the newest is {}", quoted(name));
+    match &listed.newest {
+        Some((name, _)) => {
+            let _ = write!(beside, "; the newest is {}", quoted(name));
+        }
+        // 0.5.10 (run 8, cases 10 and 12: "Which app changed most
+        // recently?" named a pool and an Account): an App keeps no time
+        // of its own, said as the record kinds' listings say it.
+        None if kind == crate::features::ai::kinds::Kind::App => {
+            let _ = write!(beside, "; AI Juggler keeps no time of change for {noun}");
+        }
+        None => {}
     }
     let total = usize::try_from(listed.total).unwrap_or(usize::MAX);
-    Some(listing(noun, total, &said, 0, &beside))
+    // A kind that keeps only its number can't say what none is called.
+    let names = (total == 0 || !listed.names.is_empty()).then_some(listed.names);
+    Some((listing(noun, total, &said, 0, &beside), names))
+}
+
+/// 0.5.10 (run 8, cases 7, 14 and 55: "Find the account called web."
+/// named an Account): the names the question names that none of `names`
+/// (a kind's records) is called, each with the kinds that hold it: "none
+/// is called “web”, a project's and a pool's name". Crossed from the
+/// records the question named, never its words alone.
+fn not_called(resolved: &[(&'static str, String)], names: &[String]) -> Option<String> {
+    let norm = |s: &str| s.trim().to_lowercase();
+    let mut said: Vec<String> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for (_, name) in resolved {
+        let key = norm(name);
+        if seen.contains(&key) {
+            continue;
+        }
+        seen.push(key.clone());
+        let held = names
+            .iter()
+            .any(|n| n.split(" \u{b7} ").any(|part| norm(part) == key));
+        if held {
+            continue;
+        }
+        let mut kinds: Vec<String> = Vec::new();
+        for (kind, other) in resolved {
+            let owner = format!(
+                "{} {kind}'s",
+                if kind.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) {
+                    "an"
+                } else {
+                    "a"
+                }
+            );
+            if norm(other) == key && !kinds.contains(&owner) {
+                kinds.push(owner);
+            }
+        }
+        said.push(format!(
+            "none is called {}, {} name",
+            quoted(name),
+            joined(&kinds)
+        ));
+    }
+    (!said.is_empty()).then(|| said.join("; "))
+}
+
+/// `line` (a [`listing`]) with `note` inside its head's brackets, so it
+/// leads: "Every one of your accounts (read by code, complete: 4; none is
+/// called “web”, …): …".
+fn with_note(line: &str, note: &str) -> String {
+    match line.split_once("): ") {
+        Some((head, rest)) => format!("{head}; {note}): {rest}"),
+        None => format!("{line}; {note}"),
+    }
 }
 
 /// A listing section's line: `total` `noun`, the names `said`, any not
@@ -123,6 +188,32 @@ fn listing(noun: &str, total: usize, said: &[String], hidden: usize, beside: &st
         said.join(", ")
     };
     format!("Every one of your {noun} (read by code, complete: {total}): {names}{rest}{beside}")
+}
+
+/// The records changed last, every one of them on a tie, in their order
+/// (run 8, case 40: a stable sort said "Team" where `max_by_key` said
+/// "Release", both changed at 2:01 AM).
+fn newest_rows(
+    rows: &[crate::features::bot::dto::BotRowInfo],
+) -> Vec<(i64, &crate::features::bot::dto::BotRowInfo)> {
+    let timed: Vec<_> = rows
+        .iter()
+        .filter(|r| !r.name_hidden)
+        .filter_map(|r| r.at_ms.map(|at| (at, r)))
+        .collect();
+    let Some(top) = timed.iter().map(|(at, _)| *at).max() else {
+        return Vec::new();
+    };
+    timed.into_iter().filter(|(at, _)| *at == top).collect()
+}
+
+/// "“Team” and “Release”": names joined as a sentence says them.
+fn joined(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
 }
 
 impl Run<'_, '_> {
@@ -438,16 +529,19 @@ impl Run<'_, '_> {
             out
         };
         let kinds = [
-            timed(&world.sessions),
-            timed(&world.tasks),
-            timed(&world.pools),
+            (newest_rows(&world.sessions), timed(&world.sessions)),
+            (newest_rows(&world.tasks), timed(&world.tasks)),
+            (newest_rows(&world.pools), timed(&world.pools)),
         ];
-        // Each kind's newest first, then the newest of the rest.
-        let mut picked: Vec<(i64, BotRowInfo)> =
-            kinds.iter().filter_map(|k| k.first().cloned()).collect();
+        // Each kind's newest first (all of them on a tie, as its listing
+        // says them), then the newest of the rest.
+        let mut picked: Vec<(i64, BotRowInfo)> = kinds
+            .iter()
+            .flat_map(|(newest, _)| newest.iter().map(|(at, r)| (*at, (*r).clone())))
+            .collect();
         let mut rest: Vec<(i64, BotRowInfo)> = kinds
             .iter()
-            .flat_map(|k| k.iter().skip(1).cloned())
+            .flat_map(|(newest, all)| all.iter().skip(newest.len()).cloned())
             .collect();
         rest.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
         picked.extend(
@@ -940,6 +1034,8 @@ impl Run<'_, '_> {
             return;
         };
         let de = self.goal.lang == crate::features::bot::dto::BotLang::De;
+        let resolved =
+            crate::features::ai::world::assemble::named_records(&world, &self.goal.question);
         for kind in asked.into_iter().take(2) {
             let spec = kinds::spec(kind);
             let noun = if de { spec.de.1 } else { spec.en.1 };
@@ -950,8 +1046,13 @@ impl Run<'_, '_> {
                 Kind::Pool => Some(&world.pools),
                 _ => None,
             };
-            let (line, handles) = if let Some(rows) = rows {
-                self.rows_listing(rows, noun, &world)
+            let (line, handles, names) = if let Some(rows) = rows {
+                let (line, handles) = self.rows_listing(rows, noun, &world);
+                (
+                    line,
+                    handles,
+                    Some(rows.iter().map(|r| r.title.clone()).collect()),
+                )
             } else if kind == Kind::Project {
                 let said: Vec<String> = world
                     .projects
@@ -962,12 +1063,17 @@ impl Run<'_, '_> {
                 (
                     listing(noun, world.projects.len(), &said, 0, ""),
                     Vec::new(),
+                    Some(world.projects.iter().map(|p| p.name.clone()).collect()),
                 )
             } else {
-                let Some(line) = listed_listing(cx, kind, noun) else {
+                let Some((line, names)) = listed_listing(cx, kind, noun) else {
                     continue;
                 };
-                (line, Vec::new())
+                (line, Vec::new(), names)
+            };
+            let line = match names.and_then(|names| not_called(&resolved, &names)) {
+                Some(note) => with_note(&line, &note),
+                None => line,
             };
             self.world.insert(0, line);
             self.seeded_step(sink, "seeded_listing", spec.key, &handles);
@@ -1059,17 +1165,22 @@ impl Run<'_, '_> {
                 order.join(", then ")
             );
         }
-        let newest = rows
-            .iter()
-            .filter(|r| !r.name_hidden)
-            .filter_map(|r| r.at_ms.map(|at| (at, r)))
-            .max_by_key(|(at, _)| *at);
-        match newest {
-            Some((_, r)) => {
+        match newest_rows(rows).as_slice() {
+            [] => {
+                let _ = write!(beside, "; AI Juggler keeps no time of change for {noun}");
+            }
+            [(_, r)] => {
                 let _ = write!(beside, "; the newest is {}", quoted(&r.title));
             }
-            None => {
-                let _ = write!(beside, "; AI Juggler keeps no time of change for {noun}");
+            tied @ [(at, _), ..] => {
+                let names: Vec<String> = tied.iter().map(|(_, r)| quoted(&r.title)).collect();
+                let _ = write!(
+                    beside,
+                    "; {} {} changed at {}",
+                    joined(&names),
+                    if tied.len() == 2 { "both" } else { "all" },
+                    crate::features::bot::environment::time_words(*at, world.now_ms)
+                );
             }
         }
         (listing(noun, rows.len(), &said, hidden, &beside), handles)
@@ -1410,5 +1521,61 @@ mod cited_tests {
             ),
             "note x [r1] (why: matches your words)"
         );
+    }
+
+    /// Run 8, case 40 ("When did my last pool change?": one line said
+    /// "Team", another "Release", both changed at 2:01 AM): one newest
+    /// read, every tied record in it, in their order.
+    #[test]
+    fn a_tie_for_the_newest_keeps_every_tied_record() {
+        use crate::features::bot::dto::{BotRowInfo, BotRowKind};
+        use crate::features::bot::world::empty_row;
+        let pool = |id: &str, name: &str, at: i64| BotRowInfo {
+            at_ms: Some(at),
+            ..empty_row(BotRowKind::Pool, id.into(), name.into())
+        };
+        let rows = [
+            pool("p1", "Team", 5),
+            pool("p2", "Release", 5),
+            pool("p3", "api", 1),
+        ];
+        let newest: Vec<&str> = super::newest_rows(&rows)
+            .iter()
+            .map(|(_, r)| r.title.as_str())
+            .collect();
+        assert_eq!(newest, ["Team", "Release"]);
+        assert_eq!(
+            super::joined(&[
+                "\u{201c}Team\u{201d}".to_owned(),
+                "\u{201c}Release\u{201d}".to_owned()
+            ]),
+            "\u{201c}Team\u{201d} and \u{201c}Release\u{201d}"
+        );
+        assert!(super::newest_rows(&rows[2..]).len() == 1);
+    }
+
+    /// Run 8, cases 7, 14 and 55 ("Find the account called web." named
+    /// an Account): a name the question resolved to other kinds' records
+    /// leads the listing, with whose name it is.
+    #[test]
+    fn a_name_no_record_of_the_kind_has_is_said() {
+        let named = [("project", "web".to_owned()), ("pool", "web".to_owned())];
+        let accounts = ["Work".to_owned(), "work".to_owned()];
+        let note = super::not_called(&named, &accounts).unwrap();
+        assert_eq!(
+            note,
+            "none is called \u{201c}web\u{201d}, a project's and a pool's name"
+        );
+        assert_eq!(
+            super::with_note(
+                "Every one of your accounts (read by code, complete: 2): \u{201c}Work\u{201d}; no other accounts",
+                &note
+            ),
+            "Every one of your accounts (read by code, complete: 2; none is called \u{201c}web\u{201d}, a project's and a pool's name): \u{201c}Work\u{201d}; no other accounts"
+        );
+        // A record of the kind called that: nothing to say.
+        let pools = ["web \u{b7} all sessions".to_owned()];
+        assert_eq!(super::not_called(&named, &pools), None);
+        assert_eq!(super::not_called(&[], &accounts), None);
     }
 }

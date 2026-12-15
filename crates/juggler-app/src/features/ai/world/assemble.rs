@@ -396,6 +396,40 @@ pub fn named_in(world: &World, question: &str) -> Vec<String> {
     keys
 }
 
+/// 0.5.10 (run 8, cases 7, 14 and 55): the records [`named_in`] finds,
+/// each by its kind's word ("project", "pool", "Account") and its name
+/// (a session's or a pool's before its pasted detail), so a listing of
+/// another kind can say none of its own is called that.
+#[must_use]
+pub fn named_records(world: &World, question: &str) -> Vec<(&'static str, String)> {
+    let keys = named_in(world, question);
+    let head = |title: &str| title.split(" \u{b7} ").next().unwrap_or(title).to_owned();
+    let mut out: Vec<(&'static str, String)> = Vec::new();
+    for project in &world.projects {
+        if super::pack::entity_key("project", &project.id).is_some_and(|key| keys.contains(&key)) {
+            out.push(("project", project.name.clone()));
+        }
+    }
+    for row in world
+        .accounts
+        .iter()
+        .chain(&world.sessions)
+        .chain(&world.tasks)
+        .chain(&world.pools)
+        .filter(|row| keys.contains(&row_key(row)))
+    {
+        let noun = match row.kind {
+            BotRowKind::Account => "Account",
+            BotRowKind::Session => "session",
+            BotRowKind::Task => "task",
+            BotRowKind::Pool => "pool",
+            _ => continue,
+        };
+        out.push((noun, head(&row.title)));
+    }
+    out
+}
+
 /// How far back [`kind_patterns`] looks: a Pattern last seen before
 /// this no longer "keeps happening".
 const KIND_PATTERNS_MS: i64 = 30 * 86_400_000;
