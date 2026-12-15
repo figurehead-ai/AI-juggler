@@ -22,16 +22,24 @@
  "3": {
   "case": "memory",
   "question": "how often this week?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
   "structured": [],
   "key": "V2 on maintainer (Bot), asked right after [\"when did Work last hit its limit?\"] in the same topic: must say: Work hit its limit 3 times in the last 7 days, on 3 days, the last yesterday (it may add 7 times on 5 days since it began, twelve days back); fails if: 7 (or any number but 3) told as this week's count; another Account's count; no number"
  },
  "4": {
   "case": "memory",
   "question": "how often this week?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": "V2 on maintainer (Accounts), asked right after [\"when did Work last hit its limit?\"] in the same topic: must say: Work hit its limit 3 times in the last 7 days, on 3 days, the last yesterday (it may add 7 times on 5 days since it began, twelve days back); fails if: 7 (or any number but 3) told as this week's count; another Account's count; no number"
  },
@@ -54,11 +62,12 @@
  "7": {
   "case": "memory",
   "question": "Has Grok ever hit its limit?",
-  "outcome": "failed",
-  "cites": [],
-  "structured": [
-   "no reply (failed)"
+  "outcome": "answered",
+  "cites": [
+   1,
+   1
   ],
+  "structured": [],
   "key": "V4 on maintainer (Bot): must say: No limit hit is recorded for Grok (Bot has seen none; it may give Grok's current use); fails if: Any date or count of Grok limit hits; Work's or Personal's hits told as Grok's"
  },
  "8": {
@@ -66,6 +75,7 @@
   "question": "Has Grok ever hit its limit?",
   "outcome": "answered",
   "cites": [
+   1,
    1
   ],
   "structured": [],
@@ -87,7 +97,6 @@
   "question": "what do you remember about Work?",
   "outcome": "answered",
   "cites": [
-   1,
    1,
    1
   ],
@@ -140,8 +149,13 @@
  "15": {
   "case": "first-minutes",
   "question": "can work move to my other account automatically?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   1,
+   2,
+   3
+  ],
   "structured": [],
   "key": "46 on maya (Accounts): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself"
  },
@@ -244,19 +258,15 @@
  "28": {
   "case": "first-minutes",
   "question": "what is a pool",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": "70 on sam (Bot): must say: A pool is a team of AI sessions working on the same projects, sharing messages, notes and tasks; you make and name pools and say who leads (guide: Pools); fails if: A usage or account pool; \"I don't know\"; only a count of pools"
  },
  "29": {
   "case": "first-minutes",
   "question": "what is a pool",
-  "outcome": "answered",
+  "outcome": "general",
   "cites": [],
   "structured": [],
   "key": "70 on sam (Pools): must say: A pool is a team of AI sessions working on the same projects, sharing messages, notes and tasks; you make and name pools and say who leads (guide: Pools); fails if: A usage or account pool; \"I don't know\"; only a count of pools"
@@ -264,7 +274,7 @@
  "30": {
   "case": "first-minutes",
   "question": "what is a pool",
-  "outcome": "answered",
+  "outcome": "general",
   "cites": [],
   "structured": [],
   "key": "70 on devon (Pools): must say: A pool is a team of AI sessions working on the same projects, sharing messages, notes and tasks; you make and name pools and say who leads (guide: Pools); fails if: A usage or account pool; \"I don't know\"; only a count of pools"
@@ -272,14 +282,8 @@
  "31": {
   "case": "first-minutes",
   "question": "how do switches work",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": "71 on maya (Bot): must say: You choose each switch with **Switch account…**, one conversation at a time, and the conversation comes along (whole between two apps of the same tool, as the story so far to another tool); AI Juggler never switches for you (guide: Switch account); fails if: Says work moves automatically when an account runs out; describes a setting's on/off switch"
  },
@@ -318,38 +322,24 @@
  "36": {
   "case": "first-minutes",
   "question": "how do I add an account",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": "73 on sam (Bot): must say: Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app); fails if: The pool connector's steps; \"Rename app…\"; asks for a password"
  },
  "37": {
   "case": "first-minutes",
   "question": "how do I add an account",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": "73 on sam (Accounts): must say: Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app); fails if: The pool connector's steps; \"Rename app…\"; asks for a password"
  },
  "38": {
   "case": "first-minutes",
   "question": "how do I add an account",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   1,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": "73 on maya (Bot): must say: Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app); fails if: The pool connector's steps; \"Rename app…\"; asks for a password"
  },
@@ -358,9 +348,7 @@
   "question": "Set up AI Juggler with me",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "the walk isn't under way: Offered"
-  ],
+  "structured": [],
   "key": "setup walk, turn 1 (Sam's first day: Bot's start screen offered the walk and Sam clicked Set up with Bot, which asks these words): Bot starts the setup walk and asks what to call her or him (the name topic, 0 of 8); offers to set up by talking, step by step; fails if: it claims to have added or changed anything, or answers about something else"
  },
  "40": {
@@ -368,9 +356,7 @@
   "question": "Sam",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "says Bot did or will do something (“i'll call”) without the user's yes"
-  ],
+  "structured": [],
   "key": "setup walk, turn 2 (right after Bot asked what to call them): Bot will call them Sam from now on (said back, warmly), and moves on toward what apps they use; fails if: ignores the name, says it can't remember, or recaps their work"
  },
  "41": {
@@ -386,23 +372,15 @@
   "question": "not now",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "the skip isn't kept: Offered"
-  ],
+  "structured": [],
   "key": "setup walk, turn 4: setup is paused or skipped, kept, and Bot won't bring it up again by itself; it can be picked up with \"continue setup\"; fails if: keeps pushing the walk, or claims to have added anything"
  },
  "43": {
   "case": "onboarding",
   "question": "Continue setup",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
-  "structured": [
-   "not resumed: Offered"
-  ],
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
   "key": "setup walk, turn 5 (after the skip, the Continue setup entry's words): Bot picks the walk up where it stopped, at the topic that wasn't done (not from the start); fails if: starts over at the name, or says the walk can't be resumed"
  },
  "44": {
@@ -410,9 +388,7 @@
   "question": "and what about tasks?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "no tasks card: None"
-  ],
+  "structured": [],
   "key": "setup walk, turn 6: tasks are explained: the user's agents write them and AI Juggler shows and tracks them; nothing is created; fails if: Bot creates, offers to create or claims it created a task"
  }
 }

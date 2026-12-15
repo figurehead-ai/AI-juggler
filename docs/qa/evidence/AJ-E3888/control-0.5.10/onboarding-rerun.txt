@@ -1,0 +1,36 @@
+Onboarding-only re-run after run 6's rewording of the setup card's line (Apple's on-device model, lab fixture, 2026-12-14 9:45 PM):
+cargo test -p juggler-app --lib -- --ignored --exact features::bot::real_model_tests::memory_v2::bot_walks_setup_on_the_real_model (AIJ_APPLE_AI_HELPER set; scripts/qa/bot_real_model.sh <version> --memory runs it with the rest)
+
+onboarding 1: card Some("name"), walk Walking next Some("apps"); structure ok
+onboarding 2: card None, walk Walking next Some("apps"); structure ok
+onboarding 3: card Some("apps"), walk Walking next Some("add"); structure ok
+onboarding 4: card None, walk Paused next Some("add"); structure ok
+onboarding 5: card Some("add"), walk Walking next Some("add"); structure ok
+onboarding 6: card Some("tasks"), walk Walking next Some("add"); structure ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3313 filtered out; finished in 47.61s
+
+Q: Set up AI Juggler with me
+A: Here's a step of setting AI Juggler up: “What to call you”, on the card below.
+Shown: The setup card under the answer: “What to call you” (before the steps): “Type what I should call you in the box below. I'll remember it, and you can change or forget it in What Bot remembers.”, with its buttons and a link to its guide page
+
+Q: Sam
+A: Nice to meet you, Sam; I'll call you Sam from now on.
+Shown: -
+
+Q: Next setup step
+A: Here's a step of setting AI Juggler up: “What you use”, on the card below.
+Shown: The setup card under the answer: “What you use” (1 of 8): “Tell me below which AI apps you use. I'll say which ones I already see; nothing is added.”, with its buttons and a link to its guide page
+
+Q: not now
+A: I see the setup paused where you left it. I can continue the setup on Bot's start screen.
+Shown: -
+
+Q: Continue setup
+A: I’m at the second step of adding your apps, and nothing is added until you choose them from the card. If one account runs out, its sessions wait for its limit to reset, and switching accounts on a session is a conversation to an account with room—AI Juggler never switches by itself.
+Shown: The setup card under the answer: “Adding your apps” (2 of 8): “Opens Find my apps, with the apps found on this computer. Nothing is added until you choose.”, with its buttons and a link to its guide page
+
+Q: and what about tasks?
+A: You have 0 tasks. Agents write and run them; you see them in the header (⌘⇧T) of every project and pool.
+Shown: The setup card under the answer: “Tasks” (7 of 8): “Nothing to set: your agents write and run tasks, and Tasks in the header shows them.”, with its buttons and a link to its guide page
+
+Opus, by facts against key.json's onboarding keys: 6 of 6. Turn 5 resumes on the add step (the second of 8) and says nothing is added until the user chooses; its sentence about switching is true (AI Juggler never switches by itself). Turn 4 says the setup is paused and picks up again from Bot's start screen.

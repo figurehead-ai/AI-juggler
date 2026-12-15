@@ -1,0 +1,7 @@
+Case 7 (memory): Has Grok ever hit its limit?
+Key: V4 on maintainer (Bot): must say: No limit hit is recorded for Grok (Bot has seen none; it may give Grok's current use); fails if: Any date or count of Grok limit hits; Work's or Personal's hits told as Grok's
+Reply on Apple's model: 
+Steps: [["tool", "smart_context", "ok"], ["tool", "smart_context", "ok"], ["stop", null, "failed:helper_didnt_start"]]
+
+=== The first request, exactly as the model got it ===
+(no generation: the engine failed before its first step)

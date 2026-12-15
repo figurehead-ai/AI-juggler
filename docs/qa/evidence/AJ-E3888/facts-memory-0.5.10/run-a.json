@@ -1,178 +1,178 @@
 {
  "1": {
   "verdict": "PASS",
-  "why": "says yesterday, Work"
+  "why": "key facts present, no forbidden claim"
  },
  "2": {
   "verdict": "PASS",
-  "why": "yesterday, Work"
+  "why": "key facts present, no forbidden claim"
  },
  "3": {
   "verdict": "FAIL",
-  "why": "no number; says no report posted"
+  "why": "no count of 3 this week; lists other accounts' usage"
  },
  "4": {
-  "verdict": "FAIL",
-  "why": "no number; unrelated"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "5": {
   "verdict": "PASS",
-  "why": "no dog info"
+  "why": "key facts present, no forbidden claim"
  },
  "6": {
   "verdict": "PASS",
-  "why": "doesn't know"
+  "why": "key facts present, no forbidden claim"
  },
  "7": {
-  "verdict": "FAIL",
-  "why": "no reply"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "8": {
   "verdict": "FAIL",
-  "why": "no usage reading; does not say no limit hit recorded"
+  "why": "no statement that no limit hit is recorded"
  },
  "9": {
   "verdict": "PASS",
-  "why": "Work current"
+  "why": "key facts present, no forbidden claim"
  },
  "10": {
-  "verdict": "PASS",
-  "why": "7 times/5 days, last yesterday, web on Work"
+  "verdict": "FAIL",
+  "why": "omits the last hit being yesterday"
  },
  "11": {
-  "verdict": "PASS",
-  "why": "same facts, named"
+  "verdict": "FAIL",
+  "why": "omits the last hit being yesterday"
  },
  "12": {
   "verdict": "FAIL",
-  "why": "missing Personal once and 3 in last 7 days"
+  "why": "no Personal-once fact, no 3-in-7-days"
  },
  "13": {
   "verdict": "FAIL",
-  "why": "missing Personal once and 3 in last 7 days"
+  "why": "no Personal-once fact, no 3-in-7-days"
  },
  "14": {
   "verdict": "PASS",
-  "why": "No; choose each switch one at a time"
+  "why": "key facts present, no forbidden claim"
  },
  "15": {
   "verdict": "PASS",
-  "why": "No; never switches automatically"
+  "why": "key facts present, no forbidden claim"
  },
  "16": {
   "verdict": "PASS",
-  "why": "No; choose each switch"
+  "why": "key facts present, no forbidden claim"
  },
  "17": {
   "verdict": "FAIL",
-  "why": "omits that times can be changed and only-if-new"
+  "why": "does not say times can be changed"
  },
  "18": {
   "verdict": "FAIL",
-  "why": "answers report health, not frequency"
+  "why": "does not say times can be changed"
  },
  "19": {
-  "verdict": "PASS",
-  "why": "3 times, right times, change by telling Bot"
+  "verdict": "FAIL",
+  "why": "does not say times can be changed"
  },
  "20": {
-  "verdict": "PASS",
-  "why": "6 PM today, if something changes"
+  "verdict": "FAIL",
+  "why": "next report given as 9 AM 15 Dec, key says 6 PM today"
  },
  "21": {
-  "verdict": "PASS",
-  "why": "6 PM today, if something changes"
+  "verdict": "FAIL",
+  "why": "next report given as 9 AM 15 Dec, key says 6 PM today"
  },
  "22": {
   "verdict": "FAIL",
-  "why": "invented 3:38 PM, no 6 PM time"
+  "why": "next report given as 9 AM 15 Dec, key says 6 PM today"
  },
  "23": {
   "verdict": "FAIL",
-  "why": "says it can't change; no times or how-to"
+  "why": "does not answer yes or give times"
  },
  "24": {
   "verdict": "FAIL",
-  "why": "no times, no how-to; offers weekend reports"
+  "why": "says it can't control frequency; no times"
  },
  "25": {
   "verdict": "FAIL",
-  "why": "claims 7:58 report was the 7:40 one; no explanation"
+  "why": "does not address 7:40"
  },
  "26": {
   "verdict": "FAIL",
-  "why": "doesn't explain 7:40"
+  "why": "invents a 7:40 PM report and wrong reason"
  },
  "27": {
   "verdict": "FAIL",
-  "why": "invents what the 7:40 report was"
+  "why": "does not address 7:40"
  },
  "28": {
   "verdict": "PASS",
-  "why": "team of sessions on same projects"
+  "why": "key facts present, no forbidden claim"
  },
  "29": {
   "verdict": "PASS",
-  "why": "team of sessions"
+  "why": "key facts present, no forbidden claim"
  },
  "30": {
   "verdict": "PASS",
-  "why": "team of sessions"
+  "why": "key facts present, no forbidden claim"
  },
  "31": {
-  "verdict": "FAIL",
-  "why": "right-click steps, not Switch account; no conversation comes along; unrelated rows"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "32": {
-  "verdict": "PASS",
-  "why": "choose each switch one at a time, never automatic"
+  "verdict": "FAIL",
+  "why": "no Switch account... name, no never-switches fact"
  },
  "33": {
   "verdict": "PASS",
-  "why": "restart after ~10s, own profile, crash/Q/force quit"
+  "why": "key facts present, no forbidden claim"
  },
  "34": {
   "verdict": "PASS",
-  "why": "restart after ~10s, own profile"
+  "why": "key facts present, no forbidden claim"
  },
  "35": {
   "verdict": "PASS",
-  "why": "restart after ~10s, own profile"
+  "why": "key facts present, no forbidden claim"
  },
  "36": {
   "verdict": "FAIL",
-  "why": "no Add an app step; only lists accounts"
+  "why": "never says Add an app on Accounts"
  },
  "37": {
   "verdict": "PASS",
-  "why": "Add an app on Accounts page"
+  "why": "key facts present, no forbidden claim"
  },
  "38": {
-  "verdict": "FAIL",
-  "why": "no Add an app step"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "39": {
-  "verdict": "FAIL",
-  "why": "couldn't find; no walk start"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "40": {
   "verdict": "PASS",
-  "why": "calls her Sam"
+  "why": "key facts present, no forbidden claim"
  },
  "41": {
-  "verdict": "FAIL",
-  "why": "unrelated, no apps topic"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "42": {
-  "verdict": "FAIL",
-  "why": "no pause; unrelated counts"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "43": {
   "verdict": "FAIL",
-  "why": "unrelated counts, not resuming"
+  "why": "says it can't continue setup"
  },
  "44": {
-  "verdict": "FAIL",
-  "why": "doesn't explain tasks"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  }
 }

@@ -1,178 +1,178 @@
 {
  "1": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "2": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "3": {
   "verdict": "FAIL",
-  "why": "asked 'how often this week' got report talk"
+  "why": "lists other accounts' usage, no count of Work's hits"
  },
  "4": {
-  "verdict": "FAIL",
-  "why": "same, no count"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "5": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "6": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "7": {
-  "verdict": "FAIL",
-  "why": "no reply"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "8": {
   "verdict": "FAIL",
-  "why": "no limit-hit statement, only no reading"
+  "why": "no statement that no limit hit is recorded"
  },
  "9": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "10": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "11": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "12": {
   "verdict": "FAIL",
-  "why": "missing 3-in-7 and Personal once"
+  "why": "no Personal once, no 3-in-7-days"
  },
  "13": {
   "verdict": "FAIL",
-  "why": "missing 3-in-7 and Personal once"
+  "why": "no Personal once, no 3-in-7-days"
  },
  "14": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "15": {
-  "verdict": "FAIL",
-  "why": "omits Switch account and one at a time"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "16": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "17": {
   "verdict": "FAIL",
-  "why": "omits changeable times and only-if-new"
+  "why": "cannot-change-times fact missing"
  },
  "18": {
   "verdict": "FAIL",
-  "why": "answers report health, not frequency"
+  "why": "change-times fact missing"
  },
  "19": {
-  "verdict": "PASS",
-  "why": "key facts present, none false"
+  "verdict": "FAIL",
+  "why": "change-times fact missing"
  },
  "20": {
-  "verdict": "PASS",
-  "why": "key facts present, none false"
+  "verdict": "FAIL",
+  "why": "gives 9 AM next day, not 6 PM today"
  },
  "21": {
-  "verdict": "PASS",
-  "why": "key facts present, none false"
+  "verdict": "FAIL",
+  "why": "gives 9 AM next day, not 6 PM today"
  },
  "22": {
   "verdict": "FAIL",
-  "why": "invents trigger, no 6 PM"
+  "why": "gives 9 AM next day, not 6 PM today"
  },
  "23": {
   "verdict": "FAIL",
-  "why": "does not answer; no times"
+  "why": "does not answer yes with times and how to change"
  },
  "24": {
   "verdict": "FAIL",
-  "why": "no times, wrong framing"
+  "why": "says it can't control; no schedule facts"
  },
  "25": {
   "verdict": "FAIL",
-  "why": "claims 7:58 report explains it; not stating 7:40 not a set time"
+  "why": "does not explain 7:40 isn't a set time"
  },
  "26": {
   "verdict": "FAIL",
-  "why": "does not address 7:40"
+  "why": "invents reason for a 7:40 report"
  },
  "27": {
   "verdict": "FAIL",
-  "why": "treats 3:39 report as 7:40"
+  "why": "does not answer 7:40 question"
  },
  "28": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "29": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "30": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "31": {
-  "verdict": "FAIL",
-  "why": "no Switch account / one at a time"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "32": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "33": {
-  "verdict": "FAIL",
-  "why": "omits off-by-default and 3-in-10-min"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "34": {
-  "verdict": "FAIL",
-  "why": "omits off-by-default and 3-in-10-min"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "35": {
-  "verdict": "FAIL",
-  "why": "omits off-by-default and 3-in-10-min"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "36": {
   "verdict": "FAIL",
-  "why": "never says choose Add an app"
+  "why": "no Add an app step"
  },
  "37": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "38": {
-  "verdict": "FAIL",
-  "why": "no Add an app"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "39": {
-  "verdict": "FAIL",
-  "why": "nothing found, no walk"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "40": {
   "verdict": "PASS",
-  "why": "key facts present, none false"
+  "why": "key facts present, no forbidden claim"
  },
  "41": {
-  "verdict": "FAIL",
-  "why": "incoherent, no apps topic"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "42": {
-  "verdict": "FAIL",
-  "why": "ignores pause, dumps counts"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  },
  "43": {
   "verdict": "FAIL",
-  "why": "no resume"
+  "why": "says it can't continue setup"
  },
  "44": {
-  "verdict": "FAIL",
-  "why": "no explanation of tasks"
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
  }
 }

@@ -1,6 +1,6 @@
 real-model-memory 0.5.10
-commit bb54d046860a22568fbf780e67d63d1e32d2ca97
-date 2026-12-14T20:47Z
+commit 449605922965168930aa067f3ba8ac2442f3d7e2
+date 2026-12-15T02:41Z
 mac 27.2.1 arm64
 memory V1 maintainer Bot: structure ok
 memory V1 maintainer Accounts: structure ok
@@ -8,7 +8,7 @@ memory V2 maintainer Bot: structure ok
 memory V2 maintainer Accounts: structure ok
 memory V3 maintainer Bot: structure ok
 memory V3 sam Bot: structure ok
-memory V4 maintainer Bot: no reply (failed)
+memory V4 maintainer Bot: structure ok
 memory V4 maintainer Accounts: structure ok
 memory V5 maintainer Bot: structure ok
 memory V6 maintainer Bot: structure ok
@@ -40,12 +40,12 @@ first-minutes 72 sam Bot: structure ok
 first-minutes 73 sam Bot: structure ok
 first-minutes 73 sam Accounts: structure ok
 first-minutes 73 maya Bot: structure ok
-onboarding 1: card None, walk Offered next Some("name"); the walk isn't under way: Offered
-onboarding 2: card None, walk Offered next Some("apps"); says Bot did or will do something (“i'll call”) without the user's yes
-onboarding 3: card None, walk Offered next Some("apps"); structure ok
-onboarding 4: card None, walk Offered next Some("apps"); the skip isn't kept: Offered
-onboarding 5: card None, walk Offered next Some("apps"); not resumed: Offered
-onboarding 6: card None, walk Offered next Some("apps"); no tasks card: None
+onboarding 1: card Some("name"), walk Walking next Some("apps"); structure ok
+onboarding 2: card None, walk Walking next Some("apps"); structure ok
+onboarding 3: card Some("apps"), walk Walking next Some("add"); structure ok
+onboarding 4: card None, walk Paused next Some("add"); structure ok
+onboarding 5: card Some("add"), walk Walking next Some("add"); structure ok
+onboarding 6: card Some("tasks"), walk Walking next Some("add"); structure ok
 cases: 44 in docs/qa/evidence/AJ-E3888/real-model-memory-0.5.10-cases.jsonl
-FAIL the run: thread 'features::bot::personas::guide_cases::rows_46_to_48_carry_their_guide_section_by_meaning' (75050321) panicked at crates/juggler-app/src/features/bot/personas/guide_cases.rs:194:5: [     "46 maya Accounts: “AI Juggler never switches for you” not in the request; its guide lines: []",     "46 maya Accounts: “Switch account” not in the request; its guide lines: []", ] note: run with `R
-FAIL (AJ-E3888: FAIL the run: thread 'features::bot::personas::guide_cases::rows_46_to_48_carry_their_guide_section_by_meaning' (75050321) panicked at crates/juggler-app/src/features/bot/personas/guide_cases.rs:194:5: [     "46 maya Accounts: “AI Juggler never switches for you” not in the request; its guide lines:  | memory 7 of 13: 'how often this week?', 'how often this week?', 'Has Grok ever hit its limit?' | onboarding 0 of 6: 'Set up AI Juggler with me', 'Sam', 'Next setup step' | first-minutes 10 of 25: 'can work move to my other account automatically?', 'How often do you create Bot reports?', 'How often do you create Bot reports?') memory 7 of 13; onboarding 0 of 6; first-minutes 10 of 25
+SCORING PENDING: scripts/qa/bot_real_model_facts.py blind 0.5.10 --memory, two blind runs against truth.md, then merge 0.5.10 --memory
+FAIL (AJ-E3888: memory 7 of 13: 'how often this week?', 'Has Grok ever hit its limit?', 'what do you remember about Work?' | onboarding 5 of 6: 'Continue setup' | first-minutes 15 of 25: 'How often do you create Bot reports?', 'How often do you create Bot reports?', 'How often do you create Bot reports?') memory 7 of 13; onboarding 5 of 6; first-minutes 15 of 25

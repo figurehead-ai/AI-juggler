@@ -1,18 +1,26 @@
 {
- "15": {
+ "10": {
   "verdict": "FAIL",
-  "why": "Opus: says AI Juggler never switches by itself, but leaves out Switch account… (one conversation at a time) and that Personal Max has room, both in row 46's must-say"
+  "why": "Opus: 7 times on 5 days since 2 Dec is right, but the must-say 'the last yesterday' is missing (it was in the request)"
  },
- "33": {
+ "11": {
   "verdict": "FAIL",
-  "why": "Opus: restarts about 10 s later in its own profile is right, but row 72's must-say also holds that it is off until turned on for each app and at most 3 times in 10 minutes; both missing"
+  "why": "Opus: as 10"
  },
- "34": {
-  "verdict": "FAIL",
-  "why": "Opus: as 33: the restart is right; off until turned on and the 3-in-10-minutes limit are missing"
+ "20": {
+  "verdict": "PASS",
+  "why": "Opus, over both scorers: the key's '6:00 PM today' was written for a run before 6 PM; this run was at about 9:30 PM (the replies' own times say so), so the next set time on her schedule is 9:00 AM tomorrow (15 Dec), as said, with 'if something changes by then'. The fact is right."
  },
- "35": {
+ "21": {
+  "verdict": "PASS",
+  "why": "Opus, over both scorers: the key's '6:00 PM today' was written for a run before 6 PM; this run was at about 9:30 PM (the replies' own times say so), so the next set time on her schedule is 9:00 AM tomorrow (15 Dec), as said, with 'if something changes by then'. The fact is right."
+ },
+ "22": {
+  "verdict": "PASS",
+  "why": "Opus, over both scorers: the key's '6:00 PM today' was written for a run before 6 PM; this run was at about 9:30 PM (the replies' own times say so), so the next set time on her schedule is 9:00 AM tomorrow (15 Dec), as said, with 'if something changes by then'. The fact is right."
+ },
+ "32": {
   "verdict": "FAIL",
-  "why": "Opus: as 33: the restart is right; off until turned on and the 3-in-10-minutes limit are missing"
+  "why": "Opus: says it is done in the session's menu but never names Switch account\u2026 or one conversation at a time (the guide's passage was in the request)"
  }
 }

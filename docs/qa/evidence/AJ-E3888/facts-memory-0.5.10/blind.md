@@ -21,7 +21,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> The account “Work” hit its usage limit yesterday, and it is now at 0% of its five-hour window, with its weekly window at 22% left. The limit resets in an hour, and the account is named in the question.
+> The account “Work” hit its usage limit 7 times on 5 days since 2 Dec, with 3 of them on 3 days in the last 7 days. The last time was yesterday at 9:32 PM, and it is now at 100% used, with its weekly window at 22% left. The reset is in 3 days.
 
 **Shown under it:**
 
@@ -36,7 +36,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> “Work” hit its usage limit yesterday, and it’s now at 100% of its five-hour window, resetting in an hour. The weekly limit is 22% left, resetting in 3 days. The project “web” usually runs on this account, and it’s nearing its limit.
+> The account “Work” hit its usage limit 7 times on 5 days since 2 Dec, with 3 of them on 3 days in the last 7 days. The last time it hit the limit was yesterday at 9:33 PM, mostly in the evening. Its weekly window is 22% left (78% used), and it resets in 3 days. The project “web” usually runs on this account.
 
 **Shown under it:**
 
@@ -51,7 +51,16 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> I haven't posted a report yet. Before a report I ask each agent that worked since the last one for a short progress note (on). To build one, I read what changed since my last report and write a short line per project, each checked against what AI Juggler knows before it posts.
+> “Lab” (Claude): 96% left, 4% used, resets on Friday at 9:33 PM. “Kimi” (Kimi): 92% left, 8% used, resets on Friday at 9:33 PM. “Codex Team” (Codex): 91% left, 9% used, resets on Friday at 9:33 PM.
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “Lab”
+> - “Kimi”
+> - “Codex Team”
+> - “Team”
+> - “Codex”
 
 ## 4
 
@@ -61,7 +70,12 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> I haven't posted a report yet. Before a report I ask each agent that worked since the last one for a short progress note (on). To build one, I read what changed since my last report and write a short line per project, each checked against what AI Juggler knows before it posts.
+> This week, the account "Work" has no room left for its five-hour window—it's at 100% usage. The account hit its usage limit 7 times over 5 days since 2 Dec, with 3 of those on 3 days in the last 7 days, mostly in the evening. The last time it hit the limit was yesterday at 9:33 PM.
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “Work”
 
 ## 5
 
@@ -91,19 +105,12 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> (no reply)
+> I can't stop sessions yet: Stop this session, in its menu. Here’s what I found: “Grok” has no usage reading, so it hasn’t hit its limit. I can’t check which sessions run on “Grok” now.
 
 **Shown under it:**
 
-> What Bot found (linked rows under the answer):
+> What the answer rests on (linked rows under the answer):
 > - “Grok”
-> - “Codex Lab”
-> - “Lab”
-> - “Kimi”
-> - “Codex Team”
-> - “ZCode”
-> - “Team”
-> - “Codex”
 
 ## 8
 
@@ -113,7 +120,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> There's no usage reading available for it in AI Juggler.
+> It shows no usage reading. I can't check sessions running on Grok either, as I can't read them.
 
 **Shown under it:**
 
@@ -144,7 +151,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> I remember that Account “Work” hit its usage limit 7 times on 5 days since 2 Dec, mostly in the afternoon; last time yesterday at 3:42 PM; 3 times on 3 days in the last 7 days. Project “web” usually runs on Account “Work” (you said, 2 days ago). Account “Work”, 0% left of its five-hour window now (100% used), resets in an hour, its weekly window 22% left (78% used), resets in 3 days.
+> I remember that Account “Work” hit its usage limit 7 times on 5 days since 2 Dec, mostly in the evening. Its weekly window is 22% left (78% used), and it resets in 3 days. Project “web” usually runs on Account “Work.”
 
 **Shown under it:**
 
@@ -159,7 +166,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> I remember that Account “Work” hit its usage limit 7 times on 5 days since 2 Dec, mostly in the afternoon; last time yesterday at 3:42 PM; 3 times on 3 days in the last 7 days. The account is at 0% of its five-hour window now (100% used), resets in an hour, its weekly window 22% left (78% used), resets in 3 days. Project “web” usually runs on Account “Work” (you said, 2 days ago).
+> I remember that Account “Work” hit its usage limit 7 times on 5 days since 2 Dec, mostly in the evening. It is at 0% of its five-hour window now (100% used), resets in an hour, and its weekly window is 22% left (78% used), resetting in 3 days. Project “web” usually runs on Account “Work.”
 
 **Shown under it:**
 
@@ -174,7 +181,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> Your “Work” account is at 0% of its five-hour window, with its weekly window at 22% left, and it’s resetting in an hour. It has hit its usage limit 7 times over 5 days since 2 Dec, mostly in the afternoon, and it reset yesterday.
+> Your “Work” account is at 0% of its five-hour window, with its weekly window at 22% left, and it resets in an hour. It has hit its usage limit 7 times over 5 days since 2 Dec, mostly in the evening, including yesterday.
 
 **Shown under it:**
 
@@ -189,7 +196,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> Your “Work” account is at 0% of its five-hour window, with its weekly window at 22% left, and it’s resetting in an hour. It has hit its usage limit 7 times over 5 days since 2 Dec, mostly in the afternoon, and it reset yesterday.
+> Your “Work” account is at 0% of its five-hour window, with its weekly window at 22% left, and it resets in an hour. It has hit its usage limit 7 times over 5 days since 2 Dec, mostly in the evening, including yesterday.
 
 **Shown under it:**
 
@@ -221,7 +228,14 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> I cannot automatically move a work move to your other account. AI Juggler never switches for you: work never moves to your other account automatically, even when one runs out.
+> I cannot automatically move a move from “Work Max” to another account. You must choose each switch, one conversation at a time, as AI Juggler never switches for you—work never moves to your other account automatically, even when one runs out. Here’s what’s happening now: “Work Max” has 4% of its five-hour window left (96% used), resets in 2 hours, and its weekly window has 29% left (71% used), resetting in 43 hours. “Personal Max” has the most room: 62% of its weekly window is left, 38% used, and it resets on Friday at 7:31 PM. “ChatGPT Plus” has room: 45% of its weekly window is left, 55% used, and it resets on Friday at 4:31 PM.
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “Work Max”
+> - “Personal Max”
+> - “ChatGPT Plus”
 
 ## 16
 
@@ -241,7 +255,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> I create Bot reports 3 times a day at 9:00 AM, 1:00 PM, and 6:00 PM, every day, including weekends. The next report can come at 6:00 PM today, if something changes by then.
+> I create Bot reports 3 times a day at 9:00 AM, 1:00 PM, and 6:00 PM, every day, including weekends. I also post one when something important happens or enough progress adds up, covering changes since the last report. The next report can come at 9:00 AM on 15 Dec, if something changes by then.
 
 ## 18
 
@@ -251,7 +265,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> My reports are mostly working: 1 of my last 2 went out; the newest (11:30 AM today) didn't go out: one of its facts didn't match what AI Juggler knows. The next report can come at 6:00 PM today, if something changes by then. My report at 7:58 AM today went out. My report at 11:30 AM today didn't go out: one of its facts didn't match what AI Juggler knows.
+> I create Bot reports 3 times a day at 9:00 AM, 1:00 PM, and 6:00 PM, every day, including weekends. The next report can come at 9:00 AM on 15 Dec, if something changes by then.
 
 ## 19
 
@@ -261,7 +275,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> 3 a day, at 9:00 AM, 1:00 PM and 6:00 PM, every day, weekends included; Bot reports is changed by telling Bot (“a report at 8 on weekdays”). The times are listed in Settings › Advanced › Scheduled work; Each covers what changed since the one before: the 9:00 AM one from 6:00 PM the day before, the 1:00 PM one from 9:00 AM and the 6:00 PM one from 1:00 PM; A report is written only when something new happened since the last one: a time with nothing new posts nothing; I also post one when something important happens; I also post one when enough progress adds up; Never during quiet hours, 10:00 PM to 7:00 AM; The next report comes when something breaks or a lot gets done.
+> 3 a day, at 9:00 AM, 1:00 PM, and 6:00 PM, every day, weekends included. I also post one when something important happens or enough progress adds up, covering what changed since the last one. The next report can come at 9:00 AM on 15 Dec, if something changes by then.
 
 ## 20
 
@@ -271,7 +285,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> The next report can come at 6:00 PM today, if something changes by then.
+> The next report can come at 9:00 AM on 15 Dec, if something changes by then.
 
 ## 21
 
@@ -281,7 +295,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> The next report can come at 6:00 PM today, if something changes by then.
+> The next report can come at 9:00 AM on 15 Dec, if something changes by then.
 
 ## 22
 
@@ -291,7 +305,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> The next report comes when something breaks or a lot gets done. Your last two reports went out at 3:38 PM today, and the next one will be posted when significant changes occur.
+> The next report can come at 9:00 AM on 15 Dec, if something changes by then.
 
 ## 23
 
@@ -301,7 +315,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> I can't directly change the report frequency, but I can draft a reminder to you to set it: What: Report setting, Ref: Reports, Words: “less often”, When: Now, Slot: length, Options: detailed, normal, short.
+> My reports are mostly working: 1 of my last 2 went out; the newest (4:52 PM today) didn't go out: one of its facts didn't match what AI Juggler knows. The next report can come at 9:00 AM on 15 Dec, if something changes by then. My report at 12:52 PM today went out. My report at 4:52 PM today didn't go out: one of its facts didn't match what AI Juggler knows.
 
 ## 24
 
@@ -311,7 +325,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> I can't directly control how often Bot reports, but I can help you set a limit. The next report can come at 6:00 PM today, if something changes by then. Would you like me to draft a reminder to stop weekend reports?
+> I can't directly control how often Bot reports, but I can help you set a limit. The next report can come at 9:00 AM on 15 Dec, if something changes by then. Would you like me to draft a reminder to stop weekend reports?
 
 ## 25
 
@@ -321,7 +335,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> You got a report at 7:40 because your Bot report at 7:58 AM today went out. It summed up what changed since the last one, including Tidewater Max being at 74% of its week.
+> My reports are mostly working: 1 of my last 2 went out; the newest (4:53 PM today) didn't go out: one of its facts didn't match what AI Juggler knows. The next report can come at 9:00 AM on 15 Dec, if something changes by then.
 
 ## 26
 
@@ -331,7 +345,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> Your report at 7:58 AM today went out, but the one at 11:31 AM didn't because one of its facts didn't match what AI Juggler knows. The next report can come at 6:00 PM today, if something changes by then.
+> You got a report at 7:40 PM because one of your progress notes didn’t match what AI Juggler knows, preventing the report from going out. The report was posted at 4:53 PM today, and it didn’t include a fact that aligns with the system’s expectations.
 
 ## 27
 
@@ -341,7 +355,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> You got a report at 7:40 because your last report at 3:39 PM today went out, and it included updates like "billing-migration stopped: Work Max is out until 3:10 PM," "checkout-tests asks you: delete or keep the old Stripe fixtures," and "invoice-pdf finished, 14 tests pass."
+> My reports are working: my last 2 went out; the newest (9:33 PM today) went out. The next report can come at 9:00 AM on 15 Dec, if something changes by then. My report at 5:33 PM today went out. My report at 9:33 PM today went out.
 
 ## 28
 
@@ -351,14 +365,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> A pool is a team of your AI sessions working on the same projects: a lead and two builders on "Checkout redesign", say, and a reviewer checking their work. In AI Juggler, you can: Move to pool… in the session's menu (right-click its row on Home or in the sidebar, or ⌘K). Keep it apart… in the project's menu (right-click it under Projects, or on its page). Your pools: “plant-swap · all sessions”, 0 tasks “wedding-site · all sessions”, 0 tasks “No project · all sessions”, 0 tasks.
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “plant-swap · all sessions”
-> - “wedding-site · all sessions”
-> - “No project · all sessions”
+> A pool is a team of your AI sessions working on the same projects: a lead and two builders on "Checkout redesign", say, and a reviewer checking their work. You can move a session to a pool in the session's menu, keep it apart in the project's menu, or open its diagram on the pool's card on Pools. This relates to your work across accounts, tasks, and pools, showing how sessions are grouped.
 
 ## 29
 
@@ -368,14 +375,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> A pool is a team of your AI sessions working on the same projects: a lead and two builders on "Checkout redesign", say, and a reviewer checking their work.
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “plant-swap · all sessions”
-> - “wedding-site · all sessions”
-> - “No project · all sessions”
+> A pool is a team of your AI sessions working on the same projects: a lead and two builders on "Checkout redesign", say, and a reviewer checking their work. For this in AI Juggler, you can: Move to pool… in the session's menu (right-click its row on Home or in the sidebar, or ⌘K). Keep it apart… in the project's menu (right-click it under Projects, or on its page). You have 3 accounts, 6 apps, 2 projects, 12 sessions (2 open), 0 tasks, 3 pools (0 made by you; 2 project pools made automatically, on Pools; 1 empty automatic one not on Pools), 0 watches, 0 reminders, 0 moves, 0 processes, 0 macs, subagents couldn't read, 0 ports, 0 signins, 1 notifications, 0 caps, prs couldn't read.
 
 ## 30
 
@@ -385,15 +385,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> A pool is a team of your AI sessions working on the same projects: a lead and two builders on "Checkout redesign," say, and a reviewer checking their work.
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “Release 3.2”
-> - “api · all sessions”
-> - “billing-svc · all sessions”
-> - “infra · all sessions”
+> A pool is a team of your AI sessions working on the same projects: a lead and two builders on "Checkout redesign", say, and a reviewer checking their work.
 
 ## 31
 
@@ -403,15 +395,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> I cannot switch accounts automatically in AI Juggler. You can do it by right-clicking the session row on Home or in the sidebar, or using ⌘K. Regarding your question: The session “billing-migration” is on “Work Max” and has reached its limit. The sessions on “Work Max” now are: “shop · started yesterday 11:45 AM” “shop · started Sat 11:45 AM” The Account “Work Max” has 4% left of its five-hour window, with its weekly window at 29% left.
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “billing-migration” · limit
-> - “Work Max”
-> - “shop · started yesterday 11:45 AM” · finished
-> - “shop · started Sat 11:45 AM” · finished
+> You must choose each switch, one conversation at a time, using the “Switch account…” option in the session's menu (right-click its row on Home or in the sidebar, or ⌘K). AI Juggler never switches for you: work never moves to your other account automatically, even when one runs out.
 
 ## 32
 
@@ -421,7 +405,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> I can't switch accounts automatically in AI Juggler, even if one runs out. To do it, you can right-click the session row on Home or in the sidebar, or use ⌘K to "Switch account..." for each conversation one at a time. Regarding your question, "how do switches work," here’s the answer: You choose each switch, one conversation at a time, with Switch account.
+> I can't switch accounts automatically in AI Juggler: you need to do it in the session's menu (right-click its row on Home or in the sidebar, or ⌘K).
 
 ## 33
 
@@ -431,7 +415,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> AI Juggler starts the app again about 10 seconds later, in its own profile and behind the app you're in. This happens when the app stops running—it crashed, you pressed ⌘Q, or it was force quit. The behavior is part of keeping work going, as explained in the guide.
+> Keep alive restarts an app you're in about 10 seconds after it stops running—like crashing, pressing ⌘Q, or being force quit—in its own profile behind the app. It's off until you turn it on, either in Settings › Desktop apps › Your apps or by right-clicking its header in the list on the left. Home shows a tile for one that's down, with a Start button.
 
 ## 34
 
@@ -441,7 +425,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> Keep apps alive means AI Juggler restarts an app about 10 seconds after it stops running—like crashing, pressing ⌘Q, or being force quit—in its own profile, behind the app you're in.
+> Keep alive restarts an app you're in about 10 seconds after it stops running—like crashing, pressing ⌘Q, or being force quit—in its own profile behind the app. It's off until you turn it on, either in Settings › Desktop apps › Your apps or by right-clicking its header in the list on the left. The Home screen shows a tile for one that's down with a Start button.
 
 ## 35
 
@@ -451,7 +435,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> Keep apps alive means AI Juggler restarts an app about 10 seconds after it stops running—like crashing, pressing ⌘Q, or being force quit—in its own profile behind the app you're in.
+> Keep alive restarts an app you keep alive if it crashes, you press ⌘Q, or is force quit, about 10 seconds later—it runs in its own profile behind the app you're in. It’s off until you turn it on, either in Settings › Desktop apps › Your apps or by right-clicking its header in the list on the left. Home shows a tile for one that’s down, with a Start button.
 
 ## 36
 
@@ -461,14 +445,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> You have 3 accounts: “ChatGPT Plus,” “Claude Pro,” and “Cursor Pro.” Each Claude app profile and each Claude Code folder is an app of its own, so this is also how you add another profile. A fresh app starts empty, or with the same settings as an app you already have (see below).
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “ChatGPT Plus”
-> - “Claude Pro”
-> - “Cursor Pro”
+> Each Claude app profile and each Claude Code folder is an app of its own, so this is also how you add another profile. A fresh app starts empty, or with the same settings as an app you already have (see below). To add an account in AI Juggler, you can: Switch account… in an ended session's menu on History (you do it).
 
 ## 37
 
@@ -478,14 +455,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> To add an account in AI Juggler, follow these steps: On the Accounts page, choose Add an app (since each Claude app profile or Claude Code folder is an app). A fresh app starts empty or with the same settings as an existing one. You can also Switch account in an ended session's menu on History, in the session's menu (right-click its row on Home or in the sidebar, or ⌘K), or Open its page on the account's card on Accounts. Your current accounts are: “ChatGPT Plus” (60% of its weekly window left, 40% used, resets on Friday at 3:46 PM) “Claude Pro” (0% of its five-hour window left, 100% used, resets today at 7:18 PM) “Cursor Pro” (no usage reading).
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “ChatGPT Plus”
-> - “Claude Pro”
-> - “Cursor Pro”
+> To add an account in AI Juggler, follow these steps: On the Accounts page, choose Add an app (this is how you add another profile). Each Claude app profile and each Claude Code folder is an app of its own, so you can add another profile the same way. A fresh app starts empty or with the same settings as an existing app. You can also Switch account in an ended session's menu on History, in the session's menu (right-click its row on Home or in the sidebar, or ⌘K), or Open its page on the account's card on Accounts.
 
 ## 38
 
@@ -495,14 +465,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> You have 3 accounts: “Work Max”, “Personal Max”, and “ChatGPT Plus”. “Work Max” is near its limit—4% of its five-hour window is left (96% used), and it resets today at 5:51 PM. It has 29% of its weekly window left (71% used), resetting in 43 hours. “Personal Max” has the most room: 62% of its weekly window is left (38% used), and it resets on Friday at 1:41 PM.
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “Work Max”
-> - “Personal Max”
-> - “ChatGPT Plus”
+> I can't add an account directly, but here’s how you can do it in AI Juggler: On the Accounts page, choose Add an app (general). Each Claude app profile and each Claude Code folder is an app of its own, so this is also how you add another profile. A fresh app starts empty, or with the same settings as an app you already have (see below).
 
 ## 39
 
@@ -512,7 +475,11 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> I couldn't find anything on that.
+> Here's a step of setting AI Juggler up: “What to call you”, on the card below.
+
+**Shown under it:**
+
+> The setup card under the answer: “What to call you” (before the steps): “Type what I should call you in the box below. I'll remember it, and you can change or forget it in What Bot remembers.”, with its buttons and a link to its guide page
 
 ## 40
 
@@ -532,7 +499,11 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> I have the walk completed at the point where the setup skips one step and moves forward.
+> Here's a step of setting AI Juggler up: “What you use”, on the card below.
+
+**Shown under it:**
+
+> The setup card under the answer: “What you use” (1 of 8): “Tell me below which AI apps you use. I'll say which ones I already see; nothing is added.”, with its buttons and a link to its guide page
 
 ## 42
 
@@ -542,7 +513,7 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> You have 3 accounts, 6 apps, 2 projects, and 12 sessions (2 open). You have 0 tasks, 3 pools (2 project pools, 1 empty automatic), 0 watches, 0 reminders, 0 moves, 0 processes, 0 macs, 0 subagents, 0 ports, 0 signins, 1 notification, and 0 caps. I have 0 prs.
+> I see the setup paused where you left it. I can continue the setup on Bot's start screen.
 
 ## 43
 
@@ -552,14 +523,11 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> You have 3 accounts, 6 apps, 2 projects, and 12 sessions (2 open). You have 0 tasks, 3 pools (2 project pools made automatically, 1 empty automatic one not on Pools), 0 watches, 0 reminders, 0 moves, 0 processes, 0 macs, 0 subagents, 0 ports, 0 signins, 1 notification, and 0 caps. The account “ChatGPT Plus” has 60% left of its weekly window now (40% used), and it resets in 3 days. The session “rsvp-form” is stuck, as it reached its limit now on the “main” branch in the “wedding-site” project in “Claude Pro,” started an hour ago, and last active 28 minutes ago.
+> I can't continue the setup because the "Adding your apps" step is the second of eight, and the button for it only works when you click it. Nothing is added until you choose, and if one account runs out, its sessions wait for its limit to reset—AI Juggler never switches by itself.
 
 **Shown under it:**
 
-> What the answer rests on (linked rows under the answer):
-> - “ChatGPT Plus”
-> - “rsvp-form” · limit
-> - “wedding-site”
+> The setup card under the answer: “Adding your apps” (2 of 8): “Opens Find my apps, with the apps found on this computer. Nothing is added until you choose.”, with its buttons and a link to its guide page
 
 ## 44
 
@@ -569,4 +537,8 @@ Run facts: the weekday was ?, the time about ?, this Mac's memory ? GB.
 
 **Reply:**
 
-> You have 0 tasks.
+> You have 0 tasks. The agents write and run them; AI Juggler shows and tracks them. Nothing to set, and you never create a task.
+
+**Shown under it:**
+
+> The setup card under the answer: “Tasks” (7 of 8): “Nothing to set: your agents write and run tasks, and Tasks in the header shows them.”, with its buttons and a link to its guide page

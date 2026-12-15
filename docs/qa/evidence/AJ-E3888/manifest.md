@@ -4,8 +4,12 @@ Task: `docs/tasks/E38-chat.md` AJ-E3888, Bot memory v2 (7): the gates
 (P0, 0.5.10). Design: `docs/design/bot-memory-v2.md` §11 (its "As built"
 note) and §13's gate; `docs/design/bot-north-star.md`.
 Status: **DONE** (2026-12-14, release/0.5.10). The gates are built and run.
-The real-model run's own verdict is **FAIL**, recorded below with its
-audit: what was ours is fixed, the rest is written down as findings.
+The real-model run's own verdict is **FAIL** after the coordinator's fix
+round (a control run, then two tries plus a final run): memory 7 of 13,
+onboarding 5 of 6 (6 of 6 on the re-run after one rewording), first-minutes 15 of 25 (from 10). Every failure was
+audited in its own request (`control-0.5.10/control.md`); what was ours
+is fixed; what still fails had its facts in the request and is answered
+right from it by the strong model, so it is this computer's model's.
 
 | Req | Verdict | Evidence |
 |---|---|---|
@@ -14,7 +18,7 @@ audit: what was ours is fixed, the rest is written down as findings.
 | R3 | PASS | `personas::memory_rows::tests::a_briefings_line_has_counts_and_dates`: the 36-hour window's line about Work, through `reports::remembered::recall`, names it, says "yesterday" and "7 times on 5 days since …", holds no filler, and no Account that never hit its limit. |
 | R4 | PASS | `ai::world::budget_tests::a_turn_with_bot_memory_stays_within_its_budget`: AJ-E3886's shape (13 Accounts, 1,500 sessions) plus 78 limit hits made Events and Patterns by an upkeep pass and 60 usual-Account States changed (60 closed); 8 questions on both engines; fails over 60 ms unchanged sync, 400 ms context, share + 80 tokens or TOP_K lines. Numbers below. |
 | R5 | PASS | `ai::world::ablation::Piece::{Patterns, States}` added; `personas::ablation_tests::each_piece_of_smart_context_carries_facts_the_others_dont` with probes P1 (Team A's limit hits) and S1 (billing-svc's usual Account); each of the six pieces off loses facts on either engine. Table below. |
-| R6 | PASS | The gate is built and run: `scripts/qa/bot_real_model.sh <version>` asks, after the gate's sets, `real_model_tests::memory_v2` (sets `memory`, `onboarding`, `first-minutes`) and `personas::guide_cases::rows_46_to_48_carry_their_guide_section_by_meaning`; `--memory` asks only these. `bot_real_model_facts.py`: `memory`, `onboarding` and `first-minutes` must be there with every case PASS; with the briefing loop's test in the tree (AJ-E3878), its `brief-loop:` count line with no `brief-loop FAIL`; selftest 22 cases. Run on this Mac's Apple on-device model, fixtures only (no real profile, no installed app): `real-model-memory-0.5.10.txt`, judged blind twice (Sonnet), four disagreements settled (Opus, `settled.json`). **Its verdict: FAIL** (memory 7 of 13, onboarding 0 of 6, first-minutes 10 of 25, and the guide-cases test). Audit and findings below. |
+| R6 | PASS | The gate is built and run: `scripts/qa/bot_real_model.sh <version>` asks, after the gate's sets, `real_model_tests::memory_v2` (sets `memory`, `onboarding`, `first-minutes`) and `personas::guide_cases::rows_46_to_48_carry_their_guide_section_by_meaning`; `--memory` asks only these. `bot_real_model_facts.py`: `memory`, `onboarding` and `first-minutes` must be there with every case PASS; with the briefing loop's test in the tree (AJ-E3878), its `brief-loop:` count line with no `brief-loop FAIL`; selftest 22 cases. Run on this Mac's Apple on-device model, fixtures only (no real profile, no installed app): `real-model-memory-0.5.10.txt`, judged blind twice (Sonnet), four disagreements settled (Opus, `settled.json`). Run 3 (before the fix round): memory 7 of 13, onboarding 0 of 6, first-minutes 10 of 25. Run 6 (after it, the files here): **FAIL**, memory 7 of 13, onboarding 5 of 6 (all six structurally right: the walk under way, the name kept, the pause kept, resumed where it stopped, the tasks card, nothing added), first-minutes 15 of 25; the guide-cases test passes on the helper (46 Maya/Accounts included). Control run and audit below. |
 
 ## Ablation (R5)
 
@@ -65,14 +69,27 @@ this computer's row on real-shaped names.
 - A right answer that copied "(why: named in your question)" was refused twice and fell back to "I couldn't find anything": tidy takes the context's why off (`given::without_handles`).
 - The walk's harness asked words the window doesn't send: it now offers first and asks the buttons' words; a kept name is the act behind "I'll call you Sam" (the gate's words check flagged it).
 
-Left, as findings (the next round):
-- **Feature nodes outrank a talked-about record's memory on the small model.** "how often this week?" right after Work's limit is answered with Bot's report schedule, though Work's Pattern line is first in the request (the "Bot reports" node is seeded by "how often"). AJ-E3872's nodes.
-- **The ending's fallback picks the wrong found line.** When both drafts are refused (a "0 % used" slip, a meta sentence), `answer_found` posted the report node's "I haven't posted a report yet" for "when did Work last hit its limit?".
-- **The setup walk on the small model is unreliable**: it started once in three runs, then drifted (the counts card for "not now" and "Continue setup"). The `draft what=setup` step is there; the model rarely takes it.
-- **Grok (V4) failed once in the engine** (no reply), and answered "no usage reading" otherwise: true, but not "no limit hit recorded".
-- **The briefing answer (V7)** gives Work's 7 on 5 days but not the 3 in the last 7 days or Personal's one (both in the request).
-- **First-five-minutes rows**: 67 Maya names the times not the next one; 68 offers a reminder instead of how to change the times; 69 blames another report, 0 of 3; 72 leaves out "off until turned on" and the 3-in-10-minutes limit; 46 Maya/Accounts misses Switch account and the guide line (`guide_cases` fails there, as on the base before AJ-E3872).
-- A setup memory ("I offered to set AI Juggler up with you") is shown to the model as "you said:".
+### The fix round (coordinator, 2026-12-14): control run, then two tries
+
+The control run (`control-0.5.10/control.md`, with each failed case's exact
+first request in `request-NN.txt`): run 3's 27 failures were 13 ours
+outright, 6 mostly ours, 1 the engine's and 7 the model's. Fixed, in the
+coordinator's order:
+1. **Onboarding.** A clicked way in (start, resume, next: `BotAskInput.setup`, set by the button only) is taken by code before the model's first step (`seeded/walk.rs` `take_setup`). While the walk is under way, a typed turn is read for the walk by the model in one guided step, an enum (go on, stop for now, skip this step, a step's id), and the step it chose is taken by code (`read_walk`): model reasoning, no keyword routing. The model words the card; a refused wording ends on code's words for the step (`setup::said`). Bot's own setup note no longer reads "you said:". The card's fact and what to say are separate lines, the place is "the second of 8 steps", the counts block gives way on a setup step, and the user's Accounts stay in.
+2. **Ranking.** A follow-up naming no record or kind keeps the thread's subject; feature nodes join only when named (`subject_carried`); pointed-at records and their memories go first (`passage::named_up`).
+3. **The ending's fallback** says the lines about the record asked or talked about (`ending::found`).
+4. **V7 / V2 / V6.** A Pattern says its span and its last 7 days in one phrase: "7 times on 5 days since 2 Dec, 3 of them on 3 days in the last 7 days (last time yesterday …)" (`memories::recent_first`); a whole month is held by its short form in the check (`environment::month_held`).
+5. **V4 Grok.** A record named in the question says, for each event others of its kind have and it hasn't, "it hit its usage limit: never, as far as AI Juggler has seen (none on record)" (`assemble::none_on_record`).
+6. **First minutes.** 67: the next report is the next set time (`features::next_set_time`); 69: the other triggers right after the times; 66: own-schedule claims judged clause by clause (`own_schedule::contradicts`); 72 and 73: an FAQ-phrase question gets three times the passage room and drops records only its words brought in; 46 Maya/Accounts: a kind's listing goes below the passage (`passage::passage_first`).
+
+Run 6, what still fails (each with its facts in the request; the control
+answers each right from it):
+- V2 on Bot: Apple listed the Accounts' room (the room line comes in for an Account talked about, D-184's rule for "and the other one?") instead of Work's Pattern, which is in the request.
+- V4 on Accounts: "It shows no usage reading" beside the line "it hit its usage limit: never, as far as AI Juggler has seen". V4 on Bot failed in the engine in runs 3, 4 and 5 (`helper_didnt_start`; the helper's step "failed"), not in run 6 or two runs between.
+- V6 (2): the span's count right, "the last yesterday" left out. V7 (2): Personal's one hit and the last 7 days left out.
+- 66 (3): times and triggers right; how to change them left out. 68 (2), 69 (3), 71 Accounts, 73 Sam/Bot: the passage or the node's facts were in the request; Apple answered beside them.
+- Onboarding 5, "Continue setup": the card resumed where it stopped (code), Apple's words said "I can't continue the setup because … the button only works when you click it" (our "only when the user clicks it"). Reworded (the card is said shown; its button does the step), then the walk re-run alone: **6 of 6** by facts (`control-0.5.10/onboarding-rerun.txt`).
+- Routed, not ours to change: Apple's reply echoing the draft tool's arguments ("What: … Ref: … Slot: …", 68) passes the answer check (`agent/answer.rs`, AJ-E3879).
 - §11.10 (reflection on this computer's model) is not measured here.
 
 ## To run again (one command each)
