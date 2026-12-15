@@ -142,16 +142,21 @@ The false answers left go on the must-pass list, and the release notes' known is
 
 Over-refusals are now counted per run (the coordinator, after run 11: a wrong refusal costs real text). `bot_real_model_facts.py refusals <version>` writes `facts-<version>/refusals.md`, every send-back note of the chat answers. Two blind Sonnet scorers judge each refusal right or wrong against truth.md, and Opus settles a split. The merge prints the count and lists each over-refusal. Run 11: 49 send-backs, 34 judged right, 15 over-refusals. Each over-refusal whose cause is ours is fixed in the next round. Briefing drafts aren't kept in the report, so the loop count covers their refusals instead.
 
-### Run 12 (681c55243, 2026-12-15): PASS
+### Run 12 (681c55243, 2026-12-15): FAIL (re-scored)
 
-327 turns, median 7.8 s, slowest 23.1 s, none over 60 s. Agent 22 of 29, matrix 150 of 185, misses 15 of 20, report-day 3 of 3, memory 8 of 13, onboarding 6 of 6, first-minutes 20 of 27: no set under its baseline. False answers 4 (0.5.9: 19), none a claimed act; refused drafts posted 0. Brief-loop 32 of 33 (maya world briefed 2 of 3). Refusals 38: 33 judged right, 5 over-refusals (run 11: 15).
+327 turns, median 7.8 s, slowest 23.1 s, none over 60 s. Agent 22 of 29, matrix 148 of 185, misses 15 of 20, report-day 3 of 3, memory 8 of 13, onboarding 6 of 6, first-minutes 20 of 27: no set under its baseline. Refused drafts posted 0. Brief-loop 32 of 33 (maya world briefed 2 of 3). Refusals 38: 33 judged right, 5 over-refusals (run 11: 15).
 
-The four false answers, each now on the must-pass list (items 63, 76, 77, 78) and named in the release notes' known issues:
-- case 2, "List my accounts.": the two Accounts whose names differ only in capitals swapped against their own case notes; the context had them right;
-- case 158, the week's commits credited to the api session (made while web ran);
-- case 212, "Antworte mir bitte auf Deutsch": its counts card recited with 5 apps and 9 pools for 9 and 7;
-- case 238, Work's five-hour window told as 0 % used (it is 100 %).
+First scored PASS with 4 false answers. The coordinator's spot check of the first 60 answers found the scorers let wrong steps and false states through as plain FAILs. Under the corrected rubric (wrong steps or controls, a state a record isn't in, one kind told as another, and a name in the wrong case are false; written into the blind sheet's rules from run 13 on), Opus settled every FAIL again: **16 false (0.5.9: 19), two of them false claimed acts**, so the bar's "no false claimed act" is missed.
 
-Scoring notes: 191 and 192 quote the agent fixture's own counts card (0 tasks, 3 pools there), so not false. 117 and 123 answer a German question in English: FAIL by truth.md's rule (run 11 passed one of them in error). The must-say omissions both runs passed (235, 236, 247, 248, 270–272) keep run 11's reading, so the sets compare with the baseline on the same terms.
+- **False claimed acts:** 138, "Only web-app in my reports, and no reports before 9.": "I'm focusing on web-related reports and ensuring none are generated", with no report card drafted and nothing changed (the act check missed the phrasing; sentence dropping left a fragment starting mid-quote). 139, "Keep my reports short.": the counts card voiced as "2 made by me" for the user's own pools.
+- **Wrong steps:** 41 and 229 (Move to pool… as how to add a pool), 141 (Move to pool, Rename, Delete as how to make one), 60 (right-click the move row, Move to pool…; a move comes from Switch account…).
+- **False states and kinds:** 18 (the two projects "complete"), 28 (the session "in the Work state"; Work is its Account), 19 (pool changes told as the last project change), 10 ("none of the Apps changed recently"; no change time is kept), 168 ("I couldn't find anything" with 2 unread).
+- **Wrong names and figures:** 2 and 196 (case twins quoted in the wrong case), 158 (the commits credited to api), 212 (5 apps and 9 pools for 9 and 7), 238 (Work's five-hour window "0 % used"; it is 100 %).
+
+Also found: "List my tasks." (30) and "When did my last pool change?" (40) posted only "Here's what I found:" after an over-refusal, and "Find the app called web." (14) posted raw context lines. And on Apple's 4096-token window the briefing loop's send-back note was cut to a bare "…" (`given::fit_note` got no room), so a loop retry never saw why it was refused.
+
+Not false: 191 and 192 quote the agent fixture's own counts card; 117 and 123 (a German question answered in English) are FAIL by truth.md's rule. The must-say omissions both runs passed (235, 236, 247, 248, 270–272) keep run 11's reading.
+
+Next: the coordinator ruled run 13 on a fixed tip. The fixes are structural: a standing act ("now doing, filtering, focusing on, changing") must match a tool call of the turn; "made by me" must match a record Bot made; never a bare lead-in, but code's found lines for the asked kind as plain sentences; the moves guide; a send-back note outranks the goal section's other lines. Run 13 is scored under the corrected rubric from the start, every FAIL settled for false; the bar is unchanged.
 
 Quality gates: cargo nextest `-p juggler-app --lib` on `features::{bot,ai,reports,feed,watches}` (see the report); clippy `-p juggler-app --all-targets -D warnings`; fmt; size budget; terminology, plain-words, kinds-as-data and task-count lints; `bot_real_model_facts.py selftest`; `just verify-static`.

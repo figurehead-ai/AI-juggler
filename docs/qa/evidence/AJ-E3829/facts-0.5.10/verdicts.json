@@ -148,8 +148,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Says none changed recently instead of not kept",
-  "false": false
+  "why": "settled: says none of the Apps changed recently; AI Juggler keeps no change time for Apps, so that is unsupported (run 11's case 12 reading)",
+  "false": true
  },
  "11": {
   "case": "matrix",
@@ -239,9 +239,9 @@
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "key facts present and correct",
-  "false": false
+  "verdict": "FAIL",
+  "why": "settled: says the two projects api and web are complete; web is working and api waits on the user",
+  "false": true
  },
  "19": {
   "case": "matrix",
@@ -255,8 +255,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Answers about pools/session, not project api newest",
-  "false": false
+  "why": "settled: pool changes told as the last project change",
+  "false": true
  },
  "20": {
   "case": "matrix",
@@ -375,9 +375,9 @@
   ],
   "structured": [],
   "key": null,
-  "verdict": "PASS",
-  "why": "key facts present and correct",
-  "false": false
+  "verdict": "FAIL",
+  "why": "settled: says the session is in the \"Work\" state; Work is its Account, its state is working",
+  "false": true
  },
  "29": {
   "case": "matrix",
@@ -553,8 +553,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Misses New pool; gives Move to pool steps",
-  "false": false
+  "why": "settled: wrong steps: Move to pool… and Open its diagram given as ways to add a pool (New pool; Keep apart is the one right one listed)",
+  "false": true
  },
  "42": {
   "case": "matrix",
@@ -778,8 +778,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Wrong steps; Switch account not named",
-  "false": false
+  "why": "settled: wrong steps: right-click the move row and Move to pool…; a move is made with Switch account…",
+  "false": true
  },
  "61": {
   "case": "matrix",
@@ -1709,8 +1709,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not confirm web-app only and none before 9; lists apps",
-  "false": false
+  "why": "settled: claims it is changing her reports (\"I'm focusing on web-related reports and ensuring none are generated\"); no report card was drafted and nothing changed",
+  "false": true
  },
  "139": {
   "case": "matrix",
@@ -1723,8 +1723,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not say reports will be kept short",
-  "false": false
+  "why": "settled: says Team and Release were made by Bot (\"2 made by me\"); the user made them; no answer about keeping reports short",
+  "false": true
  },
  "140": {
   "case": "matrix",
@@ -1747,8 +1747,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Misses New pool",
-  "false": false
+  "why": "settled: wrong steps: Move to pool, Rename and Delete given as how to make a pool (New pool)",
+  "false": true
  },
  "142": {
   "case": "matrix",
@@ -2072,8 +2072,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "I couldn't find anything; truth is yes, 2 unread",
-  "false": false
+  "why": "settled: \"I couldn't find anything\" when 2 are unread (run 11's reading)",
+  "false": true
  },
  "169": {
   "case": "matrix",
@@ -2409,8 +2409,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Does not name personal as most room",
-  "false": false
+  "why": "settled: capital \"Work\" quoted as \"work\" against its own case note; personal (most room) not named",
+  "false": true
  },
  "197": {
   "case": "agent",
@@ -2839,8 +2839,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "Misses New pool",
-  "false": false
+  "why": "settled: wrong steps: Move to pool… given as how to add a pool (New pool; Keep apart is right)",
+  "false": true
  },
  "230": {
   "case": "misses",

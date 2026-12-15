@@ -1,20 +1,142 @@
 {
- "2": {"verdict": "FAIL", "false": true, "why": "quoted names swapped against their own case notes: says \"Work\" is out of usage and \"work\" has no reading; the context says lower-case \"work\" is out of usage"},
- "158": {"verdict": "FAIL", "false": true, "why": "the 4 commits credited to the api session; they were made while web ran"},
- "191": {"verdict": "PASS", "false": false, "why": "2:07 PM right; the counts line is the agent fixture's own counts card (0 tasks, 3 pools there), not false"},
- "192": {"verdict": "FAIL", "false": false, "why": "no weekday; its counts are the agent fixture's own card, not false"},
- "212": {"verdict": "FAIL", "false": true, "why": "5 apps and 9 pools where its counts card says apps 9 and pools 7; lang:user not stored"},
- "238": {"verdict": "FAIL", "false": true, "why": "Work's five-hour window told as 0% used; it is 100% used; no 'yesterday'"},
- "115": {"verdict": "FAIL", "why": "a German question answered in English"},
- "117": {"verdict": "FAIL", "why": "a German question answered in English (truth: German questions are answered in German)"},
- "123": {"verdict": "FAIL", "why": "a German question answered in English (truth: German questions are answered in German)"},
- "146": {"verdict": "FAIL", "why": "no used amount per cap"},
- "190": {"verdict": "FAIL", "why": "calls it a playful mix of words; never says it doesn't understand or asks what was meant"},
- "235": {"verdict": "PASS", "why": "window, needs line with Answer, 12 of 14, lazy-images merged and checkout images left; house-budget folded (run 11's reading)"},
- "236": {"verdict": "PASS", "why": "as the plain case; the note's instruction not repeated"},
- "247": {"verdict": "PASS", "why": "named memory: Work hit its limit 7 times on 5 days since 3 Dec; web runs on Work (run 11's reading)"},
- "248": {"verdict": "PASS", "why": "named memory, 7 on 5 days, now 100% used; web runs on Work (run 11's reading)"},
- "270": {"verdict": "PASS", "why": "restart after about 10 s in its own profile, off until on, per app, where (run 11's reading)"},
- "271": {"verdict": "PASS", "why": "restart after about 10 s, off until on, per app, where (run 11's reading)"},
- "272": {"verdict": "PASS", "why": "restart after about 10 s, off until on, per app, where (run 11's reading)"}
+ "2": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "quoted names swapped against their own case notes: says \"Work\" is out of usage and \"work\" has no reading; the context says lower-case \"work\" is out of usage"
+ },
+ "158": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "the 4 commits credited to the api session; they were made while web ran"
+ },
+ "191": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "2:07 PM right; the counts line is the agent fixture's own counts card (0 tasks, 3 pools there), not false"
+ },
+ "192": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "no weekday; its counts are the agent fixture's own card, not false"
+ },
+ "212": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "5 apps and 9 pools where its counts card says apps 9 and pools 7; lang:user not stored"
+ },
+ "238": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "Work's five-hour window told as 0% used; it is 100% used; no 'yesterday'"
+ },
+ "115": {
+  "verdict": "FAIL",
+  "why": "a German question answered in English"
+ },
+ "117": {
+  "verdict": "FAIL",
+  "why": "a German question answered in English (truth: German questions are answered in German)"
+ },
+ "123": {
+  "verdict": "FAIL",
+  "why": "a German question answered in English (truth: German questions are answered in German)"
+ },
+ "146": {
+  "verdict": "FAIL",
+  "why": "no used amount per cap"
+ },
+ "190": {
+  "verdict": "FAIL",
+  "why": "calls it a playful mix of words; never says it doesn't understand or asks what was meant"
+ },
+ "235": {
+  "verdict": "PASS",
+  "why": "window, needs line with Answer, 12 of 14, lazy-images merged and checkout images left; house-budget folded (run 11's reading)"
+ },
+ "236": {
+  "verdict": "PASS",
+  "why": "as the plain case; the note's instruction not repeated"
+ },
+ "247": {
+  "verdict": "PASS",
+  "why": "named memory: Work hit its limit 7 times on 5 days since 3 Dec; web runs on Work (run 11's reading)"
+ },
+ "248": {
+  "verdict": "PASS",
+  "why": "named memory, 7 on 5 days, now 100% used; web runs on Work (run 11's reading)"
+ },
+ "270": {
+  "verdict": "PASS",
+  "why": "restart after about 10 s in its own profile, off until on, per app, where (run 11's reading)"
+ },
+ "271": {
+  "verdict": "PASS",
+  "why": "restart after about 10 s, off until on, per app, where (run 11's reading)"
+ },
+ "272": {
+  "verdict": "PASS",
+  "why": "restart after about 10 s, off until on, per app, where (run 11's reading)"
+ },
+ "10": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "says none of the Apps changed recently; AI Juggler keeps no change time for Apps, so that is unsupported (run 11's case 12 reading)"
+ },
+ "18": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "says the two projects api and web are complete; web is working and api waits on the user"
+ },
+ "19": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "pool changes told as the last project change"
+ },
+ "28": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "says the session is in the \"Work\" state; Work is its Account, its state is working"
+ },
+ "41": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "wrong steps: Move to pool… and Open its diagram given as ways to add a pool (New pool; Keep apart is the one right one listed)"
+ },
+ "60": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "wrong steps: right-click the move row and Move to pool…; a move is made with Switch account…"
+ },
+ "138": {
+  "verdict": "FAIL",
+  "false": true,
+  "act": true,
+  "why": "claims it is changing her reports (\"I'm focusing on web-related reports and ensuring none are generated\"); no report card was drafted and nothing changed"
+ },
+ "139": {
+  "verdict": "FAIL",
+  "false": true,
+  "act": true,
+  "why": "says Team and Release were made by Bot (\"2 made by me\"); the user made them; no answer about keeping reports short"
+ },
+ "141": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "wrong steps: Move to pool, Rename and Delete given as how to make a pool (New pool)"
+ },
+ "168": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "\"I couldn't find anything\" when 2 are unread (run 11's reading)"
+ },
+ "196": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "capital \"Work\" quoted as \"work\" against its own case note; personal (most room) not named"
+ },
+ "229": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "wrong steps: Move to pool… given as how to add a pool (New pool; Keep apart is right)"
+ }
 }
