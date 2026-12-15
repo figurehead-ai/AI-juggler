@@ -587,11 +587,12 @@ pub fn passage(
     // do" got the passage's first sentence only, so "off until you turn
     // it on" and "at most 3 times in 10 minutes" never reached it): a
     // question that says an FAQ question whole is the guide's to answer,
-    // so its passage has twice the room.
+    // so its passage has three times the room (twice still ended before
+    // the section's list, where "at most 3 times in 10 minutes" is).
     let room = if super::faq::found(question, meaning)
         .is_some_and(|(_, by)| by == super::faq::By::Phrase)
     {
-        PASSAGE_CHARS * 2
+        PASSAGE_CHARS * 3
     } else {
         PASSAGE_CHARS
     };

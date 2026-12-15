@@ -565,21 +565,7 @@ impl AiEngine for Apple {
                 "seed": seed,
             });
         }
-        let mut asked = helper.ask(&line, stop);
-        // 0.5.10 (AJ-E3888: three real-model runs lost a turn to a helper
-        // that ended under it, "helper_didnt_start", and the same request
-        // answered on the next run): a helper that ends under a request
-        // is started again once and asked the same; a second end fails
-        // (and is the one failure the engine's health counts).
-        if asked == Err(EngineError::Crashed) {
-            *slot = None;
-            self.keep_started(&mut slot, &program)?;
-            let Some(helper) = slot.as_mut() else {
-                return Err(EngineError::Crashed);
-            };
-            asked = helper.ask(&line, stop);
-        }
-        let answer = match asked {
+        let answer = match helper.ask(&line, stop) {
             Ok(answer) if answer["id"].as_u64() == Some(id) => answer,
             Ok(_) | Err(EngineError::Crashed) => {
                 *slot = None;

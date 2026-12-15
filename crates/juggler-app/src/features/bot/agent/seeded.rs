@@ -291,7 +291,11 @@ impl Run<'_, '_> {
         } else {
             self.cx.reads.user_card()
         };
-        if self.aside {
+        self.read_walk(sink);
+        // AJ-E3888: a setup step taken keeps who the user is whole (run 5:
+        // "Next setup step", read as aside, lost "You use 3 Accounts", so
+        // "say which apps you already see" had none to say).
+        if self.aside && self.draft.is_none() {
             self.you.retain(|line| {
                 line.starts_with("- Your name is ")
                     || line.starts_with("- You want my answers")
@@ -300,7 +304,6 @@ impl Run<'_, '_> {
                     || line.starts_with(crate::features::bot::setup::LINE_LEAD)
             });
         }
-        self.read_walk(sink);
         if self.draft.is_some() {
             // The step clicked or chosen is taken: the walk's line saying
             // how to take one would only ask for it again.

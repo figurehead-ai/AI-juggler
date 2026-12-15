@@ -347,6 +347,9 @@ pub struct Recent {
     /// "3 times on 3 days in the last 7 days" ("at least" when the kept
     /// evidence doesn't reach back that far); none when none fell in it.
     pub lately: Option<String>,
+    /// The same said of the span before it: "3 of them on 3 days in the
+    /// last 7 days" ("all of them" when every one did).
+    pub of_them: Option<String>,
 }
 
 /// [`Recent`] of `pattern`; `None` without a last time.
@@ -397,24 +400,41 @@ pub fn recent_words(pattern: &Value, now_ms: i64, zone: &TimeZone) -> Option<Rec
             pack::times_words(count)
         )
     });
-    Some(Recent { last, lately })
+    let of_them = (count > 0).then(|| {
+        let all = !partial && count == u64::try_from(int(pattern, "evidence_total")).unwrap_or(0);
+        if all {
+            format!("all of them in the last {RECENT_DAYS} days")
+        } else {
+            format!(
+                "{}{count} of them {on} in the last {RECENT_DAYS} days",
+                if partial { "at least " } else { "" },
+            )
+        }
+    });
+    Some(Recent {
+        last,
+        lately,
+        of_them,
+    })
 }
 
-/// 0.5.10 (AJ-E3888, the real-model run: the small model said the span's
-/// count first and lost the rest): a Pattern's `line` with its last
-/// [`RECENT_DAYS`] days and its last time first, then its whole span:
-/// "… hit its usage limit 3 times on 3 days in the last 7 days (last time
-/// yesterday at 3:42 PM); 7 times on 5 days since 2 Dec, mostly in the
-/// afternoon". With none lately: the span, then "none in the last 7
-/// days" and the last time.
+/// 0.5.10 (AJ-E3888, the real-model runs: the small model said one count
+/// of two and lost the other; with the last 7 days first it lost the
+/// span, with the span first the last 7 days): a Pattern's `line` with
+/// its last [`RECENT_DAYS`] days and its last time said of its span, in
+/// one phrase: "… hit its usage limit 7 times on 5 days since 2 Dec, 3 of
+/// them on 3 days in the last 7 days (last time yesterday at 3:42 PM),
+/// mostly in the afternoon". With none lately: the span, then "none in
+/// the last 7 days" and the last time.
 #[must_use]
 pub fn recent_first(line: &str, pattern: &Value, now_ms: i64, zone: &TimeZone) -> String {
     let Some(recent) = recent_words(pattern, now_ms, zone) else {
         return line.to_owned();
     };
     match (&recent.lately, counted_words(pattern, now_ms, zone)) {
-        (Some(lately), Some(span)) if line.contains(&span) => {
-            line.replacen(&span, &format!("{lately} ({}); {span}", recent.last), 1)
+        (Some(_), Some(span)) if line.contains(&span) => {
+            let of_them = recent.of_them.as_deref().unwrap_or_default();
+            line.replacen(&span, &format!("{span}, {of_them} ({})", recent.last), 1)
         }
         (Some(lately), _) => format!("{line}; {lately} ({})", recent.last),
         (None, _) => format!(

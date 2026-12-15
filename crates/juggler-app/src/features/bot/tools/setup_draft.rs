@@ -46,12 +46,25 @@ fn passage(topic: &Topic) -> Option<String> {
     ))
 }
 
+/// The steps' places in words.
+const ORDINALS: [&str; 8] = [
+    "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth",
+];
+
 /// A topic's place, as the card says it.
 fn place(topic: &Topic) -> String {
     match number(topic) {
         0 => "before the steps".to_owned(),
-        // "step 1 of 8": run 5's model read a bare "1 of 8" as "1 step left".
-        n => format!("step {n} of {COUNTED}"),
+        // Run 5's model read "1 of 8" and "step 1 of 8" as "1 step left".
+        n => format!(
+            "the {} of {COUNTED} steps",
+            usize::try_from(n)
+                .ok()
+                .and_then(|n| n.checked_sub(1))
+                .and_then(|at| ORDINALS.get(at))
+                .copied()
+                .unwrap_or("next")
+        ),
     }
 }
 

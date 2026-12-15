@@ -117,7 +117,7 @@ mod tests {
             id: "V2",
             must: &[&[
                 "\u{201c}Work\u{201d} hit its usage limit",
-                "3 times on 3 days in the last 7 days",
+                "3 of them on 3 days in the last 7 days",
             ]],
             never: &[],
         },
@@ -128,7 +128,10 @@ mod tests {
         },
         Facts {
             id: "V4",
-            must: &[],
+            must: &[&[
+                "\u{201c}Grok\u{201d}",
+                "never, as far as AI Juggler has seen",
+            ]],
             never: &[&["\u{201c}Grok\u{201d} hit its usage limit"]],
         },
         Facts {
