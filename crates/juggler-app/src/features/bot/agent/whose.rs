@@ -104,7 +104,7 @@ fn authors(given: &str) -> (Vec<String>, bool) {
 
 /// Each pool our lines give a newest message, with who wrote it: the
 /// last name quoted before "newest message from" on its line ("pool
-/// “Team” [r1], …, newest message from “api”", "“Team”: newest message
+/// “Team” \[r1\], …, newest message from “api”", "“Team”: newest message
 /// from “api”").
 fn pools_written(given: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();

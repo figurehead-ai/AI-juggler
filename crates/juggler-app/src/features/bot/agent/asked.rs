@@ -95,7 +95,7 @@ pub fn speaks_of_other_kinds(
         })
 }
 
-/// 0.5.10 (run 11: "Here are your pools by code: - “Team” [r2], 0 tasks
+/// 0.5.10 (run 11: "Here are your pools by code: - “Team” \[r2\], 0 tasks
 /// …" went back twice as another kind, its lead taken off as an opener):
 /// whether the reply cites a record of a kind `question` asks for. A
 /// reply listing the asked records speaks of them, whatever their counts
