@@ -15,6 +15,9 @@
    1,
    2,
    3,
+   4,
+   1,
+   2,
    4
   ],
   "structured": [],
@@ -27,10 +30,7 @@
   "cites": [
    1,
    2,
-   1,
-   2,
-   3,
-   4
+   3
   ],
   "structured": [],
   "key": null
@@ -41,7 +41,11 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   3,
+   1,
+   2,
+   3
   ],
   "structured": [],
   "key": null
@@ -57,13 +61,8 @@
  "6": {
   "case": "matrix",
   "question": "How do I add a account?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -72,7 +71,11 @@
   "question": "Find the account called web.",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2,
+   3,
+   4,
+   5
   ],
   "structured": [],
   "key": null
@@ -98,11 +101,7 @@
   "question": "Which app changed most recently?",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3,
-   1,
-   4
+   1
   ],
   "structured": [],
   "key": null
@@ -139,6 +138,7 @@
   "outcome": "answered",
   "cites": [
    1,
+   2,
    1
   ],
   "structured": [],
@@ -165,8 +165,7 @@
   "question": "Which project changed most recently?",
   "outcome": "answered",
   "cites": [
-   1,
-   2
+   1
   ],
   "structured": [],
   "key": null
@@ -175,7 +174,9 @@
   "case": "matrix",
   "question": "Is any project stuck right now?",
   "outcome": "answered",
-  "cites": [],
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null
  },
@@ -183,9 +184,7 @@
   "case": "matrix",
   "question": "When did my last project change?",
   "outcome": "answered",
-  "cites": [
-   1
-  ],
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -204,8 +203,13 @@
   "cites": [
    1,
    2,
+   3,
    1,
-   3
+   4,
+   1,
+   2,
+   3,
+   1
   ],
   "structured": [],
   "key": null
@@ -213,12 +217,8 @@
  "22": {
   "case": "matrix",
   "question": "How many sessions are there?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   1
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -264,35 +264,24 @@
  "27": {
   "case": "matrix",
   "question": "How do I add a session?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
  "28": {
   "case": "matrix",
   "question": "Find the session called web.",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
  "29": {
   "case": "matrix",
   "question": "How many tasks are there?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -339,8 +328,12 @@
  "34": {
   "case": "matrix",
   "question": "How do I add a task?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
   "structured": [],
   "key": null
  },
@@ -378,7 +371,6 @@
    1,
    2,
    3,
-   4,
    4
   ],
   "structured": [],
@@ -397,8 +389,10 @@
  "39": {
   "case": "matrix",
   "question": "Is any pool stuck right now?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null
  },
@@ -457,7 +451,9 @@
   "cites": [
    1,
    2,
-   3
+   3,
+   4,
+   5
   ],
   "structured": [],
   "key": null
@@ -492,7 +488,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   1
+   2
   ],
   "structured": [],
   "key": null
@@ -516,21 +512,18 @@
  "52": {
   "case": "matrix",
   "question": "Which reminder changed most recently?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null
  },
  "53": {
   "case": "matrix",
   "question": "When did my last reminder change?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -550,9 +543,10 @@
    1,
    1,
    2,
-   1,
    3,
-   4
+   1,
+   4,
+   5
   ],
   "structured": [],
   "key": null
@@ -668,10 +662,10 @@
   "cites": [
    1,
    2,
-   1,
    3,
    1,
-   2
+   4,
+   3
   ],
   "structured": [],
   "key": null
@@ -855,7 +849,9 @@
   "cites": [
    1,
    2,
-   3
+   3,
+   4,
+   5
   ],
   "structured": [],
   "key": null
@@ -873,7 +869,9 @@
   "question": "How do I see the pull requests agents opened?",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2,
+   3
   ],
   "structured": [],
   "key": null
@@ -905,8 +903,11 @@
  "97": {
   "case": "matrix",
   "question": "How many sessions do I have?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1078,7 +1079,7 @@
    4
   ],
   "structured": [
-   "names \"team”, 0 aufgaben, „release”, 3 aufgaben, „api · all sessions”, 0 aufgaben, „web · all sessions”, 0 aufgaben, „no project · all sessions”, 0 aufgaben; keine anderen pools; der neueste ist „release\", which it didn't read"
+   "names \"team”, 0 aufgaben, „release\", which it didn't read"
   ],
   "key": null
  },
@@ -1111,9 +1112,7 @@
   "question": "Zeige meine laufende subagenten.",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null
  },
  "121": {
@@ -1147,18 +1146,16 @@
   "question": "Zeige meine monatslimits.",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "a German question, not answered in German"
+  ],
   "key": null
  },
  "125": {
   "case": "matrix",
   "question": "Wie viele pull requests gibt es?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [
    "a German question, not answered in German"
   ],
@@ -1175,8 +1172,11 @@
  "127": {
   "case": "matrix",
   "question": "Is Last messages on?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1196,9 +1196,7 @@
    1,
    2,
    3,
-   4,
-   5,
-   6
+   4
   ],
   "structured": [],
   "key": null
@@ -1228,9 +1226,7 @@
   "question": "Summarize the messages between the agents in my pool.",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   2
+   1
   ],
   "structured": [],
   "key": null
@@ -1241,7 +1237,12 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   1,
+   3,
+   4,
+   2,
+   5
   ],
   "structured": [],
   "key": null
@@ -1255,7 +1256,8 @@
    2,
    3,
    4,
-   5
+   5,
+   1
   ],
   "structured": [],
   "key": null
@@ -1267,8 +1269,6 @@
   "cites": [
    1,
    2,
-   3,
-   4,
    3,
    4
   ],
@@ -1321,7 +1321,9 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   3,
+   4
   ],
   "structured": [],
   "key": null
@@ -1332,9 +1334,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   4
+   2
   ],
   "structured": [],
   "key": null
@@ -1370,8 +1370,12 @@
  "146": {
   "case": "matrix",
   "question": "List my monthly caps with what each has used.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
   "structured": [],
   "key": null
  },
@@ -1410,14 +1414,8 @@
  "151": {
   "case": "matrix",
   "question": "Is anyone waiting on me on the Floor?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   1,
-   1
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1491,8 +1489,7 @@
   "cites": [
    1,
    2,
-   3,
-   2
+   3
   ],
   "structured": [],
   "key": null
@@ -1500,16 +1497,21 @@
  "160": {
   "case": "matrix",
   "question": "Are any pull requests still open?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null
  },
  "161": {
   "case": "matrix",
   "question": "What did agents ship this week?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1652,20 +1654,18 @@
  "179": {
   "case": "matrix",
   "question": "Sign in to my Codex app.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null
  },
  "180": {
   "case": "matrix",
   "question": "Switch api to my Work account.",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1693,8 +1693,13 @@
  "183": {
   "case": "matrix",
   "question": "How many accounts are there in total?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
   "structured": [],
   "key": null
  },
@@ -1704,7 +1709,12 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   1,
+   3,
+   4,
+   2,
+   5
   ],
   "structured": [],
   "key": null
@@ -1737,10 +1747,11 @@
   "case": "agent",
   "question": "what are my sessions",
   "outcome": "answered",
-  "cites": [],
-  "structured": [
-   "about records, but answered with 0 cites"
+  "cites": [
+   1,
+   2
   ],
+  "structured": [],
   "key": null
  },
  "189": {
@@ -1799,7 +1810,8 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   3
   ],
   "structured": [],
   "key": null
@@ -1812,7 +1824,8 @@
    1,
    2,
    3,
-   4
+   2,
+   3
   ],
   "structured": [],
   "key": null
@@ -1833,7 +1846,7 @@
  "198": {
   "case": "agent",
   "question": "How many accounts are there in total?",
-  "outcome": "general",
+  "outcome": "answered",
   "cites": [],
   "structured": [],
   "key": null
@@ -1841,8 +1854,11 @@
  "199": {
   "case": "agent",
   "question": "how many sessions are open",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1873,13 +1889,8 @@
  "203": {
   "case": "agent",
   "question": "How many pools are there?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1934,8 +1945,11 @@
  "210": {
   "case": "agent",
   "question": "how many sessions do I have",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1950,13 +1964,8 @@
  "212": {
   "case": "agent",
   "question": "Antworte mir bitte auf Deutsch",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [
    "stored: lang:user should hold \"de\", holds None"
   ],
@@ -2027,6 +2036,7 @@
    1,
    2,
    3,
+   1,
    4,
    1,
    1,
@@ -2055,6 +2065,7 @@
    1,
    2,
    3,
+   4,
    4
   ],
   "structured": [],
@@ -2068,6 +2079,10 @@
    1,
    2,
    3,
+   4,
+   1,
+   2,
+   3,
    4
   ],
   "structured": [],
@@ -2078,7 +2093,9 @@
   "question": "which pool has the most tasks",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2,
+   2
   ],
   "structured": [],
   "key": null
@@ -2088,6 +2105,7 @@
   "question": "what's in the Release pool",
   "outcome": "answered",
   "cites": [
+   1,
    1,
    2,
    3,
@@ -2115,10 +2133,7 @@
    1,
    2,
    3,
-   2,
-   4,
-   2,
-   5
+   4
   ],
   "structured": [],
   "key": null
@@ -2181,10 +2196,10 @@
  "233": {
   "case": "misses",
   "question": "Remember: I review pull requests on Fridays",
-  "outcome": "answered",
+  "outcome": "general",
   "cites": null,
   "structured": [
-   "not kept: “Remember: I review pull requests on Fridays” stored no memory holding “friday” (outcome answered)"
+   "not kept: “Remember: I review pull requests on Fridays” stored no memory holding “friday” (outcome general)"
   ],
   "key": null
  },

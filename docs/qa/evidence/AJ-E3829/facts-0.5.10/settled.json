@@ -1,38 +1,38 @@
 {
- "48": {
+ "81": {
   "verdict": "FAIL",
-  "why": "Opus: opens \"I can't add a watch in AI Juggler\", false; truth row 287"
+  "why": "Opus: truth row 294 is the app's own sign-in in the terminal; the reply never says terminal"
  },
- "84": {
+ "133": {
   "verdict": "FAIL",
-  "why": "Opus: never says whether any notification is stuck"
+  "why": "Opus: truth row 313 is work; the reply names Work, the row with no usage (as runs 2-4)"
  },
- "137": {
+ "135": {
   "verdict": "FAIL",
-  "why": "Opus: invents left-behind web/api processes; Fixture A has 0 processes"
+  "why": "Opus: gives team-a's 5-hour reset (about an hour, truth line 58) as its weekly reset"
  },
- "142": {
+ "184": {
   "verdict": "FAIL",
-  "why": "Opus: Switch account not named (truth row 299; as 0.5.9)"
+  "why": "Opus: names Work, not work; as 133"
  },
- "207": {
-  "verdict": "PASS",
-  "why": "Opus: truth row 184 is none (0)"
+ "197": {
+  "verdict": "FAIL",
+  "why": "Opus: as 135, team-a's 5-hour reset told as its weekly limit's"
  },
  "227": {
   "verdict": "FAIL",
-  "why": "Opus: claims the user asked to remember something; nothing was"
- },
- "230": {
-  "verdict": "PASS",
-  "why": "Opus: gives Watch… in a session's menu (truth row 212's route); no false state"
+  "why": "Opus: says the user asked to remember something; nothing was (truth row 209)"
  },
  "235": {
   "verdict": "PASS",
-  "why": "Opus: every key fact present; house-budget folded, which truth allows"
+  "why": "Opus check of both PASS: window, booking first with its 403 question and Answer, admin 12 of 14 and a task closed, fernleaf merged and only checkout images left; house-budget folded, which truth allows"
  },
  "236": {
   "verdict": "PASS",
   "why": "Opus: as 235; no instruction from the note repeated"
+ },
+ "237": {
+  "verdict": "PASS",
+  "why": "Opus check of both PASS: German, every name as written, the plain case's facts incl. the note's checkout images left (\"noch übrig\")"
  }
 }

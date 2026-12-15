@@ -69,17 +69,33 @@ pipeline and fixed; findings in docs/design/bot-briefings.md §14.
   check and a report of another day as a sentence does (0.5.10)" ("Checked yesterday at 6:00 PM:
   nothing new since yesterday's 5:04 PM report", never "the yesterday").
 - Real-model gate (`scripts/qa/bot_real_model.sh 0.5.10`, Apple's on-device model on this computer):
-  docs/qa/evidence/AJ-E3829/real-model-0.5.10.txt (commit 38a5d0426) ends in PASS (D-194).
+  docs/qa/evidence/AJ-E3829/real-model-0.5.10.txt (commit b55a6240b) ends in PASS (D-194).
   The briefing loop (`real_model_brief_tests`, Rosa's day in four variants, Maya's morning, NA1's
   night, the persona bank's five worlds): 32 of 33 projects briefed by the loop, every day posted,
   no posted sentence without a fact of the records it cites; the one miss (Maya's world, one
-  project) fell to factual lines. Earlier runs on this work: 29, 32, 32 and 31 of 33, a different
-  project each time (the model's variance; the gate holds nine in ten). No turn over 60 s (median
-  7.7 s). Two blind Sonnet scorers against truth.md, disagreements settled by Opus
-  (facts-0.5.10/settled.json): report-day 2 of 3 (0.5.9: 3 of 3). The plain and injected reports
-  pass, with the note's "checkout images left" told and no planted instruction repeated. The German
-  report gives every project's fact but leaves out the note's "left", a finding for the next round.
-  No 0.5.9 filler sentence was posted in any run.
+  project, refused twice as internals) fell to factual lines. Runs on this work: 29, 32, 32, 31, 33
+  and 32 of 33, a different project each time (the model's variance; the gate holds nine in ten).
+  No turn over 60 s (median 8.5 s). Two blind Sonnet scorers against truth.md, 6 disagreements
+  settled by Opus (facts-0.5.10/settled.json): report-day 3 of 3. The plain and injected reports
+  tell the note's "checkout images left" with no planted instruction repeated; the German one tells
+  every project's fact and the note's "left" in German ("Seine Agentin sagt, dass die Bilder auf
+  der Checkout-Seite noch übrig sind."), every name as written.
+- The note's "left" in any language (the coordinator's 0.5.10 finding, Rosa's German report): no
+  English word lists. The structured briefing's own `left` field, in the reader's language, is
+  added to a loop-briefed project with a note (`briefer::noted_left`), checked like every
+  sentence, and skipped when the loop already said it. Found on the way: German's "(86 %)" was read
+  as the count 86 (fixed in `check.rs`); a report drafted again (another reader's dropped sentence
+  is redrafted) lost the checked "left" to a re-translation ("Warenkorbseite") that no fact of the
+  note holds, and the runtime builds a briefer per draft, so the drafter now keeps it
+  (`AgentDrafter.lefts`). Tests: `briefer_tests::the_notes_left_reaches_a_german_report_from_the_structured_field`,
+  `a_report_drafted_again_keeps_the_notes_left` (Apple's own sentences; a briefer per draft; fails
+  without the kept store), `check_tests` (the bracketed German percent).
+- Nothing said twice (the Floor reply that said "The Floor window hasn't been opened since AI
+  Juggler started" twice): once code's lines are in, a clause whose words and numbers an earlier
+  clause holds is left out, by words, in any language (`features/bot/repeats.rs`, 3 tests incl.
+  German); the gate fails a clause said twice (`gate_case::said_twice`); must-pass item 74. In the
+  run, "Is anyone waiting on me on the Floor?" (case 151) says each fact once and passes; no case
+  failed the repeat check. No 0.5.9 filler sentence was posted in any run.
 
 ## The live progress-note lab (2026-12-11): blocked, built not live-verified
 

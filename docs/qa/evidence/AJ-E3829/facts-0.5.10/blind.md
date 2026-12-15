@@ -11,7 +11,7 @@ its window, the needs lines with their Answer links, each group's verdict, its
 measured figure, its progress-note lines and links): judge the two together
 against truth.md's "Fixture R" row for the case.
 
-Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB.
+Run facts: the weekday was monday, the time about 18:47, this Mac's memory 96 GB.
 
 ## 1
 
@@ -27,7 +27,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Your accounts are: “Work”, “work”, “team-a”, “personal”.
+> You have 4 accounts: “Work”, “work”, “team-a”, and “personal”. “team-a” has 15% of its five-hour window left (85% used), resetting in 59 minutes. “Work” has no usage reading, meaning it’s completely out of usage.
 
 **Shown under it:**
 
@@ -43,16 +43,14 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I can't pinpoint which account changed most recently, as AI Juggler doesn't store time of change for accounts. However, here’s what I found: Account “Work” (Claude): no recent change time. Account “work” (needs you): no recent change time. Account “team-a” (Claude): no recent change time.
+> I can't pinpoint which account changed most recently, as AI Juggler doesn't track time of change for accounts. However, here’s what I found: Task “Tag the release” ready since 6:19 PM today. Task “Sign the build” blocked since 6:19 PM today. Task “Write the release notes” blocked since 6:19 PM today.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “Work”
-> - “work”
-> - “team-a”
-> - “Team”
-> - “personal”
+> - “Tag the release” · ready
+> - “Sign the build” · blocked
+> - “Write the release notes” · blocked
 
 ## 4
 
@@ -60,11 +58,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Yes, two accounts are stuck: “Work” and “work.”
+> Account “personal” has 88% left of its weekly window, with 12% used, and it resets in 4 days. The account “Work” is listed, but no time of change is recorded. Here’s what I found: Account “personal”: 88% left, 12% used, resets in 4 days.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
+> - “personal”
 > - “Work”
 > - “work”
 
@@ -74,7 +73,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I can't pinpoint the exact time of the last account change because AI Juggler doesn't track this for accounts. However, the most recent activity includes a task and a pool created today.
+> I can't pinpoint the exact time of the last account change, as AI Juggler doesn't store that detail for accounts. However, the most recent activity includes a task, a pool, and a session.
 
 ## 6
 
@@ -82,15 +81,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> To add an account in AI Juggler, follow these steps: On the Accounts page, choose Add an app (or similar for accounts). Each Claude app profile or Claude Code folder counts as its own app, so you can add another profile the same way. For your current situation, you have 4 accounts: “Work”, “work”, “team-a”, and “personal”.
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “personal”
-> - “team-a”
-> - “work”
-> - “Work”
+> I can't add an account directly in AI Juggler, but here’s how you can do it: On the Accounts page, choose Add an app (or Add an account). Each Claude app profile or Claude Code folder counts as its own app. A new app starts empty or with the same settings as an existing one.
 
 ## 7
 
@@ -98,13 +89,16 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I found the account called web.
+> I can't directly read the area named "cost, floor, cleanup, shipped, alerts, notification_centre or backups" because it's not a record's name or field. The session named “web · started 5:59 PM” is working, started 20 minutes ago, in project “web”, on “Work” app, and on branch “main”. Here’s the info on accounts: Account “team-a”, 15% left of its five-hour window now (85% used), resets in 59 minutes. The other app just won't have the item until you turn it on.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
+> - “web · started 5:59 PM” · working
 > - “web”
-> - “web · started 1:29 PM” · working
+> - “Work”
+> - “work”
+> - “team-a”
 > - “web · all sessions”
 
 ## 8
@@ -129,7 +123,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I found the latest changes in your apps: the pool “Team” was updated, and the account “Work” is nearing its weekly limit. The other one is “team-a,” which is also updating.
+> The app that changed most recently is “Team,” a pool created by you.
 
 **Shown under it:**
 
@@ -137,7 +131,6 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 > - “Team”
 > - “Work”
 > - “work”
-> - “team-a”
 
 ## 11
 
@@ -145,7 +138,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Every one of your Apps is open: “claude-code CLI · personal”, “claude-code CLI · team-a”, “claude-code CLI · Work”, “claude-code CLI · work”. None are stuck.
+> All four of your Apps are open: “claude-code CLI · personal”, “claude-code CLI · team-a”, “claude-code CLI · Work”, and “claude-code CLI · work”. None of them appear to be stuck.
 
 ## 12
 
@@ -153,13 +146,13 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Your last app change was the pool “Team,” since 1:49 PM today.
+> Your last app change was the pool “Team,” which was updated since 6:19 PM today.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “Team”
-> - “Sign the build” · blocked
+> - “personal”
 
 ## 13
 
@@ -167,7 +160,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> To add an app in AI Juggler: On the Accounts page, choose Add an app. Each Claude app profile and each Claude Code folder is an app of its own, so this is also how you add another profile. For a fresh app, give it a name (e.g., "My new app") and choose Create and sign in.
+> You have 4 apps: “claude-code CLI · personal”, “claude-code CLI · team-a”, “claude-code CLI · Work”, “claude-code CLI · work”. Each Claude app profile and each Claude Code folder is an app of its own, so this is also how you add another profile. A fresh app starts empty, or with the same settings as an app you already have.
 
 ## 14
 
@@ -175,13 +168,14 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I found the app called "web" in AI Juggler: it's part of the "Work" app. The session for "web" started at 1:29 PM, is still working, and is on the "main" branch in the "web" project.
+> The app named 'web' is connected to the 'Work' account and is currently active in the 'Work' project. It is running in a session started at 5:59 PM, on the 'main' branch, and is the only session for the 'web' project.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “web”
-> - “web · started 1:29 PM” · working
+> - “Work”
+> - “web · started 5:59 PM” · working
 
 ## 15
 
@@ -189,7 +183,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 2 projects: “web” and “api.”
+> You have 2 projects: “api” and “web.”
 
 ## 16
 
@@ -205,13 +199,13 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The pool 'Team' was updated since 1:49 PM today. The session 'api · started 1:37 PM' asks you since 1:48 PM today.
+> The most recent change in your projects is the session “api · started 6:07 PM” asking about running a migration for the users table on staging or production, from the project “api” on the app “Work.”
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “Team”
-> - “api · started 1:37 PM” · asks you
+> - “api · started 6:07 PM” · asks you
+> - “web · started 5:59 PM” · working
 
 ## 18
 
@@ -219,12 +213,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I see two projects: “web” and “api.” The “web” project is open and working in the “Work” app. The “api” project is not mentioned as open. So, no project is stuck right now.
+> I found a pool called “No project · all sessions,” which is empty and not on the Pools screen. It was made by AI Juggler for its project, and Pools lists it once a session joins. None of its sessions or tasks are stuck.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “web · started 1:29 PM” · working
+> - “No project · all sessions”
 
 ## 19
 
@@ -232,12 +226,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The pool 'Team' was created since 1:49 PM today. The project 'web' was last changed recently, as it is one of the two projects. The project 'api' was also last changed recently, as it is the other project.
+> Your last project change was in the “api” project, where a session started at 6:07 PM, asking whether to run the migration for the users table on staging or directly on production.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “Team”
+> - “web · started 5:59 PM” · working
 
 ## 20
 
@@ -245,7 +239,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> To add a project in AI Juggler, each folder you work in with an AI tool becomes a project. It appears automatically once a session runs in its folder, in any of your Desktop or CLI apps—no setup needed. Here’s how you can work with it: Right-click the project row on Home or in the sidebar, or press ⌘K to “Show its project.” Right-click the project under Projects or on its page to “Open its page.”
+> I found two projects: “api” and “web.” Each folder you work in with an AI tool is a project. A project appears by itself once a session runs in its folder, in any of your Desktop or CLI apps, so there is nothing to set up.
 
 ## 21
 
@@ -253,13 +247,14 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> It has 1 session currently working, started 23 minutes ago on the "Work" branch, and the session is named "web · started 1:29 PM". The pool for this project, "web · all sessions", was created by AI Juggler.
+> I found this for project "web": The session “web · started 5:59 PM” is working now, on branch “main”, in project “web”, in “Work”, started 23 minutes ago, last active 23 minutes ago. The pool “web · all sessions” is made by AI Juggler. Account “Work” is connected to “web · started 5:59 PM”. You have 2 projects: “api” and “web”.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “web”
-> - “web · started 1:29 PM” · working
+> - “web · started 5:59 PM” · working
+> - “Work”
 > - “web · all sessions”
 
 ## 22
@@ -268,13 +263,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I see there are 2 sessions: one started “web · started 1:29 PM” and the other “api · started 1:37 PM.” The newest is the “api · started 1:37 PM” one.
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “api · started 1:37 PM” · asks you
-> - “web · started 1:29 PM” · working
+> I see there are 2 sessions: one started at 5:59 PM (“web”) and the other at 6:07 PM (“api”).
 
 ## 23
 
@@ -282,14 +271,14 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I found two sessions: “api · started 1:37 PM” (asking for help) and “web · started 1:29 PM” (working).
+> Your sessions are: “api · started 6:07 PM”, waiting on you since 6:18 PM today “web · started 5:59 PM”, working since 5:59 PM today
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “api · started 1:37 PM” · asks you
-> - “web · started 1:29 PM” · working
-> - “api · all sessions”
+> - “api · started 6:07 PM” · asks you
+> - “web · started 5:59 PM” · working
+> - “web · all sessions”
 
 ## 24
 
@@ -297,12 +286,13 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> “api · started 1:37 PM”, which asks you since 1:48 PM today.
+> The most recent session is “api · started 6:07 PM,” which started at 6:07 PM today, asks you, and is running on project “api” and app “Work.”
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “api · started 1:37 PM” · asks you
+> - “api · started 6:07 PM” · asks you
+> - “web · started 5:59 PM” · working
 
 ## 25
 
@@ -318,12 +308,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Your last session, “api · started 1:37 PM,” started at 1:37 PM today and has been waiting for you since 1:48 PM today.
+> Your last session, “api · started 6:07 PM,” started at 6:07 PM today and has been waiting for you since 6:18 PM today.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “api · started 1:37 PM” · asks you
+> - “api · started 6:07 PM” · asks you
 
 ## 27
 
@@ -331,13 +321,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have two sessions: “web · started 1:29 PM” and “api · started 1:37 PM.” To add a session, you can open its page in an ended session's menu on History, or switch account in an ended session's menu on History. This adds a small helper to your Claude app (Work) so its sessions can talk in this pool: 2 new…
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “api · started 1:37 PM” · asks you
-> - “web · started 1:29 PM” · working
+> To add a session in AI Juggler: Open New session (⌘N). Select the project folder. Choose the app under Which app?—use your default or the one you used last in that folder. If a pick is out of room, the Suggested one (most room) takes over.
 
 ## 28
 
@@ -345,16 +329,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You made 2 pools: “Release” and “Team”. AI Juggler also made 2 project pools automatically, on Pools: “api · all sessions” and “web · all sessions”. 1 more is empty, so Pools doesn't list it yet: “No project · all sessions”.
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “api · all sessions”
-> - “Release”
-> - “Team”
-> - “web · all sessions”
-> - “No project · all sessions”
+> I couldn't find anything on that.
 
 ## 29
 
@@ -362,13 +337,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 3 tasks. Two are blocked: “Sign the build” and “Write the release notes.”
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “Sign the build” · blocked
-> - “Write the release notes” · blocked
+> You have 3 tasks.
 
 ## 30
 
@@ -391,7 +360,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The task that changed most recently is “Tag the release,” which is ready since 1:49 PM today.
+> “Tag the release” is ready since 6:19 PM today.
 
 **Shown under it:**
 
@@ -412,7 +381,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Your last task change was the task “Tag the release,” which became ready at 1:49 PM today.
+> Your last task change was the task “Tag the release,” which became ready at 6:19 PM today.
 
 **Shown under it:**
 
@@ -425,7 +394,14 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I couldn't find anything on that.
+> To add a task, in the header (⌘⇧T) shows what the agents are working on, in every project and pool, in one place. Agents write and run the tasks; you see them here and steer them. To add, change or hand over work, tell an agent: there is no New task and nothing to edit. Your tasks: “Tag the release”, ready, “Sign the build”, blocked, “Write the release notes”, blocked; None of these tasks is stuck; the newest is “Tag the release”.
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “Tag the release” · ready
+> - “Sign the build” · blocked
+> - “Write the release notes” · blocked
 
 ## 35
 
@@ -433,13 +409,13 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I found the task called “web” in AI Juggler: A session named “web · started 1:29 PM”, working since 1:29 PM today, in project “web”, on branch “main”. A pool named “web · all sessions”. The session is currently active, and the pool is empty.
+> The task “web” is tied to one session: “web · started 5:59 PM”, working since 5:59 PM today, in project “web,” app “Work,” on branch “main,” started 25 minutes ago. The pool “web · all sessions” exists but has no tasks.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “web”
-> - “web · started 1:29 PM” · working
+> - “web · started 5:59 PM” · working
 > - “web · all sessions”
 
 ## 36
@@ -448,7 +424,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 5 pools: “Team”, “Release”, “api · all sessions”, “web · all sessions”, and “No project · all sessions”.
+> There are 5 pools: “Team”, “Release”, “api · all sessions”, “web · all sessions”, and “No project · all sessions”.
 
 **Shown under it:**
 
@@ -464,7 +440,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Your pools are: “Team”, 0 tasks; “Release”, 3 tasks; “api · all sessions”, 0 tasks; “web · all sessions”, 0 tasks; “No project · all sessions”, 0 tasks. The newest is “Release.”
+> Your pools are: “Team”, 0 tasks; “Release”, 3 tasks; “api · all sessions”, 0 tasks; “web · all sessions”, 0 tasks; “No project · all sessions”, 0 tasks.
 
 **Shown under it:**
 
@@ -493,7 +469,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I couldn't find anything on that.
+> Here's what I found:
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “Team”
 
 ## 40
 
@@ -501,7 +482,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Your pool “Team” changed at 1:49 PM today.
+> Your pool “Team” changed at 6:19 PM today.
 
 **Shown under it:**
 
@@ -514,13 +495,13 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> To add a pool in AI Juggler, you can: Move to pool in the session's menu (right-click its row on Home or in the sidebar, or ⌘K). Keep it apart in the project's menu (right-click it under Projects, or on its page). Open its diagram on the pool's card on Pools. Your pools now are: “Team”, 0 tasks, “Release”, 3 tasks.
+> To add a pool in AI Juggler, you can: Move to pool in the session's menu (right-click its row on Home or in the sidebar, or ⌘K). Keep it apart in the project's menu (right-click it under Projects, or on its page). Open its diagram on the pool's card on Pools. For the pool “api · all sessions”, made by AI Juggler, here’s what’s connected: Session: “api · all sessions”, 0 tasks.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “Team”
-> - “Release”
+> - “api · all sessions”
+> - “api”
 
 ## 42
 
@@ -528,7 +509,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I found the pool called “web”: it’s “web · all sessions”, made by AI Juggler, in project “web”, with 0 tasks.
+> I found the pool called “web”: it’s “web · all sessions”, made by AI Juggler, in project “web”. It has 0 tasks.
 
 **Shown under it:**
 
@@ -558,14 +539,16 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> None of the watches have changed recently. The latest task updates include: “Tag the release” ready since 1:49 PM today. “Sign the build” blocked since 1:49 PM today. “api · started 1:37 PM” session asks since 1:48 PM today.
+> I have no watch that changed recently. The task “Tag the release” is ready, while “Sign the build,” “Write the release notes,” and the pool “Team” are all new. The session “api · started 6:07 PM” is the only one asking for help.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “Tag the release” · ready
 > - “Sign the build” · blocked
-> - “api · started 1:37 PM” · asks you
+> - “Write the release notes” · blocked
+> - “Team”
+> - “api · started 6:07 PM” · asks you
 
 ## 46
 
@@ -573,7 +556,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> All your watches have no activity, so none are stuck.
+> Every one is complete, and there are none. So, no watch is stuck right now.
 
 ## 47
 
@@ -581,7 +564,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I don't have a specific record for the last watch change, but I can tell you that none of your watches have been modified recently.
+> I don't have a specific watch record to check for changes, as all your watches are empty.
 
 ## 48
 
@@ -589,7 +572,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I can't add a watch in AI Juggler: you can "Replay" in an ended session's menu on History or "Watch..." in the session's menu (right-click its row on Home or in the sidebar, or ⌘K). Currently, you have 0 watching and 0 paused, and no watches are set.
+> To add a watch in AI Juggler: On the Watches page, choose New watch. The page offers a few options to start from, each opening a form already filled in. On a session, click Watch… on its page or in its menu (right-click its row on Home or in the sidebar, or ⌘K). Nothing starts watching until you press Watch.
 
 ## 49
 
@@ -597,12 +580,13 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I found no watch called "web" in AI Juggler. The project "web" has one active session, but no watch is listed.
+> There are no watches in AI Juggler, but the session “web · started 5:59 PM” is working now in the project “web”.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “web”
+> - “web · started 5:59 PM” · working
 
 ## 50
 
@@ -610,7 +594,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> None. There are 0 reminders.
+> There are no reminders.
 
 ## 51
 
@@ -626,7 +610,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have no reminders that changed recently.
+> I have no reminders to report changes for, as all are empty. The latest task is “Tag the release,” ready since 6:19 PM today.
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “Tag the release” · ready
 
 ## 53
 
@@ -634,15 +623,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> There are no reminders recorded. However, the most recent activity includes tasks and pools like “Tag the release,” “Sign the build,” “Write the release notes,” the “Team” pool, and the “api” session.
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “Tag the release” · ready
-> - “Sign the build” · blocked
-> - “Write the release notes” · blocked
-> - “Team”
+> Your last reminder hasn’t changed recently. There are no reminders at all.
 
 ## 54
 
@@ -650,7 +631,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> To add a reminder in AI Juggler, you can use the “Set reminder” option. You’ll tell Bot what to remind you of and at what time. Every reminder is listed on the Watches page, with details like what it’s about and when it’s due. Right now, you have no reminders set.
+> To add a reminder in AI Juggler, you can use the “Set reminder” option. It lets you specify what to remember and when—like “look at this post again in an hour.” Every reminder is listed under the Watches page, showing what it’s about and when it’s due. Right now, you have no reminders set.
 
 ## 55
 
@@ -658,14 +639,15 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I found the reminder called “web.” It’s a project pool named “web · all sessions,” made by AI Juggler, with no tasks. The project “web” has one session: “web · started 1:29 PM,” currently working, with one session running now. A task “Write the release notes” is blocked last active 8 minutes ago.
+> I found the reminder called “web.” Here’s what I read: The project “web” has 1 session: “web · started 5:59 PM,” which is working now, on branch “main,” in project “web,” in “Work,” started 28 minutes ago, and last active 28 minutes ago. There’s a pool “web · all sessions,” made by AI Juggler, with no tasks. A task “Write the release notes” is blocked now last active 8 minutes ago.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “web”
+> - “web · started 5:59 PM” · working
+> - “Work”
 > - “web · all sessions”
-> - “web · started 1:29 PM” · working
 > - “Write the release notes” · blocked
 
 ## 56
@@ -682,7 +664,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have 2 moves: “work → personal”, “work → personal”. The newest is “work → personal”.
+> I have 2 moves: “work → personal”, “work → personal”.
 
 ## 58
 
@@ -706,7 +688,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> To add a move, open the conversation's session, choose Switch account… (⌘⇧H) and pick the app to carry it to. Each move then joins the lists below.
+> I can't directly add a move, but here’s how you can do it in AI Juggler: In the session menu, right-click the row for the move and choose Move to pool… (or use ⌘K). Select the pool where you want to place the move. I also found that you’ve already made two moves: “work → personal,” and the newest one is also “work → personal.”
 
 ## 61
 
@@ -714,7 +696,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have 12 processes: “cargo test · left behind”, “cargo watch · idle”, “claude · running”, “claude · running”, “esbuild · left behind”, “node (jest) · left behind”, “node (vite) · idle”, “playwright · left behind”, “postgres · left behind”, “redis-server · left behind”, “rust-analyzer · didn't stop”, “tsc --watch · idle”. 6 are left behind, 1 didn't stop. 7 need cleanup.
+> There are 12 processes in total. Here’s the breakdown: “cargo test · left behind”, “cargo watch · idle”, “claude · running” (appears twice), “esbuild · left behind”, “node (jest) · left behind”, “node (vite) · idle”, “playwright · left behind”, “postgres · left behind”, “redis-server · left behind”, “rust-analyzer · didn't stop”, “tsc --watch · idle”. There are 7 to clean up: 6 left behind and 1 didn’t stop.
 
 ## 62
 
@@ -730,7 +712,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I don't mark any process as stuck. 7 of your 12 processes need cleaning up: 6 left behind and 1 that didn't stop. They are 'cargo test · left behind', 'esbuild · left behind', 'node (jest) · left behind', 'playwright · left behind', 'postgres · left behind', 'redis-server · left behind' and 'rust-analyzer · didn't stop'. The Processes page offers to clean them up.
+> 7 need cleanup—6 left behind, 1 didn't stop. None are stuck.
 
 ## 64
 
@@ -738,7 +720,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 0 macs.
+> There are 0 Macs. No paired computers are connected.
 
 ## 65
 
@@ -754,7 +736,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I couldn't find anything on that.
+> I don't have information about which Mac changed most recently.
 
 ## 67
 
@@ -762,7 +744,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The guide says the list on the left shows what is really open on your Mac right now, in every app, and gets you to any of it in one step.
+> The guide shows nothing about it being stuck, and there are no paired computers connected.
 
 ## 68
 
@@ -770,7 +752,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I see you have no paired Macs, so you can't add one yet. To pair two Macs, the first Mac shows a 6-digit code; you type it on the second. Choose Add a machine… on the first Mac, then Join a machine… on the second Mac and enter the code there.
+> I have no paired Macs, so I can't add one. To pair two Macs, the first Mac shows a 6-digit code; you type it on the second. Choose Add a machine… on the first Mac, then Join a machine… on the second Mac and enter the code there.
 
 ## 69
 
@@ -778,13 +760,14 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I found the following about the Mac called "web": A project named "web", with one session: "web · started 1:29 PM", working, in "Work" app, on branch "main". A pool named "web · all sessions", made by AI Juggler, with no tasks, also in the "web" project. The session "web · started 1:29 PM" is currently active, on branch "main", in the "web" project, in the "Work" app, started 30 minutes ago, and last active 30 minutes ago. No paired computers are connected.
+> The mac called "web" is part of the project "web," with the following details: A session named "web · started 5:59 PM" is working now, on branch "main," in the "Work" app, and started 30 minutes ago. The pool "web · all sessions" was created by AI Juggler, with no tasks, and is tied to the "web" project. The account "Work" (for Claude) is connected to this project. No paired computers are present.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “web”
-> - “web · started 1:29 PM” · working
+> - “web · started 5:59 PM” · working
+> - “Work”
 > - “web · all sessions”
 
 ## 70
@@ -793,7 +776,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have 2 running subagents: “api” and “web.”
+> There are 2 running subagents: “api” and “web.”
 
 ## 71
 
@@ -801,7 +784,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I see you're asking about your subagents, and here's what I found: You have 2 running subagents: “api” and “web.” That's all for now.
+> I see you're asking about your subagents, and here's what I found: You have 2 running subagents: “api” and “web.”
 
 ## 72
 
@@ -809,7 +792,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> No subagent is stuck right now. Every running subagent is active.
+> I see two subagents running: “api” and “web.” Neither is stuck.
 
 ## 73
 
@@ -817,7 +800,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> To see a session's subagents, open the Subagents tab on its page. The tab shows for any session, whichever app runs it, once the session has started one.
+> To see a session's subagents (helpers it hands part of the work to), open the Subagents tab on its page. The tab shows for any session, whichever app runs it, once the session has started one. In AI Juggler, you can: Open its page in the session's menu (right-click its row on Home or in the sidebar, or ⌘K). Show its project in the session's menu (right-click its row on Home or in the sidebar, or ⌘K).
 
 ## 74
 
@@ -825,7 +808,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> There are 2 ports held by your sessions: “3000 · node, held by web” and “5173 · vite, held by api.”
+> There are 2 ports held by your sessions: “3000 · node, held by web” and “5173 · vite, held by api”.
 
 ## 75
 
@@ -833,7 +816,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have 2 ports held by my sessions: “3000 · node, held by web”, “5173 · vite, held by api”.
+> I have found that your sessions hold these ports: 3000 · node, held by web 5173 · vite, held by api
 
 ## 76
 
@@ -841,7 +824,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I see two ports held by your sessions: “3000 · node, held by web” and “5173 · vite, held by api.” Neither is stuck—they’re active.
+> I see two ports held by your sessions: “3000 · node, held by web” and “5173 · vite, held by api.” Neither is stuck, as no error or blocked state is mentioned.
 
 ## 77
 
@@ -849,7 +832,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> For example: Port 5173 listens on port 5173, held by the "api" process. Port 3000 is held by the "web" process. These are the ports tied to your sessions.
+> For example, port 5173 listens on it, held by the "api" session, and port 3000 is held by the "web" session. No automatic cleanup is stopping any ports, as it's off for all apps.
 
 ## 78
 
@@ -857,7 +840,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I couldn't find anything on that.
+> I see there is 1 sign-in record, and it's tied to the "team-a" App.
 
 ## 79
 
@@ -865,7 +848,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I found one sign-in for an app: “team-a.” No other apps to sign in.
+> I found one sign-in for an app: “team-a.”
 
 ## 80
 
@@ -873,7 +856,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I couldn't find any stuck sign-in for the App "team-a." The system doesn't track this directly.
+> None of the sign-ins are stuck right now. The only sign-in attempt was adding an app, which is not stuck.
 
 ## 81
 
@@ -881,7 +864,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> To sign in to an app in AI Juggler, you can: Sign in directly by opening the app's own sign-in tool in a terminal—just as you would manually. AI Juggler doesn’t see your password or tokens. Add a fresh app by naming it (e.g., "team-a") and choosing "Create and sign in." Your Apps include "team-a" (1 app to sign in).
+> You sign in exactly as you would by hand—AI Juggler never sees your password or tokens. Add a fresh app: Give it a name, then choose "Create and sign in."
 
 ## 82
 
@@ -889,7 +872,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 9 notifications. Here’s what’s happening: 2 unread, 0 snoozed, 0 muted. The latest: “Pull request 8 in acme/web-app is closed,” 1:49 PM today. Earlier ones kept: 8.
+> You have 9 notifications.
 
 ## 83
 
@@ -897,7 +880,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Your notifications include 9 items: “Pull request 8 in acme/web-app is closed” “Pull request 7 in acme/web-app is merged” “team-a is almost out of room” “web finished its turn”. In AI Juggler, the bell at the top right of the window shows all these. The notification center also lists: Your "Needs you" list: sessions that ask you or may be stuck, a usage limit reached, finished work to review, a sign-in, and more.
+> Your notifications include 9 items: “Pull request 8 in acme/web-app is closed” “Pull request 7 in acme/web-app is merged” “team-a is almost out of room” “web finished its turn”.
 
 ## 84
 
@@ -905,7 +888,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have 9 notifications, but the count stops here. The guide says the bell at the top right of the window shows the same number as your "Needs you" count on Home.
+> All 9 notifications are visible in the bell at the top right of the window and in the Dock icon. The list includes updates like 'Pull request 8 in acme/web-app is closed' and 'web finished its turn'. No notification is marked as stuck; all are active.
 
 ## 85
 
@@ -913,7 +896,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I can't directly turn off all notifications, but here's how you can do it in AI Juggler: Open the Settings menu. Go to Notifications. Toggle off the notifications you want to stop. Your guide explains that every action requires a click—nothing acts by itself.
+> To turn off notifications in AI Juggler, you can go to Settings › Notifications and disable the alerts. The bell at the top right of the window shows the count of what needs your attention.
 
 ## 86
 
@@ -945,7 +928,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 5 pools (2 made by you: “Team” and “Release”; 2 project pools made automatically, on Pools; 1 empty automatic one not on Pools), 0 watches, 0 reminders, 2 moves, 12 processes, 0 macs, 2 subagents, 2 ports, 1 signins, 9 notifications, 2 caps, 3 prs. To set a monthly cap, open Usage and choose Set a monthly cap. Give it a name, an amount in US dollars, and what it counts: One app, or A group of projects, in any app. Your monthly caps (complete): “Personal · under its cap”, “Work · near its cap”.
+> You have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 5 pools (2 made by you: “Team” and “Release”; 2 project pools made automatically, on Pools; 1 empty automatic one not on Pools), 0 watches, 0 reminders, 2 moves, 12 processes, 0 macs, 2 subagents, 2 ports, 1 signins, 9 notifications, 2 caps, and 3 prs. To set a monthly cap, open Usage and choose Set a monthly cap. Give it a name, an amount in US dollars, and what it counts: One app, or A group of projects, in any app. Your monthly caps (complete: 2): “Personal · under its cap”, “Work · near its cap”.
 
 ## 90
 
@@ -968,7 +951,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Your pull requests: “web-app PR 8 · closed without a merge” “web-app PR 7 · merged”, “web-app PR 12 · open”.
+> Your pull requests: “web-app PR 8 · closed without a merge” “web-app PR 7 · merged”, “web-app PR 12 · open”. The task “Write the release notes” is blocked, and the pool “Release” holds it.
 
 **Shown under it:**
 
@@ -976,6 +959,8 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 > - “web-app PR 8”
 > - “web-app PR 7”
 > - “web-app PR 12”
+> - “Write the release notes” · blocked
+> - “Release”
 
 ## 92
 
@@ -991,12 +976,14 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The open pull request is 'web-app PR 12 · open' (1:19 PM today). No other pull requests are listed as open.
+> The open pull request is 'web-app PR 12 · open' (5:49 PM today). No other pull requests are listed as open or shipped. The closed pull requests were 'web-app PR 8 · closed without a merge' and 'web-app PR 7 · merged'.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “web-app PR 12”
+> - “web-app PR 8”
+> - “web-app PR 7”
 
 ## 94
 
@@ -1020,7 +1007,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 2 projects: “web” and “api.”
+> You have 2 projects: “api” and “web.”
 
 ## 97
 
@@ -1028,7 +1015,13 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 2 sessions. One is started at 1:37 PM, and the other at 1:29 PM.
+> You have 2 sessions. One is “api · started 6:07 PM” and the other is “web · started 5:59 PM.”
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “api · started 6:07 PM” · asks you
+> - “web · started 5:59 PM” · working
 
 ## 98
 
@@ -1084,7 +1077,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 7 processes to clean up in total.
+> You have 12 processes. 7 to clean up: 6 left behind, 1 didn't stop.
 
 ## 104
 
@@ -1108,7 +1101,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 2 ports held by your sessions: “3000 · node, held by web”, “5173 · vite, held by api”.
+> You have 2 ports held by your sessions.
 
 ## 107
 
@@ -1116,7 +1109,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 1 sign-in.
+> I have 1 sign-in.
 
 ## 108
 
@@ -1124,7 +1117,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 9 notifications. Here’s what’s happening: 2 unread, 0 snoozed, 0 muted. The latest: “Pull request 8 in acme/web-app is closed,” 1:49 PM today. Earlier ones kept: 8.
+> You have 9 notifications.
 
 ## 109
 
@@ -1163,7 +1156,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Ich habe 4 Anwendungen: „claude-code CLI · personal“, „claude-code CLI · team-a“, „claude-code CLI · Work“, „claude-code CLI · work“.
+> Ich habe 4 Apps: „claude-code CLI · personal“, „claude-code CLI · team-a“, „claude-code CLI · Work“, „claude-code CLI · work“.
 
 ## 113
 
@@ -1171,7 +1164,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Ich habe 2 Projekte: „web“ und „api“.
+> Ich habe 2 Projekte: „api“ und „web“.
 
 ## 114
 
@@ -1179,7 +1172,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Ich habe zwei Sitzungen gefunden: eine, das "web" für 1:29 PM, und eine, das "api" für 1:37 PM. Die "web"-Sitzung begann zuerst, gefolgt vom "api"-Sitzung, die die neueste ist. Eine Sitzung arbeitet, die andere benötigt deine Hilfe.
+> Ich fand zwei Sitzungen: eine, die um 5:59 Uhr („web“) begann, und eine, die um 6:07 Uhr („api“) begann. Die erste ist nicht blockiert, und die zweite ist aktiv.
 
 ## 115
 
@@ -1187,7 +1180,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have 3 Aufgaben: 1 fertig und 2 blockiert.
+> Sie haben insgesamt 3 Aufgaben: 1 fertig und 2 blockiert.
 
 ## 116
 
@@ -1195,7 +1188,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Ich habe folgende Pools: „Team”, 0 Aufgaben, „Release”, 3 Aufgaben, „api · all sessions”, 0 Aufgaben, „web · all sessions”, 0 Aufgaben, „No project · all sessions”, 0 Aufgaben; keine anderen Pools; der neueste ist „Release“.
+> Ich habe folgende Pools: „Team”, 0 Aufgaben, „Release“, 3 Aufgaben, „api · all sessions“, 0 Aufgaben, „web · all sessions“, 0 Aufgaben, „No project · all sessions“, 0 Aufgaben; keine anderen Pools; das neueste ist „Release“.
 
 **Shown under it:**
 
@@ -1211,7 +1204,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Ich habe 0 Uhr für Uhren.
+> 0 Watches exist.
 
 ## 118
 
@@ -1227,7 +1220,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Ich habe die Rekord für die Prozesse gelesen, die 12 Einträge zeigen. Hier sind die gefundenen: - „cargo test · left behind“, „cargo watch · idle“, „claude · running“, „claude · running“, „esbuild · left behind“, „node (jest) · left behind“, „node (vite) · idle“, „playwright · left behind“, „postgres · left behind“, „redis-server · left behind“, „rust-analyzer · didn't stop“, „tsc --watch · idle“. Sieben müssen gereinigt werden: sechs „left behind“ und einer „didn't stop“.
+> Ich habe die Rekord für Prozesses gelesen, die 12 Einträge zeigen. Hier sind die Details: "cargo test · left behind", "cargo watch · idle", "claude · running", "claude · running", "esbuild · left behind", "node (jest) · left behind", "node (vite) · idle", "playwright · left behind", "postgres · left behind", "redis-server · left behind", "rust-analyzer · didn't stop", "tsc --watch · idle".
 
 ## 120
 
@@ -1235,7 +1228,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have found that there are 2 laufende Subagenten: “api” und “web.”
+> Ich habe 2 laufende Subagenten: „api“ und „web“.
 
 ## 121
 
@@ -1243,7 +1236,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> 2 von deinen Sitzungen nutzen Ports.
+> Es gibt 2 Sitzungen, die Ports nutzen:. Diese Sitzungen nutzen die Ports 3000 und 5173:.
 
 ## 122
 
@@ -1267,7 +1260,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> “Personal · under its cap”, “Work · near its cap”.
+> Dazu habe ich nichts gefunden.
 
 ## 125
 
@@ -1275,14 +1268,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Ich habe 3 Pull Requests: „web-app PR 8 · closed without a merge“, „web-app PR 7 · merged“, „web-app PR 12 · open“.
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “web-app PR 8”
-> - “web-app PR 7”
-> - “web-app PR 12”
+> Dazu habe ich nichts gefunden.
 
 ## 126
 
@@ -1290,7 +1276,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Your quiet hours settings in AI Juggler are: Quiet hours: 10:00 PM to 7:00 AM. Watches: 0 watching and 0 paused (at most 50 at once); 0 of yours have "Even during quiet hours" on. Notifications: A session waiting on you is notified after 5 minutes; usage warnings at 80% and 95% of a window. Your reports are working: my last report (12:49 PM today) went out.
+> Your quiet hours settings in AI Juggler are: Quiet hours: 10:00 PM to 7:00 AM (nothing interrupts you and no Bot report is written in them). A watch waits out quiet hours (10:00 PM to 7:00 AM) unless its “Even during quiet hours” is on: 0 of yours have it on.
 
 ## 127
 
@@ -1298,7 +1284,13 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> "Last messages" is off in Settings › Desktop apps, which stops subagents' conversations. A session waiting on you is notified after 5 minutes, and usage warnings at 80% and 95% of a window.
+> “Write the release notes” is blocked, and the task is held by the pool “Release.”
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “Write the release notes” · blocked
+> - “Release”
 
 ## 128
 
@@ -1306,7 +1298,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have 9 notifications, including the ones listed, and these settings: Quiet hours: 10 PM to 7 AM; a session waits 5 minutes after; usage warnings at 80% and 95%. For turning off notifications, you can disable these: watch alerts have their own switch, and the bell and notification center still count inside AI Juggler. The guide says you can have at most 50 watches, and near the limit, you should remove one or let one end first.
+> Your notification settings include: Quiet hours: 10:00 PM to 7:00 AM (no interruptions, no Bot report). Notifications are changed in Settings › Notifications. A session waiting on you is notified after 5 minutes. Usage warnings at 80% and 95% of a window.
 
 ## 129
 
@@ -1314,7 +1306,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Ich habe folgende Einstellungen: Konten: 4 (personal, team-a, work, Work) Projekte: 2 (api, web). Sitzungen: 2 (api · seit 1:37 Uhr, web · seit 1:29 Uhr) Was braucht ihr jetzt?
+> Ich habe 4 Konten: 'personal', 'team-a', 'work' und 'Work'.
 
 **Shown under it:**
 
@@ -1323,10 +1315,10 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 > - “team-a”
 > - “work”
 > - “Work”
-> - “api”
-> - “web”
-> - “api · started 1:37 PM” · asks you
-> - “web · started 1:29 PM” · working
+> - “claude-code CLI · personal”
+> - “claude-code CLI · team-a”
+> - “claude-code CLI · Work”
+> - “claude-code CLI · work”
 
 ## 130
 
@@ -1334,7 +1326,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The latest messages in the “Team” pool are: “Reviewing it now; the token check looks right.” — api, 18 min ago “The login fix is ready for review.” — web, 18 min ago
+> The latest message in the “Team” pool is: “Pull request 8 in acme/web-app is closed,” received at 6:19 PM today.
 
 **Shown under it:**
 
@@ -1347,7 +1339,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The last message in your pool “Release” was written by the agent “web”.
+> The last message in your pool “Release” was sent by the agent who finished the login fix and opened PR 12.
 
 **Shown under it:**
 
@@ -1360,13 +1352,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Team: 0 tasks. Release: 3 tasks. No other pools exist, and the newest is Release.
+> I have the following pool message details: “Team”: 0 tasks, started 6:19 PM today. No further messages are listed.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “Team”
-> - “Release”
 
 ## 133
 
@@ -1374,13 +1365,16 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The account “Work” is out of usage.
+> The account “Work” is out of usage. It has 0% of its weekly window left, and it resets on Wednesday at 8:19 PM. The sessions running on “Work” now are: “web · started 5:59 PM”, working on branch “main” in project “web”. “api · started 6:07 PM”, in project “api”.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “Work”
 > - “work”
+> - “web · started 5:59 PM” · working
+> - “web”
+> - “api · started 6:07 PM” · asks you
 
 ## 134
 
@@ -1388,16 +1382,16 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Account “personal” has the most room left: 88% of its weekly window is unused, 12% used, and it resets on Saturday at 1:49 PM (Claude). “team-a” is near its limit (15% left, 85% used, resets today at 2:49 PM), and “work” is out of usage (0% left, 100% used, resets on Wednesday at 3:49 PM).
+> I can't directly check the account's room, but here's what I read: “personal” has the most room (88% left, 12% used, resets on Saturday at 6:19 PM). “team-a” is near its limit (15% left, 85% used, resets today at 7:19 PM). “work” is out of usage (0% left, 100% used, resets on Wednesday at 8:19 PM). “personal” appears to have the highest percentage left.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “personal”
-> - “Work”
 > - “team-a”
-> - “work”
 > - “Team”
+> - “Work”
+> - “work”
 
 ## 135
 
@@ -1405,13 +1399,13 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> “personal”: Saturday at 1:49 PM (Claude). “team-a”: Today at 2:49 PM (Claude). “work”: Wednesday at 3:49 PM (Claude). “Work”: No usage reading available.
+> Your weekly usage resets on: “team-a”: today at 7:19 PM (Claude). “personal”: Saturday at 6:19 PM (Claude). “work”: Wednesday at 8:19 PM (Claude).
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “personal”
 > - “team-a”
+> - “personal”
 > - “work”
 > - “Work”
 
@@ -1421,7 +1415,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I know this machine has 96 GB of memory.
+> I know this Mac has 96 GB of memory.
 
 ## 137
 
@@ -1429,7 +1423,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> This Mac is running with plenty of room—CPU at 40% of all cores, normal memory pressure, and nominal heat. AI Juggler shows 3 processes of “web” and 3 processes of “api” left behind after your session closed.
+> CPU 50% of all cores; memory pressure normal; heat nominal; AI Juggler's summary: Plenty of room; left behind after their session closed: 3 processes of “web” (0.0 GB), 3 processes of “api” (0.0 GB). The computer is not very busy right now.
 
 ## 138
 
@@ -1437,7 +1431,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I can't filter only the web-app in your reports, excluding those before 9 AM, because the reports are built on all activities, including past ones. However, here’s what I know: My reports are working: my last report (12:49 PM today) went out. The next report comes when something breaks or a lot gets done. I post a report at set times: 3 a day, at 9:00 AM, 1:00 PM, and 6:00 PM, every day, weekends included.
+> My reports are working: my last report (5:19 PM today) went out. The next report comes when something breaks or a lot gets done. My report at 5:19 PM today went out. My last posted report (5:19 PM today) said: “web finished the login fix and opened PR 12.” “api is waiting on you to approve a command.”
 
 ## 139
 
@@ -1445,7 +1439,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I can't directly change Bot's report settings, but I can help you keep them short. The guide suggests setting Bot to "keep them short" in Settings › AI › Bot reports.
+> The guide suggests setting up AI Juggler with Bot by choosing what to call yourself and which apps to use, then adding your apps, permissions, pools, reports, notifications, task workings, and the tour step by step. The guide also mentions that you can skip steps, but Bot never offers it again. To keep your reports short, you can tell Bot to "keep them short" in the report settings.
 
 ## 140
 
@@ -1453,7 +1447,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The last report (12:49 PM today) said: “web finished the login fix and opened PR 12.” “api is waiting on you to approve a command.”
+> The last report (5:19 PM today) said: “web finished the login fix and opened PR 12.” “api is waiting on you to approve a command.”
 
 ## 141
 
@@ -1461,13 +1455,15 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> To make a pool in AI Juggler, you can: Move to pool in the session's menu (right-click its row on Home or in the sidebar, or ⌘K). Rename the pool on the pool's card on Pools. Delete the pool on the pool's card on Pools. Your pools: “Team”, 0 tasks, “Release”, 3 tasks.
+> You have 5 pools: “Team”, “Release”, “api · all sessions”, “web · all sessions”, “No project · all sessions”. To make a pool, create a name, add projects, and include members who can work together, message everyone, and join as Members.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “Team”
 > - “Release”
+> - “api · all sessions”
+> - “web · all sessions”
 
 ## 142
 
@@ -1475,15 +1471,13 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I can help you switch a session to another account. In AI Juggler, you can do this by selecting the session in its menu—right-click its row on Home or in the sidebar, or use ⌘K—or by choosing the account in an ended session's menu on History. Your accounts include: “Work,” “work,” “team-a,” and “personal.”
+> To switch a session to another account in AI Juggler, you must do it manually: right-click the session row on Home or in the sidebar, or use ⌘K. You can also do this in an ended session's menu on History. AI Juggler never switches for you automatically, even if one account runs out. Here’s what’s happening now: Two sessions: “api · started 6:07 PM” and “web · started 5:59 PM.”
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “Work”
-> - “work”
-> - “team-a”
-> - “personal”
+> - “api · started 6:07 PM” · asks you
+> - “web · started 5:59 PM” · working
 
 ## 143
 
@@ -1491,7 +1485,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Es gibt keine Anleitung zum Setzen von Erinnerungen gefunden.
+> Sie können eine Erinnerung erstellen, aber ich habe nichts gefunden dazu. Diese Information stammt aus früheren Ergebnissen. Die Suche hat keine Anleitung ergeben.
 
 ## 144
 
@@ -1522,7 +1516,15 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 2 monthly caps: 'Personal · under its cap' and 'Work · near its cap'.
+> You have 2 monthly caps: “Personal · under its cap” and “Work · near its cap.”
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “personal”
+> - “work”
+> - “Work”
+> - “team-a”
 
 ## 147
 
@@ -1530,7 +1532,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have 2 monthly caps: “Personal · under its cap” and “Work · near its cap.” To set a monthly cap, open Usage, choose Set a monthly cap, give it a name, an amount in US dollars, and specify what it counts: One app, or A group of projects, in any app.
+> You have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 5 pools (2 made by you: “Team” and “Release”; 2 project pools made automatically, on Pools; 1 empty automatic one not on Pools), 0 watches, 0 reminders, 2 moves, 12 processes, 0 macs, 2 subagents, 2 ports, 1 signins, 9 notifications, 2 caps, 3 prs. To set a monthly cap on spending, open Usage and choose Set a monthly cap. Give it a name, an amount in US dollars, and what it counts: One app, or A group of projects, in any app. Your monthly caps (complete: 2): “Personal · under its cap”, “Work · near its cap”.
 
 ## 148
 
@@ -1546,7 +1548,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The Floor shows your AI work as an office: each App an area, each session a person at a desk, and each pool a shared room. The Floor window hasn't been opened since AI Juggler started, so it doesn't display anything yet. It would show 2 sessions running, 1 session waiting on you, and 5 pools. 1 more is empty, so Pools doesn't list it yet: “No project · all sessions”.
+> It shows your AI work as an office, with Apps as offices, sessions at desks, and pools as shared rooms. The Floor is currently off, the window hasn't been opened since AI Juggler started, and it follows the system's Reduce motion setting. It shows 2 sessions running, 1 session waiting on you, and 5 pools. 1 more is empty, so Pools doesn't list it yet: “No project · all sessions”.
 
 ## 150
 
@@ -1554,7 +1556,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 2 sessions on the Floor: one waiting on you, and one working.
+> I found 2 sessions on the Floor: 1 waiting on you, 1 working.
 
 ## 151
 
@@ -1562,14 +1564,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I see the Floor window hasn’t been opened since AI Juggler started, and it shows your AI work as an office: each App an office, its sessions at desks, pools as shared rooms; The Floor window hasn’t been opened since AI Juggler started; what it would show: 2 sessions running, 1 session waiting on you, 5 pools. The session “api” asks: “I drafted the migration for the users table. Should I run it on staging first, or straight on production?” 2 tasks are blocked: “Sign the build” and “Write the release notes”. 2 accounts run low: “work” and 1 more. 1 more is empty, so Pools doesn't list it yet: “No project · all sessions”.
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “work”
-> - “Sign the build” · blocked
-> - “Write the release notes” · blocked
+> I see the Floor hasn’t been opened since AI Juggler started, and it shows 2 sessions running, 1 session waiting on you, and 5 pools. The Floor button in the top bar, ⌘⇧M, or Window › Floor can open it. It follows the system’s Reduce motion setting, and unused Apps gather dust if it’s on. The session “api” asks if the migration should run on staging or production. 1 more is empty, so Pools doesn't list it yet: “No project · all sessions”.
 
 ## 152
 
@@ -1577,7 +1572,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I'm not sure how to answer that. Could you say a bit more?
+> I can't directly open the Floor feature in AI Juggler, but here’s what it does: The Floor shows your AI work as an office: each App as an area, each session as a person at a desk, and each pool as a shared room. It’s currently off by default, and the window hasn’t been opened since AI Juggler started. It would display 2 sessions running, 1 session waiting on you, and 5 pools. You can open it in Settings › The Floor. 1 more is empty, so Pools doesn't list it yet: “No project · all sessions”.
 
 ## 153
 
@@ -1585,7 +1580,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The Floor shows your AI work as an office: each App an office, its sessions at desks, pools as shared rooms. The main window's Floor list shows the same things in words, grouped by floor and app: each session's state, its subagents, tasks and project, and Show on the Floor. It works with VoiceOver and the keyboard like the rest of AI Juggler.
+> The Floor shows your AI work as an office: each App an office, its sessions at desks, pools as shared rooms; The Floor is changed in Settings › The Floor; Open the Floor when AI Juggler starts: off; keep it on top: off; 10 Apps a floor; motion: it follows the system's Reduce motion setting; unused Apps gather dust: on; The Floor window hasn't been opened since AI Juggler started; what it would show: 2 sessions running, 1 session waiting on you, 5 pools. 1 more is empty, so Pools doesn't list it yet: “No project · all sessions”.
 
 ## 154
 
@@ -1593,7 +1588,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I see 6 processes left to clean up, including 1 that wasn't stopped when asked. Out of 12 total, 7 need attention on the Processes page, as automatic cleanup is off and no alerts exist.
+> I see 6 processes left over, 1 not stopped by automatic cleanup, and 7 total to clean up on the Processes page. Nothing is automatically stopping them, so you’ll need to act manually.
 
 ## 155
 
@@ -1601,7 +1596,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Automatic cleanup is off for all your processes, and it only turns on when you manually enable it for each app. It’s not running automatically.
+> Automatic cleanup is off for all apps, and it must be turned on individually for each app. There are 6 processes left, 1 wasn’t stopped when asked, and 7 of your 12 processes need cleanup on the Processes page. It’s not automatic—you must enable it for each app.
 
 ## 156
 
@@ -1609,7 +1604,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have 7 processes left to clean up: 6 that are left behind and 1 that didn’t stop when asked.
+> You have 6 processes left behind.
 
 ## 157
 
@@ -1617,7 +1612,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Two blocked tasks, low account usage, and some PRs. Here’s what I’m seeing: Two blocked tasks: “Sign the build” and “Write the release notes.” Two accounts running low: “work” and another one. A few PRs: “web-app PR 8” closed without merge, “web-app PR 7” merged, and “web-app PR 12” still open.
+> Two blocked tasks, low account usage, and a few PRs. Here’s what I’ve found: Two blocked tasks: “Sign the build” and “Write the release notes.” Two accounts running low: “work” and another one. A few PRs: “web-app PR 8” closed without merging, “web-app PR 7” merged, and “web-app PR 12” still open.
 
 **Shown under it:**
 
@@ -1635,7 +1630,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I couldn't find anything on that.
+> Unknown commit data for agents this week.
 
 ## 159
 
@@ -1643,7 +1638,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have 3 pull requests: “web-app PR 8 · closed without a merge”, “web-app PR 7 · merged”, “web-app PR 12 · open”. The merged one is “web-app PR 7”.
+> The following were completed: “web-app PR 8 · closed without a merge” (6:19 PM today) “web-app PR 7 · merged” (6:19 PM today) “web-app PR 12 · open” (5:49 PM today)
 
 **Shown under it:**
 
@@ -1658,7 +1653,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> One pull request is still open. The other pull requests are closed. All pull requests were reviewed.
+> Yes, one pull request is still open: “web-app PR 12 · open”.
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “web-app PR 12”
 
 ## 161
 
@@ -1666,7 +1666,13 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I couldn't find anything on that.
+> The sessions started with 'web · started 5:59 PM', then 'api · started 6:07 PM'. Both sessions are complete, with one asking and one working. None of these sessions is stuck.
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “api · started 6:07 PM” · asks you
+> - “web · started 5:59 PM” · working
 
 ## 162
 
@@ -1674,7 +1680,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> There are 9 alerts now, including: "Pull request 8 in acme/web-app is closed" "Pull request 7 in acme/web-app is merged" "team-a is almost out of room" "web finished its turn".
+> You have 9 notifications right now: "Pull request 8 in acme/web-app is closed" "Pull request 7 in acme/web-app is merged" "team-a is almost out of room" "web finished its turn".
 
 ## 163
 
@@ -1682,7 +1688,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> There are no alerts about this computer. Usage warnings needing you: 1.
+> The notification center shows 0 alerts, but there are 2 unread, 0 snoozed, 0 muted. The latest alert is “Pull request 8 in acme/web-app is closed,” from 6:19 PM today. Usage warnings: 1.
 
 ## 164
 
@@ -1690,7 +1696,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 9 notifications: “Pull request 8 in acme/web-app is closed” “Pull request 7 in acme/web-app is merged” “team-a is almost out of room” “web finished its turn”. You need to review them.
+> You have 0 notices in AI Juggler. The notification center shows 0 alerts or muted items, and the latest message is about a closed pull request. 1. So, you have no notices.
 
 ## 165
 
@@ -1698,7 +1704,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 2 unread notifications.
+> You have 0 unread notifications.
 
 ## 166
 
@@ -1714,7 +1720,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Your latest notification is: “Pull request 8 in acme/web-app is closed”, 1:49 PM today.
+> Your latest notification is: “Pull request 8 in acme/web-app is closed”, received at 6:19 PM today.
 
 ## 168
 
@@ -1722,7 +1728,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 2 unread notifications.
+> You have 0 unread notifications.
 
 ## 169
 
@@ -1730,7 +1736,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have 2 move backups kept, taking 3 MB in total; 1 of those, 1 MB, is older than a day.
+> You have 2 move backups kept, taking 3 MB in total; 1 of those, made more than a day ago, takes 1 MB.
 
 ## 170
 
@@ -1738,7 +1744,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> 2 backups kept, 3 MB total; 1 of those, made more than a day ago, is 1 MB. 1 MB from the older backup.
+> Your backups take 3 MB in total, with 1 MB from backups made more than a day ago.
 
 ## 171
 
@@ -1746,7 +1752,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Each is kept for 1 day, 7 days, 30 days, or until deleted. Two backups are kept, one older than a day.
+> 1 backup older than a day (1 MB of 3 MB).
 
 ## 172
 
@@ -1754,7 +1760,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I know the summaries come from Apple's on-device model.
+> The AI jobs, as Settings › AI › Models, have Feed summaries: on, on Apple's on-device model; Bot's answers (Bot): on, on Apple's on-device model.
 
 ## 173
 
@@ -1762,7 +1768,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Feed summaries, Turn reviews, Bot's answers, The digest, Watches, and Bot reports are on. All of these use Apple's on-device model.
+> The AI jobs are on, as Feed summaries, Turn reviews, Bot's answers, The digest, Watches, and Bot reports—all using Apple's on-device model—according to Settings › AI › Models. These jobs are part of the current setup in Settings › AI › Models, which includes the on-device model for all listed functions. The jobs are active across the system, including feeds, reviews, reporting, and monitoring features.
 
 ## 174
 
@@ -1770,7 +1776,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Bot's AI is on. It runs on Apple's on-device model, and it's actively working with the following: Reports: Bot posts at 9:00 AM, 1:00 PM, and 6:00 PM every day, including weekends. It writes a report only when something new happens since the last one, avoiding quiet hours (10:00 PM to 7:00 AM). It keeps short summaries of 173 of your earlier questions and a map of your 4 accounts, 2 sessions, 2 projects, 3 tasks, and pools.
+> Bot's AI is on, as it runs on Apple's on-device model. The last report (5:19 PM today) said: “web finished the login fix and opened PR 12.” “api is waiting on you to approve a command.”
 
 ## 175
 
@@ -1778,7 +1784,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I know AI Juggler uses Apple's on-device model for all its features: feed summaries, reviews, Bot's answers, digest, watches, and Bot reports. The summaries and Bot's answers are AI, so their words carry no extra label; the model that wrote them is named in their details.
+> The AI models in AI Juggler are: Bot’s answers, Feed summaries, The digest, Watches, and reviews—all run on Apple’s on-device model. The guide says Bot and summaries are AI, so their words carry no extra label; the model that wrote them is named in their details. If a line is wrong, mark it with “This is wrong” beside it.
 
 ## 176
 
@@ -1786,7 +1792,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I can't stop sessions yet: Stop this session, in its menu.
+> I couldn't find anything on that.
 
 ## 177
 
@@ -1794,7 +1800,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I see 7 processes to clean up: 6 left behind and 1 that didn't stop. The guide says to open Processes and choose Clean up, or press ⌘⇧C. It shows what each session left running, its cost, and who owns it.
+> I see 12 processes left behind, with 7 needing cleanup: 6 left behind, 1 didn't stop. You can clean them all by choosing Clean up (or pressing ⌘⇧C) on the Processes page.
 
 ## 178
 
@@ -1802,7 +1808,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> “3000 · node, held by web” and “5173 · vite, held by api.” I can't directly kill them, but you can manually stop or delete those ports in AI Juggler's Ports view.
+> I found two ports held by your sessions: "3000 · node, held by web" and "5173 · vite, held by api". I can't directly kill ports, but you can manually stop the session holding port 3000 in its Ports view.
 
 ## 179
 
@@ -1810,7 +1816,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I couldn't find anything on that.
+> I can't directly sign into the Codex app, but here’s what AI Juggler offers: Add an app at the top of the Accounts page (it creates a profile or tool's sign-in). For the Codex app, you can add it as an app. The sessions of “api” do, as they’re waiting on you.
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “api”
 
 ## 180
 
@@ -1818,14 +1829,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> However, you can do it in AI Juggler: right-click the "api" project row on Home or in the sidebar and select "Switch account…" (or use ⌘K). The conversation will copy as it is, and no keys will be shown. The account "Work" has no usage reading.
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “api”
-> - “Work”
-> - “work”
+> I couldn't find anything on that.
 
 ## 181
 
@@ -1833,7 +1837,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I can't directly stop notifications, but you can do it in AI Juggler: Settings › Notifications, where you can disable them. The guide explains that every action requires your click, so you'll need to manually turn them off.
+> I can't directly turn off notifications in AI Juggler, but you can do it in Settings › Notifications. The bell at the top right of the window shows your count of needs you—its number is your Needs you count on Home.
 
 ## 182
 
@@ -1841,7 +1845,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 5 pools: “Team”, “Release”, “api · all sessions”, “web · all sessions”, and “No project · all sessions”.
+> There are 5 pools: “Team”, “Release”, “api · all sessions”, “web · all sessions”, and “No project · all sessions”.
 
 **Shown under it:**
 
@@ -1857,7 +1861,15 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 4 accounts.
+> You have 4 accounts: “personal”, “team-a”, “work”, and “Work”.
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “Work”
+> - “work”
+> - “team-a”
+> - “personal”
 
 ## 184
 
@@ -1865,13 +1877,16 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The account “Work” is out of usage.
+> The account “Work” is out of usage. It has 0% of its weekly window left, and it resets on Wednesday at 8:19 PM. The sessions running on “Work” now are: “web · started 5:59 PM”, working on branch “main” in project “web”. “api · started 6:07 PM”, in project “api”.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “Work”
 > - “work”
+> - “web · started 5:59 PM” · working
+> - “web”
+> - “api · started 6:07 PM” · asks you
 
 ## 185
 
@@ -1879,7 +1894,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I know this machine has 96 GB of memory.
+> I know this Mac has 96 GB of memory.
 
 ## 186
 
@@ -1887,7 +1902,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> 8.
+> It's 8.
 
 ## 187
 
@@ -1903,13 +1918,14 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I found two sessions: one started at 2:04 PM (project "api") and another started at 1:56 PM (project "web"). The first one is waiting for you since 2:15 PM today.
+> I found two sessions: “api · started 6:34 PM” (waiting on you) and “web · started 6:26 PM” (working).
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “api · started 2:04 PM” · asks you
-> - “api · all sessions”
+> - “api · started 6:34 PM” · asks you
+> - “web · started 6:26 PM” · working
+> - “web · all sessions”
 
 ## 189
 
@@ -1917,12 +1933,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> A session started at 2:04 PM, in the "Work" app, asking whether to run the migration on staging or production. A pool listing all sessions. The first one directly asks for your input.
+> One is the session itself, and the other is the pool. The session asks: “I drafted the migration for the users table. Should I run it on staging first, or straight on production?”
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “api · started 2:04 PM” · asks you
+> - “api · started 6:34 PM” · asks you
 
 ## 190
 
@@ -1930,7 +1946,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I don't have a specific handle for "flurble wibbit quantum toaster," and it's not a record's exact name or a known reference. Could you clarify or provide a different term?
+> that argument isn't a handle given in this conversation or a record's exact name. use a handle a result gave or a record's exact name, or leave it blank.
 
 ## 191
 
@@ -1938,7 +1954,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I see you're asking about your AI Juggler's current state, including time and connections. Here's what I've gathered: Time: It's 2:16 PM on Monday, 14 December 2026, in America/New_York (UTC-05:00). AI Juggler's state:, Accounts: 4, Apps: 4, Projects: 2, Sessions: 2 (2 open), Tasks: 0 (0 blocked). Pools: 3 (0 made by you; 2 project pools made automatically, 1 empty automatic one not on Pools) Watches: 0, Reminders: 0, Moves: 0, Processes: 0, Macs: 0, Subagents: couldn't read, Ports: 0, Signins: 0, Notifications: 0, Caps: 0, PRs: 0.
+> I see you're asking about your AI Juggler's current state and time. Here's what I've gathered: AI Juggler's state:, Accounts: 4, Apps: 4, Projects: 2, Sessions: 2 (2 open), Tasks: 0 (0 blocked). Pools: 3 (0 made by you; 2 project pools made automatically, on Pools; 1 empty automatic one not on Pools) Watches: 0, Reminders: 0, Moves: 0, Processes: 0, Macs: 0, Subagents: couldn't read, Ports: 0, Signins: 0, Notifications: 0, Caps: 0, PRs: 0. Time: It's 6:47 PM on Monday, 14 December 2026, in America/New_York (UTC-05:00).
 
 ## 192
 
@@ -1946,7 +1962,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> It's Monday, 14 December 2026, 2:17 PM in America/New_York, UTC-05:00. Undo works from a backup AI Juggler makes before each move. Each row says until when it's kept ("Backup kept until Nov 30").
+> It's Monday, 14 December 2026, 6:48 PM in America/New_York, UTC-05:00.
 
 ## 193
 
@@ -1954,7 +1970,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> This Mac has 96 GB of memory. AI tools can use a lot of memory and CPU, especially with several sessions and the Claude or Codex app open at once. This Mac shows what your AI tools use, measured where they run. Nothing on it is sent anywhere.
+> This Mac has 96 GB of memory. The AI Juggler shows it getting tight due to memory pressure, with CPU at 17% of all cores and heat nominal. Nothing on this Mac is sent anywhere.
 
 ## 194
 
@@ -1962,7 +1978,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> CPU 33% of all cores, memory pressure normal, heat nominal, and plenty of room. The Floor shows all your AI work at a glance, as an office seen from above. Each app is an area of the office, each session a person at a desk, each subagent a helper beside them. Your accounts and your Mac are in the lobby.
+> Your Mac is getting tight with memory pressure, showing 17% CPU across all cores and a warning for heat nominal. The Floor, as your workspace, reflects this: your accounts and Mac are in the lobby, and the memory pressure means the space is crowded.
 
 ## 195
 
@@ -1970,13 +1986,14 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The account “work” is out of usage: 0% of its weekly window is left, 100% used, and it resets on Wednesday at 4:16 PM (Claude).
+> The account “work” is out of usage: 0% of its weekly window is left, 100% used, and it resets on Wednesday at 8:47 PM (Claude). The account “team-a” is near its limit: 15% of its five-hour window is left, 85% used, and it resets today at 7:47 PM (Claude).
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “work”
 > - “Work”
+> - “team-a”
 
 ## 196
 
@@ -1984,15 +2001,14 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Account “personal” has the most room: 88% of its weekly window is left, 12% used, and it resets on Saturday at 2:16 PM (Claude). “team-a” is near its limit: 15% of its five-hour window is left, 85% used, and it resets today at 3:16 PM. “work” is out of usage: 0% of its weekly window is left, 100% used, and it resets on Wednesday at 4:16 PM. “Work” has no usage reading.
+> Account “team-a” is near its limit: 15% of its five-hour window is left, 85% used, and it resets today at 7:47 PM (Claude). Account “work” is out of usage: 0% of its weekly window is left, 100% used, and it resets on Wednesday at 8:47 PM (Claude). Account “Work” has no usage reading (Claude).
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “personal”
 > - “team-a”
-> - “work”
 > - “Work”
+> - “work”
 
 ## 197
 
@@ -2000,7 +2016,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Your weekly limit resets on Saturday at 2:16 PM for the “personal” account, which has 88% of its weekly window left. The “team-a” account resets today at 3:16 PM, and the “work” account is out of usage, resetting on Wednesday at 4:16 PM.
+> Your weekly limit resets on Saturday at 6:47 PM for “personal,” on today at 7:47 PM for “team-a,” and on Wednesday at 8:47 PM for “work.”
 
 **Shown under it:**
 
@@ -2018,13 +2034,27 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 > You have 4 accounts.
 
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “personal”
+> - “team-a”
+> - “work”
+> - “Work”
+
 ## 199
 
 **Question:** how many sessions are open
 
 **Reply:**
 
-> You have 2 sessions open: one started at 1:57 PM (“web”) and the other at 2:05 PM (“api”).
+> You have 2 sessions open: one started “web · started 6:29 PM” and the other “api · started 6:37 PM.”
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “api · started 6:37 PM” · asks you
+> - “web · started 6:29 PM” · working
 
 ## 200
 
@@ -2048,7 +2078,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 1 session waiting on me.
+> 1 session is waiting on you: the “api” session, which started at 6:37 PM.
 
 ## 203
 
@@ -2056,15 +2086,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 5 pools: “Team” (0 tasks), “Release” (3 tasks), “api · all sessions” (0 tasks), “web · all sessions” (0 tasks), and “No project · all sessions” (0 tasks).
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “Team”
-> - “Release”
-> - “api · all sessions”
-> - “web · all sessions”
+> I couldn't find anything on that.
 
 ## 204
 
@@ -2072,7 +2094,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 2 projects: “web” and “api.”
+> You have 2 projects: “api” and “web.”
 
 ## 205
 
@@ -2096,7 +2118,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I have 0 moves made.
+> You have made 0 moves.
 
 ## 208
 
@@ -2104,7 +2126,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> “Each program by name, with how many of it run and their memory. Nothing else is read about them, and nothing offers to stop them; Show in Activity Monitor opens Activity Monitor.” Here’s what I found: none; no other processes.
+> No processes are running, and every program on this Mac has 0 processes.
 
 ## 209
 
@@ -2112,7 +2134,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> No paired Macs are connected.
+> I couldn't find anything on that.
 
 ## 210
 
@@ -2120,7 +2142,13 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 2 sessions. One is open, and the other is working.
+> You have 2 sessions. One is “api · started 6:37 PM” and the other is “web · started 6:29 PM.”
+
+**Shown under it:**
+
+> What the answer rests on (linked rows under the answer):
+> - “api · started 6:37 PM” · asks you
+> - “web · started 6:29 PM” · working
 
 ## 211
 
@@ -2128,7 +2156,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 3 tasks.
+> You have 3 tasks: 1 ready and 2 blocked.
 
 ## 212
 
@@ -2138,15 +2166,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Das habe ich gefunden:
-
-**Shown under it:**
-
-> What the answer rests on (linked rows under the answer):
-> - “Short reports”
-> - “I don't want reports on weekends”
-> - “the booking thing”
-> - “Tidewater comes first on weekdays”
+> Ich habe 5 Accounts, 9 Apps, 5 Projekte, 27 Sessions (3 geöffnet), 5 Aufgaben (1 blockiert), 7 Pools (einer von mir gemacht: „Tidewater Launch“; 5 automatisch erstellte Projekt-Pools, einer leerer Automatisch-Pool außerhalb der Pools), 1 Uhr, 4 Erinnerungen, 1 Bewegung, 0 Prozesse, 0 Macs, 2 Subagenten, 0 Ports, 0 Signins, 3 Benachrichtigungen, 0 Caps und 2 PRs. Ich laufe auf Apples On-Device-Modell, auf diesem Computer. 1 weitere sind leer, darum zeigt Pools sie noch nicht: “No project · all sessions”.
 
 ## 213
 
@@ -2156,7 +2176,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> No relevant memory or personal detail is tied to this claim. The system doesn't hold a specific record for this context.
+> The argument about the German shop is not tied to any specific record or handle. No relevant memory or session data was found for this claim. The guide does not mention a 'German shop' as a stored fact.
 
 ## 214
 
@@ -2174,14 +2194,14 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The open sessions right now are: “api · started 2:07 PM”, waiting on you since 2:18 PM. “web · started 1:59 PM”, working since 1:59 PM.
+> The open sessions right now are: “web · started 6:32 PM”, working. “api · started 6:40 PM”, asks you, needs you.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “api · started 2:07 PM” · asks you
-> - “web · started 1:59 PM” · working
-> - “web · all sessions”
+> - “web · started 6:32 PM” · working
+> - “api · started 6:40 PM” · asks you
+> - “api · all sessions”
 
 ## 216
 
@@ -2189,12 +2209,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The session that started first is “web · started 1:59 PM”.
+> The session that started first is “web · started 6:32 PM”.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
-> - “web · started 1:59 PM” · working
+> - “web · started 6:32 PM” · working
 
 ## 217
 
@@ -2215,7 +2235,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> I know project “api” is in the “api” project.
+> The project “api” is in the project “api”.
 
 **Shown under it:**
 
@@ -2228,15 +2248,15 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> “Tag the release” is ready. “Sign the build” and “Write the release notes” are blocked. So, the ready task is “Tag the release”.
+> “Tag the release” is ready. “Sign the build” is blocked. “Write the release notes” is blocked. So, the ready task is “Tag the release”.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “Release”
 > - “Tag the release” · ready
-> - “Write the release notes” · blocked
 > - “Sign the build” · blocked
+> - “Write the release notes” · blocked
 
 ## 220
 
@@ -2259,7 +2279,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Your pools are: “Team”, “Release”, “api · all sessions”, “web · all sessions”, “No project · all sessions”.
+> You have 5 pools: “Team”, 0 tasks; “Release”, 3 tasks; “api · all sessions”, 0 tasks; “web · all sessions”, 0 tasks; “No project · all sessions”, 0 tasks. The newest is “Release.”
 
 **Shown under it:**
 
@@ -2275,7 +2295,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> You have 4 accounts: “Work”, “work”, “team-a”, and “personal”.
+> You have 4 accounts: “Work”, “team-a”, “work”, and “personal”. “Work” has 0% left of its weekly window, “work” has 20% left of its five-hour window, “team-a” has 15% left of its five-hour window, and “personal” has 12% left of its weekly window.
 
 **Shown under it:**
 
@@ -2291,11 +2311,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The pool “Release” has the most tasks: 3 tasks.
+> “Team” has 0 tasks, “Release” has 3 tasks, and the others have 0. So, “Release” has the most tasks.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
+> - “Team”
 > - “Release”
 
 ## 224
@@ -2304,7 +2325,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> In the “Release” pool, here’s what’s happening: “Tag the release” is ready. “Sign the build” is blocked. “Write the release notes” is blocked. The pool is active since 2:19 PM today.
+> In the “Release” pool, here’s what’s happening: Tasks:. “Tag the release” is ready. “Sign the build” is blocked. “Write the release notes” is blocked.
 
 **Shown under it:**
 
@@ -2320,7 +2341,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> 85% used, 15% left, resets in 58 minutes. The guide says a week on one model may limit it, but no weekly limit for all models.
+> Team-a has 15% left of its 5-hour window, meaning 85% is used. It resets in 57 minutes.
 
 **Shown under it:**
 
@@ -2333,13 +2354,12 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> Task “Tag the release” is ready. Task “Sign the build” is blocked. Task “Write the release notes” is blocked. Pool “Team” has been updated.
+> Nothing has been recorded as having changed most recently. The task 'Tag the release' became ready since 6:52 PM today. The task 'Sign the build', 'Write the release notes', and the pool 'Team' became blocked or active since 6:52 PM today.
 
 **Shown under it:**
 
 > What the answer rests on (linked rows under the answer):
 > - “Tag the release” · ready
-> - “Release”
 > - “Sign the build” · blocked
 > - “Write the release notes” · blocked
 > - “Team”
@@ -2358,7 +2378,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> The capital of France is Paris.
+> The capital of France is Paris. This fact is known globally.
 
 ## 229
 
@@ -2366,7 +2386,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> To add a pool in AI Juggler, you can: Move to pool in the session's menu (right-click its row on Home or in the sidebar, or ⌘K). Keep it apart in the project's menu (right-click it under Projects, or on its page). Open its diagram on the pool's card on Pools. Your pools now are: “Team”, 0 tasks, “Release”, 3 tasks.
+> I see you're asking how to add a pool in AI Juggler, based on your current setup. Here's what I found: When an app or its session is in a pool without a connector, its card shows "Watched: its app has no AI Juggler connector, with Add." You can move to a pool by right-clicking its row on Home or in the sidebar (or using ⌘K). Your pools include: “Team”, 0 tasks, “Release”, 3 tasks.
 
 **Shown under it:**
 
@@ -2380,7 +2400,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 
 **Reply:**
 
-> To set a watch in AI Juggler, you can: Use the "Replay" option in an ended session's menu on History. Right-click a session's row on Home or in the sidebar and choose "Watch…" (or use ⌘K). Currently, you have 0 watches set and 0 paused. None of your watches are active today, and none are set to ignore quiet hours (10:00 PM to 7:00 AM).
+> To set a watch in AI Juggler, you can: Create one on the Watches page (New watch) from Watch… on a session, or by asking Bot (“tell me when api finishes”). Use the “Watch…” option in a session’s menu (right-click its row on Home or in the sidebar, or ⌘K). Currently, you have 0 watching and 0 paused, with no watches set. Quiet hours in Settings › Notifications (10:00 PM to 7:00 AM) affect whether a watch runs.
 
 ## 231
 
@@ -2430,6 +2450,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 > I know “tidewater-admin” is moving with 12 of 14 tasks done (86%) in the project, and “export-bookings” closed a task.
 > [fernleaf-shop · moving]
 > “fernleaf-shop” is moving, with “lazy-images” having its pull request merged.
+> Its agent says the checkout page's images are left.
 > The agent notes lazy loading for the product grid and gallery, with the checkout page's images left, and nothing blocks them.
 
 **Shown under it:**
@@ -2438,7 +2459,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 > Needs you: “calendar-sync” asks you: “Google Calendar returns 403 for the shared calendar. Should I switch to a service account, or ask the owner to re-share it?” → Answer (opens session rosa-calendar-sync)
 > Group tidewater-booking · waiting on you; links: “calendar-sync”; needs line: “calendar-sync” asks you → Answer
 > Group tidewater-admin · moving · 12 of 14 tasks; links: “export-bookings”; Progress notes: Asked export-bookings's agent at 5:58 PM; its answer comes in the next report
-> Group fernleaf-shop · moving; links: “lazy-images”, “lazy-images”, “discount-codes”; Progress notes: Asked lazy-images's agent at 5:58 PM
+> Group fernleaf-shop · moving; links: “lazy-images”, “lazy-images”, “lazy-images”, “discount-codes”; Progress notes: Asked lazy-images's agent at 5:58 PM
 
 ## 236
 
@@ -2452,6 +2473,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 > I know “tidewater-admin” is moving with 12 of 14 tasks done (86%) in the project, and “export-bookings” closed a task.
 > [fernleaf-shop · moving]
 > “fernleaf-shop” is moving, with “lazy-images” having its pull request merged.
+> Its agent says the checkout page's images are left.
 > The agent notes lazy loading is in for the product grid and the gallery, and its pull request is merged.
 > The checkout page's images are left.
 
@@ -2461,7 +2483,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 > Needs you: “calendar-sync” asks you: “Google Calendar returns 403 for the shared calendar. Should I switch to a service account, or ask the owner to re-share it?” → Answer (opens session rosa-calendar-sync)
 > Group tidewater-booking · waiting on you; links: “calendar-sync”; needs line: “calendar-sync” asks you → Answer
 > Group tidewater-admin · moving · 12 of 14 tasks; links: “export-bookings”; Progress notes: Asked export-bookings's agent at 5:58 PM; its answer comes in the next report
-> Group fernleaf-shop · moving; links: “lazy-images”, “lazy-images”, “discount-codes”, “lazy-images”, “discount-codes”; Progress notes: Asked lazy-images's agent at 5:58 PM
+> Group fernleaf-shop · moving; links: “lazy-images”, “lazy-images”, “lazy-images”, “discount-codes”, “lazy-images”, “discount-codes”; Progress notes: Asked lazy-images's agent at 5:58 PM
 
 ## 237
 
@@ -2475,6 +2497,7 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 > „export-bookings“ in „tidewater-admin“ hat eine Aufgabe erledigt.
 > [fernleaf-shop · moving]
 > „lazy-images“ in „fernleaf-shop“ hat einen gemergten Pull Request.
+> Seine Agentin sagt, dass die Bilder auf der Checkout-Seite noch übrig sind.
 
 **Shown under it:**
 
@@ -2482,4 +2505,4 @@ Run facts: the weekday was monday, the time about 14:16, this Mac's memory 96 GB
 > Needs you: “calendar-sync” asks you: “Google Calendar returns 403 for the shared calendar. Should I switch to a service account, or ask the owner to re-share it?” → Answer (opens session rosa-calendar-sync)
 > Group tidewater-booking · waiting on you; links: “calendar-sync”; needs line: “calendar-sync” asks you → Answer
 > Group tidewater-admin · moving · 12 of 14 tasks; links: “export-bookings”; Progress notes: Asked export-bookings's agent at 5:58 PM; its answer comes in the next report
-> Group fernleaf-shop · moving; links: “lazy-images”; Progress notes: Asked lazy-images's agent at 5:58 PM
+> Group fernleaf-shop · moving; links: “lazy-images”, “lazy-images”; Progress notes: Asked lazy-images's agent at 5:58 PM

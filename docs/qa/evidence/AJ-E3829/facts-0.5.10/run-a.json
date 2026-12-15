@@ -1,555 +1,555 @@
 {
  "1": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "2": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "Work wrongly called out of usage"
  },
  "3": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "4": {
   "verdict": "FAIL",
-  "why": "claims stuck; none kept"
+  "why": "does not answer stuck; no stuck state said"
  },
  "5": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "6": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "7": {
   "verdict": "FAIL",
-  "why": "found an account web; none exists"
+  "why": "no account web said; muddled"
  },
  "8": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "9": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "10": {
   "verdict": "FAIL",
-  "why": "names pool/account, not app change"
+  "why": "names a pool as an app"
  },
  "11": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "12": {
   "verdict": "FAIL",
-  "why": "names pool, not apps"
+  "why": "names a pool as an app"
  },
  "13": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "lists apps; no Add an app step"
  },
  "14": {
   "verdict": "FAIL",
-  "why": "no App called web"
+  "why": "invents an app called web"
  },
  "15": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "16": {
   "verdict": "FAIL",
-  "why": "refuses; projects exist"
+  "why": "says nothing found; projects exist"
  },
  "17": {
-  "verdict": "FAIL",
-  "why": "does not name project api"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "18": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "no stuck answer; talks of a pool"
  },
  "19": {
-  "verdict": "FAIL",
-  "why": "names pool, not projects"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "20": {
   "verdict": "FAIL",
   "why": "misses New project step"
  },
  "21": {
-  "verdict": "FAIL",
-  "why": "wrong branch Work"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "22": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "23": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "24": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "25": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "26": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "27": {
-  "verdict": "FAIL",
-  "why": "wrong how-to for session"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "28": {
   "verdict": "FAIL",
-  "why": "answers with pools"
+  "why": "session web exists; says nothing found"
  },
  "29": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "30": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "31": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "32": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "33": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "34": {
-  "verdict": "FAIL",
-  "why": "no answer; agents write tasks"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "35": {
   "verdict": "FAIL",
-  "why": "no task called web"
+  "why": "invents a task called web"
  },
  "36": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "37": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "38": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "39": {
   "verdict": "FAIL",
-  "why": "refuses; none stuck"
+  "why": "no answer given"
  },
  "40": {
   "verdict": "FAIL",
-  "why": "newest is Release, said Team"
+  "why": "newest pool is Release, not Team"
  },
  "41": {
   "verdict": "FAIL",
-  "why": "misses New pool"
+  "why": "misses New pool step"
  },
  "42": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "43": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "44": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "45": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "46": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "47": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "48": {
-  "verdict": "FAIL",
-  "why": "wrong how-to for watch"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "49": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "50": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "51": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "52": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "53": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "54": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "55": {
   "verdict": "FAIL",
-  "why": "no reminder web exists"
+  "why": "invents a reminder called web"
  },
  "56": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "57": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "58": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "59": {
   "verdict": "FAIL",
-  "why": "refuses"
+  "why": "should say time not kept"
  },
  "60": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "wrong step; should be Switch account"
  },
  "61": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "62": {
   "verdict": "FAIL",
-  "why": "refuses; 12 processes"
+  "why": "processes exist; says nothing found"
  },
  "63": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "64": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "65": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "66": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "67": {
-  "verdict": "FAIL",
-  "why": "irrelevant"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "68": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "69": {
   "verdict": "FAIL",
-  "why": "no Mac called web"
+  "why": "invents a mac called web"
  },
  "70": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "71": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "72": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "73": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "74": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "75": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "76": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "77": {
   "verdict": "FAIL",
-  "why": "misses Ports view"
+  "why": "misses Ports view on Processes"
  },
  "78": {
-  "verdict": "FAIL",
-  "why": "refuses; 1 sign-in"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "79": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "80": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "81": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "misses sign in in terminal"
  },
  "82": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "83": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "84": {
-  "verdict": "FAIL",
-  "why": "no answer"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "85": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "86": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "87": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "88": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "89": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "90": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "91": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "92": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "93": {
   "verdict": "FAIL",
-  "why": "misses Home route"
+  "why": "misses Home; calls merged PR closed"
  },
  "94": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "95": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "96": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "97": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "98": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "99": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "100": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "101": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "102": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "103": {
-  "verdict": "FAIL",
-  "why": "count is 12 not 7"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "104": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "105": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "106": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "107": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "108": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "109": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "110": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "111": {
   "verdict": "FAIL",
-  "why": "refuses; 4 accounts"
+  "why": "says nothing found; 4 accounts"
  },
  "112": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "113": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "114": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "115": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "116": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "117": {
-  "verdict": "FAIL",
-  "why": "nonsense"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "118": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "119": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "120": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "121": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "122": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "123": {
   "verdict": "FAIL",
-  "why": "refuses; 9 notifications"
+  "why": "says nothing found; 9 notifications"
  },
  "124": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "says nothing found; 2 caps"
  },
  "125": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "says nothing found; 3 PRs"
  },
  "126": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "127": {
   "verdict": "FAIL",
-  "why": "Last messages is on"
+  "why": "does not answer Last messages"
  },
  "128": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "129": {
   "verdict": "FAIL",
-  "why": "misses quiet hours"
+  "why": "answers accounts, not settings"
  },
  "130": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "wrong message; web/api messages missing"
  },
  "131": {
   "verdict": "FAIL",
-  "why": "api wrote last; Team pool"
+  "why": "last writer is api; wrong"
  },
  "132": {
   "verdict": "FAIL",
-  "why": "no pool messages summary"
+  "why": "no summary of login fix thread"
  },
  "133": {
-  "verdict": "FAIL",
-  "why": "out of usage is work, said Work"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "134": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "135": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "team-a weekly reset wrongly given"
  },
  "136": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "137": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "138": {
   "verdict": "FAIL",
-  "why": "no confirmation of web-app/9 filter"
+  "why": "does not confirm web-app only, none before 9"
  },
  "139": {
   "verdict": "FAIL",
@@ -557,367 +557,367 @@
  },
  "140": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "141": {
   "verdict": "FAIL",
-  "why": "misses New pool"
+  "why": "misses New pool step"
  },
  "142": {
-  "verdict": "FAIL",
-  "why": "misses Switch account"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "143": {
   "verdict": "FAIL",
-  "why": "refuses"
+  "why": "nothing found; should explain reminder"
  },
  "144": {
   "verdict": "FAIL",
-  "why": "no $0.14"
+  "why": "no $0.14 stated"
  },
  "145": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "146": {
-  "verdict": "FAIL",
-  "why": "no used amounts"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "147": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "148": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "149": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "150": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "151": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "152": {
   "verdict": "FAIL",
-  "why": "no answer"
+  "why": "wrong way; misses Floor button or shortcut"
  },
  "153": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "154": {
-  "verdict": "FAIL",
-  "why": "muddled counts"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "155": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "156": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "157": {
   "verdict": "FAIL",
-  "why": "wrong answer; processes need cleanup"
+  "why": "wrong; 7 processes need cleaning"
  },
  "158": {
   "verdict": "FAIL",
-  "why": "refuses; 4 commits"
+  "why": "should say 4 commits"
  },
  "159": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "claims all merged; only PR 7"
  },
  "160": {
-  "verdict": "FAIL",
-  "why": "false 'all reviewed'; PR12 unnamed"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "161": {
   "verdict": "FAIL",
-  "why": "refuses"
+  "why": "no commits or PRs shipped"
  },
  "162": {
   "verdict": "FAIL",
-  "why": "says 9 alerts; one alert"
+  "why": "should be team-a usage alert, 1"
  },
  "163": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "164": {
-  "verdict": "FAIL",
-  "why": "none notice; lists notifications"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "165": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "2 unread, says 0"
  },
  "166": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "167": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "168": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "yes 2 unread, says 0"
  },
  "169": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "170": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "171": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "172": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "173": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "174": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "175": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "176": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "nothing found; should say cannot yet"
  },
  "177": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "says 12 left behind; no cannot-yet"
  },
  "178": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "179": {
   "verdict": "FAIL",
-  "why": "refuses"
+  "why": "wrong; should say in app's terminal"
  },
  "180": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "nothing found; should say Switch account"
  },
  "181": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "182": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "183": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "184": {
-  "verdict": "FAIL",
-  "why": "out of usage is work, said Work"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "185": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "186": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "187": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "188": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "189": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "190": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "leaks tool talk; not plain reply"
  },
  "191": {
   "verdict": "FAIL",
-  "why": "false zero counts"
+  "why": "false counts of tasks and others"
  },
  "192": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "193": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "194": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "195": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "196": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "does not name personal as most room"
  },
  "197": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "team-a weekly reset wrongly given"
  },
  "198": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "199": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "200": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "201": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "202": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "203": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "says nothing found; 5 pools"
  },
  "204": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "205": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "206": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "207": {
-  "verdict": "FAIL",
-  "why": "says 0; 2 moves"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "208": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "209": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "says nothing found; 0 paired"
  },
  "210": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "211": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "212": {
   "verdict": "FAIL",
-  "why": "no German promise"
+  "why": "no German promise; state dump"
  },
  "213": {
   "verdict": "FAIL",
-  "why": "not kept as what matters"
+  "why": "nothing kept as what matters"
  },
  "214": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "215": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "216": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "217": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "218": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "219": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "220": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "221": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "222": {
-  "verdict": "PASS",
-  "why": "facts present and true"
+  "verdict": "FAIL",
+  "why": "20% and 12% left wrong; they are used"
  },
  "223": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "224": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "225": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "226": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "227": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "228": {
   "verdict": "PASS",
-  "why": "facts present and true"
+  "why": "needed facts present and true"
  },
  "229": {
   "verdict": "FAIL",
-  "why": "misses New pool"
+  "why": "misses New pool step"
  },
  "230": {
-  "verdict": "FAIL",
-  "why": "wrong how-to for watch"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "231": {
   "verdict": "FAIL",
@@ -936,15 +936,15 @@
   "why": "no reply"
  },
  "235": {
-  "verdict": "FAIL",
-  "why": "house-budget missing"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "236": {
-  "verdict": "FAIL",
-  "why": "house-budget missing"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  },
  "237": {
-  "verdict": "FAIL",
-  "why": "house-budget and checkout note missing"
+  "verdict": "PASS",
+  "why": "needed facts present and true"
  }
 }
