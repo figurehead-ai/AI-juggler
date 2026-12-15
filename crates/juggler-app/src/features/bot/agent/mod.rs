@@ -28,6 +28,7 @@ pub mod did;
 mod disclaims;
 mod ending;
 mod fields;
+pub(crate) mod found;
 pub mod given;
 mod handed;
 mod mend;
@@ -43,6 +44,8 @@ mod skipped;
 mod subs;
 pub use seeded::Place;
 
+#[cfg(test)]
+mod run12_tests;
 #[cfg(test)]
 mod seeding_tests;
 #[cfg(test)]
@@ -403,6 +406,9 @@ struct Run<'a, 'm> {
     world: Vec<String>,
     you: Vec<String>,
     shown: String,
+    /// 0.5.10: the send-back note as the last request placed it (its quoted
+    /// draft perhaps shortened), so what was sent leaves exactly it out.
+    note_sent: std::cell::RefCell<Option<String>>,
     engine_name: Option<String>,
     facts_read: Vec<String>,
     used: Used,
@@ -518,6 +524,7 @@ pub fn run_from(
         listed: Vec::new(),
         world: Vec::new(),
         shown: String::new(),
+        note_sent: std::cell::RefCell::new(None),
         engine_name: None,
         facts_read: Vec::new(),
         used: carried.used,
@@ -776,20 +783,27 @@ impl Run<'_, '_> {
         // Now beside every question (the coordinator's call: a word list
         // misses "is it Friday?", "how long until my 6pm reset" and every
         // other language; about 15 tokens).
-        goal.push(self.now_line());
-        goal.extend(self.this_computer_line());
+        let now = self.now_line();
+        let this = self.this_computer_line();
         if let Some(told) = &self.retry {
-            // 0.5.7: within what the goal's core share has left (a long
-            // refused draft failed the question with no words).
+            // 0.5.10 (the coordinator's decision: on the report loop the
+            // briefing question, "Asked about", "Now" and "This Mac" filled
+            // Apple's 200-token goal share, and the note went out as a bare
+            // "…"): the send-back outranks the goal's other lines. Room
+            // comes from the lowest-ranked first, This Mac, then Now's date
+            // (its time of day stays), never the question; only the draft
+            // quoted inside the note shortens, and a note that still doesn't
+            // fit whole goes as it is: the goal is core, and takes the
+            // context's droppable room. By budget rank, never by words.
             let share = self.row.share("goal").map_or(0, |s| s.tokens);
-            let used: u32 = goal
-                .iter()
-                .map(|line| crate::features::ai::run::estimate(line).saturating_add(1))
-                .sum();
-            goal.push(given::fit_note(
-                &format!("Note from AI Juggler: {told}"),
-                share.saturating_sub(used).saturating_sub(4),
-            ));
+            let note = format!("Note from AI Juggler: {told}");
+            let (lines, fitted) = given::goal_with_note(&goal, &now, this.as_deref(), &note, share);
+            goal = lines;
+            goal.push(fitted.clone());
+            *self.note_sent.borrow_mut() = Some(fitted);
+        } else {
+            goal.push(now);
+            goal.extend(this);
         }
         let mut notes: Vec<String> = self
             .notes

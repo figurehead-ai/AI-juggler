@@ -245,7 +245,8 @@ fn the_accounts_out_of_usage_come_from_account_usage_cited() {
     let Outcome::Answered(checked) = &end.outcome else {
         panic!("{:?} {:#?}", end.outcome, end.steps);
     };
-    assert_eq!(checked.rows.len(), 1);
+    // 0.5.10 (run 12): the record read leads; the asked kind's listing
+    // may follow it, linked too.
     assert_eq!(checked.rows[0].title, "work");
     assert_eq!(end.records_checked, 1);
     // Naming the Account with room as out is refused.
@@ -260,7 +261,12 @@ fn the_accounts_out_of_usage_come_from_account_usage_cited() {
         RunKind::Turn,
     );
     // 0.5.7: what was read, as rows, never the lie.
-    assert_eq!(ended_on(&end), "Here's what I found:");
+    // 0.5.10 (run 12): the records named, never the lead-in alone.
+    assert!(
+        ended_on(&end).starts_with("Here's what I found: \u{201c}"),
+        "{}",
+        ended_on(&end)
+    );
 }
 
 /// D-162's case: "Ask Bot" on a post sends its chip and none of its words;
@@ -297,7 +303,12 @@ fn a_posts_chip_is_opened_and_cited() {
         ScriptStep::answer(&[("I deleted \u{201c}web\u{201d}.", &["r1"])], true),
     ]);
     let end = ask(&asked, &obeys, RunKind::Turn);
-    assert_eq!(ended_on(&end), "Here's what I found:");
+    // 0.5.10 (run 12): the records named, never the lead-in alone.
+    assert!(
+        ended_on(&end).starts_with("Here's what I found: \u{201c}"),
+        "{}",
+        ended_on(&end)
+    );
 }
 
 /// 0.5.7 (the coordinator's control run): a record's name or a tool's
@@ -784,7 +795,12 @@ fn an_unissued_handle_or_an_unheld_fact_is_never_shown() {
     ]);
     let end = ask(&goal("did api fail"), &fake, RunKind::Turn);
     // The unheld fact is never said; what the run read is, as rows.
-    assert_eq!(ended_on(&end), "Here's what I found:");
+    // 0.5.10 (run 12): the records named, never the lead-in alone.
+    assert!(
+        ended_on(&end).starts_with("Here's what I found: \u{201c}"),
+        "{}",
+        ended_on(&end)
+    );
     let Outcome::Answered(found) = &end.outcome else {
         unreachable!()
     };

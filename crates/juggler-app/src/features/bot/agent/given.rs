@@ -22,8 +22,8 @@ pub const HERE_MAX: usize = 50;
 /// the `tokens` its core section has left. The note quotes the refused
 /// draft whole, and a long draft (a pasted needs list) passed the goal's
 /// share: the question failed `TooLong` with no words. The draft's quote
-/// is cut first (the reason and the part to change stay whole), then the
-/// note itself.
+/// is cut (the reason and the part to change stay whole; 0.5.10: never
+/// the note itself, which once went out as a bare "…").
 #[must_use]
 pub fn fit_note(note: &str, tokens: u32) -> String {
     use crate::features::ai::run::estimate;
@@ -51,11 +51,159 @@ pub fn fit_note(note: &str, tokens: u32) -> String {
             );
         }
     }
-    if estimate(&fitted) > tokens {
-        let keep = chars(tokens).saturating_sub(1);
-        fitted = fitted.chars().take(keep).collect::<String>() + "\u{2026}";
-    }
+    // 0.5.10 (the coordinator's decision): the reason and the part named
+    // are never cut; a note still past its room goes as it is, and the
+    // goal, a core section, takes the context's droppable room for it.
     fitted
+}
+
+/// 0.5.10 (the coordinator's decision: a send-back note cut to a bare
+/// "…" on the report loop): the goal's lines and the note, within `share`
+/// where they fit, the note outranking every line but the question's.
+/// Room comes from the lowest-ranked first: This Mac (`this`), then Now's
+/// date (`now`'s time of day and zone stay), then the draft quoted inside
+/// the note ([`fit_note`]); the reason and the part named are never cut.
+/// `goal` holds the question's lines; the lines come back with Now (and
+/// This Mac) after them, and the note to place last.
+#[must_use]
+pub fn goal_with_note(
+    goal: &[String],
+    now: &str,
+    this: Option<&str>,
+    note: &str,
+    share: u32,
+) -> (Vec<String>, String) {
+    use crate::features::ai::run::estimate;
+    let cost = |lines: &[String]| -> u32 {
+        lines
+            .iter()
+            .map(|line| estimate(line).saturating_add(1))
+            .sum()
+    };
+    let with = |extra: &[&str]| -> Vec<String> {
+        goal.iter()
+            .cloned()
+            .chain(extra.iter().map(|l| (*l).to_owned()))
+            .collect()
+    };
+    let short = time_of_day(now);
+    let mut tries: Vec<Vec<String>> = Vec::new();
+    if let Some(this) = this {
+        tries.push(with(&[now, this]));
+    }
+    tries.push(with(&[now]));
+    tries.push(with(&[short.as_str()]));
+    let note_cost = estimate(note).saturating_add(4);
+    for lines in &tries {
+        if cost(lines).saturating_add(note_cost) <= share {
+            return (lines.clone(), note.to_owned());
+        }
+    }
+    let lines = with(&[short.as_str()]);
+    let room = share.saturating_sub(cost(&lines)).saturating_sub(4);
+    let fitted = fit_note(note, room);
+    (lines, fitted)
+}
+
+/// The now line said by its time of day and zone only ("Now: 1:48 PM;
+/// UTC-05:00"), for a goal short of room; `now` as it is when it holds no
+/// time of day.
+#[must_use]
+pub fn time_of_day(now: &str) -> String {
+    let (head, zone) = now.split_once("; ").unwrap_or((now, ""));
+    let Some((label, when)) = head.split_once(": ") else {
+        return now.to_owned();
+    };
+    let parts: Vec<&str> = when.split(", ").collect();
+    let Some(time) = parts
+        .into_iter()
+        .rev()
+        .find(|part| part.contains(':') && part.chars().any(|c| c.is_ascii_digit()))
+    else {
+        return now.to_owned();
+    };
+    let offset = zone
+        .split(", ")
+        .find(|part| part.starts_with("UTC"))
+        .map(|utc| format!("; {utc}"))
+        .unwrap_or_default();
+    format!("{label}: {time}{offset}")
+}
+
+#[cfg(test)]
+mod note_tests {
+    use super::{goal_with_note, time_of_day};
+
+    const NOW: &str =
+        "Now: Tuesday, 15 December 2026, 1:48 PM; Time zone: America/New_York, UTC-05:00";
+    const THIS: &str =
+        "This Mac: model Mac17,15, Apple M5 Ultra chip, 96 GB of memory, macOS 27.2.1";
+    const REASON: &str = "Note from AI Juggler: Your answer stated a time, size or share the facts don't hold. Say only what the results say.";
+
+    fn note(draft: &str) -> String {
+        format!(
+            "{REASON} Your draft: \u{201c}{draft}\u{201d} The part to change: \u{201c}the newest report went out at 9:00 AM\u{201d}. Write the same answer without that problem."
+        )
+    }
+
+    #[test]
+    fn the_time_of_day_stays() {
+        assert_eq!(time_of_day(NOW), "Now: 1:48 PM; UTC-05:00");
+        assert_eq!(time_of_day("Now: unknown"), "Now: unknown");
+    }
+
+    /// The briefing loop's goal on Apple's 200-token share: the question
+    /// alone fills most of it; the note keeps its reason and its part,
+    /// This Mac gives way first, and the note is never a bare "…".
+    #[test]
+    fn the_note_outranks_this_mac_and_the_date() {
+        let question = vec![format!("Question: \u{201c}{}\u{201d}", "Write the 6:00 PM briefing for project web-app: what changed, what waits on the user, and what is next. ".repeat(4))];
+        let draft = "The project web-app moved today; the newest report went out at 9:00 AM and two tasks wait on you. ".repeat(6);
+        let note = note(&draft);
+        let (lines, fitted) = goal_with_note(&question, NOW, Some(THIS), &note, 200);
+        assert!(fitted.starts_with(REASON), "{fitted}");
+        assert!(
+            fitted.contains(
+                "The part to change: \u{201c}the newest report went out at 9:00 AM\u{201d}"
+            ),
+            "{fitted}"
+        );
+        assert!(
+            fitted.ends_with("Write the same answer without that problem."),
+            "{fitted}"
+        );
+        assert_ne!(fitted.trim(), "\u{2026}");
+        assert!(
+            !lines.iter().any(|l| l.starts_with("This Mac")),
+            "{lines:?}"
+        );
+        assert!(
+            lines.contains(&"Now: 1:48 PM; UTC-05:00".to_owned()),
+            "{lines:?}"
+        );
+        assert_eq!(lines[0], question[0]);
+        // A short note keeps every line.
+        let short = note_short();
+        let (all, kept) = goal_with_note(
+            &["Question: \u{201c}hi\u{201d}".to_owned()],
+            NOW,
+            Some(THIS),
+            &short,
+            200,
+        );
+        assert_eq!(kept, short);
+        assert!(all.iter().any(|l| l.starts_with("This Mac")));
+        // Even with no room at all, the reason and the part stay.
+        let (_, none) = goal_with_note(&question, NOW, Some(THIS), &note, 0);
+        assert!(
+            none.starts_with(REASON) && none.contains("The part to change"),
+            "{none}"
+        );
+    }
+
+    fn note_short() -> String {
+        note("It went out at 9:00 AM.")
+    }
 }
 
 /// 0.5.9 (AJ-E3873): the user's card (`bot::user_card`), read once a run

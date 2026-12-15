@@ -133,6 +133,29 @@ impl Run<'_, '_> {
         last: Option<&serde_json::Value>,
         otherwise: Outcome,
     ) -> Outcome {
+        let outcome = self.settled_on(sink, last, otherwise);
+        // 0.5.10 (run 12): a question's reply never ends on a lead-in
+        // alone ("Here's what I found:"), whatever path made it: code's
+        // found lines for the question say what it holds.
+        match outcome {
+            Outcome::Answered(checked)
+                if self.cx.kind == RunKind::Turn
+                    && super::found::lead_in_only(
+                        checked.parts.iter().map(|p| p.text.as_str()),
+                    ) =>
+            {
+                Outcome::Answered(self.found())
+            }
+            other => other,
+        }
+    }
+
+    fn settled_on(
+        &mut self,
+        sink: &mut dyn RunSink,
+        last: Option<&serde_json::Value>,
+        otherwise: Outcome,
+    ) -> Outcome {
         // 0.5.10 (run 10, 127 and 185): the claims this run's drafts were
         // refused for, judged as the first draft was; a redraft saying one
         // of the first draft's again ends on code's own lines.
@@ -359,88 +382,136 @@ impl Run<'_, '_> {
         })
     }
 
-    /// What the run found, in Bot's own words: the records it read as
-    /// linked rows under "Here's what I found:" (the last list first);
-    /// else what the context holds about what was asked; else what it
-    /// read about itself. `None` when it found none of those.
+    /// What the run found, in Bot's own words, never a lead-in alone
+    /// (0.5.10, run 12: "List my tasks." posted "Here's what I found:"
+    /// over 2 of the 3 tasks; "Find the app called web." pasted context
+    /// lines about a project and a pool). In order: the records the run
+    /// read of the kind asked, named (the last list first), then this
+    /// computer's line for a question about it and the asked kind's
+    /// complete listing, which the context holds, said by code with every
+    /// record it names linked ([`super::found::listing`]); else the
+    /// records the question or the screen points at, of the kind asked,
+    /// one plain sentence each; else what it read about itself. `None`
+    /// when it found none of those.
     pub(super) fn found_lines(&self) -> Option<Checked> {
-        let de = self.goal.lang == BotLang::De;
-        let mut handles: Vec<String> = self.listed.clone();
+        let lang = self.goal.lang;
+        let asked = super::asked::kinds_of(&self.goal.question);
+        let asked_words = crate::features::bot::check::words(&self.goal.question);
+        let mut sentences: Vec<String> = Vec::new();
+        let mut handles: Vec<String> = Vec::new();
+        // The records the run read, of the kind asked (any, when none
+        // is), named (the last list first).
+        let of_asked = |row: &crate::features::bot::dto::BotRowInfo| {
+            asked.is_empty()
+                || asked
+                    .iter()
+                    .any(|k| crate::features::ai::kinds::spec(*k).row == Some(row.kind))
+        };
+        let mut read: Vec<String> = self.listed.clone();
         for at in 0..self.refs.rows().count() {
             let handle = format!("r{}", at + 1);
-            if self.read.contains(&handle) && !handles.contains(&handle) {
-                handles.push(handle);
+            if self.read.contains(&handle) && !read.contains(&handle) {
+                read.push(handle);
             }
         }
-        let rows: Vec<_> = handles
-            .iter()
-            .filter_map(|h| self.refs.row(h).cloned())
-            .take(FOUND_MAX)
-            .collect();
-        if !rows.is_empty() {
-            let cites = (1..=rows.len())
-                .filter_map(|n| u32::try_from(n).ok())
+        read.retain(|h| self.refs.row(h).is_some_and(of_asked));
+        read.truncate(FOUND_MAX);
+        if !read.is_empty() {
+            let titles: Vec<String> = read
+                .iter()
+                .filter_map(|h| self.refs.row(h).map(|r| r.title.clone()))
                 .collect();
-            return Some(Checked {
-                parts: vec![BotWrittenPart {
-                    text: if de {
-                        "Das habe ich gefunden:"
-                    } else {
-                        "Here's what I found:"
+            sentences.push(super::found::rows_said(&titles, lang));
+            handles.extend(read);
+        }
+        // This computer's own line for a question about it (run 11: "how
+        // much memory this machine has ?" ended on a count of every kind),
+        // and the asked kind's complete listing, which the context holds
+        // (run 12: "List my tasks." posted 2 of its 3 tasks).
+        if crate::features::ai::kinds::this_computer(&asked_words) {
+            sentences.extend(
+                self.this_computer_line()
+                    .map(|l| super::found::sentence(&l)),
+            );
+        }
+        for line in &self.world {
+            if let Some(said) = super::found::listing(line, &asked, lang) {
+                sentences.extend(said.sentences);
+                for handle in said.handles {
+                    if !handles.contains(&handle) {
+                        handles.push(handle);
                     }
-                    .to_owned(),
-                    cites,
-                }],
-                rows,
-                general: false,
-            });
+                }
+            }
+        }
+        if !sentences.is_empty() {
+            return Some(self.said_with_rows(sentences, &handles));
         }
         // 0.5.10 (AJ-E3888, the coordinator's ruling: "when did Work last
-        // hit its limit?" fell back to Bot's report node's line): what the
-        // context holds about the record asked or talked about comes
-        // first, in code's words; Bot's own facts only when none is.
-        let mut pointed: Vec<String> = self
+        // hit its limit?" fell back to Bot's report node's line): the
+        // record asked or talked about comes first; Bot's own facts only
+        // when none is. Run 12: one plain sentence per record, of the
+        // kind asked, its facts on its linked row; never the line pasted.
+        for line in self
             .world
             .iter()
             .filter(|line| super::seeded::pointed_at(line))
-            .map(|line| super::given::tidy(line.trim_start_matches("- ")))
-            .filter(|line| !line.is_empty())
-            .collect();
-        // 0.5.10 (run 11: "how much memory this machine has ?" ended on a
-        // count of every kind, and "Zeige meine laufende subagenten." on
-        // English): this computer's own line for a question about it, and
-        // the complete listing of a kind asked, said in the reader's
-        // language.
-        if pointed.is_empty() {
-            let asked_words = crate::features::bot::check::words(&self.goal.question);
-            if crate::features::ai::kinds::this_computer(&asked_words) {
-                pointed.extend(self.this_computer_line());
+        {
+            if let Some((text, handle)) = super::found::pointed(line, &asked, lang) {
+                sentences.push(text);
+                handles.extend(handle);
             }
-            let asked = super::asked::kinds_of(&self.goal.question);
-            pointed.extend(
-                self.world
-                    .iter()
-                    .filter_map(|line| listing_said(line, &asked, self.goal.lang)),
-            );
         }
-        let facts = if pointed.is_empty() {
-            &self.about_facts
-        } else {
-            &pointed
-        };
-        let parts: Vec<BotWrittenPart> = facts
+        if !sentences.is_empty() {
+            return Some(self.said_with_rows(sentences, &handles));
+        }
+        let parts: Vec<BotWrittenPart> = self
+            .about_facts
             .iter()
             .take(FACTS_MAX)
             .map(|fact| BotWrittenPart {
-                text: fact.clone(),
+                text: super::found::sentence(fact),
                 cites: Vec::new(),
             })
+            .filter(|part| !part.text.is_empty())
             .collect();
         (!parts.is_empty()).then_some(Checked {
             parts,
             rows: Vec::new(),
             general: true,
         })
+    }
+
+    /// Code's `sentences`, each its own part, the records `handles` name
+    /// as linked rows (each sentence citing the rows its names are), in
+    /// order; general when none is a record.
+    fn said_with_rows(&self, sentences: Vec<String>, handles: &[String]) -> Checked {
+        let rows: Vec<_> = handles
+            .iter()
+            .filter_map(|h| self.refs.row(h).cloned())
+            .take(FOUND_MAX)
+            .collect();
+        let parts = sentences
+            .into_iter()
+            .map(|text| {
+                let cites = rows
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, row)| {
+                        !row.title.is_empty()
+                            && (text.contains(&format!("\u{201c}{}\u{201d}", row.title))
+                                || text.contains(&format!("\u{201e}{}\u{201c}", row.title)))
+                    })
+                    .filter_map(|(at, _)| u32::try_from(at + 1).ok())
+                    .collect();
+                BotWrittenPart { text, cites }
+            })
+            .collect();
+        Checked {
+            general: rows.is_empty(),
+            parts,
+            rows,
+        }
     }
 
     fn record_answer(
@@ -650,9 +721,16 @@ impl Run<'_, '_> {
     /// a miscount quoted back made its own number "given").
     fn sent(&self) -> String {
         match &self.retry {
-            Some(told) => self
-                .shown
-                .replace(&format!("Note from AI Juggler: {told}"), ""),
+            Some(told) => {
+                let whole = self
+                    .shown
+                    .replace(&format!("Note from AI Juggler: {told}"), "");
+                // The note as placed, its quoted draft perhaps shortened.
+                match self.note_sent.borrow().as_deref() {
+                    Some(placed) => whole.replace(placed, ""),
+                    None => whole,
+                }
+            }
             None => self.shown.clone(),
         }
     }
@@ -717,48 +795,6 @@ impl Run<'_, '_> {
 #[cfg(test)]
 #[path = "loop_regressions_tests.rs"]
 mod loop_regressions_tests;
-
-/// 0.5.10 (run 11): a complete listing of a kind in `asked` ("Every one
-/// of your laufende Subagenten (read by code, complete: 2): “api”, “web”;
-/// no other …"), said as code's own sentence in `lang`: "Du hast 2
-/// laufende Subagenten: „api“, „web“."; `None` for any other line.
-fn listing_said(
-    line: &str,
-    asked: &[crate::features::ai::kinds::Kind],
-    lang: BotLang,
-) -> Option<String> {
-    let rest = line
-        .trim_start_matches("- ")
-        .strip_prefix("Every one of your ")?;
-    let (noun, rest) = rest.split_once(" (read by code, complete: ")?;
-    let kind = *crate::features::ai::kinds::named(&crate::features::bot::check::words(noun))
-        .first()
-        .filter(|k| asked.contains(k))?;
-    let total: u32 = rest
-        .split(|c: char| !c.is_ascii_digit())
-        .next()?
-        .parse()
-        .ok()?;
-    let (_, body) = rest.split_once("): ")?;
-    let (names, _) = body.split_once("; no other ")?;
-    let names = crate::features::bot::check::quoted(names);
-    let noun = crate::features::ai::kinds::spec(kind).noun(total, lang);
-    let de = lang == BotLang::De;
-    let quote = |n: &String| {
-        if de {
-            format!("\u{201e}{n}\u{201c}")
-        } else {
-            format!("\u{201c}{n}\u{201d}")
-        }
-    };
-    let said: Vec<String> = names.iter().map(quote).collect();
-    let lead = if de { "Du hast" } else { "You have" };
-    Some(if said.is_empty() {
-        format!("{lead} {total} {noun}.")
-    } else {
-        format!("{lead} {total} {noun}: {}.", said.join(", "))
-    })
-}
 
 #[cfg(test)]
 #[path = "run11_tests.rs"]

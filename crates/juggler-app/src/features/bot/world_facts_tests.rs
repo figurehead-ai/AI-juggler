@@ -154,6 +154,10 @@ fn the_listings_say_start_order_pools_and_task_counts() {
         "{line}"
     );
     assert!(!line.contains("the newest: "), "{line}");
+    // Each question on its own (0.5.10, run 12: the first one's answer,
+    // now code's sentences rather than a bare lead-in, and its sessions
+    // talked about would ride along as a follow-up's context).
+    let (_dir, state) = super::real_model_tests::count_state();
     let prompt = told(
         &state,
         "which pool has the most tasks",
@@ -169,6 +173,7 @@ fn the_listings_say_start_order_pools_and_task_counts() {
         pools.contains("\u{201c}Team\u{201d} [r") && pools.contains(", 0 tasks"),
         "{pools}"
     );
+    let (_dir, state) = super::real_model_tests::count_state();
     let prompt = told(&state, "list my tasks", None, "Three tasks.");
     let tasks = line_with(&prompt, "Every one of your tasks");
     assert!(tasks.contains("in pool \u{201c}Release\u{201d}"), "{tasks}");

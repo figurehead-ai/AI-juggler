@@ -174,8 +174,13 @@ pub(super) fn shown(end: &RunEnd, model_name: String) -> Shown {
             } else {
                 out.outcome = BotOutcome::Answered;
                 out.written = Some(BotWritten {
+                    // 0.5.10 (run 12): the records named, never a
+                    // lead-in alone.
                     parts: vec![super::dto::BotWrittenPart {
-                        text: "Here's what I found:".to_owned(),
+                        text: super::agent::found::rows_said(
+                            &rows.iter().map(|r| r.title.clone()).collect::<Vec<_>>(),
+                            super::dto::BotLang::En,
+                        ),
                         cites: (1..=rows.len())
                             .filter_map(|n| u32::try_from(n).ok())
                             .collect(),
