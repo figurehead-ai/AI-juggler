@@ -68,6 +68,16 @@ env:
   CARGO_TERM_COLOR: never
 
 jobs:
+  # First: every channel's file in the repository, dry-run as the last
+  # three released app versions read it (remote-config-check.yml). A file
+  # that fails it is never published; only `publish` waits for it, so the
+  # daily expiry check and the weekly re-sign of the live files never do.
+  check:
+    name: check
+    permissions:
+      contents: read
+    uses: $/.github/workflows/remote-config-check.yml
+
   plan:
     name: plan
     runs-on: ubuntu-latest
@@ -142,7 +152,7 @@ jobs:
 
   publish:
     name: publish ${{ matrix.channel }}
-    needs: plan
+    needs: [plan, check]
     if: needs.plan.outputs.publish != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30

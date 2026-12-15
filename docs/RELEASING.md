@@ -302,7 +302,13 @@ low-load check before a push. A release goes like this:
    pre-push hook's preflight and its own targeted tests. The release PR to
    `main` is opened as a draft and stays one until step 5. Main's ruleset
    asks for a pull request, and blocks force-pushes and deletion; it
-   requires no status check, since no CI runs on the PR.
+   requires no status check, since no CI runs on the PR. No workflow runs
+   on a pull request at all: Release rehearsal and supply-chain (zizmor,
+   Scorecard) run on a push to `main`, and the remote configuration's check
+   on a push to `main` and as the first job `publish` waits for in
+   publish-config.yml. Before a push, `preflight.sh` runs actionlint and
+   zizmor when `.github/` changed and the configuration's dry run
+   (`scripts/remote_config_dry_run.sh`) when `config/remote/` changed.
 4. **Before the merge: the full preflight on a still tree.** No session
    edits the branch while `just preflight-full` runs on its head. That run
    is the gate a merge passes.

@@ -45,7 +45,9 @@
 # - `--static` (2026-12-14, the maintainer: a push to a branch saves work;
 #   the gate is the merge to main): the release notes, the static checks
 #   (`just verify-static`), the UI's lint and the dead- and copied-code
-#   check. No build of the tests, no tests: minutes. scripts/hooks/pre-push
+#   check, and (every mode) actionlint and zizmor when .github/ changed and
+#   the remote configuration's dry run when config/remote/ changed. No
+#   build of the tests, no tests: minutes. scripts/hooks/pre-push
 #   runs it itself on a commit pushed to any branch but main that no
 #   preflight passed yet.
 # - `--commit SHA` checks that commit instead of HEAD (the hook's push).
@@ -208,6 +210,27 @@ if ! step "static (just verify-static)" just verify-static; then
   TESTS=none
   echo "  the static checks failed: stopping before the tests (fix them first; the log names each)."
   finish
+fi
+# What a push to a branch can't leave to CI any more (2026-12-14: no
+# workflow runs on a pull request): the workflows and the remote
+# configuration, checked here when they changed against the base.
+changed_here() { ! git rev-parse -q --verify "$BASE" >/dev/null || [ -n "$(git diff --name-only "$BASE" HEAD -- "$@")" ]; }
+if changed_here .github; then
+  # The $/ self-repository uses are deliberate (541fe423e); actionlint
+  # doesn't know them.
+  if command -v actionlint >/dev/null; then
+    step "workflows: actionlint" actionlint -ignore 'ref is missing' -ignore 'is not following the format'
+  else
+    skip "workflows: actionlint" "not installed on this Mac"
+  fi
+  if command -v zizmor >/dev/null; then
+    step "workflows: zizmor" zizmor --offline .github/
+  else
+    skip "workflows: zizmor" "not installed on this Mac; supply-chain.yml runs it on main"
+  fi
+fi
+if changed_here config/remote crates/juggler-remote-config scripts/remote_config_released.sh scripts/remote_config_dry_run.sh .github/workflows/remote-config-check.yml; then
+  step "remote configuration: dry run (last 3 releases)" ./scripts/remote_config_dry_run.sh
 fi
 if [ "$MODE" = static ]; then
   # verify-static skips the copied-code check where ui/node_modules is

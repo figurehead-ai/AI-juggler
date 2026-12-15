@@ -90,8 +90,10 @@ CI runs every one of them after a merge to `main`, split across GitHub's
 runners ([ADR-0025](docs/adr/0025-heavy-gates-on-github-runners.md)); it
 doesn't run on pull requests, so the local checks are the gate before a
 merge, and Nightly builds only a commit CI passed.
-The pre-push hook runs only the static checks on a push to any branch but
-`main` (minutes; never skipped); a push to `main`, and a release's merge,
+No workflow runs on a pull request; a change to `.github/` or
+`config/remote/` gets actionlint, zizmor and the configuration's dry run
+in the local checks instead. The pre-push hook runs only the static
+checks on a push to any branch but `main` (minutes; never skipped); a push to `main`, and a release's merge,
 need `just preflight-full` on that exact commit. To run the tests before a
 push, use the fast local check:
 
