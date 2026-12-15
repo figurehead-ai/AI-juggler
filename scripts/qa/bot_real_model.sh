@@ -245,15 +245,18 @@ for q in over:
     echo "FAIL the run: $(grep -m1 -A6 -E 'panicked|not real reports' "$log" | tr '\n' ' ' | cut -c1-400)"
   fi
 } >"$report"
-# AJ-E3888: their lines, and their failure as the run's last line.
+# AJ-E3888: their lines, and their failure as the run's last line. The
+# gate's verdict is read before their lines go in (0.5.10: read after,
+# the last line was always theirs, so the run exited 1 every time and a
+# failed memory run never showed).
+gate_last="$(tail -1 "$report")"
 grep -oE '^(memory|onboarding|first-minutes) .*' "$memory_log" >>"$report" || true
-if [[ "$memory_run" != ran && "$(tail -1 "$report")" == SCORING* ]]; then
+if [[ "$gate_last" == SCORING* && "$memory_run" != ran ]]; then
   echo "$memory_run" >>"$report"
-elif [[ "$(tail -1 "$report")" == SCORING* ]]; then
+elif [[ "$gate_last" == SCORING* ]]; then
   # The pending line stays last.
-  pending="$(grep -m1 '^SCORING PENDING' "$report")"
   grep -v '^SCORING PENDING' "$report" >"$report.tmp" && mv "$report.tmp" "$report"
-  echo "$pending" >>"$report"
+  echo "$gate_last" >>"$report"
 fi
 tail -1 "$report"
 [[ "$(tail -1 "$report")" == SCORING* ]]
