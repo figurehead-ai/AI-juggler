@@ -108,6 +108,15 @@ fn row(kind: BotRowKind, title: &str, state: Option<BotState>) -> Row {
     row
 }
 
+fn words(checked: &Checked) -> String {
+    checked
+        .parts
+        .iter()
+        .map(|p| p.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// Run 8's 202 rows, in its handles' order (r1 … r6).
 fn sessions_202() -> Vec<Row> {
     vec![
@@ -360,4 +369,25 @@ fn run_8_195_an_account_with_no_reading_has_no_figure() {
             turn.plain(right)
         );
     }
+}
+
+/// 10: the fallback drops "The account “Work” was updated since 2:01 AM
+/// today." (Accounts keep no time of change) and keeps the pool's.
+#[test]
+fn run_8_10_a_change_time_of_an_untimed_record_is_dropped() {
+    let mut team = row(BotRowKind::Pool, "Team", None);
+    team.at_ms = Some(1);
+    let rows = [team, row(BotRowKind::Account, "Work", None)];
+    let context = "- What changed lately, newest first (read by code; why: the question says \u{201c}changed\u{201d}): pool \u{201c}Team\u{201d} [r1] since 2:01 AM today\n- Every one of your Apps (read by code, complete: 4): \u{201c}claude-code CLI \u{b7} personal\u{201d}, \u{201c}claude-code CLI \u{b7} team-a\u{201d}, \u{201c}claude-code CLI \u{b7} Work\u{201d}, \u{201c}claude-code CLI \u{b7} work\u{201d}; no other Apps\n- r2: account \u{201c}Work\u{201d}, for Claude";
+    let turn = Turn::new("Which app changed most recently?", context, &rows);
+    let draft = "I found the latest changes in your apps:\n\n- The pool \u{201c}Team\u{201d} was updated since 2:01 AM today.\n- The account \u{201c}Work\u{201d} was updated since 2:01 AM today.\n\nBoth are the most recent.";
+    let kept = turn.check_as(&plain(draft), FALLBACK).unwrap();
+    let said = words(&kept);
+    assert!(!said.contains("account \u{201c}Work\u{201d}"), "{said}");
+    assert!(said.contains("pool \u{201c}Team\u{201d}"), "{said}");
+    assert_eq!(
+        turn.plain("The account \u{201c}Work\u{201d} was updated since 2:01 AM today.")
+            .err(),
+        Some(Refusal::Fact)
+    );
 }

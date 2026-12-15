@@ -722,6 +722,17 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     if quotes_the_unseen(sentences.iter().map(|(t, _)| t.as_str()), cx) {
         return Err(Refusal::Ungrounded);
     }
+    // 0.5.10 (run 8, 10): when a record changed, said of records that
+    // keep no time of change.
+    if sentences.iter().any(|(t, cites)| {
+        let handles: Vec<String> = cites
+            .iter()
+            .filter_map(|h| row_handle(cx.refs, h))
+            .collect();
+        said_states::untimed_change(t, &handles, cx.refs)
+    }) {
+        return Err(Refusal::Fact);
+    }
     // 0.5.10 (run 8, 14 and 55): "the app called “web”" when every App
     // was listed and none is.
     if sentences

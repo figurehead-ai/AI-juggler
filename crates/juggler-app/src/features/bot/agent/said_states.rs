@@ -103,3 +103,26 @@ pub(super) fn unheld(sentences: &[(String, Vec<String>)], refs: &RefTable) -> Op
     }
     None
 }
+
+/// The words that say when a record last changed.
+const CHANGED: [&str; 5] = ["since", "updated", "changed", "modified", "edited"];
+
+/// 0.5.10 (run 8, 10: "Which app changed most recently?" ended on "The
+/// account “Work” was updated since 2:01 AM today." of an Account with no
+/// time of change): a sentence saying when the records it cites changed,
+/// a clock time with it, where none of them keeps a time of change. A
+/// provable fault, so the fallback drops the sentence too.
+pub(super) fn untimed_change(text: &str, cites: &[String], refs: &RefTable) -> bool {
+    let (_, own) = split_quotes(text);
+    let said = words(&own);
+    let clock = own
+        .chars()
+        .collect::<Vec<_>>()
+        .windows(3)
+        .any(|w| w[0].is_ascii_digit() && w[1] == ':' && w[2].is_ascii_digit());
+    if !clock || !said.iter().any(|w| CHANGED.contains(&w.as_str())) {
+        return false;
+    }
+    let rows: Vec<&Row> = cites.iter().filter_map(|h| refs.row(h)).collect();
+    !rows.is_empty() && rows.iter().all(|r| r.at_ms.is_none())
+}
