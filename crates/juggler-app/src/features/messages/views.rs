@@ -320,6 +320,15 @@ pub struct PeekedMessage {
 /// Storage failures.
 pub fn peek(state: &Arc<AppState>, pool_id: &str, limit: u32) -> AppResult<Vec<PeekedMessage>> {
     let storage = lock_storage_arc(state)?;
+    peek_in(&storage, pool_id, limit)
+}
+
+/// [`peek`], on storage already held (the world model's pool line).
+///
+/// # Errors
+///
+/// Storage failures.
+pub fn peek_in(storage: &Storage, pool_id: &str, limit: u32) -> AppResult<Vec<PeekedMessage>> {
     let repo = storage.messages();
     let mut out: Vec<PeekedMessage> = Vec::new();
     for thread in repo.threads(Some(pool_id), None, None, 4)? {

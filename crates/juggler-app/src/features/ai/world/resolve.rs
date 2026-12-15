@@ -401,7 +401,13 @@ fn project_line(world: &World, id: &str, name: &str, scores: FacetScores<'_>) ->
 
 /// 220, 221 (the misses audit: a pool's line had no contents): a pool's
 /// line, its tasks by name with their states, how many in each state.
-fn pool_line(world: &World, id: &str, name: &str, scores: FacetScores<'_>) -> Resolved {
+fn pool_line(
+    storage: &Storage,
+    world: &World,
+    id: &str,
+    name: &str,
+    scores: FacetScores<'_>,
+) -> Resolved {
     let tasks: Vec<&BotRowInfo> = world
         .tasks
         .iter()
@@ -437,6 +443,25 @@ fn pool_line(world: &World, id: &str, name: &str, scores: FacetScores<'_>) -> Re
                 } else {
                     String::new()
                 }
+            ),
+        ));
+    }
+    // 0.5.10 (run 8, case 130: "What are the latest messages in the
+    // Team pool?" got a made-up message): whether its members wrote, who
+    // wrote last and when. The words stay with `pool_messages`, read on
+    // this computer's engine while Last messages is on.
+    if let Ok(newest) = crate::features::messages::views::peek_in(storage, id, 1) {
+        facts.push((
+            Some(Facet::Pool),
+            newest.first().map_or_else(
+                || "no messages".to_owned(),
+                |m| {
+                    format!(
+                        "newest message from {}, {} (its words aren't here)",
+                        quoted(&crate::features::bot::guard::guard_name(&m.sender).cleaned),
+                        age_words(world.now_ms, m.at_ms)
+                    )
+                },
             ),
         ));
     }
@@ -667,7 +692,7 @@ fn pools(ask: &Ask<'_>) -> Option<Resolved> {
                 .find(|p| p.id == id)
                 .map(|p| p.title.clone())
         })
-        .map(|name| pool_line(world, id, &name, ask.scores))
+        .map(|name| pool_line(ask.storage, world, id, &name, ask.scores))
 }
 
 fn memories(ask: &Ask<'_>) -> Option<Resolved> {
