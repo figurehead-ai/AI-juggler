@@ -25,6 +25,10 @@ use super::counted::miscounted;
 pub use super::counted::{count_spoken, unlisted_said};
 use super::counted::{counts_said, miscounted_in, state_key, states_a_count};
 pub(super) use super::disclaims::hedges;
+
+#[cfg(test)]
+#[path = "run8_tests.rs"]
+mod run8_tests;
 #[cfg(test)]
 pub use super::disclaims::{denies_reach_for_test, disclaims_acting_for_test};
 
