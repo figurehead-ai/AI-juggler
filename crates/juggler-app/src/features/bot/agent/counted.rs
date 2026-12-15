@@ -512,8 +512,13 @@ pub(super) fn yours(text: String) -> String {
         let kind = words
             .take(2)
             .any(|w| kind_of_noun(&w.to_lowercase()).is_some());
+        // 0.5.10 (run 12): the model voiced the user's card in the first
+        // person ("I have … 5 pools (2 made by me: …)"); said as the
+        // user's, its "made by me" is theirs too.
         if counted && kind {
-            return format!("You have {rest}");
+            return format!("You have {rest}")
+                .replace(" made by me", " made by you")
+                .replace(" created by me", " created by you");
         }
     }
     for opener in ["I know it's ", "I know it is ", "I know the time is "] {

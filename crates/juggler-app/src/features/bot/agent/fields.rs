@@ -890,7 +890,10 @@ pub(super) fn result_after_a_read(text: &str) -> Option<String> {
     let lower = text.to_lowercase();
     let mut rest = None;
     for lead in ["found that ", "read that ", "shows that ", ", and "] {
-        if let Some(at) = lower.find(lead)
+        // 0.5.10 (run 12: "The question specifies “Only web-app in my
+        // reports, and no reports before 9.”" posted "No reports before
+        // 9.”"): a lead inside a quote is the quoted words', never ours.
+        if let Some(at) = outside_quotes(&lower, lead)
             && speaks_of_the_pipeline(&text[..at + lead.len()])
         {
             rest = Some(text[at + lead.len()..].trim().to_owned());
@@ -914,6 +917,44 @@ pub(super) fn result_after_a_read(text: &str) -> Option<String> {
     let mut chars = rest.chars();
     let first = chars.next()?;
     Some(first.to_uppercase().chain(chars).collect())
+}
+
+/// Where `lead` first stands in `text` outside a curly quote.
+fn outside_quotes(text: &str, lead: &str) -> Option<usize> {
+    let mut depth = 0u32;
+    for (at, c) in text.char_indices() {
+        match c {
+            '\u{201c}' | '\u{201e}' => depth = depth.saturating_add(1),
+            '\u{201d}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth == 0 && text[at..].starts_with(lead) {
+            return Some(at);
+        }
+    }
+    None
+}
+
+/// 0.5.10 (run 12): whether `text` starts inside a quote: its first curly
+/// quote mark closes one it never opened ("No reports before 9.” This
+/// means …"), a fragment cut from a sentence, never one to show.
+#[must_use]
+pub(super) fn starts_mid_quote(text: &str) -> bool {
+    text.chars()
+        .find(|c| matches!(c, '\u{201c}' | '\u{201d}' | '\u{201e}'))
+        .is_some_and(|c| c == '\u{201d}')
+}
+
+#[cfg(test)]
+#[test]
+fn a_lead_inside_a_quote_is_never_ours() {
+    let text = "The question specifies \u{201c}Only web-app in my reports, and no reports before 9.\u{201d}";
+    assert_eq!(outside_quotes(&text.to_lowercase(), ", and "), None);
+    assert!(starts_mid_quote(
+        "No reports before 9.\u{201d} This means it."
+    ));
+    assert!(!starts_mid_quote("The pool \u{201c}Team\u{201d} changed."));
+    assert!(!starts_mid_quote("No quotes here."));
 }
 
 /// `text` with each "[…]" holding more than one word ("[0 tasks]") as

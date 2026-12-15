@@ -728,6 +728,15 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
                     Refusal::Acting
                 });
             }
+            // 0.5.10 (run 12, the coordinator's rules 138 and 139): an
+            // answer stating no act that still says Bot is now filtering
+            // or focusing, or made a record, is held as a plain reply's
+            // claim is: a call of this turn backs it, or it goes back.
+            if did.iter().all(super::did::Did::is_none)
+                && super::did::standing_unbacked(sentences.iter().map(|(t, _)| t.as_str()), cx.log)
+            {
+                return Err(Refusal::Acting);
+            }
         }
         // 0.5.10 (run 9, 275): each claimed act matched to a call of this
         // turn (one that acts, or a draft on what the sentence names),
@@ -735,7 +744,10 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         None if sentences.iter().any(|(t, _)| {
             crate::features::bot::acting::claimed_act(t).is_some()
                 && !super::did::backs_plain(t, cx.log)
-        }) =>
+        }) || super::did::standing_unbacked(
+            sentences.iter().map(|(t, _)| t.as_str()),
+            cx.log,
+        ) =>
         {
             return Err(Refusal::Acting);
         }
@@ -1478,6 +1490,13 @@ pub(super) fn tidied_with(
                 continue;
             };
             text = result;
+        }
+        // 0.5.10 (run 12): a fragment that starts inside a quote ("No
+        // reports before 9.” This means …") was cut from a sentence; it
+        // never shows.
+        if super::fields::starts_mid_quote(&text) {
+            dropped = true;
+            continue;
         }
         let text = spelled_as_cited(&text, &cites, refs);
         kept.push((super::counted::yours(text), cites));

@@ -65,6 +65,46 @@ const ACTS: [&str; 37] = [
     "set",
 ];
 
+/// 0.5.10 (run 12: "This means I’m focusing on web-related reports and
+/// ensuring none are generated." with no tool run): what Bot would be
+/// doing to the user's work standing, said as done or under way ("I'm
+/// focusing on", "I've filtered", "I'm making sure"). Unlike [`ACTS`],
+/// said as able ("I can filter …") it only offers, and claims nothing.
+const STANDING: [&str; 19] = [
+    "focus",
+    "filter",
+    "ensure",
+    "limit",
+    "restrict",
+    "exclude",
+    "hide",
+    "apply",
+    "adjust",
+    "configure",
+    "monitor",
+    "track",
+    "prioritize",
+    "mute",
+    "snooze",
+    "skip",
+    "make",
+    "enable",
+    "disable",
+];
+
+/// Ways of saying Bot made a record ("2 made by me"): the user's records
+/// are theirs and AI Juggler's are AI Juggler's (run 12, "Keep my reports
+/// short.": "5 pools (2 made by me: “Team” and “Release” …)" where the
+/// card says made by the user).
+const MADE_BY_BOT: [&str; 6] = [
+    "made by me",
+    "created by me",
+    "built by me",
+    "set up by me",
+    "made by us",
+    "created by us",
+];
+
 /// Acts in German ("ich habe … gestoppt"), whole words.
 const ACTS_DE: [&str; 12] = [
     "gestoppt",
@@ -168,6 +208,54 @@ fn form_of(word: &str, base: &str) -> bool {
 
 fn acts(word: &str) -> bool {
     ACTS.iter().any(|base| form_of(word, base)) || ACTS_DE.contains(&word)
+}
+
+/// `word` is a standing act's form ("focusing", "filtered", "made").
+fn stands(word: &str) -> bool {
+    word == "made" || STANDING.iter().any(|base| form_of(word, base))
+}
+
+/// 0.5.10 (run 12, the coordinator's rules 138 and 139): the phrase of
+/// `text` saying Bot is now doing to the user's work, or did, a standing
+/// act ("i'm focusing", "i've filtered", "i made"), or that a record was
+/// made by Bot ("made by me"); `None` for an offer ("I can filter it"),
+/// Bot's plain present ("I make a report every day"), a negation, or
+/// words inside a quote. A candidate: the answer check confirms it
+/// against the turn's tool log, as any act.
+#[must_use]
+pub fn claimed_standing(text: &str) -> Option<String> {
+    let (_, own) = crate::features::bot::check::split_quotes(text);
+    let lower = format!(" {} ", crate::features::bot::check::words(&own).join(" "));
+    if let Some(made) = MADE_BY_BOT
+        .iter()
+        .find(|m| lower.contains(&format!(" {m} ")))
+    {
+        return Some((*made).to_owned());
+    }
+    let said = crate::features::bot::check::words(&own);
+    for (at, word) in said.iter().enumerate() {
+        let Some(mut mood) = subject(word) else {
+            continue;
+        };
+        let bare = matches!(word.as_str(), "i" | "we");
+        for (step, next) in said.iter().enumerate().skip(at + 1).take(4) {
+            if negated(next) {
+                break;
+            }
+            if let Some(set) = helper(next, mood) {
+                mood = set;
+                continue;
+            }
+            // Bot's plain present ("I make sure …", "I filter …") is its
+            // practice, held as a fact; a promise is [`claimed_act`]'s.
+            let practice = bare && step == at + 1 && STANDING.contains(&next.as_str());
+            if mood == Mood::Said && stands(next) && !practice {
+                return Some(said[at..=step].join(" "));
+            }
+            break;
+        }
+    }
+    None
 }
 
 /// Acts whose past is spelled as their base ("I set it", "I quit it"):
@@ -434,6 +522,49 @@ mod tests {
             ),
         ] {
             assert_eq!(claimed_act(refused).as_deref(), Some(phrase), "{refused}");
+        }
+    }
+
+    /// Run 12 (the coordinator's rules 138 and 139): a standing act said
+    /// as done or under way, and a record said made by Bot, are claims;
+    /// an offer, Bot's practice, a negation and a quote are not.
+    #[test]
+    fn a_standing_act_or_made_by_me_is_a_claim_and_an_offer_is_not() {
+        for (refused, phrase) in [
+            (
+                "This means I\u{2019}m focusing on web-related reports and ensuring none are generated.",
+                "i'm focusing",
+            ),
+            ("I've filtered your reports to web-app.", "i've filtered"),
+            ("I'm making sure no report comes before 9.", "i'm making"),
+            (
+                "I made 2 pools: \u{201c}Team\u{201d} and \u{201c}Release\u{201d}.",
+                "i made",
+            ),
+            (
+                "You have 5 pools (2 made by me: \u{201c}Team\u{201d} and \u{201c}Release\u{201d}).",
+                "made by me",
+            ),
+        ] {
+            assert_eq!(
+                super::claimed_standing(refused).as_deref(),
+                Some(phrase),
+                "{refused}"
+            );
+        }
+        for passes in [
+            "I can filter your reports to web-app if you tell me in Settings.",
+            "Would you like me to draft a reminder?",
+            "I make sure every report says what changed.",
+            "I'm not filtering anything.",
+            "You have 5 pools (2 made by the user: \u{201c}Team\u{201d} and \u{201c}Release\u{201d}).",
+            "The pools made by AI Juggler are on Pools.",
+            "The agent said \u{201c}I'm focusing on the tests\u{201d}.",
+            "I'm Bot.",
+            "Nice to meet you, Sam.",
+            "I'll call you Sam from now on.",
+        ] {
+            assert_eq!(super::claimed_standing(passes), None, "{passes}");
         }
     }
 

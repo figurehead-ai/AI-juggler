@@ -269,6 +269,23 @@ pub fn backs_plain(text: &str, log: &[Logged]) -> bool {
     })
 }
 
+/// 0.5.10 (run 12, the coordinator's rules 138 and 139): whether one of
+/// `sentences` says Bot is now doing a standing act to the user's work
+/// ("I'm focusing on web-related reports"), or made a record ("2 made by
+/// me"), and no call of this turn backs it. Any call that drafts or acts
+/// backs it: what it says is the card or the memory that call made (a
+/// setup walk's step is a `draft`; the onboarding's name turn, "I'll call
+/// you Sam", is its `remember`, and was refused once before by a stricter
+/// reading). A turn with no such call has nothing standing behind it.
+#[must_use]
+pub fn standing_unbacked<'s>(sentences: impl IntoIterator<Item = &'s str>, log: &[Logged]) -> bool {
+    let backed = log.iter().any(|call| call.acts || call.drafts);
+    !backed
+        && sentences
+            .into_iter()
+            .any(|text| crate::features::bot::acting::claimed_standing(text).is_some())
+}
+
 /// The first entry of `did` no call in `log` backs.
 #[must_use]
 pub fn unbacked<'a>(did: &'a [Did], log: &[Logged]) -> Option<&'a Did> {
