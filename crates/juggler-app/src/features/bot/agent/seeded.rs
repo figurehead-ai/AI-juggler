@@ -1051,8 +1051,21 @@ impl Run<'_, '_> {
                     .take(LISTED_MAX)
                     .map(|p| quoted(&p.name))
                     .collect();
+                // Run 9, 17: which changed last, by its newest session.
+                let newest: Vec<String> = crate::features::bot::world::newest_projects(&world)
+                    .iter()
+                    .map(|n| quoted(n))
+                    .collect();
+                let beside = match newest.as_slice() {
+                    [] => String::new(),
+                    [one] => format!("; the newest is {one}"),
+                    tied => format!(
+                        "; {} changed at the same time",
+                        juggler_core::words::and_list(tied)
+                    ),
+                };
                 (
-                    listing(noun, world.projects.len(), &said, 0, ""),
+                    listing(noun, world.projects.len(), &said, 0, &beside),
                     Vec::new(),
                     Some(world.projects.iter().map(|p| p.name.clone()).collect()),
                 )

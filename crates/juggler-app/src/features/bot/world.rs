@@ -949,6 +949,34 @@ fn process_names(graph: &crate::features::processes::model::Graph) -> Vec<String
         .collect()
 }
 
+/// 0.5.10 (run 9, 17: "Which project changed most recently?" answered
+/// "web" while the projects' listing said nothing of when; api's session
+/// had changed last): the projects changed last, by their newest
+/// session's time (as an App's is), every one of them on a tie; none when
+/// no project's session keeps a time.
+#[must_use]
+pub fn newest_projects(world: &World) -> Vec<String> {
+    let timed: Vec<(i64, &str)> = world
+        .projects
+        .iter()
+        .filter_map(|p| {
+            world
+                .sessions
+                .iter()
+                .filter(|s| s.project.as_deref() == Some(p.name.as_str()))
+                .filter_map(|s| s.at_ms)
+                .max()
+                .map(|at| (at, p.name.as_str()))
+        })
+        .collect();
+    let top = timed.iter().map(|(at, _)| *at).max();
+    timed
+        .into_iter()
+        .filter(|(at, _)| Some(*at) == top)
+        .map(|(_, name)| name.to_owned())
+        .collect()
+}
+
 /// The user's Apps (`apps::users_apps`), each by its id and the name the
 /// rail gives it.
 pub fn app_rows(state: &Arc<AppState>) -> Vec<(String, String)> {
