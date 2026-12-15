@@ -21,6 +21,10 @@ pub const FLOOR: Feature = Feature {
     section: super::ready::FLOOR,
     name: "The Floor",
     changed_in: "Settings \u{203a} The Floor",
+    // docs/guide/the-floor.md, "Opening it".
+    opened_by: Some(
+        "the Floor button in the header, Window \u{203a} The Floor in the menu bar, the menu bar icon's menu, or \u{2318}\u{21e7}M (press it again to go back)",
+    ),
     facts: floor_facts,
 };
 
@@ -29,6 +33,7 @@ pub const CLEANUP: Feature = Feature {
     section: super::ready::CLEANUP,
     name: "Automatic cleanup",
     changed_in: "on the Processes page, under Automatic cleanup, for each app",
+    opened_by: None,
     facts: cleanup_facts,
 };
 
@@ -37,6 +42,7 @@ pub const ALERTS: Feature = Feature {
     section: super::ready::NOTIFICATION_CENTRE,
     name: "Alerts and the notification centre",
     changed_in: "in the notification centre (the bell), where an item is snoozed or muted",
+    opened_by: None,
     facts: alert_facts,
 };
 
@@ -45,6 +51,7 @@ pub const BACKUPS: Feature = Feature {
     section: super::ready::BACKUPS,
     name: "Backups",
     changed_in: "Settings \u{203a} Advanced",
+    opened_by: None,
     facts: backup_facts,
 };
 
@@ -53,6 +60,7 @@ pub const AI_MODELS: Feature = Feature {
     section: super::ready::AI_SETTINGS,
     name: "AI models",
     changed_in: "Settings \u{203a} AI \u{203a} Models",
+    opened_by: None,
     facts: ai_model_facts,
 };
 
@@ -62,6 +70,7 @@ pub const NOTIFICATION_SETTINGS: Feature = Feature {
     section: super::ready::NOTIFY_SETTINGS,
     name: "Notification settings",
     changed_in: "Settings \u{203a} Notifications",
+    opened_by: None,
     facts: notification_setting_facts,
 };
 
@@ -249,6 +258,12 @@ mod tests {
             floor.contains("Open the Floor when AI Juggler starts: off")
                 && floor.contains("10 Apps a floor")
                 && floor.contains("Settings \u{203a} The Floor"),
+            "{floor}"
+        );
+        // Case 152: how it opens comes first, before where it is changed.
+        assert!(
+            floor.starts_with("The Floor is opened with the Floor button in the header")
+                && floor.contains("\u{2318}\u{21e7}M"),
             "{floor}"
         );
         let cleanup = said(super::CLEANUP.section.key);

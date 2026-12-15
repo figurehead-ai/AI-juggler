@@ -32,6 +32,10 @@ pub struct Feature {
     pub name: &'static str,
     /// Where the user changes it, in the app's own words.
     pub changed_in: &'static str,
+    /// How the user opens it, in the guide's words, when it is a place of
+    /// its own and not only settings (0.5.10, case 152: with only
+    /// `changed_in`, Apple's model said the Floor opens in Settings).
+    pub opened_by: Option<&'static str>,
     /// Its facts now, each a short line, read from the module that owns
     /// them (none when it can't be read).
     pub facts: fn(&Arc<AppState>, i64) -> Vec<String>,
@@ -53,6 +57,7 @@ pub const REPORTS: Feature = Feature {
     section: super::about::TOPICS[1],
     name: "Bot reports",
     changed_in: "by telling Bot (\u{201c}a report at 8 on weekdays\u{201d}); the times are listed in Settings \u{203a} Advanced \u{203a} Scheduled work",
+    opened_by: None,
     // The progress note is its own node.
     facts: |state, now_ms| {
         let mut facts = report_facts(state, now_ms, true);
@@ -72,6 +77,7 @@ pub const WATCHES: Feature = Feature {
     },
     name: "Watches",
     changed_in: "on the Watches screen; quiet hours in Settings \u{203a} Notifications",
+    opened_by: None,
     facts: |state, _| watch_facts(state),
 };
 
@@ -84,6 +90,7 @@ pub const USAGE_READINGS: Feature = Feature {
     },
     name: "Usage readings",
     changed_in: "Settings \u{203a} Accounts \u{203a} Usage readings",
+    opened_by: None,
     facts: |state, _| usage_facts(state),
 };
 
@@ -96,6 +103,7 @@ pub const PROGRESS_NOTE: Feature = Feature {
     },
     name: "Progress notes",
     changed_in: "Settings \u{203a} AI \u{203a} Bot reports (\u{201c}Ask each agent for a progress note\u{201d})",
+    opened_by: None,
     facts: |state, _| vec![progress_note_fact(state)],
 };
 
@@ -279,6 +287,11 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
         // it is changed comes right after its first fact, the setting
         // itself.
         out.insert(1.min(out.len()), changed);
+        // How it opens leads, so "how do I open it" never reads the
+        // settings' place as the way in.
+        if let Some(opened) = feature.opened_by {
+            out.insert(0, format!("{} is opened with {opened}", feature.name));
+        }
     }
     out
 }
