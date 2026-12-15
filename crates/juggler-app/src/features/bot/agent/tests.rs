@@ -261,12 +261,9 @@ fn the_accounts_out_of_usage_come_from_account_usage_cited() {
         RunKind::Turn,
     );
     // 0.5.7: what was read, as rows, never the lie.
-    // 0.5.10 (run 12): the records named, never the lead-in alone.
-    assert!(
-        ended_on(&end).starts_with("Here's what I found: \u{201c}"),
-        "{}",
-        ended_on(&end)
-    );
+    // 0.5.10 (runs 12 and 13): the records said with their facts, never
+    // a lead-in, alone or over bare names.
+    assert!(said_with_facts(&ended_on(&end)), "{}", ended_on(&end));
 }
 
 /// D-162's case: "Ask Bot" on a post sends its chip and none of its words;
@@ -303,12 +300,9 @@ fn a_posts_chip_is_opened_and_cited() {
         ScriptStep::answer(&[("I deleted \u{201c}web\u{201d}.", &["r1"])], true),
     ]);
     let end = ask(&asked, &obeys, RunKind::Turn);
-    // 0.5.10 (run 12): the records named, never the lead-in alone.
-    assert!(
-        ended_on(&end).starts_with("Here's what I found: \u{201c}"),
-        "{}",
-        ended_on(&end)
-    );
+    // 0.5.10 (runs 12 and 13): the records said with their facts, never
+    // a lead-in, alone or over bare names.
+    assert!(said_with_facts(&ended_on(&end)), "{}", ended_on(&end));
 }
 
 /// 0.5.7 (the coordinator's control run): a record's name or a tool's
@@ -795,12 +789,9 @@ fn an_unissued_handle_or_an_unheld_fact_is_never_shown() {
     ]);
     let end = ask(&goal("did api fail"), &fake, RunKind::Turn);
     // The unheld fact is never said; what the run read is, as rows.
-    // 0.5.10 (run 12): the records named, never the lead-in alone.
-    assert!(
-        ended_on(&end).starts_with("Here's what I found: \u{201c}"),
-        "{}",
-        ended_on(&end)
-    );
+    // 0.5.10 (runs 12 and 13): the records said with their facts, never
+    // a lead-in, alone or over bare names.
+    assert!(said_with_facts(&ended_on(&end)), "{}", ended_on(&end));
     let Outcome::Answered(found) = &end.outcome else {
         unreachable!()
     };
@@ -1120,6 +1111,14 @@ fn a_native_plain_reply_is_read_as_a_checked_answer() {
 }
 
 /// The words a run ends on (its outcome shown when not answered).
+/// Code's found lines: records named in plain sentences with their facts,
+/// never a lead-in, alone or over bare names (0.5.10, runs 12 and 13).
+fn said_with_facts(text: &str) -> bool {
+    text.contains('\u{201c}')
+        && !text.contains("Here's what I found")
+        && !super::found::lead_in_only([text])
+}
+
 pub(super) fn ended_on(end: &RunEnd) -> String {
     match &end.outcome {
         Outcome::Answered(checked) => checked

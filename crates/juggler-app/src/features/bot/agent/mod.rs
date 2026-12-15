@@ -284,6 +284,30 @@ pub struct RunEnd {
     /// The scratchpad at the end (a sliced job keeps it for its next
     /// slice; emptied when the run ends).
     pub notes: Vec<Note>,
+    /// When the run asked, and the hours its records' times are said in:
+    /// code's found lines say a record's times as the run did (0.5.10,
+    /// run 13).
+    pub now_ms: i64,
+    /// See [`Self::now_ms`].
+    pub offset_hours: i64,
+}
+
+impl RunEnd {
+    /// No context row fits the model's window: nothing ran.
+    fn without_row(carried: Carried, now_ms: i64) -> Self {
+        Self {
+            outcome: Outcome::NoRow,
+            steps: Vec::new(),
+            used: carried.used,
+            records_checked: 0,
+            refs: carried.refs,
+            model_name: None,
+            draft: None,
+            notes: carried.notes,
+            now_ms,
+            offset_hours: 0,
+        }
+    }
 }
 
 /// A note in the scratchpad (§2.5): working memory, never evidence.
@@ -479,16 +503,7 @@ pub fn run_from(
 ) -> RunEnd {
     let window = model.status().context_tokens.unwrap_or(0);
     let Ok(row) = context::row_for(&BOT_STEP, window) else {
-        return RunEnd {
-            outcome: Outcome::NoRow,
-            steps: Vec::new(),
-            used: carried.used,
-            records_checked: 0,
-            refs: carried.refs,
-            model_name: None,
-            draft: None,
-            notes: carried.notes,
-        };
+        return RunEnd::without_row(carried, cx.now_ms);
     };
     let mut run = Run {
         cx,
@@ -570,7 +585,10 @@ pub fn run_from(
     }
     run.gather(sink);
     let outcome = run.go(sink);
+    let offset_hours = run.offset_with(cx.reads.world().ok().as_deref());
     RunEnd {
+        now_ms: cx.now_ms,
+        offset_hours,
         records_checked: run.records_checked(),
         outcome,
         steps: run.steps,

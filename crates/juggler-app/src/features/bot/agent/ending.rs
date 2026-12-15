@@ -417,11 +417,11 @@ impl Run<'_, '_> {
         read.retain(|h| self.refs.row(h).is_some_and(of_asked));
         read.truncate(FOUND_MAX);
         if !read.is_empty() {
-            let titles: Vec<String> = read
-                .iter()
-                .filter_map(|h| self.refs.row(h).map(|r| r.title.clone()))
-                .collect();
-            sentences.push(super::found::rows_said(&titles, lang));
+            // 0.5.10 (run 13): each record one plain sentence of its kind
+            // and its facts, never a lead-in over bare names.
+            let rows: Vec<_> = read.iter().filter_map(|h| self.refs.row(h)).collect();
+            let offset = self.offset_with(self.cx.reads.world().ok().as_deref());
+            sentences.extend(super::found::rows_said(&rows, self.cx.now_ms, offset, lang));
             handles.extend(read);
         }
         // This computer's own line for a question about it (run 11: "how

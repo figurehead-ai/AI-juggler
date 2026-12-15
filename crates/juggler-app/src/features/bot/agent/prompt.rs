@@ -124,7 +124,7 @@ fn kind_word(kind: BotRowKind) -> &'static str {
 /// A time local (`offset_hours`) in the one form Bot says times in
 /// ("8:43 PM today", as session names and the clock line say them; the
 /// 0.5.6 gate: "started 8:43 PM … today 20:54" in one line).
-fn time_words(at_ms: i64, now_ms: i64, offset_hours: i64) -> String {
+pub(crate) fn time_words(at_ms: i64, now_ms: i64, offset_hours: i64) -> String {
     let local = at_ms + offset_hours * 3_600_000;
     let day = local.div_euclid(86_400_000);
     let today = (now_ms + offset_hours * 3_600_000).div_euclid(86_400_000);
@@ -278,7 +278,7 @@ pub fn room_line(rows: &[&Row], now_ms: i64, offset_hours: i64) -> Option<String
 
 /// When a window resets, local (`offset_hours`), seen from now: "at 5:00
 /// AM today", "at 9:00 AM tomorrow", "on Thursday at 10:50 PM".
-fn reset_words(at_ms: i64, now_ms: i64, offset_hours: i64) -> String {
+pub(crate) fn reset_words(at_ms: i64, now_ms: i64, offset_hours: i64) -> String {
     let local = at_ms + offset_hours * 3_600_000;
     let day = local.div_euclid(86_400_000);
     let today = (now_ms + offset_hours * 3_600_000).div_euclid(86_400_000);

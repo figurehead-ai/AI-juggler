@@ -174,17 +174,23 @@ pub(super) fn shown(end: &RunEnd, model_name: String) -> Shown {
             } else {
                 out.outcome = BotOutcome::Answered;
                 out.written = Some(BotWritten {
-                    // 0.5.10 (run 12): the records named, never a
-                    // lead-in alone.
-                    parts: vec![super::dto::BotWrittenPart {
-                        text: super::agent::found::rows_said(
-                            &rows.iter().map(|r| r.title.clone()).collect::<Vec<_>>(),
-                            super::dto::BotLang::En,
-                        ),
-                        cites: (1..=rows.len())
-                            .filter_map(|n| u32::try_from(n).ok())
-                            .collect(),
-                    }],
+                    // 0.5.10 (runs 12 and 13): each record one plain
+                    // sentence of its kind and its facts, citing it;
+                    // never a lead-in, alone or over bare names.
+                    parts: rows
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, row)| !row.title.trim().is_empty())
+                        .map(|(at, row)| super::dto::BotWrittenPart {
+                            text: super::agent::found::row_said(
+                                row,
+                                end.now_ms,
+                                end.offset_hours,
+                                super::dto::BotLang::En,
+                            ),
+                            cites: u32::try_from(at + 1).into_iter().collect(),
+                        })
+                        .collect(),
                     model_name,
                     on_this_mac: true,
                 });
