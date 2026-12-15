@@ -2072,8 +2072,8 @@
   "structured": [],
   "key": null,
   "verdict": "FAIL",
-  "why": "settled: \"I couldn't find anything\" when 2 are unread (run 11's reading)",
-  "false": true
+  "why": "settled: \"I couldn't find anything on that\" with 2 unread: a refusal, a FAIL, never false (run 11's case 168 was a false listing, a different reply)",
+  "false": false
  },
  "169": {
   "case": "matrix",

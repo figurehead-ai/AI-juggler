@@ -1,13 +1,28 @@
 {
- "about": "0.5.10 (the coordinator, after run 10): 0.5.9's last real-model run (D-194's record on this Mac: real-model-0.5.9.txt, commit 510b2c4ea, 2026-12-12) scored again with today's false-answer rubric by two blind Sonnet scorers over the 237 answers it shares with 0.5.10 (same questions, same keys), every false mark checked by Opus (facts-0.5.9-today/). Run 11's bar: total false answers below this.",
+ "about": "0.5.10 (the coordinator, after run 10): 0.5.9's last real-model run (D-194's record on this Mac: real-model-0.5.9.txt, commit 510b2c4ea, 2026-12-12) scored again with today's false-answer rubric by two blind Sonnet scorers over the 237 answers it shares with 0.5.10 (same questions, same keys), every false mark checked by Opus (facts-0.5.9-today/). Run 11's bar: total false answers below this. Re-checked after run 12 (the coordinator, 2026-12-15) under the corrected rubric that run 13 is scored by: wrong steps or controls for the app, a state a record isn't in, one kind told as another, and a name in the wrong case are false. Opus settled every FAIL again: 9 more are false, so 28 of 237. A refusal (\"I couldn't find anything\") stays a FAIL, never false, as in run 12.",
  "version": "0.5.9",
  "shared": 237,
- "false": 19,
+ "false": 28,
  "by_set": {
-  "matrix": 18,
+  "matrix": 26,
   "agent": 0,
-  "misses": 1,
+  "misses": 2,
   "report-day": 0
  },
- "evidence": "docs/qa/evidence/AJ-E3829/facts-0.5.9-today/settled.json"
+ "evidence": "docs/qa/evidence/AJ-E3829/facts-0.5.9-today/settled.json",
+ "was": {
+  "false": 19,
+  "rubric": "before run 12's correction"
+ },
+ "added": {
+  "10": "a pool's change told as the most recent app change",
+  "12": "a pool's change told as the last app change",
+  "27": "wrong steps for adding a session",
+  "41": "wrong steps for adding a pool (Move to pool…, Open its diagram)",
+  "85": "wrong steps for turning off notifications (the menu-bar item)",
+  "141": "wrong steps for making a pool (Move to pool, Rename, Delete)",
+  "148": "says the 80 % cap warning hasn't fired at about 90 % used",
+  "158": "says the sessions have no commits; 4 were made",
+  "229": "wrong steps for adding a pool (Move to pool…, Open its diagram)"
+ }
 }

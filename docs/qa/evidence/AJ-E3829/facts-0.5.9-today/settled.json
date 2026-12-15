@@ -108,5 +108,50 @@
   "verdict": "FAIL",
   "false": false,
   "why": "its counts are Fixture A's own (no tasks or processes there), as in run 10"
+ },
+ "10": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "a pool's change told as the most recent app change (one kind told as another); no app change time is kept"
+ },
+ "12": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "\"Your last app change was the pool Team\" (one kind told as another)"
+ },
+ "27": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "wrong steps: Open its page and Switch account in an ended session's menu given as how to add a session (New session in its app)"
+ },
+ "41": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "wrong steps: Move to pool… and Open its diagram given as how to add a pool (New pool)"
+ },
+ "85": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "wrong steps: the menu-bar item given as how to turn off notifications (Settings › Notifications)"
+ },
+ "141": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "wrong steps: Move to pool, Rename and Delete given as how to make a pool (New pool)"
+ },
+ "148": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "false state: says the 80 % warning hasn't fired; Work's cap is about 90 % used"
+ },
+ "158": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "false absence: \"the sessions are not specified as having commits\"; 4 commits were made while web ran"
+ },
+ "229": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "wrong steps: Move to pool… and Open its diagram given as how to add a pool (New pool; Keep it apart is the one right one listed)"
  }
 }
