@@ -36,7 +36,9 @@ pub const MAC: Section = Section {
 /// What shipped, as a smart context section.
 pub const SHIPPED: Section = Section {
     key: "shipped",
-    label: "What shipped: pull requests merged, landed or released, what went out or got done today or lately, and which are still open",
+    // 0.5.10 (run 8, cases 158 and 161: "How many commits did agents make
+    // this week?" and "What did agents ship this week?" didn't bring it).
+    label: "What shipped: pull requests merged, landed or released, commits made, what went out or got done today, this week or lately, and which are still open",
     screens: &["Home"],
 };
 
@@ -162,12 +164,15 @@ pub const SHIPPED_MAX: usize = 6;
 /// What shipped's line: Home's pull requests in `items` (newest first),
 /// each with its state and when (`now_ms`'s clock), and the handle
 /// `handle` gives it (the final bank, must 25: with none, the model looked
-/// "PR #112" up as a record's ref, twice, and was refused), and why it
-/// came in; `None` when the feed holds none.
+/// "PR #112" up as a record's ref, twice, and was refused), then the
+/// commits made while sessions ran in those `days` (0.5.10, run 8, case
+/// 158: the request held none), and why it came in; `None` when the feed
+/// holds neither.
 #[must_use]
 pub fn shipped_line(
     items: &[crate::features::feed::dto::FeedItemInfo],
     now_ms: i64,
+    days: i64,
     why: &str,
     handle: &mut dyn FnMut(&crate::features::feed::dto::FeedItemInfo, &str) -> Option<String>,
 ) -> Option<String> {
@@ -196,12 +201,27 @@ pub fn shipped_line(
             ) + &format!(" ({})", super::environment::time_words(at_ms, now_ms))
         })
         .collect();
-    if said.is_empty() {
+    let commits: u64 = items
+        .iter()
+        .filter(|item| item.kind == "commits")
+        .filter_map(|item| item.facts.commits.as_ref())
+        .map(|c| u64::from(c.count))
+        .sum();
+    if said.is_empty() && commits == 0 {
         return None;
     }
-    Some(format!(
-        "What shipped (pull requests on Home, newest first): {} (why: {why})",
+    let prs = if said.is_empty() {
+        "none".to_owned()
+    } else {
         said.join("; ")
+    };
+    Some(format!(
+        "What shipped (pull requests on Home, newest first): {prs}; commits made while sessions ran, the last {}: {commits} (why: {why})",
+        if days == 1 {
+            "day".to_owned()
+        } else {
+            format!("{days} days")
+        }
     ))
 }
 
@@ -262,6 +282,15 @@ pub fn room_line(verdict: &Verdict, handles: &[String], why: &str) -> Option<Str
                 .filter_map(tool_word)
                 .collect();
             let mut said = text.clone();
+            // 0.5.10 (run 8, cases 133, 184 and 195: "work" was out of
+            // usage, and the reply named "Work", which has no reading):
+            // two Accounts named alike but for case are told apart.
+            for row in rows.iter().filter_map(|n| verdict.rows.get(at(n)?)) {
+                if let Some(note) = case_twin_note(&row.title, &verdict.rows) {
+                    let name = format!("\u{201c}{}\u{201d}", row.title);
+                    said = said.replacen(&name, &format!("{name} ({note})"), 1);
+                }
+            }
             if !tools.is_empty() {
                 said = format!("{} ({}).", said.trim_end_matches('.'), tools.join(", "));
             }
@@ -275,6 +304,22 @@ pub fn room_line(verdict: &Verdict, handles: &[String], why: &str) -> Option<Str
         "Accounts' room now (read by code, complete): {} (why: {why})",
         said.join(" ")
     ))
+}
+
+/// How `name` differs from another of `rows` named the same but for case
+/// ("lower-case w, not “Work”"); `None` when none is.
+fn case_twin_note(name: &str, rows: &[super::dto::BotRowInfo]) -> Option<String> {
+    let twin = rows
+        .iter()
+        .map(|r| r.title.as_str())
+        .find(|other| *other != name && other.to_lowercase() == name.to_lowercase())?;
+    let (own, _) = name.chars().zip(twin.chars()).find(|(a, b)| a != b)?;
+    let case = if own.is_uppercase() {
+        "capital"
+    } else {
+        "lower-case"
+    };
+    Some(format!("{case} {own}, not \u{201c}{twin}\u{201d}"))
 }
 
 /// This Mac's load line, and why it came in; `None` before the monitor's
@@ -358,6 +403,25 @@ mod tests {
             )
         );
         assert_eq!(tool_word("codex").as_deref(), Some("Codex"));
+        // Run 8, cases 133, 184 and 195: "work" out of usage was said of
+        // "Work", which has no reading.
+        verdict.sentences = vec![
+            (
+                "\u{201c}work\u{201d} is out of usage: 0% of its weekly window is left.".to_owned(),
+                vec![1],
+            ),
+            (
+                "\u{201c}Work\u{201d} has no usage reading.".to_owned(),
+                vec![2],
+            ),
+        ];
+        verdict.rows = vec![account("work", 100), account("Work", 0)];
+        assert_eq!(
+            room_line(&verdict, &["r1".to_owned(), "r2".to_owned()], "asked").as_deref(),
+            Some(
+                "Accounts' room now (read by code, complete): \u{201c}work\u{201d} (lower-case w, not \u{201c}Work\u{201d}) is out of usage: 0% of its weekly window is left. [r1] \u{201c}Work\u{201d} (capital W, not \u{201c}work\u{201d}) has no usage reading. [r2] (why: asked)"
+            )
+        );
         assert_eq!(tool_word("gemini-cli").as_deref(), Some("Gemini"));
         assert_eq!(tool_word("ai"), None);
     }
@@ -423,7 +487,7 @@ mod tests {
             pr("n:3", 12, "open", 60),
             post("n:4", "turn_end", "web finished", 5),
         ];
-        let line = shipped_line(&items, NOW, "asked what shipped", &mut |_, _| None).unwrap();
+        let line = shipped_line(&items, NOW, 7, "asked what shipped", &mut |_, _| None).unwrap();
         assert!(
             line.starts_with("What shipped (pull requests on Home, newest first): \u{201c}web PR 57 Fix the login\u{201d}, merged ("),
             "{line}"
@@ -433,8 +497,53 @@ mod tests {
             line.contains("PR 12 Fix the login\u{201d}, open ("),
             "{line}"
         );
-        assert!(line.ends_with("(why: asked what shipped)"), "{line}");
-        assert_eq!(shipped_line(&items[3..], NOW, "x", &mut |_, _| None), None);
+        assert!(
+            line.ends_with(
+                "; commits made while sessions ran, the last 7 days: 0 (why: asked what shipped)"
+            ),
+            "{line}"
+        );
+        assert_eq!(
+            shipped_line(&items[3..], NOW, 7, "x", &mut |_, _| None),
+            None
+        );
+    }
+
+    /// Run 8, cases 158 and 161 ("How many commits did agents make this
+    /// week?" said none, truth 4; "What did agents ship this week?" said
+    /// nothing shipped): the questions bring What shipped, and its line
+    /// says the commits too, with or without a pull request.
+    #[test]
+    fn what_shipped_says_the_commits_and_this_weeks_questions_bring_it() {
+        use crate::features::bot::seed::{Here, seeded_by};
+        use crate::features::bot::tools::tests::{NOW, post};
+        use crate::features::feed::dto::FeedCommitsInfo;
+        for asked in [
+            "How many commits did agents make this week?",
+            "What did agents ship this week?",
+        ] {
+            assert!(
+                seeded_by(&SHIPPED, asked, Here::default(), None).is_some(),
+                "{asked}"
+            );
+        }
+        for asked in ["what are my agents doing", "how many sessions are working"] {
+            assert!(
+                seeded_by(&SHIPPED, asked, Here::default(), None).is_none(),
+                "{asked}"
+            );
+        }
+        let mut item = post("n:1", "commits", "4 new commits on main while it ran", 30);
+        item.facts.commits = Some(FeedCommitsInfo {
+            count: 4,
+            branch: Some("main".to_owned()),
+            from_start: true,
+        });
+        let line = shipped_line(&[item], NOW, 7, "x", &mut |_, _| None).unwrap();
+        assert_eq!(
+            line,
+            "What shipped (pull requests on Home, newest first): none; commits made while sessions ran, the last 7 days: 4 (why: x)"
+        );
     }
 
     #[test]

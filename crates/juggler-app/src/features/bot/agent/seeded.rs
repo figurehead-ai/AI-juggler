@@ -1139,6 +1139,7 @@ impl Run<'_, '_> {
         let line = crate::features::bot::ready::shipped_line(
             &window.items,
             now_ms,
+            days,
             why,
             &mut |item, name| {
                 let handle = refs.issue_named(&Issued {
