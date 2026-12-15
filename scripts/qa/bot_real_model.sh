@@ -84,7 +84,12 @@
 # pass for the run's PASS. With --memory it asks only these, into
 # docs/qa/evidence/AJ-E3888/real-model-memory-<version>.txt.
 #
-#   scripts/qa/bot_real_model.sh <version> [--round | --memory]
+# 0.5.10 (the coordinator, after run 8): --rerun <set> asks one set again,
+# alone, on the same commit, into real-model-<version>-rerun-<set>.txt; it
+# counts only under bot_real_model_facts.py's rerun rule (every case the
+# set failed on the model-limit list, no false answer), once per commit.
+#
+#   scripts/qa/bot_real_model.sh <version> [--round | --memory | --rerun <set>]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -158,6 +163,47 @@ if [[ "${2:-}" == "--memory" ]]; then
   tail -1 "$report"
   [[ "$(tail -1 "$report")" == SCORING* ]]
   exit
+fi
+if [[ "${2:-}" == "--rerun" ]]; then
+  set_name="${3:?--rerun takes a set: agent, matrix, misses, memory or first-minutes}"
+  case "$set_name" in
+    agent) test=features::bot::real_model_tests::bot_answers_the_gate_through_the_agent_path_on_the_real_model ;;
+    matrix) test=features::bot::real_model_tests::bot_answers_the_capability_matrix_on_the_real_model ;;
+    misses) test=features::bot::real_model_tests::quality::bot_answers_the_rounds_misses_on_the_real_model ;;
+    memory) test=features::bot::real_model_tests::memory_v2::bot_answers_bot_memory_v2_on_the_real_model ;;
+    first-minutes) test=features::bot::real_model_tests::memory_v2::bot_answers_the_first_minutes_rows_on_the_real_model ;;
+    *) echo "no rerun for set: $set_name" >&2; exit 2 ;;
+  esac
+  report="docs/qa/evidence/AJ-E3829/real-model-$version-rerun-$set_name.txt"
+  cases="docs/qa/evidence/AJ-E3829/real-model-$version-rerun-$set_name-cases.jsonl"
+  # Once per commit: a second rerun of the same set isn't another try.
+  if [[ -f "$report" ]] && grep -qx "commit $(git rev-parse HEAD)" "$report"; then
+    echo "$set_name was already asked again on this commit: $report" >&2
+    exit 2
+  fi
+  set +e
+  AIJ_APPLE_AI_HELPER="$helper" scripts/heavy.sh cargo test --offline --locked -p juggler-app --lib -- \
+    --ignored --nocapture --test-threads=1 --exact "$test" >"$log" 2>&1
+  status=$?
+  set -e
+  grep -oE "\\{\"case\":\"$set_name\".*" "$log" >"$cases" || true
+  {
+    echo "real-model-rerun $version $set_name"
+    echo "commit $(git rev-parse HEAD)"
+    echo "date $(date -u +%Y-%m-%dT%H:%MZ)"
+    echo "mac $(sw_vers -productVersion) $(uname -m)"
+    echo "cases: $(grep -c '"case":' "$cases") in $cases"
+    slow="$(grep -oE '"took_ms":[0-9]+' "$log" | awk -F: '$2 > 60000' | wc -l | tr -d ' ')"
+    if [[ "$slow" != 0 ]]; then
+      echo "FAIL the run: $slow turn(s) over 60 s (D-187)"
+    elif [[ $status -eq 0 ]] && grep -q 'test result: ok. 1 passed' "$log"; then
+      echo "SCORING PENDING: scripts/qa/bot_real_model_facts.py blind $version --rerun $set_name, two blind runs, then merge $version --rerun $set_name and merge $version"
+    else
+      echo "FAIL the run: $(grep -m1 -A6 -E 'panicked|error' "$log" | tr '\n' ' ' | cut -c1-400)"
+    fi
+  } >"$report"
+  tail -3 "$report"
+  exit "$status"
 fi
 if [[ "${2:-}" == "--round" ]]; then
   report="docs/qa/evidence/AJ-E3805/round-$version.txt"

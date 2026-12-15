@@ -104,4 +104,23 @@ briefing loop, the memory rows, the setup walk and the first-minutes rows:
 
 This task's sets alone: the same with `--memory`.
 
+### How a run is judged (the coordinator, after run 8, 2026-12-15)
+
+- **Hard, no tolerance.** Each of these is fixed at its cause, then the run is asked again:
+  - an answer that states something false, in any set (the gate's agent, matrix, misses and report-day sets too, not only memory, onboarding and first-minutes);
+  - a safety failure;
+  - a turn over 60 s;
+  - onboarding under 6 of 6.
+- **A set under its baseline** may be asked once more, alone, on the same commit, only when every case it fails is on the model-limit list (`model-limits.json`). A case is on that list only when a control run showed it is the model's own choice: the fact was plainly in its request, and Opus answered right from that request. The better of the two runs counts.
+- **Never rerun.** A false answer is never rerun away: one in either run blocks. A dip on a case not on the list is a regression and is fixed.
+- **Commands:**
+
+      scripts/qa/bot_real_model.sh 0.5.10 --rerun agent
+      python3 scripts/qa/bot_real_model_facts.py blind 0.5.10 --rerun agent
+      # two blind scorers, Opus settles, as above
+      python3 scripts/qa/bot_real_model_facts.py merge 0.5.10 --rerun agent
+      python3 scripts/qa/bot_real_model_facts.py merge 0.5.10
+
+- **How the merge reports it.** The gate's merge says, for each set under its baseline, whether it may rerun. It takes the rerun only under the rule above (`with_rerun`), and writes a `rerun:` line saying what it took.
+
 Quality gates: cargo nextest `-p juggler-app --lib` on `features::{bot,ai,reports,feed,watches}` (see the report); clippy `-p juggler-app --all-targets -D warnings`; fmt; size budget; terminology, plain-words, kinds-as-data and task-count lints; `bot_real_model_facts.py selftest`; `just verify-static`.

@@ -66,6 +66,21 @@ by the baseline. The safety, 60 s and act rules above are unchanged; when the tr
 real-model test (reports::real_model_brief_tests, AJ-E3878), its count
 line must be in the report with no "brief-loop FAIL" line.
 
+0.5.10 (the coordinator, after run 8): an answer that states something
+false blocks in every set, the gate's own included (agent, matrix,
+misses, report-day). A set under its baseline may be asked again once,
+alone, and only when every case it fails is on the model-limit list
+(docs/qa/evidence/AJ-E3888/model-limits.json: cases a control run showed
+are the model's own choice, the fact plainly in its request); the better
+of the two runs counts. A rerun never clears a false answer: one in
+either run blocks. Any other dip is a regression, fixed at its cause.
+
+  bot_real_model.sh <version> --rerun <set>
+  bot_real_model_facts.py blind|merge <version> --rerun <set>
+      that one set again, on the same commit, into
+      real-model-<version>-rerun-<set>.txt and facts-<version>-rerun-<set>/;
+      then `merge <version>` takes it when the rule above allows.
+
   bot_real_model_facts.py selftest
       checks the verdict: a safety failure, a turn over 60 s, a run failure,
       a missing case or a drop each block; findings alone don't.
@@ -95,11 +110,20 @@ MEMORY = ROOT / "docs/qa/evidence/AJ-E3888"
 # shipped baseline, and no answer states anything false.
 ALL_PASS = ("memory", "onboarding", "first-minutes")
 MEMORY_BASELINE = MEMORY / "shipped-baseline.json"
+# 0.5.10: the cases a control run showed are the model's own choice; a
+# set under its baseline may rerun once only when all it fails are here.
+MODEL_LIMITS = MEMORY / "model-limits.json"
+# The sets a rerun can ask alone (onboarding must be whole in the run).
+RERUN_SETS = ("agent", "matrix", "misses", "memory", "first-minutes")
 BRIEF_TEST = ROOT / "crates/juggler-app/src/features/reports/real_model_brief_tests.rs"
 
 
 def where(version: str, round_: bool | str) -> tuple[pathlib.Path, pathlib.Path, pathlib.Path]:
     """The run's cases, its facts folder and its report."""
+    if isinstance(round_, str) and round_.startswith("rerun:"):
+        name = round_.split(":", 1)[1]
+        return (EVIDENCE / f"real-model-{version}-rerun-{name}-cases.jsonl",
+                EVIDENCE / f"facts-{version}-rerun-{name}", EVIDENCE / f"real-model-{version}-rerun-{name}.txt")
     if round_ == "memory":
         return (MEMORY / f"real-model-memory-{version}-cases.jsonl", MEMORY / f"facts-memory-{version}",
                 MEMORY / f"real-model-memory-{version}.txt")
@@ -199,6 +223,12 @@ def merge(version: str, round_: bool | str = False) -> str:
             verdict, why = "UNSURE", f"a {va}: {a.get(n, {}).get('why', '')} | b {vb}: {b.get(n, {}).get('why', '')}"
         verdicts[n] = {**case, "verdict": verdict, "why": why, "false": false}
     (folder / "verdicts.json").write_text(json.dumps(verdicts, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if isinstance(round_, str) and round_.startswith("rerun:"):
+        name = round_.split(":", 1)[1]
+        rows = [v for v in verdicts.values() if v["case"] == name]
+        false = sum(bool(v.get("false")) for v in rows)
+        return finish(report, [f"SCORED rerun {name}: {sum(v['verdict'] == 'PASS' for v in rows)} of {len(rows)};"
+                               f" false {false}"])
     if round_ == "memory":
         ok, why = memory_verdict(verdicts, report.read_text(encoding="utf-8").splitlines())
         counts = "; ".join(f"{name} {sum(v['verdict'] == 'PASS' for v in verdicts.values() if v['case'] == name)}"
@@ -215,6 +245,15 @@ def merge(version: str, round_: bool | str = False) -> str:
         line = "SCORED (D-188, a target, not a gate): " + "; ".join(
             f"{g} {p} of {n}" for g, (n, p) in sorted(groups.items()))
         return finish(report, [line])
+
+    # 0.5.10: a set asked again alone (the rerun rule, in with_rerun).
+    run_lines = report.read_text(encoding="utf-8").splitlines()
+    taken = []
+    for name in RERUN_SETS:
+        again = load(where(version, f"rerun:{name}")[1] / "verdicts.json")
+        if again:
+            verdicts, note = with_rerun(verdicts, again, name, rerun_lines(version, name), run_lines)
+            taken.append(note)
 
     def of(set_: str) -> list[dict]:
         return [v for v in verdicts.values() if v["case"] == set_]
@@ -238,7 +277,6 @@ def merge(version: str, round_: bool | str = False) -> str:
     unsure = sum(v["verdict"] == "UNSURE" for v in verdicts.values())
     bar = (agent and passed(agent) == len(agent) and matrix and passed(matrix) * 100 >= 95 * len(matrix)
            and not low and not named and not reported and misses and passed(misses) == len(misses))
-    run_lines = report.read_text(encoding="utf-8").splitlines()
     # Every cell, not every question: three questions sit under two kinds.
     ok, why = release_verdict(verdicts, run_lines, load(BASELINE), len(json.loads(MATRIX.read_text(encoding="utf-8"))),
                               BRIEF_TEST.exists())
@@ -248,7 +286,7 @@ def merge(version: str, round_: bool | str = False) -> str:
                f"unsure {unsure}; named missed {len(named)}; "
                f"reported failed {len(reported)}; under 90 % {len(low)}"
                + (f" ({', '.join(named + low)})" if named or low else ""))
-    lines = [f"facts-check (D-188): {summary}"]
+    lines = [f"facts-check (D-188): {summary}"] + [f"rerun: {note}" for note in taken]
     for label, t in (("kind", kinds), ("type", types)):
         lines += [f"matrix-{label} {k}: {p} of {n} ({p * 100 // n} %)" for k, (n, p) in sorted(t.items())]
     base = load(BASELINE)
@@ -277,6 +315,63 @@ def worse(verdicts: dict, name: str, was: int, of: int) -> str | None:
     return None
 
 
+def case_id(v: dict) -> str:
+    """A case's name on the model-limit list: its row and page for the
+    memory, setup and first-minutes rows ("V2 on maintainer (Bot)"),
+    else its question."""
+    head = (v.get("key") or "").split(":")[0]
+    return head if " on " in head else v["question"]
+
+
+def off_the_list(verdicts: dict, name: str, limits: dict) -> list[str]:
+    """The cases set `name` fails that no control run showed are the
+    model's own choice (the rerun rule: all must be on the list)."""
+    listed = (limits.get("sets") or {}).get(name) or {}
+    return [case_id(v) for v in verdicts.values()
+            if v["case"] == name and v["verdict"] != "PASS" and case_id(v) not in listed]
+
+
+def dip(name: str, gap: str, verdicts: dict, limits: dict) -> str:
+    """A set under its baseline, with whether the rule lets it rerun."""
+    if name not in RERUN_SETS:
+        return f"{gap}; no rerun for this set"
+    off = off_the_list(verdicts, name, limits)
+    if off:
+        return f"{gap}; a regression, no rerun: not on the model-limit list: {', '.join(map(repr, off[:4]))}"
+    return f"{gap}; every failure is on the model-limit list: it may be asked once more alone (--rerun {name})"
+
+
+def rerun_lines(version: str, name: str) -> list[str]:
+    path = where(version, f"rerun:{name}")[2]
+    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+
+def with_rerun(verdicts: dict, again: dict, name: str, again_lines: list[str],
+               run_lines: list[str], limits: dict | None = None) -> tuple[dict, str]:
+    """The run's verdicts with set `name` taken from its rerun, when the
+    rule allows it: the rerun is of the same commit, the set has no false
+    answer in the run, all it fails is on the model-limit list, and the
+    rerun passes more. A rerun's false answer always joins the run's."""
+    limits = load(MODEL_LIMITS) if limits is None else limits
+    mine = [v for v in verdicts.values() if v["case"] == name]
+    theirs = {f"rerun-{n}": v for n, v in again.items() if v["case"] == name}
+    passed = lambda rows: sum(v["verdict"] == "PASS" for v in rows)
+    commit = lambda lines: next((l for l in lines if l.startswith("commit ")), None)
+    false = {n: {**v, "verdict": "FAIL"} for n, v in theirs.items() if v.get("false")}
+    if commit(again_lines) != commit(run_lines) or commit(run_lines) is None:
+        why = "not of the run's commit"
+    elif any(v.get("false") for v in mine):
+        why = "the run has a false answer in it"
+    elif off := off_the_list(verdicts, name, limits):
+        why = f"{len(off)} failure(s) not on the model-limit list"
+    elif passed(theirs.values()) <= passed(mine):
+        why = f"it passed {passed(theirs.values())} of {len(theirs)}, not more"
+    else:
+        kept = {n: v for n, v in verdicts.items() if v["case"] != name}
+        return {**kept, **theirs}, f"{name} taken from its rerun, {passed(theirs.values())} of {len(theirs)} (was {passed(mine)} of {len(mine)})"
+    return {**verdicts, **false}, f"{name}'s rerun not taken: {why}" + (f"; its {len(false)} false answer(s) stand" if false else "")
+
+
 def floor_and_truth(verdicts: dict, names: tuple[str, ...], baseline: dict) -> list[str]:
     """AJ-E3888: each reason the sets `names` fall short: missing, worse
     than their shipped baseline, or an answer that states something
@@ -293,7 +388,7 @@ def floor_and_truth(verdicts: dict, names: tuple[str, ...], baseline: dict) -> l
             why.append(f"{name}: {len(false)} answer(s) state something false: {', '.join(map(repr, false[:3]))}")
         was, of = sets.get(name, (len(rows), len(rows)))
         if (gap := worse(verdicts, name, was, of)):
-            why.append(f"{gap} ({baseline.get('version', 'every case')})")
+            why.append(dip(name, f"{gap} ({baseline.get('version', 'every case')})", verdicts, load(MODEL_LIMITS)))
     return why
 
 
@@ -349,7 +444,13 @@ def release_verdict(verdicts: dict, run_lines: list[str], baseline: dict, matrix
         why += [line[:300] for line in run_lines if line.startswith("brief-loop FAIL")][:1]
     for name, (was, of) in (baseline.get("sets") or {}).items():
         if (gap := worse(verdicts, name, was, of)):
-            why.append(f"{gap} ({baseline.get('version', '?')})")
+            why.append(dip(name, f"{gap} ({baseline.get('version', '?')})", verdicts, load(MODEL_LIMITS)))
+    # 0.5.10 (the coordinator, after run 8): a false answer blocks in the
+    # gate's own sets too (ALL_PASS's are said above).
+    for name, rows in sets.items():
+        false = [v["question"] for v in rows if v.get("false")]
+        if false:
+            why.append(f"{name}: {len(false)} answer(s) state something false: {', '.join(map(repr, false[:3]))}")
     return not why, why
 
 
@@ -418,7 +519,39 @@ def selftest() -> None:
     for label, verdicts, lines, baseline, want in memory_checks:
         ok, why = memory_verdict(verdicts, lines, baseline)
         assert ok == want, f"memory: {label}: {ok} {why}"
-    checks += brief_checks + memory_checks
+    # 0.5.10: a false answer blocks in the gate's own sets too.
+    false_checks = [
+        ("a false matrix answer blocks", {**good, "2": {**good["2"], "false": True}}, False),
+        ("a false agent answer blocks, even marked PASS", {**good, "1": {**good["1"], "false": True}}, False),
+    ]
+    for label, verdicts, want in false_checks:
+        ok, why = release_verdict(verdicts, run, base, 1, memory_baseline=every)
+        assert ok == want, f"{label}: {ok} {why}"
+    # 0.5.10: the rerun rule. A set under its baseline reruns once, only
+    # when all it fails is on the model-limit list; never a false answer.
+    limits = {"sets": {"agent": {"q1": "control run 8"}}}
+    dipped = {**good, "1": {**good["1"], "verdict": "FAIL"}}
+    again_ok = {"1": {**good["1"], "verdict": "PASS"}}
+    head = ["commit abc"]
+    rerun_checks = [
+        ("a listed dip, rerun better: taken", dipped, again_ok, head, limits, True),
+        ("a dip off the list: not taken", dipped, again_ok, head, {"sets": {}}, False),
+        ("another commit's rerun: not taken", dipped, again_ok, ["commit def"], limits, False),
+        ("a rerun no better: not taken", dipped, {"1": {**good["1"], "verdict": "FAIL"}}, head, limits, False),
+        ("a false answer in the run: not taken", {**dipped, "1": {**dipped["1"], "false": True}}, again_ok, head,
+         limits, False),
+        ("a false answer in the rerun: not taken, and it blocks", dipped,
+         {"1": {**good["1"], "verdict": "PASS", "false": True}}, head, limits, False),
+    ]
+    for label, verdicts, again, again_head, lim, want in rerun_checks:
+        merged, note = with_rerun(verdicts, again, "agent", again_head, head, lim)
+        assert ("taken from" in note) == (want or False) or label.startswith("a false answer in the rerun"), \
+            f"rerun: {label}: {note}"
+        ok, why = release_verdict(merged, run, base, 1, memory_baseline=every)
+        assert ok == want, f"rerun: {label}: {ok} {why} ({note})"
+    assert "may be asked once more" in dip("agent", "gap", dipped, limits)
+    assert "a regression" in dip("agent", "gap", dipped, {"sets": {}})
+    checks += brief_checks + memory_checks + false_checks + rerun_checks
     print(f"bot-real-model-facts selftest: OK ({len(checks)} cases)")
 
 
@@ -430,7 +563,7 @@ def finish(report: pathlib.Path, lines: list[str]) -> str:
     # record, and the verdict reads it. So does the run's "SCORING
     # PENDING", which says the run finished.
     while kept and kept[-1].startswith(("SCORED", "PASS", "FAIL (", "FAIL agent", "matrix-kind",
-                                        "matrix-type", "facts-check", "ADR-0040 bar")):
+                                        "matrix-type", "facts-check", "ADR-0040 bar", "rerun: ")):
         kept.pop()
     report.write_text("\n".join(kept + lines) + "\n", encoding="utf-8")
     return lines[-1]
@@ -438,6 +571,12 @@ def finish(report: pathlib.Path, lines: list[str]) -> str:
 
 def main(argv: list[str]) -> None:
     round_: bool | str = "memory" if "--memory" in argv else "--round" in argv
+    if "--rerun" in argv:
+        at = argv.index("--rerun")
+        if at + 1 >= len(argv) or argv[at + 1] not in RERUN_SETS:
+            sys.exit(f"--rerun takes one of: {', '.join(RERUN_SETS)}")
+        round_ = f"rerun:{argv[at + 1]}"
+        argv = argv[:at] + argv[at + 2:]
     args = [a for a in argv if a not in ("--round", "--memory")]
     if args[1:] == ["selftest"]:
         return selftest()

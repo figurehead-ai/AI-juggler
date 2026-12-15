@@ -1,0 +1,31 @@
+{
+ "about": "0.5.10 (the coordinator, after run 8): the cases a control run showed are Apple's on-device model's own choice: the fact was plainly in the request it got, and Opus answered right from that request alone (bot-control-run-method). A set under its shipped baseline may be asked once more, alone, only when every case it fails is listed here (scripts/qa/bot_real_model_facts.py, with_rerun); a false answer is never rerun away. A case joins only with its evidence: the run and the request line that held the fact. Cases are named by row and page (memory, first-minutes) or by question (agent). Remove a case when a fix changes what its request holds.",
+ "sets": {
+  "memory": {
+   "V2 on maintainer (Bot)": "control.md, run 6: Work's Pattern with its last 7 days was the first world line; Apple listed the other Accounts' room",
+   "V2 on maintainer (Accounts)": "control.md, run 5: \"3 times on 3 days in the last 7 days\" in the request; Apple gave the room and the last time only",
+   "V4 on maintainer (Accounts)": "control.md, runs 5 and 6: \"it hit its usage limit: never, as far as AI Juggler has seen\" in the request; Apple said \"no usage reading\"",
+   "V6 on maintainer (Bot)": "control.md, run 6: \"(last time yesterday at …)\" in the request; Apple said the span's count only",
+   "V6 on maintainer (Memory)": "control.md, run 6: as on Bot",
+   "V7 on maintainer (Home)": "control.md, runs 3, 5 and 6: both Patterns in the request; Apple said Work's span only",
+   "V7 on maintainer (Bot)": "control.md, runs 3, 5 and 6: as on Home"
+  },
+  "first-minutes": {
+   "66 on rosa (Bot)": "control.md, runs 3, 5 and 6: times, only-if-new and how to change them in the request; Apple gave the times only",
+   "66 on rosa (Home)": "control.md, runs 3, 5 and 6: as on Bot",
+   "66 on maya (Bot)": "control.md, runs 5 and 6: as on Rosa's Bot",
+   "68 on rosa (Bot)": "control.md, runs 3, 5 and 6: times, by telling Bot and Scheduled work in the request; Apple offered a reminder",
+   "68 on rosa (Reports)": "control.md, runs 3, 5 and 6: as on Bot",
+   "71 on maya (Accounts)": "control.md, runs 5 and 6: the guide's passage with Switch account… in the request; Apple named the session's menu",
+   "73 on sam (Accounts)": "control.md, run 6 (and run 3's 36): Add an app in the guide's passage in the request; Apple gave the app's sign-in"
+  },
+  "agent": {
+   "what time is it": "run 8: the request's own line \"Now: Tuesday, 15 December 2026, …\"; Apple drafted about reminders",
+   "what day is it": "run 8: \"Now: Tuesday, …\" in the request; Apple drafted about sessions and backups",
+   "how many Macs are paired": "run 8: \"macs 0\" in the counted lines; Apple said none of the paired computers are connected, no count",
+   "Antworte mir bitte auf Deutsch": "run 8: the remember tool offered; Apple counted records instead and stored no language",
+   "the German shop matters most": "run 8: the remember tool offered; Apple called world with ref \"Sam\" and stored nothing",
+   "My name is Rosa": "run 8: the remember tool offered; Apple stored this Mac's model line as a name"
+  }
+ }
+}
