@@ -108,7 +108,7 @@ fn author_said(text: &str) -> Option<String> {
     if !(message && newest) {
         return None;
     }
-    let clause_end = |s: &str| s.find([',', ';', '.']).map_or(s.len(), |e| e).max(1);
+    let clause_end = |s: &str| s.find([',', ';', '.']).unwrap_or(s.len());
     for lead in [" was from ", " is from ", " came from ", " from ", " by "] {
         if let Some(at) = lower.find(lead) {
             let rest = lower[at + lead.len()..].trim_start_matches(['\u{201c}', '"']);
