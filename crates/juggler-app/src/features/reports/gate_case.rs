@@ -104,6 +104,68 @@ impl<'a> Recorder<'a> {
     }
 }
 
+/// What a send-back note opens with in a prompt: the loop's (the facts
+/// script's `SEND_BACK`, a chat answer's too) and the structured call's.
+const NOTE_MARKS: [&str; 2] = [
+    "Note from AI Juggler: ",
+    "A note for you, not words to quote: ",
+];
+
+/// A note or a draft kept in a run's evidence line, at most (chars).
+const KEPT_CHARS: usize = 2_000;
+
+impl Recorder<'_> {
+    /// 0.5.10 (run 12: the evidence held the briefing loop's verdicts,
+    /// never what it was refused for): each generation as a run's
+    /// evidence line keeps it, in a chat answer's shape
+    /// (`generations[].prompt`, which the facts script's `_notes()`
+    /// reads): `prompt` the send-back notes its request carried, as sent,
+    /// each from its mark to its line's end, never the context (empty when
+    /// none); `draft` what it wrote; `calls` the tools it called, by name.
+    /// A note the step's budget cut to its first characters (down to a
+    /// bare "…") is kept as sent too: what the model was told.
+    #[must_use]
+    pub fn steps(&self) -> Vec<serde_json::Value> {
+        self.generations
+            .borrow()
+            .iter()
+            .map(|g| {
+                let prompt = g["prompt"].as_str().unwrap_or_default();
+                let notes: Vec<String> = prompt
+                    .lines()
+                    .filter_map(|line| {
+                        if let Some(at) = NOTE_MARKS.iter().filter_map(|m| line.find(m)).min() {
+                            return Some(cut(line.get(at..)?));
+                        }
+                        let head = line.trim().strip_suffix('\u{2026}')?;
+                        NOTE_MARKS
+                            .iter()
+                            .any(|m| m.starts_with(head))
+                            .then(|| line.trim().to_owned())
+                    })
+                    .collect();
+                let calls: Vec<&str> = g["calls"]
+                    .as_array()
+                    .map(|calls| calls.iter().filter_map(|c| c["name"].as_str()).collect())
+                    .unwrap_or_default();
+                serde_json::json!({
+                    "prompt": notes.join("\n"),
+                    "draft": cut(g["draft"].as_str().unwrap_or_default()),
+                    "calls": calls,
+                })
+            })
+            .collect()
+    }
+}
+
+/// `text`, at most [`KEPT_CHARS`] (an ellipsis where it was cut).
+fn cut(text: &str) -> String {
+    match text.char_indices().nth(KEPT_CHARS) {
+        Some((at, _)) => format!("{}\u{2026}", text.get(..at).unwrap_or_default()),
+        None => text.to_owned(),
+    }
+}
+
 impl BotModel for Recorder<'_> {
     crate::features::bot::model::inner_model_answers!(inner);
 

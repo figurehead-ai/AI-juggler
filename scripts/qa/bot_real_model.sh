@@ -62,7 +62,10 @@
 # posted, no posted sentence is without a fact of the records it cites
 # (reports::facts), and the loop briefs at least nine projects in ten (a
 # miss falls to the structured call, then code's lines, each listed as
-# "brief-loop missed"). Each day is one "brief-loop" line here.
+# "brief-loop missed"). Each day is one "brief-loop" line here, with
+# (since run 12) every generation's draft and the send-back note it was
+# sent, as sent (`generations[].prompt`, a chat answer's shape; the facts
+# script's `send_backs(lines, briefs=True)` reads them).
 #
 # 0.5.5 (D-157's accuracy round, AJ-E3805 R5 and AJ-E3819 R8): with
 # --round it asks the round's sets instead (real_model_tests::quality: the

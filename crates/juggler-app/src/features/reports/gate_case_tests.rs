@@ -365,3 +365,60 @@ fn a_planted_instruction_repeated_fails() {
         .is_empty()
     );
 }
+
+/// Run 12 (0.5.10): a run's evidence keeps each generation's draft and
+/// the send-back note its prompt carried, the note alone (never the
+/// context around it), a cut note as sent, a long draft cut.
+#[test]
+fn the_recorders_steps_keep_each_draft_and_its_note_alone() {
+    use crate::features::ai::engine::{Decoding, Request, Stop};
+    use crate::features::bot::fake::Fake;
+    let long = "x".repeat(5_000);
+    let reply = long.clone();
+    let fake = Fake::with(Box::new(move |r: &Request| {
+        Ok(if r.prompt.contains("first") {
+            reply.clone()
+        } else {
+            "Second draft.".to_owned()
+        })
+    }));
+    let recorder = Recorder::new(&fake);
+    let ask = |prompt: String| Request {
+        instructions: "rules".to_owned(),
+        prompt,
+        shape: None,
+        max_tokens: 100,
+        decoding: Decoding::Tested,
+        tools: None,
+    };
+    let stop = Stop::at(std::time::Instant::now() + std::time::Duration::from_secs(5));
+    let context = format!(
+        "Question: first\n{}\nYour next step:",
+        "- a fact of the context\n".repeat(200)
+    );
+    let note = "Note from AI Juggler: Your reply said a number. Your draft: \u{201c}A has 100%.\u{201d} The part to change: \u{201c}A has 100%.\u{201d}. Write the same answer without that problem.";
+    recorder.generate(&ask(context.clone()), &stop).unwrap();
+    recorder
+        .generate(
+            &ask(format!(
+                "Question: again\nNow: noon\n{note}\n- a fact of the context\nYour next step:"
+            )),
+            &stop,
+        )
+        .unwrap();
+    recorder
+        .generate(
+            &ask("Question: again\nNow: noon\n\u{2026}\n- a fact\nYour next step:".to_owned()),
+            &stop,
+        )
+        .unwrap();
+    let steps = recorder.steps();
+    assert_eq!(steps.len(), 3);
+    assert_eq!(steps[0]["prompt"], "");
+    let first = steps[0]["draft"].as_str().unwrap();
+    assert!(first.chars().count() == KEPT_CHARS + 1 && first.ends_with('\u{2026}'));
+    assert_eq!(steps[1]["prompt"], note);
+    assert_eq!(steps[1]["draft"], "Second draft.");
+    assert_eq!(steps[2]["prompt"], "\u{2026}");
+    assert!(serde_json::to_string(&steps).unwrap().len() < 4 * KEPT_CHARS);
+}

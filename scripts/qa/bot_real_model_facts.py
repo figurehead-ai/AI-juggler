@@ -538,19 +538,24 @@ def _notes(case: dict) -> list[dict]:
 SEND_BACK = "Note from AI Juggler: "
 
 
-def send_backs(report_lines: list[str]) -> list[dict]:
+def send_backs(report_lines: list[str], briefs: bool = False) -> list[dict]:
     """Each send-back note in the run's chat answers, once: the question,
     the note's reason (with the detail after the part it named) and the
-    part it named (the draft whole when the note names none)."""
+    part it named (the draft whole when the note names none).
+
+    `briefs` (run 12): the briefing loop's days instead, each day's
+    "brief-loop" line (its `generations` keep each step's note in a chat
+    answer's shape), its question "brief: <day>". Apart from the chat
+    answers: truth.md holds Rosa's report day, not every day briefed."""
     out, seen = [], set()
     for line in report_lines:
-        if not line.startswith('{"cites"'):
+        if not line.startswith('{"brief-loop"' if briefs else '{"cites"'):
             continue
         try:
             case = json.loads(line)
         except json.JSONDecodeError:
             continue
-        question = case.get("question") or "?"
+        question = f"brief: {case.get('brief-loop')}" if briefs else case.get("question") or "?"
         for note in _notes(case):
             one = (question, note["bare_reason"], note["part"])
             if one not in seen:
@@ -852,6 +857,16 @@ def selftest() -> None:
     whole = json.dumps({"cites": [], "question": "q", "generations": [
         {"prompt": "Note from AI Juggler: Off topic. Your draft: \u201cHi.\u201d\n"}]})
     assert send_backs([whole])[0]["part"] == "Hi.", send_backs([whole])
+    # Run 12: a briefing loop's day keeps each step's draft and the note
+    # it was given; read apart from the chat answers.
+    brief = json.dumps({"brief-loop": "rosa Plain", "judged": ["other_kind", "answer"], "generations": [
+        {"prompt": "", "draft": "{}", "calls": []},
+        {"prompt": note.split("\n")[0], "draft": "{}", "calls": []}]})
+    assert send_backs([brief]) == [], send_backs([brief])
+    got = send_backs([line, brief], briefs=True)
+    assert got == [{"question": "brief: rosa Plain",
+                    "reason": "Your reply said a number. (100 is in nothing you were given.)",
+                    "part": "A has 100%."}], got
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         folder = pathlib.Path(tmp)

@@ -101,6 +101,104 @@ pub(super) fn persona_day(persona: &str) -> (crate::features::bot::personas::Fix
     (fix, day)
 }
 
+/// A day's line in the run's evidence (`{"brief-loop": …}`, kept by
+/// `scripts/qa/bot_real_model.sh`): what was posted and how each project
+/// was briefed; since run 12 (0.5.10) also every generation's draft and
+/// the send-back note it was given ([`Recorder::steps`]), as a chat
+/// answer's line keeps them, so a refused loop answer can be read and
+/// its refusal judged.
+fn loop_line(
+    day: &str,
+    state: Option<&str>,
+    route: Option<&Route>,
+    sentences: &[String],
+    recorder: &Recorder<'_>,
+) -> serde_json::Value {
+    serde_json::json!({
+        "brief-loop": day,
+        "state": state,
+        "route": route.map(|r| r.route),
+        "groups": route.map(|r| r.groups),
+        "by_loop": route.map(|r| r.groups_by_loop),
+        "judged": route.map(|r| r.judged.clone()),
+        "sentences": sentences,
+        "generations": recorder.steps(),
+    })
+}
+
+/// The loop's drafts and send-backs reach the day's line (no real model:
+/// a fake whose every answer claims a figure nothing holds, so each
+/// project's loop is refused twice, sent back once between): every draft
+/// is in the line, and each loop retry's `prompt` is the note it was
+/// sent, as sent (on Apple's 4096-token row a long briefing question can
+/// leave it cut), never the context; the line stays small.
+#[test]
+fn a_brief_loop_line_keeps_each_draft_and_its_send_back() {
+    use crate::features::bot::fake::{Fake, ScriptStep};
+    const CLAIM: &str = "You have 4321 pools.";
+    let fake = Fake::with(Box::new(|_: &crate::features::ai::engine::Request| {
+        ScriptStep::answer(&[(CLAIM, &[])], false)
+            .draft()
+            .map(|draft| draft.text)
+    }));
+    let (fix, day) = persona_day("rosa");
+    let storage = Storage::open_in_memory().unwrap();
+    let recorder = Recorder::new(&fake);
+    let end = day.seed.due.end_ms;
+    let zone = jiff::tz::TimeZone::UTC;
+    let routed = Routed {
+        drafter: AgentDrafter::new(&fix.state, &recorder, Lane::Background, end)
+            .in_zone(zone.clone()),
+        routes: std::cell::RefCell::new(Vec::new()),
+    };
+    super::writer::write(
+        &storage,
+        &routed,
+        &day.seed,
+        &zone,
+        &crate::features::ai::memory::RedactionSecrets,
+        "brief-unit",
+        end,
+    )
+    .unwrap();
+    let routes = routed.routes.borrow();
+    let route = routes.first().unwrap();
+    let line = loop_line(&day.name, Some("posted"), Some(route), &[], &recorder);
+    let steps = line["generations"].as_array().unwrap();
+    assert_eq!(steps.len(), recorder.generations.borrow().len());
+    assert!(
+        steps
+            .iter()
+            .all(|s| s["draft"].as_str().unwrap().contains(CLAIM)),
+        "{line}"
+    );
+    // Each project's loop: refused, sent back, refused.
+    let refused = route.judged.iter().filter(|j| *j != "answer").count();
+    assert!(refused >= 2 && refused % 2 == 0, "{:?}", route.judged);
+    let notes: Vec<&str> = steps
+        .iter()
+        .map(|s| s["prompt"].as_str().unwrap())
+        .filter(|p| !p.is_empty() && !p.starts_with("A note for you"))
+        .collect();
+    assert_eq!(notes.len(), refused / 2, "{line}");
+    for note in &notes {
+        assert!(
+            note.starts_with("Note from AI Juggler: ")
+                || "Note from AI Juggler: ".starts_with(note.trim_end_matches('\u{2026}')),
+            "{note}"
+        );
+        assert!(
+            !note.contains('\n') && !note.contains("Your next step") && !note.contains("records"),
+            "{note}"
+        );
+    }
+    assert!(
+        line.to_string().len() < 64 * 1024,
+        "{}",
+        line.to_string().len()
+    );
+}
+
 #[test]
 #[ignore = "needs the built helper and Apple Intelligence on; scripts/qa/bot_real_model.sh runs it"]
 fn bot_loop_briefs_every_project_on_the_real_model() {
@@ -186,15 +284,13 @@ fn bot_loop_briefs_every_project_on_the_real_model() {
         // The report's line: what was posted, how each day was briefed.
         println!(
             "{}",
-            serde_json::json!({
-                "brief-loop": day.name,
-                "state": row.as_ref().map(|r| r.state.clone()),
-                "route": routes.first().map(|r| r.route),
-                "groups": routes.first().map(|r| r.groups),
-                "by_loop": routes.first().map(|r| r.groups_by_loop),
-                "judged": routes.first().map(|r| r.judged.clone()),
-                "sentences": sentences,
-            })
+            loop_line(
+                &day.name,
+                row.as_ref().map(|r| r.state.as_str()),
+                routes.first(),
+                &sentences,
+                &recorder,
+            )
         );
         if let Some(first) = routes.first() {
             briefed.0 += first.groups_by_loop;
