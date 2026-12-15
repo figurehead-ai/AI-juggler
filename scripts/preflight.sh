@@ -44,8 +44,8 @@
 #   changed against the base.
 # - `--static` (2026-12-14, the maintainer: a push to a branch saves work;
 #   the gate is the merge to main): the release notes, the static checks
-#   (`just verify-static`), the UI's lint and the dead- and copied-code
-#   check, and (every mode) actionlint and zizmor when .github/ changed and
+#   (`just verify-static`), the UI's lint, tsc and the dead- and
+#   copied-code check, and (every mode) actionlint and zizmor when .github/ changed and
 #   the remote configuration's dry run when config/remote/ changed. No
 #   build of the tests, no tests: minutes. scripts/hooks/pre-push
 #   runs it itself on a commit pushed to any branch but main that no
@@ -206,7 +206,12 @@ BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 if [[ "$BRANCH" == release/* ]]; then
   python3 scripts/release_scope.py report "${BRANCH#release/}" | head -1 | sed 's/^/  /'
 fi
-if ! step "static (just verify-static)" just verify-static; then
+# verify-static fails where ui/node_modules is missing (this snapshot)
+# unless told the UI typecheck and the dead- and copied-code check run
+# later: every mode runs both below, after its UI install (`pnpm build`
+# or `ui: tsc`, and "ui: dead and copied code"), and a failed install
+# fails the run.
+if ! step "static (just verify-static)" env AIJ_UI_CHECKS_LATER=1 just verify-static; then
   TESTS=none
   echo "  the static checks failed: stopping before the tests (fix them first; the log names each)."
   finish
@@ -238,6 +243,7 @@ if [ "$MODE" = static ]; then
   TESTS=none
   if step "ui: install" bash -c 'cd ui && pnpm install --frozen-lockfile --prefer-offline'; then
     step "ui: lint" bash -c "cd ui && pnpm lint"
+    step "ui: tsc" bash -c "cd ui && pnpm exec tsc -b --noEmit"
     step "ui: dead and copied code" python3 scripts/debt_baseline.py
   fi
   skip "tests, UI build, visual, a11y" "a push saves work; the full preflight before the merge runs them (--full)"

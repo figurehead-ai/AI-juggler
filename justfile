@@ -34,10 +34,11 @@ verify-static:
     bash scripts/qa/lab_env.sh --selftest
     python3 -I scripts/qa/bot_real_model_facts.py selftest
     # D-194 (2026-12-09): the UI typecheck, so a type break can't pass static.
-    # Without ui/node_modules (preflight's snapshot of the commit) it is
-    # skipped as debt-baseline is: preflight typechecks after its UI install
-    # (`pnpm build` is `tsc -b && vite build`; light mode's `ui: tsc`).
-    if [ -d ui/node_modules ]; then cd ui && ./node_modules/.bin/tsc -b --noEmit; else echo "ui typecheck: skipped, ui/node_modules missing (preflight typechecks after its UI install)"; fi
+    # Never a silent pass: without ui/node_modules it fails, unless the
+    # caller typechecks itself after its UI install (scripts/preflight.sh
+    # sets AIJ_UI_CHECKS_LATER=1: `pnpm build` is `tsc -b && vite build`;
+    # light's and static's `ui: tsc`).
+    if [ -d ui/node_modules ]; then cd ui && ./node_modules/.bin/tsc -b --noEmit; elif [ "${AIJ_UI_CHECKS_LATER:-}" = 1 ]; then echo "ui typecheck: runs after the UI install (the preflight's)"; else echo "ui typecheck: ui/node_modules missing, so the UI typecheck can't run: pnpm --dir ui install --offline, then run this again" >&2; exit 1; fi
     just tool-literals
     just ai-broker
     just bot-tools
@@ -92,7 +93,8 @@ verify-static:
     python3 -I scripts/visual_gate_matched.py --selftest
     python3 scripts/visual_specs_check.py
     # Dead and copied code (knip, jscpd), found while a batch is built, not only at the preflight; it needs the UI's packages (CI runs it in `ui`).
-    if [ -d ui/node_modules ]; then python3 scripts/debt_baseline.py; else echo "debt-baseline: skipped, ui/node_modules missing (pnpm --dir ui install --offline)"; fi
+    # Never a silent pass (0.5.10: a fresh worktree has no ui/node_modules, and AJ-E3888's copies passed its static run): without the packages it fails, unless the caller runs it itself after its UI install (scripts/preflight.sh sets AIJ_UI_CHECKS_LATER=1).
+    if [ -d ui/node_modules ]; then python3 scripts/debt_baseline.py; elif [ "${AIJ_UI_CHECKS_LATER:-}" = 1 ]; then echo "debt-baseline: runs after the UI install (the preflight's 'ui: dead and copied code' step)"; else echo "debt-baseline: ui/node_modules missing, so the dead- and copied-code check can't run: pnpm --dir ui install --offline, then run this again" >&2; exit 1; fi
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
     cargo clippy --workspace --all-targets --no-default-features -- -D warnings
