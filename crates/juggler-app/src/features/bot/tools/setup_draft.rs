@@ -73,8 +73,10 @@ fn proposed(topic: &Topic, out: &mut Vec<String>) {
     // 0.5.10 (AJ-E3888: Apple's model said the one line back whole, "say
     // in a sentence or two what it is for; the card's button does…"): the
     // card is a fact; what to say is its own line, said in its own words.
+    // Run 6's model read "its button does the rest, only when the user
+    // clicks it" as "I can't continue the setup": the card is said shown.
     out.push(format!(
-        "- On the card under your answer: \u{201c}{}\u{201d} ({}). Its button does the rest, only when the user clicks it.",
+        "- Shown now, on the card under your answer: \u{201c}{}\u{201d} ({}); its button does the step when the user clicks it.",
         topic.title,
         place(topic),
     ));

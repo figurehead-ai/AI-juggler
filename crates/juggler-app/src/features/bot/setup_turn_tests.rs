@@ -378,7 +378,7 @@ fn a_clicked_way_in_is_taken_by_code_and_worded_by_the_model() {
     assert_eq!(card_topic(&turn).as_deref(), Some("name"), "{turn:?}");
     assert_eq!(get_impl(state).state, BotSetupState::Walking);
     let prompt = words.requests.borrow()[0].prompt.clone();
-    assert!(prompt.contains("On the card under your answer"), "{prompt}");
+    assert!(prompt.contains("on the card under your answer"), "{prompt}");
     assert!(!prompt.contains(super::setup::IDLE_LEAD), "{prompt}");
     // Paused, then Continue setup: it picks up at the step it stopped at.
     ask(

@@ -322,26 +322,6 @@ impl Run<'_, '_> {
         }
     }
 
-    /// 0.5.10 (AJ-E3888, the coordinator's ruling: a walk of confirmed
-    /// steps never rests on the small model's luck): the setup way in the
-    /// user clicked is a step in the walk's fixed order, so code takes it
-    /// as `draft` (what: setup) before the model's first step; the model
-    /// words the card from its facts. Only the button sets it, never the
-    /// user's words; what they type is still the model's to read.
-    fn take_setup(&mut self, sink: &mut dyn RunSink) {
-        let Some(act) = self.goal.place.setup.clone() else {
-            return;
-        };
-        if self.cx.kind != RunKind::Turn || !matches!(act.as_str(), "start" | "resume" | "next") {
-            return;
-        }
-        let call = crate::features::ai::engine::ToolCallDraft {
-            name: "draft".to_owned(),
-            arguments: serde_json::json!({ "what": "setup", "words": act }),
-        };
-        self.tool(&call, sink);
-    }
-
     /// 0.5.9 (AJ-E3872 req. 2): AI Juggler's own features as world-model
     /// nodes, each that ranks for the question (by its meaning and words,
     /// like every section) with its live facts, read through `status_read`

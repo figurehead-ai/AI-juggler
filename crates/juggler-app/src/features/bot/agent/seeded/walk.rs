@@ -49,6 +49,26 @@ fn words_for(way: &str, now: Option<&Topic>) -> Option<String> {
 }
 
 impl super::super::Run<'_, '_> {
+    /// 0.5.10 (AJ-E3888, the coordinator's ruling: a walk of confirmed
+    /// steps never rests on the small model's luck): the setup way in the
+    /// user clicked is a step in the walk's fixed order, so code takes it
+    /// as `draft` (what: setup) before the model's first step; the model
+    /// words the card from its facts. Only the button sets it, never the
+    /// user's words; what they type is still the model's to read.
+    pub(crate) fn take_setup(&mut self, sink: &mut dyn RunSink) {
+        let Some(act) = self.goal.place.setup.clone() else {
+            return;
+        };
+        if self.cx.kind != RunKind::Turn || !matches!(act.as_str(), "start" | "resume" | "next") {
+            return;
+        }
+        let call = ToolCallDraft {
+            name: "draft".to_owned(),
+            arguments: serde_json::json!({ "what": "setup", "words": act }),
+        };
+        self.tool(&call, sink);
+    }
+
     /// The walk's step for a typed turn while the walk is under way (see
     /// the module): one guided generation, then the step it chose taken
     /// as `draft`. A clicked way in is taken already (`take_setup`).
