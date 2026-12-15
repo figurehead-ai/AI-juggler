@@ -208,7 +208,16 @@ fn notifications(state: &Arc<AppState>, now_ms: i64) -> Option<(u64, Vec<String>
         total,
         newest
             .into_iter()
-            .map(|n| without_marks(&n.title))
+            // 0.5.10 (run 8, cases 165 and 168): each unread one says so,
+            // the way a pull request says its state.
+            .map(|n| {
+                let name = without_marks(&n.title);
+                if n.unread {
+                    format!("{name} \u{b7} unread")
+                } else {
+                    name
+                }
+            })
             .collect(),
     ))
 }

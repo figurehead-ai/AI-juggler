@@ -159,9 +159,11 @@ fn floor(state: &Arc<AppState>) -> Vec<String> {
             .iter()
             .filter(|s| s.state == Some(super::dto::BotState::AsksYou))
             .count();
+        // 0.5.10 (run 8, case 202: "2 sessions running" counted the one
+        // waiting on you, and the reply said 2 waiting): waiting leads,
+        // out of the open ones.
         out.push(format!(
-            "- The Floor window hasn't been opened since AI Juggler started; what it would show: {}, {}, {}",
-            plural(open, "session running", "sessions running"),
+            "- The Floor window hasn't been opened since AI Juggler started; what it would show: {} of {open} open, {}",
             plural(waiting, "session waiting on you", "sessions waiting on you"),
             plural(world.pools.len(), "pool", "pools"),
         ));
@@ -378,9 +380,13 @@ fn notifications(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
     drop(storage);
     let mut out = Vec::new();
     if let Some(s) = summary {
+        // 0.5.10 (run 8, cases 165 and 168: "Needing you now: 0 (2
+        // unread, …)" answered "0 unread"): unread leads a line of its
+        // own; which ones the notifications' list marks (" · unread").
+        out.push(format!("- Unread: {}", s.unread));
         out.push(format!(
-            "- Needing you now: {} ({} unread, {} snoozed, {} muted)",
-            s.count, s.unread, s.snoozed, s.muted
+            "- Needing you now: {} ({} snoozed, {} muted)",
+            s.count, s.snoozed, s.muted
         ));
         out.push(format!(
             "- {}",
@@ -424,11 +430,17 @@ fn backups(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
             size(b.bytes)
         ),
         // J22's second read: "Backups take 4 MB total" added the two
-        // lines up; the second says it is part of the first.
+        // lines up; the second says it is part of the first. 0.5.10 (run
+        // 8, case 171: "Of those 2, … 1" answered "2 older than a day"):
+        // the answer leads.
         format!(
-            "- Of those {}, made more than a day ago: {}, taking {about}{} of the {}",
-            b.count,
+            "- Older than a day: {} of the {} ({about}{} of {})",
             b.old_count,
+            plural(
+                usize::try_from(b.count).unwrap_or(usize::MAX),
+                "backup",
+                "backups"
+            ),
             size(b.old_bytes),
             size(b.bytes)
         ),

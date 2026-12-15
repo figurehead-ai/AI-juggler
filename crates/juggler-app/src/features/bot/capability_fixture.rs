@@ -584,7 +584,8 @@ mod tests {
             notifications.names
         );
         for title in ["team-a is almost out of room", "web finished its turn"] {
-            assert!(notifications.names.iter().any(|n| n == title), "{title}");
+            let unread = format!("{title} \u{b7} unread");
+            assert!(notifications.names.contains(&unread), "{title}");
         }
         let caps = listed(Of::Caps);
         assert_eq!(
@@ -646,8 +647,29 @@ mod tests {
                 && cleanup.contains("7 of your 12 processes"),
             "{cleanup}"
         );
+        // 0.5.10 (run 8, case 202: "2 sessions running" counted "api",
+        // which waits on you, and the reply said 2 waiting).
+        let floor = lines("floor");
+        assert!(
+            floor.contains("what it would show: 1 session waiting on you of 2 open, 5 pools"),
+            "{floor}"
+        );
         let centre = lines("notification_centre");
-        assert!(centre.contains("2 unread"), "{centre}");
+        // 0.5.10 (run 8, cases 165 and 168: "Needing you now: 0 (2
+        // unread, …)" was answered "0 unread"): unread leads its own line,
+        // and the names listed say which are unread.
+        assert!(centre.contains("- Unread: 2\n"), "{centre}");
+        assert!(!centre.contains("unread,"), "{centre}");
+        assert_eq!(
+            notifications
+                .names
+                .iter()
+                .filter(|n| n.ends_with(" \u{b7} unread"))
+                .count(),
+            2,
+            "{:?}",
+            notifications.names
+        );
         assert!(lines("alerts").contains("Usage warnings needing you: 1"));
         let backups = lines("backups");
         assert!(
@@ -655,7 +677,7 @@ mod tests {
             "{backups}"
         );
         assert!(
-            backups.contains("more than a day ago: 1, taking 1 MB"),
+            backups.contains("- Older than a day: 1 of the 2 backups (1 MB of 3 MB)"),
             "{backups}"
         );
         // Nothing of the sign-in but the App's name, anywhere Bot reads.
