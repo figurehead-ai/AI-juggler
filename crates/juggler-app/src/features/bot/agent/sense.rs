@@ -388,6 +388,21 @@ pub struct Kept {
     pub took_ms: RefCell<Vec<u64>>,
 }
 
+#[cfg(test)]
+impl Kept {
+    /// 0.5.10 (run 10's tests): `texts` already judged as `refused`, as
+    /// Apple's model's embeddings judged them in the run.
+    pub fn judged(texts: &[&str], refused: Refused) -> Self {
+        let kept = Self::default();
+        for text in texts {
+            kept.refused
+                .borrow_mut()
+                .insert((*text).to_owned(), Some(refused));
+        }
+        kept
+    }
+}
+
 /// The check's reader of meaning and language.
 #[derive(Clone, Copy)]
 pub struct Sense<'a> {

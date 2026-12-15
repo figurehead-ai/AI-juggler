@@ -4,6 +4,8 @@
 
 #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
 
+#[path = "run10_tests.rs"]
+mod run10;
 #[path = "run9_tests.rs"]
 mod run9;
 
@@ -38,6 +40,9 @@ struct Turn {
     told: Option<u64>,
     /// Run 9 (275): the turn's tool log.
     log: Vec<super::super::did::Logged>,
+    /// Run 10: the sentences Apple's model's embeddings read as a refused
+    /// read in the run.
+    reach: Vec<&'static str>,
 }
 
 impl Turn {
@@ -59,12 +64,20 @@ impl Turn {
             question,
             told: None,
             log: Vec::new(),
+            reach: Vec::new(),
         }
     }
 
     fn check_as(&self, draft: &serde_json::Value, judge: Judge) -> Result<Checked, Refusal> {
         let env = crate::features::bot::environment::tests::sunday();
-        let sense = super::super::sense::Sense::words_only();
+        let model = crate::features::bot::fake::Fake::steps(Vec::new());
+        let kept =
+            super::super::sense::Kept::judged(&self.reach, super::super::sense::Refused::Reach);
+        let sense = if self.reach.is_empty() {
+            super::super::sense::Sense::words_only()
+        } else {
+            super::super::sense::Sense::new(&model, BotLang::En, &kept)
+        };
         let cx = CheckCx {
             refs: &self.refs,
             lang: BotLang::En,
