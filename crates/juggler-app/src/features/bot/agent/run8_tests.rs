@@ -4,6 +4,9 @@
 
 #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
 
+#[path = "run9_tests.rs"]
+mod run9;
+
 use super::{CheckCx, Checked, Judge, Refusal, check};
 use crate::features::ai::tools::{RefTable, Row};
 use crate::features::bot::dto::{BotLang, BotRowKind, BotState, BotWindow};
@@ -31,6 +34,10 @@ struct Turn {
     accounts: Vec<Row>,
     given: String,
     question: &'static str,
+    /// Run 9 (227): what Bot's memory holds told, as code read it.
+    told: Option<u64>,
+    /// Run 9 (275): the turn's tool log.
+    log: Vec<super::super::did::Logged>,
 }
 
 impl Turn {
@@ -50,6 +57,8 @@ impl Turn {
                 "{CARD}\nQuestion: \u{201c}{question}\u{201d}\n\nWhat AI Juggler connects to this question, read just now:\n{context}\n\nYour next step:"
             ),
             question,
+            told: None,
+            log: Vec::new(),
         }
     }
 
@@ -71,7 +80,7 @@ impl Turn {
             read: &self.given,
             memory_drafted: false,
             acted: false,
-            log: &[],
+            log: &self.log,
             listed: &[],
             judge,
             accounts: &self.accounts,
@@ -82,6 +91,7 @@ impl Turn {
             nothing_read: false,
             grounds: super::super::counted::Grounds::default(),
             reports: None,
+            told: self.told,
         };
         if judge.fallback {
             return super::super::partial::passing(draft, &cx).ok_or(Refusal::Shape);

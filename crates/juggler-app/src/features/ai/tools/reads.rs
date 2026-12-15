@@ -302,6 +302,13 @@ pub trait Reads: Send + Sync {
         None
     }
 
+    /// 0.5.10 (run 9, 227): how many things the user told Bot to keep
+    /// (notes and preferences now current), counted, never loaded; none
+    /// when not read (and by default).
+    fn told_count(&self) -> Option<u64> {
+        None
+    }
+
     /// J22's follow-up ("What did the last report say?" read only the
     /// preferences): the newest posted Bot report, when it was posted (in
     /// words) and its sentences; none by default.

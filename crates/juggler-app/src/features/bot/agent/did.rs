@@ -212,6 +212,29 @@ pub fn backed(did: &Did, log: &[Logged]) -> bool {
         })
 }
 
+/// Words too common to tie a sentence to a call's arguments.
+const COMMON: [&str; 16] = [
+    "your", "that", "this", "with", "from", "will", "have", "what", "when", "then", "them", "they",
+    "there", "here", "about", "also",
+];
+
+/// 0.5.10 (run 9, 275: "I've also noted your request to be told when an
+/// account has room again" with no call at all; before, any call that
+/// acted or drafted excused every claim): whether `log` backs the act a
+/// plain reply's sentence `text` claims (a plain reply states no `did`):
+/// a call that acts, or a drafting call whose arguments hold a word the
+/// sentence says ("I'll call you Rosa from now on" over `remember` of
+/// "Rosa").
+#[must_use]
+pub fn backs_plain(text: &str, log: &[Logged]) -> bool {
+    let said: Vec<String> = crate::features::bot::check::words(text)
+        .into_iter()
+        .filter(|w| w.chars().count() >= 4 && !COMMON.contains(&w.as_str()))
+        .collect();
+    log.iter()
+        .any(|call| call.acts || (call.drafts && said.iter().any(|w| call.touched(w))))
+}
+
 /// The first entry of `did` no call in `log` backs.
 #[must_use]
 pub fn unbacked<'a>(did: &'a [Did], log: &[Logged]) -> Option<&'a Did> {

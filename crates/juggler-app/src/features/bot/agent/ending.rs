@@ -543,6 +543,7 @@ impl Run<'_, '_> {
                 zero_unread: self.read_refused && !self.read_empty,
             },
             reports: reports.as_ref(),
+            told: self.cx.reads.told_count(),
         })
     }
 

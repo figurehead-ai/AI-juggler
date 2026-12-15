@@ -120,8 +120,9 @@ fn bot_answers_bot_memory_v2_on_the_real_model() {
 }
 
 /// The standing bank's first-five-minutes rows (AJ-E3872: 66 to 73, and
-/// 46, the switch question), as the coordinator asked of 0.5.10's run.
-const FIRST_MINUTES: [&str; 9] = ["46", "66", "67", "68", "69", "70", "71", "72", "73"];
+/// 46, the switch question), as the coordinator asked of 0.5.10's run;
+/// 75 (run 9, 275: a claimed act with no tool call) since run 10.
+const FIRST_MINUTES: [&str; 10] = ["46", "66", "67", "68", "69", "70", "71", "72", "73", "75"];
 
 /// Set `first-minutes`: those rows on this computer's model, each on its
 /// fixtures and screens.

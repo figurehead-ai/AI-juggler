@@ -402,6 +402,7 @@ fn a_stated_act_stands_only_with_its_call_in_the_log() {
                 nothing_read: true,
                 grounds: super::super::counted::Grounds::default(),
                 reports: None,
+                told: None,
             },
         )
     };

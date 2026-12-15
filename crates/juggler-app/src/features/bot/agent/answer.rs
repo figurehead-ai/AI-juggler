@@ -28,6 +28,8 @@ pub(super) use super::disclaims::hedges;
 
 #[path = "called.rs"]
 mod called;
+#[path = "kept.rs"]
+mod kept;
 #[cfg(test)]
 #[path = "run8_tests.rs"]
 mod run8_tests;
@@ -152,6 +154,10 @@ pub enum Refusal {
     /// about them (aside by its meaning, or one that kept a memory), with
     /// nothing read.
     Unasked,
+    /// 0.5.10 (run 9, 227: "You asked to remember something" over an
+    /// empty memory): it said the user asked or told Bot to keep
+    /// something, and Bot's memory holds nothing they told it.
+    NothingTold,
 }
 
 impl Refusal {
@@ -170,6 +176,7 @@ impl Refusal {
             Self::Hedge => "hedge",
             Self::OtherKind => "other_kind",
             Self::Unasked => "unasked",
+            Self::NothingTold => "nothing_told",
             Self::NotCalled => "not_called",
             Self::NoReading => "no_reading",
             Self::Miscount => "miscount",
@@ -262,6 +269,9 @@ impl Refusal {
             Self::Unasked => {
                 "They didn't ask about their records. Reply to what they said, in a sentence or two, and say no count of their sessions, tasks or Accounts."
             }
+            Self::NothingTold => {
+                "Your answer said the user asked or told you to keep something, but your memory holds nothing they told you. Say they haven't told you anything to remember yet, and that saying \u{201c}remember \u{2026}\u{201d} keeps something."
+            }
         }
     }
 }
@@ -348,6 +358,9 @@ pub struct CheckCx<'a> {
     /// 0.5.9 (must 66): Bot's reports' schedule, that what Bot says of
     /// it is held to (`own_schedule`).
     pub reports: Option<&'a crate::features::ai::tools::reads::ReportSchedule>,
+    /// 0.5.10 (run 9, 227): how many things the user told Bot to keep, as
+    /// code read Bot's memory (`None`: not read).
+    pub told: Option<u64>,
 }
 
 fn cleaned(text: &str) -> String {
@@ -648,8 +661,25 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // faults first, before any other check. A memory kept or forgotten
     // that no `remember` or `forget` drafted in this turn (the turn's own
     // tool log) goes back first, so the redraft is told to keep it.
-    if !cx.memory_drafted && args.sentences.iter().any(|s| claims_memory_change(&s.text)) {
+    // Each sentence on its own (run 9, 275: a plain reply is one text,
+    // and an offer in one sentence excused a claim in another).
+    if !cx.memory_drafted
+        && args
+            .sentences
+            .iter()
+            .flat_map(|s| super::given::sentences(&s.text))
+            .any(|s| claims_memory_change(&s))
+    {
         return Err(Refusal::Unkept);
+    }
+    // 0.5.10 (run 9, 227: "You asked to remember something" with nothing
+    // told): a claim that the user asked or told Bot to keep something,
+    // held to Bot's memory as code read it.
+    if cx.told == Some(0)
+        && !cx.memory_drafted
+        && args.sentences.iter().any(|s| kept::claims_told(&s.text))
+    {
+        return Err(Refusal::NothingTold);
     }
     let (mut sentences, named) = drafted(&args, cx)?;
     if !cx.asked.is_empty() {
@@ -680,11 +710,13 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
                 });
             }
         }
-        None if !cx.acted
-            && !cx.memory_drafted
-            && sentences
-                .iter()
-                .any(|(t, _)| crate::features::bot::acting::claimed_act(t).is_some()) =>
+        // 0.5.10 (run 9, 275): each claimed act matched to a call of this
+        // turn (one that acts, or a draft on what the sentence names),
+        // never excused by some other call having run.
+        None if sentences.iter().any(|(t, _)| {
+            crate::features::bot::acting::claimed_act(t).is_some()
+                && !super::did::backs_plain(t, cx.log)
+        }) =>
         {
             return Err(Refusal::Acting);
         }
@@ -1147,11 +1179,19 @@ fn claims_memory_change(text: &str) -> bool {
     let lower = text.to_lowercase().replace('\u{2019}', "'");
     // An offer is no claim (run 26: "Tell me something to keep in mind
     // and I'll remember it." was refused as unkept, then nothing said).
-    let offer = lower.contains("tell me") || lower.starts_with("if ") || lower.contains(" if you");
+    // "Say “remember …” and I'll keep it." (Bot's own line) offers too.
+    let offer = lower.contains("tell me")
+        || lower.starts_with("if ")
+        || lower.contains(" if you")
+        || lower.starts_with("say ")
+        || lower.starts_with("when you")
+        || lower.contains(" when you ask");
     // "I'll keep an eye on it" promises to watch: an act, judged as one.
+    // 0.5.10 (run 9, 275): "I've also noted …" is read by its grammar.
     !offer
         && !crate::features::bot::acting::keeps_watch(&lower)
-        && SAID.iter().any(|said| lower.contains(said))
+        && (SAID.iter().any(|said| lower.contains(said))
+            || crate::features::bot::acting::claimed_keep(text))
 }
 
 /// Bot's plain words: no link, no markup, no echo of what the guard

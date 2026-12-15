@@ -394,7 +394,7 @@ pub(crate) fn all() -> Vec<Case> {
     out
 }
 
-/// The bank reads its files whole: 67 must-pass items asked on their
+/// The bank reads its files whole: 68 must-pass items asked on their
 /// screens (rows 56–62 are the report day's, judged by its own run; rows
 /// 63–65 are judged by what Bot stored, too),
 /// 27 conversations of 113 turns, 156 single questions, 16 mood rows.
@@ -404,7 +404,7 @@ fn the_bank_is_read_whole_and_verbatim() {
     let of = |set: &str| cases.iter().filter(|c| c.set == set).collect::<Vec<_>>();
     let items: std::collections::BTreeSet<&str> =
         of("must").iter().map(|c| c.id.as_str()).collect();
-    assert_eq!(items.len(), 67, "{items:?}");
+    assert_eq!(items.len(), 68, "{items:?}");
     assert!(
         !items
             .iter()

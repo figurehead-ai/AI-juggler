@@ -240,6 +240,57 @@ pub fn claimed_act(text: &str) -> Option<String> {
     None
 }
 
+/// Bot's own memory acts said as done: after a first-person subject and
+/// its helping words they claim something kept in this turn.
+const KEPT: [&str; 10] = [
+    "noted",
+    "kept",
+    "saved",
+    "remembered",
+    "recorded",
+    "stored",
+    "logged",
+    "forgot",
+    "forgotten",
+    "memorized",
+];
+
+/// 0.5.10 (run 9, 275: "I've also noted your request to be told when an
+/// account has room again" passed: "also" stood between "I've" and
+/// "noted", and the claim lists read joined phrases): whether `text`
+/// claims Bot kept, or will keep, something: a first-person subject, its
+/// helping words ("also", "just", "already"), then a memory act said as
+/// done ("noted", "saved") or promised ("I'll also remember"). Never a
+/// promise to watch ("I'll keep an eye on it", an act of its own), a
+/// negated one, nor Bot's own present ("I keep this conversation").
+#[must_use]
+pub fn claimed_keep(text: &str) -> bool {
+    let (_, own) = crate::features::bot::check::split_quotes(text);
+    let said = crate::features::bot::check::words(&own);
+    said.iter().enumerate().any(|(at, word)| {
+        let Some(mut mood) = subject(word) else {
+            return false;
+        };
+        for (step, next) in said.iter().enumerate().skip(at + 1).take(4) {
+            if negated(next) {
+                return false;
+            }
+            if let Some(set) = helper(next, mood) {
+                mood = set;
+                continue;
+            }
+            let watches = said
+                .get(step + 1)
+                .is_some_and(|after| WATCHES.contains(&after.as_str()));
+            let promised = mood == Mood::Promised
+                && !watches
+                && KEEPS.iter().any(|keep| next.starts_with(keep));
+            return promised || (mood == Mood::Said && KEPT.contains(&next.as_str()));
+        }
+        false
+    })
+}
+
 /// Whether `question` asks Bot to do something (not how to, nor whether
 /// it can): said as an order ("move login to team B", "hide alder"),
 /// never a question ("how do I pair another Mac?"). The sentence's form,

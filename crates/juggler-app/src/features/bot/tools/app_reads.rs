@@ -462,6 +462,14 @@ impl Reads for AppReads {
         crate::features::bot::features::report_schedule(&self.state)
     }
 
+    fn told_count(&self) -> Option<u64> {
+        use juggler_core::storage::memory::Kind;
+        let storage = self.state.storage.lock().ok()?;
+        let store = storage.memory();
+        let count = |kind: Kind| store.count_current(kind).ok();
+        Some(count(Kind::Note)? + count(Kind::Preference)?)
+    }
+
     fn report_prefs(&self) -> Result<(Vec<String>, Vec<String>), ToolError> {
         use juggler_core::storage::memory::Kind;
         let failed = |_| ToolError::Failed("the report preferences couldn't be read");
