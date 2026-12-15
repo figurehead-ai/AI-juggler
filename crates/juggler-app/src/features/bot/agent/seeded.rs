@@ -690,8 +690,22 @@ impl Run<'_, '_> {
             )
             .is_some_and(|(_, by)| by == crate::features::bot::tools::guide::faq::By::Phrase)
         {
-            touched.retain(|(a, _)| passage.iter().any(|l| l.contains(a.label)));
+            // 0.5.10 (run 12, fix 6): the control that makes an asked
+            // kind stays, whatever words the passage puts it in.
+            let asked = super::asked::kinds_of(&self.goal.question);
+            touched.retain(|(a, _)| {
+                abilities::makes_asked(a, &asked) || passage.iter().any(|l| l.contains(a.label))
+            });
         }
+        // 0.5.10 (run 12): a kind of record the question asks about is
+        // made by the actions that make it, never by one sharing its word.
+        let asked = super::asked::kinds_of(&self.goal.question);
+        for (maker, why) in abilities::makers_said(&self.goal.question, &asked) {
+            if !touched.iter().any(|(a, _)| a.key == maker.key) {
+                touched.insert(0, (maker, why));
+            }
+        }
+        let mut touched = abilities::making(touched, &asked);
         touched.truncate(abilities::MOST);
         let touched = abilities::fitting(touched, &kinds);
         if let Some(mut line) = abilities::line(&touched) {
