@@ -251,7 +251,7 @@ impl Refusal {
                 "Your answer gave an account a share left or used that its record doesn't: say what is left and used as the record gives them."
             }
             Self::Unread => {
-                "You said you can't read or don't have something you can read, or that there is none of something nothing read in this conversation showed: the lines you were given (This Mac: this computer's chip, memory and macOS; the counts; the context) are read already, so answer from them; records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads what you remember. Read it, then answer."
+                "You said you can't read or don't have something you can read, or that there is none of something nothing read in this conversation showed: the lines you were given (this computer's line: its chip, memory and system; the counts; the context) are read already, so answer from them; records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads what you remember. Read it, then answer."
             }
             Self::Language => "The user asked in German: write the whole answer in German.",
             Self::ReadFirst => {
