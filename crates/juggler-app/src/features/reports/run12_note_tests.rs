@@ -5,15 +5,9 @@
 //! refused. The note now outranks the goal's other lines; its reason and
 //! the part named are never cut.
 
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "a test: a failed step fails the test"
-)]
+#![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
 
-use crate::features::ai::broker::Lane;
-use crate::features::ai::engine::Request;
-use crate::features::ai::run::AiFailure;
+use crate::features::ai::{broker::Lane, engine::Request, run::AiFailure};
 use crate::features::bot::fake::{Fake, ScriptStep};
 
 /// Every project's first draft claims an act no tool did (sent back);
@@ -45,22 +39,5 @@ fn run_12_the_briefing_loops_retry_keeps_the_whole_note() {
     let _ = super::runtime::AgentDrafter::new(&state, &model, Lane::Background, seed.due.end_ms)
         .in_zone(jiff::tz::TimeZone::UTC)
         .routed(&seed, None);
-    let reason = crate::features::bot::agent::answer::Refusal::Acting.told();
-    let requests = model.requests.borrow();
-    let retries: Vec<&String> = requests
-        .iter()
-        .map(|r| &r.prompt)
-        .filter(|p| p.contains("Note from AI Juggler"))
-        .collect();
-    assert!(!retries.is_empty(), "no draft was sent back");
-    for prompt in retries {
-        assert!(prompt.contains(reason), "{prompt}");
-        for line in prompt.lines() {
-            let line = line.trim();
-            assert_ne!(line, "\u{2026}", "{prompt}");
-            if let Some(note) = line.strip_prefix("Note from AI Juggler:") {
-                assert!(note.trim().chars().count() > 20, "{line}");
-            }
-        }
-    }
+    crate::features::bot::agent::run12_tests::retries_keep_the_whole_note(&model);
 }

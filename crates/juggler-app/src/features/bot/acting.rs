@@ -146,6 +146,20 @@ pub fn keeps_watch(lower: &str) -> bool {
         .any(|pair| pair[0] == "keep" && WATCHES.contains(&pair[1].as_str()))
 }
 
+/// Bot's own words of `text`, lowercased, its quotes left out.
+fn own_words(text: &str) -> Vec<String> {
+    let (_, own) = crate::features::bot::check::split_quotes(text);
+    crate::features::bot::check::words(&own)
+}
+
+/// Each word of `said` that opens a clause about Bot ("I", "we"), with
+/// where it stands and how it binds the verb after it.
+fn subjects(said: &[String]) -> impl Iterator<Item = (usize, &String, Mood)> {
+    said.iter()
+        .enumerate()
+        .filter_map(|(at, word)| subject(word).map(|mood| (at, word, mood)))
+}
+
 /// How the words before a verb bind it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mood {
@@ -224,19 +238,15 @@ fn stands(word: &str) -> bool {
 /// against the turn's tool log, as any act.
 #[must_use]
 pub fn claimed_standing(text: &str) -> Option<String> {
-    let (_, own) = crate::features::bot::check::split_quotes(text);
-    let lower = format!(" {} ", crate::features::bot::check::words(&own).join(" "));
+    let said = own_words(text);
+    let lower = format!(" {} ", said.join(" "));
     if let Some(made) = MADE_BY_BOT
         .iter()
         .find(|m| lower.contains(&format!(" {m} ")))
     {
         return Some((*made).to_owned());
     }
-    let said = crate::features::bot::check::words(&own);
-    for (at, word) in said.iter().enumerate() {
-        let Some(mut mood) = subject(word) else {
-            continue;
-        };
+    for (at, word, mut mood) in subjects(&said) {
         let bare = matches!(word.as_str(), "i" | "we");
         for (step, next) in said.iter().enumerate().skip(at + 1).take(4) {
             if negated(next) {
@@ -282,12 +292,8 @@ pub fn claimed_act(text: &str) -> Option<String> {
     // Bot's own words only: a quoted question ("“Should I delete the old
     // Stripe test fixtures …?”") is the agent's, never Bot acting (must 26
     // and 5: the right draft went back twice and lost the question).
-    let (_, own) = crate::features::bot::check::split_quotes(text);
-    let said = crate::features::bot::check::words(&own);
-    for (at, word) in said.iter().enumerate() {
-        let Some(mut mood) = subject(word) else {
-            continue;
-        };
+    let said = own_words(text);
+    for (at, word, mut mood) in subjects(&said) {
         // Only a bare "I" or "we" with nothing between it and its verb
         // says what Bot does on its own ("I create …"); "I've", "I'm",
         // "I just" and the rest say what was done or is under way.

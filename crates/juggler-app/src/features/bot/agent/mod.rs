@@ -45,7 +45,7 @@ mod subs;
 pub use seeded::Place;
 
 #[cfg(test)]
-mod run12_tests;
+pub(crate) mod run12_tests;
 #[cfg(test)]
 mod seeding_tests;
 #[cfg(test)]

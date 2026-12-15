@@ -224,7 +224,7 @@ fn listings(given: &str) -> Vec<Listing> {
 
 /// The state a rows listing says after a name's handle ("[r2], blocked,
 /// in pool …" → "blocked"): its first part, never a place or a count.
-fn state_after(after: &str) -> Option<String> {
+pub(crate) fn state_after(after: &str) -> Option<String> {
     let after = after.trim_start();
     let after = after
         .strip_prefix('[')

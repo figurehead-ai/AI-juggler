@@ -19,7 +19,7 @@ use crate::features::bot::fake::{Fake, ScriptStep};
 use crate::features::bot::real_model_tests::words_of as words;
 use crate::state::AppState;
 
-fn asked(state: &Arc<AppState>, question: &str, fake: &Fake) -> BotTurnInfo {
+pub(crate) fn asked(state: &Arc<AppState>, question: &str, fake: &Fake) -> BotTurnInfo {
     bot_ask_with(state, &BotAskInput::asking(question), fake).unwrap()
 }
 

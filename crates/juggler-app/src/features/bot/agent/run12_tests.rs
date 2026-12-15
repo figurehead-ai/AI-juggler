@@ -28,15 +28,13 @@ use std::sync::Arc;
 
 use serde_json::json;
 
-use crate::features::bot::commands::bot_ask_with;
-use crate::features::bot::dto::{BotAskInput, BotTurnInfo};
-use crate::features::bot::fake::{Fake, ScriptStep};
-use crate::features::bot::real_model_tests::words_of as words;
+use super::ending::run11_tests::asked;
+use crate::features::bot::{
+    dto::{BotAskInput, BotTurnInfo},
+    fake::{Fake, ScriptStep},
+    real_model_tests::words_of as words,
+};
 use crate::state::AppState;
-
-fn asked(state: &Arc<AppState>, question: &str, fake: &Fake) -> BotTurnInfo {
-    bot_ask_with(state, &BotAskInput::asking(question), fake).unwrap()
-}
 
 /// The capability fixture's world (run 12's truth), read on a window its
 /// Bot-report lines leave room in.
@@ -44,6 +42,39 @@ fn world() -> (tempfile::TempDir, Arc<AppState>) {
     let (dir, state) = crate::features::bot::real_model_tests::count_state();
     crate::features::bot::capability_fixture::seed(&state, dir.path());
     (dir, state)
+}
+
+/// The fixture's three tasks.
+const TASKS: [&str; 3] = [
+    "Tag the release",
+    "Sign the build",
+    "Write the release notes",
+];
+
+/// `said` names every one of the fixture's tasks.
+fn says_every_task(said: &str) {
+    for task in TASKS {
+        assert!(said.contains(task), "{said}");
+    }
+}
+
+/// The first request's prompt and its actions line, if it has one.
+fn actions_line(fake: &Fake) -> (String, Option<String>) {
+    let prompt = fake.requests.borrow()[0].prompt.clone();
+    let line = prompt
+        .lines()
+        .find(|l| l.contains(crate::features::bot::abilities::LINE_HEAD))
+        .map(str::to_owned);
+    (prompt, line)
+}
+
+/// A model writing `draft` twice, on a 16K window.
+fn twice(draft: &str) -> Fake {
+    Fake::steps(vec![
+        ScriptStep::Text(draft.to_owned()),
+        ScriptStep::Text(draft.to_owned()),
+    ])
+    .with_window(16384)
 }
 
 /// Each posted sentence: never a lead-in alone, never our lines' syntax.
@@ -85,20 +116,10 @@ fn run_12_a_refused_listing_ends_on_every_task() {
     let turn = asked(&state, "List my tasks.", &fake);
     posted_plain(&turn);
     let said = words(&turn);
-    for task in [
-        "Tag the release",
-        "Sign the build",
-        "Write the release notes",
-    ] {
-        assert!(said.contains(task), "{said}");
-    }
+    says_every_task(&said);
     assert!(!said.contains("stopped"), "{said}");
     let rows: Vec<&str> = turn.rows.iter().map(|r| r.title.as_str()).collect();
-    for task in [
-        "Tag the release",
-        "Sign the build",
-        "Write the release notes",
-    ] {
+    for task in TASKS {
         assert!(rows.contains(&task), "{rows:?}");
     }
 }
@@ -113,13 +134,7 @@ fn run_12_a_listing_with_each_tasks_own_state_posts() {
     let turn = asked(&state, "List my tasks.", &fake);
     posted_plain(&turn);
     let said = words(&turn);
-    for task in [
-        "Tag the release",
-        "Sign the build",
-        "Write the release notes",
-    ] {
-        assert!(said.contains(task), "{said}");
-    }
+    says_every_task(&said);
     let given = "- Every one of your tasks (read by code, complete: 3; by state: 1 ready, 2 blocked): \u{201c}Tag the release\u{201d} [r1], ready, in pool \u{201c}Release\u{201d}, \u{201c}Sign the build\u{201d} [r2], blocked, in pool \u{201c}Release\u{201d}, \u{201c}Write the release notes\u{201d} [r3], blocked, in pool \u{201c}Release\u{201d}; no other tasks; none of these tasks is stuck; the newest is \u{201c}Tag the release\u{201d}";
     assert_eq!(super::read_back::against([draft], given, false), None);
     // A state said of every task, against the listing, still goes back.
@@ -227,12 +242,8 @@ fn run_12_the_moves_how_to_carries_switch_account() {
     )])
     .with_window(16384);
     asked(&state, "How do I add a move?", &fake);
-    let prompt = fake.requests.borrow()[0].prompt.clone();
-    let actions = prompt
-        .lines()
-        .find(|l| l.contains(crate::features::bot::abilities::LINE_HEAD))
-        .unwrap_or_default()
-        .to_owned();
+    let (prompt, actions) = actions_line(&fake);
+    let actions = actions.unwrap_or_default();
     assert!(actions.contains("Switch account\u{2026}"), "{prompt}");
     assert!(actions.contains("this is how a move is made"), "{actions}");
     assert!(!actions.contains("Move to pool\u{2026}"), "{actions}");
@@ -245,11 +256,7 @@ fn run_12_the_moves_how_to_carries_switch_account() {
 fn run_12_a_standing_act_and_a_mid_quote_fragment_never_post() {
     let (_dir, state) = world();
     let draft = "Your reports are on. The question specifies \u{201c}Only web-app in my reports, and no reports before 9.\u{201d} This means I\u{2019}m focusing on web-related reports and ensuring none are generated.";
-    let fake = Fake::steps(vec![
-        ScriptStep::Text(draft.to_owned()),
-        ScriptStep::Text(draft.to_owned()),
-    ])
-    .with_window(16384);
+    let fake = twice(draft);
     let turn = asked(
         &state,
         "Only web-app in my reports, and no reports before 9.",
@@ -271,11 +278,7 @@ fn run_12_a_standing_act_and_a_mid_quote_fragment_never_post() {
 fn run_12_the_users_pools_never_post_as_made_by_bot() {
     let (_dir, state) = world();
     let draft = "I have 4 accounts, 5 pools (2 made by me: \u{201c}Team\u{201d} and \u{201c}Release\u{201d}; 2 project pools made automatically, on Pools; 1 empty automatic one not on Pools).";
-    let fake = Fake::steps(vec![
-        ScriptStep::Text(draft.to_owned()),
-        ScriptStep::Text(draft.to_owned()),
-    ])
-    .with_window(16384);
+    let fake = twice(draft);
     let turn = asked(&state, "Keep my reports short.", &fake);
     let said = words(&turn);
     assert!(!said.contains("made by me"), "{said}");
@@ -309,22 +312,28 @@ fn run_12_a_long_questions_retry_keeps_the_whole_note() {
         ScriptStep::Text("Your sessions are working.".to_owned()),
     ]);
     asked(&state, &question, &fake);
+    retries_keep_the_whole_note(&fake);
+}
+
+/// `fake` was sent back at least once, and every retry's prompt carries
+/// the act refusal's whole reason, no note cut to a bare "…".
+pub(crate) fn retries_keep_the_whole_note(fake: &Fake) {
     let reason = super::answer::Refusal::Acting.told();
     let requests = fake.requests.borrow();
-    let retries: Vec<&String> = requests
+    let mut retries = requests
         .iter()
         .map(|r| &r.prompt)
         .filter(|p| p.contains("Note from AI Juggler"))
-        .collect();
-    assert!(!retries.is_empty(), "no retry");
-    for prompt in &retries {
+        .peekable();
+    assert!(retries.peek().is_some(), "no draft was sent back");
+    for prompt in retries {
         assert!(prompt.contains(reason), "{prompt}");
         no_bare_note(prompt);
     }
 }
 
 /// No line of `prompt` is a note cut to a bare "…".
-pub(crate) fn no_bare_note(prompt: &str) {
+fn no_bare_note(prompt: &str) {
     for line in prompt.lines() {
         let line = line.trim();
         assert_ne!(line, "\u{2026}", "{prompt}");
@@ -347,7 +356,7 @@ fn run_12_the_onboarding_walk_is_never_refused_by_the_act_checks() {
     let turn = |state: &Arc<AppState>, said: &str, way: Option<&str>, fake: &Fake| {
         let mut input = BotAskInput::asking(said);
         input.setup = way.map(str::to_owned);
-        bot_ask_with(state, &input, fake).unwrap()
+        crate::features::bot::commands::bot_ask_with(state, &input, fake).unwrap()
     };
     let answer = |text: &str| ScriptStep::answer(&[(text, &[])], false);
     for n in 0..20 {
@@ -476,12 +485,8 @@ fn run_12_every_add_or_make_question_carries_the_control_that_makes_one() {
         let fake =
             Fake::steps(vec![ScriptStep::Text("Here is how.".to_owned())]).with_window(16384);
         asked(&state, &question, &fake);
-        let prompt = fake.requests.borrow()[0].prompt.clone();
-        let actions = prompt
-            .lines()
-            .find(|l| l.contains(crate::features::bot::abilities::LINE_HEAD))
-            .unwrap_or_else(|| panic!("{question}: no actions line in\n{prompt}"))
-            .to_owned();
+        let (prompt, actions) = actions_line(&fake);
+        let actions = actions.unwrap_or_else(|| panic!("{question}: no actions line in\n{prompt}"));
         let control = expected(&kind);
         assert!(
             actions.contains(&format!("\u{201c}{control}\u{201d}")),

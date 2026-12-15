@@ -71,17 +71,10 @@ fn handle_after(after: &str) -> Option<String> {
 }
 
 /// The state our line says after a name's handle ("[r2], blocked, in
-/// pool …" → "blocked"): its first part, never a place or a count.
+/// pool …" → "blocked"), as the listing check reads it, a word first.
 fn state_after(after: &str) -> Option<String> {
-    let after = after.trim_start();
-    let after = after
-        .strip_prefix('[')
-        .and_then(|a| a.split_once(']'))
-        .map_or(after, |(_, rest)| rest);
-    let part = after.trim_start_matches(',').split(',').next()?.trim();
-    let first = part.chars().next()?;
-    (!part.starts_with("in ") && !first.is_ascii_digit() && first.is_alphabetic())
-        .then(|| part.to_owned())
+    super::read_back::listing::state_after(after)
+        .filter(|part| part.starts_with(char::is_alphabetic))
 }
 
 /// One of our listing's closing clauses said as a sentence, or `None`

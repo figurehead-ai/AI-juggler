@@ -798,4 +798,4 @@ mod loop_regressions_tests;
 
 #[cfg(test)]
 #[path = "run11_tests.rs"]
-mod run11_tests;
+pub(super) mod run11_tests;

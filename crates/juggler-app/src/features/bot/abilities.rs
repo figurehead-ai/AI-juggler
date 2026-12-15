@@ -972,21 +972,22 @@ pub fn making(
         .collect()
 }
 
+/// Switch account… and Move to pool…, both touched by "move".
+#[cfg(test)]
+fn continue_and_pool() -> Vec<(&'static Ability, super::seed::Why)> {
+    let moved = super::seed::Why::Word("move".to_owned());
+    ["session.continue", "session.pool"]
+        .into_iter()
+        .filter_map(|key| ABILITIES.iter().find(|a| a.key == key))
+        .map(|a| (a, moved.clone()))
+        .collect()
+}
+
 #[cfg(test)]
 #[test]
 fn a_move_is_made_with_switch_account_never_move_to_pool() {
     use crate::features::ai::kinds::Kind;
-    let of = |key: &str| {
-        ABILITIES
-            .iter()
-            .find(|a| a.key == key)
-            .unwrap_or_else(|| unreachable!())
-    };
-    let moved = super::seed::Why::Word("move".to_owned());
-    let both = vec![
-        (of("session.continue"), moved.clone()),
-        (of("session.pool"), moved.clone()),
-    ];
+    let both = continue_and_pool();
     let kept = making(both.clone(), &[Kind::Move]);
     let labels: Vec<&str> = kept.iter().map(|(a, _)| a.label).collect();
     assert_eq!(labels, ["Switch account\u{2026}"]);
@@ -1005,17 +1006,7 @@ fn a_move_is_made_with_switch_account_never_move_to_pool() {
 #[cfg(test)]
 #[test]
 fn a_named_account_keeps_the_account_action() {
-    let of = |key: &str| {
-        ABILITIES
-            .iter()
-            .find(|a| a.key == key)
-            .unwrap_or_else(|| unreachable!())
-    };
-    let moved = super::seed::Why::Word("move".to_owned());
-    let both = vec![
-        (of("session.continue"), moved.clone()),
-        (of("session.pool"), moved.clone()),
-    ];
+    let both = continue_and_pool();
     let kept = fitting(both.clone(), &["account"]);
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].0.key, "session.continue");
