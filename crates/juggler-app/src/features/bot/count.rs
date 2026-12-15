@@ -572,6 +572,9 @@ fn no_state_sentence(count: &Count) -> String {
         };
     }
     let (en, de) = count.ask.said.whether();
+    if let Some(held) = state_in_names(count, en.1) {
+        return held;
+    }
     let head = match lang {
         BotLang::En => {
             let (be, pred) = en;
@@ -602,6 +605,40 @@ fn no_state_sentence(count: &Count) -> String {
         (_, BotLang::De) => format!(" Deine {n}: {names}."),
     };
     format!("{head}{tail}")
+}
+
+/// 0.5.10 (run 9, 93 and 160: "AI Juggler doesn't record whether your 3
+/// pull requests are open" beside “web-app PR 12 · open”): a kind whose
+/// names carry their state (a pull request's " · open") holds the state
+/// asked when a name is marked with it; with every name known, the count
+/// said is theirs: "1 of your 3 pull requests is open: “web-app PR 12 ·
+/// open”."
+fn state_in_names(count: &Count, state: &str) -> Option<String> {
+    let state = state.split_whitespace().next()?;
+    let marked = |name: &&String| {
+        name.rsplit_once(" \u{b7} ")
+            .and_then(|(_, mark)| mark.split_whitespace().next())
+            .is_some_and(|first| first.eq_ignore_ascii_case(state))
+    };
+    let held: Vec<String> = count.named.iter().filter(marked).cloned().collect();
+    if held.is_empty() || more(count) > 0 {
+        return None;
+    }
+    let lang = count.ask.lang;
+    let n = count.total;
+    let these = noun(count.ask.of, None, n, lang);
+    let names = list_of(&held, 0, lang);
+    let k = held.len();
+    Some(match lang {
+        BotLang::En => format!(
+            "{k} of your {n} {these} {} {state}: {names}.",
+            if k == 1 { "is" } else { "are" }
+        ),
+        BotLang::De => format!(
+            "{k} von deinen {n} {these}{}: {names}.",
+            count.ask.said.words(BotLang::De)
+        ),
+    })
 }
 
 /// Code's words for "is any process stuck" (J22's follow-up: the

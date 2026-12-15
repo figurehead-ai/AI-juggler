@@ -515,6 +515,37 @@ fn a_state_a_kind_doesnt_hold_is_answered_as_none() {
     );
 }
 
+/// 0.5.10 (run 9, 93 and 160: "AI Juggler doesn't record whether your 3
+/// pull requests are open" beside “web-app PR 12 · open”): a state the
+/// names carry is counted from them; one they don't carry is said as
+/// before.
+#[test]
+fn a_state_the_names_carry_is_counted_from_them() {
+    let mut world = world();
+    world.listed = Some(listed(
+        Of::Prs,
+        3,
+        vec![
+            "web-app PR 12 \u{b7} open".to_owned(),
+            "web-app PR 7 \u{b7} merged".to_owned(),
+            "web-app PR 8 \u{b7} closed without a merge".to_owned(),
+        ],
+    ));
+    let open = counted(Of::Prs, Said::Open, &world);
+    assert_eq!(
+        open.sentence,
+        "1 of your 3 pull requests is open: \u{201c}web-app PR 12 \u{b7} open\u{201d}."
+    );
+    let stuck = counted(Of::Prs, Said::Stuck, &world);
+    assert!(
+        stuck
+            .sentence
+            .starts_with("AI Juggler doesn't record whether your 3"),
+        "{}",
+        stuck.sentence
+    );
+}
+
 /// 0.5.6 (finding 4a): the empty pools AI Juggler keeps per project are
 /// counted and said apart, never as the user's ("82 pools: aij-lab-0.2 ·
 /// all sessions, …" where the Pools screen showed none).
