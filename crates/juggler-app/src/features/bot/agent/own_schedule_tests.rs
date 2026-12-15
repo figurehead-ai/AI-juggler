@@ -99,6 +99,8 @@ fn a_time_called_a_set_time_is_one_of_them() {
         "You got a report at 7:40 because one of your scheduled reports went out at 12:43 AM today, which is a set time.",
         "Your report at 12:43 AM was one of your set times.",
         "Der Bericht um 7:40 kam zu einer deiner festen Zeiten.",
+        // Run 8, the Reports page: the set word nine words on.
+        "You got a report at 7:40 because it was posted at one of your set times\u{2014}9:00 AM, 1:00 PM, or 6:00 PM\u{2014}even though it wasn\u{2019}t during quiet hours (10:00 PM to 7:00 AM).",
     ] {
         assert!(contradicts(refused, &every_day), "{refused}");
     }
@@ -108,6 +110,8 @@ fn a_time_called_a_set_time_is_one_of_them() {
         "The report at 7:40 came outside the set times, because something important happened.",
         "Quiet hours end at 7:00 AM; the next report can come at 9:00 AM, if something changes by then.",
         "My report at 12:43 AM today went out.",
+        "You got a report at 7:40 because something important happened, not at one of your set times.",
+        "A report at 7:40 comes besides the set times, when a session fails.",
         "Your scheduled reports come at 9:00 AM, 1:00 PM and 6:00 PM, and the one at 12:43 AM came because a session failed.",
     ] {
         assert!(!contradicts(kept, &every_day), "{kept}");

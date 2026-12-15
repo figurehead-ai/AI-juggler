@@ -249,17 +249,28 @@ const APART: [&str; 6] = [
 
 /// 0.5.10 (AJ-E3888, must 69 on the real model after midnight: "one of
 /// your scheduled reports went out at 12:43 AM today, which is a set
-/// time", of set times 9:00 AM, 1:00 PM and 6:00 PM): whether `text` calls
-/// a time a set or scheduled one that isn't. Only a time with such a word
-/// close by (four words before it, seven after) is judged, and never one
-/// said as not one or apart from them.
+/// time", and run 8's "You got a report at 7:40 because it was posted at
+/// one of your set times—9:00 AM, 1:00 PM, or 6:00 PM", of set times
+/// 9:00 AM, 1:00 PM and 6:00 PM): whether `text` calls a time a set or
+/// scheduled one that isn't. A time is judged with such a word four words
+/// before it, or up to twelve after with nothing between that says not
+/// one or apart from them ("7:40 isn't one of my set times", "came
+/// outside the set times"); never one said as not one.
 fn called_set_time(text: &str, schedule: &ReportSchedule) -> bool {
     let tokens = tokens(text);
+    let not =
+        |w: &String| NOT.contains(&w.as_str()) || w.ends_with("n't") || APART.contains(&w.as_str());
     said_times(text).iter().any(|t| {
-        let near = &tokens[t.at.saturating_sub(4)..tokens.len().min(t.at + 8)];
-        near.iter().any(|w| SET.contains(&w.as_str()))
+        let before = &tokens[t.at.saturating_sub(4)..t.at];
+        let set_before = before.iter().any(|w| SET.contains(&w.as_str()))
+            && !before.iter().any(|w| APART.contains(&w.as_str()));
+        let after = &tokens[(t.at + 1).min(tokens.len())..tokens.len().min(t.at + 13)];
+        let set_after = after
+            .iter()
+            .position(|w| SET.contains(&w.as_str()))
+            .is_some_and(|at| !after[..at].iter().any(not));
+        (set_before || set_after)
             && !said_as_not(&tokens, t.at)
-            && !near.iter().any(|w| APART.contains(&w.as_str()))
             && !schedule.times.iter().any(|s| t.is(*s))
     })
 }

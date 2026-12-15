@@ -363,6 +363,9 @@ fn list_item(line: &str) -> Option<&str> {
     None
 }
 
+/// The longest bracketed aside [`without_handles`] says in parentheses.
+const BRACKET_ASIDE: usize = 40;
+
 /// `text` without the handles and tool names a model echoes from its
 /// context ("\[r1\]", "\[r1, r2\]", "(@2)", "(`about_bot`)"): the records it
 /// names are cited by code, so a handle says nothing to the user.
@@ -393,6 +396,24 @@ pub(crate) fn without_handles(text: &str) -> String {
         match rest[open + 1..].find(close_char) {
             Some(len) if handle(&rest[open + 1..open + 1 + len]) => {
                 out.push_str(rest[..open].trim_end());
+                rest = &rest[open + 1 + len + 1..];
+            }
+            // 0.5.10 (the gate's "How many pools are there?" on Apple's
+            // model, runs 7 and 8: the right "There are 5 pools: “Team” [0
+            // tasks], …", in the context's bracket style, was refused as
+            // markup twice and the answer fell back to "I couldn't find
+            // anything"): a short bracketed aside that isn't a handle is
+            // said in parentheses; what it says is still checked.
+            Some(len)
+                if close_char == ']'
+                    && len <= BRACKET_ASIDE
+                    && !rest[open + 1..open + 1 + len].contains(['[', '\n'])
+                    && !rest[open + 1 + len + 1..].starts_with('(') =>
+            {
+                out.push_str(&rest[..open]);
+                out.push('(');
+                out.push_str(&rest[open + 1..open + 1 + len]);
+                out.push(')');
                 rest = &rest[open + 1 + len + 1..];
             }
             _ => {
@@ -759,6 +780,27 @@ pub(super) fn masked_args(args: &serde_json::Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 0.5.10 (runs 7 and 8, "How many pools are there?"): a bracketed
+    /// count in the context's style is said in parentheses, so the plain
+    /// check keeps the answer; a handle still goes, a link stays a link.
+    #[test]
+    fn a_bracketed_aside_is_said_in_parentheses() {
+        assert_eq!(
+            without_handles(
+                "There are 5 pools: \u{201c}Team\u{201d} [0 tasks], \u{201c}Release\u{201d} [r2] [3 tasks]."
+            ),
+            "There are 5 pools: \u{201c}Team\u{201d} (0 tasks), \u{201c}Release\u{201d} (3 tasks)."
+        );
+        assert!(crate::features::bot::general::plain(
+            &without_handles("\u{201c}Team\u{201d} [0 tasks]"),
+            &[]
+        ));
+        assert_eq!(
+            without_handles("[the guide](https://x)"),
+            "[the guide](https://x)"
+        );
+    }
 
     /// 0.5.9 (AJ-E3869, the 0.5.8 gate's #124): a context line the model
     /// copied is taken off; the words saying its facts stay; an echo alone
