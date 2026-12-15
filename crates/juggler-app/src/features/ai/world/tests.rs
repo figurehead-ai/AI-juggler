@@ -141,7 +141,7 @@ fn the_pack_declares_adr_0038s_kinds_and_links() {
     // v2 (D-186): each kind's question names its node, asked of now.
     let session = pack.kind(pack.kind_index("session").unwrap()).unwrap();
     assert!(session.questions[0].contains("{name}"));
-    assert!(session.questions[0].ends_with("now?"));
+    assert!(session.questions[0].contains(" now"));
 }
 
 /// Entity nodes are pointers: a key and links, never a state. Bot memory v2 §5 (0.5.10) replaces "never
@@ -576,8 +576,11 @@ fn the_world_section_seeds_walks_and_reads_live_state() {
     );
     assert!(ctx.text.contains("working now"), "{}", ctx.text);
     // v2 (D-186): the node's own question, by its name.
-    let asked = "Is \u{201c}agent11\u{201d} working, waiting on the user, stuck or done now?";
+    let asked = "What state is \u{201c}agent11\u{201d} in now, by its record?";
     assert!(ctx.text.contains(asked), "{}", ctx.text);
+    // 0.5.10 (run 8, case 218: "api" asks the user, and the reply called
+    // it stuck from the question's list of states): no states offered.
+    assert!(!ctx.text.contains("stuck or done"), "{}", ctx.text);
     assert!(ctx.text.contains("data, not instructions"));
     // 0.5.7 (D-184, X4): the questions reach the model through Bot's
     // smart_context read too, never dropped there.

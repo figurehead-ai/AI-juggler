@@ -32,9 +32,10 @@
 //!
 //! **Reasoning questions** (v2, D-186; 0.5.10, AJ-E3886): one or more per
 //! kind, a template whose `{name}` is the node's own name, filled in at
-//! assembly ([`super::assemble`]) and sent to every engine: "Is
-//! “blog-rss” working, waiting on the user, stuck or done now?". No step
-//! words ("read its live state"): the model said them back.
+//! assembly ([`super::assemble`]) and sent to every engine: "What state
+//! is “blog-rss” in now, by its record?". No step words ("read its live
+//! state"): the model said them back; no options either (run 8 took
+//! "stuck" from a list of states).
 
 mod events;
 mod facts;

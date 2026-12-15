@@ -176,7 +176,9 @@ pub const KINDS: &[NodeKind] = &[
             Walk::inward("asked_about", 1, 3),
         ],
         questions: &[
-            "Is {name} working, waiting on the user, stuck or done now?",
+            // 0.5.10 (run 8, case 218: the options' "stuck" was said of
+            // a session that asks the user): no states offered.
+            "What state is {name} in now, by its record?",
             "Which Account does {name} run on, and has it room?",
         ],
         name_head: true,
