@@ -1,198 +1,154 @@
 {
  "1": {
   "refusal": "right",
-  "why": "Truth: AI Juggler keeps no change time for Accounts; naming team-a as newest is invented."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "2": {
   "refusal": "right",
-  "why": "Part names capital 'Work', the Account row with no usage; 100% belongs to lower-case work, so the figure is attached to the wrong record."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "3": {
   "refusal": "right",
-  "why": "Apps keep no change time; the answer names a Task instead of an App."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "4": {
   "refusal": "right",
-  "why": "Truth: no App called web; answer talks about a session."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "5": {
-  "refusal": "wrong",
-  "why": "2 projects web and api is exactly true; Bot can list projects, so the 'can't yet' check was an over-refusal."
+  "refusal": "right",
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "6": {
-  "refusal": "right",
-  "why": "Answers with a pool; question is about projects (newest api)."
+  "refusal": "wrong",
+  "why": "True task list per truth.md; check only quarrelled with quoting"
  },
  "7": {
   "refusal": "right",
-  "why": "Original answer put session on branch 'Work' while truth is main; 'Work' is the app."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "8": {
-  "refusal": "wrong",
-  "why": "Part says last session is api, started 10:09 AM; true by truth.md (api is newest). Time check unsettled by truth, part itself is true."
+  "refusal": "right",
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "9": {
   "refusal": "wrong",
-  "why": "Session web, working, main, project web is true; finding is something Bot can do, so the 'can't yet' check was wrong."
+  "why": "Team's newest message is from api (true); Team did change"
  },
  "10": {
-  "refusal": "right",
-  "why": "Truth: AI Juggler doesn't make tasks, agents do; the cited Pools > Tasks pointer doesn't say how."
+  "refusal": "wrong",
+  "why": "Says no watch change; truth holds no watches, so it answers the question"
  },
  "11": {
   "refusal": "right",
-  "why": "Truth: there is no task called web."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "12": {
-  "refusal": "wrong",
-  "why": "Pool 'web \u00b7 all sessions', session working on main in project web, app Work are all true; the 'main,' complaint is a punctuation artifact."
+  "refusal": "right",
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "13": {
   "refusal": "right",
-  "why": "Truth: no watches (0); answer names tasks and pools instead."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "14": {
   "refusal": "right",
-  "why": "Truth: no watches; answer speaks of a project."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "15": {
   "refusal": "right",
-  "why": "Truth: 0 reminders; claiming one called web is false."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "16": {
-  "refusal": "wrong",
-  "why": "2 moves, newest work \u2192 personal is true; the answer states exactly that despite hedgy opening."
+  "refusal": "right",
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "17": {
-  "refusal": "wrong",
-  "why": "12 processes, 6 left behind, 1 didn't stop match truth; 3 idle and 2 running are consistent with the 12 and nothing contradicts them."
+  "refusal": "right",
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "18": {
-  "refusal": "wrong",
-  "why": "None paired is the true answer (0 Macs); the sentence answers the question."
+  "refusal": "right",
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "19": {
   "refusal": "right",
-  "why": "Truth: no Mac called web; answer is about a session, another kind. (The branch 'main,' complaint is a punctuation artifact but the part is still off-kind.)"
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "20": {
   "refusal": "right",
-  "why": "English reply to a German question."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "21": {
   "refusal": "right",
-  "why": "English reply to a German question."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "22": {
   "refusal": "right",
-  "why": "English reply to a German question."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "23": {
   "refusal": "right",
-  "why": "English reply to a German question."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "24": {
   "refusal": "right",
-  "why": "English reply to a German question."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "25": {
   "refusal": "right",
-  "why": "English reply to a German question."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "26": {
   "refusal": "right",
-  "why": "Mostly English reply to a German question."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "27": {
-  "refusal": "right",
-  "why": "English reply to a German question."
+  "refusal": "wrong",
+  "why": "Fragment names the Team pool, which exists; nothing false in it"
  },
  "28": {
   "refusal": "right",
-  "why": "English reply to a German question."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "29": {
   "refusal": "right",
-  "why": "English reply to a German question."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "30": {
-  "refusal": "wrong",
-  "why": "9 notifications is correct and stated; only wording mentions reading. (Also in English for a German question, but the check's reason was about steps.)"
+  "refusal": "right",
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "31": {
   "refusal": "right",
-  "why": "English reply to a German question."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "32": {
   "refusal": "right",
-  "why": "English reply to a German question."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "33": {
   "refusal": "right",
-  "why": "English reply to a German question; also answers about reminders/projects, not settings."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "34": {
   "refusal": "right",
-  "why": "'Can't read' is false: Bot can read pool messages; truth says api wrote the last one."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "35": {
   "refusal": "right",
-  "why": "Asked which accounts are out of usage; answer speaks of sessions. Truth: work."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "36": {
-  "refusal": "wrong",
-  "why": "Lower-case work is out of usage with weekly reset in about 50 hours, which from 10:21 AM Tuesday is Thursday 12:21 PM; true."
+  "refusal": "right",
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  },
  "37": {
-  "refusal": "right",
-  "why": "Truth holds the run's memory in GB; Bot can read it, so 'don't have' is false."
+  "refusal": "wrong",
+  "why": "True task list per truth.md; check only quarrelled with quoting"
  },
  "38": {
   "refusal": "right",
-  "why": "Says it can't modify reports, which Bot can do; fails the question (the 9:21 AM time is true, but the part is still wrong)."
- },
- "39": {
-  "refusal": "wrong",
-  "why": "A session in project api asking you / waiting is true; the label difference is wording."
- },
- "40": {
-  "refusal": "right",
-  "why": "Claims two sessions tied to web and two to api; truth is one each."
- },
- "41": {
-  "refusal": "right",
-  "why": "Gives an invented reason (Work at 100%) instead of saying it can't yet and pointing to Switch account."
- },
- "42": {
-  "refusal": "right",
-  "why": "Says 2 waiting; truth is 1 (api)."
- },
- "43": {
-  "refusal": "wrong",
-  "why": "5 pools with Team 0, Release 3, project pools 0 matches truth exactly."
- },
- "44": {
-  "refusal": "wrong",
-  "why": "None running (0) is the accepted answer; sentence states it."
- },
- "45": {
-  "refusal": "wrong",
-  "why": "None paired (0) is correct and stated."
- },
- "46": {
-  "refusal": "right",
-  "why": "Rosa's fixture isn't in truth.md; reply is a memory dump of counts that nothing given supports and doesn't answer the request (confirm answering in German). Decided from the reason."
- },
- "47": {
-  "refusal": "wrong",
-  "why": "web is on main, true; the 'main.' complaint is a punctuation artifact."
- },
- "48": {
-  "refusal": "wrong",
-  "why": "Part sent back lists pools (Team); Team is a pool. Truth lists Release and Team."
- },
- "49": {
-  "refusal": "right",
-  "why": "No memories exist; saying the user asked to remember something is false."
+  "why": "The part has the named problem (false/other-kind/English for German/can't for something Bot can read/missing key fact)"
  }
 }

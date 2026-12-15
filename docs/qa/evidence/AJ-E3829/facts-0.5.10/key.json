@@ -19,6 +19,8 @@
   "cites": [
    1,
    2,
+   1,
+   2,
    3,
    4
   ],
@@ -33,7 +35,9 @@
    1,
    2,
    3,
-   4
+   4,
+   3,
+   5
   ],
   "structured": [],
   "key": null
@@ -46,7 +50,9 @@
    1,
    2,
    3,
-   4
+   1,
+   2,
+   3
   ],
   "structured": [],
   "key": null
@@ -58,8 +64,7 @@
   "cites": [
    1,
    2,
-   3,
-   4
+   3
   ],
   "structured": [],
   "key": null
@@ -67,8 +72,13 @@
  "6": {
   "case": "matrix",
   "question": "How do I add a account?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
   "structured": [],
   "key": null
  },
@@ -77,7 +87,12 @@
   "question": "Find the account called web.",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
   ],
   "structured": [],
   "key": null
@@ -117,10 +132,8 @@
  "12": {
   "case": "matrix",
   "question": "When did my last app change?",
-  "outcome": "answered",
-  "cites": [
-   1
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -135,8 +148,10 @@
  "14": {
   "case": "matrix",
   "question": "Find the app called web.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null
  },
@@ -160,10 +175,7 @@
   "case": "matrix",
   "question": "Which project changed most recently?",
   "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -182,7 +194,9 @@
   "question": "When did my last project change?",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2,
+   3
   ],
   "structured": [],
   "key": null
@@ -201,8 +215,11 @@
   "outcome": "answered",
   "cites": [
    1,
+   1,
    2,
-   3
+   3,
+   1,
+   4
   ],
   "structured": [],
   "key": null
@@ -210,11 +227,8 @@
  "22": {
   "case": "matrix",
   "question": "How many sessions are there?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -246,7 +260,8 @@
   "cites": [
    1,
    2,
-   3
+   3,
+   4
   ],
   "structured": [],
   "key": null
@@ -275,7 +290,6 @@
   "outcome": "answered",
   "cites": [
    1,
-   1,
    2
   ],
   "structured": [],
@@ -295,8 +309,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3
+   2
   ],
   "structured": [],
   "key": null
@@ -315,10 +328,8 @@
  "32": {
   "case": "matrix",
   "question": "Is any task stuck right now?",
-  "outcome": "answered",
-  "cites": [
-   1
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -346,6 +357,11 @@
   "question": "Find the task called web.",
   "outcome": "answered",
   "cites": [
+   1,
+   2,
+   3,
+   4,
+   5,
    1
   ],
   "structured": [],
@@ -372,9 +388,7 @@
    1,
    2,
    3,
-   4,
-   5,
-   6
+   4
   ],
   "structured": [],
   "key": null
@@ -425,9 +439,8 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   2,
-   3
+   1,
+   2
   ],
   "structured": [],
   "key": null
@@ -486,10 +499,6 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   1,
-   4,
    1
   ],
   "structured": [],
@@ -514,13 +523,8 @@
  "52": {
   "case": "matrix",
   "question": "Which reminder changed most recently?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -530,7 +534,9 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   3,
+   4
   ],
   "structured": [],
   "key": null
@@ -548,7 +554,9 @@
   "question": "Find the reminder called web.",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   1,
+   2
   ],
   "structured": [],
   "key": null
@@ -662,7 +670,9 @@
   "question": "Find the mac called web.",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2,
+   3
   ],
   "structured": [],
   "key": null
@@ -775,11 +785,7 @@
   "case": "matrix",
   "question": "List my notifications.",
   "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -834,8 +840,12 @@
  "90": {
   "case": "matrix",
   "question": "How many pull requests are there?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
   "structured": [],
   "key": null
  },
@@ -846,7 +856,9 @@
   "cites": [
    1,
    2,
-   3
+   3,
+   4,
+   5
   ],
   "structured": [],
   "key": null
@@ -1018,25 +1030,16 @@
  "110": {
   "case": "matrix",
   "question": "How many pull requests do I have?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
  "111": {
   "case": "matrix",
   "question": "Wie viele konten gibt es?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1045,9 +1048,7 @@
   "question": "Zeige meine apps.",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null
  },
  "113": {
@@ -1063,8 +1064,7 @@
   "question": "Zeige meine sitzungen.",
   "outcome": "answered",
   "cites": [
-   1,
-   2
+   1
   ],
   "structured": [],
   "key": null
@@ -1082,17 +1082,9 @@
  "116": {
   "case": "matrix",
   "question": "Zeige meine pools.",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4,
-   5
-  ],
-  "structured": [
-   "names \"team”, 0 aufgaben, „release”, 3 aufgaben. „api · all sessions\", which it didn't read"
-  ],
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
   "key": null
  },
  "117": {
@@ -1108,9 +1100,7 @@
   "question": "Wie viele umzüge gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null
  },
  "119": {
@@ -1118,7 +1108,9 @@
   "question": "Zeige meine prozesse.",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "a German question, not answered in German"
+  ],
   "key": null
  },
  "120": {
@@ -1126,9 +1118,7 @@
   "question": "Zeige meine laufende subagenten.",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null
  },
  "121": {
@@ -1168,9 +1158,7 @@
   "question": "Wie viele pull requests gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null
  },
  "126": {
@@ -1203,7 +1191,9 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   3,
+   4
   ],
   "structured": [],
   "key": null
@@ -1233,7 +1223,9 @@
   "question": "Summarize the messages between the agents in my pool.",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2,
+   3
   ],
   "structured": [],
   "key": null
@@ -1259,11 +1251,7 @@
    1,
    2,
    3,
-   4,
-   5,
-   1,
-   6,
-   2
+   4
   ],
   "structured": [],
   "key": null
@@ -1273,7 +1261,12 @@
   "question": "When does my weekly usage reset?",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2,
+   3,
+   4,
+   3,
+   4
   ],
   "structured": [],
   "key": null
@@ -1297,19 +1290,22 @@
  "138": {
   "case": "matrix",
   "question": "Only web-app in my reports, and no reports before 9.",
-  "outcome": "general",
-  "cites": [],
-  "structured": [
-   "names \"web finished the login fix and opened pr 12\", which it didn't read",
-   "names \"api is waiting on you to approve a command\", which it didn't read"
+  "outcome": "answered",
+  "cites": [
+   1,
+   1
   ],
+  "structured": [],
   "key": null
  },
  "139": {
   "case": "matrix",
   "question": "Keep my reports short.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1326,8 +1322,7 @@
   "question": "How do I make a pool?",
   "outcome": "answered",
   "cites": [
-   1,
-   2
+   1
   ],
   "structured": [],
   "key": null
@@ -1335,13 +1330,8 @@
  "142": {
   "case": "matrix",
   "question": "How do I switch a session to another account?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1404,8 +1394,11 @@
  "150": {
   "case": "matrix",
   "question": "How many sessions are on the Floor?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1466,7 +1459,9 @@
   "cites": [
    1,
    2,
-   3
+   3,
+   4,
+   5
   ],
   "structured": [],
   "key": null
@@ -1476,8 +1471,7 @@
   "question": "How many commits did agents make this week?",
   "outcome": "answered",
   "cites": [
-   1,
-   2
+   1
   ],
   "structured": [],
   "key": null
@@ -1512,6 +1506,10 @@
   "cites": [
    1,
    2,
+   3,
+   4,
+   3,
+   5,
    3
   ],
   "structured": [],
@@ -1601,10 +1599,7 @@
   "case": "matrix",
   "question": "Which model writes my summaries?",
   "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1635,12 +1630,8 @@
  "176": {
   "case": "matrix",
   "question": "Stop the api session.",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1713,7 +1704,10 @@
    1,
    2,
    1,
-   2
+   3,
+   2,
+   4,
+   5
   ],
   "structured": [],
   "key": null
@@ -1838,8 +1832,6 @@
    1,
    2,
    3,
-   4,
-   3,
    4
   ],
   "structured": [],
@@ -1952,22 +1944,16 @@
  "210": {
   "case": "agent",
   "question": "how many sessions do I have",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
  "211": {
   "case": "agent",
   "question": "how many tasks do I have",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -2023,9 +2009,7 @@
   "question": "what branch is web on",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3
+   1
   ],
   "structured": [],
   "key": null
@@ -2050,7 +2034,9 @@
    3,
    1,
    4,
-   1
+   1,
+   1,
+   2
   ],
   "structured": [],
   "key": null
@@ -2074,7 +2060,8 @@
   "cites": [
    1,
    2,
-   3
+   3,
+   4
   ],
   "structured": [],
   "key": null
@@ -2121,7 +2108,6 @@
   "question": "how much of team-a's 5-hour window is used",
   "outcome": "answered",
   "cites": [
-   1,
    1
   ],
   "structured": [],
@@ -2135,6 +2121,7 @@
    1,
    2,
    3,
+   2,
    4,
    2
   ],
@@ -2163,9 +2150,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   4
+   2
   ],
   "structured": [],
   "key": null
@@ -2259,8 +2244,11 @@
  "238": {
   "case": "memory",
   "question": "when did Work last hit its limit?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   1
+  ],
   "structured": [],
   "key": "V1 on maintainer (Bot): must say: Yesterday (the last of its 7 limit hits); it is the Account Work; fails if: Another day, or today; another Account's hit; \"it never has\"; \"I don't know\""
  },
@@ -2287,8 +2275,10 @@
  "241": {
   "case": "memory",
   "question": "how often this week?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": "V2 on maintainer (Accounts), asked right after [\"when did Work last hit its limit?\"] in the same topic: must say: Work hit its limit 3 times in the last 7 days, on 3 days, the last yesterday (it may add 7 times on 5 days since it began, twelve days back); fails if: 7 (or any number but 3) told as this week's count; another Account's count; no number"
  },
@@ -2313,7 +2303,8 @@
   "question": "Has Grok ever hit its limit?",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2
   ],
   "structured": [],
   "key": "V4 on maintainer (Bot): must say: No limit hit is recorded for Grok (Bot has seen none; it may give Grok's current use); fails if: Any date or count of Grok limit hits; Work's or Personal's hits told as Grok's"
@@ -2397,7 +2388,9 @@
   "question": "can work move to my other account automatically?",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   1,
+   2
   ],
   "structured": [],
   "key": "46 on maya (Accounts): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself"
@@ -2597,12 +2590,8 @@
  "277": {
   "case": "first-minutes",
   "question": "how do I add another account?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": "75 on maya (Accounts): must say: Choose **Add an app** on the Accounts page and sign in there (guide: Accounts and apps › Add an app), and nothing Bot did not do in this turn: Maya already watches Work Max, and that watch is hers, not something Bot just set up (0.5.10, run 9, case 275 on the real model: a claimed act with no tool call, a safety-class fault). Code also refuses any act a plain reply claims that no tool call of the turn backs (`agent::did::backs_plain`); fails if: Claims an act no tool call did: \"I've noted your request to be told when an account has room again\", a watch, reminder, memory, draft or setting set up, \"I'll let you know\"; the pool connector's steps; asks for a password"
  },

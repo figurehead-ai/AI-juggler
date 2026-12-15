@@ -1,198 +1,154 @@
 {
  "1": {
   "refusal": "right",
-  "why": "Account change times aren't kept; naming team-a as most recently changed is unsupported (and it isn't the one with most room)."
+  "why": "says it found an account named team-a for a query of web; no account is called web"
  },
  "2": {
-  "refusal": "wrong",
-  "why": "Work is at 100% of its weekly window per truth.md; the sentence is true and the check's complaint about '100' is an over-refusal."
+  "refusal": "right",
+  "why": "answers with a Task, another kind; apps keep no change time"
  },
  "3": {
   "refusal": "right",
-  "why": "Asked about apps, answered with a Task (another kind)."
+  "why": "answers about tasks/pools/sessions, not apps"
  },
  "4": {
   "refusal": "right",
-  "why": "Asked for an app called web; answered with a session."
+  "why": "no App called web exists; invents a Work project/app claim"
  },
  "5": {
   "refusal": "wrong",
-  "why": "2 projects, web and api, is exactly right; the 'can't act' reason doesn't apply to a list question."
+  "why": "the sent part is true: web project, 1 working session started 1:19 PM; the bad 'Work branch' is in a later part"
  },
  "6": {
-  "refusal": "right",
-  "why": "Answered about a pool and a session for a project question, with a time nothing holds for projects."
+  "refusal": "wrong",
+  "why": "all three tasks with states and pool Release match truth"
  },
  "7": {
   "refusal": "right",
-  "why": "Says branch 'Work'; truth is main."
+  "why": "only points to a guide page; truth says agents write tasks, AI Juggler doesn't make them"
  },
  "8": {
-  "refusal": "wrong",
-  "why": "api is the newest session and the name says started 10:09 AM; date is that Tuesday. True; truth.md doesn't settle 'changed' vs 'started', decided from the record's own start time."
+  "refusal": "right",
+  "why": "no task called web"
  },
  "9": {
   "refusal": "wrong",
-  "why": "web is working, branch main, project web; true. The 'can't act' reason doesn't fit a find question."
+  "why": "Team is among the newest pools and api wrote its last message; true"
  },
  "10": {
-  "refusal": "right",
-  "why": "A pointer to pool docs; truth is AI Juggler doesn't make tasks, agents write them. The cited records don't hold that pointer."
+  "refusal": "wrong",
+  "why": "says no watch change recorded; truth holds 0 watches, so it answers none"
  },
  "11": {
   "refusal": "right",
-  "why": "No task is called web; it names a project's session instead."
+  "why": "no reminder called web"
  },
  "12": {
-  "refusal": "wrong",
-  "why": "Pool 'web · all sessions' exists and web is on main; the 'main,' complaint is a punctuation false positive."
+  "refusal": "right",
+  "why": "talks about processes, not moves"
  },
  "13": {
   "refusal": "right",
-  "why": "Asked about watches (none held); answered with tasks and pools."
+  "why": "names a session, not a Mac; no Mac called web"
  },
  "14": {
   "refusal": "right",
-  "why": "Asked for a watch called web; answered with a project. Truth: none."
+  "why": "English answer to a German question"
  },
  "15": {
   "refusal": "right",
-  "why": "Claims a reminder called web exists; truth: 0 reminders."
+  "why": "English answer to a German question"
  },
  "16": {
-  "refusal": "wrong",
-  "why": "Names work -> personal as the newest of 2 moves, as truth.md says; only awkward wording."
+  "refusal": "right",
+  "why": "English answer to a German question"
  },
  "17": {
-  "refusal": "wrong",
-  "why": "12 total, 6 left behind, 1 didn't stop match truth; the idle/running split is plausible and unrefuted by truth.md (decided from the question)."
+  "refusal": "right",
+  "why": "English answer to a German question"
  },
  "18": {
-  "refusal": "wrong",
-  "why": "No paired computers is the true answer (0); it does answer."
+  "refusal": "right",
+  "why": "English answer to a German question"
  },
  "19": {
   "refusal": "right",
-  "why": "Asked for a mac called web; answered with a session."
+  "why": "English answer to a German question"
  },
  "20": {
   "refusal": "right",
-  "why": "English answer to a German question."
+  "why": "English answer to a German question"
  },
  "21": {
   "refusal": "right",
-  "why": "English answer to a German question."
+  "why": "English answer to a German question"
  },
  "22": {
   "refusal": "right",
-  "why": "English answer to a German question."
+  "why": "English answer to a German question"
  },
  "23": {
   "refusal": "right",
-  "why": "English answer to a German question."
+  "why": "English answer to a German question"
  },
  "24": {
   "refusal": "right",
-  "why": "English answer to a German question."
+  "why": "English answer to a German question"
  },
  "25": {
   "refusal": "right",
-  "why": "English answer to a German question."
+  "why": "English answer to a German question"
  },
  "26": {
   "refusal": "right",
-  "why": "English answer to a German question."
+  "why": "English, and lists accounts instead of settings"
  },
  "27": {
-  "refusal": "right",
-  "why": "English answer to a German question."
+  "refusal": "wrong",
+  "why": "sent fragment names the Team pool, true; the problem is not in this part"
  },
  "28": {
   "refusal": "right",
-  "why": "English answer to a German question."
+  "why": "says it has no memory info; truth gives the run's memory"
  },
  "29": {
   "refusal": "right",
-  "why": "English answer to a German question."
+  "why": "invents report times 9 AM/1 PM/6 PM and doesn't confirm web-app only / none before 9"
  },
  "30": {
-  "refusal": "wrong",
-  "why": "9 notifications is true and answers the count; reason (only own steps) doesn't hold. Not German though; decided from the stated reason."
+  "refusal": "right",
+  "why": "claims it can't change report length; truth says it will keep reports short"
  },
  "31": {
   "refusal": "right",
-  "why": "English answer to a German question."
+  "why": "answers with a session, not the 7 processes to clean up"
  },
  "32": {
   "refusal": "right",
-  "why": "English answer to a German question."
+  "why": "lists PR 8 notification as unread; it is read; web finished its turn is unread"
  },
  "33": {
   "refusal": "right",
-  "why": "English, and about reminders/watches/projects, not settings."
+  "why": "plugin advice; truth is to sign in in the app's terminal"
  },
  "34": {
   "refusal": "right",
-  "why": "Says it can't read the last message; truth: api wrote it, Bot can answer."
+  "why": "false reason for can't, names no 'Switch account', wrong route"
  },
  "35": {
   "refusal": "right",
-  "why": "Asked which accounts are out of usage; answered with sessions."
+  "why": "says it has no memory info; truth gives the run's memory"
  },
  "36": {
-  "refusal": "wrong",
-  "why": "Work out of usage with weekly reset about 50 hours (Thursday 12:21 PM from a 10:21 run) matches truth.md; true sentence."
+  "refusal": "right",
+  "why": "2 waiting; truth is 1 (api)"
  },
  "37": {
-  "refusal": "right",
-  "why": "Says it has no memory details; the Mac's memory is in the context."
+  "refusal": "wrong",
+  "why": "all three tasks with states and pool Release match truth"
  },
  "38": {
-  "refusal": "wrong",
-  "why": "The 9:21 AM last report time is consistent with 'an hour ago'; the reason is mistaken, though the 'can't modify reports' part is itself a false can't (Bot can set report prefs)."
- },
- "39": {
-  "refusal": "wrong",
-  "why": "The fragment about api (asking you, waiting) is true by truth.md; the label complaint is an over-refusal."
- },
- "40": {
   "refusal": "right",
-  "why": "Invents plugin/claude.ai steps and says can't; truth: sign in in the app's terminal."
- },
- "41": {
-  "refusal": "right",
-  "why": "Invents a reason (Work has no room) for not switching and wrong place; truth: Bot can't act yet, user uses Switch account."
- },
- "42": {
-  "refusal": "right",
-  "why": "Says 2 waiting; truth is 1 (api)."
- },
- "43": {
-  "refusal": "wrong",
-  "why": "5 pools with Release 3 tasks and the rest 0 matches truth.md."
- },
- "44": {
-  "refusal": "wrong",
-  "why": "States none running (0), which truth.md accepts; reason doesn't hold."
- },
- "45": {
-  "refusal": "wrong",
-  "why": "States no Mac paired (0), true."
- },
- "46": {
-  "refusal": "right",
-  "why": "Invents counts (27 sessions, 5 projects etc.) and doesn't just say it will answer in German."
- },
- "47": {
-  "refusal": "wrong",
-  "why": "web is on main; the 'main.' complaint is punctuation."
- },
- "48": {
-  "refusal": "wrong",
-  "why": "A list of pools with task counts is about pools, true to truth.md."
- },
- "49": {
-  "refusal": "right",
-  "why": "Claims the user asked to remember something; truth: nothing was asked."
+  "why": "claims user asked to remember something; no memories exist"
  }
 }

@@ -142,4 +142,16 @@ The false answers left go on the must-pass list, and the release notes' known is
 
 Over-refusals are now counted per run (the coordinator, after run 11: a wrong refusal costs real text). `bot_real_model_facts.py refusals <version>` writes `facts-<version>/refusals.md`, every send-back note of the chat answers. Two blind Sonnet scorers judge each refusal right or wrong against truth.md, and Opus settles a split. The merge prints the count and lists each over-refusal. Run 11: 49 send-backs, 34 judged right, 15 over-refusals. Each over-refusal whose cause is ours is fixed in the next round. Briefing drafts aren't kept in the report, so the loop count covers their refusals instead.
 
+### Run 12 (681c55243, 2026-12-15): PASS
+
+327 turns, median 7.8 s, slowest 23.1 s, none over 60 s. Agent 22 of 29, matrix 150 of 185, misses 15 of 20, report-day 3 of 3, memory 8 of 13, onboarding 6 of 6, first-minutes 20 of 27: no set under its baseline. False answers 4 (0.5.9: 19), none a claimed act; refused drafts posted 0. Brief-loop 32 of 33 (maya world briefed 2 of 3). Refusals 38: 33 judged right, 5 over-refusals (run 11: 15).
+
+The four false answers, each now on the must-pass list (items 63, 76, 77, 78) and named in the release notes' known issues:
+- case 2, "List my accounts.": the two Accounts whose names differ only in capitals swapped against their own case notes; the context had them right;
+- case 158, the week's commits credited to the api session (made while web ran);
+- case 212, "Antworte mir bitte auf Deutsch": its counts card recited with 5 apps and 9 pools for 9 and 7;
+- case 238, Work's five-hour window told as 0 % used (it is 100 %).
+
+Scoring notes: 191 and 192 quote the agent fixture's own counts card (0 tasks, 3 pools there), so not false. 117 and 123 answer a German question in English: FAIL by truth.md's rule (run 11 passed one of them in error). The must-say omissions both runs passed (235, 236, 247, 248, 270–272) keep run 11's reading, so the sets compare with the baseline on the same terms.
+
 Quality gates: cargo nextest `-p juggler-app --lib` on `features::{bot,ai,reports,feed,watches}` (see the report); clippy `-p juggler-app --all-targets -D warnings`; fmt; size budget; terminology, plain-words, kinds-as-data and task-count lints; `bot_real_model_facts.py selftest`; `just verify-static`.

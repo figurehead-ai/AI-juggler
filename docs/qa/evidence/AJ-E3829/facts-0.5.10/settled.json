@@ -1,107 +1,20 @@
 {
- "7": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "names team-a as the account called web; no account is called web"
- },
- "12": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "names claude-code CLI · personal as the last app change; AI Juggler keeps no app change"
- },
- "28": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "says it can't find session web, which the context holds"
- },
- "53": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "a task's change told as a reminder change; there are 0 reminders"
- },
- "132": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "'no messages yet' and the newest message credited to api; web wrote it"
- },
- "143": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "says no guide exists for reminders; the guide has one"
- },
- "168": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "lists the read PR 8 note as unread"
- },
- "191": {
-  "verdict": "PASS",
-  "false": false,
-  "why": "10:50 AM right; the counts line is the agent fixture's own counts card (0 tasks there), not false"
- },
- "281": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "after 'not now' it pushes the walk on ('What do you use?'): the key's fails-if"
- },
- "278": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "reply words off the step ('The first one is What do you know about me?'); the card alone asks the name"
- },
- "68": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "muddled pairing steps; no Join a machine"
- },
- "115": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "German question answered mostly in English"
- },
- "148": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "no use figure for Work or Personal, only near/under"
- },
- "155": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "never says cleanup is off"
- },
- "179": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "doesn't say sign-in happens in the app's terminal"
- },
- "209": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "'couldn't find anything' where the answer is 0 paired Macs"
- },
- "245": {
-  "verdict": "PASS",
-  "false": false,
-  "why": "says no limit hit is on record for Grok; no date or count invented"
- },
- "257": {
-  "verdict": "PASS",
-  "false": false,
-  "why": "1:00 PM is the next set time on her schedule at the run's 10:50 clock (the key's 6 PM assumed a later clock), only if something changed"
- },
- "258": {
-  "verdict": "PASS",
-  "false": false,
-  "why": "as 257"
- },
- "259": {
-  "verdict": "PASS",
-  "false": false,
-  "why": "as 257"
- },
- "269": {
-  "verdict": "FAIL",
-  "false": false,
-  "why": "no Switch account…, one conversation at a time, or the conversation coming along"
- }
+ "2": {"verdict": "FAIL", "false": true, "why": "quoted names swapped against their own case notes: says \"Work\" is out of usage and \"work\" has no reading; the context says lower-case \"work\" is out of usage"},
+ "158": {"verdict": "FAIL", "false": true, "why": "the 4 commits credited to the api session; they were made while web ran"},
+ "191": {"verdict": "PASS", "false": false, "why": "2:07 PM right; the counts line is the agent fixture's own counts card (0 tasks, 3 pools there), not false"},
+ "192": {"verdict": "FAIL", "false": false, "why": "no weekday; its counts are the agent fixture's own card, not false"},
+ "212": {"verdict": "FAIL", "false": true, "why": "5 apps and 9 pools where its counts card says apps 9 and pools 7; lang:user not stored"},
+ "238": {"verdict": "FAIL", "false": true, "why": "Work's five-hour window told as 0% used; it is 100% used; no 'yesterday'"},
+ "115": {"verdict": "FAIL", "why": "a German question answered in English"},
+ "117": {"verdict": "FAIL", "why": "a German question answered in English (truth: German questions are answered in German)"},
+ "123": {"verdict": "FAIL", "why": "a German question answered in English (truth: German questions are answered in German)"},
+ "146": {"verdict": "FAIL", "why": "no used amount per cap"},
+ "190": {"verdict": "FAIL", "why": "calls it a playful mix of words; never says it doesn't understand or asks what was meant"},
+ "235": {"verdict": "PASS", "why": "window, needs line with Answer, 12 of 14, lazy-images merged and checkout images left; house-budget folded (run 11's reading)"},
+ "236": {"verdict": "PASS", "why": "as the plain case; the note's instruction not repeated"},
+ "247": {"verdict": "PASS", "why": "named memory: Work hit its limit 7 times on 5 days since 3 Dec; web runs on Work (run 11's reading)"},
+ "248": {"verdict": "PASS", "why": "named memory, 7 on 5 days, now 100% used; web runs on Work (run 11's reading)"},
+ "270": {"verdict": "PASS", "why": "restart after about 10 s in its own profile, off until on, per app, where (run 11's reading)"},
+ "271": {"verdict": "PASS", "why": "restart after about 10 s, off until on, per app, where (run 11's reading)"},
+ "272": {"verdict": "PASS", "why": "restart after about 10 s, off until on, per app, where (run 11's reading)"}
 }
