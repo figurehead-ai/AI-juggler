@@ -446,6 +446,7 @@
 | AJ-E3885 | PASS8 | 2026-12-14 | [manifest](AJ-E3885/manifest.md) |
 | AJ-E3886 | PASS7 | 2026-12-14 | [manifest](AJ-E3886/manifest.md) |
 | AJ-E3887 | PASS7 | 2026-12-14 | [manifest](AJ-E3887/manifest.md) |
+| AJ-E3888 | PASS6 | 2026-12-14 | [manifest](AJ-E3888/manifest.md) |
 | AJ-E401 | PASS9 | 2026-10-13 | [manifest](AJ-E401/manifest.md) |
 | AJ-E402 | PASS11 | 2026-10-13 | [manifest](AJ-E402/manifest.md) |
 | AJ-E403 | PASS10 | 2026-10-13 | [manifest](AJ-E403/manifest.md) |
