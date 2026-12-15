@@ -458,8 +458,21 @@ impl Run<'_, '_> {
             .filter(|line| super::seeded::pointed_at(line))
         {
             if let Some((text, handle)) = super::found::pointed(line, &asked, lang) {
-                sentences.push(text);
-                handles.extend(handle);
+                // 0.5.10 (run 13's memory rerun: "I found the account
+                // “Work”. I found the account “Work”."): a record code
+                // holds is said with its kind and facts, and once.
+                if handle.as_ref().is_some_and(|h| handles.contains(h)) {
+                    continue;
+                }
+                let row = handle.as_deref().and_then(|h| self.refs.row(h));
+                let text = row.map_or(text, |row| {
+                    let offset = self.offset_with(self.cx.reads.world().ok().as_deref());
+                    super::found::row_said(row, self.cx.now_ms, offset, lang)
+                });
+                if !sentences.contains(&text) {
+                    sentences.push(text);
+                    handles.extend(handle);
+                }
             }
         }
         if !sentences.is_empty() {

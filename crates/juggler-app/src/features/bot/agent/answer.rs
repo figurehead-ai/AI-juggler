@@ -1387,7 +1387,11 @@ pub(super) fn tidied_with(
         }
         // An opener announcing what never follows ("Here's what I found:"
         // over a row; must 25) says nothing.
-        if text.trim_end().ends_with(':') {
+        // 0.5.10 (run 13): nor do bare names left after it ("Here's what
+        // I found: “Grok”." posted as "“Grok”."): no fact about them.
+        if text.trim_end().ends_with(':')
+            || (!text.trim().is_empty() && super::found::lead_in_only([text.as_str()]))
+        {
             dropped = true;
             continue;
         }

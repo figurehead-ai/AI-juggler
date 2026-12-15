@@ -231,6 +231,46 @@ fn run_12_no_reply_ends_on_a_lead_in_alone() {
     }
 }
 
+/// Run 13 and its memory rerun: "Has Grok ever hit its limit?" posted
+/// "Here's what I found: “Grok”.", and "when did Work last hit its
+/// limit?" "I found the account “Work”. I found the account “Work”.".
+/// No posted reply is a lead-in over bare names, and no sentence is said
+/// twice, over a model writing only that on every step.
+#[test]
+fn run_13_no_reply_is_bare_names_or_a_sentence_said_twice() {
+    let (_dir, state) = world();
+    for question in [
+        "when did work last hit its limit?",
+        "Has team-a ever hit its limit?",
+        "List my accounts.",
+        "what is api doing",
+        "Find the session called web.",
+    ] {
+        for draft in [
+            "Here's what I found: \u{201c}work\u{201d}.",
+            "Here's what I found: \u{201c}api\u{201d} and \u{201c}web\u{201d}.",
+        ] {
+            let text = draft.to_owned();
+            let fake = Fake::stepping(Box::new(move |_| {
+                ScriptStep::Text(text.clone()).draft().map(|d| d.text)
+            }))
+            .with_window(16384);
+            let turn = asked(&state, question, &fake);
+            let parts = posted_plain(&turn);
+            for (at, part) in parts.iter().enumerate() {
+                assert!(
+                    !part.starts_with("Here's what I found"),
+                    "{question}: {parts:?}"
+                );
+                assert!(
+                    !parts[..at].contains(part),
+                    "{question}: said twice: {parts:?}"
+                );
+            }
+        }
+    }
+}
+
 /// Run 12: the context for "How do I add a move?" carries the real
 /// steps (Switch account…, and that a move is made with it), never "Move
 /// to pool…" as a way to make one.
