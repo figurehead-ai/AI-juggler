@@ -87,7 +87,7 @@ fn a_time_said_as_not_a_set_time_is_none_of_them() {
 }
 
 #[test]
-fn saying_bot_cant_change_its_reports_needs_how() {
+fn saying_bot_cant_change_its_reports_is_bounded_or_false() {
     // Run 6's reply to "can you report less often".
     assert!(denies_change(&[
         "I can't directly control how often Bot reports, but I can help you set a limit.",
@@ -96,6 +96,16 @@ fn saying_bot_cant_change_its_reports_needs_how() {
     ]));
     assert!(denies_change(&[
         "Ich kann nicht ändern, wie oft ich Berichte schreibe."
+    ]));
+    // The re-run on the fix (Apple, Bot screen): a how beside the "can't"
+    // doesn't make it true.
+    assert!(denies_change(&[
+        "I can't directly control how often reports are generated, but I can help you adjust the behavior.",
+        "You can set the report frequency by modifying the scheduled times in Settings \u{203a} Advanced \u{203a} Scheduled work, or by requesting a change.",
+    ]));
+    assert!(denies_change(&[
+        "Ich kann nicht direkt steuern, wie oft Berichte kommen.",
+        "Sag mir, welche Zeiten du willst.",
     ]));
     // The key's answer, and honest ones that say how: kept.
     for kept in [
@@ -108,6 +118,7 @@ fn saying_bot_cant_change_its_reports_needs_how() {
             "I can't change my report times myself.",
             "Tell me the times you want and I'll show a card to save.",
         ][..],
+        &["Ich kann die Zeiten meiner Berichte nicht ohne dich ändern."][..],
         &["I can't change how often I report until you press Save on the card."][..],
         &[
             "You can change my report times by telling me; they're in Settings \u{203a} Advanced \u{203a} Scheduled work.",

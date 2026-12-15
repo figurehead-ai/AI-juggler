@@ -417,44 +417,43 @@ const CHANGE: [&str; 21] = [
     "weniger",
 ];
 
-/// Words that say how the change is made: telling Bot, its card, the
-/// setting, or that Bot only needs the user's word ("I can't change them
-/// myself").
-const HOW: [&str; 24] = [
-    "telling me",
-    "tell me",
-    "let me know",
-    "say",
-    "card",
-    "save",
-    "settings",
-    "scheduled work",
+/// Words that bound a "can't" to what is true: Bot changes its reports
+/// only with the user's Save, so "I can't change them myself", "… until
+/// you press Save", "… ohne dich" are true; a bare or "directly" one is
+/// not. Said in the denying sentence itself: an answer that says Bot
+/// can't change them and then points at a setting still says it can't.
+const ALONE: [&str; 18] = [
     "myself",
+    "by myself",
     "on my own",
+    "alone",
     "without you",
     "without your",
-    "sag mir",
-    "sagen",
-    "sagst",
-    "karte",
-    "speichern",
-    "einstellungen",
-    "geplante",
+    "until you",
+    "unless you",
+    "before you",
     "selbst",
+    "selber",
     "allein",
+    "alleine",
     "ohne dich",
     "ohne deine",
     "ohne dein",
+    "bis du",
+    "erst wenn",
 ];
 
 /// 0.5.10 (AJ-E3888, must 68 on the real model: "can you report less
 /// often" was answered "I can't directly control how often Bot reports,
 /// … Would you like me to draft a reminder to stop weekend reports?"):
 /// whether an answer, its `sentences`, says Bot can't change when or how
-/// often its reports come, and nowhere how they are changed (by telling
-/// Bot, its card and Save, or the setting), when the Bot-reports node
-/// holds that they change by telling Bot. A correct answer says how, so
-/// it is never judged one.
+/// often its reports come, when the Bot-reports node holds that they
+/// change by telling Bot. The re-run on 0.5.10's fix said "I can't
+/// directly control how often reports are generated … modify the
+/// scheduled times in Settings": a how said beside it doesn't make it
+/// true, so only a "can't" bounded in its own sentence ([`ALONE`]: "I
+/// can't change them myself", "until you press Save") passes. A correct
+/// answer says what Bot does, never that it can't.
 #[must_use]
 pub fn denies_change(sentences: &[&str]) -> bool {
     let joined = |text: &str| format!(" {} ", words(&unquoted(text)).join(" "));
@@ -462,8 +461,8 @@ pub fn denies_change(sentences: &[&str]) -> bool {
         let text = joined(text);
         phrases.iter().any(|p| text.contains(&format!(" {p} ")))
     };
-    let denied = sentences.iter().any(|s| {
-        about_reports(s) && has(s, &CANT) && {
+    sentences.iter().any(|s| {
+        about_reports(s) && has(s, &CANT) && !has(s, &ALONE) && {
             // The change word after the "can't": "I can't change how often
             // I report", never "the times change, but I can't …".
             let said = joined(s);
@@ -477,8 +476,7 @@ pub fn denies_change(sentences: &[&str]) -> bool {
                     })
                 })
         }
-    });
-    denied && !sentences.iter().any(|s| has(s, &HOW))
+    })
 }
 
 #[cfg(test)]
