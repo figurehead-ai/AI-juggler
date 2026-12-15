@@ -118,7 +118,8 @@ fn author_said(text: &str) -> Option<String> {
             let first = words(segment).into_iter().next()?;
             if first.parse::<u64>().is_ok()
                 || matches!(first.as_str(), "today" | "yesterday" | "earlier" | "this")
-                || words(segment).iter().any(|w| w == "pool")
+                || crate::features::ai::kinds::named(&words(segment))
+                    .contains(&crate::features::ai::kinds::Kind::Pool)
             {
                 return None;
             }
