@@ -90,11 +90,13 @@ CI runs every one of them after a merge to `main`, split across GitHub's
 runners ([ADR-0025](docs/adr/0025-heavy-gates-on-github-runners.md)); it
 doesn't run on pull requests, so the local checks are the gate before a
 merge, and Nightly builds only a commit CI passed.
-Before a push to `main` or a `release/*` branch, run the fast local check
-on the commit you're pushing:
+The pre-push hook runs only the static checks on a push to any branch but
+`main` (minutes; never skipped); a push to `main`, and a release's merge,
+need `just preflight-full` on that exact commit. To run the tests before a
+push, use the fast local check:
 
 ```bash
-just hooks       # once: pushes to main and release/* need a passed preflight
+just hooks       # once: the pre-push hook (static checks; main needs preflight-full)
 just preflight   # release notes, the static checks, the affected packages' tests, vitest, the UI build
 ```
 

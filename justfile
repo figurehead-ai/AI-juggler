@@ -145,9 +145,20 @@ preflight base="origin/main":
 
 # `just verify`, the UI job, Linux clippy in a container, and the visual
 # and a11y gates when ui/ changed. Heavy: for when GitHub can't be used.
-# The old whole-of-CI run on this Mac, stamped like `preflight`.
+# The old whole-of-CI run on this Mac, stamped like `preflight`. The gate
+# of a push to main and of a release's merge (`just release-merge PR`).
 preflight-full base="origin/main":
     ./scripts/preflight.sh --full --base {{base}}
+
+# What the pre-push hook runs on a push to any branch but main: the notes,
+# the static checks, the UI's lint and the copied-code check; no tests.
+preflight-static base="origin/main":
+    ./scripts/preflight.sh --static --base {{base}}
+
+# A release's merge: ready, then a merge commit pinned to its head, only
+# when preflight-full passed that head (docs/RELEASING.md).
+release-merge pr *args:
+    ./scripts/release_merge.sh {{pr}} {{args}}
 
 # The light check (2026-11-11: CI is the heavy gate and builds the
 # release candidate): static, the changed packages' tests, vitest for the
@@ -156,7 +167,8 @@ preflight-full base="origin/main":
 preflight-light *args:
     ./scripts/preflight.sh --light {{args}}
 
-# Pushes to main and release/* only of a commit preflight passed.
+# The pre-push hook: the static checks on a push to any branch, and
+# preflight-full on a push to main.
 hooks:
     git config core.hooksPath scripts/hooks
 

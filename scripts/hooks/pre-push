@@ -1,36 +1,62 @@
 #!/usr/bin/env bash
-# A push to main or release/* only of a commit `scripts/preflight.sh`
-# passed (#198): its fast mode (the default, ADR-0025), `--light` or
-# `--full`. Each stamps the commit; GitHub then runs every gate on the pull
-# request, the release candidate's build (rc-dev-app) included.
-# Other branches push freely. Installed by `just hooks` (core.hooksPath).
-# In an emergency, AIJ_PREFLIGHT_SKIP="the reason" lets one push through
-# and says so; the release PR's CI still runs.
+# What a push needs (the maintainer, 2026-12-14: a push to a branch saves
+# work; the gate is the merge to main, and CI runs on main after it):
+# - To main: a commit `scripts/preflight.sh --full` passed (its stamp says
+#   `mode=full`). Release PRs reach main through scripts/release_merge.sh,
+#   which asks the same of the PR's head.
+# - To any other branch: a commit some preflight passed (any mode), or
+#   else this hook runs `scripts/preflight.sh --static` on it here: the
+#   release notes, fmt, the lints, the dead- and copied-code check, and
+#   no tests. Minutes, and never skipped.
+# Every preflight stamps the commit with its mode
+# ($(git rev-parse --git-common-dir)/aij-preflight/<sha>). Installed by
+# `just hooks` (core.hooksPath).
+# In an emergency, AIJ_PREFLIGHT_SKIP="the reason" lets one push to main
+# through without the full preflight, and says so; it never skips the
+# static checks.
 # D-101: on every branch, no outgoing commit's added lines, paths or
 # message hold a denylisted real name (private_terms.py; README.md here).
 set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
 STAMPS="$(git rev-parse --git-common-dir)/aij-preflight"
+ZERO=0000000000000000000000000000000000000000
 status=0
 REFS="$(cat)"
 while read -r _local_ref local_sha _remote_ref remote_sha; do
   [ -n "$local_sha" ] || continue
-  python3 "$(git rev-parse --show-toplevel)/scripts/hooks/private_terms.py" push "$remote_sha" "$local_sha" || status=1
+  python3 "$ROOT/scripts/hooks/private_terms.py" push "$remote_sha" "$local_sha" || status=1
 done <<<"$REFS"
-while read -r local_ref local_sha remote_ref _remote_sha; do
+
+# The mode a commit's stamp records ("" when no preflight passed it).
+mode_of() {
+  [ -f "$STAMPS/$1" ] || return 0
+  sed -n 's/.* mode=\([a-z]*\).*/\1/p' "$STAMPS/$1" | head -1
+}
+
+while read -r local_ref local_sha remote_ref remote_sha; do
   [ -n "$local_sha" ] || continue
-  case "$remote_ref" in
-    refs/heads/main | refs/heads/release/*) ;;
-    *) continue ;;
-  esac
-  [ "$local_sha" = 0000000000000000000000000000000000000000 ] && continue # a delete
-  if [ -f "$STAMPS/$local_sha" ]; then
-    continue
+  [ "$local_sha" = "$ZERO" ] && continue # a delete
+  branch="${remote_ref#refs/heads/}"
+  mode="$(mode_of "$local_sha")"
+  if [ -z "$mode" ]; then
+    # Nothing passed this commit yet: the static checks, here and now.
+    base=origin/main
+    [ "$remote_sha" != "$ZERO" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null && base="$remote_sha"
+    echo "pre-push: ${local_sha:0:12} (${local_ref#refs/heads/}): running the static checks before the push to $branch (scripts/preflight.sh --static)." >&2
+    if ! "$ROOT/scripts/preflight.sh" --static --commit "$local_sha" --base "$base" </dev/null >&2; then
+      echo "pre-push: the static checks failed on ${local_sha:0:12}; fix them and push again." >&2
+      status=1
+      continue
+    fi
+    mode="$(mode_of "$local_sha")"
   fi
+  [ "$remote_ref" = refs/heads/main ] || continue
+  [ "$mode" = full ] && continue
   if [ -n "${AIJ_PREFLIGHT_SKIP:-}" ]; then
-    echo "pre-push: ${local_sha:0:12} to ${remote_ref#refs/heads/} WITHOUT preflight: $AIJ_PREFLIGHT_SKIP" >&2
+    echo "pre-push: ${local_sha:0:12} to main WITHOUT the full preflight (static passed): $AIJ_PREFLIGHT_SKIP" >&2
     continue
   fi
-  echo "pre-push: ${local_sha:0:12} (${local_ref#refs/heads/}) hasn't passed preflight; run \`just preflight-light\` (or \`just preflight\`) on this commit (a few minutes, low load) before pushing to ${remote_ref#refs/heads/}." >&2
+  echo "pre-push: ${local_sha:0:12} passed only the $mode preflight; main needs \`just preflight-full\` on this commit." >&2
   status=1
 done <<<"$REFS"
 exit $status

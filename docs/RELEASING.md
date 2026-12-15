@@ -264,7 +264,14 @@ GitHub runs every gate; this Mac, shared with other projects, runs a fast,
 low-load check before a push. A release goes like this:
 
 1. **Work on `release/X.Y`**, one branch per release, committed to directly.
-2. **Before each push: `just preflight`** (once: `just hooks`). It checks a
+2. **Each push checks only what a push needs** (2026-12-14; once: `just
+   hooks`): a push to `release/X.Y` or any other branch saves work, so the
+   pre-push hook runs `scripts/preflight.sh --static` on the commit (notes,
+   fmt, lints, copied code; minutes, never skipped) unless a preflight
+   already passed it; a push to `main` and the merge
+   (`scripts/release_merge.sh <PR>`) need `just preflight-full` on that
+   exact commit, as its stamp records. **`just preflight`**, below, is the
+   fuller check to run when you want the tests before a push. It checks a
    snapshot of `HEAD`, so you can keep editing while it runs, at low
    priority (`nice`, 4 build jobs, 4 test threads), one at a time. In order:
    - the release notes the branch changed, as the nightly checks them;
