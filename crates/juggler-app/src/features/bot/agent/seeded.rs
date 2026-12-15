@@ -728,10 +728,30 @@ impl Run<'_, '_> {
             .ok()
             .map(|w| named_kinds(&w, &self.goal.question))
             .unwrap_or_default();
-        let touched = abilities::fitting(
-            abilities::touched(self.model, &self.goal.question, self.goal.lang, &names),
-            &kinds,
-        );
+        let mut touched =
+            abilities::touched_all(self.model, &self.goal.question, self.goal.lang, &names);
+        // 0.5.10 (AJ-E3888, must 73 on the real model: "how do I add an
+        // account" was answered "Switch account… in an ended session's
+        // menu", an action its word "account" alone brought in beside the
+        // guide's passage on Add an app): a question that says an FAQ
+        // question whole is the guide's to answer, so of the actions only
+        // those its passage names stay, before the most are taken.
+        let passage: Vec<&String> = self
+            .world
+            .iter()
+            .filter(|l| l.starts_with(crate::features::bot::tools::guide::PASSAGE_LEAD))
+            .collect();
+        if !passage.is_empty()
+            && crate::features::bot::tools::guide::faq::found(
+                &self.goal.question,
+                self.meaning.as_ref(),
+            )
+            .is_some_and(|(_, by)| by == crate::features::bot::tools::guide::faq::By::Phrase)
+        {
+            touched.retain(|(a, _)| passage.iter().any(|l| l.contains(a.label)));
+        }
+        touched.truncate(abilities::MOST);
+        let touched = abilities::fitting(touched, &kinds);
         if let Some(mut line) = abilities::line(&touched) {
             // 0.5.7 (the control run, must 39: "hide alder" had "Showing:"
             // with nothing to pick in the request): its choices, with

@@ -682,6 +682,21 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     {
         return Err(Refusal::Fact);
     }
+    // 0.5.10 (AJ-E3888, must 68 and 69 on the real model): a report of
+    // Bot's said as gone out or held back against its records ("the report
+    // was posted at 4:53 PM" of one that didn't go out, a 7:40 report
+    // "held back" that Bot never wrote), and "I can't change how often I
+    // report" with no word of how, when the node says by telling Bot.
+    if let Some(schedule) = cx.reports {
+        let texts: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
+        if texts
+            .iter()
+            .any(|t| super::own_schedule::misstates_written(t, &schedule.written))
+            || super::own_schedule::denies_change(&texts)
+        {
+            return Err(Refusal::Fact);
+        }
+    }
     if quotes_the_unseen(sentences.iter().map(|(t, _)| t.as_str()), cx) {
         return Err(Refusal::Ungrounded);
     }

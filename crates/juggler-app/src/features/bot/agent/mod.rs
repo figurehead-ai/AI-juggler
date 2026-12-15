@@ -31,7 +31,7 @@ mod fields;
 pub mod given;
 mod handed;
 mod mend;
-mod own_schedule;
+pub(crate) mod own_schedule;
 mod partial;
 pub mod prompt;
 pub mod protocol;

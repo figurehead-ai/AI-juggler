@@ -77,3 +77,17 @@ memory 7 of 13, onboarding 5 of 6, first-minutes 15 of 25. 20–22 were
 settled PASS over both scorers: the key's "6:00 PM today" assumes a run
 before 6 PM; this one ran at about 9:30 PM, so 9:00 AM tomorrow is the
 right next time.
+
+## Run 6's false claims (the coordinator's condition: a fact left out is
+## a miss, a false one a blocker), audited again
+
+| Case | What Apple said that is false | Whose, from the request | Fixed |
+|---|---|---|---|
+| 24 (68, Rosa) | "I can't directly control how often Bot reports" | partly ours: the node said its facts in Bot's voice ("I post a report …") but how they change in a stranger's: "Bot reports is changed by telling Bot", read as someone else's feature | The node says it in Bot's voice, with what telling it does: "you change them by telling me (“only at 6 PM”, …): I show a card, and nothing changes until you press Save" (`features::facts`). A reply saying Bot can't change when or how often it reports, and nowhere how, is sent back (`own_schedule::denies_change`). |
+| 26 (69, Rosa) | A 7:40 report's cause made from the report that didn't go out; that one "posted at 4:53 PM" | mostly the model's (the set times and the other triggers were there); a missing code fact ours: nothing said whether a report was written at 7:40 | A clock time the question names is read against Bot's reports: "You asked about 7:40: none of my reports was written at 7:40 (my latest: …). 7:40 isn't one of my set times." (`about_reports::asked_time_line`). A report said as gone out or held back against Bot's records, or one held back for a reason at a time Bot has none, is sent back (`own_schedule::misstates_written`). |
+| 36 (73, Sam) | "To add an account … Switch account… in an ended session's menu" | ours: run 5's request still had "What the user can do", three actions only the word "account" brought, beside the guide's passage on Add an app | A question that says an FAQ question whole keeps only the actions its guide passage names (`seeded::give_abilities`); Add an app gained "add an account or a subscription" as a way of saying it (`abilities`). |
+
+The key's answers pass the new checks (`own_schedule_tests`,
+`answers_tests::must_68_…`, `must_69_…`), "7:40 isn't one of your set
+times" with them; the requests carry the facts and none of the
+misleading lines (`first_minutes_tests`).

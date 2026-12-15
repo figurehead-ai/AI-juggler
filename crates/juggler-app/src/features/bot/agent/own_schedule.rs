@@ -36,16 +36,49 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The clock times a sentence says, 24-hour: "9:00 AM", "1:00 PM",
-/// "18:00", "9 AM".
-fn clock_times(text: &str) -> Vec<(u8, u8)> {
-    let tokens: Vec<String> = text
-        .split_whitespace()
+/// A clock time said: where among the words, 24-hour (hour, minute), and
+/// whether AM or PM came with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Said {
+    /// Its word's place in the text, by whitespace.
+    at: usize,
+    /// 24-hour (hour, minute); with no AM or PM, as written.
+    pub time: (u8, u8),
+    /// AM or PM was said with it.
+    pub meridiem: bool,
+}
+
+impl Said {
+    /// Whether this is `time` (24-hour): with no AM or PM said, either
+    /// half of the day ("7:40" is 7:40 AM or PM).
+    #[must_use]
+    pub fn is(&self, time: (u8, u8)) -> bool {
+        self.time.1 == time.1
+            && if self.meridiem {
+                self.time.0 == time.0
+            } else {
+                self.time.0 % 12 == time.0 % 12
+            }
+    }
+}
+
+/// The text's words by whitespace, trimmed to letters, digits and ":" and
+/// lowercased (a curly apostrophe as a straight one).
+fn tokens(text: &str) -> Vec<String> {
+    text.split_whitespace()
         .map(|w| {
-            w.trim_matches(|c: char| !(c.is_ascii_alphanumeric() || c == ':'))
+            w.trim_matches(|c: char| !(c.is_alphanumeric() || c == ':'))
                 .to_lowercase()
+                .replace('\u{2019}', "'")
         })
-        .collect();
+        .collect()
+}
+
+/// The clock times a sentence says ("9:00 AM", "1:00 PM", "18:00", "9
+/// AM"), 24-hour, with where each is and whether AM or PM was said.
+#[must_use]
+pub(crate) fn said_times(text: &str) -> Vec<Said> {
+    let tokens = tokens(text);
     let mut out = Vec::new();
     for (at, token) in tokens.iter().enumerate() {
         let meridiem = tokens
@@ -75,10 +108,22 @@ fn clock_times(text: &str) -> Vec<(u8, u8)> {
             _ => hour,
         };
         if hour < 24 {
-            out.push((hour, minute));
+            out.push(Said {
+                at,
+                time: (hour, minute),
+                meridiem: meridiem.is_some(),
+            });
         }
     }
     out
+}
+
+/// Whether the time at word `at` of `tokens` is said as not this
+/// ("7:40 isn't one of my set times", "not at 7:40"): a "not" two words
+/// before it or four after (its AM or PM counted).
+fn said_as_not(tokens: &[String], at: usize) -> bool {
+    let not = |w: &String| NOT.contains(&w.as_str()) || w.ends_with("n't");
+    tokens[at.saturating_sub(2)..at].iter().any(not) || tokens.iter().skip(at + 1).take(4).any(not)
 }
 
 /// The number said right before "a day" / "times a day" / "am Tag"
@@ -102,12 +147,14 @@ fn said_per_day(said: &[String]) -> Option<u64> {
 /// else, or one saying nothing of when, is never judged here.
 #[must_use]
 pub fn contradicts(text: &str, schedule: &ReportSchedule) -> bool {
-    if !words(text)
-        .iter()
-        .any(|w| REPORT.iter().any(|r| w.starts_with(r)))
-    {
+    if !about_reports(text) {
         return false;
     }
+    // 0.5.10 (AJ-E3888, must 69: an example the user may say, "a report
+    // at 8 on weekdays", is no claim about the schedule): quoted words
+    // are left out.
+    let text = unquoted(text);
+    let text = text.as_str();
     // 0.5.10 (AJ-E3888, must 66 on the real model: a draft that said the
     // node's facts back in one sentence, "…3 a day, at 9:00 AM, 1:00 PM
     // and 6:00 PM, every day, weekends included; never during quiet
@@ -163,14 +210,275 @@ fn clause_contradicts(text: &str, schedule: &ReportSchedule) -> bool {
         if usize::try_from(n).ok() != Some(schedule.times.len()) {
             return true;
         }
-        if clock_times(text)
+        // 0.5.10 (must 69): a time said as not one of them ("3 a day, at
+        // 9:00 AM, 1:00 PM and 6:00 PM, so 7:40 isn't one") is none.
+        let tokens = tokens(text);
+        if said_times(text)
             .iter()
-            .any(|t| !schedule.times.contains(t))
+            .filter(|t| !said_as_not(&tokens, t.at))
+            .any(|t| !schedule.times.contains(&t.time))
         {
             return true;
         }
     }
     false
+}
+
+/// Whether `text` is about Bot's reports, by its words.
+fn about_reports(text: &str) -> bool {
+    words(text)
+        .iter()
+        .any(|w| REPORT.iter().any(|r| w.starts_with(r)))
+}
+
+/// `text` without what it quotes (“…”, "…", „…“).
+fn unquoted(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut open: Option<char> = None;
+    for c in text.chars() {
+        match (open, c) {
+            (None, '\u{201c}' | '\u{201e}') => open = Some('\u{201d}'),
+            (None, '"') => open = Some('"'),
+            (Some(close), c) if c == close || (close == '\u{201d}' && c == '\u{201c}') => {
+                open = None;
+            }
+            (Some(_), _) => {}
+            (None, c) => out.push(c),
+        }
+    }
+    // An unclosed quote takes nothing away.
+    if open.is_some() {
+        return text.to_owned();
+    }
+    out
+}
+
+/// What a clause says of a report's going out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Went {
+    Out,
+    Held,
+}
+
+/// Said of a report that went out.
+const WENT_OUT: [&str; 14] = [
+    "went out",
+    "was posted",
+    "got posted",
+    "was sent",
+    "was delivered",
+    "reached you",
+    "you got",
+    "you received",
+    "ging raus",
+    "rausgegangen",
+    "wurde gesendet",
+    "wurde gepostet",
+    "wurde veröffentlicht",
+    "hast du bekommen",
+];
+
+/// Said of a report that existed and was held back, why included: what
+/// Bot's records say of one that didn't go out ("one of its facts didn't
+/// match what AI Juggler knows").
+const HELD_BACK: [&str; 16] = [
+    "didn't go out",
+    "did not go out",
+    "never went out",
+    "didn't match",
+    "did not match",
+    "held back",
+    "kept back",
+    "was refused",
+    "preventing",
+    "prevented",
+    "ging nicht raus",
+    "nicht rausgegangen",
+    "stimmte nicht",
+    "passte nicht",
+    "zurückgehalten",
+    "abgelehnt",
+];
+
+/// Said of a report that didn't go out, but also of one never written
+/// ("I didn't post a report at 7:40"): judged only against a report Bot
+/// has at that time.
+const NOT_OUT: [&str; 10] = [
+    "wasn't posted",
+    "was not posted",
+    "wasn't sent",
+    "was not sent",
+    "didn't post",
+    "didn't send",
+    "never reached you",
+    "nicht gesendet",
+    "nicht gepostet",
+    "nicht veröffentlicht",
+];
+
+/// Words that make a clause about what may come, never what happened.
+const MAY: [&str; 12] = [
+    "will", "can", "could", "would", "if", "may", "might", "wird", "kann", "könnte", "würde",
+    "wenn",
+];
+
+/// 0.5.10 (AJ-E3888, must 69 on the real model: "why did I get a report
+/// at 7:40" was answered "You got a report at 7:40 PM because one of your
+/// progress notes didn't match what AI Juggler knows, preventing the
+/// report from going out. The report was posted at 4:53 PM today", of a
+/// 4:53 PM report that didn't go out and none at 7:40): whether `text`, a
+/// sentence about Bot's reports, says a report at a time went out or not
+/// against Bot's own reports (`written`): one at a time Bot has that
+/// went out said as held back, or the other way round; or one held back
+/// for a reason at a time Bot has none. Judged clause by clause, a clause
+/// with one time; a clause about what may come ("can come at 9:00 AM"),
+/// one with no time and one not about a report's going out are never.
+#[must_use]
+pub fn misstates_written(
+    text: &str,
+    written: &[crate::features::ai::tools::reads::WrittenReport],
+) -> bool {
+    if !about_reports(text) {
+        return false;
+    }
+    let text = unquoted(text);
+    text.split([';', ','])
+        .flat_map(|part| part.split(" but ").flat_map(|p| p.split(" aber ")))
+        .any(|clause| clause_misstates(clause, written))
+}
+
+/// [`misstates_written`] for one clause.
+fn clause_misstates(
+    clause: &str,
+    written: &[crate::features::ai::tools::reads::WrittenReport],
+) -> bool {
+    let said = words(clause);
+    if said.iter().any(|w| MAY.contains(&w.as_str())) {
+        return false;
+    }
+    let times = said_times(clause);
+    let [time] = times.as_slice() else {
+        return false;
+    };
+    let joined = format!(" {} ", said.join(" "));
+    let has = |phrases: &[&str]| phrases.iter().any(|p| joined.contains(&format!(" {p} ")));
+    let held_for_a_reason = has(&HELD_BACK);
+    let went = if held_for_a_reason || has(&NOT_OUT) {
+        Went::Held
+    } else if has(&WENT_OUT) {
+        Went::Out
+    } else {
+        return false;
+    };
+    match written.iter().find(|w| time.is(w.at)) {
+        Some(report) => (went == Went::Out) != report.went_out,
+        None => held_for_a_reason,
+    }
+}
+
+/// Words saying Bot can't do something.
+const CANT: [&str; 12] = [
+    "can't",
+    "cannot",
+    "can not",
+    "unable to",
+    "not able to",
+    "no way to",
+    "not possible",
+    "kann nicht",
+    "kann ich nicht",
+    "können nicht",
+    "nicht möglich",
+    "keine möglichkeit",
+];
+
+/// Words of changing how often or when reports come.
+const CHANGE: [&str; 21] = [
+    "change",
+    "control",
+    "adjust",
+    "reduce",
+    "lower",
+    "alter",
+    "modify",
+    "set",
+    "decide",
+    "less often",
+    "fewer",
+    "ändern",
+    "anpassen",
+    "steuern",
+    "reduzieren",
+    "verringern",
+    "einstellen",
+    "festlegen",
+    "beeinflussen",
+    "seltener",
+    "weniger",
+];
+
+/// Words that say how the change is made: telling Bot, its card, the
+/// setting, or that Bot only needs the user's word ("I can't change them
+/// myself").
+const HOW: [&str; 24] = [
+    "telling me",
+    "tell me",
+    "let me know",
+    "say",
+    "card",
+    "save",
+    "settings",
+    "scheduled work",
+    "myself",
+    "on my own",
+    "without you",
+    "without your",
+    "sag mir",
+    "sagen",
+    "sagst",
+    "karte",
+    "speichern",
+    "einstellungen",
+    "geplante",
+    "selbst",
+    "allein",
+    "ohne dich",
+    "ohne deine",
+    "ohne dein",
+];
+
+/// 0.5.10 (AJ-E3888, must 68 on the real model: "can you report less
+/// often" was answered "I can't directly control how often Bot reports,
+/// … Would you like me to draft a reminder to stop weekend reports?"):
+/// whether an answer, its `sentences`, says Bot can't change when or how
+/// often its reports come, and nowhere how they are changed (by telling
+/// Bot, its card and Save, or the setting), when the Bot-reports node
+/// holds that they change by telling Bot. A correct answer says how, so
+/// it is never judged one.
+#[must_use]
+pub fn denies_change(sentences: &[&str]) -> bool {
+    let joined = |text: &str| format!(" {} ", words(&unquoted(text)).join(" "));
+    let has = |text: &str, phrases: &[&str]| {
+        let text = joined(text);
+        phrases.iter().any(|p| text.contains(&format!(" {p} ")))
+    };
+    let denied = sentences.iter().any(|s| {
+        about_reports(s) && has(s, &CANT) && {
+            // The change word after the "can't": "I can't change how often
+            // I report", never "the times change, but I can't …".
+            let said = joined(s);
+            CANT.iter()
+                .filter_map(|c| said.find(&format!(" {c} ")))
+                .min()
+                .is_some_and(|at| {
+                    let after = &said[at..];
+                    CHANGE.iter().any(|w| {
+                        after.contains(&format!(" {w} ")) || after.contains(&format!(" {w}s "))
+                    })
+                })
+        }
+    });
+    denied && !sentences.iter().any(|s| has(s, &HOW))
 }
 
 #[cfg(test)]
@@ -182,6 +490,7 @@ mod tests {
         ReportSchedule {
             times: vec![(9, 0), (13, 0), (18, 0)],
             every_day,
+            written: Vec::new(),
         }
     }
 
@@ -242,3 +551,7 @@ mod tests {
         assert!(contradicts("I also post reports on Saturday.", &weekdays));
     }
 }
+
+#[cfg(test)]
+#[path = "own_schedule_tests.rs"]
+mod written_tests;

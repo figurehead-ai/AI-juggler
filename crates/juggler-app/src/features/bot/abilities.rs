@@ -590,6 +590,8 @@ pub const ABILITIES: [Ability; 71] = [
     ),
     // 0.5.9 (the complaints audit, row 48: "How do I add another Claude
     // profile?" was offered "Rename app…", the table having no way in).
+    // 0.5.10 (AJ-E3888, must 73: "how do I add an account" had no way in
+    // either; the account is whichever one the added app signs in to).
     act(
         "screen.add-app",
         "Add an app",
@@ -598,6 +600,7 @@ pub const ABILITIES: [Ability; 71] = [
             "add an app or a profile",
             "add another Claude profile",
             "set up another sign-in for a tool",
+            "add an account or a subscription",
         ],
     ),
 ];
@@ -631,6 +634,20 @@ pub const MEANING_ONLY_FLOOR: f32 = 0.55;
 /// words of the user's own records) counting as covered.
 #[must_use]
 pub fn touched(
+    model: &dyn BotModel,
+    question: &str,
+    lang: BotLang,
+    names: &[String],
+) -> Vec<(&'static Ability, super::seed::Why)> {
+    let mut out = touched_all(model, question, lang, names);
+    out.truncate(MOST);
+    out
+}
+
+/// [`touched`], every one: a caller that narrows them (to those a guide
+/// passage names) takes the [`MOST`] after.
+#[must_use]
+pub fn touched_all(
     model: &dyn BotModel,
     question: &str,
     lang: BotLang,
@@ -703,7 +720,6 @@ pub fn touched(
             out.push((ability, why));
         }
     }
-    out.truncate(MOST);
     out
 }
 

@@ -522,8 +522,14 @@ pub fn retrieved(
             memory_lines(state, on_device, totals, &mut tagged);
             tagged
         } else {
-            lines(state, topic, on_device, now_ms, totals)
+            // 0.5.10 (AJ-E3888, must 69): a clock time the question names
+            // about Bot's reports, read against them first.
+            let asked = (topic == "reports")
+                .then(|| super::about_reports::asked_time_line(state, question, now_ms))
+                .flatten();
+            asked
                 .into_iter()
+                .chain(lines(state, topic, on_device, now_ms, totals))
                 .map(|line| (Source::Topic, line))
                 .collect()
         };

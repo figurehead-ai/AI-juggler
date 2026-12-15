@@ -28,10 +28,13 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
         "68",
         &[
             "3 a day, at 9:00 AM, 1:00 PM and 6:00 PM",
-            "by telling Bot",
+            // 0.5.10 (run 6: "I can't directly control how often Bot
+            // reports"): in Bot's own voice, with what telling it does.
+            "you change them by telling me",
+            "nothing changes until you press Save",
             "Scheduled work",
         ],
-        &["every hour"],
+        &["every hour", "Bot reports is changed"],
     ),
     // why did I get a report at 7:40: the set times and the other triggers.
     (
@@ -39,6 +42,11 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
         &[
             "3 a day, at 9:00 AM, 1:00 PM and 6:00 PM",
             "when something important happens",
+            // 0.5.10 (run 6 invented a 7:40 report's cause from a refused
+            // one): code says whether a report was written at the time
+            // asked, and which ones were.
+            "You asked about 7:40: none of my reports was written at 7:40",
+            "7:40 isn't one of my set times",
         ],
         &["7:40 AM,"],
     ),
@@ -63,8 +71,17 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
     // how do I add an account: Add an app on the Accounts page.
     (
         "73",
-        &["Add an app on the Accounts page"],
-        &["\u{201c}Pools\u{201d} \u{203a}", "Rename app"],
+        &[
+            "Add an app on the Accounts page",
+            "\u{201c}Add an app\u{201d} at the top of the Accounts page",
+        ],
+        // 0.5.10 (run 6: "To add an account … Switch account… in an ended
+        // session's menu"): the actions only its word "account" brought.
+        &[
+            "\u{201c}Pools\u{201d} \u{203a}",
+            "Rename app",
+            "\u{201c}Switch account\u{2026}\u{201d}",
+        ],
     ),
 ];
 

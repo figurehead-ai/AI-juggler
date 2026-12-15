@@ -10,7 +10,10 @@
 //! - **privacy**: where this answer runs, what Bot reads (Last messages
 //!   only while that is on), what it keeps (never a secret) and sends.
 
+use std::fmt::Write as _;
 use std::sync::Arc;
+
+use juggler_core::storage::memory::reports::ReportRow;
 
 use crate::state::AppState;
 
@@ -110,12 +113,7 @@ fn the_verdict_says_whether_reports_work_why_and_when_next() {
 /// The reports' history and the next one, at `now_ms`.
 pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) {
     let time = |at: i64| super::environment::time_words(at, now_ms);
-    let rows = state
-        .storage
-        .lock()
-        .ok()
-        .and_then(|storage| storage.bot_reports().page(None, now_ms, LAST).ok())
-        .unwrap_or_default();
+    let rows = latest(state, now_ms, LAST);
     if rows.is_empty() {
         out.push("- I haven't posted a report yet.".to_owned());
     } else {
@@ -164,6 +162,119 @@ pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) 
     if rows.is_empty() {
         out.push(format!("- {}", next_words(state, now_ms, &time)));
     }
+}
+
+/// The most reports what Bot says of one is held to ([`written`]).
+const HELD: usize = 12;
+
+/// Bot's latest `most` reports at `now_ms`, posted or not, newest first.
+fn latest(state: &Arc<AppState>, now_ms: i64, most: usize) -> Vec<ReportRow> {
+    state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|storage| storage.bot_reports().page(None, now_ms, most).ok())
+        .unwrap_or_default()
+}
+
+/// When `row` was written (posted, else made), epoch ms.
+fn written_ms(row: &ReportRow) -> i64 {
+    row.posted_ms.unwrap_or(row.created_ms)
+}
+
+/// The time of day `at_ms` is on this computer's clock, 24-hour.
+fn clock_of(at_ms: i64) -> Option<(u8, u8)> {
+    let at = jiff::Timestamp::from_millisecond(at_ms)
+        .ok()?
+        .to_zoned(crate::features::schedule::zone::local());
+    Some((
+        u8::try_from(at.hour()).ok()?,
+        u8::try_from(at.minute()).ok()?,
+    ))
+}
+
+/// 0.5.10 (AJ-E3888, must 69): Bot's latest reports, newest first, by
+/// their time of day and whether each went out, as the history says them
+/// ([`history_lines`]); what Bot says of one is held to them.
+#[must_use]
+pub fn written(
+    state: &Arc<AppState>,
+    now_ms: i64,
+) -> Vec<crate::features::ai::tools::reads::WrittenReport> {
+    latest(state, now_ms, HELD)
+        .iter()
+        .filter_map(|r| {
+            Some(crate::features::ai::tools::reads::WrittenReport {
+                at: clock_of(written_ms(r))?,
+                went_out: r.state == "posted",
+            })
+        })
+        .collect()
+}
+
+/// 0.5.10 (AJ-E3888, must 69 on the real model: "why did I get a report
+/// at 7:40" was answered with a cause made from the report that didn't
+/// go out, and that one said as posted): when `question` names a clock
+/// time, whether Bot wrote a report then, read from its reports, so the
+/// model needn't guess: the one at that time, gone out or not, else that
+/// none was and which were; and whether the time is one of the set times.
+#[must_use]
+pub fn asked_time_line(state: &Arc<AppState>, question: &str, now_ms: i64) -> Option<String> {
+    let asked = crate::features::bot::agent::own_schedule::said_times(question)
+        .into_iter()
+        .next()?;
+    let time = |at: i64| super::environment::time_words(at, now_ms);
+    let rows = latest(state, now_ms, HELD);
+    // As the question said it: "7:40", "7:40 PM".
+    let said = if asked.meridiem {
+        super::features::clock(asked.time.0, asked.time.1)
+    } else {
+        format!("{}:{:02}", asked.time.0, asked.time.1)
+    };
+    // Whether it went out, said so a small model can't mistake one held
+    // back for one she got; the asked one with why (the rest are said
+    // short: the history line says theirs, and room is tight).
+    let went = |r: &ReportRow, why: bool| {
+        if r.state == "posted" {
+            "went out".to_owned()
+        } else if why {
+            format!(
+                "didn't go out ({}), so it never reached you",
+                why_not(r.refusal.as_deref())
+            )
+        } else {
+            "didn't go out, so it never reached you".to_owned()
+        }
+    };
+    let then: Vec<String> = rows
+        .iter()
+        .filter(|r| clock_of(written_ms(r)).is_some_and(|at| asked.is(at)))
+        .map(|r| format!("my report at {} {}", time(written_ms(r)), went(r, true)))
+        .collect();
+    let mut line = if then.is_empty() {
+        let latest: Vec<String> = rows
+            .iter()
+            .take(LAST)
+            .map(|r| format!("{}, which {}", time(written_ms(r)), went(r, false)))
+            .collect();
+        let mut none = format!("You asked about {said}: none of my reports was written at {said}");
+        if !latest.is_empty() {
+            let _ = write!(none, " (my latest: {})", latest.join("; "));
+        }
+        none
+    } else {
+        format!("You asked about {said}: {}", then.join("; "))
+    };
+    if let Some(schedule) = super::features::report_schedule(state) {
+        let set = schedule.times.iter().any(|t| asked.is(*t));
+        let _ = write!(
+            line,
+            ". {said} {} one of my set times",
+            if set { "is" } else { "isn't" }
+        );
+    }
+    line.push('.');
+    Some(format!("- {line}"))
 }
 
 /// When the next report can come, in one sentence.

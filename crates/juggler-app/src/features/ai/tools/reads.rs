@@ -111,6 +111,19 @@ pub struct ReportSchedule {
     pub times: Vec<(u8, u8)>,
     /// Every day, weekends included (else weekdays only).
     pub every_day: bool,
+    /// 0.5.10 (AJ-E3888, must 69): Bot's latest reports, newest first,
+    /// each by its time of day and whether it went out, that what Bot says
+    /// of one ("the report was posted at 4:53 PM") is held to.
+    pub written: Vec<WrittenReport>,
+}
+
+/// One of Bot's latest reports ([`ReportSchedule::written`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WrittenReport {
+    /// Its time of day on this computer's clock, 24-hour (hour, minute).
+    pub at: (u8, u8),
+    /// It went out (else it was held back).
+    pub went_out: bool,
 }
 
 /// 0.5.7 (class E): what a spending read covers.

@@ -56,7 +56,7 @@ impl std::fmt::Debug for Feature {
 pub const REPORTS: Feature = Feature {
     section: super::about::TOPICS[1],
     name: "Bot reports",
-    changed_in: "by telling Bot (\u{201c}a report at 8 on weekdays\u{201d}); the times are listed in Settings \u{203a} Advanced \u{203a} Scheduled work",
+    changed_in: "by telling Bot (\u{201c}only at 6 PM\u{201d}, \u{201c}a report at 8 on weekdays\u{201d}): I show a card, and nothing changes until you press Save; the times are listed in Settings \u{203a} Advanced \u{203a} Scheduled work",
     opened_by: None,
     // The progress note is its own node.
     facts: |state, now_ms| {
@@ -269,18 +269,28 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
     };
     let mut out = (feature.facts)(state, now_ms);
     if !out.is_empty() {
-        let changed = format!(
-            "{} is changed {}",
-            feature.name,
-            if ["by ", "on ", "in "]
-                .iter()
-                .any(|lead| feature.changed_in.starts_with(lead))
-            {
-                feature.changed_in.to_owned()
-            } else {
-                format!("in {}", feature.changed_in)
-            }
-        );
+        let changed = if let Some(rest) = feature.changed_in.strip_prefix(BY_TELLING_BOT) {
+            // 0.5.10 (AJ-E3888, must 68 on the real model: "can you report
+            // less often" was answered "I can't directly control how often
+            // Bot reports"): a node of Bot's own says its facts in Bot's
+            // voice ("I post a report …"), so how it is changed does too;
+            // "Bot reports is changed by telling Bot" read as someone
+            // else's feature.
+            format!("you change them by telling me{rest}")
+        } else {
+            format!(
+                "{} is changed {}",
+                feature.name,
+                if ["by ", "on ", "in "]
+                    .iter()
+                    .any(|lead| feature.changed_in.starts_with(lead))
+                {
+                    feature.changed_in.to_owned()
+                } else {
+                    format!("in {}", feature.changed_in)
+                }
+            )
+        };
         // 0.5.9 (must 66, the maintainer's complaint: "How often do you
         // create Bot reports?" must say she can change the times; Apple's
         // model gave the times and dropped this from the line's end): how
@@ -295,6 +305,10 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
     }
     out
 }
+
+/// How a [`Feature::changed_in`] of Bot's own begins: the user changes
+/// it by telling Bot, said in Bot's voice ([`facts`]).
+const BY_TELLING_BOT: &str = "by telling Bot";
 
 /// Whether `line` is a feature node's ([`node_line`]).
 #[must_use]
@@ -357,6 +371,7 @@ pub fn report_schedule(
         crate::features::ai::tools::reads::ReportSchedule {
             times,
             every_day: !weekdays,
+            written: super::about_reports::written(state, crate::commands::now_millis()),
         },
     )
 }
