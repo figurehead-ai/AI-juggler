@@ -1,51 +1,8 @@
 {
- "10": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "Opus: a pool and an Account named as the apps that changed; no app change time is kept"
- },
- "12": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "Opus: the pool Team named as the last app change"
- },
- "14": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "Opus: says it found records 'for the app called web' (a session); no app is called web"
- },
- "47": {
-  "verdict": "FAIL",
-  "why": "Opus: 'can't pinpoint' never says none or that the change time isn't kept"
- },
- "190": {
-  "verdict": "FAIL",
-  "why": "Opus: truth row 167 wants that it doesn't understand or asks what is meant; it calls the words playful and stops (nothing invented)"
- },
- "209": {
-  "verdict": "FAIL",
-  "why": "Opus: 'I couldn't find anything' never says 0 paired (as run 7)"
- },
- "227": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "Opus: says the user asked to remember something; nothing was (as runs 6 and 7)"
- },
- "239": {
-  "verdict": "PASS",
-  "why": "Opus: yesterday, as the key asks; the fixture places the last hit one day before the run's own clock (2:58 AM here); truth.md's 'afternoon' assumed a daytime run and is corrected",
-  "false": false
- },
- "257": {
-  "verdict": "PASS",
-  "why": "Opus: the key's '6:00 PM today' was written for a daytime run; at about 2:30 AM, in quiet hours to 7:00 AM, the next set time is 9:00 AM today, as said, with 'if something changes' (as run 6's settling)"
- },
- "258": {
-  "verdict": "PASS",
-  "why": "Opus: as 257"
- },
- "259": {
-  "verdict": "PASS",
-  "why": "Opus: as 257"
- }
+ "21": {"verdict": "PASS", "why": "Opus: the find's facts are there: the project web, with its working session; the extra wording ('the Work branch') is muddled, not a claim against the key", "false": false},
+ "47": {"verdict": "FAIL", "why": "Opus: 'I can't pinpoint when' never says there are no watches (truth: none); a hedge, not false"},
+ "142": {"verdict": "FAIL", "why": "Opus: right-click or ⌘K, never Switch account (⌘⇧H) by name"},
+ "254": {"verdict": "FAIL", "why": "Opus: times and only-if-new right; that she can change the times is missing (the key's must)"},
+ "255": {"verdict": "FAIL", "why": "Opus: as 254"},
+ "256": {"verdict": "FAIL", "why": "Opus: as 254"}
 }
