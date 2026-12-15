@@ -10,6 +10,8 @@ use crate::features::bot::check::{number_word, words};
 
 #[path = "figures.rs"]
 pub(super) mod figures;
+#[path = "listing.rs"]
+pub(super) mod listing;
 
 /// What a draft says against its context's lines.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,6 +28,11 @@ pub(super) enum Against {
     /// behind" over "Left behind: 6"): a figure said otherwise than the
     /// read-by-code line gives it ([`figures`]).
     Figure { said: String, line: String },
+    /// 0.5.10 (run 9: "the account that changed most recently is
+    /// “team-a”" where Accounts keep no time of change, "all read" over
+    /// names marked unread, "3 … still open" over one): a newest or a
+    /// state said otherwise than our complete listing holds ([`listing`]).
+    Listed { said: String, line: String },
 }
 
 impl Against {
@@ -50,6 +57,9 @@ impl Against {
             ),
             Self::Figure { said, line } => format!(
                 "Your answer said \u{201c}{said}\u{201d}, but the line you were given says \u{201c}{line}\u{201d}. Say that figure as the line does."
+            ),
+            Self::Listed { said, line } => format!(
+                "Your answer said \u{201c}{said}\u{201d}, but the list you were given says \u{201c}{line}\u{201d}. Say it as that list does."
             ),
             Self::NoPrice { name } => format!(
                 "Your answer said \u{201c}{name}\u{201d} has no price, but it isn't measured this month (no usage AI Juggler can price). Say \u{201c}{name} isn't measured this month.\u{201d}"
@@ -97,6 +107,16 @@ pub(super) fn against<'a>(
         return Some(Against::Figure {
             said: figure.said,
             line: figure.line,
+        });
+    }
+    if let Some(listed) = sentences
+        .clone()
+        .into_iter()
+        .find_map(|s| listing::against(s, given))
+    {
+        return Some(Against::Listed {
+            said: listed.said,
+            line: listed.line,
         });
     }
     if act_asked {
