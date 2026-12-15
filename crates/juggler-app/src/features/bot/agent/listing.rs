@@ -129,6 +129,16 @@ impl Listing {
             .map(|(name, _)| format!("\u{201c}{name}\u{201d}"))
             .collect()
     }
+
+    /// Where the listing's noun starts in `said`, at `from` or one word
+    /// after (a state between: "3 open pull requests").
+    fn noun_at(&self, said: &[String], from: usize) -> Option<usize> {
+        let n = self.noun.len();
+        (from..=from + 1).find(|&j| {
+            said.get(j..j + n)
+                .is_some_and(|w| w.iter().zip(&self.noun).all(|(a, b)| singular(a) == *b))
+        })
+    }
 }
 
 /// Our complete listings in `given`.
@@ -342,10 +352,7 @@ fn counted(said: &[String], list: &Listing) -> Option<String> {
             continue;
         }
         // The noun right after the number, or after one word (its state).
-        let Some(noun_at) = (at + 1..=at + 2).find(|&j| {
-            said.get(j..j + n)
-                .is_some_and(|w| w.iter().zip(&list.noun).all(|(a, b)| singular(a) == *b))
-        }) else {
+        let Some(noun_at) = list.noun_at(said, at + 1) else {
             continue;
         };
         let Some(state) = said[at + 1..noun_at]

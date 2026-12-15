@@ -45,10 +45,7 @@ pub(super) fn against(said: &[String], list: &Listing) -> Option<String> {
             "one" | "single" if before == Some("the") => (true, at + 1),
             _ => continue,
         };
-        let Some(noun_at) = (start..=start + 1).find(|&j| {
-            said.get(j..j + n)
-                .is_some_and(|w| w.iter().zip(&list.noun).all(|(a, b)| singular(a) == *b))
-        }) else {
+        let Some(noun_at) = list.noun_at(said, start) else {
             continue;
         };
         let marks = list.marks();
