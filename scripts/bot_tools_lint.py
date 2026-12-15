@@ -182,6 +182,11 @@ ALLOWED = (
     # AJ-E3888: code's own words for a setup step taken this turn, when
     # the model's wording was refused (a pure rule over the act).
     "crate::features::bot::setup::said",
+    # 0.5.10 (run 11): whether a setup step's words are always code's own
+    # (the walk's start, a pause), and whether a draft pushes a paused walk
+    # (pure rules over the act and the words).
+    "crate::features::bot::setup::fixed",
+    "crate::features::bot::setup::pushes_paused_walk",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
