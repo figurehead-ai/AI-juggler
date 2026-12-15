@@ -223,10 +223,14 @@ fn shares(text: &str) -> Vec<(u32, bool)> {
             .any(|w| matches!(*w, "left" | "frei" | "remaining" | "übrig"))
         {
             out.push((n, true));
-        } else if span
-            .iter()
-            .any(|w| matches!(*w, "used" | "genutzt" | "verbraucht"))
-        {
+        } else if span.iter().any(|w| {
+            // 0.5.10 (run 9, 157: "“Work” … is at 0% usage" of an Account
+            // with no reading): a share of "usage" is one used.
+            matches!(
+                *w,
+                "used" | "genutzt" | "verbraucht" | "usage" | "use" | "utilization" | "nutzung"
+            )
+        }) {
             out.push((n, false));
         }
     }
@@ -309,7 +313,8 @@ fn says_usage(text: &str) -> bool {
     ]
     .iter()
     .any(|p| lower.contains(p));
-    !denied && (out || !shares(text).is_empty() || claims_room(text))
+    // Any share said of it is a figure of its usage (run 9, 157).
+    !denied && (out || !shares(text).is_empty() || text.contains('%') || claims_room(text))
 }
 
 /// A sentence saying something has room ("has room", "plenty of room",
