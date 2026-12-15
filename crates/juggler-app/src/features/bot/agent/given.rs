@@ -570,7 +570,9 @@ pub fn sentences(text: &str) -> Vec<String> {
     out
 }
 
-pub(super) fn lowered_words(text: &str) -> String {
+/// `text`'s words in lower case, joined by single spaces, padded.
+#[must_use]
+pub fn lowered_words(text: &str) -> String {
     let words: Vec<String> = text
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())

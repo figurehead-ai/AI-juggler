@@ -149,7 +149,7 @@ fn not_called(resolved: &[(&'static str, String)], names: &[String]) -> Option<S
         said.push(format!(
             "none is called {}, {} name",
             quoted(name),
-            joined(&kinds)
+            juggler_core::words::and_list(&kinds)
         ));
     }
     (!said.is_empty()).then(|| said.join("; "))
@@ -205,15 +205,6 @@ fn newest_rows(
         return Vec::new();
     };
     timed.into_iter().filter(|(at, _)| *at == top).collect()
-}
-
-/// "“Team” and “Release”": names joined as a sentence says them.
-fn joined(names: &[String]) -> String {
-    match names {
-        [] => String::new(),
-        [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-    }
 }
 
 impl Run<'_, '_> {
@@ -1177,7 +1168,7 @@ impl Run<'_, '_> {
                 let _ = write!(
                     beside,
                     "; {} {} changed at {}",
-                    joined(&names),
+                    juggler_core::words::and_list(&names),
                     if tied.len() == 2 { "both" } else { "all" },
                     crate::features::bot::environment::time_words(*at, world.now_ms)
                 );
@@ -1545,7 +1536,7 @@ mod cited_tests {
             .collect();
         assert_eq!(newest, ["Team", "Release"]);
         assert_eq!(
-            super::joined(&[
+            juggler_core::words::and_list(&[
                 "\u{201c}Team\u{201d}".to_owned(),
                 "\u{201c}Release\u{201d}".to_owned()
             ]),

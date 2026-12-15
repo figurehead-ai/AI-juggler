@@ -256,16 +256,7 @@ fn fullest(row: &Row) -> Option<u32> {
 
 /// `text` names `title` (any case, whole words).
 fn names(text: &str, title: &str) -> bool {
-    let title = title.trim().to_lowercase();
-    if title.is_empty() {
-        return false;
-    }
-    let text = text.to_lowercase();
-    text.match_indices(&title).any(|(at, _)| {
-        let before = text[..at].chars().next_back();
-        let after = text[at + title.len()..].chars().next();
-        before.is_none_or(|c| !c.is_alphanumeric()) && after.is_none_or(|c| !c.is_alphanumeric())
-    })
+    names_exactly(&text.to_lowercase(), &title.to_lowercase())
 }
 
 /// `text` names `title` in its own case (whole words).

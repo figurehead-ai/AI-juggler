@@ -312,14 +312,7 @@ impl Records {
     /// is no record of it ("no app is called “web”") or, for Apps (which
     /// only their listing names), when it is; `None`: read it as before.
     fn of_kind(asked: RefKind, name: &str, cx: &ToolCx<'_>) -> Option<ToolOutput> {
-        let words = |t: &str| {
-            let words: Vec<String> = t
-                .split(|c: char| !c.is_alphanumeric())
-                .filter(|w| !w.is_empty())
-                .map(str::to_lowercase)
-                .collect();
-            format!(" {} ", words.join(" "))
-        };
+        let words = crate::features::bot::agent::given::lowered_words;
         let none = || {
             let mut out = ToolOutput::default();
             out.facts.push(format!(

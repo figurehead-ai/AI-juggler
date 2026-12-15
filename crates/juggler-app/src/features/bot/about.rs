@@ -637,10 +637,7 @@ mod tests {
                 .all(|l| !l.contains(" 0 ") && !l.contains("the user")),
             "{said:?}"
         );
-        let world = crate::features::bot::world::gather(&state).unwrap();
-        crate::features::bot::memory::remember(&state, &world, "I like short answers", "t1")
-            .unwrap()
-            .unwrap();
+        tell_one(&state);
         let said = super::lines(&state, "memory", true, 0, &totals);
         assert!(
             said[0].starts_with(
@@ -648,6 +645,15 @@ mod tests {
             ) && said[0].contains("short answers"),
             "{said:?}"
         );
+    }
+
+    /// The user tells Bot one thing to keep.
+    fn tell_one(state: &std::sync::Arc<super::AppState>) {
+        #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+        let world = crate::features::bot::world::gather(state).unwrap();
+        crate::features::bot::memory::remember(state, &world, "I like short answers", "t1")
+            .unwrap()
+            .unwrap();
     }
 
     /// Run 8, case 227 ("what did I ask you to remember?" answered "You
@@ -671,10 +677,7 @@ mod tests {
                 .starts_with("- You have told Bot nothing to remember yet"),
             "{tagged:?}"
         );
-        let world = crate::features::bot::world::gather(&state).unwrap();
-        crate::features::bot::memory::remember(&state, &world, "I like short answers", "t1")
-            .unwrap()
-            .unwrap();
+        tell_one(&state);
         let mut tagged = Vec::new();
         super::memory_lines(&state, true, &[], &mut tagged);
         assert_eq!(tagged[0].0, super::Source::Told, "{tagged:?}");

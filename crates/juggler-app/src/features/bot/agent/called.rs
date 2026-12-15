@@ -16,16 +16,6 @@ const DENIES: [&str; 18] = [
     "couldn't", "can't", "cannot", "wasn't", "there's", "neither", "nor", "without",
 ];
 
-/// `text`'s words in lower case, joined by single spaces, padded.
-fn padded(text: &str) -> String {
-    let words: Vec<String> = text
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .map(str::to_lowercase)
-        .collect();
-    format!(" {} ", words.join(" "))
-}
-
 /// The names the complete listing of `noun`'s kind in `given` holds, or
 /// `None` when no such listing names every one ("and 3 more", "their
 /// names aren't kept").
@@ -85,10 +75,11 @@ pub(super) fn uncalled(text: &str, given: &str) -> Option<(String, String)> {
             let Some(names) = listed_names(given, noun) else {
                 continue;
             };
-            let said = padded(&name);
-            let held = names
-                .iter()
-                .any(|n| n.eq_ignore_ascii_case(&name) || padded(n).contains(&said));
+            let said = crate::features::bot::agent::given::lowered_words(&name);
+            let held = names.iter().any(|n| {
+                n.eq_ignore_ascii_case(&name)
+                    || crate::features::bot::agent::given::lowered_words(n).contains(&said)
+            });
             if !held {
                 return Some((noun.to_owned(), name));
             }
