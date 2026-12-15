@@ -113,10 +113,7 @@ pub const WORDS_BY: f32 = 0.12;
 
 /// Lower-case words, for the phrase match.
 fn plain_words(text: &str) -> Vec<String> {
-    text.split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .map(str::to_lowercase)
-        .collect()
+    crate::features::bot::lookup::name_words(text)
 }
 
 /// Whether `outer` holds `inner` as consecutive whole words.

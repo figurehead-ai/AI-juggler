@@ -445,7 +445,7 @@ fn a_stuck_session_outranks_an_ask_and_the_most_urgent_need_is_always_told() {
     let mut s = seed(
         vec![
             session("handover", "asks", "aij"),
-            session("aws", "asks", "booknyx"),
+            session("aws", "asks", "fernleaf"),
             stuck("membership"),
         ],
         Vec::new(),

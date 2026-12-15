@@ -465,12 +465,19 @@ fn bot_memory_is_bots_one_write_and_only_to_its_own_store() {
         assert!(!setup.contains(needle), "setup reaches {needle}");
     }
     // The user's name, their reply language and the setup walk each go
-    // through that one gate, to their own key's note.
-    for keyed in ["remember_name", "remember_lang", "keep_note"] {
+    // through that one gate, to their own key's note: the name and the
+    // language by way of `told_and_kept`, which also sets their State.
+    for keyed in ["told_and_kept", "keep_note"] {
         let body = fn_body(&memory, keyed);
         assert!(
             body.contains("in_store(state,") && body.contains("write_record("),
             "{keyed} writes through the memory gate"
+        );
+    }
+    for told in ["remember_name", "remember_lang"] {
+        assert!(
+            fn_body(&memory, told).contains("told_and_kept("),
+            "{told} writes through the memory gate"
         );
     }
     let write = fn_body(&memory, "write_record");

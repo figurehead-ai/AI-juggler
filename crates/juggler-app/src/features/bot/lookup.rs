@@ -76,7 +76,9 @@ fn in_scope(row: &BotRowInfo, scope: &BotScope) -> bool {
     }
 }
 
-fn name_words(text: &str) -> Vec<String> {
+/// A text's words, lower case (letters and digits of any script): one
+/// splitting for names, the guide's questions and the rest of Bot.
+pub(crate) fn name_words(text: &str) -> Vec<String> {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
         .map(str::to_lowercase)

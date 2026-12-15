@@ -87,11 +87,7 @@ fn clauses(text: &str) -> Vec<&str> {
 
 /// A clause's words, lower case (letters and digits of any script).
 fn words_of(clause: &str) -> BTreeSet<String> {
-    clause
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .map(str::to_lowercase)
-        .collect()
+    super::lookup::name_words(clause).into_iter().collect()
 }
 
 /// An earlier clause holds nearly all of `words`, and every number in it.
