@@ -1,0 +1,9 @@
+{
+ "about": "AJ-E3888 (the coordinator's ruling on run 6, 2026-12-14: best now, optimize later): the floor scripts/qa/bot_real_model_facts.py holds the sets memory, onboarding and first-minutes to, on the same fixtures and judged the same way (by facts, D-188, two blind scorers, Opus settling). Run 6's numbers on Apple's on-device model; onboarding at 6 of 6, as its re-run and the full run on the release tip must show. No answer in these sets may state anything false, whatever the numbers. Raise a set when a shipped version scores it higher; never lower one.",
+ "version": "0.5.10 (AJ-E3888's run 6)",
+ "sets": {
+  "memory": [7, 13],
+  "onboarding": [6, 6],
+  "first-minutes": [15, 25]
+ }
+}

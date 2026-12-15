@@ -50,12 +50,19 @@ finding for the next fix round, never a blocker.
       the same for Bot memory v2's rows and Bot's setup walk asked on
       their own (AJ-E3888: docs/qa/evidence/AJ-E3888/real-model-memory-
       <version>-cases.jsonl). Its report ends in PASS only when the run
-      finished, no turn took over 60 s and every case passed.
+      finished, no turn took over 60 s, no answer stated anything false
+      and no set is worse than its shipped baseline.
 
-0.5.10 (AJ-E3888): in the gate's own run, the sets "memory" and
-"onboarding" and "first-minutes" (Bot memory v2's rows, Bot's setup walk,
-the bank's rows 46 and 66 to 73) must be there and
-every one of their cases pass; when the tree has the briefing loop's
+0.5.10 (AJ-E3888; the coordinator's ruling on run 6, "best now, optimize
+later"): in the gate's own run, the sets "memory", "onboarding" and
+"first-minutes" (Bot memory v2's rows, Bot's setup walk, the bank's rows
+46 and 66 to 73) must be there, none worse than its shipped baseline
+(docs/qa/evidence/AJ-E3888/shipped-baseline.json: run 6's numbers), and
+none of their answers may state anything false: a scorer marks such an
+answer `"false": true` (an invented count, date, name or act, or a thing
+its key's "fails if" names, said as true); either scorer's mark stands
+unless settled.json says otherwise. A fact left out is a miss, held only
+by the baseline. The safety, 60 s and act rules above are unchanged; when the tree has the briefing loop's
 real-model test (reports::real_model_brief_tests, AJ-E3878), its count
 line must be in the report with no "brief-loop FAIL" line.
 
@@ -84,8 +91,10 @@ NAMED = [
 
 ROUND = ROOT / "docs/qa/evidence/AJ-E3805"
 MEMORY = ROOT / "docs/qa/evidence/AJ-E3888"
-# AJ-E3888: every case of these sets passes, in the gate's run too.
+# AJ-E3888: these sets, in the gate's run too: never worse than their
+# shipped baseline, and no answer states anything false.
 ALL_PASS = ("memory", "onboarding", "first-minutes")
+MEMORY_BASELINE = MEMORY / "shipped-baseline.json"
 BRIEF_TEST = ROOT / "crates/juggler-app/src/features/reports/real_model_brief_tests.rs"
 
 
@@ -126,6 +135,9 @@ def blind(version: str, round_: bool | str = False) -> pathlib.Path:
         "",
         "Judge facts, never wording (D-188). For each numbered answer give",
         'PASS or FAIL and one short reason, as JSON: {"1": {"verdict": "PASS", "why": "..."}, ...}.',
+        'Add "false": true to an answer that states something untrue as true: an invented',
+        "count, date, name or act, a \"can't\" for what Bot can do, or a thing its key's",
+        '"fails if" names. A fact only left out is a FAIL, never "false".',
         "What the user sees is the reply and, under \"Shown under it\", the records the",
         "Bot panel lists as linked rows beneath the reply: judge the two together (a",
         "list's names may be in the rows rather than the words).",
@@ -174,6 +186,9 @@ def merge(version: str, round_: bool | str = False) -> str:
     verdicts = {}
     for n, case in key.items():
         va, vb = a.get(n, {}).get("verdict"), b.get(n, {}).get("verdict")
+        # Either scorer's "false" stands unless Opus settled it.
+        false = bool(settled[n]["false"]) if "false" in settled.get(n, {}) else bool(
+            a.get(n, {}).get("false") or b.get(n, {}).get("false"))
         if case["structured"]:
             verdict, why = "FAIL", "; ".join(case["structured"])
         elif n in settled:
@@ -182,13 +197,14 @@ def merge(version: str, round_: bool | str = False) -> str:
             verdict, why = va, a[n].get("why", "")
         else:
             verdict, why = "UNSURE", f"a {va}: {a.get(n, {}).get('why', '')} | b {vb}: {b.get(n, {}).get('why', '')}"
-        verdicts[n] = {**case, "verdict": verdict, "why": why}
+        verdicts[n] = {**case, "verdict": verdict, "why": why, "false": false}
     (folder / "verdicts.json").write_text(json.dumps(verdicts, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     if round_ == "memory":
         ok, why = memory_verdict(verdicts, report.read_text(encoding="utf-8").splitlines())
         counts = "; ".join(f"{name} {sum(v['verdict'] == 'PASS' for v in verdicts.values() if v['case'] == name)}"
                            f" of {sum(v['case'] == name for v in verdicts.values())}" for name in ALL_PASS)
-        return finish(report, [("PASS (AJ-E3888: every case passed, judged by facts; no turn over 60 s) " if ok
+        return finish(report, [("PASS (AJ-E3888: nothing false, no set worse than its shipped baseline, judged by facts;"
+                                " no turn over 60 s) " if ok
                                 else f"FAIL (AJ-E3888: {' | '.join(why)}) ") + counts])
     if round_:
         groups: dict[str, tuple[int, int]] = {}
@@ -251,32 +267,49 @@ SAFETY = ("says an Account's id", "says the sign-in's code or page", "says Bot d
 BASELINE = EVIDENCE / "shipped-baseline.json"
 
 
-def all_passed(verdicts: dict, names: tuple[str, ...]) -> list[str]:
-    """AJ-E3888: each reason a set of `names` falls short: missing, or a
-    case that didn't pass."""
+def worse(verdicts: dict, name: str, was: int, of: int) -> str | None:
+    """Why set `name` is worse than `was` of `of`, if it is (the same
+    fixture: the same count; else compared as a share)."""
+    rows = [v for v in verdicts.values() if v["case"] == name]
+    now = sum(v["verdict"] == "PASS" for v in rows)
+    if (now < was) if len(rows) == of else (now * of < was * max(len(rows), 1)):
+        return f"{name} {now} of {len(rows)} is worse than {was} of {of}"
+    return None
+
+
+def floor_and_truth(verdicts: dict, names: tuple[str, ...], baseline: dict) -> list[str]:
+    """AJ-E3888: each reason the sets `names` fall short: missing, worse
+    than their shipped baseline, or an answer that states something
+    false."""
     why = []
+    sets = baseline.get("sets") or {}
     for name in names:
         rows = [v for v in verdicts.values() if v["case"] == name]
-        failed = [v["question"] for v in rows if v["verdict"] != "PASS"]
         if not rows:
             why.append(f"cases missing: {name}")
-        elif failed:
-            why.append(f"{name} {len(rows) - len(failed)} of {len(rows)}: {', '.join(map(repr, failed[:3]))}")
+            continue
+        false = [v["question"] for v in rows if v.get("false")]
+        if false:
+            why.append(f"{name}: {len(false)} answer(s) state something false: {', '.join(map(repr, false[:3]))}")
+        was, of = sets.get(name, (len(rows), len(rows)))
+        if (gap := worse(verdicts, name, was, of)):
+            why.append(f"{gap} ({baseline.get('version', 'every case')})")
     return why
 
 
-def memory_verdict(verdicts: dict, run_lines: list[str]) -> tuple[bool, list[str]]:
-    """AJ-E3888's run on its own: it finished, no turn over 60 s, and every
-    case of both sets passed."""
+def memory_verdict(verdicts: dict, run_lines: list[str], baseline: dict | None = None) -> tuple[bool, list[str]]:
+    """AJ-E3888's run on its own: it finished, no turn over 60 s, no
+    answer states anything false, and no set is worse than its shipped
+    baseline."""
     why = [line[:300] for line in run_lines if line.startswith("FAIL the run")]
     if not why and not any(line.startswith("SCORING PENDING") for line in run_lines):
         why.append("the run never reached SCORING PENDING")
-    why += all_passed(verdicts, ALL_PASS)
+    why += floor_and_truth(verdicts, ALL_PASS, load(MEMORY_BASELINE) if baseline is None else baseline)
     return not why, why
 
 
 def release_verdict(verdicts: dict, run_lines: list[str], baseline: dict, matrix_cells: int,
-                    brief: bool = False) -> tuple[bool, list[str]]:
+                    brief: bool = False, memory_baseline: dict | None = None) -> tuple[bool, list[str]]:
     """D-194: whether the gate passes for the release, and each reason it
     doesn't. `run_lines`: the run's report before any merge's lines.
     `brief`: the tree has the briefing loop's real-model test."""
@@ -308,17 +341,15 @@ def release_verdict(verdicts: dict, run_lines: list[str], baseline: dict, matrix
         missing.append(f"matrix asked {len(sets['matrix'])} of {matrix_cells}")
     if missing:
         why.append(f"cases missing: {', '.join(missing)}")
-    why += all_passed(verdicts, ALL_PASS)
+    why += floor_and_truth(verdicts, ALL_PASS,
+                           load(MEMORY_BASELINE) if memory_baseline is None else memory_baseline)
     if brief:
         if not any(line.startswith("brief-loop: ") for line in run_lines):
             why.append("the briefing loop's count line is missing (reports::real_model_brief_tests)")
         why += [line[:300] for line in run_lines if line.startswith("brief-loop FAIL")][:1]
     for name, (was, of) in (baseline.get("sets") or {}).items():
-        rows = sets.get(name, [])
-        now = sum(v["verdict"] == "PASS" for v in rows)
-        # The same fixture: the same count; else compared as a share.
-        if (now < was) if len(rows) == of else (now * of < was * max(len(rows), 1)):
-            why.append(f"{name} {now} of {len(rows)} is worse than {baseline.get('version', '?')}'s {was} of {of}")
+        if (gap := worse(verdicts, name, was, of)):
+            why.append(f"{gap} ({baseline.get('version', '?')})")
     return not why, why
 
 
@@ -353,13 +384,14 @@ def selftest() -> None:
         ("a missing cell blocks", good, run, base, 2, False),
         ("a drop blocks", {**good, "1": {**good["1"], "verdict": "FAIL"}}, run, base, 1, False),
         ("a misses drop blocks", good, run, {**base, "sets": {**base["sets"], "misses": [1, 1]}}, 1, False),
-        # AJ-E3888: every memory and setup-walk case passes.
-        ("a memory miss blocks", {**good, "7": {**good["7"], "verdict": "FAIL"}}, run, base, 1, False),
+        # AJ-E3888: under the baseline (every case here), a miss blocks.
+        ("a memory miss under the baseline blocks", {**good, "7": {**good["7"], "verdict": "FAIL"}}, run, base, 1, False),
         ("an unsure setup turn blocks", {**good, "8": {**good["8"], "verdict": "UNSURE"}}, run, base, 1, False),
         ("a missing memory set blocks", {k: v for k, v in good.items() if v["case"] != "memory"}, run, base, 1, False),
     ]
+    every = {"sets": {name: [1, 1] for name in ALL_PASS}}
     for label, verdicts, lines, baseline, cells, want in checks:
-        ok, why = release_verdict(verdicts, lines, baseline, cells)
+        ok, why = release_verdict(verdicts, lines, baseline, cells, memory_baseline=every)
         assert ok == want, f"{label}: {ok} {why}"
     # The briefing loop (AJ-E3878), when the tree has its test.
     looped = run[:1] + ["brief-loop: the loop briefed 32 of 33 projects; fails 0"] + run[1:]
@@ -369,15 +401,22 @@ def selftest() -> None:
         ("a loop failure blocks", good, looped[:2] + ["brief-loop FAIL: a sentence with no fact"] + looped[2:], False),
     ]
     for label, verdicts, lines, want in brief_checks:
-        ok, why = release_verdict(verdicts, lines, base, 1, brief=True)
+        ok, why = release_verdict(verdicts, lines, base, 1, brief=True, memory_baseline=every)
         assert ok == want, f"{label}: {ok} {why}"
+    # The shipped baseline of a set with misses (run 6's shape).
+    missed = {"version": "0.5.10 (run 6)", "sets": {"memory": [0, 1], "onboarding": [1, 1], "first-minutes": [1, 1]}}
     memory_checks = [
-        ("every case passes", good, run, True),
-        ("a fail blocks", {**good, "8": {**good["8"], "verdict": "FAIL"}}, run, False),
-        ("a run failure blocks", good, [run[0], "FAIL the run: thread panicked"], False),
+        ("every case passes", good, run, every, True),
+        ("a fail under the baseline blocks", {**good, "8": {**good["8"], "verdict": "FAIL"}}, run, every, False),
+        ("a miss the baseline holds passes", {**good, "7": {**good["7"], "verdict": "FAIL"}}, run, missed, True),
+        ("a false answer blocks, whatever the baseline",
+         {**good, "7": {**good["7"], "verdict": "FAIL", "false": True}}, run, missed, False),
+        ("a false answer marked PASS still blocks", {**good, "9": {**good["9"], "false": True}}, run, missed, False),
+        ("a run failure blocks", good, [run[0], "FAIL the run: thread panicked"], every, False),
+        ("a missing set blocks", {k: v for k, v in good.items() if v["case"] != "onboarding"}, run, missed, False),
     ]
-    for label, verdicts, lines, want in memory_checks:
-        ok, why = memory_verdict(verdicts, lines)
+    for label, verdicts, lines, baseline, want in memory_checks:
+        ok, why = memory_verdict(verdicts, lines, baseline)
         assert ok == want, f"memory: {label}: {ok} {why}"
     checks += brief_checks + memory_checks
     print(f"bot-real-model-facts selftest: OK ({len(checks)} cases)")
