@@ -307,6 +307,28 @@ fn run_9_275_a_claimed_act_with_no_call() {
         log
     ));
     assert!(!backs_plain("I'll let you know.", &[]));
+    // Run 10, onboarding turn 2: a three-letter name, as the run wrote
+    // it, backed by the turn's `remember`; a key ("name") never backs.
+    let sam = Logged {
+        drafts: true,
+        tool: "remember".into(),
+        args: r#"{"about":"Sam","kind":"name","reply_language":"en","text":"My name is Sam"}"#
+            .into(),
+        ..Logged::default()
+    };
+    let sam = std::slice::from_ref(&sam);
+    assert!(backs_plain(
+        "Nice to meet you, Sam; I'll call you Sam from now on.",
+        sam
+    ));
+    assert!(!backs_plain(
+        "I've noted your request to be told when an account has room again.",
+        sam
+    ));
+    assert!(!backs_plain(
+        "I'll keep that kind of text in mind.",
+        std::slice::from_ref(&remembered)
+    ));
     let acting = Logged {
         acts: true,
         ..remembered.clone()

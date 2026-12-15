@@ -213,10 +213,35 @@ pub fn backed(did: &Did, log: &[Logged]) -> bool {
 }
 
 /// Words too common to tie a sentence to a call's arguments.
-const COMMON: [&str; 16] = [
+const COMMON: [&str; 40] = [
     "your", "that", "this", "with", "from", "will", "have", "what", "when", "then", "them", "they",
-    "there", "here", "about", "also",
+    "there", "here", "about", "also", "you", "the", "and", "for", "now", "all", "are", "was",
+    "but", "not", "can", "has", "its", "our", "one", "new", "any", "how", "who", "did", "let",
+    "may", "yes", "i'll",
 ];
+
+/// The words of a call's argument values (its JSON's strings; the whole
+/// text when it isn't JSON), never its keys: "name" or "text" in a
+/// sentence must not match `{"kind": "name", "text": ...}`.
+fn value_words(args: &str) -> Vec<String> {
+    fn strings(value: &serde_json::Value, out: &mut String) {
+        match value {
+            serde_json::Value::String(s) => {
+                out.push(' ');
+                out.push_str(s);
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|v| strings(v, out)),
+            serde_json::Value::Object(map) => map.values().for_each(|v| strings(v, out)),
+            _ => {}
+        }
+    }
+    let mut text = String::new();
+    match serde_json::from_str::<serde_json::Value>(args) {
+        Ok(value) => strings(&value, &mut text),
+        Err(_) => text.push_str(args),
+    }
+    crate::features::bot::check::words(&text)
+}
 
 /// 0.5.10 (run 9, 275: "I've also noted your request to be told when an
 /// account has room again" with no call at all; before, any call that
@@ -227,12 +252,21 @@ const COMMON: [&str; 16] = [
 /// "Rosa").
 #[must_use]
 pub fn backs_plain(text: &str, log: &[Logged]) -> bool {
+    // 0.5.10 (run 10, onboarding turn 2: "Nice to meet you, Sam; I'll
+    // call you Sam from now on." over `remember` of "My name is Sam" was
+    // refused twice, as only words of four letters counted): a word of
+    // three letters or more, matched whole against the call's values.
     let said: Vec<String> = crate::features::bot::check::words(text)
         .into_iter()
-        .filter(|w| w.chars().count() >= 4 && !COMMON.contains(&w.as_str()))
+        .filter(|w| w.chars().count() >= 3 && !COMMON.contains(&w.as_str()))
         .collect();
-    log.iter()
-        .any(|call| call.acts || (call.drafts && said.iter().any(|w| call.touched(w))))
+    log.iter().any(|call| {
+        call.acts
+            || (call.drafts && {
+                let values = value_words(&call.args);
+                said.iter().any(|w| values.contains(w))
+            })
+    })
 }
 
 /// The first entry of `did` no call in `log` backs.
