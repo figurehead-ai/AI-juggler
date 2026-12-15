@@ -8,6 +8,33 @@
 use super::*;
 
 impl Run<'_, '_> {
+    /// Distinct records the run's tools and its sub-agents' returned
+    /// (moved here from `mod.rs`, 0.5.10, the file size budget).
+    pub(super) fn records_checked(&self) -> u32 {
+        // The needs line's records are context, not checked, until read.
+        let mut ids: Vec<(crate::features::ai::tools::RefKind, &str)> = self
+            .refs
+            .rows()
+            .enumerate()
+            .filter(|(at, _)| {
+                let handle = format!("r{}", at + 1);
+                !self.pre_issued.contains(&handle) || self.read.contains(&handle)
+            })
+            .map(|(_, r)| {
+                (
+                    crate::features::ai::tools::RefKind::of_row(r.kind),
+                    r.id.as_str(),
+                )
+            })
+            .collect();
+        for (kind, id) in &self.sub_records {
+            if !ids.iter().any(|(k, i)| k == kind && i == id) {
+                ids.push((*kind, id.as_str()));
+            }
+        }
+        u32::try_from(ids.len()).unwrap_or(u32::MAX)
+    }
+
     /// A `delegate` call (§5): a sub-agent with a fresh context holding
     /// only its task and the refs passed, Read tools only, one level
     /// deep. Its answer is checked against its own rows before this run

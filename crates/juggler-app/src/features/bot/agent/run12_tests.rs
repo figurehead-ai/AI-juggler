@@ -20,6 +20,7 @@
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
+    clippy::panic,
     reason = "a test: a failed step fails the test"
 )]
 

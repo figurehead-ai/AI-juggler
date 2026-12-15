@@ -1,23 +1,25 @@
 //! ADR-0040 §2.6: the final answer, checked by the existing guard before
 //! it is shown. A sentence that cites records goes through
 //! [`written::decide_parts`] over the rows its handles name, as the tools
-//! returned them (or [`usage::check`] when every row it cites is one
-//! `account_usage` decided on); a sentence citing none goes through the
-//! general route's checks ([`general::guard`], [`general::plain`]); every
-//! sentence stating a time, a memory size or a share is checked by
-//! [`environment::check`] against the facts this run read. An answer
-//! saying a count the `count` tool made is checked against that count
-//! ([`count::check`], 0.5.5 J16). A handle the run never issued fails the
-//! whole answer.
+//! returned them (or [`usage::check`](crate::features::bot::usage::check)
+//! when every row it cites is one `account_usage` decided on); a sentence
+//! citing none goes through the general route's checks
+//! ([`general::guard`], [`general::plain`]); every sentence stating a
+//! time, a memory size or a share is checked by [`environment::check`]
+//! against the facts this run read. An answer saying a count the `count`
+//! tool made is checked against that count
+//! ([`count::check`](crate::features::bot::count::check), 0.5.5 J16). A
+//! handle the run never issued fails the whole answer.
 
 use serde::Deserialize;
 
 use crate::features::ai::tools::{RefTable, Row};
+#[cfg(test)]
 use crate::features::bot::count;
 use crate::features::bot::dto::{BotRowKind, BotWrittenPart};
 use crate::features::bot::environment::{self, Also, Environment};
 use crate::features::bot::general;
-use crate::features::bot::usage::{self, Verdict};
+use crate::features::bot::usage::Verdict;
 use crate::features::bot::written::{self, Decided};
 
 #[cfg(test)]
@@ -32,9 +34,12 @@ mod called;
 mod held;
 #[path = "kept.rs"]
 mod kept;
+#[path = "routed.rs"]
+mod routed;
 #[cfg(test)]
 #[path = "run8_tests.rs"]
 mod run8_tests;
+use routed::{by_count, by_usage};
 #[path = "said_states.rs"]
 mod said_states;
 #[cfg(test)]
@@ -1115,92 +1120,6 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         parts: checked,
         rows,
         general,
-    })
-}
-
-/// The usage route: when every row the answer cites is an Account
-/// `account_usage` decided on, [`usage::check`] over that verdict, the
-/// cites moved to its numbering and back.
-fn by_usage(
-    parts: &[BotWrittenPart],
-    rows: &[Row],
-    cx: &CheckCx<'_>,
-) -> Option<Vec<BotWrittenPart>> {
-    let verdict = cx.usage?;
-    let to_verdict: Vec<u32> = rows
-        .iter()
-        .map(|row| {
-            (row.kind == BotRowKind::Account)
-                .then(|| verdict.rows.iter().position(|v| v.id == row.id))
-                .flatten()
-                .and_then(|at| u32::try_from(at + 1).ok())
-        })
-        .collect::<Option<Vec<u32>>>()?;
-    renumbered(parts, &to_verdict, |moved| {
-        usage::check(moved, verdict, cx.env, cx.question).ok()
-    })
-}
-
-/// A check over another numbering of the rows (`to`: each cited row's
-/// number there, in the answer's order): the cites moved to it, `check`
-/// run, and the shown sentences' cites moved back.
-fn renumbered(
-    parts: &[BotWrittenPart],
-    to: &[u32],
-    check: impl FnOnce(&[BotWrittenPart]) -> Option<Vec<BotWrittenPart>>,
-) -> Option<Vec<BotWrittenPart>> {
-    let moved: Vec<BotWrittenPart> = parts
-        .iter()
-        .map(|p| BotWrittenPart {
-            text: p.text.clone(),
-            cites: p
-                .cites
-                .iter()
-                .filter_map(|n| to.get(usize::try_from(*n).ok()?.checked_sub(1)?).copied())
-                .collect(),
-        })
-        .collect();
-    Some(
-        check(&moved)?
-            .into_iter()
-            .map(|p| BotWrittenPart {
-                cites: p
-                    .cites
-                    .iter()
-                    .filter_map(|v| {
-                        to.iter()
-                            .position(|x| x == v)
-                            .and_then(|at| u32::try_from(at + 1).ok())
-                    })
-                    .collect(),
-                text: p.text,
-            })
-            .collect(),
-    )
-}
-
-/// 0.5.5 J16: the count route: the first count this run made that the
-/// whole answer says, by [`count::check`], every row it cites one that
-/// count gave (cites moved to the count's numbering and back).
-fn by_count(
-    parts: &[BotWrittenPart],
-    rows: &[Row],
-    cx: &CheckCx<'_>,
-) -> Option<Vec<BotWrittenPart>> {
-    cx.counts.iter().find_map(|counted| {
-        let to_count: Vec<u32> = rows
-            .iter()
-            .map(|row| {
-                counted
-                    .rows
-                    .iter()
-                    .position(|c| c.kind == row.kind && c.id == row.id)
-                    .and_then(|at| u32::try_from(at + 1).ok())
-            })
-            .collect::<Option<Vec<u32>>>()?;
-        renumbered(parts, &to_count, |moved| {
-            count::check(moved, counted, cx.question, cx.removed).ok()
-        })
     })
 }
 

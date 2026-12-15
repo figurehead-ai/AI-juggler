@@ -561,14 +561,12 @@ pub fn run_from(
     // you" is answered from it, never guessed).
     run.engine_name = model.status().model_name.filter(|n| !n.trim().is_empty());
     if let Some(name) = &run.engine_name {
-        run.card.push(format!(
-            "Bot runs on: {name}{}.",
-            if cx.on_device {
-                ", on this computer"
-            } else {
-                ""
-            }
-        ));
+        let on = if cx.on_device {
+            ", on this computer"
+        } else {
+            ""
+        };
+        run.card.push(format!("Bot runs on: {name}{on}."));
     }
     run.gather(sink);
     let outcome = run.go(sink);
@@ -1422,32 +1420,6 @@ impl Run<'_, '_> {
                 ..StepRecord::default()
             },
         );
-    }
-
-    /// Distinct records the run's tools and its sub-agents' returned.
-    fn records_checked(&self) -> u32 {
-        // The needs line's records are context, not checked, until read.
-        let mut ids: Vec<(crate::features::ai::tools::RefKind, &str)> = self
-            .refs
-            .rows()
-            .enumerate()
-            .filter(|(at, _)| {
-                let handle = format!("r{}", at + 1);
-                !self.pre_issued.contains(&handle) || self.read.contains(&handle)
-            })
-            .map(|(_, r)| {
-                (
-                    crate::features::ai::tools::RefKind::of_row(r.kind),
-                    r.id.as_str(),
-                )
-            })
-            .collect();
-        for (kind, id) in &self.sub_records {
-            if !ids.iter().any(|(k, i)| k == kind && i == id) {
-                ids.push((*kind, id.as_str()));
-            }
-        }
-        u32::try_from(ids.len()).unwrap_or(u32::MAX)
     }
 
     /// A `note` (§2.5): the model's working memory, cut, masked and
