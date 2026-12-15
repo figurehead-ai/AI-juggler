@@ -423,7 +423,10 @@ fn the_persona_banks_accounts_bring_their_patterns() {
             .cloned()
             .unwrap_or_else(|| account.id.clone());
         let now_ms = now();
-        for at in [now_ms - 2 * DAY, now_ms - 2 * DAY + HOUR, now_ms - HOUR] {
+        // Two at noon two days back (never split over midnight), one an
+        // hour ago: 3 times on 2 days at any hour of the run.
+        let two_days_back = crate::features::bot::personas::midday_of(now_ms - 2 * DAY);
+        for at in [two_days_back, two_days_back + HOUR, now_ms - HOUR] {
             limit_hit(&fx.state, &folder, at);
         }
         maintain::pass_over(&fx.state, &|| false, &|| Some(world.clone()));

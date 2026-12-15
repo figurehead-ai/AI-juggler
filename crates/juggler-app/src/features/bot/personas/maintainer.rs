@@ -19,9 +19,10 @@ use crate::features::ai::world::gate::{Candidate, Named, Provenance, What};
 
 /// The run's Work Account: its name, and the folder its notices carry.
 pub(crate) const WORK: (&str, &str) = ("Work", "m-work");
-/// Work's limit hits, as ages: a burst of 3 twelve days back, then one
-/// every three days, the last yesterday (7 times on 5 days; 3 in the
-/// last 7 days, on 3 days).
+/// Work's limit hits, as ages: a burst of 3 twelve days back (at noon
+/// that day, 10 minutes apart: [`work_hit`]), then one every three days,
+/// the last yesterday (7 times on 5 days; 3 in the last 7 days, on 3
+/// days).
 pub(crate) const WORK_HITS: [i64; 7] = [
     12 * DAY,
     12 * DAY - 10 * MIN,
@@ -31,6 +32,17 @@ pub(crate) const WORK_HITS: [i64; 7] = [
     3 * DAY,
     DAY,
 ];
+/// Where Work's hit `ago` before `now` lands: the burst's three at noon on
+/// their day, 10 minutes apart, so a run just before midnight can't split
+/// them over two days; the others `ago` before now.
+pub(crate) fn work_hit(now: i64, ago: i64) -> i64 {
+    if ago > 11 * DAY {
+        super::midday_of(now - 12 * DAY) + (12 * DAY - ago)
+    } else {
+        now - ago
+    }
+}
+
 /// Personal's one limit hit, two days back.
 pub(crate) const PERSONAL_HIT: i64 = 2 * DAY;
 /// The user's name, as they told Bot.
@@ -136,7 +148,7 @@ pub(super) fn build() -> Fixture {
     legacy_nodes(&s);
     let now = s.fx.now;
     for ago in WORK_HITS {
-        limit_hit(&s.fx.state, WORK.1, now - ago);
+        limit_hit(&s.fx.state, WORK.1, work_hit(now, ago));
     }
     limit_hit(&s.fx.state, "m-personal", now - PERSONAL_HIT);
     s.note("Work hit its limit 7 times on 5 days (a burst of 3 twelve days back, the last yesterday); Personal once, two days back");
@@ -232,4 +244,28 @@ pub(crate) fn limit_hit(state: &crate::state::AppState, folder: &str, at: i64) {
         folder,
         at,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{DAY, MIN, midday_of};
+    use super::{WORK_HITS, work_hit};
+
+    /// 0.5.10: Work's burst shares its day at any hour of the run; a run
+    /// at 23:42 once put its last hit at 00:02 the next day (7 times on 6
+    /// days). Every 5 minutes of the hour before midnight, and the first
+    /// after it, are checked on this computer's own zone.
+    #[test]
+    fn works_burst_shares_its_day_at_any_hour() {
+        let midnight = midday_of(crate::commands::now_millis()) - 12 * 60 * MIN + DAY;
+        for minutes in (-60..=60).step_by(5) {
+            let now = midnight + minutes * MIN;
+            let days: std::collections::BTreeSet<i64> = WORK_HITS
+                .iter()
+                .map(|&ago| midday_of(work_hit(now, ago)))
+                .collect();
+            assert_eq!(days.len(), 5, "at {minutes} min from midnight: {days:?}");
+            assert!(WORK_HITS.iter().all(|&ago| work_hit(now, ago) < now));
+        }
+    }
 }

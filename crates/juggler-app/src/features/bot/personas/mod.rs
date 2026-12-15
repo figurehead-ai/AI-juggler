@@ -71,6 +71,21 @@ pub(crate) const HOUR: i64 = 60 * MIN;
 /// One day, in ms.
 pub(crate) const DAY: i64 = 24 * HOUR;
 
+/// Noon, local, on the day `at` (epoch ms) falls on: where hits meant to
+/// share a day go, so a run just before midnight can't split them over
+/// two (0.5.10: a run at 23:42 counted Work's burst on 6 days, not 5).
+pub(crate) fn midday_of(at: i64) -> i64 {
+    jiff::Timestamp::from_millisecond(at)
+        .ok()
+        .and_then(|t| {
+            t.to_zoned(crate::features::schedule::zone::local())
+                .start_of_day()
+                .ok()
+        })
+        .map_or(at - at.rem_euclid(DAY), |z| z.timestamp().as_millisecond())
+        + 12 * HOUR
+}
+
 /// A persona's seeded world.
 pub(crate) struct Fixture {
     /// The persona's file name (`maya`, …).
