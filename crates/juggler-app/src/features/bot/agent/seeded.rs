@@ -106,9 +106,42 @@ fn listed_listing(
         None => {}
     }
     let total = usize::try_from(listed.total).unwrap_or(usize::MAX);
+    let mut line = listing(noun, total, &said, 0, &beside);
+    // 0.5.10 (run 9, case 84: "all read" while 2 were unread; the
+    // alerts line saying so was cut for room): the states the names
+    // carry, counted, lead the listing, so they stay with its rows.
+    if listed.names.len() == total
+        && let Some(counts) = state_counts(&listed.names)
+    {
+        line = with_note(&line, &counts);
+    }
     // A kind that keeps only its number can't say what none is called.
     let names = (total == 0 || !listed.names.is_empty()).then_some(listed.names);
-    Some((listing(noun, total, &said, 0, &beside), names))
+    Some((line, names))
+}
+
+/// How many of `names` carry each state mark (" · unread", " · open"),
+/// the most first: "2 unread"; none when no name carries one. Only for a
+/// complete list: a count of part of one would be wrong.
+fn state_counts(names: &[String]) -> Option<String> {
+    let mut counts: Vec<(String, usize)> = Vec::new();
+    for mark in names
+        .iter()
+        .filter_map(|n| n.rsplit_once(" \u{b7} ").map(|(_, m)| m))
+    {
+        match counts.iter_mut().find(|(m, _)| m == mark) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((mark.to_owned(), 1)),
+        }
+    }
+    counts.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    (!counts.is_empty()).then(|| {
+        counts
+            .iter()
+            .map(|(mark, n)| format!("{n} {mark}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    })
 }
 
 /// 0.5.10 (run 8, cases 7, 14 and 55: "Find the account called web."
@@ -1138,12 +1171,15 @@ impl Run<'_, '_> {
             }
         }
         let mut beside = String::new();
+        // 0.5.10 (run 9, case 84): the count by state leads the listing,
+        // in its head, so a tight fit keeps it with the rows.
+        let mut by_state = None;
         if !states.is_empty() {
             let each: Vec<String> = states
                 .iter()
                 .map(|(c, n)| format!("{n} {}", c.replace('_', " ")))
                 .collect();
-            let _ = write!(beside, "; by state: {}", each.join(", "));
+            by_state = Some(format!("by state: {}", each.join(", ")));
             let stuck = crate::features::bot::dto::BotState::Stuck.code();
             if !states.iter().any(|(c, _)| *c == stuck) {
                 let _ = write!(beside, "; none of these {noun} is stuck");
@@ -1187,7 +1223,9 @@ impl Run<'_, '_> {
                 );
             }
         }
-        (listing(noun, rows.len(), &said, hidden, &beside), handles)
+        let line = listing(noun, rows.len(), &said, hidden, &beside);
+        let line = by_state.map_or_else(|| line.clone(), |counts| with_note(&line, &counts));
+        (line, handles)
     }
 
     /// What the user pays and spends, brought in for `why`; the account
@@ -1561,6 +1599,32 @@ mod cited_tests {
     /// Run 8, cases 7, 14 and 55 ("Find the account called web." named
     /// an Account): a name the question resolved to other kinds' records
     /// leads the listing, with whose name it is.
+    #[test]
+    fn a_listings_states_lead_it_and_survive_a_tight_fit() {
+        // Run 9, case 84: "all read" while 2 of 9 were unread.
+        let names: Vec<String> = [
+            "Pull request 8 is closed",
+            "team-a is almost out of room \u{b7} unread",
+            "web finished its turn \u{b7} unread",
+            "4 new commits on main",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        assert_eq!(super::state_counts(&names).as_deref(), Some("2 unread"));
+        assert_eq!(super::state_counts(&names[..1]), None);
+        let said: Vec<String> = names.iter().map(|n| super::quoted(n)).collect();
+        let line = super::with_note(
+            &super::listing("notifications", 4, &said, 0, ""),
+            "2 unread",
+        );
+        assert!(
+            line.starts_with(
+                "Every one of your notifications (read by code, complete: 4; 2 unread): "
+            ),
+            "{line}"
+        );
+    }
+
     #[test]
     fn a_name_no_record_of_the_kind_has_is_said() {
         let named = [("project", "web".to_owned()), ("pool", "web".to_owned())];

@@ -150,3 +150,34 @@ fn a_long_line_keeps_its_leading_facts() {
     let out = assemble(row, &[piece("world", &[&filler, &first_too_long, "short"])]).unwrap();
     assert!(!out.section("world").unwrap().contains("yyyy"));
 }
+
+/// 0.5.10 (run 9, case 84: "all read" with 2 unread; the line counting
+/// them was cut for room): a listing's head, which counts the states its
+/// names carry, stays whole with the names that fit; a room too small
+/// for the whole head leaves the line out, never "complete: 9." alone.
+#[test]
+fn a_listings_head_with_its_counts_survives_a_tight_fit() {
+    let row = row_for(&BOT_STEP, 4096).unwrap();
+    let share = row.share("world").unwrap().tokens as usize;
+    let listing = "Every one of your notifications (read by code, complete: 9; 2 unread): \u{201c}team-a is almost out of room \u{b7} unread\u{201d}; "
+        .to_owned()
+        + &"\u{201c}a notification\u{201d}, ".repeat(300)
+        + "; no other notifications";
+    let filler = "x".repeat(share * 4 - 400);
+    let out = assemble(row, &[piece("world", &[&filler, &listing])]).unwrap();
+    let world = out.section("world").unwrap();
+    assert!(
+        world.contains("(read by code, complete: 9; 2 unread): \u{201c}team-a"),
+        "{}",
+        &world[world.len().saturating_sub(300)..]
+    );
+    assert!(!world.contains("no other notifications"));
+    // Room for "… complete: 9" and no more: nothing of the line goes in.
+    let head_ends = listing.find("): ").unwrap();
+    assert_eq!(
+        super::leading_facts(&listing, |part| part.len() < head_ends),
+        None
+    );
+    let kept = super::leading_facts(&listing, |part| part.len() < head_ends + 80).unwrap();
+    assert!(kept.contains("complete: 9; 2 unread): "), "{kept}");
+}

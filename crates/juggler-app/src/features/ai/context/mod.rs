@@ -351,6 +351,9 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
 /// with a full stop; none when not even its first fact does.
 fn leading_facts(item: &str, fits: impl Fn(&str) -> bool) -> Option<String> {
     item.match_indices("; ")
+        // Never inside a bracket: a listing's head ("(read by code,
+        // complete: 9; 2 unread)") is one fact, kept whole or not at all.
+        .filter(|(at, _)| item[..*at].matches('(').count() <= item[..*at].matches(')').count())
         .map(|(at, _)| format!("{}.", item[..at].trim_end_matches('.')))
         .collect::<Vec<_>>()
         .into_iter()
