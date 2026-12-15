@@ -29,6 +29,8 @@ pub(super) use super::disclaims::hedges;
 #[cfg(test)]
 #[path = "run8_tests.rs"]
 mod run8_tests;
+#[path = "said_states.rs"]
+mod said_states;
 #[cfg(test)]
 pub use super::disclaims::{denies_reach_for_test, disclaims_acting_for_test};
 
@@ -903,6 +905,11 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         // guard removed) and says the facts of now as they are.
         if cx.judge.tone && super::asked::speaks_of_other_kinds(&parts, cx.question) {
             return Err(Refusal::OtherKind);
+        }
+        // 0.5.10 (run 8, 218): a state said of the records the reply names
+        // is one they, or the records in them, hold.
+        if said_states::unheld(&sentences, cx.refs).is_some() {
+            return Err(Refusal::Check("state"));
         }
         for part in &parts {
             if !plain_words(&part.text, cx.removed) {

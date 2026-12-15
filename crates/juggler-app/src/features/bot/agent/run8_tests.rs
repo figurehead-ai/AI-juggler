@@ -189,6 +189,48 @@ fn run_8_202_a_count_in_a_state_is_held_to_its_rows() {
     ));
 }
 
+const CONTEXT_218: &str = "- project \u{201c}api\u{201d} [r1], its 1 session: \u{201c}api \u{b7} started 2:20 AM\u{201d} [r2] asks you (waiting on the user), 0 of its sessions working now (why: named in your question)\n- pool \u{201c}api \u{b7} all sessions\u{201d} [r3], no tasks, made by AI Juggler (why: named in your question)\n- Every one of your projects (read by code, complete: 2): \u{201c}web\u{201d}, \u{201c}api\u{201d}; no other projects\n- session \u{201c}api \u{b7} started 2:20 AM\u{201d} [r2], in project \u{201c}api\u{201d}, asks you (waiting on the user) now, in \u{201c}Work\u{201d}, started 12 minutes ago, last active a minute ago (why: connected to what you asked about)";
+
+fn rows_218() -> Vec<Row> {
+    let mut session = row(
+        BotRowKind::Session,
+        "api \u{b7} started 2:20 AM",
+        Some(BotState::AsksYou),
+    );
+    session.project = Some("api".to_owned());
+    vec![
+        row(BotRowKind::Project, "api", None),
+        session,
+        row(BotRowKind::Pool, "api \u{b7} all sessions", None),
+    ]
+}
+
+/// 218: a plain reply's "it is stuck" of the project api, whose one
+/// session asks the user, goes back; its state said rightly stands.
+#[test]
+fn run_8_218_a_plain_replys_state_is_held_to_its_records() {
+    let turn = Turn::new("which project is api in?", CONTEXT_218, &rows_218());
+    let draft = "I found that the project \u{201c}api\u{201d} is in the project named \u{201c}api.\u{201d} The session \u{201c}api \u{b7} started 2:20 AM\u{201d} is waiting on you, as it is in the \u{201c}Work\u{201d} section and started 12 minutes ago. It is not working now, as it is stuck.";
+    assert_eq!(turn.plain(draft).err(), Some(Refusal::Check("state")));
+    assert_eq!(
+        turn.plain("The project \u{201c}api\u{201d} is stuck.")
+            .err(),
+        Some(Refusal::Check("state"))
+    );
+    for right in [
+        "The session \u{201c}api \u{b7} started 2:20 AM\u{201d} is in the project \u{201c}api\u{201d}. It is waiting on you.",
+        "\u{201c}api \u{b7} started 2:20 AM\u{201d} is in project \u{201c}api\u{201d}, and it asks you.",
+        "The project \u{201c}api\u{201d} holds 1 session; none of its sessions is stuck.",
+        "The session \u{201c}api \u{b7} started 2:20 AM\u{201d} is in project \u{201c}api\u{201d}, and 2 tasks are blocked.",
+    ] {
+        assert!(
+            turn.plain(right).is_ok(),
+            "{right}: {:?}",
+            turn.plain(right)
+        );
+    }
+}
+
 const ALERTS_165: &str = "- Alerts and the notification centre, a feature of AI Juggler, now (read by code; why: the question says \u{201c}unread\u{201d}): Needing you now: 0 (2 unread, 0 snoozed, 0 muted); Alerts and the notification centre is changed in the notification centre (the bell), where an item is snoozed or muted; Not inside quiet hours now; Earlier notifications kept: 8; Usage warnings needing you: 1; Cleanup alerts: 0.\n- Every one of your notifications (read by code, complete: 9): \u{201c}Pull request 8 in acme/web-app is closed\u{201d}, \u{201c}team-a is almost out of room\u{201d}; and 7 more";
 
 const PROCESSES_177: &str = "- Automatic cleanup, a feature of AI Juggler, now (read by code; why: the question says \u{201c}clean\u{201d}): No app has an automatic cleanup rule on (each is off until you turn it on), so nothing is stopped by itself; Left behind: 6 processes; Didn't stop when asked: 1 process; To clean up in all, on the Processes page: 7 of your 12 processes; Stops waiting for you to decide on them: 0; Cleanup alerts: 0.\n- Every one of your processes (read by code, complete: 12): \u{201c}cargo test \u{b7} left behind\u{201d}, \u{201c}claude \u{b7} running\u{201d}; no other processes; 7 to clean up: 6 left behind, 1 didn't stop";
