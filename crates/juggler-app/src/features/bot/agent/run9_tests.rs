@@ -295,11 +295,10 @@ fn run_9_275_a_claimed_act_with_no_call() {
     ));
     // The path: a drafting call backs only what it touched.
     let remembered = Logged {
-        tool: "remember".to_owned(),
-        args: r#"{"text":"Rosa","kind":"name"}"#.to_owned(),
-        refs: vec!["m1".to_owned()],
-        acts: false,
         drafts: true,
+        tool: "remember".into(),
+        args: r#"{"kind":"name","text":"Rosa"}"#.into(),
+        ..Logged::default()
     };
     let log = std::slice::from_ref(&remembered);
     assert!(backs_plain("I'll call you Rosa from now on.", log));
