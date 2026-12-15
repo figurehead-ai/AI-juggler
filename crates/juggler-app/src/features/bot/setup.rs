@@ -446,6 +446,11 @@ pub fn core_line(walk: Option<&Walk>, name_known: bool) -> Option<String> {
 pub fn said(act: &SetupAct) -> String {
     let title = |id: &str| topic(id).map_or("", |t| t.title);
     match act {
+        // 0.5.10 (run 11, the coordinator's ruling): the walk's first
+        // step is code's own, as any wizard's: the welcome and the name
+        // question, never the model's words (run 11 answered "Set up AI
+        // Juggler with me" with a starter question).
+        SetupAct::Propose(id) if id == "name" => "Let's set AI Juggler up together, one step at a time. First: what should I call you? Type it in the box below.".to_owned(),
         SetupAct::Propose(id) => format!(
             "Here's a step of setting AI Juggler up: \u{201c}{}\u{201d}, on the card below.",
             title(id)
@@ -458,6 +463,55 @@ pub fn said(act: &SetupAct) -> String {
         SetupAct::SkipAll => "Setup is skipped. I won't offer it again; Continue setup on Bot's start screen picks it up any time.".to_owned(),
         SetupAct::Pause => "Setup is paused where you left it. Continue setup on Bot's start screen picks it up again.".to_owned(),
     }
+}
+
+/// 0.5.10 (run 11, the coordinator's ruling): the setup steps whose
+/// words are always code's ([`said`]): the walk's first step (the name),
+/// and a pause or a skip the model chose from the user's words; the
+/// model's draft for them is never shown.
+#[must_use]
+pub fn fixed(act: &SetupAct) -> bool {
+    matches!(act, SetupAct::Pause | SetupAct::SkipAll)
+        || matches!(act, SetupAct::Propose(id) if id == "name")
+}
+
+/// 0.5.10 (run 11, turn 4: "not now" answered "I need to continue it on
+/// Bot's start screen. … What do you use?"): whether `text` pushes a
+/// walk that `given` says is paused or skipped (it asks a step's
+/// question, or says setup must go on), when no setup step was taken this
+/// turn (`stepped`). Bot never brings it up again by itself.
+#[must_use]
+pub fn pushes_paused_walk(text: &str, given: &str, stepped: bool) -> bool {
+    let idle = given.contains(&format!("{}paused", IDLE_LEAD.trim_start_matches("- ")))
+        || given.contains(&format!("{}skipped", IDLE_LEAD.trim_start_matches("- ")));
+    if !idle || stepped {
+        return false;
+    }
+    let lower = text.to_lowercase().replace('\u{2019}', "'");
+    let words = super::check::words(&lower);
+    let has = |w: &str| words.iter().any(|x| x == w);
+    let of_setup = has("setup")
+        || lower.contains("set up")
+        || lower.contains("setting up")
+        || has("einrichtung")
+        || has("einrichten");
+    let pushes = ["continue", "proceed", "resume", "fortsetzen"]
+        .iter()
+        .any(|w| has(w))
+        || lower.contains("next step")
+        || lower.contains("nächste schritt")
+        || (of_setup && (has("next") || lower.contains("need to")));
+    // A step's own question ("What do you use?", "what should I call
+    // you?"), asked while the walk rests.
+    let asks_step = text.contains('?')
+        && TOPICS.iter().any(|t| {
+            let title = t.title.to_lowercase();
+            (title.split_whitespace().count() >= 3 && lower.contains(&title))
+                || (t.id == "apps" && lower.contains("do you use"))
+                || (t.id == "name" && lower.contains("call you"))
+        });
+    let asks = text.trim_end().ends_with('?');
+    (of_setup && pushes) || asks_step || (asks && pushes)
 }
 
 /// How [`idle_line`] starts.

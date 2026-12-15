@@ -19,6 +19,13 @@ use crate::features::bot::dto::BotRowKind;
 /// sense ("open its page", "your answer", "finished its turn at 1:41").
 const HELD: [&str; 6] = ["stuck", "blocked", "working", "waiting", "asks", "asking"];
 
+/// The states that need the user, each waiting on them.
+const NEEDS: [crate::features::bot::dto::BotState; 3] = [
+    crate::features::bot::dto::BotState::Failed,
+    crate::features::bot::dto::BotState::Limit,
+    crate::features::bot::dto::BotState::Stuck,
+];
+
 /// A clause with one of these says what isn't so; it is left alone.
 const NEGATION: [&str; 17] = [
     "not", "no", "never", "none", "nothing", "isn't", "aren't", "wasn't", "weren't", "neither",
@@ -92,10 +99,16 @@ pub(super) fn unheld(sentences: &[(String, Vec<String>)], refs: &RefTable) -> Op
                 let Some(claim) = state_word(word) else {
                     continue;
                 };
-                if !held
-                    .iter()
-                    .any(|r| r.state.is_some_and(|s| claim.contains(&s)))
-                {
+                // 0.5.10 (run 11, priya's world: "“sso-bug” is waiting on
+                // you" of a session that failed, refused twice): a session
+                // that needs the user (failed, at its limit, stuck) waits
+                // on them, as the briefing's own facts say ("waits on the
+                // user") and the Needs list shows it.
+                let waits = matches!(word.as_str(), "waiting" | "waits");
+                if !held.iter().any(|r| {
+                    r.state
+                        .is_some_and(|s| claim.contains(&s) || (waits && NEEDS.contains(&s)))
+                }) {
                     return Some(word.clone());
                 }
             }

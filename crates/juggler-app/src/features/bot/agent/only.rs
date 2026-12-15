@@ -73,7 +73,12 @@ fn qualified(rest: &[String], list: &Listing, strict: bool) -> Option<usize> {
     let first = rest.first().map(String::as_str);
     let whole: &[&str] = if strict { &WHOLE_STRICT } else { &WHOLE };
     if first.is_none_or(|w| whole.contains(&w)) {
-        return Some(list.names.len());
+        // 0.5.10 (run 11: "The only move listed is “work → personal”"
+        // over two moves both called so): one name listed is one, said.
+        let mut distinct: Vec<&String> = list.names.iter().map(|(name, _)| name).collect();
+        distinct.sort();
+        distinct.dedup();
+        return Some(distinct.len());
     }
     // "with no tasks", "that has 3 tasks", "without tasks", "with tasks".
     let mut words = rest

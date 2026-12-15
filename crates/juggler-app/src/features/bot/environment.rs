@@ -668,6 +668,50 @@ pub fn quotes_read(text: &str, read: &str) -> bool {
     any
 }
 
+/// 0.5.10 (run 11: "Your last session, “api · started 10:09 AM,” started
+/// on Tuesday, 15 December 2026, at 10:09 AM." went back as a time the
+/// facts don't hold, its date today's and its time the record's own):
+/// `text` without each clock time ("10:09 AM") that `read` says too, so
+/// what is left is held to now as before.
+#[must_use]
+pub fn without_read_times(text: &str, read: &str) -> String {
+    let lower_read = read.to_lowercase();
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let start = i;
+        let mut j = i;
+        while j < chars.len() && chars[j].is_ascii_digit() {
+            j += 1;
+        }
+        let hour = j > i && j - i <= 2 && (i == 0 || !chars[i - 1].is_ascii_digit());
+        if hour
+            && chars.get(j) == Some(&':')
+            && chars.get(j + 1).is_some_and(char::is_ascii_digit)
+            && chars.get(j + 2).is_some_and(char::is_ascii_digit)
+        {
+            let mut end = j + 3;
+            let rest: String = chars[end..]
+                .iter()
+                .take(3)
+                .collect::<String>()
+                .to_lowercase();
+            if rest.starts_with(" am") || rest.starts_with(" pm") {
+                end += 3;
+            }
+            let time: String = chars[start..end].iter().collect::<String>().to_lowercase();
+            if lower_read.contains(&time) {
+                i = end;
+                continue;
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
 /// 0.5.10 (AJ-E3888, the memory rows: "since 2 December" of a context
 /// line's "since 2 Dec" was refused as a fact not read): a month said
 /// whole is held by its short form too ("Dec", "Sept").

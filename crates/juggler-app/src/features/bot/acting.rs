@@ -302,6 +302,35 @@ pub fn asks_to_act(question: &str) -> bool {
         "is", "are", "do", "does", "did", "should", "would", "will", "wie", "was", "wo", "warum",
         "wann", "kann", "ist",
     ];
+    // 0.5.10 (run 11: "List my projects." and "Find the session called
+    // web." were told "you can't yet"): an order to read or say something
+    // asks for an answer, never an act in the user's apps.
+    const READS: [&str; 24] = [
+        "list",
+        "find",
+        "show",
+        "tell",
+        "give",
+        "summarize",
+        "summarise",
+        "count",
+        "explain",
+        "describe",
+        "compare",
+        "brief",
+        "look",
+        "search",
+        "check",
+        "name",
+        "zeige",
+        "zeig",
+        "liste",
+        "finde",
+        "nenne",
+        "erkläre",
+        "sag",
+        "suche",
+    ];
     let q = question.trim();
     let first = q
         .split_whitespace()
@@ -309,7 +338,10 @@ pub fn asks_to_act(question: &str) -> bool {
         .unwrap_or_default()
         .to_lowercase()
         .replace('\u{2019}', "'");
-    !q.is_empty() && !q.ends_with('?') && !ASKS.contains(&first.as_str())
+    !q.is_empty()
+        && !q.ends_with('?')
+        && !ASKS.contains(&first.as_str())
+        && !READS.contains(&first.as_str())
 }
 
 /// 0.5.7 (class H of the persona bank: "stop blog-rss" was answered "I

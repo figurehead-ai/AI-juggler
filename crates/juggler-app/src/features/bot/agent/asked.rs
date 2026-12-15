@@ -75,13 +75,36 @@ pub fn speaks_of_other_kinds(
     // pull requests the sessions opened went back): a kind that is about
     // an asked one (a pull request is a session's, by the kinds' own
     // `within`) answers it too, as the asked kind's own `within` does.
+    // 0.5.10 (run 11, the reports' briefing loop: "“tidewater-admin” is
+    // moving with 12 of 14 tasks done (86%)" went back twice as another
+    // kind): a project holds its sessions, tasks and pools (its `linked`
+    // rows), so they answer a question about it. Only a project's: another
+    // kind's `linked` rows are what it may cite, not what it holds ("Find
+    // the mac called web." answered with a session still goes back).
     !spoken.is_empty()
         && !spoken.iter().any(|k| {
             asked.contains(k)
                 || asked.iter().any(|a| {
-                    kinds::spec(*a).within.contains(k) || kinds::spec(*k).within.contains(a)
+                    kinds::spec(*a).within.contains(k)
+                        || kinds::spec(*k).within.contains(a)
+                        || (*a == kinds::Kind::Project
+                            && kinds::spec(*k)
+                                .row
+                                .is_some_and(|row| kinds::spec(*a).linked.contains(&row)))
                 })
         })
+}
+
+/// 0.5.10 (run 11: "Here are your pools by code: - “Team” [r2], 0 tasks
+/// …" went back twice as another kind, its lead taken off as an opener):
+/// whether the reply cites a record of a kind `question` asks for. A
+/// reply listing the asked records speaks of them, whatever their counts
+/// name.
+#[must_use]
+pub fn cites_asked(rows: &[crate::features::ai::tools::Row], question: &str) -> bool {
+    let asked = kinds::asked(&crate::features::bot::check::words(question));
+    rows.iter()
+        .any(|r| asked.iter().any(|a| kinds::spec(*a).row == Some(r.kind)))
 }
 
 /// `text` without what its quotation marks hold (“…”, „…“, "…", «…»).

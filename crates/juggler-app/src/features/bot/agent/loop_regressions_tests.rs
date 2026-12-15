@@ -321,7 +321,8 @@ fn a_provable_fault_is_still_never_shown() {
         "You have 17 sessions open right now.".to_owned(),
     )]);
     let turn = asked(&state, "which sessions are open right now", &fake);
-    assert!(!words(&turn).contains("17"), "{}", words(&turn));
+    // The count said, not a session's start time ("started 12:17 PM").
+    assert!(!words(&turn).contains("17 sessions"), "{}", words(&turn));
     // A cite to no record.
     let fake = Fake::steps(vec![ScriptStep::answer(
         &[("\u{201c}api\u{201d} asks you.", &["r99"])],

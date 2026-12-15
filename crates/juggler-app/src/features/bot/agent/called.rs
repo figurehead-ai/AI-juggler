@@ -88,6 +88,47 @@ pub(super) fn uncalled(text: &str, given: &str) -> Option<(String, String)> {
     None
 }
 
+/// 0.5.10 (run 11, 7: "Find the account called web." answered "I found
+/// the account called “team-a.” …" over "none is called “web”"): asked
+/// for a record by a name no listed record of its kind holds, an answer
+/// that says nothing of none being called so (no denial in it) found
+/// another. The kind's word and the name asked.
+pub(super) fn asked_uncalled(question: &str, text: &str, given: &str) -> Option<(String, String)> {
+    let lower = text.to_lowercase().replace('\u{2019}', "'");
+    if crate::features::bot::check::words(&lower)
+        .iter()
+        .any(|w| DENIES.contains(&w.as_str()))
+    {
+        return None;
+    }
+    let asked = question.to_lowercase();
+    for verb in [" called ", " named "] {
+        let Some(at) = asked.find(verb) else { continue };
+        let noun = asked[..at]
+            .split_whitespace()
+            .next_back()
+            .unwrap_or("")
+            .trim_matches(|c: char| !c.is_alphanumeric());
+        let name = question
+            .get(at + verb.len()..)
+            .unwrap_or("")
+            .trim()
+            .trim_matches(|c: char| !c.is_alphanumeric())
+            .to_owned();
+        if noun.is_empty() || name.is_empty() {
+            continue;
+        }
+        let names = listed_names(given, noun)?;
+        let said = crate::features::bot::agent::given::lowered_words(&name);
+        let held = names.iter().any(|n| {
+            n.eq_ignore_ascii_case(&name)
+                || crate::features::bot::agent::given::lowered_words(n).contains(&said)
+        });
+        return (!held).then(|| (noun.to_owned(), name));
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::uncalled;

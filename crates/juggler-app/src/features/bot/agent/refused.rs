@@ -11,7 +11,7 @@
 //! ends the turn on code's own found lines, never on that draft or a near
 //! copy of it.
 
-use super::answer::{CheckCx, Refusal, check, each_sentence};
+use super::answer::{CheckCx, Checked, Refusal, check, each_sentence};
 
 /// Whether `refusal` is of something the draft said (a fact said wrong,
 /// a read denied that Bot can make, an act no tool did, a name nothing
@@ -89,4 +89,150 @@ fn near_copy(a: &str, b: &str) -> bool {
     let (a, b) = (set(a), set(b));
     let union = a.union(&b).count();
     union > 0 && a.intersection(&b).count() * 3 >= union * 2
+}
+
+/// Whether `last` only left sentences out of `first`: each of its
+/// sentences mostly (two thirds of its words or more) one of `first`'s
+/// (0.5.10, run 11: "how much memory this machine has ?" was sent back
+/// for "I don't have memory details for the machine.", and the redraft
+/// was the same counts without it, the memory still unsaid).
+#[must_use]
+pub fn only_dropped(last: &serde_json::Value, first: &serde_json::Value) -> bool {
+    let set = |t: &str| -> std::collections::BTreeSet<String> {
+        crate::features::bot::check::words(t).into_iter().collect()
+    };
+    let was: Vec<_> = each_sentence(first)
+        .into_iter()
+        .map(|(t, _)| set(&t))
+        .collect();
+    let now = each_sentence(last);
+    !now.is_empty()
+        && now.iter().all(|(t, _)| {
+            let said = set(t);
+            !said.is_empty()
+                && was
+                    .iter()
+                    .any(|w| said.intersection(w).count() * 3 >= said.len() * 2)
+        })
+}
+
+/// Whether `last` is `first` again, as a whole (most of its words the
+/// same): a redraft that mended nothing.
+#[must_use]
+pub fn same_draft(last: &serde_json::Value, first: &serde_json::Value) -> bool {
+    near_copy(
+        &super::answer::draft_words(last),
+        &super::answer::draft_words(first),
+    )
+}
+
+impl super::Run<'_, '_> {
+    /// 0.5.10 (run 11, the coordinator's ruling): a redraft that says a
+    /// refused claim again loses only the sentences the checks refused.
+    /// Every sentence of the last draft (then the first) that passes all
+    /// checks is kept, and code's found lines lead when what is left
+    /// doesn't answer the question (its lead went, or the refused claim
+    /// was that it couldn't read what was asked). `None` when no checked
+    /// sentence is left: the caller ends on code's found lines.
+    pub(super) fn checked_left(
+        &mut self,
+        sink: &mut dyn super::RunSink,
+        last: Option<&serde_json::Value>,
+        refused: &[Refusal],
+    ) -> Option<Checked> {
+        let drafts: Vec<serde_json::Value> =
+            last.into_iter().chain(&self.first_draft).cloned().collect();
+        for draft in &drafts {
+            let without = self.with_cx(true, false, |cx| claiming(draft, refused, cx));
+            let kept = self.with_cx(true, false, |cx| {
+                super::super::partial::kept_sentences(draft, cx, &without).filter(|(c, _)| {
+                    !super::answer::asks_back_only(
+                        c.parts.iter().map(|p| p.text.as_str()),
+                        cx.sense,
+                    )
+                })
+            });
+            let Some((kept, lead)) = kept else {
+                continue;
+            };
+            let unanswered = !lead || refused.contains(&Refusal::Unread);
+            let kept = if unanswered {
+                self.found_first(kept)
+            } else {
+                kept
+            };
+            let refs = self.checked_refs(&kept);
+            self.record_answer(sink, draft, "answer_checked_left", &refs);
+            return Some(kept);
+        }
+        None
+    }
+
+    /// `kept` under code's found lines for the question (a chat turn's;
+    /// another run's caller reads its own lines), their rows first.
+    pub(super) fn found_first(&self, kept: Checked) -> Checked {
+        let found = (self.cx.kind == super::RunKind::Turn)
+            .then(|| self.found_lines())
+            .flatten();
+        let Some(mut found) = found else {
+            return kept;
+        };
+        let offset = u32::try_from(found.rows.len()).unwrap_or(u32::MAX);
+        found.parts.extend(kept.parts.into_iter().map(|mut part| {
+            for cite in &mut part.cites {
+                *cite = cite.saturating_add(offset);
+            }
+            part
+        }));
+        found.rows.extend(kept.rows);
+        found.general = found.rows.is_empty();
+        found
+    }
+}
+
+impl super::Run<'_, '_> {
+    /// Whether a redraft that passed mended nothing its send-back asked
+    /// (0.5.10, run 11): after "you said you can't read …" it only left
+    /// that sentence out (the thing asked still unsaid), or after "write
+    /// the whole answer in German" it is the same draft again ("“api”
+    /// and “web.”" made "“api” und “web.”", which the recognizer read as
+    /// German).
+    pub(super) fn unmended(&self, last: &serde_json::Value) -> Option<Refusal> {
+        let first = self.first_draft.as_ref()?;
+        let refusal = self.with_cx(true, false, |cx| check(first, cx).err())?;
+        match refusal {
+            Refusal::Unread => only_dropped(last, first),
+            Refusal::Language => same_draft(last, first),
+            _ => false,
+        }
+        .then_some(refusal)
+    }
+
+    /// How an unmended redraft ends: a read denied, its checked sentences
+    /// under code's found lines for the question (this computer's line
+    /// for its memory); a language, code's found lines in the reader's
+    /// language, never the draft. Another run's caller reads `Unchecked`.
+    pub(super) fn settled_unmended(
+        &mut self,
+        sink: &mut dyn super::RunSink,
+        refusal: Refusal,
+        checked: Checked,
+    ) -> super::Outcome {
+        let language = refusal == Refusal::Language;
+        if self.cx.kind != super::RunKind::Turn {
+            return if language {
+                super::Outcome::Unchecked(Refusal::Language.code())
+            } else {
+                super::Outcome::Answered(checked)
+            };
+        }
+        let out = if language {
+            self.found()
+        } else {
+            self.found_first(checked)
+        };
+        let refs = self.checked_refs(&out);
+        self.record_answer(sink, &serde_json::Value::Null, "answer_found", &refs);
+        super::Outcome::Answered(out)
+    }
 }

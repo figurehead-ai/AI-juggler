@@ -90,6 +90,8 @@ pub(crate) mod real_model_tests;
 #[cfg(test)]
 mod router_boundary_tests;
 #[cfg(test)]
+mod setup_run11_tests;
+#[cfg(test)]
 mod setup_turn_tests;
 #[cfg(test)]
 pub(crate) mod tests;

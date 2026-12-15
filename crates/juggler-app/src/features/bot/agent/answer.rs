@@ -163,6 +163,8 @@ pub enum Refusal {
     /// empty memory): it said the user asked or told Bot to keep
     /// something, and Bot's memory holds nothing they told it.
     NothingTold,
+    /// 0.5.10 (run 11): it pushed a setup walk the user paused or skipped.
+    WalkPushed,
 }
 
 impl Refusal {
@@ -182,6 +184,7 @@ impl Refusal {
             Self::OtherKind => "other_kind",
             Self::Unasked => "unasked",
             Self::NothingTold => "nothing_told",
+            Self::WalkPushed => "walk_pushed",
             Self::NotCalled => "not_called",
             Self::NoReading => "no_reading",
             Self::HasReading => "has_reading",
@@ -277,6 +280,9 @@ impl Refusal {
             }
             Self::Unasked => {
                 "They didn't ask about their records. Reply to what they said, in a sentence or two, and say no count of their sessions, tasks or Accounts."
+            }
+            Self::WalkPushed => {
+                "The user paused setting AI Juggler up: never bring it up or ask its next step. Answer what they asked, in a sentence or two."
             }
             Self::NothingTold => {
                 "Your answer said the user asked or told you to keep something, but your memory holds nothing they told you. Say they haven't told you anything to remember yet, and that saying \u{201c}remember \u{2026}\u{201d} keeps something."
@@ -375,6 +381,9 @@ pub struct CheckCx<'a> {
 fn cleaned(text: &str) -> String {
     // Handles first: the JSON tail's strip would take a closing "]".
     let text = super::fields::without_json_tail(&super::fields::without_handles(text.trim()));
+    // 0.5.10 (run 11: "“Team” [0 tasks]" went back): brackets left once
+    // the handles are off are the sentence's own, said as parentheses.
+    let text = text.trim().replace('[', "(").replace(']', ")");
     let text = text.trim();
     let text = text
         .strip_prefix('"')
@@ -776,9 +785,11 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     }
     // 0.5.10 (run 8, 14 and 55): "the app called “web”" when every App
     // was listed and none is.
+    let all_said: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
     if sentences
         .iter()
         .any(|(t, _)| called::uncalled(t, cx.given).is_some())
+        || called::asked_uncalled(cx.question, &all_said.join(" "), cx.given).is_some()
     {
         return Err(Refusal::NotCalled);
     }
@@ -913,6 +924,15 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     ) {
         return Err(Refusal::Secret);
     }
+    // 0.5.10 (run 11): a paused or skipped walk is never pushed again.
+    let stepped = cx
+        .log
+        .iter()
+        .any(|l| l.tool == "draft" && l.args.contains("setup"));
+    let pushes = |t: &str| crate::features::bot::setup::pushes_paused_walk(t, cx.given, stepped);
+    if pushes(&all) || sentences.iter().any(|(t, _)| pushes(t)) {
+        return Err(Refusal::WalkPushed);
+    }
     // A remember or forget is confirmed in one clean line: what else the
     // reply said is left out.
     if cx.memory_drafted && sentences.iter().any(|(t, _)| claims_memory_change(t)) {
@@ -988,7 +1008,10 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         // (asked kinds, a sentence per record's facts) don't apply. It is
         // still Bot's plain words (no link, no markup, no echo of what the
         // guard removed) and says the facts of now as they are.
-        if cx.judge.tone && super::asked::speaks_of_other_kinds(&parts, cx.question) {
+        if cx.judge.tone
+            && !super::asked::cites_asked(&rows, cx.question)
+            && super::asked::speaks_of_other_kinds(&parts, cx.question)
+        {
             return Err(Refusal::OtherKind);
         }
         // 0.5.10 (run 8, 218): a state said of the records the reply names
@@ -1000,9 +1023,10 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             if !plain_words(&part.text, cx.removed) {
                 return Err(Refusal::Check("general"));
             }
-            if environment::states_a_fact(&part.text)
+            let own = environment::without_read_times(&part.text, cx.read);
+            if environment::states_a_fact(&own)
                 && !environment::quotes_read(&part.text, cx.read)
-                && environment::check(&part.text, cx.env, cx.question, &Also::default()).is_err()
+                && environment::check(&own, cx.env, cx.question, &Also::default()).is_err()
             {
                 return Err(Refusal::Fact);
             }
@@ -1448,8 +1472,11 @@ pub(super) fn tidied_with(
         // its arguments, "the records mention") is never the user's
         // answer; with nothing else left the draft goes back.
         if super::fields::speaks_of_the_pipeline(&text) {
-            dropped = true;
-            continue;
+            let Some(result) = super::fields::result_after_a_read(&text) else {
+                dropped = true;
+                continue;
+            };
+            text = result;
         }
         let text = spelled_as_cited(&text, &cites, refs);
         kept.push((super::counted::yours(text), cites));

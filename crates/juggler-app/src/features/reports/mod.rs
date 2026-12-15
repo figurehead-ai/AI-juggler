@@ -40,6 +40,8 @@ mod real_model_brief_tests;
 mod real_model_loop_tests;
 #[cfg(test)]
 mod real_model_tests;
+#[cfg(test)]
+mod run11_brief_tests;
 
 #[cfg(test)]
 pub(crate) mod fleet;

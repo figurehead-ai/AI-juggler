@@ -400,6 +400,9 @@ fn quoted_words(quoted: &Quoted, handles: &[String]) -> String {
 /// The most lines a summary keeps per result.
 const SUMMARY_ROWS: usize = 5;
 
+/// The most of a quoted passage (a guide section) a summary keeps.
+const QUOTED_SUMMARY_CHARS: usize = 400;
+
 /// A result's summary, written by code (§2.5): the call, its count, and
 /// per record one line, at most five and "and 7 more".
 #[must_use]
@@ -427,8 +430,22 @@ pub fn summary(
                 .join(" ")
         );
     }
-    if handles.is_empty() && out.facts.is_empty() {
+    // 0.5.10 (run 11, 143: "Wie kann ich eine Erinnerung setzen?" ended
+    // on "Es gibt keine Anleitung" after the guide's "set reminder", asked
+    // again, was summarised "→ nothing found"): words a read quoted (the
+    // guide's sections) are what it found, kept in its summary.
+    if handles.is_empty() && out.facts.is_empty() && out.quoted.is_empty() {
         text.push_str(" → nothing found");
+    }
+    for quoted in out.quoted.iter().take(SUMMARY_ROWS) {
+        let words = quoted_words(quoted, handles);
+        let cut: String = words.chars().take(QUOTED_SUMMARY_CHARS).collect();
+        let more = if cut.len() < words.len() {
+            "\u{2026}"
+        } else {
+            ""
+        };
+        let _ = write!(text, "\n  {cut}{more}");
     }
     for record in record_lines(handles, SUMMARY_ROWS, refs, now_ms, offset_hours) {
         let _ = write!(text, "\n  {record}");

@@ -420,7 +420,27 @@ pub fn wrong_cited(
                 .copied()
                 .filter(|r| names_exactly(text, &r.title))
                 .collect();
-            if exact.len() == 1 {
+            // 0.5.10 (run 11: "Your "Work" account (lower-case w) is out
+            // of usage" of lower-case “work”, true): the case it says the
+            // name is in tells them apart before the case it wrote.
+            let lower = text.to_lowercase();
+            let says_lower = ["lower-case", "lowercase", "lower case"]
+                .iter()
+                .any(|p| lower.contains(p));
+            let says_capital = ["capital", "upper-case", "uppercase"]
+                .iter()
+                .any(|p| lower.contains(p));
+            let by_case: Vec<&&Row> = named
+                .iter()
+                .copied()
+                .filter(|r| {
+                    let all_lower = r.title == r.title.to_lowercase();
+                    (says_lower && all_lower) || (says_capital && !all_lower)
+                })
+                .collect();
+            if says_lower != says_capital && by_case.len() == 1 {
+                named = by_case;
+            } else if exact.len() == 1 {
                 named = exact;
             }
         }

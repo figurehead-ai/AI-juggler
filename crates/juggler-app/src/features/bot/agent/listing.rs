@@ -234,6 +234,9 @@ pub(super) fn against(text: &str, given: &str) -> Option<Listed> {
     let said = words(&split_quotes(text).1);
     let spoken: Vec<&Listing> = all.iter().filter(|l| l.speaks_of(&said)).collect();
     let lists = about(&all, &said);
+    if let Some(wrong) = marked_otherwise(text, &said, &spoken) {
+        return Some(wrong);
+    }
     clauses(text).into_iter().find_map(|clause| {
         let own = words(&split_quotes(clause).1);
         let lowered = format!(" {}", own.join(" "));
@@ -246,9 +249,32 @@ pub(super) fn against(text: &str, given: &str) -> Option<Listed> {
                 line,
             })
         };
-        if !negated && RECENT.iter().any(|r| lowered.contains(r)) {
+        // 0.5.10 (run 11, 12 and 53: "Your last app change was for
+        // “claude-code CLI · personal,” with no exact time recorded.",
+        // "Your last reminder change was for task “Tag the release,” …"
+        // over no reminders): "last … change" says which changed last
+        // too, and a "no time" said with it denies only the time.
+        let last_change = own.iter().any(|w| w == "last")
+            && own
+                .iter()
+                .any(|w| matches!(w.as_str(), "change" | "changed" | "update" | "updated"));
+        let denies_more = own.iter().enumerate().any(|(at, w)| {
+            (w.ends_with("n't") || NEGATION.contains(&w.as_str()))
+                && !own
+                    .iter()
+                    .skip(at + 1)
+                    .take(2)
+                    .any(|n| n == "time" || n == "timestamp")
+        });
+        if !denies_more && (last_change || RECENT.iter().any(|r| lowered.contains(r))) {
             for list in &spoken {
                 let named = list.named(clause);
+                if list.complete
+                    && list.names.is_empty()
+                    && clause.contains(['\u{201c}', '"', '\u{201e}'])
+                {
+                    return hit(list.line.clone());
+                }
                 if named.is_empty() {
                     continue;
                 }
@@ -285,6 +311,36 @@ pub(super) fn against(text: &str, given: &str) -> Option<Listed> {
             .iter()
             .find_map(|list| quantified(&own, list).or_else(|| counted(&own, list)))
             .and_then(hit)
+    })
+}
+
+/// 0.5.10 (run 11, 168: "You have 2 unread notifications: “Pull request
+/// 8 in acme/web-app is closed”, “team-a is almost out of room ·
+/// unread”." where our listing marks only others unread): a sentence
+/// saying a state of the names it quotes, one of them listed by us
+/// without that state while others carry it. Our marked names.
+fn marked_otherwise(text: &str, said: &[String], spoken: &[&Listing]) -> Option<Listed> {
+    if said
+        .iter()
+        .any(|w| w.ends_with("n't") || NEGATION.contains(&w.as_str()))
+    {
+        return None;
+    }
+    let quoted = crate::features::bot::check::quoted(text);
+    let first = |m: &Option<String>| m.as_deref().and_then(|m| words(m).into_iter().next());
+    spoken.iter().find_map(|list| {
+        list.marks().into_iter().find_map(|mark| {
+            let marked = list.marked(&mark);
+            let otherwise = quoted.iter().any(|q| {
+                list.names
+                    .iter()
+                    .any(|(n, m)| n == q && first(m).as_deref() != Some(mark.as_str()))
+            });
+            (said.contains(&mark) && otherwise && !marked.is_empty()).then(|| Listed {
+                said: text.trim().to_owned(),
+                line: marked.join(", "),
+            })
+        })
     })
 }
 

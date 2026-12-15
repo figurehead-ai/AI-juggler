@@ -48,7 +48,7 @@ impl Drafter for Routed<'_> {
 /// sessions of its world, each with what code's rollup would hold of it
 /// (its state, a need's level, two turns for one that worked), its
 /// projects' measured progress from its tasks, its projects' docs.
-fn persona_day(persona: &str) -> (crate::features::bot::personas::Fixture, Day) {
+pub(super) fn persona_day(persona: &str) -> (crate::features::bot::personas::Fixture, Day) {
     use crate::features::bot::dto::BotState;
     use crate::features::digest::rollup::{DigestInfo, DigestLineInfo};
     let fix = crate::features::bot::personas::fixture(persona).unwrap();

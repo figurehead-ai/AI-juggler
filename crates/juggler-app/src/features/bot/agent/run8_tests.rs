@@ -6,6 +6,8 @@
 
 #[path = "run10_tests.rs"]
 mod run10;
+#[path = "run11_checks_tests.rs"]
+mod run11;
 #[path = "run9_tests.rs"]
 mod run9;
 

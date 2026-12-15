@@ -305,8 +305,11 @@ pub fn loop_question(project: &Project<'_>) -> String {
     } else {
         "Nothing in it waits on me: tell no question or wait."
     };
+    // 0.5.10 (run 11): the kind briefed is named, so the loop's check
+    // reads a project's own tasks and sessions as what was asked (its
+    // "Name each session" alone made sessions the only kind asked).
     format!(
-        "Brief me on {name} from the facts above; call no tool. \
+        "Brief me on the project {name} from the facts above; call no tool. \
          One to three plain sentences, no list or headings. \
          The first names {name}, where it stands and what shows it: {}. \
          Numbers only from its measured progress or its facts. \

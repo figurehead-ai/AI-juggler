@@ -60,8 +60,14 @@ fn branches_said(text: &str, records: &[String]) -> Vec<String> {
             .rev()
             .take(3)
             .any(|w| matches!(w.as_str(), "not" | "no" | "isn't" | "never"));
+        // 0.5.10 (run 11: "on branch “main,”" and "“main.”", the
+        // sentence's comma or stop inside the quotes): the name, without
+        // the punctuation that ends a clause.
         if (follows || leads) && !denied {
-            out.push(name.clone());
+            out.push(
+                name.trim_end_matches(['.', ',', ';', ':', '!', '?'])
+                    .to_owned(),
+            );
         }
     }
     let said = words(&crate::features::bot::check::split_quotes(text).1);
@@ -94,6 +100,39 @@ fn authors(given: &str) -> (Vec<String>, bool) {
         none |= line.contains("no messages") || line.contains("No message has been sent");
     }
     (out, none)
+}
+
+/// Each pool our lines give a newest message, with who wrote it: the
+/// last name quoted before "newest message from" on its line ("pool
+/// “Team” [r1], …, newest message from “api”", "“Team”: newest message
+/// from “api”").
+fn pools_written(given: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for line in given.lines() {
+        for (at, _) in line.match_indices("newest message from ") {
+            let pool = quoted(&line[..at]).into_iter().next_back();
+            let writer = quoted(&line[at..]).into_iter().next();
+            if let (Some(pool), Some(writer)) = (pool, writer) {
+                out.push((pool, writer));
+            }
+        }
+    }
+    out
+}
+
+/// The names `text` quotes when it says there are no messages ("no
+/// messages have been sent", "has no messages"); `None` when it doesn't.
+fn said_empty(text: &str) -> Option<Vec<String>> {
+    let lower = text.to_lowercase().replace('\u{2019}', "'");
+    let empty = [
+        "no messages",
+        "no message",
+        "not any messages",
+        "keine nachricht",
+    ]
+    .iter()
+    .any(|p| lower.contains(p));
+    empty.then(|| quoted(text))
 }
 
 /// The words of `text` saying who wrote its newest message: after "from"
@@ -144,6 +183,7 @@ pub(super) fn against<'a>(
         .filter(|r| !ours.contains(r) && r.chars().count() >= 2)
         .collect();
     let (writers, none) = authors(given);
+    let written = pools_written(given);
     sentences.into_iter().find_map(|text| {
         let stated = |line: String| {
             Some(Stated {
@@ -169,6 +209,18 @@ pub(super) fn against<'a>(
                     given.join(" and ")
                 )
             });
+        }
+        // 0.5.10 (run 11, 132: "In the “Release” pool, no messages have
+        // been sent yet." of a pool our lines give a newest message): no
+        // messages is said only of a pool whose line names none.
+        if let Some((pool, writer)) = said_empty(text).and_then(|named| {
+            written
+                .iter()
+                .find(|(pool, _)| named.iter().any(|n| n.eq_ignore_ascii_case(pool)))
+        }) {
+            return stated(format!(
+                "the line you were given says \u{201c}{pool}\u{201d}'s newest message is from \u{201c}{writer}\u{201d}"
+            ));
         }
         let said = author_said(text)?;
         let named = writers.iter().any(|w| {

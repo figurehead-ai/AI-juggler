@@ -879,6 +879,43 @@ fn a_clock_time_is_never_a_lead() {
     );
 }
 
+/// 0.5.10 (run 11: "I have read that there are no processes running.",
+/// "I read the records and found that no Mac is paired.", "I have read
+/// the records for notifications, and there are 9.", "I have no paired
+/// computers listed, as none are found in the records." went back as
+/// only Bot's own steps): a read narrated around its result is the
+/// result, said on its own ("There are no processes running."). `None`
+/// when no result is left once the read is taken off.
+pub(super) fn result_after_a_read(text: &str) -> Option<String> {
+    let lower = text.to_lowercase();
+    let mut rest = None;
+    for lead in ["found that ", "read that ", "shows that ", ", and "] {
+        if let Some(at) = lower.find(lead)
+            && speaks_of_the_pipeline(&text[..at + lead.len()])
+        {
+            rest = Some(text[at + lead.len()..].trim().to_owned());
+            break;
+        }
+    }
+    if rest.is_none()
+        && let Some(at) = lower.find(", as ")
+        && speaks_of_the_pipeline(&text[at..])
+        && !speaks_of_the_pipeline(&text[..at])
+    {
+        rest = Some(format!("{}.", text[..at].trim()));
+    }
+    let rest = rest.filter(|r| r.split_whitespace().count() >= 2)?;
+    if speaks_of_the_pipeline(&rest) {
+        return None;
+    }
+    let rest = rest
+        .strip_prefix("I have no ")
+        .map_or_else(|| rest.clone(), |r| format!("You have no {r}"));
+    let mut chars = rest.chars();
+    let first = chars.next()?;
+    Some(first.to_uppercase().chain(chars).collect())
+}
+
 #[cfg(test)]
 mod lead_tests {
     /// The control run, must 10: what was found after "that" stays.

@@ -939,6 +939,30 @@ impl Run<'_, '_> {
         }
     }
 
+    /// 0.5.10 (run 11, 131: "Who wrote the last message in my pool?" had
+    /// the pools' names and no writer): each listed pool's newest message
+    /// and who wrote it, from our own store; never guessed.
+    fn pools_writers(&self, rows: &[crate::features::bot::dto::BotRowInfo]) -> String {
+        use std::fmt::Write as _;
+        let mut out = String::new();
+        for row in rows
+            .iter()
+            .filter(|r| r.kind == crate::features::bot::dto::BotRowKind::Pool && !r.name_hidden)
+            .take(LISTED_MAX)
+        {
+            let newest = self.cx.reads.pool_messages(&row.id, 1).unwrap_or_default();
+            if let Some((_, sender, _, _)) = newest.first() {
+                let _ = write!(
+                    out,
+                    "; {}: newest message from {}",
+                    quoted(&row.title),
+                    quoted(&crate::features::bot::guard::guard_name(sender).cleaned),
+                );
+            }
+        }
+        out
+    }
+
     /// A record kind's listing: each by name with its handle and state (a
     /// task with its pool, a pool with how many tasks it holds: 220), how
     /// many are in each state (plainly when none is stuck: the gate's "Is
@@ -1027,6 +1051,7 @@ impl Run<'_, '_> {
                 order.join(", then ")
             );
         }
+        beside.push_str(&self.pools_writers(rows));
         match newest_rows(rows).as_slice() {
             [] => {
                 let _ = write!(beside, "; AI Juggler keeps no time of change for {noun}");

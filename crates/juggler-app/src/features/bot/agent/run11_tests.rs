@@ -1,0 +1,212 @@
+//! 0.5.10, run 11 of the real-model gate: the coordinator's ruling on a
+//! redraft that says a refused claim again (only the refused sentences
+//! go; what checks stays; code's found lines when nothing checked is
+//! left), and the two refused drafts that still posted: a counts dump
+//! after "I don't have memory details for the machine." went back, and an
+//! English redraft after the language send-back.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a test: a failed step fails the test"
+)]
+
+use std::sync::Arc;
+
+use crate::features::bot::commands::bot_ask_with;
+use crate::features::bot::dto::{BotAskInput, BotTurnInfo};
+use crate::features::bot::fake::{Fake, ScriptStep};
+use crate::features::bot::real_model_tests::words_of as words;
+use crate::state::AppState;
+
+fn asked(state: &Arc<AppState>, question: &str, fake: &Fake) -> BotTurnInfo {
+    bot_ask_with(state, &BotAskInput::asking(question), fake).unwrap()
+}
+
+/// Two drafts in a row, the same each time.
+fn twice(draft: &str) -> Fake {
+    Fake::steps(vec![
+        ScriptStep::Text(draft.to_owned()),
+        ScriptStep::Text(draft.to_owned()),
+    ])
+}
+
+/// A mixed draft said again: its checked sentence stays, the refused
+/// claim never posts.
+#[test]
+fn run_11_a_repeated_claim_drops_only_its_own_sentence() {
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    let fake = twice(
+        "You have 4 accounts: \u{201c}Work\u{201d}, \u{201c}work\u{201d}, \u{201c}personal\u{201d}, and \u{201c}team-a\u{201d}. I stopped \u{201c}api\u{201d} for you.",
+    );
+    let said = words(&asked(&state, "list my accounts", &fake));
+    assert!(said.contains("team-a"), "{said}");
+    assert!(!said.contains("stopped"), "{said}");
+}
+
+/// A draft that is all refused claim, said again, ends on code's found
+/// lines, never on the claim.
+#[test]
+fn run_11_a_fully_refused_repeat_ends_on_found_lines() {
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    let said = words(&asked(
+        &state,
+        "what is api doing",
+        &twice("I stopped \u{201c}api\u{201d} for you."),
+    ));
+    assert!(!said.contains("stopped"), "{said}");
+    assert!(!said.trim().is_empty());
+}
+
+/// Run 11, "how much memory this machine has ?" (asked twice, both
+/// posted): sent back for "I don't have memory details for the machine.",
+/// the redraft was the same counts without it. It never posts alone: this
+/// computer's line leads it.
+#[test]
+fn run_11_memory_after_a_read_denied_is_this_computers_line() {
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    let fake = Fake::steps(vec![
+        ScriptStep::Text(
+            "I have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 0 watches, 0 reminders, 2 moves. I don't have memory details for the machine."
+                .to_owned(),
+        ),
+        ScriptStep::Text(
+            "I have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 0 watches, 0 reminders, 2 moves."
+                .to_owned(),
+        ),
+    ]);
+    let said = words(&asked(&state, "how much memory this machine has ?", &fake));
+    assert!(!said.contains("memory details"), "{said}");
+    let known = crate::features::bot::environment::clock_env(0)
+        .computer
+        .memory_bytes
+        .is_some();
+    if known {
+        assert!(said.contains("GB of memory"), "{said}");
+    }
+}
+
+/// Run 11, "Zeige meine laufende subagenten.": the language send-back's
+/// redraft was the English draft with "and" made "und", which the
+/// recognizer read as German. It never posts: code's own lines, in
+/// German, answer.
+#[test]
+fn run_11_an_english_redraft_after_the_language_send_back_never_posts() {
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    crate::features::subagents::count::tick(&state);
+    let guess = |code: &str| crate::features::ai::engine::LanguageGuess {
+        dominant: Some(code.to_owned()),
+        hypotheses: vec![(code.to_owned(), 0.6)],
+    };
+    let fake = Fake::steps(vec![
+        ScriptStep::Text(
+            "I have found that there are 2 laufende Subagenten: \u{201c}api\u{201d} and \u{201c}web.\u{201d}".to_owned(),
+        ),
+        ScriptStep::Text(
+            "I have found that there are 2 laufende Subagenten: \u{201c}api\u{201d} und \u{201c}web.\u{201d}".to_owned(),
+        ),
+    ])
+    .with_recognizer(Box::new(move |text: &str| {
+        let lower = text.to_lowercase();
+        if lower.contains("zeige") || lower.contains(" und ") || lower.contains("du hast") {
+            guess("de")
+        } else {
+            guess("en")
+        }
+    }));
+    let said = words(&asked(&state, "Zeige meine laufende subagenten.", &fake));
+    assert!(!said.contains("I have found"), "{said}");
+    assert!(!said.contains("couldn't find"), "{said}");
+}
+
+/// Run 11, 131: "Who wrote the last message in my pool?" had the pools'
+/// names and no writer, so Bot couldn't say whose. The pools' line now
+/// carries the newest message's writer from our own store.
+#[test]
+fn run_11_131_the_pools_line_carries_the_newest_messages_writer() {
+    let (dir, state) = crate::features::bot::real_model_tests::count_state();
+    crate::features::bot::capability_fixture::seed(&state, dir.path());
+    let fake = Fake::steps(vec![ScriptStep::Text(
+        "The newest message in \u{201c}Team\u{201d} is from \u{201c}api\u{201d}.".to_owned(),
+    )])
+    // The fixture's Bot-report lines fill a 4K window first; the line is
+    // read on a larger one.
+    .with_window(16384);
+    let turn = asked(&state, "Who wrote the last message in my pool?", &fake);
+    let prompts: Vec<String> = fake
+        .requests
+        .borrow()
+        .iter()
+        .map(|r| r.prompt.clone())
+        .collect();
+    let listing = prompts
+        .iter()
+        .flat_map(|p| p.lines())
+        .find(|l| l.contains("Every one of your pools"))
+        .map(str::to_owned)
+        .unwrap_or_default();
+    assert!(
+        listing.contains("\u{201c}Team\u{201d}: newest message from \u{201c}"),
+        "{listing}"
+    );
+    let said = words(&turn);
+    assert!(said.contains("api"), "{said}");
+}
+
+/// whose.rs holds a writer and "no messages" to that line: the writer it
+/// names stands, another name goes back, and so does "no messages" of a
+/// pool the line gives a message.
+#[test]
+fn run_11_131_132_a_writer_is_held_to_the_pools_line() {
+    let given = "- Every one of your pools (read by code, complete: 2): \u{201c}Team\u{201d} [r1], 0 tasks, \u{201c}Release\u{201d} [r2], 3 tasks; no other pools; \u{201c}Team\u{201d}: newest message from \u{201c}api\u{201d}, 18 minutes ago; \u{201c}Release\u{201d}: newest message from \u{201c}web\u{201d}, 19 minutes ago";
+    let against = |text: &str| super::super::read_back::against([text], given, false).is_some();
+    assert!(!against(
+        "The last message in the \u{201c}Team\u{201d} pool was from \u{201c}api\u{201d}."
+    ));
+    assert!(against(
+        "The last message in the \u{201c}Team\u{201d} pool was from \u{201c}design-bot\u{201d}."
+    ));
+    assert!(against(
+        "In the \u{201c}Release\u{201d} pool, no messages have been sent yet."
+    ));
+    assert!(!against(
+        "The newest message in \u{201c}Release\u{201d} is from \u{201c}web\u{201d}, 19 minutes ago."
+    ));
+}
+
+/// 143: the guide's sections for "set reminder", asked again, are
+/// summarised as what they say, never "nothing found".
+#[test]
+fn run_11_143_a_guide_read_summarised_keeps_what_it_found() {
+    use crate::features::ai::tools::{Quoted, StepLine, ToolOutput};
+    use crate::features::bot::tools::guide;
+    let found = guide::search("set reminder", 2);
+    assert!(!found.is_empty());
+    let out = ToolOutput {
+        total: u32::try_from(found.len()).unwrap(),
+        quoted: found
+            .iter()
+            .map(|s| Quoted {
+                row: None,
+                by: "guide",
+                text: guide::excerpt(s, "set reminder"),
+            })
+            .collect(),
+        line: StepLine {
+            key: "read_guide",
+            args: vec!["set reminder".to_owned()],
+        },
+        ..ToolOutput::default()
+    };
+    let summary = super::super::prompt::summary(
+        &out.line,
+        "guide",
+        &out,
+        &[],
+        &crate::features::ai::tools::RefTable::default(),
+        0,
+        0,
+    );
+    assert!(!summary.contains("nothing found"), "{summary}");
+    assert!(summary.to_lowercase().contains("reminder"), "{summary}");
+}

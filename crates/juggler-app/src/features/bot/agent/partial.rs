@@ -65,6 +65,23 @@ pub fn passing_without(
     cx: &CheckCx<'_>,
     without: &[String],
 ) -> Option<Checked> {
+    // 0.5.9 (the coordinator's ruling: never a fragment): with the
+    // draft's lead sentence dropped, what is left ("You may need to check
+    // them.") answers nothing; the run ends on code's own words instead.
+    kept_sentences(args, cx, without).and_then(|(checked, lead)| lead.then_some(checked))
+}
+
+/// The sentences of `args` that pass on their own and together (as
+/// [`passing`]), those `without` names left out, and whether its lead
+/// sentence is among them (0.5.10, run 11, the coordinator's ruling: a
+/// redraft repeating a refused claim keeps every sentence that checks,
+/// the lead or not). `None` when no sentence passes.
+#[must_use]
+pub fn kept_sentences(
+    args: &serde_json::Value,
+    cx: &CheckCx<'_>,
+    without: &[String],
+) -> Option<(Checked, bool)> {
     // Class C ("It's hidden because it is not active yet." alone): a
     // sentence leaning on the one before it goes when that one went.
     let mut before_kept = true;
@@ -82,12 +99,6 @@ pub fn passing_without(
             ok_one.map(|c| (one, c))
         })
         .collect();
-    // 0.5.9 (the coordinator's ruling: never a fragment): with the
-    // draft's lead sentence dropped, what is left ("You may need to check
-    // them.") answers nothing; the run ends on code's own words instead.
-    if !lead_kept {
-        return None;
-    }
     let together = |ones: &[&serde_json::Value]| {
         serde_json::json!({
             "sentences": ones.iter().map(|one| one["sentences"][0].clone()).collect::<Vec<_>>(),
@@ -98,10 +109,10 @@ pub fn passing_without(
     let (first_one, first) = kept.first()?.clone();
     let all: Vec<&serde_json::Value> = kept.iter().map(|(one, _)| one).collect();
     if kept.len() == 1 {
-        return Some(first);
+        return Some((first, lead_kept));
     }
     if let Ok(checked) = check(&together(&all), cx) {
-        return Some(checked);
+        return Some((checked, lead_kept));
     }
     let mut so_far = vec![&first_one];
     let mut best = first;
@@ -113,5 +124,5 @@ pub fn passing_without(
             best = checked;
         }
     }
-    Some(best)
+    Some((best, lead_kept))
 }

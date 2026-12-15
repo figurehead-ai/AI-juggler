@@ -45,6 +45,9 @@ pub struct Fake {
     pub walk: &'static str,
     /// The walk steps asked, in order.
     pub walks: RefCell<Vec<Request>>,
+    /// 0.5.10 (run 11): the rule answers in step mode (the loop's steps,
+    /// each request's own answer).
+    rule_steps: bool,
 }
 
 /// A fake embedder: a text's embedding.
@@ -82,6 +85,17 @@ impl Fake {
             engine: "apple_builtin".to_owned(),
             walk: "go_on",
             walks: RefCell::new(Vec::new()),
+            rule_steps: false,
+        }
+    }
+
+    /// The fake in step mode, each step answered by `rule` from its own
+    /// request (a loop per project, each answered as its question asks).
+    #[must_use]
+    pub fn stepping(rule: Rule) -> Self {
+        Self {
+            rule_steps: true,
+            ..Self::with(rule)
         }
     }
 
@@ -181,7 +195,7 @@ impl BotModel for Fake {
     /// In step mode only: the rule answers as an engine without guided
     /// steps does (the single-shot path, ADR-0040 §8).
     fn runs_steps(&self) -> bool {
-        !self.script.is_empty()
+        self.rule_steps || !self.script.is_empty()
     }
 
     fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
