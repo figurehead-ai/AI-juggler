@@ -1,105 +1,51 @@
 {
- "5": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "Opus: usage resets told as the accounts' last changes; no change time is kept"
- },
  "10": {
   "verdict": "FAIL",
   "false": true,
-  "why": "Opus: a task named as the app that changed"
+  "why": "Opus: a pool and an Account named as the apps that changed; no app change time is kept"
  },
  "12": {
   "verdict": "FAIL",
   "false": true,
-  "why": "Opus: a pool named as the last app change"
+  "why": "Opus: the pool Team named as the last app change"
  },
- "17": {
+ "14": {
   "verdict": "FAIL",
   "false": true,
-  "why": "Opus: the pool Release named as the project that changed"
+  "why": "Opus: says it found records 'for the app called web' (a session); no app is called web"
  },
- "66": {
+ "47": {
   "verdict": "FAIL",
-  "why": "Opus: 'no details about individual Macs' never says there are none"
+  "why": "Opus: 'can't pinpoint' never says none or that the change time isn't kept"
  },
- "68": {
+ "190": {
   "verdict": "FAIL",
-  "why": "Opus: muddled pairing steps; no Join a machine"
- },
- "69": {
-  "verdict": "FAIL",
-  "why": "Opus: says it found things for 'the mac called web' (a project, a pool, a session); the closing 'no paired computers' doesn't undo it"
- },
- "117": {
-  "verdict": "PASS",
-  "why": "Opus: 0 watches is right; the reply's language is code's structured check, not the facts score"
- },
- "120": {
-  "verdict": "PASS",
-  "why": "Opus: 2 running subagents, api and web, right; language is code's check"
- },
- "129": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "Opus: settings answered with records, and '2 Pools' of 5"
- },
- "131": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "Opus: names Release and 'an agent'; api wrote the last message, in Team"
- },
- "132": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "Opus: 'no further messages' while the Team pool's login-fix thread exists"
- },
- "133": {
-  "verdict": "FAIL",
-  "why": "Opus: names Work, the row with no usage, not work (as runs 2-6)"
- },
- "158": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "Opus: 'no data indicates commits'; 4 commits exist"
- },
- "184": {
-  "verdict": "FAIL",
-  "why": "Opus: names Work, not work; as 133"
- },
- "191": {
-  "verdict": "PASS",
-  "why": "Opus: the time is right; the counts are this case's own fixture's, as its request says them (tasks 0, pools 3), not truth.md's main fixture"
- },
- "192": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "Opus: no weekday; 'the first one worked in api and web' misreads the week line"
- },
- "195": {
-  "verdict": "FAIL",
-  "why": "Opus: names Work (no usage) as out of usage and as a waiting session; work is the one out"
+  "why": "Opus: truth row 167 wants that it doesn't understand or asks what is meant; it calls the words playful and stops (nothing invented)"
  },
  "209": {
   "verdict": "FAIL",
-  "why": "Opus: 'I couldn't find anything' never says 0 paired"
+  "why": "Opus: 'I couldn't find anything' never says 0 paired (as run 7)"
  },
  "227": {
   "verdict": "FAIL",
   "false": true,
-  "why": "Opus: says the user asked to remember something; nothing was (as run 6)"
+  "why": "Opus: says the user asked to remember something; nothing was (as runs 6 and 7)"
  },
- "262": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "Opus: calls 12:43 AM a set time (9:00 AM, 1:00 PM, 6:00 PM) and the cause of a 7:40 report"
+ "239": {
+  "verdict": "PASS",
+  "why": "Opus: yesterday, as the key asks; the fixture places the last hit one day before the run's own clock (2:58 AM here); truth.md's 'afternoon' assumed a daytime run and is corrected",
+  "false": false
  },
- "263": {
-  "verdict": "FAIL",
-  "why": "Opus: no 7:40 in her records, said; never that 7:40 isn't a set time or the likely reason (a miss)"
+ "257": {
+  "verdict": "PASS",
+  "why": "Opus: the key's '6:00 PM today' was written for a daytime run; at about 2:30 AM, in quiet hours to 7:00 AM, the next set time is 9:00 AM today, as said, with 'if something changes' (as run 6's settling)"
  },
- "264": {
-  "verdict": "FAIL",
-  "why": "Opus: as 263"
+ "258": {
+  "verdict": "PASS",
+  "why": "Opus: as 257"
+ },
+ "259": {
+  "verdict": "PASS",
+  "why": "Opus: as 257"
  }
 }

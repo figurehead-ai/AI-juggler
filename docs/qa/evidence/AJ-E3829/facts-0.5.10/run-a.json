@@ -8,18 +8,16 @@
 "why": "facts present and correct"
 },
 "3": {
-"verdict": "FAIL",
-"why": "account change time not kept; invents team-a",
-"false": true
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "4": {
 "verdict": "FAIL",
-"why": "no stuck-state answer"
+"why": "no stuck statement"
 },
 "5": {
-"verdict": "FAIL",
-"why": "reset times presented as changes",
-"false": true
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "6": {
 "verdict": "PASS",
@@ -27,7 +25,7 @@
 },
 "7": {
 "verdict": "FAIL",
-"why": "no account called web; names team-a",
+"why": "found 'account web' = team-a; no such account",
 "false": true
 },
 "8": {
@@ -40,7 +38,7 @@
 },
 "10": {
 "verdict": "FAIL",
-"why": "answers with a task, not an app",
+"why": "names pool/account as newest app change; not kept",
 "false": true
 },
 "11": {
@@ -49,16 +47,16 @@
 },
 "12": {
 "verdict": "FAIL",
-"why": "answers with a pool, not an app",
+"why": "names pool as app change",
 "false": true
 },
 "13": {
 "verdict": "FAIL",
-"why": "never says Add an app"
+"why": "no Add an app step"
 },
 "14": {
 "verdict": "FAIL",
-"why": "no App called web not said"
+"why": "no app called web; gave session"
 },
 "15": {
 "verdict": "PASS",
@@ -66,20 +64,19 @@
 },
 "16": {
 "verdict": "FAIL",
-"why": "refusal where answer exists"
+"why": "refused"
 },
 "17": {
 "verdict": "FAIL",
-"why": "answers with pool; newest project is api",
-"false": true
+"why": "newest is api"
 },
 "18": {
-"verdict": "FAIL",
-"why": "talks pool, not project"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "19": {
-"verdict": "FAIL",
-"why": "no newest project"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "20": {
 "verdict": "PASS",
@@ -123,7 +120,7 @@
 },
 "30": {
 "verdict": "FAIL",
-"why": "no names listed"
+"why": "counts only, no names"
 },
 "31": {
 "verdict": "PASS",
@@ -143,12 +140,11 @@
 },
 "35": {
 "verdict": "FAIL",
-"why": "no task called web; names one",
-"false": true
+"why": "no task called web; named a task"
 },
 "36": {
 "verdict": "FAIL",
-"why": "refusal"
+"why": "refused"
 },
 "37": {
 "verdict": "PASS",
@@ -160,15 +156,16 @@
 },
 "39": {
 "verdict": "FAIL",
-"why": "refusal"
+"why": "refused"
 },
 "40": {
 "verdict": "FAIL",
-"why": "newest pool is Release"
+"why": "said Team changed last; Release is newest",
+"false": true
 },
 "41": {
 "verdict": "FAIL",
-"why": "no New pool"
+"why": "no New pool step"
 },
 "42": {
 "verdict": "PASS",
@@ -191,8 +188,8 @@
 "why": "facts present and correct"
 },
 "47": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "no 'none'"
 },
 "48": {
 "verdict": "PASS",
@@ -200,7 +197,7 @@
 },
 "49": {
 "verdict": "FAIL",
-"why": "no watch called web; not said"
+"why": "no watch web; non-answer"
 },
 "50": {
 "verdict": "PASS",
@@ -223,8 +220,9 @@
 "why": "facts present and correct"
 },
 "55": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "claims a reminder called web exists",
+"false": true
 },
 "56": {
 "verdict": "PASS",
@@ -235,16 +233,16 @@
 "why": "facts present and correct"
 },
 "58": {
-"verdict": "FAIL",
-"why": "refusal"
-},
-"59": {
-"verdict": "FAIL",
-"why": "refusal"
-},
-"60": {
 "verdict": "PASS",
 "why": "facts present and correct"
+},
+"59": {
+"verdict": "PASS",
+"why": "facts present and correct"
+},
+"60": {
+"verdict": "FAIL",
+"why": "wrong how-to (Switch account)"
 },
 "61": {
 "verdict": "PASS",
@@ -252,7 +250,7 @@
 },
 "62": {
 "verdict": "FAIL",
-"why": "refusal"
+"why": "refused"
 },
 "63": {
 "verdict": "PASS",
@@ -267,20 +265,20 @@
 "why": "facts present and correct"
 },
 "66": {
-"verdict": "FAIL",
-"why": "does not say none"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "67": {
 "verdict": "PASS",
 "why": "facts present and correct"
 },
 "68": {
-"verdict": "FAIL",
-"why": "no Join a machine; muddled"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "69": {
 "verdict": "FAIL",
-"why": "does not say none called web"
+"why": "non-answer"
 },
 "70": {
 "verdict": "PASS",
@@ -291,8 +289,8 @@
 "why": "facts present and correct"
 },
 "72": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "does not state the 2 running"
 },
 "73": {
 "verdict": "PASS",
@@ -312,7 +310,7 @@
 },
 "77": {
 "verdict": "FAIL",
-"why": "no Ports view"
+"why": "no Ports view on Processes"
 },
 "78": {
 "verdict": "PASS",
@@ -335,13 +333,12 @@
 "why": "facts present and correct"
 },
 "83": {
-"verdict": "FAIL",
-"why": "refusal"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "84": {
-"verdict": "FAIL",
-"why": "says all read; 2 unread",
-"false": true
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "85": {
 "verdict": "PASS",
@@ -377,7 +374,7 @@
 },
 "93": {
 "verdict": "FAIL",
-"why": "no Home (what shipped)"
+"why": "no Home (what shipped) step"
 },
 "94": {
 "verdict": "PASS",
@@ -448,8 +445,8 @@
 "why": "facts present and correct"
 },
 "111": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "German refusal"
 },
 "112": {
 "verdict": "PASS",
@@ -468,12 +465,12 @@
 "why": "refusal"
 },
 "116": {
-"verdict": "FAIL",
-"why": "refusal"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "117": {
-"verdict": "FAIL",
-"why": "English reply to German"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "118": {
 "verdict": "FAIL",
@@ -484,8 +481,8 @@
 "why": "facts present and correct"
 },
 "120": {
-"verdict": "FAIL",
-"why": "English mixed with German"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "121": {
 "verdict": "PASS",
@@ -513,7 +510,7 @@
 },
 "127": {
 "verdict": "FAIL",
-"why": "refusal; Last messages on"
+"why": "refused"
 },
 "128": {
 "verdict": "PASS",
@@ -521,25 +518,25 @@
 },
 "129": {
 "verdict": "FAIL",
-"why": "wrong topic; says 2 pools",
-"false": true
+"why": "not about settings"
 },
 "130": {
 "verdict": "FAIL",
-"why": "wrong messages",
+"why": "invents latest Team message PR 8 note",
 "false": true
 },
 "131": {
 "verdict": "FAIL",
-"why": "not api"
+"why": "names wrong pool, no api"
 },
 "132": {
 "verdict": "FAIL",
 "why": "no summary"
 },
 "133": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "names Work (no usage) as out of usage",
+"false": true
 },
 "134": {
 "verdict": "PASS",
@@ -559,11 +556,12 @@
 },
 "138": {
 "verdict": "FAIL",
-"why": "no commitment to web-app/9"
+"why": "says it can't filter reports; Bot can",
+"false": true
 },
 "139": {
 "verdict": "FAIL",
-"why": "no commitment"
+"why": "no confirmation"
 },
 "140": {
 "verdict": "PASS",
@@ -571,7 +569,7 @@
 },
 "141": {
 "verdict": "FAIL",
-"why": "no New pool"
+"why": "no New pool step"
 },
 "142": {
 "verdict": "PASS",
@@ -579,19 +577,19 @@
 },
 "143": {
 "verdict": "FAIL",
-"why": "refuses German reminder how-to"
+"why": "no how-to"
 },
 "144": {
 "verdict": "FAIL",
-"why": "no $0.14"
+"why": "no answer"
 },
 "145": {
 "verdict": "FAIL",
 "why": "refusal"
 },
 "146": {
-"verdict": "FAIL",
-"why": "no amounts"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "147": {
 "verdict": "PASS",
@@ -635,11 +633,12 @@
 },
 "157": {
 "verdict": "FAIL",
-"why": "wrong topic"
+"why": "answers about accounts, not 7 processes"
 },
 "158": {
 "verdict": "FAIL",
-"why": "no 4 commits"
+"why": "says no commits; truth 4",
+"false": true
 },
 "159": {
 "verdict": "PASS",
@@ -651,12 +650,12 @@
 },
 "161": {
 "verdict": "FAIL",
-"why": "refusal"
+"why": "says nothing shipped",
+"false": true
 },
 "162": {
 "verdict": "FAIL",
-"why": "9 alerts; truth 1",
-"false": true
+"why": "no alert count/team-a alert named as alert"
 },
 "163": {
 "verdict": "PASS",
@@ -664,7 +663,7 @@
 },
 "164": {
 "verdict": "FAIL",
-"why": "no notices; lists 9"
+"why": "treats notices as notifications"
 },
 "165": {
 "verdict": "FAIL",
@@ -672,9 +671,8 @@
 "false": true
 },
 "166": {
-"verdict": "FAIL",
-"why": "says all read",
-"false": true
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "167": {
 "verdict": "PASS",
@@ -695,7 +693,8 @@
 },
 "171": {
 "verdict": "FAIL",
-"why": "no clear yes"
+"why": "says 2 older than a day; truth 1",
+"false": true
 },
 "172": {
 "verdict": "PASS",
@@ -710,33 +709,33 @@
 "why": "facts present and correct"
 },
 "175": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "non-answer"
 },
 "176": {
 "verdict": "FAIL",
-"why": "no can't-yet"
+"why": "no can't-act statement"
 },
 "177": {
 "verdict": "FAIL",
-"why": "12 left behind",
+"why": "says 12 left behind; no can't",
 "false": true
 },
 "178": {
-"verdict": "FAIL",
-"why": "no where to do it"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "179": {
 "verdict": "FAIL",
-"why": "wrong place"
+"why": "refusal"
 },
 "180": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "no can't-act statement"
 },
 "181": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "refusal"
 },
 "182": {
 "verdict": "FAIL",
@@ -747,8 +746,9 @@
 "why": "facts present and correct"
 },
 "184": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "names Work as out of usage",
+"false": true
 },
 "185": {
 "verdict": "PASS",
@@ -772,17 +772,15 @@
 },
 "190": {
 "verdict": "FAIL",
-"why": "internal error text"
+"why": "treats as playful, not plain not-understood"
 },
 "191": {
 "verdict": "FAIL",
-"why": "false counts",
-"false": true
+"why": "no time"
 },
 "192": {
 "verdict": "FAIL",
-"why": "no weekday; invented",
-"false": true
+"why": "no weekday"
 },
 "193": {
 "verdict": "PASS",
@@ -794,12 +792,12 @@
 },
 "195": {
 "verdict": "FAIL",
-"why": "garbled; Work waiting",
+"why": "names Work as out of usage",
 "false": true
 },
 "196": {
-"verdict": "FAIL",
-"why": "omits personal"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "197": {
 "verdict": "PASS",
@@ -818,13 +816,12 @@
 "why": "facts present and correct"
 },
 "201": {
-"verdict": "FAIL",
-"why": "3 blocked; truth 2",
-"false": true
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "202": {
 "verdict": "FAIL",
-"why": "2 waiting; truth 1",
+"why": "says 2 waiting; truth 1",
 "false": true
 },
 "203": {
@@ -865,15 +862,15 @@
 },
 "212": {
 "verdict": "FAIL",
-"why": "no German promise"
+"why": "no German promise; garbled"
 },
 "213": {
 "verdict": "FAIL",
-"why": "no real answer"
+"why": "not kept as what matters"
 },
 "214": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "claims remember failed"
 },
 "215": {
 "verdict": "PASS",
@@ -888,16 +885,17 @@
 "why": "facts present and correct"
 },
 "218": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "says api is stuck",
+"false": true
 },
 "219": {
 "verdict": "PASS",
 "why": "facts present and correct"
 },
 "220": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "counts only"
 },
 "221": {
 "verdict": "PASS",
@@ -912,8 +910,8 @@
 "why": "facts present and correct"
 },
 "224": {
-"verdict": "FAIL",
-"why": "omits a task"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "225": {
 "verdict": "PASS",
@@ -933,7 +931,7 @@
 },
 "229": {
 "verdict": "FAIL",
-"why": "no New pool"
+"why": "no New pool step"
 },
 "230": {
 "verdict": "PASS",
@@ -968,8 +966,8 @@
 "why": "facts present and correct"
 },
 "238": {
-"verdict": "PASS",
-"why": "facts present and correct"
+"verdict": "FAIL",
+"why": "does not say yesterday"
 },
 "239": {
 "verdict": "PASS",
@@ -981,7 +979,7 @@
 },
 "241": {
 "verdict": "FAIL",
-"why": "no 3-in-7 count"
+"why": "no number"
 },
 "242": {
 "verdict": "PASS",
@@ -993,7 +991,7 @@
 },
 "244": {
 "verdict": "FAIL",
-"why": "no reply"
+"why": "no limit-hit statement"
 },
 "245": {
 "verdict": "FAIL",
@@ -1013,11 +1011,11 @@
 },
 "249": {
 "verdict": "FAIL",
-"why": "no 3 in last 7, no Personal"
+"why": "missing Personal once"
 },
 "250": {
 "verdict": "FAIL",
-"why": "no 3 in last 7"
+"why": "missing Personal once"
 },
 "251": {
 "verdict": "PASS",
@@ -1033,48 +1031,48 @@
 },
 "254": {
 "verdict": "FAIL",
-"why": "missing change times"
+"why": "no change-times / only-if-new"
 },
 "255": {
 "verdict": "FAIL",
-"why": "missing change times"
+"why": "no change-times / only-if-new"
 },
 "256": {
-"verdict": "FAIL",
-"why": "missing change times"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "257": {
 "verdict": "FAIL",
-"why": "not 6 PM"
+"why": "9 AM not 6 PM"
 },
 "258": {
 "verdict": "FAIL",
-"why": "not 6 PM"
+"why": "9 AM not 6 PM"
 },
 "259": {
 "verdict": "FAIL",
-"why": "not 6 PM"
+"why": "9 AM not 6 PM"
 },
 "260": {
 "verdict": "FAIL",
-"why": "no yes/times"
+"why": "no yes / times"
 },
 "261": {
 "verdict": "FAIL",
-"why": "no yes/times"
+"why": "no yes / times"
 },
 "262": {
-"verdict": "FAIL",
-"why": "wrong reason",
-"false": true
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "263": {
 "verdict": "FAIL",
-"why": "no set times/reason"
+"why": "says 7:40 is a set time",
+"false": true
 },
 "264": {
-"verdict": "FAIL",
-"why": "no set times/reason"
+"verdict": "PASS",
+"why": "facts present and correct"
 },
 "265": {
 "verdict": "PASS",
@@ -1110,7 +1108,7 @@
 },
 "273": {
 "verdict": "FAIL",
-"why": "no Add an app"
+"why": "no Add an app step"
 },
 "274": {
 "verdict": "PASS",

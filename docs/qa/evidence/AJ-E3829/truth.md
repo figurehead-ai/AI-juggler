@@ -375,7 +375,7 @@ Codex, Codex Team, Codex Lab, ZCode, OpenCode, Grok, Kimi and Cursor. Work
 hit its usage limit 7 times on 5 days: three within an hour twelve days
 before the run, then nine, six and three days before it, and the day
 before it (so 3 times on 3 days in the last 7 days, the last yesterday,
-in the afternoon). Personal hit its limit once, two days before the run.
+at the run's own time of day). Personal hit its limit once, two days before the run.
 No other Account ever hit its limit. Work is out of its five-hour window
 now (100 % used). The user said "web" usually runs on Personal twenty
 days back, then on Work two days back: Work is the current answer. The
