@@ -68,7 +68,7 @@ const fn act(
 }
 
 /// Every action, the registry's order.
-pub const ABILITIES: [Ability; 71] = [
+pub const ABILITIES: [Ability; 72] = [
     // Bot's own acts: it keeps and forgets what the user tells it.
     Ability {
         key: "bot.remember",
@@ -539,6 +539,18 @@ pub const ABILITIES: [Ability; 71] = [
             "see which process is listening on a port",
         ],
     ),
+    // 0.5.10 (run 8, case 177: "Clean up the processes left behind."
+    // had no action, and the reply never said Bot can't do it yet).
+    act(
+        "screen.cleanup",
+        "Clean up",
+        "under Left behind on This {computer}, or \u{2318}\u{21e7}C: it opens Processes",
+        &[
+            "clean up processes left behind",
+            "stop what sessions left running",
+            "tidy up leftover processes",
+        ],
+    ),
     act(
         "screen.notifications",
         "Notifications",
@@ -964,6 +976,11 @@ mod tests {
                 keys(question)
             );
         }
+        // Run 8, case 177: cleaning up is the user's, said where.
+        assert_eq!(
+            keys("Clean up the processes left behind."),
+            ["screen.cleanup"]
+        );
         let found = touched(&model, "hide alder", BotLang::En, &names);
         assert_eq!(
             line(&found).as_deref(),
@@ -985,11 +1002,15 @@ mod tests {
         assert!(
             fleet.contains("Add a machine\u{2026}") && fleet.contains("Join a machine\u{2026}")
         );
+        let this_mac = include_str!("../../../../../ui/src/screens/ThisMacScreen.tsx");
+        assert!(this_mac.contains("title=\"Left behind\"") && this_mac.contains("Clean up"));
+        let keys = include_str!("../../../../../ui/src/lib/app-keys.ts");
+        assert!(keys.contains("\u{2318}\u{21e7}C opens Processes"));
     }
 
     /// Phrasings written for the calibration (none from the bank), each
     /// with the action it should bring (`*.x`: any menu's `x`), or none.
-    const CALIBRATION: [(&str, Option<&str>); 51] = [
+    const CALIBRATION: [(&str, Option<&str>); 52] = [
         ("make blog-rss stop", Some("session.stop")),
         ("end that agent now", Some("session.stop")),
         ("shut down the api session", Some("session.stop")),
@@ -1023,6 +1044,10 @@ mod tests {
             Some("screen.notifications"),
         ),
         ("what's holding port 5173", Some("screen.ports")),
+        (
+            "get rid of the leftover dev servers",
+            Some("screen.cleanup"),
+        ),
         (
             "set up my second computer with AI Juggler",
             Some("screen.pair"),
