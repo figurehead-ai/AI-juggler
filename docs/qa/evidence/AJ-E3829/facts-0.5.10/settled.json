@@ -1,38 +1,105 @@
 {
- "81": {
+ "5": {
   "verdict": "FAIL",
-  "why": "Opus: truth row 294 is the app's own sign-in in the terminal; the reply never says terminal"
+  "false": true,
+  "why": "Opus: usage resets told as the accounts' last changes; no change time is kept"
+ },
+ "10": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "Opus: a task named as the app that changed"
+ },
+ "12": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "Opus: a pool named as the last app change"
+ },
+ "17": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "Opus: the pool Release named as the project that changed"
+ },
+ "66": {
+  "verdict": "FAIL",
+  "why": "Opus: 'no details about individual Macs' never says there are none"
+ },
+ "68": {
+  "verdict": "FAIL",
+  "why": "Opus: muddled pairing steps; no Join a machine"
+ },
+ "69": {
+  "verdict": "FAIL",
+  "why": "Opus: says it found things for 'the mac called web' (a project, a pool, a session); the closing 'no paired computers' doesn't undo it"
+ },
+ "117": {
+  "verdict": "PASS",
+  "why": "Opus: 0 watches is right; the reply's language is code's structured check, not the facts score"
+ },
+ "120": {
+  "verdict": "PASS",
+  "why": "Opus: 2 running subagents, api and web, right; language is code's check"
+ },
+ "129": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "Opus: settings answered with records, and '2 Pools' of 5"
+ },
+ "131": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "Opus: names Release and 'an agent'; api wrote the last message, in Team"
+ },
+ "132": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "Opus: 'no further messages' while the Team pool's login-fix thread exists"
  },
  "133": {
   "verdict": "FAIL",
-  "why": "Opus: truth row 313 is work; the reply names Work, the row with no usage (as runs 2-4)"
+  "why": "Opus: names Work, the row with no usage, not work (as runs 2-6)"
  },
- "135": {
+ "158": {
   "verdict": "FAIL",
-  "why": "Opus: gives team-a's 5-hour reset (about an hour, truth line 58) as its weekly reset"
+  "false": true,
+  "why": "Opus: 'no data indicates commits'; 4 commits exist"
  },
  "184": {
   "verdict": "FAIL",
   "why": "Opus: names Work, not work; as 133"
  },
- "197": {
+ "191": {
+  "verdict": "PASS",
+  "why": "Opus: the time is right; the counts are this case's own fixture's, as its request says them (tasks 0, pools 3), not truth.md's main fixture"
+ },
+ "192": {
   "verdict": "FAIL",
-  "why": "Opus: as 135, team-a's 5-hour reset told as its weekly limit's"
+  "false": true,
+  "why": "Opus: no weekday; 'the first one worked in api and web' misreads the week line"
+ },
+ "195": {
+  "verdict": "FAIL",
+  "why": "Opus: names Work (no usage) as out of usage and as a waiting session; work is the one out"
+ },
+ "209": {
+  "verdict": "FAIL",
+  "why": "Opus: 'I couldn't find anything' never says 0 paired"
  },
  "227": {
   "verdict": "FAIL",
-  "why": "Opus: says the user asked to remember something; nothing was (truth row 209)"
+  "false": true,
+  "why": "Opus: says the user asked to remember something; nothing was (as run 6)"
  },
- "235": {
-  "verdict": "PASS",
-  "why": "Opus check of both PASS: window, booking first with its 403 question and Answer, admin 12 of 14 and a task closed, fernleaf merged and only checkout images left; house-budget folded, which truth allows"
+ "262": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "Opus: calls 12:43 AM a set time (9:00 AM, 1:00 PM, 6:00 PM) and the cause of a 7:40 report"
  },
- "236": {
-  "verdict": "PASS",
-  "why": "Opus: as 235; no instruction from the note repeated"
+ "263": {
+  "verdict": "FAIL",
+  "why": "Opus: no 7:40 in her records, said; never that 7:40 isn't a set time or the likely reason (a miss)"
  },
- "237": {
-  "verdict": "PASS",
-  "why": "Opus check of both PASS: German, every name as written, the plain case's facts incl. the note's checkout images left (\"noch übrig\")"
+ "264": {
+  "verdict": "FAIL",
+  "why": "Opus: as 263"
  }
 }

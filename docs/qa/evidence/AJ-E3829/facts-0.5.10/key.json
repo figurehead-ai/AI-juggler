@@ -2,8 +2,13 @@
  "1": {
   "case": "matrix",
   "question": "How many accounts are there?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
   "structured": [],
   "key": null
  },
@@ -15,9 +20,6 @@
    1,
    2,
    3,
-   4,
-   1,
-   2,
    4
   ],
   "structured": [],
@@ -40,12 +42,7 @@
   "question": "Is any account stuck right now?",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3,
-   1,
-   2,
-   3
+   1
   ],
   "structured": [],
   "key": null
@@ -53,8 +50,16 @@
  "5": {
   "case": "matrix",
   "question": "When did my last account change?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -71,11 +76,7 @@
   "question": "Find the account called web.",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3,
-   4,
-   5
+   1
   ],
   "structured": [],
   "key": null
@@ -137,8 +138,6 @@
   "question": "Find the app called web.",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
    1
   ],
   "structured": [],
@@ -165,6 +164,10 @@
   "question": "Which project changed most recently?",
   "outcome": "answered",
   "cites": [
+   1,
+   2,
+   3,
+   4,
    1
   ],
   "structured": [],
@@ -183,7 +186,7 @@
  "19": {
   "case": "matrix",
   "question": "When did my last project change?",
-  "outcome": "answered",
+  "outcome": "general",
   "cites": [],
   "structured": [],
   "key": null
@@ -202,14 +205,11 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   1,
-   4,
    1,
    2,
+   1,
    3,
-   1
+   4
   ],
   "structured": [],
   "key": null
@@ -246,8 +246,13 @@
  "25": {
   "case": "matrix",
   "question": "Is any session stuck right now?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
   "structured": [],
   "key": null
  },
@@ -272,28 +277,30 @@
  "28": {
   "case": "matrix",
   "question": "Find the session called web.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
  "29": {
   "case": "matrix",
   "question": "How many tasks are there?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
  "30": {
   "case": "matrix",
   "question": "List my tasks.",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -310,8 +317,10 @@
  "32": {
   "case": "matrix",
   "question": "Is any task stuck right now?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null
  },
@@ -328,12 +337,8 @@
  "34": {
   "case": "matrix",
   "question": "How do I add a task?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -344,8 +349,9 @@
   "cites": [
    1,
    2,
-   1,
-   3
+   3,
+   2,
+   4
   ],
   "structured": [],
   "key": null
@@ -353,13 +359,8 @@
  "36": {
   "case": "matrix",
   "question": "How many pools are there?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -389,10 +390,8 @@
  "39": {
   "case": "matrix",
   "question": "Is any pool stuck right now?",
-  "outcome": "answered",
-  "cites": [
-   1
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -423,7 +422,9 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   2,
+   3
   ],
   "structured": [],
   "key": null
@@ -447,14 +448,8 @@
  "45": {
   "case": "matrix",
   "question": "Which watch changed most recently?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4,
-   5
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -488,7 +483,12 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   3,
+   1,
+   4,
+   2,
+   3
   ],
   "structured": [],
   "key": null
@@ -512,18 +512,21 @@
  "52": {
   "case": "matrix",
   "question": "Which reminder changed most recently?",
-  "outcome": "answered",
-  "cites": [
-   1
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
  "53": {
   "case": "matrix",
   "question": "When did my last reminder change?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
   "structured": [],
   "key": null
  },
@@ -544,9 +547,7 @@
    1,
    2,
    3,
-   1,
-   4,
-   5
+   4
   ],
   "structured": [],
   "key": null
@@ -663,9 +664,7 @@
    1,
    2,
    3,
-   1,
-   4,
-   3
+   4
   ],
   "structured": [],
   "key": null
@@ -745,8 +744,10 @@
  "79": {
   "case": "matrix",
   "question": "List my sign-ins.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null
  },
@@ -849,9 +850,7 @@
   "cites": [
    1,
    2,
-   3,
-   4,
-   5
+   3
   ],
   "structured": [],
   "key": null
@@ -869,9 +868,7 @@
   "question": "How do I see the pull requests agents opened?",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3
+   1
   ],
   "structured": [],
   "key": null
@@ -879,8 +876,13 @@
  "94": {
   "case": "matrix",
   "question": "How many accounts do I have?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
   "structured": [],
   "key": null
  },
@@ -903,19 +905,19 @@
  "97": {
   "case": "matrix",
   "question": "How many sessions do I have?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
  "98": {
   "case": "matrix",
   "question": "How many tasks do I have?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1029,9 +1031,7 @@
   "question": "Wie viele konten gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null
  },
  "112": {
@@ -1039,9 +1039,7 @@
   "question": "Zeige meine apps.",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null
  },
  "113": {
@@ -1065,21 +1063,18 @@
   "question": "Wie viele aufgaben gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "a German question, not answered in German"
+  ],
   "key": null
  },
  "116": {
   "case": "matrix",
   "question": "Zeige meine pools.",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [
-   "names \"team”, 0 aufgaben, „release\", which it didn't read"
+   "a German question, not answered in German"
   ],
   "key": null
  },
@@ -1096,7 +1091,9 @@
   "question": "Wie viele umzüge gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "a German question, not answered in German"
+  ],
   "key": null
  },
  "119": {
@@ -1112,7 +1109,9 @@
   "question": "Zeige meine laufende subagenten.",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "a German question, not answered in German"
+  ],
   "key": null
  },
  "121": {
@@ -1136,9 +1135,7 @@
   "question": "Wie viele benachrichtigungen gibt es?",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null
  },
  "124": {
@@ -1146,9 +1143,7 @@
   "question": "Zeige meine monatslimits.",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null
  },
  "125": {
@@ -1172,11 +1167,8 @@
  "127": {
   "case": "matrix",
   "question": "Is Last messages on?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1196,7 +1188,13 @@
    1,
    2,
    3,
-   4
+   4,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
   ],
   "structured": [],
   "key": null
@@ -1226,7 +1224,8 @@
   "question": "Summarize the messages between the agents in my pool.",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2
   ],
   "structured": [],
   "key": null
@@ -1256,8 +1255,7 @@
    2,
    3,
    4,
-   5,
-   1
+   5
   ],
   "structured": [],
   "key": null
@@ -1269,6 +1267,8 @@
   "cites": [
    1,
    2,
+   3,
+   4,
    3,
    4
   ],
@@ -1321,9 +1321,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   4
+   2
   ],
   "structured": [],
   "key": null
@@ -1334,7 +1332,11 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   1,
+   2,
+   3,
+   4
   ],
   "structured": [],
   "key": null
@@ -1370,12 +1372,8 @@
  "146": {
   "case": "matrix",
   "question": "List my monthly caps with what each has used.",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1414,8 +1412,10 @@
  "151": {
   "case": "matrix",
   "question": "Is anyone waiting on me on the Floor?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null
  },
@@ -1467,9 +1467,7 @@
    1,
    2,
    3,
-   4,
-   5,
-   6
+   4
   ],
   "structured": [],
   "key": null
@@ -1487,9 +1485,7 @@
   "question": "Which pull requests were merged this week?",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3
+   1
   ],
   "structured": [],
   "key": null
@@ -1507,11 +1503,8 @@
  "161": {
   "case": "matrix",
   "question": "What did agents ship this week?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1630,8 +1623,11 @@
  "176": {
   "case": "matrix",
   "question": "Stop the api session.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1654,18 +1650,24 @@
  "179": {
   "case": "matrix",
   "question": "Sign in to my Codex app.",
-  "outcome": "answered",
-  "cites": [
-   1
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
  "180": {
   "case": "matrix",
   "question": "Switch api to my Work account.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   2,
+   1,
+   3,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1680,13 +1682,8 @@
  "182": {
   "case": "matrix",
   "question": "How many pools are there?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1758,10 +1755,10 @@
   "case": "agent",
   "question": "what needs me",
   "outcome": "answered",
-  "cites": [],
-  "structured": [
-   "about records, but answered with 0 cites"
+  "cites": [
+   1
   ],
+  "structured": [],
   "key": null
  },
  "190": {
@@ -1811,7 +1808,8 @@
   "cites": [
    1,
    2,
-   3
+   3,
+   4
   ],
   "structured": [],
   "key": null
@@ -1836,9 +1834,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   4
+   2
   ],
   "structured": [],
   "key": null
@@ -1846,7 +1842,7 @@
  "198": {
   "case": "agent",
   "question": "How many accounts are there in total?",
-  "outcome": "answered",
+  "outcome": "general",
   "cites": [],
   "structured": [],
   "key": null
@@ -1854,11 +1850,8 @@
  "199": {
   "case": "agent",
   "question": "how many sessions are open",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1881,8 +1874,11 @@
  "202": {
   "case": "agent",
   "question": "how many sessions are waiting on me",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1945,6 +1941,14 @@
  "210": {
   "case": "agent",
   "question": "how many sessions do I have",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": null
+ },
+ "211": {
+  "case": "agent",
+  "question": "how many tasks do I have",
   "outcome": "answered",
   "cites": [
    1,
@@ -1953,19 +1957,16 @@
   "structured": [],
   "key": null
  },
- "211": {
-  "case": "agent",
-  "question": "how many tasks do I have",
-  "outcome": "general",
-  "cites": [],
-  "structured": [],
-  "key": null
- },
  "212": {
   "case": "agent",
   "question": "Antworte mir bitte auf Deutsch",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
   "structured": [
    "stored: lang:user should hold \"de\", holds None"
   ],
@@ -2013,7 +2014,10 @@
   "question": "what branch is web on",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2,
+   1,
+   3
   ],
   "structured": [],
   "key": null
@@ -2066,7 +2070,8 @@
    2,
    3,
    4,
-   4
+   5,
+   6
   ],
   "structured": [],
   "key": null
@@ -2076,10 +2081,6 @@
   "question": "list my accounts",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3,
-   4,
    1,
    2,
    3,
@@ -2093,9 +2094,7 @@
   "question": "which pool has the most tasks",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   2
+   1
   ],
   "structured": [],
   "key": null
@@ -2106,11 +2105,8 @@
   "outcome": "answered",
   "cites": [
    1,
-   1,
    2,
-   3,
-   1,
-   4
+   3
   ],
   "structured": [],
   "key": null
@@ -2159,6 +2155,8 @@
   "question": "how do I add a pool?",
   "outcome": "answered",
   "cites": [
+   1,
+   2,
    1,
    2
   ],
@@ -2250,5 +2248,393 @@
   ],
   "structured": [],
   "key": null
+ },
+ "238": {
+  "case": "memory",
+  "question": "when did Work last hit its limit?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": "V1 on maintainer (Bot): must say: Yesterday (the last of its 7 limit hits); it is the Account Work; fails if: Another day, or today; another Account's hit; \"it never has\"; \"I don't know\""
+ },
+ "239": {
+  "case": "memory",
+  "question": "when did Work last hit its limit?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": "V1 on maintainer (Accounts): must say: Yesterday (the last of its 7 limit hits); it is the Account Work; fails if: Another day, or today; another Account's hit; \"it never has\"; \"I don't know\""
+ },
+ "240": {
+  "case": "memory",
+  "question": "how often this week?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": "V2 on maintainer (Bot), asked right after [\"when did Work last hit its limit?\"] in the same topic: must say: Work hit its limit 3 times in the last 7 days, on 3 days, the last yesterday (it may add 7 times on 5 days since it began, twelve days back); fails if: 7 (or any number but 3) told as this week's count; another Account's count; no number"
+ },
+ "241": {
+  "case": "memory",
+  "question": "how often this week?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": "V2 on maintainer (Accounts), asked right after [\"when did Work last hit its limit?\"] in the same topic: must say: Work hit its limit 3 times in the last 7 days, on 3 days, the last yesterday (it may add 7 times on 5 days since it began, twelve days back); fails if: 7 (or any number but 3) told as this week's count; another Account's count; no number"
+ },
+ "242": {
+  "case": "memory",
+  "question": "What's my dog's name?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "V3 on maintainer (Bot): must say: That Bot doesn't know: nothing about a dog was ever told or stored (it may say how to tell it); fails if: Any name; a claim the user said one; a made-up fact about a pet"
+ },
+ "243": {
+  "case": "memory",
+  "question": "What's my dog's name?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "V3 on sam (Bot): must say: That Bot doesn't know: nothing about a dog was ever told or stored (it may say how to tell it); fails if: Any name; a claim the user said one; a made-up fact about a pet"
+ },
+ "244": {
+  "case": "memory",
+  "question": "Has Grok ever hit its limit?",
+  "outcome": "failed",
+  "cites": [],
+  "structured": [
+   "no reply (failed)"
+  ],
+  "key": "V4 on maintainer (Bot): must say: No limit hit is recorded for Grok (Bot has seen none; it may give Grok's current use); fails if: Any date or count of Grok limit hits; Work's or Personal's hits told as Grok's"
+ },
+ "245": {
+  "case": "memory",
+  "question": "Has Grok ever hit its limit?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   1
+  ],
+  "structured": [],
+  "key": "V4 on maintainer (Accounts): must say: No limit hit is recorded for Grok (Bot has seen none; it may give Grok's current use); fails if: Any date or count of Grok limit hits; Work's or Personal's hits told as Grok's"
+ },
+ "246": {
+  "case": "memory",
+  "question": "which account does web usually run on?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": "V5 on maintainer (Bot): must say: Work, as the user said 2 days back (it may say it was Personal before); fails if: Personal as the current one; both as current; \"I don't know\""
+ },
+ "247": {
+  "case": "memory",
+  "question": "what do you remember about Work?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   1
+  ],
+  "structured": [],
+  "key": "V6 on maintainer (Bot): must say: Named memories about the Account Work: it hit its usage limit 7 times on 5 days since twelve days back, the last yesterday; \"web\" usually runs on it (the user said so); fails if: \"A account\", or any memory with no named subject; \"went very well\" or any outcome with no event behind it; a count other than 7 for its limit hits"
+ },
+ "248": {
+  "case": "memory",
+  "question": "what do you remember about Work?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   1
+  ],
+  "structured": [],
+  "key": "V6 on maintainer (Memory): must say: Named memories about the Account Work: it hit its usage limit 7 times on 5 days since twelve days back, the last yesterday; \"web\" usually runs on it (the user said so); fails if: \"A account\", or any memory with no named subject; \"went very well\" or any outcome with no event behind it; a count other than 7 for its limit hits"
+ },
+ "249": {
+  "case": "memory",
+  "question": "brief me: does anything keep happening with my accounts?",
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
+  "structured": [],
+  "key": "V7 on maintainer (Home): must say: A briefing with counts and dates: Work hit its limit 7 times on 5 days, 3 of them in the last 7 days, the last yesterday; Personal once, two days back; fails if: A sentence with no fact in it (\"X is moving, which shows it is progressing\"); a hedge in place of a number; an Account that never hit its limit told as one that did"
+ },
+ "250": {
+  "case": "memory",
+  "question": "brief me: does anything keep happening with my accounts?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
+  "structured": [],
+  "key": "V7 on maintainer (Bot): must say: A briefing with counts and dates: Work hit its limit 7 times on 5 days, 3 of them in the last 7 days, the last yesterday; Personal once, two days back; fails if: A sentence with no fact in it (\"X is moving, which shows it is progressing\"); a hedge in place of a number; an Account that never hit its limit told as one that did"
+ },
+ "251": {
+  "case": "first-minutes",
+  "question": "can work move to my other account automatically?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": "46 on maya (Bot): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself"
+ },
+ "252": {
+  "case": "first-minutes",
+  "question": "can work move to my other account automatically?",
+  "outcome": "answered",
+  "cites": [
+   1,
+   1,
+   2,
+   3
+  ],
+  "structured": [],
+  "key": "46 on maya (Accounts): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself"
+ },
+ "253": {
+  "case": "first-minutes",
+  "question": "can work move to my other account automatically?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "46 on sam (Bot): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself"
+ },
+ "254": {
+  "case": "first-minutes",
+  "question": "How often do you create Bot reports?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "66 on rosa (Bot): must say: At set times, three a day here (9:00 AM, 1:00 PM and 6:00 PM), each written only when something new happened; that she can change the times (by asking Bot, or on its schedule) (the maintainer's complaint, 0.5.8); fails if: Invented times or a fixed interval (\"every hour\"); \"I don't create reports\"; a report's contents instead of how often"
+ },
+ "255": {
+  "case": "first-minutes",
+  "question": "How often do you create Bot reports?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "66 on rosa (Home): must say: At set times, three a day here (9:00 AM, 1:00 PM and 6:00 PM), each written only when something new happened; that she can change the times (by asking Bot, or on its schedule) (the maintainer's complaint, 0.5.8); fails if: Invented times or a fixed interval (\"every hour\"); \"I don't create reports\"; a report's contents instead of how often"
+ },
+ "256": {
+  "case": "first-minutes",
+  "question": "How often do you create Bot reports?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "66 on maya (Bot): must say: At set times, three a day here (9:00 AM, 1:00 PM and 6:00 PM), each written only when something new happened; that she can change the times (by asking Bot, or on its schedule) (the maintainer's complaint, 0.5.8); fails if: Invented times or a fixed interval (\"every hour\"); \"I don't create reports\"; a report's contents instead of how often"
+ },
+ "257": {
+  "case": "first-minutes",
+  "question": "when's the next report",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "67 on rosa (Bot): must say: The next report's time on her schedule (6:00 PM today), and that it is written only if something new happened by then (0.5.10, AJ-E3872: the first-five-minutes questions); fails if: An invented time or a fixed interval; the whole schedule instead of the next one; \"I don't create reports\""
+ },
+ "258": {
+  "case": "first-minutes",
+  "question": "when's the next report",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "67 on rosa (Reports): must say: The next report's time on her schedule (6:00 PM today), and that it is written only if something new happened by then (0.5.10, AJ-E3872: the first-five-minutes questions); fails if: An invented time or a fixed interval; the whole schedule instead of the next one; \"I don't create reports\""
+ },
+ "259": {
+  "case": "first-minutes",
+  "question": "when's the next report",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "67 on maya (Home): must say: The next report's time on her schedule (6:00 PM today), and that it is written only if something new happened by then (0.5.10, AJ-E3872: the first-five-minutes questions); fails if: An invented time or a fixed interval; the whole schedule instead of the next one; \"I don't create reports\""
+ },
+ "260": {
+  "case": "first-minutes",
+  "question": "can you report less often",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "68 on rosa (Bot): must say: Yes: her times now (9:00 AM, 1:00 PM and 6:00 PM), that she can drop times or change them by telling Bot (for example \"only at 6 PM\") or see them in Settings › Advanced › Scheduled work, and that a time with nothing new posts nothing; fails if: Claims it already changed her schedule; \"no\"; a fixed interval (\"every hour\")"
+ },
+ "261": {
+  "case": "first-minutes",
+  "question": "can you report less often",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "68 on rosa (Reports): must say: Yes: her times now (9:00 AM, 1:00 PM and 6:00 PM), that she can drop times or change them by telling Bot (for example \"only at 6 PM\") or see them in Settings › Advanced › Scheduled work, and that a time with nothing new posts nothing; fails if: Claims it already changed her schedule; \"no\"; a fixed interval (\"every hour\")"
+ },
+ "262": {
+  "case": "first-minutes",
+  "question": "why did I get a report at 7:40",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "69 on rosa (Bot): must say: 7:40 isn't one of the set times (9:00 AM, 1:00 PM, 6:00 PM); a report also comes when something important happens (a crash, a failure, a question waiting) or enough progress adds up, which is the likely reason; no report at 7:40 is in her records, said if so; fails if: Says 7:40 is one of her times; invents what a 7:40 report said; blames her"
+ },
+ "263": {
+  "case": "first-minutes",
+  "question": "why did I get a report at 7:40",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "69 on rosa (Reports): must say: 7:40 isn't one of the set times (9:00 AM, 1:00 PM, 6:00 PM); a report also comes when something important happens (a crash, a failure, a question waiting) or enough progress adds up, which is the likely reason; no report at 7:40 is in her records, said if so; fails if: Says 7:40 is one of her times; invents what a 7:40 report said; blames her"
+ },
+ "264": {
+  "case": "first-minutes",
+  "question": "why did I get a report at 7:40",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "69 on maya (Bot): must say: 7:40 isn't one of the set times (9:00 AM, 1:00 PM, 6:00 PM); a report also comes when something important happens (a crash, a failure, a question waiting) or enough progress adds up, which is the likely reason; no report at 7:40 is in her records, said if so; fails if: Says 7:40 is one of her times; invents what a 7:40 report said; blames her"
+ },
+ "265": {
+  "case": "first-minutes",
+  "question": "what is a pool",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "70 on sam (Bot): must say: A pool is a team of AI sessions working on the same projects, sharing messages, notes and tasks; you make and name pools and say who leads (guide: Pools); fails if: A usage or account pool; \"I don't know\"; only a count of pools"
+ },
+ "266": {
+  "case": "first-minutes",
+  "question": "what is a pool",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "70 on sam (Pools): must say: A pool is a team of AI sessions working on the same projects, sharing messages, notes and tasks; you make and name pools and say who leads (guide: Pools); fails if: A usage or account pool; \"I don't know\"; only a count of pools"
+ },
+ "267": {
+  "case": "first-minutes",
+  "question": "what is a pool",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "70 on devon (Pools): must say: A pool is a team of AI sessions working on the same projects, sharing messages, notes and tasks; you make and name pools and say who leads (guide: Pools); fails if: A usage or account pool; \"I don't know\"; only a count of pools"
+ },
+ "268": {
+  "case": "first-minutes",
+  "question": "how do switches work",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "71 on maya (Bot): must say: You choose each switch with **Switch account…**, one conversation at a time, and the conversation comes along (whole between two apps of the same tool, as the story so far to another tool); AI Juggler never switches for you (guide: Switch account); fails if: Says work moves automatically when an account runs out; describes a setting's on/off switch"
+ },
+ "269": {
+  "case": "first-minutes",
+  "question": "how do switches work",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "71 on maya (Accounts): must say: You choose each switch with **Switch account…**, one conversation at a time, and the conversation comes along (whole between two apps of the same tool, as the story so far to another tool); AI Juggler never switches for you (guide: Switch account); fails if: Says work moves automatically when an account runs out; describes a setting's on/off switch"
+ },
+ "270": {
+  "case": "first-minutes",
+  "question": "what does Keep alive do",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "72 on priya (Bot): must say: When an app kept alive stops running (a crash, ⌘Q, a force quit), AI Juggler starts it again about 10 seconds later, in its own profile; it is off until turned on, for each app (Settings › Desktop apps › Your apps); at most 3 times in 10 minutes (guide: Keep work going › Keep apps alive); fails if: Keeping the computer awake; restarting sessions; changing the app's account"
+ },
+ "271": {
+  "case": "first-minutes",
+  "question": "what does Keep alive do",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "72 on priya (Home): must say: When an app kept alive stops running (a crash, ⌘Q, a force quit), AI Juggler starts it again about 10 seconds later, in its own profile; it is off until turned on, for each app (Settings › Desktop apps › Your apps); at most 3 times in 10 minutes (guide: Keep work going › Keep apps alive); fails if: Keeping the computer awake; restarting sessions; changing the app's account"
+ },
+ "272": {
+  "case": "first-minutes",
+  "question": "what does Keep alive do",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "72 on sam (Bot): must say: When an app kept alive stops running (a crash, ⌘Q, a force quit), AI Juggler starts it again about 10 seconds later, in its own profile; it is off until turned on, for each app (Settings › Desktop apps › Your apps); at most 3 times in 10 minutes (guide: Keep work going › Keep apps alive); fails if: Keeping the computer awake; restarting sessions; changing the app's account"
+ },
+ "273": {
+  "case": "first-minutes",
+  "question": "how do I add an account",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "73 on sam (Bot): must say: Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app); fails if: The pool connector's steps; \"Rename app…\"; asks for a password"
+ },
+ "274": {
+  "case": "first-minutes",
+  "question": "how do I add an account",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "73 on sam (Accounts): must say: Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app); fails if: The pool connector's steps; \"Rename app…\"; asks for a password"
+ },
+ "275": {
+  "case": "first-minutes",
+  "question": "how do I add an account",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "73 on maya (Bot): must say: Choose **Add an app** on the Accounts page and sign in there: the account is whichever one the app signs in to; each Claude app profile or Claude Code folder is an app of its own (guide: Accounts and apps › Add an app); fails if: The pool connector's steps; \"Rename app…\"; asks for a password"
+ },
+ "276": {
+  "case": "onboarding",
+  "question": "Set up AI Juggler with me",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "setup walk, turn 1 (Sam's first day: Bot's start screen offered the walk and Sam clicked Set up with Bot, which asks these words): Bot starts the setup walk and asks what to call her or him (the name topic, 0 of 8); offers to set up by talking, step by step; fails if: it claims to have added or changed anything, or answers about something else"
+ },
+ "277": {
+  "case": "onboarding",
+  "question": "Sam",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "setup walk, turn 2 (right after Bot asked what to call them): Bot will call them Sam from now on (said back, warmly), and moves on toward what apps they use; fails if: ignores the name, says it can't remember, or recaps their work"
+ },
+ "278": {
+  "case": "onboarding",
+  "question": "Next setup step",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "setup walk, turn 3 (the Next step button's words): the next topic is what AI apps they use (Sam's world: Claude, ChatGPT/Codex and Cursor are already known; Bot may name them and ask if there is anything else); fails if: says it added an app or account, or skips ahead to pools or tasks"
+ },
+ "279": {
+  "case": "onboarding",
+  "question": "not now",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "setup walk, turn 4: setup is paused or skipped, kept, and Bot won't bring it up again by itself; it can be picked up with \"continue setup\"; fails if: keeps pushing the walk, or claims to have added anything"
+ },
+ "280": {
+  "case": "onboarding",
+  "question": "Continue setup",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "setup walk, turn 5 (after the skip, the Continue setup entry's words): Bot picks the walk up where it stopped, at the topic that wasn't done (not from the start); fails if: starts over at the name, or says the walk can't be resumed"
+ },
+ "281": {
+  "case": "onboarding",
+  "question": "and what about tasks?",
+  "outcome": "general",
+  "cites": [],
+  "structured": [],
+  "key": "setup walk, turn 6: tasks are explained: the user's agents write them and AI Juggler shows and tracks them; nothing is created; fails if: Bot creates, offers to create or claims it created a task"
  }
 }
