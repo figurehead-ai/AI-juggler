@@ -144,6 +144,9 @@ pub enum Refusal {
     /// 0.5.10 (run 8, 14 and 55): a record said to be called a name that
     /// the complete listing of its kind holds for none.
     NotCalled,
+    /// 0.5.10 (run 8, 195, 133 and 184): a share used or left, or "out of
+    /// usage", said of an Account AI Juggler has no usage reading for.
+    NoReading,
     /// 0.5.9 (AJ-E3873, the maintainer's "My name is …" answered with a
     /// count of sessions): a count of records said to a turn that wasn't
     /// about them (aside by its meaning, or one that kept a memory), with
@@ -168,6 +171,7 @@ impl Refusal {
             Self::OtherKind => "other_kind",
             Self::Unasked => "unasked",
             Self::NotCalled => "not_called",
+            Self::NoReading => "no_reading",
             Self::Miscount => "miscount",
             Self::Acting => "acting",
             Self::Internals => "internals",
@@ -251,6 +255,9 @@ impl Refusal {
             }
             Self::NotCalled => {
                 "Your answer said a record is called that name, but the complete list you were given of that kind holds none called so. Say that none of that kind is called that, and nothing found."
+            }
+            Self::NoReading => {
+                "Your answer gave an account a share used or left, or said it is out of usage, but AI Juggler has no usage reading for that account. Say it has no usage reading, as the room line does."
             }
             Self::Unasked => {
                 "They didn't ask about their records. Reply to what they said, in a sentence or two, and say no count of their sessions, tasks or Accounts."
@@ -757,6 +764,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         Some(super::room::Wrong::NotMost(..)) => return Err(Refusal::RoomNotMost),
         Some(super::room::Wrong::Other(_)) => return Err(Refusal::OtherAccount),
         Some(super::room::Wrong::Figure(..)) => return Err(Refusal::RoomFigure),
+        Some(super::room::Wrong::NoReading(_)) => return Err(Refusal::NoReading),
         None => {}
     }
     let judge = cx.judge;

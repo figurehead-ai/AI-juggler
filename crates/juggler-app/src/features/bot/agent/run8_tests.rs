@@ -6,7 +6,7 @@
 
 use super::{CheckCx, Checked, Judge, Refusal, check};
 use crate::features::ai::tools::{RefTable, Row};
-use crate::features::bot::dto::{BotLang, BotRowKind, BotState};
+use crate::features::bot::dto::{BotLang, BotRowKind, BotState, BotWindow};
 use crate::features::bot::world::empty_row;
 
 /// The counts card run 8's answers were given.
@@ -312,4 +312,52 @@ fn run_8_55_a_record_called_what_none_is_goes_back() {
     )
     .unwrap();
     assert_eq!(kept.len(), 1);
+}
+
+const ROOM_195: &str = "- Every one of your accounts (read by code, complete: 4): \u{201c}Work\u{201d} [r1], \u{201c}work\u{201d} [r2], \u{201c}personal\u{201d} [r3], \u{201c}team-a\u{201d} [r4]; no other accounts\n- Accounts' room now (read by code, complete): \u{201c}personal\u{201d} has the most room: 88% of its weekly window is left, 12% used. [r3] \u{201c}team-a\u{201d} is near its limit: 15% of its five-hour window is left, 85% used. [r4] \u{201c}work\u{201d} is out of usage: 0% of its weekly window is left, 100% used, and it resets on Thursday at 4:30 AM (Claude). [r2] \u{201c}Work\u{201d} has no usage reading (Claude). [r1] (why: the question says \u{201c}accounts\u{201d})";
+
+fn accounts_195() -> Vec<Row> {
+    let account = |title: &str, used: Option<u32>| {
+        let mut r = row(BotRowKind::Account, title, None);
+        r.windows = used
+            .map(|u| {
+                vec![BotWindow {
+                    window: "weekly",
+                    used_percent: u,
+                    resets_at_ms: None,
+                }]
+            })
+            .unwrap_or_default();
+        r
+    };
+    vec![
+        account("Work", None),
+        account("work", Some(100)),
+        account("personal", Some(12)),
+        account("team-a", Some(85)),
+    ]
+}
+
+/// 195, 133 and 184: "Work" (no reading) said out of usage goes back;
+/// "work", out of usage, said so stands, and "Work" said unread stands.
+#[test]
+fn run_8_195_an_account_with_no_reading_has_no_figure() {
+    let turn = Turn::new("which accounts are out of usage", ROOM_195, &accounts_195());
+    for wrong in [
+        "The account \u{201c}Work\u{201d} is out of usage: 0% of its weekly window is left, 100% used, and it resets on Thursday at 4:30 AM (Claude).",
+        "The account \u{201c}Work\u{201d} is out of usage.",
+    ] {
+        assert_eq!(turn.plain(wrong).err(), Some(Refusal::NoReading), "{wrong}");
+    }
+    for right in [
+        "The account \u{201c}work\u{201d} is out of usage: 0% of its weekly window is left, 100% used.",
+        "\u{201c}work\u{201d} is out of usage; \u{201c}Work\u{201d} has no usage reading.",
+        "\u{201c}Work\u{201d} has no usage reading, so I can't say whether it is out.",
+    ] {
+        assert!(
+            turn.plain(right).is_ok(),
+            "{right}: {:?}",
+            turn.plain(right)
+        );
+    }
 }

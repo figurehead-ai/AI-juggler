@@ -44,6 +44,11 @@ pub enum Wrong {
     /// It credited this Account with room; this other one has more and
     /// the answer never said so.
     NotMost(String, String),
+    /// 0.5.10 (run 8, 195, 133 and 184: "The account “Work” is out of
+    /// usage: 0% of its weekly window is left" of an Account with no
+    /// reading): a share, or out of usage, said of this Account, which
+    /// has no usage reading.
+    NoReading(String),
 }
 
 /// One Account's room: its fullest window's share left, and when that
@@ -263,6 +268,59 @@ fn names(text: &str, title: &str) -> bool {
     })
 }
 
+/// `text` names `title` in its own case (whole words).
+fn names_exactly(text: &str, title: &str) -> bool {
+    let title = title.trim();
+    !title.is_empty()
+        && text.match_indices(title).any(|(at, _)| {
+            let before = text[..at].chars().next_back();
+            let after = text[at + title.len()..].chars().next();
+            before.is_none_or(|c| !c.is_alphanumeric())
+                && after.is_none_or(|c| !c.is_alphanumeric())
+        })
+}
+
+/// 0.5.10: whether `text` says how much of an Account's usage is used or
+/// left, or that it is out or near its limit (never denied: "has no
+/// usage reading", "can't say whether it's out").
+fn says_usage(text: &str) -> bool {
+    let words = crate::features::bot::check::words(text);
+    let denied = words.iter().any(|w| {
+        matches!(
+            w.as_str(),
+            "no" | "not"
+                | "never"
+                | "can't"
+                | "cannot"
+                | "isn't"
+                | "doesn't"
+                | "unknown"
+                | "kein"
+                | "keine"
+                | "nicht"
+        )
+    });
+    let lower = format!(" {} ", words.join(" "));
+    let out = [
+        " out of usage ",
+        " out of room ",
+        " runs out ",
+        " ran out ",
+        " run out ",
+        " at its limit ",
+        " near its limit ",
+        " hit its limit ",
+        " reached its limit ",
+        " nearly out ",
+        " almost out ",
+        " runs low ",
+        " running low ",
+    ]
+    .iter()
+    .any(|p| lower.contains(p));
+    !denied && (out || !shares(text).is_empty() || claims_room(text))
+}
+
 /// A sentence saying something has room ("has room", "plenty of room",
 /// "the most room"), not denied ("no room", "little room left").
 fn claims_room(text: &str) -> bool {
@@ -336,10 +394,26 @@ pub fn wrong_cited(
         return Some(credit);
     }
     for text in &texts {
-        let named: Vec<&&Row> = accounts.iter().filter(|r| names(text, &r.title)).collect();
+        let mut named: Vec<&&Row> = accounts.iter().filter(|r| names(text, &r.title)).collect();
+        // 0.5.10 (run 8: "Work" named both “Work” and “work”, and the
+        // figure went unchecked): names that differ only in case are told
+        // apart by the case said.
+        if named.len() > 1 {
+            let exact: Vec<&&Row> = named
+                .iter()
+                .copied()
+                .filter(|r| names_exactly(text, &r.title))
+                .collect();
+            if exact.len() == 1 {
+                named = exact;
+            }
+        }
         let [row] = named.as_slice() else { continue };
         let windows = held(row);
         if windows.is_empty() {
+            if says_usage(text) {
+                return Some(Wrong::NoReading(row.title.clone()));
+            }
             continue;
         }
         if let Some((n, _)) = shares(text).into_iter().find(|(n, left)| {
