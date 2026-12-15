@@ -868,7 +868,18 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             .cloned()
             .collect();
         rows.extend(if stated.is_empty() { more } else { stated });
-        if miscounted_in(&all, &rows, cx.given, cx.counts) {
+        // 0.5.10 (run 8, 202): a reply naming no record that counts those
+        // of a kind in a state is held to the rows its complete listing
+        // gave (a count scoped by a record it names is left as before).
+        let mut held = rows.clone();
+        if rows.is_empty() {
+            for kind in super::counted::stated_kinds(&all) {
+                if !held.iter().any(|r| r.kind == kind) {
+                    held.extend(super::counted::listed_rows(cx.given, cx.refs, kind));
+                }
+            }
+        }
+        if miscounted_in(&all, &held, cx.given, cx.counts) {
             return Err(Refusal::Miscount);
         }
         rows.truncate(LISTED_MAX);

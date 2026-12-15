@@ -6,7 +6,8 @@
 
 use super::{CheckCx, Checked, Judge, Refusal, check};
 use crate::features::ai::tools::{RefTable, Row};
-use crate::features::bot::dto::{BotLang, BotRowKind};
+use crate::features::bot::dto::{BotLang, BotRowKind, BotState};
+use crate::features::bot::world::empty_row;
 
 /// The counts card run 8's answers were given.
 const CARD: &str = "What AI Juggler holds now (counted by code; say these numbers as they are):\naccounts 4 \u{b7} apps 4 \u{b7} projects 2 \u{b7} sessions 2 (2 open)\ntasks 3 (2 blocked) \u{b7} pools 5 \u{b7} watches 0 \u{b7} reminders 0\nmoves 2 \u{b7} processes 12 \u{b7} macs 0 \u{b7} subagents 2\nports 2 \u{b7} signins 1 \u{b7} notifications 9 \u{b7} caps 2\nprs 3\n";
@@ -92,6 +93,100 @@ fn plain(text: &str) -> serde_json::Value {
         "about_their_work": false,
         "plain": true,
     })
+}
+
+fn row(kind: BotRowKind, title: &str, state: Option<BotState>) -> Row {
+    let mut row = empty_row(kind, format!("{kind:?}-{title}"), title.to_owned());
+    row.state = state;
+    row
+}
+
+/// Run 8's 202 rows, in its handles' order (r1 … r6).
+fn sessions_202() -> Vec<Row> {
+    vec![
+        row(
+            BotRowKind::Session,
+            "api \u{b7} started 2:18 AM",
+            Some(BotState::AsksYou),
+        ),
+        row(BotRowKind::Task, "Sign the build", Some(BotState::Blocked)),
+        row(
+            BotRowKind::Task,
+            "Write the release notes",
+            Some(BotState::Blocked),
+        ),
+        row(BotRowKind::Account, "work", None),
+        row(BotRowKind::Account, "team-a", None),
+        row(
+            BotRowKind::Session,
+            "web \u{b7} started 2:10 AM",
+            Some(BotState::Working),
+        ),
+    ]
+}
+
+const LISTING_202: &str = "- Every one of your sessions (read by code, complete: 2): \u{201c}api \u{b7} started 2:18 AM\u{201d} [r1], asks you, \u{201c}web \u{b7} started 2:10 AM\u{201d} [r6], working; no other sessions; by state: 1 asks you, 1 working; none of these sessions is stuck; \u{201c}web \u{b7} started 2:10 AM\u{201d} started first; in the order they started: \u{201c}web \u{b7} started 2:10 AM\u{201d}, then \u{201c}api \u{b7} started 2:18 AM\u{201d}; the newest is \u{201c}api \u{b7} started 2:18 AM\u{201d}\n- What needs you now (read by code, complete): The session \u{201c}api\u{201d} [r1] asks: \u{201c}I drafted the migration for the users table. Should I run it on staging first, or straight on production?\u{201d} 2 tasks are blocked: \u{201c}Sign the build\u{201d} [r2] and \u{201c}Write the release notes\u{201d} [r3]. 2 accounts run low: \u{201c}work\u{201d} [r4] and 1 more. (why: the question says \u{201c}waiting on\u{201d})";
+
+const FLOOR_202: &str = "- The Floor, a feature of AI Juggler, now (read by code; why: the question says \u{201c}waiting on\u{201d}): The Floor is opened with the Floor button in the header; The Floor window hasn't been opened since AI Juggler started; what it would show: 2 sessions running, 1 session waiting on you, 5 pools.";
+
+const DRAFT_202: &str = "I found 2 sessions waiting on you: one from \u{201c}api\u{201d} [r1] and one from \u{201c}web\u{201d} [r6].";
+
+/// 202: "2 sessions waiting" is no bare total: the totals line's
+/// "sessions 2" excuses it no more, and with no row cited it is held to
+/// the complete listing's rows in that state. Said with the Floor's line
+/// in the context, that line sends it back first.
+#[test]
+fn run_8_202_a_count_in_a_state_is_held_to_its_rows() {
+    let turn = Turn::new(
+        "how many sessions are waiting on me",
+        LISTING_202,
+        &sessions_202(),
+    );
+    assert_eq!(turn.plain(DRAFT_202).err(), Some(Refusal::Miscount));
+    let floor = Turn::new(
+        "how many sessions are waiting on me",
+        &format!("{FLOOR_202}\n{LISTING_202}"),
+        &sessions_202(),
+    );
+    assert_eq!(floor.plain(DRAFT_202).err(), Some(Refusal::ReadBack));
+    for right in [
+        "1 session is waiting on you: \u{201c}api \u{b7} started 2:18 AM\u{201d}.",
+        "Only 1 session waits on you, the one in \u{201c}api\u{201d}.",
+        "You have 2 open sessions; 1 of them asks you.",
+        "You have 2 sessions.",
+    ] {
+        for turn in [&turn, &floor] {
+            assert!(
+                turn.plain(right).is_ok(),
+                "{right}: {:?}",
+                turn.plain(right)
+            );
+        }
+    }
+    // The pieces: a code total excuses a bare count only, and a part the
+    // totals line gives in its state stands.
+    let given = "sessions 2 (2 open) \u{b7} tasks 3 (2 blocked)";
+    let rows = sessions_202();
+    let held = super::super::counted::listed_rows(&turn.given, &turn.refs, BotRowKind::Session);
+    assert_eq!(held.len(), 2);
+    assert!(super::super::counted::miscounted_in(
+        "2 sessions waiting on you.",
+        &held,
+        given,
+        &[]
+    ));
+    assert!(!super::super::counted::miscounted_in(
+        "You have 2 sessions.",
+        &held,
+        given,
+        &[]
+    ));
+    assert!(!super::super::counted::miscounted_in(
+        "You have 2 blocked tasks.",
+        &rows[1..2],
+        given,
+        &[]
+    ));
 }
 
 const ALERTS_165: &str = "- Alerts and the notification centre, a feature of AI Juggler, now (read by code; why: the question says \u{201c}unread\u{201d}): Needing you now: 0 (2 unread, 0 snoozed, 0 muted); Alerts and the notification centre is changed in the notification centre (the bell), where an item is snoozed or muted; Not inside quiet hours now; Earlier notifications kept: 8; Usage warnings needing you: 1; Cleanup alerts: 0.\n- Every one of your notifications (read by code, complete: 9): \u{201c}Pull request 8 in acme/web-app is closed\u{201d}, \u{201c}team-a is almost out of room\u{201d}; and 7 more";

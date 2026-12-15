@@ -42,6 +42,14 @@ pub(super) fn counts_said(words: &[String]) -> Vec<(usize, BotRowKind)> {
 
 /// [`counts_said`] with the noun said ("accounts").
 pub(super) fn counted_nouns(words: &[String]) -> Vec<(usize, BotRowKind, String)> {
+    counted_at(words)
+        .into_iter()
+        .map(|(_, said, kind, noun)| (said, kind, noun))
+        .collect()
+}
+
+/// [`counted_nouns`] with where each count's number is in `words`.
+fn counted_at(words: &[String]) -> Vec<(usize, usize, BotRowKind, String)> {
     words
         .iter()
         .enumerate()
@@ -52,8 +60,58 @@ pub(super) fn counted_nouns(words: &[String]) -> Vec<(usize, BotRowKind, String)
                 .skip(at + 1)
                 .take(2)
                 .find_map(|w| kind_of_noun(w).map(|k| (k, w.clone())))?;
-            Some((said, kind, noun))
+            Some((at, said, kind, noun))
         })
+        .collect()
+}
+
+/// Words a count's state may stand behind its noun after ("2 sessions
+/// are waiting", "1 task that is blocked").
+const STATE_GLUE: [&str; 9] = [
+    "are",
+    "is",
+    "that",
+    "which",
+    "now",
+    "currently",
+    "still",
+    "being",
+    "right",
+];
+
+/// 0.5.10 (run 8, 202: "2 sessions waiting on you" passed as the totals
+/// line's "sessions 2"): the states a count at `at` says of its noun: a
+/// state word between the number and the noun ("2 blocked tasks"), or
+/// right after the noun ("2 sessions waiting", "1 session is stuck").
+/// None: a bare count.
+fn states_of_count(words: &[String], at: usize) -> Vec<crate::features::bot::dto::BotState> {
+    use crate::features::bot::check::state_word;
+    let Some(noun_at) =
+        (at + 1..words.len().min(at + 3)).find(|i| kind_of_noun(&words[*i]).is_some())
+    else {
+        return Vec::new();
+    };
+    let before = words[at + 1..noun_at].iter();
+    let after = words
+        .iter()
+        .skip(noun_at + 1)
+        .skip_while(|w| STATE_GLUE.contains(&w.as_str()))
+        .take(1);
+    before
+        .chain(after)
+        .filter_map(|w| state_word(w))
+        .flatten()
+        .copied()
+        .collect()
+}
+
+/// The kinds `text` counts in a state ("2 sessions waiting on you").
+pub(super) fn stated_kinds(text: &str) -> Vec<BotRowKind> {
+    let words = crate::features::bot::check::words(&without_list_marks(text));
+    counted_at(&words)
+        .into_iter()
+        .filter(|(at, ..)| !states_of_count(&words, *at).is_empty())
+        .map(|(_, _, kind, _)| kind)
         .collect()
 }
 
@@ -69,6 +127,35 @@ pub(super) fn a_code_total(given: &str, noun: &str, said: usize) -> bool {
     given
         .split(['\n', '\u{b7}'])
         .any(|part| part.trim().starts_with(&key))
+}
+
+/// The counts line's part of `noun`'s kind in a state ("tasks 3 (2
+/// blocked)", "sessions 2 (2 open)"): whether it says `said` of one of
+/// `states` (its state no wider than they say), code's own count.
+fn a_code_part(
+    given: &str,
+    noun: &str,
+    said: usize,
+    states: &[crate::features::bot::dto::BotState],
+) -> bool {
+    let stem = noun
+        .trim_end_matches(|c: char| !c.is_alphanumeric())
+        .trim_end_matches('s');
+    let lead = format!("{stem}s ");
+    given
+        .split(['\n', '\u{b7}'])
+        .filter_map(|part| part.trim().strip_prefix(&lead))
+        .filter_map(|rest| rest.split_once('(').and_then(|(_, r)| r.split_once(')')))
+        .flat_map(|(inside, _)| inside.split([',', ';']))
+        .any(|pair| {
+            let words = crate::features::bot::check::words(pair);
+            words.first().and_then(|n| n.parse::<usize>().ok()) == Some(said)
+                && words
+                    .iter()
+                    .skip(1)
+                    .filter_map(|w| crate::features::bot::check::state_word(w))
+                    .any(|claim| claim.iter().all(|s| states.contains(s)))
+        })
 }
 
 /// A bare account total ("You have 4 accounts.", "There are 4 accounts in
@@ -374,6 +461,45 @@ pub(super) fn without_list_marks(text: &str) -> String {
     out
 }
 
+/// 0.5.10 (run 8, 202: "2 sessions waiting on you" over "Every one of
+/// your sessions (read by code, complete: 2): “api · …” [r1], asks you,
+/// “web · …” [r6], working", the reply citing none of them): the rows of
+/// `kind` a complete listing in `given` names by handle, when it names
+/// every one; none otherwise.
+pub(super) fn listed_rows(
+    given: &str,
+    refs: &crate::features::ai::tools::RefTable,
+    kind: BotRowKind,
+) -> Vec<Row> {
+    for line in given.lines() {
+        let Some((_, rest)) = line.split_once("Every one of your ") else {
+            continue;
+        };
+        let noun = rest.split_whitespace().next().unwrap_or("").to_lowercase();
+        if kind_of_noun(&noun) != Some(kind) {
+            continue;
+        }
+        let Some(total) = rest
+            .split_once("complete: ")
+            .and_then(|(_, n)| n.split(|c: char| !c.is_ascii_digit()).next())
+            .and_then(|n| n.parse::<usize>().ok())
+        else {
+            continue;
+        };
+        let rows: Vec<Row> = rest
+            .split('[')
+            .skip(1)
+            .filter_map(|part| part.split_once(']').map(|(handle, _)| handle))
+            .filter_map(|handle| refs.row(handle).cloned())
+            .filter(|row| row.kind == kind)
+            .collect();
+        if rows.len() == total {
+            return rows;
+        }
+    }
+    Vec::new()
+}
+
 /// The two narrow normalisers (the coordinator's ruling: never touching
 /// other wording). The user's records are theirs: a small model's "I have
 /// 5 pools" is said "You have 5 pools" (only "I have" and a number of a
@@ -447,8 +573,12 @@ pub(super) fn miscounted_in(
     counts: &[count::Count],
 ) -> bool {
     let words = crate::features::bot::check::words(&without_list_marks(text));
-    for (said, kind, noun) in counted_nouns(&words) {
-        if a_code_total(given, &noun, said)
+    for (at, said, kind, noun) in counted_at(&words) {
+        // A code total excuses a bare count only: a count of those in a
+        // state is held to the rows in that state (run 8, 202).
+        let claimed = states_of_count(&words, at);
+        if (claimed.is_empty() && a_code_total(given, &noun, said))
+            || (!claimed.is_empty() && a_code_part(given, &noun, said, &claimed))
             || split_counts(counts, kind).any(|(total, listed)| {
                 said == usize::try_from(listed).unwrap_or(usize::MAX)
                     || said == usize::try_from(total - listed).unwrap_or(usize::MAX)
@@ -468,8 +598,13 @@ pub(super) fn miscounted_in(
         let stated = of_kind
             .iter()
             .filter(|r| {
-                r.state
-                    .is_some_and(|s| words.iter().any(|w| w.starts_with(state_key(s))))
+                r.state.is_some_and(|s| {
+                    if claimed.is_empty() {
+                        words.iter().any(|w| w.starts_with(state_key(s)))
+                    } else {
+                        claimed.contains(&s)
+                    }
+                })
             })
             .count();
         let held = if stated == 0 { of_kind.len() } else { stated };
