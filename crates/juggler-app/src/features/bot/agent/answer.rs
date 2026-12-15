@@ -380,10 +380,11 @@ pub struct CheckCx<'a> {
 
 fn cleaned(text: &str) -> String {
     // Handles first: the JSON tail's strip would take a closing "]".
-    let text = super::fields::without_json_tail(&super::fields::without_handles(text.trim()));
-    // 0.5.10 (run 11: "“Team” [0 tasks]" went back): brackets left once
-    // the handles are off are the sentence's own, said as parentheses.
-    let text = text.trim().replace('[', "(").replace(']', ")");
+    // 0.5.10 (run 11: "“Team” [0 tasks]" went back): so would words in
+    // brackets, the sentence's own, said as parentheses before it (a bare
+    // mark like "[1]" is still a citation).
+    let text = super::fields::worded_brackets(&super::fields::without_handles(text.trim()));
+    let text = super::fields::without_json_tail(&text);
     let text = text.trim();
     let text = text
         .strip_prefix('"')

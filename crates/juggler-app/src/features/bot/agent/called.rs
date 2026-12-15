@@ -37,24 +37,43 @@ fn listed_names(given: &str, noun: &str) -> Option<Vec<String>> {
     })
 }
 
+/// Whether `text` denies (a word of [`DENIES`] in it).
+fn denies(text: &str) -> bool {
+    let lower = text.to_lowercase().replace('\u{2019}', "'");
+    crate::features::bot::check::words(&lower)
+        .iter()
+        .any(|w| DENIES.contains(&w.as_str()))
+}
+
+/// The word right before "called" ("the app" → "app").
+fn noun_before(before: &str) -> &str {
+    before
+        .split_whitespace()
+        .next_back()
+        .unwrap_or("")
+        .trim_matches(|c: char| !c.is_alphanumeric())
+}
+
+/// Whether a listed name is `name`, whole or by its words.
+fn holds(names: &[String], name: &str) -> bool {
+    let said = crate::features::bot::agent::given::lowered_words(name);
+    names.iter().any(|n| {
+        n.eq_ignore_ascii_case(name)
+            || crate::features::bot::agent::given::lowered_words(n).contains(&said)
+    })
+}
+
 /// The first "<kind> called “X”" in `text` (said found, or as there) of
 /// a kind whose complete listing in `given` holds no record called X:
 /// the kind's word and the name.
 pub(super) fn uncalled(text: &str, given: &str) -> Option<(String, String)> {
-    let lower = text.to_lowercase().replace('\u{2019}', "'");
-    if crate::features::bot::check::words(&lower)
-        .iter()
-        .any(|w| DENIES.contains(&w.as_str()))
-    {
+    if denies(text) {
         return None;
     }
+    let lower = text.to_lowercase().replace('\u{2019}', "'");
     for verb in [" called ", " named "] {
         for (at, _) in lower.match_indices(verb) {
-            let noun = lower[..at]
-                .split_whitespace()
-                .next_back()
-                .unwrap_or("")
-                .trim_matches(|c: char| !c.is_alphanumeric());
+            let noun = noun_before(&lower[..at]);
             let after = text.get(at + verb.len()..).unwrap_or("").trim_start();
             let Some(name) = crate::features::bot::check::quoted(after)
                 .into_iter()
@@ -75,12 +94,7 @@ pub(super) fn uncalled(text: &str, given: &str) -> Option<(String, String)> {
             let Some(names) = listed_names(given, noun) else {
                 continue;
             };
-            let said = crate::features::bot::agent::given::lowered_words(&name);
-            let held = names.iter().any(|n| {
-                n.eq_ignore_ascii_case(&name)
-                    || crate::features::bot::agent::given::lowered_words(n).contains(&said)
-            });
-            if !held {
+            if !holds(&names, &name) {
                 return Some((noun.to_owned(), name));
             }
         }
@@ -94,21 +108,13 @@ pub(super) fn uncalled(text: &str, given: &str) -> Option<(String, String)> {
 /// that says nothing of none being called so (no denial in it) found
 /// another. The kind's word and the name asked.
 pub(super) fn asked_uncalled(question: &str, text: &str, given: &str) -> Option<(String, String)> {
-    let lower = text.to_lowercase().replace('\u{2019}', "'");
-    if crate::features::bot::check::words(&lower)
-        .iter()
-        .any(|w| DENIES.contains(&w.as_str()))
-    {
+    if denies(text) {
         return None;
     }
     let asked = question.to_lowercase();
     for verb in [" called ", " named "] {
         let Some(at) = asked.find(verb) else { continue };
-        let noun = asked[..at]
-            .split_whitespace()
-            .next_back()
-            .unwrap_or("")
-            .trim_matches(|c: char| !c.is_alphanumeric());
+        let noun = noun_before(&asked[..at]);
         let name = question
             .get(at + verb.len()..)
             .unwrap_or("")
@@ -119,12 +125,7 @@ pub(super) fn asked_uncalled(question: &str, text: &str, given: &str) -> Option<
             continue;
         }
         let names = listed_names(given, noun)?;
-        let said = crate::features::bot::agent::given::lowered_words(&name);
-        let held = names.iter().any(|n| {
-            n.eq_ignore_ascii_case(&name)
-                || crate::features::bot::agent::given::lowered_words(n).contains(&said)
-        });
-        return (!held).then(|| (noun.to_owned(), name));
+        return (!holds(&names, &name)).then(|| (noun.to_owned(), name));
     }
     None
 }

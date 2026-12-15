@@ -916,6 +916,30 @@ pub(super) fn result_after_a_read(text: &str) -> Option<String> {
     Some(first.to_uppercase().chain(chars).collect())
 }
 
+/// `text` with each "[…]" holding more than one word ("[0 tasks]") as
+/// "(…)"; a bracket of one word ("[1]", "[r2]") stays.
+pub(super) fn worded_brackets(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        let Some(close) = rest[open..].find(']').map(|c| open + c) else {
+            break;
+        };
+        let inner = &rest[open + 1..close];
+        out.push_str(&rest[..open]);
+        if inner.trim().contains(char::is_whitespace) {
+            out.push('(');
+            out.push_str(inner);
+            out.push(')');
+        } else {
+            out.push_str(&rest[open..=close]);
+        }
+        rest = &rest[close + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
 #[cfg(test)]
 mod lead_tests {
     /// The control run, must 10: what was found after "that" stays.

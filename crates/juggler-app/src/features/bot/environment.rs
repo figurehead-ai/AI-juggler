@@ -676,38 +676,30 @@ pub fn quotes_read(text: &str, read: &str) -> bool {
 #[must_use]
 pub fn without_read_times(text: &str, read: &str) -> String {
     let lower_read = read.to_lowercase();
-    let chars: Vec<char> = text.chars().collect();
-    let mut out = String::with_capacity(text.len());
-    let mut i = 0;
-    while i < chars.len() {
-        let start = i;
-        let mut j = i;
-        while j < chars.len() && chars[j].is_ascii_digit() {
-            j += 1;
+    let mut out = text.to_owned();
+    // From the last colon back, so each cut leaves the earlier places be.
+    for (at, _) in text.match_indices(':').rev() {
+        let hour = text[..at]
+            .chars()
+            .rev()
+            .take_while(char::is_ascii_digit)
+            .count();
+        let minutes = text[at + 1..]
+            .chars()
+            .take(2)
+            .filter(char::is_ascii_digit)
+            .count();
+        if !(1..=2).contains(&hour) || minutes != 2 {
+            continue;
         }
-        let hour = j > i && j - i <= 2 && (i == 0 || !chars[i - 1].is_ascii_digit());
-        if hour
-            && chars.get(j) == Some(&':')
-            && chars.get(j + 1).is_some_and(char::is_ascii_digit)
-            && chars.get(j + 2).is_some_and(char::is_ascii_digit)
-        {
-            let mut end = j + 3;
-            let rest: String = chars[end..]
-                .iter()
-                .take(3)
-                .collect::<String>()
-                .to_lowercase();
-            if rest.starts_with(" am") || rest.starts_with(" pm") {
-                end += 3;
-            }
-            let time: String = chars[start..end].iter().collect::<String>().to_lowercase();
-            if lower_read.contains(&time) {
-                i = end;
-                continue;
-            }
+        let (start, mut end) = (at - hour, at + 3);
+        let tail = text[end..].to_lowercase();
+        if tail.starts_with(" am") || tail.starts_with(" pm") {
+            end += 3;
         }
-        out.push(chars[i]);
-        i += 1;
+        if lower_read.contains(&text[start..end].to_lowercase()) {
+            out.replace_range(start..end, "");
+        }
     }
     out
 }
