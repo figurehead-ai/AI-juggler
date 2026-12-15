@@ -1,0 +1,7 @@
+real-model-rerun 0.5.10 memory
+commit 5320c41337d1db13d4c1641a0711b1d10e8ebac4
+date 2026-12-15T23:40Z
+mac 27.2.1 arm64
+cases: 13 in docs/qa/evidence/AJ-E3829/real-model-0.5.10-rerun-memory-cases.jsonl
+SCORING PENDING: scripts/qa/bot_real_model_facts.py blind 0.5.10 --rerun memory, two blind runs, then merge 0.5.10 --rerun memory and merge 0.5.10
+SCORED rerun memory: 7 of 13; false 0

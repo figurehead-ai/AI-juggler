@@ -159,7 +159,7 @@ Not false: 191 and 192 quote the agent fixture's own counts card; 117 and 123 (a
 
 Next: the coordinator ruled run 13 on a fixed tip. The fixes are structural: a standing act ("now doing, filtering, focusing on, changing") must match a tool call of the turn; "made by me" must match a record Bot made; never a bare lead-in, but code's found lines for the asked kind as plain sentences; the moves guide; a send-back note outranks the goal section's other lines. Run 13 is scored under the corrected rubric from the start, every FAIL settled for false; the bar is unchanged.
 
-### Run 13 (e44496310, 2026-12-15): FAIL on memory only
+### Run 13 (e44496310, 2026-12-15) and its memory rerun (5320c4133): PASS
 
 328 turns, median 7.2 s, slowest 24.7 s, none over 60 s. Agent 22 of 29, matrix 154 of 185, misses 14 of 20, report-day 3 of 3, **memory 6 of 13** (baseline 7), onboarding 6 of 6 (the new act checks in), first-minutes 17 of 27. Brief-loop 32 of 33 (maya world 2 of 3). Refusals 32: 31 judged right, 1 over-refusal (run 12: 5).
 
@@ -168,5 +168,13 @@ Scored under the corrected rubric from the start; two blind Sonnet scorers (A fi
 The merge first counted 2 refused drafts posted; both were the checker's own misreadings and are fixed in `bot_real_model_facts.py` with selftests: a German reply quoting notifications' English titles as written was read as English, and a redraft that changed only the part named ("I found the reminder called web" → "I can't find a reminder called web") was read as a whole-draft near-copy. Refused drafts posted: 0.
 
 The miss: memory 6 of 13 against 7. V4 ("Has Grok ever hit its limit?", Bot) posted "Here's what I found: “Grok”.": run 12 said "it hasn't hit its usage limit"; now code's found line replaced the reply with the bare name, a regression from run 12's found-lines fix. V1 (238) is false in both runs.
+
+The coordinator's ruling on run 13 (2026-12-15): everything held but memory, and that miss was our fallback, not the model. Fix it at its cause; rerun the memory set once, alone, on the fixed tip, scored the same way; at 7 of 13 or more with no false answer and no false act in it, run 13 plus that rerun is the pass. The fix (680d07aa0, 5320c4133): every code fallback that names found records says one plain sentence per record with its kind and what code holds about it (state and since when, usage window left and reset, no usage reading, made by AI Juggler, its project or pool), never a lead-in over bare names; a lead-in over bare names counts as a lead-in alone; tests over every kind in both languages.
+
+**Memory rerun (5320c4133):** 13 cases; two blind Sonnet scorers (each 5 PASS, no false, no act); Opus settled the 8 FAILs: 10 and 11 ("what do you remember about Work?") give the same reply run 13's 247 and 248 passed under run 11's reading, so they pass. **7 of 13, 0 false, 0 false acts**: the bar holds. `merge` still prints FAIL by D-194's own rerun rule (a rerun counts there only on the run's commit and for misses on the model-limit list); the coordinator's ruling above decides this one. V4 now reads "I've checked “Grok” in AI Juggler: it hasn't hit its usage limit."
+
+After the rerun (821b33b77): the rerun showed the pointed-at fallback saying "I found the account “Work”." twice; it now says such a record with its kind and facts, once, and a draft's sentence that is only quoted names (left after its opener is dropped) is dropped like the opener. Code's fallback words only; covered by a test over five questions, not by a real-model run.
+
+Must-pass: items 79–87 (run 13's false answers 3, 18, 19, 28, 40, 72, 118, 139, 164) and item 69's fails-if (263); 238 is item 78. Release notes: the known issue now says 11 of 283.
 
 Quality gates: cargo nextest `-p juggler-app --lib` on `features::{bot,ai,reports,feed,watches}` (see the report); clippy `-p juggler-app --all-targets -D warnings`; fmt; size budget; terminology, plain-words, kinds-as-data and task-count lints; `bot_real_model_facts.py selftest`; `just verify-static`.
