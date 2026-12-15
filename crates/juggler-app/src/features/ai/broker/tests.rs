@@ -26,6 +26,9 @@ struct Fake {
     in_flight: AtomicU32,
     most_in_flight: AtomicU32,
     seen: Mutex<Vec<String>>,
+    /// Each generation's prompt as it ended (whatever its result), in
+    /// order: recorded before the worker tells the actor it finished.
+    ended: Mutex<Vec<String>>,
 }
 
 impl Fake {
@@ -39,6 +42,10 @@ impl Fake {
 
     fn seen(&self) -> Vec<String> {
         self.seen.lock().unwrap().clone()
+    }
+
+    fn ended(&self) -> Vec<String> {
+        self.ended.lock().unwrap().clone()
     }
 }
 
@@ -76,6 +83,7 @@ impl AiEngine for Fake {
             }
             thread::sleep(Duration::from_millis(1));
         };
+        self.ended.lock().unwrap().push(request.prompt.clone());
         self.in_flight.fetch_sub(1, Ordering::SeqCst);
         result
     }
@@ -336,6 +344,13 @@ fn background_pieces_are_capped() {
     );
 }
 
+/// Counted, never timed (0.5.10: a 170 ms wall-clock bound failed once
+/// at 178 ms on a loaded Mac): from the moment a question is in the
+/// actor's queue, at most one background piece ends before it starts:
+/// the one running (or, when that one ended just as the question was
+/// sent, the one the actor had already picked). Every piece's end is
+/// recorded before the actor hears of it, so a piece that ended before
+/// `submit` returned is never counted against the question.
 #[test]
 fn a_question_behind_a_full_background_queue_waits_for_one_piece_at_most() {
     let rig = rig(60);
@@ -351,19 +366,32 @@ fn a_question_behind_a_full_background_queue_waits_for_one_piece_at_most() {
     }));
     until(|| rig.fake.gens.load(Ordering::SeqCst) >= 1);
     for n in 0..5 {
-        let asked = Instant::now();
-        rig.client
-            .submit(ask(AiJob::Bot, &format!("q-{n}"), 200))
-            .wait()
-            .unwrap();
-        // One piece (60 ms) plus its own generation (60 ms), and slack.
-        assert!(
-            asked.elapsed() < Duration::from_millis(60 + 60 + 50),
-            "{:?}",
-            asked.elapsed()
-        );
-        thread::sleep(Duration::from_millis(25));
+        let question = format!("q-{n}");
+        let ticket = rig.client.submit(ask(AiJob::Bot, &question, 200));
+        let before = rig.fake.ended().len();
+        ticket.wait().unwrap();
+        let ended = rig.fake.ended();
+        let at = ended.iter().position(|p| *p == question).unwrap();
+        let between: Vec<&String> = ended
+            .get(before..at)
+            .unwrap_or_default()
+            .iter()
+            .filter(|p| !p.starts_with("q-"))
+            .collect();
+        assert!(between.len() <= 1, "{question} waited for {between:?}");
+        // A piece is running again before the next question.
+        let gens = rig.fake.gens.load(Ordering::SeqCst);
+        until(|| rig.fake.gens.load(Ordering::SeqCst) > gens);
     }
+    // The queue was never drained: the questions met it full.
+    let pieces_run = rig
+        .fake
+        .seen()
+        .iter()
+        .filter(|p| !p.starts_with("q-"))
+        .count();
+    assert!(pieces_run < pieces.len(), "{pieces_run}");
+    assert_eq!(rig.fake.most_in_flight.load(Ordering::SeqCst), 1);
     for ticket in pieces {
         ticket.cancel();
         let _ = ticket.wait();
