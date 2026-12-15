@@ -1110,6 +1110,7 @@ fn internals(text: &str) -> bool {
     let (_, rest) = crate::features::bot::check::split_quotes(text);
     let lower = rest.to_lowercase();
     WORDS.iter().any(|w| lower.contains(w))
+        || tool_labels(&lower) >= 2
         || lower
             .split(|c: char| !(c.is_ascii_alphanumeric() || c == '@'))
             .any(|w| {
@@ -1117,6 +1118,25 @@ fn internals(text: &str) -> bool {
                     && (w.starts_with('r') || w.starts_with('@'))
                     && w[1..].chars().all(|c| c.is_ascii_digit())
             })
+}
+
+/// 0.5.10 (case 68, Apple's model: "I can draft a reminder to you to set
+/// it: What: Report setting, Ref: Reports, Words: “less often”, When:
+/// Now, Slot: length"): how many of the draft tool's argument names
+/// `lower` (lower case, quotes out) sets out as labels, a word ending in
+/// a colon. One alone ("When: tomorrow") is plain words.
+fn tool_labels(lower: &str) -> usize {
+    crate::features::bot::tools::fixed::DRAFT_FIELDS
+        .iter()
+        .filter(|field| {
+            lower.match_indices(&format!("{field}:")).any(|(at, _)| {
+                lower[..at]
+                    .chars()
+                    .next_back()
+                    .is_none_or(|c| !c.is_alphanumeric())
+            })
+        })
+        .count()
 }
 
 use super::fields::{without_a_narrated_lead, without_fields, without_opener};
@@ -2147,6 +2167,12 @@ mod tests {
         assert!(internals("It came in (why: Home)."));
         assert!(!internals("“r2 api” is running."));
         assert!(!internals("You have 2 sessions."));
+        // Case 68: the draft tool's call set out as labels.
+        assert!(internals(
+            "I can draft a reminder to you to set it: What: Report setting, Ref: Reports, Words: \u{201c}less often\u{201d}, When: Now, Slot: length, Options: detailed, normal, short."
+        ));
+        assert!(!internals("When: tomorrow at 9, as you asked."));
+        assert!(!internals("Somewhat: fine. Whenever: later."));
         // Run 39: a time's colon is no list's; the list stays whole.
         let mut named_refs = RefTable::default();
         named(

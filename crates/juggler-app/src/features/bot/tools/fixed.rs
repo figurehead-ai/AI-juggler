@@ -476,6 +476,11 @@ impl AgentTool for World {
     }
 }
 
+/// `draft`'s argument names, as the model writes them: a reply that
+/// sets them out as labels ("What: … Ref: … Slot: …") pasted the tool's
+/// call, not an answer (`agent::answer`'s internals check, case 68).
+pub const DRAFT_FIELDS: [&str; 5] = ["what", "ref", "words", "when", "slot"];
+
 /// `draft`'s arguments.
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
