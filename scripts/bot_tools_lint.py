@@ -160,6 +160,9 @@ ALLOWED = (
     # own snapshot, the world model's match).
     "crate::features::ai::world::resolve::cite",
     "crate::features::ai::world::assemble::named_in",
+    # 0.5.10 (run 8, cases 7, 14, 55): the same records by kind word and
+    # name, so a listing can say none of its own is called that (a read).
+    "crate::features::ai::world::assemble::named_records",
     # AJ-E3871: setting AI Juggler up with Bot: the walk's topics, state
     # and acts (data and pure rules). `draft`'s setup step only drafts:
     # the turn applies it after the run (`run_turn::kept_memory`).
