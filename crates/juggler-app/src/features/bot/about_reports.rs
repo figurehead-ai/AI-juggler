@@ -294,8 +294,28 @@ pub(crate) fn next_words(
             "The next report comes when you're back at the {}, covering what you missed.",
             juggler_platform::system::computer_noun().0
         ),
-        ("quiet", _) if !at.is_empty() => {
-            format!("The next report comes after quiet hours end ({at}).")
+        // 0.5.10 (AJ-E3888, must 67 on the real model after midnight: "The
+        // next report comes after quiet hours end (7:00 AM today)" in
+        // every report answer, when nothing was due and the next set time
+        // was 9:00 AM): quiet hours' end is when one due waits for; with
+        // none due, the next set time after it is the next report's, said
+        // as any next set time is (the quiet hours are a fact of their
+        // own, and a longer line here pushed the reports' node out of a
+        // small model's context).
+        ("quiet", waits) if !at.is_empty() => {
+            let due = state.digests.due_at().is_some();
+            let set = next
+                .next_ms
+                .filter(|_| !due)
+                .and_then(|end| super::features::next_set_time(state, end - 1));
+            match (set, waits) {
+                (Some(set), "slot") => format!("The next report comes at {}.", time(set)),
+                (Some(set), _) => format!(
+                    "The next report can come at {}, if something changes by then.",
+                    time(set)
+                ),
+                (None, _) => format!("The next report comes after quiet hours end ({at})."),
+            }
         }
         (_, "change") if !at.is_empty() => {
             format!("The next report can come at {at}, if something changes by then.")
@@ -375,5 +395,43 @@ mod tests {
             out[4].contains("never keep anything that looks like a password"),
             "{out:?}"
         );
+    }
+
+    /// 0.5.10 (must 67 after midnight): in quiet hours with nothing due,
+    /// the next report is the next set time after they end, never their
+    /// end ("after quiet hours end (7:00 AM)" when 9:00 AM was next).
+    #[test]
+    fn in_quiet_hours_the_next_report_is_the_next_set_time_after_them() {
+        let (_dir, state) = crate::features::bot::tests::state();
+        crate::features::reports::slots::ensure_from_prefs(
+            &state,
+            &crate::features::schedule::handlers(),
+        );
+        let now = crate::commands::now_millis();
+        let zone = crate::features::schedule::zone::local();
+        let hour = jiff::Timestamp::from_millisecond(now)
+            .unwrap()
+            .to_zoned(zone)
+            .hour();
+        // Quiet from this hour for two hours, so now is inside them.
+        let (from, until) = (hour, (hour + 2) % 24);
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .app_settings()
+            .set("alert_quiet_hours", &format!("{from}-{until}"))
+            .unwrap();
+        let next = crate::features::reports::next::next(&state, now);
+        assert_eq!(next.state, "quiet", "{next:?}");
+        let end = next.next_ms.unwrap();
+        let set = crate::features::bot::features::next_set_time(&state, end - 1).unwrap();
+        let time = |ms: i64| format!("<{ms}>");
+        let words = super::next_words(&state, now, &time);
+        assert_eq!(
+            words,
+            format!("The next report can come at <{set}>, if something changes by then.")
+        );
+        assert!(set >= end, "the set time is after quiet hours: {words}");
     }
 }

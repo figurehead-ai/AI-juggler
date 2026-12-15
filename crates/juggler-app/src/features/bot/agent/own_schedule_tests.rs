@@ -86,6 +86,34 @@ fn a_time_said_as_not_a_set_time_is_none_of_them() {
     assert!(evening[0].is((19, 40)) && !evening[0].is((7, 40)));
 }
 
+/// 0.5.10 (must 69 on Apple's model after midnight): a time called a set
+/// or scheduled one is one of the schedule's, unless said as not one.
+#[test]
+fn a_time_called_a_set_time_is_one_of_them() {
+    let every_day = ReportSchedule {
+        times: vec![(9, 0), (13, 0), (18, 0)],
+        every_day: true,
+        written: Vec::new(),
+    };
+    for refused in [
+        "You got a report at 7:40 because one of your scheduled reports went out at 12:43 AM today, which is a set time.",
+        "Your report at 12:43 AM was one of your set times.",
+        "Der Bericht um 7:40 kam zu einer deiner festen Zeiten.",
+    ] {
+        assert!(contradicts(refused, &every_day), "{refused}");
+    }
+    for kept in [
+        "7:40 isn't one of my set times (9:00 AM, 1:00 PM and 6:00 PM).",
+        "The next report can come at 9:00 AM, one of my set times, if something changes by then.",
+        "The report at 7:40 came outside the set times, because something important happened.",
+        "Quiet hours end at 7:00 AM; the next report can come at 9:00 AM, if something changes by then.",
+        "My report at 12:43 AM today went out.",
+        "Your scheduled reports come at 9:00 AM, 1:00 PM and 6:00 PM, and the one at 12:43 AM came because a session failed.",
+    ] {
+        assert!(!contradicts(kept, &every_day), "{kept}");
+    }
+}
+
 #[test]
 fn saying_bot_cant_change_its_reports_is_bounded_or_false() {
     // Run 6's reply to "can you report less often".

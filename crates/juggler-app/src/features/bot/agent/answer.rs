@@ -1108,7 +1108,15 @@ pub(super) const LISTED_MAX: usize = 8;
 /// 0.5.7: AI Juggler's own words a reply must never say: its tools, a
 /// handle, a field (outside a quoted record name).
 fn internals(text: &str) -> bool {
-    const WORDS: [&str; 12] = [
+    // 0.5.10 (the gate's "flurble wibbit quantum toaster?" on Apple's
+    // model: the answer was the `unknown_ref` error's own words, "that
+    // argument isn't a handle given in this conversation or a record's
+    // exact name"): a tool's error, said back, is internals too.
+    const WORDS: [&str; 16] = [
+        "unknown_ref",
+        "bad_args",
+        "isn't a handle",
+        "a record's exact name",
         "about_bot",
         "about_their_work",
         "smart_context",
@@ -2182,6 +2190,14 @@ mod tests {
         assert!(internals("It came in (why: Home)."));
         assert!(!internals("“r2 api” is running."));
         assert!(!internals("You have 2 sessions."));
+        // 0.5.10: a tool's error said back, as Apple's model did.
+        assert!(internals(
+            "that argument isn't a handle given in this conversation or a record's exact name"
+        ));
+        assert!(internals(
+            "use a handle a result gave or a record's exact name, or leave it blank"
+        ));
+        assert!(!internals("I couldn't find a record with that name."));
         // Case 68: the draft tool's call set out as labels.
         assert!(internals(
             "I can draft a reminder to you to set it: What: Report setting, Ref: Reports, Words: \u{201c}less often\u{201d}, When: Now, Slot: length, Options: detailed, normal, short."

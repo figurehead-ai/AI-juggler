@@ -221,7 +221,47 @@ fn clause_contradicts(text: &str, schedule: &ReportSchedule) -> bool {
             return true;
         }
     }
-    false
+    called_set_time(text, schedule)
+}
+
+/// Words calling a time one of the set times.
+const SET: [&str; 8] = [
+    "set",
+    "scheduled",
+    "schedule",
+    "regular",
+    "feste",
+    "festen",
+    "geplant",
+    "geplanten",
+];
+
+/// Words saying a time is apart from the set times ("came outside the set
+/// times", "between them").
+const APART: [&str; 6] = [
+    "outside",
+    "between",
+    "besides",
+    "apart",
+    "außerhalb",
+    "zwischen",
+];
+
+/// 0.5.10 (AJ-E3888, must 69 on the real model after midnight: "one of
+/// your scheduled reports went out at 12:43 AM today, which is a set
+/// time", of set times 9:00 AM, 1:00 PM and 6:00 PM): whether `text` calls
+/// a time a set or scheduled one that isn't. Only a time with such a word
+/// close by (four words before it, seven after) is judged, and never one
+/// said as not one or apart from them.
+fn called_set_time(text: &str, schedule: &ReportSchedule) -> bool {
+    let tokens = tokens(text);
+    said_times(text).iter().any(|t| {
+        let near = &tokens[t.at.saturating_sub(4)..tokens.len().min(t.at + 8)];
+        near.iter().any(|w| SET.contains(&w.as_str()))
+            && !said_as_not(&tokens, t.at)
+            && !near.iter().any(|w| APART.contains(&w.as_str()))
+            && !schedule.times.iter().any(|s| t.is(*s))
+    })
 }
 
 /// Whether `text` is about Bot's reports, by its words.
