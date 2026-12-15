@@ -130,6 +130,35 @@ impl Listing {
             .collect()
     }
 
+    /// 0.5.10 (run 12: "with the newest message from “api”" went back
+    /// against the pools' newest change, where our line says "“Team”:
+    /// newest message from “api”"): whether one of our line's own clauses
+    /// says what `clause` does: its recent word with the same word after
+    /// it, and every name it quotes.
+    fn holds(&self, clause: &str) -> bool {
+        let (names, own) = split_quotes(clause);
+        let own = words(&own);
+        let Some(at) = own
+            .iter()
+            .position(|w| matches!(w.as_str(), "newest" | "latest" | "recent" | "last"))
+        else {
+            return false;
+        };
+        let Some(next) = own.get(at + 1) else {
+            return false;
+        };
+        let name = |n: &String| crate::features::bot::check::name_quoted(n).to_lowercase();
+        self.line.split("; ").any(|ours| {
+            let (held, rest) = split_quotes(ours);
+            let rest = words(&rest);
+            let held: Vec<String> = held.iter().map(name).collect();
+            rest.windows(2)
+                .any(|pair| pair[0] == own[at] && pair[1] == *next)
+                && !names.is_empty()
+                && names.iter().all(|n| held.contains(&name(n)))
+        })
+    }
+
     /// Where the listing's noun starts in `said`, at `from` or one word
     /// after (a state between: "3 open pull requests").
     fn noun_at(&self, said: &[String], from: usize) -> Option<usize> {
@@ -267,7 +296,7 @@ pub(super) fn against(text: &str, given: &str) -> Option<Listed> {
                     .any(|n| n == "time" || n == "timestamp")
         });
         if !denies_more && (last_change || RECENT.iter().any(|r| lowered.contains(r))) {
-            for list in &spoken {
+            for list in spoken.iter().filter(|list| !list.holds(clause)) {
                 let named = list.named(clause);
                 if list.complete
                     && list.names.is_empty()
@@ -326,15 +355,24 @@ fn marked_otherwise(text: &str, said: &[String], spoken: &[&Listing]) -> Option<
     {
         return None;
     }
-    let quoted = crate::features::bot::check::quoted(text);
     let first = |m: &Option<String>| m.as_deref().and_then(|m| words(m).into_iter().next());
+    // 0.5.10 (run 12: "Your tasks: “Tag the release” [r1], ready, …,
+    // “Sign the build” [r2], blocked, …" went back as saying "ready" of
+    // every task): a name the draft gives its own state right after, the
+    // one our listing marks it with, is said as listed.
+    let quoted: Vec<(String, Option<String>)> = quote_segments(text)
+        .into_iter()
+        .filter_map(|(name, after)| name.map(|n| (n, state_after(&after))))
+        .collect();
     spoken.iter().find_map(|list| {
         list.marks().into_iter().find_map(|mark| {
             let marked = list.marked(&mark);
-            let otherwise = quoted.iter().any(|q| {
-                list.names
-                    .iter()
-                    .any(|(n, m)| n == q && first(m).as_deref() != Some(mark.as_str()))
+            let otherwise = quoted.iter().any(|(q, own)| {
+                list.names.iter().any(|(n, m)| {
+                    n == q
+                        && first(m).as_deref() != Some(mark.as_str())
+                        && !(own.is_some() && first(own) == first(m))
+                })
             });
             (said.contains(&mark) && otherwise && !marked.is_empty()).then(|| Listed {
                 said: text.trim().to_owned(),

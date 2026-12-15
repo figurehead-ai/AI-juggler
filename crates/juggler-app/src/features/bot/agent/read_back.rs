@@ -70,6 +70,12 @@ impl Against {
             Self::Stated { said, line } => format!(
                 "Your answer said \u{201c}{said}\u{201d}, but {line}. Say only what the lines you were given hold."
             ),
+            // 0.5.10 (run 12): a line that is quoted names already
+            // ("“Tag the release”") is said as it is, never in doubled
+            // quotes.
+            Self::Listed { said, line } if line.starts_with('\u{201c}') => format!(
+                "Your answer said \u{201c}{said}\u{201d}, but the list you were given says {line}. Say it as that list does."
+            ),
             Self::Listed { said, line } => format!(
                 "Your answer said \u{201c}{said}\u{201d}, but the list you were given says \u{201c}{line}\u{201d}. Say it as that list does."
             ),
