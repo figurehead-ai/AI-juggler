@@ -56,7 +56,10 @@ impl std::fmt::Debug for Feature {
 pub const REPORTS: Feature = Feature {
     section: super::about::TOPICS[1],
     name: "Bot reports",
-    changed_in: "by telling Bot (\u{201c}only at 6 PM\u{201d}, \u{201c}a report at 8 on weekdays\u{201d}): I show a card, and nothing changes until you press Save; the times are listed in Settings \u{203a} Advanced \u{203a} Scheduled work",
+    // 0.5.10 (run 8, case 138: "Only web-app in my reports, and no
+    // reports before 9" was answered "I can't filter reports"): what
+    // telling Bot changes, `draft_report_prefs`' slots.
+    changed_in: "by telling Bot (\u{201c}only at 6 PM\u{201d}): the times, active hours, length, what starts one, and a project, App or pool to report only or skip; I show a card, and nothing changes until you press Save; the times are listed in Settings \u{203a} Advanced \u{203a} Scheduled work",
     opened_by: None,
     // The progress note is its own node.
     facts: |state, now_ms| {
@@ -710,6 +713,15 @@ mod tests {
         assert!(
             all[1].contains("Scheduled work"),
             "where it is changed comes right after the times: {all:?}"
+        );
+        // Run 8, case 138 ("Only web-app in my reports, and no reports
+        // before 9" was answered "I can't filter reports"): what telling
+        // Bot changes, beyond the times.
+        assert!(
+            all[1].starts_with("you change them by telling me")
+                && all[1].contains("active hours")
+                && all[1].contains("a project, App or pool to report only or skip"),
+            "{all:?}"
         );
         assert!(super::facts(&state, "nothing", 0).is_empty());
     }
