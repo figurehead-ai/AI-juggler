@@ -438,10 +438,9 @@ impl Facts {
         // one (Apple's loop: "The agent's note says a task was closed" of
         // a session whose note hadn't come).
         if lang == BotLang::En
-            && plain.split(|c: char| !c.is_alphanumeric()).any(|w| {
-                let w = w.to_ascii_lowercase();
-                matches!(w.as_str(), "note" | "notes" | "noted" | "noting")
-            })
+            && plain
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|w| tells_a_note(&w.to_ascii_lowercase()))
             && !cited.iter().any(|k| k.noted)
         {
             return false;
@@ -513,6 +512,13 @@ fn stems(text: &str) -> BTreeSet<String> {
         .map(|w| stem(&w))
         .filter(|w| w.chars().count() >= 3 && !EMPTY_WORDS.iter().any(|e| stem(e) == *w))
         .collect()
+}
+
+/// An English word for an agent's note, by its root and endings ("note",
+/// "notes", "noted", "noting"): English prose, not a memory kind.
+fn tells_a_note(word: &str) -> bool {
+    word.strip_prefix("not")
+        .is_some_and(|end| ["e", "es", "ed", "ing"].contains(&end))
 }
 
 /// A word's stem: its common English endings taken off ("invoices",
