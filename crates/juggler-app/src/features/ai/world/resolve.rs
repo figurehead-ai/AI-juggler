@@ -534,13 +534,11 @@ fn memory_sort_line(storage: &Storage, world: &World, key: &str) -> Option<Resol
     let name_of = |k: &str| super::memories::name_of(storage, world, k);
     let said = super::memories::said(&row, &name_of, world.now_ms, &zone)?;
     let mut line = super::memories::line(&said, world.now_ms);
-    // 0.5.10 (AJ-E3888, §11.5): a Pattern's line says its last time and
-    // its last week too, so "when last" and "how often this week" are
+    // 0.5.10 (AJ-E3888, §11.5): a Pattern's line says its last week and
+    // its last time first, so "when last" and "how often this week" are
     // answered from its dates.
-    if said.sort == super::pack::Sort::Pattern
-        && let Some(recent) = super::memories::recent_words(&row.props, world.now_ms, &zone)
-    {
-        line = format!("{line}; {recent}");
+    if said.sort == super::pack::Sort::Pattern {
+        line = super::memories::recent_first(&line, &row.props, world.now_ms, &zone);
     }
     let plain = if said.source == super::memories::Source::User {
         Plain::Memory
@@ -857,6 +855,14 @@ fn memory_line(storage: &Storage, world: &World, subject_id: &str) -> Option<Res
             "what matters most to you: {} (you said, {age})",
             quoted(&record.text)
         ),
+        // AJ-E3888: the setup walk's note is Bot's own words to the user
+        // ("I offered to set AI Juggler up with you."), never the user's.
+        Kind::Note if record.subject_key.starts_with("setup:") => {
+            format!(
+                "Bot's note on setting AI Juggler up: {} ({age})",
+                quoted(&record.text)
+            )
+        }
         Kind::Note => format!("you said: {} ({age})", quoted(&record.text)),
         Kind::Asked => format!("you asked {} ({age})", quoted(&record.text)),
         Kind::StandingRequest => format!("you asked to be told: {} ({age})", quoted(&record.text)),

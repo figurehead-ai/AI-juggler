@@ -17,6 +17,9 @@ pub struct Place {
     pub filter: Option<String>,
     /// The record the screen is about.
     pub about: Option<Issued>,
+    /// 0.5.10 (AJ-E3888): the setup way in the user clicked (`start`,
+    /// `resume`, `next`), taken by code before the model's first step.
+    pub setup: Option<String>,
 }
 
 impl Place {
@@ -29,12 +32,26 @@ impl Place {
             about: here
                 .and_then(|h| h.about.as_ref())
                 .map(crate::features::bot::dto::BotRef::issued),
+            setup: None,
         }
+    }
+
+    /// This place with the setup way in the user clicked, if one was.
+    #[must_use]
+    pub fn clicked(self, setup: Option<String>) -> Self {
+        Self { setup, ..self }
     }
 }
 
+mod passage;
+mod walk;
+pub(super) use passage::pointed_at;
+
 /// The names a listing section says at most; the rest are counted.
 const LISTED_MAX: usize = 12;
+
+/// How a kind's listing starts.
+const LISTING_LEAD: &str = "Every one of your ";
 
 /// The most records "what changed lately" names.
 const RECENT_MAX: usize = 5;
@@ -267,7 +284,8 @@ impl Run<'_, '_> {
     /// unwanted recap): an aside turn (thanks, a joke, small talk) keeps
     /// only who the user is (their name, the language they asked for), not
     /// what they told Bot to keep or their Accounts and projects.
-    pub(super) fn give_you(&mut self) {
+    pub(super) fn give_you(&mut self, sink: &mut dyn RunSink) {
+        self.take_setup(sink);
         self.you = if self.cx.kind == RunKind::Sub {
             Vec::new()
         } else {
@@ -282,6 +300,43 @@ impl Run<'_, '_> {
                     || line.starts_with(crate::features::bot::setup::LINE_LEAD)
             });
         }
+        self.read_walk(sink);
+        if self.draft.is_some() {
+            // The step clicked or chosen is taken: the walk's line saying
+            // how to take one would only ask for it again.
+            use crate::features::bot::setup::{IDLE_LEAD, LINE_LEAD};
+            self.you
+                .retain(|line| !line.starts_with(IDLE_LEAD) && !line.starts_with(LINE_LEAD));
+            // A setup step is the turn's subject: the counts of what the
+            // user holds only drew recitals ("You have 12 sessions open")
+            // on run 5. They stay the run's, so a count said is checked.
+            if matches!(
+                self.draft,
+                Some(crate::features::ai::tools::ConfirmDraft::Setup { .. })
+            ) {
+                self.card.retain(|line| line.starts_with("Bot runs on"));
+            }
+        }
+    }
+
+    /// 0.5.10 (AJ-E3888, the coordinator's ruling: a walk of confirmed
+    /// steps never rests on the small model's luck): the setup way in the
+    /// user clicked is a step in the walk's fixed order, so code takes it
+    /// as `draft` (what: setup) before the model's first step; the model
+    /// words the card from its facts. Only the button sets it, never the
+    /// user's words; what they type is still the model's to read.
+    fn take_setup(&mut self, sink: &mut dyn RunSink) {
+        let Some(act) = self.goal.place.setup.clone() else {
+            return;
+        };
+        if self.cx.kind != RunKind::Turn || !matches!(act.as_str(), "start" | "resume" | "next") {
+            return;
+        }
+        let call = crate::features::ai::engine::ToolCallDraft {
+            name: "draft".to_owned(),
+            arguments: serde_json::json!({ "what": "setup", "words": act }),
+        };
+        self.tool(&call, sink);
     }
 
     /// 0.5.9 (AJ-E3872 req. 2): AI Juggler's own features as world-model
@@ -315,8 +370,11 @@ impl Run<'_, '_> {
         // isn't cut for room by a neighbour.
         let question = &self.goal.question;
         let meaning = self.meaning.as_ref();
+        let carried = self.subject_carried();
+        let lower = question.to_lowercase();
         let mut ranked: Vec<(f32, &Feature, String)> = FEATURES
             .iter()
+            .filter(|feature| !carried || lower.contains(&feature.name.to_lowercase()))
             .filter_map(|feature| {
                 let why = seed::seeded_by(&feature.section, question, here, meaning)?;
                 Some((
@@ -835,8 +893,32 @@ impl Run<'_, '_> {
     /// [`Self::give_recent`]).
     pub(super) fn give_listing(&mut self, sink: &mut dyn RunSink) {
         self.give_kinds(sink);
+        if self.subject_carried() {
+            // Bot's own topic lines a phrase brought in give way too,
+            // unless the question says the topic.
+            let question = self.goal.question.to_lowercase();
+            self.world.retain(|line| {
+                !line.starts_with(crate::features::bot::about::LABELS[3])
+                    || line
+                        .split_once(" (")
+                        .and_then(|(_, r)| r.split_once(')'))
+                        .is_some_and(|(topic, _)| question.contains(topic))
+            });
+        }
         self.give_features(sink);
         self.give_recent(sink);
+    }
+
+    /// 0.5.10 (AJ-E3888, the coordinator's ruling on ranking): a follow-up
+    /// that names no record and no kind ("how often this week?" right
+    /// after Work's limit) is about what the conversation was about: its
+    /// subject carries over, and a feature or Bot's own topic outranks it
+    /// only when the question says its name.
+    fn subject_carried(&self) -> bool {
+        self.cx.kind == RunKind::Turn
+            && !self.goal.thread.talked.is_empty()
+            && super::asked::kinds_of(&self.goal.question).is_empty()
+            && !self.names_a_record()
     }
 
     /// The asked kinds' listings ([`Self::give_listing`]).
@@ -1447,83 +1529,6 @@ pub(super) fn smart_context(
         .collect()
 }
 
-/// 0.5.9 (AJ-E3872): the guide's passage, when the smart context carries
-/// one, moved up to just below `ready` (none: first), above every other
-/// line. A droppable section keeps its first lines: on the 4K row a
-/// passage last was dropped for the listings before it, and one first
-/// dropped the room line "which account has room" needed.
-///
-/// 0.5.10 (AJ-E3872 req. 1): the guide's FAQ line with it, right after
-/// it (or in its place when no passage came).
-pub(super) fn passage_first(world: &mut Vec<String>, ready: &[String]) {
-    let guide = crate::features::bot::tools::guide::is_guide_line;
-    let lines: Vec<String> = world.iter().filter(|l| guide(l)).cloned().collect();
-    if lines.is_empty() {
-        return;
-    }
-    world.retain(|l| !guide(l));
-    let below = world
-        .iter()
-        .rposition(|l| ready.contains(l))
-        .map_or(0, |last| last + 1);
-    world.splice(below..below, lines);
-}
-
-/// 0.5.10 (AJ-E3888, the memory rows V2 and V5 on this computer's row:
-/// Work's Pattern and web's usual Account gave way for room to a feature's
-/// node, a listing and the guide above them): the records the user pointed
-/// at (on the screen, named, talked about) and what Bot remembers about
-/// them go first, in rank (north star §1); the rest keep their order.
-fn named_up(world: &mut Vec<String>) {
-    const POINTED_AT: [&str; 3] = [
-        "(why: on your screen)",
-        "(why: named in your question)",
-        "(why: talked about)",
-    ];
-    let (mut first, rest): (Vec<String>, Vec<String>) = world
-        .drain(..)
-        .partition(|l| POINTED_AT.iter().any(|why| l.ends_with(why)));
-    first.extend(rest);
-    *world = first;
-}
-
-impl super::Run<'_, '_> {
-    /// The passage first when the guide is the question's clear answer
-    /// (`clear_answer`, or the question says an FAQ question whole), else
-    /// just below the answer-ready facts code read by the question's words
-    /// (`ready`, the Accounts' room and the like) and the feature nodes'.
-    /// At the end of the gathering, after the vet step, whose questions
-    /// name lines by place.
-    pub(super) fn passage_up(&mut self, ready: &[String]) {
-        use crate::features::bot::tools::guide::clear_answer;
-        use crate::features::bot::tools::guide::faq;
-        named_up(&mut self.world);
-        // 0.5.10 (AJ-E3872 req. 1): a question that says an FAQ question
-        // whole is the guide's clearly too.
-        let clear = clear_answer(&self.goal.question, self.meaning.as_ref())
-            || faq::found(&self.goal.question, self.meaning.as_ref())
-                .is_some_and(|(_, by)| by == faq::By::Phrase);
-        // 0.5.10 (AJ-E3872 req. 3, "the live fact wins"): a feature node's
-        // facts and Bot's own lines about this user, read now, stay above
-        // the guide's general words too (on a 4K row "is it working or
-        // what?" kept the Tasks page and lost "My reports are mostly
-        // working").
-        let mut ready = ready.to_vec();
-        ready.extend(
-            self.world
-                .iter()
-                .filter(|l| {
-                    crate::features::bot::features::is_node_line(l)
-                        || crate::features::bot::about::LABELS
-                            .iter()
-                            .any(|label| l.starts_with(label))
-                })
-                .cloned(),
-        );
-        passage_first(&mut self.world, if clear { &[] } else { &ready });
-    }
-}
-
 #[cfg(test)]
 mod cited_tests {
     /// A handle follows each record's quoted name, its own first; its own
@@ -1561,30 +1566,5 @@ mod cited_tests {
             ),
             "note x [r1] (why: matches your words)"
         );
-    }
-}
-
-#[cfg(test)]
-mod passage_tests {
-    /// 0.5.9 (AJ-E3872): the passage goes to the top, the rest keep their
-    /// order; nothing moves without one.
-    #[test]
-    fn the_passage_goes_first() {
-        let mut world = vec![
-            "a fact".to_owned(),
-            "another".to_owned(),
-            "From the guide, \u{201c}Watches\u{201d} (…): a watch tells you".to_owned(),
-        ];
-        let mut below = world.clone();
-        super::passage_first(&mut world, &[]);
-        assert!(world[0].starts_with("From the guide,"));
-        assert_eq!(&world[1..], ["a fact", "another"]);
-        // Below the answer-ready facts code read for the question.
-        super::passage_first(&mut below, &["a fact".to_owned()]);
-        assert_eq!(below[0], "a fact");
-        assert!(below[1].starts_with("From the guide,"));
-        let mut plain = vec!["a".to_owned(), "b".to_owned()];
-        super::passage_first(&mut plain, &[]);
-        assert_eq!(plain, ["a", "b"]);
     }
 }

@@ -178,6 +178,20 @@ impl Run<'_, '_> {
             self.record_answer(sink, &serde_json::Value::Null, "answer_count", &refs);
             return Outcome::Answered(checked);
         }
+        // A setup step taken this turn ends on code's words for it, never
+        // on what the run found (AJ-E3888).
+        if let Some(ConfirmDraft::Setup { act }) = &self.draft {
+            let setup = Checked {
+                parts: vec![BotWrittenPart {
+                    text: crate::features::bot::setup::said(act),
+                    cites: Vec::new(),
+                }],
+                rows: Vec::new(),
+                general: true,
+            };
+            self.record_answer(sink, &serde_json::Value::Null, "answer_setup", &[]);
+            return Outcome::Answered(setup);
+        }
         let found = self.found();
         let nothing_found = found.rows.is_empty() && self.about_facts.is_empty();
         // 0.5.7 (P1): a turn that only asked back, with nothing read or
@@ -304,8 +318,23 @@ impl Run<'_, '_> {
                 general: false,
             };
         }
-        let mut parts: Vec<BotWrittenPart> = self
-            .about_facts
+        // 0.5.10 (AJ-E3888, the coordinator's ruling: "when did Work last
+        // hit its limit?" fell back to Bot's report node's line): what the
+        // context holds about the record asked or talked about comes
+        // first, in code's words; Bot's own facts only when none is.
+        let pointed: Vec<String> = self
+            .world
+            .iter()
+            .filter(|line| super::seeded::pointed_at(line))
+            .map(|line| super::given::tidy(line.trim_start_matches("- ")))
+            .filter(|line| !line.is_empty())
+            .collect();
+        let facts = if pointed.is_empty() {
+            &self.about_facts
+        } else {
+            &pointed
+        };
+        let mut parts: Vec<BotWrittenPart> = facts
             .iter()
             .take(FACTS_MAX)
             .map(|fact| BotWrittenPart {

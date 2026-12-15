@@ -599,6 +599,7 @@ pub(super) fn input(
         again: None,
         refs: Vec::new(),
         here: None,
+        setup: None,
     }
 }
 

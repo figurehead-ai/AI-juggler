@@ -447,6 +447,61 @@ fn kind_patterns(
     out
 }
 
+/// 0.5.10 (AJ-E3888, the memory bank's V4: "Has Grok ever hit its
+/// limit?" was answered "no usage reading", as nothing said Bot had
+/// seen none): for a record named in the question, each kind of event
+/// Bot keeps Patterns of for others of its kind in the last weeks and
+/// none of for it, said as none on record ("; it hit its usage limit:
+/// never, as far as AI Juggler has seen (none on record)"). From the
+/// pack's own event sentences.
+fn none_on_record(
+    reader: &juggler_core::storage::memory::world::WorldReader<'_>,
+    key: &str,
+    now: i64,
+) -> String {
+    let Some(kind) = super::pack::kind_of_key(key).filter(|k| k.sort == super::pack::Sort::Entity)
+    else {
+        return String::new();
+    };
+    let Some(pattern) = super::pack::Sort::Pattern.node_kind() else {
+        return String::new();
+    };
+    let mut kept: Vec<&str> = Vec::new();
+    let mut theirs: BTreeSet<String> = BTreeSet::new();
+    for row in reader
+        .between(pattern, (now - KIND_PATTERNS_MS, now), WALK_CAP)
+        .unwrap_or_default()
+    {
+        // `pattern:<event kind>:<subject key>`
+        let mut parts = row.key.splitn(3, ':');
+        let (Some(event), Some(subject)) = (parts.nth(1), parts.next()) else {
+            continue;
+        };
+        if subject == key {
+            kept.push(super::pack::event(event).map_or("", |e| e.name));
+        } else if super::pack::kind_of_key(subject).is_some_and(|k| k.name == kind.name) {
+            theirs.insert(event.to_owned());
+        }
+    }
+    theirs
+        .iter()
+        .filter(|event| !kept.contains(&event.as_str()))
+        .filter_map(|event| super::pack::event(event))
+        .filter_map(|event| {
+            super::pack::render(event.sentence, |p| {
+                (p == "subject").then(|| "it".to_owned())
+            })
+        })
+        // Run 5: "nothing on record that it hit…" was read as "I can't
+        // confirm": "never" says it, with where that comes from.
+        .fold(String::new(), |mut out, said| {
+            out.push_str("; ");
+            out.push_str(&said);
+            out.push_str(": never, as far as AI Juggler has seen (none on record)");
+            out
+        })
+}
+
 fn why(via: Via, hops: usize, seed: Option<&str>) -> String {
     if hops > 0 {
         return seed.map_or_else(
@@ -723,7 +778,14 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         if score >= LEADS { score } else { 0.0 }
     };
     order.sort_by(|a, b| lead(b).total_cmp(&lead(a)));
-    for (why_it, resolved) in order {
+    for (why_it, mut resolved) in order {
+        if in_question.contains(&why_it.key)
+            && super::ablation::on(super::ablation::Piece::Patterns)
+        {
+            resolved
+                .line
+                .push_str(&none_on_record(&reader, &why_it.key, now));
+        }
         let score = top
             .iter()
             .find(|r| r.node == why_it.node)

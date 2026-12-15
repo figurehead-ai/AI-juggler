@@ -15,7 +15,8 @@
 
 use super::bank::{Case, Screen};
 
-const ROWS: &str = include_str!("../../../../../../docs/qa/bot-personas/must-pass-memory.md");
+pub(crate) const ROWS: &str =
+    include_str!("../../../../../../docs/qa/bot-personas/must-pass-memory.md");
 
 /// The fixture a row's word names ("Maintainer", "Sam").
 fn fixture_of(word: &str) -> Option<&'static str> {

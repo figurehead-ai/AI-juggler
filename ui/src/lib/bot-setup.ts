@@ -7,11 +7,13 @@
  * Bot leads each step in a turn of its own (a question through its loop,
  * so the model reads the user's intent and the walk's place): the ways in
  * ask in the user's own name ("Set up AI Juggler with me", "Continue
- * setup", "Next setup step"), words the user could have typed. A card's
- * click opens the app's own flow; only then is its step done.
+ * setup", "Next setup step"), words the user could have typed, and say
+ * which way in was clicked (AJ-E3888: code takes that step, Bot words
+ * it). A card's click opens the app's own flow; only then is its step
+ * done.
  */
 import { useSyncExternalStore } from "react";
-import { ask, openBot } from "./bot-store";
+import { ask, openBot, type SetupWay } from "./bot-store";
 import { botSetupAgain, botSetupGet, botSetupMark, botSetupOffered, botSetupSkip, type BotSetupInfo } from "./ipc/bot-setup";
 
 export type { BotSetupInfo };
@@ -106,26 +108,28 @@ export function resetSetup(): void {
   for (const listener of listeners) listener();
 }
 
-/** Bot takes its turn on `words`, then the walk is read again. */
-async function turn(words: string): Promise<void> {
+/** Bot takes its turn on `words`, then the walk is read again. The way
+ * in goes with them (AJ-E3888): code takes that step in the walk's fixed
+ * order, Bot words it; what the user types is still Bot's to read. */
+async function turn(words: string, way: SetupWay): Promise<void> {
   openBot();
-  await ask(words);
+  await ask(words, undefined, way);
   await readSetup();
 }
 
 /** Set up with Bot (the offer, the start screen's entry). */
 export function startSetup(): Promise<void> {
-  return turn(SETUP_WORDS.start);
+  return turn(SETUP_WORDS.start, "start");
 }
 
 /** Continue setup: Bot picks it up at its next step. */
 export function resumeSetup(): Promise<void> {
-  return turn(SETUP_WORDS.resume);
+  return turn(SETUP_WORDS.resume, "resume");
 }
 
 /** Next step, once a card's step is done. */
 export function nextSetupStep(): Promise<void> {
-  return turn(SETUP_WORDS.next);
+  return turn(SETUP_WORDS.next, "next");
 }
 
 /** The offer was shown (kept, so it is offered once either way). */
@@ -145,7 +149,7 @@ export async function setupDone(topic: string): Promise<void> {
 /** Skip this: the step skipped, and Bot goes on to the next. */
 export async function skipSetupStep(topic: string): Promise<void> {
   put(await botSetupMark(topic, "skip"));
-  await turn(SETUP_WORDS.next);
+  await turn(SETUP_WORDS.next, "next");
 }
 
 /** Skip setup: the whole walk; Bot never offers it again by itself. */
@@ -156,5 +160,5 @@ export async function skipSetup(): Promise<void> {
 /** Set up again (Settings): the walk forgotten, then Bot starts it. */
 export async function setUpAgain(): Promise<void> {
   put(await botSetupAgain());
-  await turn(SETUP_WORDS.start);
+  await turn(SETUP_WORDS.start, "start");
 }

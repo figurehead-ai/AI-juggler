@@ -168,7 +168,8 @@ impl Stored {
     }
 }
 
-const MUST_PASS: &str = include_str!("../../../../../../docs/qa/bot-personas/must-pass.md");
+pub(crate) const MUST_PASS: &str =
+    include_str!("../../../../../../docs/qa/bot-personas/must-pass.md");
 const FILES: [(&str, char, &str); 5] = [
     (
         "maya",

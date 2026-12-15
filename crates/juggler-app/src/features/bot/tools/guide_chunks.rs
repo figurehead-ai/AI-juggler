@@ -583,18 +583,26 @@ pub fn passage(
         .filter_map(|i| all.get(i))
         .collect();
     let first = chosen.first()?;
-    let first_room = if chosen.len() > 1 {
-        PASSAGE_CHARS * 3 / 5
+    // 0.5.10 (AJ-E3888, must 72 on the real model: "what does Keep alive
+    // do" got the passage's first sentence only, so "off until you turn
+    // it on" and "at most 3 times in 10 minutes" never reached it): a
+    // question that says an FAQ question whole is the guide's to answer,
+    // so its passage has twice the room.
+    let room = if super::faq::found(question, meaning)
+        .is_some_and(|(_, by)| by == super::faq::By::Phrase)
+    {
+        PASSAGE_CHARS * 2
     } else {
         PASSAGE_CHARS
     };
+    let first_room = if chosen.len() > 1 { room * 3 / 5 } else { room };
     let first_said = said(first, first_room);
     let mut line = format!(
         "{PASSAGE_LEAD} {} (general; a fact here about this user wins): {first_said}",
         place(first)
     );
     if let Some(second) = chosen.get(1) {
-        let room = PASSAGE_CHARS.saturating_sub(first_said.chars().count());
+        let room = room.saturating_sub(first_said.chars().count());
         let second_said = said(second, room);
         if !second_said.is_empty() {
             line.push_str(" Also from the guide, ");

@@ -274,6 +274,7 @@ pub fn ask_for_check(
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &live,
     )?;

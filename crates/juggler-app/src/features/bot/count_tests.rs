@@ -307,6 +307,7 @@ fn a_count_is_answered_through_the_model_with_code_s_number() {
         again: None,
         refs: Vec::new(),
         here: None,
+        setup: None,
     };
     // The loop's `records` count, then the model's answer.
     let counts = |said: &str| {
@@ -365,6 +366,7 @@ fn a_count_question_never_drafts_a_watch() {
                 again: None,
                 refs: Vec::new(),
                 here: None,
+                setup: None,
             },
             &Fake::new(),
         )
@@ -406,6 +408,7 @@ fn a_citation_mark_is_never_in_the_words_shown() {
                 again: None,
                 refs: Vec::new(),
                 here: None,
+                setup: None,
             },
             &fake,
         )

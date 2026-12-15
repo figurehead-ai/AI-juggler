@@ -32,6 +32,7 @@ fn ask(state: &Arc<AppState>, question: &str, fake: &Fake) -> BotTurnInfo {
         again: None,
         refs: Vec::new(),
         here: None,
+        setup: None,
     };
     super::commands::bot_ask_with(state, &input, fake).unwrap()
 }
@@ -345,4 +346,102 @@ fn under_way_the_model_is_given_the_walks_place() {
         "{line}"
     );
     assert_eq!(card_topic(&turn).as_deref(), Some("permissions"));
+}
+
+/// AJ-E3888 (the coordinator's ruling: a walk of confirmed steps never
+/// rests on the small model's luck): a setup way in the user clicked is
+/// taken by code before the model's first step; the model only words the
+/// card, from the step's facts. Typed words are never read this way.
+#[test]
+fn a_clicked_way_in_is_taken_by_code_and_worded_by_the_model() {
+    let fx = super::personas::fixture("sam").unwrap();
+    let state = &fx.state;
+    offered_impl(state).unwrap();
+    let before = holdings(state);
+    let clicked = |words: &str, way: &str, fake: &Fake| {
+        let input = BotAskInput {
+            question: words.to_owned(),
+            scope: None,
+            again: None,
+            refs: Vec::new(),
+            here: None,
+            setup: Some(way.to_owned()),
+        };
+        super::commands::bot_ask_with(state, &input, fake).unwrap()
+    };
+    let words = Fake::steps(vec![ScriptStep::answer(
+        &[("Happy to. First, what should I call you?", &[])],
+        false,
+    )]);
+    let turn = clicked("Set up AI Juggler with me", "start", &words);
+    assert_eq!(words.calls.get(), 1, "the model only words it");
+    assert_eq!(card_topic(&turn).as_deref(), Some("name"), "{turn:?}");
+    assert_eq!(get_impl(state).state, BotSetupState::Walking);
+    let prompt = words.requests.borrow()[0].prompt.clone();
+    assert!(prompt.contains("On the card under your answer"), "{prompt}");
+    assert!(!prompt.contains(super::setup::IDLE_LEAD), "{prompt}");
+    // Paused, then Continue setup: it picks up at the step it stopped at.
+    ask(
+        state,
+        "Sam",
+        &Fake::steps(vec![
+            ScriptStep::call("remember", json!({"text": "Sam", "kind": "name"})),
+            ScriptStep::answer(&[("I'll call you Sam from now on.", &[])], false),
+        ]),
+    );
+    ask(state, "not now", &drafts("later", "Sure, later."));
+    assert_eq!(get_impl(state).state, BotSetupState::Paused);
+    let again = Fake::steps(vec![ScriptStep::answer(
+        &[("Next: which AI apps you use.", &[])],
+        false,
+    )]);
+    let turn = clicked("Continue setup", "resume", &again);
+    assert_eq!(card_topic(&turn).as_deref(), Some("apps"), "{turn:?}");
+    assert_eq!(get_impl(state).state, BotSetupState::Walking);
+    // The same words typed are the model's to read: nothing is taken.
+    let typed = Fake::steps(vec![ScriptStep::answer(&[("Sure.", &[])], false)]);
+    let turn = ask(state, "Next setup step", &typed);
+    assert_eq!(card_topic(&turn), None, "typed words take no step");
+    assert_eq!(holdings(state), before, "nothing added");
+}
+
+/// AJ-E3888 (run 4 on the real model: "not now" was answered with the
+/// user's counts, "and what about tasks?" with "You have 0 tasks."):
+/// while the walk is under way, a typed turn is read for the walk by the
+/// model in one guided step (an enum), and the step it chose is taken by
+/// code; the loop's model only words it. A message that goes on takes
+/// nothing.
+#[test]
+fn a_typed_turn_is_read_for_the_walk_by_the_model() {
+    let fx = super::personas::fixture("sam").unwrap();
+    let state = &fx.state;
+    offered_impl(state).unwrap();
+    let before = holdings(state);
+    ask(
+        state,
+        "set up with me",
+        &drafts("start", "First, your name?"),
+    );
+    assert_eq!(get_impl(state).state, BotSetupState::Walking);
+    let only_words = |said: &str| Fake::steps(vec![ScriptStep::answer(&[(said, &[])], false)]);
+    // Going on: nothing taken, the loop answers.
+    let on = only_words("Nice to meet you.");
+    let turn = ask(state, "Sam", &on);
+    assert_eq!(on.walks.borrow().len(), 1, "one walk step");
+    assert_eq!(card_topic(&turn), None);
+    // Asked about a step: its card, worded by the model.
+    let tasks = only_words("Your agents write tasks; I show them.").walking("tasks");
+    let turn = ask(state, "and what about tasks?", &tasks);
+    assert_eq!(card_topic(&turn).as_deref(), Some("tasks"), "{turn:?}");
+    let asked = tasks.requests.borrow()[0].prompt.clone();
+    assert!(!asked.contains(LINE_LEAD), "the step is taken: {asked}");
+    // Stopping for now: paused, and kept.
+    let later = only_words("Sure, any time.").walking("stop_for_now");
+    ask(state, "not now", &later);
+    assert_eq!(get_impl(state).state, BotSetupState::Paused);
+    // Not under way: no walk step at all.
+    let after = only_words("8.");
+    ask(state, "how many tasks", &after);
+    assert!(after.walks.borrow().is_empty());
+    assert_eq!(holdings(state), before, "nothing added");
 }

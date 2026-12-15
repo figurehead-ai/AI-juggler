@@ -50,16 +50,23 @@ fn passage(topic: &Topic) -> Option<String> {
 fn place(topic: &Topic) -> String {
     match number(topic) {
         0 => "before the steps".to_owned(),
-        n => format!("{n} of {COUNTED}"),
+        // "step 1 of 8": run 5's model read a bare "1 of 8" as "1 step left".
+        n => format!("step {n} of {COUNTED}"),
     }
 }
 
 /// The lines a proposed topic gives the model.
 fn proposed(topic: &Topic, out: &mut Vec<String>) {
+    // 0.5.10 (AJ-E3888: Apple's model said the one line back whole, "say
+    // in a sentence or two what it is for; the card's button does…"): the
+    // card is a fact; what to say is its own line, said in its own words.
     out.push(format!(
-        "- On the card under your answer: \u{201c}{}\u{201d} ({}). Say in a sentence or two what it is for; the card's button does the rest, only when they click. {}",
+        "- On the card under your answer: \u{201c}{}\u{201d} ({}). Its button does the rest, only when the user clicks it.",
         topic.title,
         place(topic),
+    ));
+    out.push(format!(
+        "- What to say now, in a sentence or two of your own to the user (never these words): {}",
         topic.teach
     ));
     out.extend(passage(topic));

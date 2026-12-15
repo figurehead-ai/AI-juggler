@@ -294,6 +294,10 @@ export interface AskAgain {
   scope: BotScope | null;
 }
 
+/** AJ-E3888: a setup way in the user clicked; code takes its step in
+ * the walk's fixed order, and Bot words it. */
+export type SetupWay = "start" | "resume" | "next";
+
 let asks = 0;
 
 /** A new ask's own id: unique in this window, so a Stop names only it. */
@@ -302,7 +306,7 @@ function askId(): string {
   return `ask-${Date.now().toString(36)}-${asks}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export async function ask(question?: string, again?: AskAgain): Promise<BotTurnInfo | null> {
+export async function ask(question?: string, again?: AskAgain, setup?: SetupWay): Promise<BotTurnInfo | null> {
   const words = (question ?? state.draft).trim();
   if (!words || state.asking) return null;
   const scope = again ? again.scope : state.scope;
@@ -313,7 +317,7 @@ export async function ask(question?: string, again?: AskAgain): Promise<BotTurnI
   try {
     // 0.5.6: where the user asks from goes with every question.
     const here = botHere();
-    const turn = await botAsk(again ? { question: words, scope: again.scope, refs, again: again.turn, here } : { question: words, scope, refs, here }, pending.ask);
+    const turn = await botAsk(again ? { question: words, scope: again.scope, refs, again: again.turn, here } : { question: words, scope, refs, here, ...(setup ? { setup } : {}) }, pending.ask);
     forgetSteps(pending.ask);
     // 0.5.2 G31: the chip goes with this ask (the turn keeps it); a
     // follow-up that refers back keeps it on the backend's side, any other

@@ -361,6 +361,42 @@ pub fn report_schedule(
     )
 }
 
+/// 0.5.10 (AJ-E3888, must 67 on Maya's Home: the node said "3 a day, at
+/// 9:00 AM, 1:00 PM and 6:00 PM" and the next-report line "when something
+/// breaks", as the scheduler had made no rows yet): the next of the set
+/// times [`report_times`] says, after `now_ms`, on this computer's clock.
+#[must_use]
+pub(crate) fn next_set_time(state: &Arc<AppState>, now_ms: i64) -> Option<i64> {
+    let (times, weekdays) = report_times(state);
+    let zone = crate::features::schedule::zone::local();
+    let now = jiff::Timestamp::from_millisecond(now_ms)
+        .ok()?
+        .to_zoned(zone);
+    (0..8)
+        .filter_map(|days| now.date().checked_add(jiff::Span::new().days(days)).ok())
+        .filter(|day| {
+            !weekdays
+                || !matches!(
+                    day.weekday(),
+                    jiff::civil::Weekday::Saturday | jiff::civil::Weekday::Sunday
+                )
+        })
+        .flat_map(|day| {
+            let mut at: Vec<i64> = times
+                .iter()
+                .filter_map(|(h, m)| {
+                    day.at(i8::try_from(*h).ok()?, i8::try_from(*m).ok()?, 0, 0)
+                        .to_zoned(now.time_zone().clone())
+                        .ok()
+                        .map(|z| z.timestamp().as_millisecond())
+                })
+                .collect();
+            at.sort_unstable();
+            at
+        })
+        .find(|at| *at > now_ms)
+}
+
 fn report_times(state: &Arc<AppState>) -> (Vec<(u8, u8)>, bool) {
     use crate::features::schedule::trigger::{CalendarRule, Trigger};
     let Ok(storage) = state.storage.lock() else {
@@ -455,6 +491,11 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
                 ", every day, weekends included"
             }
         ));
+        // 0.5.10 (AJ-E3888, must 69 on the real model: "why did I get a
+        // report at 7:40" blamed the 7:58 one, the other triggers four
+        // facts further on): what else posts one comes right after the
+        // set times.
+        out.extend(other_triggers(&prefs.triggers, true));
         // Each covers what changed since the one before it.
         if let [.., last] = said.as_slice() {
             let mut covers = Vec::new();
@@ -477,13 +518,7 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
         );
     } else {
         out.push("No time of day is set for my reports".to_owned());
-    }
-    let t = prefs.triggers;
-    if t.important {
-        out.push("I also post one when something important happens".to_owned());
-    }
-    if t.progress {
-        out.push("I also post one when enough progress adds up".to_owned());
+        out.extend(other_triggers(&prefs.triggers, false));
     }
     if let Ok(n) = crate::settings_policy::notification_prefs_get_impl(state)
         && n.quiet_start != n.quiet_end
@@ -507,6 +542,23 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
     }
     out.push(progress_note_fact(state));
     out
+}
+
+/// What posts a report besides its set times (`besides`: said right
+/// after them), in Bot's own words, one fact.
+fn other_triggers(t: &crate::features::digest::scheduler::Prefs, besides: bool) -> Option<String> {
+    let lead = if besides {
+        "Besides those times, I"
+    } else {
+        "I"
+    };
+    let what = match (t.important, t.progress) {
+        (true, true) => "when something important happens or enough progress adds up",
+        (true, false) => "when something important happens",
+        (false, true) => "when enough progress adds up",
+        (false, false) => return None,
+    };
+    Some(format!("{lead} also post one {what}"))
 }
 
 /// The progress note's setting, in Bot's own words.

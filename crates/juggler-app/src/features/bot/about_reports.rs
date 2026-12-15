@@ -190,6 +190,11 @@ pub(crate) fn next_words(
             format!("The next report can come at {at}, if something changes by then.")
         }
         (_, _) if !at.is_empty() => format!("The next report comes at {at}."),
+        // AJ-E3888: no row made yet, the set times the schedule says.
+        ("on", _) if let Some(set) = super::features::next_set_time(state, now_ms) => format!(
+            "The next report can come at {}, if something changes by then.",
+            time(set)
+        ),
         _ => "The next report comes when something breaks or a lot gets done.".to_owned(),
     }
 }

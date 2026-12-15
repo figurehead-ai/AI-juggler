@@ -37,6 +37,7 @@ fn told(state: &Arc<AppState>, question: &str, here: Option<BotHere>, answer: &s
             again: None,
             refs: Vec::new(),
             here,
+            setup: None,
         },
         &fake,
     )
@@ -293,6 +294,7 @@ fn a_told_turn_or_a_named_record_is_never_aside() {
                 again: None,
                 refs: Vec::new(),
                 here: None,
+                setup: None,
             },
             &fake,
         );

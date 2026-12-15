@@ -41,7 +41,7 @@ mod harness;
 pub(crate) use harness::here_of;
 pub(crate) mod maintainer;
 mod maya;
-mod memory_rows;
+pub(crate) mod memory_rows;
 #[cfg(test)]
 mod near_calibration;
 mod priya;

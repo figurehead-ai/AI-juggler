@@ -39,6 +39,12 @@ pub struct Fake {
     pub recognizer: Option<Recognizer>,
     /// The engine it says it runs on.
     engine: String,
+    /// 0.5.10 (AJ-E3888): what the setup walk's guided step chooses
+    /// (`agent::seeded::walk`); kept apart from the script, the calls and
+    /// the requests, so a test's loop steps stay as written.
+    pub walk: &'static str,
+    /// The walk steps asked, in order.
+    pub walks: RefCell<Vec<Request>>,
 }
 
 /// A fake embedder: a text's embedding.
@@ -74,7 +80,15 @@ impl Fake {
             embedder: None,
             recognizer: None,
             engine: "apple_builtin".to_owned(),
+            walk: "go_on",
+            walks: RefCell::new(Vec::new()),
         }
+    }
+
+    /// The same fake with the setup walk's step choosing `way`.
+    #[must_use]
+    pub fn walking(self, way: &'static str) -> Self {
+        Self { walk: way, ..self }
     }
 
     /// The fake in step mode: each generation answers the next of
@@ -202,6 +216,21 @@ impl BotModel for Fake {
     }
 
     fn generate(&self, request: &Request, _stop: &Stop) -> Result<Generated, AiFailure> {
+        if request.shape.as_ref().and_then(|s| s["name"].as_str()) == Some("Walk") {
+            self.walks.borrow_mut().push(request.clone());
+            return Ok(Generated {
+                draft: Draft {
+                    text: serde_json::json!({ "way": self.walk }).to_string(),
+                    finish: Finish::Stop,
+                    usage: Usage::default(),
+                    calls: Vec::new(),
+                },
+                model_name: "Apple's on-device model".to_owned(),
+                version: Some("26.1".to_owned()),
+                context_tokens: self.window,
+                ms: 5,
+            });
+        }
         let n = self.calls.get();
         self.calls.set(n + 1);
         self.requests.borrow_mut().push(request.clone());

@@ -171,6 +171,14 @@ ALLOWED = (
     "crate::features::bot::setup::number",
     "crate::features::bot::setup::topic",
     "crate::features::bot::setup::LINE_LEAD",
+    # AJ-E3888: how the idle setup line starts (a constant).
+    "crate::features::bot::setup::IDLE_LEAD",
+    # AJ-E3888: the walk's topics, offered to the walk's guided step as
+    # its enum (constant data).
+    "crate::features::bot::setup::TOPICS",
+    # AJ-E3888: code's own words for a setup step taken this turn, when
+    # the model's wording was refused (a pure rule over the act).
+    "crate::features::bot::setup::said",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",

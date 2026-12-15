@@ -21,7 +21,7 @@ pub fn attached() -> bool {
 }
 
 /// The lead of a question's line.
-const LEAD: &str = "Check for yourself, never say it: ";
+pub const LEAD: &str = "Check for yourself, never say it: ";
 
 /// The smart context's line for `question`: a check the model makes for
 /// itself and never says.

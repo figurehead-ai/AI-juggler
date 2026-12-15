@@ -221,12 +221,18 @@ fn a_named_accounts_pattern_says_how_often_and_since_when() {
             .any(|l| l.starts_with("Account \u{201c}Work\u{201d}")),
         "the Account itself: {said:#?}"
     );
-    // Asked about Grok, nothing says Grok hit a limit.
+    // Asked about Grok, nothing says Grok hit a limit; AJ-E3888: its
+    // line says none is on record, as others' are.
     let grok = context(&state, &world, "has Grok ever hit its limit?", &[]);
     assert!(
-        !grok
-            .iter()
-            .any(|l| l.contains("Grok") && l.contains("hit its usage limit")),
+        !grok.iter().any(|l| l.contains("Grok")
+            && l.contains("hit its usage limit")
+            && !l.contains("none on record")),
+        "{grok:#?}"
+    );
+    assert!(
+        grok.iter().any(|l| l.contains("Grok")
+            && l.contains("it hit its usage limit: never, as far as AI Juggler has seen")),
         "{grok:#?}"
     );
 }

@@ -22,6 +22,7 @@ fn asked(fx: &super::Fixture, screen: &str, question: &str, model: &Fake) -> Bot
             screen: screen.to_owned(),
             ..BotHere::default()
         }),
+        setup: None,
     };
     bot_ask_with(&fx.state, &input, model).unwrap()
 }

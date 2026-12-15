@@ -102,10 +102,25 @@ fn said_per_day(said: &[String]) -> Option<u64> {
 /// else, or one saying nothing of when, is never judged here.
 #[must_use]
 pub fn contradicts(text: &str, schedule: &ReportSchedule) -> bool {
-    let said = words(text);
-    if !said.iter().any(|w| REPORT.iter().any(|r| w.starts_with(r))) {
+    if !words(text)
+        .iter()
+        .any(|w| REPORT.iter().any(|r| w.starts_with(r)))
+    {
         return false;
     }
+    // 0.5.10 (AJ-E3888, must 66 on the real model: a draft that said the
+    // node's facts back in one sentence, "…3 a day, at 9:00 AM, 1:00 PM
+    // and 6:00 PM, every day, weekends included; never during quiet
+    // hours, 10:00 PM to 7:00 AM; …", was refused: the quiet hours' times
+    // read as set times, and "never" as the weekend's "not"): each clause
+    // is judged on its own.
+    text.split(';')
+        .any(|clause| clause_contradicts(clause, schedule))
+}
+
+/// [`contradicts`] for one clause of a sentence about Bot's reports.
+fn clause_contradicts(text: &str, schedule: &ReportSchedule) -> bool {
+    let said = words(text);
     let not = |w: &String| NOT.contains(&w.as_str()) || w.ends_with("n't");
     let weekend_at: Vec<usize> = said
         .iter()
@@ -196,6 +211,12 @@ mod tests {
             &every_day
         ));
         assert!(contradicts("Keine Berichte am Samstag.", &every_day));
+        // The node's facts said back in one sentence: the quiet hours'
+        // and the next report's times are no set times said.
+        assert!(!contradicts(
+            "I create Bot reports at set times: 3 a day, at 9:00 AM, 1:00 PM and 6:00 PM, every day, weekends included; Never during quiet hours, 10:00 PM to 7:00 AM; The next report can come at 9:00 AM on 15 Dec.",
+            &every_day
+        ));
         assert!(!contradicts(
             "I don't write a report when nothing changed since the last one, even on weekends.",
             &every_day

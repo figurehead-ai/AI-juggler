@@ -415,6 +415,7 @@ fn ask(state: &Arc<AppState>, question: &str) -> crate::features::bot::dto::BotT
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &crate::features::bot::fake::Fake::new(),
     )
@@ -686,6 +687,7 @@ fn the_loops_world_tool_recalls_a_note_said_in_bot() {
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &fake,
     )

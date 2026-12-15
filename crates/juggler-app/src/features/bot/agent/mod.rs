@@ -607,7 +607,7 @@ impl Run<'_, '_> {
             return;
         }
         self.card_aside();
-        self.give_you();
+        self.give_you(sink);
         self.world = if goal.context.is_empty() {
             let lines = seeded::smart_context(cx, goal, self.meaning.as_ref(), &mut self.refs);
             self.give_skipped(sink);

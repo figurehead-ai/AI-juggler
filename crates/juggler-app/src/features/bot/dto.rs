@@ -989,6 +989,13 @@ pub struct BotAskInput {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub here: Option<BotHere>,
+    /// 0.5.10 (AJ-E3888): the setup way in the user clicked (`start`,
+    /// `resume` or `next`, the walk's fixed order): code takes that step
+    /// before the model's first, and the model words it. Set by the button
+    /// only, never read from the words.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub setup: Option<String>,
 }
 
 /// 0.5.6 (`docs/design/bot-north-star.md` §2): the screen a question was

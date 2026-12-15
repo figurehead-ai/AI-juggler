@@ -560,7 +560,7 @@ impl Reads for AppReads {
         // 0.5.9 (AJ-E3872, "passages, not titles"): the guide's best one or
         // two passages for the question, by meaning (words without
         // embeddings), when one reaches the floor; never a page's title
-        // alone. Last (the run moves it up, `seeded::passage_first`).
+        // alone. Last (the run moves it up, `seeded::passage::passage_first`).
         out.extend(super::guide::passage(question, meaning).map(bare));
         // 0.5.10 (AJ-E3872 req. 1): the guide's FAQ entry the question
         // finds by phrase, meaning or words, pointing at its section.

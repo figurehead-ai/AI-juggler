@@ -403,6 +403,7 @@ pub(crate) fn told(state: &Arc<AppState>, question: &str, words: &str) -> super:
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &Fake::steps(vec![
             ScriptStep::call("remember", serde_json::json!({"text": words, "about": ""})),
@@ -421,6 +422,7 @@ pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnI
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &super::fake::Fake::new(),
     )
@@ -750,6 +752,7 @@ fn remember_and_forget_are_the_models_calls() {
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &fake,
     )
@@ -785,6 +788,7 @@ fn a_forget_bot_did_is_never_a_cant_yet() {
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &fake,
     )
@@ -820,6 +824,7 @@ fn remember_ignores_a_stray_link_forget_takes_words_and_unkept_claims_are_refuse
                 again: None,
                 refs: Vec::new(),
                 here: None,
+                setup: None,
             },
             &Fake::steps(steps),
         )
@@ -943,6 +948,7 @@ fn this_is_wrong_marks_the_answer_undo_clears_it_and_ask_again_asks_once_more() 
             again: Some(asked.id.clone()),
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &super::fake::Fake::new(),
     )
@@ -1030,6 +1036,7 @@ fn a_scope_goes_with_its_ask_only() {
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &super::fake::Fake::new(),
     )
@@ -1049,6 +1056,7 @@ fn a_scope_goes_with_its_ask_only() {
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &super::fake::Fake::new(),
     )

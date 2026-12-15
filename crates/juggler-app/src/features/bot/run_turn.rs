@@ -62,6 +62,8 @@ pub struct Ask<'a> {
     pub live: Option<(String, String)>,
     /// 0.5.6: the screen it was asked from.
     pub here: Option<super::dto::BotHere>,
+    /// 0.5.10 (AJ-E3888): the setup way in clicked, if one was.
+    pub setup: Option<String>,
 }
 
 /// 0.5.5 J23: a foreground run's steps, told to the window as they end
@@ -341,7 +343,7 @@ pub fn answer(
         // the screen (the coordinator's ruling on follow-ups).
         thread: super::talked::thread(&turns, Some(ask.world)),
         here,
-        place: super::agent::Place::of(ask.here.as_ref()),
+        place: super::agent::Place::of(ask.here.as_ref()).clicked(ask.setup.clone()),
         context: Vec::new(),
     };
     // 0.5.7 (D-184): the records as they relate now, in the world model
@@ -628,6 +630,7 @@ mod tests {
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         }
     }
 

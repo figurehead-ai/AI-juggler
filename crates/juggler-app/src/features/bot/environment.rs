@@ -660,12 +660,28 @@ pub fn quotes_read(text: &str, read: &str) -> bool {
     for (i, t) in tokens.iter().enumerate() {
         if fact_at(&tokens, i) {
             any = true;
-            if !held.contains(t) {
+            if !held.contains(t) && !month_held(t, &held) {
                 return false;
             }
         }
     }
     any
+}
+
+/// 0.5.10 (AJ-E3888, the memory rows: "since 2 December" of a context
+/// line's "since 2 Dec" was refused as a fact not read): a month said
+/// whole is held by its short form too ("Dec", "Sept").
+fn month_held(token: &Token, held: &[Token]) -> bool {
+    let Token::Word(word) = token else {
+        return false;
+    };
+    let Some(month) = month_of(word) else {
+        return false;
+    };
+    held.iter().any(|h| {
+        matches!(h, Token::Word(h) if month_of(h) == Some(month)
+            || (h.len() >= 3 && MONTHS_EN[month].starts_with(h.as_str())))
+    })
 }
 
 fn fact_at(tokens: &[Token], i: usize) -> bool {

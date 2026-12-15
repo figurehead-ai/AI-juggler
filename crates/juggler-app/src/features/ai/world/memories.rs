@@ -339,11 +339,19 @@ pub const RECENT_DAYS: i64 = 7;
 /// 0.5.10 (AJ-E3888, §11.5's gate: "when did Work last hit its limit?"
 /// and "how often this week?" were asked of a line that said only the
 /// span): a Pattern's last time and its last [`RECENT_DAYS`] days, from
-/// its dated evidence, for a model's line: "last time yesterday at 3:10
-/// PM; 3 times on 3 days in the last 7 days" ("at least" when the kept
-/// evidence doesn't reach back that far). `None` without a last time.
+/// its dated evidence, for a model's line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Recent {
+    /// "last time yesterday at 3:10 PM".
+    pub last: String,
+    /// "3 times on 3 days in the last 7 days" ("at least" when the kept
+    /// evidence doesn't reach back that far); none when none fell in it.
+    pub lately: Option<String>,
+}
+
+/// [`Recent`] of `pattern`; `None` without a last time.
 #[must_use]
-pub fn recent_words(pattern: &Value, now_ms: i64, zone: &TimeZone) -> Option<String> {
+pub fn recent_words(pattern: &Value, now_ms: i64, zone: &TimeZone) -> Option<Recent> {
     let last = int(pattern, "last_seen");
     let zoned = |ms: i64| {
         jiff::Timestamp::from_millisecond(ms)
@@ -357,7 +365,7 @@ pub fn recent_words(pattern: &Value, now_ms: i64, zone: &TimeZone) -> Option<Str
     };
     let half = if at.hour() < 12 { "AM" } else { "PM" };
     let when = super::outcome_reason::when_words(at.date(), today.date());
-    let mut out = format!("last time {when} at {hour}:{:02} {half}", at.minute());
+    let last = format!("last time {when} at {hour}:{:02} {half}", at.minute());
     let since = now_ms - RECENT_DAYS * 86_400_000;
     let kept: Vec<i64> = pattern
         .get("evidence")
@@ -382,17 +390,38 @@ pub fn recent_words(pattern: &Value, now_ms: i64, zone: &TimeZone) -> Option<Str
     } else {
         format!("on {} days", days.len())
     };
-    let recent_words = if count == 0 {
-        format!("; none in the last {RECENT_DAYS} days")
-    } else {
+    let lately = (count > 0).then(|| {
         format!(
-            "; {}{} {on} in the last {RECENT_DAYS} days",
+            "{}{} {on} in the last {RECENT_DAYS} days",
             if partial { "at least " } else { "" },
             pack::times_words(count)
         )
+    });
+    Some(Recent { last, lately })
+}
+
+/// 0.5.10 (AJ-E3888, the real-model run: the small model said the span's
+/// count first and lost the rest): a Pattern's `line` with its last
+/// [`RECENT_DAYS`] days and its last time first, then its whole span:
+/// "… hit its usage limit 3 times on 3 days in the last 7 days (last time
+/// yesterday at 3:42 PM); 7 times on 5 days since 2 Dec, mostly in the
+/// afternoon". With none lately: the span, then "none in the last 7
+/// days" and the last time.
+#[must_use]
+pub fn recent_first(line: &str, pattern: &Value, now_ms: i64, zone: &TimeZone) -> String {
+    let Some(recent) = recent_words(pattern, now_ms, zone) else {
+        return line.to_owned();
     };
-    out.push_str(&recent_words);
-    Some(out)
+    match (&recent.lately, counted_words(pattern, now_ms, zone)) {
+        (Some(lately), Some(span)) if line.contains(&span) => {
+            line.replacen(&span, &format!("{lately} ({}); {span}", recent.last), 1)
+        }
+        (Some(lately), _) => format!("{line}; {lately} ({})", recent.last),
+        (None, _) => format!(
+            "{line}; none in the last {RECENT_DAYS} days ({})",
+            recent.last
+        ),
+    }
 }
 
 fn len_i64(list: &[i64]) -> i64 {

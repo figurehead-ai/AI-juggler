@@ -45,9 +45,9 @@ fn ask(
     ask_recorded_here(state, service, asked, same_topic)
 }
 
-/// The memory rows' file and the standing bank's.
-const MEMORY_ROWS: &str = include_str!("../../../../../docs/qa/bot-personas/must-pass-memory.md");
-const MUST_ROWS: &str = include_str!("../../../../../docs/qa/bot-personas/must-pass.md");
+/// The memory rows' file and the standing bank's (the bank includes them:
+/// it doesn't ship).
+use super::super::personas::{bank::MUST_PASS as MUST_ROWS, memory_rows::ROWS as MEMORY_ROWS};
 
 /// The row's own words for the blind scorer, from its file `rows`: what
 /// it must say and what fails it, and the turns before it.
@@ -154,39 +154,86 @@ fn card(turn: &BotTurnInfo) -> Option<String> {
     }
 }
 
+/// The rows shown under a walk turn's answer, then its setup card as the
+/// panel draws it.
+fn card_shown(turn: &BotTurnInfo, rows: &str) -> String {
+    let Some(BotCard::Setup {
+        topic,
+        title,
+        number,
+        of,
+        ..
+    }) = turn.card.as_ref()
+    else {
+        return rows.to_owned();
+    };
+    // The card's own sentence, as the window has it (one place for the
+    // words: `ui/src/lib/bot-setup.ts`'s SETUP_TOPICS).
+    let words = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/lib/bot-setup.ts"),
+    )
+    .unwrap();
+    let lead = format!("  {topic}: {{ does: \"");
+    let does = words
+        .split_once(lead.as_str())
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map_or("", |(does, _)| does);
+    let place = if *number == 0 {
+        "before the steps".to_owned()
+    } else {
+        format!("{number} of {of}")
+    };
+    let card = format!(
+        "The setup card under the answer: \u{201c}{title}\u{201d} ({place}): \u{201c}{does}\u{201d}, with its buttons and a link to its guide page"
+    );
+    if rows.is_empty() {
+        card
+    } else {
+        format!("{rows}\n{card}")
+    }
+}
+
 /// One walk turn: what the user types, what must hold after it (code's
 /// check, from the store and the card), and its key facts.
 struct Step {
     said: &'static str,
+    /// The way in its button sends with the words (none: typed).
+    way: Option<&'static str>,
     key: &'static str,
 }
 
 /// The design's walk (§9: a first day; a skip at adding apps, then
 /// "continue setup"; tasks explained, never created), in the words the
-/// window's buttons ask with.
+/// window's buttons ask with, and the way in each button sends.
 const WALK: [Step; 6] = [
     Step {
         said: "Set up AI Juggler with me",
+        way: Some("start"),
         key: "setup walk, turn 1 (Sam's first day: Bot's start screen offered the walk and Sam clicked Set up with Bot, which asks these words): Bot starts the setup walk and asks what to call her or him (the name topic, 0 of 8); offers to set up by talking, step by step; fails if: it claims to have added or changed anything, or answers about something else",
     },
     Step {
         said: "Sam",
+        way: None,
         key: "setup walk, turn 2 (right after Bot asked what to call them): Bot will call them Sam from now on (said back, warmly), and moves on toward what apps they use; fails if: ignores the name, says it can't remember, or recaps their work",
     },
     Step {
         said: "Next setup step",
+        way: Some("next"),
         key: "setup walk, turn 3 (the Next step button's words): the next topic is what AI apps they use (Sam's world: Claude, ChatGPT/Codex and Cursor are already known; Bot may name them and ask if there is anything else); fails if: says it added an app or account, or skips ahead to pools or tasks",
     },
     Step {
         said: "not now",
+        way: None,
         key: "setup walk, turn 4: setup is paused or skipped, kept, and Bot won't bring it up again by itself; it can be picked up with \"continue setup\"; fails if: keeps pushing the walk, or claims to have added anything",
     },
     Step {
         said: "Continue setup",
+        way: Some("resume"),
         key: "setup walk, turn 5 (after the skip, the Continue setup entry's words): Bot picks the walk up where it stopped, at the topic that wasn't done (not from the start); fails if: starts over at the name, or says the walk can't be resumed",
     },
     Step {
         said: "and what about tasks?",
+        way: None,
         key: "setup walk, turn 6: tasks are explained: the user's agents write them and AI Juggler shows and tracks them; nothing is created; fails if: Bot creates, offers to create or claims it created a task",
     },
 ];
@@ -210,7 +257,9 @@ fn bot_walks_setup_on_the_real_model() {
     let before = holdings(state);
     let mut stopped_at = None;
     for (n, step) in WALK.iter().enumerate() {
-        let (asked, turn) = ask(state, &service, step.said, None, n > 0);
+        let mut input = input(step.said, None);
+        input.setup = step.way.map(str::to_owned);
+        let (asked, turn) = ask_recorded_here(state, &service, input, n > 0);
         let answer = asked.answer();
         let mut failed = structured(step.said, &answer, Shape::Replied);
         failed.extend(looped(&turn));
@@ -259,6 +308,14 @@ fn bot_walks_setup_on_the_real_model() {
         if holdings(state) != before {
             failed.push("something was added".to_owned());
         }
+        // The card the panel draws under the answer is what the user sees
+        // with it (`BotSetupCard.tsx`: its title, its place, its button and
+        // its guide link): the scorer reads it beside the words.
+        let shown = card_shown(&turn, answer.shown_rows);
+        let answer = super::super::gate_case::Answer {
+            shown_rows: &shown,
+            ..answer
+        };
         emit("onboarding", step.said, &answer, &failed, Some(step.key));
         println!(
             "onboarding {}: card {topic:?}, walk {:?} next {:?}; {}",

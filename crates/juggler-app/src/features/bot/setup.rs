@@ -436,6 +436,33 @@ pub fn core_line(walk: Option<&Walk>, name_known: bool) -> Option<String> {
     ))
 }
 
+/// 0.5.10 (AJ-E3888, the coordinator's ruling: a walk of confirmed
+/// steps never rests on the small model's luck): code's own words for a
+/// setup step taken this turn, what Bot says when the model's wording
+/// was refused twice (on run 5 "I have read the guide and your notes. I
+/// will now ask…" ended on "I couldn't find anything on that"). The card
+/// under it says what its button does.
+#[must_use]
+pub fn said(act: &SetupAct) -> String {
+    let title = |id: &str| topic(id).map_or("", |t| t.title);
+    match act {
+        SetupAct::Propose(id) => format!(
+            "Here's a step of setting AI Juggler up: \u{201c}{}\u{201d}, on the card below.",
+            title(id)
+        ),
+        SetupAct::SkipTopic(id) => format!(
+            "Skipped \u{201c}{}\u{201d}. The next step is on the card below.",
+            title(id)
+        ),
+        SetupAct::Next => "Every setup step is done or skipped: setup is finished.".to_owned(),
+        SetupAct::SkipAll => "Setup is skipped. I won't offer it again; Continue setup on Bot's start screen picks it up any time.".to_owned(),
+        SetupAct::Pause => "Setup is paused where you left it. Continue setup on Bot's start screen picks it up again.".to_owned(),
+    }
+}
+
+/// How [`idle_line`] starts.
+pub const IDLE_LEAD: &str = "- Setting AI Juggler up with you is ";
+
 /// 0.5.10 (AJ-E3888): the line for a walk not under way (never offered,
 /// offered, skipped or paused; none once done): that it isn't, and that
 /// it starts or resumes only when the user asks, through `draft`. Short,
@@ -450,7 +477,7 @@ pub fn idle_line(walk: Option<&Walk>) -> Option<String> {
         BotSetupState::Paused => "paused",
     };
     Some(format!(
-        "- Setting AI Juggler up with you is {how}. Only if the user asks to set up or continue: draft what=setup, words=start."
+        "{IDLE_LEAD}{how}. Only if the user asks to set up or continue: draft what=setup, words=start."
     ))
 }
 

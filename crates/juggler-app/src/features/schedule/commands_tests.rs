@@ -296,6 +296,7 @@ fn a_bot_reminder_turn_read_back_says_whether_it_was_set() {
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         // The loop's `draft` call: a reminder, its time in the user's words.
         &crate::features::bot::fake::Fake::steps(vec![

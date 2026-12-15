@@ -105,6 +105,14 @@ fn misses(model_for: &dyn Fn() -> Box<dyn Requests>) -> Vec<String> {
         let question = case.turns.last().unwrap();
         let model = model_for();
         let prompt = first_request(model.as_ref(), case.persona, &case.screen, question);
+        if std::env::var_os("AIJ_SHOW_PROMPTS").is_some() {
+            eprintln!(
+                "--- {} {} {}\n{prompt}",
+                case.id,
+                case.persona,
+                case.screen.label()
+            );
+        }
         for fact in facts {
             if !prompt.contains(fact) {
                 let guide: Vec<&str> = prompt
