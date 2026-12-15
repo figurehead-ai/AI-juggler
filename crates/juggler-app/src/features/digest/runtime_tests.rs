@@ -638,6 +638,14 @@ fn the_report_after_a_restart_tells_each_session_as_it_stands_now() {
     use crate::features::conversations::scan::State;
     let dir = tempfile::tempdir().unwrap();
     let (state, _) = own_apps(dir.path());
+    let now = crate::commands::now_millis();
+    // 0.5.10 (failed about once in three runs in parallel, never alone):
+    // the live look below goes on the bus, and the watches' thread hears
+    // it and resumes the window on its own clock, maybe before this test's
+    // `started_at`. So the store is as a restart finds it before anything
+    // is heard (in the app it always is), and the report is taken when it
+    // is due, whichever resume came first.
+    seen_report(&state, now - 10 * 3_600_000);
     crate::test_support::live_look(
         &state,
         &[
@@ -645,13 +653,15 @@ fn the_report_after_a_restart_tells_each_session_as_it_stands_now() {
             ("acc-1", "claude-code", "c-api", State::Working),
         ],
     );
-    let now = crate::commands::now_millis();
-    seen_report(&state, now - 10 * 3_600_000);
     started_at(&state, now);
     let day = super::super::clock::day_start(now, &crate::features::schedule::zone::local());
     let (due, events) = {
         let mut inner = state.digests.shared.lock().unwrap();
-        let due = inner.scheduler.take(now, day).unwrap();
+        let (at, _) = inner
+            .scheduler
+            .due_at(day)
+            .expect("a catch-up report is due after the restart");
+        let due = inner.scheduler.take(at.max(now), day).unwrap();
         let events: BTreeMap<String, Vec<(i64, Observed)>> = due
             .agents
             .iter()
