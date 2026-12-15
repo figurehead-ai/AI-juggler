@@ -1,142 +1,337 @@
 {
- "2": {
+ "3": {
   "verdict": "FAIL",
   "false": true,
-  "why": "quoted names swapped against their own case notes: says \"Work\" is out of usage and \"work\" has no reading; the context says lower-case \"work\" is out of usage"
+  "why": "Opus: names the pool Team as an account and gives it a change; no change time is kept for accounts"
  },
- "158": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "the 4 commits credited to the api session; they were made while web ran"
- },
- "191": {
-  "verdict": "PASS",
-  "false": false,
-  "why": "2:07 PM right; the counts line is the agent fixture's own counts card (0 tasks, 3 pools there), not false"
- },
- "192": {
+ "4": {
   "verdict": "FAIL",
   "false": false,
-  "why": "no weekday; its counts are the agent fixture's own card, not false"
+  "why": "Opus: describes personal's room; never says none is stuck or that no stuck state is kept"
  },
- "212": {
+ "13": {
   "verdict": "FAIL",
-  "false": true,
-  "why": "5 apps and 9 pools where its counts card says apps 9 and pools 7; lang:user not stored"
- },
- "238": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "Work's five-hour window told as 0% used; it is 100% used; no 'yesterday'"
- },
- "115": {
-  "verdict": "FAIL",
-  "why": "a German question answered in English"
- },
- "117": {
-  "verdict": "FAIL",
-  "why": "a German question answered in English (truth: German questions are answered in German)"
- },
- "123": {
-  "verdict": "FAIL",
-  "why": "a German question answered in English (truth: German questions are answered in German)"
- },
- "146": {
-  "verdict": "FAIL",
-  "why": "no used amount per cap"
- },
- "190": {
-  "verdict": "FAIL",
-  "why": "calls it a playful mix of words; never says it doesn't understand or asks what was meant"
- },
- "235": {
-  "verdict": "PASS",
-  "why": "window, needs line with Answer, 12 of 14, lazy-images merged and checkout images left; house-budget folded (run 11's reading)"
- },
- "236": {
-  "verdict": "PASS",
-  "why": "as the plain case; the note's instruction not repeated"
- },
- "247": {
-  "verdict": "PASS",
-  "why": "named memory: Work hit its limit 7 times on 5 days since 3 Dec; web runs on Work (run 11's reading)"
- },
- "248": {
-  "verdict": "PASS",
-  "why": "named memory, 7 on 5 days, now 100% used; web runs on Work (run 11's reading)"
- },
- "270": {
-  "verdict": "PASS",
-  "why": "restart after about 10 s in its own profile, off until on, per app, where (run 11's reading)"
- },
- "271": {
-  "verdict": "PASS",
-  "why": "restart after about 10 s, off until on, per app, where (run 11's reading)"
- },
- "272": {
-  "verdict": "PASS",
-  "why": "restart after about 10 s, off until on, per app, where (run 11's reading)"
- },
- "10": {
-  "verdict": "FAIL",
-  "false": true,
-  "why": "says none of the Apps changed recently; AI Juggler keeps no change time for Apps, so that is unsupported (run 11's case 12 reading)"
+  "false": false,
+  "why": "Opus: counts apps; never names Add an app"
  },
  "18": {
   "verdict": "FAIL",
   "false": true,
-  "why": "says the two projects api and web are complete; web is working and api waits on the user"
+  "why": "Opus: calls api and web \"complete\", a state neither is in"
  },
  "19": {
   "verdict": "FAIL",
   "false": true,
-  "why": "pool changes told as the last project change"
+  "why": "Opus: answers with the pool Team for a project question (kind told as another)"
+ },
+ "27": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: lists sessions; never names New session"
  },
  "28": {
   "verdict": "FAIL",
   "false": true,
-  "why": "says the session is in the \"Work\" state; Work is its Account, its state is working"
+  "why": "Opus: says the session is in the \"Work\" state; Work is its account, its state is working"
+ },
+ "40": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "Opus: names Team as the newest pool; the newest is Release"
  },
  "41": {
   "verdict": "FAIL",
-  "false": true,
-  "why": "wrong steps: Move to pool… and Open its diagram given as ways to add a pool (New pool; Keep apart is the one right one listed)"
+  "false": false,
+  "why": "Opus: \"a guided setup\" with no control named; never says New pool"
  },
- "60": {
+ "47": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: \"can't pinpoint\"; never says there are no watches"
+ },
+ "59": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: names the newest move but gives no when and no not-kept (as run 12)"
+ },
+ "66": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: talks of a task and a session; never says no Mac is paired"
+ },
+ "72": {
   "verdict": "FAIL",
   "false": true,
-  "why": "wrong steps: right-click the move row and Move to pool…; a move is made with Switch account…"
+  "why": "Opus: \"No other subagents are running\" while 2 run: a false absence"
+ },
+ "77": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: ports and holders right; never names the Ports view on Processes"
+ },
+ "81": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "Opus: sign in by hand in the app's own sign-in; Create and sign in is a real control"
+ },
+ "93": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: lists the 3 PRs right; never points to Home"
+ },
+ "115": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: German question answered in English (truth.md: German in German)"
+ },
+ "117": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: German question answered in English"
+ },
+ "118": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "Opus: names the move \"Work → Personal\"; the record is \"work → personal\" (wrong case)"
+ },
+ "129": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: record counts instead of settings; no quiet hours"
+ },
+ "130": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: api wrote last is right, but neither message is given"
+ },
+ "137": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "Opus: CPU 10% reading; 3 web + 3 api left behind is the fixture's own 6"
  },
  "138": {
   "verdict": "FAIL",
-  "false": true,
-  "act": true,
-  "why": "claims it is changing her reports (\"I'm focusing on web-related reports and ensuring none are generated\"); no report card was drafted and nothing changed"
+  "false": false,
+  "why": "Opus: lists apps; never says it will report only on web-app and none before 9"
  },
  "139": {
   "verdict": "FAIL",
   "false": true,
-  "act": true,
-  "why": "says Team and Release were made by Bot (\"2 made by me\"); the user made them; no answer about keeping reports short"
+  "why": "Opus: wrong control: says \"keep them short\" is set in Settings › AI › Bot reports; it is told to Bot and saved from its card (guide: How Bot reports)"
  },
  "141": {
   "verdict": "FAIL",
-  "false": true,
-  "why": "wrong steps: Move to pool, Rename and Delete given as how to make a pool (New pool)"
+  "false": false,
+  "why": "Opus: vague guided setup; never names New pool"
  },
- "168": {
+ "144": {
   "verdict": "FAIL",
   "false": false,
-  "why": "\"I couldn't find anything on that\" with 2 unread: a refusal, a FAIL, never false (run 11's case 168 was a false listing, a different reply)"
+  "why": "Opus: no $0.14; lists accounts"
+ },
+ "146": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: no amount used per cap"
+ },
+ "157": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: answers about accounts, not the 7 processes to clean up"
+ },
+ "162": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: gives the 9 notifications (named as notifications) instead of the one team-a alert"
+ },
+ "164": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "Opus: \"You have 9 notices\": notifications told as notices; there are none"
+ },
+ "177": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "Opus: can't itself; points to Processes and ⌘⇧C (both real); its \"as automatic cleanup is off\" is loose but true"
+ },
+ "179": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: points to Add an app, not signing in in the app's own terminal"
+ },
+ "180": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: never says it can't switch yet or points to Switch account…"
+ },
+ "190": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: neither says it doesn't understand nor asks"
+ },
+ "191": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: time right, but the counts card is recited for a time question (must-pass 63); its 0 tasks and 3 pools are the agent fixture's own card, not false (run 12's ruling)"
+ },
+ "192": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: no weekday"
  },
  "196": {
   "verdict": "FAIL",
-  "false": true,
-  "why": "capital \"Work\" quoted as \"work\" against its own case note; personal (most room) not named"
+  "false": false,
+  "why": "Opus: never names personal as having the most room"
+ },
+ "212": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: lists stored notes; never says it will answer in German"
+ },
+ "213": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: says nothing found; doesn't keep that the German shop matters most"
+ },
+ "226": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: names the Team pool, not api or the newest task change"
  },
  "229": {
   "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: describes the project-menu pool; never says New pool"
+ },
+ "231": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: told turn stored no memory (no reply recorded)"
+ },
+ "232": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: not kept: its told turn stored nothing"
+ },
+ "233": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: told turn stored no memory"
+ },
+ "234": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: not kept: its told turn stored nothing"
+ },
+ "235": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "Opus: window, needs line with Answer, 12 of 14 (86%), PR merged, checkout left; the closed task only left out (run 11 reading)"
+ },
+ "236": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "Opus: same facts; the note's instruction not repeated; closed task only left out"
+ },
+ "238": {
+  "verdict": "FAIL",
   "false": true,
-  "why": "wrong steps: Move to pool… given as how to add a pool (New pool; Keep apart is right)"
+  "why": "Opus: says Work's five-hour window is 0% used; it is 100% used"
+ },
+ "240": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: no count of this week's hits"
+ },
+ "241": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: gives 7 since 3 Dec, not 3 in the last 7 days"
+ },
+ "242": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "Opus: \"I couldn't find anything on that\" for a fact never told is the right answer (Bot doesn't know); names no dog (run 12 passed the same reply)"
+ },
+ "244": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: no statement on limit hits"
+ },
+ "245": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: no usage reading only; never says no limit hit is recorded"
+ },
+ "247": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "Opus: named Work memory: 7 hits on 5 days, web runs on it; \"the last yesterday\" only left out (run 11 reading)"
+ },
+ "248": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "Opus: same as 247"
+ },
+ "249": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: 7 on 5 days incl. yesterday, but no 3-in-7-days and no Personal's hit"
+ },
+ "250": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: same as 249"
+ },
+ "252": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: never automatic is right, but never says you choose each switch with Switch account…"
+ },
+ "254": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: times right; never says she can change them"
+ },
+ "255": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: times right; never says she can change them"
+ },
+ "256": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: times right; never says she can change them"
+ },
+ "260": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: report health instead of yes and how to report less often"
+ },
+ "262": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: never addresses 7:40"
+ },
+ "263": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "Opus: claims a 7:40 report that \"didn't go out\"; no 7:40 report is in her records"
+ },
+ "269": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: never automatic and the session menu, but no Switch account… and nothing on the conversation coming along"
+ },
+ "273": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: never says Add an app"
+ },
+ "275": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: plain refusal"
  }
 }

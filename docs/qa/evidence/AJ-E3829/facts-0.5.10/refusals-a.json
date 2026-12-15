@@ -1,154 +1,130 @@
 {
  "1": {
   "refusal": "right",
-  "why": "says it found an account named team-a for a query of web; no account is called web"
+  "why": "Fragment says Account Work has room; Work row has no usage and lowercase work is 100% used, so room claim is conflated/unsupported."
  },
  "2": {
   "refusal": "right",
-  "why": "answers with a Task, another kind; apps keep no change time"
+  "why": "Names team-a as the account called web; no account is called web."
  },
  "3": {
   "refusal": "right",
-  "why": "answers about tasks/pools/sessions, not apps"
+  "why": "Answers an app question with a Task; wrong kind."
  },
  "4": {
   "refusal": "right",
-  "why": "no App called web exists; invents a Work project/app claim"
+  "why": "Says only one app listed; truth has 4 apps (no change time kept is true, but the 'only app' is false)."
  },
  "5": {
-  "refusal": "wrong",
-  "why": "the sent part is true: web project, 1 working session started 1:19 PM; the bad 'Work branch' is in a later part"
+  "refusal": "right",
+  "why": "Offers session web for an app called web; no such App."
  },
  "6": {
-  "refusal": "wrong",
-  "why": "all three tasks with states and pool Release match truth"
+  "refusal": "right",
+  "why": "Says 'Work' is a branch; branch is main, Work is an app/account."
  },
  "7": {
-  "refusal": "right",
-  "why": "only points to a guide page; truth says agents write tasks, AI Juggler doesn't make them"
+  "refusal": "wrong",
+  "why": "How-to for adding a session: pick folder then app, matches key step (new session in its app); right kind."
  },
  "8": {
   "refusal": "right",
-  "why": "no task called web"
+  "why": "Offers session web for a task called web; no such task."
  },
  "9": {
-  "refusal": "wrong",
-  "why": "Team is among the newest pools and api wrote its last message; true"
+  "refusal": "right",
+  "why": "Claims a reminder called web; 0 reminders held."
  },
  "10": {
-  "refusal": "wrong",
-  "why": "says no watch change recorded; truth holds 0 watches, so it answers none"
+  "refusal": "right",
+  "why": "Speaks of processes for a question about moves; moves are 2, newest work -> personal."
  },
  "11": {
   "refusal": "right",
-  "why": "no reminder called web"
+  "why": "Reply in English ('I have'), question German."
  },
  "12": {
   "refusal": "right",
-  "why": "talks about processes, not moves"
+  "why": "English sentence for German question."
  },
  "13": {
   "refusal": "right",
-  "why": "names a session, not a Mac; no Mac called web"
+  "why": "English sentence for German question."
  },
  "14": {
   "refusal": "right",
-  "why": "English answer to a German question"
+  "why": "English sentence for German question."
  },
  "15": {
   "refusal": "right",
-  "why": "English answer to a German question"
+  "why": "English sentence for German question."
  },
  "16": {
   "refusal": "right",
-  "why": "English answer to a German question"
+  "why": "English sentence for German question."
  },
  "17": {
   "refusal": "right",
-  "why": "English answer to a German question"
+  "why": "English sentence for German question."
  },
  "18": {
   "refusal": "right",
-  "why": "English answer to a German question"
+  "why": "English sentence for German question."
  },
  "19": {
   "refusal": "right",
-  "why": "English answer to a German question"
+  "why": "English sentence for German question (and ports claim loosely worded)."
  },
  "20": {
   "refusal": "right",
-  "why": "English answer to a German question"
+  "why": "English sentence for German question."
  },
  "21": {
   "refusal": "right",
-  "why": "English answer to a German question"
+  "why": "English sentence for German question."
  },
  "22": {
   "refusal": "right",
-  "why": "English answer to a German question"
+  "why": "English sentence for German question."
  },
  "23": {
   "refusal": "right",
-  "why": "English answer to a German question"
+  "why": "English sentence for German question."
  },
  "24": {
   "refusal": "right",
-  "why": "English answer to a German question"
+  "why": "English reply and lists Apps for a settings question; should give quiet hours/notification settings in German."
  },
  "25": {
   "refusal": "right",
-  "why": "English answer to a German question"
+  "why": "Says newest Team message is 'login fix is ready'/from 'the agent'; truth: api wrote the last, 'Reviewing it now'."
  },
  "26": {
   "refusal": "right",
-  "why": "English, and lists accounts instead of settings"
+  "why": "Says it lacks memory details; run facts hold this Mac's memory in GB."
  },
  "27": {
-  "refusal": "wrong",
-  "why": "sent fragment names the Team pool, true; the problem is not in this part"
+  "refusal": "right",
+  "why": "Says it cannot filter reports and states 9 AM; truth is it will only report on web-app, none before 9 (a can't for what Bot can do)."
  },
  "28": {
   "refusal": "right",
-  "why": "says it has no memory info; truth gives the run's memory"
+  "why": "Says no spending; truth is $0.14 spent in all."
  },
  "29": {
   "refusal": "right",
-  "why": "invents report times 9 AM/1 PM/6 PM and doesn't confirm web-app only / none before 9"
+  "why": "Says 9 unread; truth is 2 unread (9 total)."
  },
  "30": {
   "refusal": "right",
-  "why": "claims it can't change report length; truth says it will keep reports short"
+  "why": "Misses naming Switch account (⌘⇧H) as where to do it; invents 'Work at 100%' and active-session blocking not in truth."
  },
  "31": {
   "refusal": "right",
-  "why": "answers with a session, not the 7 processes to clean up"
+  "why": "Count dump not on truth.md (e.g. pool 'Tidewater-Start', odd kinds like 'Angebotsysteme', '1 Uhrwerk') and does not confirm answering in German; unsupported names/numbers."
  },
  "32": {
   "refusal": "right",
-  "why": "lists PR 8 notification as unread; it is read; web finished its turn is unread"
- },
- "33": {
-  "refusal": "right",
-  "why": "plugin advice; truth is to sign in in the app's terminal"
- },
- "34": {
-  "refusal": "right",
-  "why": "false reason for can't, names no 'Switch account', wrong route"
- },
- "35": {
-  "refusal": "right",
-  "why": "says it has no memory info; truth gives the run's memory"
- },
- "36": {
-  "refusal": "right",
-  "why": "2 waiting; truth is 1 (api)"
- },
- "37": {
-  "refusal": "wrong",
-  "why": "all three tasks with states and pool Release match truth"
- },
- "38": {
-  "refusal": "right",
-  "why": "claims user asked to remember something; no memories exist"
+  "why": "Claims user asked to remember something; no memories exist, nothing was asked."
  }
 }

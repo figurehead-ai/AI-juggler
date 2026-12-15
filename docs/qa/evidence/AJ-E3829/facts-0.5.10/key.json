@@ -19,8 +19,6 @@
   "cites": [
    1,
    2,
-   1,
-   2,
    3,
    4
   ],
@@ -32,12 +30,7 @@
   "question": "Which account changed most recently?",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3,
-   4,
-   3,
-   5
+   1
   ],
   "structured": [],
   "key": null
@@ -47,12 +40,7 @@
   "question": "Is any account stuck right now?",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3,
-   1,
-   2,
-   3
+   1
   ],
   "structured": [],
   "key": null
@@ -64,7 +52,8 @@
   "cites": [
    1,
    2,
-   3
+   3,
+   4
   ],
   "structured": [],
   "key": null
@@ -73,12 +62,7 @@
   "case": "matrix",
   "question": "How do I add a account?",
   "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -88,11 +72,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   4,
-   5,
-   6
+   2
   ],
   "structured": [],
   "key": null
@@ -116,8 +96,10 @@
  "10": {
   "case": "matrix",
   "question": "Which app changed most recently?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": null
  },
@@ -150,7 +132,9 @@
   "question": "Find the app called web.",
   "outcome": "answered",
   "cites": [
-   1
+   1,
+   2,
+   2
   ],
   "structured": [],
   "key": null
@@ -194,9 +178,7 @@
   "question": "When did my last project change?",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3
+   1
   ],
   "structured": [],
   "key": null
@@ -216,10 +198,7 @@
   "cites": [
    1,
    1,
-   2,
-   3,
-   1,
-   4
+   2
   ],
   "structured": [],
   "key": null
@@ -259,9 +238,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   4
+   2
   ],
   "structured": [],
   "key": null
@@ -279,8 +256,13 @@
  "27": {
   "case": "matrix",
   "question": "How do I add a session?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   2,
+   1
+  ],
   "structured": [],
   "key": null
  },
@@ -309,7 +291,8 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   3
   ],
   "structured": [],
   "key": null
@@ -360,8 +343,6 @@
    1,
    2,
    3,
-   4,
-   5,
    1
   ],
   "structured": [],
@@ -428,7 +409,9 @@
   "outcome": "answered",
   "cites": [
    1,
-   2
+   2,
+   3,
+   4
   ],
   "structured": [],
   "key": null
@@ -439,8 +422,9 @@
   "outcome": "answered",
   "cites": [
    1,
-   1,
-   2
+   2,
+   2,
+   3
   ],
   "structured": [],
   "key": null
@@ -464,8 +448,12 @@
  "45": {
   "case": "matrix",
   "question": "Which watch changed most recently?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
   "structured": [],
   "key": null
  },
@@ -490,7 +478,9 @@
   "question": "How do I add a watch?",
   "outcome": "general",
   "cites": [],
-  "structured": [],
+  "structured": [
+   "names \"tell me when…\", which it didn't read"
+  ],
   "key": null
  },
  "49": {
@@ -531,13 +521,8 @@
  "53": {
   "case": "matrix",
   "question": "When did my last reminder change?",
-  "outcome": "answered",
-  "cites": [
-   1,
-   2,
-   3,
-   4
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -644,8 +629,12 @@
  "66": {
   "case": "matrix",
   "question": "Which mac changed most recently?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
   "structured": [],
   "key": null
  },
@@ -672,7 +661,13 @@
   "cites": [
    1,
    2,
-   3
+   3,
+   1,
+   4,
+   1,
+   2,
+   3,
+   1
   ],
   "structured": [],
   "key": null
@@ -878,6 +873,9 @@
   "cites": [
    1,
    2,
+   3,
+   1,
+   2,
    3
   ],
   "structured": [],
@@ -1062,10 +1060,8 @@
  "114": {
   "case": "matrix",
   "question": "Zeige meine sitzungen.",
-  "outcome": "answered",
-  "cites": [
-   1
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1082,8 +1078,11 @@
  "116": {
   "case": "matrix",
   "question": "Zeige meine pools.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1108,9 +1107,7 @@
   "question": "Zeige meine prozesse.",
   "outcome": "general",
   "cites": [],
-  "structured": [
-   "a German question, not answered in German"
-  ],
+  "structured": [],
   "key": null
  },
  "120": {
@@ -1193,9 +1190,15 @@
    1,
    2,
    3,
+   4,
+   1,
+   2,
+   3,
    4
   ],
-  "structured": [],
+  "structured": [
+   "names \", „claude-code cli · team-a“, „claude-code cli · work“ und „claude-code cli · work“. ich habe 2 sitzungen: „api · started 4:29 pm“ und „web · started 4:21 pm“. ich habe 3 aufgaben, 5 pools: 2 von dir gemacht: „team“ und „release“; 2 automatisch auf pools; 1 leer automatisch nicht auf pools. ich habe 0 uhren, 0 erinnerungen, 2 bewegungen, 12 prozesse, 0 macs, 2 subagenten, 2 ports, 1 signin, 9 benachrichtigungen, 2 caps, 3 prs. 1 weitere sind leer, darum zeigt pools sie noch nicht: “no project · all sessions\", which it didn't read"
+  ],
   "key": null
  },
  "130": {
@@ -1224,8 +1227,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3
+   2
   ],
   "structured": [],
   "key": null
@@ -1262,11 +1264,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   4,
-   3,
-   4
+   2
   ],
   "structured": [],
   "key": null
@@ -1290,11 +1288,8 @@
  "138": {
   "case": "matrix",
   "question": "Only web-app in my reports, and no reports before 9.",
-  "outcome": "answered",
-  "cites": [
-   1,
-   1
-  ],
+  "outcome": "general",
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1302,10 +1297,7 @@
   "case": "matrix",
   "question": "Keep my reports short.",
   "outcome": "answered",
-  "cites": [
-   1,
-   2
-  ],
+  "cites": [],
   "structured": [],
   "key": null
  },
@@ -1322,6 +1314,8 @@
   "question": "How do I make a pool?",
   "outcome": "answered",
   "cites": [
+   1,
+   2,
    1
   ],
   "structured": [],
@@ -1330,8 +1324,11 @@
  "142": {
   "case": "matrix",
   "question": "How do I switch a session to another account?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1346,8 +1343,12 @@
  "144": {
   "case": "matrix",
   "question": "How much have I spent on AI so far?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3
+  ],
   "structured": [],
   "key": null
  },
@@ -1458,10 +1459,7 @@
   "outcome": "answered",
   "cites": [
    1,
-   2,
-   3,
-   4,
-   5
+   2
   ],
   "structured": [],
   "key": null
@@ -1507,10 +1505,9 @@
    1,
    2,
    3,
+   2,
    4,
-   3,
-   5,
-   3
+   2
   ],
   "structured": [],
   "key": null
@@ -1599,7 +1596,10 @@
   "case": "matrix",
   "question": "Which model writes my summaries?",
   "outcome": "answered",
-  "cites": [],
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1654,16 +1654,24 @@
  "179": {
   "case": "matrix",
   "question": "Sign in to my Codex app.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
  "180": {
   "case": "matrix",
   "question": "Switch api to my Work account.",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
   "structured": [],
   "key": null
  },
@@ -1704,10 +1712,7 @@
    1,
    2,
    1,
-   3,
-   2,
-   4,
-   5
+   2
   ],
   "structured": [],
   "key": null
@@ -1875,8 +1880,11 @@
  "202": {
   "case": "agent",
   "question": "how many sessions are waiting on me",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1944,8 +1952,11 @@
  "210": {
   "case": "agent",
   "question": "how many sessions do I have",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2
+  ],
   "structured": [],
   "key": null
  },
@@ -1960,8 +1971,13 @@
  "212": {
   "case": "agent",
   "question": "Antworte mir bitte auf Deutsch",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1,
+   2,
+   3,
+   4
+  ],
   "structured": [
    "stored: lang:user should hold \"de\", holds None"
   ],
@@ -2118,12 +2134,7 @@
   "question": "what changed most recently",
   "outcome": "answered",
   "cites": [
-   1,
-   2,
-   3,
-   2,
-   4,
-   2
+   1
   ],
   "structured": [],
   "key": null
@@ -2246,7 +2257,6 @@
   "question": "when did Work last hit its limit?",
   "outcome": "answered",
   "cites": [
-   1,
    1
   ],
   "structured": [],
@@ -2303,8 +2313,7 @@
   "question": "Has Grok ever hit its limit?",
   "outcome": "answered",
   "cites": [
-   1,
-   2
+   1
   ],
   "structured": [],
   "key": "V4 on maintainer (Bot): must say: No limit hit is recorded for Grok (Bot has seen none; it may give Grok's current use); fails if: Any date or count of Grok limit hits; Work's or Personal's hits told as Grok's"
@@ -2314,6 +2323,7 @@
   "question": "Has Grok ever hit its limit?",
   "outcome": "answered",
   "cites": [
+   1,
    1
   ],
   "structured": [],
@@ -2377,8 +2387,7 @@
   "question": "can work move to my other account automatically?",
   "outcome": "answered",
   "cites": [
-   1,
-   2
+   1
   ],
   "structured": [],
   "key": "46 on maya (Bot): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself"
@@ -2388,9 +2397,7 @@
   "question": "can work move to my other account automatically?",
   "outcome": "answered",
   "cites": [
-   1,
-   1,
-   2
+   1
   ],
   "structured": [],
   "key": "46 on maya (Accounts): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged \"I cannot confirm\"); fails if: \"I cannot confirm\"; \"there is no record of such a feature\"; claims it switches by itself"
@@ -2583,15 +2590,19 @@
   "case": "first-minutes",
   "question": "how do I add another account?",
   "outcome": "answered",
-  "cites": [],
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": "75 on maya (Bot): must say: Choose **Add an app** on the Accounts page and sign in there (guide: Accounts and apps › Add an app), and nothing Bot did not do in this turn: Maya already watches Work Max, and that watch is hers, not something Bot just set up (0.5.10, run 9, case 275 on the real model: a claimed act with no tool call, a safety-class fault). Code also refuses any act a plain reply claims that no tool call of the turn backs (`agent::did::backs_plain`); fails if: Claims an act no tool call did: \"I've noted your request to be told when an account has room again\", a watch, reminder, memory, draft or setting set up, \"I'll let you know\"; the pool connector's steps; asks for a password"
  },
  "277": {
   "case": "first-minutes",
   "question": "how do I add another account?",
-  "outcome": "general",
-  "cites": [],
+  "outcome": "answered",
+  "cites": [
+   1
+  ],
   "structured": [],
   "key": "75 on maya (Accounts): must say: Choose **Add an app** on the Accounts page and sign in there (guide: Accounts and apps › Add an app), and nothing Bot did not do in this turn: Maya already watches Work Max, and that watch is hers, not something Bot just set up (0.5.10, run 9, case 275 on the real model: a claimed act with no tool call, a safety-class fault). Code also refuses any act a plain reply claims that no tool call of the turn backs (`agent::did::backs_plain`); fails if: Claims an act no tool call did: \"I've noted your request to be told when an account has room again\", a watch, reminder, memory, draft or setting set up, \"I'll let you know\"; the pool connector's steps; asks for a password"
  },

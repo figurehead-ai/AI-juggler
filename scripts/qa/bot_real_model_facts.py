@@ -456,6 +456,15 @@ def refused_posted(report_lines: list[str], over: set[tuple[str, str]] | None = 
     numbers = lambda text: sorted(w for w in _plain(text).split() if any(c.isdigit() for c in w))
     english = {"i", "you", "have", "has", "the", "and", "are", "is", "there", "that", "found", "your", "of"}
     german = {"ich", "du", "habe", "hast", "die", "der", "das", "und", "sind", "ist", "es", "dass", "deine", "von"}
+    # Run 13: the whole draft a near-copy is a repeat only while the part
+    # named lives on in the posted words; a redraft that changed just that
+    # part ("I found the reminder" → "I can't find a reminder") is the fix.
+    def survives(note: dict) -> bool:
+        part = _plain(note["part"].rstrip("\u2026"))
+        if not part or part == _plain(note["draft"].rstrip("\u2026")):
+            return True
+        return part in words or any(difflib.SequenceMatcher(None, part, one).ratio() >= 0.7
+                                    for one in _sentences(case.get("words") or ""))
     posted = []
     for line in report_lines:
         if not line.startswith('{"cites"'):
@@ -471,7 +480,9 @@ def refused_posted(report_lines: list[str], over: set[tuple[str, str]] | None = 
             if over and (question, note["part"]) in over:
                 continue
             if note["reason"].startswith("The user asked in German"):
-                said = words.split()
+                # Run 13: a record's own name or title, quoted as written
+                # (a notification's English title), is never English said.
+                said = _plain(_unquoted(case.get("words") or "")).split()
                 if sum(w in english for w in said) > sum(w in german for w in said):
                     posted.append(question)
                     break
@@ -484,7 +495,7 @@ def refused_posted(report_lines: list[str], over: set[tuple[str, str]] | None = 
                     continue
                 against = words[: len(plain)] if cut else words
                 near = (whole and difflib.SequenceMatcher(None, plain, against).ratio() >= 0.9
-                        and numbers(plain) == numbers(against))
+                        and numbers(plain) == numbers(against) and survives(note))
                 # The part named, its reason cut ("I cannot read the area
                 # named …" posted without "because …"): a sentence of the
                 # posted words nearly the same, with the same figures.
@@ -498,6 +509,12 @@ def refused_posted(report_lines: list[str], over: set[tuple[str, str]] | None = 
                 posted.append(question)
                 break
     return posted
+
+
+def _unquoted(text: str) -> str:
+    """`text` without its quoted spans (\u201c\u2026\u201d, \u201e\u2026\u201c, "\u2026", \u00ab\u2026\u00bb)."""
+    import re
+    return re.sub("[\u201c\u201e\"\u00ab][^\u201c\u201d\u201e\"\u00ab\u00bb]*[\u201c\u201d\"\u00bb]", " ", text)
 
 
 def _sentences(text: str) -> list[str]:
@@ -815,6 +832,22 @@ def selftest() -> None:
     pools = noted("You have 5 pools: Team (0 tasks), Release (3 tasks).", "Your answer said something the cited records don't hold.",
                   "You have 5 pools: Team [0 tasks], Release [3 tasks].", "You have 5 pools: Team [0 tasks], Release [3 tasks].")
     assert refused_posted([pools]) == ["q3"]
+    # Run 13: quoted English titles in a German reply aren't English said;
+    # a redraft changing only the part named is the fix, not a repeat.
+    titles = noted("Du hast 9 Benachrichtigungen: \u201eweb finished its turn\u201c, \u201ePull request 7 is merged\u201c und 3 weitere.",
+                   de, "I have 9 notifications: web finished its turn.", "I have 9 notifications: web finished its turn.")
+    assert refused_posted([titles]) == [], refused_posted([titles])
+    tail = " The project \u201cweb\u201d has one session working now, and the pool \u201cweb \u00b7 all sessions\u201d has no tasks or messages."
+    changed = noted("I can't find a reminder called \"web\" in your reminders." + tail,
+                    "Your answer said a record is called that name.",
+                    "I found the reminder called \u201cweb.\u201d It doesn\u2019t exist in your reminders." + tail,
+                    "I found the reminder called \u201cweb.")
+    assert refused_posted([changed]) == [], refused_posted([changed])
+    kept = noted("I found the reminder called \u201cweb\u201d in your reminders." + tail,
+                 "Your answer said a record is called that name.",
+                 "I found the reminder called \u201cweb.\u201d It doesn\u2019t exist in your reminders." + tail,
+                 "I found the reminder called \u201cweb.")
+    assert refused_posted([kept]) == ["q3"], refused_posted([kept])
     assert refused_posted([pools], {("q3", "You have 5 pools: Team [0 tasks], Release [3 tasks].")}) == []
     # 0.5.10: the rerun rule. A set under its baseline reruns once, only
     # when all it fails is on the model-limit list; never a false answer.
