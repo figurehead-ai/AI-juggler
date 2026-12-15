@@ -49,6 +49,10 @@ pub enum Wrong {
     /// reading): a share, or out of usage, said of this Account, which
     /// has no usage reading.
     NoReading(String),
+    /// 0.5.10 (run 10, 2: "“work” – no usage reading" of the lower-case
+    /// Account, which has one; its case twin “Work” has none): no reading
+    /// said of this Account, which has one.
+    HasReading(String),
 }
 
 /// One Account's room: its fullest window's share left, and when that
@@ -317,6 +321,22 @@ fn says_usage(text: &str) -> bool {
     !denied && (out || !shares(text).is_empty() || text.contains('%') || claims_room(text))
 }
 
+/// 0.5.10 (run 10, 2): whether `text` says there is no usage reading
+/// ("no usage reading", "has no reading", "without a reading", "isn't
+/// read"): a negation within three words before "reading".
+fn denies_reading(text: &str) -> bool {
+    let words = crate::features::bot::check::words(text);
+    words.iter().enumerate().any(|(at, w)| {
+        matches!(w.as_str(), "reading" | "readings")
+            && words[at.saturating_sub(3)..at].iter().any(|n| {
+                matches!(
+                    n.as_str(),
+                    "no" | "not" | "without" | "isn't" | "hasn't" | "kein" | "keine"
+                )
+            })
+    })
+}
+
 /// A sentence saying something has room ("has room", "plenty of room",
 /// "the most room"), not denied ("no room", "little room left").
 fn claims_room(text: &str) -> bool {
@@ -406,6 +426,9 @@ pub fn wrong_cited(
         }
         let [row] = named.as_slice() else { continue };
         let windows = held(row);
+        if !windows.is_empty() && denies_reading(text) {
+            return Some(Wrong::HasReading(row.title.clone()));
+        }
         if windows.is_empty() {
             if says_usage(text) {
                 return Some(Wrong::NoReading(row.title.clone()));

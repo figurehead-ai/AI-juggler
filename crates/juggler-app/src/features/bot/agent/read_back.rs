@@ -12,6 +12,10 @@ use crate::features::bot::check::{number_word, words};
 pub(super) mod figures;
 #[path = "listing.rs"]
 pub(super) mod listing;
+#[path = "whose.rs"]
+mod whose;
+#[path = "windowed.rs"]
+mod windowed;
 
 /// What a draft says against its context's lines.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,6 +37,11 @@ pub(super) enum Against {
     /// names marked unread, "3 … still open" over one): a newest or a
     /// state said otherwise than our complete listing holds ([`listing`]).
     Listed { said: String, line: String },
+    /// 0.5.10 (run 10, 21 and 131: "in the “Work” branch" over "on branch
+    /// “main”", a message's writer nothing given named): a branch or a
+    /// writer said otherwise than our lines, or where none says one
+    /// ([`whose`]).
+    Stated { said: String, line: String },
 }
 
 impl Against {
@@ -57,6 +66,9 @@ impl Against {
             ),
             Self::Figure { said, line } => format!(
                 "Your answer said \u{201c}{said}\u{201d}, but the line you were given says \u{201c}{line}\u{201d}. Say that figure as the line does."
+            ),
+            Self::Stated { said, line } => format!(
+                "Your answer said \u{201c}{said}\u{201d}, but {line}. Say only what the lines you were given hold."
             ),
             Self::Listed { said, line } => format!(
                 "Your answer said \u{201c}{said}\u{201d}, but the list you were given says \u{201c}{line}\u{201d}. Say it as that list does."
@@ -107,6 +119,19 @@ pub(super) fn against<'a>(
         return Some(Against::Figure {
             said: figure.said,
             line: figure.line,
+        });
+    }
+    // 0.5.10 (run 10, 241): a count over a window is that window's.
+    if let Some(miscounted) = windowed::against(sentences.clone(), given) {
+        return Some(Against::Figure {
+            said: miscounted.said,
+            line: miscounted.line,
+        });
+    }
+    if let Some(stated) = whose::against(sentences.clone(), given) {
+        return Some(Against::Stated {
+            said: stated.said,
+            line: stated.line,
         });
     }
     if let Some(listed) = sentences

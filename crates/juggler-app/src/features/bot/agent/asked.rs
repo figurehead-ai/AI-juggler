@@ -71,10 +71,17 @@ pub fn speaks_of_other_kinds(
         .iter()
         .flat_map(|p| kinds::named(&words(&unquoted(&p.text))))
         .collect();
+    // 0.5.10 (run 10: "What did agents ship this week?" answered with the
+    // pull requests the sessions opened went back): a kind that is about
+    // an asked one (a pull request is a session's, by the kinds' own
+    // `within`) answers it too, as the asked kind's own `within` does.
     !spoken.is_empty()
-        && !spoken
-            .iter()
-            .any(|k| asked.contains(k) || asked.iter().any(|a| kinds::spec(*a).within.contains(k)))
+        && !spoken.iter().any(|k| {
+            asked.contains(k)
+                || asked.iter().any(|a| {
+                    kinds::spec(*a).within.contains(k) || kinds::spec(*k).within.contains(a)
+                })
+        })
 }
 
 /// `text` without what its quotation marks hold (“…”, „…“, "…", «…»).

@@ -28,6 +28,8 @@ pub(super) use super::disclaims::hedges;
 
 #[path = "called.rs"]
 mod called;
+#[path = "held.rs"]
+mod held;
 #[path = "kept.rs"]
 mod kept;
 #[cfg(test)]
@@ -149,6 +151,9 @@ pub enum Refusal {
     /// 0.5.10 (run 8, 195, 133 and 184): a share used or left, or "out of
     /// usage", said of an Account AI Juggler has no usage reading for.
     NoReading,
+    /// 0.5.10 (run 10, 2): no usage reading said of an Account that has
+    /// one (a case twin of one that has none).
+    HasReading,
     /// 0.5.9 (AJ-E3873, the maintainer's "My name is …" answered with a
     /// count of sessions): a count of records said to a turn that wasn't
     /// about them (aside by its meaning, or one that kept a memory), with
@@ -179,6 +184,7 @@ impl Refusal {
             Self::NothingTold => "nothing_told",
             Self::NotCalled => "not_called",
             Self::NoReading => "no_reading",
+            Self::HasReading => "has_reading",
             Self::Miscount => "miscount",
             Self::Acting => "acting",
             Self::Internals => "internals",
@@ -245,7 +251,7 @@ impl Refusal {
                 "Your answer gave an account a share left or used that its record doesn't: say what is left and used as the record gives them."
             }
             Self::Unread => {
-                "You said you can't read or don't have something you can read, or that there is none of something nothing read in this conversation showed: records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads your memory. Read it, then answer."
+                "You said you can't read or don't have something you can read, or that there is none of something nothing read in this conversation showed: the lines you were given (This Mac: this computer's chip, memory and macOS; the counts; the context) are read already, so answer from them; records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads what you remember. Read it, then answer."
             }
             Self::Language => "The user asked in German: write the whole answer in German.",
             Self::ReadFirst => {
@@ -265,6 +271,9 @@ impl Refusal {
             }
             Self::NoReading => {
                 "Your answer gave an account a share used or left, or said it is out of usage, but AI Juggler has no usage reading for that account. Say it has no usage reading, as the room line does."
+            }
+            Self::HasReading => {
+                "Your answer said an account has no usage reading, but the room line gives it one. Names that differ only in case are different accounts: say each one's reading as the room line does, in its exact case."
             }
             Self::Unasked => {
                 "They didn't ask about their records. Reply to what they said, in a sentence or two, and say no count of their sessions, tasks or Accounts."
@@ -808,6 +817,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         Some(super::room::Wrong::Other(_)) => return Err(Refusal::OtherAccount),
         Some(super::room::Wrong::Figure(..)) => return Err(Refusal::RoomFigure),
         Some(super::room::Wrong::NoReading(_)) => return Err(Refusal::NoReading),
+        Some(super::room::Wrong::HasReading(_)) => return Err(Refusal::HasReading),
         None => {}
     }
     let judge = cx.judge;
@@ -830,7 +840,14 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             Refusal::AskedBack
         });
     }
-    if super::counted::none_unread(&sentences, cx) {
+    // 0.5.10 (run 10): a none, or a record not kept, that our own lines
+    // hold ("no reminders" over a listing of 0) is a fact, not unread.
+    let unheld: Vec<(String, Vec<String>)> = sentences
+        .iter()
+        .filter(|(t, _)| !held::by_our_lines(t, cx.given))
+        .cloned()
+        .collect();
+    if super::counted::none_unread(&unheld, cx) {
         return Err(Refusal::Unread);
     }
     // Class E (must 31, 32, 35, 9): Bot saying it can't read what its
@@ -844,7 +861,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     if judge.tone
         && !cx.acted
         && !cx.memory_drafted
-        && sentences.iter().any(|(t, _)| denies_a_read(t, cx.sense))
+        && unheld.iter().any(|(t, _)| denies_a_read(t, cx.sense))
     {
         return Err(Refusal::Unread);
     }

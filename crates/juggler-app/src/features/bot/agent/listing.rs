@@ -21,6 +21,9 @@
 //! sentence about no listed kind is never judged.
 
 use super::figures::singular;
+
+#[path = "only.rs"]
+mod only;
 use crate::features::bot::agent::given::lowered_words;
 use crate::features::bot::check::{number_word, quote_segments, split_quotes, words};
 
@@ -74,6 +77,9 @@ struct Listing {
     noun: Vec<String>,
     /// Each name and its mark (" · open", or the state after its handle).
     names: Vec<(String, Option<String>)>,
+    /// What our line says after each name, up to the next ("[r1], 0
+    /// tasks"), in the order of `names`.
+    afters: Vec<String>,
     /// Every record is named ("; no other …").
     complete: bool,
     /// The newest, or each changed last on a tie, when it says so.
@@ -139,6 +145,7 @@ fn listings(given: &str) -> Vec<Listing> {
             // A pool a task is in ("in pool “Release”") is no name here.
             let mut before = String::new();
             let mut names = Vec::new();
+            let mut afters = Vec::new();
             for (name, after) in quote_segments(first) {
                 if let Some(name) = name.filter(|_| !before.trim_end().ends_with(" pool")) {
                     let mark = name
@@ -146,6 +153,7 @@ fn listings(given: &str) -> Vec<Listing> {
                         .map(|(_, m)| m.to_owned())
                         .or_else(|| state_after(&after));
                     names.push((name, mark));
+                    afters.push(after.clone());
                 }
                 before = after;
             }
@@ -153,6 +161,7 @@ fn listings(given: &str) -> Vec<Listing> {
                 line: line.to_owned(),
                 noun: words(noun).iter().map(|w| singular(w)).collect(),
                 names,
+                afters,
                 complete: false,
                 newest: None,
                 untimed: None,
@@ -254,6 +263,10 @@ pub(super) fn against(text: &str, given: &str) -> Option<Listed> {
                     return hit(list.marked(&state).join(", "));
                 }
             }
+        }
+        // 0.5.10 (run 10, 12 and 130): "the only …", held as "all" is.
+        if let Some(line) = spoken.iter().find_map(|list| only::against(&own, list)) {
+            return hit(line);
         }
         if negated && !quantifies_none(&own) {
             return None;
