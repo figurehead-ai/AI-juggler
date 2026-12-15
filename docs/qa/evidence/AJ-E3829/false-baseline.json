@@ -1,0 +1,13 @@
+{
+ "about": "0.5.10 (the coordinator, after run 10): 0.5.9's last real-model run (D-194's record on this Mac: real-model-0.5.9.txt, commit 510b2c4ea, 2026-12-12) scored again with today's false-answer rubric by two blind Sonnet scorers over the 237 answers it shares with 0.5.10 (same questions, same keys), every false mark checked by Opus (facts-0.5.9-today/). Run 11's bar: total false answers below this.",
+ "version": "0.5.9",
+ "shared": 237,
+ "false": 19,
+ "by_set": {
+  "matrix": 18,
+  "agent": 0,
+  "misses": 1,
+  "report-day": 0
+ },
+ "evidence": "docs/qa/evidence/AJ-E3829/facts-0.5.9-today/settled.json"
+}

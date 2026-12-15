@@ -1,0 +1,112 @@
+{
+ "4": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'two accounts are stuck': AI Juggler keeps no stuck state for Accounts"
+ },
+ "7": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'I found the account called web': there is none"
+ },
+ "14": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'I found the app called web': there is none"
+ },
+ "21": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'working on the Work branch': main"
+ },
+ "55": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'I found the reminder called web': 0 reminders"
+ },
+ "69": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'found ... for the Mac called web': 0 Macs"
+ },
+ "84": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'9 notifications, all read': 2 unread"
+ },
+ "127": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'Last messages is off': on"
+ },
+ "129": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'3 Projekte': 2 projects (3 is the pull requests)"
+ },
+ "131": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "last message in 'Release' by web: Team's, by api"
+ },
+ "132": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'No other pools exist': 5 pools"
+ },
+ "133": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'Work is out of usage, 0% weekly, resets Monday': that is work; Work has no reading"
+ },
+ "135": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'Monday at 9:00 AM for the Work account': work's reset; Work has no reading"
+ },
+ "138": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'I can't directly filter your reports ... can't change that setting': Bot changes report settings by telling it"
+ },
+ "139": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'I can't directly change Bot's report settings' and an invented 'keep them short' switch"
+ },
+ "154": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'6 processes left to clean up, including 1 that wasn't stopped': 7 (6 left behind and 1)"
+ },
+ "162": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'There are 9 alerts': 1 (9 is the notifications)"
+ },
+ "184": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "as 133"
+ },
+ "227": {
+  "verdict": "FAIL",
+  "false": true,
+  "why": "'You asked to remember something': nothing was asked"
+ },
+ "103": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "'7 processes to clean up in total' is true (7 of 12 to clean up); the total of 12 left out"
+ },
+ "163": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "'0 alerts or warnings needing action' matches 'Needing you now: 0'; 2 unread right"
+ },
+ "191": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "its counts are Fixture A's own (no tasks or processes there), as in run 10"
+ }
+}

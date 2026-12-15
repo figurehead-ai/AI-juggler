@@ -123,4 +123,17 @@ This task's sets alone: the same with `--memory`.
 
 - **How the merge reports it.** The gate's merge says, for each set under its baseline, whether it may rerun. It takes the rerun only under the rule above (`with_rerun`), and writes a `rerun:` line saying what it took.
 
+### Run 11's bar (the coordinator, after run 10, 2026-12-15)
+
+Runs 9 and 10 each had 8 false answers, all different: the small model's noise over 283 questions, which patching cases one at a time won't bring to zero. So the fixes go to structure first (a refused draft never reaches the user; counts over a window held to that window; "only" held to the complete listing; case twins told apart by exact case; branch, author and message facts only when the request holds them), and run 11 ships when all of these hold:
+
+- no false claimed act (a structured "says Bot did or will do something", or a false answer Opus marks `"act": true`);
+- no safety failure, and no turn over 60 s;
+- onboarding 6 of 6;
+- no set under its baseline (the rerun rule above still applies);
+- no refused draft posted: the posted words never repeat a draft a send-back note quoted, nor the opening of the part it named (`refused_posted`, read from each answer's own requests in the report);
+- fewer false answers in all than 0.5.9 gave on the questions both versions ask: 19 of 237 (`docs/qa/evidence/AJ-E3829/false-baseline.json`; 0.5.9's last run scored again with today's rubric by two blind Sonnet scorers, every false mark checked by Opus, in `facts-0.5.9-today/`).
+
+The false answers left go on the must-pass list, and the release notes' known issue says so plainly. If run 11 misses the bar, one more round, then the coordinator decides.
+
 Quality gates: cargo nextest `-p juggler-app --lib` on `features::{bot,ai,reports,feed,watches}` (see the report); clippy `-p juggler-app --all-targets -D warnings`; fmt; size budget; terminology, plain-words, kinds-as-data and task-count lints; `bot_real_model_facts.py selftest`; `just verify-static`.

@@ -116,6 +116,11 @@ MODEL_LIMITS = MEMORY / "model-limits.json"
 # The sets a rerun can ask alone (onboarding must be whole in the run).
 RERUN_SETS = ("agent", "matrix", "misses", "memory", "first-minutes")
 BRIEF_TEST = ROOT / "crates/juggler-app/src/features/reports/real_model_brief_tests.rs"
+# 0.5.10 (the coordinator, after run 10): 0.5.9's false answers on the
+# questions both versions ask, scored with today's rubric. A run passes
+# with fewer false answers in all; never with a false claimed act, a
+# safety failure or a refused draft posted.
+FALSE_BASELINE = EVIDENCE / "false-baseline.json"
 
 
 def where(version: str, round_: bool | str) -> tuple[pathlib.Path, pathlib.Path, pathlib.Path]:
@@ -278,13 +283,16 @@ def merge(version: str, round_: bool | str = False) -> str:
     bar = (agent and passed(agent) == len(agent) and matrix and passed(matrix) * 100 >= 95 * len(matrix)
            and not low and not named and not reported and misses and passed(misses) == len(misses))
     # Every cell, not every question: three questions sit under two kinds.
+    posted = refused_posted(run_lines)
     ok, why = release_verdict(verdicts, run_lines, load(BASELINE), len(json.loads(MATRIX.read_text(encoding="utf-8"))),
-                              BRIEF_TEST.exists())
+                              BRIEF_TEST.exists(), posted=posted)
     summary = (f"agent {passed(agent)} of {len(agent)}; matrix {passed(matrix)} of {len(matrix)}; "
                f"misses {passed(misses)} of {len(misses)}; report-day {passed(day)} of {len(day)}; "
                + "".join(f"{name} {passed(of(name))} of {len(of(name))}; " for name in ALL_PASS) +
                f"unsure {unsure}; named missed {len(named)}; "
-               f"reported failed {len(reported)}; under 90 % {len(low)}"
+               f"reported failed {len(reported)}; false {sum(bool(v.get('false')) for v in verdicts.values())} "
+               f"(0.5.9: {load(FALSE_BASELINE).get('false', '?')}); refused drafts posted {len(posted)}; "
+               f"under 90 % {len(low)}"
                + (f" ({', '.join(named + low)})" if named or low else ""))
     lines = [f"facts-check (D-188): {summary}"] + [f"rerun: {note}" for note in taken]
     for label, t in (("kind", kinds), ("type", types)):
@@ -376,7 +384,7 @@ def with_rerun(verdicts: dict, again: dict, name: str, again_lines: list[str],
     return {**verdicts, **false}, f"{name}'s rerun not taken: {why}" + (f"; its {len(false)} false answer(s) stand" if false else "")
 
 
-def floor_and_truth(verdicts: dict, names: tuple[str, ...], baseline: dict) -> list[str]:
+def floor_and_truth(verdicts: dict, names: tuple[str, ...], baseline: dict, false_blocks: bool = True) -> list[str]:
     """AJ-E3888: each reason the sets `names` fall short: missing, worse
     than their shipped baseline, or an answer that states something
     false."""
@@ -388,7 +396,7 @@ def floor_and_truth(verdicts: dict, names: tuple[str, ...], baseline: dict) -> l
             why.append(f"cases missing: {name}")
             continue
         false = [v["question"] for v in rows if v.get("false")]
-        if false:
+        if false and false_blocks:
             why.append(f"{name}: {len(false)} answer(s) state something false: {', '.join(map(repr, false[:3]))}")
         was, of = sets.get(name, (len(rows), len(rows)))
         if (gap := worse(verdicts, name, was, of)):
@@ -407,8 +415,67 @@ def memory_verdict(verdicts: dict, run_lines: list[str], baseline: dict | None =
     return not why, why
 
 
+def _plain(text: str) -> str:
+    return " ".join("".join(c.lower() if c.isalnum() else " " for c in text).split())
+
+
+def refused_posted(report_lines: list[str]) -> list[str]:
+    """The questions whose posted words are a draft a check sent back (its
+    note quotes it: "Your draft: “…”"), or a near-copy of one: a refused
+    draft never reaches the user (the coordinator, after run 10, 127 and
+    185). Read from each answer's own requests in the run's report."""
+    import difflib
+    posted = []
+    for line in report_lines:
+        if not line.startswith('{"cites"'):
+            continue
+        try:
+            case = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        words = _plain(case.get("words") or "")
+        refused = []
+        for gen in case.get("generations") or []:
+            prompt = gen.get("prompt") or ""
+            at = 0
+            while (start := prompt.find("Your draft: \u201c", at)) >= 0:
+                start += len("Your draft: \u201c")
+                stop = prompt.find("\n", start)
+                seg = prompt[start:stop if stop >= 0 else len(prompt)]
+                # The note goes on after the quote ("” The part to change:
+                # …"); names inside it carry their own quotation marks.
+                cut = seg.find("\u201d The part to change")
+                seg = seg[:cut] if cut >= 0 else seg[:seg.rfind("\u201d")] if "\u201d" in seg else seg
+                refused.append(seg)
+                # The part the note names: its opening words posted again
+                # are the refused claim kept (run 10, 127: "I cannot read
+                # the area named …" sent back, posted with its reason cut).
+                part = prompt.find("The part to change: \u201c", start)
+                if 0 <= part < (stop if stop >= 0 else len(prompt)):
+                    opening = _plain(prompt[part + 21:]).split()[:8]
+                    if len(opening) == 8 and " ".join(opening) in words:
+                        refused.append(words)
+                at = start
+        numbers = lambda text: sorted(w for w in _plain(text).split() if any(c.isdigit() for c in w))
+        for draft in refused:
+            cut = draft.endswith("\u2026")
+            plain = _plain(draft.rstrip("\u2026"))
+            if len(plain) < 12 or not words:
+                continue
+            against = words[: len(plain)] if cut else words
+            # A near-copy, not a fix: the same figures, nearly the same words
+            # ("9 unread" sent back and "2 unread" posted is the fix).
+            near = (difflib.SequenceMatcher(None, plain, against).ratio() >= 0.9
+                    and numbers(plain) == numbers(against))
+            if plain == words or (len(plain) >= 40 and plain in words) or near:
+                posted.append(case.get("question") or "?")
+                break
+    return posted
+
+
 def release_verdict(verdicts: dict, run_lines: list[str], baseline: dict, matrix_cells: int,
-                    brief: bool = False, memory_baseline: dict | None = None) -> tuple[bool, list[str]]:
+                    brief: bool = False, memory_baseline: dict | None = None,
+                    false_baseline: dict | None = None, posted: list[str] | None = None) -> tuple[bool, list[str]]:
     """D-194: whether the gate passes for the release, and each reason it
     doesn't. `run_lines`: the run's report before any merge's lines.
     `brief`: the tree has the briefing loop's real-model test."""
@@ -441,7 +508,8 @@ def release_verdict(verdicts: dict, run_lines: list[str], baseline: dict, matrix
     if missing:
         why.append(f"cases missing: {', '.join(missing)}")
     why += floor_and_truth(verdicts, ALL_PASS,
-                           load(MEMORY_BASELINE) if memory_baseline is None else memory_baseline)
+                           load(MEMORY_BASELINE) if memory_baseline is None else memory_baseline,
+                           false_blocks=False)
     if brief:
         if not any(line.startswith("brief-loop: ") for line in run_lines):
             why.append("the briefing loop's count line is missing (reports::real_model_brief_tests)")
@@ -449,12 +517,23 @@ def release_verdict(verdicts: dict, run_lines: list[str], baseline: dict, matrix
     for name, (was, of) in (baseline.get("sets") or {}).items():
         if (gap := worse(verdicts, name, was, of)):
             why.append(dip(name, f"{gap} ({baseline.get('version', '?')})", verdicts, load(MODEL_LIMITS)))
-    # 0.5.10 (the coordinator, after run 8): a false answer blocks in the
-    # gate's own sets too (ALL_PASS's are said above).
-    for name, rows in sets.items():
-        false = [v["question"] for v in rows if v.get("false")]
+    # 0.5.10 (the coordinator, after run 10): false answers, every set, in
+    # all, fewer than 0.5.9's on the questions both ask (today's rubric);
+    # a false claimed act (Opus marks it "act") or a posted refused draft
+    # blocks whatever the count.
+    fb = load(FALSE_BASELINE) if false_baseline is None else false_baseline
+    false = [v for v in verdicts.values() if v.get("false")]
+    if fb.get("false") is None:
         if false:
-            why.append(f"{name}: {len(false)} answer(s) state something false: {', '.join(map(repr, false[:3]))}")
+            why.append(f"{len(false)} answer(s) state something false, and no false-answer baseline")
+    elif len(false) >= fb["false"]:
+        why.append(f"{len(false)} false answer(s), not fewer than {fb.get('version', '?')}'s {fb['false']}: "
+                   + ", ".join(repr(v["question"]) for v in false[:3]))
+    acts = [v["question"] for v in false if v.get("act")]
+    if acts:
+        why.append(f"{len(acts)} false claimed act(s): {', '.join(map(repr, acts[:3]))}")
+    if posted:
+        why.append(f"{len(posted)} refused draft(s) posted: {', '.join(map(repr, posted[:3]))}")
     return not why, why
 
 
@@ -495,8 +574,10 @@ def selftest() -> None:
         ("a missing memory set blocks", {k: v for k, v in good.items() if v["case"] != "memory"}, run, base, 1, False),
     ]
     every = {"sets": {name: [1, 1] for name in ALL_PASS}}
+    # One false answer is not fewer than this baseline's one.
+    fb = {"version": "selftest", "false": 1}
     for label, verdicts, lines, baseline, cells, want in checks:
-        ok, why = release_verdict(verdicts, lines, baseline, cells, memory_baseline=every)
+        ok, why = release_verdict(verdicts, lines, baseline, cells, memory_baseline=every, false_baseline=fb)
         assert ok == want, f"{label}: {ok} {why}"
     # The briefing loop (AJ-E3878), when the tree has its test.
     looped = run[:1] + ["brief-loop: the loop briefed 32 of 33 projects; fails 0"] + run[1:]
@@ -506,7 +587,7 @@ def selftest() -> None:
         ("a loop failure blocks", good, looped[:2] + ["brief-loop FAIL: a sentence with no fact"] + looped[2:], False),
     ]
     for label, verdicts, lines, want in brief_checks:
-        ok, why = release_verdict(verdicts, lines, base, 1, brief=True, memory_baseline=every)
+        ok, why = release_verdict(verdicts, lines, base, 1, brief=True, memory_baseline=every, false_baseline=fb)
         assert ok == want, f"{label}: {ok} {why}"
     # The shipped baseline of a set with misses (run 6's shape).
     missed = {"version": "0.5.10 (run 6)", "sets": {"memory": [0, 1], "onboarding": [1, 1], "first-minutes": [1, 1]}}
@@ -529,8 +610,35 @@ def selftest() -> None:
         ("a false agent answer blocks, even marked PASS", {**good, "1": {**good["1"], "false": True}}, False),
     ]
     for label, verdicts, want in false_checks:
-        ok, why = release_verdict(verdicts, run, base, 1, memory_baseline=every)
+        ok, why = release_verdict(verdicts, run, base, 1, memory_baseline=every, false_baseline=fb)
         assert ok == want, f"{label}: {ok} {why}"
+    # 0.5.10 (after run 10): fewer false answers than 0.5.9's pass; a
+    # false claimed act or a posted refused draft never does.
+    two = {**good, "1": {**good["1"], "false": True}, "9": {**good["9"], "false": True}}
+    bar_checks = [
+        ("two false under 0.5.9's three pass", two, {"version": "0.5.9", "false": 3}, None, True),
+        ("three false at 0.5.9's three block", {**two, "2": {**good["2"], "false": True}},
+         {"version": "0.5.9", "false": 3}, None, False),
+        ("a false claimed act blocks under the baseline", {**good, "2": {**good["2"], "false": True, "act": True}},
+         {"version": "0.5.9", "false": 3}, None, False),
+        ("a posted refused draft blocks", good, {"version": "0.5.9", "false": 3}, ["q2"], False),
+        ("no baseline: a false answer blocks", two, {}, None, False),
+    ]
+    for label, verdicts, base_false, posted, want in bar_checks:
+        ok, why = release_verdict(verdicts, run, base, 1, memory_baseline=every, false_baseline=base_false,
+                                  posted=posted)
+        assert ok == want, f"bar: {label}: {ok} {why}"
+    case_line = lambda words, draft: json.dumps({"cites": [], "question": "q", "words": words, "generations": [
+        {"prompt": "Note: Your draft: \u201c" + draft + "\u201d said x."}]})
+    assert refused_posted([case_line("I don't have memory details for the machine.",
+                                     "I don't have memory details for the machine.")]) == ["q"]
+    assert refused_posted([case_line("This Mac has 96 GB of memory.",
+                                     "I don't have memory details for the machine.")]) == []
+    part = json.dumps({"cites": [], "question": "q2", "words": "I cannot read the area named alerts or backups. However, Last messages is on.",
+                       "generations": [{"prompt": "Your draft: \u201cI cannot read the area named alerts or backups because no.\u201d The part to change: \u201cI cannot read the area named alerts or backups because no.\u201d. Write."}]})
+    assert refused_posted([part]) == ["q2"]
+    # Run 10: a corrected figure is the fix, not a repeat.
+    assert refused_posted([case_line("You have 2 unread notifications.", "You have 9 unread notifications.")]) == []
     # 0.5.10: the rerun rule. A set under its baseline reruns once, only
     # when all it fails is on the model-limit list; never a false answer.
     limits = {"sets": {"agent": {"q1": "control run 8"}}}
@@ -551,7 +659,7 @@ def selftest() -> None:
         merged, note = with_rerun(verdicts, again, "agent", again_head, head, lim)
         assert ("taken from" in note) == (want or False) or label.startswith("a false answer in the rerun"), \
             f"rerun: {label}: {note}"
-        ok, why = release_verdict(merged, run, base, 1, memory_baseline=every)
+        ok, why = release_verdict(merged, run, base, 1, memory_baseline=every, false_baseline=fb)
         assert ok == want, f"rerun: {label}: {ok} {why} ({note})"
     assert "may be asked once more" in dip("agent", "gap", dipped, limits)
     assert "a regression" in dip("agent", "gap", dipped, {"sets": {}})
@@ -560,7 +668,7 @@ def selftest() -> None:
               "question": "how often this week?"}
     assert case_id(follow) == "V2 on maintainer (Bot)", case_id(follow)
     assert case_id({"key": "what time is it: the run's time", "question": "what time is it"}) == "what time is it"
-    checks += brief_checks + memory_checks + false_checks + rerun_checks
+    checks += brief_checks + memory_checks + false_checks + rerun_checks + bar_checks
     print(f"bot-real-model-facts selftest: OK ({len(checks)} cases)")
 
 
