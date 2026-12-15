@@ -69,7 +69,7 @@ pipeline and fixed; findings in docs/design/bot-briefings.md §14.
   check and a report of another day as a sentence does (0.5.10)" ("Checked yesterday at 6:00 PM:
   nothing new since yesterday's 5:04 PM report", never "the yesterday").
 - Real-model gate (`scripts/qa/bot_real_model.sh 0.5.10`, Apple's on-device model on this computer):
-  docs/qa/evidence/AJ-E3829/real-model-0.5.10.txt (commit b55a6240b) ends in PASS (D-194).
+  docs/qa/evidence/AJ-E3829/real-model-0.5.10.txt (run at b55a6240b, the same code as 42c30f725 after the rebase onto release/0.5.10) ends in PASS (D-194).
   The briefing loop (`real_model_brief_tests`, Rosa's day in four variants, Maya's morning, NA1's
   night, the persona bank's five worlds): 32 of 33 projects briefed by the loop, every day posted,
   no posted sentence without a fact of the records it cites; the one miss (Maya's world, one
