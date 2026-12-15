@@ -67,22 +67,16 @@ pub(crate) fn all_said(text: &str, earlier: &[&str]) -> bool {
 fn clauses(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0;
-    let mut chars = text.char_indices().peekable();
-    while let Some((at, c)) = chars.next() {
-        let ends = c == ';'
-            || (matches!(c, '.' | '?' | '!')
-                && chars.peek().is_some_and(|(_, next)| next.is_whitespace()));
-        if ends {
-            let mut end = at + c.len_utf8();
-            while let Some((space_at, space)) = chars.peek().copied() {
-                if !space.is_whitespace() {
-                    break;
-                }
-                end = space_at + space.len_utf8();
-                chars.next();
-            }
-            out.push(&text[start..end]);
-            start = end;
+    for (at, mark) in text.char_indices() {
+        let after = at + mark.len_utf8();
+        let rest = &text[after..];
+        let at_end = mark == ';'
+            || (matches!(mark, '.' | '?' | '!') && rest.starts_with(char::is_whitespace));
+        if at_end && after > start {
+            // The piece keeps the spaces after its mark.
+            let next = text.len() - rest.trim_start().len();
+            out.push(&text[start..next]);
+            start = next;
         }
     }
     if start < text.len() {

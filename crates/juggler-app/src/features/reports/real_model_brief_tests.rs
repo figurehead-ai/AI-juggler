@@ -51,7 +51,6 @@ impl Drafter for Routed<'_> {
 fn persona_day(persona: &str) -> (crate::features::bot::personas::Fixture, Day) {
     use crate::features::bot::dto::BotState;
     use crate::features::digest::rollup::{DigestInfo, DigestLineInfo};
-    use crate::features::digest::scheduler::{Due, Trigger};
     let fix = crate::features::bot::personas::fixture(persona).unwrap();
     let world = crate::features::bot::world::gather(&fix.state).unwrap();
     let (start, end) = (fix.now - 8 * super::fleet::HOUR, fix.now);
@@ -86,14 +85,7 @@ fn persona_day(persona: &str) -> (crate::features::bot::personas::Fixture, Day) 
             })
         })
         .collect();
-    let due = Due {
-        start_ms: start,
-        end_ms: end,
-        agents: lines.iter().map(|l| l.session_id.clone()).collect(),
-        trigger: Trigger::Scheduled,
-        important: Vec::new(),
-        long: false,
-    };
+    let due = super::report_day::due(start, end, &lines);
     let rollup = DigestInfo {
         start_ms: start,
         end_ms: end,

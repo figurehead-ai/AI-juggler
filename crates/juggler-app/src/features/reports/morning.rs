@@ -29,16 +29,11 @@ use std::collections::HashMap;
 use super::model::Seed;
 use super::notes::{Note, NoteLine};
 use super::outcome::Outcome;
+use super::report_day::{Spec, due, row_of};
 use crate::features::{
     ai::tools::Row,
-    bot::{
-        dto::{BotRowKind, BotState},
-        world::tests_support::row,
-    },
-    digest::{
-        rollup::{DigestInfo, DigestLineInfo},
-        scheduler::{Due, Trigger},
-    },
+    bot::dto::BotState,
+    digest::rollup::{DigestInfo, DigestLineInfo},
 };
 
 pub use super::fleet::{HOUR, MIN};
@@ -52,29 +47,6 @@ pub struct Day {
     pub name: String,
     /// The report's seed, as the runtime builds one.
     pub seed: Seed,
-}
-
-/// One session of a day.
-struct Spec {
-    id: &'static str,
-    name: &'static str,
-    project: &'static str,
-    app: &'static str,
-    desktop: bool,
-    state: BotState,
-    at_ms: i64,
-}
-
-fn row_of(spec: &Spec) -> Row {
-    let mut r = row(BotRowKind::Session, spec.name, Some(spec.state));
-    r.id = spec.id.to_owned();
-    r.project = Some(spec.project.to_owned());
-    r.project_id = Some(format!("p:{}", spec.project));
-    r.app_label = Some(spec.app.to_owned());
-    r.app_id = Some(format!("app:{}", spec.app));
-    r.desktop = spec.desktop;
-    r.at_ms = Some(spec.at_ms);
-    r
 }
 
 fn line_of(spec: &Spec, state: &str) -> DigestLineInfo {
@@ -114,19 +86,7 @@ fn seed_of(
         .iter()
         .map(|l| Outcome::of(l, rows.iter().find(|r| r.id == l.session_id)))
         .collect();
-    let mut seed = Seed::plain(
-        Due {
-            start_ms: start,
-            end_ms: end,
-            agents: lines.iter().map(|l| l.session_id.clone()).collect(),
-            trigger: Trigger::Scheduled,
-            important: Vec::new(),
-            long: false,
-        },
-        rows,
-        outcomes,
-        HashMap::new(),
-    );
+    let mut seed = Seed::plain(due(start, end, &lines), rows, outcomes, HashMap::new());
     seed.rollup = DigestInfo {
         start_ms: start,
         end_ms: end,
@@ -165,6 +125,7 @@ pub fn maya() -> Day {
             project: "invoice-app",
             app: "Claude Code \u{b7} Personal",
             desktop: false,
+            tool: "",
             state: BotState::Idle,
             at_ms: DAY + 5 * HOUR + 40 * MIN,
         },
@@ -174,6 +135,7 @@ pub fn maya() -> Day {
             project: "invoice-app",
             app: "Codex",
             desktop: false,
+            tool: "",
             state: BotState::Working,
             at_ms: DAY + 6 * HOUR + 55 * MIN,
         },
@@ -183,6 +145,7 @@ pub fn maya() -> Day {
             project: "landing-site",
             app: "Claude \u{b7} Work",
             desktop: true,
+            tool: "",
             state: BotState::Idle,
             at_ms: DAY + 2 * HOUR + 10 * MIN,
         },
@@ -192,6 +155,7 @@ pub fn maya() -> Day {
             project: "cli-tools",
             app: "Claude Code \u{b7} Personal",
             desktop: false,
+            tool: "",
             state: BotState::Working,
             at_ms: DAY + 6 * HOUR + 30 * MIN,
         },
@@ -269,6 +233,7 @@ pub fn night() -> Day {
             project: "shop",
             app: "Claude Code \u{b7} Max",
             desktop: false,
+            tool: "",
             state: BotState::AsksYou,
             at_ms: DAY + 4 * HOUR + 12 * MIN,
         },
@@ -278,6 +243,7 @@ pub fn night() -> Day {
             project: "shop",
             app: "Codex",
             desktop: false,
+            tool: "",
             state: BotState::Working,
             at_ms: DAY + 4 * HOUR + 40 * MIN,
         },
@@ -287,6 +253,7 @@ pub fn night() -> Day {
             project: "blog",
             app: "Claude \u{b7} Work",
             desktop: true,
+            tool: "",
             state: BotState::Finished,
             at_ms: DAY + 3 * HOUR + 50 * MIN,
         },
@@ -296,6 +263,7 @@ pub fn night() -> Day {
             project: "invoice-cli",
             app: "Claude \u{b7} Personal",
             desktop: true,
+            tool: "",
             state: BotState::Limit,
             at_ms: DAY + 4 * HOUR + 5 * MIN,
         },

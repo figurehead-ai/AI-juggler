@@ -134,15 +134,16 @@ impl Variant {
 
 /// One session of the day: (id, name, project, App label, desktop app,
 /// tool, state, last activity).
-struct Spec {
-    id: &'static str,
-    name: &'static str,
-    project: &'static str,
-    app: &'static str,
-    desktop: bool,
-    tool: &'static str,
-    state: BotState,
-    at_ms: i64,
+pub(super) struct Spec {
+    pub(super) id: &'static str,
+    pub(super) name: &'static str,
+    pub(super) project: &'static str,
+    pub(super) app: &'static str,
+    pub(super) desktop: bool,
+    /// Its tool, or "" when the day names none.
+    pub(super) tool: &'static str,
+    pub(super) state: BotState,
+    pub(super) at_ms: i64,
 }
 
 const SESSIONS: [Spec; 5] = [
@@ -204,7 +205,8 @@ pub fn id_of(name: &str) -> &'static str {
     SESSIONS.iter().find(|s| s.name == name).unwrap().id
 }
 
-fn row_of(spec: &Spec) -> Row {
+/// A session's record as Bot's tools read it.
+pub(super) fn row_of(spec: &Spec) -> Row {
     let mut r = row(BotRowKind::Session, spec.name, Some(spec.state));
     r.id = spec.id.to_owned();
     r.project = Some(spec.project.to_owned());
@@ -212,9 +214,21 @@ fn row_of(spec: &Spec) -> Row {
     r.app_label = Some(spec.app.to_owned());
     r.app_id = Some(format!("app:{}", spec.app));
     r.desktop = spec.desktop;
-    r.provider = Some(spec.tool.to_owned());
+    r.provider = (!spec.tool.is_empty()).then(|| spec.tool.to_owned());
     r.at_ms = Some(spec.at_ms);
     r
+}
+
+/// A time of day's report over `start..end` for the agents of `lines`.
+pub(super) fn due(start: i64, end: i64, lines: &[DigestLineInfo]) -> Due {
+    Due {
+        start_ms: start,
+        end_ms: end,
+        agents: lines.iter().map(|l| l.session_id.clone()).collect(),
+        trigger: Trigger::Scheduled,
+        important: Vec::new(),
+        long: false,
+    }
 }
 
 /// The rollup's lines: the four sessions that changed (house-budget's is
@@ -305,19 +319,7 @@ pub fn seed(variant: Variant) -> Seed {
             source: "tasks".to_owned(),
         },
     );
-    let mut seed = Seed::plain(
-        Due {
-            start_ms: START,
-            end_ms: END,
-            agents: lines.iter().map(|l| l.session_id.clone()).collect(),
-            trigger: Trigger::Scheduled,
-            important: Vec::new(),
-            long: false,
-        },
-        rows,
-        outcomes,
-        progress,
-    );
+    let mut seed = Seed::plain(due(START, END, &lines), rows, outcomes, progress);
     seed.rollup = DigestInfo {
         start_ms: START,
         end_ms: END,
