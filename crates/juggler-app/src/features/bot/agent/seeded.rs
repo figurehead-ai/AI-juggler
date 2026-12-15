@@ -43,9 +43,13 @@ impl Place {
     }
 }
 
+mod lines;
 mod passage;
 mod showing;
 mod walk;
+#[cfg(test)]
+use lines::state_counts;
+use lines::{listed_listing, listing, newest_rows, not_called, quoted, with_note};
 pub(super) use passage::pointed_at;
 use showing::showing_choices;
 
@@ -57,188 +61,6 @@ const LISTING_LEAD: &str = "Every one of your ";
 
 /// The most records "what changed lately" names.
 const RECENT_MAX: usize = 5;
-
-/// A record's name as a listing says it: neutral, in quotation marks.
-fn quoted(name: &str) -> String {
-    format!(
-        "\u{201c}{}\u{201d}",
-        crate::features::bot::written::neutral(name)
-    )
-}
-
-/// A counted kind's listing (Apps, watches, processes, …), from its own
-/// page's source: the names it keeps, processes' clean-up split, and the
-/// newest, with the names; `None` when it couldn't be read.
-fn listed_listing(
-    cx: &super::RunCx<'_>,
-    kind: crate::features::ai::kinds::Kind,
-    noun: &str,
-) -> Option<(String, Option<Vec<String>>)> {
-    use std::fmt::Write as _;
-    let listed = cx
-        .reads
-        .listed(crate::features::bot::count::Of::of_kind(kind))
-        .ok()?;
-    let said: Vec<String> = listed
-        .names
-        .iter()
-        .take(LISTED_MAX)
-        .map(|n| quoted(n))
-        .collect();
-    let mut beside = String::new();
-    if listed.stuck > 0 {
-        let _ = write!(
-            beside,
-            "; {} to clean up: {} left behind, {} didn't stop",
-            listed.stuck, listed.left_behind, listed.didnt_stop
-        );
-    }
-    match &listed.newest {
-        Some((name, _)) => {
-            let _ = write!(beside, "; the newest is {}", quoted(name));
-        }
-        // 0.5.10 (run 8, cases 10 and 12: "Which app changed most
-        // recently?" named a pool and an Account): an App keeps no time
-        // of its own, said as the record kinds' listings say it.
-        None if kind == crate::features::ai::kinds::Kind::App => {
-            let _ = write!(beside, "; AI Juggler keeps no time of change for {noun}");
-        }
-        None => {}
-    }
-    let total = usize::try_from(listed.total).unwrap_or(usize::MAX);
-    let mut line = listing(noun, total, &said, 0, &beside);
-    // 0.5.10 (run 9, case 84: "all read" while 2 were unread; the
-    // alerts line saying so was cut for room): the states the names
-    // carry, counted, lead the listing, so they stay with its rows.
-    if listed.names.len() == total
-        && let Some(counts) = state_counts(&listed.names)
-    {
-        line = with_note(&line, &counts);
-    }
-    // A kind that keeps only its number can't say what none is called.
-    let names = (total == 0 || !listed.names.is_empty()).then_some(listed.names);
-    Some((line, names))
-}
-
-/// How many of `names` carry each state mark (" · unread", " · open"),
-/// the most first: "2 unread"; none when no name carries one. Only for a
-/// complete list: a count of part of one would be wrong.
-fn state_counts(names: &[String]) -> Option<String> {
-    let mut counts: Vec<(String, usize)> = Vec::new();
-    for mark in names
-        .iter()
-        .filter_map(|n| n.rsplit_once(" \u{b7} ").map(|(_, m)| m))
-    {
-        match counts.iter_mut().find(|(m, _)| m == mark) {
-            Some((_, n)) => *n += 1,
-            None => counts.push((mark.to_owned(), 1)),
-        }
-    }
-    counts.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
-    (!counts.is_empty()).then(|| {
-        counts
-            .iter()
-            .map(|(mark, n)| format!("{n} {mark}"))
-            .collect::<Vec<_>>()
-            .join(", ")
-    })
-}
-
-/// 0.5.10 (run 8, cases 7, 14 and 55: "Find the account called web."
-/// named an Account): the names the question names that none of `names`
-/// (a kind's records) is called, each with the kinds that hold it: "none
-/// is called “web”, a project's and a pool's name". Crossed from the
-/// records the question named, never its words alone.
-fn not_called(resolved: &[(&'static str, String)], names: &[String]) -> Option<String> {
-    let norm = |s: &str| s.trim().to_lowercase();
-    let mut said: Vec<String> = Vec::new();
-    let mut seen: Vec<String> = Vec::new();
-    for (_, name) in resolved {
-        let key = norm(name);
-        if seen.contains(&key) {
-            continue;
-        }
-        seen.push(key.clone());
-        let held = names
-            .iter()
-            .any(|n| n.split(" \u{b7} ").any(|part| norm(part) == key));
-        if held {
-            continue;
-        }
-        let mut kinds: Vec<String> = Vec::new();
-        for (kind, other) in resolved {
-            let owner = format!(
-                "{} {kind}'s",
-                if kind.starts_with(['a', 'e', 'i', 'o', 'u', 'A', 'E', 'I', 'O', 'U']) {
-                    "an"
-                } else {
-                    "a"
-                }
-            );
-            if norm(other) == key && !kinds.contains(&owner) {
-                kinds.push(owner);
-            }
-        }
-        said.push(format!(
-            "none is called {}, {} name",
-            quoted(name),
-            juggler_core::words::and_list(&kinds)
-        ));
-    }
-    (!said.is_empty()).then(|| said.join("; "))
-}
-
-/// `line` (a [`listing`]) with `note` inside its head's brackets, so it
-/// leads: "Every one of your accounts (read by code, complete: 4; none is
-/// called “web”, …): …".
-fn with_note(line: &str, note: &str) -> String {
-    match line.split_once("): ") {
-        Some((head, rest)) => format!("{head}; {note}): {rest}"),
-        None => format!("{line}; {note}"),
-    }
-}
-
-/// A listing section's line: `total` `noun`, the names `said`, any not
-/// said (past the cap, or hidden), then `beside`.
-fn listing(noun: &str, total: usize, said: &[String], hidden: usize, beside: &str) -> String {
-    if said.is_empty() && total > 0 {
-        // A kind that keeps only its number.
-        return format!(
-            "Every one of your {noun} (read by code, complete: {total}): their names aren't kept{beside}"
-        );
-    }
-    let unsaid = total.saturating_sub(said.len());
-    let rest = if unsaid == 0 {
-        format!("; no other {noun}")
-    } else if hidden > 0 && hidden == unsaid {
-        format!("; and {unsaid} whose names are hidden")
-    } else {
-        format!("; and {unsaid} more")
-    };
-    let names = if said.is_empty() {
-        "none".to_owned()
-    } else {
-        said.join(", ")
-    };
-    format!("Every one of your {noun} (read by code, complete: {total}): {names}{rest}{beside}")
-}
-
-/// The records changed last, every one of them on a tie, in their order
-/// (run 8, case 40: a stable sort said "Team" where `max_by_key` said
-/// "Release", both changed at 2:01 AM).
-fn newest_rows(
-    rows: &[crate::features::bot::dto::BotRowInfo],
-) -> Vec<(i64, &crate::features::bot::dto::BotRowInfo)> {
-    let timed: Vec<_> = rows
-        .iter()
-        .filter(|r| !r.name_hidden)
-        .filter_map(|r| r.at_ms.map(|at| (at, r)))
-        .collect();
-    let Some(top) = timed.iter().map(|(at, _)| *at).max() else {
-        return Vec::new();
-    };
-    timed.into_iter().filter(|(at, _)| *at == top).collect()
-}
 
 impl Run<'_, '_> {
     /// The line of now: the clock's date, time and zone lines.
