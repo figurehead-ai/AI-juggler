@@ -170,9 +170,11 @@ a PR.
   scoped with the epic and task, e.g. `feat(e3/AJ-E309): …`.
 - **PRs:** small and focused, described by the user-facing change. Link
   the issue or task. Fill in the PR template's Definition of Done.
-- **Merging:** squash-merge after review and green CI. `main` must always
-  build. Release PRs (`release/*` into `main`) will be merged as merge
-  commits once main's ruleset allows them (docs/RELEASING.md).
+- **Merging:** squash-merge after review and a passed full preflight
+  (`just preflight-full`); CI runs on `main` after the merge, and anything
+  red there is fixed at once. `main` must always build. Release PRs
+  (`release/*` into `main`) are merged as merge commits
+  (docs/RELEASING.md).
 - **AI-assisted contributions** are welcome. You are responsible for
   every line you submit: review it, test it, and make sure it follows
   these rules (especially the no-personal-data rule).
