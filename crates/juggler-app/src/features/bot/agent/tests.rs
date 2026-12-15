@@ -1146,7 +1146,8 @@ fn an_answer_beside_a_fresh_read_is_set_aside() {
 
 /// 0.5.7: a failed check goes back naming the exact phrase and why; a
 /// rewrite that still fails shows the sentences that pass, never a
-/// refusal box.
+/// refusal box. 0.5.10 (run 10): its refused claim said again ends on
+/// code's own lines instead (`refused`), so the rewrite here fails anew.
 #[test]
 fn a_failed_rewrite_shows_the_sentences_that_pass() {
     let acted = ScriptStep::answer(
@@ -1156,9 +1157,17 @@ fn a_failed_rewrite_shows_the_sentences_that_pass() {
         ],
         true,
     );
+    let again = ScriptStep::answer(
+        &[
+            ("\u{201c}api\u{201d} is working.", &["r1"]),
+            ("I'll pause it for you when it finishes.", &["r1"]),
+        ],
+        true,
+    );
     let fake = Fake::steps(vec![
         records(serde_json::json!({"action": "find", "words": "api"})),
         acted,
+        again,
     ]);
     let end = ask(&goal("is api working"), &fake, RunKind::Turn);
     assert_eq!(ended_on(&end), "\u{201c}api\u{201d} is working.");

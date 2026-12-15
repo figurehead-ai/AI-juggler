@@ -51,8 +51,20 @@ pub fn failing_part(
 /// turn is kept if the ones kept so far still pass with it (P4, must 4:
 /// "You haven't made any pools." and the total went for the first
 /// sentence alone). `None` when no sentence passes, or the lead doesn't.
+#[cfg(test)]
 #[must_use]
 pub fn passing(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<Checked> {
+    passing_without(args, cx, &[])
+}
+
+/// [`passing`], the sentences `without` names left out whatever this
+/// check says of them (0.5.10, run 10: a claim a send-back refused).
+#[must_use]
+pub fn passing_without(
+    args: &serde_json::Value,
+    cx: &CheckCx<'_>,
+    without: &[String],
+) -> Option<Checked> {
     // Class C ("It's hidden because it is not active yet." alone): a
     // sentence leaning on the one before it goes when that one went.
     let mut before_kept = true;
@@ -61,8 +73,9 @@ pub fn passing(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<Checked> {
         .into_iter()
         .enumerate()
         .filter_map(|(at, (text, one))| {
-            let ok_one = check(&one, cx)
-                .ok()
+            let ok_one = (!without.contains(&text))
+                .then(|| check(&one, cx).ok())
+                .flatten()
                 .filter(|_| before_kept || !super::mend::leans_back(&text));
             before_kept = ok_one.is_some();
             lead_kept |= at == 0 && before_kept;

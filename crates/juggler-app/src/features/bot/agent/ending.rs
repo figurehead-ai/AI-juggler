@@ -18,6 +18,8 @@
 //! coordinator, "thx" answered with the user card read back): **a draft
 //! the check refused never ships**, whole or tone-checks-off (the 0.5.6
 //! fallback, and 0.5.7's question back, are gone from a chat turn).
+//! 0.5.10 (run 10): nor does a sentence saying a claim a send-back refused,
+//! and a redraft repeating one ends on code's own lines ([`refused`]).
 //! Other runs (sub-agents, background jobs, reports) end as before: their
 //! callers read [`Outcome::Unchecked`] and [`Outcome::Budget`].
 
@@ -27,6 +29,9 @@ use super::protocol::{self, ANSWER, Holds};
 use super::{Next, Outcome, Run, RunSink, StepKind, StepRecord, masked_args};
 use crate::features::ai::tools::{ConfirmDraft, StepLine};
 use crate::features::bot::dto::{BotLang, BotWrittenPart};
+
+#[path = "refused.rs"]
+mod refused;
 
 /// The most records "Here's what I found:" shows (the rest are a list's
 /// "Show all" on their own screen).
@@ -88,7 +93,10 @@ impl Run<'_, '_> {
                 if matches!(refusal, Refusal::ReadFirst | Refusal::AskedBack) {
                     self.asked_back = true;
                 }
+                // 0.5.10 (run 10): never a claim refused, whose tone-off
+                // check could let it through (a read denied).
                 if self.cx.kind != RunKind::Turn
+                    && !refused::of_a_claim(refusal)
                     && !matches!(
                         refusal,
                         Refusal::ReadFirst | Refusal::AskedBack | Refusal::Language
@@ -112,9 +120,20 @@ impl Run<'_, '_> {
         last: Option<&serde_json::Value>,
         otherwise: Outcome,
     ) -> Outcome {
+        // 0.5.10 (run 10, 127 and 185): the claims this run's drafts were
+        // refused for, judged as the first draft was; a redraft saying one
+        // of the first draft's again ends on code's own lines.
+        let first = self.first_draft.clone();
+        let (refused, repeated) = self.with_cx(true, false, |cx| {
+            let refused = refused::claims_refused(last.into_iter().chain(&first), cx);
+            let repeated = last
+                .zip(first.as_ref())
+                .is_some_and(|(last, first)| refused::repeats(last, first, cx));
+            (refused, repeated)
+        });
         let kept = match last {
-            Some(args) => self.kept_draft(args),
-            None => self.fallback.take().map(|c| (c, "answer_first_draft")),
+            Some(args) if !repeated => self.kept_draft(args),
+            _ => self.fallback.take().map(|c| (c, "answer_first_draft")),
         };
         if let Some((kept, code)) = kept {
             let refs = self.checked_refs(&kept);
@@ -128,12 +147,14 @@ impl Run<'_, '_> {
             last.into_iter().chain(&self.first_draft).cloned().collect();
         // Never on an aside turn: a refused small-talk draft's pieces
         // ("I run on Apple's model.") answer nothing they said.
-        for draft in drafts.iter().filter(|_| !self.aside) {
+        for draft in drafts.iter().filter(|_| !self.aside && !repeated) {
             // 0.5.9 (the coordinator's ruling): in the fallback only a
             // provable fault drops a sentence (the relevance send-backs
-            // are off), and whole sentences are kept or dropped.
+            // are off), and whole sentences are kept or dropped; 0.5.10:
+            // never one saying a claim this run refused.
+            let without = self.with_cx(true, false, |cx| refused::claiming(draft, &refused, cx));
             let passing = self.with_cx(false, true, |cx| {
-                super::partial::passing(draft, cx).filter(|c| {
+                super::partial::passing_without(draft, cx, &without).filter(|c| {
                     !answer::asks_back_only(c.parts.iter().map(|p| p.text.as_str()), cx.sense)
                 })
             });

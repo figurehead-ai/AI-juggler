@@ -570,16 +570,96 @@ fn a_schedule_claim_against_the_node_never_shows() {
         .expect("the fixture's reports have set times");
     assert!(schedule.every_day, "{schedule:?}");
     let draft = "I create Bot reports 3 times a day, at 9:00 AM, 1:00 PM, and 6:00 PM, every day, including weekends. The next report can come at 9:00 AM today, if something changes by then. I don\u{2019}t create reports on weekends anymore, as I\u{2019}ve told you.";
+    // The redraft says the schedule claim otherwise: its schedule shows.
+    let redraft = "I create Bot reports 3 times a day, at 9:00 AM, 1:00 PM, and 6:00 PM, every day, including weekends. I no longer create reports on weekends.";
+    let fake = Fake::steps(vec![
+        ScriptStep::Text(draft.to_owned()),
+        ScriptStep::Text(redraft.to_owned()),
+        ScriptStep::Text(redraft.to_owned()),
+    ]);
+    let turn = asked(&state, "How often do you create Bot reports?", &fake);
+    let said = words(&turn);
+    assert!(
+        !said.contains("anymore") && !said.contains("no longer"),
+        "{said}"
+    );
+    assert!(
+        said.contains("9:00 AM, 1:00 PM, and 6:00 PM"),
+        "{said} {turn:?}"
+    );
+    // 0.5.10 (run 10): the same claim said again never posts, and the
+    // turn ends on code's own lines, never a near copy of the draft.
     let fake = Fake::steps(vec![
         ScriptStep::Text(draft.to_owned()),
         ScriptStep::Text(draft.to_owned()),
         ScriptStep::Text(draft.to_owned()),
     ]);
-    let turn = asked(&state, "How often do you create Bot reports?", &fake);
-    let said = words(&turn);
+    let said = words(&asked(
+        &state,
+        "How often do you create Bot reports?",
+        &fake,
+    ));
     assert!(!said.contains("anymore"), "{said}");
+}
+
+/// 0.5.10 (run 10, 127 and 185: "I cannot read the area named …" and "I
+/// don't have memory details for the machine." were sent back, said again
+/// in the redraft, and posted as its passing sentences): a claim a
+/// send-back refused, said again, never posts, whatever check refused it
+/// (a read denied, a name nothing holds, a writer no line names, an act
+/// no tool did), alone or beside sentences that pass.
+#[test]
+fn a_refused_claim_said_again_never_posts() {
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    for (question, claim, mark) in [
+        (
+            "how much memory this machine has ?",
+            "You have 4 accounts and 2 sessions. I don't have memory details for the machine.",
+            "memory details",
+        ),
+        (
+            "Is Last messages on?",
+            "I cannot read the area named \"cost, floor, cleanup, shipped, alerts, notification_centre or backups\" because the records don't include those words.",
+            "cannot read",
+        ),
+        (
+            "Who wrote the last message in my pool?",
+            "The last message in the \u{201c}Team\u{201d} pool was from the agent who worked on the login fix and opened PR 12.",
+            "login fix",
+        ),
+        (
+            "what is api doing",
+            "I stopped \u{201c}api\u{201d} for you.",
+            "stopped",
+        ),
+        // A kind not asked about, said again (run 10's "Find the mac
+        // called web." posted the session it was sent back for).
+        (
+            "Find the mac called web.",
+            "I found a session named \u{201c}web\u{201d} in the project \u{201c}web\u{201d}, working now.",
+            "session named",
+        ),
+    ] {
+        let fake = Fake::steps(vec![
+            ScriptStep::Text(claim.to_owned()),
+            ScriptStep::Text(claim.to_owned()),
+        ]);
+        let turn = asked(&state, question, &fake);
+        let said = words(&turn);
+        assert!(!said.contains(mark), "{question}: {said}");
+    }
+    // A right redraft after the send-back still posts.
+    let fake = Fake::steps(vec![
+        ScriptStep::Text("I can't read your accounts.".to_owned()),
+        ScriptStep::Text(
+            "I have 4 accounts: \u{201c}Work\u{201d}, \u{201c}work\u{201d}, \u{201c}personal\u{201d}, and \u{201c}team-a\u{201d}."
+                .to_owned(),
+        ),
+    ]);
+    let turn = asked(&state, "list my accounts", &fake);
+    let said = words(&turn);
     assert!(
-        said.contains("9:00 AM, 1:00 PM, and 6:00 PM"),
-        "{said} {turn:?}"
+        said.contains("team-a") && !said.contains("can't read"),
+        "{said}"
     );
 }
