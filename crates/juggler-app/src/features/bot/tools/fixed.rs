@@ -154,6 +154,20 @@ fn row_kind(kind: &str) -> Option<&'static str> {
     })
 }
 
+/// The handle kind of a search's kind, by its own word (none: any record).
+fn ref_kind(kind: &str) -> Option<RefKind> {
+    [
+        RefKind::Session,
+        RefKind::Task,
+        RefKind::Account,
+        RefKind::Pool,
+        RefKind::Project,
+        RefKind::App,
+    ]
+    .into_iter()
+    .find(|k| k.word() == kind)
+}
+
 /// The search's state for `state` (none: any).
 fn row_state(state: &str) -> Option<&'static str> {
     Some(match state {
@@ -233,7 +247,25 @@ impl Records {
         // now, whatever state was asked.
         let handle = args.handle.trim();
         if !handle.is_empty() {
+            // 0.5.10 (run 8, 14 and 55: "Find the app called web." came
+            // back with the session and the pool named web): a name asked
+            // of one kind finds only that kind; none of it says so.
+            if let Some(asked) = ref_kind(kind)
+                && cx.refs.get(handle).is_none()
+                && let Some(answered) = Self::of_kind(asked, handle, cx)
+            {
+                return Ok(answered);
+            }
             let mut one = super::records::GetRecord.call(&json!({ "ref": handle }), cx)?;
+            // A name several records share: those of the kind asked (a
+            // pool's or a project's read gives what it holds, kept whole).
+            if let Some(asked) = ref_kind(kind)
+                .filter(|k| matches!(k, RefKind::Session | RefKind::Task | RefKind::Account))
+                && one.rows.iter().any(|r| r.kind == asked.row_kind())
+            {
+                one.rows.retain(|r| r.kind == asked.row_kind());
+                one.total = u32::try_from(one.rows.len()).unwrap_or(u32::MAX);
+            }
             if !args.state.trim().is_empty() && args.state != "any" {
                 one.facts.insert(
                     0,
@@ -274,6 +306,59 @@ impl Records {
             }
         }
         Ok(out)
+    }
+
+    /// A find by name of the `asked` kind, answered in code when the name
+    /// is no record of it ("no app is called “web”") or, for Apps (which
+    /// only their listing names), when it is; `None`: read it as before.
+    fn of_kind(asked: RefKind, name: &str, cx: &ToolCx<'_>) -> Option<ToolOutput> {
+        let words = |t: &str| {
+            let words: Vec<String> = t
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|w| !w.is_empty())
+                .map(str::to_lowercase)
+                .collect();
+            format!(" {} ", words.join(" "))
+        };
+        let none = || {
+            let mut out = ToolOutput::default();
+            out.facts.push(format!(
+                "no {} is called \u{201c}{name}\u{201d}",
+                asked.word()
+            ));
+            out
+        };
+        if asked == RefKind::App {
+            let listed = cx
+                .reads
+                .listed(crate::features::bot::count::Of::Apps)
+                .ok()?;
+            let said = words(name);
+            let rows: Vec<_> = listed
+                .rows
+                .iter()
+                .filter(|row| {
+                    row.title.eq_ignore_ascii_case(name) || words(&row.title).contains(&said)
+                })
+                .cloned()
+                .collect();
+            if rows.is_empty() {
+                return Some(none());
+            }
+            let total = u32::try_from(rows.len()).unwrap_or(u32::MAX);
+            return Some(ToolOutput {
+                rows,
+                total,
+                ..ToolOutput::default()
+            });
+        }
+        let of_kind = match cx.resolve(name) {
+            Ok(issued) => issued.kind == asked,
+            Err(ToolError::Candidates { of, .. }) => of.iter().any(|i| i.kind == asked),
+            // A name nothing has stays the read's own error.
+            Err(_) => return None,
+        };
+        (!of_kind).then(none)
     }
 
     fn count(args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {

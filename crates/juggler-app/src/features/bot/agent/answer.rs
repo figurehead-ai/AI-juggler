@@ -26,6 +26,8 @@ pub use super::counted::{count_spoken, unlisted_said};
 use super::counted::{counts_said, miscounted_in, state_key, states_a_count};
 pub(super) use super::disclaims::hedges;
 
+#[path = "called.rs"]
+mod called;
 #[cfg(test)]
 #[path = "run8_tests.rs"]
 mod run8_tests;
@@ -139,6 +141,9 @@ pub enum Refusal {
     ReadBack,
     /// 0.5.8: a plain reply speaking only of kinds not asked about.
     OtherKind,
+    /// 0.5.10 (run 8, 14 and 55): a record said to be called a name that
+    /// the complete listing of its kind holds for none.
+    NotCalled,
     /// 0.5.9 (AJ-E3873, the maintainer's "My name is …" answered with a
     /// count of sessions): a count of records said to a turn that wasn't
     /// about them (aside by its meaning, or one that kept a memory), with
@@ -162,6 +167,7 @@ impl Refusal {
             Self::Hedge => "hedge",
             Self::OtherKind => "other_kind",
             Self::Unasked => "unasked",
+            Self::NotCalled => "not_called",
             Self::Miscount => "miscount",
             Self::Acting => "acting",
             Self::Internals => "internals",
@@ -242,6 +248,9 @@ impl Refusal {
             }
             Self::OtherKind => {
                 "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that."
+            }
+            Self::NotCalled => {
+                "Your answer said a record is called that name, but the complete list you were given of that kind holds none called so. Say that none of that kind is called that, and nothing found."
             }
             Self::Unasked => {
                 "They didn't ask about their records. Reply to what they said, in a sentence or two, and say no count of their sessions, tasks or Accounts."
@@ -705,6 +714,14 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     }
     if quotes_the_unseen(sentences.iter().map(|(t, _)| t.as_str()), cx) {
         return Err(Refusal::Ungrounded);
+    }
+    // 0.5.10 (run 8, 14 and 55): "the app called “web”" when every App
+    // was listed and none is.
+    if sentences
+        .iter()
+        .any(|(t, _)| called::uncalled(t, cx.given).is_some())
+    {
+        return Err(Refusal::NotCalled);
     }
     // Each sentence with the records it cites, by id: the Account a
     // sentence credits with room is the one it names, else cites.

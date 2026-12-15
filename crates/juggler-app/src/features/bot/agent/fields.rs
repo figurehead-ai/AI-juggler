@@ -397,8 +397,22 @@ pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
         .split(|c: char| !(c.is_alphanumeric() || c == '_'))
         .filter(|w| !w.is_empty())
         .collect();
+    // 0.5.10 (run 8, 55: "I found the reminder called “web.” It doesn't
+    // exist in your records." kept the claim and dropped its denial): a
+    // denial of something in the user's records is the user's answer.
+    let denies = words.iter().any(|w| {
+        matches!(
+            *w,
+            "not" | "no" | "none" | "never" | "doesn" | "isn" | "aren" | "don" | "didn" | "couldn"
+        )
+    });
     let nouns = words.iter().enumerate().any(|(at, w)| match *w {
         "section" | "sections" | "unknown_ref" | "bad_args" => true,
+        "record" | "records"
+            if denies && at.checked_sub(1).and_then(|b| words.get(b)) == Some(&"your") =>
+        {
+            false
+        }
         "record" | "records" => {
             at + 1 == words.len()
                 || at

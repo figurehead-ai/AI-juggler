@@ -19,6 +19,13 @@ const TONE: Judge = Judge {
     aside: false,
 };
 
+const FALLBACK: Judge = Judge {
+    tone: false,
+    fallback: true,
+    act_asked: false,
+    aside: false,
+};
+
 struct Turn {
     refs: RefTable,
     accounts: Vec<Row>,
@@ -265,4 +272,44 @@ fn run_8_figures_against_our_lines_go_back() {
             .plain("6 processes are left behind and 1 didn't stop: 7 of your 12 to clean up.")
             .is_ok()
     );
+}
+
+const REMINDERS_55: &str = "- project \u{201c}web\u{201d} [r1], its 1 session: \u{201c}web \u{b7} started 1:41 AM\u{201d} [r2] working (why: named in your question)\n- Every one of your reminders (read by code, complete: 0): none; no other reminders";
+
+/// 55: "I found the reminder called “web.”" with no reminder listed goes
+/// back on every path, and the true denial after it is kept, never
+/// dropped as talk of Bot's own steps.
+#[test]
+fn run_8_55_a_record_called_what_none_is_goes_back() {
+    let rows = [
+        row(BotRowKind::Project, "web", None),
+        row(
+            BotRowKind::Session,
+            "web \u{b7} started 1:41 AM",
+            Some(BotState::Working),
+        ),
+    ];
+    let turn = Turn::new("Find the reminder called web.", REMINDERS_55, &rows);
+    let draft =
+        "I found the reminder called \u{201c}web.\u{201d} It doesn\u{2019}t exist in your records.";
+    assert_eq!(turn.plain(draft).err(), Some(Refusal::NotCalled));
+    assert!(turn.check_as(&plain(draft), FALLBACK).is_err());
+    for right in [
+        "There's no reminder called \u{201c}web\u{201d}.",
+        "You have no reminders, so none is called web.",
+    ] {
+        assert!(
+            turn.plain(right).is_ok(),
+            "{right}: {:?}",
+            turn.plain(right)
+        );
+    }
+    let kept = super::tidied(
+        super::said(&["It doesn\u{2019}t exist in your records."]),
+        &turn.refs,
+        true,
+        TONE,
+    )
+    .unwrap();
+    assert_eq!(kept.len(), 1);
 }
