@@ -80,6 +80,9 @@ ALLOWED = (
     "crate::features::bot::acting",
     "crate::features::bot::claims",
     "crate::features::bot::clause",
+    # 0.5.10: a clause said twice left out of an answer, pure text like
+    # `clause`.
+    "crate::features::bot::repeats",
     "crate::features::bot::written",
     "crate::features::bot::general",
     "crate::features::bot::model",
