@@ -112,15 +112,20 @@ took 5.5–5.9 ms of CPU time at p50 and 7.9–8.1 at p95 (13.1 under `nice 10`)
 against 3.9 ms p95 on 2026-11-26: on an efficiency core the same work costs
 more CPU time. At 10k and 100k links it stayed within (p95 2.3 and 5.0).
 
-## Under load: the budget, else an A/B (2026-12-15)
+## 100k and 1M: the budget, else an A/B (2026-12-15, 2026-12-16)
 
 The coordinator's rulings, built into the gate (`scripts/gyrus_budgets.py`,
-which `just gyrus-budgets` runs; heavy.sh's `nice 10` stays, on both sides):
+which `just gyrus-budgets` runs; heavy.sh's `nice 10` stays, on both sides).
+The bar: within the promise, or no worse than shipped.
 
-- **10k links** keeps its absolute budgets always, with both tests above.
-- **On a quiet Mac** (load average under its count of performance cores)
-  every size is judged by the absolute budgets, as written.
-- **100k and 1M links on a loaded Mac:** an interleaved A/B at each size.
+- **10k links** keeps its absolute budgets only, with both tests above.
+- **No load-average switch** (2026-12-16). The first gate judged every size
+  by its absolute budgets when the load average was under the performance
+  cores; on a shared Mac that cut-off is fragile: at load 9.1 (10
+  performance cores) it counted as quiet, and the 1M seed's p95, 6.1 ms of
+  CPU time, failed its 5 ms budget, though the A/B had shown v0.5.9 no faster
+  there (8.2 against the tip's 8.0 under load).
+- **100k and 1M links, every run:** an interleaved A/B at each size.
   The last release tag's gyrus and the tip's, both measured by the tip's
   harness, eight runs each, alternating. The base is built from a temporary
   worktree of the tag into its own target

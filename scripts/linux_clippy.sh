@@ -12,7 +12,11 @@
 # 12 GiB here, and a whole-workspace build on a loaded Mac could exhaust
 # it until the VM stopped answering. Over the cap the container is
 # killed and this step fails, saying it ran out of memory; the daemon
-# keeps its room. Two build jobs, as before, keep the peak low.
+# keeps its room. Two build jobs, as before, keep the peak low; and at
+# most 4 of the VM's 8 CPUs (`--cpus 4`, 2026-12-16: rustc's and LLVM's
+# own threads filled all 8 and dockerd starved), so the daemon always
+# has headroom. Without `-q`, cargo names each crate it checks: a live
+# step keeps writing its log, and a silent log means a stuck one.
 #
 # Usage: scripts/linux_clippy.sh
 set -euo pipefail
@@ -26,7 +30,7 @@ trap '[ -z "$pid" ] || kill "$pid" 2>/dev/null; bounded docker rm -f "$NAME" >/d
 trap 'exit 143' TERM INT HUP
 # In the background, so a stop reaches the trap at once (bash runs a trap
 # only after a foreground child ends).
-docker run --name "$NAME" --label aij.step=linux-clippy --memory 9g --memory-swap 9g \
+docker run --name "$NAME" --label aij.step=linux-clippy --memory 9g --memory-swap 9g --cpus 4 \
   -v "$PWD":/src:ro \
   -v aij-linux-target:/target \
   -v aij-cargo-registry:/usr/local/cargo/registry \
@@ -38,9 +42,9 @@ export CARGO_TARGET_DIR=/target CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS=2
 mkdir -p /work && tar -C /src --exclude=./ui/node_modules --exclude=./target -cf - . | tar -C /work -xf - && cd /work
 rustup component add clippy >/dev/null 2>&1
 rc=0
-echo "== clippy";                cargo clippy -q --workspace --all-targets -- -D warnings || rc=1
-echo "== clippy (no default)";   cargo clippy -q --workspace --all-targets --no-default-features -- -D warnings || rc=1
-echo "== clippy (dev-bridge)";   cargo clippy -q -p juggler-app --all-targets --features dev-bridge -- -D warnings || rc=1
+echo "== clippy";                cargo clippy --workspace --all-targets -- -D warnings || rc=1
+echo "== clippy (no default)";   cargo clippy --workspace --all-targets --no-default-features -- -D warnings || rc=1
+echo "== clippy (dev-bridge)";   cargo clippy -p juggler-app --all-targets --features dev-bridge -- -D warnings || rc=1
 exit $rc
 ' &
 pid=$!

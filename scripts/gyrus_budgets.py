@@ -6,20 +6,22 @@ spent (`crates/gyrus/tests/budgets.rs`), at factor 1:
 
 - 10k links, and the two tests that keep the measure honest, against the
   absolute budgets, always.
-- 100k and 1M links: against the absolute budgets when the Mac is quiet
-  (load average under its count of performance cores). When it is loaded,
-  an interleaved A/B at each size instead (the coordinator's rulings,
-  2026-12-15): the last release tag's gyrus and the tip's, eight runs each,
-  alternating, both measured by the tip's harness. Each operation passes
-  when the median of the tip's p95s is within its absolute budget (the
-  promise), or else at most 1.1 times the median of the base's. A
+- 100k and 1M links: an interleaved A/B at each size, every run (the
+  coordinator's rulings, 2026-12-15 and 2026-12-16): the last release
+  tag's gyrus and the tip's, eight runs each, alternating, both measured
+  by the tip's harness. Each operation passes when the median of the
+  tip's p95s is within its absolute budget (the promise), or else at most
+  1.1 times the median of the base's (no worse than shipped). A
   difference under 2 % of the operation's budget counts as the same: it
-  can't move a budget, and a loaded Mac doesn't resolve it (touch's p95,
-  about 0.3 ms, moved 0.06 ms between identical builds). So the A/B decides
-  only an operation over its budget, and noise in tiny ones can't fail the
-  gate. The gate then shows the injected per-node cost fails (over budget
-  and past 1.1×), and says plainly which operations were judged by the A/B
-  rather than their budget.
+  can't move a budget, and a shared Mac doesn't resolve it (touch's p95,
+  about 0.3 ms, moved 0.06 ms between identical builds). So the A/B
+  decides only an operation over its budget, and noise in tiny ones can't
+  fail the gate. No load-average switch: on a shared Mac a cut-off is
+  fragile (2026-12-16: load 9.1 under 10 performance cores counted as
+  quiet, and the 1M seed, 6.1 ms, failed its 5 ms budget though v0.5.9 is
+  no faster). The gate then shows the injected per-node cost fails (over
+  budget and past 1.1×), and says plainly which operations were judged by
+  the A/B rather than their budget.
 
 The base is built from a temporary worktree of the tag into its own
 target (AIJuggler-shared-target/gyrus-ab/target, kept as a cache; the
@@ -27,7 +29,6 @@ worktree is removed after), through scripts/heavy.sh, gyrus and its
 dependencies only, offline.
 
   python3 -I scripts/gyrus_budgets.py              # the gate
-  python3 -I scripts/gyrus_budgets.py --mode ab    # force the A/B
   python3 -I scripts/gyrus_budgets.py --selftest   # the judge's own tests
 """
 
@@ -46,7 +47,7 @@ HARNESS = [GYRUS / "tests/budgets.rs", GYRUS / "benches/workload.rs"]
 RATIO = 1.1
 FLOOR_SHARE = 0.02
 RUNS = 8
-# Sizes the A/B takes over under load; 10k is absolute always.
+# Sizes the A/B judges; 10k is absolute always.
 LOADED = (("100k", 100_000, "budgets_at_100k_links"), ("1M", 1_000_000, "budgets_at_1m_links"))
 # The budgets, ms (crates/gyrus/benches/workload.rs BUDGETS; the selftest
 # checks they match).
@@ -174,17 +175,6 @@ def selftest() -> int:
     return 1 if fails else 0
 
 
-def perf_cores() -> int:
-    for key in ("hw.perflevel0.logicalcpu", "hw.physicalcpu"):
-        try:
-            n = int(subprocess.run(["sysctl", "-n", key], capture_output=True, text=True, check=True).stdout)
-            if n > 0:
-                return n
-        except (OSError, subprocess.CalledProcessError, ValueError):
-            pass
-    return os.cpu_count() or 1
-
-
 def built_exe(cwd: Path, env: dict[str, str], locked: bool) -> Path:
     """Builds gyrus's budgets test (release) and returns its executable."""
     cmd = [str(ROOT / "scripts/heavy.sh"), "cargo", "test", "--offline", "-p", "gyrus", "--release",
@@ -245,14 +235,14 @@ def drop_worktree(src: Path) -> None:
     subprocess.run(["git", "worktree", "prune"], cwd=ROOT, capture_output=True)
 
 
-def ab(tip_exe: Path, target: Path, load: float, cores: int) -> int:
+def ab(tip_exe: Path, target: Path) -> int:
     tag = base_tag()
     shared = target.parent / "gyrus-ab"
     src, ab_target = shared / "src", shared / "target"
     shared.mkdir(parents=True, exist_ok=True)
     drop_worktree(src)
-    print(f"gyrus budgets: loaded (load average {load:.1f}, {cores} performance cores): "
-          f"100k and 1M links run an A/B, {tag}'s gyrus against the tip's, {RUNS} runs each, alternating")
+    print(f"gyrus budgets: 100k and 1M links run an A/B, {tag}'s gyrus against the tip's, "
+          f"{RUNS} runs each, alternating")
     try:
         git("worktree", "add", "--detach", str(src), tag)
         for rel in HARNESS:
@@ -272,9 +262,8 @@ def ab(tip_exe: Path, target: Path, load: float, cores: int) -> int:
             print(f"gyrus budgets: {name} links, p95 of CPU time, {tag} (base) against the tip: "
                   + ("ok" if size_ok else "FAIL"))
             print("\n".join(lines))
-        print(f"gyrus budgets: under this load (load average {load:.1f}, {cores} performance cores) an operation "
-              f"over its budget at 100k or 1M links was judged against {tag} by the A/B, not by its budget; "
-              "the rows say which.")
+        print(f"gyrus budgets: an operation over its budget at 100k or 1M links was judged against {tag} "
+              "by the A/B, not by its budget; the rows say which.")
         # The A/B must fail on the injected cost (10k links: the judge is the same).
         ib, it = alternated(tip_exe, tip_exe, 10_000, True)
         _, ilines = judge(ib, it)
@@ -294,10 +283,7 @@ def main() -> int:
     args = sys.argv[1:]
     if args == ["--selftest"]:
         return selftest()
-    mode = "auto"
-    if len(args) == 2 and args[0] == "--mode" and args[1] in ("auto", "absolute", "ab"):
-        mode = args[1]
-    elif args:
+    if args:
         print(__doc__)
         return 2
     target = Path(os.environ.get("CARGO_TARGET_DIR") or ROOT / "target")
@@ -309,16 +295,7 @@ def main() -> int:
     if subprocess.run([*common, *skips], env=env).returncode != 0:
         print("gyrus budgets: FAIL")
         return 1
-    load, cores = os.getloadavg()[0], perf_cores()
-    if mode == "absolute" or (mode == "auto" and load < cores):
-        print(f"gyrus budgets: quiet (load average {load:.1f}, {cores} performance cores): "
-              "100k and 1M links against the absolute budgets")
-        code = 0
-        for _, _, test in LOADED:
-            code |= subprocess.run([*common, "--exact", test], env=env).returncode
-        print("gyrus budgets: " + ("ok" if code == 0 else "FAIL"))
-        return 0 if code == 0 else 1
-    return ab(tip_exe, target, load, cores)
+    return ab(tip_exe, target)
 
 
 if __name__ == "__main__":

@@ -8,13 +8,19 @@
 # dylib load command — at RUNTIME the OS's shared-cache copy under
 # /usr/lib/swift wins (rpath order below), supplying the real Swift
 # Concurrency symbols the bridge calls.
-# No-op on non-macOS and when a full Xcode is selected.
+# No-op on non-macOS. With a full Xcode selected, only the runtime rpath
+# (2026-12-16: after this Mac moved to full Xcode, the empty output left
+# every test binary that links the bridge without /usr/lib/swift on its
+# rpath; dyld aborted on `@rpath/libswift_Concurrency.dylib` at start).
 set -euo pipefail
 
 if [ "$(uname)" != "Darwin" ]; then
     exit 0
 fi
 if xcode-select -p 2>/dev/null | grep -q "Xcode.app"; then
+    # Xcode links the bridge itself; at run time the OS's copy in the
+    # dyld shared cache answers through this rpath.
+    echo "RUSTFLAGS=-C link-arg=-Wl,-rpath,/usr/lib/swift"
     exit 0
 fi
 

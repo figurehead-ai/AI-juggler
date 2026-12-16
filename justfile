@@ -121,9 +121,9 @@ verify-tests:
 
 # ADR-0038 §3: the world model's exact budgets (factor 1), in the thread's
 # CPU time, in a release build, one size at a time, on the reference Mac:
-# 10k links always; 100k and 1M against the budgets when the Mac is quiet,
-# else each operation within its budget or, past it, within 1.1x the last
-# release tag's gyrus by an interleaved A/B (amended 2026-12-15;
+# 10k links by the budgets; at 100k and 1M each operation within its
+# budget or, past it, within 1.1x the last release tag's gyrus by an
+# interleaved A/B, every run (amended 2026-12-15 and 2026-12-16;
 # scripts/gyrus_budgets.py says how). CI runs the
 # suite at a stated runner factor (AIJ_BUDGET_FACTOR=4).
 gyrus-budgets:
