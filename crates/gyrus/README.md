@@ -77,7 +77,8 @@ let why = ops::explain(&snap, graph.pack(), &top);
 ## Budgets
 
 Each operation has a p95 budget at 1,000,000 links (ADR-0038 §3), checked
-by `tests/budgets.rs` in an optimised build at 10k, 100k and 1M links;
+by `tests/budgets.rs` in an optimised build at 10k, 100k and 1M links, in the
+CPU time the operation's thread spent (since 2026-12-15; the wall clock is printed beside it);
 `cargo bench -p gyrus` prints the table. The numbers below were measured on
 one Apple-silicon Mac with the benchmark's synthetic graph (15 node kinds,
 24 link kinds, Zipf-like hubs, random weights, 3–6 word labels, 384-dim

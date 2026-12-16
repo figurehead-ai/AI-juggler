@@ -91,3 +91,24 @@ links seed and forget sit at their budgets' edge on a loaded machine (on
 2026-11-26, load 5: seed 3.9, forget 10.4–19.3), so `just gyrus-budgets`
 belongs on a quiet Mac, as preflight runs it, one heavy run at a time. The
 budgets are unchanged.
+
+## The thread's CPU time, not the wall clock (2026-12-15)
+
+The coordinator's ruling: the gate (`tests/budgets.rs`, `just gyrus-budgets`)
+now takes each operation's p95 of the CPU time its thread spent
+(`cpu_time::ThreadTime`, as the Bot's budgets do), with the wall clock printed
+beside it. The budgets are unchanged. Two tests keep the measure honest: an
+extra cost on every node, twice seed's budget in all, fails seed's budget in
+every build; a seed that waits off the CPU for twice its budget is over on the
+wall clock and within on CPU time (release builds).
+
+Why: at load 18–19 the full preflight's seed at 1M links missed by wall clock
+(p95 6.1 ms), and shipped 0.5.9 (origin/main) missed by more than the branch
+did (7.4–9.6 ms against 7.1–7.8, three runs each, alternating).
+
+What CPU time does not remove: this Mac has 10 performance and 20 efficiency
+cores. With about 10 cores held by other work, the same run's seed at 1M links
+took 5.5–5.9 ms of CPU time at p50 and 7.9–8.1 at p95 (13.1 under `nice 10`),
+against 3.9 ms p95 on 2026-11-26: on an efficiency core the same work costs
+more CPU time. At 10k and 100k links it stayed within (p95 2.3 and 5.0). The
+1M-link gate still wants the performance cores free.

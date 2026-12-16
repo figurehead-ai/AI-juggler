@@ -11,12 +11,21 @@
 //! CI runs at factor 4, which still fails a gross regression. Unset, the
 //! factor is 1: the exact gate, `just gyrus-budgets`, a step of the full
 //! local preflight (`scripts/preflight.sh --full`) on the reference Mac.
+//!
+//! The p95s are of the thread's CPU time, not the wall clock (the
+//! coordinator's ruling, 2026-12-15): on the shared Mac a wall-clock p95
+//! measured the machine's load (shipped 0.5.9 missed seed's 5 ms at load
+//! 19 by more than the branch did). The wall clock is printed beside it.
+//! Two tests keep the measure honest: an extra cost on every node fails
+//! the seed budget, and waiting off the CPU doesn't.
 
 #![allow(
     missing_docs,
     clippy::print_stdout,
     reason = "a gate prints what it measured"
 )]
+
+use std::time::Duration;
 
 #[path = "../benches/workload.rs"]
 mod workload;
@@ -31,33 +40,98 @@ fn factor() -> f64 {
         .unwrap_or(1.0)
 }
 
+/// Seed's budget, ms, times the factor.
+fn seed_budget(factor: f64) -> f64 {
+    workload::BUDGETS
+        .iter()
+        .find(|(name, _)| *name == "seed")
+        .map_or(f64::INFINITY, |(_, b)| *b)
+        * factor
+}
+
+/// Prints each operation's timings against its budget × `factor` and
+/// returns the ones over it.
+fn judged(measured: &[workload::Timing], factor: f64) -> Vec<String> {
+    let mut over = Vec::new();
+    for t in measured {
+        let budget = workload::BUDGETS
+            .iter()
+            .find(|(name, _)| *name == t.op)
+            .map_or(f64::INFINITY, |(_, b)| *b)
+            * factor;
+        println!(
+            "  {}: p50 {:.3} ms, p95 {:.3} ms of CPU time (budget {budget} ms, factor {factor}); wall p50 {:.3} ms, p95 {:.3} ms",
+            t.op, t.p50, t.p95, t.wall_p50, t.wall_p95
+        );
+        if t.p95 > budget {
+            over.push(format!(
+                "{} p95 {:.3} ms of CPU time > {budget} ms (the budget × factor {factor}, AIJ_BUDGET_FACTOR)",
+                t.op, t.p95
+            ));
+        }
+    }
+    over
+}
+
 fn gate(links: usize) {
     let factor = factor();
     let w = workload::world(links);
     let measured = workload::measure(&w, 200);
-    let mut over = Vec::new();
     println!(
         "{links} links, {} nodes, built in {:.0} ms",
         w.nodes,
         w.build.as_secs_f64() * 1000.0
     );
-    for (op, p50, p95) in &measured {
-        let budget = workload::BUDGETS
-            .iter()
-            .find(|(name, _)| name == op)
-            .map_or(f64::INFINITY, |(_, b)| *b)
-            * factor;
-        println!("  {op}: p50 {p50:.3} ms, p95 {p95:.3} ms (budget {budget} ms, factor {factor})");
-        if *p95 > budget {
-            over.push(format!(
-                "{op} p95 {p95:.3} ms > {budget} ms (the budget × factor {factor}, AIJ_BUDGET_FACTOR)"
-            ));
-        }
-    }
+    let over = judged(&measured, factor);
     if cfg!(debug_assertions) {
         return;
     }
     assert!(over.is_empty(), "over budget at {links} links: {over:?}");
+}
+
+/// Keeps this thread on the CPU for `d` of its own CPU time.
+fn burn(d: Duration) {
+    let began = cpu_time::ThreadTime::now();
+    while began.elapsed() < d {
+        std::hint::spin_loop();
+    }
+}
+
+/// A regression the gate must catch, in every build: each seed costs an
+/// extra slice on every node of the graph, twice seed's budget in all.
+#[test]
+fn an_extra_cost_on_every_node_fails_the_seed_budget() {
+    let factor = factor();
+    let w = workload::world(10_000);
+    let nodes = u32::try_from(w.nodes).unwrap_or(u32::MAX).max(1);
+    let per_node = Duration::from_secs_f64(2.0 * seed_budget(factor) / 1000.0) / nodes;
+    let measured = workload::measure_with(&w, 40, |_| {
+        for _ in 0..nodes {
+            burn(per_node);
+        }
+    });
+    let over = judged(&measured, factor);
+    assert!(
+        over.iter().any(|o| o.starts_with("seed ")),
+        "an extra {per_node:?} on each of {nodes} nodes must fail seed's budget: {over:?}"
+    );
+}
+
+/// The machine's load doesn't count: a seed that waits off the CPU for
+/// twice its budget (as one does behind other work on a busy Mac) is over
+/// on the wall clock and within on its CPU time.
+#[test]
+#[ignore = "release builds only: cargo test -p gyrus --release --test budgets -- --include-ignored"]
+fn waiting_off_the_cpu_does_not_count() {
+    let budget = seed_budget(factor());
+    let w = workload::world(10_000);
+    let wait = Duration::from_secs_f64(2.0 * budget / 1000.0);
+    let measured = workload::measure_with(&w, 20, |_| std::thread::sleep(wait));
+    let seed = measured.iter().find(|t| t.op == "seed");
+    assert!(
+        seed.is_some_and(|t| t.wall_p95 > budget && t.p95 <= budget),
+        "a {wait:?} wait must be over on the wall clock and within on CPU time: {seed:?}"
+    );
 }
 
 #[test]

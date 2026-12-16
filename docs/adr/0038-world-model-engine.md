@@ -165,6 +165,8 @@ These budgets are tests: a benchmark suite runs at 10,000, 100,000 and 1,000,000
 - The exact budgets (factor 1) run on the reference Mac: `just gyrus-budgets`, a step of the full local preflight (`scripts/preflight.sh --full`), so every release checks them there, one heavy run at a time at low priority as preflight runs every step.
 - The budgets in the table above are unchanged.
 
+**Amended 2026-12-15 (the coordinator's ruling): the gate measures the thread's CPU time.** `crates/gyrus/tests/budgets.rs` takes each operation's p95 of the CPU time its thread spent (`cpu_time::ThreadTime`), not the wall clock, which on the shared Mac measured the machine's load: at load 19 shipped 0.5.9 missed seed's budget by more than the branch did. A test fails seed's budget on an extra cost per node; another shows a wait off the CPU doesn't count. The budgets are unchanged. CPU time still grows on an efficiency core, so the 1M-link run wants the performance cores free ([BUDGETS.md](../../crates/gyrus/BUDGETS.md)).
+
 ### 4. Tiers, dreaming and the bounded top-K (extends ADR-0037 §2)
 
 - **Four tiers.** Short, mid and long are ADR-0037's, and nodes and links use them too. **Immediate** is new: the working set of the current request, held only in memory and never stored.
