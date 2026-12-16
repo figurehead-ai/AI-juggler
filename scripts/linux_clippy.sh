@@ -12,7 +12,10 @@
 # 12 GiB here, and a whole-workspace build on a loaded Mac could exhaust
 # it until the VM stopped answering. Over the cap the container is
 # killed and this step fails, saying it ran out of memory; the daemon
-# keeps its room. Two build jobs, as before, keep the peak low; and at
+# keeps its room. One build job (2026-12-16): one check of juggler-app
+# peaks at 5.3 GiB (5.65 GB resident, measured on the Mac with -j1), and
+# with two jobs its lib and lib-test checks ran side by side, about
+# 10.5 GiB, and were killed at the cap twice. And at
 # most 4 of the VM's 8 CPUs (`--cpus 4`, 2026-12-16: rustc's and LLVM's
 # own threads filled all 8 and dockerd starved), so the daemon always
 # has headroom. Without `-q`, cargo names each crate it checks: a live
@@ -38,7 +41,7 @@ docker run --name "$NAME" --label aij.step=linux-clippy --memory 9g --memory-swa
 set -u
 apt-get update -qq >/dev/null
 apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev protobuf-compiler >/dev/null 2>&1
-export CARGO_TARGET_DIR=/target CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS=2
+export CARGO_TARGET_DIR=/target CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS=1
 mkdir -p /work && tar -C /src --exclude=./ui/node_modules --exclude=./target -cf - . | tar -C /work -xf - && cd /work
 rustup component add clippy >/dev/null 2>&1
 rc=0

@@ -45,7 +45,8 @@ fn registry_entry(config: &Path, pid: u32, start: i64, entrypoint: &str) {
 }
 
 /// A pool "Team" at Full with the CLI App's conversation and the terminal
-/// session `s-cli` in it; the pool's id.
+/// session `s-cli` in it; the pool's id. Only the macOS test uses it.
+#[cfg(target_os = "macos")]
 fn team(storage: &Storage, dir: &Path) -> String {
     storage
         .accounts()

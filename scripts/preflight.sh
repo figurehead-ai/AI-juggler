@@ -333,7 +333,9 @@ if [ "$MODE" = full ]; then
   step "Linux clippy (3 variants)" ./scripts/linux_clippy.sh
   if [ "$UI" = true ]; then
     step "visual gate (pinned container)" ./scripts/visual_gate.sh --reporter=line
-    step "a11y gate" ./scripts/a11y_gate.sh
+    # In the pinned container, as CI runs it (2026-12-16: the Mac lacked
+    # Playwright 1.65.1's browser build and every test failed at launch).
+    step "a11y gate (pinned container)" ./scripts/a11y_gate_container.sh --fully-parallel
   else
     skip "visual and a11y gates" "no UI change against $BASE (as CI decides)"
   fi
