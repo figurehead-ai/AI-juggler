@@ -77,6 +77,15 @@ fn twice(draft: &str) -> Fake {
     .with_window(16384)
 }
 
+/// A model writing `draft` on every step, on a 16K window.
+fn always(draft: &str) -> Fake {
+    let text = draft.to_owned();
+    Fake::stepping(Box::new(move |_| {
+        ScriptStep::Text(text.clone()).draft().map(|d| d.text)
+    }))
+    .with_window(16384)
+}
+
 /// Each posted sentence: never a lead-in alone, never our lines' syntax.
 fn posted_plain(turn: &BotTurnInfo) -> Vec<String> {
     let parts: Vec<String> = turn
@@ -220,12 +229,7 @@ fn run_12_no_reply_ends_on_a_lead_in_alone() {
             "Your tasks:",
             "I stopped \u{201c}api\u{201d} for you.",
         ] {
-            let text = draft.to_owned();
-            let fake = Fake::stepping(Box::new(move |_| {
-                ScriptStep::Text(text.clone()).draft().map(|d| d.text)
-            }))
-            .with_window(16384);
-            let turn = asked(&state, question, &fake);
+            let turn = asked(&state, question, &always(draft));
             posted_plain(&turn);
         }
     }
@@ -250,12 +254,7 @@ fn run_13_no_reply_is_bare_names_or_a_sentence_said_twice() {
             "Here's what I found: \u{201c}work\u{201d}.",
             "Here's what I found: \u{201c}api\u{201d} and \u{201c}web\u{201d}.",
         ] {
-            let text = draft.to_owned();
-            let fake = Fake::stepping(Box::new(move |_| {
-                ScriptStep::Text(text.clone()).draft().map(|d| d.text)
-            }))
-            .with_window(16384);
-            let turn = asked(&state, question, &fake);
+            let turn = asked(&state, question, &always(draft));
             let parts = posted_plain(&turn);
             for (at, part) in parts.iter().enumerate() {
                 assert!(
