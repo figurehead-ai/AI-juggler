@@ -8,12 +8,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use juggler_agentbridge::wire::Refusal;
 use juggler_core::agent_access::AccessLevel;
 use juggler_core::storage::Storage;
-use juggler_core::storage::attested::attested_id;
 
-use super::attest_tests::{ctime, own_peer};
+use super::attest_tests::ctime;
 use crate::state::AppState;
 
 const FOLDER: &str = "acc-term";
@@ -143,6 +141,10 @@ fn a_cli_app_is_a_candidate_and_its_registry_decides() {
 #[cfg(target_os = "macos")]
 #[test]
 fn a_terminal_sessions_own_chain_reads_and_sends_pool_messages_through_its_cli_app() {
+    // Only this macOS test reads the process chain (Linux clippy, 0.5.10).
+    use super::attest_tests::own_peer;
+    use juggler_agentbridge::wire::Refusal;
+    use juggler_core::storage::attested::attested_id;
     use juggler_core::storage::{NewMessage, RecipientState};
     let dir = tempfile::tempdir().unwrap();
     let state = tools_state(dir.path());

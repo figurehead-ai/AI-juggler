@@ -5,7 +5,8 @@
 #![allow(missing_docs, reason = "a test")]
 
 const ALLOWED: &[&str] = &["rusqlite", "serde_json", "thiserror"];
-const ALLOWED_DEV: &[&str] = &["tempfile"];
+// cpu-time: the budgets gate a thread's CPU time (BUDGETS.md, 2026-12-15).
+const ALLOWED_DEV: &[&str] = &["tempfile", "cpu-time"];
 
 /// The dependency names of one `[section]` of the manifest.
 fn names(manifest: &str, section: &str) -> Vec<String> {
