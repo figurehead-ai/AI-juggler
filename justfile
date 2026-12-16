@@ -57,6 +57,7 @@ verify-static:
     python3 scripts/cleartext_lint.py
     python3 scripts/env_read_lint.py --selftest
     python3 scripts/env_read_lint.py
+    python3 -I scripts/gyrus_budgets.py --selftest
     python3 -I scripts/growing_list_lint.py --selftest
     python3 -I scripts/growing_list_lint.py
     python3 -I scripts/testing_provenance_lint.py --selftest
@@ -118,11 +119,15 @@ verify-tests:
     just dev-bridge-check
     just floor-harness-check
 
-# ADR-0038 §3: the world model's exact budgets (factor 1) at 10k, 100k and
-# 1M links, in a release build, one size at a time, on the reference Mac.
-# CI runs the same at a stated runner factor (AIJ_BUDGET_FACTOR=4).
+# ADR-0038 §3: the world model's exact budgets (factor 1), in the thread's
+# CPU time, in a release build, one size at a time, on the reference Mac:
+# 10k links always; 100k and 1M against the budgets when the Mac is quiet,
+# else each operation within its budget or, past it, within 1.1x the last
+# release tag's gyrus by an interleaved A/B (amended 2026-12-15;
+# scripts/gyrus_budgets.py says how). CI runs the
+# suite at a stated runner factor (AIJ_BUDGET_FACTOR=4).
 gyrus-budgets:
-    AIJ_BUDGET_FACTOR=1 cargo test -p gyrus --release --test budgets -- --include-ignored --nocapture --test-threads=1
+    python3 -I scripts/gyrus_budgets.py
 
 # The test bridge's own tests (docs/qa/DEV-BRIDGE.md), read-only and with
 # the lab write mode (ADR-0027).

@@ -97,24 +97,61 @@ fn burn(d: Duration) {
     }
 }
 
+/// Burns an extra slice on every node of `w`'s graph, twice seed's budget
+/// × `factor` in all: the injected regression.
+fn injected(w: &workload::World, factor: f64) -> impl FnMut(usize) + use<> {
+    let nodes = u32::try_from(w.nodes).unwrap_or(u32::MAX).max(1);
+    let per_node = Duration::from_secs_f64(2.0 * seed_budget(factor) / 1000.0) / nodes;
+    move |_| {
+        for _ in 0..nodes {
+            burn(per_node);
+        }
+    }
+}
+
 /// A regression the gate must catch, in every build: each seed costs an
 /// extra slice on every node of the graph, twice seed's budget in all.
+/// (`scripts/gyrus_budgets.py` shows its A/B mode fails on it too.)
 #[test]
 fn an_extra_cost_on_every_node_fails_the_seed_budget() {
     let factor = factor();
     let w = workload::world(10_000);
-    let nodes = u32::try_from(w.nodes).unwrap_or(u32::MAX).max(1);
-    let per_node = Duration::from_secs_f64(2.0 * seed_budget(factor) / 1000.0) / nodes;
-    let measured = workload::measure_with(&w, 40, |_| {
-        for _ in 0..nodes {
-            burn(per_node);
-        }
-    });
+    let measured = workload::measure_with(&w, 40, injected(&w, factor));
     let over = judged(&measured, factor);
     assert!(
         over.iter().any(|o| o.starts_with("seed ")),
-        "an extra {per_node:?} on each of {nodes} nodes must fail seed's budget: {over:?}"
+        "an extra cost on each of {} nodes must fail seed's budget: {over:?}",
+        w.nodes
     );
+}
+
+/// The A/B's measurement (ADR-0038 §3, amended 2026-12-15): on a loaded
+/// Mac `scripts/gyrus_budgets.py` runs this from the last release's gyrus
+/// and the tip's, alternating, and judges the tip against the base. It
+/// runs only when the gate sets `AIJ_GYRUS_AB_LINKS` (the size), prints
+/// one `ab:` line per operation and asserts nothing itself;
+/// `AIJ_GYRUS_AB_INJECT=1` adds the injected cost to every seed, which the
+/// gate's A/B must fail.
+#[test]
+fn ab_measure() {
+    let Some(links) = std::env::var("AIJ_GYRUS_AB_LINKS")
+        .ok()
+        .and_then(|v| v.trim().parse::<usize>().ok())
+    else {
+        return;
+    };
+    let w = workload::world(links);
+    let measured = if std::env::var("AIJ_GYRUS_AB_INJECT").is_ok_and(|v| v == "1") {
+        workload::measure_with(&w, 200, injected(&w, 1.0))
+    } else {
+        workload::measure(&w, 200)
+    };
+    for t in &measured {
+        println!(
+            "ab: {} {:.4} {:.4} {:.4} {:.4}",
+            t.op, t.p50, t.p95, t.wall_p50, t.wall_p95
+        );
+    }
 }
 
 /// The machine's load doesn't count: a seed that waits off the CPU for

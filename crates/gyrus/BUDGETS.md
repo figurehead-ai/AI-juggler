@@ -110,5 +110,36 @@ What CPU time does not remove: this Mac has 10 performance and 20 efficiency
 cores. With about 10 cores held by other work, the same run's seed at 1M links
 took 5.5–5.9 ms of CPU time at p50 and 7.9–8.1 at p95 (13.1 under `nice 10`),
 against 3.9 ms p95 on 2026-11-26: on an efficiency core the same work costs
-more CPU time. At 10k and 100k links it stayed within (p95 2.3 and 5.0). The
-1M-link gate still wants the performance cores free.
+more CPU time. At 10k and 100k links it stayed within (p95 2.3 and 5.0).
+
+## Under load: the budget, else an A/B (2026-12-15)
+
+The coordinator's rulings, built into the gate (`scripts/gyrus_budgets.py`,
+which `just gyrus-budgets` runs; heavy.sh's `nice 10` stays, on both sides):
+
+- **10k links** keeps its absolute budgets always, with both tests above.
+- **On a quiet Mac** (load average under its count of performance cores)
+  every size is judged by the absolute budgets, as written.
+- **100k and 1M links on a loaded Mac:** an interleaved A/B at each size.
+  The last release tag's gyrus and the tip's, both measured by the tip's
+  harness, eight runs each, alternating. The base is built from a temporary
+  worktree of the tag into its own target
+  (`AIJuggler-shared-target/gyrus-ab/target`) through `scripts/heavy.sh`,
+  gyrus and its dependencies only. **Each operation passes when the median of
+  the tip's p95s is within its absolute budget** (the promise we make), **or
+  else is at most 1.1 times the median of the base's.** So the A/B decides
+  only an operation over its budget, and noise in tiny operations can't fail
+  the gate. The first A/B, judged on 1.1× alone, failed as_of (0.161 → 0.287
+  ms, budget 5) and, between two identical builds, touch (0.327 → 0.391 ms,
+  budget 3).
+- **The noise floor** (accepted by the coordinator): a difference under 2 %
+  of the operation's budget counts as the same. Touch's p95, about 0.3 ms
+  against a 3 ms budget, moved 0.06 ms between two identical builds, which a
+  bare 1.1× fails at random. With the budget checked first the floor can no
+  longer change a verdict (an operation over its budget whose difference is
+  under the floor is already within 1.1×); it stays as ruled.
+- **The injected cost must fail:** in the same run, the tip against itself
+  with the per-node cost added (10k links): its seed is over budget and past
+  1.1×, so the gate fails if the A/B passes it. The gate prints both sets of
+  numbers and says which operations were judged by the A/B rather than their
+  budget. `--selftest` checks the judge itself.
