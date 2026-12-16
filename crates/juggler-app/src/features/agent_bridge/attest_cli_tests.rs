@@ -8,9 +8,6 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use juggler_core::agent_access::AccessLevel;
-use juggler_core::storage::Storage;
-
 use super::attest_tests::ctime;
 use crate::state::AppState;
 
@@ -47,7 +44,9 @@ fn registry_entry(config: &Path, pid: u32, start: i64, entrypoint: &str) {
 /// A pool "Team" at Full with the CLI App's conversation and the terminal
 /// session `s-cli` in it; the pool's id. Only the macOS test uses it.
 #[cfg(target_os = "macos")]
-fn team(storage: &Storage, dir: &Path) -> String {
+fn team(storage: &juggler_core::storage::Storage, dir: &Path) -> String {
+    use juggler_core::agent_access::AccessLevel;
+
     storage
         .accounts()
         .insert(&crate::test_support::account(
