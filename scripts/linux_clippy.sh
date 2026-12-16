@@ -3,10 +3,16 @@
 # build-linux and verify jobs are Linux; macOS-only code paths hide
 # Linux warnings). The source is mounted read-only and copied in (the
 # Tauri build script writes into it); the target and the registry live
-# in named volumes, so a second run is incremental. `--rm`, and the
-# container is removed when this script ends or is stopped (2026-12-15:
-# a killed client left it running beside the next step's container, and
-# Docker hung); scripts/docker_quiet.sh waits for any earlier one first.
+# in named volumes, so a second run is incremental. The container is
+# removed when this script ends or is stopped (2026-12-15: a killed
+# client left it running beside the next step's container, and Docker
+# hung); scripts/docker_quiet.sh waits for any earlier one first.
+#
+# Memory is capped at 9 GiB, swap included (2026-12-15): Docker's VM has
+# 12 GiB here, and a whole-workspace build on a loaded Mac could exhaust
+# it until the VM stopped answering. Over the cap the container is
+# killed and this step fails, saying it ran out of memory; the daemon
+# keeps its room. Two build jobs, as before, keep the peak low.
 #
 # Usage: scripts/linux_clippy.sh
 set -euo pipefail
@@ -20,7 +26,7 @@ trap '[ -z "$pid" ] || kill "$pid" 2>/dev/null; bounded docker rm -f "$NAME" >/d
 trap 'exit 143' TERM INT HUP
 # In the background, so a stop reaches the trap at once (bash runs a trap
 # only after a foreground child ends).
-docker run --rm --name "$NAME" --label aij.step=linux-clippy \
+docker run --name "$NAME" --label aij.step=linux-clippy --memory 9g --memory-swap 9g \
   -v "$PWD":/src:ro \
   -v aij-linux-target:/target \
   -v aij-cargo-registry:/usr/local/cargo/registry \
@@ -38,4 +44,15 @@ echo "== clippy (dev-bridge)";   cargo clippy -q -p juggler-app --all-targets --
 exit $rc
 ' &
 pid=$!
-wait "$pid"
+rc=0
+wait "$pid" || rc=$?
+pid=""
+if [ "$rc" -ne 0 ]; then
+  oom=$(bounded docker inspect -f '{{.State.OOMKilled}}' "$NAME" 2>/dev/null || echo unknown)
+  if [ "$oom" = true ]; then
+    echo "linux_clippy: the container ran out of memory (9 GiB cap) and was killed" >&2
+  elif [ "$rc" -eq 137 ]; then
+    echo "linux_clippy: the container was killed (exit 137; out of memory: $oom)" >&2
+  fi
+  exit "$rc"
+fi
