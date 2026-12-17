@@ -10,6 +10,7 @@
     clippy::pedantic
 )]
 
+use juggler_adapter::InstallStatus;
 use juggler_adapter::ToolDiscovery;
 use juggler_adapter::ToolIdentity;
 use juggler_adapter::ToolInventory;
@@ -17,15 +18,21 @@ use juggler_adapter::ToolLaunch;
 use juggler_adapter::ToolLive;
 use juggler_adapter::ToolSignIn;
 use juggler_adapter::ToolTranscripts;
-use juggler_adapter::{DiscoveryReport, InstallStatus, LaunchMode, VerificationStatus};
 use juggler_adapters::codex::parse_version;
 use juggler_adapters::{CODEX_ID, CodexAdapter, LoginState};
-use juggler_core::model::{AccountId, HarnessId, Profile, ProfileId, SettingsOverlay};
 use std::path::{Path, PathBuf};
+// The launch and discovery tests run stand-in scripts: Unix only, like
+// the helpers and imports only they use (build-windows, 0.5.10).
+#[cfg(unix)]
+use {
+    juggler_adapter::{DiscoveryReport, LaunchMode, VerificationStatus},
+    juggler_core::model::{AccountId, HarnessId, Profile, ProfileId, SettingsOverlay},
+};
 #[cfg(unix)]
 #[path = "../../juggler-supervisor/tests/fixtures/stand_in.rs"]
 mod stand_in;
 
+#[cfg(unix)]
 fn account(state_dir: &Path) -> juggler_core::model::Account {
     juggler_core::model::Account {
         id: AccountId::new("codex-acct"),
@@ -43,6 +50,7 @@ fn account(state_dir: &Path) -> juggler_core::model::Account {
     }
 }
 
+#[cfg(unix)]
 fn profile(account: &juggler_core::model::Account, overlay: SettingsOverlay) -> Profile {
     Profile {
         id: ProfileId::new("p1"),
@@ -66,6 +74,7 @@ fn version_stub(dir: &Path, output: &str) -> PathBuf {
 
 /// One bounded retry: executing a freshly written script can fail
 /// transiently on loaded runners (same AJ-E806 fix as the Claude tests).
+#[cfg(unix)]
 fn discover_with_retry(adapter: &CodexAdapter) -> DiscoveryReport {
     let first = adapter.discover();
     if first.is_installed() {

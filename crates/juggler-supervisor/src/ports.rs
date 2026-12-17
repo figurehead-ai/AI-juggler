@@ -282,9 +282,10 @@ mod tests {
     //! Recorded-fixture classification tests (the quality gate),
     //! including the unmanaged pid and the recycled pid.
 
+    #[cfg(unix)]
+    use super::PORTS_UNKNOWN_ON_THIS_PLATFORM;
     use super::{
-        Listener, ListenerClass, PORTS_UNKNOWN_ON_THIS_PLATFORM, classify_listeners,
-        one_per_port_and_pid, well_known_hint,
+        Listener, ListenerClass, classify_listeners, one_per_port_and_pid, well_known_hint,
     };
     use juggler_core::storage::LedgerRow;
     use std::collections::HashSet;

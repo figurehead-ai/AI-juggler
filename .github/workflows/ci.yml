@@ -1491,9 +1491,10 @@ jobs:
           restore-keys: ${{ runner.os }}-${{ github.job }}-cargo-lt-dw-
       # Cross-platform readiness §5.1: the tests compile on Windows too (a
       # Unix-only test must say `#![cfg(unix)]`); running them comes with
-      # the Windows seams (§5.4).
+      # the Windows seams (§5.4). `--keep-going`: every crate's errors in
+      # one run, not only the first failing crate's (0.5.10 took two runs).
       - name: Check every target (tests included)
-        run: cargo check --workspace --all-targets
+        run: cargo check --workspace --all-targets --keep-going
       - name: Build
         run: cargo build --workspace
       - name: Keep the dependencies only (main only)
