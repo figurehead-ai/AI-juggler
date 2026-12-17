@@ -5,7 +5,9 @@ name: CI
 # used). The required checks keep their names: `verify` and `visual` (and
 # `a11y`) are jobs that need their parts and fail unless every part passed,
 # so the ruleset's required checks (verify, ui, visual, build-macos,
-# build-linux, build-windows) apply unchanged. `verify` also needs every
+# build-linux) apply unchanged. build-windows runs and reports, but is
+# advisory until 0.6, the first Windows release (D-52); then it gates
+# again. `verify` also needs every
 # other gate (a11y included), so a short run (a job skipped, cancelled or
 # never started) can't leave it green. No job retries a test.
 #
@@ -144,9 +146,10 @@ jobs:
           gh api --paginate "repos/$REPO/commits/$head/check-runs?per_page=100" \
             --jq '.check_runs[] | {name, status, conclusion, completed_at, app: .app.slug}' > "$RUNNER_TEMP/runs.jsonl"
           # `full run` too: a pull request whose change skipped jobs proved
-          # only its part, so main runs every job on it.
+          # only its part, so main runs every job on it. build-windows is
+          # advisory until 0.6 (D-52), so its result doesn't decide this.
           if python3 scripts/gate_passed.py checks "$RUNNER_TEMP/runs.jsonl" \
-            verify ui visual a11y build-macos build-linux build-windows "full run"; then
+            verify ui visual a11y build-macos build-linux "full run"; then
             echo "tested=$head" >> "$GITHUB_OUTPUT"
             echo "Same tree as #$number's head ($head), which passed a full run: nothing runs again." >> "$GITHUB_STEP_SUMMARY"
           else
@@ -743,7 +746,12 @@ jobs:
           may_skip="$(jq -c --arg full "$FULL" --argjson run "${JOBS:?plan listed no jobs}" '
             if $full == "true" then [] else
               keys - ["plan", "static", "visual", "a11y"] - $run end' <<<"$NEEDS")"
-          failed="$(jq -r --argjson skip "$may_skip" 'to_entries
+          # Advisory until 0.6, the first Windows release (D-52); then it
+          # gates again: its result is reported here, never a failure.
+          advisory='["build-windows"]'
+          echo "verify: advisory, not gating: $(jq -r --argjson adv "$advisory" '[to_entries[] | select(.key as $k | $adv | index($k)) | "\(.key): \(.value.result)"] | join(", ")' <<<"$NEEDS")." >> "$GITHUB_STEP_SUMMARY"
+          failed="$(jq -r --argjson skip "$may_skip" --argjson adv "$advisory" 'to_entries
+            | map(select(.key as $k | $adv | index($k) | not))
             | map(select(.value.result != "success"
                 and ((.value.result == "skipped" and (.key as $k | $skip | index($k))) | not)))
             | map("\(.key): \(.value.result)") | join(", ")' <<<"$NEEDS")"
@@ -1465,6 +1473,9 @@ jobs:
     if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'build-windows')
     runs-on: windows-latest
     timeout-minutes: 60
+    # Advisory until 0.6, the first Windows release (D-52); then it gates
+    # again. A red run here never fails `verify` or holds a Nightly or Beta.
+    continue-on-error: true
     # AJ-E2617: no warning from our crates on Windows (dependencies' are
     # capped by Cargo), so a new Windows-only one fails the change that
     # adds it instead of sitting in the log beside a real error. For the

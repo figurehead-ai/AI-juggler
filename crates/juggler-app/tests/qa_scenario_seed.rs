@@ -1716,6 +1716,7 @@ const LEFTOVER_SECS: u32 = 1800;
 const LIVE_SECS: u32 = 3600;
 
 /// The lab session `id`'s record and its tool, for its processes.
+#[cfg(unix)]
 fn lab_session(
     state: &Arc<AppState>,
     id: &str,
@@ -1804,6 +1805,7 @@ fn lab_sleeper(cwd: &std::path::Path, home: &std::path::Path, name: &str, secs: 
 }
 
 /// Process `pid`'s exe (when the OS says) and OS start time, as read now.
+#[cfg(unix)]
 fn os_process(pid: u32) -> (Option<PathBuf>, Option<i64>) {
     let mut system = sysinfo::System::new();
     system.refresh_processes_specifics(
@@ -1825,6 +1827,7 @@ fn os_process(pid: u32) -> (Option<PathBuf>, Option<i64>) {
 
 /// Process `pid`'s identity as the ledger keys it: its exe (`fallback`
 /// when the OS won't say) and its OS start time.
+#[cfg(unix)]
 fn os_identity(pid: u32, fallback: &str) -> (PathBuf, i64) {
     let (exe, start) = os_process(pid);
     (
@@ -1835,6 +1838,7 @@ fn os_identity(pid: u32, fallback: &str) -> (PathBuf, i64) {
 
 /// One process of lab session `record` as AI Juggler's process ledger
 /// records one it started: `role` at `depth` in group `group`.
+#[cfg(unix)]
 #[allow(
     clippy::too_many_arguments,
     reason = "one ledger row: the session, its tool, account and group, and the process"
@@ -3587,6 +3591,7 @@ fn pm5s_parked_session_is_offered_back_at_its_accounts_reset() {
 }
 
 /// Every `.jsonl` file under `dir`, at any depth.
+#[cfg(unix)]
 fn walkdir_jsonl(dir: &std::path::Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
