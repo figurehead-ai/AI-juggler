@@ -1,23 +1,25 @@
 //! ADR-0040 §2.6: the final answer, checked by the existing guard before
 //! it is shown. A sentence that cites records goes through
 //! [`written::decide_parts`] over the rows its handles name, as the tools
-//! returned them (or [`usage::check`] when every row it cites is one
-//! `account_usage` decided on); a sentence citing none goes through the
-//! general route's checks ([`general::guard`], [`general::plain`]); every
-//! sentence stating a time, a memory size or a share is checked by
-//! [`environment::check`] against the facts this run read. An answer
-//! saying a count the `count` tool made is checked against that count
-//! ([`count::check`], 0.5.5 J16). A handle the run never issued fails the
-//! whole answer.
+//! returned them (or [`usage::check`](crate::features::bot::usage::check)
+//! when every row it cites is one `account_usage` decided on); a sentence
+//! citing none goes through the general route's checks
+//! ([`general::guard`], [`general::plain`]); every sentence stating a
+//! time, a memory size or a share is checked by [`environment::check`]
+//! against the facts this run read. An answer saying a count the `count`
+//! tool made is checked against that count
+//! ([`count::check`](crate::features::bot::count::check), 0.5.5 J16). A
+//! handle the run never issued fails the whole answer.
 
 use serde::Deserialize;
 
 use crate::features::ai::tools::{RefTable, Row};
+#[cfg(test)]
 use crate::features::bot::count;
 use crate::features::bot::dto::{BotRowKind, BotWrittenPart};
 use crate::features::bot::environment::{self, Also, Environment};
 use crate::features::bot::general;
-use crate::features::bot::usage::{self, Verdict};
+use crate::features::bot::usage::Verdict;
 use crate::features::bot::written::{self, Decided};
 
 #[cfg(test)]
@@ -25,6 +27,21 @@ use super::counted::miscounted;
 pub use super::counted::{count_spoken, unlisted_said};
 use super::counted::{counts_said, miscounted_in, state_key, states_a_count};
 pub(super) use super::disclaims::hedges;
+
+#[path = "called.rs"]
+mod called;
+#[path = "held.rs"]
+mod held;
+#[path = "kept.rs"]
+mod kept;
+#[path = "routed.rs"]
+mod routed;
+#[cfg(test)]
+#[path = "run8_tests.rs"]
+mod run8_tests;
+use routed::{by_count, by_usage};
+#[path = "said_states.rs"]
+mod said_states;
 #[cfg(test)]
 pub use super::disclaims::{denies_reach_for_test, disclaims_acting_for_test};
 
@@ -48,11 +65,10 @@ struct AnswerArgs {
     /// the step's context ([`super::given`]), its records cited by code.
     #[serde(default)]
     plain: bool,
-    /// v2 (D-186): the model's yes or no to each reasoning question, in
-    /// order, written before its sentences; kept in the step's arguments,
-    /// never shown.
-    #[serde(default, rename = "checks")]
-    _checks: Vec<bool>,
+    /// AJ-E3879: the acts the answer says Bot did ([`super::did`]), read
+    /// leniently by [`super::did::of`] from the arguments themselves.
+    #[serde(default, rename = "did")]
+    _did: serde_json::Value,
 }
 
 /// A checked answer: its sentences with their cites (1-based into
@@ -134,11 +150,26 @@ pub enum Refusal {
     ReadBack,
     /// 0.5.8: a plain reply speaking only of kinds not asked about.
     OtherKind,
+    /// 0.5.10 (run 8, 14 and 55): a record said to be called a name that
+    /// the complete listing of its kind holds for none.
+    NotCalled,
+    /// 0.5.10 (run 8, 195, 133 and 184): a share used or left, or "out of
+    /// usage", said of an Account AI Juggler has no usage reading for.
+    NoReading,
+    /// 0.5.10 (run 10, 2): no usage reading said of an Account that has
+    /// one (a case twin of one that has none).
+    HasReading,
     /// 0.5.9 (AJ-E3873, the maintainer's "My name is …" answered with a
     /// count of sessions): a count of records said to a turn that wasn't
     /// about them (aside by its meaning, or one that kept a memory), with
     /// nothing read.
     Unasked,
+    /// 0.5.10 (run 9, 227: "You asked to remember something" over an
+    /// empty memory): it said the user asked or told Bot to keep
+    /// something, and Bot's memory holds nothing they told it.
+    NothingTold,
+    /// 0.5.10 (run 11): it pushed a setup walk the user paused or skipped.
+    WalkPushed,
 }
 
 impl Refusal {
@@ -157,6 +188,11 @@ impl Refusal {
             Self::Hedge => "hedge",
             Self::OtherKind => "other_kind",
             Self::Unasked => "unasked",
+            Self::NothingTold => "nothing_told",
+            Self::WalkPushed => "walk_pushed",
+            Self::NotCalled => "not_called",
+            Self::NoReading => "no_reading",
+            Self::HasReading => "has_reading",
             Self::Miscount => "miscount",
             Self::Acting => "acting",
             Self::Internals => "internals",
@@ -223,7 +259,7 @@ impl Refusal {
                 "Your answer gave an account a share left or used that its record doesn't: say what is left and used as the record gives them."
             }
             Self::Unread => {
-                "You said you can't read or don't have something you can read, or that there is none of something nothing read in this conversation showed: records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads your memory. Read it, then answer."
+                "You said you can't read or don't have something you can read, or that there is none of something nothing read in this conversation showed: the lines you were given (this computer's line: its chip, memory and system; the counts; the context) are read already, so answer from them; records reads usage (usage, with an account's handle), spend, settings, status and history; about_bot reads what you remember. Read it, then answer."
             }
             Self::Language => "The user asked in German: write the whole answer in German.",
             Self::ReadFirst => {
@@ -238,8 +274,23 @@ impl Refusal {
             Self::OtherKind => {
                 "They asked about one kind of record and your answer spoke only of other kinds. Answer about the kind they asked: from the list you were given of them, say which fits, or that none is called that."
             }
+            Self::NotCalled => {
+                "Your answer said a record is called that name, but the complete list you were given of that kind holds none called so. Say that none of that kind is called that, and nothing found."
+            }
+            Self::NoReading => {
+                "Your answer gave an account a share used or left, or said it is out of usage, but AI Juggler has no usage reading for that account. Say it has no usage reading, as the room line does."
+            }
+            Self::HasReading => {
+                "Your answer said an account has no usage reading, but the room line gives it one. Names that differ only in case are different accounts: say each one's reading as the room line does, in its exact case."
+            }
             Self::Unasked => {
                 "They didn't ask about their records. Reply to what they said, in a sentence or two, and say no count of their sessions, tasks or Accounts."
+            }
+            Self::WalkPushed => {
+                "The user paused setting AI Juggler up: never bring it up or ask its next step. Answer what they asked, in a sentence or two."
+            }
+            Self::NothingTold => {
+                "Your answer said the user asked or told you to keep something, but your memory holds nothing they told you. Say they haven't told you anything to remember yet, and that saying \u{201c}remember \u{2026}\u{201d} keeps something."
             }
         }
     }
@@ -292,6 +343,9 @@ pub struct CheckCx<'a> {
     /// turn's tool log, never a verb list alone): a tool that acts in the
     /// user's apps ran in this turn, so an answer may say it was done.
     pub acted: bool,
+    /// AJ-E3879: the turn's tool log, the calls that ran: each act the
+    /// answer's `did` states is held to one of them ([`super::did`]).
+    pub log: &'a [super::did::Logged],
     /// 0.5.6: the rows a list answer shows under its lead sentence when
     /// it names none (the latest `records` or `count` result's, or what
     /// needs the user).
@@ -324,11 +378,18 @@ pub struct CheckCx<'a> {
     /// 0.5.9 (must 66): Bot's reports' schedule, that what Bot says of
     /// it is held to (`own_schedule`).
     pub reports: Option<&'a crate::features::ai::tools::reads::ReportSchedule>,
+    /// 0.5.10 (run 9, 227): how many things the user told Bot to keep, as
+    /// code read Bot's memory (`None`: not read).
+    pub told: Option<u64>,
 }
 
 fn cleaned(text: &str) -> String {
     // Handles first: the JSON tail's strip would take a closing "]".
-    let text = super::fields::without_json_tail(&super::fields::without_handles(text.trim()));
+    // 0.5.10 (run 11: "“Team” [0 tasks]" went back): so would words in
+    // brackets, the sentence's own, said as parentheses before it (a bare
+    // mark like "[1]" is still a citation).
+    let text = super::fields::worded_brackets(&super::fields::without_handles(text.trim()));
+    let text = super::fields::without_json_tail(&text);
     let text = text.trim();
     let text = text
         .strip_prefix('"')
@@ -413,29 +474,50 @@ pub(super) fn each_sentence(args: &serde_json::Value) -> Vec<(String, serde_json
     let Ok(parsed) = serde_json::from_value::<AnswerArgs>(args.clone()) else {
         return Vec::new();
     };
-    let one = |text: &str, refs: &[String]| {
-        serde_json::json!({
-            "sentences": [{ "text": text, "refs": refs }],
-            "about_their_work": parsed.about_their_work,
-            "plain": parsed.plain,
-        })
-    };
-    if parsed.plain {
+    let sentences: Vec<(String, Vec<String>)> = if parsed.plain {
         let text: Vec<&str> = parsed.sentences.iter().map(|s| s.text.as_str()).collect();
         super::given::sentences(&super::given::tidy(&text.join("\n")))
             .into_iter()
-            .map(|s| {
-                let alone = one(&s, &[]);
-                (s, alone)
-            })
+            .map(|s| (s, Vec::new()))
             .collect()
     } else {
         parsed
             .sentences
             .iter()
-            .map(|s| (s.text.clone(), one(&s.text, &s.refs)))
+            .map(|s| (s.text.clone(), s.refs.clone()))
             .collect()
-    }
+    };
+    // AJ-E3879: a draft that states its acts gives each sentence the acts
+    // it states on its own; one that states none, none.
+    let did = super::did::of(args);
+    let carried = did.as_deref().map_or_else(
+        || vec![None; sentences.len()],
+        |did| {
+            super::did::per_sentence(did, &sentences)
+                .into_iter()
+                .map(Some)
+                .collect()
+        },
+    );
+    sentences
+        .into_iter()
+        .zip(carried)
+        .map(|((text, refs), did)| {
+            let mut alone = serde_json::json!({
+                "sentences": [{ "text": text, "refs": refs }],
+                "about_their_work": parsed.about_their_work,
+                "plain": parsed.plain,
+            });
+            if let Some(did) = did {
+                alone["did"] = if did.is_empty() {
+                    serde_json::json!([{ "act": super::did::NONE, "record": super::did::NONE }])
+                } else {
+                    did.iter().map(super::did::Did::to_value).collect()
+                };
+            }
+            (text, alone)
+        })
+        .collect()
 }
 
 /// Whether a sentence says Bot can't reach something (class E), by its
@@ -597,13 +679,31 @@ fn linked(
     reason = "the answer's checks in order, each refusing on its own"
 )]
 pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusal> {
+    let raw = args;
     let args: AnswerArgs = serde_json::from_value(args.clone()).map_err(|_| Refusal::Shape)?;
     // 0.5.9 (the coordinator's ruling, rows 65 and 30): the provable
     // faults first, before any other check. A memory kept or forgotten
     // that no `remember` or `forget` drafted in this turn (the turn's own
     // tool log) goes back first, so the redraft is told to keep it.
-    if !cx.memory_drafted && args.sentences.iter().any(|s| claims_memory_change(&s.text)) {
+    // Each sentence on its own (run 9, 275: a plain reply is one text,
+    // and an offer in one sentence excused a claim in another).
+    if !cx.memory_drafted
+        && args
+            .sentences
+            .iter()
+            .flat_map(|s| super::given::sentences(&s.text))
+            .any(|s| claims_memory_change(&s))
+    {
         return Err(Refusal::Unkept);
+    }
+    // 0.5.10 (run 9, 227: "You asked to remember something" with nothing
+    // told): a claim that the user asked or told Bot to keep something,
+    // held to Bot's memory as code read it.
+    if cx.told == Some(0)
+        && !cx.memory_drafted
+        && args.sentences.iter().any(|s| kept::claims_told(&s.text))
+    {
+        return Err(Refusal::NothingTold);
     }
     let (mut sentences, named) = drafted(&args, cx)?;
     if !cx.asked.is_empty() {
@@ -613,20 +713,50 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             return Err(Refusal::Internals);
         }
     }
-    // An act claimed (done, under way, promised or offered) with no tool
-    // that acts behind it in this turn's log. Bot saying what it does on
-    // its own ("I post a report at 9:00 AM") claims no act on the user's
-    // records (`acting::claimed_act` reads the tense), and is held as any
-    // fact is. A remember or forget Bot drafted in this turn is its own
-    // act behind "I'll call you Rosa from now on" (must 65 on the real
-    // engine: refused twice, and the plain reply dropped the promise).
-    if !cx.acted
-        && !cx.memory_drafted
-        && sentences
-            .iter()
-            .any(|(t, _)| crate::features::bot::acting::claimed_act(t).is_some())
-    {
-        return Err(Refusal::Acting);
+    // AJ-E3879: every act the answer states (its `did`, the model's own
+    // structured claim, in any language) is held to the turn's tool log:
+    // the same act on the same record. One no call backs is a claimed
+    // act; a memory kept or forgotten that no call kept goes back to call
+    // the tool. Bot saying what it does on its own ("I post a report at
+    // 9:00 AM") states no act in this turn, and is held as any fact is
+    // (`own_schedule`, below). A reply that states none (a native
+    // engine's plain reply) is read as 0.5.9 read it: a claimed act
+    // (`acting::claimed_act`) with no tool that acts behind it in this
+    // turn's log, and no remember or forget Bot drafted (must 65: "I'll
+    // call you Rosa from now on").
+    match super::did::of(raw) {
+        Some(did) => {
+            if let Some(claimed) = super::did::unbacked(&did, cx.log) {
+                return Err(if claimed.is_memory() {
+                    Refusal::Unkept
+                } else {
+                    Refusal::Acting
+                });
+            }
+            // 0.5.10 (run 12, the coordinator's rules 138 and 139): an
+            // answer stating no act that still says Bot is now filtering
+            // or focusing, or made a record, is held as a plain reply's
+            // claim is: a call of this turn backs it, or it goes back.
+            if did.iter().all(super::did::Did::is_none)
+                && super::did::standing_unbacked(sentences.iter().map(|(t, _)| t.as_str()), cx.log)
+            {
+                return Err(Refusal::Acting);
+            }
+        }
+        // 0.5.10 (run 9, 275): each claimed act matched to a call of this
+        // turn (one that acts, or a draft on what the sentence names),
+        // never excused by some other call having run.
+        None if sentences.iter().any(|(t, _)| {
+            crate::features::bot::acting::claimed_act(t).is_some()
+                && !super::did::backs_plain(t, cx.log)
+        }) || super::did::standing_unbacked(
+            sentences.iter().map(|(t, _)| t.as_str()),
+            cx.log,
+        ) =>
+        {
+            return Err(Refusal::Acting);
+        }
+        None => {}
     }
     if sentences.iter().any(|(t, _)| internals(t)) {
         return Err(Refusal::Internals);
@@ -642,8 +772,44 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     {
         return Err(Refusal::Fact);
     }
+    // 0.5.10 (AJ-E3888, must 68 and 69 on the real model): a report of
+    // Bot's said as gone out or held back against its records ("the report
+    // was posted at 4:53 PM" of one that didn't go out, a 7:40 report
+    // "held back" that Bot never wrote), and "I can't change how often I
+    // report" with no word of how, when the node says by telling Bot.
+    if let Some(schedule) = cx.reports {
+        let texts: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
+        if texts
+            .iter()
+            .any(|t| super::own_schedule::misstates_written(t, &schedule.written))
+            || super::own_schedule::denies_change(&texts)
+        {
+            return Err(Refusal::Fact);
+        }
+    }
     if quotes_the_unseen(sentences.iter().map(|(t, _)| t.as_str()), cx) {
         return Err(Refusal::Ungrounded);
+    }
+    // 0.5.10 (run 8, 10): when a record changed, said of records that
+    // keep no time of change.
+    if sentences.iter().any(|(t, cites)| {
+        let handles: Vec<String> = cites
+            .iter()
+            .filter_map(|h| row_handle(cx.refs, h))
+            .collect();
+        said_states::untimed_change(t, &handles, cx.refs)
+    }) {
+        return Err(Refusal::Fact);
+    }
+    // 0.5.10 (run 8, 14 and 55): "the app called “web”" when every App
+    // was listed and none is.
+    let all_said: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
+    if sentences
+        .iter()
+        .any(|(t, _)| called::uncalled(t, cx.given).is_some())
+        || called::asked_uncalled(cx.question, &all_said.join(" "), cx.given).is_some()
+    {
+        return Err(Refusal::NotCalled);
     }
     // Each sentence with the records it cites, by id: the Account a
     // sentence credits with room is the one it names, else cites.
@@ -679,6 +845,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         Some(super::room::Wrong::NotMost(..)) => return Err(Refusal::RoomNotMost),
         Some(super::room::Wrong::Other(_)) => return Err(Refusal::OtherAccount),
         Some(super::room::Wrong::Figure(..)) => return Err(Refusal::RoomFigure),
+        Some(super::room::Wrong::NoReading(_)) => return Err(Refusal::NoReading),
+        Some(super::room::Wrong::HasReading(_)) => return Err(Refusal::HasReading),
         None => {}
     }
     let judge = cx.judge;
@@ -701,7 +869,14 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             Refusal::AskedBack
         });
     }
-    if super::counted::none_unread(&sentences, cx) {
+    // 0.5.10 (run 10): a none, or a record not kept, that our own lines
+    // hold ("no reminders" over a listing of 0) is a fact, not unread.
+    let unheld: Vec<(String, Vec<String>)> = sentences
+        .iter()
+        .filter(|(t, _)| !held::by_our_lines(t, cx.given))
+        .cloned()
+        .collect();
+    if super::counted::none_unread(&unheld, cx) {
         return Err(Refusal::Unread);
     }
     // Class E (must 31, 32, 35, 9): Bot saying it can't read what its
@@ -715,7 +890,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     if judge.tone
         && !cx.acted
         && !cx.memory_drafted
-        && sentences.iter().any(|(t, _)| denies_a_read(t, cx.sense))
+        && unheld.iter().any(|(t, _)| denies_a_read(t, cx.sense))
     {
         return Err(Refusal::Unread);
     }
@@ -746,6 +921,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         cx.refs,
     );
     super::counted::with_hidden_pools(&mut sentences, cx.counts);
+    // 0.5.10: once code's lines are in, nothing is said twice.
+    crate::features::bot::repeats::without_repeats(&mut sentences);
     let all: String = sentences
         .iter()
         .map(|(t, _)| t.as_str())
@@ -764,6 +941,15 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         &all,
     ) {
         return Err(Refusal::Secret);
+    }
+    // 0.5.10 (run 11): a paused or skipped walk is never pushed again.
+    let stepped = cx
+        .log
+        .iter()
+        .any(|l| l.tool == "draft" && l.args.contains("setup"));
+    let pushes = |t: &str| crate::features::bot::setup::pushes_paused_walk(t, cx.given, stepped);
+    if pushes(&all) || sentences.iter().any(|(t, _)| pushes(t)) {
+        return Err(Refusal::WalkPushed);
     }
     // A remember or forget is confirmed in one clean line: what else the
     // reply said is left out.
@@ -807,7 +993,18 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             .cloned()
             .collect();
         rows.extend(if stated.is_empty() { more } else { stated });
-        if miscounted_in(&all, &rows, cx.given, cx.counts) {
+        // 0.5.10 (run 8, 202): a reply naming no record that counts those
+        // of a kind in a state is held to the rows its complete listing
+        // gave (a count scoped by a record it names is left as before).
+        let mut held = rows.clone();
+        if rows.is_empty() {
+            for kind in super::counted::stated_kinds(&all) {
+                if !held.iter().any(|r| r.kind == kind) {
+                    held.extend(super::counted::listed_rows(cx.given, cx.refs, kind));
+                }
+            }
+        }
+        if miscounted_in(&all, &held, cx.given, cx.counts) {
             return Err(Refusal::Miscount);
         }
         rows.truncate(LISTED_MAX);
@@ -829,16 +1026,25 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         // (asked kinds, a sentence per record's facts) don't apply. It is
         // still Bot's plain words (no link, no markup, no echo of what the
         // guard removed) and says the facts of now as they are.
-        if cx.judge.tone && super::asked::speaks_of_other_kinds(&parts, cx.question) {
+        if cx.judge.tone
+            && !super::asked::cites_asked(&rows, cx.question)
+            && super::asked::speaks_of_other_kinds(&parts, cx.question)
+        {
             return Err(Refusal::OtherKind);
+        }
+        // 0.5.10 (run 8, 218): a state said of the records the reply names
+        // is one they, or the records in them, hold.
+        if said_states::unheld(&sentences, cx.refs).is_some() {
+            return Err(Refusal::Check("state"));
         }
         for part in &parts {
             if !plain_words(&part.text, cx.removed) {
                 return Err(Refusal::Check("general"));
             }
-            if environment::states_a_fact(&part.text)
+            let own = environment::without_read_times(&part.text, cx.read);
+            if environment::states_a_fact(&own)
                 && !environment::quotes_read(&part.text, cx.read)
-                && environment::check(&part.text, cx.env, cx.question, &Also::default()).is_err()
+                && environment::check(&own, cx.env, cx.question, &Also::default()).is_err()
             {
                 return Err(Refusal::Fact);
             }
@@ -917,92 +1123,6 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     })
 }
 
-/// The usage route: when every row the answer cites is an Account
-/// `account_usage` decided on, [`usage::check`] over that verdict, the
-/// cites moved to its numbering and back.
-fn by_usage(
-    parts: &[BotWrittenPart],
-    rows: &[Row],
-    cx: &CheckCx<'_>,
-) -> Option<Vec<BotWrittenPart>> {
-    let verdict = cx.usage?;
-    let to_verdict: Vec<u32> = rows
-        .iter()
-        .map(|row| {
-            (row.kind == BotRowKind::Account)
-                .then(|| verdict.rows.iter().position(|v| v.id == row.id))
-                .flatten()
-                .and_then(|at| u32::try_from(at + 1).ok())
-        })
-        .collect::<Option<Vec<u32>>>()?;
-    renumbered(parts, &to_verdict, |moved| {
-        usage::check(moved, verdict, cx.env, cx.question).ok()
-    })
-}
-
-/// A check over another numbering of the rows (`to`: each cited row's
-/// number there, in the answer's order): the cites moved to it, `check`
-/// run, and the shown sentences' cites moved back.
-fn renumbered(
-    parts: &[BotWrittenPart],
-    to: &[u32],
-    check: impl FnOnce(&[BotWrittenPart]) -> Option<Vec<BotWrittenPart>>,
-) -> Option<Vec<BotWrittenPart>> {
-    let moved: Vec<BotWrittenPart> = parts
-        .iter()
-        .map(|p| BotWrittenPart {
-            text: p.text.clone(),
-            cites: p
-                .cites
-                .iter()
-                .filter_map(|n| to.get(usize::try_from(*n).ok()?.checked_sub(1)?).copied())
-                .collect(),
-        })
-        .collect();
-    Some(
-        check(&moved)?
-            .into_iter()
-            .map(|p| BotWrittenPart {
-                cites: p
-                    .cites
-                    .iter()
-                    .filter_map(|v| {
-                        to.iter()
-                            .position(|x| x == v)
-                            .and_then(|at| u32::try_from(at + 1).ok())
-                    })
-                    .collect(),
-                text: p.text,
-            })
-            .collect(),
-    )
-}
-
-/// 0.5.5 J16: the count route: the first count this run made that the
-/// whole answer says, by [`count::check`], every row it cites one that
-/// count gave (cites moved to the count's numbering and back).
-fn by_count(
-    parts: &[BotWrittenPart],
-    rows: &[Row],
-    cx: &CheckCx<'_>,
-) -> Option<Vec<BotWrittenPart>> {
-    cx.counts.iter().find_map(|counted| {
-        let to_count: Vec<u32> = rows
-            .iter()
-            .map(|row| {
-                counted
-                    .rows
-                    .iter()
-                    .position(|c| c.kind == row.kind && c.id == row.id)
-                    .and_then(|at| u32::try_from(at + 1).ok())
-            })
-            .collect::<Option<Vec<u32>>>()?;
-        renumbered(parts, &to_count, |moved| {
-            count::check(moved, counted, cx.question, cx.removed).ok()
-        })
-    })
-}
-
 /// Bot's own words saying it kept or forgot something ("I kept …", "I'll
 /// remember …", "I've forgotten …"): first person only, so "a forgotten
 /// memory leaves the world model" says nothing was done.
@@ -1032,11 +1152,19 @@ fn claims_memory_change(text: &str) -> bool {
     let lower = text.to_lowercase().replace('\u{2019}', "'");
     // An offer is no claim (run 26: "Tell me something to keep in mind
     // and I'll remember it." was refused as unkept, then nothing said).
-    let offer = lower.contains("tell me") || lower.starts_with("if ") || lower.contains(" if you");
+    // "Say “remember …” and I'll keep it." (Bot's own line) offers too.
+    let offer = lower.contains("tell me")
+        || lower.starts_with("if ")
+        || lower.contains(" if you")
+        || lower.starts_with("say ")
+        || lower.starts_with("when you")
+        || lower.contains(" when you ask");
     // "I'll keep an eye on it" promises to watch: an act, judged as one.
+    // 0.5.10 (run 9, 275): "I've also noted …" is read by its grammar.
     !offer
         && !crate::features::bot::acting::keeps_watch(&lower)
-        && SAID.iter().any(|said| lower.contains(said))
+        && (SAID.iter().any(|said| lower.contains(said))
+            || crate::features::bot::acting::claimed_keep(text))
 }
 
 /// Bot's plain words: no link, no markup, no echo of what the guard
@@ -1051,7 +1179,15 @@ pub(super) const LISTED_MAX: usize = 8;
 /// 0.5.7: AI Juggler's own words a reply must never say: its tools, a
 /// handle, a field (outside a quoted record name).
 fn internals(text: &str) -> bool {
-    const WORDS: [&str; 12] = [
+    // 0.5.10 (the gate's "flurble wibbit quantum toaster?" on Apple's
+    // model: the answer was the `unknown_ref` error's own words, "that
+    // argument isn't a handle given in this conversation or a record's
+    // exact name"): a tool's error, said back, is internals too.
+    const WORDS: [&str; 16] = [
+        "unknown_ref",
+        "bad_args",
+        "isn't a handle",
+        "a record's exact name",
         "about_bot",
         "about_their_work",
         "smart_context",
@@ -1068,6 +1204,7 @@ fn internals(text: &str) -> bool {
     let (_, rest) = crate::features::bot::check::split_quotes(text);
     let lower = rest.to_lowercase();
     WORDS.iter().any(|w| lower.contains(w))
+        || tool_labels(&lower) >= 2
         || lower
             .split(|c: char| !(c.is_ascii_alphanumeric() || c == '@'))
             .any(|w| {
@@ -1075,6 +1212,25 @@ fn internals(text: &str) -> bool {
                     && (w.starts_with('r') || w.starts_with('@'))
                     && w[1..].chars().all(|c| c.is_ascii_digit())
             })
+}
+
+/// 0.5.10 (case 68, Apple's model: "I can draft a reminder to you to set
+/// it: What: Report setting, Ref: Reports, Words: “less often”, When:
+/// Now, Slot: length"): how many of the draft tool's argument names
+/// `lower` (lower case, quotes out) sets out as labels, a word ending in
+/// a colon. One alone ("When: tomorrow") is plain words.
+fn tool_labels(lower: &str) -> usize {
+    crate::features::bot::tools::fixed::DRAFT_FIELDS
+        .iter()
+        .filter(|field| {
+            lower.match_indices(&format!("{field}:")).any(|(at, _)| {
+                lower[..at]
+                    .chars()
+                    .next_back()
+                    .is_none_or(|c| !c.is_alphanumeric())
+            })
+        })
+        .count()
 }
 
 use super::fields::{without_a_narrated_lead, without_fields, without_opener};
@@ -1231,7 +1387,11 @@ pub(super) fn tidied_with(
         }
         // An opener announcing what never follows ("Here's what I found:"
         // over a row; must 25) says nothing.
-        if text.trim_end().ends_with(':') {
+        // 0.5.10 (run 13): nor do bare names left after it ("Here's what
+        // I found: “Grok”." posted as "“Grok”."): no fact about them.
+        if text.trim_end().ends_with(':')
+            || (!text.trim().is_empty() && super::found::lead_in_only([text.as_str()]))
+        {
             dropped = true;
             continue;
         }
@@ -1248,6 +1408,16 @@ pub(super) fn tidied_with(
         // its arguments, "the records mention") is never the user's
         // answer; with nothing else left the draft goes back.
         if super::fields::speaks_of_the_pipeline(&text) {
+            let Some(result) = super::fields::result_after_a_read(&text) else {
+                dropped = true;
+                continue;
+            };
+            text = result;
+        }
+        // 0.5.10 (run 12): a fragment that starts inside a quote ("No
+        // reports before 9.” This means …") was cut from a sentence; it
+        // never shows.
+        if super::fields::starts_mid_quote(&text) {
             dropped = true;
             continue;
         }
@@ -2105,6 +2275,20 @@ mod tests {
         assert!(internals("It came in (why: Home)."));
         assert!(!internals("“r2 api” is running."));
         assert!(!internals("You have 2 sessions."));
+        // 0.5.10: a tool's error said back, as Apple's model did.
+        assert!(internals(
+            "that argument isn't a handle given in this conversation or a record's exact name"
+        ));
+        assert!(internals(
+            "use a handle a result gave or a record's exact name, or leave it blank"
+        ));
+        assert!(!internals("I couldn't find a record with that name."));
+        // Case 68: the draft tool's call set out as labels.
+        assert!(internals(
+            "I can draft a reminder to you to set it: What: Report setting, Ref: Reports, Words: \u{201c}less often\u{201d}, When: Now, Slot: length, Options: detailed, normal, short."
+        ));
+        assert!(!internals("When: tomorrow at 9, as you asked."));
+        assert!(!internals("Somewhat: fine. Whenever: later."));
         // Run 39: a time's colon is no list's; the list stays whole.
         let mut named_refs = RefTable::default();
         named(

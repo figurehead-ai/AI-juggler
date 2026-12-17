@@ -4,7 +4,8 @@
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { APP_LAUNCH_KEY, AccountsPane } from "./AccountsPane";
+import { AccountsPane } from "./AccountsPane";
+import { APP_LAUNCH_KEY, BLOCK_WORDS } from "./UsageReadingsSwitch";
 import { appSettingGet, appSettingSet } from "../../lib/ipc/settings";
 import { ActionHostProvider } from "../../components/ItemMenu";
 
@@ -46,5 +47,48 @@ describe("Settings › Accounts › Usage readings", () => {
     await vi.waitFor(() => expect(box.getAttribute("aria-checked") ?? String(box.checked)).toBe("true"));
     fireEvent.click(box);
     await vi.waitFor(async () => expect(await appSettingGet(APP_LAUNCH_KEY)).toBe("off"));
+  });
+
+  it("with no Claude app profile it's disabled, says why and offers the step that clears it (D-127)", async () => {
+    Reflect.set(window, "__AIJ_APP_LAUNCH_BLOCK__", "no_profile");
+    try {
+      render(<AccountsPane />);
+      const why = await screen.findByTestId("usage-app-launch-why");
+      expect(why.textContent).toContain(BLOCK_WORDS.no_profile.why);
+      const row = screen.getByTestId("usage-app-launch");
+      const box = row.querySelector<HTMLElement>("[role=switch], input[type=checkbox]")!;
+      expect(box.hasAttribute("disabled") || box.getAttribute("aria-disabled") === "true").toBe(true);
+      // The hint still says what on does.
+      expect(row.textContent).toContain("When on, a closed Claude app profile may be opened");
+      const opened = vi.fn();
+      const listen = (event: Event) => opened(event instanceof CustomEvent ? Reflect.get(event.detail ?? {}, "section") : undefined);
+      window.addEventListener("aij:open-settings", listen);
+      fireEvent.click(screen.getByTestId("usage-app-launch-fix"));
+      window.removeEventListener("aij:open-settings", listen);
+      expect(screen.getByTestId("usage-app-launch-fix").textContent).toBe("Add apps");
+      expect(opened).toHaveBeenCalledWith("found");
+    } finally {
+      Reflect.deleteProperty(window, "__AIJ_APP_LAUNCH_BLOCK__");
+    }
+  });
+
+  it("with every profile kept alive it's disabled with the plain reason and no step", async () => {
+    Reflect.set(window, "__AIJ_APP_LAUNCH_BLOCK__", "all_kept_alive");
+    try {
+      render(<AccountsPane />);
+      const why = await screen.findByTestId("usage-app-launch-why");
+      expect(why.textContent).toBe(BLOCK_WORDS.all_kept_alive.why);
+      expect(screen.queryByTestId("usage-app-launch-fix")).toBeNull();
+    } finally {
+      Reflect.deleteProperty(window, "__AIJ_APP_LAUNCH_BLOCK__");
+    }
+  });
+
+  it("when it can act there is no reason line and it isn't disabled", async () => {
+    render(<AccountsPane />);
+    const row = await screen.findByTestId("usage-app-launch");
+    const box = row.querySelector<HTMLElement>("[role=switch], input[type=checkbox]")!;
+    await vi.waitFor(() => expect(box.hasAttribute("disabled")).toBe(false));
+    expect(screen.queryByTestId("usage-app-launch-why")).toBeNull();
   });
 });

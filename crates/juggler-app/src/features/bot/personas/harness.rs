@@ -11,7 +11,7 @@
 //!   features::bot::personas::harness -- --ignored --nocapture --test-threads=1
 //! ```
 //!
-//! - `AIJ_BANK_SET`: `must,conversation,single,mood` (default
+//! - `AIJ_BANK_SET`: `must,conversation,single,mood,memory` (default
 //!   `must,conversation`).
 //! - `AIJ_BANK_PERSONA`: `maya,devon,…` (default all five).
 //! - `AIJ_BANK_ITEMS`: bank ids (`5,11,M-C2,D12,Angry`; default all).
@@ -73,7 +73,7 @@ fn re(kind: RefKind, id: &str, name: &str) -> BotRef {
 /// the pools it lists, a pool's or session's page the record it is
 /// about, a header screen its label. What Bot remembers sits inside the
 /// Bot page and sets no place of its own: it sends "Bot".
-pub(super) fn here_of(fx: &Fixture, screen: &Screen) -> BotHere {
+pub(crate) fn here_of(fx: &Fixture, screen: &Screen) -> BotHere {
     let max = crate::features::bot::agent::given::HERE_MAX;
     let at = |name: &str| BotHere {
         screen: name.to_owned(),
@@ -442,16 +442,17 @@ fn the_persona_bank_on_the_real_engine() {
             std::env::var("AIJ_BANK_NO_MODEL").is_ok_and(|v| v == "1"),
         );
     }
-    // `AIJ_BANK_QUESTIONS` (the ablation, D-186): off, passive, answered
-    // or vetted (v3); unset, as shipped.
+    // `AIJ_BANK_QUESTIONS=off` (the ablation, AJ-E3886): the reasoning
+    // questions left out; unset, as shipped (listed on every engine).
     let questions = std::env::var("AIJ_BANK_QUESTIONS").unwrap_or_default();
-    crate::features::ai::world::questions::set_questions_mode(match questions.as_str() {
-        "off" => crate::features::ai::world::questions::Questions::Off,
-        "passive" => crate::features::ai::world::questions::Questions::Passive,
-        "answered" => crate::features::ai::world::questions::Questions::Answered,
-        "vetted" => crate::features::ai::world::questions::Questions::Vetted,
-        _ => crate::features::ai::world::questions::SHIPPED,
-    });
+    {
+        use crate::features::ai::world::ablation::{Piece, set_off};
+        set_off(if questions == "off" {
+            &[Piece::Questions]
+        } else {
+            &[]
+        });
+    }
     let mut out = format!(
         "# Bot persona bank, real engine (unscored)\n\nquestions {questions:?} \u{b7} commit {} \u{b7} {} cases \u{b7} sets {:?} \u{b7} personas {:?} \u{b7} items {:?}\n",
         option_env!("AIJ_COMMIT").unwrap_or("(see git log)"),
@@ -461,7 +462,8 @@ fn the_persona_bank_on_the_real_engine() {
         listed("AIJ_BANK_ITEMS"),
     );
     let started = std::time::Instant::now();
-    for persona in PERSONAS {
+    // 0.5.10 (AJ-E3888): the memory rows' maintainer-shaped fixture too.
+    for persona in PERSONAS.into_iter().chain(["maintainer"]) {
         let mine: Vec<&Case> = cases.iter().filter(|c| c.persona == persona).collect();
         if mine.is_empty() {
             continue;
@@ -628,7 +630,7 @@ pub(super) fn graph_words(fx: &super::Fixture) -> Vec<(String, String)> {
     storage
         .world()
         .by_vector(
-            graph_meaning::EMBEDDED,
+            graph_meaning::embedded(),
             10_000,
             &std::collections::HashSet::new(),
             gyrus::store::Vectored::Missing,

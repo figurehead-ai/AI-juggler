@@ -37,6 +37,7 @@ fn told(state: &Arc<AppState>, question: &str, here: Option<BotHere>, answer: &s
             again: None,
             refs: Vec::new(),
             here,
+            setup: None,
         },
         &fake,
     )
@@ -153,6 +154,10 @@ fn the_listings_say_start_order_pools_and_task_counts() {
         "{line}"
     );
     assert!(!line.contains("the newest: "), "{line}");
+    // Each question on its own (0.5.10, run 12: the first one's answer,
+    // now code's sentences rather than a bare lead-in, and its sessions
+    // talked about would ride along as a follow-up's context).
+    let (_dir, state) = super::real_model_tests::count_state();
     let prompt = told(
         &state,
         "which pool has the most tasks",
@@ -168,6 +173,7 @@ fn the_listings_say_start_order_pools_and_task_counts() {
         pools.contains("\u{201c}Team\u{201d} [r") && pools.contains(", 0 tasks"),
         "{pools}"
     );
+    let (_dir, state) = super::real_model_tests::count_state();
     let prompt = told(&state, "list my tasks", None, "Three tasks.");
     let tasks = line_with(&prompt, "Every one of your tasks");
     assert!(tasks.contains("in pool \u{201c}Release\u{201d}"), "{tasks}");
@@ -285,17 +291,7 @@ fn a_told_turn_or_a_named_record_is_never_aside() {
     let ask = |question: &str| {
         let fake = Fake::steps(vec![ScriptStep::answer(&[("Noted.", &[])], true)])
             .with_embedder(Box::new(everything_aside));
-        let _ = super::commands::bot_ask_with(
-            &state,
-            &BotAskInput {
-                question: question.into(),
-                scope: None,
-                again: None,
-                refs: Vec::new(),
-                here: None,
-            },
-            &fake,
-        );
+        let _ = super::commands::bot_ask_with(&state, &BotAskInput::asking(question), &fake);
         fake.requests.borrow()[0].prompt.clone()
     };
     for question in &READ_ASIDE[..2] {
@@ -311,4 +307,92 @@ fn a_told_turn_or_a_named_record_is_never_aside() {
         !joke.contains("- You use "),
         "no counts beside a joke: {joke}"
     );
+}
+
+/// The counting fixture with the capability matrix's records (run 8's
+/// `matrix` set).
+fn matrix_state() -> (tempfile::TempDir, Arc<AppState>) {
+    let (dir, state) = super::real_model_tests::count_state();
+    crate::features::subagents::count::tick(&state);
+    super::capability_fixture::seed(&state, dir.path());
+    (dir, state)
+}
+
+/// Run 8, cases 7, 14 and 55 ("Find the account called web.", "Find
+/// the app called web.", "Find the reminder called web." each claimed a
+/// match): the kind's complete list says none is called "web", and whose
+/// name it is.
+#[test]
+fn a_find_by_a_name_no_record_of_the_kind_has_says_so() {
+    let (_dir, state) = matrix_state();
+    for (question, lead) in [
+        ("Find the account called web.", "Every one of your accounts"),
+        ("Find the app called web.", "Every one of your Apps"),
+        (
+            "Find the reminder called web.",
+            "Every one of your reminders",
+        ),
+    ] {
+        let prompt = told(&state, question, None, "None is called web.");
+        let line = line_with(&prompt, lead);
+        assert!(
+            line.contains("none is called \u{201c}web\u{201d}, a project's and a pool's name): "),
+            "{question}: {line}"
+        );
+    }
+    // A find that has its record says nothing of the kind.
+    let prompt = told(&state, "Find the pool called web.", None, "It is there.");
+    assert!(!prompt.contains("none is called"), "{prompt}");
+}
+
+/// Run 8, cases 10 and 12 ("Which app changed most recently?" named a
+/// pool and an Account): the Apps' list says no time of change is kept.
+#[test]
+fn the_apps_list_says_no_time_of_change_is_kept() {
+    let (_dir, state) = matrix_state();
+    let prompt = told(
+        &state,
+        "Which app changed most recently?",
+        None,
+        "None is kept.",
+    );
+    let line = line_with(&prompt, "Every one of your Apps");
+    assert!(
+        line.contains("AI Juggler keeps no time of change for Apps"),
+        "{line}"
+    );
+}
+
+/// Run 8, case 130 ("What are the latest messages in the Team pool?"
+/// got a made-up message): the pool's line says who wrote last and that
+/// the words aren't there; a pool with none says so.
+#[test]
+fn a_named_pools_line_says_its_newest_message() {
+    let (_dir, state) = matrix_state();
+    let prompt = told(
+        &state,
+        "What are the latest messages in the Team pool?",
+        None,
+        "api wrote last.",
+    );
+    let line = line_with(&prompt, "pool \u{201c}Team\u{201d} [r");
+    assert!(
+        (line.contains("newest message from \u{201c}api\u{201d}")
+            || line.contains("newest message from \u{201c}web\u{201d}"))
+            && line.contains("(its words aren't here)"),
+        "{line}"
+    );
+    assert!(!line.contains("Reviewing it now"), "{line}");
+    let prompt = told(&state, "what's in the Release pool", None, "Three tasks.");
+    let line = line_with(&prompt, "pool \u{201c}Release\u{201d} [r");
+    assert!(line.contains("no messages"), "{line}");
+}
+
+/// Run 8, case 218 ("which project is api in?" said api is stuck): no
+/// question offers a list of states to pick from.
+#[test]
+fn no_reasoning_question_lists_states() {
+    let (_dir, state) = super::real_model_tests::count_state();
+    let prompt = told(&state, "which project is api in?", None, "api.");
+    assert!(!prompt.contains("stuck or done"), "{prompt}");
 }

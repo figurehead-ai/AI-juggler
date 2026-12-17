@@ -194,5 +194,10 @@ describe("the status line's words", () => {
     expect(stepWords({ seq: 1, kind: "tool", key: "read_machine", args: [], count: null, ms: 1 })).toBe("Read how this Mac is doing");
     expect(stepWords({ seq: 1, kind: "note", key: "noted", args: [], count: null, ms: 1 })).toBe("Noted something");
     expect(stepWords({ seq: 1, kind: "tool", key: "something_new", args: [], count: null, ms: 1 })).toBe("Read your records");
+    // 0.5.10 (AJ-E3885): what the smart context couldn't read now is said, counted and named.
+    expect(stepWords({ seq: 1, kind: "tool", key: "seeded_skipped", args: ["4", "Session “old-branch”", "Pool “night”"], count: null, ms: 1 })).toBe(
+      "Left out 4 linked records it couldn’t read now (Session “old-branch”, Pool “night”)",
+    );
+    expect(stepWords({ seq: 1, kind: "tool", key: "seeded_skipped", args: ["1"], count: null, ms: 1 })).toBe("Left out 1 linked record it couldn’t read now");
   });
 });

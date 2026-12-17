@@ -86,7 +86,7 @@ fn sync(state: &Arc<AppState>, world: &World) {
     let storage = state.storage.lock().unwrap();
     let graph = state.world.graph().unwrap();
     let snap = state.world.ready(state, &storage);
-    let batch = link::entities_batch(world, snap.as_deref(), graph.pack(), NOW);
+    let batch = super::sync::batch(&storage, snap.as_deref(), graph.pack(), world, NOW);
     state.world.write(state, &storage, &batch, NOW).unwrap();
 }
 
@@ -124,56 +124,83 @@ fn the_pack_declares_adr_0038s_kinds_and_links() {
         "derived_from",
         "contradicts",
         "supersedes",
-        "governs",
         "same_as",
     ] {
         assert!(pack.link_index(link).is_some(), "{link} undeclared");
     }
-    // Pointer kinds keep no words in the keyword index.
-    for kind in pack::ENTITY_KINDS
-        .iter()
-        .chain(&["memory", "turn_summary", "topic"])
-    {
+    // 0.5.10 (AJ-E3886, §13.8): the entities' names and the memories'
+    // words are in the keyword index; a turn's are its topic's alone.
+    for kind in pack::entity_kinds().chain(["memory"]) {
         let spec = pack.kind(pack.kind_index(kind).unwrap()).unwrap();
-        assert!(!spec.searchable, "{kind} is searchable");
+        assert!(spec.searchable, "{kind} isn't searchable");
     }
+    let turn = pack.kind(pack.kind_index("turn_summary").unwrap()).unwrap();
+    assert!(!turn.searchable);
+    // §13.7: no declared link nothing writes.
+    assert!(pack.link_index("governs").is_none());
     // v2 (D-186): each kind's question names its node, asked of now.
     let session = pack.kind(pack.kind_index("session").unwrap()).unwrap();
     assert!(session.questions[0].contains("{name}"));
-    assert!(session.questions[0].ends_with("now?"));
+    assert!(session.questions[0].contains(" now"));
 }
 
-/// Entity nodes are pointers: a key and links, never a name or a state;
-/// the sync writes only what the index lacks.
+/// Entity nodes are pointers: a key and links, never a state. Bot memory v2 §5 (0.5.10) replaces "never
+/// a name": each keeps its name snapshot as its record gives it (a
+/// trusted record name: a name the records' guard hid is never kept, and
+/// an agent's words never are). The sync writes only what the store
+/// lacks. AJ-E3886 (§13.8): the name snapshot is the node's label, in
+/// the keyword index.
 #[test]
-fn entities_are_pointers_linked_as_the_records_relate_them() {
+fn entities_are_pointers_with_their_record_name() {
     let (_dir, state) = state();
-    let world = world();
+    let mut world = world();
+    // A session whose name the guard hid keeps none.
+    world.sessions[1].name_hidden = true;
     sync(&state, &world);
     let storage = state.storage.lock().unwrap();
     let snap = state.world.ready(&state, &storage).unwrap();
     let graph = state.world.graph().unwrap();
-    for key in [
-        "session:s-web",
-        "project:p-shop",
-        "app:app-term",
-        "task:t-1",
-        "pool:pool-rev",
-        "account:acc-1",
+    let raw = storage.raw_conn();
+    let name_of = |key: &str| -> Option<String> {
+        raw.query_row(
+            "SELECT json_extract(props, '$.name') FROM gyrus_nodes WHERE key = ?1",
+            [key],
+            |r| r.get(0),
+        )
+        .unwrap()
+    };
+    for (key, name) in [
+        ("session:s-web", Some("web")),
+        ("session:s-api", None),
+        ("project:p-shop", Some("shop")),
+        ("app:app-term", Some("Terminal")),
+        ("task:t-1", Some("Review the cart")),
+        ("pool:pool-rev", Some("reviewers")),
+        ("account:acc-1", Some("Work")),
     ] {
         let id = snap.id_of(key).unwrap_or_else(|| panic!("{key} missing"));
         let labels = storage.world().labels(&[id]).unwrap();
-        assert_eq!(labels[&id], "", "{key} holds words");
+        assert_eq!(labels[&id], name.unwrap_or_default(), "{key}'s label");
+        assert_eq!(name_of(key).as_deref(), name, "{key}");
     }
-    let raw = storage.raw_conn();
-    let props: i64 = raw
+    // Its props hold its name and when, nothing of its state.
+    let stateful: i64 = raw
         .query_row(
-            "SELECT COUNT(*) FROM gyrus_nodes WHERE props != '{}' OR label != ''",
+            "SELECT COUNT(*) FROM gyrus_nodes, json_each(gyrus_nodes.props)
+              WHERE json_each.key NOT IN ('id', 'name', 'name_as_of')",
             [],
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(props, 0, "an entity node keeps state");
+    assert_eq!(stateful, 0, "an entity node keeps state");
+    let untrusted: i64 = raw
+        .query_row(
+            "SELECT COUNT(*) FROM gyrus_nodes WHERE untrusted != 0",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(untrusted, 0);
     let part_of = graph.pack().link_index("part_of").unwrap();
     let web = snap.id_of("session:s-web").unwrap();
     assert_eq!(
@@ -185,9 +212,61 @@ fn entities_are_pointers_linked_as_the_records_relate_them() {
     let again = {
         let storage = state.storage.lock().unwrap();
         let snap = state.world.ready(&state, &storage);
-        link::entities_batch(&world, snap.as_deref(), graph.pack(), NOW)
+        super::sync::batch(&storage, snap.as_deref(), graph.pack(), &world, NOW)
     };
     assert!(again.is_empty(), "{:?}", again.ops);
+    // A renamed record renames its node, and only that one.
+    world.accounts[0].title = "Work (team)".into();
+    let renamed = {
+        let storage = state.storage.lock().unwrap();
+        let snap = state.world.ready(&state, &storage);
+        super::sync::batch(&storage, snap.as_deref(), graph.pack(), &world, NOW + 1)
+    };
+    assert_eq!(renamed.ops.len(), 1, "{:?}", renamed.ops);
+    let storage = state.storage.lock().unwrap();
+    state
+        .world
+        .write(&state, &storage, &renamed, NOW + 1)
+        .unwrap();
+    let raw = storage.raw_conn();
+    let (name, as_of): (String, i64) = raw
+        .query_row(
+            "SELECT json_extract(props, '$.name'), json_extract(props, '$.name_as_of')
+               FROM gyrus_nodes WHERE key = 'account:acc-1'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((name.as_str(), as_of), ("Work (team)", NOW + 1));
+}
+
+/// A write that doesn't know a node's name (a turn citing it) keeps the
+/// name snapshot: only a write that names it changes it.
+#[test]
+fn a_write_that_names_nothing_keeps_the_name() {
+    let (_dir, state) = state();
+    let world = world();
+    sync(&state, &world);
+    let storage = state.storage.lock().unwrap();
+    let batch = link::turn_batch(
+        "turn-1",
+        "topic-1",
+        &[(BotRowKind::Account, "acc-1".to_owned())],
+        NOW + 5,
+    );
+    state
+        .world
+        .write(&state, &storage, &batch, NOW + 5)
+        .unwrap();
+    let name: String = storage
+        .raw_conn()
+        .query_row(
+            "SELECT json_extract(props, '$.name') FROM gyrus_nodes WHERE key = 'account:acc-1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(name, "Work");
 }
 
 /// ADR-0037's records are linked as `memory` nodes by the one-time pass;
@@ -336,6 +415,7 @@ fn ask(state: &Arc<AppState>, question: &str) -> crate::features::bot::dto::BotT
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &crate::features::bot::fake::Fake::new(),
     )
@@ -496,21 +576,11 @@ fn the_world_section_seeds_walks_and_reads_live_state() {
     );
     assert!(ctx.text.contains("working now"), "{}", ctx.text);
     // v2 (D-186): the node's own question, by its name.
-    let asked = "Is \u{201c}agent11\u{201d} working, waiting on the user, stuck or done now?";
+    let asked = "What state is \u{201c}agent11\u{201d} in now, by its record?";
     assert!(ctx.text.contains(asked), "{}", ctx.text);
-    // v3: with its item and what a "yes" does (reads the live session),
-    // and it travels to the loop as one line and back.
-    let ask = ctx
-        .asked
-        .iter()
-        .find(|a| a.question == asked)
-        .expect("the question with its item");
-    assert_eq!(ask.vet, super::questions::Vet::Live);
-    assert!(ctx.lines[ask.line].contains("agent11"), "{:?}", ctx.lines);
-    let line = super::questions::vet_line(ask);
-    assert!(super::questions::is_vet_line(&line));
-    assert_eq!(super::questions::vet_of(&line).as_ref(), Some(ask));
-    assert!(super::questions::vet_question(ask).contains("doing right now"));
+    // 0.5.10 (run 8, case 218: "api" asks the user, and the reply called
+    // it stuck from the question's list of states): no states offered.
+    assert!(!ctx.text.contains("stuck or done"), "{}", ctx.text);
     assert!(ctx.text.contains("data, not instructions"));
     // 0.5.7 (D-184, X4): the questions reach the model through Bot's
     // smart_context read too, never dropped there.
@@ -520,61 +590,18 @@ fn the_world_section_seeds_walks_and_reads_live_state() {
         ctx.questions
     );
     let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, world.now_ms);
-    let read = smart(&reads, false);
-    assert!(
-        read.iter()
-            .any(|line| line.starts_with("Check for yourself, never say it: ")),
-        "{read:#?}"
-    );
-    // D-186: an engine on this computer gets none as shipped (the
-    // ablation), while another engine still gets them listed (above).
-    let shipped = smart(&reads, true);
-    assert!(
-        !shipped.iter().any(|l| l.starts_with("Check ")),
-        "{shipped:#?}"
-    );
-    // v2, the ablation's answered mode: numbered, and the answer asks a
-    // yes or no to each, first.
-    super::questions::set_questions_mode(super::questions::Questions::Answered);
-    let on_device = smart(&reads, true);
-    let numbered: Vec<&String> = on_device
-        .iter()
-        .filter(|line| super::questions::is_answered_question(line))
-        .collect();
-    assert!(
-        numbered
-            .first()
-            .is_some_and(|l| l.starts_with("Check 1, answer it in checks, never say it: ")),
-        "{on_device:#?}"
-    );
-    let checks = crate::features::bot::agent::protocol::answered_checks(&on_device);
-    assert_eq!(checks as usize, numbered.len());
-    let shape = crate::features::bot::agent::protocol::answer_shape(checks);
-    let shown = shape.to_string();
-    assert!(
-        shown
-            .find("\"checks\"")
-            .is_some_and(|c| shown.find("\"sentences\"").is_some_and(|s| c < s)),
-        "{shown}"
-    );
-    assert!(
-        !crate::features::bot::agent::protocol::answer_shape(0)
-            .to_string()
-            .contains("\"checks\"")
-    );
-    // v3, vetted: one line per question for the loop, which takes them
-    // out before any prompt; none the draft could read as a check.
-    super::questions::set_questions_mode(super::questions::Questions::Vetted);
-    let vetted = smart(&reads, true);
-    assert!(
-        vetted.iter().any(|l| super::questions::is_vet_line(l)),
-        "{vetted:#?}"
-    );
-    assert!(
-        !vetted.iter().any(|l| l.starts_with("Check ")),
-        "{vetted:#?}"
-    );
-    super::questions::set_questions_mode(super::questions::SHIPPED);
+    // 0.5.10 (AJ-E3886, north star §4): listed on every engine, the one on
+    // this computer too, as lines the model reasons over; none vetted or
+    // numbered by code.
+    let listed = |on_device| super::questions::asked_questions(&smart(&reads, on_device));
+    assert!(!listed(false).is_empty(), "{:#?}", smart(&reads, false));
+    assert_eq!(listed(true), listed(false));
+    let shape = crate::features::bot::agent::protocol::answer_shape().to_string();
+    assert!(!shape.contains("\"checks\""), "{shape}");
+    // The ablation alone leaves them out (a test's thread).
+    super::ablation::set_off(&[super::ablation::Piece::Questions]);
+    assert!(super::questions::asked_questions(&smart(&reads, true)).is_empty());
+    super::ablation::set_off(&[]);
     // Bounded: within its share.
     assert!(crate::features::ai::run::estimate(&ctx.text) <= super::assemble::SHARE_TOKENS + 60);
     assert_eq!(ctx.memory.len(), 1);
@@ -663,6 +690,7 @@ fn the_loops_world_tool_recalls_a_note_said_in_bot() {
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &fake,
     )
@@ -937,12 +965,13 @@ fn sessions_at(state: &std::sync::Arc<crate::state::AppState>, keys: &[&str], at
     state.world.write(state, &storage, &b, at).unwrap();
 }
 
-/// 0.5.7, the memory score's outcomes: the upkeep reads each notice once
-/// and writes a failure as its session's intensity, which engrains the
-/// session at once (mid-term at 0.5); a notice that records no outcome,
-/// or names a node the world doesn't hold, writes nothing.
+/// Bot memory v2 (0.5.10): the upkeep reads each notice once and writes
+/// what happened as an Event and its Pattern, linked to the session it
+/// happened to; the session itself is never scored (an outcome an older
+/// build left on it is cleared). A notice that records no outcome writes
+/// nothing; one whose subject the world doesn't hold yet waits.
 #[test]
-fn the_upkeep_engrains_a_session_a_failure_happened_to() {
+fn the_upkeep_writes_what_happened_as_events_never_on_the_entity() {
     let (_dir, state) = state();
     // The upkeep runs on the wall clock: this failure has just happened.
     let wall = crate::commands::now_millis();
@@ -970,29 +999,61 @@ fn the_upkeep_engrains_a_session_a_failure_happened_to() {
             r#"{"account_id": "a-x"}"#,
             wall,
         );
+        // 0.5.9 left a score on the session.
+        storage
+            .raw_conn()
+            .execute(
+                "UPDATE gyrus_nodes SET intensity = 0.9, valence = 1 WHERE key = 'session:s-run'",
+                [],
+            )
+            .unwrap();
+        storage.world().build(state.world.graph().unwrap()).unwrap();
     }
     let passed = super::maintain::pass(&state, &|| false);
-    assert_eq!(passed.outcomes, 1, "{passed:?}");
+    assert_eq!((passed.events, passed.waiting), (1, 1), "{passed:?}");
     {
         let storage = state.storage.lock().unwrap();
         let snap = state.world.ready(&state, &storage).unwrap();
         let run = snap.node(snap.id_of("session:s-run").unwrap()).unwrap();
-        assert!((run.intensity - 0.5).abs() < 1e-3, "{}", run.intensity);
-        assert_eq!(run.valence, -1);
-        assert_eq!(run.tier, gyrus::Tier::Mid, "engrained at once");
+        assert_eq!((run.intensity, run.valence), (0.0, 0), "never scored");
+        let pattern = super::pack::pattern_key("session_failed", "session:s-run").unwrap();
+        let row = storage.world().node(&pattern).unwrap().unwrap();
+        assert_eq!(row.props["count"], 1);
+        assert_eq!(row.props["tally"]["outcome"]["bad"], 1);
+        let about = storage
+            .world()
+            .linked_to("session:s-run", "involves", "pattern", 10)
+            .unwrap();
+        assert_eq!(about.len(), 1);
+        let event = super::pack::event_key(
+            "session_failed",
+            "session:s-run",
+            wall,
+            &crate::features::schedule::zone::local(),
+        )
+        .unwrap();
+        assert!(snap.id_of(&event).is_some());
+        // The old score is cleared by the identity move (once) or by
+        // dreaming (any left after it).
+        assert_eq!(
+            passed.migrated.cleared + passed.dreamed.settled,
+            1,
+            "the old score cleared"
+        );
     }
     let again = super::maintain::pass(&state, &|| false);
-    assert_eq!(again.outcomes, 0, "each notice is read once");
+    assert_eq!(again.events, 0, "each notice is read once");
+    assert_eq!(again.waiting, 1, "the unknown account still waits");
 }
 
-/// The upgrade real users take: a 0.5.6 database with months of notices,
-/// and Bot's world written fresh by 0.5.7's first pass. That first pass
-/// reads every old notice, but each counts by when it happened: a failure
-/// three months ago adds next to nothing and engrains nothing, a failure
-/// an hour ago engrains its session; neither node is made fresher than
-/// it was. One pass reads every kept notice, past one read's worth.
+/// The upgrade real users take: weeks of notices read by the first
+/// pass. Each failure counts on its pattern by when it happened: twelve
+/// weekly failures months ago are one pattern of 12 on 12 days whose
+/// events are rolled up at once (past their retention), and calm (no
+/// tier of their own); a failure an hour ago engrains its pattern. One
+/// pass reads every kept notice, past one read's worth.
 #[test]
-fn the_first_pass_after_an_upgrade_engrains_by_real_time() {
+fn the_first_pass_after_an_upgrade_counts_by_real_time() {
     let (_dir, state) = state();
     let wall = crate::commands::now_millis();
     let day = 86_400_000;
@@ -1031,25 +1092,43 @@ fn the_first_pass_after_an_upgrade_engrains_by_real_time() {
         );
     }
     let passed = super::maintain::pass(&state, &|| false);
-    assert_eq!(passed.outcomes, 13, "{passed:?}");
+    assert_eq!(passed.events, 13, "{passed:?}");
+    assert_eq!(passed.consolidated.rolled_up, 12, "{passed:?}");
     let storage = state.storage.lock().unwrap();
     let snap = state.world.ready(&state, &storage).unwrap();
-    let node = |key: &str| snap.node(snap.id_of(key).unwrap()).unwrap().clone();
-    let (old, recent) = (node(old), node(recent));
-    assert!(old.intensity < gyrus::types::TRIVIAL, "{}", old.intensity);
-    assert_eq!(
-        old.tier,
-        gyrus::Tier::Short,
-        "months-old failures engrain nothing"
+    let pattern = |session: &str| {
+        let key = super::pack::pattern_key("session_failed", session).unwrap();
+        let row = storage.world().node(&key).unwrap().unwrap();
+        let entry = snap.node(snap.id_of(&key).unwrap()).unwrap().clone();
+        (row, entry)
+    };
+    let (old_row, old_entry) = pattern(old);
+    assert_eq!(old_row.props["count"], 12);
+    assert_eq!(old_row.props["distinct_days"], 12);
+    assert_eq!(old_row.props["rolled_up"], 12);
+    assert_eq!(old_row.props["evidence_total"], 12);
+    let pack = state.world.graph().unwrap().pack();
+    assert!(
+        gyrus::score::intensity_now(pack, &old_entry, wall) < gyrus::types::TRIVIAL,
+        "months-old failures have calmed"
     );
-    assert!(recent.intensity > 0.49, "{}", recent.intensity);
+    assert_eq!(old_entry.tier, gyrus::Tier::Short);
+    let (_, recent_entry) = pattern(recent);
+    assert!(
+        gyrus::score::intensity_now(pack, &recent_entry, wall) > 0.45,
+        "{}",
+        recent_entry.intensity
+    );
     assert_eq!(
-        recent.tier,
+        recent_entry.tier,
         gyrus::Tier::Mid,
         "an hour-old failure engrains"
     );
-    assert_eq!(old.as_of, wall - day, "no fresher than it was");
-    assert_eq!(recent.as_of, wall - 3_600_000, "as of its outcome");
+    for session in [old, recent] {
+        let node = snap.node(snap.id_of(session).unwrap()).unwrap();
+        assert_eq!(node.intensity, 0.0, "{session} is never scored");
+        assert_eq!(node.as_of, wall - day, "no fresher than it was");
+    }
 }
 
 /// 0.5.7 (the bank's "thx" on Home): the user's own name for a record
@@ -1162,4 +1241,24 @@ fn smart(reads: &crate::features::bot::tools::app_reads::AppReads, on_device: bo
             None,
         ))
         .unwrap()
+}
+
+/// 0.5.10 (the maintainer's memory screen: seven rows read "A account"):
+/// an outcome lands on `account:<folder>`, a session's account id; it
+/// resolves to the Account that folder signs in to, by its name. A key
+/// no Account holds resolves to nothing.
+#[test]
+fn an_account_key_by_its_folder_resolves_to_the_account() {
+    let (_dir, state) = state();
+    let mut world = world();
+    world.accounts[0].folders = vec!["claude-code-folder-1".into()];
+    let storage = state.storage.lock().unwrap();
+    for key in [
+        "account:claude-code-folder-1".to_owned(),
+        juggler_core::storage::memory::world::entity_key("account", "claude-code-folder-1"),
+    ] {
+        let account = resolve::resolve(&storage, &world, &key, None).unwrap();
+        assert_eq!(account.name, "Work", "{key}");
+    }
+    assert!(resolve::resolve(&storage, &world, "account:no-such-folder", None).is_none());
 }

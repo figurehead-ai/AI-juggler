@@ -64,8 +64,8 @@ pub use cleanup_audit::{
 };
 pub use cleanup_settings::{CleanupSettingsRepo, CleanupTierSettings};
 pub use entities::{
-    App, AppsRepo, COLOUR_SLOTS, Subscription, SubscriptionsRepo, cli_app_id, desktop_app_id,
-    in_temporary_folder, subscription_id,
+    App, AppsRepo, COLOUR_SLOTS, SignInFolder, Subscription, SubscriptionsRepo, cli_app_id,
+    desktop_app_id, in_temporary_folder, subscription_id,
 };
 pub use fleet_sync::{FleetSyncRepo, SyncEntry};
 pub use floor::{FLOOR_AREAS_LIMIT, FloorArea, FloorRepo, SEED_KEY as FLOOR_SEED_KEY};
@@ -935,6 +935,7 @@ const MIGRATIONS: &[&str] = &[
     V64,
     V65,
     memory::reports::V66,
+    attested::V67,
 ];
 
 /// Owner-only (`0600`) on Unix: AI Juggler's data and its copies are no one

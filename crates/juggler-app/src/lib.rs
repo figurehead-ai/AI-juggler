@@ -161,6 +161,7 @@ macro_rules! app_commands {
             Read  features::pricing::commands::pricing_catalog_info,
             Read  features::quota::commands::quota_display,
             Read  features::quota::commands::quota_display_all,
+            Read  features::quota::commands::quota_app_launch_block,
             Read  features::quota::unlinked::quota_unlinked_hits,
             Read  features::quota::capture::quota_capture_status,
             Read  features::quota::capture::quota_capture_preview,
@@ -257,6 +258,11 @@ macro_rules! app_commands {
             Read  features::review::commands::review_turn_ai,
             Write features::review::commands::review_wrong,
             Write features::bot::commands::bot_ask,
+            Read  features::bot::setup_commands::bot_setup_get,
+            Write features::bot::setup_commands::bot_setup_offered,
+            Write features::bot::setup_commands::bot_setup_mark,
+            Write features::bot::setup_commands::bot_setup_skip,
+            Write features::bot::setup_commands::bot_setup_again,
             Write features::bot::commands::bot_stop,
             Write features::bot::commands::bot_job_start,
             Write features::bot::commands::bot_job_stop,
@@ -275,10 +281,12 @@ macro_rules! app_commands {
             Write features::bot::commands::bot_forget,
             Read  features::bot::memory_commands::bot_memory_summary,
             Read  features::bot::memory_commands::bot_memory_page,
+            Read  features::bot::memory_commands::bot_memory_subjects,
             Read  features::bot::memory_commands::bot_memory_detail,
             Read  features::bot::memory_commands::bot_world_neighbourhood,
             Read  features::bot::memory_commands::bot_dream_log_page,
             Write features::bot::memory_commands::bot_memory_forget_all,
+            Write features::bot::memory_commands::bot_memory_forget_item,
             Read  features::bot::search::bot_search,
             Read  features::watches::commands::watches_list,
             Read  features::watches::commands::watches_catalogue,
@@ -1235,9 +1243,10 @@ pub fn run() {
             // AJ-E1202: refresh the Figurehead account only if linked —
             // signed out, nothing runs and nothing is sent.
             figurehead::resume_if_linked(figurehead_state);
-            // AJ-E1010: release builds check for an update in the
-            // background, if the user left that on; never installs.
-            updates::spawn_launch_check(app.handle().clone(), update_state);
+            // AJ-E1010, AJ-E1026: release builds check for an update in
+            // the background (at launch, about every 6 hours, after a
+            // wake), if the user left that on; never installs.
+            updates::spawn_checks(app.handle().clone(), update_state);
             // AJ-E1205: the backup schedule (nothing runs while Cloud
             // backup is off or the recovery code isn't saved).
             // ADR-0037 §1.5: what a crash left goes; kept copies hold no memory.

@@ -1,14 +1,19 @@
-//! AJ-E3013 (D-116, ADR-0020's D-116 addendum): the desktop sessions the
-//! agent bridge attested, kept in memory so every pool decision sees them
-//! as it sees a session with a row in `instances`.
+//! AJ-E3013 (D-116, ADR-0020's D-116 addendum) and AJ-E3015 (D-198): the
+//! sessions the agent bridge attested, of a Desktop or a CLI App alike,
+//! kept in memory so every pool decision sees them as it sees a session
+//! with a row in `instances`.
 //!
-//! - A desktop app's session (the Claude app's Code tab) has no row in
-//!   `instances`. When its bridge's call is
-//!   fully attested (its process chain, the tool's session registry and
-//!   the app's own record; `juggler-app`'s `features/agent_bridge/attest`),
-//!   its facts are kept here under a minted id, [`DESKTOP_PREFIX`], its
+//! - A session the bridge attests (a Claude app profile's Code tab, a
+//!   Claude Code CLI App's terminal session) has no row in `instances`
+//!   and holds no key. When its bridge's call is fully attested (its
+//!   process chain, the tool's session registry, and the second witness
+//!   for its App's kind; `juggler-app`'s `features/agent_bridge/attest`),
+//!   its facts are kept here under a minted id, [`ATTESTED_PREFIX`], its
 //!   config folder and its conversation, which no real session can have
-//!   ([`super::SessionsRepo::insert`] refuses it).
+//!   ([`super::SessionsRepo::insert`] refuses it). One session kind for
+//!   both App kinds: the id never says which kind of App it came from
+//!   (0.4.6–0.5.9 minted `desktop:…`, [`LEGACY_PREFIX`]; V67 rewrites
+//!   kept rows).
 //! - [`super::SessionsRepo::pool_facts_of`] reads them for such an id, so
 //!   `allowed`, the resolver, `refs_of` and `role_in` treat the session as
 //!   they treat any other, and `pool_facts()` (every session) lists the
@@ -31,34 +36,58 @@ use std::time::{Duration, Instant};
 use crate::model::SessionId;
 use crate::pools::SessionFacts;
 
-/// The prefix of every attested desktop session's id.
-pub const DESKTOP_PREFIX: &str = "desktop:";
+/// The prefix of every attested session's id.
+pub const ATTESTED_PREFIX: &str = "attested:";
+
+/// The prefix 0.4.6–0.5.9 minted (`desktop:`), for the V67 rewrite and
+/// for refusing it as a real session's id; never minted now.
+pub const LEGACY_PREFIX: &str = "desktop:";
 
 /// How long an entry lives after the last attested call.
 pub const TTL: Duration = Duration::from_mins(10);
 
-/// Whether `id` is an attested desktop session's (minted) id.
+/// Whether `id` is an attested session's (minted) id.
 #[must_use]
-pub fn is_desktop_id(id: &str) -> bool {
-    id.starts_with(DESKTOP_PREFIX)
+pub fn is_attested_id(id: &str) -> bool {
+    id.starts_with(ATTESTED_PREFIX)
 }
 
-/// The id an attested desktop session gets for `conversation` in the
-/// config folder (row) `folder` (L3: both, so two folders' conversations
-/// can never share one).
+/// Whether `id` is minted, now or by an earlier edition: never a real
+/// session's.
 #[must_use]
-pub fn desktop_id(folder: &str, conversation: &str) -> SessionId {
-    SessionId::new(format!("{DESKTOP_PREFIX}{folder}/{conversation}"))
+pub fn is_minted(id: &str) -> bool {
+    is_attested_id(id) || id.starts_with(LEGACY_PREFIX)
 }
 
-/// The attested desktop sessions, in memory only.
+/// The id an attested session gets for `conversation` in the config
+/// folder (row) `folder` (L3: both, so two folders' conversations can
+/// never share one).
+#[must_use]
+pub fn attested_id(folder: &str, conversation: &str) -> SessionId {
+    SessionId::new(format!("{ATTESTED_PREFIX}{folder}/{conversation}"))
+}
+
+/// V67 (AJ-E3015): kept rows that name a session by the id 0.4.6–0.5.9
+/// minted (`desktop:<folder>/<conversation>`) name it by today's
+/// (`attested:…`): a task's sessions, its asks, and a pool member named
+/// by such a session.
+pub(super) const V67: &str = "
+UPDATE task_sessions SET session_id = 'attested:' || substr(session_id, 9)
+    WHERE session_id LIKE 'desktop:%';
+UPDATE task_needs SET session_id = 'attested:' || substr(session_id, 9)
+    WHERE session_id LIKE 'desktop:%';
+UPDATE pool_members SET member_ref = 'session:attested:' || substr(member_ref, 17)
+    WHERE member_ref LIKE 'session:desktop:%';
+";
+
+/// The attested sessions, in memory only.
 #[derive(Debug, Default)]
 pub struct AttestedSessions {
     entries: Mutex<HashMap<SessionId, (SessionFacts, Instant)>>,
 }
 
 impl AttestedSessions {
-    /// Keeps `facts` (their session id must be a desktop one) as seen
+    /// Keeps `facts` (their session id must be an attested one) as seen
     /// now. Only the attestation path calls this, after a full
     /// attestation on the same call.
     pub fn put(&self, facts: SessionFacts) {
@@ -66,7 +95,7 @@ impl AttestedSessions {
     }
 
     fn put_at(&self, facts: SessionFacts, at: Instant) {
-        if !is_desktop_id(facts.session.as_str()) {
+        if !is_attested_id(facts.session.as_str()) {
             return;
         }
         let mut entries = self
@@ -84,7 +113,7 @@ impl AttestedSessions {
     }
 
     fn get_at(&self, id: &SessionId, now: Instant) -> Option<SessionFacts> {
-        if !is_desktop_id(id.as_str()) {
+        if !is_attested_id(id.as_str()) {
             return None;
         }
         let mut entries = self
@@ -168,13 +197,60 @@ mod tests {
         SessionFacts::bare(SessionId::new(id), None)
     }
 
+    /// AJ-E3015 R3: one session kind for both App kinds: the id says
+    /// neither, and V67 rewrites what an earlier edition kept.
     #[test]
-    fn only_desktop_ids_are_kept_and_reads_never_extend_them() {
+    fn the_minted_id_names_no_app_kind_and_v67_rewrites_kept_rows() {
+        let id = attested_id("cli-folder", "conv-1");
+        assert_eq!(id.as_str(), "attested:cli-folder/conv-1");
+        assert!(!id.as_str().contains("desktop") && !id.as_str().contains("cli:"));
+        assert!(is_attested_id(id.as_str()) && is_minted(id.as_str()));
+        assert!(!is_attested_id("desktop:f/c") && is_minted("desktop:f/c"));
+        assert!(!is_minted("sess-1"));
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE task_sessions (session_id TEXT NOT NULL);
+             CREATE TABLE task_needs (session_id TEXT);
+             CREATE TABLE pool_members (member_ref TEXT NOT NULL);
+             INSERT INTO task_sessions VALUES ('desktop:f/conv-1'), ('sess-9');
+             INSERT INTO task_needs VALUES ('desktop:f/conv-1'), (NULL);
+             INSERT INTO pool_members VALUES ('session:desktop:f/conv-1'), ('conversation:f/conv-1'), ('app:app:claude-app:');",
+        )
+        .unwrap();
+        db.execute_batch(V67).unwrap();
+        let column = |sql: &str| -> Vec<Option<String>> {
+            let mut statement = db.prepare(sql).unwrap();
+            statement
+                .query_map([], |row| row.get(0))
+                .unwrap()
+                .map(Result::unwrap)
+                .collect()
+        };
+        assert_eq!(
+            column("SELECT session_id FROM task_sessions"),
+            [Some("attested:f/conv-1".into()), Some("sess-9".into())]
+        );
+        assert_eq!(
+            column("SELECT session_id FROM task_needs"),
+            [Some("attested:f/conv-1".into()), None]
+        );
+        assert_eq!(
+            column("SELECT member_ref FROM pool_members"),
+            [
+                Some("session:attested:f/conv-1".into()),
+                Some("conversation:f/conv-1".into()),
+                Some("app:app:claude-app:".into())
+            ]
+        );
+    }
+
+    #[test]
+    fn only_attested_ids_are_kept_and_reads_never_extend_them() {
         let kept = AttestedSessions::default();
         let start = Instant::now();
         kept.put_at(facts("sess-1"), start);
         assert_eq!(kept.get_at(&SessionId::new("sess-1"), start), None);
-        let id = desktop_id("f", "c-1");
+        let id = attested_id("f", "c-1");
         kept.put_at(facts(id.as_str()), start);
         let half = start + TTL / 2;
         assert!(kept.get_at(&id, half).is_some());
@@ -191,7 +267,7 @@ mod tests {
     fn a_new_attestation_refreshes_and_forget_drops() {
         let kept = AttestedSessions::default();
         let start = Instant::now();
-        let id = desktop_id("f", "c-2");
+        let id = attested_id("f", "c-2");
         kept.put_at(facts(id.as_str()), start);
         kept.put_at(facts(id.as_str()), start + TTL / 2);
         assert!(kept.get_at(&id, start + TTL).is_some());
@@ -205,12 +281,12 @@ mod tests {
     fn a_renewal_keeps_it_while_one_that_ran_out_stays_gone() {
         let kept = AttestedSessions::default();
         let start = Instant::now();
-        let id = desktop_id("f", "c-3");
+        let id = attested_id("f", "c-3");
         kept.put_at(facts(id.as_str()), start);
         kept.renew_at(&id, start + TTL / 2);
         kept.renew_at(&id, start + TTL);
         assert!(kept.get_at(&id, start + TTL + TTL / 2).is_some());
-        let late = desktop_id("f", "c-4");
+        let late = attested_id("f", "c-4");
         kept.put_at(facts(late.as_str()), start);
         kept.renew_at(&late, start + TTL + TTL / 4);
         assert_eq!(kept.get_at(&late, start + TTL + TTL / 2), None);

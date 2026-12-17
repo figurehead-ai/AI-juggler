@@ -1,6 +1,6 @@
 # Bot
 
-<!-- asks: What can I ask Bot? | How do I clear my chat with Bot? | Bot gave me a wrong answer, what do I do? | What does Bot remember about me? | How do I make Bot forget something? | Why does Bot say it doesn't know? -->
+<!-- asks: What can I ask Bot? | How do I set AI Juggler up with Bot? | How do I continue setup with Bot? | How do I clear my chat with Bot? | Bot gave me a wrong answer, what do I do? | What does Bot remember about me? | How do I make Bot forget something? | Why does Bot say it doesn't know? -->
 
 Bot is your AI assistant for everything AI Juggler sees. Ask it about
 your work in plain words: what needs you, what finished, what's running,
@@ -28,6 +28,36 @@ map's details about the chosen node hide and come back the same way.
 **Ask Bot** on a Home post or a page opens Bot about that one thing: the
 **About:** chip shows what it's about, and **Ask about everything** widens
 it again.
+
+## Set up AI Juggler with Bot
+
+The first time you open Bot with an AI model ready, it offers once to set
+AI Juggler up with you (setup's **Meet Bot** step says so too). Choose
+**Set up with Bot** and Bot asks what to call you and which AI apps you
+use, then goes through adding your apps, permissions, keeping work
+running, pools, reports and notifications, how tasks work, and the tour,
+one step at a time.
+
+Each step is a card under Bot's answer, with **Setup · 3 of 8** at the
+top, a sentence saying what its button does, and a link to the guide
+page it comes from. The button opens AI Juggler's own screen for it:
+**Find my apps…**, setup's Permissions step (each permission shows the
+dialog your computer will show before it asks), the Keep running
+switches, **Set up a pool…**, **Report settings** and **Notification
+settings**, or **Take the tour**. Nothing is added or changed until you
+choose it there. Tasks have no button: your agents write and run them,
+and Bot only explains where they show.
+
+- **Skip this** skips one step; Bot goes on to the next.
+- **Skip setup** stops the walk. Bot never offers it again by itself.
+- **Continue setup** on Bot's start screen picks it up at the step it
+  stopped at, and says how many steps are done. You can also just say
+  "continue setup", "skip pools" or "later".
+- **Set up again** under Bot's AI in Settings › AI models starts over
+  from the first step.
+
+Where you are in setup is one item in What Bot remembers, so you can see
+it there and forget it.
 
 ## What you can ask Bot
 
@@ -267,7 +297,8 @@ three different days, it lasts. One that doesn't come up again fades.
 - **What it can set, it sets only after you confirm.** A watch, a reminder
   or a report choice comes as a card with what it will do; nothing happens
   until you press its button (**Watch**, **Set reminder**, **Save**).
-  "Bot acts only through a card like this, after you confirm."
+  "Bot acts only through a card like this, after you confirm." A setup
+  step's card only opens AI Juggler's own screen for that step.
 - **A memory is the one thing it keeps at once.** Tell Bot your name or
   how you like answers and it keeps that straight away, says what it kept,
   and offers **Edit** and **Undo**. It's in What Bot remembers from then

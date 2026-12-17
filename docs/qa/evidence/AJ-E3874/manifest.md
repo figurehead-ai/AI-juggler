@@ -33,3 +33,15 @@ max"), each clicked through: in 0.5.9's gate (step 6), on the Mac's own model.
 
 Bot counting folders as Accounts was moved into 0.5.9: AJ-E3875. Since then an Account row's id is
 its Account's key, and `account_key` says it has a page.
+
+## 0.5.10 (usability review, 2026-12-14, release/0.5.10, Opus)
+
+`places::forget` already followed D-84: seen running again, a forgotten app is offered ("Found on
+this computer"), never listed by itself. The words didn't: the App page said it "comes back the next
+time it runs", and Settings › Desktop apps' greyed Forget said a running app is "remembered again at
+once". There is no list of Apps apart from the Accounts screen, so the way back was relabelled.
+
+| R | Verdict | Proof |
+|---|---|---|
+| R7 | PASS | `features::places::d84_tests::a_removed_running_profile_is_offered_again`: forgotten, then seen running, it is offered and is neither a known place nor an App until added. `ui/src/pages/app/app-page.test.tsx` › "one AI Juggler doesn't know now says so": the line says it is offered to add and isn't added back by itself, never "comes back the next time". |
+| R8 | PASS | The same test: the button reads "Show accounts and apps" and opens the Accounts screen (`aij:open-accounts`). |

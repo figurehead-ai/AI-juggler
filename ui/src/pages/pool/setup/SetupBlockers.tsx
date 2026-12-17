@@ -7,8 +7,8 @@
  */
 import type { JSX } from "react";
 
-import { useApps, type AppModel } from "../../../lib/apps";
-import { desktopAppsOf, isAdded, unavailableWords, useConnectorStatus } from "../../../lib/connector";
+import { useEveryApp, type AppModel } from "../../../lib/apps";
+import { connectorAppsOf, isAdded, unavailableWords, useConnectorStatus } from "../../../lib/connector";
 import { useAgentBridge } from "../../../lib/ipc/agent-bridge";
 import { teamToolsLine, type TeamTools } from "../../../lib/team-tools";
 import { lowerFirst } from "../../../lib/pool-setup";
@@ -32,8 +32,8 @@ function AppBlocker({ app }: { app: AppModel }): JSX.Element | null {
 }
 
 export function SetupBlockers({ refs, tools, testId = "setup-blockers" }: { refs: readonly string[]; tools: TeamTools | null; testId?: string }): JSX.Element | null {
-  const apps = useApps();
-  const desktop = desktopAppsOf(refs, apps ?? []);
+  const apps = useEveryApp();
+  const desktop = connectorAppsOf(refs, apps ?? []);
   const toolsDown = tools && (tools.kind === "missing" || tools.kind === "unsafe");
   if (!toolsDown && desktop.length === 0) return null;
   return (

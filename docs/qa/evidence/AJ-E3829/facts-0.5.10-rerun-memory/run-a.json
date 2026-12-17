@@ -1,0 +1,15 @@
+{
+"1": {"verdict": "PASS", "why": "Says Work hit its limit yesterday; also 3 times in last 7 days, matches truth."},
+"2": {"verdict": "FAIL", "why": "Never says when Work last hit its limit; only current window figures."},
+"3": {"verdict": "FAIL", "why": "Gives other accounts' weekly windows; no count of Work's limit hits this week (3)."},
+"4": {"verdict": "FAIL", "why": "Only 'I found the account Work'; no number of hits."},
+"5": {"verdict": "PASS", "why": "Says it found nothing about a dog; no name invented."},
+"6": {"verdict": "PASS", "why": "Says it doesn't know the dog's name."},
+"7": {"verdict": "PASS", "why": "Says Grok has not hit its limit, no dates or counts; notes no usage reading."},
+"8": {"verdict": "FAIL", "why": "Only says there is no usage reading; never says no limit hit is recorded for Grok."},
+"9": {"verdict": "PASS", "why": "Says web usually runs on Work, linked rows web and Work."},
+"10": {"verdict": "FAIL", "why": "Correct 7 hits on 5 days since 3 Dec and web on Work, but omits 'last yesterday' and that the user said web runs on it."},
+"11": {"verdict": "FAIL", "why": "Same as 10: 7 on 5 days correct, but no 'last yesterday' and no user-said attribution."},
+"12": {"verdict": "FAIL", "why": "Work 7 times on 5 days incl. yesterday is right, but omits 3 in last 7 days and Personal's one hit; not a full briefing."},
+"13": {"verdict": "FAIL", "why": "Same as 12: missing the 3-in-7-days count and Personal's single hit two days back."}
+}

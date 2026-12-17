@@ -35,6 +35,7 @@ export async function appsList(): Promise<StoredAppInfo[]> {
       folder_id: null,
       account_id: null,
       last_seen_ms: 0,
+      connector: !id.startsWith("cli:"),
     }));
   }
   const page = await call("apps_list", { page: ALL });

@@ -7,10 +7,10 @@
    terminal sessions in every app where it's on, which takes
    AI Juggler's line out of each app's `settings.json` (any edits you
    made since stay). It also takes AI Juggler's connector out of each
-   desktop app you added it to (in a Claude app, the `skills/ai-juggler`
+   app you added it to, desktop or CLI (for Claude, the `skills/ai-juggler`
    folder); if you changed one of its files since, it leaves that app's
-   connector in place and says so, and **Remove** in Settings › Desktop
-   apps takes it out. Then it lists what's left for you to remove.
+   connector in place and says so, and **Remove** on the app's card in its
+   pool takes it out. Then it lists what's left for you to remove.
 2. **Optional: undo what you set up through AI Juggler.** MCP servers,
    skills and settings it copied into an app, and rules files it
    changed, were your choice and stay where they are. To take any out, use

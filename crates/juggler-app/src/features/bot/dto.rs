@@ -36,6 +36,25 @@ pub enum BotRowKind {
     Project,
 }
 
+impl BotRowKind {
+    /// Its wire name (as serde writes it): the name the world model's
+    /// registry knows its rows by
+    /// ([`crate::features::ai::world::pack::entity_of_row`]).
+    #[must_use]
+    pub const fn wire(self) -> &'static str {
+        match self {
+            Self::Session => "session",
+            Self::Task => "task",
+            Self::Account => "account",
+            Self::Memory => "memory",
+            Self::FeedItem => "feed_item",
+            Self::Pool => "pool",
+            Self::App => "app",
+            Self::Project => "project",
+        }
+    }
+}
+
 /// A row's state, from the owning module's facts. Never merged: each row
 /// says its own (the lead is built from these, one clause per state).
 #[derive(
@@ -245,7 +264,8 @@ pub struct BotRowInfo {
     pub account_key: Option<String>,
     /// AJ-E3875: an Account's folders (`accounts.id`), in the Accounts
     /// screen's order: its usage, watches and sessions are kept under
-    /// them; never sent or kept.
+    /// them; a session's (0.5.10), the one folder it signs in with; never
+    /// sent or kept.
     #[serde(skip)]
     #[ts(skip)]
     pub folders: Vec<String>,
@@ -802,6 +822,22 @@ pub enum BotCard {
         /// web-app").
         labels: Vec<String>,
     },
+    /// AJ-E3871: a step of setting AI Juggler up with Bot (`bot::setup`):
+    /// its button opens the app's own flow; only the user's click does.
+    Setup {
+        /// The topic's id (`bot::setup::TOPICS`).
+        topic: String,
+        /// Its place in "3 of 8" (the name is 0).
+        number: u32,
+        /// How many "3 of 8" counts.
+        of: u32,
+        /// Its title, in plain words.
+        title: String,
+        /// The guide page it teaches from.
+        page: String,
+        /// Why it can't run yet, with the fix (shown disabled, D-127).
+        blocked: Option<String>,
+    },
 }
 
 /// ADR-0040 §6, §10: a background job the user started, as its topic and
@@ -953,6 +989,28 @@ pub struct BotAskInput {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub here: Option<BotHere>,
+    /// 0.5.10 (AJ-E3888): the setup way in the user clicked (`start`,
+    /// `resume` or `next`, the walk's fixed order): code takes that step
+    /// before the model's first, and the model words it. Set by the button
+    /// only, never read from the words.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub setup: Option<String>,
+}
+
+#[cfg(test)]
+impl BotAskInput {
+    /// The question alone, as typed with nothing else on it (tests).
+    pub(crate) fn asking(question: &str) -> Self {
+        Self {
+            question: question.to_owned(),
+            scope: None,
+            again: None,
+            refs: Vec::new(),
+            here: None,
+            setup: None,
+        }
+    }
 }
 
 /// 0.5.6 (`docs/design/bot-north-star.md` §2): the screen a question was

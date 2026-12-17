@@ -80,6 +80,9 @@ ALLOWED = (
     "crate::features::bot::acting",
     "crate::features::bot::claims",
     "crate::features::bot::clause",
+    # 0.5.10: a clause said twice left out of an answer, pure text like
+    # `clause`.
+    "crate::features::bot::repeats",
     "crate::features::bot::written",
     "crate::features::bot::general",
     "crate::features::bot::model",
@@ -147,6 +150,9 @@ ALLOWED = (
     "crate::features::bot::features::sections",
     "crate::features::bot::features::area",
     "crate::features::bot::features::node_line",
+    # 0.5.10 (AJ-E3872): string tests on a world line, no read or write.
+    "crate::features::bot::features::is_node_line",
+    "crate::features::bot::about::topic_lead",
     # Bot's own topics' sections (constants), ranked the same way.
     "crate::features::bot::about::TOPICS",
     # 0.5.9 (AJ-E3872): a line's records cited by their handles (pure
@@ -154,6 +160,33 @@ ALLOWED = (
     # own snapshot, the world model's match).
     "crate::features::ai::world::resolve::cite",
     "crate::features::ai::world::assemble::named_in",
+    # 0.5.10 (run 8, cases 7, 14, 55): the same records by kind word and
+    # name, so a listing can say none of its own is called that (a read).
+    "crate::features::ai::world::assemble::named_records",
+    # AJ-E3871: setting AI Juggler up with Bot: the walk's topics, state
+    # and acts (data and pure rules). `draft`'s setup step only drafts:
+    # the turn applies it after the run (`run_turn::kept_memory`).
+    "crate::features::bot::setup::COUNTED",
+    "crate::features::bot::setup::SetupAct",
+    "crate::features::bot::setup::Topic",
+    "crate::features::bot::setup::Walk",
+    "crate::features::bot::setup::act_of",
+    "crate::features::bot::setup::number",
+    "crate::features::bot::setup::topic",
+    "crate::features::bot::setup::LINE_LEAD",
+    # AJ-E3888: how the idle setup line starts (a constant).
+    "crate::features::bot::setup::IDLE_LEAD",
+    # AJ-E3888: the walk's topics, offered to the walk's guided step as
+    # its enum (constant data).
+    "crate::features::bot::setup::TOPICS",
+    # AJ-E3888: code's own words for a setup step taken this turn, when
+    # the model's wording was refused (a pure rule over the act).
+    "crate::features::bot::setup::said",
+    # 0.5.10 (run 11): whether a setup step's words are always code's own
+    # (the walk's start, a pause), and whether a draft pushes a paused walk
+    # (pure rules over the act and the words).
+    "crate::features::bot::setup::fixed",
+    "crate::features::bot::setup::pushes_paused_walk",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
@@ -191,6 +224,19 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::bot::user_card::Told",
     "crate::features::bot::user_card::TOLD_MAX",
     "crate::features::bot::user_card::lines",
+    # 0.5.10 (AJ-E3885): the card's told things read from the memory, and
+    # a noticed item's Pattern with its counts and dates (reads only).
+    "crate::features::bot::user_card::told",
+    "crate::features::ai::world::memories::pattern_of_record",
+    "crate::features::ai::world::memories::counted_words",
+    "crate::features::schedule::zone::local",
+    # AJ-E3871: the setup walk's state read for the card's core line (a
+    # read of Bot's own memory note) and the line itself (pure).
+    "crate::features::bot::setup::KEY",
+    "crate::features::bot::setup::core_line",
+    # AJ-E3888: the line naming a walk not under way (pure).
+    "crate::features::bot::setup::idle_line",
+    "crate::features::bot::setup_commands::read",
     # ADR-0042 §6.2: the stated report preferences, a pure read.
     "crate::features::reports::prefs::read",
     # 0.5.5 J22: a pool's messages read without marking any read, and the

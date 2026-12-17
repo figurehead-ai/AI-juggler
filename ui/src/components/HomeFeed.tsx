@@ -27,6 +27,7 @@ import { Button } from "./primitives";
 import { cardsOf, keepCards, splitAway, type FeedCard } from "../lib/feed-rollup";
 import { dayLabel, EMPTY_FEED } from "../lib/feed-words";
 import { inState, STATES, TABS, type StateChip } from "../lib/feed-chips";
+import { filteredEmptyWords, needsListedAbove } from "./feed-empty-words";
 import { rank, useFeedLeans, type Section } from "../lib/feed-leans";
 import { filtered, markRead, readIds, useFeedFilters } from "../lib/feed-state";
 import { newRun, useNewSince } from "../lib/feed-new-since";
@@ -82,7 +83,7 @@ function feedIsEmpty(stream: Pick<FeedStream, "list" | "waiting">, filters: Feed
 
 /** Loading, a failed read, or nothing yet (R8, R12); under Bot reports,
  * its own empty line (`reports`). */
-function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredAs, onShowAll, reports = false }: { stream: FeedData; quiet: boolean; onNewSession: () => void; onOpenApp: () => void; includeMine: (() => void) | null; filteredAs: string | null; onShowAll: () => void; reports?: boolean }): JSX.Element | null {
+function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredAs, onShowAll, reports = false, needsAbove = false }: { stream: FeedData; quiet: boolean; onNewSession: () => void; onOpenApp: () => void; includeMine: (() => void) | null; filteredAs: string | null; onShowAll: () => void; reports?: boolean; needsAbove?: boolean }): JSX.Element | null {
   const { list } = stream;
   // AJ-E1552: the skeleton only while the first page is read, Still
   // loading after 3 s; the error keeps its own words (what was loaded).
@@ -104,7 +105,7 @@ function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredA
   if (filteredAs !== null) {
     return (
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface px-4 py-3" data-testid="feed-empty" data-filtered="yes">
-        <p className="text-body text-ink-2">Nothing under {filteredAs} yet.</p>
+        <p className="text-body text-ink-2">{filteredEmptyWords(filteredAs, needsAbove)}</p>
         <Button size="sm" variant="secondary" onClick={onShowAll} data-testid="feed-show-all">Show all</Button>
       </div>
     );
@@ -239,7 +240,7 @@ function layOut(sections: readonly Section[], budget: number, unfolded: Readonly
   return { rows, hidden: Math.max(0, total - pos), left };
 }
 
-export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onReviewAll, onNewSession, onOpenApp, scroller, quiet, running = null }: {
+export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onReviewAll, onNewSession, onOpenApp, scroller, quiet, running = null, needsShown }: {
   stacked: boolean;
   /** A session's name as every list names it (when Home holds it). */
   nameOf: (item: FeedItemInfo) => string | null;
@@ -257,6 +258,9 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   quiet: boolean;
   /** Sessions running now (the Running chip's count), `null` unknown. */
   running?: number | null;
+  /** The needs Home's Needs you now lists above the feed (0.5.10: the
+   * Needs you lens's empty line points to them). */
+  needsShown?: number;
 }): JSX.Element {
   const [filters, setFilters] = useFeedFilters();
   // 0.5.5 (D-169): Bot reports, its own category (`lib/bot-reports`).
@@ -366,7 +370,8 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
       )}
       <States stream={stream} quiet={quiet} onNewSession={onNewSession} onOpenApp={onOpenApp} includeMine={empty && !filters.include_mine ? () => setFilters({ ...filters, include_mine: true }) : null}
         filteredAs={filtered(filters) ? [tab !== "all" ? TABS.find((one) => one.value === tab)?.label : null, state ? STATES.find((one) => one.value === state)?.label : null].filter(Boolean).join(" · ") || "this filter" : null}
-        onShowAll={() => setFilters(reports.chosen ? { ...filters, category: null, state: null } : { include_mine: filters.include_mine })} reports={reports.chosen} />
+        onShowAll={() => setFilters(reports.chosen ? { ...filters, category: null, state: null } : { include_mine: filters.include_mine })} reports={reports.chosen}
+        needsAbove={needsListedAbove(tab, state, needsShown)} />
       {/* AJ-E3705 Part B: Last messages off, said once, not per post. */}
       <HomeFeedReadNote needed={stream.shown.some((one) => one.kind === "worked")} />
       {(cards.length > 0 || away) && (

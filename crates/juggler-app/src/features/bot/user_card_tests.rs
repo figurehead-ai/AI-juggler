@@ -230,6 +230,11 @@ fn the_name_and_the_reply_language_can_be_forgotten() {
     memory::forget(&app.state, memory::NAME_KEY).unwrap();
     memory::forget(&app.state, memory::LANG_KEY).unwrap();
     assert_eq!(memory::kept_lang(&app.state.storage.lock().unwrap()), None);
+    // Nothing about them is left; the setup walk's state stays (AJ-E3888).
     let card = app.card();
-    assert!(card.is_empty(), "{card:?}");
+    assert!(
+        card.iter()
+            .all(|l| l.starts_with("- Setting AI Juggler up with you is ")),
+        "{card:?}"
+    );
 }

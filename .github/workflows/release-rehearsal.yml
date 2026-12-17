@@ -4,12 +4,16 @@
 # same script, the same checks, but nothing is notarized or published and
 # no secret is passed or read.
 #
-# Runs on pull requests that change the release workflows or the scripts
-# they run, and by hand (workflow_dispatch) on any branch.
+# Runs on a push to main that changes the release workflows or the scripts
+# they run, and by hand (workflow_dispatch) on any branch. No pull request
+# runs it (ci.yml's `on:` says why): a release's merge to main rehearses
+# what it changed before the next Nightly, which builds only a commit CI
+# passed.
 name: Release rehearsal
 
 on:
-  pull_request:
+  push:
+    branches: [main]
     paths:
       - .github/workflows/build-macos.yml
       - .github/actions/macos-app-toolchain/**
@@ -47,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: A version that is never published
         id: plan

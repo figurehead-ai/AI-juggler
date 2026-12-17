@@ -44,6 +44,15 @@ pub enum Wrong {
     /// It credited this Account with room; this other one has more and
     /// the answer never said so.
     NotMost(String, String),
+    /// 0.5.10 (run 8, 195, 133 and 184: "The account “Work” is out of
+    /// usage: 0% of its weekly window is left" of an Account with no
+    /// reading): a share, or out of usage, said of this Account, which
+    /// has no usage reading.
+    NoReading(String),
+    /// 0.5.10 (run 10, 2: "“work” – no usage reading" of the lower-case
+    /// Account, which has one; its case twin “Work” has none): no reading
+    /// said of this Account, which has one.
+    HasReading(String),
 }
 
 /// One Account's room: its fullest window's share left, and when that
@@ -218,10 +227,14 @@ fn shares(text: &str) -> Vec<(u32, bool)> {
             .any(|w| matches!(*w, "left" | "frei" | "remaining" | "übrig"))
         {
             out.push((n, true));
-        } else if span
-            .iter()
-            .any(|w| matches!(*w, "used" | "genutzt" | "verbraucht"))
-        {
+        } else if span.iter().any(|w| {
+            // 0.5.10 (run 9, 157: "“Work” … is at 0% usage" of an Account
+            // with no reading): a share of "usage" is one used.
+            matches!(
+                *w,
+                "used" | "genutzt" | "verbraucht" | "usage" | "use" | "utilization" | "nutzung"
+            )
+        }) {
             out.push((n, false));
         }
     }
@@ -251,15 +264,76 @@ fn fullest(row: &Row) -> Option<u32> {
 
 /// `text` names `title` (any case, whole words).
 fn names(text: &str, title: &str) -> bool {
-    let title = title.trim().to_lowercase();
-    if title.is_empty() {
-        return false;
-    }
-    let text = text.to_lowercase();
-    text.match_indices(&title).any(|(at, _)| {
-        let before = text[..at].chars().next_back();
-        let after = text[at + title.len()..].chars().next();
-        before.is_none_or(|c| !c.is_alphanumeric()) && after.is_none_or(|c| !c.is_alphanumeric())
+    names_exactly(&text.to_lowercase(), &title.to_lowercase())
+}
+
+/// `text` names `title` in its own case (whole words).
+fn names_exactly(text: &str, title: &str) -> bool {
+    let title = title.trim();
+    !title.is_empty()
+        && text.match_indices(title).any(|(at, _)| {
+            let before = text[..at].chars().next_back();
+            let after = text[at + title.len()..].chars().next();
+            before.is_none_or(|c| !c.is_alphanumeric())
+                && after.is_none_or(|c| !c.is_alphanumeric())
+        })
+}
+
+/// 0.5.10: whether `text` says how much of an Account's usage is used or
+/// left, or that it is out or near its limit (never denied: "has no
+/// usage reading", "can't say whether it's out").
+fn says_usage(text: &str) -> bool {
+    let words = crate::features::bot::check::words(text);
+    let denied = words.iter().any(|w| {
+        matches!(
+            w.as_str(),
+            "no" | "not"
+                | "never"
+                | "can't"
+                | "cannot"
+                | "isn't"
+                | "doesn't"
+                | "unknown"
+                | "kein"
+                | "keine"
+                | "nicht"
+        )
+    });
+    let lower = format!(" {} ", words.join(" "));
+    let out = [
+        " out of usage ",
+        " out of room ",
+        " runs out ",
+        " ran out ",
+        " run out ",
+        " at its limit ",
+        " near its limit ",
+        " hit its limit ",
+        " reached its limit ",
+        " nearly out ",
+        " almost out ",
+        " runs low ",
+        " running low ",
+    ]
+    .iter()
+    .any(|p| lower.contains(p));
+    // Any share said of it is a figure of its usage (run 9, 157).
+    !denied && (out || !shares(text).is_empty() || text.contains('%') || claims_room(text))
+}
+
+/// 0.5.10 (run 10, 2): whether `text` says there is no usage reading
+/// ("no usage reading", "has no reading", "without a reading", "isn't
+/// read"): a negation within three words before "reading".
+fn denies_reading(text: &str) -> bool {
+    let words = crate::features::bot::check::words(text);
+    words.iter().enumerate().any(|(at, w)| {
+        matches!(w.as_str(), "reading" | "readings")
+            && words[at.saturating_sub(3)..at].iter().any(|n| {
+                matches!(
+                    n.as_str(),
+                    "no" | "not" | "without" | "isn't" | "hasn't" | "kein" | "keine"
+                )
+            })
     })
 }
 
@@ -336,10 +410,49 @@ pub fn wrong_cited(
         return Some(credit);
     }
     for text in &texts {
-        let named: Vec<&&Row> = accounts.iter().filter(|r| names(text, &r.title)).collect();
+        let mut named: Vec<&&Row> = accounts.iter().filter(|r| names(text, &r.title)).collect();
+        // 0.5.10 (run 8: "Work" named both “Work” and “work”, and the
+        // figure went unchecked): names that differ only in case are told
+        // apart by the case said.
+        if named.len() > 1 {
+            let exact: Vec<&&Row> = named
+                .iter()
+                .copied()
+                .filter(|r| names_exactly(text, &r.title))
+                .collect();
+            // 0.5.10 (run 11: "Your "Work" account (lower-case w) is out
+            // of usage" of lower-case “work”, true): the case it says the
+            // name is in tells them apart before the case it wrote.
+            let lower = text.to_lowercase();
+            let says_lower = ["lower-case", "lowercase", "lower case"]
+                .iter()
+                .any(|p| lower.contains(p));
+            let says_capital = ["capital", "upper-case", "uppercase"]
+                .iter()
+                .any(|p| lower.contains(p));
+            let by_case: Vec<&&Row> = named
+                .iter()
+                .copied()
+                .filter(|r| {
+                    let all_lower = r.title == r.title.to_lowercase();
+                    (says_lower && all_lower) || (says_capital && !all_lower)
+                })
+                .collect();
+            if says_lower != says_capital && by_case.len() == 1 {
+                named = by_case;
+            } else if exact.len() == 1 {
+                named = exact;
+            }
+        }
         let [row] = named.as_slice() else { continue };
         let windows = held(row);
+        if !windows.is_empty() && denies_reading(text) {
+            return Some(Wrong::HasReading(row.title.clone()));
+        }
         if windows.is_empty() {
+            if says_usage(text) {
+                return Some(Wrong::NoReading(row.title.clone()));
+            }
             continue;
         }
         if let Some((n, _)) = shares(text).into_iter().find(|(n, left)| {

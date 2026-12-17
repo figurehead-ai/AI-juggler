@@ -1,10 +1,13 @@
 /**
- * 0.5.6 — the upkeep log ("dreaming"): each pass with when it ran and what
- * it did (moved up, stepped down, put away, folded, merged), newest first,
- * 20 a page in the shared window. What a pass put away is linked to its
- * items (each opens as a list row does); which items moved up, stepped
- * down or were merged isn't recorded, only how many, and the log says so.
- * Loaded only when Upkeep is chosen.
+ * 0.5.6, 0.5.10 — the upkeep log ("dreaming"): each pass with when it ran
+ * and what it did (what happened counted, old events rolled up into their
+ * patterns, Bot's own ideas confirmed, put away or retired, new ones it
+ * noticed and the ones its check left out; moved up, stepped down, put
+ * away, folded, merged), newest first, 20 a page in the shared window.
+ * The memories a pass moved and what it put away are listed as they are
+ * now (each opens as a list row does), the first 5 of each pass; tier
+ * steps and merges are counted only, and the log says so. Loaded only
+ * when Upkeep is chosen.
  */
 import { useCallback, useState, type JSX } from "react";
 import { WindowedRows } from "../../WindowedRows";
@@ -19,6 +22,14 @@ import { DREAMS, MEMORY } from "./memory-words";
 
 function changes(d: BotDreamInfo): string[] {
   const all: [number, (n: number) => string][] = [
+    [d.events, DREAMS.events],
+    [d.rolled_up, DREAMS.rolledUp],
+    [d.shaped, DREAMS.shaped],
+    [d.reflected, DREAMS.reflected],
+    [d.reflected_dropped, DREAMS.reflectedDropped],
+    [d.confirmed, DREAMS.confirmed],
+    [d.contradicted, DREAMS.contradicted],
+    [d.retired, DREAMS.retired],
     [d.promoted, DREAMS.promoted],
     [d.decayed, DREAMS.decayed],
     [d.archived, DREAMS.archived],
@@ -40,6 +51,26 @@ function Pass({ dream, now, rowKey, onMap }: { dream: BotDreamInfo; now: number;
         <span className="text-meta text-ink-2">{done.length === 0 ? DREAMS.quiet : done.join(" · ")}</span>
       </div>
       {dream.stopped && <span className="text-meta text-muted">{DREAMS.stopped}</span>}
+      {dream.moved.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="section-label">{DREAMS.moved}</span>
+          <ul className="flex flex-col gap-1" aria-label={DREAMS.moved} data-testid="bot-dream-moved">
+            {dream.moved.map((m, i) => (
+              <li key={`${m.verb}-${m.item?.key ?? i}`} className="flex items-baseline gap-2 text-meta">
+                <span className="shrink-0 rounded-full bg-surface-2 px-2 text-label text-ink-2">{DREAMS.movedVerb[m.verb] ?? m.verb}</span>
+                {m.item ? (
+                  <button type="button" className="min-w-0 truncate rounded text-left text-ink-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60" aria-expanded={open === m.item.key} onClick={() => m.item && setOpen(open === m.item.key ? null : m.item.key)}>
+                    {m.item.text}
+                  </button>
+                ) : (
+                  <span className="text-muted">{DREAMS.movedGone}</span>
+                )}
+              </li>
+            ))}
+            {dream.moved_more > 0 && <li className="text-label text-muted">{DREAMS.movedMore(dream.moved_more)}</li>}
+          </ul>
+        </div>
+      )}
       {dream.put_away.length > 0 && (
         <div className="flex flex-col gap-1">
           <span className="section-label">{DREAMS.putAway}</span>
@@ -53,11 +84,11 @@ function Pass({ dream, now, rowKey, onMap }: { dream: BotDreamInfo; now: number;
             ))}
             {dream.put_away_more > 0 && <li className="self-center text-label text-muted">{DREAMS.putAwayMore(dream.put_away_more)}</li>}
           </ul>
-          {open && (
-            <div className="rounded-xl bg-selected p-3">
-              <MemoryDetail itemKey={open} now={now} onMap={onMap} />
-            </div>
-          )}
+        </div>
+      )}
+      {open && (
+        <div className="rounded-xl bg-selected p-3">
+          <MemoryDetail itemKey={open} now={now} onMap={onMap} />
         </div>
       )}
     </li>

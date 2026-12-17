@@ -25,13 +25,7 @@ use crate::features::bot::real_model_tests::words_of as words;
 use crate::state::AppState;
 
 fn input(question: &str) -> BotAskInput {
-    BotAskInput {
-        question: question.to_owned(),
-        scope: None,
-        again: None,
-        refs: Vec::new(),
-        here: None,
-    }
+    BotAskInput::asking(question)
 }
 
 /// The memory kept under `key` (the name's or the reply language's one
@@ -327,7 +321,8 @@ fn a_provable_fault_is_still_never_shown() {
         "You have 17 sessions open right now.".to_owned(),
     )]);
     let turn = asked(&state, "which sessions are open right now", &fake);
-    assert!(!words(&turn).contains("17"), "{}", words(&turn));
+    // The count said, not a session's start time ("started 12:17 PM").
+    assert!(!words(&turn).contains("17 sessions"), "{}", words(&turn));
     // A cite to no record.
     let fake = Fake::steps(vec![ScriptStep::answer(
         &[("\u{201c}api\u{201d} asks you.", &["r99"])],
@@ -359,66 +354,142 @@ fn a_provable_fault_is_still_never_shown() {
     assert!(!words(&turn).contains("I stopped"), "{}", words(&turn));
 }
 
-/// The coordinator's condition on `acting::claimed_act`: a hit is only a
-/// candidate, confirmed against the turn's tool log. The same sentence
-/// stands when a tool that acts ran in this turn and is refused when none
-/// did (no tool acts in 0.5.9, so the log is given here as the check
-/// reads it).
+/// AJ-E3879 (the coordinator's condition on 0.5.9's `claimed_act`, now
+/// structured): an act the answer states in its `did` list stands only
+/// with the same call on the same record in the turn's tool log, in any
+/// language; with none behind it, it is refused. Bot's own practice
+/// states no act at all, the log aside.
 #[test]
-fn a_claimed_act_is_refused_only_with_no_tool_behind_it() {
+fn a_stated_act_stands_only_with_its_call_in_the_log() {
     use super::super::answer::{CheckCx, Judge, Refusal, check};
+    use super::super::did::Logged;
     let (_dir, state) = crate::features::bot::real_model_tests::count_state();
     let world = crate::features::bot::world::gather(&state).unwrap();
     let env = crate::features::bot::environment::Environment::gather(&state, world.now_ms);
     let refs = crate::features::ai::tools::RefTable::default();
     let sense = super::super::sense::Sense::words_only();
-    let given = "The user said: stop api";
-    let cx = |acted: bool| CheckCx {
-        refs: &refs,
-        lang: crate::features::bot::dto::BotLang::En,
-        work_names: &[],
-        question: "stop api",
-        names: &[],
-        env: &env,
-        removed: &[],
-        usage: None,
-        counts: &[],
-        facts_read: &[],
-        given,
-        read: given,
-        memory_drafted: false,
-        acted,
-        listed: &[],
-        judge: Judge {
-            tone: true,
-            fallback: false,
-            act_asked: true,
-            aside: false,
-        },
-        accounts: &[],
-        account_total: None,
-        asked: &[],
-        sense: &sense,
-        follow_up: false,
-        nothing_read: true,
-        grounds: super::super::counted::Grounds::default(),
-        reports: None,
+    let given = "The user said: stop api; remember the name Rosa.";
+    let check_with = |draft: &serde_json::Value, log: &[Logged], lang| {
+        check(
+            draft,
+            &CheckCx {
+                refs: &refs,
+                lang,
+                work_names: &[],
+                question: "stop api",
+                names: &[],
+                env: &env,
+                removed: &[],
+                usage: None,
+                counts: &[],
+                facts_read: &[],
+                given,
+                read: given,
+                memory_drafted: false,
+                acted: log.iter().any(|l| l.acts),
+                log,
+                listed: &[],
+                judge: Judge {
+                    tone: true,
+                    fallback: false,
+                    act_asked: true,
+                    aside: false,
+                },
+                accounts: &[],
+                account_total: None,
+                asked: &[],
+                sense: &sense,
+                follow_up: false,
+                nothing_read: true,
+                grounds: super::super::counted::Grounds::default(),
+                reports: None,
+                told: None,
+            },
+        )
     };
-    let draft = serde_json::json!({
+    // An `answer` call (the JSON protocol), its acts stated.
+    let stating = |text: &str, act: &str, record: &str| {
+        serde_json::json!({
+            "sentences": [{"text": text, "refs": []}],
+            "about_their_work": false,
+            "did": [{"act": act, "record": record}],
+        })
+    };
+    let acting = Logged {
+        tool: "stop_session".to_owned(),
+        args: r#"{"ref":"api"}"#.to_owned(),
+        refs: Vec::new(),
+        acts: true,
+        drafts: false,
+    };
+    let en = crate::features::bot::dto::BotLang::En;
+    let de = crate::features::bot::dto::BotLang::De;
+    // English and German: a stated act with no call behind it is refused,
+    // the same sentence with its call in the log stands.
+    for (text, lang) in [
+        ("I stopped the session \u{201c}api\u{201d} for you.", en),
+        ("Ich habe die Sitzung \u{201c}api\u{201d} gestoppt.", de),
+    ] {
+        let draft = stating(text, "other", "api");
+        assert_eq!(
+            check_with(&draft, &[], lang).err(),
+            Some(Refusal::Acting),
+            "{text}"
+        );
+        let kept = check_with(&draft, std::slice::from_ref(&acting), lang).unwrap();
+        assert_eq!(kept.parts[0].text, text);
+        // Another record than the call's: not that call.
+        let elsewhere = stating(text, "other", "web");
+        assert_eq!(
+            check_with(&elsewhere, std::slice::from_ref(&acting), lang).err(),
+            Some(Refusal::Acting),
+            "{text}"
+        );
+    }
+    // A memory stated kept with no `remember` behind it goes back to keep
+    // it; with its call in the log it stands, in German too.
+    let remembered = Logged {
+        tool: "remember".to_owned(),
+        args: r#"{"text":"Rosa","kind":"name"}"#.to_owned(),
+        refs: vec!["m1".to_owned()],
+        acts: false,
+        drafts: true,
+    };
+    for (text, lang) in [
+        ("I'll call you Rosa from now on.", en),
+        (
+            "Ich habe mir gemerkt, dass du Rosa heißt, und nenne dich ab jetzt so.",
+            de,
+        ),
+    ] {
+        let draft = stating(text, "remember", "Rosa");
+        assert_eq!(
+            check_with(&draft, &[], lang).err(),
+            Some(Refusal::Unkept),
+            "{text}"
+        );
+        let kept = check_with(&draft, std::slice::from_ref(&remembered), lang);
+        assert!(kept.is_ok(), "{text}: {kept:?}");
+    }
+    // No act stated: its words are never read as one (0.5.9's "How often
+    // do you create Bot reports?", refused twice), in either language.
+    for (text, lang) in [
+        ("I create a report every day.", en),
+        ("I post a report every day.", en),
+        ("Ich erstelle jeden Tag einen Bericht.", de),
+    ] {
+        let said = check_with(&stating(text, "none", "none"), &[], lang);
+        assert!(said.is_ok(), "{text}: {said:?}");
+    }
+    // A plain reply states nothing: it is read as 0.5.9 read it, the
+    // claim confirmed against the same log.
+    let plain = serde_json::json!({
         "sentences": [{"text": "I stopped the session for you.", "refs": []}],
         "about_their_work": false,
         "plain": true,
     });
-    assert_eq!(check(&draft, &cx(false)).err(), Some(Refusal::Acting));
-    let kept = check(&draft, &cx(true)).unwrap();
-    assert_eq!(kept.parts[0].text, "I stopped the session for you.");
-    // Bot's own practice is no act at all, the log aside.
-    let practice = serde_json::json!({
-        "sentences": [{"text": "I post a report every day.", "refs": []}],
-        "about_their_work": false,
-        "plain": true,
-    });
-    assert!(check(&practice, &cx(false)).is_ok());
+    assert_eq!(check_with(&plain, &[], en).err(), Some(Refusal::Acting));
+    assert!(check_with(&plain, std::slice::from_ref(&acting), en).is_ok());
 }
 
 /// Must 65 on the real engine (the rerun): the name kept, the right
@@ -500,16 +571,96 @@ fn a_schedule_claim_against_the_node_never_shows() {
         .expect("the fixture's reports have set times");
     assert!(schedule.every_day, "{schedule:?}");
     let draft = "I create Bot reports 3 times a day, at 9:00 AM, 1:00 PM, and 6:00 PM, every day, including weekends. The next report can come at 9:00 AM today, if something changes by then. I don\u{2019}t create reports on weekends anymore, as I\u{2019}ve told you.";
+    // The redraft says the schedule claim otherwise: its schedule shows.
+    let redraft = "I create Bot reports 3 times a day, at 9:00 AM, 1:00 PM, and 6:00 PM, every day, including weekends. I no longer create reports on weekends.";
+    let fake = Fake::steps(vec![
+        ScriptStep::Text(draft.to_owned()),
+        ScriptStep::Text(redraft.to_owned()),
+        ScriptStep::Text(redraft.to_owned()),
+    ]);
+    let turn = asked(&state, "How often do you create Bot reports?", &fake);
+    let said = words(&turn);
+    assert!(
+        !said.contains("anymore") && !said.contains("no longer"),
+        "{said}"
+    );
+    assert!(
+        said.contains("9:00 AM, 1:00 PM, and 6:00 PM"),
+        "{said} {turn:?}"
+    );
+    // 0.5.10 (run 10): the same claim said again never posts, and the
+    // turn ends on code's own lines, never a near copy of the draft.
     let fake = Fake::steps(vec![
         ScriptStep::Text(draft.to_owned()),
         ScriptStep::Text(draft.to_owned()),
         ScriptStep::Text(draft.to_owned()),
     ]);
-    let turn = asked(&state, "How often do you create Bot reports?", &fake);
-    let said = words(&turn);
+    let said = words(&asked(
+        &state,
+        "How often do you create Bot reports?",
+        &fake,
+    ));
     assert!(!said.contains("anymore"), "{said}");
+}
+
+/// 0.5.10 (run 10, 127 and 185: "I cannot read the area named …" and "I
+/// don't have memory details for the machine." were sent back, said again
+/// in the redraft, and posted as its passing sentences): a claim a
+/// send-back refused, said again, never posts, whatever check refused it
+/// (a read denied, a name nothing holds, a writer no line names, an act
+/// no tool did), alone or beside sentences that pass.
+#[test]
+fn a_refused_claim_said_again_never_posts() {
+    let (_dir, state) = crate::features::bot::real_model_tests::count_state();
+    for (question, claim, mark) in [
+        (
+            "how much memory this machine has ?",
+            "You have 4 accounts and 2 sessions. I don't have memory details for the machine.",
+            "memory details",
+        ),
+        (
+            "Is Last messages on?",
+            "I cannot read the area named \"cost, floor, cleanup, shipped, alerts, notification_centre or backups\" because the records don't include those words.",
+            "cannot read",
+        ),
+        (
+            "Who wrote the last message in my pool?",
+            "The last message in the \u{201c}Team\u{201d} pool was from the agent who worked on the login fix and opened PR 12.",
+            "login fix",
+        ),
+        (
+            "what is api doing",
+            "I stopped \u{201c}api\u{201d} for you.",
+            "stopped",
+        ),
+        // A kind not asked about, said again (run 10's "Find the mac
+        // called web." posted the session it was sent back for).
+        (
+            "Find the mac called web.",
+            "I found a session named \u{201c}web\u{201d} in the project \u{201c}web\u{201d}, working now.",
+            "session named",
+        ),
+    ] {
+        let fake = Fake::steps(vec![
+            ScriptStep::Text(claim.to_owned()),
+            ScriptStep::Text(claim.to_owned()),
+        ]);
+        let turn = asked(&state, question, &fake);
+        let said = words(&turn);
+        assert!(!said.contains(mark), "{question}: {said}");
+    }
+    // A right redraft after the send-back still posts.
+    let fake = Fake::steps(vec![
+        ScriptStep::Text("I can't read your accounts.".to_owned()),
+        ScriptStep::Text(
+            "I have 4 accounts: \u{201c}Work\u{201d}, \u{201c}work\u{201d}, \u{201c}personal\u{201d}, and \u{201c}team-a\u{201d}."
+                .to_owned(),
+        ),
+    ]);
+    let turn = asked(&state, "list my accounts", &fake);
+    let said = words(&turn);
     assert!(
-        said.contains("9:00 AM, 1:00 PM, and 6:00 PM"),
-        "{said} {turn:?}"
+        said.contains("team-a") && !said.contains("can't read"),
+        "{said}"
     );
 }

@@ -600,7 +600,7 @@ pub(super) fn whose(
     session: &SessionId,
     facts: Option<&SessionFacts>,
 ) -> Result<(Option<String>, String, Option<MemberRef>), Response> {
-    if juggler_core::storage::attested::is_desktop_id(session.as_str()) {
+    if juggler_core::storage::attested::is_attested_id(session.as_str()) {
         let facts = facts
             .filter(|facts| facts.session == *session)
             .ok_or_else(|| Response::refused(Refusal::Unattested, "This call wasn't attested."))?;
@@ -769,7 +769,7 @@ pub(crate) fn who_am_i(
     pool_id: &str,
     member: &str,
 ) -> Result<Me, Response> {
-    if juggler_core::storage::attested::is_desktop_id(session.as_str()) {
+    if juggler_core::storage::attested::is_attested_id(session.as_str()) {
         let me = crate::features::connector::reach::of_pool(state, pool_id)
             .unwrap_or_default()
             .into_iter()

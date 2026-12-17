@@ -77,6 +77,11 @@ pub struct Outcome {
     /// its failure (`failure`). Agent-written, data; what a waiting
     /// record's sentence says it asks.
     pub asked: Option<String>,
+    /// Bot memory v2 (§10a, 0.5.10): what Bot remembers of the window
+    /// about this record, its project or its Account (the window's
+    /// events, each new or a repeat by its pattern), counted by code
+    /// ([`super::remembered`]).
+    pub remembered: Vec<super::remembered::Remembered>,
 }
 
 impl Outcome {
@@ -108,6 +113,7 @@ impl Outcome {
             asked: matches!(line.quote_kind.as_deref(), Some("asks" | "failure"))
                 .then(|| line.quote.clone())
                 .flatten(),
+            remembered: Vec::new(),
         }
     }
 
@@ -462,6 +468,9 @@ impl Outcome {
         if let Some(files) = self.files_changed() {
             out.push(("files changed", files.into()));
         }
+        for fact in &self.remembered {
+            out.push(("Bot remembers (counted)", fact.line.clone().into()));
+        }
         out
     }
 
@@ -473,6 +482,11 @@ impl Outcome {
             .into_iter()
             .flatten()
             .filter_map(|n| usize::try_from(n).ok())
+            .chain(
+                self.remembered
+                    .iter()
+                    .flat_map(|r| r.numbers.iter().copied()),
+            )
             .collect()
     }
 

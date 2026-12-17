@@ -62,6 +62,8 @@ pub struct Ask<'a> {
     pub live: Option<(String, String)>,
     /// 0.5.6: the screen it was asked from.
     pub here: Option<super::dto::BotHere>,
+    /// 0.5.10 (AJ-E3888): the setup way in clicked, if one was.
+    pub setup: Option<String>,
 }
 
 /// 0.5.5 J23: a foreground run's steps, told to the window as they end
@@ -172,12 +174,23 @@ pub(super) fn shown(end: &RunEnd, model_name: String) -> Shown {
             } else {
                 out.outcome = BotOutcome::Answered;
                 out.written = Some(BotWritten {
-                    parts: vec![super::dto::BotWrittenPart {
-                        text: "Here's what I found:".to_owned(),
-                        cites: (1..=rows.len())
-                            .filter_map(|n| u32::try_from(n).ok())
-                            .collect(),
-                    }],
+                    // 0.5.10 (runs 12 and 13): each record one plain
+                    // sentence of its kind and its facts, citing it;
+                    // never a lead-in, alone or over bare names.
+                    parts: rows
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, row)| !row.title.trim().is_empty())
+                        .map(|(at, row)| super::dto::BotWrittenPart {
+                            text: super::agent::found::row_said(
+                                row,
+                                end.now_ms,
+                                end.offset_hours,
+                                super::dto::BotLang::En,
+                            ),
+                            cites: u32::try_from(at + 1).into_iter().collect(),
+                        })
+                        .collect(),
                     model_name,
                     on_this_mac: true,
                 });
@@ -200,6 +213,17 @@ pub(super) fn card_of(end: &RunEnd) -> Option<super::dto::BotCard> {
     match &end.draft {
         Some(ConfirmDraft::ReportPrefs { changes }) => super::report_card::card(changes.clone()),
         _ => None,
+    }
+}
+
+/// The card a question's turn shows: [`card_of`]'s, or (AJ-E3871) a
+/// setup step's, from the walk before this turn.
+fn turn_card(state: &AppState, world: &World, end: &RunEnd) -> Option<super::dto::BotCard> {
+    match &end.draft {
+        Some(crate::features::ai::tools::ConfirmDraft::Setup { act }) => {
+            super::setup_commands::card_for(state, world, act)
+        }
+        _ => card_of(end),
     }
 }
 
@@ -271,6 +295,26 @@ fn asked_lang(state: &AppState) -> Option<super::dto::BotLang> {
     crate::features::reports::reader::of_locale(&tag)
 }
 
+/// The turn's reads in the conversation's topic, told what is already
+/// given: the exchanges the history sends whole, then (0.5.10) the
+/// questions the ledger lists, so the smart context says neither again
+/// as "earlier".
+fn reads_in_topic(
+    state: &Arc<AppState>,
+    now: i64,
+    recent: &[(String, String)],
+    turns: &[juggler_core::storage::memory::Turn],
+) -> super::tools::app_reads::AppReads {
+    let mut given = recent.to_vec();
+    for question in super::ledger::covered(turns, super::talked::RECENT) {
+        if !given.iter().any(|(q, _)| *q == question) {
+            given.push((question, String::new()));
+        }
+    }
+    super::tools::app_reads::AppReads::new(state, now)
+        .in_topic(turns.first().map(|t| t.topic.as_str()), &given)
+}
+
 /// Answers `ask` through the loop (0.5.6: Bot's only path): the turn as
 /// the window shows it. An engine whose window holds no `BotStep` row
 /// can't run Bot's steps: the turn says so (too long), nothing else
@@ -310,17 +354,21 @@ pub fn answer(
         // the screen (the coordinator's ruling on follow-ups).
         thread: super::talked::thread(&turns, Some(ask.world)),
         here,
-        place: super::agent::Place::of(ask.here.as_ref()),
+        place: super::agent::Place::of(ask.here.as_ref()).clicked(ask.setup.clone()),
         context: Vec::new(),
     };
     // 0.5.7 (D-184): the records as they relate now, in the world model
-    // before the walk (nothing written when nothing changed), so a first
-    // question on a fresh install walks the user's records.
-    crate::features::ai::world::maintain::sync_entities(state, ask.world, &|| false);
-    // 0.5.7 (north star §1): the world model's labels embedded a few at
-    // a time, so the question's meaning seeds the walk beside its words.
-    super::graph_meaning::fill(state, model, super::graph_meaning::FILL_PER_TURN);
-    let reads_now = super::tools::app_reads::AppReads::new(state, now);
+    // before the walk, so a first question on a fresh install walks the
+    // user's records. 0.5.10 (AJ-E3886, Bot memory v2 §13.9): only when
+    // they changed since the last sync (a fingerprint, no diff), and only
+    // then the changed nodes' meanings embedded, so the question's meaning
+    // seeds the walk beside its words; the upkeep catches up the rest.
+    if crate::features::ai::world::maintain::sync_if_changed(state, ask.world) {
+        super::graph_meaning::fill_in(state, model, ask.world, super::graph_meaning::FILL_PER_TURN);
+    }
+    // 0.5.10 (AJ-E3886): the conversation's topic seeds the context with
+    // its own earlier turns (production passed none, so none ever did).
+    let reads_now = reads_in_topic(state, now, &goal.thread.recent, &turns);
     let registry = crate::features::ai::tools::registry::shared();
     let cx = RunCx {
         reads: &reads_now,
@@ -388,7 +436,7 @@ pub fn answer(
         ..ask.meta
     };
     meta.answered_by(shown.written.as_ref(), shown.general.as_ref());
-    meta.card = card_of(&end);
+    meta.card = turn_card(state, ask.world, &end);
     if shown.unknown.is_none() {
         meta.shortcut = about_bot_link(&end, shown.general.is_some());
     }
@@ -451,6 +499,11 @@ fn kept_memory(
         }
         Some(ConfirmDraft::Forget { key, .. }) => {
             super::memory::forget(state, key)?;
+            Ok(None)
+        }
+        // AJ-E3871: the setup walk's step, kept as the user's own memory.
+        Some(ConfirmDraft::Setup { act }) => {
+            super::setup_commands::apply(state, act, turn, world.now_ms)?;
             Ok(None)
         }
         _ => Ok(None),
@@ -582,13 +635,7 @@ mod tests {
     use crate::features::bot::fake::{Fake, ScriptStep};
 
     fn input(question: &str) -> BotAskInput {
-        BotAskInput {
-            question: question.to_owned(),
-            scope: None,
-            again: None,
-            refs: Vec::new(),
-            here: None,
-        }
+        BotAskInput::asking(question)
     }
 
     /// 0.5.7 (the bank's "whats a webhook"): a general answer after the

@@ -22,6 +22,7 @@ pub mod count;
 pub mod dream_log;
 pub mod dto;
 pub mod environment;
+pub mod feature_nodes;
 pub mod features;
 #[cfg(test)]
 mod gate_case;
@@ -48,12 +49,15 @@ pub mod mention;
 pub mod model;
 pub mod question;
 pub mod ready;
+pub(crate) mod repeats;
 pub mod reply_lang;
 pub mod report_card;
 pub mod run_turn;
 pub mod running;
 pub mod search;
 pub mod seed;
+pub mod setup;
+pub mod setup_commands;
 pub mod status;
 pub mod talked;
 pub mod tools;
@@ -76,7 +80,7 @@ mod fake_embeddings;
 #[cfg(test)]
 mod open_targets_tests;
 #[cfg(test)]
-mod personas;
+pub(crate) mod personas;
 #[cfg(test)]
 mod real_model_guard_tests;
 #[cfg(test)]
@@ -85,5 +89,9 @@ mod real_model_loop_tests;
 pub(crate) mod real_model_tests;
 #[cfg(test)]
 mod router_boundary_tests;
+#[cfg(test)]
+mod setup_run11_tests;
+#[cfg(test)]
+mod setup_turn_tests;
 #[cfg(test)]
 pub(crate) mod tests;

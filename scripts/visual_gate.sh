@@ -51,9 +51,16 @@ esac
 # (scripts/visual_gate_matched.py, its selftest in verify-static).
 START=$(date +%s)
 LOG=$(mktemp "${TMPDIR:-/tmp}/aij-visual-gate.XXXXXX")
-trap 'rm -f "$LOG"' EXIT
+# One of our containers at a time; this one is removed when the script
+# ends or is stopped (2026-12-15: see scripts/docker_quiet.sh). At most 4
+# of Docker's VM CPUs, so its daemon always has headroom (2026-12-16).
+../scripts/docker_quiet.sh
+NAME="aij-visual-gate-$$"
+bounded() { if command -v timeout >/dev/null 2>&1; then timeout 30 "$@"; else "$@"; fi; }
+trap 'rm -f "$LOG"; bounded docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
+trap 'exit 143' TERM INT HUP
 set +e
-docker run --rm --pull never --ipc=host --platform linux/amd64 \
+docker run --rm --name "$NAME" --label aij.step=visual-gate --cpus 4 --pull never --ipc=host --platform linux/amd64 \
   -v "$PWD":/work -w /work \
   -v aij-visual-node-modules-amd64:/work/node_modules \
   -v aij-visual-corepack-amd64:/corepack:ro -v "$(cd .. && pwd)/scripts/ci":/gate-ci:ro \

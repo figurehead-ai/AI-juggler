@@ -175,4 +175,16 @@ commits?: FeedCommitsInfo | null,
  * AJ-E3706 (G5): the note an agent left when it finished a task or
  * sent it for review (`task_update`'s `note`, redacted when written).
  */
-note?: string | null, };
+note?: string | null, 
+/**
+ * AJ-E3715: a day's repeats of one notice, folded on the server into
+ * its newest (`features/feed/folds.rs`): how many it stands for
+ * ("Over now: … (9 times)"). Set on every folded item, 1 when the day
+ * had one; none for an item that doesn't fold.
+ */
+times?: number | null, 
+/**
+ * AJ-E3715: a folded item's first time, epoch ms (its time is the
+ * newest's).
+ */
+first_ms?: number, };

@@ -248,6 +248,54 @@ pub(crate) fn desktop_app(
     app
 }
 
+/// AJ-E3015: a Claude Code CLI App: its Account `id` (Claude Code's,
+/// `label`, at `config`) and the CLI App on that folder. The App's id.
+pub(crate) fn cli_app(
+    storage: &juggler_core::storage::Storage,
+    id: &str,
+    label: &str,
+    config: std::path::PathBuf,
+) -> String {
+    storage
+        .accounts()
+        .insert(&account(
+            id,
+            juggler_adapters::CLAUDE_CODE_ID,
+            label,
+            config,
+        ))
+        .unwrap();
+    storage
+        .apps()
+        .upsert_cli(juggler_adapters::CLAUDE_CODE_ID, id, 1)
+        .unwrap()
+}
+
+/// A pool "Team" with the terminal session `s-cli` and the conversation
+/// `id` of folder `folder` as its members (the attested-member tests'
+/// shape); its id.
+pub(crate) fn team_with_conversation(
+    storage: &juggler_core::storage::Storage,
+    folder: &str,
+    id: &str,
+) -> String {
+    use juggler_core::storage::{MemberRef, PoolRole};
+    let pool = storage.pools().create("Team", None).unwrap().id;
+    for member in [
+        MemberRef::Session(SessionId::new("s-cli")),
+        MemberRef::Conversation {
+            folder: folder.into(),
+            id: id.into(),
+        },
+    ] {
+        storage
+            .pools()
+            .join(&pool, &member, &[], PoolRole::Member, None)
+            .unwrap();
+    }
+    pool
+}
+
 /// The facts an attestation keeps for `conversation`'s Code-tab session
 /// in the profile of folder `folder`, of App `app`.
 pub(crate) fn desktop_facts(
@@ -260,7 +308,7 @@ pub(crate) fn desktop_facts(
         tool: Some(juggler_adapters::CLAUDE_CODE_ID.into()),
         conversation: Some((folder.into(), conversation.into())),
         ..juggler_core::pools::SessionFacts::bare(
-            juggler_core::storage::attested::desktop_id(folder, conversation),
+            juggler_core::storage::attested::attested_id(folder, conversation),
             None,
         )
     }
@@ -278,14 +326,14 @@ pub(crate) fn keep_desktop(
     tool_start: i64,
 ) {
     state.agent_bridge.desktop.lock().unwrap().insert(
-        juggler_core::storage::attested::desktop_id(folder, conversation)
+        juggler_core::storage::attested::attested_id(folder, conversation)
             .as_str()
             .to_owned(),
         (
             app.to_owned(),
             juggler_adapter::peer::AttestedSession {
                 conversation: conversation.into(),
-                host_session: "local_t1".into(),
+                host_session: Some("local_t1".into()),
                 tool_pid,
                 tool_start,
                 cwd: None,
@@ -316,6 +364,23 @@ pub(crate) fn holding(dir: &std::path::Path, canary: &str) -> Vec<std::path::Pat
                 .any(|w| w == canary.as_bytes())
         })
         .collect()
+}
+
+/// The WAL folded into `state`'s database, then the files in `dir` that
+/// still hold `canary` (see [`holding`]).
+pub(crate) fn holding_after_checkpoint(
+    state: &crate::state::AppState,
+    dir: &std::path::Path,
+    canary: &str,
+) -> Vec<std::path::PathBuf> {
+    state
+        .storage
+        .lock()
+        .expect("the store")
+        .raw_conn()
+        .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+        .expect("a checkpoint");
+    holding(dir, canary)
 }
 
 /// The Rust sources under `dir`.

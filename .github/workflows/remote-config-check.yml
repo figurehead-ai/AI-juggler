@@ -5,19 +5,17 @@
 # older app would read that turns on a switch it declares OffOnly fails
 # it. (The files' fit to this build's schema is juggler-app's
 # `the_published_schema_is_the_apps_own`, in CI's tests.) No secret, no
-# environment, nothing published: publish-config.yml runs the same dry
-# run again before it signs.
+# environment, nothing published. publish-config.yml calls this as its
+# first job, so a file that fails it can't be published, and runs the
+# dry run again on the file it signs. No pull request runs it (ci.yml's
+# `on:` says why); before a push, `scripts/preflight.sh --static` runs
+# the same dry run when config/remote/ changed.
 name: Remote config check
 
 on:
-  pull_request:
-    paths:
-      - "config/remote/**"
-      - "crates/juggler-remote-config/**"
-      - "scripts/remote_config_released.sh"
-      - ".github/workflows/remote-config-check.yml"
+  workflow_call:
   push:
-    branches: [main, "release/**"]
+    branches: [main]
     paths:
       - "config/remote/**"
       - "crates/juggler-remote-config/**"

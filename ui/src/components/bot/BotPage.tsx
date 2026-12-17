@@ -221,9 +221,11 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
           <IconMore width={16} height={16} aria-hidden="true" />
         </button>
         {/* The side column's toggle, after ⋯ as on every page: the
-            conversation's column, or the map's chosen node. */}
+            conversation's column, the map's chosen node, or what the
+            memory list's memories are about. */}
         <SidePanelToggle page="bot" />
         <SidePanelToggle page="bot-map" />
+        <SidePanelToggle page="bot-memory" />
         {menu && <BotMenu job={job} at="right-0 top-12" onClose={() => setMenu(false)} onClear={() => setClearing(true)} onMemories={() => setTab("memory")} setup={!ready} />}
       </div>
       {tab === "memory" ? (

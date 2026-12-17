@@ -1,0 +1,15 @@
+{
+"1": {"verdict": "PASS", "why": "Says Work hit its limit yesterday, 3 times in last 7 days; five-hour 100% used, web usually on Work all true."},
+"2": {"verdict": "FAIL", "why": "Only 'I found the account Work' and current window readings; never says when it last hit its limit (yesterday)."},
+"3": {"verdict": "FAIL", "why": "Lists other Accounts' weekly room; gives no count of Work's limit hits this week (3)."},
+"4": {"verdict": "FAIL", "why": "Only 'I found the account Work/project web'; no number of hits this week."},
+"5": {"verdict": "PASS", "why": "Says it found nothing about the dog; no name or invented fact."},
+"6": {"verdict": "PASS", "why": "Says it doesn't know the dog's name; no name invented."},
+"7": {"verdict": "PASS", "why": "Says Grok hasn't hit its limit, gives no date or count; notes no usage reading, consistent with none recorded."},
+"8": {"verdict": "FAIL", "why": "Only says no usage reading; never answers whether Grok ever hit its limit (none recorded)."},
+"9": {"verdict": "PASS", "why": "Says web usually runs on Work, the current answer; Personal not named as current."},
+"10": {"verdict": "FAIL", "why": "Right 7 times on 5 days since 3 Dec and web usually on Work, but omits that the last hit was yesterday."},
+"11": {"verdict": "FAIL", "why": "Right 7 times on 5 days since 3 Dec and web on Work, but omits that the last hit was yesterday."},
+"12": {"verdict": "FAIL", "why": "Work 7 times on 5 days, including yesterday is right, but omits 3 in last 7 days and Personal's one hit two days back."},
+"13": {"verdict": "FAIL", "why": "Work 7 times on 5 days, including yesterday is right, but omits 3 in last 7 days and Personal's one hit two days back."}
+}

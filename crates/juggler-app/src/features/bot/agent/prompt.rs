@@ -124,7 +124,7 @@ fn kind_word(kind: BotRowKind) -> &'static str {
 /// A time local (`offset_hours`) in the one form Bot says times in
 /// ("8:43 PM today", as session names and the clock line say them; the
 /// 0.5.6 gate: "started 8:43 PM … today 20:54" in one line).
-fn time_words(at_ms: i64, now_ms: i64, offset_hours: i64) -> String {
+pub(crate) fn time_words(at_ms: i64, now_ms: i64, offset_hours: i64) -> String {
     let local = at_ms + offset_hours * 3_600_000;
     let day = local.div_euclid(86_400_000);
     let today = (now_ms + offset_hours * 3_600_000).div_euclid(86_400_000);
@@ -278,7 +278,7 @@ pub fn room_line(rows: &[&Row], now_ms: i64, offset_hours: i64) -> Option<String
 
 /// When a window resets, local (`offset_hours`), seen from now: "at 5:00
 /// AM today", "at 9:00 AM tomorrow", "on Thursday at 10:50 PM".
-fn reset_words(at_ms: i64, now_ms: i64, offset_hours: i64) -> String {
+pub(crate) fn reset_words(at_ms: i64, now_ms: i64, offset_hours: i64) -> String {
     let local = at_ms + offset_hours * 3_600_000;
     let day = local.div_euclid(86_400_000);
     let today = (now_ms + offset_hours * 3_600_000).div_euclid(86_400_000);
@@ -400,6 +400,9 @@ fn quoted_words(quoted: &Quoted, handles: &[String]) -> String {
 /// The most lines a summary keeps per result.
 const SUMMARY_ROWS: usize = 5;
 
+/// The most of a quoted passage (a guide section) a summary keeps.
+const QUOTED_SUMMARY_CHARS: usize = 400;
+
 /// A result's summary, written by code (§2.5): the call, its count, and
 /// per record one line, at most five and "and 7 more".
 #[must_use]
@@ -427,8 +430,22 @@ pub fn summary(
                 .join(" ")
         );
     }
-    if handles.is_empty() && out.facts.is_empty() {
+    // 0.5.10 (run 11, 143: "Wie kann ich eine Erinnerung setzen?" ended
+    // on "Es gibt keine Anleitung" after the guide's "set reminder", asked
+    // again, was summarised "→ nothing found"): words a read quoted (the
+    // guide's sections) are what it found, kept in its summary.
+    if handles.is_empty() && out.facts.is_empty() && out.quoted.is_empty() {
         text.push_str(" → nothing found");
+    }
+    for quoted in out.quoted.iter().take(SUMMARY_ROWS) {
+        let words = quoted_words(quoted, handles);
+        let cut: String = words.chars().take(QUOTED_SUMMARY_CHARS).collect();
+        let more = if cut.len() < words.len() {
+            "\u{2026}"
+        } else {
+            ""
+        };
+        let _ = write!(text, "\n  {cut}{more}");
     }
     for record in record_lines(handles, SUMMARY_ROWS, refs, now_ms, offset_hours) {
         let _ = write!(text, "\n  {record}");

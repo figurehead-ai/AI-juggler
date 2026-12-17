@@ -15,8 +15,9 @@ import { keep, readKept } from "./local-store";
 
 /** The page types with a side column (App, Account and Project pages have
  * none, so they have no toggle). "bot": the Bot page's column beside its
- * conversation; "bot-map": the chosen node beside the memory map. */
-export type SidePage = "session" | "home" | "pool" | "bot" | "bot-map";
+ * conversation; "bot-map": the chosen node beside the memory map;
+ * "bot-memory": what the memories are about, beside the memory list. */
+export type SidePage = "session" | "home" | "pool" | "bot" | "bot-map" | "bot-memory";
 
 interface PageState {
   /** The user hid it on this page type (remembered). */

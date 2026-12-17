@@ -10,7 +10,10 @@
 //! - **privacy**: where this answer runs, what Bot reads (Last messages
 //!   only while that is on), what it keeps (never a secret) and sends.
 
+use std::fmt::Write as _;
 use std::sync::Arc;
+
+use juggler_core::storage::memory::reports::ReportRow;
 
 use crate::state::AppState;
 
@@ -110,12 +113,7 @@ fn the_verdict_says_whether_reports_work_why_and_when_next() {
 /// The reports' history and the next one, at `now_ms`.
 pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) {
     let time = |at: i64| super::environment::time_words(at, now_ms);
-    let rows = state
-        .storage
-        .lock()
-        .ok()
-        .and_then(|storage| storage.bot_reports().page(None, now_ms, LAST).ok())
-        .unwrap_or_default();
+    let rows = latest(state, now_ms, LAST);
     if rows.is_empty() {
         out.push("- I haven't posted a report yet.".to_owned());
     } else {
@@ -166,6 +164,139 @@ pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) 
     }
 }
 
+/// The most reports what Bot says of one is held to ([`written`]).
+const HELD: usize = 12;
+
+/// Bot's latest `most` reports at `now_ms`, posted or not, newest first.
+fn latest(state: &Arc<AppState>, now_ms: i64, most: usize) -> Vec<ReportRow> {
+    state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|storage| storage.bot_reports().page(None, now_ms, most).ok())
+        .unwrap_or_default()
+}
+
+/// When `row` was written (posted, else made), epoch ms.
+fn written_ms(row: &ReportRow) -> i64 {
+    row.posted_ms.unwrap_or(row.created_ms)
+}
+
+/// The time of day `at_ms` is on this computer's clock, 24-hour.
+fn clock_of(at_ms: i64) -> Option<(u8, u8)> {
+    let at = jiff::Timestamp::from_millisecond(at_ms)
+        .ok()?
+        .to_zoned(crate::features::schedule::zone::local());
+    Some((
+        u8::try_from(at.hour()).ok()?,
+        u8::try_from(at.minute()).ok()?,
+    ))
+}
+
+/// 0.5.10 (AJ-E3888, must 69): Bot's latest reports, newest first, by
+/// their time of day and whether each went out, as the history says them
+/// ([`history_lines`]); what Bot says of one is held to them.
+#[must_use]
+pub fn written(
+    state: &Arc<AppState>,
+    now_ms: i64,
+) -> Vec<crate::features::ai::tools::reads::WrittenReport> {
+    latest(state, now_ms, HELD)
+        .iter()
+        .filter_map(|r| {
+            Some(crate::features::ai::tools::reads::WrittenReport {
+                at: clock_of(written_ms(r))?,
+                went_out: r.state == "posted",
+            })
+        })
+        .collect()
+}
+
+/// 0.5.10 (AJ-E3888, must 69 on the real model: "why did I get a report
+/// at 7:40" was answered with a cause made from the report that didn't
+/// go out, and that one said as posted): when `question` names a clock
+/// time, whether Bot wrote a report then, read from its reports, so the
+/// model needn't guess: the one at that time, gone out or not, else that
+/// none was and which were; and whether the time is one of the set times.
+#[must_use]
+pub fn asked_time_line(state: &Arc<AppState>, question: &str, now_ms: i64) -> Option<String> {
+    let asked = crate::features::bot::agent::own_schedule::said_times(question)
+        .into_iter()
+        .next()?;
+    let time = |at: i64| super::environment::time_words(at, now_ms);
+    let rows = latest(state, now_ms, HELD);
+    // As the question said it: "7:40", "7:40 PM".
+    let said = if asked.meridiem {
+        super::features::clock(asked.time.0, asked.time.1)
+    } else {
+        format!("{}:{:02}", asked.time.0, asked.time.1)
+    };
+    // Whether it went out, said so a small model can't mistake one held
+    // back for one she got; the asked one with why (the rest are said
+    // short: the history line says theirs, and room is tight).
+    let went = |r: &ReportRow, why: bool| {
+        if r.state == "posted" {
+            "went out".to_owned()
+        } else if why {
+            format!(
+                "didn't go out ({}), so it never reached you",
+                why_not(r.refusal.as_deref())
+            )
+        } else {
+            "didn't go out, so it never reached you".to_owned()
+        }
+    };
+    let then: Vec<String> = rows
+        .iter()
+        .filter(|r| clock_of(written_ms(r)).is_some_and(|at| asked.is(at)))
+        .map(|r| format!("my report at {} {}", time(written_ms(r)), went(r, true)))
+        .collect();
+    // 0.5.10 (AJ-E3888, must 69, run 8 on the Reports page: "You got a
+    // report at 7:40 because it was posted at one of your set times—9:00
+    // AM, 1:00 PM, or 6:00 PM"): the answer first, in plain words: whether
+    // the time is a set one, the set times beside it, and what else posts
+    // a report; then what Bot's records hold for that time.
+    let mut line = format!("You asked about {said}: ");
+    if let Some(schedule) = super::features::report_schedule(state) {
+        let times: Vec<String> = schedule
+            .times
+            .iter()
+            .map(|(h, m)| super::features::clock(*h, *m))
+            .collect();
+        if schedule.times.iter().any(|t| asked.is(*t)) {
+            let _ = write!(line, "{said} is one of my set times. ");
+        } else {
+            let _ = write!(
+                line,
+                "{said} isn't one of my set times ({}). ",
+                super::cost::joined(&times)
+            );
+            if let Some(besides) = super::features::besides_set_times(state) {
+                let _ = write!(line, "{besides}. ");
+            }
+        }
+    }
+    if then.is_empty() {
+        let latest: Vec<String> = rows
+            .iter()
+            .take(LAST)
+            .map(|r| format!("{}, which {}", time(written_ms(r)), went(r, false)))
+            .collect();
+        let _ = write!(line, "None of my reports was written at {said}");
+        if !latest.is_empty() {
+            let _ = write!(line, " (my latest: {})", latest.join("; "));
+        }
+    } else {
+        let mut first = then.join("; ");
+        if let Some(c) = first.get(..1) {
+            first = format!("{}{}", c.to_uppercase(), &first[1..]);
+        }
+        line.push_str(&first);
+    }
+    line.push('.');
+    Some(format!("- {line}"))
+}
+
 /// When the next report can come, in one sentence.
 pub(crate) fn next_words(
     state: &Arc<AppState>,
@@ -183,13 +314,38 @@ pub(crate) fn next_words(
             "The next report comes when you're back at the {}, covering what you missed.",
             juggler_platform::system::computer_noun().0
         ),
-        ("quiet", _) if !at.is_empty() => {
-            format!("The next report comes after quiet hours end ({at}).")
+        // 0.5.10 (AJ-E3888, must 67 on the real model after midnight: "The
+        // next report comes after quiet hours end (7:00 AM today)" in
+        // every report answer, when nothing was due and the next set time
+        // was 9:00 AM): quiet hours' end is when one due waits for; with
+        // none due, the next set time after it is the next report's, said
+        // as any next set time is (the quiet hours are a fact of their
+        // own, and a longer line here pushed the reports' node out of a
+        // small model's context).
+        ("quiet", waits) if !at.is_empty() => {
+            let due = state.digests.due_at().is_some();
+            let set = next
+                .next_ms
+                .filter(|_| !due)
+                .and_then(|end| super::features::next_set_time(state, end - 1));
+            match (set, waits) {
+                (Some(set), "slot") => format!("The next report comes at {}.", time(set)),
+                (Some(set), _) => format!(
+                    "The next report can come at {}, if something changes by then.",
+                    time(set)
+                ),
+                (None, _) => format!("The next report comes after quiet hours end ({at})."),
+            }
         }
         (_, "change") if !at.is_empty() => {
             format!("The next report can come at {at}, if something changes by then.")
         }
         (_, _) if !at.is_empty() => format!("The next report comes at {at}."),
+        // AJ-E3888: no row made yet, the set times the schedule says.
+        ("on", _) if let Some(set) = super::features::next_set_time(state, now_ms) => format!(
+            "The next report can come at {}, if something changes by then.",
+            time(set)
+        ),
         _ => "The next report comes when something breaks or a lot gets done.".to_owned(),
     }
 }
@@ -259,5 +415,43 @@ mod tests {
             out[4].contains("never keep anything that looks like a password"),
             "{out:?}"
         );
+    }
+
+    /// 0.5.10 (must 67 after midnight): in quiet hours with nothing due,
+    /// the next report is the next set time after they end, never their
+    /// end ("after quiet hours end (7:00 AM)" when 9:00 AM was next).
+    #[test]
+    fn in_quiet_hours_the_next_report_is_the_next_set_time_after_them() {
+        let (_dir, state) = crate::features::bot::tests::state();
+        crate::features::reports::slots::ensure_from_prefs(
+            &state,
+            &crate::features::schedule::handlers(),
+        );
+        let now = crate::commands::now_millis();
+        let zone = crate::features::schedule::zone::local();
+        let hour = jiff::Timestamp::from_millisecond(now)
+            .unwrap()
+            .to_zoned(zone)
+            .hour();
+        // Quiet from this hour for two hours, so now is inside them.
+        let (from, until) = (hour, (hour + 2) % 24);
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .app_settings()
+            .set("alert_quiet_hours", &format!("{from}-{until}"))
+            .unwrap();
+        let next = crate::features::reports::next::next(&state, now);
+        assert_eq!(next.state, "quiet", "{next:?}");
+        let end = next.next_ms.unwrap();
+        let set = crate::features::bot::features::next_set_time(&state, end - 1).unwrap();
+        let time = |ms: i64| format!("<{ms}>");
+        let words = super::next_words(&state, now, &time);
+        assert_eq!(
+            words,
+            format!("The next report can come at <{set}>, if something changes by then.")
+        );
+        assert!(set >= end, "the set time is after quiet hours: {words}");
     }
 }

@@ -68,12 +68,12 @@ export default {
   },
 };
 TS
-  # Four gallery specs write captures only when told where; without
+  # Five gallery specs write captures only when told where; without
   # these the sweep would skip Models, Bot's breakdown, the watch
-  # prefill and Watches (0.5.5: the gallery is regenerated here, once
+  # prefill, Watches and setting up with Bot (0.5.5: the gallery is regenerated here, once
   # per release, not retaken locally — docs/plan/QUALITY.md).
   export AIJ_MODELS_OUT="$gallery/99-ai-models" AIJ_BREAKDOWN_OUT="$gallery/99-bot-breakdown" \
-    AIJ_PREFILL_OUT=1 AIJ_WATCHES_OUT="$gallery/99-watches"
+    AIJ_PREFILL_OUT=1 AIJ_WATCHES_OUT="$gallery/99-watches" AIJ_BOT_SETUP_OUT="$gallery/99-bot-setup"
   set +e
   CI=1 PLAYWRIGHT_JSON_OUTPUT_NAME="$out/_render/$id.playwright.json" \
     pnpm exec playwright test -c playwright.sweep.config.ts --fully-parallel --retries=1 --reporter=dot,json "$@"

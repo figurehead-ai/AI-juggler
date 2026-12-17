@@ -205,7 +205,12 @@ describe("Meet Bot", () => {
     if (standing === "ready") {
       expect(screen.getByTestId("setup-bot-engine").textContent).toContain("Bot is ready");
       expect(screen.queryByTestId("engine-setup")).toBeNull();
+      // AJ-E3871 (§10.1): Bot's offer to set the rest up, made here once (kept, so Bot doesn't offer it again).
+      expect(screen.getByTestId("setup-bot-walk").textContent).toContain("Set up with Bot");
+      await waitFor(() => expect(window.__AIJ_BOT_SETUP__?.calls).toEqual([["bot_setup_offered", {}]]));
+      expect(screen.queryByTestId("setup-bot-later")).toBeNull();
     } else {
+      expect(screen.getByTestId("setup-bot-later").textContent).toContain("Once an AI model is set up");
       const setup = await screen.findByTestId("engine-setup");
       expect(setup.dataset.place).toBe("wizard");
       expect(setup.textContent).toContain("your AI assistant for everything AI Juggler sees");

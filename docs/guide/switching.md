@@ -1,6 +1,6 @@
 # Switch account
 
-<!-- asks: How do I carry a conversation to another account? | My account is out of room, how do I keep going? | Can I continue this chat in Codex? | Does AI Juggler switch accounts for me? | How do I switch back to the first account? | What goes along when I switch? | When one account runs out, can it keep going on another? | Can it auto-switch when I hit the limit? | Keep this going on my personal account | Can I keep going with ChatGPT instead? -->
+<!-- asks: How do switches work? | How do I carry a conversation to another account? | My account is out of room, how do I keep going? | Can I continue this chat in Codex? | Does AI Juggler switch accounts for me? | How do I switch back to the first account? | What goes along when I switch? | When one account runs out, can it keep going on another? | Can it auto-switch when I hit the limit? | Keep this going on my personal account | Can I keep going with ChatGPT instead? -->
 
 You choose each switch, one conversation at a time, with **Switch
 account…**. AI Juggler never switches for you: work never moves to your

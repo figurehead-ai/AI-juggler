@@ -7,6 +7,8 @@
 //!   attention table, D-117), filter chip, and the keys that coalesce and
 //!   roll them up. A rollup key carries the level, so nothing broken is
 //!   ever folded into a quiet rollup.
+//! - [`folds`]: a day's repeats of one notice as one item with its count
+//!   (AJ-E3715), so a page of 30 is 30 things; the cursor stays exact.
 //! - [`conversations`]: other apps' conversations, from the index: each
 //!   turn that ended a post, at its transcript's own time (AJ-E3705).
 //! - [`turns`]: each turn's end and what the turn was, read from its
@@ -33,6 +35,7 @@ pub mod conversations;
 pub mod dto;
 pub mod excerpt_text;
 pub mod excerpts;
+pub mod folds;
 pub mod items;
 pub mod line;
 pub mod page;
@@ -44,5 +47,7 @@ pub mod turn_reads;
 pub mod turns;
 pub mod usage_days;
 
+#[cfg(test)]
+mod folds_tests;
 #[cfg(test)]
 pub(crate) mod tests;

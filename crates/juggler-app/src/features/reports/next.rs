@@ -116,6 +116,25 @@ fn last_check(storage: &juggler_core::storage::Storage, now_ms: i64) -> Option<R
         .max_by_key(|(at, _)| *at)?;
     let reports = storage.bot_reports();
     let shown = reports.page(None, now_ms, 8).unwrap_or_default();
+    // 0.5.10 (the maintainer: "Checked at yesterday 6:00 PM: nothing new
+    // since the yesterday 5:04 PM report" above a 7:00 AM report): a report
+    // posted after the last time of day's check (one an event or the
+    // user's return wrote) is the latest word; the line reads it, never
+    // the older check.
+    if let Some(newer) = shown
+        .iter()
+        .filter(|r| r.state == "posted")
+        .filter_map(|r| r.posted_ms)
+        .filter(|at| *at > at_ms + WROTE_WITHIN_MS)
+        .max()
+    {
+        return Some(ReportsCheckInfo {
+            at_ms: newer,
+            found: "posted".to_owned(),
+            why: None,
+            since_ms: None,
+        });
+    }
     let since_ms = shown
         .iter()
         .filter(|r| r.state == "posted")

@@ -183,6 +183,20 @@ pub fn older(turns: &[Turn], recent: usize) -> Vec<String> {
         .collect()
 }
 
+/// 0.5.10 (AJ-E3886's overlap): the questions the history and the ledger
+/// already give the model (the newest `recent` kept turns whole, then
+/// the next [`ASKED_LINES`] as "Asked …"), so the smart context doesn't
+/// repeat them as "earlier you asked …".
+#[must_use]
+pub fn covered(turns: &[Turn], recent: usize) -> Vec<String> {
+    turns
+        .iter()
+        .filter(|t| !t.redacted)
+        .take(recent + ASKED_LINES)
+        .map(|t| t.question.clone())
+        .collect()
+}
+
 /// The subjects line starts with this.
 const SUBJECTS_LEAD: &str = "Records in play: ";
 

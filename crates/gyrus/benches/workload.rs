@@ -256,18 +256,48 @@ pub fn percentiles(mut ms: Vec<f64>) -> (f64, f64) {
     (at(0.5), at(0.95))
 }
 
-fn time(runs: usize, mut f: impl FnMut(usize)) -> (f64, f64) {
-    let mut out = Vec::with_capacity(runs);
-    for i in 0..runs {
-        let t = Instant::now();
-        f(i);
-        out.push(t.elapsed().as_secs_f64() * 1000.0);
-    }
-    percentiles(out)
+/// One operation's timings in ms: p50 and p95 of the CPU time its thread
+/// spent (what the budgets gate), and of the wall clock (printed only).
+/// The coordinator's ruling (2026-12-15): on a shared Mac a wall-clock p95
+/// measures the machine's load, not our code; the thread's CPU time counts
+/// only the work the operation did, as the Bot's budgets measure it.
+#[derive(Clone, Copy, Debug)]
+pub struct Timing {
+    pub op: &'static str,
+    pub p50: f64,
+    pub p95: f64,
+    pub wall_p50: f64,
+    pub wall_p95: f64,
 }
 
-/// Each operation's p50 and p95 (ms) on `w`.
-pub fn measure(w: &World, runs: usize) -> Vec<(&'static str, f64, f64)> {
+fn time(op: &'static str, runs: usize, mut f: impl FnMut(usize)) -> Timing {
+    let mut cpu = Vec::with_capacity(runs);
+    let mut wall = Vec::with_capacity(runs);
+    for i in 0..runs {
+        let (t, c) = (Instant::now(), cpu_time::ThreadTime::now());
+        f(i);
+        cpu.push(c.elapsed().as_secs_f64() * 1000.0);
+        wall.push(t.elapsed().as_secs_f64() * 1000.0);
+    }
+    let (p50, p95) = percentiles(cpu);
+    let (wall_p50, wall_p95) = percentiles(wall);
+    Timing {
+        op,
+        p50,
+        p95,
+        wall_p50,
+        wall_p95,
+    }
+}
+
+/// Each operation's timings on `w`.
+pub fn measure(w: &World, runs: usize) -> Vec<Timing> {
+    measure_with(w, runs, |_| {})
+}
+
+/// [`measure`], with `extra(i)` run inside each timed seed after the seed
+/// itself: a test injects a cost there to show the gate catches it.
+pub fn measure_with(w: &World, runs: usize, mut extra: impl FnMut(usize)) -> Vec<Timing> {
     let mut rng = Rng::new(7);
     let pack = w.graph.pack();
     let queries: Vec<String> = (0..runs)
@@ -285,7 +315,7 @@ pub fn measure(w: &World, runs: usize) -> Vec<(&'static str, f64, f64)> {
         .collect();
     let mut out = Vec::new();
     let snap = w.graph.snapshot().unwrap();
-    let (p50, p95) = time(runs, |i| {
+    out.push(time("seed", runs, |i| {
         let q = SeedQuery {
             text: &queries[i],
             vector: Some(&vectors[i]),
@@ -294,8 +324,8 @@ pub fn measure(w: &World, runs: usize) -> Vec<(&'static str, f64, f64)> {
         };
         let seeds = ops::seed(&w.conn, &snap, pack, &q).unwrap();
         assert_ne!(seeds.len(), 0);
-    });
-    out.push(("seed", p50, p95));
+        extra(i);
+    }));
     let seeds_for = |i: usize| -> Vec<ops::Seed> {
         (0..3)
             .map(|j| ops::Seed {
@@ -310,15 +340,14 @@ pub fn measure(w: &World, runs: usize) -> Vec<(&'static str, f64, f64)> {
             .collect()
     };
     let mut expanded = Vec::new();
-    let (p50, p95) = time(runs, |i| {
+    out.push(time("expand", runs, |i| {
         let reached = ops::expand(&snap, pack, &seeds_for(i), &Walk::new(200, NOW));
         assert!(reached.len() > 3);
         if i == 0 {
             expanded = reached;
         }
-    });
-    out.push(("expand", p50, p95));
-    let (p50, p95) = time(runs, |i| {
+    }));
+    out.push(time("as_of", runs, |i| {
         let reached = ops::expand(
             &snap,
             pack,
@@ -326,14 +355,12 @@ pub fn measure(w: &World, runs: usize) -> Vec<(&'static str, f64, f64)> {
             &Walk::new(200, NOW).at(NOW - 100 * 86_400_000),
         );
         assert_ne!(reached.len(), 0);
-    });
-    out.push(("as_of", p50, p95));
-    let (p50, p95) = time(runs, |_| {
+    }));
+    out.push(time("rank", runs, |_| {
         let top = ops::rank(&snap, &expanded, 50);
         assert_ne!(top.len(), 0);
-    });
-    out.push(("rank", p50, p95));
-    let (p50, p95) = time(runs, |i| {
+    }));
+    out.push(time("matches", runs, |i| {
         let hub = w.hubs[i % w.hubs.len()];
         let pattern = Pattern {
             vars: vec![Var { kind: None }, Var { kind: None }, Var { kind: None }],
@@ -355,23 +382,21 @@ pub fn measure(w: &World, runs: usize) -> Vec<(&'static str, f64, f64)> {
             at: None,
         };
         let _ = ops::matches(&snap, pack, &pattern);
-    });
-    out.push(("matches", p50, p95));
+    }));
     drop(snap);
-    let (p50, p95) = time(runs, |i| {
+    out.push(time("touch", runs, |i| {
         let ids: Vec<NodeId> = (0..50)
             .map(|j| 1 + ((i * 50 + j) % w.nodes) as NodeId)
             .collect();
         w.graph.touch(&ids);
         w.graph.flush_uses(&w.conn, NOW + i as i64).unwrap();
-    });
-    out.push(("touch", p50, p95));
+    }));
     // The idle pass: one batch of at most 200 writes, planned from the
     // snapshot and written, from its cursor (months later, so most nodes
     // have something to change).
     let later = NOW + 90 * 86_400_000;
     let mut after = 0;
-    let (p50, p95) = time(runs.min(40), |_| {
+    out.push(time("dream", runs.min(40), |_| {
         let snap = w.graph.snapshot().unwrap();
         let planned = gyrus::dream::plan(
             &w.conn,
@@ -387,14 +412,12 @@ pub fn measure(w: &World, runs: usize) -> Vec<(&'static str, f64, f64)> {
         assert!(planned.batch.ops.len() <= 200);
         after = planned.next.unwrap_or(0);
         w.graph.write(&w.conn, &planned.batch, later).unwrap();
-    });
-    out.push(("dream", p50, p95));
+    }));
     let forgets = runs.min(50);
-    let (p50, p95) = time(forgets, |i| {
+    out.push(time("forget", forgets, |i| {
         let key = format!("{}:{}", kind_name((w.nodes - i) % KINDS), w.nodes - i);
         let erased = w.graph.forget(&w.conn, &[key.as_str()]).unwrap();
         assert_eq!(erased.nodes, 1);
-    });
-    out.push(("forget", p50, p95));
+    }));
     out
 }

@@ -214,6 +214,118 @@ pub fn node_by_id(conn: &Connection, id: NodeId) -> Result<Option<NodeRow>> {
     Ok(node)
 }
 
+/// Reads one node by key (its aliases left out).
+///
+/// # Errors
+///
+/// SQLite errors.
+pub fn node_by_key(conn: &Connection, key: &str) -> Result<Option<NodeRow>> {
+    Ok(conn
+        .prepare_cached(&format!(
+            "SELECT {NODE_COLUMNS} FROM gyrus_nodes WHERE key = ?1"
+        ))?
+        .query_row([key], node_row)
+        .optional()?)
+}
+
+/// Up to `limit` nodes of `kind` after the id `after`, in id order (a
+/// host's pass over one kind, a page at a time; aliases left out).
+///
+/// # Errors
+///
+/// SQLite errors.
+pub fn nodes_of_kind(
+    conn: &Connection,
+    kind: &str,
+    after: NodeId,
+    limit: usize,
+) -> Result<Vec<NodeRow>> {
+    Ok(conn
+        .prepare_cached(&format!(
+            "SELECT {NODE_COLUMNS} FROM gyrus_nodes WHERE kind = ?1 AND id > ?2
+             ORDER BY id LIMIT ?3"
+        ))?
+        .query_map(
+            params![kind, after, i64::try_from(limit).unwrap_or(i64::MAX)],
+            node_row,
+        )?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+/// Up to `limit` nodes of `kind` last stated (`as_of`) in `from..=to`,
+/// the latest first, archived ones left out (a host's "what happened in
+/// this window"; aliases left out).
+///
+/// # Errors
+///
+/// SQLite errors.
+pub fn nodes_of_kind_between(
+    conn: &Connection,
+    kind: &str,
+    (from, to): (i64, i64),
+    limit: usize,
+) -> Result<Vec<NodeRow>> {
+    Ok(conn
+        .prepare_cached(&format!(
+            "SELECT {NODE_COLUMNS} FROM gyrus_nodes
+             WHERE kind = ?1 AND as_of >= ?2 AND as_of <= ?3 AND archived_at IS NULL
+             ORDER BY as_of DESC, id DESC LIMIT ?4"
+        ))?
+        .query_map(
+            params![kind, from, to, i64::try_from(limit).unwrap_or(i64::MAX)],
+            node_row,
+        )?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+/// How many nodes of `kind` there are, those still valid (no `valid_to`)
+/// and not archived (counted by SQLite, never loaded).
+///
+/// # Errors
+///
+/// SQLite errors.
+pub fn count_of_kind(conn: &Connection, kind: &str) -> Result<u64> {
+    let n: i64 = conn
+        .prepare_cached(
+            "SELECT COUNT(*) FROM gyrus_nodes
+             WHERE kind = ?1 AND valid_to IS NULL AND archived_at IS NULL",
+        )?
+        .query_row([kind], |row| row.get(0))?;
+    Ok(u64::try_from(n).unwrap_or(0))
+}
+
+/// Up to `limit` nodes of `kind` with a `link` to the node `key`, the
+/// latest first (aliases left out).
+///
+/// # Errors
+///
+/// SQLite errors.
+pub fn linked_to(
+    conn: &Connection,
+    key: &str,
+    link: &str,
+    kind: &str,
+    limit: usize,
+) -> Result<Vec<NodeRow>> {
+    let columns = NODE_COLUMNS
+        .split(", ")
+        .map(|c| format!("n.{}", c.trim()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Ok(conn
+        .prepare_cached(&format!(
+            "SELECT {columns} FROM gyrus_links l
+             JOIN gyrus_nodes d ON d.id = l.dst JOIN gyrus_nodes n ON n.id = l.src
+             WHERE d.key = ?1 AND l.kind = ?2 AND n.kind = ?3
+             ORDER BY n.as_of DESC, n.id DESC LIMIT ?4"
+        ))?
+        .query_map(
+            params![key, link, kind, i64::try_from(limit).unwrap_or(i64::MAX)],
+            node_row,
+        )?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 /// A node's id by key.
 ///
 /// # Errors
@@ -326,6 +438,15 @@ pub fn check_node(pack: &Pack, node: &NewNode) -> Result<()> {
     {
         return refuse(Refusal::Range);
     }
+    // A pointer carries no outcome of its own.
+    if (node.intensity > 0.0 || node.valence != 0)
+        && pack
+            .kind_index(&node.kind)
+            .and_then(|k| pack.kind(k))
+            .is_some_and(|k| k.pointer)
+    {
+        return refuse(Refusal::Pointer);
+    }
     // An agent's words are untrusted by type: an agent node with a
     // trusted label, or an alias (aliases are found by exactly), is refused.
     if node.authority == Authority::Agent
@@ -404,6 +525,8 @@ pub fn check(pack: &Pack, batch: &Batch) -> Result<()> {
             | Op::Close { .. }
             | Op::Archive { .. }
             | Op::Restore { .. }
+            | Op::Settle { .. }
+            | Op::Remove { .. }
             | Op::Merge { .. } => {}
         }
     }
@@ -776,16 +899,25 @@ fn stated_stays(conn: &Connection, id: NodeId) -> Result<()> {
     Ok(())
 }
 
-/// [`Op::Reinforce`]: a repeat adds, `i + x × (1 − i)`; a trivial
-/// outcome only keeps the stronger. An outcome is news about the node: it
-/// is as of now (recency counts from it).
-/// Adds an outcome of strength `x` (already discounted to now) that
-/// happened `at`.
-fn reinforce(conn: &Connection, id: NodeId, x: f32, valence: i8, at: i64) -> Result<()> {
-    let was: f64 = conn
-        .prepare_cached("SELECT intensity FROM gyrus_nodes WHERE id = ?1")?
-        .query_row([id], |row| row.get(0))?;
-    let x = f64::from(x);
+/// [`Op::Reinforce`]: an outcome of strength `x` that happened `at`. The
+/// node's intensity is stored as of its `as_of` (and read faded from
+/// there, [`crate::score::intensity_now`]): both what is left of it and
+/// the new outcome are taken to the later of the two times, over `half`
+/// days, and the repeat adds, `i + x × (1 − i)`; a trivial outcome only
+/// keeps the stronger. An old outcome read late never makes its node look
+/// fresher than it was; one newer than the node is news about it.
+fn reinforce(conn: &Connection, id: NodeId, x: f32, valence: i8, at: i64, half: f64) -> Result<()> {
+    let (stored, as_of): (f64, i64) = conn
+        .prepare_cached("SELECT intensity, as_of FROM gyrus_nodes WHERE id = ?1")?
+        .query_row([id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    let then = as_of.max(at);
+    #[expect(clippy::cast_possible_truncation, reason = "0..=1")]
+    let was = f64::from(crate::score::as_of_now(
+        stored as f32,
+        then.saturating_sub(as_of),
+        half,
+    ));
+    let x = f64::from(crate::score::as_of_now(x, then.saturating_sub(at), half));
     let (strength, valence) = if x >= f64::from(TRIVIAL) {
         ((was + x * (1.0 - was)).clamp(0.0, 1.0), Some(valence))
     } else {
@@ -793,10 +925,21 @@ fn reinforce(conn: &Connection, id: NodeId, x: f32, valence: i8, at: i64) -> Res
     };
     conn.prepare_cached(
         "UPDATE gyrus_nodes SET intensity = ?2, valence = COALESCE(?3, valence),
-             as_of = MAX(as_of, ?4) WHERE id = ?1",
+             as_of = ?4 WHERE id = ?1",
     )?
-    .execute(params![id, strength, valence, at])?;
+    .execute(params![id, strength, valence, then])?;
     Ok(())
+}
+
+/// A node's own half-life (props `half_life`: an event kind's), days.
+fn own_half_life(conn: &Connection, id: NodeId) -> Result<Option<f64>> {
+    let days: Option<f64> = conn
+        .prepare_cached(
+            "SELECT CASE WHEN json_type(props, '$.half_life') IN ('integer', 'real')
+             THEN json_extract(props, '$.half_life') END FROM gyrus_nodes WHERE id = ?1",
+        )?
+        .query_row([id], |row| row.get(0))?;
+    Ok(days.filter(|d| d.is_finite() && *d > 0.0))
 }
 
 fn kind_of(conn: &Connection, id: NodeId) -> Result<String> {
@@ -1033,12 +1176,15 @@ pub fn stage(conn: &Connection, pack: &Pack, batch: &Batch, now: i64) -> Result<
             } => {
                 let id = need(conn, key)?;
                 let at = at.unwrap_or(now).min(now);
-                let half = pack
+                let spec = pack
                     .kind_index(&kind_of(conn, id)?)
-                    .and_then(|k| pack.kind(k))
-                    .map_or(30.0, |k| k.half_life_days);
-                let x = crate::score::as_of_now(*intensity, now - at, half);
-                reinforce(conn, id, x, *valence, at)?;
+                    .and_then(|k| pack.kind(k));
+                if spec.is_some_and(|k| k.pointer) {
+                    return refuse(Refusal::Pointer);
+                }
+                let half = own_half_life(conn, id)?
+                    .unwrap_or_else(|| spec.map_or(30.0, |k| k.half_life_days));
+                reinforce(conn, id, *intensity, *valence, at, half)?;
                 nodes.insert(id);
             }
             Op::Rate {
@@ -1055,6 +1201,31 @@ pub fn stage(conn: &Connection, pack: &Pack, batch: &Batch, now: i64) -> Result<
                 )?
                 .execute(params![id, f64::from(*importance), reason.trim(), now])?;
                 nodes.insert(id);
+            }
+            Op::Settle { key } => {
+                let id = need(conn, key)?;
+                conn.prepare_cached(
+                    "UPDATE gyrus_nodes SET intensity = 0, valence = 0 WHERE id = ?1",
+                )?
+                .execute([id])?;
+                nodes.insert(id);
+            }
+            Op::Remove { key } => {
+                let id = need(conn, key)?;
+                stated_stays(conn, id)?;
+                let indexed: i64 = conn
+                    .prepare_cached("SELECT indexed FROM gyrus_nodes WHERE id = ?1")?
+                    .query_row([id], |row| row.get(0))?;
+                let gone = remove_node(conn, id)?;
+                for link in &gone {
+                    links.remove(link);
+                }
+                if indexed != 0 {
+                    rebuild_bucket(conn, bucket_of(id))?;
+                }
+                nodes.remove(&id);
+                out.unlinked.extend(gone);
+                out.removed.push(id);
             }
             Op::Merge { from, into } => {
                 let (f, i) = (need(conn, from)?, need(conn, into)?);

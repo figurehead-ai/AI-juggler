@@ -318,21 +318,19 @@ fn a_migration_waits_for_another_connection_that_changes_the_database() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("juggler.sqlite");
     drop(Storage::open(&db).unwrap());
-    // One version behind: the last migration (v66, a report's groups,
-    // 0.5.9) is undone by dropping its column and rolling the version
-    // back, and runs again on open.
+    // One version behind: the last migration (v67, kept pool ids
+    // rewritten, 0.5.10) is a data rewrite that runs again unchanged, so
+    // rolling the version back undoes it; it runs again on open.
     let version: i64 = Connection::open(&db)
         .unwrap()
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap();
     assert_eq!(
-        version, 66,
-        "a new migration landed: undo it here instead (this test's undo is v66's)"
+        version, 67,
+        "a new migration landed: undo it here instead (this test's undo is v67's)"
     );
     {
         let conn = Connection::open(&db).unwrap();
-        conn.execute_batch("ALTER TABLE bot_reports DROP COLUMN groups;")
-            .unwrap();
         conn.pragma_update(None, "user_version", version - 1)
             .unwrap();
     }

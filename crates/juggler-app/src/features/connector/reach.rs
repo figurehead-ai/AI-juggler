@@ -117,15 +117,15 @@ fn place_of(state: &Arc<AppState>, app: &App) -> String {
 }
 
 /// Whether a session of `app` can be woken (D-119: its tool's adapter has
-/// a way in).
+/// a way in, for the App's kind).
 pub(crate) fn can_wake(state: &Arc<AppState>, app: &App) -> bool {
-    state
-        .registry
-        .get(&HarnessId::new(app.tool.as_str()))
-        .and_then(|adapter| {
-            adapter
-                .desktop_peer()
-                .map(juggler_adapter::peer::DesktopPeer::can_wake)
+    juggler_adapter::peer::AppKind::of_row(&app.kind)
+        .and_then(|kind| {
+            state
+                .registry
+                .get(&HarnessId::new(app.tool.as_str()))?
+                .app_peer(kind)
+                .map(juggler_adapter::peer::AppPeer::can_wake)
         })
         .unwrap_or(false)
 }

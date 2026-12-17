@@ -307,6 +307,7 @@ fn a_count_is_answered_through_the_model_with_code_s_number() {
         again: None,
         refs: Vec::new(),
         here: None,
+        setup: None,
     };
     // The loop's `records` count, then the model's answer.
     let counts = |said: &str| {
@@ -365,6 +366,7 @@ fn a_count_question_never_drafts_a_watch() {
                 again: None,
                 refs: Vec::new(),
                 here: None,
+                setup: None,
             },
             &Fake::new(),
         )
@@ -406,6 +408,7 @@ fn a_citation_mark_is_never_in_the_words_shown() {
                 again: None,
                 refs: Vec::new(),
                 here: None,
+                setup: None,
             },
             &fake,
         )
@@ -509,6 +512,37 @@ fn a_state_a_kind_doesnt_hold_is_answered_as_none() {
             .sentence
             .starts_with("AI Juggler doesn't record whether your 3 accounts are stuck"),
         "the accounts' stuck answer says AI Juggler doesn't record it"
+    );
+}
+
+/// 0.5.10 (run 9, 93 and 160: "AI Juggler doesn't record whether your 3
+/// pull requests are open" beside “web-app PR 12 · open”): a state the
+/// names carry is counted from them; one they don't carry is said as
+/// before.
+#[test]
+fn a_state_the_names_carry_is_counted_from_them() {
+    let mut world = world();
+    world.listed = Some(listed(
+        Of::Prs,
+        3,
+        vec![
+            "web-app PR 12 \u{b7} open".to_owned(),
+            "web-app PR 7 \u{b7} merged".to_owned(),
+            "web-app PR 8 \u{b7} closed without a merge".to_owned(),
+        ],
+    ));
+    let open = counted(Of::Prs, Said::Open, &world);
+    assert_eq!(
+        open.sentence,
+        "1 of your 3 pull requests is open: \u{201c}web-app PR 12 \u{b7} open\u{201d}."
+    );
+    let stuck = counted(Of::Prs, Said::Stuck, &world);
+    assert!(
+        stuck
+            .sentence
+            .starts_with("AI Juggler doesn't record whether your 3"),
+        "{}",
+        stuck.sentence
     );
 }
 

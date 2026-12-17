@@ -317,11 +317,14 @@
         },
         {
           "id": "agent-tools",
-          "text": "Once you say yes, a CLI app's session gets its agent tools when it starts with Open, New session or Continue, added to that launch only and never written into your setup: who they are, who's in their pool, what each says it's doing, their own status line, messages and shared documents with their pool, and the pool's tasks. You can switch them off for a project or an app.",
+          "text": "Once you say yes, a session gets its agent tools through AI Juggler's connector in its app, the same for a desktop app and a CLI app however the session was opened, written only into that app's own settings folder with your OK and taken out exactly by Remove; for a tool that can't take the connector yet, they're added to a session's start only, never written into your setup. The tools are who they are, who's in their pool, what each says it's doing, their own status line, messages and shared documents with their pool, and the pool's tasks. AI Juggler tells which session is calling from your computer's own records, never from what the caller says. You can switch them off for a project or an app.",
           "tests": [
             "crates/juggler-agentbridge/tests/bridge.rs::nothing_is_added_before_the_question_is_answered",
             "crates/juggler-agentbridge/tests/bridge.rs::the_key_is_in_the_environment_only_and_nothing_lands_in_the_account_folder",
-            "crates/juggler-adapters/tests/conformance/mod.rs::adds_the_agent_bridge_honestly"
+            "crates/juggler-adapters/tests/conformance/mod.rs::adds_the_agent_bridge_honestly",
+            "crates/juggler-adapters/src/claude_connector.rs::a_cli_app_gets_the_same_files_with_its_own_words",
+            "crates/juggler-adapters/src/claude_cli_peer.rs::a_terminal_sessions_mcp_server_is_attested_with_its_folder",
+            "crates/juggler-app/src/features/agent_bridge/attest_cli_tests.rs::a_cli_app_is_a_candidate_and_its_registry_decides"
           ]
         },
         {
@@ -424,9 +427,12 @@
         },
         {
           "id": "updates",
-          "text": "It checks GitHub for updates when it starts, if that's on, or when you choose Check now.",
+          "text": "It checks GitHub for updates when it starts, about every 6 hours while it runs and when your Mac wakes, if that's on, or when you choose Check now.",
           "tests": [
             "crates/juggler-app/tests/updates_plugin.rs::check_off_means_zero_connections_and_on_reaches_the_feed",
+            "crates/juggler-app/tests/updates.rs::a_running_app_hears_of_a_new_version_at_the_next_turn",
+            "crates/juggler-app/tests/updates.rs::a_wake_asks_once_after_the_quiet_minute",
+            "crates/juggler-app/tests/updates.rs::the_switch_off_makes_no_call_on_any_path",
             "crates/juggler-app/tests/trust.rs::the_app_reaches_only_its_own_addresses"
           ]
         },

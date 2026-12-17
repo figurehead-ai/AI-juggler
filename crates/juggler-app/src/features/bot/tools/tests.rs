@@ -899,6 +899,18 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
             "{language}"
         );
     }
+    // 0.5.10 (AJ-E3888, the setup walk on this computer's model): the
+    // user's bare answer, wrapped by the model in a sentence, is the name.
+    let out = keeps(
+        "Sam",
+        serde_json::json!({"text": "My name is Sam", "about": "Sam", "kind": "name"}),
+    )
+    .unwrap();
+    assert!(
+        matches!(&out.draft, Some(crate::features::ai::tools::ConfirmDraft::Remember { name: Some(n), .. }) if n == "Sam"),
+        "{:?}",
+        out.draft
+    );
     // A question keeps nothing: repeated whole, or ending in "?"; and a
     // name is the name alone, one the user said.
     for (message, args) in [
@@ -1327,4 +1339,97 @@ fn a_name_several_records_share_reads_each_of_them() {
         records.call(&missing, &cx(&fixture, &refs, &stop, true)),
         Err(ToolError::UnknownRef(_))
     ));
+}
+
+/// The fixture's reads, with its Apps listed (run 8's four CLI Apps).
+struct WithApps(Fixture);
+
+impl Reads for WithApps {
+    fn world(&self) -> Result<Arc<World>, ToolError> {
+        self.0.world()
+    }
+
+    fn memories(&self, query: &str) -> Result<Vec<BotRowInfo>, ToolError> {
+        self.0.memories(query)
+    }
+
+    fn feed_item(&self, id: &str) -> Result<Option<FeedItemInfo>, ToolError> {
+        self.0.feed_item(id)
+    }
+
+    fn feed_window(&self, ask: &FeedAsk) -> Result<FeedWindow, ToolError> {
+        self.0.feed_window(ask)
+    }
+
+    fn pools(&self) -> Result<Vec<PoolBrief>, ToolError> {
+        self.0.pools()
+    }
+
+    fn listed(
+        &self,
+        of: crate::features::bot::count::Of,
+    ) -> Result<crate::features::bot::world::Listed, ToolError> {
+        let rows: Vec<BotRowInfo> = ["personal", "team-a", "Work", "work"]
+            .iter()
+            .map(|p| {
+                row(
+                    BotRowKind::App,
+                    &format!("claude-code CLI \u{b7} {p}"),
+                    None,
+                )
+            })
+            .collect();
+        Ok(crate::features::bot::world::Listed {
+            of,
+            total: 4,
+            names: rows.iter().map(|r| r.title.clone()).collect(),
+            stuck: 0,
+            left_behind: 0,
+            didnt_stop: 0,
+            newest: None,
+            rows,
+        })
+    }
+
+    fn clock(&self) -> ClockEnv {
+        self.0.clock()
+    }
+
+    fn machine(&self) -> MachineStatus {
+        self.0.machine()
+    }
+}
+
+/// 0.5.10 (run 8, 14: "Find the app called web." came back with the
+/// session and the pool named web, and Bot claimed a match): a name asked
+/// of one kind finds only that kind, and says none is called that when
+/// none is; an App by its listing; a name the kind has stays found.
+#[test]
+fn a_find_by_name_keeps_the_kind_asked() {
+    let reads = WithApps(Fixture::new());
+    let refs = RefTable::default();
+    let stop = stop();
+    let registry = registry();
+    let records = registry.get("records").unwrap();
+    let find = |kind: &str, name: &str| {
+        records
+            .call(
+                &serde_json::json!({"action": "find", "kind": kind, "ref": name}),
+                &cx(&reads, &refs, &stop, true),
+            )
+            .unwrap()
+    };
+    let none = find("apps", "web");
+    assert!(none.rows.is_empty(), "{:?}", titles(&none));
+    assert_eq!(none.facts, ["no app is called \u{201c}web\u{201d}"]);
+    let none = find("accounts", "web");
+    assert!(none.rows.is_empty());
+    assert_eq!(none.facts, ["no account is called \u{201c}web\u{201d}"]);
+    // Found: an App by its listing, a session by its name.
+    assert_eq!(
+        titles(&find("apps", "Work")),
+        ["claude-code CLI \u{b7} Work", "claude-code CLI \u{b7} work"]
+    );
+    assert_eq!(titles(&find("sessions", "web")), ["web"]);
+    assert_eq!(titles(&find("accounts", "work")), ["work"]);
 }

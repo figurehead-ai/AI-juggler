@@ -91,12 +91,13 @@ impl SessionsRepo<'_> {
     /// Returns [`CoreError::Storage`] on I/O or constraint violations
     /// (unknown profile, duplicate id).
     pub fn insert(&self, session: &InstanceRecord) -> Result<(), CoreError> {
-        // AJ-E3013: an attested desktop session's minted id is never a
-        // session AI Juggler records (ADR-0020's D-116 addendum).
-        if super::attested::is_desktop_id(session.id.as_str()) {
+        // AJ-E3013: an attested session's minted id (today's or an earlier
+        // edition's) is never a session AI Juggler records (ADR-0020's
+        // D-116 addendum).
+        if super::attested::is_minted(session.id.as_str()) {
             return Err(CoreError::Validation {
                 subject: "session id",
-                message: "an attested desktop session's id isn't a session record's".to_owned(),
+                message: "an attested session's id isn't a session record's".to_owned(),
             });
         }
         self.conn.execute(
@@ -716,9 +717,9 @@ impl SessionsRepo<'_> {
         &self,
         session: &SessionId,
     ) -> Result<Option<crate::pools::SessionFacts>, CoreError> {
-        // AJ-E3013: an attested desktop session (no row in
-        // `instances`) has the facts its attestation kept, while they're fresh.
-        if super::attested::is_desktop_id(session.as_str()) {
+        // AJ-E3013: an attested session (no row in `instances`) has the
+        // facts its attestation kept, while they're fresh.
+        if super::attested::is_attested_id(session.as_str()) {
             return Ok(self.attested.and_then(|attested| attested.get(session)));
         }
         Ok(self

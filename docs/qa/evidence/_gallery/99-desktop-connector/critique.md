@@ -1,4 +1,4 @@
-<!-- captures: 4720d824a2a6 -->
+<!-- captures: a6c10b470677 -->
 # 99-desktop-connector: desktop apps in a pool through AI Juggler's connector (AJ-E3013)
 
 Design critique (D-57, AJ-E2814) against 99-pool-selection (the canvas and inspector around it), 92-agent-tools (the team tools card, the same card shape) and the calm UI round 2 rules. The Checkout team pool with a Claude app profile as an App member (no connector), a Claude app session connected, another Watched, and a ChatGPT (Codex app) thread; dark and light, 1280×800. Fixtures only: nothing is written or run.
@@ -138,5 +138,15 @@ Scores stand.
 Re-captured on release/0.5.8 in 0.5.8's capture round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; a Sonnet checker opened old and new for the family's most-changed captures, and Opus checks every flag.
 
 **What changed.** A few rows differ in the blurred backdrop or the rail (cause 1 or 8); the recipients dropdown and sessions list are unchanged.
+
+Scores stand.
+
+## 0.5.10: a CLI App in a pool (AJ-E3015, D-198, 2026-12-14, Opus)
+
+New captures, cli-app and cli-new-pool (both themes), opened at full size beside members, card and new-pool. A Claude Code CLI App ("Claude Code CLI · Side projects", its own folder) is an App member. Its card looks exactly like the Claude app profile's below it: the App and Member chips, "No sessions yet · new ones in any project join", "Watched: its app has no AI Juggler connector", and Add under it. Selected, its inspector shows the same Watched paragraph and the same consent card, named "Add AI Juggler's connector to Claude Code CLI · Side projects so its sessions can talk in this pool". In Who's in, the ticked CLI App's card gets the same connector line with Preview and add, in the same place and tone as the Claude app's (new-pool). Nothing on these screens differs by kind except the kind's own name ("Claude Code CLI · Terminal", "Claude app · Desktop app"). Alignment, spacing, type and both themes match the family; the words are plain and say the same thing for both kinds.
+
+**What changed in the existing captures.** card: the example reads "a session in Claude Code · Work reads…" (it was "a Code session in Claude · Work"), so it fits every kind of app. add-a-session: the list's note reads "Sessions in an app talk in the pool…" (it was "in a desktop app"). Nothing else moved.
+
+**Found and fixed while shooting:** the inspector named a CLI App "its app", because the pool's inspector read Apps without the folders. It now reads every App.
 
 Scores stand.

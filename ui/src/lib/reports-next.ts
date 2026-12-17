@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { reportsNext, type ReportsNextInfo } from "./ipc/reports-next";
 import type { JobAnswer } from "./bot-reports";
-import { pastWhen, whenWords } from "./time-words";
+import { clock, pastDay, whenWords } from "./time-words";
 
 /** Where a reason is changed: Settings' section, or none. */
 export type ReportsFix = { label: string; section: "notifications" | "ai-models" } | null;
@@ -46,10 +46,10 @@ export function nextReportWords(info: ReportsNextInfo | null, job: JobAnswer | n
 export function checkedWords(info: ReportsNextInfo | null, now: number = Date.now()): string {
   const checked = info?.checked;
   if (!checked) return "";
-  const at = `Checked at ${pastWhen(checked.at_ms, now)}`;
+  const at = `Checked ${checkedWhen(checked.at_ms, now)}`;
   switch (checked.found) {
     case "nothing_new":
-      return checked.since_ms === null ? `${at}: nothing new.` : `${at}: nothing new since the ${pastWhen(checked.since_ms, now)} report.`;
+      return checked.since_ms === null ? `${at}: nothing new.` : `${at}: nothing new since ${reportWhen(checked.since_ms, now)}.`;
     case "not_posted":
       return `${at}: no report went out because ${checked.why ?? "it was held back"}.`;
     case "failed":
@@ -57,6 +57,29 @@ export function checkedWords(info: ReportsNextInfo | null, now: number = Date.no
     default:
       return "";
   }
+}
+
+/** 0.5.10 (the maintainer read "Checked at yesterday 6:00 PM"): when a
+ * check ran, as a sentence says it: "at 6:00 PM" today, "yesterday at
+ * 6:00 PM", "Thu at 6:00 PM", "on Oct 23 at 6:00 PM". */
+function checkedWhen(ms: number, now: number): string {
+  const day = pastDay(ms, now);
+  const time = clock(ms);
+  if (day === time) return `at ${time}`;
+  if (day === "yesterday" || !/\d/.test(day)) return `${day} at ${time}`;
+  return `on ${day} at ${time}`;
+}
+
+/** 0.5.10 (the maintainer read "since the yesterday 5:04 PM report"): a
+ * past report, named as a sentence names it: "the 11:30 AM report" today,
+ * "yesterday's 5:04 PM report", "Thu's 5:04 PM report", "the 5:04 PM
+ * report on Oct 23". */
+function reportWhen(ms: number, now: number): string {
+  const day = pastDay(ms, now);
+  const time = clock(ms);
+  if (day === time) return `the ${time} report`;
+  if (day === "yesterday" || !/\d/.test(day)) return `${day}'s ${time} report`;
+  return `the ${time} report on ${day}`;
 }
 
 /** The status line under Bot reports while reports are listed: the last

@@ -1,6 +1,6 @@
-//! The memory screen's commands (0.5.6): the tiles, a page of the list,
-//! one item opened, the map around a node, the upkeep log, Forget
-//! everything. Each reads under the storage lock once and is bounded
+//! The memory screen's commands (0.5.6; 0.5.10): the tiles and filters,
+//! a page of the list, a page of its subjects, one memory opened or
+//! forgotten, the map around a node, the upkeep log, Forget everything. Each reads under the storage lock once and is bounded
 //! (see [`super::memory_screen`], [`super::memory_map`],
 //! [`super::dream_log`]).
 
@@ -9,17 +9,22 @@ use std::sync::Arc;
 use super::dream_log::{self, BotDreamInfo};
 use super::memory_map::{self, BotMemoryMapInfo, Namer};
 use super::memory_screen::{
-    self, BotForgotAllInfo, BotMemoryDetailInfo, BotMemoryItemInfo, BotMemorySummaryInfo,
+    self, BotForgotAllInfo, BotMemoryDetailInfo, BotMemoryItemInfo, BotMemorySubjectInfo,
+    BotMemorySummaryInfo,
 };
 use crate::error::{AppError, AppResult};
 use crate::paging::{Page, PageRequest};
 use crate::state::AppState;
 
-/// The map around `focus` (empty: the item Bot used last), read from the
-/// index when it is ready; with names read live from the records.
+/// Now, on the app's clock.
+fn now(state: &Arc<AppState>) -> i64 {
+    state.notifier.clock().now
+}
+
+/// The map around `focus` (empty: the first memory of the list), read
+/// from the index when it is ready; names from the stored snapshots.
 fn map_of(
     state: &Arc<AppState>,
-    world: Option<&crate::features::bot::world::World>,
     focus: &str,
     hops: u32,
     per_hop: u32,
@@ -31,12 +36,13 @@ fn map_of(
     let Some(snap) = state.world.ready(state, &storage) else {
         return Ok(BotMemoryMapInfo::default());
     };
+    let now_ms = now(state);
     let focus = if focus.is_empty() {
         let first = memory_screen::page(
             &storage,
-            &memory_screen::filter_of(None, None, None)?,
+            &memory_screen::filter_of(None, None, None, None)?,
             &PageRequest::first(1),
-            world,
+            now_ms,
         )?;
         match first.items.into_iter().next() {
             Some(item) => item.key,
@@ -52,15 +58,12 @@ fn map_of(
     };
     let namer = Namer {
         storage: &storage,
-        world,
+        now_ms,
     };
-    let reader = storage.world();
-    let labels = |ids: &[gyrus::NodeId]| reader.labels(ids).unwrap_or_default();
     Ok(memory_map::around(
         &snap,
         graph.pack(),
         &namer,
-        &labels,
         &focus,
         hops,
         per_hop,
@@ -83,43 +86,64 @@ pub async fn bot_memory_summary(
     .await
 }
 
-/// One page of what Bot keeps, newest use first: one tier (`short`,
-/// `mid`, `long`, `away`) or all, one origin (where it came from: `told`, `noticed`, `asked`,
-/// `facts`) or all, the words an item holds.
+/// One page of what Bot keeps, grouped by what it is about, newest use
+/// first in each: one tier (`short`, `mid`, `long`, `away`) or all, one
+/// sort (`pattern`, `state`, `note`, `commitment`, `procedure`,
+/// `reflection`) or all, one subject (an entity's key) or all, the words
+/// a memory holds.
 ///
 /// # Errors
 ///
-/// A tier, source or cursor this screen doesn't have; storage failures.
+/// A tier, sort, subject or cursor this screen doesn't have; storage
+/// failures.
 #[tauri::command]
 pub async fn bot_memory_page(
     state: tauri::State<'_, Arc<AppState>>,
     tier: Option<String>,
-    origin: Option<String>,
+    sort: Option<String>,
+    subject: Option<String>,
     words: Option<String>,
     page: PageRequest,
 ) -> AppResult<Page<BotMemoryItemInfo>> {
     crate::ipc::blocking(state.inner(), "Bot memory", move |state| {
-        let filter =
-            memory_screen::filter_of(tier.as_deref(), origin.as_deref(), words.as_deref())?;
-        let first = {
-            let storage = crate::commands::lock_storage_arc(state)?;
-            memory_screen::page(&storage, &filter, &page, None)?
-        };
-        // 0.5.7: an entity kept for an outcome is named from the records,
-        // read (outside the storage lock: gather takes it) only when this
-        // page holds one.
-        if !first.items.iter().any(memory_screen::named_live) {
-            return Ok(first);
-        }
-        let world = crate::features::bot::world::gather(state).ok();
+        let filter = memory_screen::filter_of(
+            tier.as_deref(),
+            sort.as_deref(),
+            subject.as_deref(),
+            words.as_deref(),
+        )?;
         let storage = crate::commands::lock_storage_arc(state)?;
-        memory_screen::page(&storage, &filter, &page, world.as_ref())
+        memory_screen::page(&storage, &filter, &page, now(state))
     })
     .await
 }
 
-/// One item opened: where it came from, why it's kept, how it moves, its
-/// uses and versions, and what it is connected to. `None`: it is gone.
+/// One page of the things the filtered memories are about, most first
+/// (the side column).
+///
+/// # Errors
+///
+/// A tier, sort or cursor this screen doesn't have; storage failures.
+#[tauri::command]
+pub async fn bot_memory_subjects(
+    state: tauri::State<'_, Arc<AppState>>,
+    tier: Option<String>,
+    sort: Option<String>,
+    words: Option<String>,
+    page: PageRequest,
+) -> AppResult<Page<BotMemorySubjectInfo>> {
+    crate::ipc::blocking(state.inner(), "Bot memory", move |state| {
+        let filter =
+            memory_screen::filter_of(tier.as_deref(), sort.as_deref(), None, words.as_deref())?;
+        let storage = crate::commands::lock_storage_arc(state)?;
+        memory_screen::subjects(&storage, &filter, &page)
+    })
+    .await
+}
+
+/// One memory opened: where it came from, why it's kept, how it moves,
+/// the dated events it rests on, its uses and versions, and what it is
+/// connected to. `None`: it is gone.
 ///
 /// # Errors
 ///
@@ -134,18 +158,27 @@ pub async fn bot_memory_detail(
             let storage = crate::commands::lock_storage_arc(state)?;
             memory_screen::node_key(&storage, &key)
         };
-        // The records' names, read before the storage lock (gather takes it).
-        let world = crate::features::bot::world::gather(state).ok();
-        let map = map_of(
-            state,
-            world.as_ref(),
-            &key,
-            1,
-            memory_map::DETAIL_NEIGHBOURS,
-        )?;
+        let map = map_of(state, &key, 1, memory_map::DETAIL_NEIGHBOURS)?;
         let storage = crate::commands::lock_storage_arc(state)?;
         let pack = state.world.graph().map(gyrus::Graph::pack);
-        memory_screen::detail(&storage, pack, &key, map, world.as_ref())
+        memory_screen::detail(&storage, pack, &key, map, now(state))
+    })
+    .await
+}
+
+/// Forgets one memory Bot keeps (see
+/// [`super::memory_screen::forget_item`]).
+///
+/// # Errors
+///
+/// As [`super::memory_screen::forget_item`].
+#[tauri::command]
+pub async fn bot_memory_forget_item(
+    state: tauri::State<'_, Arc<AppState>>,
+    key: String,
+) -> AppResult<()> {
+    crate::ipc::blocking(state.inner(), "Bot memory", move |state| {
+        memory_screen::forget_item(state, &key)
     })
     .await
 }
@@ -165,14 +198,7 @@ pub async fn bot_world_neighbourhood(
     per_hop: Option<u32>,
 ) -> AppResult<BotMemoryMapInfo> {
     crate::ipc::blocking(state.inner(), "Bot memory", move |state| {
-        let world = crate::features::bot::world::gather(state).ok();
-        map_of(
-            state,
-            world.as_ref(),
-            &focus,
-            hops.unwrap_or(2),
-            per_hop.unwrap_or(6),
-        )
+        map_of(state, &focus, hops.unwrap_or(2), per_hop.unwrap_or(6))
     })
     .await
 }
@@ -191,7 +217,7 @@ pub async fn bot_dream_log_page(
 ) -> AppResult<Page<BotDreamInfo>> {
     crate::ipc::blocking(state.inner(), "Bot memory", move |state| {
         let storage = crate::commands::lock_storage_arc(state)?;
-        dream_log::page(&storage, changes, &page)
+        dream_log::page(&storage, changes, &page, now(state))
     })
     .await
 }

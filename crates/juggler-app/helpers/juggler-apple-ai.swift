@@ -286,6 +286,21 @@ func word(_ error: Error) -> (String, Bool) {
         default: return ("failed", false)
         }
     }
+    // 0.5.10 (AJ-E3888, memory V4 on the real model: "Has Grok ever hit its limit?" failed every time with
+    // "FoundationModels.LanguageModelError: Response may contain sensitive or unsafe content"): macOS 27's
+    // framework throws its own error type, so a guardrail hit fell through as "failed" and never got the
+    // permissive retry. Its cases map as the older type's do.
+    #if canImport(FoundationModels, _version: 2.0)
+    if #available(macOS 27.0, *), let model = error as? LanguageModelError {
+        switch model {
+        case .guardrailViolation, .refusal: return ("refused", true)
+        case .contextSizeExceeded: return ("too_long", false)
+        case .rateLimited: return ("busy", true)
+        case .timeout: return ("busy", false)
+        default: return ("failed", false)
+        }
+    }
+    #endif
     return ("failed", false)
 }
 
@@ -312,7 +327,7 @@ func answer(_ request: [String: Any]) async -> [String: Any] {
             }
             reply["error"] = what
             // 0.5.6: the framework's own words for an unmapped error, for the app's log only (never shown).
-            if what == "failed" { reply["detail"] = String(String(describing: error).prefix(300)) }
+            if what == "failed" { reply["detail"] = String((String(reflecting: type(of: error)) + ": " + String(describing: error)).prefix(300)) }
             // 0.5.6: a greedy step that failed (its output couldn't be completed into JSON) is asked once more,
             // sampled; then it fails as before.
             if what == "failed" && !resampled && request["sampling"] == nil {

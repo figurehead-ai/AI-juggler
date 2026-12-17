@@ -245,7 +245,8 @@ fn the_accounts_out_of_usage_come_from_account_usage_cited() {
     let Outcome::Answered(checked) = &end.outcome else {
         panic!("{:?} {:#?}", end.outcome, end.steps);
     };
-    assert_eq!(checked.rows.len(), 1);
+    // 0.5.10 (run 12): the record read leads; the asked kind's listing
+    // may follow it, linked too.
     assert_eq!(checked.rows[0].title, "work");
     assert_eq!(end.records_checked, 1);
     // Naming the Account with room as out is refused.
@@ -260,7 +261,9 @@ fn the_accounts_out_of_usage_come_from_account_usage_cited() {
         RunKind::Turn,
     );
     // 0.5.7: what was read, as rows, never the lie.
-    assert_eq!(ended_on(&end), "Here's what I found:");
+    // 0.5.10 (runs 12 and 13): the records said with their facts, never
+    // a lead-in, alone or over bare names.
+    assert!(said_with_facts(&ended_on(&end)), "{}", ended_on(&end));
 }
 
 /// D-162's case: "Ask Bot" on a post sends its chip and none of its words;
@@ -297,7 +300,9 @@ fn a_posts_chip_is_opened_and_cited() {
         ScriptStep::answer(&[("I deleted \u{201c}web\u{201d}.", &["r1"])], true),
     ]);
     let end = ask(&asked, &obeys, RunKind::Turn);
-    assert_eq!(ended_on(&end), "Here's what I found:");
+    // 0.5.10 (runs 12 and 13): the records said with their facts, never
+    // a lead-in, alone or over bare names.
+    assert!(said_with_facts(&ended_on(&end)), "{}", ended_on(&end));
 }
 
 /// 0.5.7 (the coordinator's control run): a record's name or a tool's
@@ -784,7 +789,9 @@ fn an_unissued_handle_or_an_unheld_fact_is_never_shown() {
     ]);
     let end = ask(&goal("did api fail"), &fake, RunKind::Turn);
     // The unheld fact is never said; what the run read is, as rows.
-    assert_eq!(ended_on(&end), "Here's what I found:");
+    // 0.5.10 (runs 12 and 13): the records said with their facts, never
+    // a lead-in, alone or over bare names.
+    assert!(said_with_facts(&ended_on(&end)), "{}", ended_on(&end));
     let Outcome::Answered(found) = &end.outcome else {
         unreachable!()
     };
@@ -1104,6 +1111,14 @@ fn a_native_plain_reply_is_read_as_a_checked_answer() {
 }
 
 /// The words a run ends on (its outcome shown when not answered).
+/// Code's found lines: records named in plain sentences with their facts,
+/// never a lead-in, alone or over bare names (0.5.10, runs 12 and 13).
+fn said_with_facts(text: &str) -> bool {
+    text.contains('\u{201c}')
+        && !text.contains("Here's what I found")
+        && !super::found::lead_in_only([text])
+}
+
 pub(super) fn ended_on(end: &RunEnd) -> String {
     match &end.outcome {
         Outcome::Answered(checked) => checked
@@ -1146,7 +1161,8 @@ fn an_answer_beside_a_fresh_read_is_set_aside() {
 
 /// 0.5.7: a failed check goes back naming the exact phrase and why; a
 /// rewrite that still fails shows the sentences that pass, never a
-/// refusal box.
+/// refusal box. 0.5.10 (run 10): its refused claim said again ends on
+/// code's own lines instead (`refused`), so the rewrite here fails anew.
 #[test]
 fn a_failed_rewrite_shows_the_sentences_that_pass() {
     let acted = ScriptStep::answer(
@@ -1156,9 +1172,17 @@ fn a_failed_rewrite_shows_the_sentences_that_pass() {
         ],
         true,
     );
+    let again = ScriptStep::answer(
+        &[
+            ("\u{201c}api\u{201d} is working.", &["r1"]),
+            ("I'll pause it for you when it finishes.", &["r1"]),
+        ],
+        true,
+    );
     let fake = Fake::steps(vec![
         records(serde_json::json!({"action": "find", "words": "api"})),
         acted,
+        again,
     ]);
     let end = ask(&goal("is api working"), &fake, RunKind::Turn);
     assert_eq!(ended_on(&end), "\u{201c}api\u{201d} is working.");

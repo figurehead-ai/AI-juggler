@@ -34,10 +34,11 @@ verify-static:
     bash scripts/qa/lab_env.sh --selftest
     python3 -I scripts/qa/bot_real_model_facts.py selftest
     # D-194 (2026-12-09): the UI typecheck, so a type break can't pass static.
-    # Without ui/node_modules (preflight's snapshot of the commit) it is
-    # skipped as debt-baseline is: preflight typechecks after its UI install
-    # (`pnpm build` is `tsc -b && vite build`; light mode's `ui: tsc`).
-    if [ -d ui/node_modules ]; then cd ui && ./node_modules/.bin/tsc -b --noEmit; else echo "ui typecheck: skipped, ui/node_modules missing (preflight typechecks after its UI install)"; fi
+    # Never a silent pass: without ui/node_modules it fails, unless the
+    # caller typechecks itself after its UI install (scripts/preflight.sh
+    # sets AIJ_UI_CHECKS_LATER=1: `pnpm build` is `tsc -b && vite build`;
+    # light's and static's `ui: tsc`).
+    if [ -d ui/node_modules ]; then cd ui && ./node_modules/.bin/tsc -b --noEmit; elif [ "${AIJ_UI_CHECKS_LATER:-}" = 1 ]; then echo "ui typecheck: runs after the UI install (the preflight's)"; else echo "ui typecheck: ui/node_modules missing, so the UI typecheck can't run: pnpm --dir ui install --offline, then run this again" >&2; exit 1; fi
     just tool-literals
     just ai-broker
     just bot-tools
@@ -56,12 +57,16 @@ verify-static:
     python3 scripts/cleartext_lint.py
     python3 scripts/env_read_lint.py --selftest
     python3 scripts/env_read_lint.py
+    python3 -I scripts/gyrus_budgets.py --selftest
     python3 -I scripts/growing_list_lint.py --selftest
     python3 -I scripts/growing_list_lint.py
     python3 -I scripts/testing_provenance_lint.py --selftest
     python3 -I scripts/testing_provenance_lint.py
     python3 -I scripts/kill_by_port_lint.py --selftest
     python3 -I scripts/kill_by_port_lint.py
+    # Bot memory v2 §4: kinds are data (no new match over kind names outside the registry).
+    python3 -I scripts/check_kinds_as_data.py --selftest
+    python3 -I scripts/check_kinds_as_data.py
     scripts/heavy.sh --selftest
     python3 scripts/helper_identity_lint.py --selftest
     python3 scripts/helper_identity_lint.py
@@ -89,7 +94,8 @@ verify-static:
     python3 -I scripts/visual_gate_matched.py --selftest
     python3 scripts/visual_specs_check.py
     # Dead and copied code (knip, jscpd), found while a batch is built, not only at the preflight; it needs the UI's packages (CI runs it in `ui`).
-    if [ -d ui/node_modules ]; then python3 scripts/debt_baseline.py; else echo "debt-baseline: skipped, ui/node_modules missing (pnpm --dir ui install --offline)"; fi
+    # Never a silent pass (0.5.10: a fresh worktree has no ui/node_modules, and AJ-E3888's copies passed its static run): without the packages it fails, unless the caller runs it itself after its UI install (scripts/preflight.sh sets AIJ_UI_CHECKS_LATER=1).
+    if [ -d ui/node_modules ]; then python3 scripts/debt_baseline.py; elif [ "${AIJ_UI_CHECKS_LATER:-}" = 1 ]; then echo "debt-baseline: runs after the UI install (the preflight's 'ui: dead and copied code' step)"; else echo "debt-baseline: ui/node_modules missing, so the dead- and copied-code check can't run: pnpm --dir ui install --offline, then run this again" >&2; exit 1; fi
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
     cargo clippy --workspace --all-targets --no-default-features -- -D warnings
@@ -113,11 +119,15 @@ verify-tests:
     just dev-bridge-check
     just floor-harness-check
 
-# ADR-0038 §3: the world model's exact budgets (factor 1) at 10k, 100k and
-# 1M links, in a release build, one size at a time, on the reference Mac.
-# CI runs the same at a stated runner factor (AIJ_BUDGET_FACTOR=4).
+# ADR-0038 §3: the world model's exact budgets (factor 1), in the thread's
+# CPU time, in a release build, one size at a time, on the reference Mac:
+# 10k links by the budgets; at 100k and 1M each operation within its
+# budget or, past it, within 1.1x the last release tag's gyrus by an
+# interleaved A/B, every run (amended 2026-12-15 and 2026-12-16;
+# scripts/gyrus_budgets.py says how). CI runs the
+# suite at a stated runner factor (AIJ_BUDGET_FACTOR=4).
 gyrus-budgets:
-    AIJ_BUDGET_FACTOR=1 cargo test -p gyrus --release --test budgets -- --include-ignored --nocapture --test-threads=1
+    python3 -I scripts/gyrus_budgets.py
 
 # The test bridge's own tests (docs/qa/DEV-BRIDGE.md), read-only and with
 # the lab write mode (ADR-0027).
@@ -142,9 +152,20 @@ preflight base="origin/main":
 
 # `just verify`, the UI job, Linux clippy in a container, and the visual
 # and a11y gates when ui/ changed. Heavy: for when GitHub can't be used.
-# The old whole-of-CI run on this Mac, stamped like `preflight`.
+# The old whole-of-CI run on this Mac, stamped like `preflight`. The gate
+# of a push to main and of a release's merge (`just release-merge PR`).
 preflight-full base="origin/main":
     ./scripts/preflight.sh --full --base {{base}}
+
+# What the pre-push hook runs on a push to any branch but main: the notes,
+# the static checks, the UI's lint and the copied-code check; no tests.
+preflight-static base="origin/main":
+    ./scripts/preflight.sh --static --base {{base}}
+
+# A release's merge: ready, then a merge commit pinned to its head, only
+# when preflight-full passed that head (docs/RELEASING.md).
+release-merge pr *args:
+    ./scripts/release_merge.sh {{pr}} {{args}}
 
 # The light check (2026-11-11: CI is the heavy gate and builds the
 # release candidate): static, the changed packages' tests, vitest for the
@@ -153,7 +174,8 @@ preflight-full base="origin/main":
 preflight-light *args:
     ./scripts/preflight.sh --light {{args}}
 
-# Pushes to main and release/* only of a commit preflight passed.
+# The pre-push hook: the static checks on a push to any branch, and
+# preflight-full on a push to main.
 hooks:
     git config core.hooksPath scripts/hooks
 
@@ -176,12 +198,14 @@ release-selftest:
     python3 scripts/ci_scope.py --check
     python3 scripts/release_version.py --selftest
     python3 scripts/release_ships.py --selftest
+    python3 scripts/ci_green.py --selftest
     python3 scripts/nightly_notes.py --selftest
     python3 scripts/downgrade_note.py --selftest
     python3 scripts/promotion_rules.py --selftest
     python3 scripts/stats_config_check.py --selftest
     python3 scripts/apple_retry.py --selftest
     bash scripts/sign_macos.sh --selftest
+    bash scripts/ci/test_archive.sh --selftest
     python3 scripts/updater_sig_check.py --selftest
     python3 scripts/plugin_package.py --selftest
     python3 scripts/release_scope.py --selftest

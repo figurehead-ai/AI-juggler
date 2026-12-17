@@ -102,7 +102,7 @@ fn recipient_info(
     let session = session_now(storage, &recipient.recipient_ref);
     let desktop = session
         .as_ref()
-        .is_some_and(|session| juggler_core::storage::attested::is_desktop_id(session.as_str()));
+        .is_some_and(|session| juggler_core::storage::attested::is_attested_id(session.as_str()));
     let driven = session
         .as_ref()
         .is_some_and(|session| super::reachable(state, storage, session));
@@ -320,6 +320,15 @@ pub struct PeekedMessage {
 /// Storage failures.
 pub fn peek(state: &Arc<AppState>, pool_id: &str, limit: u32) -> AppResult<Vec<PeekedMessage>> {
     let storage = lock_storage_arc(state)?;
+    peek_in(&storage, pool_id, limit)
+}
+
+/// [`peek`], on storage already held (the world model's pool line).
+///
+/// # Errors
+///
+/// Storage failures.
+pub fn peek_in(storage: &Storage, pool_id: &str, limit: u32) -> AppResult<Vec<PeekedMessage>> {
     let repo = storage.messages();
     let mut out: Vec<PeekedMessage> = Vec::new();
     for thread in repo.threads(Some(pool_id), None, None, 4)? {
@@ -500,7 +509,7 @@ pub fn deliver_waiting(state: &Arc<AppState>, session_id: &str) -> AppResult<u32
     };
     // A desktop session's queued copy wakes it through its connector; the
     // delivery worker types into the sessions AI Juggler hosts.
-    if !juggler_core::storage::attested::is_desktop_id(session_id) {
+    if !juggler_core::storage::attested::is_attested_id(session_id) {
         super::delivery::kick(state, &session);
     }
     for pool in pools {

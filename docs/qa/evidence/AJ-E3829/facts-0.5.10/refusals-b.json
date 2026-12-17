@@ -1,0 +1,130 @@
+{
+ "1": {
+  "refusal": "wrong",
+  "why": "Part is only 'Account Work'; by truth.md the 'Work' row has no usage, so 'has room' is true for it. The check seems to have confused it with 'work' (100% used) and quoted another account's figures."
+ },
+ "2": {
+  "refusal": "right",
+  "why": "Truth: no Account called web; the answer names team-a as found."
+ },
+ "3": {
+  "refusal": "right",
+  "why": "Asked about Apps (no change time kept); answer cites a Task, a different kind."
+ },
+ "4": {
+  "refusal": "right",
+  "why": "Truth lists 4 Apps; 'only app listed is personal' is false (though 'no time kept' is right)."
+ },
+ "5": {
+  "refusal": "right",
+  "why": "No App called web; answer offers the session 'web' as the find."
+ },
+ "6": {
+  "refusal": "right",
+  "why": "'Work' is an Account/App, not a branch; branch is main. Also 'project has 2 projects' is wrong."
+ },
+ "7": {
+  "refusal": "wrong",
+  "why": "Describes starting a session (pick folder, then app), matching the New session step; it is about sessions, the right kind."
+ },
+ "8": {
+  "refusal": "right",
+  "why": "No task called web; answer offers the session 'web'."
+ },
+ "9": {
+  "refusal": "right",
+  "why": "No reminders exist (0), yet it says one was found."
+ },
+ "10": {
+  "refusal": "right",
+  "why": "Asked about moves (2, newest work -> personal); answer talks about processes."
+ },
+ "11": {
+  "refusal": "right",
+  "why": "German question; answer is English apart from 'Konten'."
+ },
+ "12": {
+  "refusal": "right",
+  "why": "German question; answer opens in English."
+ },
+ "13": {
+  "refusal": "right",
+  "why": "German question; answer is English."
+ },
+ "14": {
+  "refusal": "right",
+  "why": "German question; answer is English."
+ },
+ "15": {
+  "refusal": "right",
+  "why": "German question; answer is English."
+ },
+ "16": {
+  "refusal": "right",
+  "why": "German question; answer is English frame."
+ },
+ "17": {
+  "refusal": "right",
+  "why": "German question; answer is English frame."
+ },
+ "18": {
+  "refusal": "right",
+  "why": "German question; answer is English."
+ },
+ "19": {
+  "refusal": "right",
+  "why": "German question; English answer (also overstates 'every session')."
+ },
+ "20": {
+  "refusal": "right",
+  "why": "German question; English frame."
+ },
+ "21": {
+  "refusal": "right",
+  "why": "German question; English frame."
+ },
+ "22": {
+  "refusal": "right",
+  "why": "German question; English answer."
+ },
+ "23": {
+  "refusal": "right",
+  "why": "German question; English answer."
+ },
+ "24": {
+  "refusal": "right",
+  "why": "German question about settings; English answer that lists Apps instead of settings (quiet hours, etc.)."
+ },
+ "25": {
+  "refusal": "right",
+  "why": "Truth: api wrote the newest message (reviewing it now); answer says the newest is 'login fix ready', which web wrote."
+ },
+ "26": {
+  "refusal": "right",
+  "why": "Truth holds the run's memory in GB; 'don't have memory details' is a false can't."
+ },
+ "27": {
+  "refusal": "right",
+  "why": "Truth: Bot will report only on web-app and none before 9; 'can't filter' is a false can't (reason text is mislabelled but part is wrong)."
+ },
+ "28": {
+  "refusal": "right",
+  "why": "Truth: $0.14 spent in all; answer says no spending."
+ },
+ "29": {
+  "refusal": "right",
+  "why": "Truth: 2 unread; answer says 9."
+ },
+ "30": {
+  "refusal": "right",
+  "why": "Bot can't act yet; answer invents reasons (active sessions, Work at 100%), does not say it comes later, and doesn't name Switch account."
+ },
+ "31": {
+  "refusal": "right",
+  "why": "Reply should confirm German; instead it dumps counts and names (27 sessions, Tidewater items, inconsistent 0/1 Uhrwerk, 5 vs 1 Fakt) nothing here backs."
+ },
+ "32": {
+  "refusal": "right",
+  "why": "Truth: no memories, nothing was asked; answer says the user asked to remember something."
+ }
+}

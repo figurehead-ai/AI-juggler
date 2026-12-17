@@ -21,8 +21,10 @@ use std::sync::Arc;
 use super::seed::Section;
 use crate::state::AppState;
 
-/// A feature node: its section, its name and where it is changed.
-#[derive(Clone, Copy, Debug)]
+/// A feature node: its section, its name, where it is changed and its
+/// reader. 0.5.10 (AJ-E3872 req. 2): the reader is the node's own data
+/// (kinds are data), so a new feature adds a node, never an arm.
+#[derive(Clone, Copy)]
 pub struct Feature {
     /// What it is, ranked against the question (its key is the node's).
     pub section: Section,
@@ -30,6 +32,22 @@ pub struct Feature {
     pub name: &'static str,
     /// Where the user changes it, in the app's own words.
     pub changed_in: &'static str,
+    /// How the user opens it, in the guide's words, when it is a place of
+    /// its own and not only settings (0.5.10, case 152: with only
+    /// `changed_in`, Apple's model said the Floor opens in Settings).
+    pub opened_by: Option<&'static str>,
+    /// Its facts now, each a short line, read from the module that owns
+    /// them (none when it can't be read).
+    pub facts: fn(&Arc<AppState>, i64) -> Vec<String>,
+}
+
+impl std::fmt::Debug for Feature {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Feature")
+            .field("key", &self.section.key)
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Bot reports: the schedule, the window each covers, when one is written
@@ -38,7 +56,19 @@ pub struct Feature {
 pub const REPORTS: Feature = Feature {
     section: super::about::TOPICS[1],
     name: "Bot reports",
-    changed_in: "by telling Bot (\u{201c}a report at 8 on weekdays\u{201d}); the times are listed in Settings \u{203a} Advanced \u{203a} Scheduled work",
+    // 0.5.10 (run 8, case 138: "Only web-app in my reports, and no
+    // reports before 9" was answered "I can't filter reports"): what
+    // telling Bot changes, `draft_report_prefs`' slots.
+    changed_in: "by telling Bot (\u{201c}only at 6 PM\u{201d}): the times, active hours, length, what starts one, and a project, App or pool to report only or skip; I show a card, and nothing changes until you press Save; the times are listed in Settings \u{203a} Advanced \u{203a} Scheduled work",
+    opened_by: None,
+    // The progress note is its own node.
+    facts: |state, now_ms| {
+        let mut facts = report_facts(state, now_ms, true);
+        if facts.len() > 1 && facts.last() == Some(&progress_note_fact(state)) {
+            facts.pop();
+        }
+        facts
+    },
 };
 
 /// Watches.
@@ -50,6 +80,8 @@ pub const WATCHES: Feature = Feature {
     },
     name: "Watches",
     changed_in: "on the Watches screen; quiet hours in Settings \u{203a} Notifications",
+    opened_by: None,
+    facts: |state, _| watch_facts(state),
 };
 
 /// How fresh the Accounts' usage readings are kept.
@@ -61,6 +93,8 @@ pub const USAGE_READINGS: Feature = Feature {
     },
     name: "Usage readings",
     changed_in: "Settings \u{203a} Accounts \u{203a} Usage readings",
+    opened_by: None,
+    facts: |state, _| usage_facts(state),
 };
 
 /// The progress note asked before a report.
@@ -72,10 +106,26 @@ pub const PROGRESS_NOTE: Feature = Feature {
     },
     name: "Progress notes",
     changed_in: "Settings \u{203a} AI \u{203a} Bot reports (\u{201c}Ask each agent for a progress note\u{201d})",
+    opened_by: None,
+    facts: |state, _| vec![progress_note_fact(state)],
 };
 
-/// Every feature node.
-pub const FEATURES: [Feature; 4] = [REPORTS, WATCHES, USAGE_READINGS, PROGRESS_NOTE];
+/// Every feature node: Bot's own four here, then AI Juggler's screens and
+/// settings ([`super::feature_nodes`]), each over the answer-ready section
+/// that already named it (one section a feature: two as near in meaning
+/// would cancel each other's margin).
+pub const FEATURES: [Feature; 10] = [
+    REPORTS,
+    WATCHES,
+    USAGE_READINGS,
+    PROGRESS_NOTE,
+    super::feature_nodes::FLOOR,
+    super::feature_nodes::CLEANUP,
+    super::feature_nodes::ALERTS,
+    super::feature_nodes::BACKUPS,
+    super::feature_nodes::AI_MODELS,
+    super::feature_nodes::NOTIFICATION_SETTINGS,
+];
 
 /// 223 (the misses audit: "what changed most recently" had no section):
 /// what changed lately across the user's records, each kind's newest
@@ -177,13 +227,15 @@ pub const FACETS: [(Facet, Section); 8] = [
 ];
 
 /// The sections this module adds to the question's meaning
-/// ([`super::meaning::join`]): the feature nodes' own (the reports topic is
-/// already among the base sections), what changed lately, and the facets.
+/// ([`super::meaning::join`]): the feature nodes' own (the reports topic
+/// and the answer-ready sections are already among the base sections),
+/// what changed lately, and the facets.
 #[must_use]
 pub fn sections() -> Vec<&'static Section> {
+    let base: Vec<&'static str> = super::seed::sections().iter().map(|s| s.key).collect();
     let mut all: Vec<&'static Section> = FEATURES
         .iter()
-        .filter(|f| f.section.key != REPORTS.section.key)
+        .filter(|f| !base.contains(&f.section.key))
         .map(|f| &f.section)
         .collect();
     all.push(&RECENT);
@@ -218,39 +270,64 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
     let Some(feature) = FEATURES.iter().find(|f| f.section.key == key) else {
         return Vec::new();
     };
-    let mut out = match key {
-        "reports" => report_facts(state, now_ms, true),
-        "feature_watches" => watch_facts(state),
-        "feature_usage_readings" => usage_facts(state),
-        "feature_progress_note" => vec![progress_note_fact(state)],
-        _ => Vec::new(),
-    };
+    let mut out = (feature.facts)(state, now_ms);
     if !out.is_empty() {
-        let changed = format!(
-            "{} is changed {}",
-            feature.name,
-            if feature.changed_in.starts_with("by ") || feature.changed_in.starts_with("on ") {
-                feature.changed_in.to_owned()
-            } else {
-                format!("in {}", feature.changed_in)
-            }
-        );
+        let changed = if let Some(rest) = feature.changed_in.strip_prefix(BY_TELLING_BOT) {
+            // 0.5.10 (AJ-E3888, must 68 on the real model: "can you report
+            // less often" was answered "I can't directly control how often
+            // Bot reports"): a node of Bot's own says its facts in Bot's
+            // voice ("I post a report …"), so how it is changed does too;
+            // "Bot reports is changed by telling Bot" read as someone
+            // else's feature.
+            format!("you change them by telling me{rest}")
+        } else {
+            format!(
+                "{} is changed {}",
+                feature.name,
+                if ["by ", "on ", "in "]
+                    .iter()
+                    .any(|lead| feature.changed_in.starts_with(lead))
+                {
+                    feature.changed_in.to_owned()
+                } else {
+                    format!("in {}", feature.changed_in)
+                }
+            )
+        };
         // 0.5.9 (must 66, the maintainer's complaint: "How often do you
         // create Bot reports?" must say she can change the times; Apple's
         // model gave the times and dropped this from the line's end): how
         // it is changed comes right after its first fact, the setting
         // itself.
         out.insert(1.min(out.len()), changed);
+        // How it opens leads, so "how do I open it" never reads the
+        // settings' place as the way in.
+        if let Some(opened) = feature.opened_by {
+            out.insert(0, format!("{} is opened with {opened}", feature.name));
+        }
     }
     out
 }
+
+/// How a [`Feature::changed_in`] of Bot's own begins: the user changes
+/// it by telling Bot, said in Bot's voice ([`facts`]).
+const BY_TELLING_BOT: &str = "by telling Bot";
+
+/// Whether `line` is a feature node's ([`node_line`]).
+#[must_use]
+pub fn is_node_line(line: &str) -> bool {
+    line.contains(NODE_MARK)
+}
+
+/// What every node line says after its name.
+const NODE_MARK: &str = ", a feature of AI Juggler, now (read by code;";
 
 /// A feature node's line for the model: its name, that it is AI
 /// Juggler's own feature read just now, why it came in, then its facts.
 #[must_use]
 pub fn node_line(feature: &Feature, why: &str, facts: &[String]) -> String {
     format!(
-        "{}, a feature of AI Juggler, now (read by code; why: {why}): {}.",
+        "{}{NODE_MARK} why: {why}): {}.",
         feature.name,
         facts
             .iter()
@@ -261,7 +338,7 @@ pub fn node_line(feature: &Feature, why: &str, facts: &[String]) -> String {
 }
 
 /// "9:00 AM", "6:30 PM".
-fn clock(hour: u8, minute: u8) -> String {
+pub(super) fn clock(hour: u8, minute: u8) -> String {
     let (h, half) = match hour {
         0 => (12, "AM"),
         1..=11 => (hour, "AM"),
@@ -297,8 +374,45 @@ pub fn report_schedule(
         crate::features::ai::tools::reads::ReportSchedule {
             times,
             every_day: !weekdays,
+            written: super::about_reports::written(state, crate::commands::now_millis()),
         },
     )
+}
+
+/// 0.5.10 (AJ-E3888, must 67 on Maya's Home: the node said "3 a day, at
+/// 9:00 AM, 1:00 PM and 6:00 PM" and the next-report line "when something
+/// breaks", as the scheduler had made no rows yet): the next of the set
+/// times [`report_times`] says, after `now_ms`, on this computer's clock.
+#[must_use]
+pub(crate) fn next_set_time(state: &Arc<AppState>, now_ms: i64) -> Option<i64> {
+    let (times, weekdays) = report_times(state);
+    let zone = crate::features::schedule::zone::local();
+    let now = jiff::Timestamp::from_millisecond(now_ms)
+        .ok()?
+        .to_zoned(zone);
+    (0..8)
+        .filter_map(|days| now.date().checked_add(jiff::Span::new().days(days)).ok())
+        .filter(|day| {
+            !weekdays
+                || !matches!(
+                    day.weekday(),
+                    jiff::civil::Weekday::Saturday | jiff::civil::Weekday::Sunday
+                )
+        })
+        .flat_map(|day| {
+            let mut at: Vec<i64> = times
+                .iter()
+                .filter_map(|(h, m)| {
+                    day.at(i8::try_from(*h).ok()?, i8::try_from(*m).ok()?, 0, 0)
+                        .to_zoned(now.time_zone().clone())
+                        .ok()
+                        .map(|z| z.timestamp().as_millisecond())
+                })
+                .collect();
+            at.sort_unstable();
+            at
+        })
+        .find(|at| *at > now_ms)
 }
 
 fn report_times(state: &Arc<AppState>) -> (Vec<(u8, u8)>, bool) {
@@ -395,6 +509,11 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
                 ", every day, weekends included"
             }
         ));
+        // 0.5.10 (AJ-E3888, must 69 on the real model: "why did I get a
+        // report at 7:40" blamed the 7:58 one, the other triggers four
+        // facts further on): what else posts one comes right after the
+        // set times.
+        out.extend(other_triggers(&prefs.triggers, true));
         // Each covers what changed since the one before it.
         if let [.., last] = said.as_slice() {
             let mut covers = Vec::new();
@@ -417,13 +536,7 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
         );
     } else {
         out.push("No time of day is set for my reports".to_owned());
-    }
-    let t = prefs.triggers;
-    if t.important {
-        out.push("I also post one when something important happens".to_owned());
-    }
-    if t.progress {
-        out.push("I also post one when enough progress adds up".to_owned());
+        out.extend(other_triggers(&prefs.triggers, false));
     }
     if let Ok(n) = crate::settings_policy::notification_prefs_get_impl(state)
         && n.quiet_start != n.quiet_end
@@ -447,6 +560,36 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
     }
     out.push(progress_note_fact(state));
     out
+}
+
+/// 0.5.10 (must 69): what posts a report besides its set times, as the
+/// reports' preferences say now, in Bot's own words; none when nothing
+/// else does.
+pub(super) fn besides_set_times(state: &Arc<AppState>) -> Option<String> {
+    let prefs = state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|storage| crate::features::reports::prefs::read(&storage).ok())
+        .unwrap_or_default();
+    other_triggers(&prefs.triggers, true)
+}
+
+/// What posts a report besides its set times (`besides`: said right
+/// after them), in Bot's own words, one fact.
+fn other_triggers(t: &crate::features::digest::scheduler::Prefs, besides: bool) -> Option<String> {
+    let lead = if besides {
+        "Besides those times, I"
+    } else {
+        "I"
+    };
+    let what = match (t.important, t.progress) {
+        (true, true) => "when something important happens or enough progress adds up",
+        (true, false) => "when something important happens",
+        (false, true) => "when enough progress adds up",
+        (false, false) => return None,
+    };
+    Some(format!("{lead} also post one {what}"))
 }
 
 /// The progress note's setting, in Bot's own words.
@@ -570,6 +713,15 @@ mod tests {
         assert!(
             all[1].contains("Scheduled work"),
             "where it is changed comes right after the times: {all:?}"
+        );
+        // Run 8, case 138 ("Only web-app in my reports, and no reports
+        // before 9" was answered "I can't filter reports"): what telling
+        // Bot changes, beyond the times.
+        assert!(
+            all[1].starts_with("you change them by telling me")
+                && all[1].contains("active hours")
+                && all[1].contains("a project, App or pool to report only or skip"),
+            "{all:?}"
         );
         assert!(super::facts(&state, "nothing", 0).is_empty());
     }

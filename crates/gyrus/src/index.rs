@@ -56,6 +56,10 @@ pub struct NodeEntry {
     pub valence: i8,
     /// The model rated its importance.
     pub rated: bool,
+    /// Its own half-life in days, when it has one (props `half_life`: an
+    /// event kind's, on a generic event or pattern node); `None`: its
+    /// kind's.
+    pub half_life: Option<f32>,
 }
 
 impl NodeEntry {
@@ -192,7 +196,18 @@ fn entry(pack: &Pack, row: &NodeRow) -> Option<NodeEntry> {
         intensity: row.intensity,
         valence: row.valence,
         rated: row.rated.is_some(),
+        half_life: row
+            .props
+            .get("half_life")
+            .and_then(serde_json::Value::as_f64)
+            .filter(|d| d.is_finite() && *d > 0.0)
+            .map(narrow_days),
     })
+}
+
+#[expect(clippy::cast_possible_truncation, reason = "days fit an f32")]
+fn narrow_days(days: f64) -> f32 {
+    days as f32
 }
 
 fn insert_edge(groups: &mut Vec<Group>, link: u16, edge: Edge) {

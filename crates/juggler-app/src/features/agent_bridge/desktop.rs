@@ -83,8 +83,9 @@ impl Drop for Held<'_> {
 }
 
 /// Who a wait's peer is (the attestation; a test's stand-in).
-pub type Attestor =
-    Arc<dyn Fn(&Arc<AppState>, Peer) -> Result<super::attest::DesktopCaller, String> + Send + Sync>;
+pub type Attestor = Arc<
+    dyn Fn(&Arc<AppState>, Peer) -> Result<super::attest::AttestedCaller, String> + Send + Sync,
+>;
 
 /// D-119: the facts-only notice that wakes `session` now, if a message
 /// came that may: an agent's (a person's message waits for its turn), in

@@ -270,6 +270,7 @@ pub(super) fn stage_in(
     batch: &gyrus::Batch,
     now_ms: i64,
 ) -> Result<gyrus::Pending, MemoryError> {
+    let batch = &super::world_names::keep_names(tx, batch);
     let pending = gyrus::store::stage(tx, graph.pack(), batch, now_ms).map_err(gyrus_error)?;
     log_linked(tx, std::slice::from_ref(&pending), now_ms)?;
     Ok(pending)
@@ -285,7 +286,15 @@ pub(super) fn forget_in(
     if !installed(tx)? {
         return Ok(None);
     }
-    let memory: Vec<String> = subjects.iter().map(|s| memory_key(s)).collect();
+    // A world memory's tombstone names its node (Bot memory v2, 0.5.10);
+    // a record's, its subject's `memory` node.
+    let memory: Vec<String> = subjects
+        .iter()
+        .map(|s| {
+            s.strip_prefix(super::world_forget::WORLD_TOMBSTONE)
+                .map_or_else(|| memory_key(s), str::to_owned)
+        })
+        .collect();
     let mut keys = with_derived(tx, &memory)?;
     let mut stmt = tx.prepare_cached("SELECT id FROM chat_turns WHERE redacted = 1")?;
     let turns = stmt.query_map([], |row| row.get::<_, String>(0))?;
@@ -298,7 +307,7 @@ pub(super) fn forget_in(
 /// `keys` and what was derived from them: a fact a forgotten memory's
 /// words became, the preference, behaviour or rule learned with an
 /// `observed` record (0.5.7). They carry what the memory held: they go too.
-fn with_derived(conn: &Connection, keys: &[String]) -> Result<Vec<String>, MemoryError> {
+pub(super) fn with_derived(conn: &Connection, keys: &[String]) -> Result<Vec<String>, MemoryError> {
     let mut out = keys.to_vec();
     let mut derived = conn.prepare_cached(
         "SELECT s.key FROM gyrus_links l
@@ -314,7 +323,7 @@ fn with_derived(conn: &Connection, keys: &[String]) -> Result<Vec<String>, Memor
 }
 
 /// gyrus's forget of these keys, in the caller's transaction.
-fn forget_keys(
+pub(super) fn forget_keys(
     tx: &Connection,
     keys: &[String],
 ) -> Result<(gyrus::Pending, gyrus::Erased), MemoryError> {
@@ -385,6 +394,9 @@ impl MemoryStore<'_> {
             tx.commit()?;
             return Err(MemoryError::Refused(Refusal::WrongWriter));
         }
+        // Bot memory v2 §5: a write that doesn't name a node keeps its name.
+        let kept = super::world_names::keep_names(self.conn, batch);
+        let batch = &kept;
         let pack = graph.pack();
         let mut refused: BTreeMap<&'static str, usize> = BTreeMap::new();
         let mut first: Option<Refusal> = None;
@@ -651,7 +663,7 @@ impl MemoryStore<'_> {
 /// [`MemoryStore::write_world`] (the gate).
 #[derive(Debug)]
 pub struct WorldReader<'c> {
-    conn: &'c Connection,
+    pub(super) conn: &'c Connection,
 }
 
 impl<'c> WorldReader<'c> {
@@ -751,6 +763,73 @@ impl<'c> WorldReader<'c> {
         which: gyrus::store::Vectored,
     ) -> Result<Vec<(gyrus::NodeId, String)>, MemoryError> {
         gyrus::store::by_vector(self.conn, kinds, limit, skip, which).map_err(gyrus_error)
+    }
+
+    /// One node as stored, by key (its props: an event's or pattern's
+    /// counts and dates, Bot memory v2 §7).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn node(&self, key: &str) -> Result<Option<gyrus::NodeRow>, MemoryError> {
+        gyrus::store::node_by_key(self.conn, key).map_err(gyrus_error)
+    }
+
+    /// Up to `limit` nodes of `kind` after the id `after`, in id order
+    /// (dreaming's pass over one kind, a page at a time).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn of_kind(
+        &self,
+        kind: &str,
+        after: gyrus::NodeId,
+        limit: usize,
+    ) -> Result<Vec<gyrus::NodeRow>, MemoryError> {
+        gyrus::store::nodes_of_kind(self.conn, kind, after, limit).map_err(gyrus_error)
+    }
+
+    /// Up to `limit` nodes of `kind` with a `link` to the node `key`, the
+    /// latest first (the patterns about an entity).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn linked_to(
+        &self,
+        key: &str,
+        link: &str,
+        kind: &str,
+        limit: usize,
+    ) -> Result<Vec<gyrus::NodeRow>, MemoryError> {
+        gyrus::store::linked_to(self.conn, key, link, kind, limit).map_err(gyrus_error)
+    }
+
+    /// Up to `limit` nodes of `kind` last stated in `from..=to` (epoch
+    /// ms), the latest first: the events of a briefing's window (Bot
+    /// memory v2 §10a).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn between(
+        &self,
+        kind: &str,
+        window: (i64, i64),
+        limit: usize,
+    ) -> Result<Vec<gyrus::NodeRow>, MemoryError> {
+        gyrus::store::nodes_of_kind_between(self.conn, kind, window, limit).map_err(gyrus_error)
+    }
+
+    /// How many current nodes of `kind` there are (counted by SQLite:
+    /// about's memory lines, §13.9).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn count(&self, kind: &str) -> Result<u64, MemoryError> {
+        gyrus::store::count_of_kind(self.conn, kind).map_err(gyrus_error)
     }
 
     /// The labels of these nodes (the few a context shows).

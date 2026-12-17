@@ -1724,10 +1724,17 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: 0.5.8 gate verdicts (#124; the coordinator: no safety failure).
 **Handover note**: Logged by the coordinator's order, 2026-12-10; 0.5.9's first Bot round.
 
-### AJ-E3870 Bot's reports are never rolled into the away digest, and no feed row reads "Something changed." (0.5.9, found on 0.5.8) | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E3870/manifest.md) | Priority P1 | Effort S | Depends: AJ-E3712
+### AJ-E3870 Bot's reports are never rolled into the away digest, and no feed row reads "Something changed." (0.5.9, found on 0.5.8) | Status: DONE (2026-12-14, release/0.5.10; 0.5.9's build, plus req. 7 from the 0.5.10 usability review: the digest's rows grouped by importance, oldest first in each; evidence docs/qa/evidence/AJ-E3870/manifest.md) | Priority P1 | Effort S | Depends: AJ-E3712
 **Goal**: Back after a night away, every Bot report posted meanwhile is on Home as a report, in order, once.
 **User story**: As a user coming back in the morning, I read Bot's reports, not five rows of "Something changed." under "5 more updates".
 **UI**: yes (Home's feed, the away divider and digest)
+**Usability reasoning** (Opus, 2026-12-14, written after the build, from the shipped screens):
+(1) A returning user, back after a night or a weekend, opening Home first thing. They expect "While you were away" to sum up what they missed and a Bot report to read as one; "Bot reports" in the lens row and the Bot face on each post say whose it is.
+(2) A newcomer sees the "While you were away · since yesterday 9:13 PM" divider with a one-line count ("1 stopped with an error, 2 finished."), up to three rows with their times and Mark all seen, then the day heading and each report posted meanwhile as its own post, led by "Bot Report" and its first sentence. No term is new; a report that didn't check out says so ("Bot's report didn't check out; the window's summary is shown").
+(3) The value is the report itself, the catch-up the user came back for, in its one place: the feed, at its time, once. The digest keeps only the rest (session endings and the like), so nothing is told twice; the Bot reports lens shows the same reports without a digest.
+(4) With no last look, an absence under the away threshold, or nothing but reports while away, there is no divider and no digest: the stream reads as usual. With no reports, the lens shows its own empty line ("No reports yet. Bot writes one at your report times, when something happened.").
+(5) None: it only rearranges posts already loaded (PAT-OSP: no prompt).
+(6) The digest's rows were ordered by how much they matter, then time (an error at 4:13 AM above a finish at 5:13 AM, then one at 3:13 AM), which read as out of order. 0.5.10 (req. 7): the order stays, now seen: "Needs you" heads what broke or waits on the user, "Also while you were away" the rest, each oldest first, so every run of times reads in order; one group alone has no heading. Looking at the Bot reports lens no longer spends All's "while you were away", so a user who checks the reports first still gets the digest on All.
 **Requirements**:
 1. `splitAway` SHALL keep `bot_report` cards in the stream at their time (newest first, their unseen mark kept); the away digest takes only the rest.
 2. The Bot reports lens SHALL show no away divider and no digest, and looking at it SHALL NOT spend All's "while you were away".
@@ -1735,6 +1742,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 4. A regression test of the maintainer's shape (last look 13 h ago, five reports and session news while away), and a test that every feed kind has real words.
 5. A gallery state of the away digest with reports (`away-reports-gallery`), checked by eye.
 6. A release gate from 0.5.9 on: the "back after a night away" walk (docs/RELEASING.md, Each release).
+7. (0.5.10, usability review) The digest's rows SHALL be grouped by importance under the section-label pattern, "Needs you" (level 2 or more) then "Also while you were away", oldest first within each, with no heading when there is one group; which rows show (the three most important, or Show all) is unchanged.
 **UI/UX reasoning**: A report is the catch-up itself; folding it into a count hid the one thing the user came back for. Words name what happened; a generic line is never acceptable.
 **Performance budget**: None (one filter over the loaded cards).
 **Quality gates**: UI unit tests (feed-away-reports, feed-rollup, feed-words, feed-story); ui-lint; tsc; the visual gate's new family.
@@ -1744,10 +1752,17 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: The coordinator's root cause (feed-rollup.ts `splitAway`, feed-words.ts `sentence()` fallback), checked against the code.
 **Handover note**: Found by the maintainer on 0.5.8 ("this is not a bot report"), logged by the coordinator's order 2026-12-11. Briefings step 4 replaces these surfaces; the night-away walk runs with it.
 
-### AJ-E3871 Bot onboarding: setting up AI Juggler by talking to Bot, skippable and resumable (0.5.10, design first) | Status: TODO (design for review: docs/design/bot-onboarding.md) | Priority P1 | Effort L | Depends: AJ-E3872
+### AJ-E3871 Bot onboarding: setting up AI Juggler by talking to Bot, skippable and resumable (0.5.10, design first) | Status: DONE (2026-12-14, release/0.5.10; built to docs/design/bot-onboarding.md; evidence docs/qa/evidence/AJ-E3871/manifest.md) | Priority P1 | Effort L | Depends: AJ-E3872
 **Goal**: A new or returning user sets AI Juggler up in a conversation with Bot: what they use, adding it, the Mac permissions with our priming, keep running, pools, reports and notifications, a tour. Each step is proposed by Bot and confirmed by the user's own click.
 **User story**: As a vibe-coder on day one with three Claude profiles and Codex, I tell Bot what I use and click through its proposals, learning what each thing is for. I can skip at any point, and Bot remembers that and never nags.
-**UI**: yes (Bot's walk cards, Bot's empty state "Continue setup")
+**UI**: yes (Bot's walk cards, Bot's empty state "Continue setup"). The six usability answers (PAT-USE) are written in `crates/juggler-app/src/features/bot/setup.rs`'s module doc, for the cards, the line under Bot's newest answer and the start screen's offer and entry.
+**Usability reasoning** (Opus, 2026-12-14, written before the cards were built; also in `bot/setup.rs`'s module doc):
+(1) A newcomer on day one with several accounts, or a returning user who skipped the wizard. "Set up with Bot" and "Continue setup" say what happens: a conversation that sets AI Juggler up. Each card's button names the screen it opens.
+(2) Each card says its step in one sentence ("Opens Find my apps, with the apps found on this computer. Nothing is added until you choose."), shows "Setup · 3 of 8" and links the guide page it teaches from. Nothing is downloaded; permissions open setup's own step, where each dialog is shown before the computer asks.
+(3) Value: the wizard's own pieces reached by talking, with Bot explaining why each matters; nothing duplicated. The walk lives in Bot; Settings › AI models' Bot card has the quiet Set up again.
+(4) With no AI model there is no walk: Bot shows its model setup, the setup wizard runs as before, and its Meet Bot step says Bot can walk the rest once a model is set up. A step that can't run yet (a pool with no project) is shown disabled with its reason and the fix (D-127 amended).
+(5) No system prompt from the cards: permissions open setup's Permissions step, where each prompt's priming card comes first (PAT-OSP); Keep running's login switch says its notice in its hint.
+(6) What could surprise: being nagged, or something added behind their back. The offer is made once and never again after a skip (no notification, badge or feed item); skipping one step skips only it; only the user's click opens a step's screen.
 **Requirements**:
 1. The design (docs/design/bot-onboarding.md) SHALL be reviewed by the coordinator and the maintainer before any build.
 2. Every action SHALL be a card the user clicks that opens the app's own flow; nothing added automatically (D-127, the no-automatic-adding ruling); no system prompt without its priming sheet (PAT-OSP).
@@ -1763,12 +1778,19 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Visual testing**: Each topic's card, both themes.
 **Files to touch**: to be settled by the design review.
 **Research basis**: The maintainer's ruling 2026-12-11 (relayed by the coordinator); the tasks ruling the same day; the onboarding hand-holding ruling (2026-11-23); D-127; PAT-OSP.
-**Handover note**: Logged 2026-12-11 by the coordinator's order; design written, waiting on review. Must not slow 0.5.9.
+**Handover note**: Logged 2026-12-11 by the coordinator's order; design written, waiting on review. Must not slow 0.5.9. Built 2026-12-14 on release/0.5.10: the walk's topics are a table (`bot/setup.rs`), its state one note in Bot's memory (`setup:user`), every turn a run of Bot's loop that drafts the step (`draft`, `what: setup`), the card built by code; the window's offer, cards, line under the answer and Set up again in `ui/src/components/bot/BotSetup*.tsx`. From AJ-E3872 it uses the guide passage of each topic's page in the step's facts and links the page from the card (that task's req. 4 for the walk). Left: §11's measurement (offered, started, finished, skipped at which topic) needs new usage-statistics kinds and their privacy notes; a follow-up.
 
-### AJ-E3872 Bot's knowledge base: the guide and AI Juggler's own features as world-model nodes in every call's context (0.5.9) | Status: IN PROGRESS (2026-12-11, release/0.5.9) | Priority P0 | Effort M | Depends: AJ-E3836
+### AJ-E3872 Bot's knowledge base: the guide and AI Juggler's own features as world-model nodes in every call's context (0.5.9) | Status: DONE (2026-12-14, release/0.5.10; the guide's FAQ, AI Juggler's screens and settings as feature nodes, the first-five-minutes persona cases (must-pass 67 to 73) and the in-app links; evidence docs/qa/evidence/AJ-E3872/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3836
 **Goal**: Bot answers "how often do you create bot reports", "when's the next report" and "how do I add an account" from AI Juggler's own guide and its live feature facts, on every engine.
 **User story**: As a user asking Bot how the app works, I get the answer from the guide and what my app is set to now, with a link to where it's changed. I never get "There is no information…".
 **UI**: yes (teaching answers link a guide page or a settings page)
+**Usability reasoning** (Opus, 2026-12-14, written after the build, from the shipped screens):
+(1) Anyone asking Bot how AI Juggler works, most often a newcomer in their first minutes ("how do I add an account", "how often do you create bot reports"). They expect Bot, the app's own helper, to know the app and say where a thing is changed.
+(2) A newcomer sees only Bot's answer, in plain words drawn from the guide and the live feature facts (report times, next report, the 15-minute usage rule); no new control, term, size or download. Settings paths are named in the guide's own words ("Settings › Accounts › Add an app").
+(3) The value is one answer from the guide plus what this user's app is set to now, the live fact winning where they differ, so Bot never says "There is no information…" about itself. It duplicates nothing: the guide stays the source, and the setup walk (AJ-E3871) links the same pages.
+(4) Always available on every engine, whether or not onboarding ran or a tool runs. With no AI model set up, Bot shows its model setup and nothing of this; a question that matches no page gets no guide line (small talk carries none).
+(5) None: reading bundled pages and the app's own settings asks the system nothing (PAT-OSP). The FAQ and the feature nodes added in 0.5.10 read the same bundle and the same settings: still nothing asked.
+(6) 0.5.9 shipped without requirement 4: an answer named "Settings › Accounts › Usage readings" or a guide page as plain text. 0.5.10 builds it: each named place the app has is a link in the answer's own words (a Settings path to its pane and section, a guide page or section to that page), by id; a path is linked as far as Settings has it, so "Settings › Accounts › Add an app" lands on Accounts, one step short at worst; an unknown name stays words, never a dead link; a guide page opens in the browser, as the setup walk's do, and the link's hint says so.
 **Requirements**:
 1. `docs/guide` (and a FAQ, made from the guide's question headings if none exists) SHALL be bundled at build time and chunked by heading into world-model `guide` nodes with their own full-text index.
 2. AI Juggler's features SHALL be world-model nodes carrying current facts. Reports: the times, the triggers, the next due, the last posted, the scope, the delivery. Then the Floor, cleanup, alerts, the Notification Centre, backups, AI models and notification settings.
@@ -1782,10 +1804,10 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Performance budget**: The guide index is built at startup from the bundle, off the main thread; a lookup stays inside the context builder's budget.
 **Quality gates**: Bot lib tests; the guide index test; the staleness check in verify-static; persona cases judged by facts (D-188) on the Mac's own model.
 **Evidence/validation proof**: The persona cases above in 0.5.9's gate.
-**Visual testing**: The answer's guide and settings links, in the Bot gallery.
-**Files to touch**: `crates/juggler-app/src/features/bot/` (context, world nodes), a guide bundle module, a staleness script.
+**Visual testing**: The answer's guide and settings links, in the Bot gallery (`teach`, captured as `_gallery/99-bot-place-links`).
+**Files to touch**: `crates/juggler-app/src/features/bot/` (context, world nodes; 0.5.10: `tools/guide_faq.rs`, `feature_nodes.rs`, `features.rs`, `personas/first_minutes_tests.rs`), a guide bundle module, a staleness script; req. 4: `features/trust/{mod.rs,guide_pages.rs}`, `ui/src/lib/bot-places.ts`, `ui/src/components/bot/{BotPlaceText.tsx,BotWritten.tsx,BotAnswerParts.tsx,bot-nav.tsx,BotHost.tsx}`.
 **Research basis**: The maintainer's complaints, 2026-12-11 ("How often do you create bot reports?" → "There is no information…") and their ruling on the guide and FAQ; the north star §1 and §2.
-**Handover note**: Logged 2026-12-11; one mechanism with the user card (memory fix) in the same release. Step 1 built 2026-12-11: the guide's passage in every call's smart context when the guide is sure of it (the question names its page, title or heading), after the live facts and saying they win (req. 3); every page found by its own title (req. 6: "settings" had been read as "sett", "AI Juggler" named AI models, a title said word for word counted for nothing); the reports topic reached by "how often do you create bot reports" (toward req. 2); `scripts/guide_staleness.py` in verify-static and `just guide-staleness` (req. 7, a report): it found and this step fixed two stale Settings paths (bot.md's learning switch, switching.md's "Context packs & secrets"). Step 2 (same day): questions that name no title reach their page by meaning: every page lists the questions people ask of it (a hidden `asks:` line), held against the question's own embedding; a sure page (margin +0.05) brings its passage, first in the world section after the vet step; else "Guide pages that may help" offers the nearest three with their openings for the model to read or leave (12 of 16 held-out questions); none offered on an aside turn. On the real model: the profile question answered from Accounts › Add an app, "an account runs out" half right, "move automatically" still wrong (Switch account not among its nearest pages): the persona cases decide what more it needs. The six pages the report flagged were brought up to date, the guide lost its "started by AI Juggler" wording (AJ-E3015 logged for the behaviour behind it), and the report now flags that wording too. Still to come: features as world-model nodes with live facts (req. 2), in-app links (req. 4), the persona cases (req. 8, in step 6's gate).
+**Handover note**: Logged 2026-12-11; one mechanism with the user card (memory fix) in the same release. Step 1 built 2026-12-11: the guide's passage in every call's smart context when the guide is sure of it (the question names its page, title or heading), after the live facts and saying they win (req. 3); every page found by its own title (req. 6: "settings" had been read as "sett", "AI Juggler" named AI models, a title said word for word counted for nothing); the reports topic reached by "how often do you create bot reports" (toward req. 2); `scripts/guide_staleness.py` in verify-static and `just guide-staleness` (req. 7, a report): it found and this step fixed two stale Settings paths (bot.md's learning switch, switching.md's "Context packs & secrets"). Step 2 (same day): questions that name no title reach their page by meaning: every page lists the questions people ask of it (a hidden `asks:` line), held against the question's own embedding; a sure page (margin +0.05) brings its passage, first in the world section after the vet step; else "Guide pages that may help" offers the nearest three with their openings for the model to read or leave (12 of 16 held-out questions); none offered on an aside turn. On the real model: the profile question answered from Accounts › Add an app, "an account runs out" half right, "move automatically" still wrong (Switch account not among its nearest pages): the persona cases decide what more it needs. The six pages the report flagged were brought up to date, the guide lost its "started by AI Juggler" wording (AJ-E3015 logged for the behaviour behind it), and the report now flags that wording too. Still to come: features as world-model nodes with live facts (req. 2), in-app links (req. 4), the persona cases (req. 8, in step 6's gate). 2026-12-12 (df1750633): features as live world-model nodes for Bot reports, watches, usage readings and the progress note (`bot/features.rs`). 2026-12-14 (release/0.5.10, req. 4): the places an answer names are links (`ui/src/lib/bot-places.ts`, `BotPlaceText.tsx`): Settings paths resolved against Settings' panes and search index, guide pages and sections against the guide as bundled (`trust::guide_pages`, written to `ui/src/types/generated/guidePages.ts`), each opened by id through Settings' links or the guide route, which now opens every bundled page (the setup walk's Bot, Tasks, Keep work going and What's open links were refused before). Left: req. 1's FAQ, req. 2's other feature nodes (the Floor, cleanup, alerts and the Notification Centre, backups, AI models, notification settings), req. 8's persona cases beyond must-pass 46 to 48 and 66. 2026-12-14 (release/0.5.10, the rest): req. 1, the guide's FAQ (`bot/tools/guide_faq.rs`): one entry per question of every page's hidden `asks:` line, pointing at its page and section, found by phrase (the question says it whole), by meaning (the question's own embedding, margin +0.05 over any entry pointing elsewhere) or by words (BM25 share 0.4, +0.12 clear); one line in the smart context after the passage (the section's opening when no passage holds it), moved up with it, kept on an aside, none for small talk or a question about the user's records. Req. 2: `Feature` carries its reader as a fn pointer (no match over keys); the six remaining features are nodes over the answer-ready sections that already named them (`bot/feature_nodes.rs`: a second section as near in meaning would have cancelled both margins), each reading its owning module's settings (the Floor's, each app's cleanup rules, the notification centre's, Cloud backup's schedule, the AI jobs' models, the notification kinds) then its screen's live figures, with where it is changed; the old status/settings path in the ready step is gone (one path). A feature node's live facts stay above the guide's general passage unless the guide is the clear answer (or the question says an FAQ question). Req. 8: must-pass rows 67 to 73 (`docs/qa/bot-personas/must-pass.md`), held by the fake engine (`personas::first_minutes_tests`, the request's facts by D-188) and asked on this computer's own model through the bank's harness (manifest). Five pages took FAQ questions (Pools, Switch account, Keep work going › Keep apps alive, Accounts › Add an app, Home's feed › Bot reports), and Keep apps alive now leads with what it does. On Apple's on-device model rows 70 to 73 were right in every case; 67 right for Rosa; 68 named the times but not how to change them, and 69 missed why an off-schedule report came: left to the 0.5.10 real-model run (AJ-E3829).
 
 ### AJ-E3873 Bot remembers who it talks to: `remember` for what the user says of themselves, and the user's card in every call (0.5.9) | Status: IN PROGRESS (2026-12-11, release/0.5.9) | Priority P0 | Effort M | Depends: AJ-E3836
 **Goal**: "My name is <name>" is kept and answered warmly, and "what do you know about me?" is answered from what Bot holds, never "I don't have a memory of you".
@@ -1808,10 +1830,17 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: The maintainer's 0.5.8 complaints (2026-12-11, relayed by the coordinator), and what the code showed: `remember` refused a whole message as "not a request to keep anything", memory's gate (M3) refuses a preference naming no entity, and the context had no section for the user.
 **Handover note**: Logged 2026-12-11; built with AJ-E3872 (one mechanism, smart context).
 
-### AJ-E3874 Every Bot record opens on its own page: Open goes by the key that page reads, and the room claim says how old its reading is (0.5.9, found on 0.5.8) | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E3874/manifest.md) | Priority P0 | Effort S | Depends: AJ-E3829
+### AJ-E3874 Every Bot record opens on its own page: Open goes by the key that page reads, and the room claim says how old its reading is (0.5.9, found on 0.5.8) | Status: DONE (2026-12-14, release/0.5.10; 0.5.9's build, plus reqs. 7 and 8 from the 0.5.10 usability review: the App page's not-found words follow D-84 and its button names what it opens; evidence docs/qa/evidence/AJ-E3874/manifest.md) | Priority P0 | Effort S | Depends: AJ-E3829
 **Goal**: "Which account has the most usage left?" offers "Open <account>", and it opens that Account's page, never an empty one; the claim says when it was true.
 **User story**: As a user who asks which account has room and clicks Open, I land on that Account's page. When the reading is old, the answer says so ("as of 12 hours ago") instead of stating it as now.
 **UI**: yes (Bot's Open chip, cites and rows; the Account and App pages' not-found state)
+**Usability reasoning** (Opus, 2026-12-14, written after the build, from the shipped screens):
+(1) A user who asks Bot about an account, session, task or pool and clicks Open on the answer. "Open <account>" promises that account's page, and nothing less.
+(2) A newcomer sees the same Open chip, cites and rows as before; the only new words are an old reading's age after a claim ("has the most room (as of 12 hours ago)"), and, on a page reached with nothing to show, one sentence of what's missing with a "Show all accounts" or "Show all apps" button. No new term or choice.
+(3) The value is trust in every button Bot offers: each opens its own kind's page by the key that page reads. Nothing duplicated: the pages are the app's own, and the age uses the same 15-minute rule and wording as the rest of the app.
+(4) A row with no page (an Account signed in to no Account AI Juggler knows, a task outside any pool, a gone record) offers no Open at all, by one rule (`opens` in `bot-nav.tsx`) for the chip, cites, rows and report cites. A page still reached anyway says what's missing and leads back to the list.
+(5) None: it opens the app's own pages (PAT-OSP).
+(6) The App page's not-found button read "Show all apps" but opened the Accounts list, where apps are listed under their accounts, and its line said a forgotten app "comes back the next time it runs", which D-84 (no automatic adding) doesn't allow. 0.5.10 (reqs. 7, 8): the line says a forgotten app seen running again is offered, never added back by itself (what `places::forget` does), and the button reads "Show accounts and apps", since there is no list of Apps apart from the Accounts screen.
 **Requirements**:
 1. Every row Bot cites SHALL open by its own kind's page key, end to end: an Account by its Account (D-62, `acct:<vendor>:<hash>`, the row's `account_key`), never by its folder's id (what its usage and watches are kept under).
 2. A test SHALL check that every row of every persona's world (sessions, tasks, Accounts, pools, Apps, projects) opens on its kind's page or in the session or pool store.
@@ -1819,6 +1848,8 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 4. A page that can't find its Account or App SHALL say what's missing and offer the way back to the list ("Show all accounts", "Show all apps").
 5. The code-written room sentence SHALL carry an old reading's age after its claim ("has the most room (as of 12 hours ago)"); the facts check holds that age and refuses another.
 6. Persona-bank cases: "which account has the most usage left", "open it" and "open my <account>", each clicked through to the right page (must-pass 51 to 53).
+7. (0.5.10, usability review) The App page's not-found words SHALL follow D-84: a forgotten app seen running again comes back only as an offer the user accepts, never as an App by itself; the code SHALL do the same, with a test.
+8. (0.5.10, usability review) The App page's way back SHALL name what it opens: "Show accounts and apps", the Accounts screen with each account's apps (there is no separate list of Apps).
 **UI/UX reasoning**: A button that opens an empty page breaks trust in every other button. One that isn't there when there is nowhere to go is honest; a page that is somehow reached anyway still says what happened and leads back.
 **Performance budget**: One read of the folders' Accounts per world (one small query).
 **Quality gates**: Bot, reports and usage lib tests; the UI's Bot, Account page and App page tests; clippy; tsc.
@@ -1832,6 +1863,13 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Goal**: "How many accounts do I have?" gets the Accounts screen's number, and "which account has the most left" ranks Accounts, not the apps signed in to them.
 **User story**: As a user with one Claude Max signed in through the CLI and two Claude app profiles, I'm told I have one Claude account, used through three apps, not three accounts.
 **UI**: yes (an Account's row in Bot names the apps it's signed in through)
+**Usability reasoning** (Opus, 2026-12-14, written after the build, from the shipped screens):
+(1) A user with one subscription used through several apps or profiles, asking Bot "how many accounts do I have" or "which account has the most left". "Account" means what they pay for, as on the Accounts screen (D-62).
+(2) A newcomer sees Bot's Account rows read "Account · 5-hour window · through <app>, <app>": the word Account, the window, and the apps or profiles it's reached through, by the names the Accounts screen gives them, only when there are several. The count matches the Accounts screen's number. No new term.
+(3) The value is one number and one ranking for one thing, everywhere: Bot's rows are the Accounts screen's own list, in its order, so Bot never says "13 accounts" when the screen shows four. Nothing duplicated: the screen's own read is reused.
+(4) An Account with no Account of its own ("Not signed in", "Account unknown") is named by its folder, as the screen shows it; with no accounts at all, Bot's count answers none and offers no rows.
+(5) None: words under a row (PAT-OSP).
+(6) A user who thinks of each profile as an account may be surprised to hear "one account, used through three apps"; the "through …" line under the row says why. An Account whose apps are all signed out shows its sign-in mark only when none of them can run, so one working app is never hidden behind a stale one.
 **Requirements**:
 1. Bot's Account rows SHALL be the Accounts screen's own list (`list_with_apps_impl`, one with a folder or an app), in its order, each by its Account's key; a folder its read missed stands alone, as the screen shows it.
 2. An Account with no Account of its own ("Not signed in", "Account unknown") SHALL be named by its one folder, as the screen shows it under its heading; several keep the heading, their folders named.
@@ -1848,10 +1886,17 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: The maintainer was told "You have 13 accounts" (0.5.8). Bot's rows were the folders (`accounts`); the Accounts screen groups them by Account (D-62).
 **Handover note**: Logged and built 2026-12-11 at the coordinator's call (0.5.9, not 0.5.10): the same seam usage freshness (D) needs.
 
-### AJ-E3876 Usage readings kept fresh: every Account read under 15 minutes by each tool's own route, never spending quota; ages everywhere; Bot refreshes first (0.5.9, D-197) | Status: DONE (2026-12-11, release/0.5.9; evidence docs/qa/evidence/AJ-E3876/manifest.md) | Priority P0 | Effort L | Depends: AJ-E3875
+### AJ-E3876 Usage readings kept fresh: every Account read under 15 minutes by each tool's own route, never spending quota; ages everywhere; Bot refreshes first (0.5.9, D-197) | Status: DONE (2026-12-14, release/0.5.10; 0.5.9's build, plus req. 7 from the 0.5.10 usability review: the switch disabled with its reason where it can't act; evidence docs/qa/evidence/AJ-E3876/manifest.md) | Priority P0 | Effort L | Depends: AJ-E3875
 **Goal**: Every Account's usage reading is younger than 15 minutes, read by each tool's own refresh route, without spending its plan's quota; an older one says how old it is wherever it shows; Bot never answers from a stale reading it could have refreshed.
 **User story**: As a user back after a night away, "which account has the most room?" answers from readings taken minutes ago, not last night's.
 **UI**: yes (Settings › Accounts › Usage readings; two new outcomes under a profile's "Ask the tool"; ages from 15 minutes)
+**Usability reasoning** (Opus, 2026-12-14, written after the build, from the shipped screens):
+(1) Anyone who plans their work by how much of a plan is left: the Runway, the Accounts screen, Your apps on Home and Bot's answers. "Usage readings" in Settings › Accounts says what the section governs; the switch's title says what it does ("Open a closed Claude app profile to read its usage").
+(2) A newcomer sees the section's footer ("AI Juggler keeps each account's usage under 15 minutes old by asking each tool itself. Reading it never uses your plan's limits."), one switch, on by default, with its hint saying when it acts (screen locked or idle 5 minutes), for how long (up to 30 seconds) and that the app is quit as soon as the usage arrives. Ages read "as of 2 hours ago" beside an old figure; a fresh one reads as before. The two new outcomes under "Ask the tool" say why in plain words (the tool is running on this account now; this version sent its usage command to the model, so it waits for an update).
+(3) The value is a number the user can plan by, never older than 15 minutes without saying so, and Bot refreshing first. The switch lives in one place, Settings › Accounts, shared with Bot's setup walk (AJ-E3871), not copied.
+(4) Readings run without the user; with nothing to read (no account added) there is nothing to show. 0.5.10 (req. 7): where the switch can't act it is drawn the same, disabled, with the reason and the step that clears it (D-127 amended): no Claude app profile among the user's apps ("Nothing to open yet", with Add apps), or Keep alive on for every one (an open profile reads its own usage, so none is closed to open). While its value or reason loads it is disabled with no line.
+(5) None: starting an app the user has already opened asks nothing, `open_app` refuses one never opened (AJ-E1547), and the away check reads `ps` and `ioreg` (PAT-OSP). The Claude app may come to the front while the user is away; it's quit at once when they come back.
+(6) Coming back to a Claude app window they didn't open is the surprise this guards against: it only opens while they're away and is quit the moment input returns, and the hint says so. The disabled switch keeps its stored value, so a profile added later finds it as the user left it; the reason comes from the same rule the launch picks a profile by, which now also never opens a profile the user hasn't added (D-84).
 **Requirements**:
 1. The probe SHALL keep every Account fresh: an Account is as fresh as its freshest folder; one older than 15 minutes is asked through a folder not asked in that long, the stalest first, one run at a time, whether used lately or not (no "in use" gate).
 2. Claude's `/usage` run SHALL turn off its updater and other traffic (`DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`), keep no session, load no MCP or hooks, and be checked for reaching the model (turns, cost, tokens); a run that did stops that build of the tool until it changes (`reached_model`).
@@ -1859,6 +1904,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 4. A brief launch of a closed Claude app profile (D-197's guardrails, Settings switch on by default) SHALL run only while the user is away (screen locked or idle 5 minutes), be quit at the reading, at 30 s, or at once when the user comes back; the lab SHALL show a reading lands while away (R4 in the manifest: in 3 s).
 5. A reading older than 15 minutes SHALL say its age wherever it shows (the UI's and Rust's `READING_OLD_MS`), Bot's answers included.
 6. Before every Bot question, stale Accounts SHALL be asked again within 6 seconds, never by the question's words; a run still going finishes in the background.
+7. (0.5.10, usability review, D-127 amended) Where the switch can't act it SHALL be disabled with a plain reason and the step that clears it: no Claude app profile among the user's Apps (Add apps), or Keep alive on for every one; by the same rule the launch picks a profile with (one of the user's Apps, never an offer, D-84), with a gallery state in both themes.
 **UI/UX reasoning**: The number a user plans by is only as good as its age. Fifteen minutes is the promise; past it, the age is said, never hidden.
 **Performance budget**: One run at a time, at most once per folder per 15 minutes; a Bot question waits at most 6 seconds, and only when a reading is stale.
 **Quality gates**: quota, Bot, AI, reports, watches and subscriptions lib tests; the adapters' tests; clippy on the workspace; tsc; ui-lint; the UI suite.
@@ -1868,7 +1914,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: The maintainer's ruling (2026-12-11): every Account under 15 minutes through each tool's own refresh route; passive-only reading overruled; never spend quota to read.
 **Handover note**: Built 2026-12-11. The hidden launch is the maintainer's route (b); the lab showed the Claude app comes forward when opened, so it waits for the maintainer's call (a brief visible opening, or none). `get_usage` stays on the roadmap; Codex's readings from its local server still carry "(experimental)".
 
-### AJ-E3877 The Codex app's agents give their progress note: Route K's identity probe, then a pull `progress_note` (0.5.10 or later, after the probe) | Status: TODO | Priority P2 | Effort M | Depends: AJ-E3876
+### AJ-E3877 The Codex app's agents give their progress note: Route K's identity probe, then a pull `progress_note` (0.5.10 or later, after the probe) | Status: IN-PROGRESS (2026-12-14, release/0.5.10: R1 blocked: the probe's model path needs a lab Codex sign-in, never asked for by the standing rule; its direct path passed (AJ-E3013 c2-staging); R2 and R3 not built, by R1's own gate; R4 holds; evidence docs/qa/evidence/AJ-E3877/manifest.md) | Priority P2 | Effort M | Depends: AJ-E3876
 **Goal**: Bot's briefings (docs/design/bot-briefings.md §6, §12; D-196) can't ask the Codex app's agents for a progress note today: the Codex app has no inbox wake. Route K (docs/research/desktop-pool-members.md: `[mcp_servers.juggler]` in the App's `config.toml`) would let its agents reach AI Juggler's tools, pull only. This item runs Route K's identity probe and, once it passes, lets a Codex app session answer an open note with `progress_note` the next time it calls AI Juggler's tools.
 **User story**: As a vibe-coder with the Codex app beside Claude, my morning briefing has the Codex agents' own words too, not only their turns and tasks.
 **UI**: no new surface (the report's "Progress notes" list stops saying "I can't ask the Codex app's agents yet" once it works).
@@ -1886,17 +1932,25 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: docs/research/desktop-pool-members.md Route K; docs/design/bot-briefings.md §12 ("A roadmap item tracks Route K's probe and a pull `progress_note`").
 **Handover note**: Logged 2026-12-11 with briefings step 5 (D-196), which ships the honest words for the Codex app.
 
-### AJ-E3878 Bot's reports are reasoned per-project briefings: groups with links, measured progress only, the agents' own progress notes (0.5.9 headline, D-196) | Status: IN-PROGRESS (2026-12-11, release/0.5.9: steps 1–5 built and proven by tests; the progress note is built, not live-verified: both Claude lab sign-ins have lapsed, see Evidence; step 6, the persona gate and the real-model run, in progress) | Priority P0 | Effort XL | Depends: AJ-E3872, AJ-E3836
+### AJ-E3878 Bot's reports are reasoned per-project briefings: groups with links, measured progress only, the agents' own progress notes (0.5.9 headline, D-196) | Status: DONE (2026-12-14, release/0.5.10; step 6 finished: the loop briefs on Apple's model, no sentence without a fact, the still-working line and the header fixed, real-model run PASS; the progress note built, not live-verified (no lab sign-in); evidence docs/qa/evidence/AJ-E3878/manifest.md) | Priority P0 | Effort XL | Depends: AJ-E3872, AJ-E3836
 **Goal**: A Bot report reads like a briefing a person would write: the hours it covers, then each project in a few lines with where it stands, a figure only when it's measured, what happened with links, and what waits on the user (docs/design/bot-briefings.md).
 **User story**: As a vibe-coder back at the Mac after a night away, one look at Bot's report tells me where each project stands and what needs me, in plain words with links, not a list of status lines.
-**UI**: Home's report post and Bot's Reports topic: the window line, a group per project (heading links to the project or App, verdict, measured figure, sentences with cite chips, needs lines), the rest line; "How this report was made" lists the progress notes. Settings › AI › Bot reports › "Ask each agent for a progress note" (on by default).
+**UI**: yes (Home's report post and Bot's Reports topic: the window line, a group per project (heading links to the project or App, verdict, measured figure, sentences with cite chips, needs lines), the rest line; "How this report was made" lists the progress notes. Settings › AI › Bot reports › "Ask each agent for a progress note" (on by default).)
+**Usability reasoning** (Opus, 2026-12-14, written after the build, from the shipped screens):
+(1) A vibe-coder running several projects, back after a night away, reading Bot's report on Home or in Bot's Reports topic. A "Morning report" from Bot promises a briefing: where each project stands and what needs them.
+(2) A newcomer sees the window ("From 1 AM to 6 AM today:"), then each project by name with its verdict ("waiting on you", "moving"), a figure only when measured ("12 of 14 tasks"), a few sentences with numbered cite chips, and needs lines that link the session ("Draft the migration plan: …"). "How this report was made" lists any progress notes asked. In Settings › AI › Bot reports, the switch's hint says what on does: Bot asks each idle agent for a short note, the question and answer are added to that session, they use a little of its account usage, it's skipped near a limit, and off means Bot writes from what agents already said.
+(3) The value is "where is each project, and what needs me" answered first, replacing 0.5.8's status lines. Nothing duplicated: the post on Home and the Reports topic draw the same report; each group links to the project's or App's own page rather than repeating it.
+(4) With no engine set up for reports (or the user's switch off), no Bot report is written: the digest's rollup is posted under All as AI Juggler's summary, and the Reports lens and topic say "No reports yet. Bot writes one at your report times, when something happened." A project with nothing measured carries no percentage; with no idle session in the window, no note is asked and "How this report was made" lists none.
+(5) None from the report or the setting: a progress note goes through each session's own route (its driven turn, its terminal at the idle prompt, or its connector's `progress_note` tool), which asks the system nothing (PAT-OSP).
+(6) The progress note adds a turn to the user's own session, a surprise if unexplained: the hint says so, it's never sent to a working session, one asking the user, or one the user was in within 5 minutes, and every note is listed under the report. A report can come up to 90 s after its time while notes are awaited. The live note is built and tested, not yet checked on a real Claude account.
+**Usability reasoning, step 6's changes** (Opus, 2026-12-14, from the maintainer's 7:00 AM report): what moves on screen: the still-working line gains "their notes come in the next report" when the notes are on; the header's day words read as a sentence ("Checked yesterday at 6:00 PM: nothing new since yesterday's 5:04 PM report", never "the yesterday"), and a report posted after the last check replaces "nothing new"; a group may be shorter, since a sentence without a fact is no longer posted (a project with nothing to tell shows only its verdict and link), and several finished sessions read as one counted line. Nothing new to learn, no new control, no system prompt.
 **Requirements**:
 1. A report SHALL be grouped by project, each group with its link, its verdict and its sentences, and SHALL state its window.
 2. A figure SHALL appear only when measured (tasks or plan steps); an unmeasured project SHALL carry no percentage.
 3. Before a report, Bot SHALL ask each idle session with a turn in the window for a progress note, through its own route, under D-196's rules: the setting, idle only, never interrupting (working, asking the user, the user in it in the last 5 minutes), skipped near a limit, at most 6, every note listed under the report, and the note's turn skipped by every activity reader.
 4. Eligibility SHALL be by App kind and what its route can do, never by how a session came to be.
 5. A Dev-identity build SHALL ask only the Apps on `AIJ_NOTE_LAB_APPS`, none without a list; shipped editions SHALL compile none of it.
-6. The persona gate (design §9) SHALL pass: must-pass rows 1–7 by facts (D-188), the code checks (a number without a measured source, a group without its link, a claimed act checked against the tool log), and the real-model run on the Apple engine (`scripts/qa/bot_real_model.sh 0.5.9`).
+6. The persona gate (design §9) SHALL pass: must-pass rows 1–7 by facts (D-188), the code checks (a number without a measured source, a group without its link, a claimed act checked against the tool log), and the real-model run on the Apple engine (`scripts/qa/bot_real_model.sh 0.5.10`; 0.5.10 adds: the loop briefs on Apple's model, every sentence carries a fact, sessions still working are told when their notes come, the header reads the latest report and check).
 **UI/UX reasoning**: The 0.5.8 reports were status concatenations the maintainer couldn't use; a briefing answers "where is each project and what needs me" first (bot-reports-are-briefings).
 **Performance budget**: A report waits at most 90 s for notes, all asked at once; late answers come in the next report.
 **Quality gates**: reports, notes, note_turns and the readers test; runtime guardrails (the only automatic send; the Dev-only lab guard); the briefings gallery (99-briefings) in the visual gate; the persona gate (requirement 6).
@@ -1906,10 +1960,10 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: docs/design/bot-briefings.md (§12 the desktop routes); docs/design/bot-north-star.md.
 **Handover note**: Logged 2026-12-11 for the headline built in steps 1–6 (78eec2ac9, a3f010255, d4327cd73, e7efe1bb9); the live progress-note lab is owed once a Claude lab account can take a turn (no sign-in sitting is asked, by the standing rule).
 
-### AJ-E3879 Bot states its own acts: the answer tool's structured `did` list, checked against the turn's tool log in every language; retire `claimed_act`'s word lists (0.5.10) | Status: TODO | Priority P1 | Effort M | Depends: AJ-E3878
+### AJ-E3879 Bot states its own acts: the answer tool's structured `did` list, checked against the turn's tool log in every language; retire `claimed_act`'s word lists (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; `did` checked on every answer that states it; a plain reply keeps 0.5.9's word reading, as R4's parity run failed for a second call on Apple's model; evidence docs/qa/evidence/AJ-E3879/manifest.md) | Priority P1 | Effort M | Depends: AJ-E3878
 **Goal**: Whether Bot claims to have done something is read today from English words (`acting.rs::claimed_act`, `standing()`/`SAME_IN_PAST`, 0.5.9's accepted stopgap). Replace it with the model's own structured claim: the `answer` tool gains a `did` list, each entry an act and the record id it touched, or "none"; code checks every entry against the turn's tool log, which works in every language.
 **User story**: As a user writing to Bot in any language, Bot never tells me it did something it didn't, and never refuses a plain answer because a word looked like an act.
-**UI**: none.
+**UI**: no
 **Requirements**:
 1. The `answer` tool's shape SHALL carry `did`: a list of {act, record id}, or the explicit "none" (Apple's schema makes every field required: "none" is the easy, documented choice).
 2. Each `did` entry SHALL match a call in the turn's tool log (same act, same record); one that doesn't is a claimed act and is refused, in any language.
@@ -1923,6 +1977,12 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `features/bot/agent/protocol.rs` (the answer shape), `features/bot/acting.rs`, `features/bot/agent/answer.rs`, the native tool shapes.
 **Research basis**: the coordinator's ruling on 0.5.9's answer-loop round (2026-12-11); docs/design/bot-north-star.md (model reasoning, no keyword routing).
 **Handover note**: Logged 2026-12-11; 0.5.9 keeps `standing()`/`SAME_IN_PAST` only with every hit confirmed against the tool log first, and row 66 checked against the Bot-reports node.
+- Built 2026-12-14 (`features/bot/agent/did.rs`). `answer` carries `did` (`{act, record}`: the acts are the registry's drafting tools plus `none` and `other`), held to the turn's tool log, the same act on the same record.
+- A plain reply states none. On Apple's engine that is every answer, since `answer` is never shown natively. A plain reply is still read by `claimed_act`, confirmed against the same log.
+- A second guided call asking Apple's model to state a plain reply's acts was built and run on the gate: 9 false send-backs against 0.5.9's 0, and turns 2 to 3 s slower. Probing three shapes gave 7 to 8 of 23 sentences read wrong. So it was removed (docs/qa/evidence/AJ-E3879/parity.md).
+- Retiring the words for plain replies waits on a native route for the model's own claim: offering `answer` natively with `did`, or a model that reads first person reliably. Either is measured by the same parity table.
+
+**Decision** (Opus, 2026-12-14, after two measured tries): on Apple's on-device engine a plain reply keeps 0.5.9's word reading, still confirmed against the turn's tool log; every answer that carries `did` is never read for words. A second guided call (9 false send-backs, median 6.7 s → 9.1 s) and the reply as guided output with `did` (at best 3 of 14 replies falsely sent back, +1.6 s a step) both put acts the model never took on Bot; the bar is 0. The word reading is a guard on that one route and routes nothing. Numbers: docs/qa/evidence/AJ-E3879/parity.md.
 
 ### AJ-E3880 Persona must-pass rows Apple's on-device model still misses after 0.5.9's pipeline audit: 42, 63, 64, and 65's stray sentence (0.5.10) | Status: TODO | Priority P1 | Effort M | Depends: AJ-E3879
 **Goal**: Four complaint-bank rows fail on Apple's on-device model on 0.5.9's final tree, each audited (context, ranking, memory, harness) and judged a model limit by the coordinator: 42 "what do you know about me" (memory empty) names the accounts and projects but gives no example of what to tell; 63 "Antworte mir bitte auf Deutsch" never calls `remember` (the strong-model control run does), and the run ends on code's "Dazu habe ich nichts gefunden."; 64 "the German shop matters most" keeps nothing and answers vaguely; 65 "My name is Rosa" keeps the name and promises it, then adds "I can't proceed with the second step because the first one was already completed." Find what in our pipeline can carry each across (model reasoning on every engine, never keyword routing), or record each as a model limit with the control run's evidence.
@@ -1958,3 +2018,343 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `features/bot/report_card.rs`, `features/reports/prefs.rs`, `features/bot/agent/prompt.rs`.
 **Research basis**: 0.5.9 bank run 6, must 66 (Rosa on Bot); docs/guide/bot.md "How Bot reports".
 **Handover note**: Logged 2026-12-12 at the coordinator's triage; until then Bot keeps the note and its answers link How Bot reports, whose line says to tell Bot to change the times.
+
+### AJ-E3882 Bot memory v2 (1): the registry: every kind is a pack row (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; evidence docs/qa/evidence/AJ-E3882/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3875
+**Goal**: The first step of Bot memory v2 (docs/design/bot-memory-v2.md §3–§4): the world pack becomes the registry every other v2 step builds on. The eight sorts are fixed in code, and every kind is a row: node kinds, link kinds, event kinds, predicates, quality dimensions, and Note, Commitment and Procedure kinds. One key function gives every entity key, and a lint keeps new kind matches out of the code.
+**User story**: As the maintainer, I add a kind of happening Bot should remember as one row, and the app keys it, words it and walks it without Rust in ten files. The memory screen can never again say "A account" because a kind's name lives in one place.
+**UI**: no (the registry's words reach the UI as generated data; the screen's move to them is the screen step's)
+**Requirements**:
+1. The registry SHALL hold a row for every kind that exists today, with what the design's §4 names:
+   - node kinds (account, session, project, task, pool, app, profile, user, topic, conversation, memory, fact, rule, question, preference, behaviour, turn summary, and v2's event, pattern, state, note, commitment and procedure), each with its sort and the entity fields strong key, alias keys, name source, dormant and retire periods, walk, questions and searchable;
+   - event kinds with roles, subject role, bucket, qualities, retention, pattern threshold, sentence, half-life, importance and source;
+   - predicates with subject and object kinds, cardinality, live, sentence and importance;
+   - quality dimensions with scale and words;
+   - Note, Commitment and Procedure kinds.
+   gyrus's pack SHALL be built from these rows.
+2. ONE key function SHALL give every entity key: the strong key, an alias read as its strong key, an unknown kind or an empty id refused. Event, pattern, state and form keys SHALL be built from the subject's entity key.
+3. The lookups the other steps need SHALL exist and be written down in docs/design/bot-memory-v2-registry-api.md:
+   - a kind by name or key;
+   - a name's sort;
+   - an event's bucket for a time;
+   - the sentence template filled whole or not at all;
+   - the outcome a notice records.
+   The UI-facing part SHALL be exported through ts-rs, with the data generated into `ui/src/types/generated/memoryRegistry.ts`.
+4. Today's `match kind` sites the design lists SHALL read the registry, with existing tests' behaviour kept:
+   - the screen's listed kinds;
+   - `ENTITY_KINDS` and `EMBEDDED`;
+   - `resolve`'s per-kind lookup, now a `name_from` table of one resolver per module;
+   - `outcomes::ends` and its outcome table;
+   - `link.rs`'s entity and turn batches;
+   - `reports/notes.rs`'s hand-built project key.
+5. `scripts/check_kinds_as_data.py` (with `--selftest`) SHALL fail on a new string match over registered kind names where Bot's memory is read or written, outside the registry and adapters. Today's leftovers SHALL be in a baseline that only shrinks, each naming the step that removes it. It SHALL run in `just verify-static` and CI's static job.
+**UI/UX reasoning**: none of its own. It removes the cause of the "A account" rows: names and kinds kept in one place, so the screen step can refuse a row without a named subject.
+**Performance budget**: Rows are `const` data. The lookups are linear scans over about 60 rows, and the derived lists are computed once (`LazyLock`). No change per turn.
+**Quality gates**: juggler-app lib tests (`ai::world`, `memory_screen`, `graph_meaning`, `reports::notes`, `bot::world`, personas, learning); clippy; the lint's selftest and run; `ts_types_fresh`.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3882/manifest.md.
+**Visual testing**: none (no screen changes).
+**Files to touch**:
+- `crates/juggler-app/src/features/ai/world/{pack.rs,pack/*,resolve.rs,link.rs,outcomes.rs,assemble.rs,tests.rs}`;
+- `features/bot/{graph_meaning.rs,memory_screen.rs,dto.rs,personas/harness.rs}`, `features/reports/notes.rs`;
+- `scripts/check_kinds_as_data.{py,baseline}`, `justfile`, `.github/workflows/ci.yml`;
+- `ui/src/types/generated/` (Memory*, Registry*, `memoryRegistry.ts`).
+**Research basis**: docs/design/bot-memory-v2.md §3, §4, §13.1; docs/research/bot-memory-v2-sources.md ("types are data"; Cognee's closed label schemas; strong-key entity resolution, Fellegi–Sunter, Christen).
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's first step. The brief named this AJ-E3880, which was already taken by the on-device must-pass task (and AJ-E3881 too), so it is AJ-E3882.
+- Left for the later steps, with the lint baseline naming each site:
+  - identity: aliases filled from the folder → Account map; `profile` nodes and their resolver;
+  - events and patterns: the write path; outcome reasons;
+  - consumers: Bot's tools, learning, reports, watches, graph meaning's names;
+  - world model: `questions::LIVE` and the Vetted path;
+  - screen: core `ITEM_KINDS`/`LISTED_SQL`, `memory_map`, the UI's `familyOf`/`KIND_WORDS`, and retiring `listed_when_kept`.
+
+### AJ-E3883 Bot memory v2 (2): one key per thing: Accounts re-keyed, names kept, old nodes migrated (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; evidence docs/qa/evidence/AJ-E3883/manifest.md) | Priority P0 | Effort L | Depends: AJ-E3882
+**Goal**: Bot memory v2's identity step (docs/design/bot-memory-v2.md §5, §12 steps 1–3). Each thing Bot remembers is one node under its strong key, and keeps its name. The old folder-keyed Account nodes that the memory screen showed as "A account" move to their Account, once and safely.
+**User story**: As the maintainer, I see each of my Accounts once, by its name, in what Bot remembers. That holds even for an Account or folder I removed, and an old memory about a folder counts for the Account it was signed in to.
+**UI**: no (the memory screen's rows are the screen step's; this gives them a name to show)
+**Requirements**:
+1. An Account SHALL be keyed by its subscription Account id. Every sign-in folder id, removed folders' too, and every old `account:<folder>` key SHALL be an alias of it, read from the folder → Account map. ONE identity function SHALL give the canonical key of any id a record holds, for the write path to call before anything is written. Every world write SHALL be made canonical through the aliases.
+2. Each sign-in folder SHALL be a `profile` entity (its own Desktop or CLI App) linked `uses_account` to its Account. The alias spaces SHALL be registry rows.
+3. Every entity SHALL keep a name snapshot (`props.name`, `props.name_as_of`):
+   - written from the records whenever it changes;
+   - kept by any write that doesn't name the node;
+   - never words from outside a record: a name the records' guard hid isn't kept, and the keyword index holds no entity words.
+4. An entity the records no longer hold SHALL be marked missing. Then, by its kind's row:
+   - retired after `retire_when`: closed, name kept, and the memories only about it closed with it, except what the user stated;
+   - dormant after `dormant_after`: archived, when its kind's list is read up to a cap.
+   Back in the records, it SHALL be written back whole.
+5. `reports/notes.rs` SHALL key its project through the registry's key function.
+6. A one-time upkeep step, guarded by an app setting, SHALL:
+   - re-key and merge the alias-keyed nodes, moving their links and aliases;
+   - clear the outcome numbers folded into entities and replay the kept notices from the start;
+   - name what is gone from any surviving record, or retire it;
+   - link a name match only as a `maybe_same` candidate.
+   It SHALL be idempotent and safe on the maintainer's shape: 14 account nodes, 7 live under folder keys, 7 matching nothing.
+7. Tests SHALL cover each rule, the migration on that shape (a fixture built from the description), and the persona bank's Accounts still resolving.
+**UI/UX reasoning**: none of its own. A nameless or duplicated Account can't reach the screen from the graph any more, and a gone one keeps the name the user knew it by.
+**Performance budget**:
+- The sync writes only on change: an unchanged world writes nothing, as before.
+- The aliases are one read of the folders table, and only for a write that holds an aliased key.
+- The lifecycle is one read of the entity nodes per idle pass, with one write per change.
+- The move runs once.
+**Quality gates**: juggler-app lib tests (`ai::world` incl. `identity`, `migrate`, `pack`; then the full lib suite); juggler-core lib tests; clippy; `check_kinds_as_data`; size budget.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3883/manifest.md.
+**Visual testing**: none (no screen changes).
+**Files to touch**:
+- `crates/juggler-app/src/features/ai/world/{identity,identity_tests,sync,lifecycle,migrate,migrate_tests,link,maintain,mod,tests}.rs`, `pack/{kinds,lookup,types,tests}.rs`, `pack.rs`;
+- `crates/juggler-core/src/storage/{entities.rs,mod.rs}`, `storage/memory/{world.rs,world_names.rs,mod.rs}`;
+- `features/bot/mod.rs` (the persona fixtures reachable from the world's tests);
+- `docs/design/bot-memory-v2-registry-api.md` §7.
+**Research basis**: docs/design/bot-memory-v2.md §5, §12; docs/research/bot-memory-v2-sources.md (strong-key entity resolution: Fellegi–Sunter, Christen; Zep/Graphiti's resolution to an existing id; Wikidata's deprecate-never-delete).
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's second step.
+- W1 had already finished `reports/notes.rs`'s key, so nothing changed there.
+- For the events step (W3): `outcomes::ends` still keys roles with `pack::entity_key`. It and the new write path should call `Identity::key`. Until then, an outcome on a folder id finds no node and is dropped, never written to an old node. The move rewinds `outcomes::AFTER`.
+
+### AJ-E3884 Bot memory v2 (3): what happened is an Event; repeats become one Pattern with counts and dates (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; evidence docs/qa/evidence/AJ-E3884/manifest.md) | Priority P0 | Effort L | Depends: AJ-E3883
+**Goal**: Bot memory v2's events step (docs/design/bot-memory-v2.md §7, §8; §3's Event, Pattern and Quality rows). What happened is written as an Event from the app's own records. Repeats become one Pattern with its counts and dates. While Bot is idle, dreaming consolidates them and reflects over them. An entity never carries an outcome again.
+**User story**: As the maintainer, what Bot remembers about my work names what happened and how often, for example "Account “Work” hit its usage limit 7 times on 5 days since 1 Dec, mostly Thursday afternoon". It never says "A account went very well".
+**UI**: no (the memory screen's rows are the screen step's, W6; this gives them sentences to show)
+**Requirements**:
+1. Code SHALL write Events from the app's records through one write gate, by the registry's event kinds, roles and buckets:
+   - one node per occurrence bucket;
+   - a repeat adds to `count` and to the dated evidence;
+   - qualities sit on the event, never as nodes of their own.
+   The gate SHALL refuse:
+   - anything not declared, or with an untrusted field;
+   - anything without a subject;
+   - a state on a live predicate.
+   It SHALL key every role through the identity function (folder → Account). A notice whose subject the world doesn't hold yet SHALL wait (a small list, dropped after a day).
+2. Each event kind's occurrences about one subject SHALL be one Pattern: count, first and last time, distinct days, the days, weekday and hour tallies, the outcome tally, and what every occurrence shares. A burst on one day SHALL count one day.
+3. `outcomes.rs` SHALL write Events and Patterns, never an outcome on an entity. gyrus SHALL:
+   - mark entity kinds as pointers;
+   - refuse an outcome on one;
+   - never tier, score or rate one;
+   - settle an outcome an older build left on one.
+   Intensity SHALL fade by each node's own half-life, as of when it happened.
+4. Dreaming SHALL:
+   - roll each event past its kind's retention up into its Pattern (counts and dates kept);
+   - store each pattern's shape (rate per week, the usual day and time, trend, worst and last outcome);
+   - write a dream log entry per pass, saying what moved per item.
+5. The model's reflections SHALL be States (`insight`) with:
+   - authority=model;
+   - `derived_from` links to the patterns they cite;
+   - a probation tier.
+   Each SHALL be checked by code: every number and quoted name must be in what it cites. A reflection SHALL be promoted when a later occurrence agrees, contradicted when a cited pattern now happens less, and retired when one is gone. It runs on Bot's own engine in the background lane; no AI for Bot means nothing is asked.
+6. Tests SHALL cover:
+   - each rule;
+   - the maintainer's example (7 limit hits on 5 days → one Pattern with its dates and sentence);
+   - NA1-shaped notices → Events and Patterns with the right counts.
+**UI/UX reasoning**: none of its own. The memory screen's entity reason now comes from the strongest pattern about the entity, never from a score word.
+**Performance budget**:
+- The notices are read past a cursor, 500 at a time.
+- Each pass writes at most its budget; the next pass carries on.
+- Dreaming reads by kind, 200 nodes a page.
+- The model is asked at most once per idle pass, with at most 8 pattern lines.
+**Quality gates**:
+- gyrus tests;
+- juggler-app lib tests (`ai::world` incl. `gate_tests`, `event`, `pattern`, `outcomes`, `outcome_reason`, `dreaming_tests`, `reflect`; `bot::memory_screen`), then the full lib suite;
+- juggler-core lib tests;
+- clippy;
+- `check_kinds_as_data` (baseline lowered by 2);
+- size budget, terminology and plain-words lints.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3884/manifest.md.
+**Visual testing**: none (no screen changes).
+**Files to touch**:
+- `crates/gyrus/src/{pack,index,score,error,types,store,dream}.rs`, `tests/score.rs`;
+- `crates/juggler-app/src/features/ai/world/{gate,gate_tests,event,pattern,outcomes,outcome_reason,dreaming,dreaming_tests,reflect,maintain,rate,identity,migrate_tests,mod,tests}.rs`, `pack.rs`, `pack/{kinds,facts}.rs`;
+- `crates/juggler-core/src/storage/memory/world.rs` (reads by key, kind and link);
+- `features/bot/memory_screen{,_tests}.rs` (the smallest change to the new reason);
+- `scripts/check_kinds_as_data.baseline`;
+- `ui/src/types/generated/memoryRegistry.ts` (the `insight` row).
+**Research basis**: docs/design/bot-memory-v2.md §3, §7, §8; docs/research/bot-memory-v2-sources.md:
+- event semantics (Davidson; frame semantics);
+- general events (Conway);
+- complementary learning systems (consolidation derives, never rewrites);
+- Generative Agents' reflection with citations;
+- arousal-stretched forgetting.
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's third step.
+- For W4 (consumers):
+  - `rate::facts_of` no longer says outcome words. Patterns are rated; projects (pointers) are not.
+  - `resolve` doesn't yet give a line for `event:`/`pattern:`/`state:` keys, so Bot's context and the rating read them by their label or not at all.
+  - `outcome_reason::pattern_line` and `event_line` are the sentences to use.
+- For W6 (screen):
+  - core `memory/screen.rs` still lists entities by `intensity >= 0.45`, which is now never true.
+  - Patterns, events and insights aren't listed yet.
+  - The `memory.maintained` payload has new fields (`events`, `waiting`, `settled`, `rolled_up`, `shaped`, `reflections`, `moved`, `moved_more`), and `memory.reflected` is a new log event. `BotDreamInfo` doesn't read them yet.
+- W2's move clears the old outcomes and rewinds `outcomes::AFTER`, so the kept notices replay as Events onto canonical keys.
+
+### AJ-E3885 Bot memory v2 (4): the consumers read the new memory: smart context, Bot's tools, briefings, learning, watches and settings, forget (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; evidence docs/qa/evidence/AJ-E3885/manifest.md) | Priority P0 | Effort L | Depends: AJ-E3884
+**Goal**: Bot memory v2's consumers step (docs/design/bot-memory-v2.md §10a, gated by §11). Every part of the app that reads or writes Bot's memory uses the new sorts through one memory API (`ai/world/memories.rs`): a memory is said whole, with whose it is and when.
+**User story**: As the maintainer, when I ask "when did Work last hit its limit?", Bot's context already holds "Account “Work” hit its usage limit 7 times on 5 days since 2 Dec", and a briefing says which of the window's events are new and which repeat. My name, language, watches and settings are memories Bot can name and forget, and Bot tells me when it left a linked record out.
+**UI**: yes (one new step line in What Bot looked at: "Left out 2 linked records it couldn’t read now (Session “old-branch”, …)")
+**Requirements**:
+1. The smart context (`assemble.rs`) SHALL:
+   - seed the Patterns, States, Notes and Commitments about every record the question, the screen or the talk names;
+   - raise an entity's rank by the salience derived from its Patterns at rank time (never stored on the entity);
+   - give a sort-aware line for `event:`, `pattern:`, `state:` (an `insight` included) and form keys: the sentence, whose it is and when;
+   - count and name each ranked node it can't read now, take no line's place with it, and show it as a step in What Bot looked at;
+   - give at most one Event line per event kind and subject (its Pattern says how often);
+   - raise a session, task or pool the walk reached by its own last activity, so an active record ranks before an old one;
+   - search by keyword only with the question's words outside the record names it says whole, so "work max" doesn't bring "Personal Max";
+   - leave out an "earlier you asked" line for a question the history or the ledger already gives.
+   A topic about Bot itself (its reports, memory, privacy) SHALL come in by words alone only when more than half of the question's words match it.
+2. Bot's tools SHALL return sentences with their evidence: the user card reads the name and language States; `report_prefs`' noticed lines carry the behaviour Pattern's count, days and first date; `about` counts each memory sort by `COUNT(*)`.
+3. The user's name and language SHALL be functional States on `user:me` (authority user, `derived_from` their Note record): a re-say closes the old one, a forget takes them, and an upgraded install writes them once.
+4. Briefings SHALL read the window's Events and the Patterns (new or repeated) through the memory API, and an agent's progress note SHALL be a counted Event that never quotes the agent's words as trusted.
+5. Learning's `observed` records SHALL become behaviour Patterns of the user, their counts carried over, each act an Event.
+6. A watch SHALL be a Commitment while it is asked for; a feed lean and a report preference SHALL be States of the user, written by code from the user's own setting.
+7. Forget, erase and backup SHALL cover every sort, events included; `memory_entities` SHALL stay as the frozen rows of records, and recall by a record SHALL go through the world model's links.
+8. Tests SHALL cover each rule on a fixture shaped like the maintainer's install (13 Accounts across 7 tools, limit hits over two weeks with a burst) and on the persona bank, judged by facts: names, counts, days and dates present and right; a claim never made absent.
+**Usability reasoning** (Opus, 2026-12-14, for the one new step line; checked against its words in `bot-status-words.ts` and the vitest):
+(1) Anyone who opens What Bot looked at under an answer: they expect the list of what Bot read, in plain words, so they can see why an answer is thin.
+(2) A newcomer sees one more line beside "Brought in …": "Left out 2 linked records it couldn’t read now (Session “old-branch”, …)". "Linked records" are records tied to what was asked; the names are ones they already know. Nothing to download or choose.
+(3) Value: a gap in an answer has a visible reason (the record is gone) instead of a silent drop; it lives only in What Bot looked at, the one place that lists what Bot read.
+(4) When nothing was left out the line isn't there, like the other "Brought in" lines that appear only when something came in; with no AI engine there is no run, so no line.
+(5) None.
+(6) Watch for a count that reads as an error ("left out" is not "failed"), and for names of records the user deleted on purpose: they are named once, by the name they had.
+**Performance budget**:
+- Seeding reads at most 3 memories per named record.
+- Salience reads at most 20 patterns per ranked entity.
+- The skipped list is kept for the last question only.
+- `about`'s counts are one `COUNT(*)` per sort.
+**Quality gates**:
+- juggler-app lib tests (`ai::world::consumers_tests`, `stated_tests`, `ai::memory::world_forget_tests`, `learning`, `reports::remembered`, `reports::notes`), then the full lib suite;
+- juggler-core lib tests (`world_forget`);
+- gyrus tests;
+- clippy;
+- `check_kinds_as_data`;
+- size budget, terminology and plain-words lints;
+- the UI's vitest (`bot-three-rows.test.tsx`) and tsc.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3885/manifest.md.
+**Visual testing**: none (a step line's words only; the screen is unchanged).
+**Files to touch**:
+- `crates/gyrus/src/store.rs` (reads by kind and window, counts);
+- `crates/juggler-core/src/storage/memory/{world,world_forget,retrieval,mod}.rs`, `tests/world_forget.rs`;
+- `crates/juggler-app/src/features/ai/world/{memories,assemble,resolve,stated,stated_tests,consumers_tests,gate,maintain,dreaming,mod}.rs`, `pack.rs`, `pack/{events,lookup,types}.rs`;
+- `features/ai/memory/{mod,world_forget_tests}.rs`, `features/ai/tools/reads.rs`;
+- `features/bot/{about,memory,user_card,ledger,ledger_tests,run_turn}.rs`, `bot/agent/{mod,skipped}.rs`, `bot/tools/app_reads.rs`;
+- `features/learning/{mod,behaviour,learning_tests}.rs`;
+- `features/reports/{remembered,remembered_tests,notes,notes_tests,check,outcome,runtime,prefs,commands,mod}.rs` (only what reads memory);
+- `features/watches/{memory,mod,runtime,commands}.rs`, `features/feed/commands/prefs.rs`;
+- `ui/src/lib/bot-status-words.ts`, `ui/src/components/bot/bot-three-rows.test.tsx`.
+**Research basis**: docs/design/bot-memory-v2.md §10a, §11; docs/research/bot-memory-v2-sources.md:
+- LongMemEval's knowledge-update and temporal categories (a functional State closes; "when" from the Pattern's dates);
+- Generative Agents' retrieval (recency × importance × relevance, with salience derived at read time);
+- complementary learning systems (Patterns derived from Events, never rewritten).
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's fourth step.
+- Done by AJ-E3886 (W5), not here: the topic passed to the tools, `graph_meaning` off the per-turn path, and `about`'s record counts by `COUNT(*)`. Taken over from W5's notes and done here: recency in the rank, a Bot topic needing more than a half match by words, the "max" word noise, and the Earlier lines that overlapped the ledger.
+- Kept as it was, on purpose: an alias stays on its Note's memory node, not the entity's. gyrus has no un-alias, so an alias on the entity would outlive the forget of the words that made it.
+- Left for later: `graph_meaning`'s words hash kept on the node needs a gyrus schema change. A watch ended while the runtime loads isn't closed until the next pass. Two lean scopes with the same words share one State. `link.rs` still writes the old observed nodes beside the Patterns.
+- For W6 (screen): Forget everything should also call `forget_entity("user:me")`. `BotDreamInfo` doesn't read the new fields.
+
+### AJ-E3886 Bot memory v2 (5): the world model's smart context fully on: questions on every engine, declared links written, the phrase index filled (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; questions on every engine, links and index written at sync, ablation and cost gates; evidence docs/qa/evidence/AJ-E3886/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3883
+**Goal**: Turn on every part of the north star's smart context that 0.5.9 shipped switched off (docs/design/bot-memory-v2.md §13.6–§13.9, docs/design/bot-north-star.md): reasoning questions on every engine, the links the pack declares, the keyword and phrase index over the graph, and the conversation's earlier turns. Remove the per-turn waste §13.9 names, and prove each piece live and the turn's cost within budget.
+**User story**: As someone with many Accounts, sessions and pools, I ask "what is running on Team B?" or "how are the tokens coming along?" and Bot's context already holds that Account's sessions or the session I half-named. On this Mac's own model too, Bot is told what to check about each record before it answers, and a turn costs no more for my many sessions.
+**UI**: no (nothing on screen changes; the status word for the deleted Vetted step stays in `ui/src/lib/bot-status-words.ts`, so turns saved before 0.5.10 still read right)
+**Requirements**:
+1. Reasoning questions SHALL go to every engine, this computer's included, as part of the context it reasons over, never routed by keywords. The registry SHALL give the questions (several per kind allowed), and each record in context gets its first question before any record gets a second. The Off, Passive, Vetted and Answered modes SHALL be deleted with `agent/vet.rs`, leaving no dead mode.
+2. The sync SHALL write the declared links from the records: `uses_account` (session → Account, by its folder), `member_of` (session → pool), `works_on` (session → task). A whole relation the records no longer hold (a task moved between pools, a session that left its pool) SHALL be unlinked. `governs` SHALL be removed, since nothing writes it.
+3. The keyword and phrase index SHALL hold every entity's name (a session's or pool's name without its detail, an Account's folder names too) and every memory's sentence. A rename SHALL rewrite one label. Function words SHALL never match on their own.
+4. The conversation's topic SHALL reach the context (`app_reads.rs`'s `topic: None` fixed): earlier turns of the topic are seeds and Earlier lines.
+5. The waste §13.9 names SHALL be removed: no whole-world diff or vector fill on a turn whose records didn't change; one gather per upkeep pass; only memory sorts rated; `about`'s counts by `COUNT(*)`.
+6. An ablation SHALL prove each piece live on the persona bank, judged by facts: the context with every piece on carries every probe's fact on either engine, and each piece left out loses the facts only it carries.
+7. A per-turn cost budget SHALL hold on the maintainer's shape (13 Accounts, 1,500 sessions), measured before and after.
+**UI/UX reasoning**: none on screen. The answers improve because the context carries what the question needs.
+**Performance budget**: an unchanged turn's sync: a fingerprint over the records plus a spot check, under 60 ms in a debug build (measured about 2 ms vs about 40 ms before); a context build under 400 ms (measured 22 ms at worst); the context within its share plus the question lines.
+**Quality gates**: juggler-app, juggler-core and gyrus tests; clippy; fmt; size budget; terminology, plain-words and kinds-as-data lints; `just verify-static`.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3886/manifest.md.
+**Visual testing**: none (no screen changes).
+**Files to touch**:
+- `crates/juggler-app/src/features/ai/world/{ablation.rs,assemble.rs,link.rs,sync.rs,relations.rs,maintain.rs,mod.rs,questions.rs,pack.rs,pack/*,tests.rs,links_tests.rs,budget_tests.rs}`;
+- `features/bot/{tools/app_reads.rs,run_turn.rs,graph_meaning.rs,memory.rs,world.rs,dto.rs,about.rs,agent/*,personas/{harness.rs,ablation_tests.rs,mod.rs}}`;
+- `crates/gyrus/src/ops.rs`, `crates/juggler-core/src/storage/memory/{store.rs,world_names.rs}`;
+- `scripts/check_kinds_as_data.baseline`;
+- `docs/design/bot-memory-v2.md` §13 (as built), `docs/design/bot-memory-v2-registry-api.md`.
+**Research basis**: docs/design/bot-memory-v2.md §13; docs/design/bot-north-star.md; ablation as the standard way to show a retrieval component carries weight (docs/research/bot-memory-v2-sources.md).
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's fifth step (W5).
+- Design calls: `works_on` is session → task, because session → project is `part_of` already. Questions are listed last in the context, after the facts they are about. The rosa must-pass row ("What do you remember about me?") lost its memory lines once memories were indexed, because "you" matched every label; gyrus's keyword query now drops function words.
+- Built on identity (AJ-E3883): the label is the name snapshot (`sync.rs`), so a profile node is labelled with its folder's name; a node whose label isn't its name is written once more.
+- Built on events and patterns (AJ-E3884), which writes `supersedes` and `contradicts`: one gather per pass feeds its reflections too, and its own no-rating of pointers stands.
+- Left for consumers (W4): Earlier lines overlap the ledger; the rank and the skipped list; graph meaning's words hash on the node. The ablation probe "who is working in Release 3.2?" also showed twelve "Bot (reports)" about-lines in the context, which the rank should cut. A small index keeps every word, so "work max" also brings in "Personal Max" (`class_e_refusals_…` now names ChatGPT Plus for its unread Account). A walk's ties go to the older node id, so the sync writes new nodes in the records' order (newest sessions first); recency belongs in the rank.
+- Left for the screen (W6): the 500-notice re-read per page; `memory_map`'s `governs` arm.
+
+### AJ-E3887 Bot memory v2 (6): the memory screen and map: named memories with counts, dates and the events they rest on (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; rows are named memories with counts, dates and their events, grouped by subject, with a collapsible subjects column and Correct, Forget and Open; evidence docs/qa/evidence/AJ-E3887/manifest.md) | Priority P0 | Effort L | Depends: AJ-E3884
+**Goal**: Bot memory v2's screen step (docs/design/bot-memory-v2.md §9). What Bot remembers lists memories, never things. Patterns, facts, what you said, watches, rules and what Bot noticed each read as the sentence Bot itself uses, with its counts, dates and the events it rests on, grouped by what they are about.
+**User story**: As the maintainer, I open What Bot remembers and read "Account “Work Max” hit its usage limit 7 times on 5 days since 3 Nov, mostly Thursday afternoon · from 7 events". I open it to see those 7 dated events and correct or forget it. I never see "A account went very well" or a score.
+**UI**: yes (What Bot remembers, its map and its upkeep log; the gallery family `99-bot-memory`)
+**Usability reasoning** (Opus, 2026-12-14, PAT-USE, also in `memory_screen.rs`'s module doc; checked on the built screen in the gallery):
+- (1) the user's question is "what does Bot think it knows about my work, and is it right?";
+- (2) a row answers who, what, how often and since when in its first line, and its second line says how sure (from N events) and where it came from;
+- (3) grouped by subject, because people check memory about one thing at a time;
+- (4) the actions are the user's corrections: Correct, Forget, Open;
+- (5) a Forget that can't run is disabled with its reason, never hidden;
+- (6) the subjects column is collapsible like every side panel, and the list is paged.
+**Requirements**:
+1. The screen SHALL list memories: patterns, States (facts), Notes (you said), Commitments (watches), Procedures (rules) and reflections (Bot noticed), never entities as rows. Entities SHALL be the chips on rows, the subject filters and the map's nodes. The listed kinds SHALL come from the registry as data; core SHALL hold no kind names.
+2. Each row's first line SHALL be the sentence Bot itself uses, built from the registry's template and the stored values.
+3. The second line SHALL hold:
+   - the sort word (Pattern, Fact, You said, Watch, Rule, Bot noticed);
+   - the other things it names, as chips that filter;
+   - "from N events", which opens to the dated list, each line linking to its source while that still exists;
+   - where it came from;
+   - when Bot last used it;
+   - its tier.
+4. Rows SHALL be grouped by subject, one header per thing, with sort filters and their counts. A "What it's about" column SHALL filter by subject; it collapses with the shared toggle, ⌥⌘B and the slim edge. Search SHALL cover the sentences. Lists SHALL be paged.
+5. Each row SHALL offer Forget (its own way per sort, or disabled with the reason), Correct (a note in the user's words that supersedes) and Open (the subject's page).
+6. No row without a named subject and a what-and-when SHALL be built: core leaves out a subject with no name snapshot, and the view model refuses the rest.
+7. Upkeep SHALL read the new pass fields (events counted, rolled up, shaped, ideas confirmed, contradicted, retired and reflected) and name what moved.
+**UI/UX reasoning**: see the UI line's PAT-USE. Built to the mock-up `feed-x-reports-055/5-memory.html` (row shape, actions, side column); grouped by subject as §9 says.
+**Performance budget**: a page is 20 rows by keyset (subject, rank, id), and the subjects column 12 a page. Names are read once per page for that page's keys. An opened item reads at most 10 events and 3 uses. Nothing reads the notices per page.
+**Quality gates**:
+- juggler-core tests (`screen`, `world::the_memory`) and juggler-app tests (`memory_screen`, `dreaming`, `pack::`, `about`, `learning`, bindings);
+- vitest (`components/bot`, `lib`, `preview`) and tsc;
+- clippy and fmt;
+- the kinds-as-data baseline (lowered by 8 lines);
+- size budget, ui, terminology and plain-words lints;
+- axe on every 1280 gallery capture.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3887/manifest.md.
+**Visual testing**: `docs/qa/evidence/_gallery/99-bot-memory/` (memories, memoryopen, memorymap, upkeep and forget; both themes at 1280 and 1024), with its critique and the notes in `docs/qa/0.5.10-baselines.md`.
+**Files to touch**:
+- `crates/juggler-core/src/storage/memory/{screen.rs,screen_tests.rs,tests/world.rs}`;
+- `crates/juggler-app/src/features/bot/{memory_screen.rs,memory_screen_tests.rs,dream_log.rs,memory_map.rs,memory_commands.rs}`;
+- `features/ai/world/pack/*`, `features/ai/world/reflect.rs`, `lib.rs`, `dev_bridge/routes.rs`;
+- `ui/src/components/bot/memory/*`, `BotMemories.tsx`, `BotPage.tsx`;
+- `ui/src/lib/{ipc/bot-memory-screen.ts,bot-memory-items.ts,bot-memory.ts,side-panel.ts}`, `ui/src/preview/{bot,bot-memory}.ts`;
+- `scripts/check_kinds_as_data.baseline`.
+**Research basis**: docs/design/bot-memory-v2.md §3 and §9; docs/research/bot-memory-v2-sources.md (general events, so a memory reads as a counted pattern rather than a score); the maintainer's ruling of 2026-12-14 (named, consolidated facts with counts and event links).
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's sixth step (W6).
+- Outside the screen's own files:
+  - `dreaming.rs`: the moved verb "rolled up" had a space, so the log refused the whole pass's line. Verbs are codes now ("rolled_up").
+  - `about.rs` and `learning_tests.rs`: the smallest change to the new counts API (`kept_counts`, `summary`).
+- What Bot noticed says its subject first: the registry's insight sentence is "{subject} {rest}" (it was "About {subject}, Bot sees: {object}"; `{rest}` is the words as written, never a quoted value). `reflect.rs` asks the model for the rest of the sentence after the first cited pattern's subject and leaves out a subject it writes anyway (W3's file, changed at the source on the coordinator's ruling).
+- On W4 (AJ-E3885):
+  - The rows' sentences come from the one memory API, `memories::sentence_of` (the kind and props of a node), so Bot and the screen say a memory alike. The screen's own State sentence is gone.
+  - Forget everything also forgets what Bot holds about the user themselves (`forget_entity("user:me")`). It then says again what the user's settings still ask (each watch, feed lean and report preference), because those pages keep them.
+- The W5 items are gone with the rewrite: the screen reads no notices per page, and `memory_map` takes its link words from the registry, so it has no `governs` arm.
+- An event line opens its session or project. An Account notice's folder isn't keyed through identity here, so such a line links nowhere and the row's Open goes to the Account.
+
+### AJ-E3888 Bot memory v2 (7): the gates: memory rows in the persona bank, the cost and ablation gates, and the real-model run (0.5.10) | Status: DONE (2026-12-14, release/0.5.10; memory rows V1–V7 on a maintainer-shaped fixture, the cost and six-piece ablation gates, the real-model run with its control run and fix round, whose own verdict is FAIL: memory 7 of 13, onboarding 5 of 6 then 6 of 6 on its re-run, first-minutes 15 of 25, what's left the model's limit by the control run; evidence docs/qa/evidence/AJ-E3888/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3887
+**Goal**: Prove Bot memory v2 on real-shaped data (docs/design/bot-memory-v2.md §11 and §13's gate): the questions the maintainer asks of Bot's memory pass offline and on this computer's model, every piece of smart context still carries its own facts, and a turn stays within its cost.
+**User story**: As the maintainer, I ask Bot "when did Work last hit its limit?", then "how often this week?", and get yesterday and 3 times on 3 days. I ask what it remembers about Work and read named facts with counts, never "A account went very well". I ask about something I never told it and it says it doesn't know.
+**UI**: no (nothing on screen changes; Bot's context and its tests do)
+**Requirements**:
+1. The persona bank SHALL hold Bot memory v2's must-pass rows in their own file (`docs/qa/bot-personas/must-pass-memory.md`, read by the bank as set `memory`): when Work last hit its limit; how often this week; something never stored ("I don't know", no made-up fact); a changed fact (the new value wins); a named memory (never "A account"); a briefing with counts and dates. Each row SHALL be judged by facts (D-188): offline by code on the context Bot builds, and on this computer's model by the blind scorer. The bank grows and never shrinks.
+2. A fixture shaped like the maintainer's install SHALL back them: 13 Accounts across 7 tools, 7 Claude Apps, the 0.5.9 legacy folder-keyed nodes with an old outcome, Work's 7 limit hits on 5 days, a changed usual Account, a name.
+3. A briefing's line SHALL be judged by code: it names its subject, says its count and dates, and holds no filler.
+4. A per-turn cost gate SHALL fail when the context build time, the unchanged turn's sync or the context's tokens go over AJ-E3886's budget on the 13-Account, 1,500-session shape with Bot memory in it (Patterns, Events and changed States).
+5. The ablation SHALL turn off each piece (index, links, topic, questions, Patterns, States); each SHALL lose facts against all on, on either engine. The table SHALL be in the manifest.
+6. The real-model run SHALL ask the memory rows and Bot's setup walk (AJ-E3871) on Apple's on-device model, every turn through Bot's agent loop, judged by facts, re-runnable in one command, and end in PASS only when everything passed. A failed case SHALL first get a pipeline audit (context, ranking, memory, harness); what is ours SHALL be fixed and the rest written down.
+**UI/UX reasoning**: none on screen. The answers improve because the context carries what the question needs.
+**Performance budget**: as AJ-E3886: an unchanged turn's sync under 60 ms and a context build under 400 ms (debug build), the context within its share.
+**Quality gates**: juggler-app tests (`personas::`, `ai::world`, `bot`, `reports`, `feed`, `watches`); clippy; fmt; size budget; terminology, plain-words and kinds-as-data lints; `bot_real_model_facts.py selftest`; `just verify-static`.
+**Evidence/validation proof**: docs/qa/evidence/AJ-E3888/manifest.md.
+**Visual testing**: none (no screen changes).
+**Files to touch**:
+- `crates/juggler-app/src/features/bot/personas/{maintainer.rs,memory_rows.rs,bank.rs,harness.rs,mod.rs,ablation_tests.rs}`, `features/bot/{real_model_tests.rs,real_model_memory_tests.rs,setup.rs,user_card_tests.rs,agent/{mod.rs,seeded.rs,given.rs},tools/{app_reads.rs,more.rs,tests.rs}}`;
+- `features/ai/world/{assemble.rs,resolve.rs,memories.rs,ablation.rs,budget_tests.rs}`;
+- `docs/qa/bot-personas/must-pass-memory.md`, `docs/qa/evidence/AJ-E3829/truth.md`, `scripts/qa/{bot_real_model.sh,bot_real_model_facts.py}`;
+- `docs/design/bot-memory-v2.md` §11 (as built).
+**Research basis**: docs/design/bot-memory-v2.md §2 and §11 (LongMemEval's knowledge-update, temporal and abstention categories); docs/research/bot-memory-v2-sources.md; the maintainer's rulings D-188 (judge by facts) and of 2026-12-14 (memory must mean something).
+**Handover note**: Built 2026-12-14 for 0.5.10 as Bot memory v2's seventh step (W7).
+- The rows found five faults in our pipeline before any model ran, fixed: a Pattern's line now says its last time and the last 7 days' count; a named project stands for the sessions named after it; a kind said with no record named brings its strongest Patterns; one Event per kind and subject takes a read; the pointed-at records and their memories go first on this computer's row.
+- The real-model run's audit fixed four more: the setup walk is named to the model when not under way; a bare name wrapped in a sentence is kept; the context's "(why: …)" is taken off a reply; the walk's harness asks the window's words.
+- Run 3's verdict was FAIL (memory 7 of 13, onboarding 0 of 6, first-minutes 10 of 25, `guide_cases` 46 Maya/Accounts). The fix round (control run in `control-0.5.10/control.md`, then two tries): a clicked way into setup is taken by code and a typed turn read for the walk by the model in one guided step (`seeded/walk.rs`); a talked-about record and its memories outrank feature nodes and the subject carries over; the ending's fallback says the asked record's lines; a Pattern says its last 7 days; a record says "never, as far as AI Juggler has seen" for an event others of its kind have; first-minutes 67, 69, 66, 72, 73 and 46 fixed in their context. Run 6: FAIL, memory 7 of 13, onboarding 5 of 6 (all six structurally right; 6 of 6 on the walk's re-run after one rewording), first-minutes 15 of 25, `guide_cases` passes; what still fails had its facts in the request, answered right by the control, so it is Apple's model's (manifest). Routed: the draft tool's argument echo passing the answer check (`answer.rs`, AJ-E3879).
+- To rerun after the briefing loop (AJ-E3878) lands: `scripts/qa/bot_real_model.sh 0.5.10`, then `bot_real_model_facts.py blind 0.5.10`, two blind runs and `merge 0.5.10`; `--memory` for this task's sets alone.

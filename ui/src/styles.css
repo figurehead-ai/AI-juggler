@@ -126,6 +126,19 @@
   --color-warning-strong: #d37e01;
   --color-success-strong: #09af51;
   --color-live-strong: #059eb1;
+  /* 0.5.10 (the maintainer: an App out of usage is seen at a glance in
+     the left navigation): red's quiet step for words, a muted tint (not
+     the danger word) on the App's row and its session rows while its
+     Account is out (`components/out-of-usage.ts`). A pair, as ink-2 and
+     muted are, so the row keeps its hierarchy: out-of-usage for names
+     and titles, -muted for the words beside them. WCAG 2 contrast
+     (AA 4.5:1; out-of-usage-contrast.test.ts measures them) on the rail
+     (surface at 30 % over canvas / canvas-hi), a hovered row (surface at
+     60 % over it), the hover fill, a surface, and the selected fill:
+     out-of-usage 11.60 / 11.20 / 10.97 / 9.98 / 10.78 / 8.28;
+     -muted 9.09 / 8.78 / 8.60 / 7.82 / 8.45 / 6.49. */
+  --color-out-of-usage: #f3bfba;
+  --color-out-of-usage-muted: #e6a49e;
 
   /* 0.5 (D-117) — calm surroundings. Agreed names: 0.4.6's pools use
      them exactly, so never rename. A colour's name never repeats a
@@ -341,6 +354,12 @@ body {
   --color-warning-strong: #b46d10;
   --color-success-strong: #006e30;
   --color-live-strong: #028f95;
+  /* 0.5.10: an App out of usage, its rows' words (see the dark block).
+     On the rail (canvas / canvas-hi), a hovered row, the hover fill, a
+     surface, and the selected fill: out-of-usage 8.07 / 7.71 / 8.42 /
+     6.97 / 8.94 / 6.95; -muted 6.59 / 6.30 / 6.88 / 5.69 / 7.31 / 5.68. */
+  --color-out-of-usage: #7e302d;
+  --color-out-of-usage-muted: #963633;
 
   /* 0.5 (D-117): section 7.80–9.66:1; count 12.7:1; count-alarm 6.5:1. */
   --color-section-label: #3d4553;

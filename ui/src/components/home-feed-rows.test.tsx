@@ -94,7 +94,7 @@ afterEach(() => {
 });
 
 describe("R5 — the away digest's three, then Show all", () => {
-  it("lists the three most important while away, broken first then the newest; Show all opens all five in place", async () => {
+  it("lists the three most important while away, grouped: what needs you, then the rest, oldest first in each; Show all opens all five in place", async () => {
     away();
     Reflect.set(window, "__AIJ_FEED__", [
       finished("a1", NOW - 1 * HOUR),
@@ -106,12 +106,16 @@ describe("R5 — the away digest's three, then Show all", () => {
     feed();
     const digest = await screen.findByTestId("feed-digest");
     const ids = () => within(digest).getAllByTestId("feed-digest-item").map((item) => item.getAttribute("data-feed-ids"));
-    expect(ids()).toEqual(["broke", "a1", "a2"]);
+    // The three chosen (broken first, then the newest), drawn grouped
+    // under their headings, oldest first (AJ-E3870, 0.5.10).
+    expect(ids()).toEqual(["broke", "a2", "a1"]);
+    expect(within(digest).getAllByTestId("feed-digest-group-label").map((label) => label.textContent)).toEqual(["Needs you", "Also while you were away"]);
+    expect(within(digest).getByRole("list", { name: "Needs you" })).toBeTruthy();
     const all = within(digest).getByTestId("feed-digest-all");
     expect(all.textContent).toBe("Show all 5");
     expect(all.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(all);
-    expect(ids()).toHaveLength(5);
+    expect(ids()).toEqual(["broke", "a4", "a3", "a2", "a1"]);
     expect(all.getAttribute("aria-expanded")).toBe("true");
     expect(all.textContent).toBe("Show fewer");
   });

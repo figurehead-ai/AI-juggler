@@ -660,12 +660,64 @@ pub fn quotes_read(text: &str, read: &str) -> bool {
     for (i, t) in tokens.iter().enumerate() {
         if fact_at(&tokens, i) {
             any = true;
-            if !held.contains(t) {
+            if !held.contains(t) && !month_held(t, &held) {
                 return false;
             }
         }
     }
     any
+}
+
+/// 0.5.10 (run 11: "Your last session, “api · started 10:09 AM,” started
+/// on Tuesday, 15 December 2026, at 10:09 AM." went back as a time the
+/// facts don't hold, its date today's and its time the record's own):
+/// `text` without each clock time ("10:09 AM") that `read` says too, so
+/// what is left is held to now as before.
+#[must_use]
+pub fn without_read_times(text: &str, read: &str) -> String {
+    let lower_read = read.to_lowercase();
+    let mut out = text.to_owned();
+    // From the last colon back, so each cut leaves the earlier places be.
+    for (at, _) in text.match_indices(':').rev() {
+        let hour = text[..at]
+            .chars()
+            .rev()
+            .take_while(char::is_ascii_digit)
+            .count();
+        let minutes = text[at + 1..]
+            .chars()
+            .take(2)
+            .filter(char::is_ascii_digit)
+            .count();
+        if !(1..=2).contains(&hour) || minutes != 2 {
+            continue;
+        }
+        let (start, mut end) = (at - hour, at + 3);
+        let tail = text[end..].to_lowercase();
+        if tail.starts_with(" am") || tail.starts_with(" pm") {
+            end += 3;
+        }
+        if lower_read.contains(&text[start..end].to_lowercase()) {
+            out.replace_range(start..end, "");
+        }
+    }
+    out
+}
+
+/// 0.5.10 (AJ-E3888, the memory rows: "since 2 December" of a context
+/// line's "since 2 Dec" was refused as a fact not read): a month said
+/// whole is held by its short form too ("Dec", "Sept").
+fn month_held(token: &Token, held: &[Token]) -> bool {
+    let Token::Word(word) = token else {
+        return false;
+    };
+    let Some(month) = month_of(word) else {
+        return false;
+    };
+    held.iter().any(|h| {
+        matches!(h, Token::Word(h) if month_of(h) == Some(month)
+            || (h.len() >= 3 && MONTHS_EN[month].starts_with(h.as_str())))
+    })
 }
 
 fn fact_at(tokens: &[Token], i: usize) -> bool {

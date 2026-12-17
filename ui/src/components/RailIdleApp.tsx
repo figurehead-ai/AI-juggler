@@ -30,6 +30,7 @@ import { askQuit, askRestart } from "./RestartApp";
 import { hasLiveBackend } from "../lib/bridge";
 import { useRelationCounts } from "../lib/relation-counts";
 import { RoomChip, useRoomLive, useRoomMark, type RoomWork } from "./RoomChip";
+import { isOut, wordTones } from "./out-of-usage";
 import { RailLink } from "./PlaceBoardParts";
 import { SELECTED } from "./controls/selected";
 
@@ -145,6 +146,8 @@ export function RailIdleApp({
   const roomApp = app.kind === "desktop" ? app.placeId : null;
   const mark = useRoomMark(app.folder, [], roomApp);
   const live = useRoomLive(app.folder, roomApp, roomWork, mark !== null);
+  const out = isOut(mark); // 0.5.10: its Account out of usage: its words in the quiet red tint
+  const tone = wordTones(out, look.word);
   const openPage = page !== null ? () => openApp(page) : null;
   const when = idleWords(app, now, useAppCount(app, page));
   const run = (action: () => void) => () => (setMenu(null), action());
@@ -168,6 +171,7 @@ export function RailIdleApp({
       data-rail-selected={look.mark}
       data-app={app.key}
       data-kind={app.kind}
+      data-out-of-usage={String(out)}
     >
       {has ? <FoldButton open={open} label={app.name} onToggle={onToggle} /> : <span aria-hidden="true" className="w-6 shrink-0" />}
       <button
@@ -184,15 +188,15 @@ export function RailIdleApp({
           <AppIcon appId={app.appId} appPid={app.appPid} name={app.app} size={16} />
           {/* AJ-E1605 R7: a CLI App of a tool with no terminal (ZCode) gets the Desktop mark. */}
           <AppKindBadge kind={app.kind} tool={app.tool} />
-          <span className={"ml-0.5 shrink-0 truncate text-label font-semibold " + look.word}>{app.app}</span>
+          <span className={"ml-0.5 shrink-0 truncate text-label font-semibold " + tone.name} data-testid="rail-idle-name">{app.app}</span>
           {app.profile && (
-            <span className="flex min-w-[4ch] shrink items-center gap-[3px] text-label font-medium text-muted">
+            <span className={"flex min-w-[4ch] shrink items-center gap-[3px] text-label font-medium " + tone.words}>
               <ProfileBadge app={app.key} name={app.profile} size={6} />
               <span className="truncate">{app.profile}</span>
             </span>
           )}
         </span>
-        <span aria-hidden="true" className="truncate pl-[40px] text-label text-muted" data-testid="rail-idle-when">
+        <span aria-hidden="true" className={"truncate pl-[40px] text-label " + tone.words} data-testid="rail-idle-when">
           {[appKindWords(shownAppKind(app.kind, app.tool)).word, when].filter(Boolean).join(" · ")}
         </span>
       </button>

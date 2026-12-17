@@ -448,6 +448,7 @@ fn the_confirm_card_is_on_by_default_and_saves_nothing_without_a_click() {
                 again: None,
                 refs: Vec::new(),
                 here: None,
+                setup: None,
             },
             &fake,
         )

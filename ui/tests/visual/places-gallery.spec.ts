@@ -55,13 +55,26 @@ const LINE_UP = {
   ],
 };
 
-async function seed(page: Page, set: keyof typeof SETS, theme: "dark" | "light", extra: typeof LINE_UP | null = null) {
+/** 0.5.10: the Work Max Account out of usage (its 5-hour window used up,
+ * resetting in 2 h), Personal with room: in the rail, its Desktop App
+ * (Claude app · Work Max) and its CLI App (Claude Code · Work Max) and
+ * their session rows wear the quiet red tint; Claude app · Personal and
+ * ChatGPT beside them don't. rail-out-of-usage-board.test draws the same. */
+const OUT_OF_USAGE = {
+  known: null,
+  room: [
+    { account: "claude-work", five_hour: { state: "exhausted", percentage: 100, resets_at_ms: T0 + 2 * 3_600_000, reset_basis: "measured", measured_at_ms: T0 - 60_000, badge: "measured", burned_tokens: 0 }, weekly: null, renewal: { state: "none", label: "", entered_by_user: false }, forecast: { state: "learning", tte_min: null, range_min: null, range_max: null, badge: "measured" }, unavailable_reason: null, credits: null },
+    { account: "claude-personal", five_hour: { state: "tracking", percentage: 40, resets_at_ms: T0 + 2 * 3_600_000, reset_basis: "measured", measured_at_ms: T0 - 60_000, badge: "measured", burned_tokens: 0 }, weekly: null, renewal: { state: "none", label: "", entered_by_user: false }, forecast: { state: "learning", tte_min: null, range_min: null, range_max: null, badge: "measured" }, unavailable_reason: null, credits: null },
+  ],
+};
+
+async function seed(page: Page, set: keyof typeof SETS, theme: "dark" | "light", extra: { known: typeof LINE_UP.known | null; room: unknown[] } | null = null) {
   await page.addInitScript(
     ({ fixture, theme, t0, extra }) => {
       const w = window as unknown as Record<string, unknown>;
       w.__AIJ_FIXTURE__ = fixture;
       if (extra) {
-        w.__AIJ_PLACES__ = extra.known;
+        if (extra.known) w.__AIJ_PLACES__ = extra.known;
         w.__AIJ_QUOTA_DISPLAY__ = extra.room;
       }
       localStorage.setItem("aij.theme", theme);
@@ -123,6 +136,19 @@ for (const theme of ["dark", "light"] as const) {
     await asks.locator("[data-rail-item]").focus();
     await page.keyboard.press("Meta+Enter");
     await expect(page.getByText(/Going to it|forward|Couldn't go to it/).first()).toBeVisible();
+  });
+
+  // 0.5.10: an App out of usage, seen at a glance: one Desktop and one
+  // CLI App on the out Account, tinted with their rows, beside two with room.
+  test(`the rail: an out-of-usage Desktop App and CLI App beside ones with room — ${theme}`, gate("94-places-out-of-usage"), async ({ page }) => {
+    await seed(page, "eight", theme, OUT_OF_USAGE);
+    const out = page.locator('[data-testid="place-header"][data-out-of-usage="true"]');
+    await expect(out).toHaveCount(2);
+    await expect(page.locator('[data-testid="place-header"][data-place="app|claude-app|Work"]')).toHaveAttribute("data-out-of-usage", "true");
+    await expect(page.locator('[data-testid="place-header"][data-place="cli|claude-code|claude-work"]')).toHaveAttribute("data-out-of-usage", "true");
+    await expect(page.locator('[data-testid="place-header"][data-place="app|claude-app|Personal"]')).not.toHaveAttribute("data-out-of-usage", "true");
+    await expect(page.locator('[data-rail-row][data-out-of-usage="true"]').first()).toBeVisible();
+    await shoot(page, "rail-out-of-usage", theme, "rail");
   });
 
   test(`the rail with 40 open sessions, drawn as it scrolls — ${theme}`, async ({ page }) => {

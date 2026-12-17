@@ -19,11 +19,13 @@ import { sharedReads, useSharedRead } from "./shared-read";
 import { POOLS_GUIDE } from "./pool-words";
 import { CONNECTOR_CHANGED, connectorDesktopMembers, connectorDesktopSessions, connectorStatus, type ConnectorStatusInfo, type DesktopMemberInfo, type DesktopSessionInfo } from "./ipc/connector";
 import { usePoolEvents } from "./pool-live";
-import type { AppModel } from "./apps";
+import { takesConnector, type AppModel } from "./apps";
+
+export { takesConnector };
 import type { AgentBridgeInfo } from "./ipc/agent-bridge";
 
-/** The guide's section on desktop apps in a pool. */
-export const CONNECTOR_GUIDE = `${POOLS_GUIDE}#desktop-apps-in-a-pool`;
+/** The guide's section on apps in a pool (one route per kind of App). */
+export const CONNECTOR_GUIDE = `${POOLS_GUIDE}#apps-in-a-pool`;
 
 /** How often an open guide reads the App again (only while it's open). */
 const GUIDE_POLL_MS = 3_000;
@@ -52,8 +54,8 @@ export function previewSentence(files: readonly { action: string }[], app: { nam
 export const CONNECTOR = {
   title: (app: string, where = "this pool") => `Add AI Juggler's connector to ${app} so its sessions can talk in ${where}`,
   consequence: "AI Juggler writes its own folder into this app's settings: its pool tools and a note on new messages. Nothing of yours changes; you see every file first, and Remove takes out exactly what it wrote.",
-  example: "For example: a Code session in Claude · Work reads that Codex · Personal finished its review, and claims the next task.",
-  docs: "How desktop apps join a pool",
+  example: "For example: a session in Claude Code · Work reads that Codex · Personal finished its review, and claims the next task.",
+  docs: "How apps join a pool",
   add: "Add",
   confirm: (app: string) => `Add to ${app}`,
   cancel: "Cancel",
@@ -273,17 +275,19 @@ export function connectorChanged(appId: string): void {
   window.dispatchEvent(new CustomEvent(CONNECTOR_CHANGED, { detail: appId }));
 }
 
-/** A desktop App's config folder's id, when known. */
+/** An App's config folder's id, when known. */
 export const folderOfApp = (app: AppModel): string | null => app.folder?.id ?? app.place?.account_id ?? null;
 
-/** The desktop Apps behind some member refs (an App, or a session in a
- * desktop App's folder), once each. */
-export function desktopAppsOf(refs: readonly string[], apps: readonly AppModel[]): AppModel[] {
-  const desktop = apps.filter((app) => app.kind === "desktop");
+/** AJ-E3015: the Apps behind some member refs (an App, or a session in an
+ * App's folder) that take AI Juggler's connector, a desktop or a CLI App
+ * alike, once each. Where a desktop profile and its folder's CLI App
+ * share a folder, the desktop one (one connector there either way). */
+export function connectorAppsOf(refs: readonly string[], apps: readonly AppModel[]): AppModel[] {
+  const taking = [...apps.filter((app) => takesConnector(app) && app.kind === "desktop"), ...apps.filter((app) => takesConnector(app) && app.kind !== "desktop")];
   const out: AppModel[] = [];
   for (const ref of refs) {
     const folder = ref.startsWith("conversation:") ? ref.slice("conversation:".length).split("/")[0] : null;
-    const app = desktop.find((one) => ref === `app:${one.id}` || (folder !== null && folderOfApp(one) === folder));
+    const app = taking.find((one) => ref === `app:${one.id}` || (folder !== null && folderOfApp(one) === folder));
     if (app && !out.includes(app)) out.push(app);
   }
   return out;

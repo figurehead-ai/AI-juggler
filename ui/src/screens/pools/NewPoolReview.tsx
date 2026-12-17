@@ -23,8 +23,8 @@ import { Alert } from "../../components/Alert";
 import { Disclosure } from "../../components/controls";
 import { IconCheck } from "../../components/icons-controls";
 import { LogoTile } from "../../components/ToolLogo";
-import { useApps } from "../../lib/apps";
-import { desktopAppsOf, isAdded, useConnectorStatuses } from "../../lib/connector";
+import { useEveryApp } from "../../lib/apps";
+import { connectorAppsOf, isAdded, useConnectorStatuses } from "../../lib/connector";
 import type { Draft, Reach } from "../../lib/new-pool";
 import { roleCard, type SetupStep } from "../../lib/pool-words";
 import { openNowWords } from "../../lib/pool-open-now";
@@ -101,8 +101,8 @@ function words(row: Row, shape: PoolShape, where: string, name: string, tools: T
 /** First: everything it needs is set, or what still keeps it from
  * working (the team tools; a desktop App's connector). */
 function StateCard({ draft, tools }: { draft: Draft; tools: TeamTools | null }): JSX.Element {
-  const apps = useApps();
-  const desktop = desktopAppsOf(
+  const apps = useEveryApp();
+  const desktop = connectorAppsOf(
     draft.members.map((member) => member.ref),
     apps ?? [],
   );

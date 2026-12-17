@@ -21,12 +21,19 @@ pub fn failing_part(
             own,
             super::given::ungrounded(&text, cx.given, cx.question, cx.names),
         ) {
-            (Refusal::Acting, _) => crate::features::bot::acting::claimed_act(&text).map_or_else(
-                || own.told().to_owned(),
-                |act| {
-                    format!("\u{201c}{act}\u{201d} says you did or will do something no tool did.")
-                },
-            ),
+            // AJ-E3879: the act the sentence states that no call backs.
+            (Refusal::Acting, _) => match super::did::of(&one) {
+                Some(did) => super::did::unbacked(&did, cx.log)
+                    .map_or_else(|| own.told().to_owned(), super::did::told),
+                None => crate::features::bot::acting::claimed_act(&text).map_or_else(
+                    || own.told().to_owned(),
+                    |act| {
+                        format!(
+                            "\u{201c}{act}\u{201d} says you did or will do something no tool did."
+                        )
+                    },
+                ),
+            },
             (_, Some(super::given::Ungrounded::Number(n))) => {
                 format!("{n} is in nothing you were given or read.")
             }
@@ -44,8 +51,37 @@ pub fn failing_part(
 /// turn is kept if the ones kept so far still pass with it (P4, must 4:
 /// "You haven't made any pools." and the total went for the first
 /// sentence alone). `None` when no sentence passes, or the lead doesn't.
+#[cfg(test)]
 #[must_use]
 pub fn passing(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<Checked> {
+    passing_without(args, cx, &[])
+}
+
+/// [`passing`], the sentences `without` names left out whatever this
+/// check says of them (0.5.10, run 10: a claim a send-back refused).
+#[must_use]
+pub fn passing_without(
+    args: &serde_json::Value,
+    cx: &CheckCx<'_>,
+    without: &[String],
+) -> Option<Checked> {
+    // 0.5.9 (the coordinator's ruling: never a fragment): with the
+    // draft's lead sentence dropped, what is left ("You may need to check
+    // them.") answers nothing; the run ends on code's own words instead.
+    kept_sentences(args, cx, without).and_then(|(checked, lead)| lead.then_some(checked))
+}
+
+/// The sentences of `args` that pass on their own and together (as
+/// [`passing`]), those `without` names left out, and whether its lead
+/// sentence is among them (0.5.10, run 11, the coordinator's ruling: a
+/// redraft repeating a refused claim keeps every sentence that checks,
+/// the lead or not). `None` when no sentence passes.
+#[must_use]
+pub fn kept_sentences(
+    args: &serde_json::Value,
+    cx: &CheckCx<'_>,
+    without: &[String],
+) -> Option<(Checked, bool)> {
     // Class C ("It's hidden because it is not active yet." alone): a
     // sentence leaning on the one before it goes when that one went.
     let mut before_kept = true;
@@ -54,20 +90,15 @@ pub fn passing(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<Checked> {
         .into_iter()
         .enumerate()
         .filter_map(|(at, (text, one))| {
-            let ok_one = check(&one, cx)
-                .ok()
+            let ok_one = (!without.contains(&text))
+                .then(|| check(&one, cx).ok())
+                .flatten()
                 .filter(|_| before_kept || !super::mend::leans_back(&text));
             before_kept = ok_one.is_some();
             lead_kept |= at == 0 && before_kept;
             ok_one.map(|c| (one, c))
         })
         .collect();
-    // 0.5.9 (the coordinator's ruling: never a fragment): with the
-    // draft's lead sentence dropped, what is left ("You may need to check
-    // them.") answers nothing; the run ends on code's own words instead.
-    if !lead_kept {
-        return None;
-    }
     let together = |ones: &[&serde_json::Value]| {
         serde_json::json!({
             "sentences": ones.iter().map(|one| one["sentences"][0].clone()).collect::<Vec<_>>(),
@@ -78,10 +109,10 @@ pub fn passing(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<Checked> {
     let (first_one, first) = kept.first()?.clone();
     let all: Vec<&serde_json::Value> = kept.iter().map(|(one, _)| one).collect();
     if kept.len() == 1 {
-        return Some(first);
+        return Some((first, lead_kept));
     }
     if let Ok(checked) = check(&together(&all), cx) {
-        return Some(checked);
+        return Some((checked, lead_kept));
     }
     let mut so_far = vec![&first_one];
     let mut best = first;
@@ -93,5 +124,5 @@ pub fn passing(args: &serde_json::Value, cx: &CheckCx<'_>) -> Option<Checked> {
             best = checked;
         }
     }
-    Some(best)
+    Some((best, lead_kept))
 }

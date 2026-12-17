@@ -51,6 +51,7 @@ pub mod durable;
 pub mod echo;
 pub mod engine;
 pub mod fail_closed;
+pub mod memory;
 pub mod model;
 pub mod resolve;
 pub mod runtime;

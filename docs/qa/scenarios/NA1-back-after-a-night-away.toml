@@ -118,6 +118,18 @@ title = "Your Mac is swapping hard"
 detail = "swap is growing — 300 MB a minute"
 times = 1
 
+# 0.5.10 (AJ-E3715): the day Dev ran on the lab after the night: the alert over again and
+# again, after the last report (40 in the last 45 minutes). Before 0.5.10 these took page one
+# of All and every report was on page two; folded on the server, they are one item.
+[[setup.night_away.mac_alerts]]
+key = "memory_pressure"
+title = "Your Mac is under memory pressure"
+detail = "macOS reports memory pressure"
+times = 40
+every_minutes = 1
+lasts_minutes = 0
+from_minutes_ago = 45
+
 [setup.night_away.switch]   # after the night, through the switch's own path (stand-in tools)
 session = "s-feed"
 to_account = "ChatGPT"
@@ -205,6 +217,10 @@ measure = "Home's first paint ≤ 1 s"
 [[steps]]
 do = "All lens: read every card from the top down to the divider and below it; screenshot"
 expect = "Every Bot report posted overnight is its own card, newest first, each once; the digest under the divider holds the session endings and needs, never a Bot report and never \"more updates\" standing for reports; no row reads \"Something changed.\" or another generic phrase"
+
+[[steps]]
+do = "All lens, without scrolling or Load more: find the newest Bot report and the memory alert's post"
+expect = "The newest report is on the first page, above Load more, after the day's notices; the memory alert is one post a day that says how often (\"Over now: your Mac is under memory pressure (N times)\") and runs from its first time to its newest, never one post each"
 
 [[steps]]
 do = "Bot reports lens; screenshot (lens not walked on the lab: first-run priming not run, so Bot has no engine there and the lens is hidden by design, D-144; walked on the installed Nightly, Beta gate 12)"

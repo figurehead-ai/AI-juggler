@@ -18,6 +18,8 @@
 //! coordinator, "thx" answered with the user card read back): **a draft
 //! the check refused never ships**, whole or tone-checks-off (the 0.5.6
 //! fallback, and 0.5.7's question back, are gone from a chat turn).
+//! 0.5.10 (run 10): nor does a sentence saying a claim a send-back refused,
+//! and a redraft repeating one ends on code's own lines ([`refused`]).
 //! Other runs (sub-agents, background jobs, reports) end as before: their
 //! callers read [`Outcome::Unchecked`] and [`Outcome::Budget`].
 
@@ -27,6 +29,9 @@ use super::protocol::{self, ANSWER, Holds};
 use super::{Next, Outcome, Run, RunSink, StepKind, StepRecord, masked_args};
 use crate::features::ai::tools::{ConfirmDraft, StepLine};
 use crate::features::bot::dto::{BotLang, BotWrittenPart};
+
+#[path = "refused.rs"]
+mod refused;
 
 /// The most records "Here's what I found:" shows (the rest are a list's
 /// "Show all" on their own screen).
@@ -60,8 +65,21 @@ impl Run<'_, '_> {
     /// The answer's check (§2.6): shown, sent back once with what failed,
     /// or (a question's) the best of what checks.
     pub(super) fn answer(&mut self, args: &serde_json::Value, sink: &mut dyn RunSink) -> Next {
+        // 0.5.10 (run 11, the coordinator's ruling): the walk's first step,
+        // a pause and a skip are code's words, whatever the model wrote.
+        if let Some(fixed) = self.setup_said(sink, true) {
+            return Next::Done(Outcome::Answered(fixed));
+        }
         match self.check(args) {
             Ok(checked) => {
+                // 0.5.10 (run 11): a redraft that mended nothing its
+                // send-back asked never posts as it stands.
+                if self.answer_failed
+                    && let Some(refusal) = self.unmended(args)
+                {
+                    self.record_answer(sink, args, refusal.code(), &[]);
+                    return Next::Done(self.settled_unmended(sink, refusal, checked));
+                }
                 let refs = self.checked_refs(&checked);
                 self.record_answer(sink, args, "answer", &refs);
                 Next::Done(Outcome::Answered(checked))
@@ -88,7 +106,10 @@ impl Run<'_, '_> {
                 if matches!(refusal, Refusal::ReadFirst | Refusal::AskedBack) {
                     self.asked_back = true;
                 }
+                // 0.5.10 (run 10): never a claim refused, whose tone-off
+                // check could let it through (a read denied).
                 if self.cx.kind != RunKind::Turn
+                    && !refused::of_a_claim(refusal)
                     && !matches!(
                         refusal,
                         Refusal::ReadFirst | Refusal::AskedBack | Refusal::Language
@@ -112,9 +133,54 @@ impl Run<'_, '_> {
         last: Option<&serde_json::Value>,
         otherwise: Outcome,
     ) -> Outcome {
+        let outcome = self.settled_on(sink, last, otherwise);
+        // 0.5.10 (run 12): a question's reply never ends on a lead-in
+        // alone ("Here's what I found:"), whatever path made it: code's
+        // found lines for the question say what it holds.
+        match outcome {
+            Outcome::Answered(checked)
+                if self.cx.kind == RunKind::Turn
+                    && super::found::lead_in_only(
+                        checked.parts.iter().map(|p| p.text.as_str()),
+                    ) =>
+            {
+                Outcome::Answered(self.found())
+            }
+            other => other,
+        }
+    }
+
+    fn settled_on(
+        &mut self,
+        sink: &mut dyn RunSink,
+        last: Option<&serde_json::Value>,
+        otherwise: Outcome,
+    ) -> Outcome {
+        // 0.5.10 (run 10, 127 and 185): the claims this run's drafts were
+        // refused for, judged as the first draft was; a redraft saying one
+        // of the first draft's again ends on code's own lines.
+        if let Some(fixed) = self.setup_said(sink, true) {
+            return Outcome::Answered(fixed);
+        }
+        let first = self.first_draft.clone();
+        let (refused, repeated) = self.with_cx(true, false, |cx| {
+            let refused = refused::claims_refused(last.into_iter().chain(&first), cx);
+            let repeated = last
+                .zip(first.as_ref())
+                .is_some_and(|(last, first)| refused::repeats(last, first, cx));
+            (refused, repeated)
+        });
+        // 0.5.10 (run 11, the coordinator's ruling): a repeat loses only
+        // the sentences refused; what checks stays, on every run.
+        if repeated
+            && !self.aside
+            && let Some(kept) = self.checked_left(sink, last, &refused)
+        {
+            return Outcome::Answered(kept);
+        }
         let kept = match last {
-            Some(args) => self.kept_draft(args),
-            None => self.fallback.take().map(|c| (c, "answer_first_draft")),
+            Some(args) if !repeated => self.kept_draft(args),
+            _ => self.fallback.take().map(|c| (c, "answer_first_draft")),
         };
         if let Some((kept, code)) = kept {
             let refs = self.checked_refs(&kept);
@@ -128,12 +194,14 @@ impl Run<'_, '_> {
             last.into_iter().chain(&self.first_draft).cloned().collect();
         // Never on an aside turn: a refused small-talk draft's pieces
         // ("I run on Apple's model.") answer nothing they said.
-        for draft in drafts.iter().filter(|_| !self.aside) {
+        for draft in drafts.iter().filter(|_| !self.aside && !repeated) {
             // 0.5.9 (the coordinator's ruling): in the fallback only a
             // provable fault drops a sentence (the relevance send-backs
-            // are off), and whole sentences are kept or dropped.
+            // are off), and whole sentences are kept or dropped; 0.5.10:
+            // never one saying a claim this run refused.
+            let without = self.with_cx(true, false, |cx| refused::claiming(draft, &refused, cx));
             let passing = self.with_cx(false, true, |cx| {
-                super::partial::passing(draft, cx).filter(|c| {
+                super::partial::passing_without(draft, cx, &without).filter(|c| {
                     !answer::asks_back_only(c.parts.iter().map(|p| p.text.as_str()), cx.sense)
                 })
             });
@@ -178,6 +246,11 @@ impl Run<'_, '_> {
             self.record_answer(sink, &serde_json::Value::Null, "answer_count", &refs);
             return Outcome::Answered(checked);
         }
+        // A setup step taken this turn ends on code's words for it, never
+        // on what the run found (AJ-E3888).
+        if let Some(setup) = self.setup_said(sink, false) {
+            return Outcome::Answered(setup);
+        }
         let found = self.found();
         let nothing_found = found.rows.is_empty() && self.about_facts.is_empty();
         // 0.5.7 (P1): a turn that only asked back, with nothing read or
@@ -210,6 +283,28 @@ impl Run<'_, '_> {
         let refs = self.checked_refs(&found);
         self.record_answer(sink, &serde_json::Value::Null, "answer_found", &refs);
         Outcome::Answered(found)
+    }
+
+    /// Code's own words for the setup step taken this turn (only a
+    /// [`crate::features::bot::setup::fixed`] one when `fixed_only`),
+    /// recorded as the answer; `None` when no such step was taken.
+    fn setup_said(&mut self, sink: &mut dyn RunSink, fixed_only: bool) -> Option<Checked> {
+        let Some(ConfirmDraft::Setup { act }) = &self.draft else {
+            return None;
+        };
+        if fixed_only && !crate::features::bot::setup::fixed(act) {
+            return None;
+        }
+        let setup = Checked {
+            parts: vec![BotWrittenPart {
+                text: crate::features::bot::setup::said(act),
+                cites: Vec::new(),
+            }],
+            rows: Vec::new(),
+            general: true,
+        };
+        self.record_answer(sink, &serde_json::Value::Null, "answer_setup", &[]);
+        Some(setup)
     }
 
     /// Whether this turn read anything by a read tool the model called
@@ -269,65 +364,166 @@ impl Run<'_, '_> {
             .ok()
     }
 
-    /// What the run found, in Bot's own words: the records it read as
-    /// linked rows under "Here's what I found:" (the last list first);
-    /// else what it read about itself; else that it found nothing.
+    /// What the run found, in Bot's own words ([`Self::found_lines`]);
+    /// else that it found nothing.
     fn found(&self) -> Checked {
-        let de = self.goal.lang == BotLang::De;
-        let mut handles: Vec<String> = self.listed.clone();
-        for at in 0..self.refs.rows().count() {
-            let handle = format!("r{}", at + 1);
-            if self.read.contains(&handle) && !handles.contains(&handle) {
-                handles.push(handle);
-            }
-        }
-        let rows: Vec<_> = handles
-            .iter()
-            .filter_map(|h| self.refs.row(h).cloned())
-            .take(FOUND_MAX)
-            .collect();
-        if !rows.is_empty() {
-            let cites = (1..=rows.len())
-                .filter_map(|n| u32::try_from(n).ok())
-                .collect();
-            return Checked {
-                parts: vec![BotWrittenPart {
-                    text: if de {
-                        "Das habe ich gefunden:"
-                    } else {
-                        "Here's what I found:"
-                    }
-                    .to_owned(),
-                    cites,
-                }],
-                rows,
-                general: false,
-            };
-        }
-        let mut parts: Vec<BotWrittenPart> = self
-            .about_facts
-            .iter()
-            .take(FACTS_MAX)
-            .map(|fact| BotWrittenPart {
-                text: fact.clone(),
-                cites: Vec::new(),
-            })
-            .collect();
-        if parts.is_empty() {
-            parts.push(BotWrittenPart {
-                text: if de {
+        self.found_lines().unwrap_or_else(|| Checked {
+            parts: vec![BotWrittenPart {
+                text: if self.goal.lang == BotLang::De {
                     "Dazu habe ich nichts gefunden."
                 } else {
                     "I couldn't find anything on that."
                 }
                 .to_owned(),
                 cites: Vec::new(),
-            });
+            }],
+            rows: Vec::new(),
+            general: true,
+        })
+    }
+
+    /// What the run found, in Bot's own words, never a lead-in alone
+    /// (0.5.10, run 12: "List my tasks." posted "Here's what I found:"
+    /// over 2 of the 3 tasks; "Find the app called web." pasted context
+    /// lines about a project and a pool). In order: the records the run
+    /// read of the kind asked, named (the last list first), then this
+    /// computer's line for a question about it and the asked kind's
+    /// complete listing, which the context holds, said by code with every
+    /// record it names linked ([`super::found::listing`]); else the
+    /// records the question or the screen points at, of the kind asked,
+    /// one plain sentence each; else what it read about itself. `None`
+    /// when it found none of those.
+    pub(super) fn found_lines(&self) -> Option<Checked> {
+        let lang = self.goal.lang;
+        let asked = super::asked::kinds_of(&self.goal.question);
+        let asked_words = crate::features::bot::check::words(&self.goal.question);
+        let mut sentences: Vec<String> = Vec::new();
+        let mut handles: Vec<String> = Vec::new();
+        // The records the run read, of the kind asked (any, when none
+        // is), named (the last list first).
+        let of_asked = |row: &crate::features::bot::dto::BotRowInfo| {
+            asked.is_empty()
+                || asked
+                    .iter()
+                    .any(|k| crate::features::ai::kinds::spec(*k).row == Some(row.kind))
+        };
+        let mut read: Vec<String> = self.listed.clone();
+        for at in 0..self.refs.rows().count() {
+            let handle = format!("r{}", at + 1);
+            if self.read.contains(&handle) && !read.contains(&handle) {
+                read.push(handle);
+            }
         }
-        Checked {
+        read.retain(|h| self.refs.row(h).is_some_and(of_asked));
+        read.truncate(FOUND_MAX);
+        if !read.is_empty() {
+            // 0.5.10 (run 13): each record one plain sentence of its kind
+            // and its facts, never a lead-in over bare names.
+            let rows: Vec<_> = read.iter().filter_map(|h| self.refs.row(h)).collect();
+            let offset = self.offset_with(self.cx.reads.world().ok().as_deref());
+            sentences.extend(super::found::rows_said(&rows, self.cx.now_ms, offset, lang));
+            handles.extend(read);
+        }
+        // This computer's own line for a question about it (run 11: "how
+        // much memory this machine has ?" ended on a count of every kind),
+        // and the asked kind's complete listing, which the context holds
+        // (run 12: "List my tasks." posted 2 of its 3 tasks).
+        if crate::features::ai::kinds::this_computer(&asked_words) {
+            sentences.extend(
+                self.this_computer_line()
+                    .map(|l| super::found::sentence(&l)),
+            );
+        }
+        for line in &self.world {
+            if let Some(said) = super::found::listing(line, &asked, lang) {
+                sentences.extend(said.sentences);
+                for handle in said.handles {
+                    if !handles.contains(&handle) {
+                        handles.push(handle);
+                    }
+                }
+            }
+        }
+        if !sentences.is_empty() {
+            return Some(self.said_with_rows(sentences, &handles));
+        }
+        // 0.5.10 (AJ-E3888, the coordinator's ruling: "when did Work last
+        // hit its limit?" fell back to Bot's report node's line): the
+        // record asked or talked about comes first; Bot's own facts only
+        // when none is. Run 12: one plain sentence per record, of the
+        // kind asked, its facts on its linked row; never the line pasted.
+        for line in self
+            .world
+            .iter()
+            .filter(|line| super::seeded::pointed_at(line))
+        {
+            if let Some((text, handle)) = super::found::pointed(line, &asked, lang) {
+                // 0.5.10 (run 13's memory rerun: "I found the account
+                // “Work”. I found the account “Work”."): a record code
+                // holds is said with its kind and facts, and once.
+                if handle.as_ref().is_some_and(|h| handles.contains(h)) {
+                    continue;
+                }
+                let row = handle.as_deref().and_then(|h| self.refs.row(h));
+                let text = row.map_or(text, |row| {
+                    let offset = self.offset_with(self.cx.reads.world().ok().as_deref());
+                    super::found::row_said(row, self.cx.now_ms, offset, lang)
+                });
+                if !sentences.contains(&text) {
+                    sentences.push(text);
+                    handles.extend(handle);
+                }
+            }
+        }
+        if !sentences.is_empty() {
+            return Some(self.said_with_rows(sentences, &handles));
+        }
+        let parts: Vec<BotWrittenPart> = self
+            .about_facts
+            .iter()
+            .take(FACTS_MAX)
+            .map(|fact| BotWrittenPart {
+                text: super::found::sentence(fact),
+                cites: Vec::new(),
+            })
+            .filter(|part| !part.text.is_empty())
+            .collect();
+        (!parts.is_empty()).then_some(Checked {
             parts,
             rows: Vec::new(),
             general: true,
+        })
+    }
+
+    /// Code's `sentences`, each its own part, the records `handles` name
+    /// as linked rows (each sentence citing the rows its names are), in
+    /// order; general when none is a record.
+    fn said_with_rows(&self, sentences: Vec<String>, handles: &[String]) -> Checked {
+        let rows: Vec<_> = handles
+            .iter()
+            .filter_map(|h| self.refs.row(h).cloned())
+            .take(FOUND_MAX)
+            .collect();
+        let parts = sentences
+            .into_iter()
+            .map(|text| {
+                let cites = rows
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, row)| {
+                        !row.title.is_empty()
+                            && (text.contains(&format!("\u{201c}{}\u{201d}", row.title))
+                                || text.contains(&format!("\u{201e}{}\u{201c}", row.title)))
+                    })
+                    .filter_map(|(at, _)| u32::try_from(at + 1).ok())
+                    .collect();
+                BotWrittenPart { text, cites }
+            })
+            .collect();
+        Checked {
+            general: rows.is_empty(),
+            parts,
+            rows,
         }
     }
 
@@ -455,6 +651,7 @@ impl Run<'_, '_> {
             .unwrap_or_default();
         let env = self.environment();
         let reports = self.cx.reads.report_schedule();
+        let log = self.tool_log();
         f(&CheckCx {
             refs: &self.refs,
             lang: self.goal.lang,
@@ -485,6 +682,7 @@ impl Run<'_, '_> {
                             .any(|spec| spec.name == name && spec.access.acts())
                     })
             }),
+            log: &log,
             judge: answer::Judge {
                 tone,
                 fallback,
@@ -512,6 +710,7 @@ impl Run<'_, '_> {
                 zero_unread: self.read_refused && !self.read_empty,
             },
             reports: reports.as_ref(),
+            told: self.cx.reads.told_count(),
         })
     }
 
@@ -535,9 +734,16 @@ impl Run<'_, '_> {
     /// a miscount quoted back made its own number "given").
     fn sent(&self) -> String {
         match &self.retry {
-            Some(told) => self
-                .shown
-                .replace(&format!("Note from AI Juggler: {told}"), ""),
+            Some(told) => {
+                let whole = self
+                    .shown
+                    .replace(&format!("Note from AI Juggler: {told}"), "");
+                // The note as placed, its quoted draft perhaps shortened.
+                match self.note_sent.borrow().as_deref() {
+                    Some(placed) => whole.replace(placed, ""),
+                    None => whole,
+                }
+            }
             None => self.shown.clone(),
         }
     }
@@ -566,7 +772,6 @@ impl Run<'_, '_> {
             window: self.window,
             on_device: self.cx.on_device,
             answer_only: true,
-            checks: super::protocol::answered_checks(&self.world),
             ..Holds::default()
         };
         let offered = protocol::offer(self.cx.registry, holds, &self.out);
@@ -600,6 +805,28 @@ impl Run<'_, '_> {
     }
 }
 
+impl super::RunEnd {
+    /// No context row fits the model's window: nothing ran.
+    pub(super) fn without_row(carried: super::Carried, now_ms: i64) -> Self {
+        Self {
+            outcome: Outcome::NoRow,
+            steps: Vec::new(),
+            used: carried.used,
+            records_checked: 0,
+            refs: carried.refs,
+            model_name: None,
+            draft: None,
+            notes: carried.notes,
+            now_ms,
+            offset_hours: 0,
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "loop_regressions_tests.rs"]
 mod loop_regressions_tests;
+
+#[cfg(test)]
+#[path = "run11_tests.rs"]
+pub(super) mod run11_tests;

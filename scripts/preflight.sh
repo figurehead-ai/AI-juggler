@@ -42,11 +42,24 @@
 #   (`just gyrus-budgets`, ADR-0038 §3: CI gates them at a runner factor),
 #   Linux clippy in a container, and the visual and a11y gates when ui/
 #   changed against the base.
+# - `--static` (2026-12-14, the maintainer: a push to a branch saves work;
+#   the gate is the merge to main): the release notes, the static checks
+#   (`just verify-static`), the UI's lint, tsc and the dead- and
+#   copied-code check, and (every mode) actionlint and zizmor when .github/ changed and
+#   the remote configuration's dry run when config/remote/ changed. No
+#   build of the tests, no tests: minutes. scripts/hooks/pre-push
+#   runs it itself on a commit pushed to any branch but main that no
+#   preflight passed yet.
+# - `--commit SHA` checks that commit instead of HEAD (the hook's push).
 # - The log folder (target/preflight/<sha>/) gets one log per step and
-#   summary.txt. On success HEAD is stamped (any mode); scripts/hooks/pre-push
-#   lets a stamped commit through to main and release/*.
+#   summary.txt. On success the commit is stamped with its mode
+#   ($(git rev-parse --git-common-dir)/aij-preflight/<sha>, `mode=…`):
+#   scripts/hooks/pre-push lets a commit through to main only with
+#   `mode=full`, and to any other branch with any mode;
+#   scripts/release_merge.sh merges a release PR only when its head has
+#   `mode=full`.
 #
-# Usage: scripts/preflight.sh [--base REF] [--light | --full]   (default base: origin/main)
+# Usage: scripts/preflight.sh [--base REF] [--commit SHA] [--static | --light | --full]   (default base: origin/main)
 set -uo pipefail
 # It runs from a private copy of itself: bash reads a script as it goes,
 # and another session's commit to this file mid-run (2026-11-11) made a
@@ -65,11 +78,14 @@ cd "$ROOT" || exit 2
 python3 "$ROOT/scripts/disk_guard.py" "preflight" || exit 2
 BASE=""
 MODE=fast
+COMMIT=HEAD
 while [ $# -gt 0 ]; do
   case "$1" in
     --base) BASE="$2"; shift 2 ;;
+    --commit) COMMIT="$2"; shift 2 ;;
     --full) MODE=full; shift ;;
     --light) MODE=light; shift ;;
+    --static) MODE=static; shift ;;
     *) echo "preflight: unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -81,7 +97,7 @@ if [ -z "$BASE" ]; then
   fi
 fi
 
-SHA=$(git rev-parse HEAD)
+SHA=$(git rev-parse --verify -q "$COMMIT^{commit}") || { echo "preflight: $COMMIT is no commit" >&2; exit 2; }
 COMMON="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
 MAIN_CHECKOUT="$(dirname "$COMMON")"
 STAMPS="$COMMON/aij-preflight"
@@ -167,7 +183,11 @@ finish() {
   fi
   printf 'result: passed in %ss\n' "$total" >> "$SUMMARY"
   printf '%s %s mode=%s tests=%s ui=%s base=%s\n' "$SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$MODE" "$TESTS" "$UI" "$BASE" > "$STAMPS/$SHA"
-  echo "preflight: all passed in ${total}s; ${SHA:0:12} may be pushed to main or release/* (CI runs every gate on the pull request)."
+  if [ "$MODE" = full ]; then
+    echo "preflight: all passed in ${total}s; ${SHA:0:12} may be pushed to main and merged (scripts/release_merge.sh); CI runs every gate on main after the merge."
+  else
+    echo "preflight: all passed in ${total}s ($MODE); ${SHA:0:12} may be pushed to any branch but main. Main and the merge need \`--full\` on this commit."
+  fi
   exit 0
 }
 
@@ -186,9 +206,47 @@ BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 if [[ "$BRANCH" == release/* ]]; then
   python3 scripts/release_scope.py report "${BRANCH#release/}" | head -1 | sed 's/^/  /'
 fi
-if ! step "static (just verify-static)" just verify-static; then
+# verify-static fails where ui/node_modules is missing (this snapshot)
+# unless told the UI typecheck and the dead- and copied-code check run
+# later: every mode runs both below, after its UI install (`pnpm build`
+# or `ui: tsc`, and "ui: dead and copied code"), and a failed install
+# fails the run.
+if ! step "static (just verify-static)" env AIJ_UI_CHECKS_LATER=1 just verify-static; then
   TESTS=none
   echo "  the static checks failed: stopping before the tests (fix them first; the log names each)."
+  finish
+fi
+# What a push to a branch can't leave to CI any more (2026-12-14: no
+# workflow runs on a pull request): the workflows and the remote
+# configuration, checked here when they changed against the base.
+changed_here() { ! git rev-parse -q --verify "$BASE" >/dev/null || [ -n "$(git diff --name-only "$BASE" HEAD -- "$@")" ]; }
+if changed_here .github; then
+  # The $/ self-repository uses are deliberate (541fe423e); actionlint
+  # doesn't know them.
+  if command -v actionlint >/dev/null; then
+    step "workflows: actionlint" actionlint -ignore 'ref is missing' -ignore 'is not following the format'
+  else
+    skip "workflows: actionlint" "not installed on this Mac"
+  fi
+  if command -v zizmor >/dev/null; then
+    step "workflows: zizmor" zizmor --offline .github/
+  else
+    skip "workflows: zizmor" "not installed on this Mac; supply-chain.yml runs it on main"
+  fi
+fi
+if changed_here config/remote crates/juggler-remote-config scripts/remote_config_released.sh scripts/remote_config_dry_run.sh .github/workflows/remote-config-check.yml; then
+  step "remote configuration: dry run (last 3 releases)" ./scripts/remote_config_dry_run.sh
+fi
+if [ "$MODE" = static ]; then
+  # verify-static skips the copied-code check where ui/node_modules is
+  # missing, as in this snapshot: it runs here, after the install.
+  TESTS=none
+  if step "ui: install" bash -c 'cd ui && pnpm install --frozen-lockfile --prefer-offline'; then
+    step "ui: lint" bash -c "cd ui && pnpm lint"
+    step "ui: tsc" bash -c "cd ui && pnpm exec tsc -b --noEmit"
+    step "ui: dead and copied code" python3 scripts/debt_baseline.py
+  fi
+  skip "tests, UI build, visual, a11y" "a push saves work; the full preflight before the merge runs them (--full)"
   finish
 fi
 
@@ -275,7 +333,9 @@ if [ "$MODE" = full ]; then
   step "Linux clippy (3 variants)" ./scripts/linux_clippy.sh
   if [ "$UI" = true ]; then
     step "visual gate (pinned container)" ./scripts/visual_gate.sh --reporter=line
-    step "a11y gate" ./scripts/a11y_gate.sh
+    # In the pinned container, as CI runs it (2026-12-16: the Mac lacked
+    # Playwright 1.65.1's browser build and every test failed at launch).
+    step "a11y gate (pinned container)" ./scripts/a11y_gate_container.sh --fully-parallel
   else
     skip "visual and a11y gates" "no UI change against $BASE (as CI decides)"
   fi

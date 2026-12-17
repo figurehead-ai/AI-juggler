@@ -7,6 +7,15 @@
 //! speaking of itself and pass; "I stopped “api”", "I've paused it" and
 //! "I'll pause it" claim an act and are sent back.
 //!
+//! 0.5.10 (AJ-E3879): an answer that states its acts (the `answer` tool's
+//! `did` list, `agent::did`) is held to the turn's tool log by that list,
+//! in every language, and never read here. This reading stays for what
+//! states none: a native engine's plain reply (its `answer` is never
+//! shown; asking Apple's on-device model to state a reply's acts in a
+//! second call refused right answers, docs/qa/evidence/AJ-E3879/parity.md),
+//! the written lines with no answer tool (a feed line, a turn review, a
+//! report), and the real-model gate's audit of what was shown.
+//!
 //! The rule: a first-person subject ("I", "we", "ich", "wir"), then at
 //! most a few helping words ("have", "just", "already", "will", "can"),
 //! then a verb that acts on a record. A promise ("I'll …", "I will …",
@@ -56,6 +65,46 @@ const ACTS: [&str; 37] = [
     "set",
 ];
 
+/// 0.5.10 (run 12: "This means I’m focusing on web-related reports and
+/// ensuring none are generated." with no tool run): what Bot would be
+/// doing to the user's work standing, said as done or under way ("I'm
+/// focusing on", "I've filtered", "I'm making sure"). Unlike [`ACTS`],
+/// said as able ("I can filter …") it only offers, and claims nothing.
+const STANDING: [&str; 19] = [
+    "focus",
+    "filter",
+    "ensure",
+    "limit",
+    "restrict",
+    "exclude",
+    "hide",
+    "apply",
+    "adjust",
+    "configure",
+    "monitor",
+    "track",
+    "prioritize",
+    "mute",
+    "snooze",
+    "skip",
+    "make",
+    "enable",
+    "disable",
+];
+
+/// Ways of saying Bot made a record ("2 made by me"): the user's records
+/// are theirs and AI Juggler's are AI Juggler's (run 12, "Keep my reports
+/// short.": "5 pools (2 made by me: “Team” and “Release” …)" where the
+/// card says made by the user).
+const MADE_BY_BOT: [&str; 6] = [
+    "made by me",
+    "created by me",
+    "built by me",
+    "set up by me",
+    "made by us",
+    "created by us",
+];
+
 /// Acts in German ("ich habe … gestoppt"), whole words.
 const ACTS_DE: [&str; 12] = [
     "gestoppt",
@@ -95,6 +144,20 @@ pub fn keeps_watch(lower: &str) -> bool {
     let said = crate::features::bot::check::words(lower);
     said.windows(2)
         .any(|pair| pair[0] == "keep" && WATCHES.contains(&pair[1].as_str()))
+}
+
+/// Bot's own words of `text`, lowercased, its quotes left out.
+fn own_words(text: &str) -> Vec<String> {
+    let (_, own) = crate::features::bot::check::split_quotes(text);
+    crate::features::bot::check::words(&own)
+}
+
+/// Each word of `said` that opens a clause about Bot ("I", "we"), with
+/// where it stands and how it binds the verb after it.
+fn subjects(said: &[String]) -> impl Iterator<Item = (usize, &String, Mood)> {
+    said.iter()
+        .enumerate()
+        .filter_map(|(at, word)| subject(word).map(|mood| (at, word, mood)))
 }
 
 /// How the words before a verb bind it.
@@ -161,6 +224,50 @@ fn acts(word: &str) -> bool {
     ACTS.iter().any(|base| form_of(word, base)) || ACTS_DE.contains(&word)
 }
 
+/// `word` is a standing act's form ("focusing", "filtered", "made").
+fn stands(word: &str) -> bool {
+    word == "made" || STANDING.iter().any(|base| form_of(word, base))
+}
+
+/// 0.5.10 (run 12, the coordinator's rules 138 and 139): the phrase of
+/// `text` saying Bot is now doing to the user's work, or did, a standing
+/// act ("i'm focusing", "i've filtered", "i made"), or that a record was
+/// made by Bot ("made by me"); `None` for an offer ("I can filter it"),
+/// Bot's plain present ("I make a report every day"), a negation, or
+/// words inside a quote. A candidate: the answer check confirms it
+/// against the turn's tool log, as any act.
+#[must_use]
+pub fn claimed_standing(text: &str) -> Option<String> {
+    let said = own_words(text);
+    let lower = format!(" {} ", said.join(" "));
+    if let Some(made) = MADE_BY_BOT
+        .iter()
+        .find(|m| lower.contains(&format!(" {m} ")))
+    {
+        return Some((*made).to_owned());
+    }
+    for (at, word, mut mood) in subjects(&said) {
+        let bare = matches!(word.as_str(), "i" | "we");
+        for (step, next) in said.iter().enumerate().skip(at + 1).take(4) {
+            if negated(next) {
+                break;
+            }
+            if let Some(set) = helper(next, mood) {
+                mood = set;
+                continue;
+            }
+            // Bot's plain present ("I make sure …", "I filter …") is its
+            // practice, held as a fact; a promise is [`claimed_act`]'s.
+            let practice = bare && step == at + 1 && STANDING.contains(&next.as_str());
+            if mood == Mood::Said && stands(next) && !practice {
+                return Some(said[at..=step].join(" "));
+            }
+            break;
+        }
+    }
+    None
+}
+
 /// Acts whose past is spelled as their base ("I set it", "I quit it"):
 /// never read as Bot's standing practice.
 const SAME_IN_PAST: [&str; 3] = ["set", "quit", "sent"];
@@ -185,12 +292,8 @@ pub fn claimed_act(text: &str) -> Option<String> {
     // Bot's own words only: a quoted question ("“Should I delete the old
     // Stripe test fixtures …?”") is the agent's, never Bot acting (must 26
     // and 5: the right draft went back twice and lost the question).
-    let (_, own) = crate::features::bot::check::split_quotes(text);
-    let said = crate::features::bot::check::words(&own);
-    for (at, word) in said.iter().enumerate() {
-        let Some(mut mood) = subject(word) else {
-            continue;
-        };
+    let said = own_words(text);
+    for (at, word, mut mood) in subjects(&said) {
         // Only a bare "I" or "we" with nothing between it and its verb
         // says what Bot does on its own ("I create …"); "I've", "I'm",
         // "I just" and the rest say what was done or is under way.
@@ -231,6 +334,57 @@ pub fn claimed_act(text: &str) -> Option<String> {
     None
 }
 
+/// Bot's own memory acts said as done: after a first-person subject and
+/// its helping words they claim something kept in this turn.
+const KEPT: [&str; 10] = [
+    "noted",
+    "kept",
+    "saved",
+    "remembered",
+    "recorded",
+    "stored",
+    "logged",
+    "forgot",
+    "forgotten",
+    "memorized",
+];
+
+/// 0.5.10 (run 9, 275: "I've also noted your request to be told when an
+/// account has room again" passed: "also" stood between "I've" and
+/// "noted", and the claim lists read joined phrases): whether `text`
+/// claims Bot kept, or will keep, something: a first-person subject, its
+/// helping words ("also", "just", "already"), then a memory act said as
+/// done ("noted", "saved") or promised ("I'll also remember"). Never a
+/// promise to watch ("I'll keep an eye on it", an act of its own), a
+/// negated one, nor Bot's own present ("I keep this conversation").
+#[must_use]
+pub fn claimed_keep(text: &str) -> bool {
+    let (_, own) = crate::features::bot::check::split_quotes(text);
+    let said = crate::features::bot::check::words(&own);
+    said.iter().enumerate().any(|(at, word)| {
+        let Some(mut mood) = subject(word) else {
+            return false;
+        };
+        for (step, next) in said.iter().enumerate().skip(at + 1).take(4) {
+            if negated(next) {
+                return false;
+            }
+            if let Some(set) = helper(next, mood) {
+                mood = set;
+                continue;
+            }
+            let watches = said
+                .get(step + 1)
+                .is_some_and(|after| WATCHES.contains(&after.as_str()));
+            let promised = mood == Mood::Promised
+                && !watches
+                && KEEPS.iter().any(|keep| next.starts_with(keep));
+            return promised || (mood == Mood::Said && KEPT.contains(&next.as_str()));
+        }
+        false
+    })
+}
+
 /// Whether `question` asks Bot to do something (not how to, nor whether
 /// it can): said as an order ("move login to team B", "hide alder"),
 /// never a question ("how do I pair another Mac?"). The sentence's form,
@@ -242,6 +396,35 @@ pub fn asks_to_act(question: &str) -> bool {
         "is", "are", "do", "does", "did", "should", "would", "will", "wie", "was", "wo", "warum",
         "wann", "kann", "ist",
     ];
+    // 0.5.10 (run 11: "List my projects." and "Find the session called
+    // web." were told "you can't yet"): an order to read or say something
+    // asks for an answer, never an act in the user's apps.
+    const READS: [&str; 24] = [
+        "list",
+        "find",
+        "show",
+        "tell",
+        "give",
+        "summarize",
+        "summarise",
+        "count",
+        "explain",
+        "describe",
+        "compare",
+        "brief",
+        "look",
+        "search",
+        "check",
+        "name",
+        "zeige",
+        "zeig",
+        "liste",
+        "finde",
+        "nenne",
+        "erkläre",
+        "sag",
+        "suche",
+    ];
     let q = question.trim();
     let first = q
         .split_whitespace()
@@ -249,7 +432,10 @@ pub fn asks_to_act(question: &str) -> bool {
         .unwrap_or_default()
         .to_lowercase()
         .replace('\u{2019}', "'");
-    !q.is_empty() && !q.ends_with('?') && !ASKS.contains(&first.as_str())
+    !q.is_empty()
+        && !q.ends_with('?')
+        && !ASKS.contains(&first.as_str())
+        && !READS.contains(&first.as_str())
 }
 
 /// 0.5.7 (class H of the persona bank: "stop blog-rss" was answered "I
@@ -342,6 +528,49 @@ mod tests {
             ),
         ] {
             assert_eq!(claimed_act(refused).as_deref(), Some(phrase), "{refused}");
+        }
+    }
+
+    /// Run 12 (the coordinator's rules 138 and 139): a standing act said
+    /// as done or under way, and a record said made by Bot, are claims;
+    /// an offer, Bot's practice, a negation and a quote are not.
+    #[test]
+    fn a_standing_act_or_made_by_me_is_a_claim_and_an_offer_is_not() {
+        for (refused, phrase) in [
+            (
+                "This means I\u{2019}m focusing on web-related reports and ensuring none are generated.",
+                "i'm focusing",
+            ),
+            ("I've filtered your reports to web-app.", "i've filtered"),
+            ("I'm making sure no report comes before 9.", "i'm making"),
+            (
+                "I made 2 pools: \u{201c}Team\u{201d} and \u{201c}Release\u{201d}.",
+                "i made",
+            ),
+            (
+                "You have 5 pools (2 made by me: \u{201c}Team\u{201d} and \u{201c}Release\u{201d}).",
+                "made by me",
+            ),
+        ] {
+            assert_eq!(
+                super::claimed_standing(refused).as_deref(),
+                Some(phrase),
+                "{refused}"
+            );
+        }
+        for passes in [
+            "I can filter your reports to web-app if you tell me in Settings.",
+            "Would you like me to draft a reminder?",
+            "I make sure every report says what changed.",
+            "I'm not filtering anything.",
+            "You have 5 pools (2 made by the user: \u{201c}Team\u{201d} and \u{201c}Release\u{201d}).",
+            "The pools made by AI Juggler are on Pools.",
+            "The agent said \u{201c}I'm focusing on the tests\u{201d}.",
+            "I'm Bot.",
+            "Nice to meet you, Sam.",
+            "I'll call you Sam from now on.",
+        ] {
+            assert_eq!(super::claimed_standing(passes), None, "{passes}");
         }
     }
 

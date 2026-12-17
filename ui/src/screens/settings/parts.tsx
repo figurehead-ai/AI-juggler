@@ -241,7 +241,9 @@ export function SwitchRow({
   disabled?: boolean;
   onChange: (on: boolean) => void;
   testId?: string;
-  note?: string | null;
+  /** A line under its words: words in `noteTone`, or a whole `RowNote`
+   * (a reason with the button that clears it). */
+  note?: ReactNode;
   /** How the note reads: a plain status line, a fact to know (L1), or
    * a failed step. */
   noteTone?: RowNoteTone;
@@ -260,7 +262,7 @@ export function SwitchRow({
         <Switch checked={checked} disabled={disabled} onChange={onChange} labelledBy={`${id}-title`} describedBy={`${id}-why`} testId={testId ? `${testId}-switch` : undefined} />
       }
     >
-      {note && <RowNote tone={noteTone}>{note}</RowNote>}
+      {note && (typeof note === "string" ? <RowNote tone={noteTone}>{note}</RowNote> : note)}
     </SettingRow>
   );
 }

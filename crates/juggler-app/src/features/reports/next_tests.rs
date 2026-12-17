@@ -130,6 +130,13 @@ fn ran(state: &Arc<AppState>, at: i64, outcome: &str) {
 }
 
 /// A report written at `at`, then posted or held back (`refused`).
+/// A state with the default times of day set, and the time now.
+fn with_slots(dir: &std::path::Path) -> (Arc<AppState>, i64) {
+    let state = state(dir);
+    super::super::slots::ensure_from_prefs(&state, &crate::features::schedule::handlers());
+    (state, crate::commands::now_millis())
+}
+
 fn wrote(state: &Arc<AppState>, id: &str, at: i64, refused: Option<&str>) {
     use juggler_core::storage::memory::reports::{NewReport, PostedReport};
     let storage = state.storage.lock().unwrap();
@@ -174,9 +181,7 @@ fn wrote(state: &Arc<AppState>, id: &str, at: i64, refused: Option<&str>) {
 #[test]
 fn the_last_check_says_when_it_ran_and_what_it_found() {
     let dir = tempfile::tempdir().unwrap();
-    let state = state(dir.path());
-    let now = crate::commands::now_millis();
-    super::super::slots::ensure_from_prefs(&state, &crate::features::schedule::handlers());
+    let (state, now) = with_slots(dir.path());
     assert_eq!(next(&state, now).checked, None, "no check ran yet");
 
     // A report at 11:30, then the 1 PM check found nothing new.
@@ -225,5 +230,29 @@ fn the_last_check_says_when_it_ran_and_what_it_found() {
     assert_eq!(
         next(&state, now).checked.unwrap().why.as_deref(),
         Some("it stopped with an error")
+    );
+}
+
+/// 0.5.10 (the maintainer: "Checked at yesterday 6:00 PM: nothing new
+/// since the yesterday 5:04 PM report" stood above a 7:00 AM report): a
+/// report posted after the last time of day's check, by an event or the
+/// user's return, is the latest word, and the line reads it.
+#[test]
+fn a_report_after_the_last_check_is_the_latest_word() {
+    let dir = tempfile::tempdir().unwrap();
+    let (state, now) = with_slots(dir.path());
+    // Yesterday's 5:04 PM report, then its 6 PM check found nothing new.
+    let five = now - 14 * HOUR;
+    wrote(&state, "r-five", five, None);
+    let six = now - 13 * HOUR;
+    ran(&state, six, "ok");
+    assert_eq!(next(&state, now).checked.unwrap().found, "nothing_new");
+    // This morning's report, written on the user's return (no check ran).
+    let seven = now - 5 * 60_000;
+    wrote(&state, "r-seven", seven, None);
+    let checked = next(&state, now).checked.unwrap();
+    assert_eq!(
+        (checked.at_ms, checked.found.as_str(), checked.since_ms),
+        (seven, "posted", None)
     );
 }

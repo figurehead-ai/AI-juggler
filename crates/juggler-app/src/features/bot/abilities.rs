@@ -68,7 +68,7 @@ const fn act(
 }
 
 /// Every action, the registry's order.
-pub const ABILITIES: [Ability; 71] = [
+pub const ABILITIES: [Ability; 77] = [
     // Bot's own acts: it keeps and forgets what the user tells it.
     Ability {
         key: "bot.remember",
@@ -161,6 +161,7 @@ pub const ABILITIES: [Ability; 71] = [
             "switch a session to another account",
             "carry a conversation over to another plan or subscription",
             "run it on a different account",
+            "add or make a move",
         ],
     ),
     act(
@@ -539,6 +540,18 @@ pub const ABILITIES: [Ability; 71] = [
             "see which process is listening on a port",
         ],
     ),
+    // 0.5.10 (run 8, case 177: "Clean up the processes left behind."
+    // had no action, and the reply never said Bot can't do it yet).
+    act(
+        "screen.cleanup",
+        "Clean up",
+        "under Left behind on This {computer}, or \u{2318}\u{21e7}C: it opens Processes",
+        &[
+            "clean up processes left behind",
+            "stop what sessions left running",
+            "tidy up leftover processes",
+        ],
+    ),
     act(
         "screen.notifications",
         "Notifications",
@@ -555,7 +568,7 @@ pub const ABILITIES: [Ability; 71] = [
         "on Fleet (More \u{203a} Fleet), then \u{201c}Join a machine\u{2026}\u{201d} on the other {computer}",
         &[
             "pair another computer",
-            "add a second machine",
+            "add a mac or a second machine",
             "connect my other computer",
             "add another computer to AI Juggler",
         ],
@@ -584,12 +597,14 @@ pub const ABILITIES: [Ability; 71] = [
         "ask Bot \u{201c}remind me\u{2026}\u{201d}, then Set reminder on the draft it shows",
         &[
             "add a reminder",
-            "set a reminder",
+            "make or set a reminder",
             "remind me about something later",
         ],
     ),
     // 0.5.9 (the complaints audit, row 48: "How do I add another Claude
     // profile?" was offered "Rename app…", the table having no way in).
+    // 0.5.10 (AJ-E3888, must 73: "how do I add an account" had no way in
+    // either; the account is whichever one the added app signs in to).
     act(
         "screen.add-app",
         "Add an app",
@@ -598,7 +613,56 @@ pub const ABILITIES: [Ability; 71] = [
             "add an app or a profile",
             "add another Claude profile",
             "set up another sign-in for a tool",
+            "add an account or a subscription",
         ],
+    ),
+    // 0.5.10 (run 12, the coordinator's fix 6: "How do I add a pool?" was
+    // answered with Move to pool…, Open its diagram, Rename and Delete;
+    // "How do I add a session?" with an ended session's menu): the
+    // control that makes each kind of record, where the user finds it,
+    // ranked against the question as every action is ([`MAKES`] says what
+    // each makes).
+    act(
+        "screen.new-pool",
+        "New pool",
+        "on Pools: one guided setup opens",
+        &["add a pool", "make or create a new pool", "set up a pool"],
+    ),
+    act(
+        "screen.new-project",
+        "New project",
+        "\u{2318}\u{21e7}N: it asks only where the project's folder is",
+        &[
+            "add a project",
+            "make or create a new project",
+            "start a new project",
+        ],
+    ),
+    act(
+        "screen.new-session",
+        "New session",
+        "\u{2318}N: it starts the tool you choose, in the app you choose",
+        &[
+            "add a session",
+            "start a new session",
+            "make or create a new session",
+        ],
+    ),
+    act(
+        "screen.new-watch",
+        "New watch",
+        "on the Watches page, or ask Bot \u{201c}tell me when \u{2026}\u{201d} and press Watch on the draft it shows",
+        &[
+            "add a watch",
+            "make or create a new watch",
+            "get told when something happens",
+        ],
+    ),
+    act(
+        "screen.task-by-agent",
+        "Ask an agent",
+        "in its session: agents write tasks, and AI Juggler shows them",
+        &["add a task", "make or create a new task", "write a task"],
     ),
 ];
 
@@ -631,6 +695,20 @@ pub const MEANING_ONLY_FLOOR: f32 = 0.55;
 /// words of the user's own records) counting as covered.
 #[must_use]
 pub fn touched(
+    model: &dyn BotModel,
+    question: &str,
+    lang: BotLang,
+    names: &[String],
+) -> Vec<(&'static Ability, super::seed::Why)> {
+    let mut out = touched_all(model, question, lang, names);
+    out.truncate(MOST);
+    out
+}
+
+/// [`touched`], every one: a caller that narrows them (to those a guide
+/// passage names) takes the [`MOST`] after.
+#[must_use]
+pub fn touched_all(
     model: &dyn BotModel,
     question: &str,
     lang: BotLang,
@@ -703,7 +781,6 @@ pub fn touched(
             out.push((ability, why));
         }
     }
-    out.truncate(MOST);
     out
 }
 
@@ -739,20 +816,197 @@ pub fn fitting(
         .collect()
 }
 
+/// 0.5.10 (run 12, the coordinator's fixes 3 and 6: "How do I add a
+/// move?" was offered "Move to pool…", "How do I add a pool?" Rename and
+/// Delete, "How do I add a session?" an ended session's menu): for each
+/// kind of record, the control that makes one, or how one comes to exist
+/// when the user doesn't make it, as data. The line says it beside the
+/// action, so the model sees the way to make one, not one more record
+/// action.
+pub const MAKES: [(&str, &[crate::features::ai::kinds::Kind], &str); 13] = {
+    use crate::features::ai::kinds::Kind;
+    [
+        (
+            "screen.new-pool",
+            &[Kind::Pool],
+            "this is how a pool is made",
+        ),
+        (
+            "project.keep-apart",
+            &[Kind::Pool],
+            "this makes a project's own pool, kept apart from the others",
+        ),
+        (
+            "screen.new-project",
+            &[Kind::Project],
+            "this is how a project is added",
+        ),
+        (
+            "screen.new-session",
+            &[Kind::Session],
+            "this is how a session is started, in the app you choose; AI Juggler then shows it",
+        ),
+        (
+            "screen.new-watch",
+            &[Kind::Watch],
+            "this is how a watch is made",
+        ),
+        (
+            "screen.reminder",
+            &[Kind::Reminder],
+            "this is how a reminder is set",
+        ),
+        (
+            "screen.task-by-agent",
+            &[Kind::Task],
+            "tasks are written by agents and AI Juggler makes none: this is how one comes to exist",
+        ),
+        (
+            "screen.add-app",
+            &[Kind::App, Kind::Account],
+            "this is how an App is added; an Account comes with the App you add",
+        ),
+        (
+            "screen.pair",
+            &[Kind::Mac],
+            "this is how a computer is paired: on the second computer, Join a machine\u{2026} and enter the 6-digit code this one shows",
+        ),
+        (
+            "session.continue",
+            &[Kind::Move],
+            "this is how a move is made: a session carried to another account or app",
+        ),
+        (
+            "conversation.continue-elsewhere",
+            &[Kind::Move],
+            "this is how a move is made: a session carried to another account or app",
+        ),
+        (
+            "history.continue",
+            &[Kind::Move],
+            "this is how a move is made: an ended session carried to another account or app",
+        ),
+        (
+            "session.watch",
+            &[Kind::Watch],
+            "this makes a watch on that session",
+        ),
+    ]
+};
+
+/// What `ability` makes, in the user's words, when it makes a kind of
+/// record ([`MAKES`]).
+#[must_use]
+pub fn makes(ability: &Ability) -> Option<&'static str> {
+    MAKES
+        .iter()
+        .find(|(key, _, _)| *key == ability.key)
+        .map(|(_, _, said)| *said)
+}
+
+/// Whether `ability` makes one of `asked`'s kinds.
+#[must_use]
+pub fn makes_asked(ability: &Ability, asked: &[crate::features::ai::kinds::Kind]) -> bool {
+    MAKES
+        .iter()
+        .any(|(key, kinds, _)| *key == ability.key && kinds.iter().any(|k| asked.contains(k)))
+}
+
+/// Words a maker's phrases join with, never what it does.
+const JOINING: [&str; 9] = ["a", "an", "the", "or", "and", "new", "another", "to", "for"];
+
+/// 0.5.10 (run 12, fix 6): the actions that make a kind `question` asks
+/// about, where the question says what one of the action's own phrases
+/// does to it ("How do I add a app?" says "add" of an App, as "add an app
+/// or a profile" does). The kind's data and the action's own words,
+/// short words included (the ranking's content words skip "add", "app"
+/// and "mac"); never a word list of the question's.
+#[must_use]
+pub fn makers_said(
+    question: &str,
+    asked: &[crate::features::ai::kinds::Kind],
+) -> Vec<(&'static Ability, super::seed::Why)> {
+    let said = super::check::words(question);
+    let mut out: Vec<(&'static Ability, super::seed::Why)> = Vec::new();
+    for ability in ABILITIES.iter().filter(|a| makes_asked(a, asked)) {
+        let doing = ability.words.iter().find_map(|phrase| {
+            let words = super::check::words(phrase);
+            let names_kind = words.iter().any(|w| {
+                crate::features::ai::kinds::of_word(w).is_some_and(|k| asked.contains(&k))
+            });
+            names_kind
+                .then(|| {
+                    words.iter().find(|w| {
+                        !JOINING.contains(&w.as_str())
+                            && crate::features::ai::kinds::of_word(w).is_none()
+                            && said.contains(w)
+                    })
+                })
+                .flatten()
+                .cloned()
+        });
+        if let Some(word) = doing {
+            out.push((ability, super::seed::Why::Word(word)));
+        }
+    }
+    out
+}
+
+/// Of `touched`, for a question that ranked an action making a kind it
+/// asks about (`asked`): those actions only, the question being how one
+/// is made, so no record action of the kind stands beside them as a way
+/// to make one ("Move to pool…" for "How do I add a pool?"). Decided by
+/// what the question ranked and the kinds' data, never by its words.
+/// Other questions: `touched`.
+#[must_use]
+pub fn making(
+    touched: Vec<(&'static Ability, super::seed::Why)>,
+    asked: &[crate::features::ai::kinds::Kind],
+) -> Vec<(&'static Ability, super::seed::Why)> {
+    if !touched.iter().any(|(a, _)| makes_asked(a, asked)) {
+        return touched;
+    }
+    touched
+        .into_iter()
+        .filter(|(a, _)| makes_asked(a, asked))
+        .collect()
+}
+
+/// Switch account… and Move to pool…, both touched by "move".
+#[cfg(test)]
+fn continue_and_pool() -> Vec<(&'static Ability, super::seed::Why)> {
+    let moved = super::seed::Why::Word("move".to_owned());
+    ["session.continue", "session.pool"]
+        .into_iter()
+        .filter_map(|key| ABILITIES.iter().find(|a| a.key == key))
+        .map(|a| (a, moved.clone()))
+        .collect()
+}
+
+#[cfg(test)]
+#[test]
+fn a_move_is_made_with_switch_account_never_move_to_pool() {
+    use crate::features::ai::kinds::Kind;
+    let both = continue_and_pool();
+    let kept = making(both.clone(), &[Kind::Move]);
+    let labels: Vec<&str> = kept.iter().map(|(a, _)| a.label).collect();
+    assert_eq!(labels, ["Switch account\u{2026}"]);
+    let said = line(&kept).unwrap_or_default();
+    assert!(said.contains("this is how a move is made"), "{said}");
+    // Not asked about moves, or no maker ranked: untouched.
+    assert_eq!(making(both.clone(), &[Kind::Pool]).len(), 2);
+    assert_eq!(making(vec![both[1].clone()], &[Kind::Move]).len(), 1);
+    // Every maker is an action of the table.
+    for (key, kinds, said) in MAKES {
+        assert!(ABILITIES.iter().any(|a| a.key == key), "{key}");
+        assert!(!kinds.is_empty() && !said.is_empty(), "{key}");
+    }
+}
+
 #[cfg(test)]
 #[test]
 fn a_named_account_keeps_the_account_action() {
-    let of = |key: &str| {
-        ABILITIES
-            .iter()
-            .find(|a| a.key == key)
-            .unwrap_or_else(|| unreachable!())
-    };
-    let moved = super::seed::Why::Word("move".to_owned());
-    let both = vec![
-        (of("session.continue"), moved.clone()),
-        (of("session.pool"), moved.clone()),
-    ];
+    let both = continue_and_pool();
     let kept = fitting(both.clone(), &["account"]);
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].0.key, "session.continue");
@@ -800,8 +1054,10 @@ pub fn line(touched: &[(&'static Ability, super::seed::Why)]) -> Option<String> 
                 // yet"): the line's head says Bot only reads so far.
                 "the user does it"
             };
+            // 0.5.10 (run 12, fix 6): what it makes, said beside it.
+            let made = makes(a).map(|m| format!("; {m}")).unwrap_or_default();
             format!(
-                "\u{201c}{}\u{201d} {} ({who}; why: {})",
+                "\u{201c}{}\u{201d} {} ({who}{made}; why: {})",
                 a.label,
                 a.place
                     .replace("{computer}", juggler_platform::system::computer_noun().0),
@@ -948,6 +1204,11 @@ mod tests {
                 keys(question)
             );
         }
+        // Run 8, case 177: cleaning up is the user's, said where.
+        assert_eq!(
+            keys("Clean up the processes left behind."),
+            ["screen.cleanup"]
+        );
         let found = touched(&model, "hide alder", BotLang::En, &names);
         assert_eq!(
             line(&found).as_deref(),
@@ -969,11 +1230,15 @@ mod tests {
         assert!(
             fleet.contains("Add a machine\u{2026}") && fleet.contains("Join a machine\u{2026}")
         );
+        let this_mac = include_str!("../../../../../ui/src/screens/ThisMacScreen.tsx");
+        assert!(this_mac.contains("title=\"Left behind\"") && this_mac.contains("Clean up"));
+        let keys = include_str!("../../../../../ui/src/lib/app-keys.ts");
+        assert!(keys.contains("\u{2318}\u{21e7}C opens Processes"));
     }
 
     /// Phrasings written for the calibration (none from the bank), each
     /// with the action it should bring (`*.x`: any menu's `x`), or none.
-    const CALIBRATION: [(&str, Option<&str>); 51] = [
+    const CALIBRATION: [(&str, Option<&str>); 52] = [
         ("make blog-rss stop", Some("session.stop")),
         ("end that agent now", Some("session.stop")),
         ("shut down the api session", Some("session.stop")),
@@ -1007,6 +1272,10 @@ mod tests {
             Some("screen.notifications"),
         ),
         ("what's holding port 5173", Some("screen.ports")),
+        (
+            "get rid of the leftover dev servers",
+            Some("screen.cleanup"),
+        ),
         (
             "set up my second computer with AI Juggler",
             Some("screen.pair"),

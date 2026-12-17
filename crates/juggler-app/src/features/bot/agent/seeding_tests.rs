@@ -159,7 +159,11 @@ fn a_count_of_work_brings_in_no_other_screens_status() {
         "how many sessions do I have",
         "how many apps do I have",
     ] {
-        for (section, _) in ready::STATUS.iter().chain(ready::SETTINGS.iter()) {
+        for section in crate::features::bot::features::FEATURES
+            .iter()
+            .map(|f| &f.section)
+            .filter(|s| ready::SECTIONS.iter().any(|r| r.key == s.key))
+        {
             assert!(
                 seed::seeded_by(section, asked, seed::Here::default(), None).is_none(),
                 "{asked:?} brought in {}",
@@ -324,7 +328,7 @@ fn a_run_given_its_facts_reads_nothing_else() {
     for chat in [
         "What AI Juggler holds now",
         "What needs you now",
-        "The Floor now",
+        "The Floor, a feature of AI Juggler",
         "What the user can do",
         "About you",
     ] {

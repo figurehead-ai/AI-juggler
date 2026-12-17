@@ -291,7 +291,7 @@ pub fn reports_prefs_save_impl(
     let now = crate::commands::now_millis();
     let rows = {
         let storage = crate::commands::lock_storage_arc(state)?;
-        state
+        let keys = state
             .memory_writers
             .with_memory(|writer| {
                 super::prefs::save(
@@ -310,6 +310,11 @@ pub fn reports_prefs_save_impl(
                 subject: "report preference",
                 message: why,
             })?;
+        // 0.5.10 (Bot memory v2 §10a): each saved preference as Bot's
+        // memory of it.
+        for key in &keys {
+            super::prefs::memory_of(state, &storage, key);
+        }
         prefs_of(&storage)?
     };
     follow(state);
@@ -334,6 +339,7 @@ pub fn reports_prefs_forget_impl(
     let now = crate::commands::now_millis();
     let rows = {
         let storage = crate::commands::lock_storage_arc(state)?;
+        super::prefs::memory_forgot(state, &storage, key, now);
         storage
             .memory()
             .forget(key, &juggler_core::storage::memory::Actor::User, now)

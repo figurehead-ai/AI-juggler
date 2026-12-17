@@ -5,12 +5,16 @@ create bot reports?" was answered "There is no information…". The guide was al
 (`bot/tools/guide.rs`, every page by `include_str!`, cut at its headings, ranked by BM25), but only
 as the `guide` tool the model had to choose to call.
 
-R1: PARTIAL — the guide is bundled at build time and cut by heading with its own index (it was);
+R1 (step 1, then PARTIAL): the guide is bundled at build time and cut by heading with its own index (it was);
 world-model `guide` nodes and a FAQ are not built yet.
 
-R2: PARTIAL — the reports topic's live facts (times, triggers) are reached by the maintainer's own
+R2 (step 1, then PARTIAL): the reports topic's live facts (times, triggers) are reached by the maintainer's own
 words: `topics_matched("How often do you create bot reports?")` and "When do Bot reports come?" now
 match `reports` (`about::tests`). Features as world-model nodes are still to come.
+2026-12-12 (df1750633): features as world-model nodes read live, `bot/features.rs`: Bot reports,
+watches, usage readings, the progress note (`features::tests::{the_reports_node_reads_its_schedule_live,the_feature_nodes_say_their_settings}`).
+Then still PARTIAL: the Floor, cleanup, alerts and the Notification Centre, backups, AI models and
+notification settings have no node yet.
 
 R3: PASS (the guide part) — `guide::passage` puts the guide's passage into every call's smart
 context when the guide is sure of it (the question names its page, its title or its heading:
@@ -56,7 +60,36 @@ but hedges "I cannot confirm" instead of "AI Juggler never switches for you" (4.
 account questions, the profile question, "thx" and "tell me a joke" are must-pass items 46 to 50.
 These two questions are no longer held out of the calibration.
 
-R4: TODO — in-app links to the guide page or the settings page.
+R4 (2026-12-14, release/0.5.10, Opus): the places a teaching answer names are in-app links, by id.
+
+## 0.5.10: every requirement (2026-12-14, release/0.5.10, Opus)
+
+| R | Verdict | Proof |
+|---|---|---|
+| R1 | PASS | The guide was bundled and cut by heading (step 1); the FAQ is now built from every page's hidden `asks:` questions (`tools/guide_faq.rs`): one entry per question, at its page (a page-level question) or its section, with its own index. Smart context finds an entry by the question's own words said whole (phrase), by its meaning (the embedding the smart context already makes, against the questions' own embeddings, margin +0.05) or by BM25 over the question and its heading (the guide's own share, one function), and adds one line, "From the guide's FAQ, “…” is answered in <page> › <section>", with the section's opening when no passage came. Tests: `guide::faq::tests::{every_asks_question_is_an_entry_at_its_section,an_entry_is_found_by_phrase_meaning_or_words,the_line_points_at_its_section,a_lookup_stays_inside_the_context_budget}` (a lookup about 0.8 ms; the bar 5 ms). No routing: the line is context, the answer is the model's. |
+| R2 | PASS | Features are world-model nodes read live (`bot/features.rs`): each `Feature` carries its own `facts` reader (kinds are data, no match over keys). The Floor, automatic cleanup, alerts and the notification centre, backups, AI models and notification settings are nodes now (`bot/feature_nodes.rs`), each reading its owning module's settings (Floor `store::Settings`, cleanup per app's rules, the alert inbox, `cloud_backup::settings_now`, AI and notification settings, the outside-AI-Juggler kinds) then its screen's live figures, and saying where it is changed. They stand on the answer-ready sections that already named them (one path: the old status step is gone). A node's facts stay above the guide's general words unless the guide is the clear answer. Tests: `feature_nodes::tests::each_node_says_its_settings_and_where_they_change`, `features::tests::*`, `agent::seeding_tests::*`, `world_facts_tests::*`; the persona answer tests and must-pass rows (`personas::answers_tests`, `guide_cases`, `first_minutes_tests`) pass; W5's budget `ai::world::budget_tests::the_context_stays_within_its_budget_on_the_maintainers_shape` passes. |
+| R3 | PASS | As in the history below, plus R1 and R2: the passage, the FAQ line and the feature nodes come from smart context on every call, live facts above the guide unless the guide is the clear answer (`seeded::passage_up`). `answers_tests::memory_lines_are_labelled_by_where_they_came_from` and `p2_the_needs_section_holds_the_question_the_time_and_what_finished` hold on the 4K row with the new lines. |
+| R4 | PASS | `ui/src/lib/bot-places.test.ts` (9): a Settings path opens its pane and section by the key Settings' own links take (`targetOf`), as far as Settings has it ("Settings › Accounts › Add an app" links "Settings › Accounts"); System Settings, unknown paths and plain mentions stay words; a quoted guide title with its section, "the guide's <title>" and a heading found on one page only link `guide:<page>#<anchor>`, only in an answer that speaks of the guide; every page of the list links. `ui/src/components/bot/bot-place-links.test.tsx` (3): through the shell's `BotNavProvider`, a click sends `aij:open-settings` with `usage-readings`, and the guide route gets `{kind: "guide", id: "accounts#add-an-app"}`; the words are unchanged; nothing links in an answer naming nothing the app has. Rust: `trust::guide_pages::tests::{every_page_has_its_title_and_its_sections_their_anchors,anchors_follow_the_repository_s_rule,guide_pages_ts_is_written}` and `trust::tests::a_guide_section_opens_only_for_a_known_page_and_a_plain_anchor` (every bundled page and each section's anchor opens; an unknown page doesn't). Gallery `_gallery/99-bot-place-links/teach-{dark,light}-1280.png`, checked by eye; `bot-gallery.spec.ts` › teach holds both links' targets. |
+| R5 | PASS | As in the history below: smart context on every engine; the fake engine and Apple's on-device model both get the FAQ and node lines. |
+| R6 | PASS | As in the history below: `every_page_is_found_by_its_title`. |
+| R7 | PASS | As in the history below: `scripts/guide_staleness.py` in verify-static (a report: 4 flags at this commit, pages older than later commits by others: bot, processes, trust, watches). |
+| R8 | PASS | The first-five-minutes cases are must-pass rows 66 to 73 (`docs/qa/bot-personas/must-pass.md`: how often, the next report, report less often, a report at 7:40, what is a pool, how do switches work, what does Keep alive do, how do I add an account), each asked by its personas on their fixtures' screens and judged by facts (D-188): `personas::first_minutes_tests` (19 cases, fake engine, the facts in the request and the forbidden ones absent) and `bank::tests` (66 must items). On Apple's on-device model (`personas::harness`, local, no account quota, 30 cases, 407 s; results below). |
+
+### R8 on Apple's on-device model (2026-12-14, the final code)
+
+`AIJ_BANK_SET=must AIJ_BANK_ITEMS=46,47,48,66,…,73`, judged by facts:
+- 70 what is a pool (Devon/Pools, Sam/Bot, Sam/Pools): right, 3 of 3 ("a team of your AI sessions", Move to pool, Sam's own pools).
+- 71 how do switches work (Maya/Bot, Maya/Accounts): right, 2 of 2 ("never moves to your other account automatically", Switch account in the session's menu).
+- 72 what does Keep alive do (Priya ×2, Sam): right, 3 of 3 (restarts it about 10 seconds after it stops).
+- 73 how do I add an account (Maya, Sam ×2): right, 3 of 3 (Accounts › Add an app).
+- 67 the next report: Rosa ×2 right ("can come at 6:00 PM today, if something changes"); Maya/Home names the times, not the next one.
+- 68 report less often (Rosa ×2): the times right; how to change them (tell Bot, Scheduled work) missing, one offers to change them.
+- 69 a report at 7:40 (Rosa ×2, Maya): wrong, 0 of 3: the off-schedule trigger ("when something important happens") is in the request but the model speaks of another report.
+- 66 how often (Rosa/Bot, Maya/Bot right; Rosa/Home's draft broke a fact check and fell back to the status line). 46 to 48 as before (right on 46 and 47's facts, 48 right).
+Left to the 0.5.10 real-model run (AJ-E3829): 68's how-to-change and 69's trigger on the small model. `guide_cases::rows_46_to_48_carry_their_guide_section_by_meaning` (real helper, ignored) fails at 46 Maya/Accounts on release/0.5.10 as on this branch (the first request carries no guide line; the answer still has the fact): not from this task.
+
+## Step 1 to 0.5.9 (history)
+
 
 R5: PASS — the passage comes from the smart context on every engine, whether or not a tool runs.
 
@@ -78,4 +111,4 @@ aside: 0 flags.
 
 R8: the persona cases — in 0.5.9's gate (step 6), on the Mac's own model, judged by facts.
 
-Tests: Bot, AI, reports and learning lib tests, 800 passed; clippy clean.
+Tests (0.5.10, final code): Bot, AI, reports, learning and watches lib tests, 1,119 passed; clippy `-D warnings` clean.

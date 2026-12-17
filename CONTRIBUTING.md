@@ -86,13 +86,19 @@ pnpm --dir ui build                      # typecheck + production bundle
 pnpm --dir ui exec playwright test       # visual states + a11y (for UI changes)
 ```
 
-CI runs every one of them on each pull request, split across GitHub's
-runners ([ADR-0025](docs/adr/0025-heavy-gates-on-github-runners.md)).
-Before a push to `main` or a `release/*` branch, run the fast local check
-on the commit you're pushing:
+CI runs every one of them after a merge to `main`, split across GitHub's
+runners ([ADR-0025](docs/adr/0025-heavy-gates-on-github-runners.md)); it
+doesn't run on pull requests, so the local checks are the gate before a
+merge, and Nightly builds only a commit CI passed.
+No workflow runs on a pull request; a change to `.github/` or
+`config/remote/` gets actionlint, zizmor and the configuration's dry run
+in the local checks instead. The pre-push hook runs only the static
+checks on a push to any branch but `main` (minutes; never skipped); a push to `main`, and a release's merge,
+need `just preflight-full` on that exact commit. To run the tests before a
+push, use the fast local check:
 
 ```bash
-just hooks       # once: pushes to main and release/* need a passed preflight
+just hooks       # once: the pre-push hook (static checks; main needs preflight-full)
 just preflight   # release notes, the static checks, the affected packages' tests, vitest, the UI build
 ```
 
@@ -168,9 +174,11 @@ a PR.
   scoped with the epic and task, e.g. `feat(e3/AJ-E309): …`.
 - **PRs:** small and focused, described by the user-facing change. Link
   the issue or task. Fill in the PR template's Definition of Done.
-- **Merging:** squash-merge after review and green CI. `main` must always
-  build. Release PRs (`release/*` into `main`) will be merged as merge
-  commits once main's ruleset allows them (docs/RELEASING.md).
+- **Merging:** squash-merge after review and a passed full preflight
+  (`just preflight-full`); CI runs on `main` after the merge, and anything
+  red there is fixed at once. `main` must always build. Release PRs
+  (`release/*` into `main`) are merged as merge commits
+  (docs/RELEASING.md).
 - **AI-assisted contributions** are welcome. You are responsible for
   every line you submit: review it, test it, and make sure it follows
   these rules (especially the no-personal-data rule).

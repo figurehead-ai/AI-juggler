@@ -179,6 +179,12 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   // 0.5.7: what Bot read about itself, or the smart context brought in.
   read_about_bot: ([topic]) => `Read ${ABOUT_BOT[topic ?? ""] ?? ABOUT_BOT.all}`,
   seeded_about: ([topic]) => `Brought in ${ABOUT_BOT[topic ?? ""] ?? ABOUT_BOT.all}`,
+  // 0.5.10: linked records the context couldn't read now, left out and said so.
+  seeded_skipped: ([n, ...names]) => {
+    const count = Number(n ?? "0");
+    const what = count === 1 ? "1 linked record" : `${count} linked records`;
+    return names.length > 0 ? `Left out ${what} it couldn’t read now (${names.join(", ")})` : `Left out ${what} it couldn’t read now`;
+  },
   counted: ([of]) => `Counted the ${(of ?? "records").replaceAll("_", " ")}`,
   drafted_watch: ([name]) => `Drafted a watch for ${quoted(name)}`,
   drafted_reminder: ([name]) => `Drafted a reminder for ${quoted(name)}`,
@@ -186,6 +192,7 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   remembered: ([text]) => `Kept ${quoted(text)} in mind`,
   forgot: ([text]) => `Forgot ${quoted(text)}`,
   drafted_report_prefs: ([label]) => (label ? `Drafted a report setting: ${quoted(label)}` : "Drafted a report setting"),
+  drafted_setup: ([title]) => (title ? `Offered a setup step: ${quoted(title)}` : "Changed how setup goes"),
   asked_helper: ([task]) => `Looked into ${quoted(task)} on its own`,
   noted: () => "Noted something",
 };

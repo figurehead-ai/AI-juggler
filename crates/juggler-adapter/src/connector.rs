@@ -1,10 +1,11 @@
-//! AJ-E3013 (D-116): AI Juggler's connector in a desktop App's own
-//! config folder, as that App's adapter describes it.
+//! AJ-E3013 (D-116) and AJ-E3015 (D-198): AI Juggler's connector in an
+//! App's own config folder, as that App's adapter describes it for the
+//! App's kind.
 //!
-//! The connector is how a desktop app's sessions join a pool: the agent
-//! bridge as an MCP server (and, for Claude, the plugin's skill and inbox
-//! hooks). Each desktop adapter says what it is as data
-//! ([`DesktopConnector::plan`]): whole files of AI Juggler's own, or one
+//! The connector is how an App's sessions join a pool, whichever kind of
+//! App it is and however a session was opened: the agent bridge as an MCP
+//! server (and, for Claude, the plugin's skill and inbox hooks). Each
+//! adapter says what it is as data ([`AppConnector::plan`]): whole files of AI Juggler's own, or one
 //! table merged into the tool's own config file. One writer for every
 //! tool (`juggler_adapters::connector_files`) previews, adds, removes and
 //! checks it, with nothing written outside that App's config folder,
@@ -87,9 +88,9 @@ pub struct ConnectorInput<'a> {
     pub tools: &'a [&'a str],
 }
 
-/// A desktop App's connector, as data (Claude: its plugin folder; Codex:
-/// one `[mcp_servers.juggler]` table).
-pub trait DesktopConnector: Send + Sync {
+/// An App's connector, as data (Claude: its plugin folder, for a desktop
+/// or a CLI App alike; Codex: one `[mcp_servers.juggler]` table).
+pub trait AppConnector: Send + Sync {
     /// The connector for this edition of AI Juggler. Holds no secret.
     fn plan(&self, input: &ConnectorInput<'_>) -> ConnectorPlan;
 }

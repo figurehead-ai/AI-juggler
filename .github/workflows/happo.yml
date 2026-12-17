@@ -14,15 +14,10 @@ name: Happo
 # it doesn't run here. Never run `happo` locally.
 
 on:
-  # Every commit on main gets a report: the baselines pull requests compare with.
+  # Every commit on main gets a report. No pull request runs it: CI runs
+  # after a merge to main only (ci.yml's `on:` says why).
   push:
     branches: [main]
-  # A pull request only when the interface or this workflow changed. This
-  # check is not required, so a path filter can't block a merge.
-  pull_request:
-    paths:
-      - "ui/**"
-      - ".github/workflows/happo.yml"
 
 concurrency:
   group: happo-${{ github.event_name == 'pull_request' && github.ref || github.sha }}

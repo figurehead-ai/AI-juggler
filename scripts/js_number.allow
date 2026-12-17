@@ -83,6 +83,7 @@ DownloadInfo.size_bytes                            # bytes, < 2^53 is 8 PiB
 EarlierPageInfo.earlier                            # a transcript offset (lines/bytes), < 2^53
 FacetInfo.count                                    # a count of things on this Mac, far below 2^53
 FeedFactsInfo.duration_ms                          # ms duration, < 2^53 ms is 285,000 years
+FeedFactsInfo.first_ms                             # ms epoch, < 2^53 until year 287396
 FeedFactsInfo.meter                                # percent, 0..100
 FeedFactsInfo.resets_at_ms                         # ms epoch, < 2^53 until year 287396
 FeedFactsInfo.thread_count                         # a count of things on this Mac, far below 2^53
@@ -471,6 +472,7 @@ BotMemoryItemInfo.at_ms                            # ms epoch, < 2^53 until year
 BotMemoryItemInfo.away_ms                          # ms epoch, < 2^53 until year 287396 (0.5.6 memory screen)
 BotMemoryItemInfo.used_ms                          # ms epoch, < 2^53 until year 287396 (0.5.6 memory screen)
 BotMemoryUseInfo.at_ms                             # ms epoch, < 2^53 until year 287396 (0.5.6 memory screen)
+BotMemoryEvidenceInfo.at_ms                        # ms epoch, < 2^53 until year 287396 (0.5.10 memory screen)
 BotMemoryVersionInfo.at_ms                         # ms epoch, < 2^53 until year 287396 (0.5.6 memory screen)
 MoveProgressInfo.done                              # a move's bytes (or steps) so far, < 2^53 (9 PB); 0.4.9's move progress
 MoveProgressInfo.total                             # a move's total bytes (or steps), < 2^53 (9 PB); 0.4.9's move progress

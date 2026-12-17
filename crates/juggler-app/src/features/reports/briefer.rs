@@ -16,7 +16,7 @@ use std::time::Instant;
 use super::briefing::{self, Brief, Project, RECORDS_MAX};
 use super::check::Sentence;
 use super::groups::Group;
-use super::outcome::{Outcome, pick};
+use super::outcome::{Outcome, pick, quote};
 use super::writer::{Draft, Drafted, Drafter, Seed};
 use crate::features::ai::broker::Lane;
 use crate::features::ai::engine::Stop;
@@ -44,7 +44,15 @@ pub struct Briefer<'a> {
     about: Option<&'a About<'a>>,
     /// Each group's route, in order (never stored).
     pub routes: RefCell<Routes>,
+    /// Each project's checked "left" sentence ([`Self::noted_left`]), kept
+    /// for the report drafted again: the caller's, when its drafter
+    /// outlives one draft (the runtime builds a briefer per draft).
+    lefts: Lefts,
+    kept: Option<&'a Lefts>,
 }
+
+/// Checked "left" sentences by project name and records.
+pub type Lefts = std::sync::Mutex<std::collections::BTreeMap<String, Sentence>>;
 
 impl<'a> Briefer<'a> {
     /// A drafter on `model`, its structured calls in `lane`.
@@ -57,7 +65,26 @@ impl<'a> Briefer<'a> {
             looper: None,
             about: None,
             routes: RefCell::new(Vec::new()),
+            lefts: Lefts::default(),
+            kept: None,
         }
+    }
+
+    /// The same, its checked "left" sentences kept in `lefts`, which
+    /// outlive it.
+    #[must_use]
+    pub fn keeping(mut self, lefts: &'a Lefts) -> Self {
+        self.kept = Some(lefts);
+        self
+    }
+
+    /// The checked "left" sentence of `project`, when one was kept.
+    fn kept_left(&self, project: &Project<'_>) -> Option<Sentence> {
+        let lefts = self.kept.unwrap_or(&self.lefts);
+        lefts
+            .lock()
+            .ok()
+            .and_then(|lefts| lefts.get(&left_key(project)).cloned())
     }
 
     /// The same, its code lines' time words in `zone`.
@@ -81,25 +108,133 @@ impl<'a> Briefer<'a> {
         self
     }
 
+    /// What a project's agent said is left, from the model's structured
+    /// briefing (its `left` field, written in the reader's language), as
+    /// a sentence citing the records whose agent gave a note. 0.5.10 (the
+    /// blind scorers, Rosa's German report): asked in the loop's question,
+    /// the "left" was told or not by chance, and told in German it can't
+    /// be checked by any English words; the shape's own field says it.
+    fn noted_left(&self, project: &Project<'_>) -> Option<Sentence> {
+        if !project.records.iter().any(|(o, _)| o.noted) {
+            return None;
+        }
+        if let Some(left) = self.kept_left(project) {
+            return Some(left);
+        }
+        let facts = super::facts::Facts::of_project(project);
+        let mut note: Option<String> = None;
+        for retry in 0..2 {
+            let request = briefing::request(project, note.as_deref(), retry);
+            let stop = Stop::at(Instant::now() + written::DEADLINE * 2);
+            let generated = self
+                .model
+                .generate_in(&request, &stop, Some(self.lane))
+                .ok()?;
+            if !generated.draft.calls.is_empty() {
+                note = Some("Call no tool: answer only in the shape asked for.".into());
+                continue;
+            }
+            let Some(brief) = briefing::parse(&generated.draft) else {
+                note = Some("Answer in the shape asked for, every field filled.".into());
+                continue;
+            };
+            let left = briefing::sentences(&brief, project)
+                .into_iter()
+                .find(|s| s.text == brief.left && !s.text.is_empty())?;
+            let figure = Brief {
+                verdict: project.group.verdict,
+                progress: left.text.clone(),
+                left: String::new(),
+                decisions: Vec::new(),
+                records: Vec::new(),
+            };
+            let holds = briefing::figures_hold(&figure, project)
+                && facts.says(&left.text, &left.rows, project.lang);
+            if holds && let Ok(mut lefts) = self.kept.unwrap_or(&self.lefts).lock() {
+                lefts.insert(left_key(project), left.clone());
+            }
+            return holds.then_some(left);
+        }
+        None
+    }
+
+    /// The loop's sentences with the note's "left" after the first, when
+    /// they hold and don't already say it.
+    fn with_noted_left(&self, said: &mut Vec<Sentence>, project: &Project<'_>) {
+        if loop_holds(said, project)
+            && let Some(left) = self.noted_left(project)
+        {
+            let before: Vec<&str> = said.iter().map(|s| s.text.as_str()).collect();
+            if !crate::features::bot::repeats::all_said(&left.text, &before) {
+                said.insert(1.min(said.len()), left);
+            }
+        }
+    }
+
+    /// A structured brief's sentences with the "left" an earlier draft of
+    /// this report checked in place of its own (0.5.10, Rosa's German
+    /// report: the first draft's loop told the note's "left" and passed;
+    /// drafted again for two other sentences, the structured call told it
+    /// in other words no fact of the note's holds, and it was dropped).
+    fn sentences_of(&self, brief: &Brief, project: &Project<'_>) -> Vec<Sentence> {
+        let mut sentences = briefing::sentences(brief, project);
+        let Some(kept) = self.kept_left(project) else {
+            return sentences;
+        };
+        match sentences
+            .iter()
+            .position(|s| !brief.left.is_empty() && s.text == brief.left)
+        {
+            Some(at) => sentences[at] = kept,
+            None => sentences.insert(1.min(sentences.len()), kept),
+        }
+        sentences
+    }
+
     /// One project's sentences, how they were written, and whether the
     /// loop read agents' own words; `Err` when the engine failed.
     fn brief(&self, project: &Project<'_>, told: Option<&str>) -> Result<Briefed, ()> {
         // The loop first, on every engine (a retry goes straight to the
         // structured call: the loop isn't tried twice).
+        // 0.5.10 (AJ-E3878 step 6, Apple's model recorded): the loop's
+        // answer is a plain reply, its sentences cited by the records they
+        // name; one that names only the project was refused whole, and the
+        // project fell to the structured call. Each sentence is now kept
+        // or dropped on its own ([`loop_sentences`]), and code's line
+        // tells what it left out.
         if told.is_none()
             && let Some(looper) = self.looper
-            && let Some(draft) = looper(project).filter(|d| loop_holds(&d.sentences, project))
+            && let Some(draft) = looper(project)
         {
-            // Its first sentence is the progress, the rest its decisions.
-            let decisions = draft.sentences.len().saturating_sub(1);
-            let (sentences, missing) =
-                briefing::told_once(draft.sentences, decisions, &[], project);
-            return Ok(Briefed {
-                sentences,
-                route: "loop",
-                agent_words: draft.has_agent_words,
-                missing,
-            });
+            let mut said = loop_sentences(draft.sentences, project);
+            // A measured project's figure is told: code's line for it
+            // leads when no kept sentence gives it (Apple's loop said
+            // "12 measured tasks done", dropped as no measured figure).
+            if loop_holds(&said, project)
+                && let Some((done, total)) = project.measured()
+                && !said
+                    .iter()
+                    .any(|s| super::check::stated_parts(&s.text).contains(&(done, total)))
+                && let Some(line) = measured_line(project)
+            {
+                said.insert(0, line);
+                said.truncate(1 + briefing::DECISIONS_MAX);
+            }
+            self.with_noted_left(&mut said, project);
+            if loop_holds(&said, project) {
+                let texts: Vec<&String> = said.iter().map(|s| &s.text).collect();
+                let mut missing = briefing::unnamed_evidence(&texts, &[], project);
+                // Its first sentence is the progress, the rest its decisions.
+                let decisions = said.len().saturating_sub(1);
+                let (sentences, untold) = briefing::told_once(said, decisions, &missing, project);
+                missing.extend(untold);
+                return Ok(Briefed {
+                    sentences,
+                    route: "loop",
+                    agent_words: draft.has_agent_words,
+                    missing,
+                });
+            }
         }
         let attempt = u32::from(told.is_some());
         let mut note = told.map(str::to_owned);
@@ -126,7 +261,7 @@ impl<'a> Briefer<'a> {
                 Some(brief) => match briefing::holds(&brief, project) {
                     Ok(()) => {
                         let (sentences, missing) = briefing::told_once(
-                            briefing::sentences(&brief, project),
+                            self.sentences_of(&brief, project),
                             brief.decisions.len(),
                             &[],
                             project,
@@ -142,9 +277,12 @@ impl<'a> Briefer<'a> {
                         // Kept for its sentences when what it got wrong is
                         // only its evidence or an invented ask (dropped).
                         let trimmed = briefing::without_invented_asks(&brief, project);
+                        // 0.5.10: one that tells no fact in a sentence is
+                        // kept too: the report's check drops that sentence
+                        // and code's line takes its place.
                         if matches!(
                             briefing::holds(&trimmed, project),
-                            Ok(()) | Err(briefing::Miss::Evidence)
+                            Ok(()) | Err(briefing::Miss::Evidence | briefing::Miss::NoFact)
                         ) {
                             partial = Some(trimmed);
                         }
@@ -157,7 +295,7 @@ impl<'a> Briefer<'a> {
             let mut missing =
                 briefing::unnamed_evidence(&briefing::texts(&brief), &brief.records, project);
             let (sentences, untold) = briefing::told_once(
-                briefing::sentences(&brief, project),
+                self.sentences_of(&brief, project),
                 brief.decisions.len(),
                 &missing,
                 project,
@@ -179,6 +317,12 @@ impl<'a> Briefer<'a> {
     }
 }
 
+/// A project's key for its kept "left": its name and its records.
+fn left_key(project: &Project<'_>) -> String {
+    let ids: Vec<&str> = project.records.iter().map(|(_, r)| r.id.as_str()).collect();
+    format!("{}\u{1f}{}", project.name(), ids.join("\u{1f}"))
+}
+
 /// One project as it was briefed.
 struct Briefed {
     sentences: Vec<Sentence>,
@@ -189,33 +333,117 @@ struct Briefed {
     missing: Vec<usize>,
 }
 
-/// The loop's sentences hold to the project: each cites only its
-/// records, every figure is its measured one, and each session that
-/// finished, closed or waits is named.
-fn loop_holds(said: &[Sentence], project: &Project<'_>) -> bool {
-    let Some((first, rest)) = said.split_first() else {
-        return false;
-    };
+/// The loop's sentences, as kept (0.5.10): each with its handles taken
+/// out and the project's names in their curly quotation marks; a sentence
+/// that cites nothing cites the records it names as written, or, naming
+/// only the project, all of its records (the run was given only this
+/// project's); dropped when it cites another project's record, gives a
+/// figure that isn't the measured one, or tells no fact
+/// ([`super::facts`]); at most a group's 1 to 3.
+fn loop_sentences(said: Vec<Sentence>, project: &Project<'_>) -> Vec<Sentence> {
+    let facts = super::facts::Facts::of_project(project);
     let ours = |row: &Row| project.records.iter().any(|(_, r)| r.id == row.id);
-    let brief = Brief {
-        verdict: project.group.verdict,
-        progress: first.text.clone(),
-        left: String::new(),
-        decisions: rest.iter().map(|s| s.text.clone()).collect(),
-        records: Vec::new(),
-    };
-    said.len() <= 1 + briefing::DECISIONS_MAX
+    let mut kept: Vec<Sentence> = Vec::new();
+    for sentence in said {
+        let text = curly_names(
+            &crate::features::bot::agent::given::without_handles(&sentence.text),
+            project,
+        );
+        let rows = if sentence.rows.is_empty() {
+            let named: Vec<Row> = project
+                .records
+                .iter()
+                .filter(|(o, r)| {
+                    [r.title.as_str(), o.name.as_str()]
+                        .iter()
+                        .any(|n| n.trim().chars().count() >= 3 && text.contains(n))
+                })
+                .map(|(_, r)| r.clone())
+                .collect();
+            // One that names only the project, or nothing (Rosa's day:
+            // "The agent notes … the checkout page's images left"), is
+            // about the project: the run was given only its records.
+            if named.is_empty() {
+                project.records.iter().map(|(_, r)| r.clone()).collect()
+            } else {
+                named
+            }
+        } else {
+            sentence.rows
+        };
+        let figure = Brief {
+            verdict: project.group.verdict,
+            progress: text.clone(),
+            left: String::new(),
+            decisions: Vec::new(),
+            records: Vec::new(),
+        };
+        if rows.is_empty()
+            || !rows.iter().all(ours)
+            || !briefing::figures_hold(&figure, project)
+            || !facts.says(&text, &rows, project.lang)
+            || kept.iter().any(|k| k.text == text)
+        {
+            continue;
+        }
+        kept.push(Sentence { text, rows });
+    }
+    kept.truncate(1 + briefing::DECISIONS_MAX);
+    kept
+}
+
+/// `text` with each of the project's names (its own, its sessions') that
+/// stands in straight quotation marks put in the curly ones a briefing
+/// names them in ("tidewater-admin" becomes “tidewater-admin”).
+fn curly_names(text: &str, project: &Project<'_>) -> String {
+    let mut out = text.to_owned();
+    let names = std::iter::once(project.name()).chain(
+        project
+            .records
+            .iter()
+            .flat_map(|(o, r)| [o.name.clone(), r.title.clone()]),
+    );
+    for name in names.filter(|n| !n.trim().is_empty()) {
+        for straight in [format!("\"{name}\""), format!("'{name}'")] {
+            out = out.replace(&straight, &quote(&name));
+        }
+    }
+    out
+}
+
+/// The loop's kept sentences brief the project: at least one, each
+/// citing its records only (by [`loop_sentences`]).
+fn loop_holds(said: &[Sentence], project: &Project<'_>) -> bool {
+    let ours = |row: &Row| project.records.iter().any(|(_, r)| r.id == row.id);
+    // Its progress, the note's "left" and its decisions: the structured
+    // brief's own shape (`briefing::sentences`).
+    !said.is_empty()
+        && said.len() <= 2 + briefing::DECISIONS_MAX
         && said
             .iter()
             .all(|s| !s.rows.is_empty() && s.rows.iter().all(ours))
-        && briefing::figures_hold(&brief, project)
-        && briefing::names_its_evidence(&said.iter().map(|s| &s.text).collect::<Vec<_>>(), project)
 }
 
 /// Code's lines for the group (§2: 1 to 3): its first records in the
 /// report's rank, the most urgent need always among them (it takes the
 /// last place when it ranks past), each true of its record by
 /// construction.
+/// One line for finished sessions a brief left out, cited by each
+/// ("4 more sessions finished.").
+fn more_finished(places: &[usize], project: &Project<'_>) -> Sentence {
+    let rows: Vec<Row> = places
+        .iter()
+        .filter_map(|at| project.records.get(*at).map(|(_, row)| row.clone()))
+        .collect();
+    let n = rows.len();
+    let text = if project.lang == crate::features::bot::dto::BotLang::De {
+        format!("{n} weitere Sitzungen sind fertig.")
+    } else {
+        format!("{n} more sessions finished.")
+    };
+    Sentence { text, rows }
+}
+
 fn code_lines(project: &Project<'_>, used: &mut Vec<String>, minute: i64) -> Vec<Sentence> {
     let measured = measured_line(project);
     let cap = 1 + briefing::DECISIONS_MAX - usize::from(measured.is_some());
@@ -244,7 +472,7 @@ fn code_lines(project: &Project<'_>, used: &mut Vec<String>, minute: i64) -> Vec
     }
     // AJ-E3878: a project that only worked in the window gets one line
     // for its first session that did.
-    project
+    let worked: Vec<Sentence> = project
         .records
         .iter()
         .find_map(|(outcome, row)| {
@@ -258,7 +486,81 @@ fn code_lines(project: &Project<'_>, used: &mut Vec<String>, minute: i64) -> Vec
             })
         })
         .into_iter()
-        .collect()
+        .collect();
+    if !worked.is_empty() {
+        return worked;
+    }
+    // 0.5.10 (the maintainer's 7:00 report): with no measured progress and
+    // nothing its records did to tell, what its agent's note or its docs
+    // say; with neither, no line: the group shows its verdict and link.
+    said_line(project).into_iter().collect()
+}
+
+/// 0.5.10: code's line for a project whose records tell nothing: the first
+/// sentence of its agent's note, as theirs, else of what its docs say it
+/// is for, citing its records. The words are the agent's or the docs',
+/// data: the report's check reads them as any sentence (an order or a
+/// claim in them drops the line).
+fn said_line(project: &Project<'_>) -> Option<Sentence> {
+    let de = project.lang == crate::features::bot::dto::BotLang::De;
+    let name = if de {
+        super::outcome::quote_de(&project.name())
+    } else {
+        quote(&project.name())
+    };
+    let (lead, words) = if let Some(note) = project.notes.first() {
+        (
+            if de {
+                format!("Laut dem Agenten von {name}: ")
+            } else {
+                format!("For {name}, its agent says: ")
+            },
+            note.as_str(),
+        )
+    } else {
+        (
+            if de {
+                format!("{name} laut seinen Dokumenten: ")
+            } else {
+                format!("{name}, from its docs: ")
+            },
+            project.about.first()?.as_str(),
+        )
+    };
+    let first = first_sentence(words)?;
+    Some(Sentence {
+        text: format!("{lead}{first}"),
+        rows: project.records.iter().map(|(_, row)| row.clone()).collect(),
+    })
+}
+
+/// The first sentence of `text` that isn't a heading, at most 200
+/// characters, ending in its stop; none when there is none.
+fn first_sentence(text: &str) -> Option<String> {
+    const MAX: usize = 200;
+    let line = text
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !l.starts_with('#') && l.chars().any(char::is_alphabetic))?;
+    let end = line
+        .char_indices()
+        .find(|(at, c)| {
+            matches!(c, '.' | '!' | '?')
+                && line[at + c.len_utf8()..]
+                    .chars()
+                    .next()
+                    .is_none_or(char::is_whitespace)
+        })
+        .map_or(line.len(), |(at, c)| at + c.len_utf8());
+    let sentence = line[..end].trim();
+    if sentence.chars().count() > MAX || sentence.chars().count() < 12 {
+        return None;
+    }
+    let mut out = sentence.to_owned();
+    if !out.ends_with(['.', '!', '?']) {
+        out.push('.');
+    }
+    Some(out)
 }
 
 /// 0.5.9 (the report-day gate: "12 of 14" was lost with a dropped
@@ -431,9 +733,22 @@ impl Drafter for Briefer<'_> {
             agent_words |= briefed.agent_words || !project.notes.is_empty();
             let (mut said, route) = (briefed.sentences, briefed.route);
             // Code's own line for each record the brief left out, true by
-            // construction.
-            for at in briefed.missing {
-                if let Some((outcome, row)) = project.records.get(at)
+            // construction; finished sessions past the first are one
+            // counted line (a persona world: five "… finished." in a row).
+            let (finished, rest): (Vec<usize>, Vec<usize>) =
+                briefed.missing.into_iter().partition(|at| {
+                    project.records.get(*at).is_some_and(|(o, _)| {
+                        !o.is_need() && o.holds(super::outcome::Claim::Finished)
+                    })
+                });
+            let folded = finished.len() > 2;
+            let first = if folded {
+                &finished[..1]
+            } else {
+                &finished[..]
+            };
+            for at in rest.iter().chain(first) {
+                if let Some((outcome, row)) = project.records.get(*at)
                     && let Some(text) = line_for(outcome, &project, &mut used, minute)
                 {
                     said.push(Sentence {
@@ -441,6 +756,9 @@ impl Drafter for Briefer<'_> {
                         rows: vec![row.clone()],
                     });
                 }
+            }
+            if folded {
+                said.push(more_finished(&finished[1..], &project));
             }
             let (said, route) = if said.is_empty() {
                 (code.clone(), "code")

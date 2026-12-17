@@ -328,6 +328,7 @@ fn a_scheduled_report_has_its_totals_projects_and_runway() {
         needs: s.needs().len(),
         measured: &[],
         lang: crate::features::bot::dto::BotLang::En,
+        facts: None,
     };
     for line in &lines {
         let rows = line
@@ -444,7 +445,7 @@ fn a_stuck_session_outranks_an_ask_and_the_most_urgent_need_is_always_told() {
     let mut s = seed(
         vec![
             session("handover", "asks", "aij"),
-            session("aws", "asks", "booknyx"),
+            session("aws", "asks", "fernleaf"),
             stuck("membership"),
         ],
         Vec::new(),

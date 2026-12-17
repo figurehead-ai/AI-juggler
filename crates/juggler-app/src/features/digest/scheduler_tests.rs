@@ -420,10 +420,8 @@ fn a_night_away_is_one_report_from_the_last_one_to_the_return() {
         // The runtime fires a due time already past at once.
         let at = due_at.max(back);
         assert_eq!(at, quiet_until.map_or(back, |until| back.max(until)));
-        assert!(matches!(
-            trigger,
-            Trigger::Returned | Trigger::Important | Trigger::Scheduled
-        ));
+        // 0.5.10: the failure held all night goes in the return's report.
+        assert_eq!(trigger, Trigger::Returned);
         if at > back {
             assert_eq!(s.take(back, 24 * HOUR), None, "quiet hours hold it");
         }

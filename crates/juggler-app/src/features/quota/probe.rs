@@ -129,6 +129,34 @@ fn spec_for(state: &Arc<AppState>, account_id: &str) -> AppResult<Option<Ask>> {
         .then(|| Ask::Service(adapter, account)))
 }
 
+/// How long whether a folder can be asked is kept before it is read again
+/// (a binary looked up on the path, a sign-in file read): the cadence
+/// runs every pass of the records, about a second.
+const ASKABLE_KEPT_MS: i64 = 60_000;
+
+/// 0.5.10: whether `account`'s tool can be asked here at all, as
+/// [`spec_for`] would find, from the row already read (no storage), kept
+/// for [`ASKABLE_KEPT_MS`].
+fn askable(state: &Arc<AppState>, account: &juggler_core::model::Account) -> bool {
+    static KEPT: OnceLock<Mutex<HashMap<String, (i64, bool)>>> = OnceLock::new();
+    let now = juggler_core::model::Timestamp::now().millis();
+    let id = account.id.as_str();
+    let kept = KEPT.get_or_init(Mutex::default);
+    if let Some((at, can)) = kept.lock().ok().and_then(|kept| kept.get(id).copied())
+        && now - at < ASKABLE_KEPT_MS
+    {
+        return can;
+    }
+    let can = state.registry.get(&account.harness).is_some_and(|adapter| {
+        adapter.limits_probe_spec(&account.state_dir).is_some()
+            || adapter.plan_usage_offered(&account.state_dir)
+    });
+    if let Ok(mut kept) = kept.lock() {
+        kept.insert(id.to_owned(), (now, can));
+    }
+    can
+}
+
 /// Asks once: the outcome ([`ProbeStatusInfo::last_outcome`]).
 fn perform(state: &Arc<AppState>, ask: &Ask) -> &'static str {
     match ask {
@@ -456,6 +484,12 @@ pub struct Weighed {
     pub account: Option<String>,
     /// Asking is on for it.
     pub on: bool,
+    /// 0.5.10: its tool can be asked here at all (a usage command, or a
+    /// service it signed in to). One that can't (OpenCode and Z Code have
+    /// neither; Muse or Kimi Code not signed in) is never due: it still
+    /// counts toward its Account's freshness, and shows its reading's age
+    /// with where its limits come from.
+    pub askable: bool,
     /// When it was last asked here, epoch ms.
     pub asked_ms: Option<i64>,
     /// Its newest reading, epoch ms.
@@ -486,6 +520,12 @@ pub fn freshest(folders: &[Weighed]) -> HashMap<String, Option<i64>> {
 /// as fresh as its freshest folder; one older than [`EVERY_MS`] (or never
 /// read) is due, the stalest first, through a folder it is on for that
 /// wasn't asked in that long. Used lately or not: no "in use" gate.
+///
+/// 0.5.10 (the maintainer's install: one probe line in a morning, every
+/// Claude reading hours old and Codex's 17 days): a folder whose tool
+/// can't be asked ([`Weighed::askable`]) is never due. Never read, it was
+/// the stalest of all, so it was named every tick, asked nothing, and
+/// kept every other Account (and the app-launch route) from its turn.
 #[must_use]
 pub fn due(folders: &[Weighed], now_ms: i64) -> Option<String> {
     let key = Weighed::key;
@@ -493,7 +533,7 @@ pub fn due(folders: &[Weighed], now_ms: i64) -> Option<String> {
     let old = |at: Option<i64>| at.is_none_or(|at| now_ms.saturating_sub(at) >= EVERY_MS);
     folders
         .iter()
-        .filter(|f| f.on && old(f.asked_ms))
+        .filter(|f| f.on && f.askable && old(f.asked_ms))
         .filter_map(|f| {
             let at = freshest.get(&key(f)).copied().flatten();
             old(at).then_some((at.unwrap_or(i64::MIN), f))
@@ -524,6 +564,10 @@ pub(crate) fn tick(state: &Arc<AppState>, accounts: &[juggler_core::model::Accou
         return;
     };
     let Ok(Some(ask)) = spec_for(state, &id) else {
+        // 0.5.10: never a dead end: a folder [`weigh`] read as askable that
+        // has no ask now (its sign-in ended in between) waits out the
+        // cadence like one asked, so the next tick names another.
+        record(&id, "not_started");
         return;
     };
     RUNNING.store(true, std::sync::atomic::Ordering::Release);
@@ -642,6 +686,10 @@ fn weigh(
         .iter()
         .map(|account| setting_on(state, &account_key(account.id.as_str())).unwrap_or(false))
         .collect();
+    let askable: Vec<bool> = accounts
+        .iter()
+        .map(|account| askable(state, account))
+        .collect();
     let storage = state.storage.lock().ok()?;
     let subscriptions: HashMap<String, Option<String>> = storage
         .subscriptions()
@@ -654,7 +702,8 @@ fn weigh(
         accounts
             .iter()
             .zip(on)
-            .map(|(account, on)| {
+            .zip(askable)
+            .map(|((account, on), askable)| {
                 let id = account.id.as_str();
                 let newest_ms = [
                     juggler_core::quota::WindowKind::FiveHour,
@@ -671,6 +720,7 @@ fn weigh(
                     id: id.to_owned(),
                     account: subscriptions.get(id).cloned().flatten(),
                     on,
+                    askable,
                     asked_ms: asked.get(id).copied(),
                     newest_ms,
                 }

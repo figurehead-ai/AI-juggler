@@ -167,3 +167,82 @@ fn a_dev_build_opens_no_profile_without_the_lab_list() {
         .unwrap();
     assert!(!super::dev_lab_allows(&place));
 }
+
+/// A Claude app place: `given` when started by its own folder.
+fn place(given: Option<&str>, users: bool, keep_alive: bool) -> KnownPlace {
+    let mut place: KnownPlace = serde_json::from_value(serde_json::json!({
+        "app_id": "claude-app",
+        "name": "Claude app",
+        "bundle": "/Applications/Claude.app",
+        "seen_ms": 0
+    }))
+    .unwrap();
+    place.given = given.map(std::path::PathBuf::from);
+    place.instance_dir = place.given.clone();
+    place.users = users;
+    place.keep_alive = keep_alive;
+    place
+}
+
+/// AJ-E3876 (D-127 amended): the switch says why it can't act, by the
+/// same rule the launch picks a profile with: one of the user's Apps (an
+/// offer they never added doesn't count, D-84), started by its own folder,
+/// with Keep alive off.
+#[test]
+fn the_switch_says_why_it_cannot_act() {
+    let apps = vec!["claude-app".to_owned()];
+    // No Claude app at all, the app's default profile only, an offer, or
+    // another app's profile: none to open.
+    assert_eq!(blocked_by(&[], &apps), Some(AppLaunchBlock::NoProfile));
+    assert_eq!(
+        blocked_by(&[place(None, true, false)], &apps),
+        Some(AppLaunchBlock::NoProfile)
+    );
+    assert_eq!(
+        blocked_by(&[place(Some("/p/Work"), false, false)], &apps),
+        Some(AppLaunchBlock::NoProfile)
+    );
+    assert_eq!(
+        blocked_by(&[place(Some("/p/Work"), true, false)], &[]),
+        Some(AppLaunchBlock::NoProfile)
+    );
+    // Every profile kept alive: each stays open, none is closed to open.
+    assert_eq!(
+        blocked_by(
+            &[
+                place(Some("/p/Work"), true, true),
+                place(Some("/p/Home"), true, true)
+            ],
+            &apps
+        ),
+        Some(AppLaunchBlock::AllKeptAlive)
+    );
+    // One closed-able profile: it can act.
+    assert_eq!(
+        blocked_by(
+            &[
+                place(Some("/p/Work"), true, true),
+                place(Some("/p/Home"), true, false)
+            ],
+            &apps
+        ),
+        None
+    );
+}
+
+/// The registry's own adapters: the Claude app is the one whose usage
+/// comes in by opening it, so a fresh Mac with nothing added says none.
+#[test]
+fn a_fresh_mac_has_no_profile_to_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = Arc::new(
+        AppState::init_with_registry(dir.path().join("data"), crate::state::default_registry())
+            .unwrap(),
+    );
+    assert!(
+        refreshing_apps(&state)
+            .iter()
+            .any(|app| app == "claude-app")
+    );
+    assert_eq!(blocked(&state), Some(AppLaunchBlock::NoProfile));
+}

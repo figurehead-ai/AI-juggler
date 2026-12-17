@@ -397,8 +397,22 @@ pub(super) fn speaks_of_the_pipeline(text: &str) -> bool {
         .split(|c: char| !(c.is_alphanumeric() || c == '_'))
         .filter(|w| !w.is_empty())
         .collect();
+    // 0.5.10 (run 8, 55: "I found the reminder called “web.” It doesn't
+    // exist in your records." kept the claim and dropped its denial): a
+    // denial of something in the user's records is the user's answer.
+    let denies = words.iter().any(|w| {
+        matches!(
+            *w,
+            "not" | "no" | "none" | "never" | "doesn" | "isn" | "aren" | "don" | "didn" | "couldn"
+        )
+    });
     let nouns = words.iter().enumerate().any(|(at, w)| match *w {
         "section" | "sections" | "unknown_ref" | "bad_args" => true,
+        "record" | "records"
+            if denies && at.checked_sub(1).and_then(|b| words.get(b)) == Some(&"your") =>
+        {
+            false
+        }
         "record" | "records" => {
             at + 1 == words.len()
                 || at
@@ -863,6 +877,108 @@ fn a_clock_time_is_never_a_lead() {
         at_lead_colon("I read the records at 8:05: two are blocked."),
         Some(("I read the records at 8:05", " two are blocked."))
     );
+}
+
+/// 0.5.10 (run 11: "I have read that there are no processes running.",
+/// "I read the records and found that no Mac is paired.", "I have read
+/// the records for notifications, and there are 9.", "I have no paired
+/// computers listed, as none are found in the records." went back as
+/// only Bot's own steps): a read narrated around its result is the
+/// result, said on its own ("There are no processes running."). `None`
+/// when no result is left once the read is taken off.
+pub(super) fn result_after_a_read(text: &str) -> Option<String> {
+    let lower = text.to_lowercase();
+    let mut rest = None;
+    for lead in ["found that ", "read that ", "shows that ", ", and "] {
+        // 0.5.10 (run 12: "The question specifies “Only web-app in my
+        // reports, and no reports before 9.”" posted "No reports before
+        // 9.”"): a lead inside a quote is the quoted words', never ours.
+        if let Some(at) = outside_quotes(&lower, lead)
+            && speaks_of_the_pipeline(&text[..at + lead.len()])
+        {
+            rest = Some(text[at + lead.len()..].trim().to_owned());
+            break;
+        }
+    }
+    if rest.is_none()
+        && let Some(at) = lower.find(", as ")
+        && speaks_of_the_pipeline(&text[at..])
+        && !speaks_of_the_pipeline(&text[..at])
+    {
+        rest = Some(format!("{}.", text[..at].trim()));
+    }
+    let rest = rest.filter(|r| r.split_whitespace().count() >= 2)?;
+    if speaks_of_the_pipeline(&rest) {
+        return None;
+    }
+    let rest = rest
+        .strip_prefix("I have no ")
+        .map_or_else(|| rest.clone(), |r| format!("You have no {r}"));
+    let mut chars = rest.chars();
+    let first = chars.next()?;
+    Some(first.to_uppercase().chain(chars).collect())
+}
+
+/// Where `lead` first stands in `text` outside a curly quote.
+fn outside_quotes(text: &str, lead: &str) -> Option<usize> {
+    let mut depth = 0u32;
+    for (at, c) in text.char_indices() {
+        match c {
+            '\u{201c}' | '\u{201e}' => depth = depth.saturating_add(1),
+            '\u{201d}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth == 0 && text[at..].starts_with(lead) {
+            return Some(at);
+        }
+    }
+    None
+}
+
+/// 0.5.10 (run 12): whether `text` starts inside a quote: its first curly
+/// quote mark closes one it never opened ("No reports before 9.” This
+/// means …"), a fragment cut from a sentence, never one to show.
+#[must_use]
+pub(super) fn starts_mid_quote(text: &str) -> bool {
+    text.chars()
+        .find(|c| matches!(c, '\u{201c}' | '\u{201d}' | '\u{201e}'))
+        .is_some_and(|c| c == '\u{201d}')
+}
+
+#[cfg(test)]
+#[test]
+fn a_lead_inside_a_quote_is_never_ours() {
+    let text = "The question specifies \u{201c}Only web-app in my reports, and no reports before 9.\u{201d}";
+    assert_eq!(outside_quotes(&text.to_lowercase(), ", and "), None);
+    assert!(starts_mid_quote(
+        "No reports before 9.\u{201d} This means it."
+    ));
+    assert!(!starts_mid_quote("The pool \u{201c}Team\u{201d} changed."));
+    assert!(!starts_mid_quote("No quotes here."));
+}
+
+/// `text` with each "[…]" holding more than one word ("[0 tasks]") as
+/// "(…)"; a bracket of one word ("[1]", "[r2]") stays.
+pub(super) fn worded_brackets(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        let Some(close) = rest[open..].find(']').map(|c| open + c) else {
+            break;
+        };
+        let inner = &rest[open + 1..close];
+        out.push_str(&rest[..open]);
+        if inner.trim().contains(char::is_whitespace) {
+            out.push('(');
+            out.push_str(inner);
+            out.push(')');
+        } else {
+            out.push_str(&rest[open..=close]);
+        }
+        rest = &rest[close + 1..];
+    }
+    out.push_str(rest);
+    out
 }
 
 #[cfg(test)]

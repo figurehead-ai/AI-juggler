@@ -316,6 +316,10 @@ fn a_removed_running_profile_is_offered_again() {
     forget(&state, &id).unwrap();
     assert!(!listed(&state).1.contains(&id), "removed");
     observe(&state, &running, &[]);
+    // AJ-E3874 (a): back only as an offer, never an App by itself.
+    let (places, apps) = listed(&state);
+    assert!(!places.contains(&id), "not a known place by itself");
+    assert!(!apps.contains(&id), "not an App by itself");
     let offered: Vec<String> = offers_of(&state).into_iter().map(|(id, _)| id).collect();
     assert_eq!(
         offered,

@@ -168,7 +168,8 @@ impl Stored {
     }
 }
 
-const MUST_PASS: &str = include_str!("../../../../../../docs/qa/bot-personas/must-pass.md");
+pub(crate) const MUST_PASS: &str =
+    include_str!("../../../../../../docs/qa/bot-personas/must-pass.md");
 const FILES: [(&str, char, &str); 5] = [
     (
         "maya",
@@ -202,7 +203,7 @@ const FILES: [(&str, char, &str); 5] = [
 const BEFORE_16: [&str; 3] = ["work just died", "how long", "and the other one?"];
 
 /// A table row's cells (`| a | b |` → `["a", "b"]`).
-fn cells(line: &str) -> Option<Vec<String>> {
+pub(super) fn cells(line: &str) -> Option<Vec<String>> {
     let line = line.trim();
     let body = line.strip_prefix('|')?.strip_suffix('|')?;
     Some(body.split('|').map(|c| c.trim().to_owned()).collect())
@@ -381,16 +382,19 @@ fn persona_cases(persona: &'static str, letter: char, text: &str) -> Vec<Case> {
     out
 }
 
-/// Every case of the bank, must-pass first, then each persona's.
+/// Every case of the bank, must-pass first, then each persona's, then
+/// Bot memory v2's (`memory`).
 pub(crate) fn all() -> Vec<Case> {
     let mut out = must_pass();
     for (persona, letter, text) in FILES {
         out.extend(persona_cases(persona, letter, text));
     }
+    // 0.5.10 (AJ-E3888): Bot memory v2's rows, from their own file.
+    out.extend(super::memory_rows::cases());
     out
 }
 
-/// The bank reads its files whole: 59 must-pass items asked on their
+/// The bank reads its files whole: 68 must-pass items asked on their
 /// screens (rows 56–62 are the report day's, judged by its own run; rows
 /// 63–65 are judged by what Bot stored, too),
 /// 27 conversations of 113 turns, 156 single questions, 16 mood rows.
@@ -400,7 +404,7 @@ fn the_bank_is_read_whole_and_verbatim() {
     let of = |set: &str| cases.iter().filter(|c| c.set == set).collect::<Vec<_>>();
     let items: std::collections::BTreeSet<&str> =
         of("must").iter().map(|c| c.id.as_str()).collect();
-    assert_eq!(items.len(), 59, "{items:?}");
+    assert_eq!(items.len(), 68, "{items:?}");
     assert!(
         !items
             .iter()

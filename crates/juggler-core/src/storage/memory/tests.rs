@@ -683,6 +683,8 @@ mod forget_many;
 mod logged;
 /// Bot's world model on this store: its gate, its forget, its copies (ADR-0038).
 mod world;
+/// Bot memory v2's own memories forgotten by key, by entity, by who wrote them; tombstoned; recall by entity through the world model (0.5.10).
+mod world_forget;
 
 /// What the user told Bot is permanent (the maintainer's rule,
 /// 2026-12-06): neither the app nor a model supersedes it, the app's or a

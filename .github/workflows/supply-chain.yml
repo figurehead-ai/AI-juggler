@@ -1,19 +1,15 @@
 # AJ-E2007 R6: the workflows themselves, and the project's security
-# posture, checked on every pull request that touches them and weekly.
+# posture, checked on every push to main and weekly. No pull request runs
+# it (ci.yml's `on:` says why); before a push, `scripts/preflight.sh
+# --static` runs actionlint and zizmor on a change to .github/.
 #
 # - zizmor: GitHub Actions misuse (template injection, credentials left
 #   in checkouts, unpinned actions, over-broad permissions…).
 # - OpenSSF Scorecard: the repository's practices as a score; published
-#   from main only (a pull request's run is a dry run).
+#   from main.
 name: supply-chain
 
 on:
-  pull_request:
-    paths:
-      - ".github/workflows/**"
-      - ".github/actions/**"
-      - ".github/dependabot.yml"
-      - "scripts/install_release_tool.sh"
   push:
     branches: [main]
   schedule:
@@ -61,14 +57,13 @@ jobs:
         with:
           results_file: scorecard.sarif
           results_format: sarif
-          publish_results: ${{ github.event_name != 'pull_request' }}
+          publish_results: true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: scorecard
           path: scorecard.sarif
           retention-days: 30
-      - name: To code scanning (main only)
-        if: github.event_name != 'pull_request'
+      - name: To code scanning
         uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           sarif_file: scorecard.sarif

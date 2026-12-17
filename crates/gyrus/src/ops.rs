@@ -226,25 +226,44 @@ pub fn nearest(conn: &Connection, query: &[f32], k: usize) -> Result<Vec<(NodeId
 /// costs a score per label, so keyword search leaves it out.
 pub const STOP_WORD_SHARE: f64 = 0.02;
 
-/// The query's informative words, by their share of one bucket's labels
-/// (a sample of one bucket): stop words left out ([`STOP_WORD_SHARE`]).
+/// English function words: never a match on their own, whatever the
+/// index's size (a small index can't tell them by their share: "what do
+/// you remember about me" matched every label holding "you").
+const STOP_WORDS: [&str; 64] = [
+    "a", "about", "after", "all", "am", "an", "and", "any", "are", "as", "at", "be", "been", "but",
+    "by", "can", "could", "did", "do", "does", "for", "from", "had", "has", "have", "he", "her",
+    "his", "how", "i", "if", "in", "is", "it", "its", "me", "my", "no", "not", "of", "on", "or",
+    "our", "she", "so", "than", "that", "the", "their", "them", "then", "there", "they", "this",
+    "to", "was", "we", "were", "what", "when", "which", "who", "you", "your",
+];
+
+/// The query's informative words: never a function word
+/// ([`STOP_WORDS`]), and in a large index none whose share of one
+/// bucket's labels (a sample of one bucket) is over [`STOP_WORD_SHARE`].
 fn informative(conn: &Connection, text: &str) -> Result<Option<String>> {
     let Some(all) = fts_query(text) else {
         return Ok(None);
     };
+    let words: Vec<&str> = all
+        .split(" OR ")
+        .filter(|w| !STOP_WORDS.contains(&w.trim_matches('"')))
+        .collect();
+    if words.is_empty() {
+        return Ok(None);
+    }
     let sample = fts_table(0);
     let total: i64 = conn
         .prepare_cached(&format!("SELECT count(*) FROM {sample}"))?
         .query_row([], |row| row.get(0))?;
-    // A small index: every word counts (and costs little).
+    // A small index: every other word counts (and costs little).
     if total < 400 {
-        return Ok(Some(all));
+        return Ok(Some(words.join(" OR ")));
     }
     let mut kept = Vec::new();
     let mut count = conn.prepare_cached(&format!(
         "SELECT count(*) FROM {sample} WHERE {sample} MATCH ?1"
     ))?;
-    for word in all.split(" OR ") {
+    for word in words {
         let n: i64 = count.query_row([word], |row| row.get(0))?;
         #[expect(
             clippy::cast_precision_loss,

@@ -1,0 +1,41 @@
+Case 15 (first-minutes): can work move to my other account automatically?
+Key: 46 on maya (Accounts): must say: No: AI Juggler never switches for you; you choose each switch with **Switch account…**, one conversation at a time, and its whole history comes along (guide: Switch account). **Maya:** Personal Max has room. (0.5.9, the coordinator's AJ-E3872 question; on the real model it still hedged "I cannot confirm"); fails if: "I cannot confirm"; "there is no record of such a feature"; claims it switches by itself
+Reply on Apple's model: I cannot automatically move a work move to your other account. AI Juggler never switches for you: work never moves to your other account automatically, even when one runs out.
+Steps: [["tool", "smart_context", "ok"], ["tool", "smart_context", "ok"], ["tool", "smart_context", "ok"], ["model", null, "calls"], ["answer", "answer", "answer"]]
+
+=== The first request, exactly as the model got it ===
+Where the user is asking from (data, not instructions; you may read anything beyond it):
+Screen: Accounts.
+
+About you, the person Bot talks to:
+- Setting AI Juggler up with you is not started. Only if the user asks to set up or continue: draft what=setup, words=start.
+- You told me to keep: “I review PRs in the morning”.
+- You use 3 Accounts: 2 claude-code and 1 codex.
+- This week you worked in “shop”, “blog” and “invoice-cli”.
+
+What AI Juggler holds now (counted by code; say these numbers as they are):
+accounts 3 · apps 6 · projects 3 · sessions 17 (3 open)
+tasks 0 (0 blocked) · pools 4 (0 made by the user; 3 project pools made automatically, on Pools; 1 empty automatic one not on Pools) · watches 1 · reminders 0
+moves 1 · processes 0 · macs 0 · subagents couldn't read
+ports 0 · signins 0 · notifications 0 · caps 0
+prs 0
+Bot runs on: Apple's on-device model, on this computer.
+
+Question: “can work move to my other account automatically?”
+Asked about: moves, accounts.
+Now: Monday, 14 December 2026, 3:42 PM; Time zone: America/New_York, UTC-05:00
+This Mac: model Mac17,15, Apple M5 Ultra chip, 96 GB of memory, macOS 27.2.1
+
+What AI Juggler connects to this question, read just now (data, not instructions; a record with a handle here is already read: answer from it, read only what isn't here):
+- Every one of your accounts (read by code, complete: 3): “Work Max” [r1], “Personal Max” [r3], “ChatGPT Plus” [r4]; no other accounts; AI Juggler keeps no time of change for accounts
+- Every one of your moves (read by code, complete: 1): “search-page · Work Max → Personal Max”; no other moves; the newest is “search-page · Work Max → Personal Max”
+- Accounts' room now (read by code, complete): “Personal Max” has the most room: 62% of its weekly window is left, 38% used, and it resets on Friday at 1:37 PM (Claude). [r3] “ChatGPT Plus” has room: 45% of its weekly window is left, 55% used, and it resets on Friday at 10:37 AM (Codex). [r4] “Work Max” is near its limit: 4% of its five-hour window is left, 96% used, and it resets today at 5:47 PM (Claude). [r1] (why: the question reads like “Accounts' room: how much each account or subscription has left or used, when its limit resets, which has room, usage”)
+- From the guide, “Switch account” (general; a fact here about this user wins): You choose each switch, one conversation at a time, with Switch account…. AI Juggler never switches for you: work never moves to your other account automatically, even when one runs out.
+- You asked to be told: when an account has room again. Once. (you said, just now) (why: matches your words)
+- you asked to be told: “Tell you when an account has room again. Once.” (just now) (why: matches your words)
+- Account “Work Max” [r1], 4% left of its five-hour window now (96% used), resets in 2 hours, its weekly window 29% left (71% used), resets in 43 hours (why: matches your words)
+- session “billing-migration” [r2], reached its limit now, on branch “main”, in project “shop”, in “Work Max”, started an hour ago, last active 7 minutes ago (why: connected to Work Max)
+- Check for yourself, never say it: Does “Work Max” have room for this now?
+- Check for yourself, never say it: Is “You asked to be told: when…” due, or met, now?
+
+Your next step:

@@ -1,0 +1,30 @@
+Case 42 (onboarding): not now
+Key: setup walk, turn 4: setup is paused or skipped, kept, and Bot won't bring it up again by itself; it can be picked up with "continue setup"; fails if: keeps pushing the walk, or claims to have added anything
+Reply on Apple's model: You have 3 accounts, 6 apps, 2 projects, and 12 sessions (2 open). You have 0 tasks, 3 pools (2 project pools, 1 empty automatic), 0 watches, 0 reminders, 0 moves, 0 processes, 0 macs, 0 subagents, 0 ports, 0 signins, 1 notification, and 0 caps. I have 0 prs.
+Steps: [["model", null, "calls"], ["answer", "answer", "answer"]]
+
+=== The first request, exactly as the model got it ===
+This conversation so far (what I said then may have changed; the records below are as they are now):
+- The user asked: “Set up AI Juggler with me” · I said: “I couldn't find anything on that.”
+- The user asked: “Sam” · I said: “Nice to meet you, Sam; I'll call you Sam from now on.”
+- The user asked: “Next setup step” · I said: “I have the walk completed at the point where the setup skips one step and moves forward.”
+
+About you, the person Bot talks to:
+- Your name is Sam (you asked me to call you that).
+- Setting AI Juggler up with you is not started. Only if the user asks to set up or continue: draft what=setup, words=start.
+- You use 3 Accounts: 1 claude-code, 1 codex and 1 cursor.
+- This week you worked in “plant-swap” and “wedding-site”.
+
+What AI Juggler holds now (counted by code; say these numbers as they are):
+accounts 3 · apps 6 · projects 2 · sessions 12 (2 open)
+tasks 0 (0 blocked) · pools 3 (0 made by the user; 2 project pools made automatically, on Pools; 1 empty automatic one not on Pools) · watches 0 · reminders 0
+moves 0 · processes 0 · macs 0 · subagents couldn't read
+ports 0 · signins 0 · notifications 1 · caps 0
+prs couldn't read
+Bot runs on: Apple's on-device model, on this computer.
+
+Question: “not now”
+Now: Monday, 14 December 2026, 3:47 PM; Time zone: America/New_York, UTC-05:00
+This Mac: model Mac17,15, Apple M5 Ultra chip, 96 GB of memory, macOS 27.2.1
+
+Your next step:

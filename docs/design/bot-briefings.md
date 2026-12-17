@@ -182,6 +182,8 @@ report is best effort (the speed ruling: only over 60 s per call fails).
 | A huge or binary doc | The allowlist, the size cap, a UTF-8 check |
 | Too many projects for the engine | At most 6 model-written groups, the rest one code line |
 | No AI engine | Bot reports stay off as today (the Bot panel is setup only) |
+| A sentence that tells nothing ("“shop-api” is moving, and the fact that it is described as moving shows it is progressing.", 0.5.9's 7:00 AM report) | 0.5.10, `reports/facts.rs`: every sentence carries a fact its cited records, their agents' notes or the project's docs hold: a number, an outcome its record holds, or two words of what those say, names and a briefing's words about itself taken out. An empty sentence is dropped (never counted as a fault of the facts) and code's line takes its place: what changed (turns, tasks, a merge), else its agent's note or its docs' first sentence; with none, the group shows its verdict and link only |
+| A note claimed where no agent gave one ("The agent's note says…") | The same check: an English sentence that speaks of a note is no fact unless a cited record's agent gave one |
 
 ## 9. The gate (D-188, D-190, D-194)
 
@@ -306,3 +308,50 @@ words and a project's note give no figure.
 **A project moving only through turns and its agent's note** gets a group: its turns and the note
 (as data) are its evidence. It gets no percentage. An answered note is news on its own: a window
 whose only movement is a noted session still gets its report; turns alone still don't.
+
+## 14. Found on the maintainer's install (0.5.10, step 6)
+
+The 0.5.9 report at 7:00 AM (Apple's engine, three projects) logged `route="single"
+looped="unchecked"`: each project's loop was refused, and the structured call's filler went out. The
+pipeline was audited before the model (the standing rule), with every loop request and answer recorded
+on Apple's model (`reports/real_model_brief_tests.rs`: Rosa's report day, Maya's morning, NA1's night,
+the persona bank's five worlds):
+
+- **The loop's answer is a plain reply.** Under the native protocol Apple's model ends with prose, not
+  the `answer` tool; code cites each sentence by the records it names, so a sentence that names only the
+  project ("“fernleaf-shop” is moving, with …") cited nothing, and the briefer refused the whole draft.
+  Now each loop sentence is kept or dropped on its own (`briefer::loop_sentences`): one that names only
+  the project cites the project's records (the run was given only those), a straight-quoted name is put
+  in its curly quotes, and a sentence that cites another project, gives an unmeasured figure or tells no
+  fact is dropped; code's lines tell what it left out, and a measured figure the loop didn't give leads.
+- **The question asked for what wasn't there.** It always asked for "what its agent's own note says"
+  and "one sentence for each thing waiting on me". On a project whose sessions only worked, with no
+  note and nothing waiting, Apple's model obliged by inventing: the docs became "the agent's note",
+  and a session that only worked "asks whether the project is moving". The checks dropped those
+  sentences, rightly, and the project fell to code's line. The question is now built from the
+  project's own facts (`briefing::loop_question`): a note is asked for only when one came, a wait
+  only when a session waits (its question only when it asks one), and a quiet project is asked what
+  its sessions did and what its docs say it is for. "Cite the records' handles" also led the model to
+  write "(handle r1)" in its prose, refused twice as internals; the question now says to cite by
+  handle in the answer, never in a sentence.
+- **Why each loop answer was judged as it was** is logged (`report drafted … judged="answer,…"`), so
+  a refusal on a real install names its check.
+- **Sessions still working get no note** (never interrupted). The still-working line says so: "3
+  sessions still working; their notes come in the next report"; each is asked in a later report once
+  idle with a turn in its window.
+- **The header reads the latest word**: a report posted after the last time of day's check (an event's
+  or the user's return) replaces "Checked at …: nothing new since …", and a past day is said as a
+  sentence says it ("Checked yesterday at 6:00 PM: nothing new since yesterday's 5:04 PM report").
+- **What a note says is left is the briefing's own field.** Asked in the loop's question, the
+  "left" was told or not by chance, and Rosa's German report left it out; a check by English words
+  can't see a German note. When a project's records carry a note, the structured briefing is asked
+  once more for its `left` field, written in the reader's language, and that sentence follows the
+  loop's first one, citing the noted records (`briefer::noted_left`). It passes the same checks as
+  every sentence and is skipped when the loop already said it (`bot::repeats::all_said`). A report
+  drafted again (another reader's dropped sentence is redrafted, not told in code's English) keeps
+  the "left" the first draft checked: on Apple's model the second structured call told it in other
+  words ("Warenkorbseite" for the note's checkout page), which no fact of the note holds.
+- **Nothing is said twice** (Bot's answers too). The model put the Floor's fact line in its own
+  sentence and code added the line again. Once code's lines are in, a clause whose words and
+  numbers an earlier clause already holds is left out (`bot::repeats`), by words, in any language;
+  the gate fails a clause said twice (`gate_case::said_twice`, must-pass 74).

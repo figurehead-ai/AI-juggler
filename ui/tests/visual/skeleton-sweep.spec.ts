@@ -18,9 +18,24 @@ const SCREENS = ["projects", "pools", "tasks", "floor", "history", "accounts", "
 /** The skeletons on screen now, each named by its nearest test id. */
 function skeletonsNow(page: Page): Promise<string[]> {
   return page.evaluate(() => {
+    // AJ-E1559: an app's icon out of view (scrolled away, or clipped by
+    // a scrolling box) keeps a still square and isn't read until it comes
+    // into view (AJ-E805): it isn't shown, so it isn't counted.
+    const inView = (el: Element) => {
+      const box = el.getBoundingClientRect();
+      let [top, left, bottom, right] = [Math.max(box.top, 0), Math.max(box.left, 0), Math.min(box.bottom, innerHeight), Math.min(box.right, innerWidth)];
+      for (let up = el.parentElement; up && bottom > top && right > left; up = up.parentElement) {
+        const style = getComputedStyle(up);
+        if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+        const clip = up.getBoundingClientRect();
+        [top, left, bottom, right] = [Math.max(top, clip.top), Math.max(left, clip.left), Math.min(bottom, clip.bottom), Math.min(right, clip.right)];
+      }
+      return bottom > top && right > left;
+    };
     const shown = (el: Element) => {
       const box = el.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) return false;
+      if (el.matches('[data-testid="app-icon"]') && !inView(el)) return false;
       const style = getComputedStyle(el);
       return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0;
     };

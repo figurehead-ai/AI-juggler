@@ -3,23 +3,12 @@ name: Fuzz
 # AJ-E2008: the parsers of untrusted input, fuzzed every night, time-boxed
 # (≤ 30 minutes in all), each target's corpus kept between runs. A crash
 # uploads its input and fails the run: crashes are release blockers
-# (QUALITY.md). Pull requests that touch fuzz/ build the targets only.
+# (QUALITY.md). No pull request runs it (ci.yml's `on:` says why).
 
 on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
-  pull_request:
-    # The fuzz targets' own folder, and the crates whose parsers they fuzz:
-    # a change to a fuzzed parser builds its targets on the pull request.
-    paths:
-      - "fuzz/**"
-      - ".github/workflows/fuzz.yml"
-      - "crates/juggler-core/src/**"
-      - "crates/juggler-adapter/src/**"
-      - "crates/juggler-adapters/src/**"
-      - "crates/juggler-account/src/**"
-      - "crates/juggler-link/src/**"
 
 permissions:
   contents: read

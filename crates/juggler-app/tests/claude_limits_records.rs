@@ -686,6 +686,7 @@ fn the_cadence_keeps_every_account_fresh_and_counts_its_folders_together() {
         id: id.into(),
         account: account.map(str::to_owned),
         on: true,
+        askable: true,
         asked_ms: None,
         newest_ms: newest,
     };
@@ -721,6 +722,103 @@ fn the_cadence_keeps_every_account_fresh_and_counts_its_folders_together() {
     let other = folder("cli", Some("acct:5"), None);
     assert_eq!(due(&[asked.clone(), off.clone()], now), None);
     assert_eq!(due(&[asked, off, other], now).as_deref(), Some("cli"));
+}
+
+/// 0.5.10 (the maintainer's install after 0.5.9: one probe line in a
+/// morning, every Claude reading 4 to 67 hours old, Codex's 17 days): the
+/// cadence on their shape. Seven Claude folders (six whose CLI sign-in
+/// has ended, so each run says `signed_out` and leaves no reading), Codex,
+/// Grok (its runs fail), and Kimi Code, Muse, OpenCode and Z Code, which
+/// can't be asked here; none read yet. Replayed a second at a time for
+/// three hours, each run 20 s: every folder that can be asked is asked
+/// within its first cycle and then once per cadence (none starves), one
+/// that can't is never named, and the app-launch route gets its turn in
+/// every cadence.
+#[test]
+fn on_the_maintainers_shape_every_askable_folder_is_asked_and_none_starves() {
+    use juggler_app::features::quota::probe::{EVERY_MS, Weighed, due};
+    const RUN_MS: i64 = 20_000;
+    let start = 10_000_000_000_i64;
+    // (folder, can be asked, its run brings a reading)
+    let mut shape: Vec<(String, bool, bool)> = (1..=6)
+        .map(|n| (format!("claude-lapsed-{n}"), true, false))
+        .collect();
+    shape.push(("claude-signed-in".into(), true, true));
+    shape.push(("codex".into(), true, true));
+    shape.push(("grok".into(), true, false));
+    for name in ["kimi", "muse", "opencode", "zcode"] {
+        shape.push((name.into(), false, false));
+    }
+    let mut folders: Vec<Weighed> = shape
+        .iter()
+        .map(|(id, askable, _)| Weighed {
+            id: id.clone(),
+            account: Some(format!("acct:{id}")),
+            on: true,
+            askable: *askable,
+            asked_ms: None,
+            newest_ms: None,
+        })
+        .collect();
+    let mut asks: std::collections::HashMap<String, Vec<i64>> = Default::default();
+    let mut launch_turns: Vec<i64> = Vec::new();
+    let mut running: Option<(usize, i64)> = None;
+    let mut now = start;
+    while now < start + 3 * 3_600_000 {
+        if let Some((at, ends)) = running {
+            if now >= ends {
+                // `record` stamps the run when it ends.
+                folders[at].asked_ms = Some(now);
+                if shape[at].2 {
+                    folders[at].newest_ms = Some(now);
+                }
+                running = None;
+            }
+        } else if let Some(id) = due(&folders, now) {
+            let at = folders.iter().position(|f| f.id == id).unwrap();
+            asks.entry(id).or_default().push(now);
+            running = Some((at, now + RUN_MS));
+        } else {
+            launch_turns.push(now);
+        }
+        now += 1_000;
+    }
+    let askable = shape.iter().filter(|(_, can, _)| *can).count() as i64;
+    let longest_gap = EVERY_MS + askable * (RUN_MS + 1_000);
+    for (id, can, _) in &shape {
+        let times = asks.get(id).cloned().unwrap_or_default();
+        if !can {
+            assert!(times.is_empty(), "{id} can't be asked, yet it was named");
+            continue;
+        }
+        assert!(
+            times
+                .first()
+                .is_some_and(|first| first - start <= askable * (RUN_MS + 1_000)),
+            "{id} wasn't asked in the first cycle: {times:?}"
+        );
+        for pair in times.windows(2) {
+            assert!(
+                pair[1] - pair[0] <= longest_gap,
+                "{id} waited {} min between two asks",
+                (pair[1] - pair[0]) / 60_000
+            );
+        }
+        assert!(
+            times.len() >= 9,
+            "{id} asked only {} times in 3 h",
+            times.len()
+        );
+    }
+    for cycle in 0..12 {
+        let from = start + cycle * EVERY_MS;
+        assert!(
+            launch_turns
+                .iter()
+                .any(|at| (from..from + EVERY_MS).contains(at)),
+            "the app-launch route had no turn in cadence {cycle}"
+        );
+    }
 }
 
 #[test]

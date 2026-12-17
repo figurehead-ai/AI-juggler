@@ -874,13 +874,28 @@ impl ToolRuntime for ClaudeCodeAdapter {
         ))
     }
     /// AJ-E3013: a Claude app profile's Code-tab sessions, attested from
-    /// Claude Code's own registry and the app's own record.
-    fn desktop_peer(&self) -> Option<&dyn juggler_adapter::peer::DesktopPeer> {
-        Some(&crate::claude_peer::ClaudeAppPeer)
+    /// Claude Code's own registry and the app's own record; AJ-E3015
+    /// (D-198): a CLI App's sessions, from the registry and Claude Code's
+    /// own running code, however each was opened.
+    fn app_peer(
+        &self,
+        kind: juggler_adapter::peer::AppKind,
+    ) -> Option<&dyn juggler_adapter::peer::AppPeer> {
+        Some(match kind {
+            juggler_adapter::peer::AppKind::Desktop => &crate::claude_peer::ClaudeAppPeer,
+            juggler_adapter::peer::AppKind::Cli => &crate::claude_cli_peer::ClaudeCliPeer,
+        })
     }
-    /// AJ-E3013: the plugin folder `skills/ai-juggler/` (Route A).
-    fn desktop_connector(&self) -> Option<&dyn juggler_adapter::connector::DesktopConnector> {
-        Some(&crate::claude_connector::ClaudeAppConnector)
+    /// AJ-E3013: the plugin folder `skills/ai-juggler/` (Route A), in a
+    /// desktop profile's or a CLI App's own Claude Code folder alike.
+    fn app_connector(
+        &self,
+        kind: juggler_adapter::peer::AppKind,
+    ) -> Option<&dyn juggler_adapter::connector::AppConnector> {
+        Some(match kind {
+            juggler_adapter::peer::AppKind::Desktop => &crate::claude_connector::ClaudeAppConnector,
+            juggler_adapter::peer::AppKind::Cli => &crate::claude_connector::ClaudeCliConnector,
+        })
     }
 }
 

@@ -1,7 +1,8 @@
 //! AJ-E3013 (D-116, D-119; `docs/research/desktop-pool-members.md` §2
-//! Route A): AI Juggler's connector for a Claude app profile's Code tab.
+//! Route A): AI Juggler's connector for a Claude app profile's Code tab,
+//! and (AJ-E3015, D-198) for a Claude Code CLI App: the same files.
 //!
-//! One folder in the profile's own Claude Code folder,
+//! One folder in the profile's (or CLI App's) own Claude Code folder,
 //! `<CLAUDE_CONFIG_DIR>/skills/ai-juggler/`, which Claude Code loads as the
 //! plugin `ai-juggler@skills-dir` with no approval of its own (the user's
 //! consent is AI Juggler's card):
@@ -15,7 +16,7 @@
 //! (`.claude.json`, `settings.json`): Remove deletes the files it wrote.
 
 use juggler_adapter::adapter::shell_quote;
-use juggler_adapter::connector::{ConnectorInput, ConnectorPart, ConnectorPlan, DesktopConnector};
+use juggler_adapter::connector::{AppConnector, ConnectorInput, ConnectorPart, ConnectorPlan};
 use juggler_adapter::inventory::GetIt;
 
 /// The connector's folder, inside the profile's Claude Code folder.
@@ -39,9 +40,27 @@ const HOOK_TIMEOUT: u64 = 5;
 /// The Claude app's connector.
 pub struct ClaudeAppConnector;
 
-impl DesktopConnector for ClaudeAppConnector {
+impl AppConnector for ClaudeAppConnector {
     fn plan(&self, input: &ConnectorInput<'_>) -> ConnectorPlan {
         plan(input)
+    }
+}
+
+/// A Claude Code CLI App's connector: the same files, in its own folder,
+/// with its own words for when sessions pick it up and how to add it by
+/// hand.
+pub struct ClaudeCliConnector;
+
+impl AppConnector for ClaudeCliConnector {
+    fn plan(&self, input: &ConnectorInput<'_>) -> ConnectorPlan {
+        let mut plan = plan(input);
+        "New sessions in this app get it when they start; sessions open now get it when they next start.".clone_into(&mut plan.picked_up);
+        plan.guide.steps = vec![
+            "In a terminal, start Claude Code with this app's settings folder.".to_owned(),
+            "Type /plugin marketplace add figurehead-ai/AI-juggler, then install ai-juggler (for your user).".to_owned(),
+            "Start a new session: AI Juggler sees it join the pool.".to_owned(),
+        ];
+        plan
     }
 }
 
@@ -165,6 +184,29 @@ mod tests {
             assert!(!text.contains("TOKEN"), "no key in any file");
         }
         assert!(plan.parts[1].path().ends_with("skills/pool-tasks/SKILL.md"));
+    }
+
+    /// AJ-E3015: a CLI App gets the very same files; only its words differ.
+    #[test]
+    fn a_cli_app_gets_the_same_files_with_its_own_words() {
+        let input = ConnectorInput {
+            agent: Path::new("/Applications/AI Juggler.app/Contents/MacOS/juggler-agent"),
+            socket: Path::new("/Users/u/Library/Application Support/AI Juggler/agent/bridge.sock"),
+            version: "0.5.10",
+            server: "juggler",
+            tools: &["whoami"],
+        };
+        let desktop = ClaudeAppConnector.plan(&input);
+        let cli = ClaudeCliConnector.plan(&input);
+        assert_eq!(desktop.parts, cli.parts);
+        assert!(!cli.picked_up.contains("Code-tab"), "{}", cli.picked_up);
+        assert!(
+            cli.guide
+                .steps
+                .iter()
+                .all(|step| !step.contains("Claude app"))
+        );
+        assert_eq!(desktop.guide.command, cli.guide.command);
     }
 
     /// L9: with AI Juggler moved or removed, each hook in the written

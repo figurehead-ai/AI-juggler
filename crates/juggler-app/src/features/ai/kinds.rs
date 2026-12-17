@@ -453,7 +453,8 @@ pub fn asked(question_words: &[String]) -> Vec<Kind> {
 /// run starts with ("Asked about:", a listing). It routes no answer,
 /// action or loop path; meaning ranking runs beside it, and the This Mac
 /// line goes in with every question whatever this says.
-fn this_computer(question_words: &[String]) -> bool {
+#[must_use]
+pub fn this_computer(question_words: &[String]) -> bool {
     const OWN: [&str; 9] = [
         "this", "my", "our", "dieser", "diesem", "diesen", "mein", "meinem", "meinen",
     ];

@@ -16,6 +16,7 @@ import type { AiJobInfo } from "./AiJobInfo";
 import type { AlertEventInfo } from "./AlertEventInfo";
 import type { AnswerInput } from "./AnswerInput";
 import type { AppInfo } from "./AppInfo";
+import type { AppLaunchBlock } from "./AppLaunchBlock";
 import type { AppUserInfo } from "./AppUserInfo";
 import type { AppliedInfo } from "./AppliedInfo";
 import type { ApprovalInfo } from "./ApprovalInfo";
@@ -32,9 +33,11 @@ import type { BotMemoriesInfo } from "./BotMemoriesInfo";
 import type { BotMemoryDetailInfo } from "./BotMemoryDetailInfo";
 import type { BotMemoryItemInfo } from "./BotMemoryItemInfo";
 import type { BotMemoryMapInfo } from "./BotMemoryMapInfo";
+import type { BotMemorySubjectInfo } from "./BotMemorySubjectInfo";
 import type { BotMemorySummaryInfo } from "./BotMemorySummaryInfo";
 import type { BotMentionInfo } from "./BotMentionInfo";
 import type { BotPageInfo } from "./BotPageInfo";
+import type { BotSetupInfo } from "./BotSetupInfo";
 import type { BotStepLineInfo } from "./BotStepLineInfo";
 import type { BotTopicInfo } from "./BotTopicInfo";
 import type { BotTopicUsageInfo } from "./BotTopicUsageInfo";
@@ -481,8 +484,12 @@ export interface Commands {
   bot_memory_detail: { args: { key: string }; result: BotMemoryDetailInfo | null };
   /** Write features::bot::memory_commands::bot_memory_forget_all */
   bot_memory_forget_all: { args: Record<string, never>; result: BotForgotAllInfo };
+  /** Write features::bot::memory_commands::bot_memory_forget_item */
+  bot_memory_forget_item: { args: { key: string }; result: void };
   /** Read features::bot::memory_commands::bot_memory_page */
-  bot_memory_page: { args: { tier?: string | null; origin?: string | null; words?: string | null; page: PageRequest }; result: Page<BotMemoryItemInfo> };
+  bot_memory_page: { args: { tier?: string | null; sort?: string | null; subject?: string | null; words?: string | null; page: PageRequest }; result: Page<BotMemoryItemInfo> };
+  /** Read features::bot::memory_commands::bot_memory_subjects */
+  bot_memory_subjects: { args: { tier?: string | null; sort?: string | null; words?: string | null; page: PageRequest }; result: Page<BotMemorySubjectInfo> };
   /** Read features::bot::memory_commands::bot_memory_summary */
   bot_memory_summary: { args: Record<string, never>; result: BotMemorySummaryInfo };
   /** Read features::bot::mention::bot_mention */
@@ -497,6 +504,16 @@ export interface Commands {
   bot_run_steps: { args: { run: string; page: PageRequest }; result: Page<BotStepLineInfo> };
   /** Read features::bot::search::bot_search */
   bot_search: { args: { text: string }; result: SearchRecordsInfo };
+  /** Write features::bot::setup_commands::bot_setup_again */
+  bot_setup_again: { args: Record<string, never>; result: BotSetupInfo };
+  /** Read features::bot::setup_commands::bot_setup_get */
+  bot_setup_get: { args: Record<string, never>; result: BotSetupInfo };
+  /** Write features::bot::setup_commands::bot_setup_mark */
+  bot_setup_mark: { args: { topic: string; act: string }; result: BotSetupInfo };
+  /** Write features::bot::setup_commands::bot_setup_offered */
+  bot_setup_offered: { args: Record<string, never>; result: BotSetupInfo };
+  /** Write features::bot::setup_commands::bot_setup_skip */
+  bot_setup_skip: { args: Record<string, never>; result: BotSetupInfo };
   /** Write features::bot::commands::bot_stop */
   bot_stop: { args: { ask: string }; result: boolean };
   /** Read features::bot::commands::bot_topic_usage */
@@ -1137,6 +1154,8 @@ export interface Commands {
   providers_list: { args: Record<string, never>; result: ProviderInfo[] };
   /** Read features::quality::commands::quality_rollup */
   quality_rollup: { args: { folders: string[] }; result: AccountQualityInfo };
+  /** Read features::quota::commands::quota_app_launch_block */
+  quota_app_launch_block: { args: Record<string, never>; result: AppLaunchBlock | null };
   /** Read features::quota::capture::quota_capture_preview */
   quota_capture_preview: { args: { accountId: string }; result: CapturePreviewInfo };
   /** Read features::quota::capture::quota_capture_status */

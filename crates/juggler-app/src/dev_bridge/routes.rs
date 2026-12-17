@@ -234,6 +234,7 @@ read_routes! {
     "dashboard_stats" => async_result features::dashboard::commands::dashboard_stats(state);
     "quota_display" => async_result features::quota::commands::quota_display(state; account: String);
     "quota_display_all" => async_result features::quota::commands::quota_display_all(state);
+    "quota_app_launch_block" => async_result features::quota::commands::quota_app_launch_block(state);
     "quota_capture_status" => async_result features::quota::capture::quota_capture_status(state; account_id: String);
     "quota_capture_preview" => async_result features::quota::capture::quota_capture_preview(state; account_id: String);
     "quota_probe_status" => async_result features::quota::probe::quota_probe_status(state; account_id: String);
@@ -465,12 +466,20 @@ pub const NOT_SERVED: &[(&str, &str)] = &[
         "What Bot remembers is the user's own words (ADR-0037 §9: never off this Mac's own process); the real window walks it",
     ),
     (
+        "features::bot::setup_commands::bot_setup_get",
+        "where the setup walk with Bot stands, part of Bot's conversation, which stays in the app's window (ADR-0037 §9, as bot_page); the real window walks it",
+    ),
+    (
         "features::bot::memory_commands::bot_memory_summary",
         "the memory screen's counts, part of Bot's memory, which stays in the app's window (ADR-0037 §9, as bot_memories); the real window walks it",
     ),
     (
         "features::bot::memory_commands::bot_memory_page",
         "the memory screen's list is the user's own words (ADR-0037 §9: never off this Mac's own process, as bot_memories); the real window walks it",
+    ),
+    (
+        "features::bot::memory_commands::bot_memory_subjects",
+        "the memory screen's subjects name what the user's memories are about (ADR-0037 §9, as bot_memories); the real window walks it",
     ),
     (
         "features::bot::memory_commands::bot_memory_detail",

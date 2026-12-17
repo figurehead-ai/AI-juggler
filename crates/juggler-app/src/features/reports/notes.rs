@@ -20,9 +20,13 @@
 //! 4. **Wait** up to [`WAIT`] for all of them at once; a late answer is
 //!    kept for the next report ([`note_turns::LATE_MAX_MS`]).
 //! 5. **Store** each answer as data: guarded (an order in it is taken
-//!    out), its secrets masked, at most [`NOTE_LINES_MAX`] lines, kept as
-//!    the project's `agent-note` fact in the world model (untrusted, the
-//!    agent's words).
+//!    out), its secrets masked, at most [`NOTE_LINES_MAX`] lines, quoted
+//!    by the report as the agent's words. Bot memory v2 (§10a, 0.5.10):
+//!    that the agent reported its progress is an Event (`progress_note`,
+//!    its session and project, keyed through the identity step, counted
+//!    and dated, the note's id its evidence); the words themselves are
+//!    another agent's, so they are never a memory's words and never
+//!    indexed as trusted ([`event_of`]).
 //! 6. **Never fed back** ([`note_turns`]): the turn is marked, and every
 //!    activity reader skips it.
 
@@ -592,57 +596,76 @@ fn received_from(state: &Arc<AppState>, caller: &str, text: &str, worked: bool, 
     let Some(turn) = state.notes.answered(caller, now, Some(answer), worked) else {
         return false;
     };
-    keep(state, &turn);
+    remembered(state, &turn);
     if let Ok(storage) = state.storage.lock() {
         state.notes.save(&storage);
     }
     true
 }
 
-/// The note as the project's `agent-note` fact (§4: one per session, a
-/// newer one supersedes it): the agent's words, untrusted, about its
-/// project.
-fn keep(state: &Arc<AppState>, turn: &NoteTurn) {
-    let Some(answer) = &turn.answer else {
-        return;
-    };
-    let key = fact_key(&turn.session);
-    let at = turn.answered_ms.unwrap_or(turn.asked_ms);
-    let mut node = gyrus::NewNode::new("fact", &key, gyrus::Label::Untrusted(answer.clone()), at);
-    node.authority = gyrus::Authority::Agent;
-    node.props = serde_json::json!({
-        "fact": key,
-        "source": format!("agent-note:{}", turn.session),
-        "asked_ms": turn.asked_ms,
-        "answered_ms": at,
-    });
-    let mut batch = gyrus::Batch::new();
-    batch.node(node);
-    if let Some(project) = &turn.project {
-        batch.link(gyrus::NewLink::new(
-            &key,
-            "about",
-            &format!("project:{project}"),
-            &format!("agent-note:{}", turn.id),
-        ));
-    }
-    if let Ok(storage) = state.storage.lock() {
-        let (_, refused) = state.world.write_counted(state, &storage, &batch, at);
-        if refused > 0 {
-            tracing::warn!(target: "juggler::reports", refused, "an agent's note wasn't kept whole");
+/// The event a note records: its agent reported its progress, about its
+/// session (and its project), at the answer's time, the note's id its
+/// evidence. No words: the agent's are never a memory's (the write path
+/// refuses them), and the report quotes them from the note itself.
+#[must_use]
+pub fn event_of(turn: &NoteTurn) -> Option<crate::features::ai::world::gate::Candidate> {
+    use crate::features::ai::world::gate::{Candidate, Provenance, What};
+    turn.answer.as_ref()?;
+    let event = crate::features::ai::world::pack::event(PROGRESS_NOTE)?;
+    let mut roles = Vec::new();
+    for role in event.roles {
+        // Its session is the subject; its other role is the session's
+        // project.
+        let id = if role.name == event.subject_role {
+            Some(turn.session.as_str())
+        } else {
+            turn.project.as_deref()
+        };
+        if let Some(id) = id.filter(|i| !i.trim().is_empty()) {
+            roles.push((role.name.to_owned(), id.to_owned()));
         }
     }
+    Some(Candidate {
+        what: What::Event {
+            kind: event.name.to_owned(),
+            roles,
+            qualities: Vec::new(),
+            fields: Vec::new(),
+        },
+        at_ms: turn.answered_ms.unwrap_or(turn.asked_ms),
+        provenance: Provenance::Module {
+            name: NOTE_SOURCE.to_owned(),
+            id: format!("note:{}", turn.id),
+        },
+    })
 }
 
-/// A session's note fact's key (its id hashed: a key holds no spaces).
-#[must_use]
-pub fn fact_key(session: &str) -> String {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in session.bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
+/// The registry's event for an agent's progress note.
+const PROGRESS_NOTE: &str = "progress_note";
+/// The module the registry names as its source.
+const NOTE_SOURCE: &str = "reports";
+
+/// The note's event, through the write path (its session and project
+/// keyed by the identity step); nothing when the world isn't ready or
+/// doesn't hold the session yet.
+fn remembered(state: &Arc<AppState>, turn: &NoteTurn) {
+    let Some(candidate) = event_of(turn) else {
+        return;
+    };
+    if let Ok(storage) = state.storage.lock() {
+        let written = crate::features::ai::world::memories::write(
+            state,
+            &storage,
+            std::slice::from_ref(&candidate),
+            candidate.at_ms,
+        );
+        if written
+            .iter()
+            .any(|w| matches!(w, crate::features::ai::world::gate::Written::Refused(_)))
+        {
+            tracing::warn!(target: "juggler::reports", "an agent's note wasn't counted");
+        }
     }
-    format!("fact:agent-note:{hash:016x}")
 }
 
 /// "7:58 PM" in `zone`.
@@ -671,6 +694,28 @@ pub fn gather(state: &Arc<AppState>, seed: &Seed, now_ms: i64) -> Vec<Note> {
         WAIT,
         &crate::features::schedule::zone::local(),
     )
+}
+
+/// AJ-E3878 (0.5.10, the maintainer: "3 sessions still working; their
+/// notes come in the next report"): the window's sessions not asked for
+/// their note because they were working, with the setting on. Each is
+/// asked in a later report, once idle with a turn in its window
+/// ([`decide`]: a working session is never interrupted); none when the
+/// setting is off.
+#[must_use]
+pub fn asked_next(state: &crate::state::AppState, seed: &Seed) -> u32 {
+    let on = state.storage.lock().is_ok_and(|storage| enabled(&storage));
+    if !on {
+        return 0;
+    }
+    let busy = seed
+        .groups()
+        .iter()
+        .flat_map(|group| group.records.iter())
+        .filter_map(|id| seed.rows.iter().find(|r| r.id == *id))
+        .filter(|row| row.state == Some(BotState::Working))
+        .count();
+    u32::try_from(busy).unwrap_or(u32::MAX)
 }
 
 /// [`gather`] with its routes, its wait and its zone given (tests).

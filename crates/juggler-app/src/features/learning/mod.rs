@@ -20,6 +20,7 @@
 //!   database (every backup scrub and the cloud copy empty them), and an
 //!   observed record never travels as a setting.
 
+pub mod behaviour;
 pub mod commands;
 pub mod derive;
 
@@ -429,6 +430,9 @@ pub fn pass(state: &Arc<AppState>) -> Passed {
                 .inspect_err(|error| tracing::debug!(%error, "learning: the pass stopped"))
                 .unwrap_or_default();
             link_written(state, &storage, &keys, now);
+            // Bot memory v2 §10a: each act an Event, each thing acted on
+            // a behaviour Pattern.
+            let _ = behaviour::pass(state, &storage, now);
             passed
         },
     )
@@ -533,7 +537,9 @@ pub fn forget_one(
 }
 
 /// Forget what Bot learned (§7.5): every observation and every observed
-/// record (all versions, its entities and index entries), with
+/// record (all versions, its entities and index entries), and (Bot memory
+/// v2, 0.5.10) every Event and Pattern learning recorded and every
+/// reflection Bot wrote itself, with
 /// `secure_delete` on, the index rebuilt and the WAL truncated by the
 /// store's forget path. How many records.
 ///
@@ -566,8 +572,28 @@ pub fn forget_learned(
         n += keys.len();
     }
     storage.observations().delete_all()?;
+    // Bot memory v2 (§10a, 0.5.10): what Bot learned in the world model
+    // too, in every sort: the Events and Patterns learning records, and
+    // every reflection Bot wrote itself.
+    let events = crate::features::ai::memory::events_from(MODULE);
+    storage
+        .memory()
+        .forget_world(
+            &juggler_core::storage::memory::WorldForget {
+                model: true,
+                events: &events,
+                ..juggler_core::storage::memory::WorldForget::default()
+            },
+            &Actor::User,
+            now_ms,
+            None,
+        )
+        .map_err(io)?;
     Ok(n)
 }
+
+/// The module name learning's event kinds declare as their source.
+pub const MODULE: &str = "learning";
 
 /// Turns learning on or off; off with `forget` also forgets what Bot
 /// learned (the sheet's box, ticked by default).

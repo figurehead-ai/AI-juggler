@@ -30,6 +30,11 @@ pub struct AppReads {
     /// The feed posts this run's reads walked (AJ-E3805 R7: a tool's cost
     /// in rows read).
     walked: AtomicUsize,
+    /// 0.5.10 (AJ-E3886): the conversation's topic and its last exchanges
+    /// (already sent as the history), so the world model's context seeds
+    /// from the topic's own earlier turns; none for a run that isn't a
+    /// conversation's (a report, a sub-agent).
+    topic: Option<(String, Vec<(String, String)>)>,
 }
 
 impl AppReads {
@@ -55,8 +60,11 @@ impl AppReads {
                 rows,
                 screen,
                 vector,
-                topic: None,
-                recent: &[],
+                topic: self.topic.as_ref().map(|(topic, _)| topic.as_str()),
+                recent: self
+                    .topic
+                    .as_ref()
+                    .map_or(&[][..], |(_, recent)| recent.as_slice()),
                 observed,
                 facets,
             },
@@ -71,7 +79,17 @@ impl AppReads {
             now_ms,
             world: OnceLock::new(),
             walked: AtomicUsize::new(0),
+            topic: None,
         }
+    }
+
+    /// The reads for a conversation's turn: its topic and its last
+    /// exchanges seed the world model's context (the topic's earlier
+    /// turns, never those already sent as the history).
+    #[must_use]
+    pub fn in_topic(mut self, topic: Option<&str>, recent: &[(String, String)]) -> Self {
+        self.topic = topic.map(|topic| (topic.to_owned(), recent.to_vec()));
+        self
     }
 
     /// Whether this run's snapshot of the records has been read.
@@ -444,6 +462,14 @@ impl Reads for AppReads {
         crate::features::bot::features::report_schedule(&self.state)
     }
 
+    fn told_count(&self) -> Option<u64> {
+        use juggler_core::storage::memory::Kind;
+        let storage = self.state.storage.lock().ok()?;
+        let store = storage.memory();
+        let count = |kind: Kind| store.count_current(kind).ok();
+        Some(count(Kind::Note)? + count(Kind::Preference)?)
+    }
+
     fn report_prefs(&self) -> Result<(Vec<String>, Vec<String>), ToolError> {
         use juggler_core::storage::memory::Kind;
         let failed = |_| ToolError::Failed("the report preferences couldn't be read");
@@ -458,12 +484,30 @@ impl Reads for AppReads {
             .into_iter()
             .map(|(_, label)| label)
             .collect();
+        // 0.5.10 (Bot memory v2 §10a): what Bot noticed, with the counts
+        // and dates its behaviour Pattern rests on.
+        let zone = crate::features::schedule::zone::local();
+        let reader = storage.world();
         let noticed = storage
             .memory()
             .current_of_kind(Kind::Observed, None, 50)
             .map_err(failed)?
             .into_iter()
-            .map(|record| record.text)
+            .map(|record| {
+                let key = juggler_core::storage::memory::world::memory_key(&record.subject_id);
+                crate::features::ai::world::memories::pattern_of_record(&reader, &key)
+                    .and_then(|p| {
+                        crate::features::ai::world::memories::counted_words(
+                            &p.props,
+                            self.now_ms,
+                            &zone,
+                        )
+                    })
+                    .map_or_else(
+                        || record.text.clone(),
+                        |counted| format!("{} (seen {counted})", record.text),
+                    )
+            })
             .collect();
         Ok((stated, noticed))
     }
@@ -483,7 +527,7 @@ impl Reads for AppReads {
         &self,
         ask: &crate::features::ai::tools::reads::SmartAsk<'_>,
     ) -> Result<Vec<(String, Vec<BotRowInfo>)>, ToolError> {
-        use crate::features::ai::world::questions::{self, Questions};
+        use crate::features::ai::world::questions;
         let crate::features::ai::tools::reads::SmartAsk {
             question,
             on_device,
@@ -509,33 +553,6 @@ impl Reads for AppReads {
             })
             .collect();
         let bare = |line: String| (line, Vec::new());
-        // 0.5.7 (D-184, X4): the questions of the nodes that went in, which
-        // this read used to drop. D-186: the mode is how an engine on this
-        // computer gets them (the ablation measured Apple's): none, listed,
-        // numbered for its answer's `checks`, or answered in a call of
-        // their own before the draft (the loop takes those lines out).
-        // Other engines, unmeasured, keep them listed as D-184 shipped.
-        let mode = if on_device {
-            questions::questions_mode()
-        } else {
-            Questions::Passive
-        };
-        match mode {
-            Questions::Off => {}
-            Questions::Vetted => {
-                out.extend(context.asked.iter().map(questions::vet_line).map(bare));
-            }
-            Questions::Passive | Questions::Answered => {
-                out.extend(
-                    context
-                        .questions
-                        .iter()
-                        .enumerate()
-                        .map(|(at, q)| questions::question_line(at, q, mode == Questions::Answered))
-                        .map(bare),
-                );
-            }
-        }
         out.extend(
             crate::features::bot::about::retrieved(
                 &self.state,
@@ -551,50 +568,63 @@ impl Reads for AppReads {
         // 0.5.9 (AJ-E3872, "passages, not titles"): the guide's best one or
         // two passages for the question, by meaning (words without
         // embeddings), when one reaches the floor; never a page's title
-        // alone. Last, so the vet lines' indices still name their lines
-        // (the run moves it up once they're answered).
+        // alone. Last (the run moves it up, `seeded::passage::passage_first`).
         out.extend(super::guide::passage(question, meaning).map(bare));
+        // 0.5.10 (AJ-E3872 req. 1): the guide's FAQ entry the question
+        // finds by phrase, meaning or words, pointing at its section.
+        out.extend(super::guide::faq::line(question, meaning).map(bare));
+        // 0.5.7 (D-184, X4): the questions of the nodes that went in, which
+        // this read used to drop. 0.5.10 (AJ-E3886, north star §1 step 6
+        // and §4): listed on every engine, the one on this computer too,
+        // for the model to reason over, never answered by code; last, so
+        // on a small row they give way before any fact.
+        out.extend(
+            context
+                .questions
+                .iter()
+                .map(|q| questions::question_line(q))
+                .map(bare),
+        );
         Ok(out)
     }
 
     fn user_card(&self) -> Vec<String> {
-        use crate::features::bot::memory::{LANG_KEY, NAME_KEY, info_of};
-        use crate::features::bot::user_card::{TOLD_MAX, Told, lines};
+        use crate::features::bot::user_card::{TOLD_MAX, lines, told};
         let Ok(world) = self.world() else {
             return Vec::new();
         };
-        let mut told = Told::default();
-        if let Ok(storage) = self.state.storage.lock()
-            && let Ok(records) = storage.memory().current_of_kind(
-                juggler_core::storage::memory::Kind::Note,
-                None,
-                12,
-            )
-        {
-            for record in &records {
-                let text = info_of(record, 0).text;
-                if record.subject_key == NAME_KEY {
-                    told.name = told.name.take().or_else(|| {
-                        record
-                            .payload
-                            .get("value")
-                            .and_then(serde_json::Value::as_str)
-                            .map(str::to_owned)
-                    });
-                } else if record.subject_key == LANG_KEY {
-                    told.lang = told.lang.take().or_else(|| {
-                        record
-                            .payload
-                            .get("value")
-                            .and_then(serde_json::Value::as_str)
-                            .map(str::to_owned)
-                    });
-                } else if told.facts.len() < TOLD_MAX {
-                    told.facts.push(text);
-                }
-            }
+        let told = self
+            .state
+            .storage
+            .lock()
+            .map(|storage| told(&storage, TOLD_MAX))
+            .unwrap_or_default();
+        let mut card = lines(&told, &world);
+        // AJ-E3871 (§4.1): the setup walk's state, a core line on every
+        // call, after who the user is, so a small model keeps its place.
+        let (walk, name_known) = crate::features::bot::setup_commands::read(&self.state);
+        // AJ-E3888 (the real-model walk: "Set up AI Juggler with me", the
+        // window's own words, was answered with the Accounts on this
+        // computer's model, which was never told the walk exists): a walk
+        // not under way says so, and how it starts when the user asks.
+        let line = crate::features::bot::setup::core_line(walk.as_ref(), name_known)
+            .or_else(|| crate::features::bot::setup::idle_line(walk.as_ref()));
+        if let Some(line) = line {
+            let at = card
+                .iter()
+                .take_while(|l| {
+                    l.starts_with("- Your name is ") || l.starts_with("- You want my answers")
+                })
+                .count();
+            let rest = card.split_off(at);
+            card.push(line);
+            card.extend(rest);
         }
-        lines(&told, &world)
+        card
+    }
+
+    fn setup_walk(&self) -> (Option<crate::features::bot::setup::Walk>, bool) {
+        crate::features::bot::setup_commands::read(&self.state)
     }
 
     fn about_bot(&self, topic: &str, on_device: bool) -> Result<Vec<String>, ToolError> {
@@ -662,6 +692,10 @@ impl Reads for AppReads {
         }
         Ok(out)
     }
+
+    fn smart_skipped(&self, question: &str) -> Vec<String> {
+        self.state.world.skipped_for(question)
+    }
 }
 
 fn on_off(on: bool) -> &'static str {
@@ -681,7 +715,7 @@ fn hour(h: u32) -> String {
 /// 0.5.5 J22 `settings_read`: the allowed settings in `area`, one line each (the allowlist: nothing
 /// else is ever read here).
 #[must_use]
-fn allowed_settings(state: &Arc<AppState>, area: &str) -> Vec<String> {
+pub(crate) fn allowed_settings(state: &Arc<AppState>, area: &str) -> Vec<String> {
     let all = area == "all";
     let mut out = Vec::new();
     if (all || area == "notifications")

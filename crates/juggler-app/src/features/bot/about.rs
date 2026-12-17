@@ -135,6 +135,13 @@ pub const LABELS: [&str; 4] = [
 /// its own (the bank3 ablation: without it, it summarised the lines).
 pub const OWN_WORDS: &str = ", in your own words";
 
+/// How a line of Bot's own `topic` starts ("About you, Bot (reports), in
+/// your own words:").
+#[must_use]
+pub fn topic_lead(topic: &str) -> String {
+    format!("{} ({topic}){OWN_WORDS}:", LABELS[3])
+}
+
 impl Source {
     /// Its label.
     #[must_use]
@@ -169,11 +176,8 @@ fn memory_lines(
         return;
     };
     let store = storage.memory();
-    let count = |kind: Kind| {
-        store
-            .current_of_kind(kind, None, 10_000)
-            .map_or(0, |r| u64::try_from(r.len()).unwrap_or(0))
-    };
+    // 0.5.10 (AJ-E3886, Bot memory v2 §13.9): counted, never loaded.
+    let count = |kind: Kind| store.count_current(kind).unwrap_or(0);
     let told = count(Kind::Note) + count(Kind::Preference);
     let mut newest: Vec<(i64, String)> = Vec::new();
     for kind in [Kind::Note, Kind::Preference] {
@@ -187,11 +191,15 @@ fn memory_lines(
     // 0.5.7 (class F, must-pass 1): what Bot keeps, grouped by where it
     // came from, said to "you": what you told me, then what I noticed from
     // what you do; an empty memory says why, with one thing to try.
-    out.push((Source::Told, told_line(told, observed, learning, newest)));
+    // 0.5.10 (run 8, case 227: "You told Bot (memory): My memory is
+    // empty" read as something told): when nothing was told, the line is
+    // Bot's own, not under "You told Bot".
+    let source = if told == 0 { Source::Bot } else { Source::Told };
+    out.push((source, told_line(told, observed, learning, newest)));
     // 0.5.9 (complaints audit, 42: the example, the tail of a long line,
     // was dropped by a small model): what to try is a line of its own.
     if told == 0 && observed == 0 {
-        out.push((Source::Told, TRY_SAYING.to_owned()));
+        out.push((Source::Bot, TRY_SAYING.to_owned()));
     }
     if learning {
         // 0.5.7 (class F, must 1 and 3: an empty memory without why, "what
@@ -229,8 +237,15 @@ fn memory_lines(
     ));
     let installed = storage.world().installed();
     kept_lines(&storage, installed, out);
+    if installed {
+        out.extend(sorts_line(&storage.world()).map(|line| (Source::Bot, line)));
+    }
     let held = if installed {
-        storage.memory_screen().record_nodes().unwrap_or_default()
+        let entities: Vec<&str> = crate::features::ai::world::pack::entity_kinds().collect();
+        storage
+            .memory_screen()
+            .record_nodes(&entities)
+            .unwrap_or_default()
     } else {
         Vec::new()
     };
@@ -262,33 +277,52 @@ fn kept_lines(
     installed: bool,
     out: &mut Vec<(Source, String)>,
 ) {
-    let screen = if installed {
-        storage.memory_screen().counts().unwrap_or_default()
+    let (asked, facts) = if installed {
+        super::memory_screen::kept_counts(storage)
     } else {
-        juggler_core::storage::memory::screen::ScreenCounts::default()
+        (0, 0)
     };
-    if screen.asked > 0 {
+    if asked > 0 {
         out.push((
             Source::Bot,
-            if screen.asked == 1 {
+            if asked == 1 {
                 "- I keep a short summary of 1 earlier question of yours.".to_owned()
             } else {
-                format!(
-                    "- I keep short summaries of {} of your earlier questions.",
-                    screen.asked
-                )
+                format!("- I keep short summaries of {asked} of your earlier questions.")
             },
         ));
     }
-    if screen.facts > 0 {
+    if facts > 0 {
         out.push((
             Source::Bot,
             format!(
                 "- I keep {} I learned about your work.",
-                plural(screen.facts, "fact", "facts and rules")
+                plural(facts, "fact", "facts and rules")
             ),
         ));
     }
+}
+
+/// 0.5.10 (Bot memory v2 §10a, §13.9): what Bot keeps of what happened
+/// and what holds, per memory sort, each counted by SQLite (`COUNT(*)`,
+/// never loaded): "I keep 4 patterns, 9 events and 2 facts from what
+/// happened in your work." None when it keeps none.
+fn sorts_line(reader: &juggler_core::storage::memory::world::WorldReader<'_>) -> Option<String> {
+    use crate::features::ai::world::{memories, pack};
+    let said: Vec<String> = memories::MEMORY_SORTS
+        .iter()
+        .filter_map(|sort| {
+            let kind = pack::kind(sort.node_kind()?)?;
+            let n = reader.count(kind.name).ok().filter(|n| *n > 0)?;
+            Some(plural(n, &kind.word.to_lowercase(), kind.plural))
+        })
+        .collect();
+    (!said.is_empty()).then(|| {
+        format!(
+            "- From what happened and what you set, I keep {}.",
+            joined(&said)
+        )
+    })
 }
 
 /// How long learning from what the user does has run: since the first act
@@ -320,16 +354,16 @@ const TRY_SAYING: &str = "- To have me keep something, try saying: \u{201c}remem
 fn told_line(told: u64, observed: u64, learning: bool, newest: Vec<(i64, String)>) -> String {
     if told == 0 && observed == 0 {
         return format!(
-            "- My memory is empty so far: you haven't told me anything to remember{}.",
+            "- You have told Bot nothing to remember yet{}. My memory is empty so far.",
             if learning {
-                ", and I haven't noticed anything from what you do yet"
+                ", and Bot has noticed nothing from what you do yet"
             } else {
                 ""
             }
         );
     }
     if told == 0 {
-        return "- You told me: nothing to remember yet. Say \u{201c}remember \u{2026}\u{201d} and I'll keep it."
+        return "- You have told Bot nothing to remember yet. Say \u{201c}remember \u{2026}\u{201d} and I'll keep it."
             .to_owned();
     }
     let said: Vec<String> = newest
@@ -422,7 +456,7 @@ pub(crate) const TOPICS: [super::seed::Section; 4] = [
         // about reports (gate runs 51 and 52).
         // 0.5.9 (AJ-E3872, the maintainer: "How often do you create bot
         // reports?"): how often they come and when one is created.
-        label: "Bot's reports: report schedule, how often reports come and when Bot creates one, triggers, quiet hours, how a report is built or written, the last report, whether reports are working",
+        label: "Bot's reports: report schedule, how often reports come and when Bot creates one, the next report, triggers, quiet hours, how a report is built or written, the last report, whether reports are working",
         screens: &[],
     },
     // 0.5.7 (class E, must-pass 21 and 22): what Bot reads, keeps and
@@ -452,10 +486,17 @@ pub fn topics_meant(
     question: &str,
     meaning: Option<&super::meaning::Meaning>,
 ) -> Vec<&'static str> {
+    // 0.5.10 (AJ-E3886's walk: "who is working in Release 3.2?" brought
+    // a dozen lines about Bot's reports by "working" alone): by words
+    // alone, a topic about Bot itself needs more than half of the
+    // question's words; one word of two needs the meaning too, as it does
+    // with an engine that has one.
     TOPICS
         .iter()
         .filter(|topic| {
             super::seed::seeded_by(topic, question, super::seed::Here::default(), meaning).is_some()
+                && (meaning.is_some()
+                    || super::seed::score(topic, question, None) > super::seed::RANKS)
         })
         .map(|topic| topic.key)
         .collect()
@@ -485,8 +526,14 @@ pub fn retrieved(
             memory_lines(state, on_device, totals, &mut tagged);
             tagged
         } else {
-            lines(state, topic, on_device, now_ms, totals)
+            // 0.5.10 (AJ-E3888, must 69): a clock time the question names
+            // about Bot's reports, read against them first.
+            let asked = (topic == "reports")
+                .then(|| super::about_reports::asked_time_line(state, question, now_ms))
+                .flatten();
+            asked
                 .into_iter()
+                .chain(lines(state, topic, on_device, now_ms, totals))
                 .map(|line| (Source::Topic, line))
                 .collect()
         };
@@ -495,12 +542,11 @@ pub fn retrieved(
                 continue;
             }
             let line = line.trim_start_matches("- ").trim();
-            let own = if source == Source::Topic {
-                OWN_WORDS
+            out.push(if source == Source::Topic {
+                format!("{} {line}", topic_lead(topic))
             } else {
-                ""
-            };
-            out.push(format!("{} ({topic}){own}: {line}", source.label()));
+                format!("{} ({topic}): {line}", source.label())
+            });
         }
     }
     out
@@ -527,6 +573,8 @@ mod tests {
     #[test]
     fn a_question_about_bot_brings_its_topic_in() {
         assert_eq!(topics_matched("What's in your memory?"), ["memory"]);
+        // 0.5.10: one shared word of two is no question about Bot.
+        assert!(topics_matched("who is working in Release 3.2?").is_empty());
         // 0.5.7: the maintainer's other phrasings of the same question.
         assert_eq!(topics_matched("What do you remember about me?"), ["memory"]);
         assert_eq!(
@@ -564,7 +612,7 @@ mod tests {
         assert_eq!(
             said.first().map(String::as_str),
             Some(
-                "- My memory is empty so far: you haven't told me anything to remember, and I haven't noticed anything from what you do yet."
+                "- You have told Bot nothing to remember yet, and Bot has noticed nothing from what you do yet. My memory is empty so far."
             )
         );
         assert_eq!(said.get(1).map(String::as_str), Some(super::TRY_SAYING));
@@ -589,10 +637,7 @@ mod tests {
                 .all(|l| !l.contains(" 0 ") && !l.contains("the user")),
             "{said:?}"
         );
-        let world = crate::features::bot::world::gather(&state).unwrap();
-        crate::features::bot::memory::remember(&state, &world, "I like short answers", "t1")
-            .unwrap()
-            .unwrap();
+        tell_one(&state);
         let said = super::lines(&state, "memory", true, 0, &totals);
         assert!(
             said[0].starts_with(
@@ -600,5 +645,41 @@ mod tests {
             ) && said[0].contains("short answers"),
             "{said:?}"
         );
+    }
+
+    /// The user tells Bot one thing to keep.
+    fn tell_one(state: &std::sync::Arc<super::AppState>) {
+        #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+        let world = crate::features::bot::world::gather(state).unwrap();
+        crate::features::bot::memory::remember(state, &world, "I like short answers", "t1")
+            .unwrap()
+            .unwrap();
+    }
+
+    /// Run 8, case 227 ("what did I ask you to remember?" answered "You
+    /// asked to remember something"): an empty memory was labelled "You
+    /// told Bot (memory)". Nothing told, nothing under that label.
+    #[test]
+    fn an_empty_memory_is_not_labelled_as_told() {
+        #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+        let (_dir, state) = crate::features::bot::tests::state();
+        let mut tagged = Vec::new();
+        super::memory_lines(&state, true, &[], &mut tagged);
+        assert!(
+            tagged
+                .iter()
+                .all(|(source, _)| *source != super::Source::Told),
+            "{tagged:?}"
+        );
+        assert!(
+            tagged[0]
+                .1
+                .starts_with("- You have told Bot nothing to remember yet"),
+            "{tagged:?}"
+        );
+        tell_one(&state);
+        let mut tagged = Vec::new();
+        super::memory_lines(&state, true, &[], &mut tagged);
+        assert_eq!(tagged[0].0, super::Source::Told, "{tagged:?}");
     }
 }

@@ -39,7 +39,7 @@ const places: KnownPlaceInfo[] = cases.places.map((place) => ({
 const stored: StoredAppInfo[] = cases.accounts.flatMap((account) =>
   account.apps.map((id) => ({
     id, kind: id.startsWith("cli:") ? "cli" : "desktop", tool: "claude-code", host_app_id: null, label: null,
-    folder_id: id.startsWith("cli:") ? id.slice(4) : (cases.places.find((place) => place.id === id)?.folder ?? null), account_id: null, last_seen_ms: 0,
+    folder_id: id.startsWith("cli:") ? id.slice(4) : (cases.places.find((place) => place.id === id)?.folder ?? null), account_id: null, last_seen_ms: 0, connector: false,
   })),
 );
 const apps = appsOf({ stored, places, folders, listed: true });

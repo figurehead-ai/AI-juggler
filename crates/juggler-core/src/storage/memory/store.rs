@@ -442,6 +442,22 @@ impl<'c> MemoryStore<'c> {
         Ok(rows)
     }
 
+    /// How many current versions of `kind` there are (0.5.10: counted by
+    /// SQLite, never by loading them).
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn count_current(&self, kind: Kind) -> Result<u64, MemoryError> {
+        let n: i64 = self
+            .conn
+            .prepare_cached(
+                "SELECT COUNT(*) FROM memory_records WHERE kind = ?1 AND superseded_by IS NULL",
+            )?
+            .query_row(params![kind.as_str()], |row| row.get(0))?;
+        Ok(u64::try_from(n).unwrap_or(0))
+    }
+
     /// The gate, then the write, with `also` appended in the same
     /// transaction when given, and the world batch `world` makes staged in
     /// it too (published after the commit).

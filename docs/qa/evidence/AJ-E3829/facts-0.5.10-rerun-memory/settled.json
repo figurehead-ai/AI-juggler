@@ -1,0 +1,42 @@
+{
+ "2": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: repeated bare found lines and the current reading (0% left, 100% used: true); never says yesterday"
+ },
+ "3": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: other accounts' room; no count of Work's 3 hits this week"
+ },
+ "4": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: bare found lines only; no count"
+ },
+ "8": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: no usage reading only; never says no limit hit is recorded"
+ },
+ "10": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "Opus: named Work memory, 7 hits on 5 days since 3 Dec, web runs on Work; 'the last yesterday' only left out (run 11's reading; run 13's 247 settled the same reply PASS)"
+ },
+ "11": {
+  "verdict": "PASS",
+  "false": false,
+  "why": "Opus: as 10 (run 13's 248)"
+ },
+ "12": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: 7 on 5 days incl. yesterday, but no 3-in-7-days and no Personal's hit (as run 13's 249)"
+ },
+ "13": {
+  "verdict": "FAIL",
+  "false": false,
+  "why": "Opus: as 12 (run 13's 250)"
+ }
+}

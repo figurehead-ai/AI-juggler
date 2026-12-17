@@ -80,7 +80,7 @@ describe("a briefing in the Reports topic (0.5.9)", () => {
 
   function drawTopic(item: BotReportInfo) {
     Reflect.set(window, "__AIJ_FEED__", [feedItem({ id: `r:${item.id}`, at_ms: AT, kind: "bot_report", category: "reports", level: 1, subject: "Report for 1:00 PM", report: item })]);
-    const nav: BotNav = { openRow: vi.fn(), goTo: null, openShortcut: vi.fn(), openSettings: vi.fn() };
+    const nav: BotNav = { openRow: vi.fn(), goTo: null, openShortcut: vi.fn(), openSettings: vi.fn(), openPlace: vi.fn() };
     render(
       <BotNavContext.Provider value={nav}>
         <BotReports now={AT + 60_000} onReply={() => undefined} />

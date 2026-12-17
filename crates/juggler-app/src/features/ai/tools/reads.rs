@@ -111,6 +111,19 @@ pub struct ReportSchedule {
     pub times: Vec<(u8, u8)>,
     /// Every day, weekends included (else weekdays only).
     pub every_day: bool,
+    /// 0.5.10 (AJ-E3888, must 69): Bot's latest reports, newest first,
+    /// each by its time of day and whether it went out, that what Bot says
+    /// of one ("the report was posted at 4:53 PM") is held to.
+    pub written: Vec<WrittenReport>,
+}
+
+/// One of Bot's latest reports ([`ReportSchedule::written`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WrittenReport {
+    /// Its time of day on this computer's clock, 24-hour (hour, minute).
+    pub at: (u8, u8),
+    /// It went out (else it was held back).
+    pub went_out: bool,
 }
 
 /// 0.5.7 (class E): what a spending read covers.
@@ -289,6 +302,13 @@ pub trait Reads: Send + Sync {
         None
     }
 
+    /// 0.5.10 (run 9, 227): how many things the user told Bot to keep
+    /// (notes and preferences now current), counted, never loaded; none
+    /// when not read (and by default).
+    fn told_count(&self) -> Option<u64> {
+        None
+    }
+
     /// J22's follow-up ("What did the last report say?" read only the
     /// preferences): the newest posted Bot report, when it was posted (in
     /// words) and its sentences; none by default.
@@ -373,6 +393,13 @@ pub trait Reads: Send + Sync {
         Vec::new()
     }
 
+    /// AJ-E3871: setting AI Juggler up with Bot, as kept (none: never
+    /// offered), and whether the user's name is known (its topic then
+    /// counts as done). None and false by default.
+    fn setup_walk(&self) -> (Option<crate::features::bot::setup::Walk>, bool) {
+        (None, false)
+    }
+
     /// 0.5.6 smart context (`docs/design/bot-north-star.md` §2): what
     /// the world model, the memories (stated, and noticed on this
     /// computer) and Bot's own facts connect to the question, one line
@@ -388,6 +415,14 @@ pub trait Reads: Send + Sync {
     fn smart_context(&self, ask: &SmartAsk<'_>) -> Result<Vec<String>, ToolError> {
         let _ = ask;
         Ok(Vec::new())
+    }
+
+    /// 0.5.10 (Bot memory v2 §10a): what the last smart context for
+    /// `question` ranked in and couldn't read now, in words (`Session
+    /// “web”`), so What Bot looked at says it was left out.
+    fn smart_skipped(&self, question: &str) -> Vec<String> {
+        let _ = question;
+        Vec::new()
     }
 
     /// [`Self::smart_context`]'s lines, each with the records it names,

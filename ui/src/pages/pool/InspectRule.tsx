@@ -19,7 +19,7 @@ import { errorText } from "../../lib/bridge";
 import { poolJoin, type PoolRuleInfo, type WatchedMemberInfo } from "../../lib/ipc/pool-model";
 import type { PoolInfo, PoolRole } from "../../lib/ipc/pools";
 import { setPools } from "../../lib/pools";
-import { useApps } from "../../lib/apps";
+import { useEveryApp } from "../../lib/apps";
 import { CONNECTOR_MEANING, deliverWakes, reachOf, useDesktopMembers, wakeLine } from "../../lib/connector";
 import type { DesktopMemberInfo } from "../../lib/ipc/connector";
 import { ConnectorCard } from "./connector/ConnectorCard";
@@ -128,7 +128,7 @@ export function InspectRule({
  * how a message reaches it, or why it can't take part, then the consent
  * card for its app (Add, or where it stands and Remove). */
 function DesktopSection({ poolId, member, watched, desktop }: { poolId: string; member: string; watched: boolean; desktop: DesktopMemberInfo | undefined }): JSX.Element {
-  const apps = useApps();
+  const apps = useEveryApp();
   const reach = reachOf(desktop);
   const app = desktop?.app_id ? apps?.find((one) => one.id === desktop.app_id) : undefined;
   const name = app?.name ?? "its app";

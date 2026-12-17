@@ -264,7 +264,14 @@ GitHub runs every gate; this Mac, shared with other projects, runs a fast,
 low-load check before a push. A release goes like this:
 
 1. **Work on `release/X.Y`**, one branch per release, committed to directly.
-2. **Before each push: `just preflight`** (once: `just hooks`). It checks a
+2. **Each push checks only what a push needs** (2026-12-14; once: `just
+   hooks`): a push to `release/X.Y` or any other branch saves work, so the
+   pre-push hook runs `scripts/preflight.sh --static` on the commit (notes,
+   fmt, lints, copied code; minutes, never skipped) unless a preflight
+   already passed it; a push to `main` and the merge
+   (`scripts/release_merge.sh <PR>`) need `just preflight-full` on that
+   exact commit, as its stamp records. **`just preflight`**, below, is the
+   fuller check to run when you want the tests before a push. It checks a
    snapshot of `HEAD`, so you can keep editing while it runs, at low
    priority (`nice`, 4 build jobs, 4 test threads), one at a time. In order:
    - the release notes the branch changed, as the nightly checks them;
@@ -289,9 +296,38 @@ low-load check before a push. A release goes like this:
    UI build, no dependents' tests, no doctests: CI runs them. Its base is the
    branch's upstream (what the push adds) unless `--base` names one. It
    stamps the commit like the other modes, so the pre-push hook accepts it.
-3. **Push, and open or update the release PR to `main`.** CI runs every gate
-   on GitHub's standard runners (free for this public repository; larger
-   runners are billed and never used):
+3. **Push freely; the release PR stays a draft.** CI runs after a merge to
+   `main` only, never on a pull request (the maintainer, 2026-12-14). The
+   release branch takes pushes while its work lands, each after the
+   pre-push hook's preflight and its own targeted tests. The release PR to
+   `main` is opened as a draft and stays one until step 5. Main's ruleset
+   asks for a pull request, and blocks force-pushes and deletion; it
+   requires no status check, since no CI runs on the PR. No workflow runs
+   on a pull request at all: Release rehearsal and supply-chain (zizmor,
+   Scorecard) run on a push to `main`, and the remote configuration's check
+   on a push to `main` and as the first job `publish` waits for in
+   publish-config.yml. Before a push, `preflight.sh` runs actionlint and
+   zizmor when `.github/` changed and the configuration's dry run
+   (`scripts/remote_config_dry_run.sh`) when `config/remote/` changed.
+4. **Before the merge: the full preflight on a still tree.** No session
+   edits the branch while `just preflight-full` runs on its head. That run
+   is the gate a merge passes.
+5. **Mark the PR ready and merge it**, as a merge commit pinned to the
+   commit the full preflight passed:
+
+   ```sh
+   gh pr ready <PR>
+   gh pr merge <PR> --merge --match-head-commit <the SHA the full preflight passed>
+   ```
+
+   `main` then contains the release branch's own history, so there is no
+   back-merge of `main` into `release/X.Y`.
+6. **Main's CI runs on the merge.** Every gate below runs on GitHub's
+   standard runners (free for this public repository; larger runners are
+   billed and never used). What only they prove (Linux, Windows, the
+   release candidate's build) is proven here. If anything is red, fix it on
+   `release/X.Y`, run the full preflight again on a still tree, and merge
+   again (step 5), until main's CI is green:
 
    | Check | What runs |
    |---|---|
@@ -306,36 +342,23 @@ low-load check before a push. A release goes like this:
    | **`build-macos`**, **`build-linux`**, **`build-windows`** | the cross-platform builds |
    | `rc-dev-app`, `rc-v49`, `rc-first-open` | the release candidate: AI Juggler Dev, release profile, arm64, unsigned, built by `scripts/build_dev_app.sh` (as `just app`) with its bundle checked (`rc-dev-app`); beside it, the synthetic v49 database and the headless measure of its first open (`rc-v49`, its own release test build); then the first open after an update in a real window on both (`rc-first-open`), which uploads the app as `rc-dev-app-<commit>`. Side by side since AJ-E2020 R5 (one job, the two builds took ~40 min). `verify` needs all three |
 
-   The checks in bold are the ones main's ruleset requires; they kept their
-   names, so the ruleset didn't change. A merge needs every one green on the
-   PR's exact head commit.
-4. **Merge.** Once main's ruleset allows merge commits, a release PR is
-   merged as a merge commit, pinned to the commit CI passed:
-
-   ```sh
-   gh pr merge <PR> --merge --match-head-commit <the head SHA CI passed>
-   ```
-
-   `main` then contains the release branch's own history, so there is no
-   back-merge of `main` into `release/X.Y` after each release (and no
-   preflight of a back-merge commit, no double-counted baseline notes).
-   Until the ruleset allows it, release PRs are squash-merged as before and
-   `main` is merged back into `release/X.Y` before its next change.
-5. **The push to `main`** runs nothing again when its tree is exactly the
-   tree the PR's head passed every required check with (a merge commit of an
-   up-to-date PR, or its squash): `plan` says so and the required checks
-   pass by reference. Any other tree runs everything, and so does a weekly
-   run on `main`.
-6. **Nightly, then Promote**, as below. The nightly compiles each
-   architecture on its own runner at the same time; a beta promotion reuses
-   CI's accessibility scan of the same tree.
+   `verify` is the aggregate: it passes only when every gate it needs
+   passed.
+7. **Happo, then Nightly.** The coordinator reviews Happo's report of the
+   merge commit (below). Nightly builds only a commit CI passed (its `CI
+   passed` job, `scripts/ci_green.py`: `verify` and a full run green on
+   that exact commit); a scheduled run on a commit CI hasn't passed builds
+   nothing and says why, and a run started by hand fails. Then Promote, as
+   below. The nightly compiles each architecture on its own runner at the
+   same time; a beta promotion reuses CI's accessibility scan of the same
+   tree.
 
 Measured (2026-11-02):
 
 | Step | Before | After |
 |---|---|---|
 | Local preflight | about 55 min, every gate, serial | 3–5 min when a static check fails or no package's tests can change; 15–21 min when every package's tests run (a change to the build as a whole), at low priority beside other projects |
-| A PR's CI round | 32–38 min (`verify` alone) | about 15 min end to end (the test build about 7.5, then the longest partition); the visual and a11y gates are done in 5 |
+| A CI round | 32–38 min (`verify` alone) | about 15 min end to end (the test build about 7.5, then the longest partition); the visual and a11y gates are done in 5 |
 | Merge → beta | about 45 min (nightly 32, promote 12) | nightly and promote measured on their next runs |
 
 ## Release candidates
@@ -671,8 +694,10 @@ dashboards.
 
 ## Happo's visual review (advisory, 0.4.3)
 
-Happo compares each pull request's screens with its base. It is advisory:
-never a required check. Its key lives only in the maintainer's Keychain
+Happo reports every commit on `main` (since 2026-12-14 it doesn't run on
+pull requests: CI runs after a merge only), so a release's screens are
+compared with the `main` commit before its merge. It is advisory: never a
+required check. Its key lives only in the maintainer's Keychain
 (item `-a happo -s aij-happo`, `apiKey:apiSecret`), never in GitHub or the
 repository, so resolving runs on this Mac, as a step of each release after
 the visual baselines are adopted:

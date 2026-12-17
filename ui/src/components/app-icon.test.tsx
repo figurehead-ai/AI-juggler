@@ -4,14 +4,16 @@
  * mark when there is none, never cut off and never under 12 px; the
  * profile's badge beside or at the corner, never over the icon; a Codex
  * session shows ChatGPT's icon (or Codex's letters), never another
- * tool's.
+ * tool's. AJ-E1559: an icon in view never waits past the read's deadline,
+ * however its observer behaves.
  *
  * The icons here are made-up test images (`data:` URIs); no app's real
  * icon is in the repository.
  */
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AppIcon, appLetters, forgetAppIconsForTests, letterSize, macRadius, pixelsFor, type AppIconSize } from "./AppIcon";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppIcon, appLetters, forgetAppIconsForTests, inView, letterSize, macRadius, pixelsFor, PLACE_CHECK_MS, useOnScreen, type AppIconSize } from "./AppIcon";
+import { DEADLINE_MS } from "../lib/loading";
 import { PlaceMark } from "./PlaceMarks";
 import { ProfileBadge } from "./ProfileBadge";
 import { appOfConversation, appOfSession, appOfTool } from "../lib/app-of";
@@ -26,8 +28,9 @@ const SIZES: AppIconSize[] = [16, 20, 24, 32];
 
 const w = () => window as unknown as Record<string, unknown>;
 
-/** The preview's icon seam, counting each app's reads. */
-function seam(icons: Record<string, string>): Map<string, number> {
+/** The preview's icon seam, counting each app's reads (a promise: a read
+ * that answers when it settles, or never). */
+function seam(icons: Record<string, string | Promise<string | null>>): Map<string, number> {
   const reads = new Map<string, number>();
   w().__AIJ_APP_ICONS__ = new Proxy(icons, {
     get(target, key: string) {
@@ -174,6 +177,134 @@ describe("D-38 AppIcon", () => {
       screen.getByTestId("app-icon").querySelector("img")!.dispatchEvent(new Event("error"));
     });
     expect(screen.getByTestId("app-icon").dataset.letters).toBe("W");
+  });
+});
+
+/** A stand-in observer: it never reports, and keeps the nodes it was given. */
+function silentObserver(): HTMLElement[] {
+  const watched: HTMLElement[] = [];
+  w().IntersectionObserver = class {
+    observe(node: HTMLElement) {
+      watched.push(node);
+    }
+    disconnect() {}
+  };
+  return watched;
+}
+
+type Box = { top: number; left: number; width: number; height: number };
+
+/** `box` as the browser measures it. */
+function rect(box: Box): DOMRect {
+  return { ...box, x: box.left, y: box.top, bottom: box.top + box.height, right: box.left + box.width, toJSON: () => box };
+}
+
+/** Every element drawn at `box` (jsdom lays nothing out). */
+function drawnAt(box: Box) {
+  return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(rect(box));
+}
+
+describe("AJ-E1559 an app's icon never waits for ever", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("an icon in view whose observer never reports is read, and shows its letters by the deadline", async () => {
+    vi.useFakeTimers();
+    silentObserver();
+    drawnAt({ top: 10, left: 10, width: 20, height: 20 });
+    // A read that never answers.
+    seam({ zed: new Promise<string | null>(() => {}) });
+    render(<AppIcon appId="zed" name="Zed" size={20} />);
+    expect(screen.getByTestId("app-icon").dataset.state).toBe("loading");
+    expect(screen.getByTestId("app-icon").className).not.toContain("animate-pulse");
+    // Its own place is checked: in view, so it is read and pulses.
+    await act(async () => {
+      vi.advanceTimersByTime(PLACE_CHECK_MS);
+    });
+    expect(screen.getByTestId("app-icon").className).toContain("animate-pulse");
+    await act(async () => {
+      vi.advanceTimersByTime(DEADLINE_MS);
+    });
+    const letters = screen.getByTestId("app-icon");
+    expect(letters.dataset.state).toBe("letters");
+    expect(letters.dataset.letters).toBe("Z");
+  });
+
+  it("an icon out of view keeps its still square and isn't read (AJ-E805)", async () => {
+    vi.useFakeTimers();
+    silentObserver();
+    drawnAt({ top: 5_000, left: 10, width: 20, height: 20 });
+    const reads = seam({ zed: TEST_ICON });
+    render(<AppIcon appId="zed" name="Zed" size={20} />);
+    await act(async () => {
+      vi.advanceTimersByTime(PLACE_CHECK_MS + DEADLINE_MS + 1_000);
+    });
+    const still = screen.getByTestId("app-icon");
+    expect(still.dataset.state).toBe("loading");
+    expect(still.className).not.toContain("animate-pulse");
+    expect(reads.get("zed")).toBeUndefined();
+  });
+
+  it("scrolled into view, it is read even if the observer never reports", async () => {
+    vi.useFakeTimers();
+    silentObserver();
+    const box = drawnAt({ top: 5_000, left: 10, width: 20, height: 20 });
+    const reads = seam({ zed: TEST_ICON });
+    render(<AppIcon appId="zed" name="Zed" size={20} />);
+    await act(async () => {
+      vi.advanceTimersByTime(PLACE_CHECK_MS);
+    });
+    expect(reads.get("zed")).toBeUndefined();
+    box.mockReturnValue(rect({ top: 10, left: 10, width: 20, height: 20 }));
+    await act(async () => {
+      window.dispatchEvent(new Event("scroll"));
+      vi.advanceTimersByTime(50);
+    });
+    expect(reads.get("zed")).toBe(1);
+  });
+
+  it("watches the element its ref holds now, never a stale one", async () => {
+    vi.useFakeTimers();
+    const watched = silentObserver();
+    drawnAt({ top: 5_000, left: 10, width: 20, height: 20 });
+    function Probe({ asDiv }: { asDiv: boolean }) {
+      const [seen, ref] = useOnScreen(false);
+      return asDiv ? <div ref={ref} data-testid="probe" data-seen={String(seen)} /> : <span ref={ref} data-testid="probe" data-seen={String(seen)} />;
+    }
+    const { rerender } = render(<Probe asDiv={false} />);
+    const first = screen.getByTestId("probe");
+    expect(watched.at(-1)).toBe(first);
+    rerender(<Probe asDiv />);
+    const second = screen.getByTestId("probe");
+    expect(second).not.toBe(first);
+    expect(watched.at(-1)).toBe(second);
+    // The new node, in view, is seen.
+    vi.restoreAllMocks();
+    drawnAt({ top: 10, left: 10, width: 20, height: 20 });
+    await act(async () => {
+      vi.advanceTimersByTime(PLACE_CHECK_MS);
+    });
+    expect(screen.getByTestId("probe").dataset.seen).toBe("true");
+  });
+
+  it("an element clipped away by a scrolling box around it isn't in view", () => {
+    const outer = document.createElement("div");
+    outer.style.overflowY = "auto";
+    const inner = document.createElement("span");
+    outer.appendChild(inner);
+    document.body.appendChild(outer);
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+    spy.mockImplementation(function (this: HTMLElement) {
+      return rect(this === outer ? { top: 0, left: 0, width: 200, height: 100 } : { top: 300, left: 10, width: 20, height: 20 });
+    });
+    expect(inView(inner)).toBe(false);
+    spy.mockImplementation(function (this: HTMLElement) {
+      return rect(this === outer ? { top: 0, left: 0, width: 200, height: 400 } : { top: 300, left: 10, width: 20, height: 20 });
+    });
+    expect(inView(inner)).toBe(true);
+    outer.remove();
   });
 });
 

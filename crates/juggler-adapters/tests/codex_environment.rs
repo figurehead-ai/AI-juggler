@@ -402,7 +402,9 @@ fn skip_names_apply_to_the_top_level_only() {
     );
 }
 
-/// [`snapshot`] that skips links (they cannot be hashed by content).
+/// [`snapshot`] that skips links (they cannot be hashed by content). The
+/// links test's alone, which is Unix's (AJ-E2617).
+#[cfg(unix)]
 fn snapshot_no_links(root: &Path) -> BTreeMap<PathBuf, String> {
     fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<PathBuf, String>) {
         for entry in std::fs::read_dir(dir).unwrap().flatten() {

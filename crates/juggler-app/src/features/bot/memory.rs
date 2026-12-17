@@ -471,10 +471,29 @@ pub fn remember_name(
     name: &str,
     turn: &str,
 ) -> AppResult<Option<BotMemoryInfo>> {
-    let record = name_record(name, turn, world.now_ms);
-    in_store(state, |storage, writer, graph| {
-        write_record(storage, writer, world, &record, graph)
-    })
+    told_and_kept(
+        state,
+        world,
+        &name_record(name, turn, world.now_ms),
+        NAME_KEY,
+    )
+}
+
+/// Keeps `record`, what the user told about themselves under `key`, and
+/// its State on the user's node once the gate took it.
+fn told_and_kept(
+    state: &Arc<AppState>,
+    world: &World,
+    record: &NewRecord,
+    key: &str,
+) -> AppResult<Option<BotMemoryInfo>> {
+    let kept = in_store(state, |storage, writer, graph| {
+        write_record(storage, writer, world, record, graph)
+    })?;
+    if kept.is_some() {
+        told_as_state(state, key);
+    }
+    Ok(kept)
 }
 
 /// The record a name is kept as: a note under [`NAME_KEY`], in Bot's
@@ -506,10 +525,136 @@ pub fn remember_lang(
     tag: &str,
     turn: &str,
 ) -> AppResult<Option<BotMemoryInfo>> {
-    let record = lang_record(tag, turn, world.now_ms);
-    in_store(state, |storage, writer, graph| {
-        write_record(storage, writer, world, &record, graph)
+    told_and_kept(
+        state,
+        world,
+        &lang_record(tag, turn, world.now_ms),
+        LANG_KEY,
+    )
+}
+
+/// 0.5.10 (Bot memory v2 §10a): the predicates the user's name and
+/// language are States of, on their own node (functional: a new one
+/// closes the old).
+const TOLD_STATES: [(&str, &str); 2] = [(NAME_KEY, NAME_IS), (LANG_KEY, LANGUAGE_IS)];
+/// The registry's predicate for the user's name.
+pub const NAME_IS: &str = "name_is";
+/// The registry's predicate for the language the user wants.
+pub const LANGUAGE_IS: &str = "language_is";
+
+/// The words a told record's State holds: the name itself, or the
+/// language's name with its tag ("German (de)", read back by
+/// [`lang_of_state`]).
+fn state_words(record: &Record) -> Option<String> {
+    let value = record
+        .payload
+        .get("value")
+        .and_then(serde_json::Value::as_str)?
+        .trim();
+    if value.is_empty() {
+        return None;
+    }
+    Some(if record.subject_key == LANG_KEY {
+        format!("{} ({})", lang_name(value), lang_tag(value)?)
+    } else {
+        value.to_owned()
     })
+}
+
+/// The tag a `language_is` State's words hold ("German (de)" → `de`).
+#[must_use]
+pub fn lang_of_state(words: &str) -> Option<String> {
+    let inner = words.trim().strip_suffix(')')?.rsplit_once('(')?.1;
+    lang_tag(inner)
+}
+
+/// The told record under `subject_key` (the user's name or language) as
+/// its State on the user's own node, `derived_from` the record's node so
+/// forgetting the record forgets it (every version), in one short hold.
+fn told_as_state(state: &Arc<AppState>, subject_key: &str) {
+    let Ok(storage) = state.storage.lock() else {
+        return;
+    };
+    let _ = told_state_in(state, &storage, subject_key);
+}
+
+/// [`told_as_state`] with the store in hand; whether a State was written.
+fn told_state_in(
+    state: &Arc<AppState>,
+    storage: &juggler_core::storage::Storage,
+    subject_key: &str,
+) -> bool {
+    use crate::features::ai::world::gate::{Candidate, Named, Provenance, What, Words, Written};
+    use crate::features::ai::world::{link::USER_KEY, memories};
+    let Some((_, predicate)) = TOLD_STATES.iter().find(|(key, _)| *key == subject_key) else {
+        return false;
+    };
+    let Some(record) = storage.memory().current(subject_key).ok().flatten() else {
+        return false;
+    };
+    let Some(words) = state_words(&record) else {
+        return false;
+    };
+    let Some(snap) = state.world.ready(state, storage) else {
+        return false;
+    };
+    let candidate = Candidate {
+        what: What::State {
+            predicate: (*predicate).to_owned(),
+            subject: Named::key(USER_KEY),
+            object: None,
+            value: Some(Words::trusted(&words)),
+        },
+        at_ms: record.as_of_ms,
+        provenance: Provenance::User {
+            turn: record
+                .source_id
+                .clone()
+                .unwrap_or_else(|| record.id.clone()),
+        },
+    };
+    let zone = crate::features::schedule::zone::local();
+    let (mut batch, written) = memories::batch_for(
+        &snap,
+        storage.world(),
+        &crate::features::ai::world::pack::NoAliases,
+        &zone,
+        &[candidate],
+    );
+    drop(snap);
+    let key = match written.first() {
+        Some(
+            Written::Added(key)
+            | Written::Counted(key)
+            | Written::Superseded(key)
+            | Written::Known(key),
+        ) => key.clone(),
+        _ => return false,
+    };
+    batch.link(gyrus::NewLink::new(
+        &key,
+        DERIVED_FROM,
+        &juggler_core::storage::memory::world::memory_key(&record.subject_id),
+        "said",
+    ));
+    state
+        .world
+        .write_counted(state, storage, &batch, record.as_of_ms)
+        .0
+        > 0
+}
+
+/// The link a told State keeps to its record's node.
+const DERIVED_FROM: &str = "derived_from";
+
+/// The user's name and language kept before 0.5.10, as their States (the
+/// settings' one-time pass, [`crate::features::ai::world::stated::migrate`]);
+/// how many were written.
+pub fn told_states_all(state: &Arc<AppState>, storage: &juggler_core::storage::Storage) -> usize {
+    TOLD_STATES
+        .iter()
+        .filter(|(key, _)| told_state_in(state, storage, key))
+        .count()
 }
 
 /// The record a language is kept as: a note under [`LANG_KEY`], in Bot's
@@ -524,6 +669,38 @@ pub fn lang_record(tag: &str, turn: &str, now_ms: i64) -> NewRecord {
         serde_json::json!({ "slot": "lang", "value": tag }),
         (turn, now_ms),
     )
+}
+
+/// AJ-E3871: keeps a note under `key` the user's own click or words set
+/// (setting AI Juggler up with Bot), in Bot's words to them, `payload`
+/// its state; from the chat turn `turn` when a turn's draft set it.
+/// `Ok(None)`: the gate refused it.
+///
+/// # Errors
+///
+/// As [`remember`].
+pub fn keep_note(
+    state: &Arc<AppState>,
+    (key, text): (&str, String),
+    payload: serde_json::Value,
+    turn: Option<&str>,
+    now_ms: i64,
+) -> AppResult<Option<BotMemoryInfo>> {
+    let mut record = told(
+        (Kind::Note, key.to_owned()),
+        RecordText::Trusted(text),
+        Vec::new(),
+        payload,
+        (turn.unwrap_or_default(), now_ms),
+    );
+    record.source_id = turn.map(str::to_owned);
+    let world = World {
+        now_ms,
+        ..World::default()
+    };
+    in_store(state, |storage, writer, graph| {
+        write_record(storage, writer, &world, &record, graph)
+    })
 }
 
 /// The language tag the user asked Bot to answer and report in (the
@@ -609,6 +786,7 @@ fn write_record(
                         untrusted: record.text.is_untrusted(),
                         as_of_ms: record.as_of_ms,
                         alias: alias.as_deref(),
+                        text: record.text.as_str(),
                         entities: &record.entities,
                     },
                 )
@@ -759,7 +937,11 @@ pub fn list(state: &Arc<AppState>) -> AppResult<BotMemoriesInfo> {
 // 0.5.9 (AJ-E3873, AJ-E3878): the name and the reply language are the
 // user's own words about themselves: shown as told, and forgotten like any
 // other (the card then drops them).
-const FORGETTABLE: &[&str] = &["alias:", "focus:", "note:", "feed:", "name:", "lang:"];
+// AJ-E3871: setting AI Juggler up with Bot (`setup:user`) is the user's
+// own too: forgetting it makes the walk offerable again.
+const FORGETTABLE: &[&str] = &[
+    "alias:", "focus:", "note:", "feed:", "name:", "lang:", "setup:",
+];
 
 /// Whether `key` is a memory the user stated (Forget's own rule).
 #[must_use]

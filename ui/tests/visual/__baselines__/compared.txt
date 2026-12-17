@@ -214,6 +214,7 @@ linux/gallery/92-session-pages/outside-asks-1280x800-dark.png
 linux/gallery/93-accounts-profiles/accounts-one-profile-1280x800-dark.png
 linux/gallery/93-messages/pool-messages-1280x800-dark.png
 linux/gallery/94-places/rail-1-dark.png
+linux/gallery/94-places/rail-out-of-usage-dark.png
 linux/gallery/94-service-accounts/add-account-more-1280x800-dark.png
 linux/gallery/94-usage/usage-1280x800-dark-full.png
 linux/gallery/94-usage/usage-1280x800-dark.png
@@ -292,6 +293,10 @@ linux/gallery/99-carry-choice/last-1280x800-dark.png
 linux/gallery/99-debug-mode/section-1280x800-dark.png
 linux/gallery/99-desktop-connector/card-1280x800-dark.png
 linux/gallery/99-desktop-connector/card-1280x800-light.png
+linux/gallery/99-desktop-connector/cli-app-1280x800-dark.png
+linux/gallery/99-desktop-connector/cli-app-1280x800-light.png
+linux/gallery/99-desktop-connector/cli-new-pool-1280x800-dark.png
+linux/gallery/99-desktop-connector/cli-new-pool-1280x800-light.png
 linux/gallery/99-desktop-connector/guide-1280x800-dark.png
 linux/gallery/99-desktop-connector/guide-1280x800-light.png
 linux/gallery/99-desktop-connector/members-1280x800-dark.png

@@ -37,6 +37,12 @@
 //!   link; a `same_as` pair with the same label, or cosine ≥ 0.95, is
 //!   merged (the less used into the more used).
 //! - **Prune** a link weaker than `prune_below` whose ends are both idle.
+//! - **Outcomes fade** (Bot memory v2, 0.5.10): an outcome that has
+//!   calmed below [`crate::score::SETTLED`] as of now is cleared
+//!   ([`Op::Settle`]), and so is any outcome on a pointer.
+//! - **Pointers keep their tier** (a session, an account: its host reads
+//!   it live and says when it is gone): the score moves only memories,
+//!   so a pointer is never promoted, decayed, archived or rated here.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -106,6 +112,8 @@ pub struct DreamCounts {
     pub pruned: usize,
     /// Of the promotions, by the strength of an outcome (the memory score).
     pub engrained: usize,
+    /// Outcomes cleared: calmed down, or on a pointer (0.5.10).
+    pub settled: usize,
 }
 
 /// A planned pass: the batch, where the next one starts (`None`: the
@@ -121,7 +129,8 @@ pub struct Dreamed {
 }
 
 use crate::score::{
-    DOWN_LONG, DOWN_MID, UP_LONG, UP_MID, engrained, hold_days, idle_days, score as salience,
+    DOWN_LONG, DOWN_MID, SETTLED, UP_LONG, UP_MID, engrained, hold_days, idle_days, intensity_now,
+    score as salience,
 };
 
 /// Per kind, the highest salience of a node the user didn't state (its
@@ -225,16 +234,23 @@ pub fn plan(conn: &Connection, snap: &Snapshot, pack: &Pack, opts: &DreamOpts) -
         };
         let idle = idle_days(entry, opts.now);
         let key = entry.key.to_string();
-        if !entry.archived {
+        let pointer = spec.pointer;
+        if (entry.intensity > 0.0 || entry.valence != 0)
+            && (pointer || intensity_now(pack, entry, opts.now) < SETTLED)
+        {
+            out.batch.op(Op::Settle { key: key.clone() });
+            out.counts.settled += 1;
+        }
+        if !entry.archived && !pointer {
             let rules = spec.tiers;
             let uses = u32::try_from(entry.use_count.max(0)).unwrap_or(u32::MAX);
             let (mut tier, mut priority) = (entry.tier, entry.priority);
             let permanent = entry.authority == Authority::User;
             let mut moved = false;
             let score = salience(pack, entry, opts.now);
-            let holding = idle < hold_days(pack, entry, rules.demote_after_days);
+            let holding = idle < hold_days(pack, entry, rules.demote_after_days, opts.now);
             // An outcome strong enough engrains its node while it holds.
-            let engrain = engrained(entry).filter(|to| holding && *to > tier);
+            let engrain = engrained(pack, entry, opts.now).filter(|to| holding && *to > tier);
             let by_score =
                 (tier == Tier::Short && uses >= rules.promote_short_after && score >= UP_MID)
                     || (tier == Tier::Mid && uses >= rules.promote_mid_after && score >= UP_LONG);
@@ -291,7 +307,7 @@ pub fn plan(conn: &Connection, snap: &Snapshot, pack: &Pack, opts: &DreamOpts) -
                 && !permanent
                 && rules
                     .archive_after_days
-                    .is_some_and(|days| idle >= hold_days(pack, entry, days))
+                    .is_some_and(|days| idle >= hold_days(pack, entry, days, opts.now))
             {
                 out.batch.op(Op::Archive { key: key.clone() });
                 out.counts.archived += 1;
@@ -434,7 +450,7 @@ fn overflow(
 
 /// Up to `max` nodes for the model to rate while dreaming (the memory
 /// score's second step), after the node id `after`, in id order: of a
-/// kind the pack marks rated, never rated before, not archived, trusted,
+/// kind the pack marks rated (never a pointer), never rated before, not archived, trusted,
 /// and neither the user's (they matter fully) nor an agent's. Returns
 /// them and where the next look starts (`None`: none left).
 #[must_use]
@@ -453,7 +469,7 @@ pub fn to_rate(
                     && !e.archived
                     && !e.untrusted
                     && !matches!(e.authority, Authority::User | Authority::Agent)
-                    && pack.kind(e.kind).is_some_and(|k| k.rated)
+                    && pack.kind(e.kind).is_some_and(|k| k.rated && !k.pointer)
             })
         })
         .collect();

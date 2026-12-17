@@ -1,8 +1,9 @@
 /**
  * D-136 point 1, D-144 — Bot's two empty states.
  * - **AI ready, nothing asked yet**: what Bot is (your AI assistant for
- *   everything AI Juggler sees), a short can and can't list (it doesn't
- *   talk to your agents), and three questions to try.
+ *   everything AI Juggler sees), AJ-E3871's offer to set AI Juggler up
+ *   together (once) or its quiet Continue setup, a short can and can't
+ *   list (it doesn't talk to your agents), and three questions to try.
  * - **No AI ready**: only "Set up Bot", the engine-setup guide
  *   (AJ-E3823): no question box and no results. Bot is AI and
  *   conversation only; finding records is Search's (⌘K, AJ-E3824).
@@ -13,6 +14,7 @@ import { IconArrowRight, IconCheckCircle, IconHourglass, IconMessage, IconSparkl
 import { EngineSetup } from "../ai/EngineSetup";
 import { WORDS } from "../../lib/bot-words";
 import { ask } from "../../lib/bot-store";
+import { BotSetupEntry } from "./BotSetupParts";
 
 const EXAMPLE_ICONS = [IconMessage, IconCheckCircle, IconHourglass];
 
@@ -24,6 +26,7 @@ export function BotEmpty(): JSX.Element {
         <h3 className="text-xl leading-tight font-semibold tracking-[-.01em] text-ink">{WORDS.emptyTitle}</h3>
         <p className="text-body text-muted">{WORDS.emptyLead}</p>
       </div>
+      <BotSetupEntry />
       <ul className="flex flex-col gap-0.5 rounded-xl bg-surface-2 px-1.5 py-2" aria-label="What Bot does today">
         {WORDS.can.map((line) => (
           <li key={line.text} className="flex items-start gap-2.5 px-2 py-[5px] text-[13.5px] leading-snug text-ink-2">

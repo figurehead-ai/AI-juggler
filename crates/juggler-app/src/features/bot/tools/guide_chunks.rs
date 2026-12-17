@@ -379,18 +379,25 @@ pub const WORDS_FLOOR: f32 = 0.3;
 /// How near the second chunk's words score must come to the first's.
 pub const WORDS_CLOSE: f32 = 0.05;
 
-/// The fallback without embeddings: each chunk's BM25 (k1 1.2, b 0.75)
-/// over its words, its heading's twice, its section's `asks:` and its
-/// page's title and `asks:`, as a share of the most the question's words
-/// could score (each word's idf times k1 + 1; a word the guide never says
-/// counts at the rarest's): best first, at most `n`.
+/// The fallback without embeddings: each chunk's BM25 over its words,
+/// its heading's twice, its section's `asks:` and its page's title and
+/// `asks:`, as a share of the most the question's words could score
+/// (`shares`): best first, at most `n`.
+#[must_use]
+pub fn by_words(question: &str, n: usize) -> Vec<(usize, f32)> {
+    best_first(shares(word_docs(), question), n, |&scored| scored)
+}
+
+/// Each of `docs`' BM25 (k1 1.2, b 0.75) for `question`'s words, as a
+/// share of the most they could score (each word's idf times k1 + 1; a
+/// word no doc says counts at the rarest's), unordered; the docs that
+/// score nothing left out. The guide's chunks and its FAQ rank by it.
 #[must_use]
 #[allow(
     clippy::cast_precision_loss,
     reason = "word counts of a few thousand, read as scores"
 )]
-pub fn by_words(question: &str, n: usize) -> Vec<(usize, f32)> {
-    let docs = word_docs();
+pub(super) fn shares(docs: &[Vec<String>], question: &str) -> Vec<(usize, f32)> {
     let count = docs.len().max(1) as f64;
     let average = docs.iter().map(Vec::len).sum::<usize>() as f64 / count;
     let mut asked = terms(question);
@@ -405,8 +412,7 @@ pub fn by_words(question: &str, n: usize) -> Vec<(usize, f32)> {
     };
     let idfs: Vec<f64> = asked.iter().map(idf).collect();
     let most: f64 = idfs.iter().map(|i| i * 2.2).sum();
-    let out: Vec<(usize, f32)> = docs
-        .iter()
+    docs.iter()
         .enumerate()
         .map(|(i, doc)| {
             let length = doc.len() as f64;
@@ -426,8 +432,7 @@ pub fn by_words(question: &str, n: usize) -> Vec<(usize, f32)> {
             (i, share)
         })
         .filter(|(_, s)| *s > 0.0)
-        .collect();
-    best_first(out, n, |&scored| scored)
+        .collect()
 }
 
 /// Each chunk's words for [`by_words`], built once.
@@ -578,18 +583,27 @@ pub fn passage(
         .filter_map(|i| all.get(i))
         .collect();
     let first = chosen.first()?;
-    let first_room = if chosen.len() > 1 {
-        PASSAGE_CHARS * 3 / 5
+    // 0.5.10 (AJ-E3888, must 72 on the real model: "what does Keep alive
+    // do" got the passage's first sentence only, so "off until you turn
+    // it on" and "at most 3 times in 10 minutes" never reached it): a
+    // question that says an FAQ question whole is the guide's to answer,
+    // so its passage has three times the room (twice still ended before
+    // the section's list, where "at most 3 times in 10 minutes" is).
+    let room = if super::faq::found(question, meaning)
+        .is_some_and(|(_, by)| by == super::faq::By::Phrase)
+    {
+        PASSAGE_CHARS * 3
     } else {
         PASSAGE_CHARS
     };
+    let first_room = if chosen.len() > 1 { room * 3 / 5 } else { room };
     let first_said = said(first, first_room);
     let mut line = format!(
         "{PASSAGE_LEAD} {} (general; a fact here about this user wins): {first_said}",
         place(first)
     );
     if let Some(second) = chosen.get(1) {
-        let room = PASSAGE_CHARS.saturating_sub(first_said.chars().count());
+        let room = room.saturating_sub(first_said.chars().count());
         let second_said = said(second, room);
         if !second_said.is_empty() {
             line.push_str(" Also from the guide, ");
@@ -616,7 +630,7 @@ pub fn place(chunk: &Chunk) -> String {
 /// `chunk`'s plain words from the start, at most `room` characters, cut
 /// at a sentence end (at a word, with "…", when its first sentence is
 /// longer than that).
-fn said(chunk: &Chunk, room: usize) -> String {
+pub(super) fn said(chunk: &Chunk, room: usize) -> String {
     let text = plain(chunk);
     if text.chars().count() <= room {
         return text;
@@ -630,13 +644,20 @@ fn said(chunk: &Chunk, room: usize) -> String {
     }
 }
 
+/// Whether `line` is one of the guide's: its passage or its FAQ entry
+/// (0.5.10, `faq::line`).
+#[must_use]
+pub fn is_guide_line(line: &str) -> bool {
+    line.starts_with(PASSAGE_LEAD) || line.starts_with(super::faq::FAQ_LEAD)
+}
+
 /// 0.5.9: what an aside turn's smart context keeps (it holds no records):
 /// the guide's passage and Bot's own facts (the audit, row 66: "How often
 /// do you create Bot reports?" reads as an aside and lost its "About you,
 /// Bot (reports)" lines).
 #[must_use]
 pub fn kept_on_aside(line: &str) -> bool {
-    line.starts_with(PASSAGE_LEAD)
+    is_guide_line(line)
         || crate::features::bot::about::LABELS
             .iter()
             .any(|label| line.starts_with(label))

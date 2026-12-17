@@ -107,6 +107,7 @@
 | AJ-E824 | Dependabot #276's four held-back UI packages, as a round of their own (0.5.9) | E8-validation-visual-performance-quality.md | P2 | M | AJ-E2007 |
 | AJ-E825 | A busy runner can't fail a release at the disk image's last step: hdiutil convert retried on "Resource temporarily unavailable" (0.5.9) | E8-validation-visual-performance-quality.md | P1 | S | AJ-E2028 |
 | AJ-E826 | A test shard never runs on a cut-short archive: the nextest archive checked, and fetched again, before the tests | E8-validation-visual-performance-quality.md | P2 | S | AJ-E825 |
+| AJ-E827 | The alerts tick never holds the storage lock for a second: the readings are read first, the machines stepped after | E8-validation-visual-performance-quality.md | P2 | S | AJ-E611 |
 | AJ-E901 | SPEC §3 domain-model rewrite (Provider/Instance/Switch Graph/ledger) | E9-docs-adrs-and-plan-rewrite.md | P0 | M | — |
 | AJ-E902 | SPEC §5 supervisor/ledger + §6 two-clock usage rewrite | E9-docs-adrs-and-plan-rewrite.md | P0 | M | AJ-E901 |
 | AJ-E903 | SPEC §7 Switching rewrite (Switch Graph, pack v2, divergence) | E9-docs-adrs-and-plan-rewrite.md | P0 | M | AJ-E901 |
@@ -142,6 +143,7 @@
 | AJ-E1023 | Choosing a tool inside Add account (D-25) | E10-derived-workflows-and-beta.md | P1 | S | AJ-E306, AJ-E1022 |
 | AJ-E1024 | Use setups where they are; partial bring-in is the user's call (ADR-0018) | E10-derived-workflows-and-beta.md | P0 | M | AJ-E1018, AJ-E307 |
 | AJ-E1025 | Plain words in the inspector views; no task codes on screen (D-25) | E10-derived-workflows-and-beta.md | P1 | S | AJ-E407, AJ-E408, AJ-E1019 |
+| AJ-E1026 | A running AI Juggler learns of a new version without a restart | E10-derived-workflows-and-beta.md | P1 | S | AJ-E1010 |
 | AJ-E1101 | Decision D-19, ADR-0015, doc amendments, the schema copy | E11-usage-statistics.md | P0 | S | — |
 | AJ-E1102 | The juggler-stats crate: modes, overrides, counting, local store, the cargo feature | E11-usage-statistics.md | P0 | M | AJ-E1101 |
 | AJ-E1103 | Wire the events into the app | E11-usage-statistics.md | P0 | M | AJ-E1102 |
@@ -519,6 +521,7 @@
 | AJ-E3712 | The digest: a cross-agent scheduler, the feed's digest item, consolidated notifications and the non-AI rollup | E37-home-activity-feed.md | P0 | XL | AJ-E3702, AJ-E3708, AJ-E3802, AJ-E3819 |
 | AJ-E3713 | Home's feed tells the story: posts with a gesture bar, threads instead of rows, a feed that learns from more and less | E37-home-activity-feed.md | P0 | L | AJ-E3701, AJ-E3831, ADR-0037 |
 | AJ-E3715 | A day of notices never pushes the overnight reports off Home's first page: folds on the server, across the paging cursor | E37-home-activity-feed.md | P1 | M | AJ-E3712, AJ-E3870 |
+| AJ-E3716 | The Needs you lens never says "nothing" under needs Home already shows | E37-home-activity-feed.md | P2 | S | AJ-E3713 |
 | AJ-E3801 | The AI-jobs router: the ADR (jobs, engines, capabilities) | E38-chat.md | P0 | M | AJ-E3710 |
 | AJ-E3802 | The router and the seam: jobs, engines, capabilities, hidden when no engine | E38-chat.md | P0 | L | AJ-E3801, AJ-E3708 |
 | AJ-E3803 | Disk rules: one downloaded model, approval for more, Settings total and Remove, free-disk margin | E38-chat.md | P0 | M | AJ-E3802 |
@@ -599,5 +602,12 @@
 | AJ-E3879 | Bot states its own acts: the answer tool's structured `did` list, checked against the tool log in every language; retire `claimed_act`'s word lists | E38-chat.md | P1 | M | AJ-E3878 |
 | AJ-E3880 | Persona must-pass rows Apple's on-device model still misses after 0.5.9's pipeline audit: 42, 63, 64, and 65's stray sentence | E38-chat.md | P1 | M | AJ-E3879 |
 | AJ-E3881 | A report-schedule wish said in chat is offered as the report-settings card, not kept only as a note (Bot 0.6) | E38-chat.md | P2 | S | AJ-E3880 |
-Total: 597 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3882 | Bot memory v2 (1): the registry: every kind is a pack row | E38-chat.md | P0 | M | AJ-E3875 |
+| AJ-E3883 | Bot memory v2 (2): one key per thing: Accounts re-keyed, names kept, old nodes migrated | E38-chat.md | P0 | L | AJ-E3882 |
+| AJ-E3884 | Bot memory v2 (3): what happened is an Event; repeats become one Pattern with counts and dates | E38-chat.md | P0 | L | AJ-E3883 |
+| AJ-E3886 | Bot memory v2 (5): the world model's smart context fully on: questions on every engine, declared links written, the phrase index filled | E38-chat.md | P0 | M | AJ-E3883 |
+| AJ-E3885 | Bot memory v2 (4): the consumers read the new memory: smart context, Bot's tools, briefings, learning, watches and settings, forget | E38-chat.md | P0 | L | AJ-E3884 |
+| AJ-E3887 | Bot memory v2 (6): the memory screen and map: named memories with counts, dates and the events they rest on | E38-chat.md | P0 | L | AJ-E3884 |
+| AJ-E3888 | Bot memory v2 (7): the gates: memory rows in the persona bank, the cost and ablation gates, and the real-model run | E38-chat.md | P0 | M | AJ-E3887 |
+Total: 607 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

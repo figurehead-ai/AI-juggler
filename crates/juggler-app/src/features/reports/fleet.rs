@@ -436,6 +436,8 @@ fn seed(
         notes: Vec::new(),
         // The fleet's days keep no language: an English reader.
         reader: super::reader::Reader::default(),
+        docs: std::collections::HashMap::new(),
+        notes_next: 0,
         progress: std::collections::HashMap::new(),
         rows,
         scope: day.scope.clone(),

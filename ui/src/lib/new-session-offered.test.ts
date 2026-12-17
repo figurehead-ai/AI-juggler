@@ -20,7 +20,7 @@ const place: KnownPlaceInfo = {
   id: "app:claude-app:/p/Work Max", app_id: "claude-app", app: "Claude", instance: "Work Max", profile: "Work Max", label: "Claude · Work Max", app_pid: null, lost: false,
   keep_alive: false, paused: null, account_id: "app-work", seen_ms: 0, cannot_start: null, recent: [], found: false,
 };
-const cli = (folder: string, label: string | null = null): StoredAppInfo => ({ id: `cli:${folder}`, kind: "cli", tool: "claude-code", host_app_id: null, label, folder_id: folder, account_id: null, last_seen_ms: 0 });
+const cli = (folder: string, label: string | null = null): StoredAppInfo => ({ id: `cli:${folder}`, kind: "cli", tool: "claude-code", host_app_id: null, label, folder_id: folder, account_id: null, last_seen_ms: 0, connector: false });
 
 describe("the launch settings a CLI start is offered with", () => {
   it("a folder a Claude app profile holds, with no CLI App on it, isn't offered", () => {

@@ -26,7 +26,7 @@ export async function updateStatus(): Promise<UpdateStatusInfo> {
   return call("update_status");
 }
 
-/** Turns "check when AI Juggler starts" on or off. */
+/** Turns "check for updates while AI Juggler runs" on or off (the command keeps its first name). */
 export async function updateSetCheckOnLaunch(enabled: boolean): Promise<UpdateStatusInfo> {
   if (!hasBackend) {
     updateCall(`check-on-launch:${enabled}`);

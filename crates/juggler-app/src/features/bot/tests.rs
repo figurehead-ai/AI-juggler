@@ -334,11 +334,7 @@ fn a_named_record_answers_with_its_own_state() {
     );
 }
 
-pub(super) fn state() -> (tempfile::TempDir, Arc<AppState>) {
-    let dir = tempfile::tempdir().unwrap();
-    let state = crate::test_support::bare_state(dir.path().to_path_buf());
-    (dir, state)
-}
+pub(super) use crate::test_support::temp_state as state;
 
 /// 0.5.2 G37: a pool "Team" holding these tasks (id, title, status).
 pub(super) fn seed_tasks(
@@ -401,13 +397,7 @@ pub(crate) fn told(state: &Arc<AppState>, question: &str, words: &str) -> super:
     use super::fake::{Fake, ScriptStep};
     super::commands::bot_ask_with(
         state,
-        &BotAskInput {
-            question: question.into(),
-            scope: None,
-            again: None,
-            refs: Vec::new(),
-            here: None,
-        },
+        &BotAskInput::asking(question),
         &Fake::steps(vec![
             ScriptStep::call("remember", serde_json::json!({"text": words, "about": ""})),
             ScriptStep::answer(&[("I\u{2019}ll keep that in mind.", &[])], true),
@@ -419,13 +409,7 @@ pub(crate) fn told(state: &Arc<AppState>, question: &str, words: &str) -> super:
 pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnInfo {
     super::commands::bot_ask_with(
         state,
-        &BotAskInput {
-            question: question.into(),
-            scope: None,
-            again: None,
-            refs: Vec::new(),
-            here: None,
-        },
+        &BotAskInput::asking(question),
         &super::fake::Fake::new(),
     )
     .unwrap()
@@ -754,6 +738,7 @@ fn remember_and_forget_are_the_models_calls() {
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &fake,
     )
@@ -789,6 +774,7 @@ fn a_forget_bot_did_is_never_a_cant_yet() {
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &fake,
     )
@@ -816,18 +802,8 @@ fn remember_ignores_a_stray_link_forget_takes_words_and_unkept_claims_are_refuse
     use super::fake::{Fake, ScriptStep};
     let (_dir, state) = state();
     let ask = |question: &str, steps: Vec<ScriptStep>| {
-        super::commands::bot_ask_with(
-            &state,
-            &BotAskInput {
-                question: question.into(),
-                scope: None,
-                again: None,
-                refs: Vec::new(),
-                here: None,
-            },
-            &Fake::steps(steps),
-        )
-        .unwrap()
+        super::commands::bot_ask_with(&state, &BotAskInput::asking(question), &Fake::steps(steps))
+            .unwrap()
     };
     let kept = ask(
         "keep in mind that I like short answers",
@@ -947,6 +923,7 @@ fn this_is_wrong_marks_the_answer_undo_clears_it_and_ask_again_asks_once_more() 
             again: Some(asked.id.clone()),
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &super::fake::Fake::new(),
     )
@@ -1034,6 +1011,7 @@ fn a_scope_goes_with_its_ask_only() {
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &super::fake::Fake::new(),
     )
@@ -1053,6 +1031,7 @@ fn a_scope_goes_with_its_ask_only() {
             again: None,
             refs: Vec::new(),
             here: None,
+            setup: None,
         },
         &super::fake::Fake::new(),
     )

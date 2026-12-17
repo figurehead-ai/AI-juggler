@@ -24,6 +24,8 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+# The budgets time each operation in its thread's CPU time (tests/budgets.rs).
+cpu-time = { workspace = true }
 tempfile = { workspace = true }
 
 # The budgets of the operations (README, "Budgets"): `cargo bench -p gyrus`

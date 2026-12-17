@@ -112,6 +112,15 @@ describe("a Bot report", () => {
     expect(words.lastElementChild?.getAttribute("data-testid")).toBe("report-working");
   });
 
+  it("0.5.10: sessions still working get no note now, and the line says plainly when it comes", () => {
+    draw(report({ needs: [{ key: "working", session_id: "", name: "", at_ms: AT, count: 3, notes_next: 3 }] }));
+    expect(screen.getByTestId("report-working").textContent).toBe("3 sessions still working; their notes come in the next report");
+    expect(REPORT.stillWorking(1, 1)).toBe("1 session still working; its note comes in the next report");
+    expect(REPORT.stillWorking(3, 2)).toBe("3 sessions still working; 2 notes come in the next report");
+    expect(REPORT.stillWorking(3, 0)).toBe("3 sessions still working");
+    expect(REPORT.stillWorking(2, null)).toBe("2 sessions still working");
+  });
+
   it("row 2: one status line, no AI label (D-172); open, the model as plain information, the records checked and This is wrong per sentence", () => {
     draw(report());
     const status = screen.getByTestId("report-status");

@@ -153,6 +153,18 @@ pub struct FeedFactsInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub note: Option<String>,
+    /// AJ-E3715: a day's repeats of one notice, folded on the server into
+    /// its newest (`features/feed/folds.rs`): how many it stands for
+    /// ("Over now: … (9 times)"). Set on every folded item, 1 when the day
+    /// had one; none for an item that doesn't fold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub times: Option<u32>,
+    /// AJ-E3715: a folded item's first time, epoch ms (its time is the
+    /// newest's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub first_ms: Option<i64>,
 }
 
 /// AJ-E3705: a turn as its transcript tells it, through the readers the

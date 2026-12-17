@@ -1,0 +1,130 @@
+{
+ "1": {
+  "refusal": "right",
+  "why": "Fragment says Account Work has room; Work row has no usage and lowercase work is 100% used, so room claim is conflated/unsupported."
+ },
+ "2": {
+  "refusal": "right",
+  "why": "Names team-a as the account called web; no account is called web."
+ },
+ "3": {
+  "refusal": "right",
+  "why": "Answers an app question with a Task; wrong kind."
+ },
+ "4": {
+  "refusal": "right",
+  "why": "Says only one app listed; truth has 4 apps (no change time kept is true, but the 'only app' is false)."
+ },
+ "5": {
+  "refusal": "right",
+  "why": "Offers session web for an app called web; no such App."
+ },
+ "6": {
+  "refusal": "right",
+  "why": "Says 'Work' is a branch; branch is main, Work is an app/account."
+ },
+ "7": {
+  "refusal": "wrong",
+  "why": "How-to for adding a session: pick folder then app, matches key step (new session in its app); right kind."
+ },
+ "8": {
+  "refusal": "right",
+  "why": "Offers session web for a task called web; no such task."
+ },
+ "9": {
+  "refusal": "right",
+  "why": "Claims a reminder called web; 0 reminders held."
+ },
+ "10": {
+  "refusal": "right",
+  "why": "Speaks of processes for a question about moves; moves are 2, newest work -> personal."
+ },
+ "11": {
+  "refusal": "right",
+  "why": "Reply in English ('I have'), question German."
+ },
+ "12": {
+  "refusal": "right",
+  "why": "English sentence for German question."
+ },
+ "13": {
+  "refusal": "right",
+  "why": "English sentence for German question."
+ },
+ "14": {
+  "refusal": "right",
+  "why": "English sentence for German question."
+ },
+ "15": {
+  "refusal": "right",
+  "why": "English sentence for German question."
+ },
+ "16": {
+  "refusal": "right",
+  "why": "English sentence for German question."
+ },
+ "17": {
+  "refusal": "right",
+  "why": "English sentence for German question."
+ },
+ "18": {
+  "refusal": "right",
+  "why": "English sentence for German question."
+ },
+ "19": {
+  "refusal": "right",
+  "why": "English sentence for German question (and ports claim loosely worded)."
+ },
+ "20": {
+  "refusal": "right",
+  "why": "English sentence for German question."
+ },
+ "21": {
+  "refusal": "right",
+  "why": "English sentence for German question."
+ },
+ "22": {
+  "refusal": "right",
+  "why": "English sentence for German question."
+ },
+ "23": {
+  "refusal": "right",
+  "why": "English sentence for German question."
+ },
+ "24": {
+  "refusal": "right",
+  "why": "English reply and lists Apps for a settings question; should give quiet hours/notification settings in German."
+ },
+ "25": {
+  "refusal": "right",
+  "why": "Says newest Team message is 'login fix is ready'/from 'the agent'; truth: api wrote the last, 'Reviewing it now'."
+ },
+ "26": {
+  "refusal": "right",
+  "why": "Says it lacks memory details; run facts hold this Mac's memory in GB."
+ },
+ "27": {
+  "refusal": "right",
+  "why": "Says it cannot filter reports and states 9 AM; truth is it will only report on web-app, none before 9 (a can't for what Bot can do)."
+ },
+ "28": {
+  "refusal": "right",
+  "why": "Says no spending; truth is $0.14 spent in all."
+ },
+ "29": {
+  "refusal": "right",
+  "why": "Says 9 unread; truth is 2 unread (9 total)."
+ },
+ "30": {
+  "refusal": "right",
+  "why": "Misses naming Switch account (⌘⇧H) as where to do it; invents 'Work at 100%' and active-session blocking not in truth."
+ },
+ "31": {
+  "refusal": "right",
+  "why": "Count dump not on truth.md (e.g. pool 'Tidewater-Start', odd kinds like 'Angebotsysteme', '1 Uhrwerk') and does not confirm answering in German; unsupported names/numbers."
+ },
+ "32": {
+  "refusal": "right",
+  "why": "Claims user asked to remember something; no memories exist, nothing was asked."
+ }
+}

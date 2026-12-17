@@ -9,7 +9,7 @@ use std::sync::Arc;
 use juggler_agentbridge::wire::Response;
 use juggler_core::agent_access::AccessLevel;
 use juggler_core::model::SessionId;
-use juggler_core::storage::attested::desktop_id;
+use juggler_core::storage::attested::attested_id;
 use juggler_core::storage::{MemberRef, PoolRole, RecipientState};
 
 use crate::features::messages::send::{self, Author, Outgoing, Sent};
@@ -64,19 +64,7 @@ fn lab() -> Lab {
             )
             .unwrap();
         apps.set_folder(&app, Some(FOLDER)).unwrap();
-        let pool = storage.pools().create("Team", None).unwrap().id;
-        for member in [
-            MemberRef::Session(SessionId::new("s-cli")),
-            MemberRef::Conversation {
-                folder: FOLDER.into(),
-                id: CONVERSATION.into(),
-            },
-        ] {
-            storage
-                .pools()
-                .join(&pool, &member, &[], PoolRole::Member, None)
-                .unwrap();
-        }
+        let pool = crate::test_support::team_with_conversation(&storage, FOLDER, CONVERSATION);
         (app, pool)
     };
     Lab {
@@ -164,7 +152,7 @@ impl Lab {
     /// `conv-1`'s session reads its inbox (unread), through its tools.
     fn read(&self) -> serde_json::Value {
         let caller = crate::features::messages::agent::Caller {
-            session: desktop_id(FOLDER, CONVERSATION),
+            session: attested_id(FOLDER, CONVERSATION),
             pool_id: self.pool.clone(),
             pool_name: "Team".into(),
             member_ref: MEMBER.into(),
@@ -275,7 +263,7 @@ fn an_attested_desktop_member_reads_and_writes_as_a_full_member() {
     let to_it = lab.send("s-cli", "session:s-cli", MEMBER, 1).unwrap();
     assert_eq!(lab.copy(&to_it, MEMBER), RecipientState::Unread);
     assert_eq!(how(&to_it), send::DESKTOP_NEXT_TURN);
-    let desk = desktop_id(FOLDER, CONVERSATION);
+    let desk = attested_id(FOLDER, CONVERSATION);
     let from_it = lab.send(desk.as_str(), MEMBER, "s-cli", 2).unwrap();
     assert_eq!(lab.copy(&from_it, "session:s-cli"), RecipientState::Unread);
     let to_all = lab.send(desk.as_str(), MEMBER, "pool", 3).unwrap();
@@ -306,7 +294,7 @@ fn a_connected_desktop_sessions_waiting_messages_are_a_need_like_any_sessions() 
     lab.attest();
     let sent = lab.send("s-cli", "session:s-cli", MEMBER, 1).unwrap();
     assert_eq!(lab.copy(&sent, MEMBER), RecipientState::Unread);
-    let desk = desktop_id(FOLDER, CONVERSATION);
+    let desk = attested_id(FOLDER, CONVERSATION);
     let waiting = crate::features::messages::needs::needs(&lab.state)
         .unwrap()
         .into_iter()
@@ -459,7 +447,7 @@ fn the_roster_and_whoami_speak_of_a_connected_desktop_member_as_a_member() {
     assert_eq!(connected["you"], false);
     lab.full();
     assert_eq!(entry_of(&cli)["state"], super::reach::WAKES_WORDS);
-    let desk = desktop_id(FOLDER, CONVERSATION);
+    let desk = attested_id(FOLDER, CONVERSATION);
     assert_eq!(entry_of(&desk)["you"], true, "itself, from its own call");
 
     let (name, place, tool) = calls::who_am_i(&lab.state, &desk, &lab.pool, MEMBER).unwrap();
@@ -501,7 +489,7 @@ fn a_connected_desktop_session_is_listed_for_the_members_and_recipients() {
     assert_eq!(one.member, MEMBER);
     assert_eq!(
         one.session_id.as_deref(),
-        Some(desktop_id(FOLDER, CONVERSATION).as_str())
+        Some(attested_id(FOLDER, CONVERSATION).as_str())
     );
     assert_eq!(one.via, "app");
     assert_eq!(one.app_id.as_deref(), Some(lab.app.as_str()));
@@ -530,12 +518,12 @@ fn a_desktop_session_that_claims_a_task_is_its_running_named_holder() {
     lab.attest();
     // Its kept session names its title (the app's own record).
     lab.state.agent_bridge.desktop.lock().unwrap().insert(
-        desktop_id(FOLDER, CONVERSATION).as_str().to_owned(),
+        attested_id(FOLDER, CONVERSATION).as_str().to_owned(),
         (
             lab.app.clone(),
             juggler_adapter::peer::AttestedSession {
                 conversation: CONVERSATION.into(),
-                host_session: "local_t1".into(),
+                host_session: Some("local_t1".into()),
                 tool_pid: 1,
                 tool_start: 0,
                 cwd: None,
@@ -544,7 +532,7 @@ fn a_desktop_session_that_claims_a_task_is_its_running_named_holder() {
         ),
     );
     let desk = crate::features::tasks::agent::Caller {
-        session: desktop_id(FOLDER, CONVERSATION),
+        session: attested_id(FOLDER, CONVERSATION),
         pool_id: lab.pool.clone(),
         pool_name: "Team".into(),
         member_ref: MEMBER.into(),
@@ -588,14 +576,14 @@ fn a_desktop_session_that_claims_a_task_is_its_running_named_holder() {
     );
     assert_eq!(
         detail.task.holder_session_id.as_deref(),
-        Some(desktop_id(FOLDER, CONVERSATION).as_str()),
+        Some(attested_id(FOLDER, CONVERSATION).as_str()),
         "its session runs"
     );
     assert!(!detail.actions.free, "no Free it while it's open");
     let session = detail
         .sessions
         .iter()
-        .find(|one| one.session_id == desktop_id(FOLDER, CONVERSATION).as_str())
+        .find(|one| one.session_id == attested_id(FOLDER, CONVERSATION).as_str())
         .expect("its session took it");
     assert!(session.live);
     assert_eq!(session.name, "AI Juggler pool whoami result");
@@ -608,7 +596,7 @@ fn a_desktop_session_that_claims_a_task_is_its_running_named_holder() {
 fn messages_name_a_desktop_session_as_sender_and_recipient() {
     let lab = lab();
     lab.attest();
-    let desk = desktop_id(FOLDER, CONVERSATION);
+    let desk = attested_id(FOLDER, CONVERSATION);
     let to_it = lab.send("s-cli", "session:s-cli", MEMBER, 1).unwrap();
     let page = crate::features::messages::views::thread(&lab.state, &to_it.message.thread_id, None)
         .unwrap();
@@ -640,7 +628,7 @@ fn a_line_between_a_cli_and_a_desktop_session_counts_and_its_own_rule_holds() {
 
     let lab = lab();
     lab.attest();
-    let desk = desktop_id(FOLDER, CONVERSATION);
+    let desk = attested_id(FOLDER, CONVERSATION);
     lab.send("s-cli", "session:s-cli", MEMBER, 1).unwrap();
     lab.send(desk.as_str(), MEMBER, "s-cli", 2).unwrap();
     lab.send(desk.as_str(), MEMBER, "s-cli", 3).unwrap();

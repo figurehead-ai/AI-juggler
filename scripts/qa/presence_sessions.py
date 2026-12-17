@@ -81,7 +81,10 @@ LAB_ROOTS = (str(HOME / "lab") + "/", str(HOME / "Dev/aij-"))
 SANCTIONED = ("aij-test",)
 # The Dev build's data folder, under a HOME.
 DEV_DATA = "Library/Application Support/AI Juggler Dev"
-ROW = re.compile(r"^(?:Probably )?(Asks you|Working|Idle|Done|Ended|Starting|Stopped|Failed|Finished)\b.*?, ")
+# A session row's words start with its state; 0.5.5 J25 added "Paused: out
+# of usage, resets …" for one waiting at its usage limit (0.5.10's presence
+# run read an Out App's paused row as no row at all).
+ROW = re.compile(r"^(?:Probably )?(Asks you|Working|Idle|Done|Ended|Starting|Stopped|Failed|Finished|Paused)\b.*?, ")
 
 
 @dataclass
@@ -720,6 +723,13 @@ def selftest() -> None:
     # ("OPEN NOW 2", "INACTIVE APPS 1"): the same rail, read the same.
     caps = [(r, w.upper() if w.startswith(("Open now", "Inactive apps")) else w, v) for r, w, v in new]
     assert [(a.name, a.section) for a in parse_rail(caps)] == [(a.name, a.section) for a in got], parse_rail(caps)
+    # 0.5.5 J25: a session paused at its usage limit is a row under its Out App.
+    paused = [
+        ("AXButton", "Open now 1", ""), ("AXButton", "Fold Claude app · East", ""),
+        ("AXButton", "Claude app · East, 1 session, Out of room; when it resets isn't known yet", ""),
+        ("AXButton", "Open Claude app · East", ""), ("AXButton", "Paused: out of usage, resets Thu 3:00 PM, Talk, proj · viewed 2 h ago", ""),
+    ]
+    assert [(a.name, a.rows, a.out, a.open_count) for a in parse_rail(paused)] == [("Claude app · East", 1, True, 1)], parse_rail(paused)
     # An installed 0.4.3 says "Show all 9" (D-103.2 renamed it in 0.4.4).
     assert parse_rail([*new[:7], ("AXButton", "Show all 9", ""), *new[8:]])[0].show_all == 9
     east = KnownApp("Claude app · East", "desktop", "codex", "f-east", None, None)

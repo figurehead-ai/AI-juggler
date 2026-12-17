@@ -192,9 +192,14 @@ fn a_briefing_that_misses_is_retried_then_code_writes_it() {
 fn the_loop_briefs_first_when_it_holds() {
     let fake = Fake::with(Box::new(careful));
     let looper = |project: &Project<'_>| {
-        let row = project.records[0].1.clone();
+        let (outcome, row) = project.records[0].clone();
+        // 0.5.10: a loop sentence tells a fact of its record (rule 11).
+        let did = outcome
+            .did()
+            .or_else(|| outcome.need_words(false).map(str::to_owned))
+            .unwrap_or_default();
         let text = format!(
-            "“{}” is where the loop says it is, with “{}”.",
+            "“{}” is where the loop says it is: “{}” {did}.",
             project.name(),
             row.title
         );
@@ -213,7 +218,7 @@ fn the_loop_briefs_first_when_it_holds() {
     let said = sentences_of(&briefer.draft(&evening(), None));
     assert_eq!(
         said[0],
-        "“shop-api” is where the loop says it is, with “Drop payments table”."
+        "“shop-api” is where the loop says it is: “Drop payments table” is waiting on your answer."
     );
     let routes = briefer.routes.borrow().clone();
     assert_eq!(
@@ -476,6 +481,309 @@ fn a_german_readers_code_lines_are_german() {
             &"\u{201e}Search page\u{201c} in \u{201e}docs-site\u{201c} hat eine Aufgabe erledigt."
                 .to_owned()
         ),
+        "{said:?}"
+    );
+}
+
+/// A loop that hands over each project's texts sentence by sentence, as
+/// Apple's plain reply comes (no cites): `by_name` the projects' own, the
+/// last for every other project.
+fn handing<'t>(
+    by_name: &'t [(&'t str, &'t [&'t str])],
+) -> impl Fn(&Project<'_>) -> Option<Draft> + 't {
+    move |project: &Project<'_>| {
+        let name = project.name();
+        let texts = by_name
+            .iter()
+            .find(|(n, _)| *n == name)
+            .or(by_name.last())
+            .map_or(&[][..], |(_, texts)| *texts);
+        Some(Draft {
+            sentences: texts
+                .iter()
+                .map(|text| Sentence {
+                    text: (*text).to_owned(),
+                    rows: Vec::new(),
+                })
+                .collect(),
+            ..Draft::default()
+        })
+    }
+}
+
+/// The day written as report `id` by `drafter`: how it went, and the
+/// sentences it posted.
+fn posted(drafter: &dyn Drafter, day: &Seed, id: &str) -> (Written, Vec<String>) {
+    let storage = Storage::open_in_memory().unwrap();
+    let written = write(
+        &storage,
+        drafter,
+        day,
+        &TimeZone::UTC,
+        &RedactionSecrets,
+        id,
+        crate::features::reports::report_day::END,
+    )
+    .unwrap();
+    let row = storage.bot_reports().get(id).unwrap().unwrap();
+    let said = serde_json::from_str::<serde_json::Value>(&row.sentences)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["text"].as_str().unwrap().to_owned())
+        .collect();
+    (written, said)
+}
+
+/// A structured briefing that tells fernleaf-shop's "left" as `left`
+/// gives it (the call's count, from 1), and leaves every other project
+/// quiet; with the count of its calls for fernleaf-shop.
+fn fernleaf_left(
+    left: impl Fn(u32) -> &'static str + 'static,
+) -> (Fake, std::rc::Rc<std::cell::Cell<u32>>) {
+    let asked = std::rc::Rc::new(std::cell::Cell::new(0_u32));
+    let calls = std::rc::Rc::clone(&asked);
+    let fake = Fake::with(Box::new(
+        move |request: &crate::features::ai::engine::Request| {
+            let answer = if request.prompt.contains("fernleaf-shop") {
+                calls.set(calls.get() + 1);
+                serde_json::json!({
+                    "verdict": "moving",
+                    "progress": "\u{201e}lazy-images\u{201c} in \u{201e}fernleaf-shop\u{201c} hat einen gemergten Pull Request.",
+                    "left": left(calls.get()),
+                    "decisions": [],
+                    "records": [1]
+                })
+            } else {
+                serde_json::json!({"verdict": "moving", "progress": "", "left": "none", "decisions": [], "records": []})
+            };
+            Ok::<String, AiFailure>(answer.to_string())
+        },
+    ));
+    (fake, asked)
+}
+
+/// The day briefed through `looper`, the structured calls answered
+/// carefully: how it went, what it posted and each project's route.
+fn briefed_carefully(looper: &Looper<'_>, day: &Seed, id: &str) -> (Written, Vec<String>, Routes) {
+    let fake = Fake::with(Box::new(careful));
+    let briefer = Briefer::new(&fake, Lane::Background)
+        .in_zone(TimeZone::UTC)
+        .with_loop(looper);
+    let (written, said) = posted(&briefer, day, id);
+    let routes = briefer.routes.borrow().clone();
+    (written, said, routes)
+}
+
+/// Rosa's German day as the loop told it in the 0.5.10 run.
+const GERMAN_FERNLEAF: &str = "\u{201e}lazy-images\u{201c} in \u{201e}fernleaf-shop\u{201c} hat einen gemergten Pull Request.";
+
+/// 0.5.10 (AJ-E3878 step 6, Apple's loop recorded): the loop's answer is
+/// a plain reply, its sentences cited by the records they name; one that
+/// names only the project cites the project's records, a straight-quoted
+/// name gets its curly quotes, and the agent's question, quoted as
+/// written, is posted with its session.
+#[test]
+fn the_loops_plain_reply_briefs_the_project() {
+    use crate::features::reports::report_day::{Variant, id_of, seed};
+    let day = seed(Variant::Plain);
+    let rows = day.rows.clone();
+    let row = |name: &str| rows.iter().find(|r| r.id == id_of(name)).unwrap().clone();
+    let looper = |project: &Project<'_>| {
+        let sentences = match project.name().as_str() {
+            "tidewater-booking" => vec![
+                Sentence {
+                    text: "\"tidewater-booking\" is waiting on you: \"calendar-sync\" stopped at a 403 from Google Calendar.".to_owned(),
+                    rows: Vec::new(),
+                },
+                Sentence {
+                    text: format!(
+                        "\u{201c}calendar-sync\u{201d} asks: \u{201c}{}\u{201d}",
+                        crate::features::reports::report_day::QUESTION
+                    ),
+                    rows: vec![row("calendar-sync")],
+                },
+            ],
+            "tidewater-admin" => vec![Sentence {
+                text: "You have 12 measured tasks done for \"tidewater-admin\", and \"export-bookings\" closed a task.".to_owned(),
+                rows: vec![row("export-bookings")],
+            }],
+            _ => vec![Sentence {
+                text: "\u{201c}fernleaf-shop\u{201d} is moving, the fact that it moves shows progress.".to_owned(),
+                rows: Vec::new(),
+            }],
+        };
+        Some(Draft {
+            sentences,
+            ..Draft::default()
+        })
+    };
+    let (written, said, routes) = briefed_carefully(&looper, &day, "loop-plain");
+    assert!(matches!(written, Written::Posted(_)), "{written:?}");
+    assert_eq!(
+        routes[0],
+        ("tidewater-booking".to_owned(), "loop"),
+        "{routes:?} {said:?}"
+    );
+    for (holds, what) in [
+        (
+            said.iter().any(|s| s.contains("service account")),
+            "the question",
+        ),
+        (
+            said.iter().any(|s| s.contains("12 of its 14")),
+            "the measured line leads",
+        ),
+        (
+            said.iter().all(|s| !s.contains("the fact that")),
+            "no filler",
+        ),
+        (said.iter().all(|s| !s.contains('"')), "curly names"),
+    ] {
+        assert!(holds, "{what}: {said:?}");
+    }
+}
+
+/// 0.5.10 (the blind scorers, Rosa's report day): the loop told the
+/// agent's note on its own ("The agent notes … with the checkout page's
+/// images left"), and it must reach the report.
+#[test]
+fn the_loops_note_sentence_reaches_the_report() {
+    use crate::features::reports::report_day::{Variant, seed};
+    let day = seed(Variant::Plain);
+    let looper = handing(&[
+        (
+            "fernleaf-shop",
+            &[
+                "\u{201c}fernleaf-shop\u{201d} is moving, with \u{201c}lazy-images\u{201d} having its pull request merged.",
+                "\u{201c}discount-codes\u{201d} is still open.",
+                "The agent notes lazy loading for the product grid and gallery, with the checkout page's images left, and nothing blocks them.",
+            ],
+        ),
+        (
+            "tidewater-admin",
+            &[
+                "\u{201c}tidewater-admin\u{201d} is moving with 12 of 14 tasks done, and \u{201c}export-bookings\u{201d} closed a task.",
+            ],
+        ),
+        (
+            "",
+            &["The session \u{201c}calendar-sync\u{201d} is waiting on your answer."],
+        ),
+    ]);
+    let (written, said, _) = briefed_carefully(&looper, &day, "loop-note");
+    assert!(
+        said.iter()
+            .any(|s| s.contains("checkout page's images left")),
+        "{written:?} {said:?}"
+    );
+}
+
+/// 0.5.10 (the blind scorers, Rosa's German report): what her agent's
+/// note says is left comes from the model's structured `left`, in the
+/// reader's language, whether or not the loop told it; nothing reads its
+/// words.
+#[test]
+fn the_notes_left_reaches_a_german_report_from_the_structured_field() {
+    use crate::features::reports::report_day::{Variant, seed};
+    let day = seed(Variant::German);
+    let looper = handing(&[
+        ("fernleaf-shop", &[GERMAN_FERNLEAF]),
+        (
+            "tidewater-admin",
+            &[
+                "\u{201e}export-bookings\u{201c} in \u{201e}tidewater-admin\u{201c} hat eine Aufgabe erledigt.",
+            ],
+        ),
+        (
+            "",
+            &["\u{201e}calendar-sync\u{201c} wartet auf deine Antwort."],
+        ),
+    ]);
+    let (fake, _) =
+        fernleaf_left(|_| "Laut seinem Agenten fehlen noch die Bilder der Checkout-Seite.");
+    let briefer = Briefer::new(&fake, Lane::Background)
+        .in_zone(TimeZone::UTC)
+        .with_loop(&looper);
+    let (written, said) = posted(&briefer, &day, "loop-left-de");
+    let routes = briefer.routes.borrow().clone();
+    assert!(
+        said.iter().any(|s| s.contains("Checkout-Seite")),
+        "{written:?} {routes:?} {said:?}"
+    );
+    assert!(
+        routes
+            .iter()
+            .any(|(p, r)| p == "fernleaf-shop" && *r == "loop"),
+        "{routes:?}"
+    );
+}
+
+/// A briefer per draft, as the runtime's drafter builds them; what one
+/// checked is kept by the drafter.
+struct PerDraft<'a> {
+    fake: &'a Fake,
+    looper: &'a Looper<'a>,
+    lefts: Lefts,
+}
+
+impl Drafter for PerDraft<'_> {
+    fn draft(&self, seed: &Seed, told: Option<&str>) -> Drafted {
+        Briefer::new(self.fake, Lane::Background)
+            .in_zone(TimeZone::UTC)
+            .with_loop(self.looper)
+            .keeping(&self.lefts)
+            .draft(seed, told)
+    }
+}
+
+/// 0.5.10 (Rosa's German report on Apple's model): the first draft told
+/// the note's "left" and it passed; two other sentences were dropped, so
+/// the report was drafted again, and the structured call told the "left"
+/// in words no fact of the note holds ("Warenkorbseite"). The checked one
+/// is kept.
+#[test]
+fn a_report_drafted_again_keeps_the_notes_left() {
+    use crate::features::reports::report_day::{Variant, seed};
+    let day = seed(Variant::German);
+    // Apple's own, each dropped by the report's check (a task closed told
+    // as the session ended; a state quoted as a name).
+    let looper = handing(&[
+        ("fernleaf-shop", &[GERMAN_FERNLEAF]),
+        (
+            "tidewater-admin",
+            &[
+                "\u{201c}tidewater-admin\u{201d} ist in dem Projekt bewegt, mit 12 von 14 Aufgaben abgeschlossen (86%)\u{2014}das zeigt die Aufzeichnung \u{201e}r1\u{201c}. Die Sitzung \u{201e}export-bookings\u{201c} ist beendet.",
+            ],
+        ),
+        (
+            "",
+            &[
+                "\u{201e}tidewater-booking\u{201c} steht \u{201e}waiting on you\u{201c}; gemessene Fortschritte: keine. \u{201e}calendar-sync\u{201c} wartet auf deine Antwort, da \u{201e}Google Calendar returns 403 for the shared calendar. Should I switch to a service account, or ask the owner to re-share it?\u{201c}",
+            ],
+        ),
+    ]);
+    let (fake, asked) = fernleaf_left(|call| {
+        if call == 1 {
+            "Seine Agentin sagt, dass die Bilder auf der Checkout-Seite noch \u{fc}brig sind."
+        } else {
+            "Sein Agent sagt, dass die Bilder f\u{fc}r die Warenkorbseite noch offen sind."
+        }
+    });
+    let drafter = PerDraft {
+        fake: &fake,
+        looper: &looper,
+        lefts: Lefts::default(),
+    };
+    let (written, said) = posted(&drafter, &day, "loop-left-de-again");
+    assert!(asked.get() >= 2, "drafted again: {}", asked.get());
+    assert!(
+        said.iter().any(|s| s.contains("Checkout-Seite")),
+        "{written:?} {said:?}"
+    );
+    assert!(
+        !said.iter().any(|s| s.contains("Warenkorbseite")),
         "{said:?}"
     );
 }

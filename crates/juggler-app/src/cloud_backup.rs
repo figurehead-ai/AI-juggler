@@ -109,6 +109,17 @@ fn schedule(state: &Arc<AppState>) -> String {
     setting(state, SCHEDULE_KEY).unwrap_or_else(|| "weekly".to_owned())
 }
 
+/// 0.5.10 (AJ-E3872): Cloud backup's settings as Bot's backups node says
+/// them: whether this plan has it on, its schedule and the last upload
+/// (no secret store read).
+pub(crate) fn settings_now(state: &Arc<AppState>) -> (bool, String, Option<LastBackupInfo>) {
+    (
+        crate::figurehead::feature_on(state, FEATURE),
+        schedule(state),
+        last(state),
+    )
+}
+
 /// Core: where Cloud backup stands.
 #[must_use]
 pub fn cloud_backup_status_impl(

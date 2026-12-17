@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use juggler_core::storage::memory::{
-    Actor, Forgotten, KindWriter, MemoryError, SecretScan, Writers,
+    Actor, Forgotten, KindWriter, MemoryError, SecretScan, WorldForget, WorldForgotten, Writers,
 };
 
 use crate::error::{AppError, AppResult};
@@ -160,6 +160,70 @@ pub fn forget(state: &Arc<AppState>, subject_key: &str, actor: &Actor) -> AppRes
     Ok(forgotten)
 }
 
+/// Bot memory v2 (§10a, 0.5.10): forgets the world memories `what` names
+/// (Events, Patterns, States, Notes, Watches, Rules; by key, by the entity
+/// they are about, Bot's own reflections, or a module's event kinds) with
+/// forget's care, then drops the backup a verify staged, as every forget
+/// does.
+///
+/// # Errors
+///
+/// The store's refusal or storage failure; removing the staged backup.
+pub fn forget_world(
+    state: &Arc<AppState>,
+    what: &WorldForget<'_>,
+    actor: &Actor,
+) -> AppResult<WorldForgotten> {
+    let storage = crate::commands::lock_storage_arc(state)?;
+    let now = juggler_core::model::Timestamp::now().millis();
+    let forgotten = storage
+        .memory()
+        .forget_world(what, actor, now, state.world.graph())
+        .map_err(memory_error)?;
+    if forgotten.nodes > 0 {
+        crate::backup::drop_staged(&storage, &state.data_dir)?;
+    }
+    Ok(forgotten)
+}
+
+/// Forgets an entity's memories (§10a: its Events, Patterns and States,
+/// and the reflections resting on them): what the user stated about it
+/// only when the user forgets it.
+///
+/// # Errors
+///
+/// As [`forget_world`].
+pub fn forget_entity(
+    state: &Arc<AppState>,
+    entity_key: &str,
+    actor: &Actor,
+) -> AppResult<WorldForgotten> {
+    forget_world(
+        state,
+        &WorldForget {
+            about: &[entity_key],
+            ..WorldForget::default()
+        },
+        actor,
+    )
+}
+
+/// The event kinds a module records (the registry's sources): what
+/// Forget what Bot learned takes for learning's.
+#[must_use]
+pub fn events_from(module: &str) -> Vec<&'static str> {
+    use crate::features::ai::world::pack::{self, Source};
+    pack::events()
+        .iter()
+        .filter(|e| {
+            e.sources
+                .iter()
+                .any(|s| matches!(s, Source::Module(m) if *m == module))
+        })
+        .map(|e| e.name)
+        .collect()
+}
+
 /// What the backup page and the forget sheet say about backups (ADR-0037
 /// §1.8; shown from step 4). A backup file the user exported is theirs:
 /// AI Juggler can't reach it once saved, and it doesn't rotate, so the
@@ -184,6 +248,10 @@ impl SecretScan for RedactionSecrets {
         texts.pop().unwrap_or_default()
     }
 }
+
+#[cfg(test)]
+#[path = "world_forget_tests.rs"]
+mod world_forget_tests;
 
 #[cfg(test)]
 mod tests {
@@ -240,18 +308,18 @@ mod tests {
             !data.join("restore-staging").exists(),
             "the staged backup is still there"
         );
-        let storage = state.storage.lock().unwrap();
-        let token = storage.app_settings().get("restore_token").unwrap();
+        let token = state
+            .storage
+            .lock()
+            .unwrap()
+            .app_settings()
+            .get("restore_token")
+            .unwrap();
         assert!(
             token.unwrap_or_default().is_empty(),
             "the confirmation stands"
         );
-        storage
-            .raw_conn()
-            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
-            .unwrap();
-        drop(storage);
-        let holding = crate::test_support::holding(&data, CANARY);
+        let holding = crate::test_support::holding_after_checkpoint(&state, &data, CANARY);
         assert!(holding.is_empty(), "these still hold it: {holding:?}");
     }
 

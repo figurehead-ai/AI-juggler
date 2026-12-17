@@ -165,7 +165,7 @@ function Briefing({ groups, report, now, onOpen }: { groups: readonly ReportGrou
         {groups.map((group, g) => <GroupRows key={`${group.kind}:${group.id ?? group.title}:${g}`} group={group} report={report} onOpen={onOpen} />)}
       </div>
       {report.sentences.map((sentence, n) => (grouped.has(n) ? null : <SentenceRow key={n} sentence={sentence} cites={report.cites} onOpen={onOpen} />))}
-      {working && <p className="text-muted" data-testid="report-working">{REPORT.stillWorking(working.count ?? 0)}</p>}
+      {working && <p className="text-muted" data-testid="report-working">{REPORT.stillWorking(working.count ?? 0, working.notes_next)}</p>}
       {report.rest && <p className="text-muted" data-testid="report-rest">{report.rest}</p>}
     </>
   );
@@ -299,7 +299,7 @@ function Posted({ item, report, when, now, pos, rowKey, onOpen, seenRef }: {
             <>
               {needs.map((line) => <NeedRow key={`${line.key}:${line.session_id}`} line={line} onOpen={onOpen} />)}
               {report.sentences.map((sentence, n) => <SentenceRow key={n} sentence={sentence} cites={report.cites} onOpen={onOpen} />)}
-              {working && <p className="text-muted" data-testid="report-working">{REPORT.stillWorking(working.count ?? 0)}</p>}
+              {working && <p className="text-muted" data-testid="report-working">{REPORT.stillWorking(working.count ?? 0, working.notes_next)}</p>}
             </>
           )}
         </div>

@@ -369,7 +369,16 @@ impl Scheduler {
                 offer(settled.max(gap(MIN_GAP_MS)), Trigger::Progress);
             }
         }
-        let (mut at, trigger) = due?;
+        let (mut at, mut trigger) = due?;
+        // 0.5.10: what was held while the user was away (a stop, a need)
+        // goes in the one report on their return: it covers the whole
+        // absence, so it is the return's report.
+        if self
+            .returned_ms
+            .is_some_and(|back| at <= back.max(gap(IMPORTANT_GAP_MS)))
+        {
+            trigger = Trigger::Returned;
+        }
         if let Some(not_before) = self.not_before_ms {
             at = at.max(not_before);
         }

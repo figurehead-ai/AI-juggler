@@ -401,7 +401,13 @@ fn project_line(world: &World, id: &str, name: &str, scores: FacetScores<'_>) ->
 
 /// 220, 221 (the misses audit: a pool's line had no contents): a pool's
 /// line, its tasks by name with their states, how many in each state.
-fn pool_line(world: &World, id: &str, name: &str, scores: FacetScores<'_>) -> Resolved {
+fn pool_line(
+    storage: &Storage,
+    world: &World,
+    id: &str,
+    name: &str,
+    scores: FacetScores<'_>,
+) -> Resolved {
     let tasks: Vec<&BotRowInfo> = world
         .tasks
         .iter()
@@ -437,6 +443,25 @@ fn pool_line(world: &World, id: &str, name: &str, scores: FacetScores<'_>) -> Re
                 } else {
                     String::new()
                 }
+            ),
+        ));
+    }
+    // 0.5.10 (run 8, case 130: "What are the latest messages in the
+    // Team pool?" got a made-up message): whether its members wrote, who
+    // wrote last and when. The words stay with `pool_messages`, read on
+    // this computer's engine while Last messages is on.
+    if let Ok(newest) = crate::features::messages::views::peek_in(storage, id, 1) {
+        facts.push((
+            Some(Facet::Pool),
+            newest.first().map_or_else(
+                || "no messages".to_owned(),
+                |m| {
+                    format!(
+                        "newest message from {}, {} (its words aren't here)",
+                        quoted(&crate::features::bot::guard::guard_name(&m.sender).cleaned),
+                        age_words(world.now_ms, m.at_ms)
+                    )
+                },
             ),
         ));
     }
@@ -498,97 +523,231 @@ pub fn resolve_ranked(
     label: Option<&str>,
     scores: FacetScores<'_>,
 ) -> Option<Resolved> {
-    let (kind, id) = key.split_once(':')?;
-    let now = world.now_ms;
-    let is = |k: &str, candidate: &str| entity_matches(k, candidate, key);
-    match kind {
-        "session" => {
-            find(&world.sessions, "session", key).map(|r| record(Plain::Session, r, now, scores))
-        }
-        "task" => find(&world.tasks, "task", key).map(|r| record(Plain::Task, r, now, scores)),
-        "account" => {
-            find(&world.accounts, "account", key).map(|r| record(Plain::Account, r, now, scores))
-        }
-        "project" => {
-            let id = world
-                .projects
+    let row = super::pack::kind_of_key(key)?;
+    let (_, id) = key.split_once(':')?;
+    // Bot memory v2 (§10a, 0.5.10): an Event, Pattern, State, Note,
+    // Commitment or Procedure node is said by its sort's sentence, read
+    // from its stored values (the registry's templates); no module owns
+    // it.
+    if row.name_from.is_empty() && super::memories::memory_sort(row.name).is_some() {
+        return memory_sort_line(storage, world, key);
+    }
+    let resolver = NAME_FROM
+        .iter()
+        .find(|(name, _)| !row.name_from.is_empty() && *name == row.name_from)?
+        .1;
+    resolver(&Ask {
+        storage,
+        world,
+        kind: row.name,
+        key,
+        id,
+        label,
+        scores,
+    })
+}
+
+/// A v2 memory node's line (Bot memory v2 §10a): its sentence with whose
+/// it is and when ([`super::memories::line`]); `None` when it can't be
+/// said whole, is closed, or holds words that aren't trusted.
+fn memory_sort_line(storage: &Storage, world: &World, key: &str) -> Option<Resolved> {
+    let row = storage.world().node(key).ok().flatten()?;
+    if row.untrusted {
+        return None;
+    }
+    let zone = crate::features::schedule::zone::local();
+    let name_of = |k: &str| super::memories::name_of(storage, world, k);
+    let said = super::memories::said(&row, &name_of, world.now_ms, &zone)?;
+    let mut line = super::memories::line(&said, world.now_ms);
+    // 0.5.10 (AJ-E3888, §11.5): a Pattern's line says its last week and
+    // its last time first, so "when last" and "how often this week" are
+    // answered from its dates.
+    if said.sort == super::pack::Sort::Pattern {
+        line = super::memories::recent_first(&line, &row.props, world.now_ms, &zone);
+    }
+    let plain = if said.source == super::memories::Source::User {
+        Plain::Memory
+    } else {
+        Plain::Note
+    };
+    Some(Resolved {
+        plain,
+        name: said.sentence.clone(),
+        line,
+        record: None,
+        topic: None,
+        rows: Vec::new(),
+        holds: Vec::new(),
+    })
+}
+
+/// What a resolver is asked: the node, and what reads it.
+struct Ask<'a> {
+    storage: &'a Storage,
+    world: &'a World,
+    /// The node's kind (the registry's name).
+    kind: &'a str,
+    key: &'a str,
+    /// The key after its prefix.
+    id: &'a str,
+    label: Option<&'a str>,
+    scores: FacetScores<'a>,
+}
+
+/// A module's resolver: its node as one line, read now.
+type Resolver = fn(&Ask<'_>) -> Option<Resolved>;
+
+/// Bot memory v2 §4: the resolvers, keyed by the `name_from` the
+/// registry's kinds name (one function per module that owns what they
+/// point at). A kind with none (a topic, the user, a v2 memory until its
+/// sentence resolver) is structure only, no line.
+const NAME_FROM: &[(&str, Resolver)] = &[
+    ("sessions", sessions),
+    ("tasks", tasks),
+    ("accounts", accounts),
+    ("projects", projects),
+    ("apps", apps),
+    ("pools", pools),
+    ("memories", memories),
+    ("turns", turns),
+    ("observed", observed_said),
+    ("habits", observed_done),
+    ("rules", rules),
+    ("labels", labels),
+];
+
+/// The resolver names `NAME_FROM` holds (the registry's test checks
+/// every kind's `name_from` is one).
+#[must_use]
+pub fn resolvers() -> Vec<&'static str> {
+    NAME_FROM.iter().map(|(name, _)| *name).collect()
+}
+
+fn sessions(ask: &Ask<'_>) -> Option<Resolved> {
+    find(&ask.world.sessions, ask.kind, ask.key)
+        .map(|r| record(Plain::Session, r, ask.world.now_ms, ask.scores))
+}
+
+fn tasks(ask: &Ask<'_>) -> Option<Resolved> {
+    find(&ask.world.tasks, ask.kind, ask.key)
+        .map(|r| record(Plain::Task, r, ask.world.now_ms, ask.scores))
+}
+
+fn accounts(ask: &Ask<'_>) -> Option<Resolved> {
+    find(&ask.world.accounts, ask.kind, ask.key)
+        .map(|r| record(Plain::Account, r, ask.world.now_ms, ask.scores))
+}
+
+fn projects(ask: &Ask<'_>) -> Option<Resolved> {
+    let world = ask.world;
+    let id = world
+        .projects
+        .iter()
+        .map(|p| p.id.as_str())
+        .chain(
+            world
+                .sessions
                 .iter()
-                .map(|p| p.id.as_str())
-                .chain(
-                    world
-                        .sessions
-                        .iter()
-                        .filter_map(|r| r.project_id.as_deref()),
-                )
-                .chain(world.tasks.iter().filter_map(|r| r.project_id.as_deref()))
-                .find(|p| is("project", p))?;
-            let name = world.project_name(id).or_else(|| {
-                world
-                    .projects
-                    .iter()
-                    .find(|p| p.id == id)
-                    .map(|p| p.name.clone())
-            })?;
-            Some(project_line(world, id, &name, scores))
-        }
-        "app" => world
-            .sessions
+                .filter_map(|r| r.project_id.as_deref()),
+        )
+        .chain(world.tasks.iter().filter_map(|r| r.project_id.as_deref()))
+        .find(|p| entity_matches(ask.kind, p, ask.key))?;
+    let name = world.project_name(id).or_else(|| {
+        world
+            .projects
             .iter()
-            .find(|r| r.app_id.as_deref().is_some_and(|a| is("app", a)))
-            .and_then(|r| r.app_label.clone())
-            .map(|name| named(Plain::App, &name, format!("App {}", quoted(&name)))),
-        "pool" => {
-            let id = world
+            .find(|p| p.id == id)
+            .map(|p| p.name.clone())
+    })?;
+    Some(project_line(world, id, &name, ask.scores))
+}
+
+fn apps(ask: &Ask<'_>) -> Option<Resolved> {
+    ask.world
+        .sessions
+        .iter()
+        .find(|r| {
+            r.app_id
+                .as_deref()
+                .is_some_and(|a| entity_matches(ask.kind, a, ask.key))
+        })
+        .and_then(|r| r.app_label.clone())
+        .map(|name| named(Plain::App, &name, format!("App {}", quoted(&name))))
+}
+
+fn pools(ask: &Ask<'_>) -> Option<Resolved> {
+    let world = ask.world;
+    let id = world
+        .pools
+        .iter()
+        .map(|p| p.id.as_str())
+        .chain(world.tasks.iter().filter_map(|r| r.pool_id.as_deref()))
+        .find(|p| entity_matches(ask.kind, p, ask.key))?;
+    world
+        .pool_name(id)
+        .or_else(|| {
+            world
                 .pools
                 .iter()
-                .map(|p| p.id.as_str())
-                .chain(world.tasks.iter().filter_map(|r| r.pool_id.as_deref()))
-                .find(|p| is("pool", p))?;
-            world
-                .pool_name(id)
-                .or_else(|| {
-                    world
-                        .pools
-                        .iter()
-                        .find(|p| p.id == id)
-                        .map(|p| p.title.clone())
-                })
-                .map(|name| pool_line(world, id, &name, scores))
-        }
-        "memory" => memory_line(storage, world, id),
-        "turn" => {
-            let turn = storage.chat().turn(id).ok().flatten()?;
-            // A forgotten turn, or one whose answer the user marked wrong
-            // (AJ-E1548 #2: never sent back), is no line.
-            let flagged = serde_json::from_str::<serde_json::Value>(&turn.entities)
-                .ok()
-                .and_then(|meta| meta.get("flagged").and_then(serde_json::Value::as_bool))
-                .unwrap_or(false);
-            if turn.redacted || flagged || turn.question.trim().is_empty() {
-                return None;
-            }
-            Some(Resolved {
-                plain: Plain::Earlier,
-                name: quoted(&turn.question),
-                line: format!(
-                    "earlier you asked {} ({})",
-                    quoted(&turn.question),
-                    age_words(world.now_ms, turn.at_ms)
-                ),
-                record: None,
-                topic: Some(turn.topic),
-                rows: Vec::new(),
-                holds: Vec::new(),
-            })
-        }
-        "preference" | "behaviour" | "rule" => match observed(storage, id) {
-            Some(record) => observed_line(storage, world, kind, &record),
-            None if kind == "rule" => note(label),
-            None => None,
-        },
-        "fact" | "question" => note(label),
-        _ => None,
+                .find(|p| p.id == id)
+                .map(|p| p.title.clone())
+        })
+        .map(|name| pool_line(ask.storage, world, id, &name, ask.scores))
+}
+
+fn memories(ask: &Ask<'_>) -> Option<Resolved> {
+    memory_line(ask.storage, ask.world, ask.id)
+}
+
+fn turns(ask: &Ask<'_>) -> Option<Resolved> {
+    let turn = ask.storage.chat().turn(ask.id).ok().flatten()?;
+    // A forgotten turn, or one whose answer the user marked wrong
+    // (AJ-E1548 #2: never sent back), is no line.
+    let flagged = serde_json::from_str::<serde_json::Value>(&turn.entities)
+        .ok()
+        .and_then(|meta| meta.get("flagged").and_then(serde_json::Value::as_bool))
+        .unwrap_or(false);
+    if turn.redacted || flagged || turn.question.trim().is_empty() {
+        return None;
     }
+    Some(Resolved {
+        plain: Plain::Earlier,
+        name: quoted(&turn.question),
+        line: format!(
+            "earlier you asked {} ({})",
+            quoted(&turn.question),
+            age_words(ask.world.now_ms, turn.at_ms)
+        ),
+        record: None,
+        topic: Some(turn.topic),
+        rows: Vec::new(),
+        holds: Vec::new(),
+    })
+}
+
+/// A preference learned with an observed record: the record's words.
+fn observed_said(ask: &Ask<'_>) -> Option<Resolved> {
+    let record = observed(ask.storage, ask.id)?;
+    observed_line(ask.storage, ask.world, &record, false)
+}
+
+/// A behaviour learned with an observed record: what the user did.
+fn observed_done(ask: &Ask<'_>) -> Option<Resolved> {
+    let record = observed(ask.storage, ask.id)?;
+    observed_line(ask.storage, ask.world, &record, true)
+}
+
+/// A rule: learned with an observed record, else its own label.
+fn rules(ask: &Ask<'_>) -> Option<Resolved> {
+    match observed(ask.storage, ask.id) {
+        Some(record) => observed_line(ask.storage, ask.world, &record, false),
+        None => note(ask.label),
+    }
+}
+
+/// A fact or question node's own label.
+fn labels(ask: &Ask<'_>) -> Option<Resolved> {
+    note(ask.label)
 }
 
 /// 0.5.9 (AJ-E3872): `line` with each of its records' `handles` after
@@ -614,24 +773,44 @@ pub fn cite(line: &str, rows: &[BotRowInfo], handles: &[String]) -> String {
     out
 }
 
-/// The row of `kind` whose node key is `key`.
+/// A module's records as Bot rows.
+type RowsOf = fn(&World) -> &[BotRowInfo];
+
+/// The records a module lists as Bot rows, keyed by the registry's
+/// `name_from` (the kinds Bot cites with a handle).
+const ROWS: &[(&str, RowsOf)] = &[
+    ("sessions", |w| &w.sessions),
+    ("tasks", |w| &w.tasks),
+    ("accounts", |w| &w.accounts),
+    ("pools", |w| &w.pools),
+];
+
 /// The record a node key names, when it is one Bot cites with a handle (a
 /// session, task, Account or pool).
 #[must_use]
 pub fn row_of<'a>(world: &'a World, key: &str) -> Option<&'a BotRowInfo> {
-    let (kind, _) = key.split_once(':')?;
-    match kind {
-        "session" => find(&world.sessions, kind, key),
-        "task" => find(&world.tasks, kind, key),
-        "account" => find(&world.accounts, kind, key),
-        "pool" => find(&world.pools, kind, key),
-        _ => None,
-    }
+    let row = super::pack::kind_of_key(key)?;
+    let rows = ROWS.iter().find(|(name, _)| *name == row.name_from)?.1;
+    find(rows(world), row.name, key)
 }
 
+/// 0.5.10: a row by its own id, or, for a kind whose folders are aliases
+/// (an Account, the registry's `alias_keys`), by one of its folders: an
+/// outcome lands on `account:<folder>` (a session's account id is its
+/// folder), and the maintainer's memory screen read "A account" for
+/// every one of them.
 fn find<'a>(rows: &'a [BotRowInfo], kind: &str, key: &str) -> Option<&'a BotRowInfo> {
-    rows.iter().find(|r| entity_matches(kind, &r.id, key))
+    let by_folder = super::pack::entity(kind).is_some_and(|k| k.alias_keys.contains(&FOLDER_ALIAS));
+    rows.iter()
+        .find(|r| entity_matches(kind, &r.id, key))
+        .or_else(|| {
+            rows.iter()
+                .find(|r| by_folder && r.folders.iter().any(|f| entity_matches(kind, f, key)))
+        })
 }
+
+/// The alias key a row's folders are (an Account's, §5).
+const FOLDER_ALIAS: &str = "folder";
 
 /// A fact, rule or question node's own label as a note.
 fn note(label: Option<&str>) -> Option<Resolved> {
@@ -647,11 +826,11 @@ fn note(label: Option<&str>) -> Option<Resolved> {
 fn observed_line(
     storage: &Storage,
     world: &World,
-    kind: &str,
     record: &juggler_core::storage::memory::Record,
+    done: bool,
 ) -> Option<Resolved> {
     let mut line = memory_line(storage, world, &record.subject_id)?;
-    if kind == "behaviour" {
+    if done {
         let why = record
             .payload
             .get("why")
@@ -701,6 +880,14 @@ fn memory_line(storage: &Storage, world: &World, subject_id: &str) -> Option<Res
             "what matters most to you: {} (you said, {age})",
             quoted(&record.text)
         ),
+        // AJ-E3888: the setup walk's note is Bot's own words to the user
+        // ("I offered to set AI Juggler up with you."), never the user's.
+        Kind::Note if record.subject_key.starts_with("setup:") => {
+            format!(
+                "Bot's note on setting AI Juggler up: {} ({age})",
+                quoted(&record.text)
+            )
+        }
         Kind::Note => format!("you said: {} ({age})", quoted(&record.text)),
         Kind::Asked => format!("you asked {} ({age})", quoted(&record.text)),
         Kind::StandingRequest => format!("you asked to be told: {} ({age})", quoted(&record.text)),

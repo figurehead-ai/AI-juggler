@@ -26,7 +26,6 @@ use juggler_core::storage::memory::{
     Authority, KeywordRetriever, Kind, RecallQuery, RecallReason, Retriever, Scope,
 };
 
-use super::questions::{Asked, LIVE, Vet};
 use super::resolve::{FacetScores, LEADS, Plain, Resolved, resolve_ranked};
 use crate::features::ai::run::estimate;
 use crate::features::bot::dto::{BotRowInfo, BotRowKind, BotWorldItemInfo};
@@ -40,6 +39,100 @@ pub const SHARE_TOKENS: u32 = 320;
 pub const TOP_K: usize = 10;
 /// The most nodes a walk keeps.
 pub const WALK_CAP: usize = 48;
+/// 0.5.10 (Bot memory v2 §10a): the memories of each sort about one
+/// seeded record that seed the walk beside it.
+const MEMORIES_PER_SEED: usize = 3;
+/// How strongly a memory about a seeded record seeds, times its record's:
+/// above what one step of the walk reaches from it (0.7), so "how often did
+/// Work hit its limit?" has Work's Pattern before Work's sessions.
+const MEMORY_SEED: f32 = 0.9;
+/// How much an entity's salience (from its Patterns, 0..=1) raises its
+/// rank: at most half again.
+const SALIENCE_WEIGHT: f32 = 0.5;
+
+/// How much a record's own last activity raises its rank: at most a
+/// third again, for one active now.
+const RECENCY_WEIGHT: f32 = 0.3;
+/// The age at which that is halved: a day.
+const RECENCY_HALF_LIFE_MS: f32 = 86_400_000.0;
+
+/// 1 for a record active now, halving each [`RECENCY_HALF_LIFE_MS`].
+/// The smart-context piece that carries the memory node `key` when a test
+/// took it out ([`super::ablation`]); `None` in a build, always.
+fn ablated(key: &str) -> Option<super::ablation::Piece> {
+    use super::ablation::{Piece, on};
+    let piece = match super::pack::kind_of_key(key)?.sort {
+        super::pack::Sort::Pattern | super::pack::Sort::Event => Piece::Patterns,
+        super::pack::Sort::State => Piece::States,
+        _ => return None,
+    };
+    (!on(piece)).then_some(piece)
+}
+
+fn recency(now_ms: i64, at_ms: i64) -> f32 {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "an age in ms, far below 2^24 days"
+    )]
+    let age = (now_ms - at_ms).max(0) as f32;
+    0.5_f32.powf(age / RECENCY_HALF_LIFE_MS)
+}
+
+/// Each session's, task's and pool's key with its last activity, from
+/// the records (a node's own time is when it was synced, not when its
+/// record last moved).
+fn last_active(world: &World) -> std::collections::HashMap<String, i64> {
+    world
+        .sessions
+        .iter()
+        .chain(&world.tasks)
+        .chain(&world.pools)
+        .filter_map(|row| row.at_ms.map(|at| (row_key(row), at)))
+        .collect()
+}
+
+/// An Event's kind and subject, its bucket left out
+/// (`event:<kind>:<bucket>:<subject>` → `<kind>:<subject>`); `None` for
+/// any other node.
+fn event_family(key: &str) -> Option<String> {
+    let kind = super::pack::kind_of_key(key)?;
+    if kind.sort != super::pack::Sort::Event {
+        return None;
+    }
+    let mut parts = key.splitn(4, ':');
+    let (_, event, _, subject) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+    Some(format!("{event}:{subject}"))
+}
+
+/// A node the context couldn't read, in words: its kind and its name
+/// snapshot (`Session “web”`), or its kind alone; `None` for a node that
+/// is structure only (a topic, the user: never a line by design).
+fn skipped_words(
+    reader: &juggler_core::storage::memory::world::WorldReader<'_>,
+    key: &str,
+) -> Option<String> {
+    let kind = super::pack::kind_of_key(key)?;
+    let readable = !kind.name_from.is_empty() || super::memories::memory_sort(kind.name).is_some();
+    if !readable {
+        return None;
+    }
+    let name = reader
+        .node(key)
+        .ok()
+        .flatten()
+        .and_then(|row| {
+            row.props
+                .get(juggler_core::storage::memory::world_names::NAME_PROP)
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        })
+        .filter(|n| !n.trim().is_empty());
+    Some(match name {
+        Some(name) => format!("{} {}", kind.word, super::resolve::quoted(&name)),
+        None => kind.a_word.to_owned(),
+    })
+}
+
 /// The most reasoning questions attached (v2.1, D-186: 2, and only of the
 /// nodes the question itself brought in; the ablation's run with 3, from
 /// any node, had Apple's model say them back and drag unrelated memories
@@ -99,15 +192,20 @@ pub struct WorldContext {
     pub keys: Vec<String>,
     /// 0.5.7 (D-184, the pipeline audit's X4: no request carried one):
     /// the reasoning questions of the nodes that went in, at most
-    /// `QUESTIONS`, for the loop to send beside the lines.
+    /// `QUESTIONS`, for the loop to send beside the lines on every engine
+    /// (0.5.10, AJ-E3886: from the registry's kinds, the floor question
+    /// too).
     pub questions: Vec<String>,
-    /// v3 (D-186): the same questions with their items (`questions`
-    /// holds the floor question too).
-    pub asked: Vec<Asked>,
     /// 0.5.9 (AJ-E3872): each line's records (beside [`Self::lines`], one
     /// for one): its own first, then those it says it holds (a project's
     /// sessions, a pool's tasks), so each is cited by its handle.
     pub rows: Vec<Vec<BotRowInfo>>,
+    /// 0.5.10 (Bot memory v2 §10a): the nodes the walk ranked in that
+    /// couldn't be read now (what they point at is gone and no module
+    /// names them), said by their kind and their name snapshot when they
+    /// keep one. They take no place among the lines; "What Bot looked at"
+    /// says they were left out, never silently.
+    pub skipped: Vec<String>,
 }
 
 /// What the section is assembled from.
@@ -130,8 +228,9 @@ pub struct Ask<'a> {
     pub vector: Option<&'a [f32]>,
     /// The current topic.
     pub topic: Option<&'a str>,
-    /// The topic's last exchanges, already sent as the history (not
-    /// repeated as earlier questions).
+    /// The topic's last exchanges, already sent as the history, and the
+    /// questions the ledger lists (0.5.10): not repeated as earlier
+    /// questions.
     pub recent: &'a [(String, String)],
     /// What Bot noticed from what the user does is recalled too: an
     /// on-device engine only (§7.5; north star §3, memories stated and
@@ -145,21 +244,61 @@ pub struct Ask<'a> {
 }
 
 fn row_key(row: &BotRowInfo) -> String {
-    let kind = match row.kind {
-        BotRowKind::Session => "session",
-        BotRowKind::Task => "task",
-        BotRowKind::Account => "account",
-        BotRowKind::FeedItem => "feed_item",
-        BotRowKind::Pool => "pool",
-        BotRowKind::App => "app",
-        BotRowKind::Project => "project",
-        BotRowKind::Memory => {
-            return juggler_core::storage::memory::world::memory_key(&row.id);
-        }
-    };
+    if row.kind == BotRowKind::Memory {
+        return juggler_core::storage::memory::world::memory_key(&row.id);
+    }
     // 0.5.7: the one encoding the writers use (an App's folder, with its
-    // space, is looked up by the same key it was stored by).
-    juggler_core::storage::memory::world::entity_key(kind, &row.id)
+    // space, is looked up by the same key it was stored by), through the
+    // registry's key function (Bot memory v2 §4); a feed post is no
+    // entity, so its key matches no node.
+    let wire = row.kind.wire();
+    super::pack::entity_of_row(wire)
+        .and_then(|kind| super::pack::entity_key(kind.name, &row.id))
+        .unwrap_or_else(|| juggler_core::storage::memory::world::entity_key(wire, &row.id))
+}
+
+/// `text` in lower case, its words one space apart and padded with one,
+/// so a name is found whole (`" work max "`).
+fn words(text: &str) -> String {
+    let spaced: String = text
+        .to_lowercase()
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                c
+            } else {
+                ' '
+            }
+        })
+        .collect();
+    let joined: Vec<&str> = spaced
+        .split_whitespace()
+        .map(|w| w.trim_matches('.'))
+        .filter(|w| !w.is_empty())
+        .collect();
+    format!(" {} ", joined.join(" "))
+}
+
+/// 0.5.10 (AJ-E3886's "max" case: "how much room on work max" seeded App
+/// "Personal Max" by the word "max"): the question's words with every
+/// record name it says whole taken out, for the keyword search. A named
+/// record is seeded by its name already; its words alone are no search
+/// for the others that share one.
+#[must_use]
+pub fn unnamed_words(world: &World, question: &str) -> String {
+    let mut asked = words(question);
+    let mut names: Vec<String> = world
+        .named_rows()
+        .map(|row| row.title.as_str())
+        .chain(world.projects.iter().map(|p| p.name.as_str()))
+        .map(|name| words(name.split(" \u{b7} ").next().unwrap_or(name)))
+        .filter(|name| name.trim().chars().count() >= 3 && asked.contains(name.as_str()))
+        .collect();
+    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    for name in names {
+        asked = asked.replace(name.as_str(), " ");
+    }
+    asked.trim().to_owned()
 }
 
 /// The most records a question's own words name that seed the walk.
@@ -174,25 +313,6 @@ const NAMED_SEEDS: usize = 6;
 /// `NAMED_SEEDS`. A hidden name never matches.
 #[must_use]
 pub fn named_in(world: &World, question: &str) -> Vec<String> {
-    fn words(text: &str) -> String {
-        let spaced: String = text
-            .to_lowercase()
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || matches!(c, '-' | '_' | '.') {
-                    c
-                } else {
-                    ' '
-                }
-            })
-            .collect();
-        let joined: Vec<&str> = spaced
-            .split_whitespace()
-            .map(|w| w.trim_matches('.'))
-            .filter(|w| !w.is_empty())
-            .collect();
-        format!(" {} ", joined.join(" "))
-    }
     let asked = words(question);
     let mut found: Vec<(usize, String)> = Vec::new();
     let mut consider = |name: &str, key: String| {
@@ -212,10 +332,9 @@ pub fn named_in(world: &World, question: &str) -> Vec<String> {
         consider(&row.title, row_key(row));
     }
     for project in &world.projects {
-        consider(
-            &project.name,
-            juggler_core::storage::memory::world::entity_key("project", &project.id),
-        );
+        if let Some(key) = super::pack::entity_key("project", &project.id) {
+            consider(&project.name, key);
+        }
     }
     // 0.5.7 (the coordinator, must 38: "move login to team B" had the
     // session login-flow only "close in meaning", below three tasks): a
@@ -249,6 +368,24 @@ pub fn named_in(world: &World, question: &str) -> Vec<String> {
             found.push((first.len(), row_key(row)));
         }
     }
+    // 0.5.10 (AJ-E3888, the memory bank's V5: "which account does web
+    // usually run on?" seeded six sessions called "web · started …" and
+    // never the project "web" they belong to): a project the question
+    // names stands for the sessions named only after it.
+    let projects: Vec<String> = world
+        .projects
+        .iter()
+        .map(|p| words(&p.name))
+        .filter(|name| asked.contains(name.as_str()))
+        .collect();
+    found.retain(|(_, key)| {
+        !world.sessions.iter().any(|row| {
+            row_key(row) == *key
+                && projects.contains(&words(
+                    row.title.split(" \u{b7} ").next().unwrap_or(&row.title),
+                ))
+        })
+    });
     found.sort_by_key(|(len, _)| std::cmp::Reverse(*len));
     let mut keys: Vec<String> = Vec::new();
     for (_, key) in found {
@@ -257,6 +394,146 @@ pub fn named_in(world: &World, question: &str) -> Vec<String> {
         }
     }
     keys
+}
+
+/// 0.5.10 (run 8, cases 7, 14 and 55): the records [`named_in`] finds,
+/// each by its kind's word ("project", "pool", "Account") and its name
+/// (a session's or a pool's before its pasted detail), so a listing of
+/// another kind can say none of its own is called that.
+#[must_use]
+pub fn named_records(world: &World, question: &str) -> Vec<(&'static str, String)> {
+    let keys = named_in(world, question);
+    let head = |title: &str| title.split(" \u{b7} ").next().unwrap_or(title).to_owned();
+    let mut out: Vec<(&'static str, String)> = Vec::new();
+    for project in &world.projects {
+        if super::pack::entity_key("project", &project.id).is_some_and(|key| keys.contains(&key)) {
+            out.push(("project", project.name.clone()));
+        }
+    }
+    for row in world
+        .accounts
+        .iter()
+        .chain(&world.sessions)
+        .chain(&world.tasks)
+        .chain(&world.pools)
+        .filter(|row| keys.contains(&row_key(row)))
+    {
+        let noun = match row.kind {
+            BotRowKind::Account => "Account",
+            BotRowKind::Session => "session",
+            BotRowKind::Task => "task",
+            BotRowKind::Pool => "pool",
+            _ => continue,
+        };
+        out.push((noun, head(&row.title)));
+    }
+    out
+}
+
+/// How far back [`kind_patterns`] looks: a Pattern last seen before
+/// this no longer "keeps happening".
+const KIND_PATTERNS_MS: i64 = 30 * 86_400_000;
+
+/// The strongest current Patterns about records of each entity kind the
+/// question says by name ("my accounts", "a session"), at most
+/// [`MEMORIES_PER_SEED`] a kind, each with its seed weight: AJ-E3888.
+fn kind_patterns(
+    reader: &juggler_core::storage::memory::world::WorldReader<'_>,
+    question: &str,
+    now: i64,
+) -> Vec<(String, f32)> {
+    let Some(pattern) = super::pack::Sort::Pattern.node_kind() else {
+        return Vec::new();
+    };
+    let asked = words(question);
+    let said: Vec<&str> = super::pack::entity_kinds()
+        .filter(|kind| {
+            asked.contains(&format!(" {kind} ")) || asked.contains(&format!(" {kind}s "))
+        })
+        .collect();
+    if said.is_empty() {
+        return Vec::new();
+    }
+    let mut rows: Vec<gyrus::NodeRow> = reader
+        .between(pattern, (now - KIND_PATTERNS_MS, now), WALK_CAP)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|row| row.valid_to.is_none() && !row.archived)
+        .collect();
+    rows.sort_by(|a, b| super::pattern::by_strength(b, a, now));
+    let mut out = Vec::new();
+    for kind in said {
+        let about = |row: &&gyrus::NodeRow| {
+            // `pattern:<event kind>:<subject key>`
+            row.key
+                .splitn(3, ':')
+                .nth(2)
+                .and_then(super::pack::kind_of_key)
+                .is_some_and(|k| k.name == kind)
+        };
+        out.extend(
+            rows.iter()
+                .filter(about)
+                .take(MEMORIES_PER_SEED)
+                .map(|row| (row.key.clone(), MEMORY_SEED)),
+        );
+    }
+    out
+}
+
+/// 0.5.10 (AJ-E3888, the memory bank's V4: "Has Grok ever hit its
+/// limit?" was answered "no usage reading", as nothing said Bot had
+/// seen none): for a record named in the question, each kind of event
+/// Bot keeps Patterns of for others of its kind in the last weeks and
+/// none of for it, said as none on record ("; it hit its usage limit:
+/// never, as far as AI Juggler has seen (none on record)"). From the
+/// pack's own event sentences.
+fn none_on_record(
+    reader: &juggler_core::storage::memory::world::WorldReader<'_>,
+    key: &str,
+    now: i64,
+) -> String {
+    let Some(kind) = super::pack::kind_of_key(key).filter(|k| k.sort == super::pack::Sort::Entity)
+    else {
+        return String::new();
+    };
+    let Some(pattern) = super::pack::Sort::Pattern.node_kind() else {
+        return String::new();
+    };
+    let mut kept: Vec<&str> = Vec::new();
+    let mut theirs: BTreeSet<String> = BTreeSet::new();
+    for row in reader
+        .between(pattern, (now - KIND_PATTERNS_MS, now), WALK_CAP)
+        .unwrap_or_default()
+    {
+        // `pattern:<event kind>:<subject key>`
+        let mut parts = row.key.splitn(3, ':');
+        let (Some(event), Some(subject)) = (parts.nth(1), parts.next()) else {
+            continue;
+        };
+        if subject == key {
+            kept.push(super::pack::event(event).map_or("", |e| e.name));
+        } else if super::pack::kind_of_key(subject).is_some_and(|k| k.name == kind.name) {
+            theirs.insert(event.to_owned());
+        }
+    }
+    theirs
+        .iter()
+        .filter(|event| !kept.contains(&event.as_str()))
+        .filter_map(|event| super::pack::event(event))
+        .filter_map(|event| {
+            super::pack::render(event.sentence, |p| {
+                (p == "subject").then(|| "it".to_owned())
+            })
+        })
+        // Run 5: "nothing on record that it hit…" was read as "I can't
+        // confirm": "never" says it, with where that comes from.
+        .fold(String::new(), |mut out, said| {
+            out.push_str("; ");
+            out.push_str(&said);
+            out.push_str(": never, as far as AI Juggler has seen (none on record)");
+            out
+        })
 }
 
 fn why(via: Via, hops: usize, seed: Option<&str>) -> String {
@@ -318,6 +595,47 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     if observed {
         given.push((super::link::USER_KEY.to_owned(), 0.3));
     }
+    // 0.5.10 (Bot memory v2 §10a): what Bot remembers about the records
+    // the screen, the conversation and the question name (their Patterns,
+    // States, Notes and Commitments) seeds the walk beside them, a little
+    // below the records themselves.
+    // Each seeds at its record's own weight times [`MEMORY_SEED`], and is
+    // said as brought in for its record ("about you", "talked about").
+    let reader = storage.world();
+    let mut memory_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    // Not the user's own node (given lightly, its own walk reaches what
+    // Bot learned of how they work; seeding all of it crowded the records
+    // asked about), and no single Event: the Pattern says how often.
+    let event_kind = super::pack::Sort::Event.node_kind();
+    let records: Vec<(String, f32)> = given
+        .iter()
+        .filter(|(key, _)| key != super::link::USER_KEY)
+        .cloned()
+        .collect();
+    let named_none = records.is_empty();
+    for (key, weight) in records {
+        for row in super::memories::about(&reader, &key, MEMORIES_PER_SEED) {
+            if Some(row.kind.as_str()) != event_kind
+                && ablated(&row.key).is_none()
+                && !given.iter().any(|(k, _)| *k == row.key)
+            {
+                memory_of.insert(row.key.clone(), key.clone());
+                given.push((row.key, weight * MEMORY_SEED));
+            }
+        }
+    }
+    // 0.5.10 (AJ-E3888, the memory bank's V7: "does anything keep
+    // happening with my accounts?" named no record, and a Pattern has no
+    // words of its own to be found by): a question that says a kind of
+    // record (the pack's entity kinds, one or many) and names none of
+    // them brings that kind's strongest Patterns of the last weeks.
+    if named_none && super::ablation::on(super::ablation::Piece::Patterns) {
+        for (key, weight) in kind_patterns(&reader, ask.question, now) {
+            if !given.iter().any(|(k, _)| *k == key) {
+                given.push((key, weight));
+            }
+        }
+    }
     // ADR-0037's retrieval for the words: each recalled memory's node.
     let mut matched: Vec<(String, f32)> = Vec::new();
     let memories = storage.memory();
@@ -363,16 +681,23 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             ));
         }
     }
-    if let Some(topic) = ask.topic {
+    // 0.5.10 (AJ-E3886, Bot memory v2 §10a: production passed no topic,
+    // so no earlier turn ever reached the context): the topic's node
+    // seeds its own turns.
+    let topic = ask
+        .topic
+        .filter(|_| super::ablation::on(super::ablation::Piece::Topic));
+    if let Some(topic) = topic {
         given.push((topic_key(topic), 0.6));
     }
+    let search = unnamed_words(ask.world, ask.question);
     let seeds = storage
         .world()
         .seed(
             &snap,
             pack,
             &SeedQuery {
-                text: ask.question,
+                text: &search,
                 given: &given,
                 matched: &matched,
                 k: 12,
@@ -387,7 +712,30 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         return WorldContext::default();
     }
     let reached = ops::expand(&snap, pack, &seeds, &Walk::new(WALK_CAP, now));
-    let top = ops::rank(&snap, &reached, TOP_K * 2);
+    // 0.5.10 (Bot memory v2 §7.6, §10a): every node the walk reached,
+    // ranked, an entity raised by the salience its Patterns give it now
+    // (never a score written on it).
+    // AJ-E3886's walks: a tie went to the lower node id, so "what is
+    // running on Team B?" walked to old finished sessions; a reached
+    // record's own last activity now raises it too.
+    let active = last_active(ask.world);
+    let mut top = ops::rank(&snap, &reached, WALK_CAP);
+    for r in &mut top {
+        let entity = snap
+            .node(r.node)
+            .and_then(|n| super::pack::kind_of_key(&n.key))
+            .is_some_and(|k| k.sort == super::pack::Sort::Entity);
+        if entity && let Some(key) = snap.node(r.node).map(|n| n.key.to_string()) {
+            if super::ablation::on(super::ablation::Piece::Patterns) {
+                r.score *= 1.0 + SALIENCE_WEIGHT * super::memories::salience(&reader, &key, now);
+            }
+            // Among what the walk reached (a record named is its own seed).
+            if let Some(at) = active.get(&key).filter(|_| !r.path.is_empty()) {
+                r.score *= 1.0 + RECENCY_WEIGHT * recency(now, *at);
+            }
+        }
+    }
+    top.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.node.cmp(&b.node)));
     let explained = ops::explain(&snap, pack, &top);
     let ids: Vec<NodeId> = top.iter().map(|r| r.node).collect();
     let labels = storage.world().labels(&ids).unwrap_or_default();
@@ -397,7 +745,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     let mut rows: Vec<Vec<BotRowInfo>> = Vec::new();
     let mut seen_lines = BTreeSet::new();
     let mut questions: Vec<String> = Vec::new();
-    let mut candidates: Vec<(bool, Asked)> = Vec::new();
+    let mut candidates: Vec<(usize, bool, String)> = Vec::new();
     let mut stated = false;
     let mut used: Vec<NodeId> = Vec::new();
     let mut spent = 0u32;
@@ -418,19 +766,43 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     // project's line before the session's): every node read now, then the
     // ones holding what the question asks about first (from
     // [`LEADS`]), the walk's rank kept otherwise.
-    let mut order: Vec<(&ops::Why, Resolved)> = explained
-        .iter()
-        .filter_map(|why_it| {
-            resolve_ranked(
-                &storage,
-                ask.world,
-                &why_it.key,
-                labels.get(&why_it.node).map(String::as_str),
-                ask.facets,
-            )
-            .map(|resolved| (why_it, resolved))
-        })
-        .collect();
+    // 0.5.10 (§10a): read in rank order until `TOP_K * 2` are read; a node
+    // that can't be read is counted as skipped and takes no place (it
+    // used to use one up, and was dropped without a word).
+    let mut order: Vec<(&ops::Why, Resolved)> = Vec::new();
+    let mut families: BTreeSet<String> = BTreeSet::new();
+    for why_it in &explained {
+        if order.len() >= TOP_K * 2 {
+            break;
+        }
+        if ablated(&why_it.key).is_some() {
+            continue;
+        }
+        // 0.5.10 (AJ-E3888, the cost gate on the maintainer's shape: a
+        // dozen Accounts' limit hits filled every read with their Events,
+        // and a project's usual Account was never read): one Event of a
+        // kind about a subject, the best ranked, before it takes a read;
+        // its Pattern says how often.
+        if let Some(family) = event_family(&why_it.key)
+            && !families.insert(family)
+        {
+            continue;
+        }
+        match resolve_ranked(
+            &storage,
+            ask.world,
+            &why_it.key,
+            labels.get(&why_it.node).map(String::as_str),
+            ask.facets,
+        ) {
+            Some(resolved) => order.push((why_it, resolved)),
+            None => {
+                if let Some(said) = skipped_words(&reader, &why_it.key) {
+                    out.skipped.push(said);
+                }
+            }
+        }
+    }
     // The screen's record stays on top (north star §1).
     let lead = |(why_it, resolved): &(&ops::Why, Resolved)| {
         if screen_key.as_deref() == Some(why_it.key.as_str()) {
@@ -440,7 +812,14 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         if score >= LEADS { score } else { 0.0 }
     };
     order.sort_by(|a, b| lead(b).total_cmp(&lead(a)));
-    for (why_it, resolved) in order {
+    for (why_it, mut resolved) in order {
+        if in_question.contains(&why_it.key)
+            && super::ablation::on(super::ablation::Piece::Patterns)
+        {
+            resolved
+                .line
+                .push_str(&none_on_record(&reader, &why_it.key, now));
+        }
         let score = top
             .iter()
             .find(|r| r.node == why_it.node)
@@ -463,7 +842,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         // Topics are separate chats: another topic's questions stay there,
         // and the last exchanges already went as the history.
         if resolved.plain == Plain::Earlier
-            && (resolved.topic.as_deref() != ask.topic
+            && (resolved.topic.as_deref() != topic
                 || ask
                     .recent
                     .iter()
@@ -488,14 +867,16 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             "on your screen".clone_into(&mut it.why);
         } else if why_it.path.is_empty()
             && matches!(why_it.via, Via::Given)
-            && !in_question.contains(&why_it.seed)
+            && !in_question.contains(memory_of.get(&why_it.seed).unwrap_or(&why_it.seed))
         {
+            // A memory seeded for a record is said as its record's.
+            let origin = memory_of.get(&why_it.seed).unwrap_or(&why_it.seed);
             // The final bank (must 16, 32, 41): every record given was
             // "named in your question", the ones talked about before, the
             // user's own node and the topic's too; Bot said so back.
-            let from = if talked.contains(&why_it.seed) {
+            let from = if talked.contains(origin) {
                 "talked about"
-            } else if why_it.seed == super::link::USER_KEY {
+            } else if origin == super::link::USER_KEY {
                 "about you"
             } else {
                 "the current topic"
@@ -520,24 +901,10 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             || (why_it.seed != super::link::USER_KEY
                 && (why_it.rule.is_none()
                     || (why_it.path.len() <= 1 && matches!(why_it.via, Via::Alias | Via::Given))));
-        for q in why_it.questions.iter().filter(|_| asks) {
+        for (round, q) in why_it.questions.iter().filter(|_| asks).enumerate() {
             let q = node_question(q, &resolved.name);
-            if !candidates.iter().any(|(_, c)| c.question == q) {
-                let kind = why_it.kind.as_str();
-                candidates.push((
-                    super::pack::ENTITY_KINDS.contains(&kind),
-                    Asked {
-                        question: q,
-                        line: lines.len().saturating_sub(1),
-                        vet: if LIVE.contains(&kind) {
-                            Vet::Live
-                        } else {
-                            Vet::Pin
-                        },
-                        kind: kind.to_owned(),
-                        name: resolved.name.clone(),
-                    },
-                ));
+            if !candidates.iter().any(|(_, _, c)| *c == q) {
+                candidates.push((round, super::pack::is_entity(why_it.kind.as_str()), q));
             }
         }
         if asks
@@ -554,16 +921,16 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     // A live record's question before a memory's (the ablation: memories'
     // questions were the ones said back), each in rank; the floor question
     // takes a free place only, never the asked-about record's own.
-    candidates.sort_by_key(|(entity, _)| !*entity);
-    let asked: Vec<Asked> = candidates
-        .into_iter()
-        .map(|(_, a)| a)
-        .take(QUESTIONS)
-        .collect();
-    questions.extend(asked.iter().map(|a| a.question.clone()));
-    if stated && questions.len() < QUESTIONS {
-        questions.push(USER_QUESTION.to_owned());
+    // 0.5.10: each node's first question before any node's second (a kind
+    // may have several).
+    candidates.sort_by_key(|(round, entity, _)| (*round, !*entity));
+    if super::questions::attached() {
+        questions.extend(candidates.into_iter().map(|(_, _, q)| q).take(QUESTIONS));
+        if stated && questions.len() < QUESTIONS {
+            questions.push(USER_QUESTION.to_owned());
+        }
     }
+    state.world.note_skipped(ask.question, &out.skipped);
     if lines.is_empty() {
         return out;
     }
@@ -590,7 +957,6 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     out.keys = keys;
     out.rows = rows;
     out.questions = questions;
-    out.asked = asked;
     out
 }
 

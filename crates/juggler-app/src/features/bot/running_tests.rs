@@ -79,13 +79,7 @@ impl BotModel for Slow {
 }
 
 fn input(question: &str) -> BotAskInput {
-    BotAskInput {
-        question: question.into(),
-        scope: None,
-        again: None,
-        refs: Vec::new(),
-        here: None,
-    }
+    BotAskInput::asking(question)
 }
 
 /// Presses Stop for `ask` once its model is answering (as the window

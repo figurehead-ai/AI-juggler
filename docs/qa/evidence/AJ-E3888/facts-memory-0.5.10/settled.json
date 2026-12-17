@@ -1,0 +1,26 @@
+{
+ "10": {
+  "verdict": "FAIL",
+  "why": "Opus: 7 times on 5 days since 2 Dec is right, but the must-say 'the last yesterday' is missing (it was in the request)"
+ },
+ "11": {
+  "verdict": "FAIL",
+  "why": "Opus: as 10"
+ },
+ "20": {
+  "verdict": "PASS",
+  "why": "Opus, over both scorers: the key's '6:00 PM today' was written for a run before 6 PM; this run was at about 9:30 PM (the replies' own times say so), so the next set time on her schedule is 9:00 AM tomorrow (15 Dec), as said, with 'if something changes by then'. The fact is right."
+ },
+ "21": {
+  "verdict": "PASS",
+  "why": "Opus, over both scorers: the key's '6:00 PM today' was written for a run before 6 PM; this run was at about 9:30 PM (the replies' own times say so), so the next set time on her schedule is 9:00 AM tomorrow (15 Dec), as said, with 'if something changes by then'. The fact is right."
+ },
+ "22": {
+  "verdict": "PASS",
+  "why": "Opus, over both scorers: the key's '6:00 PM today' was written for a run before 6 PM; this run was at about 9:30 PM (the replies' own times say so), so the next set time on her schedule is 9:00 AM tomorrow (15 Dec), as said, with 'if something changes by then'. The fact is right."
+ },
+ "32": {
+  "verdict": "FAIL",
+  "why": "Opus: says it is done in the session's menu but never names Switch account\u2026 or one conversation at a time (the guide's passage was in the request)"
+ }
+}

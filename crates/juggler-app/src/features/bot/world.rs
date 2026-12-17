@@ -114,6 +114,17 @@ impl World {
             .and_then(|r| r.pool.clone())
     }
 
+    /// The rows whose names may be said: every Account, session, task and
+    /// pool the guard didn't hide.
+    pub fn named_rows(&self) -> impl Iterator<Item = &BotRowInfo> {
+        self.accounts
+            .iter()
+            .chain(&self.sessions)
+            .chain(&self.tasks)
+            .chain(&self.pools)
+            .filter(|row| !row.name_hidden)
+    }
+
     /// Every row, by kind and id.
     #[must_use]
     pub fn find(&self, kind: BotRowKind, id: &str) -> Option<&BotRowInfo> {
@@ -303,6 +314,9 @@ pub fn session_row<S: BuildHasher>(
             .as_deref()
             .map(|b| guarded_into(b, removed).0)
             .filter(|b| !b.is_empty()),
+        // 0.5.10 (AJ-E3886): the folder it signs in with, so the world
+        // model links it to that folder's Account (`uses_account`).
+        folders: row.account_id.clone().into_iter().collect(),
         ..empty_row(BotRowKind::Session, row.id.clone(), title)
     }
 }
@@ -459,6 +473,10 @@ pub fn outside_row<S: BuildHasher>(
             .as_deref()
             .map(|b| guarded_into(b, removed).0)
             .filter(|b| !b.is_empty()),
+        folders: Some(row.account_id.clone())
+            .filter(|f| !f.is_empty())
+            .into_iter()
+            .collect(),
         ..empty_row(BotRowKind::Session, seen::key_of(row), title)
     }
 }
@@ -928,6 +946,34 @@ fn process_names(graph: &crate::features::processes::model::Graph) -> Vec<String
             };
             format!("{} \u{b7} {state}", node.name)
         })
+        .collect()
+}
+
+/// 0.5.10 (run 9, 17: "Which project changed most recently?" answered
+/// "web" while the projects' listing said nothing of when; api's session
+/// had changed last): the projects changed last, by their newest
+/// session's time (as an App's is), every one of them on a tie; none when
+/// no project's session keeps a time.
+#[must_use]
+pub fn newest_projects(world: &World) -> Vec<String> {
+    let timed: Vec<(i64, &str)> = world
+        .projects
+        .iter()
+        .filter_map(|p| {
+            world
+                .sessions
+                .iter()
+                .filter(|s| s.project.as_deref() == Some(p.name.as_str()))
+                .filter_map(|s| s.at_ms)
+                .max()
+                .map(|at| (at, p.name.as_str()))
+        })
+        .collect();
+    let top = timed.iter().map(|(at, _)| *at).max();
+    timed
+        .into_iter()
+        .filter(|(at, _)| Some(*at) == top)
+        .map(|(_, name)| name.to_owned())
         .collect()
 }
 

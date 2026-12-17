@@ -1454,19 +1454,24 @@ pub trait ToolRuntime: ToolIdentity {
         let _ = (config_dir, cwd);
         Vec::new()
     }
-    /// AJ-E3013 (D-116, ADR-0020's D-116 addendum): who a keyless caller
-    /// is, when it is one of this tool's desktop App's sessions. `None`
-    /// (the default): this tool's desktop sessions can't be attested, and
-    /// such calls are refused.
+    /// AJ-E3013 (D-116, ADR-0020's D-116 addendum) and AJ-E3015 (D-198):
+    /// who a keyless caller is, when it is one of the sessions of this
+    /// tool's App of `kind`. `None` (the default): that kind's sessions
+    /// can't be attested, and such calls are refused.
     #[must_use]
-    fn desktop_peer(&self) -> Option<&dyn crate::peer::DesktopPeer> {
+    fn app_peer(&self, kind: crate::peer::AppKind) -> Option<&dyn crate::peer::AppPeer> {
+        let _ = kind;
         None
     }
-    /// AJ-E3013 (D-116): AI Juggler's connector in this tool's desktop
-    /// App's own config folder, as data. `None` (the default): no
-    /// connector for this tool's desktop App.
+    /// AJ-E3013 (D-116) and AJ-E3015: AI Juggler's connector in the own
+    /// config folder of this tool's App of `kind`, as data. `None` (the
+    /// default): no connector for that kind of App.
     #[must_use]
-    fn desktop_connector(&self) -> Option<&dyn crate::connector::DesktopConnector> {
+    fn app_connector(
+        &self,
+        kind: crate::peer::AppKind,
+    ) -> Option<&dyn crate::connector::AppConnector> {
+        let _ = kind;
         None
     }
 }

@@ -56,6 +56,9 @@ pub struct AgentDrafter<'a> {
     lane: Lane,
     zone: jiff::tz::TimeZone,
     now_ms: i64,
+    /// Each project's checked "left" sentence, for the report drafted
+    /// again (a briefer lives for one draft).
+    lefts: super::briefer::Lefts,
 }
 
 impl<'a> AgentDrafter<'a> {
@@ -68,6 +71,7 @@ impl<'a> AgentDrafter<'a> {
             lane,
             zone: crate::features::schedule::zone::local(),
             now_ms,
+            lefts: super::briefer::Lefts::default(),
         }
     }
 
@@ -119,7 +123,7 @@ impl Drafter for AgentDrafter<'_> {
 }
 
 /// Which route wrote a draft, and what the loop gave when it was tried.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Route {
     /// `loop` when the loop briefed any project, `single` when the
     /// structured call did, `code` when code's lines stood alone.
@@ -128,6 +132,14 @@ pub struct Route {
     /// its first: `empty`, `unchecked`, `budget`, `engine`; `none` on a
     /// retry (the loop isn't tried again).
     pub looped: &'static str,
+    /// 0.5.10 (AJ-E3878, the maintainer's 7:00 report: `looped="unchecked"`
+    /// with no why): each project's loop answers as its check judged them,
+    /// in order (`answer` or the refusal's code), for the log and the gate.
+    pub judged: Vec<String>,
+    /// The groups briefed, and how many of them the loop briefed.
+    pub groups: usize,
+    /// Of [`Self::groups`], the loop's.
+    pub groups_by_loop: usize,
 }
 
 impl AgentDrafter<'_> {
@@ -136,19 +148,18 @@ impl AgentDrafter<'_> {
     /// nothing).
     #[must_use]
     pub fn routed(&self, seed: &Seed, told: Option<&str>) -> (Drafted, Route) {
-        let groups = seed.groups();
-        let abouts = abouts(self.state, &groups);
-        let about = |group: &Group| {
-            abouts
-                .iter()
-                .find(|(key, _)| *key == group.key)
-                .map(|(_, about)| about.clone())
-                .unwrap_or_default()
+        let about = |group: &Group| match &group.key {
+            GroupKey::Project { id: Some(id), .. } => {
+                seed.docs.get(id).cloned().unwrap_or_default()
+            }
+            _ => Vec::new(),
         };
         let outcomes = RefCell::new(Vec::new());
+        let judged = RefCell::new(Vec::new());
         let ask_loop = |project: &Project<'_>| {
-            let (drafted, looped) = self.project_loop(seed, project);
+            let (drafted, looped, said) = self.project_loop(seed, project);
             outcomes.borrow_mut().push(looped);
+            judged.borrow_mut().extend(said);
             match drafted {
                 Drafted::Draft(draft) if !draft.sentences.is_empty() => Some(draft),
                 _ => None,
@@ -157,7 +168,8 @@ impl AgentDrafter<'_> {
         let briefer = Briefer::new(self.model, self.lane)
             .in_zone(self.zone.clone())
             .with_loop(&ask_loop)
-            .with_about(&about);
+            .with_about(&about)
+            .keeping(&self.lefts);
         let drafted = briefer.draft(seed, told);
         let routes = briefer.routes.borrow();
         let any = |r: &str| routes.iter().any(|(_, route)| *route == r);
@@ -174,15 +186,29 @@ impl AgentDrafter<'_> {
         } else {
             outcomes.first().copied().unwrap_or("none")
         };
-        tracing::info!(target: "juggler::reports", route, looped, groups = routes.len(), retry = told.is_some(), "report drafted");
-        (drafted, Route { route, looped })
+        let judged = judged.into_inner();
+        tracing::info!(target: "juggler::reports", route, looped, judged = judged.join(","), groups = routes.len(), retry = told.is_some(), "report drafted");
+        (
+            drafted,
+            Route {
+                route,
+                looped,
+                judged,
+                groups: routes.len(),
+                groups_by_loop: routes.iter().filter(|(_, r)| *r == "loop").count(),
+            },
+        )
     }
 
     /// One project briefed through Bot's agent loop: its goal the
     /// project's reasoning questions (and the user's preferences), its
     /// first step's smart context the project's facts with each record
     /// named by the handle this run issued.
-    fn project_loop(&self, seed: &Seed, project: &Project<'_>) -> (Drafted, &'static str) {
+    fn project_loop(
+        &self,
+        seed: &Seed,
+        project: &Project<'_>,
+    ) -> (Drafted, &'static str, Vec<String>) {
         use crate::features::ai::tools::RefKind;
         let mut refs = RefTable::default();
         for (_, row) in &project.records {
@@ -207,7 +233,7 @@ impl AgentDrafter<'_> {
         context: Vec<String>,
         refs: RefTable,
         lang: crate::features::bot::dto::BotLang,
-    ) -> (Drafted, &'static str) {
+    ) -> (Drafted, &'static str, Vec<String>) {
         let reads = crate::features::bot::tools::app_reads::AppReads::new(self.state, self.now_ms);
         let registry = crate::features::ai::tools::registry::shared();
         let stop = Stop::at(Instant::now() + RUN_WAIT);
@@ -242,7 +268,8 @@ impl AgentDrafter<'_> {
         };
         let end = run_from(&cx, &goal, self.model, &mut NoSink, carried, None);
         let has_agent_words = end.steps.iter().any(|step| step.untrusted);
-        match end.outcome {
+        let judged = judged_of(&end.steps);
+        let (drafted, looped) = match end.outcome {
             Outcome::Answered(checked) if checked.parts.is_empty() => {
                 (Drafted::Draft(Draft::default()), "empty")
             }
@@ -276,8 +303,20 @@ impl AgentDrafter<'_> {
             Outcome::Unchecked(_) => (Drafted::Draft(Draft::default()), "unchecked"),
             Outcome::Budget(_) => (Drafted::Failed("budget"), "budget"),
             _ => (Drafted::Failed("engine"), "engine"),
-        }
+        };
+        (drafted, looped, judged)
     }
+}
+
+/// Each answer step's verdict, in order: `answer` when it passed, else
+/// the check's refusal code (the step keeps it as its outcome).
+fn judged_of(steps: &[crate::features::bot::agent::StepRecord]) -> Vec<String> {
+    use crate::features::bot::agent::StepKind;
+    steps
+        .iter()
+        .filter(|step| step.kind == Some(StepKind::Answer))
+        .map(|step| step.outcome.clone())
+        .collect()
 }
 
 /// Writes the report for `due` through the agent loop (0.5.6: on every
@@ -349,6 +388,9 @@ pub fn report_on(
         })
         .map(|()| crate::features::digest::store::subject_key(rollup.end_ms));
     let mut seed = seed_for(state, due, rollup, digest_subject);
+    // AJ-E3878 (0.5.10): each written project's docs, read once with the
+    // storage free: the briefing's facts and the words a sentence may tell.
+    seed.docs = docs_of(state, &seed.groups());
     // §6 (D-196): each idle agent of the window asked for its note, behind
     // the user's setting; the report waits for them at most 90 s.
     seed.notes = super::notes::gather_with(
@@ -359,6 +401,7 @@ pub fn report_on(
         runner.wait,
         &crate::features::schedule::zone::local(),
     );
+    seed.notes_next = super::notes::asked_next(state, &seed);
     let lane = due.trigger.lane();
     // 0.5.6: a report is drafted through Bot's loop on every engine.
     let agent = AgentDrafter::new(state, runner.model, lane, now);
@@ -390,18 +433,21 @@ pub fn report_on(
 
 /// The report's seed: the window's records in the stated scope, the
 /// preferences, the cared-about projects.
-fn seed_for(
+pub(super) fn seed_for(
     state: &Arc<AppState>,
     due: &Due,
     rollup: DigestInfo,
     digest_subject: Option<String>,
 ) -> Seed {
-    let rows: Vec<crate::features::ai::tools::Row> = crate::features::bot::world::gather(state)
+    let world = crate::features::bot::world::gather(state).ok();
+    let rows: Vec<crate::features::ai::tools::Row> = world
+        .as_ref()
         .map(|world| {
             world
                 .sessions
-                .into_iter()
+                .iter()
                 .filter(|row| due.agents.contains(&row.id))
+                .cloned()
                 .collect()
         })
         .unwrap_or_default();
@@ -429,7 +475,7 @@ fn seed_for(
     } = noticed(state);
     prefs_lines.extend(noticed);
     // §1 (amended): what each record did, from the window's facts.
-    let outcomes = rollup
+    let mut outcomes: Vec<super::outcome::Outcome> = rollup
         .lines
         .iter()
         .map(|line| {
@@ -437,6 +483,15 @@ fn seed_for(
             super::outcome::Outcome::of(line, row)
         })
         .collect();
+    // Bot memory v2 §10a: what Bot remembers of the window (its events,
+    // each new or a repeat by its pattern), on the records it is about.
+    super::remembered::remember_into(
+        state,
+        world.as_ref(),
+        (due.start_ms, due.end_ms),
+        &rows,
+        &mut outcomes,
+    );
     let progress = progress_for(state, &rows);
     Seed {
         due: due.clone(),
@@ -465,6 +520,8 @@ fn seed_for(
         before: Vec::new(),
         notes: Vec::new(),
         reader,
+        docs: std::collections::HashMap::new(),
+        notes_next: 0,
     }
 }
 
@@ -526,14 +583,17 @@ fn progress_for(
 }
 
 /// What each written project's docs say it is for and where it is going
-/// (§3: the docs reader's digests, About and Plan only), read with the
-/// storage free.
-fn abouts(state: &AppState, groups: &[Group]) -> Vec<(GroupKey, Vec<String>)> {
+/// (§3: the docs reader's digests, About and Plan only), by project id,
+/// read with the storage free.
+pub(super) fn docs_of(
+    state: &AppState,
+    groups: &[Group],
+) -> std::collections::HashMap<String, Vec<String>> {
     use crate::features::projects::docs::DocKind;
     let mut roots = Vec::new();
     {
         let Ok(storage) = state.storage.lock() else {
-            return Vec::new();
+            return std::collections::HashMap::new();
         };
         for group in groups.iter().filter(|g| g.written) {
             if let GroupKey::Project { id: Some(id), .. } = &group.key
@@ -541,20 +601,20 @@ fn abouts(state: &AppState, groups: &[Group]) -> Vec<(GroupKey, Vec<String>)> {
                     .projects()
                     .get(&juggler_core::model::ProjectId::new(id.as_str()))
             {
-                roots.push((group.key.clone(), project.root));
+                roots.push((id.clone(), project.root));
             }
         }
     }
     roots
         .into_iter()
-        .map(|(key, root)| {
+        .map(|(id, root)| {
             let about = crate::features::projects::docs::docs(&root)
                 .docs
                 .into_iter()
                 .filter(|doc| matches!(doc.kind, DocKind::About | DocKind::Plan))
                 .map(|doc| doc.digest)
                 .collect();
-            (key, about)
+            (id, about)
         })
         .collect()
 }

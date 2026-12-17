@@ -8,8 +8,8 @@
  */
 import type { JSX } from "react";
 
-import { useApps } from "../../../lib/apps";
-import { desktopAppsOf, isAdded, useConnectorStatus } from "../../../lib/connector";
+import { useEveryApp } from "../../../lib/apps";
+import { connectorAppsOf, isAdded, useConnectorStatus } from "../../../lib/connector";
 
 /** The list's one sentence on how desktop sessions take part, when any
  * row is one. */
@@ -26,8 +26,8 @@ export function DesktopListNote({ notes, testId }: { notes: readonly (string | u
 /** Where one row's app stands: "Can talk" with AI Juggler's connector in
  * it, else "Watched"; nothing until it's read. */
 export function DesktopReachTag({ member, testId }: { member: string; testId: string }): JSX.Element | null {
-  const apps = useApps();
-  const app = desktopAppsOf([member], apps ?? [])[0];
+  const apps = useEveryApp();
+  const app = connectorAppsOf([member], apps ?? [])[0];
   const status = useConnectorStatus(app?.id ?? null);
   if (!app || !status) return null;
   const can = isAdded(status.state);

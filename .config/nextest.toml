@@ -78,7 +78,7 @@ filter = '''
     (binary_id(juggler-adapter) & (test(/(^|::)a_login_shell_that_hangs_falls_back_within_the_timeout$/))) |
     (binary_id(juggler-adapters::inference) & (test(/(^|::)two_hundred_candidates_within_budget$/))) |
     (binary_id(juggler-agentbridge::reports) & (test(/(^|::)the_hook_command_is_silent_and_never_fails$/))) |
-    (binary_id(juggler-app) & (test(/(^|::)the_zip_holds_what_was_shown_and_nothing_it_shouldnt$/) | test(/(^|::)a_closed_queue_answers_no_without_asking$/) | test(/(^|::)instance_exit_stops_the_loop$/))) |
+    (binary_id(juggler-app) & (test(/(^|::)the_zip_holds_what_was_shown_and_nothing_it_shouldnt$/) | test(/(^|::)a_closed_queue_answers_no_without_asking$/) | test(/(^|::)instance_exit_stops_the_loop$/) | test(/(^|::)the_context_stays_within_its_budget_on_the_maintainers_shape$/) | test(/(^|::)a_turn_with_bot_memory_stays_within_its_budget$/))) |
     (binary_id(juggler-app::attention_corpus) & (test(/(^|::)live_dogfood_hang_fixture_flags_stuck_within_budget$/))) |
     (binary_id(juggler-app::cloud_backup) & (test(/(^|::)round_trip_two_macs_with_the_recovery_code$/))) |
     (binary_id(juggler-app::conversations) & (test(/(^|::)the_list_answers_at_once_while_a_pass_is_reading$/))) |

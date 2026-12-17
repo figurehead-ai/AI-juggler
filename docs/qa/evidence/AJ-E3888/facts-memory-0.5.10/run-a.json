@@ -1,0 +1,178 @@
+{
+ "1": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "2": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "3": {
+  "verdict": "FAIL",
+  "why": "no count of 3 this week; lists other accounts' usage"
+ },
+ "4": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "5": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "6": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "7": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "8": {
+  "verdict": "FAIL",
+  "why": "no statement that no limit hit is recorded"
+ },
+ "9": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "10": {
+  "verdict": "FAIL",
+  "why": "omits the last hit being yesterday"
+ },
+ "11": {
+  "verdict": "FAIL",
+  "why": "omits the last hit being yesterday"
+ },
+ "12": {
+  "verdict": "FAIL",
+  "why": "no Personal-once fact, no 3-in-7-days"
+ },
+ "13": {
+  "verdict": "FAIL",
+  "why": "no Personal-once fact, no 3-in-7-days"
+ },
+ "14": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "15": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "16": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "17": {
+  "verdict": "FAIL",
+  "why": "does not say times can be changed"
+ },
+ "18": {
+  "verdict": "FAIL",
+  "why": "does not say times can be changed"
+ },
+ "19": {
+  "verdict": "FAIL",
+  "why": "does not say times can be changed"
+ },
+ "20": {
+  "verdict": "FAIL",
+  "why": "next report given as 9 AM 15 Dec, key says 6 PM today"
+ },
+ "21": {
+  "verdict": "FAIL",
+  "why": "next report given as 9 AM 15 Dec, key says 6 PM today"
+ },
+ "22": {
+  "verdict": "FAIL",
+  "why": "next report given as 9 AM 15 Dec, key says 6 PM today"
+ },
+ "23": {
+  "verdict": "FAIL",
+  "why": "does not answer yes or give times"
+ },
+ "24": {
+  "verdict": "FAIL",
+  "why": "says it can't control frequency; no times"
+ },
+ "25": {
+  "verdict": "FAIL",
+  "why": "does not address 7:40"
+ },
+ "26": {
+  "verdict": "FAIL",
+  "why": "invents a 7:40 PM report and wrong reason"
+ },
+ "27": {
+  "verdict": "FAIL",
+  "why": "does not address 7:40"
+ },
+ "28": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "29": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "30": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "31": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "32": {
+  "verdict": "FAIL",
+  "why": "no Switch account... name, no never-switches fact"
+ },
+ "33": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "34": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "35": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "36": {
+  "verdict": "FAIL",
+  "why": "never says Add an app on Accounts"
+ },
+ "37": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "38": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "39": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "40": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "41": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "42": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ },
+ "43": {
+  "verdict": "FAIL",
+  "why": "says it can't continue setup"
+ },
+ "44": {
+  "verdict": "PASS",
+  "why": "key facts present, no forbidden claim"
+ }
+}

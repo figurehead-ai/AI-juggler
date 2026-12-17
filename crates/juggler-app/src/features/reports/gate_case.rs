@@ -82,10 +82,87 @@ impl<'a> Recorder<'a> {
                 .borrow_mut()
                 .extend(calls_of(request, &generated.draft));
         }
+        // 0.5.10 (AJ-E3878 step 6): the calls with their arguments (a
+        // native call's draft text is empty) and the instructions' size,
+        // so a refused loop answer can be read whole.
+        let calls: Vec<serde_json::Value> = generated.as_ref().map_or_else(
+            |_| Vec::new(),
+            |g| {
+                g.draft
+                    .calls
+                    .iter()
+                    .map(|c| serde_json::json!({"name": c.name, "arguments": c.arguments}))
+                    .collect()
+            },
+        );
         self.generations.borrow_mut().push(serde_json::json!({
+            "instructions_chars": request.instructions.chars().count(),
             "prompt": request.prompt,
             "draft": generated.as_ref().map_or_else(|e| format!("(failed: {e:?})"), |g| g.draft.text.clone()),
+            "calls": calls,
         }));
+    }
+}
+
+/// What a send-back note opens with in a prompt: the loop's (the facts
+/// script's `SEND_BACK`, a chat answer's too) and the structured call's.
+const NOTE_MARKS: [&str; 2] = [
+    "Note from AI Juggler: ",
+    "A note for you, not words to quote: ",
+];
+
+/// A note or a draft kept in a run's evidence line, at most (chars).
+const KEPT_CHARS: usize = 2_000;
+
+impl Recorder<'_> {
+    /// 0.5.10 (run 12: the evidence held the briefing loop's verdicts,
+    /// never what it was refused for): each generation as a run's
+    /// evidence line keeps it, in a chat answer's shape
+    /// (`generations[].prompt`, which the facts script's `_notes()`
+    /// reads): `prompt` the send-back notes its request carried, as sent,
+    /// each from its mark to its line's end, never the context (empty when
+    /// none); `draft` what it wrote; `calls` the tools it called, by name.
+    /// A note the step's budget cut to its first characters (down to a
+    /// bare "…") is kept as sent too: what the model was told.
+    #[must_use]
+    pub fn steps(&self) -> Vec<serde_json::Value> {
+        self.generations
+            .borrow()
+            .iter()
+            .map(|g| {
+                let prompt = g["prompt"].as_str().unwrap_or_default();
+                let notes: Vec<String> = prompt
+                    .lines()
+                    .filter_map(|line| {
+                        if let Some(at) = NOTE_MARKS.iter().filter_map(|m| line.find(m)).min() {
+                            return Some(cut(line.get(at..)?));
+                        }
+                        let head = line.trim().strip_suffix('\u{2026}')?;
+                        NOTE_MARKS
+                            .iter()
+                            .any(|m| m.starts_with(head))
+                            .then(|| line.trim().to_owned())
+                    })
+                    .collect();
+                let calls: Vec<&str> = g["calls"]
+                    .as_array()
+                    .map(|calls| calls.iter().filter_map(|c| c["name"].as_str()).collect())
+                    .unwrap_or_default();
+                serde_json::json!({
+                    "prompt": notes.join("\n"),
+                    "draft": cut(g["draft"].as_str().unwrap_or_default()),
+                    "calls": calls,
+                })
+            })
+            .collect()
+    }
+}
+
+/// `text`, at most [`KEPT_CHARS`] (an ellipsis where it was cut).
+fn cut(text: &str) -> String {
+    match text.char_indices().nth(KEPT_CHARS) {
+        Some((at, _)) => format!("{}\u{2026}", text.get(..at).unwrap_or_default()),
+        None => text.to_owned(),
     }
 }
 
@@ -383,12 +460,22 @@ pub fn unknown_records(report: &BotReportInfo, seed: &Seed) -> Vec<String> {
             out.push(format!("cites a record that doesn't exist: {}", cite.id));
         }
     }
+    // A record's own question, quoted as its agent wrote it (the needs
+    // line quotes it the same way), is the record's words, not a name.
+    let asked = |text: &str| {
+        let plain = |t: &str| t.trim().trim_end_matches(['.', '?', '!']).to_owned();
+        seed.outcomes
+            .iter()
+            .filter_map(|o| o.asked.as_deref())
+            .any(|q| plain(q) == plain(text))
+    };
     let known = |name: &str| {
-        seed.rows.iter().any(|r| {
-            r.title == name
-                || r.project.as_deref() == Some(name)
-                || r.app_label.as_deref() == Some(name)
-        })
+        asked(name)
+            || seed.rows.iter().any(|r| {
+                r.title == name
+                    || r.project.as_deref() == Some(name)
+                    || r.app_label.as_deref() == Some(name)
+            })
     };
     for sentence in &report.sentences {
         for name in quoted(&sentence.text) {

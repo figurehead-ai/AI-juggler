@@ -196,7 +196,8 @@ pub struct NewNode {
     pub importance: Option<f32>,
     /// How strong the outcome it records was, 0..=1 (unsigned); a later
     /// write keeps the stronger. A repeat of the outcome is
-    /// [`Op::Reinforce`], not a write.
+    /// [`Op::Reinforce`], not a write. Always 0 on a pointer kind (refused
+    /// otherwise).
     pub intensity: f32,
     /// −1 a failure, 0 neither, +1 a success (kept with the strongest
     /// outcome; for questions, never for ranking).
@@ -330,8 +331,10 @@ pub enum Op {
         salience: f32,
     },
     /// One more occurrence of an outcome about a node (the memory score):
-    /// its strength adds to the node's intensity, `i + x × (1 − i)`, so a
-    /// repeat of the same outcome engrains it further; an outcome below
+    /// its strength adds to what is left of the node's intensity (faded
+    /// to the outcome's time, [`crate::score::intensity_now`]),
+    /// `i + x × (1 − i)`, so a repeat of the same outcome engrains it
+    /// further; refused on a pointer kind; an outcome below
     /// [`TRIVIAL`] never adds (only the stronger stays), so many trivial
     /// clicks stay trivial. The valence is the latest non-trivial one's.
     /// The node is as of the outcome (an outcome is news about it).
@@ -366,6 +369,20 @@ pub enum Op {
         child: String,
         /// The parent's key.
         parent: String,
+    },
+    /// The node's outcome has calmed down (or it is a pointer, which
+    /// carries none): its intensity and valence go back to 0. The idle
+    /// pass's ([`crate::score::SETTLED`]).
+    Settle {
+        /// The node's key.
+        key: String,
+    },
+    /// Deletes a node and its links, as a forget does (a consolidated
+    /// memory compacted into the one that keeps its counts and dates).
+    /// Refused for a node the user stated.
+    Remove {
+        /// The node's key.
+        key: String,
     },
     /// Folds `from` into `into`: its links and aliases move to `into`,
     /// then `from` is deleted (securely, as a forget deletes).

@@ -1,5 +1,6 @@
-//! Prints each operation's p50 and p95 at 10k, 100k and 1M links against
-//! its budget (ADR-0038 §3): `cargo bench -p gyrus`. `tests/budgets.rs`
+//! Prints each operation's p50 and p95 (the thread's CPU time, and the
+//! wall clock beside it) at 10k, 100k and 1M links against its budget
+//! (ADR-0038 §3): `cargo bench -p gyrus`. `tests/budgets.rs`
 //! is the gate that fails past a budget.
 
 #![allow(
@@ -21,19 +22,21 @@ fn main() {
     } else {
         sizes
     };
-    println!("| links | nodes | build ms | operation | p50 ms | p95 ms | budget ms |");
-    println!("|---|---|---|---|---|---|---|");
+    println!(
+        "| links | nodes | build ms | operation | p50 ms | p95 ms | budget ms | wall p50 ms | wall p95 ms |"
+    );
+    println!("|---|---|---|---|---|---|---|---|---|");
     for links in sizes {
         let w = workload::world(links);
         let build = w.build.as_secs_f64() * 1000.0;
-        for (op, p50, p95) in workload::measure(&w, 200) {
+        for t in workload::measure(&w, 200) {
             let budget = workload::BUDGETS
                 .iter()
-                .find(|(name, _)| *name == op)
+                .find(|(name, _)| *name == t.op)
                 .map_or(f64::NAN, |(_, b)| *b);
             println!(
-                "| {} | {} | {build:.0} | {op} | {p50:.3} | {p95:.3} | {budget} |",
-                w.links, w.nodes
+                "| {} | {} | {build:.0} | {} | {:.3} | {:.3} | {budget} | {:.3} | {:.3} |",
+                w.links, w.nodes, t.op, t.p50, t.p95, t.wall_p50, t.wall_p95
             );
         }
     }

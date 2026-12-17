@@ -1,7 +1,8 @@
-//! AJ-E3013 (D-116): one writer for every desktop App's connector.
+//! AJ-E3013 (D-116), AJ-E3015 (D-198): one writer for every App's
+//! connector, a desktop or a CLI App alike.
 //!
-//! Each desktop adapter says what its connector is, as data
-//! ([`juggler_adapter::connector::DesktopConnector::plan`]); this writes
+//! Each adapter says what its connector is, as data
+//! ([`juggler_adapter::connector::AppConnector::plan`]); this writes
 //! it into that App's own config folder, and nowhere else:
 //!
 //! - **Only inside the folder.** Every part's path is relative, with no

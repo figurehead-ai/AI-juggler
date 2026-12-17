@@ -8,6 +8,8 @@ move, so you can see where a conversation went and put it back.
 
 ## Make a move
 
+<!-- asks: How do I add a move? | How do I make a move? -->
+
 To make a move, open the conversation's session, choose **Switch
 account…** (⌘⇧H) and pick the app to carry it to. Between two Claude
 accounts, choose **Move to account**; [Switch account](switching.md#start-a-switch)

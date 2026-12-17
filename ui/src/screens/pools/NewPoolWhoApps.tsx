@@ -25,6 +25,7 @@ import { CheckCard } from "../../components/controls";
 import { Button } from "../../components/primitives";
 import { ShellOnlyChip } from "../../components/ShellOnly";
 import type { AppModel } from "../../lib/apps";
+import { takesConnector } from "../../lib/connector";
 import type { Candidate, Draft } from "../../lib/new-pool";
 import { openNowByMember } from "../../lib/pool-open-now";
 import { shortNames } from "../../lib/pool-values";
@@ -72,7 +73,8 @@ function appCardLines(title: string, app: AppModel): { sub: string; profile: str
 
 function AppCard({ row, title, app, on, open, where, onToggle }: { row: Candidate; title: string; app: AppModel | undefined; on: boolean; open: number | null; where: string; onToggle: () => void }): JSX.Element {
   const blocked = row.blocked !== null;
-  const desktop = app?.kind === "desktop";
+  // AJ-E3015: any App whose tool takes the connector, desktop or CLI.
+  const takes = app !== undefined && takesConnector(app);
   const lines = app ? appCardLines(title, app) : null;
   return (
     // Its own element (its connector row goes in it), laid out by the grid.
@@ -106,7 +108,7 @@ function AppCard({ row, title, app, on, open, where, onToggle }: { row: Candidat
         )}
         {blocked && <span className="text-label text-ink-2">{row.blocked}</span>}
       </CheckCard>
-      {on && desktop && app && <ConnectorNotice appId={app.id} app={app.name} kind={app.app} profile={app.profile} testId="new-pool-connector" />}
+      {on && takes && app && <ConnectorNotice appId={app.id} app={app.name} kind={app.app} profile={app.profile} testId="new-pool-connector" />}
     </div>
   );
 }

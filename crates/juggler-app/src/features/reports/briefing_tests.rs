@@ -295,6 +295,16 @@ fn the_loops_facts_name_records_by_their_handles() {
     }
     let question = loop_question(&project);
     assert!(question.contains("“shop-api”"), "{question}");
+    // 0.5.10: asked only for what its facts hold: it waits on the user and
+    // has no note, so no note is asked for.
+    assert!(question.contains("each thing waiting on me"), "{question}");
+    assert!(!question.contains("note says"), "{question}");
+    let quiet = docs_site();
+    let g = grouped(&quiet[..1], None);
+    let docs = plain(&g, &quiet);
+    let asked = loop_question(&docs);
+    assert!(asked.contains("Nothing in it waits on me"), "{asked}");
+    assert!(asked.contains("what finished or closed"), "{asked}");
     assert!(
         question.chars().count() <= 600,
         "{}",

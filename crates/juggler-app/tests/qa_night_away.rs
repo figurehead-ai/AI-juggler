@@ -808,17 +808,22 @@ fn told_once_on_screen(posted: &[juggler_core::storage::memory::reports::ReportR
 }
 
 /// The night's This Mac alerts (`[[night_away.mac_alerts]]`): `times` of
-/// one alert, the first half an hour into the night and then one every
-/// `every_minutes`, each over after ten minutes. Each is told over
-/// through This Mac's own path (`sources::machine_alerts`) at the minute
-/// it ended, as the app tells it.
+/// one alert, the first half an hour into the night (or `from_minutes_ago`
+/// before now: AJ-E3715's day of notices after the reports) and then one
+/// every `every_minutes`, each over after `lasts_minutes` (10). Each is
+/// told over through This Mac's own path (`sources::machine_alerts`) at
+/// the minute it ended, as the app tells it.
 fn mac_alerts_of(night: &Value, look: i64, now: i64) -> Vec<EndedAlert> {
     let mut out = Vec::new();
     for alert in night["mac_alerts"].as_array().into_iter().flatten() {
         let every = alert["every_minutes"].as_i64().unwrap_or(60) * MIN;
+        let first = alert["from_minutes_ago"]
+            .as_i64()
+            .map_or(look + 30 * MIN, |ago| now - ago * MIN);
+        let lasts = alert["lasts_minutes"].as_i64().unwrap_or(10) * MIN;
         for n in 0..alert["times"].as_i64().unwrap_or(1) {
-            let since_ms = look + 30 * MIN + n * every;
-            let ended_ms = since_ms + 10 * MIN;
+            let since_ms = first + n * every;
+            let ended_ms = since_ms + lasts;
             if ended_ms > now {
                 break;
             }
@@ -846,10 +851,11 @@ fn mac_alerts_of(night: &Value, look: i64, now: i64) -> Vec<EndedAlert> {
     out
 }
 
-/// One card per alert per day on Home's All (NA1: ten "Over now: your Mac
-/// is under memory pressure" cards): the feed's This Mac items, read
-/// through the page command, folded newest first as the UI folds them
-/// (`feed-rollup.ts` `cardsOf`: one rollup key within its window).
+/// One item per alert per local day on Home's All (NA1: ten "Over now:
+/// your Mac is under memory pressure" cards; AJ-E3715: folded on the
+/// server): the feed's This Mac items, read through the page command,
+/// each standing for its day's repeats (`facts.times`), every alert told
+/// over counted once across the pages.
 fn one_card_per_alert(state: &Arc<AppState>, seeded: &[EndedAlert]) {
     if seeded.is_empty() {
         return;
@@ -866,53 +872,65 @@ fn one_card_per_alert(state: &Arc<AppState>, seeded: &[EndedAlert]) {
         let Some(next) = page.next_cursor else { break };
         request.cursor = Some(next);
     }
-    // Rollup key → (the open card's newest time, how many it holds).
-    let mut cards: Vec<(String, i64, usize)> = Vec::new();
-    for item in &items {
-        let key = item
-            .rollup
-            .clone()
-            .unwrap_or_else(|| format!("alone:{}", item.id));
-        match cards
-            .iter_mut()
-            .find(|(k, head, _)| *k == key && head - item.at_ms <= item.rollup_window_ms)
-        {
-            Some(card) => card.2 += 1,
-            None => cards.push((key, item.at_ms, 1)),
-        }
-    }
-    // A rollup key names the alert and its level; an item on its own is
-    // said as such, never by its id.
-    let said: Vec<String> = cards
+    let said: Vec<String> = items
         .iter()
-        .map(|(k, _, n)| {
-            let label = if k.starts_with("alone:") {
-                "one notice"
-            } else {
-                k.as_str()
-            };
-            format!("{label} ×{n}")
+        .map(|item| {
+            format!(
+                "{} ×{}",
+                item.facts.line.as_deref().unwrap_or("one notice"),
+                item.facts.times.unwrap_or(1)
+            )
         })
         .collect();
     println!(
         "night: {} This Mac alerts over, {} on Home: {}",
         seeded.len(),
-        cards.len(),
+        items.len(),
         said.join(", ")
     );
+    let told: u32 = items.iter().map(|item| item.facts.times.unwrap_or(1)).sum();
     assert_eq!(
-        items.len(),
+        usize::try_from(told).unwrap(),
         seeded.len(),
-        "NA1: every alert told over is in the feed"
+        "NA1: every alert told over is in the feed, once"
     );
-    let kinds: std::collections::BTreeSet<&str> = seeded
+    let zone = jiff::tz::TimeZone::system();
+    let days: std::collections::BTreeSet<(&str, i64)> = seeded
         .iter()
-        .map(|ended| ended.alert.key.as_str())
+        .map(|ended| {
+            let day = juggler_app::features::feed::usage_days::day_of(ended.ended_ms, &zone)
+                .unwrap()
+                .start_ms;
+            (ended.alert.key.as_str(), day)
+        })
         .collect();
     assert_eq!(
-        cards.len(),
-        kinds.len(),
-        "NA1: one card per alert in a night, never one each: {said:?}"
+        items.len(),
+        days.len(),
+        "NA1: one item per alert a day, never one each: {said:?}"
+    );
+}
+
+/// AJ-E3715 (NA1 after a day of notices): page one of All holds every
+/// report posted since the last look, however many notices came after
+/// them (the 0.5.9 lab: all seven were on page two, behind the day's
+/// "Over now" notices).
+fn reports_on_page_one(state: &Arc<AppState>, look: i64) {
+    let request = PageRequest::first(juggler_app::features::feed::page::FEED_PAGE);
+    let page = feed_page_impl(state, &request, &FeedFiltersInfo::default()).unwrap();
+    let reports = page
+        .items
+        .iter()
+        .filter(|item| item.kind == "bot_report")
+        .count();
+    let posted = usize::try_from(posted_since(state, look)).unwrap();
+    println!(
+        "night: page one of All holds {reports} of the {posted} reports since the last look, among {} items",
+        page.items.len()
+    );
+    assert!(
+        reports > 0 && reports == posted,
+        "NA1: every report is on page one of All after a day of notices"
     );
 }
 
@@ -950,6 +968,125 @@ fn note_walked(
     );
 }
 
+/// The night's events up to `at`, heard as the bus fans them out, from
+/// `next` on; how many were heard from `away_from` on.
+fn hear_until(
+    state: &Arc<AppState>,
+    events: &[(i64, String, Vec<Observed>)],
+    next: &mut usize,
+    at: i64,
+    away_from: i64,
+) -> u32 {
+    let mut away = 0;
+    while *next < events.len() && events[*next].0 <= at {
+        let (when, key, words) = &events[*next];
+        let observations: Vec<Observation> = words
+            .iter()
+            .map(|event| Observation {
+                at_ms: *when,
+                subject: Subject {
+                    session: Some(key.clone()),
+                    ..Subject::default()
+                },
+                event: event.clone(),
+                replayed: false,
+            })
+            .collect();
+        juggler_app::features::digest::runtime::heard(state, &observations);
+        if *when >= away_from {
+            away += 1;
+        }
+        *next += 1;
+    }
+    away
+}
+
+/// The reports posted since `since`.
+fn posted_since(state: &Arc<AppState>, since: i64) -> u32 {
+    state
+        .storage
+        .lock()
+        .unwrap()
+        .bot_reports()
+        .posted_since(since)
+        .unwrap()
+}
+
+/// 0.5.10: the user comes back at `now` after the night's last hours
+/// away (from `away_from`), and AI Juggler restarts for an update as they
+/// do: one report at once, as on a return, covering the whole time since
+/// the last report seen; and only one.
+fn back_after_an_update(
+    state: &Arc<AppState>,
+    asker: &AnswersAtOnce,
+    briefs: &BriefsFromFacts,
+    (away_from, now): (i64, i64),
+) {
+    let posted = |state: &Arc<AppState>| posted_since(state, away_from);
+    let last_seen = shown_until(state).unwrap();
+    restart_app(state, now);
+    let before = posted(state);
+    let model: &dyn BotModel = briefs;
+    for at in [now, now + MIN, now + 2 * MIN] {
+        let runner = Runner {
+            model,
+            asker,
+            wait: Duration::ZERO,
+            now_ms: at,
+        };
+        juggler_app::features::digest::runtime::due_now_on(state, at, Some(&runner));
+    }
+    let newest = state
+        .storage
+        .lock()
+        .unwrap()
+        .bot_reports()
+        .page(None, now + 3 * MIN, 1)
+        .unwrap()
+        .into_iter()
+        .next()
+        .unwrap();
+    println!(
+        "night: back at {} after {} h away; restarted for an update; {} report(s) at once, from {}",
+        hhmm(now),
+        (now - away_from) / HOUR,
+        posted(state) - before,
+        hhmm(newest.window_start_ms),
+    );
+    assert_eq!(
+        posted(state),
+        before + 1,
+        "NA1: one report at once after the restart on return, and only one"
+    );
+    assert_eq!(newest.trigger, "returned");
+    assert_eq!(
+        newest.window_start_ms, last_seen,
+        "NA1: the report on return covers the whole time since the last one seen"
+    );
+}
+
+/// Where the next report's window starts: the last report seen.
+fn shown_until(state: &Arc<AppState>) -> Option<i64> {
+    state
+        .storage
+        .lock()
+        .unwrap()
+        .bot_reports()
+        .shown_until()
+        .unwrap()
+}
+
+/// 0.5.10: AI Juggler quit and started again on the same data at `at`
+/// (an update): what it held in memory is gone, its first tick resumes
+/// the reports' window.
+fn restart_app(state: &Arc<AppState>, at: i64) {
+    // A second state in this process gets no memory writers: the reports'
+    // memory is dropped instead, as a new run starts without it, and
+    // read back from disk as the app's tick does at start.
+    state.digests.forget();
+    juggler_app::features::digest::runtime::started_at(state, at);
+}
+
 #[test]
 #[ignore = "the night-away lab's replay: run by scripts/qa/lab_scenario.sh setup NA1"]
 fn replay_the_night() {
@@ -961,9 +1098,14 @@ fn replay_the_night() {
     if night.is_null() {
         return;
     }
-    let data = std::path::PathBuf::from(std::env::var("AIJ_QA_DATA").unwrap());
     let home = std::path::PathBuf::from(std::env::var("HOME").unwrap());
-    let state = Arc::new(AppState::init_with_registry(data, standing_in(&home)).unwrap());
+    let state = Arc::new(
+        AppState::init_with_registry(
+            std::env::var("AIJ_QA_DATA").unwrap().into(),
+            standing_in(&home),
+        )
+        .unwrap(),
+    );
     let now = juggler_core::model::Timestamp::now().millis();
     // The minute the night starts, on a whole minute.
     let look = (now - night["last_look_hours"].as_i64().unwrap_or(11) * HOUR) / MIN * MIN;
@@ -979,42 +1121,60 @@ fn replay_the_night() {
     let briefs = BriefsFromFacts;
     let nothing = DraftsNothing;
     let fallback_at = night["fallback_report"].as_u64().unwrap_or(3);
-    let posted = || {
-        state
-            .storage
-            .lock()
-            .unwrap()
-            .bot_reports()
-            .posted_since(look)
-            .unwrap()
-    };
+    let posted = |state: &Arc<AppState>| posted_since(state, look);
+    // 0.5.10 (the maintainer's install: no report for 10 hours after the
+    // update to 0.5.9): the night's restarts. The app restarts once in the
+    // night after an ask is heard and before its report (that report must
+    // still come, from what the last run kept); and the user is away for the
+    // night's last hours (`away_hours`: nothing is written for no one),
+    // then the app restarts for an update as they come back: one report
+    // at once covers the whole time.
+    let away_from = now - night["away_hours"].as_i64().unwrap_or(3) * HOUR;
+    let mut restarted_at: Option<i64> = None;
+    let mut heard_while_away = 0;
+    // The restart: five minutes after the night's first ask is heard,
+    // before its report.
+    let restart_at = events
+        .iter()
+        .find(|(_, _, words)| words.contains(&Observed::AskOpened))
+        .map(|(when, _, _)| when + 5 * MIN)
+        .filter(|at| *at < away_from)
+        .expect("NA1: the night asks the user something before they're away");
+    let mut posted_at_restart = 0;
 
     let mut at = look;
     let mut next = 0;
     while at <= now {
-        while next < events.len() && events[next].0 <= at {
-            let (when, key, words) = &events[next];
-            let observations: Vec<Observation> = words
-                .iter()
-                .map(|event| Observation {
-                    at_ms: *when,
-                    subject: Subject {
-                        session: Some(key.clone()),
-                        ..Subject::default()
-                    },
-                    event: event.clone(),
-                    replayed: false,
-                })
-                .collect();
-            juggler_app::features::digest::runtime::heard(&state, &observations);
-            next += 1;
+        heard_while_away += hear_until(&state, &events, &mut next, at, away_from);
+        // The app's 30 s tick: the reports' window kept on disk.
+        juggler_app::features::digest::runtime::started_at(&state, at);
+        if at == restart_at {
+            restart_app(&state, at);
+            restarted_at = Some(at);
+            posted_at_restart = posted(&state);
+        }
+        if restarted_at.is_some_and(|restarted| at == restarted + 30 * MIN) {
+            println!(
+                "night: restarted at {} with an ask heard and not yet reported; {} report(s) in the next 30 min",
+                hhmm(restart_at),
+                posted(&state) - posted_at_restart
+            );
+            assert!(
+                posted(&state) > posted_at_restart,
+                "NA1: what was heard before a restart still makes its report after"
+            );
         }
         while told_over < alerts.len() && alerts[told_over].ended_ms <= at {
             let ended = &alerts[told_over];
             sources::machine_alerts(&state, std::slice::from_ref(ended), ended.ended_ms);
             told_over += 1;
         }
-        let model: &dyn BotModel = if u64::from(posted()) + 1 == fallback_at {
+        // Away: the app writes nothing for no one; the bus still hears.
+        if at >= away_from {
+            at += MIN;
+            continue;
+        }
+        let model: &dyn BotModel = if u64::from(posted(&state)) + 1 == fallback_at {
             &nothing
         } else {
             &briefs
@@ -1032,8 +1192,21 @@ fn replay_the_night() {
         }
         at += MIN;
     }
+    assert!(
+        restarted_at.is_some(),
+        "NA1: the night must hold a report time more than 45 minutes after a report, to restart before it"
+    );
+
+    // The user comes back and AI Juggler restarts for an update.
+    assert!(
+        heard_while_away > 0,
+        "NA1: the night's last {} hours must hear something, for the report on return",
+        (now - away_from) / HOUR
+    );
+    back_after_an_update(&state, &asker, &briefs, (away_from, now));
 
     switch(&state, night);
     check_night(&state, night, look, now, &asker);
     one_card_per_alert(&state, &alerts);
+    reports_on_page_one(&state, look);
 }

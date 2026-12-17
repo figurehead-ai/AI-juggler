@@ -60,3 +60,14 @@ Codex process holds its folder; so at most the one CLI account's run, about 0.2-
 
 Tests: quota, Bot, AI, reports, learning, watches, subscriptions and notifications lib tests; the
 adapters' tests; workspace clippy; tsc; ui-lint; UI suite.
+
+## 0.5.10 (usability review, 2026-12-14, release/0.5.10, Opus)
+
+The switch was disabled only while its value loaded, so with no Claude app profile it read as a
+choice that does nothing. Now the backend says why it can't act (`quota_app_launch_block`), by the
+rule the launch picks a profile with; sharing that rule found the launch could pick a profile seen
+running but never added (D-84), which it no longer does.
+
+| R | Verdict | Proof |
+|---|---|---|
+| R7 | PASS | `quota::app_launch::tests::the_switch_says_why_it_cannot_act` (no profile: none at all, the app's default profile only, an offer never added, no app that refreshes by opening; every profile kept alive; one closed-able profile: none) and `a_fresh_mac_has_no_profile_to_open` (the real registry: the Claude app refreshes by opening; nothing added says no profile). `ui/src/screens/settings/accounts-pane-tools.test.tsx` (3): disabled with "Nothing to open yet…" and Add apps opening `found` (Settings › Desktop apps › Add apps), the hint still saying what on does; kept alive: the reason alone; able: no line, not disabled. Gallery `_gallery/99-usage-readings/{no-profile,all-kept-alive}-1280-{dark,light}.png`, axe clean, checked by eye. |

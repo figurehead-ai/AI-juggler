@@ -156,7 +156,7 @@ export async function placesKeepAlive(id: string, on: boolean): Promise<void> {
   return call("places_keep_alive", { id, on });
 }
 
-/** Forgets a place (remembered again the next time it runs). */
+/** Forgets a place (D-84: seen running again, it is only offered). */
 export async function placesForget(id: string): Promise<void> {
   if (!hasLiveBackend()) {
     preview().places = preview().places.filter((row) => row.id !== id);

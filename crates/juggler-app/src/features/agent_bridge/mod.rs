@@ -20,6 +20,8 @@
 
 pub mod attest;
 #[cfg(test)]
+mod attest_cli_tests;
+#[cfg(test)]
 mod attest_tests;
 pub mod calls;
 pub mod commands;
@@ -307,7 +309,7 @@ impl Bridge {
     /// only way such an id reaches the app.
     #[must_use]
     pub fn has_tools_key(&self, data_dir: &Path, session: &str) -> bool {
-        if juggler_core::storage::attested::is_desktop_id(session) {
+        if juggler_core::storage::attested::is_attested_id(session) {
             return true;
         }
         let Ok(mut epochs) = self.epochs.lock() else {

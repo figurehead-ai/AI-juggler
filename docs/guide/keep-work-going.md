@@ -23,12 +23,14 @@ it, or leave it ended.
 
 ## Keep apps alive
 
-Off until you turn it on, for each app: in Settings › Desktop apps ›
-**Your apps**, or with a right-click on its header in the list on the
-left. When an app you keep alive stops running (it crashed, you pressed
-⌘Q, or it was force quit), AI Juggler starts it again about 10 seconds
-later, in its own profile and behind the app you're in. Home
-shows a tile for one that's down, with **Start**.
+<!-- asks: What does Keep alive do? | Will an app I keep alive start again if it quits? -->
+
+When an app you keep alive stops running (it crashed, you pressed ⌘Q,
+or it was force quit), AI Juggler starts it again about 10 seconds later,
+in its own profile and behind the app you're in. It's off until you turn
+it on, for each app: in Settings › Desktop apps › **Your apps**, or with a
+right-click on its header in the list on the left. Home shows a tile for
+one that's down, with **Start**.
 
 - Each start is a notice, with the way to turn it off.
 - At most 3 times in 10 minutes. After that, keep alive pauses for that

@@ -35,8 +35,10 @@ version; you get the next one when it reaches that channel.
 
 ## Updates
 
-AI Juggler checks for an update when it starts and offers it. Nothing is
-installed until you choose to. Before installing, it saves a backup of its
+AI Juggler checks for an update when it starts, about every 6 hours while it
+runs and when your Mac wakes, and offers it. You can turn this off in
+Settings › General › About & updates. Nothing is installed until you choose
+to. Before installing, it saves a backup of its
 own data in `backups/` inside its data folder, and every update is checked
 against AI Juggler's signature before it's installed.
 

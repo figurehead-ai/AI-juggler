@@ -20,6 +20,15 @@
 //!   once: [`ENGRAIN_MID`] puts it in mid, [`ENGRAIN_LONG`] in long.
 //!   Failures and successes are weighed alike; the sign (valence) is kept
 //!   for questions only.
+//! - **Intensity fades** (Bot memory v2 §7.6, 0.5.10): what is stored is
+//!   its strength when it last happened (`as_of`); every read takes it as
+//!   of now, halved each half-life of the node
+//!   ([`intensity_now`]: the node's own, an event kind's, else its
+//!   kind's). A repeat adds to what is left of it, so a pattern that keeps
+//!   happening stays strong and one that stopped calms down.
+//! - **Pointers carry no score of their own** ([`crate::KindSpec::pointer`]):
+//!   a thing the host reads live (a session, an account) has no intensity;
+//!   what happened to it is a memory linked to it.
 //! - **Tiers move with hysteresis:** up at [`UP_MID`] / [`UP_LONG`] (with
 //!   the kind's use counts), down only once idle past the stretched
 //!   demote time and below [`DOWN_LONG`] / [`DOWN_MID`], so a node near a
@@ -81,17 +90,47 @@ pub fn importance(pack: &Pack, entry: &NodeEntry) -> f32 {
         .clamp(0.0, 1.0)
 }
 
-/// How much its outcome stretches its fading: 1 + 2 × intensity.
+/// The node's half-life, days: its own (an event kind's), else its kind's.
 #[must_use]
-pub fn stretch(entry: &NodeEntry) -> f64 {
-    1.0 + STRETCH * f64::from(entry.intensity.clamp(0.0, 1.0))
+pub fn half_life(pack: &Pack, entry: &NodeEntry) -> f64 {
+    entry.half_life.map_or_else(
+        || pack.kind(entry.kind).map_or(30.0, |k| k.half_life_days),
+        f64::from,
+    )
 }
 
-/// 0.5 ^ (idle days / (the kind's half-life × stretch)).
+/// Its kind is a pointer (no score of its own).
+#[must_use]
+pub fn is_pointer(pack: &Pack, entry: &NodeEntry) -> bool {
+    pack.kind(entry.kind).is_some_and(|k| k.pointer)
+}
+
+/// Its outcome's strength as of `now`: the stored one, halved each
+/// half-life since it last happened ([`as_of_now`] from `as_of`); 0 for
+/// a pointer.
+#[must_use]
+pub fn intensity_now(pack: &Pack, entry: &NodeEntry, now: i64) -> f32 {
+    if is_pointer(pack, entry) {
+        return 0.0;
+    }
+    as_of_now(
+        entry.intensity,
+        now.saturating_sub(entry.as_of),
+        half_life(pack, entry),
+    )
+}
+
+/// How much its outcome stretches its fading now: 1 + 2 × its intensity
+/// now.
+#[must_use]
+pub fn stretch(pack: &Pack, entry: &NodeEntry, now: i64) -> f64 {
+    1.0 + STRETCH * f64::from(intensity_now(pack, entry, now).clamp(0.0, 1.0))
+}
+
+/// 0.5 ^ (idle days / (its half-life × stretch)).
 #[must_use]
 pub fn recency(pack: &Pack, entry: &NodeEntry, now: i64) -> f64 {
-    let half = pack.kind(entry.kind).map_or(30.0, |k| k.half_life_days);
-    0.5f64.powf(idle_days(entry, now) / (half * stretch(entry)))
+    0.5f64.powf(idle_days(entry, now) / (half_life(pack, entry) * stretch(pack, entry, now)))
 }
 
 /// `min(1, ln(1 + uses) / ln 21)`.
@@ -112,16 +151,16 @@ pub fn score(pack: &Pack, entry: &NodeEntry, now: i64) -> f32 {
     .clamp(0.0, 1.0) as f32
 }
 
-/// `days` (a kind's demote or archive time), as this node holds out: × its
-/// stretch, and twice as long again when it is important.
+/// `days` (a kind's demote or archive time), as this node holds out at
+/// `now`: × its stretch, and twice as long again when it is important.
 #[must_use]
-pub fn hold_days(pack: &Pack, entry: &NodeEntry, days: f64) -> f64 {
+pub fn hold_days(pack: &Pack, entry: &NodeEntry, days: f64, now: i64) -> f64 {
     let important = if importance(pack, entry) >= IMPORTANT {
         2.0
     } else {
         1.0
     };
-    days * stretch(entry) * important
+    days * stretch(pack, entry, now) * important
 }
 
 /// An outcome's strength as of now: `x × 0.5 ^ (age days / the node
@@ -145,14 +184,20 @@ pub fn as_of_now(x: f32, age_ms: i64, half_life_days: f64) -> f32 {
     (f64::from(x.clamp(0.0, 1.0)) * 0.5f64.powf(days / half)) as f32
 }
 
-/// The tier its outcome engrains it in at once, if it is strong enough.
+/// The tier its outcome engrains it in at `now`, if it is strong enough
+/// still (never a pointer's).
 #[must_use]
-pub fn engrained(entry: &NodeEntry) -> Option<Tier> {
-    if entry.intensity >= ENGRAIN_LONG {
+pub fn engrained(pack: &Pack, entry: &NodeEntry, now: i64) -> Option<Tier> {
+    let x = intensity_now(pack, entry, now);
+    if x >= ENGRAIN_LONG {
         Some(Tier::Long)
-    } else if entry.intensity >= ENGRAIN_MID {
+    } else if x >= ENGRAIN_MID {
         Some(Tier::Mid)
     } else {
         None
     }
 }
+
+/// Below this, an outcome has calmed down: the idle pass clears it
+/// ([`crate::Op::Settle`]).
+pub const SETTLED: f32 = 0.02;

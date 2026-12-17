@@ -10,7 +10,7 @@
 //! |---|---|
 //! | `records` | counts, finds and opens the user's records; usage, settings, status, history, a pool's messages |
 //! | `world` | what Bot knows and was told (memories, facts, rules), by relevance |
-//! | `draft` | a watch, a reminder or a report setting for the user's confirm (their own words only) |
+//! | `draft` | a watch, a reminder, a report setting or (AJ-E3871) a setup step for the user's confirm (their own words only) |
 //! | `remember`, `forget` | keep in mind, or forget, what the user asks to (their words; a memory's handle) |
 //!
 //! `about_bot` and `guide` are their own tools ([`super::about`],
@@ -154,6 +154,20 @@ fn row_kind(kind: &str) -> Option<&'static str> {
     })
 }
 
+/// The handle kind of a search's kind, by its own word (none: any record).
+fn ref_kind(kind: &str) -> Option<RefKind> {
+    [
+        RefKind::Session,
+        RefKind::Task,
+        RefKind::Account,
+        RefKind::Pool,
+        RefKind::Project,
+        RefKind::App,
+    ]
+    .into_iter()
+    .find(|k| k.word() == kind)
+}
+
 /// The search's state for `state` (none: any).
 fn row_state(state: &str) -> Option<&'static str> {
     Some(match state {
@@ -178,15 +192,32 @@ const SETTINGS_AREAS: &str = "names the area: all, notifications, privacy or ai"
 const STATUS_AREAS: &str =
     "names the area: cost, floor, cleanup, shipped, alerts, notification_centre or backups";
 
-/// A settings or status read's wrong area, said as `records`' own `words`.
+/// A settings or status read's wrong area. 0.5.10 (run 10, 127: "Is Last
+/// messages on?" read status with `words: "Write the release notes"`, got
+/// `bad_args`, and the reply said "I cannot read the area named “cost,
+/// floor, cleanup, …”"): a result, never an error: what was named is no
+/// area, the areas there are, and every setting, read.
 fn in_words(
     read: Result<ToolOutput, ToolError>,
+    given: &str,
     areas: &'static str,
+    cx: &ToolCx<'_>,
 ) -> Result<ToolOutput, ToolError> {
-    read.map_err(|e| match e {
-        ToolError::BadArgs { field, .. } if field == "area" => bad("words", areas),
+    match read {
+        Err(ToolError::BadArgs { field, .. }) if field == "area" => {
+            let mut out = super::settings::SettingsRead.call(&json!({ "area": "all" }), cx)?;
+            out.facts.insert(
+                0,
+                format!(
+                    "\u{201c}{}\u{201d} is no area this reads (the areas: {}); every setting, read instead:",
+                    given.trim(),
+                    areas.trim_start_matches("names the area: ")
+                ),
+            );
+            Ok(out)
+        }
         other => other,
-    })
+    }
 }
 
 fn bad(field: &str, why: &'static str) -> ToolError {
@@ -233,7 +264,25 @@ impl Records {
         // now, whatever state was asked.
         let handle = args.handle.trim();
         if !handle.is_empty() {
+            // 0.5.10 (run 8, 14 and 55: "Find the app called web." came
+            // back with the session and the pool named web): a name asked
+            // of one kind finds only that kind; none of it says so.
+            if let Some(asked) = ref_kind(kind)
+                && cx.refs.get(handle).is_none()
+                && let Some(answered) = Self::of_kind(asked, handle, cx)
+            {
+                return Ok(answered);
+            }
             let mut one = super::records::GetRecord.call(&json!({ "ref": handle }), cx)?;
+            // A name several records share: those of the kind asked (a
+            // pool's or a project's read gives what it holds, kept whole).
+            if let Some(asked) = ref_kind(kind)
+                .filter(|k| matches!(k, RefKind::Session | RefKind::Task | RefKind::Account))
+                && one.rows.iter().any(|r| r.kind == asked.row_kind())
+            {
+                one.rows.retain(|r| r.kind == asked.row_kind());
+                one.total = u32::try_from(one.rows.len()).unwrap_or(u32::MAX);
+            }
             if !args.state.trim().is_empty() && args.state != "any" {
                 one.facts.insert(
                     0,
@@ -274,6 +323,52 @@ impl Records {
             }
         }
         Ok(out)
+    }
+
+    /// A find by name of the `asked` kind, answered in code when the name
+    /// is no record of it ("no app is called “web”") or, for Apps (which
+    /// only their listing names), when it is; `None`: read it as before.
+    fn of_kind(asked: RefKind, name: &str, cx: &ToolCx<'_>) -> Option<ToolOutput> {
+        let words = crate::features::bot::agent::given::lowered_words;
+        let none = || {
+            let mut out = ToolOutput::default();
+            out.facts.push(format!(
+                "no {} is called \u{201c}{name}\u{201d}",
+                asked.word()
+            ));
+            out
+        };
+        if asked == RefKind::App {
+            let listed = cx
+                .reads
+                .listed(crate::features::bot::count::Of::Apps)
+                .ok()?;
+            let said = words(name);
+            let rows: Vec<_> = listed
+                .rows
+                .iter()
+                .filter(|row| {
+                    row.title.eq_ignore_ascii_case(name) || words(&row.title).contains(&said)
+                })
+                .cloned()
+                .collect();
+            if rows.is_empty() {
+                return Some(none());
+            }
+            let total = u32::try_from(rows.len()).unwrap_or(u32::MAX);
+            return Some(ToolOutput {
+                rows,
+                total,
+                ..ToolOutput::default()
+            });
+        }
+        let of_kind = match cx.resolve(name) {
+            Ok(issued) => issued.kind == asked,
+            Err(ToolError::Candidates { of, .. }) => of.iter().any(|i| i.kind == asked),
+            // A name nothing has stays the read's own error.
+            Err(_) => return None,
+        };
+        (!of_kind).then(none)
     }
 
     fn count(args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
@@ -371,11 +466,15 @@ impl AgentTool for Records {
             "usage" => Self::usage("left", &args, cx),
             "settings" => in_words(
                 super::settings::SettingsRead.call(&json!({ "area": args.words.trim() }), cx),
+                &args.words,
                 SETTINGS_AREAS,
+                cx,
             ),
             "status" => in_words(
                 super::status::StatusRead.call(&json!({ "area": args.words.trim() }), cx),
+                &args.words,
                 STATUS_AREAS,
+                cx,
             ),
             "history" => super::feed::History.call(&json!({ "about": args.handle.trim() }), cx),
             // 0.5.7 (class E): what the user pays and spends; the period in
@@ -476,11 +575,16 @@ impl AgentTool for World {
     }
 }
 
+/// `draft`'s argument names, as the model writes them: a reply that
+/// sets them out as labels ("What: … Ref: … Slot: …") pasted the tool's
+/// call, not an answer (`agent::answer`'s internals check, case 68).
+pub const DRAFT_FIELDS: [&str; 5] = ["what", "ref", "words", "when", "slot"];
+
 /// `draft`'s arguments.
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct DraftArgs {
-    /// `watch`, `reminder` or `report`.
+    /// `watch`, `reminder`, `report` or (AJ-E3871) `setup`.
     pub what: String,
     /// A report's setting to change (`reports::prefs::SLOTS`), or blank.
     pub slot: String,
@@ -495,7 +599,7 @@ pub struct DraftArgs {
 
 const DRAFT: ToolSpec = ToolSpec::draft(
     "draft",
-    "Offer a watch on a session or account, a reminder, or a change to how Bot's reports work; the user confirms it on a card. Use their own words.",
+    "Offer a watch on a session or account, a reminder, a change to how Bot's reports work, or a step of setting AI Juggler up; the user confirms it on a card. Use their own words.",
     || {
         let mut slots = vec!["none"];
         slots.extend(crate::features::reports::prefs::SLOTS);
@@ -504,8 +608,8 @@ const DRAFT: ToolSpec = ToolSpec::draft(
             &[
                 (
                     "what",
-                    "watch, reminder or report.",
-                    shape::one_of("DraftWhat", &["watch", "reminder", "report"]),
+                    "watch, reminder, report or setup.",
+                    shape::one_of("DraftWhat", &["watch", "reminder", "report", "setup"]),
                 ),
                 (
                     "ref",
@@ -514,7 +618,7 @@ const DRAFT: ToolSpec = ToolSpec::draft(
                 ),
                 (
                     "words",
-                    "What to watch for or be reminded of, in the user's words; a report setting's value (short, normal or detailed; a number; 09:00-19:00; 09:00,17:00); else blank.",
+                    "What to watch for or be reminded of, in the user's words; a report setting's value (short, normal or detailed; a number; 09:00-19:00; 09:00,17:00); setup: start, a step's id, skip <id>, skip or later; else blank.",
                     shape::text(),
                 ),
                 (
@@ -560,7 +664,9 @@ impl AgentTool for Draft {
                 &json!({ "slot": args.slot.trim(), "subject": args.handle.trim(), "value": args.words.trim() }),
                 cx,
             ),
-            _ => Err(bad("what", "watch, reminder or report")),
+            // AJ-E3871: a step of setting AI Juggler up with Bot.
+            "setup" => super::setup_draft::draft(&args.words, cx),
+            _ => Err(bad("what", "watch, reminder, report or setup")),
         }
     }
 }
@@ -588,6 +694,39 @@ mod area_tests {
         }
         for area in crate::features::bot::status::AREAS {
             assert!(super::STATUS_AREAS.contains(area), "{area}");
+        }
+    }
+
+    /// 0.5.10 (run 10, 127: "Is Last messages on?" read status with a
+    /// task's name as its area; `bad_args` quoted the areas, and the reply
+    /// said "I cannot read the area named “cost, floor, …”"): a wrong area
+    /// is a result naming it and the areas, with every setting read.
+    #[test]
+    #[allow(
+        clippy::unwrap_used,
+        clippy::indexing_slicing,
+        reason = "a test: a failed step fails the test"
+    )]
+    fn a_wrong_area_is_a_result_not_an_error() {
+        use crate::features::bot::tools::tests::{Fixture, cx, stop};
+        let fixture = Fixture::new();
+        let refs = crate::features::ai::tools::RefTable::default();
+        let stop = stop();
+        let registry = crate::features::ai::tools::registry::register_all().unwrap();
+        let records = registry.get("records").unwrap();
+        for action in ["status", "settings"] {
+            let out = records
+                .call(
+                    &serde_json::json!({"action": action, "kind": "sessions", "words": "Write the release notes"}),
+                    &cx(&fixture, &refs, &stop, true),
+                )
+                .unwrap();
+            let head = &out.facts[0];
+            assert!(
+                head.contains("\u{201c}Write the release notes\u{201d} is no area")
+                    && head.contains("every setting"),
+                "{action}: {head}"
+            );
         }
     }
 }

@@ -4,7 +4,7 @@
  * the header's toggle after ⋯, ⌥⌘B, its slim edge, remembered for the Bot
  * page; a tab with no column has no toggle.
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiJobInfo } from "../../lib/ipc/ai";
 import { BOT_NOW, STATES } from "../../preview/bot";
@@ -54,9 +54,10 @@ describe("the Bot page's side column", () => {
     fireEvent.click(screen.getByTestId("side-edge-toggle"));
     expect(screen.getByTestId("bot-page-side")).toBeTruthy();
     expect(localStorage.getItem("aij.side.bot")).toBe("shown");
-    // Another tab has no such column: no toggle for it.
+    // 0.5.10: the memory tab has its own column (what its memories are
+    // about): the one toggle is that column's, never the conversation's.
     fireEvent.click(screen.getByRole("radio", { name: /What Bot remembers/ }));
     await screen.findByTestId("bot-memories");
-    expect(screen.queryByTestId("side-toggle")).toBeNull();
+    await waitFor(() => expect(screen.getAllByTestId("side-toggle").map((t) => t.getAttribute("aria-controls"))).toEqual(["side-panel-bot-memory"]));
   });
 });

@@ -435,7 +435,15 @@ fn a_plain_answer_is_measured_on_both_sdks() {
     let guarded = SOURCE
         .matches("#if canImport(FoundationModels, _version: 2.0)")
         .count();
-    assert_eq!(guarded, 2, "the sampling label and the token count");
+    assert_eq!(
+        guarded, 3,
+        "the sampling label, the token count and macOS 27's error type"
+    );
+    // 0.5.10 (memory V4 on the real model): macOS 27's own error type is
+    // read as the older one is, so a guardrail hit gets the permissive
+    // retry instead of failing as the helper's crash.
+    assert!(SOURCE.contains("let model = error as? LanguageModelError"));
+    assert!(SOURCE.contains("case .guardrailViolation, .refusal: return (\"refused\", true)"));
     let counted = SOURCE
         .find("response.usage.output.totalTokenCount")
         .unwrap();

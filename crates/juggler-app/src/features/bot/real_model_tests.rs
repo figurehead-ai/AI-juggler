@@ -599,6 +599,7 @@ pub(super) fn input(
         again: None,
         refs: Vec::new(),
         here: None,
+        setup: None,
     }
 }
 
@@ -873,10 +874,23 @@ pub(super) fn recorded(
     crate::features::bot::dto::BotTurnInfo,
     Vec<serde_json::Value>,
 ) {
+    recorded_here(state, service, input(question, scope))
+}
+
+/// [`recorded`] for `input` as the window sends it (its place too, 0.5.10:
+/// the memory rows' screens).
+fn recorded_here(
+    state: &Arc<crate::state::AppState>,
+    service: &Service,
+    input: crate::features::bot::dto::BotAskInput,
+) -> (
+    crate::features::bot::dto::BotTurnInfo,
+    Vec<serde_json::Value>,
+) {
+    let question = input.question.as_str();
     let model = Watched::new(service, state);
     let started = std::time::Instant::now();
-    let turn = crate::features::bot::commands::bot_ask_with(state, &input(question, scope), &model)
-        .unwrap();
+    let turn = crate::features::bot::commands::bot_ask_with(state, &input, &model).unwrap();
     // D-187 (no turn over 60 s): the turn's own wall time, measured here
     // (a just-asked turn carries no details line), one line per turn.
     println!(
@@ -895,10 +909,23 @@ fn ask_recorded(
     question: &str,
     same_topic: bool,
 ) -> Asked {
+    ask_recorded_here(state, service, input(question, None), same_topic).0
+}
+
+/// [`ask_recorded`] for `input` as the window sends it; the answer and
+/// its turn.
+fn ask_recorded_here(
+    state: &Arc<crate::state::AppState>,
+    service: &Service,
+    input: crate::features::bot::dto::BotAskInput,
+    same_topic: bool,
+) -> (Asked, crate::features::bot::dto::BotTurnInfo) {
     if !same_topic {
         crate::features::bot::commands::bot_new_topic_impl(state).unwrap();
     }
-    let (turn, generations) = recorded(state, service, question, None);
+    let question = input.question.clone();
+    let question = question.as_str();
+    let (turn, generations) = recorded_here(state, service, input);
     let words = words_of(&turn);
     let cites = cites_of(&turn);
     println!(
@@ -926,14 +953,15 @@ fn ask_recorded(
         )
         .collect::<Vec<_>>()
         .join("\n");
-    Asked {
+    let asked = Asked {
         outcome: turn.outcome,
         words: words.to_lowercase(),
         shown: words,
         cites,
         read,
         rows: super::gate_case::shown_rows(&turn),
-    }
+    };
+    (asked, turn)
 }
 
 /// The loop's own steps for `turn` (kind, tool, outcome): an answer
@@ -1413,6 +1441,11 @@ mod rw1;
 /// memory recall set on the real engine.
 #[path = "real_model_quality_tests.rs"]
 mod quality;
+
+/// AJ-E3888: Bot memory v2's must-pass rows and Bot's setup walk on the
+/// real engine.
+#[path = "real_model_memory_tests.rs"]
+mod memory_v2;
 
 /// The rows each sentence of `turn`'s written answer cites (1-based).
 pub(super) fn cites_of(turn: &crate::features::bot::dto::BotTurnInfo) -> Vec<u32> {

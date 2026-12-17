@@ -10,6 +10,7 @@ import { focusMemory } from "../../lib/bot-memory-focus";
 import { openApp } from "../../lib/apps";
 import { useActionHost } from "../ItemMenu";
 import { BotNavContext, type BotNav } from "./bot-nav";
+import { trustOpen } from "../../lib/ipc/trust";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
 
 const BotDockLazy = lazyNamed(() => import("./BotDock"), "BotDock");
@@ -70,6 +71,13 @@ export function BotNavProvider({
         openHome();
       },
       openSettings: () => window.dispatchEvent(new CustomEvent("aij:open-settings", { detail: { section: "ai-models" } })),
+      // AJ-E3872 R4: a place an answer names, by its id, through the app's
+      // own routes: Settings' links (a pane's id or a section's anchor),
+      // the guide route (a page's id and anchor, opened in the browser).
+      openPlace: (target) => {
+        if (target.kind === "settings") window.dispatchEvent(new CustomEvent("aij:open-settings", { detail: { section: target.section } }));
+        else void trustOpen({ kind: "guide", id: target.id });
+      },
     }),
     [host, sessions, openSession, openPool, openAccount, openHome, openUsage],
   );

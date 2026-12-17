@@ -436,7 +436,7 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Files to touch**: `scripts/sign_macos.sh`, its test.
 **Research basis**: run 48699963471 attempt 1's log (job "build / sign nightly"); AJ-E2028's retry rule.
 
-### AJ-E826 A test shard never runs on a cut-short archive: the nextest archive checked, and fetched again, before the tests | Status: PLANNED (0.5.10) | Priority P2 | Effort S | Depends: AJ-E825
+### AJ-E826 A test shard never runs on a cut-short archive: the nextest archive checked, and fetched again, before the tests | Status: DONE (2026-12-14, release/0.5.10; the archive checked against the build's digest, fetched again up to 3 tries; evidence docs/qa/evidence/AJ-E826/manifest.md) | Priority P2 | Effort S | Depends: AJ-E825
 **Goal**: A CI test shard fails only for a test, never because its copy of the build's test archive arrived incomplete.
 **User story**: As the maintainer, a red test shard means a test failed; I never re-run shards because a download was cut short.
 **UI**: no (CI tooling)
@@ -453,3 +453,17 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Files to touch**: `.github/workflows/ci.yml` (the tests job's download step), a small script under `scripts/` with its check.
 **Research basis**: run 49150131866's shard logs (jobs 151198421488, 151198421517, 151198421539 against 151198421447); AJ-E825's retry-only-the-proven rule.
 
+
+### AJ-E827 The alerts tick never holds the storage lock for a second: the readings are read first, the machines stepped after | Status: DONE (2026-12-14, release/0.5.10; moved from 0.5.11: everything known ships in 0.5.10; reads in holds of ≤13 ms, the machines stepped and the displays worked out with the lock let go; evidence docs/qa/evidence/AJ-E827/manifest.md) | Priority P2 | Effort S | Depends: AJ-E611
+**Goal**: The quota alerts' tick takes the storage lock only for short reads and one write, so the window, Bot and every other tick never wait behind it.
+**User story**: As someone with many Accounts, nothing in AI Juggler stalls for a second or two every time the alerts are stepped.
+**UI**: no (a background tick; what it changes is that nothing waits)
+**Requirements**:
+1. `step_alerts` (`crates/juggler-app/src/features/alerts/mod.rs`, the lock taken at line 178) SHALL read what it needs under the lock (the accounts, the alert machines and digest blobs, each Account's newest readings), let it go, and step every machine and build the readings without it; then take the lock once more to write the machines and the digest back. No quota display or reading is computed while the lock is held.
+2. A step that finds a newer write in between (another tick) SHALL keep the newer blob, never write back an older one.
+3. With the maintainer's shape (13 Accounts: seven Claude, Codex, Grok, Kimi Code, Muse, OpenCode and Z Code, with months of readings), the lock SHALL be held under 50 ms per tick, measured by a test that times the hold, and the tick's results SHALL equal today's on the same data (alerts stepped, digest, readings).
+4. The log's slow-lock line (the one that named this site in 0.5.8 and 0.5.10) no longer names it on that data.
+**Why (2026-12-14, from the coordinator)**: the alerts tick holds the storage lock for 1 to 2 s at `alerts/mod.rs:178`, seen in 0.5.8 too; every other reader waits behind it meanwhile.
+**UI/UX reasoning**: n/a (no visible change, beyond nothing waiting).
+**Quality gates**: the timing test (R3) and the existing alerts tests unchanged; clippy, the Linux target too.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E827/manifest.md`: the hold before and after on the shape, and a log of a day on the installed Nightly without the slow-lock line for this site.

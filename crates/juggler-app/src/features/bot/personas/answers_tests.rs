@@ -22,6 +22,7 @@ fn asked(fx: &super::Fixture, screen: &str, question: &str, model: &Fake) -> Bot
             screen: screen.to_owned(),
             ..BotHere::default()
         }),
+        setup: None,
     };
     bot_ask_with(&fx.state, &input, model).unwrap()
 }
@@ -283,14 +284,16 @@ fn class_e_refusals_are_sent_back_with_the_read_that_answers_them() {
     }
     // 0.5.9 (the coordinator's ruling: a provable fault first): an
     // Account named that the step wasn't given goes back for that first.
+    // (0.5.10, AJ-E3886: "Personal Max" shares "max" with the question,
+    // so the keyword index gives it now; ChatGPT Plus shares no word.)
     let told = told_after(
         "maya",
         "Accounts",
         "how much room on work max",
-        "I don't have exact room numbers for \u{201c}Work Max\u{201d} or \u{201c}Personal Max\u{201d}.",
+        "I don't have exact room numbers for \u{201c}Work Max\u{201d} or \u{201c}ChatGPT Plus\u{201d}.",
     );
     assert!(
-        told.contains("\u{201c}personal max\u{201d} is in nothing you were given or read"),
+        told.contains("\u{201c}chatgpt plus\u{201d} is in nothing you were given or read"),
         "{told}"
     );
 }
@@ -569,4 +572,68 @@ fn the_other_account_after_one_talked_about_gets_the_room_line() {
     assert!(told.contains("Accounts' room now"), "{told}");
     assert!(said.contains("Personal Max"), "{said}");
     assert!(!said.contains("Work Max"), "{said}");
+}
+
+/// The key's answer, scripted for every step, on Rosa's Bot page: what
+/// shows, and the run's steps (for a failure's message).
+fn keyed(question: &str, answer: &str) -> (String, Vec<String>) {
+    let fx = super::fixture("rosa").unwrap();
+    let model = Fake::steps(vec![ScriptStep::Text(answer.to_owned()); 3]);
+    let turn = asked(&fx, "Bot", question, &model);
+    (shown(&turn), steps(&fx, &turn))
+}
+
+/// Must 69 on Apple's model (AJ-E3888, run 6, Rosa): "why did I get a
+/// report at 7:40" was answered with a cause made from the report that
+/// didn't go out, and that one said as posted. Neither sentence shows,
+/// whatever the redrafts say; the key's answer does.
+#[test]
+fn must_69_a_report_made_up_from_the_held_one_never_shows() {
+    let fx = super::fixture("rosa").unwrap();
+    let written =
+        crate::features::bot::about_reports::written(&fx.state, crate::commands::now_millis());
+    let held = written
+        .iter()
+        .find(|w| !w.went_out)
+        .expect("Rosa has a report that didn't go out");
+    let at = crate::features::bot::features::clock(held.at.0, held.at.1);
+    // A minute no report of hers was written in, morning or evening.
+    let minute = (40..60)
+        .find(|m| !written.iter().any(|w| w.at.1 == *m && w.at.0 % 12 == 7))
+        .unwrap();
+    let question = format!("why did I get a report at 7:{minute}");
+    let draft = format!(
+        "You got a report at 7:{minute} PM because one of your progress notes didn\u{2019}t match what AI Juggler knows, preventing the report from going out. The report was posted at {at} today, and it didn\u{2019}t include a fact that aligns with the system\u{2019}s expectations."
+    );
+    let model = Fake::steps(vec![ScriptStep::Text(draft); 3]);
+    let said = shown(&asked(&fx, "Bot", &question, &model));
+    assert!(!said.contains("progress notes didn"), "{said}");
+    assert!(!said.contains("was posted at"), "{said}");
+    let (said, steps) = keyed(
+        &question,
+        &format!(
+            "7:{minute} isn't one of your set times (9:00 AM, 1:00 PM and 6:00 PM), and I wrote no report at 7:{minute}. A report also comes when something important happens or enough progress adds up, which is the likely reason."
+        ),
+    );
+    assert!(
+        said.contains(&format!("7:{minute} isn't one of your set times")),
+        "{said} {steps:?}"
+    );
+}
+
+/// Must 68 on Apple's model (AJ-E3888, run 6, Rosa): "can you report less
+/// often" was answered "I can't directly control how often Bot reports"
+/// and offered a reminder. That never shows; the key's answer does.
+#[test]
+fn must_68_saying_bot_cant_change_its_reports_never_shows() {
+    let fx = super::fixture("rosa").unwrap();
+    let draft = "I can't directly control how often Bot reports, but I can help you set a limit. Would you like me to draft a reminder to stop weekend reports?";
+    let model = Fake::steps(vec![ScriptStep::Text(draft.to_owned()); 3]);
+    let said = shown(&asked(&fx, "Bot", "can you report less often", &model));
+    assert!(!said.contains("can't directly control"), "{said}");
+    let (said, steps) = keyed(
+        "can you report less often",
+        "Yes: I post reports at 9:00 AM, 1:00 PM and 6:00 PM. Tell me which to drop, for example \u{201c}only at 6 PM\u{201d}: you confirm it on a card, and nothing changes until you press Save. A time with nothing new posts nothing.",
+    );
+    assert!(said.contains("Tell me which to drop"), "{said} {steps:?}");
 }

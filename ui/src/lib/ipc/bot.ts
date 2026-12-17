@@ -16,6 +16,7 @@ import type { BotMemoriesInfo } from "../../types/generated/BotMemoriesInfo";
 import type { BotDreamInfo } from "../../types/generated/BotDreamInfo";
 import type { BotMemoryItemInfo } from "../../types/generated/BotMemoryItemInfo";
 import type { BotMemoryMapInfo } from "../../types/generated/BotMemoryMapInfo";
+import type { BotMemoryDetailInfo } from "../../types/generated/BotMemoryDetailInfo";
 import { FORGET_AND_BACKUPS as FORGET_AND_BACKUPS_PREVIEW } from "../bot-words";
 import type { BotPageInfo } from "../../types/generated/BotPageInfo";
 import type { BotScope } from "../../types/generated/BotScope";
@@ -43,6 +44,8 @@ export interface BotSeam {
    * items), the map, the upkeep log. */
   memoryItems?: BotMemoryItemInfo[];
   memoryMap?: BotMemoryMapInfo;
+  /** 0.5.10: memories opened, by key (else a plain detail of the row). */
+  memoryDetails?: Record<string, BotMemoryDetailInfo>;
   dreams?: BotDreamInfo[];
   /** The chip the panel opens with (the preview's door). */
   scope?: BotScope;

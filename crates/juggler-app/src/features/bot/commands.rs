@@ -249,6 +249,7 @@ fn ask_turn(
         linked: used.iter().map(|(_, subject)| subject.clone()).collect(),
         live: ask_id.map(|id| (id.to_owned(), current_topic(state).unwrap_or_default())),
         here: input.here.clone(),
+        setup: input.setup.clone(),
     };
     let mut info = super::run_turn::answer(state, model, stop, ask)?;
     // The memories the question used, shown on the turn just asked (the

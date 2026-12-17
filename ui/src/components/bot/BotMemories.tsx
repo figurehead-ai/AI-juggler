@@ -2,16 +2,18 @@
  * 0.5.6 — What Bot remembers, a tab of the Bot page (ADR-0037 §9 as
  * amended by D-136; the approved 0.5.6 memory-screen mock): what Bot
  * keeps, by its world model's tiers (Now, short, mid, long, put away),
- * where each item came from, and three ways to see it: the List (20 a
- * page; a row opens with its source, why it's kept, its tier, its uses,
- * older versions and what it's connected to), the Map (the world model
+ * what kind of memory each is, and three ways to see it: the List (0.5.10:
+ * memories, never things, grouped by what they are about, with that
+ * column beside it, collapsible; 20 a page; a row opens with where it
+ * came from, why it's kept, the dated events it rests on, its tier, its
+ * uses, older versions and what it's connected to), the Map (the world model
  * around one node, a few steps at a time) and Upkeep (each tidying pass
  * and what it changed). The list is the map's text alternative. The Map
  * and Upkeep load only when chosen; this screen loads when the tab opens.
  * Facts about sessions and usage are never kept: Bot reads them fresh.
  */
 import { takeMemoryFocus } from "../../lib/bot-memory-focus";
-import { useState, type JSX } from "react";
+import { useState, type JSX, type ReactNode } from "react";
 import { Segmented } from "../controls";
 import { ListSkeleton } from "../ListSkeleton";
 import { IconLock } from "./bot-icons";
@@ -22,6 +24,8 @@ import type { MemoryFilter } from "../../lib/ipc/bot-memory-screen";
 import { MemoryTiles } from "./memory/MemoryTiles";
 import { MemoryList } from "./memory/MemoryList";
 import { MemoryFoot } from "./memory/MemoryFoot";
+import { MemorySubjects } from "./memory/MemorySubjects";
+import { SIDE_PANEL_ID, SideEdge, SideFloat, useSideColumn } from "../SidePanelToggle";
 import { DREAMS, MEMORY } from "./memory/memory-words";
 
 const MemoryMap = lazyNamed(() => import("./memory/MemoryMap"), "default", false, () => <ListSkeleton label={MEMORY.viewMap} rows={6} />);
@@ -31,13 +35,43 @@ type View = "list" | "map" | "dreams";
 
 const changed = () => window.dispatchEvent(new Event(MEMORY_CHANGED));
 
+/** The list's room before its subjects' column folds to the slim edge. */
+const SUBJECTS_FROM = 900;
+
+/** The list with what its memories are about beside it (the side column:
+ * hidden or shown by the header's toggle, ⌥⌘B or the edge; a narrow page
+ * floats it over the list). */
+function ListWithSubjects({ filter, setFilter, children }: { filter: MemoryFilter; setFilter: (next: MemoryFilter) => void; children: ReactNode }): JSX.Element {
+  const [own, side] = useSideColumn("bot-memory", SUBJECTS_FROM);
+  const subjects = <MemorySubjects filter={filter} onPick={(subject) => setFilter({ ...filter, subject })} />;
+  return (
+    <div ref={own} className={"relative grid items-start " + (side.collapsed ? "grid-cols-[minmax(0,1fr)_auto] gap-x-3" : "grid-cols-[minmax(0,1fr)_240px] gap-4")} data-testid="bot-memory-columns" data-side={side.collapsed ? "collapsed" : "shown"}>
+      {children}
+      {side.collapsed ? (
+        <div className="sticky top-0 flex self-stretch">
+          <SideEdge page="bot-memory" label={MEMORY.subjects} />
+        </div>
+      ) : (
+        <aside id={SIDE_PANEL_ID("bot-memory")} className="sticky top-0 rounded-[14px] bg-surface p-2 inset-ring-1 inset-ring-hairline/75" aria-label={MEMORY.subjects} data-testid="bot-memory-side">
+          {subjects}
+        </aside>
+      )}
+      {side.collapsed && side.narrow && side.open && (
+        <SideFloat page="bot-memory" label={MEMORY.subjects} className="right-[52px]">
+          <div className="px-2">{subjects}</div>
+        </SideFloat>
+      )}
+    </div>
+  );
+}
+
 export function BotMemories(): JSX.Element {
   const counts = useMemorySummaryRead();
   const summary = counts.data ?? null;
   const [now] = useState(() => Date.now());
   const [door] = useState(takeMemoryFocus);
   const [view, setView] = useState<View>("list");
-  const [filter, setFilter] = useState<MemoryFilter>({ tier: null, source: null, words: "" });
+  const [filter, setFilter] = useState<MemoryFilter>({ tier: null, sort: null, subject: null, words: "" });
   const [mapFocus, setMapFocus] = useState("");
   const [forgot, setForgot] = useState<number | null>(null);
   const onMap = (key: string) => {
@@ -72,7 +106,9 @@ export function BotMemories(): JSX.Element {
       </div>
       {view === "list" ? (
         <div className="flex flex-col gap-5">
-          <MemoryList filter={filter} setFilter={setFilter} summary={summary} now={now} door={door} onMap={onMap} onChanged={changed} />
+          <ListWithSubjects filter={filter} setFilter={setFilter}>
+            <MemoryList filter={filter} setFilter={setFilter} summary={summary} now={now} door={door} onMap={onMap} onChanged={changed} />
+          </ListWithSubjects>
           {/* ADR-0042: the learning switch, What Bot noticed, How Bot reports. */}
           <BotNoticed />
         </div>

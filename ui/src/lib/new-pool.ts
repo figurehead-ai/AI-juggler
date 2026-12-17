@@ -22,7 +22,7 @@ import type { PoolInfo, PoolRole, PoolsInfo } from "./ipc/pools";
 import { pairKey, ruleOf, templateById, TALK_ROLES, type PairKey, type PoolTemplate } from "./pool-templates";
 import { sessionState } from "./rail-items";
 import { sessionNames } from "./session-titles";
-import type { AppModel } from "./apps";
+import { takesConnector, type AppModel } from "./apps";
 import type { SubscriptionInfo } from "./subscriptions";
 import type { ToolSpecInfo } from "../types/generated/ToolSpecInfo";
 import { MACHINE_WORD, THIS_MACHINE } from "./machine-words";
@@ -165,11 +165,12 @@ export interface Candidate {
   lastMs: number;
 }
 
-/** A desktop App, or a session another app runs: how it takes part, said
- * before it's added (the rc26 P1 walk; P1 step 8; AJ-E3013). Round 7 #9
- * (aij-test run 3): said once for the list, not on every row (each row
- * says only where it stands: Watched, or can talk). */
-export const DESKTOP_NOTE = "Sessions in a desktop app talk in the pool once AI Juggler's connector (a small helper, added with your OK) is in their app; until then they're Watched: shown and counted, without the pool's tools.";
+/** An App that takes AI Juggler's connector, or a session in one: how it
+ * takes part, said before it's added (the rc26 P1 walk; P1 step 8;
+ * AJ-E3013). Round 7 #9 (aij-test run 3): said once for the list, not on
+ * every row (each row says only where it stands: Watched, or can talk).
+ * AJ-E3015 (D-198): the same words for a desktop and a CLI App. */
+export const CONNECTOR_NOTE = "Sessions in an app talk in the pool once AI Juggler's connector (a small helper, added with your OK) is in their app; until then they're Watched: shown and counted, without the pool's tools.";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -237,7 +238,7 @@ export function sessionCandidates(input: {
         group: (conversation.live ? "open" : now - lastMs < 7 * DAY ? "recent" : "all") as Candidate["group"],
         reach: "watched" as const,
         // P1 step 8 (the rc29 walk): its reason before it's added.
-        note: DESKTOP_NOTE,
+        note: CONNECTOR_NOTE,
         lastMs,
       };
       if (!inScope(draft, project)) return { ...base, blocked: `Works in ${projectName(project)}, not in this pool's projects.`, fix: { label: `Add ${projectName(project)}`, action: "scope" as const, arg: project ?? "" } };
@@ -347,7 +348,7 @@ export function broadCandidates(input: {
     case "app":
       return input.apps.map((app) => {
         const one = row(memberRef("app", app.id), "app", app.name, open((session) => app.folder !== null && session.account_id === app.folder.id));
-        return app.kind === "desktop" ? { ...one, note: DESKTOP_NOTE } : one;
+        return takesConnector(app) ? { ...one, note: CONNECTOR_NOTE } : one;
       });
     case "account":
       // The stored Account, never the list's key (the pools L2 on the

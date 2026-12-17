@@ -1,0 +1,44 @@
+# Bot memory v2 (docs/design/bot-memory-v2.md §4): today's string matches over
+# registered kind names, left for the workstream that moves each consumer onto
+# the registry (AJ-E3882's API: docs/design/bot-memory-v2-registry-api.md).
+# One line per file and rule: `path rule count  # workstream (design §)`.
+# It only shrinks: lower a count with its fix (`check_kinds_as_data.py --print`).
+crates/juggler-app/src/features/ai/world/link.rs compare 2  # consumers (§10a Learning): an observed record's subject kind
+crates/juggler-app/src/features/ai/world/resolve.rs compare 1  # consumers (§10a Learning): an observed record's subject kind
+crates/juggler-app/src/features/bot/about.rs arm 1  # consumers (§10a): about counts per sort
+crates/juggler-app/src/features/bot/about.rs compare 3  # consumers (§10a): about counts per sort
+crates/juggler-app/src/features/bot/agent/counted.rs arm 6  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/bot/agent/counted.rs matches 2  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/bot/background.rs arm 1  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/bot/check.rs table 1  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/bot/clause.rs table 2  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/bot/general.rs table 1  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/bot/graph_meaning.rs matches 1  # consumers (§10a): graph meaning's names
+crates/juggler-app/src/features/bot/memory.rs arm 3  # consumers (§10a): remember flow, aliases on the entity
+crates/juggler-app/src/features/bot/memory.rs compare 1  # consumers (§10a): remember flow, aliases on the entity
+crates/juggler-app/src/features/bot/report_card.rs arm 5  # consumers (§10a): report settings as States on user:me
+crates/juggler-app/src/features/bot/report_card.rs matches 1  # consumers (§10a): report settings as States on user:me
+crates/juggler-app/src/features/bot/run_turn.rs arm 1  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/bot/tools/about.rs matches 1  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/bot/tools/fixed.rs arm 1  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/bot/tools/mod.rs table 1  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/bot/tools/more.rs matches 1  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/bot/written.rs arm 6  # consumers (§10a Bot tools): tools and checks read the registry
+crates/juggler-app/src/features/learning/commands.rs table 1  # consumers (§10a Learning): observed records become Patterns
+crates/juggler-app/src/features/learning/mod.rs arm 1  # consumers (§10a Learning): observed records become Patterns
+crates/juggler-app/src/features/learning/mod.rs compare 1  # consumers (§10a Learning): observed records become Patterns
+crates/juggler-app/src/features/learning/mod.rs table 1  # consumers (§10a Learning): observed records become Patterns
+crates/juggler-app/src/features/reports/commands.rs table 1  # consumers (§10a Reports): briefings read Events and Patterns
+crates/juggler-app/src/features/reports/note_turns.rs compare 2  # consumers (§10a Reports): briefings read Events and Patterns
+crates/juggler-app/src/features/reports/note_turns.rs matches 1  # consumers (§10a Reports): briefings read Events and Patterns
+crates/juggler-app/src/features/reports/notes.rs matches 2  # consumers (§10a Reports): briefings read Events and Patterns
+crates/juggler-app/src/features/reports/outcome.rs compare 1  # consumers (§10a Reports): briefings read Events and Patterns
+crates/juggler-app/src/features/reports/outline.rs compare 1  # consumers (§10a Reports): briefings read Events and Patterns
+crates/juggler-app/src/features/reports/prefs.rs table 1  # consumers (§10a Reports): briefings read Events and Patterns
+crates/juggler-app/src/features/watches/cover.rs table 1  # consumers (§10a Watches): watches become Commitments
+crates/juggler-app/src/features/watches/draft.rs arm 5  # consumers (§10a Watches): watches become Commitments
+crates/juggler-core/src/storage/memory/reports.rs table 1  # consumers (§10a Reports): report subjects
+crates/juggler-core/src/storage/memory/types.rs arm 3  # identity (§5): a record subject key's entity
+crates/juggler-core/src/storage/memory/world.rs table 1  # consumers (§10a Learning): OBSERVED_KINDS
+ui/src/components/bot/memory/map-layout.ts table 1  # consumers (§10a Bot tools): tools and checks read the registry
+ui/src/lib/bot-memory.ts compare 1  # screen (§10a): a memory's words

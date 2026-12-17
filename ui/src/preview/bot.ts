@@ -19,6 +19,7 @@ import type { BotTurnInfo } from "../types/generated/BotTurnInfo";
 import { FORGET_AND_BACKUPS } from "../lib/bot-backup-words";
 import { STATES as MODEL_STATES, jobs as modelJobs } from "./ai-models";
 import { memoryWorld } from "./bot-memory";
+import { blankRow } from "../lib/bot-row-blank";
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -27,11 +28,7 @@ export const BOT_NOW = new Date(2026, 10, 19, 11, 30).getTime();
 const at = (h: number, m: number, daysAgo = 0) => new Date(2026, 10, 19 - daysAgo, h, m).getTime();
 
 function row(over: Partial<BotRowInfo> & Pick<BotRowInfo, "kind" | "id" | "title">): BotRowInfo {
-  return {
-    name_hidden: false, state: null, at_ms: null, started_ms: null, provider: null, app_id: null, app_label: null, desktop: false, project: null, project_id: null,
-    pool: null, pool_id: null, holder: null, files_changed: null, branch: null, used_percent: null, window: null, resets_at_ms: null, blocked_by: null, quote: null,
-    then_state: null, gone: false, ...over,
-  };
+  return { ...blankRow(over), ...over };
 }
 
 const session = (id: string, title: string, app: string, project: string, over: Partial<BotRowInfo> = {}) =>
@@ -156,6 +153,27 @@ export const STATES: Record<string, BotPreviewState> = {
     open: "panel",
     width: 1280,
   },
+  // AJ-E3872 R4: a teaching answer whose named places are links: a
+  // Settings path (to its section) and a guide section.
+  teach: {
+    name: "teach",
+    bot: {
+      turns: newest(
+        turn("t11", "How do I add another Claude profile, and keep its usage fresh?", at(10, 58), {
+          outcome: "general",
+          general: {
+            text: "From the guide’s “Accounts and apps” › Add an app: choose Add an app on the Accounts page, then pick the tool; a fresh app starts empty. Its usage stays fresh on its own; to let AI Juggler open a closed profile briefly while you’re away, see Settings › Accounts › Usage readings.",
+            off_topic: false,
+            model_name: SYSTEM_MODEL,
+          },
+        }),
+      ),
+      count: COUNT,
+    },
+    jobs: BETA_ON,
+    open: "panel",
+    width: 1280,
+  },
   // D-144: with no AI ready, only "Set up Bot" (AJ-E3823's guide).
   nomodel: { name: "nomodel", bot: { turns: [] }, jobs: NO_ENGINE, catalog: MODEL_STATES.noapple?.catalog, open: "panel", width: 1280 },
   setupready: { name: "setupready", bot: { turns: [] }, jobs: BETA_OFF, catalog: MODEL_STATES.models?.catalog, open: "panel", width: 1280 },
@@ -220,6 +238,9 @@ export const STATES: Record<string, BotPreviewState> = {
   menu: { name: "menu", bot: { turns: newest(BLOCKED_NOW), count: COUNT }, jobs: BETA_ON, open: "panel", width: 1280 },
   full: { name: "full", bot: { turns: newest(BLOCKED, SHOP_YESTERDAY), count: COUNT, memories }, jobs: BETA_ON, watches: WATCHES, open: "page", width: 1280 },
   memories: { name: "memories", bot: { turns: newest(BLOCKED), count: COUNT, memories, ...memoryWorld(MEMORIES, BOT_NOW) }, jobs: BETA_ON, open: "page", tab: "memory", width: 1280 },
+  // 0.5.10 (Bot memory v2 §9): a pattern opened in place, with the dated
+  // events it rests on.
+  memoryopen: { name: "memoryopen", bot: { turns: newest(BLOCKED), count: COUNT, memories, ...memoryWorld(MEMORIES, BOT_NOW) }, jobs: BETA_ON, open: "page", tab: "memory", width: 1280 },
   forget: { name: "forget", bot: { turns: newest(BLOCKED), count: COUNT, memories }, jobs: BETA_ON, open: "page", tab: "memory", width: 1280 },
   memorymap: { name: "memorymap", bot: { turns: newest(BLOCKED), count: COUNT, memories, ...memoryWorld(MEMORIES, BOT_NOW) }, jobs: BETA_ON, open: "page", tab: "memory", view: "Map", width: 1280 },
   upkeep: { name: "upkeep", bot: { turns: newest(BLOCKED), count: COUNT, memories, ...memoryWorld(MEMORIES, BOT_NOW) }, jobs: BETA_ON, open: "page", tab: "memory", view: "Upkeep", width: 1280 },

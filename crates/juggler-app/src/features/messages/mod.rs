@@ -339,7 +339,7 @@ pub(crate) fn session_now(storage: &Storage, member_ref: &str) -> Option<Session
         let Some(MemberRef::Conversation { folder, id }) = MemberRef::parse(member_ref) else {
             return None;
         };
-        let session = juggler_core::storage::attested::desktop_id(&folder, &id);
+        let session = juggler_core::storage::attested::attested_id(&folder, &id);
         storage.attested().get(&session).map(|_| session)
     })
 }
@@ -351,7 +351,7 @@ pub(crate) fn session_now(storage: &Storage, member_ref: &str) -> Option<Session
 /// release and waking a desktop member (D-119).
 pub(crate) fn sender_session(storage: &Storage, sender: &str) -> Option<SessionId> {
     if let Some(MemberRef::Conversation { folder, id }) = MemberRef::parse(sender) {
-        return Some(juggler_core::storage::attested::desktop_id(&folder, &id));
+        return Some(juggler_core::storage::attested::attested_id(&folder, &id));
     }
     live_session_of(storage, sender)
 }

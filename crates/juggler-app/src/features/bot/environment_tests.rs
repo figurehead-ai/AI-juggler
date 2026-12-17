@@ -210,3 +210,16 @@ fn the_processes_are_read_before_the_first_health_sample() {
         "{line}"
     );
 }
+
+/// AJ-E3888: a month said whole is quoted from a read that has its short
+/// form, never another month.
+#[test]
+fn a_whole_month_is_quoted_from_its_short_form() {
+    let read =
+        "Work hit its usage limit 7 times on 5 days since 2 Dec; last time yesterday at 3:40 PM";
+    assert!(quotes_read(
+        "7 times since 2 December, the last yesterday at 3:40 PM.",
+        read
+    ));
+    assert!(!quotes_read("7 times since 2 November.", read));
+}

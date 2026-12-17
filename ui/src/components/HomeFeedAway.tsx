@@ -4,7 +4,10 @@
  * its own command) is 2 h or more ago, the feed's only rule line marks
  * the boundary, and a digest card under it says what happened since:
  * counts by kind and the three most important things, "Show all" in
- * place and "Mark all seen". It replaces the morning summary card.
+ * place and "Mark all seen". 0.5.10 (AJ-E3870): its rows are grouped by
+ * how much they matter, "Needs you" over "Also while you were away"
+ * (`awayGroups`, no heading for one group), oldest first in each, so the
+ * order is seen and every run of times reads in order. It replaces the morning summary card.
  *
  * Seen (not read): the boundary moves on "Mark all seen", once Home
  * has been in front 10 s with the digest on screen, or (no digest) once
@@ -15,8 +18,8 @@ import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { overnightSummary, overnightSummarySeen } from "../lib/ipc/park";
 import { sharedRead, useSharedRead } from "../lib/shared-read";
 import { clock } from "../lib/time-words";
-import { MARK_HINTS, digestWords, exactWhen, feedWhen, said, sentence } from "../lib/feed-words";
-import { stateOf, type Away, type LastLook } from "../lib/feed-rollup";
+import { MARK_HINTS, digestWords, exactWhen, feedWhen, said } from "../lib/feed-words";
+import { awayGroups, foldedSentence, stateOf, type Away, type LastLook } from "../lib/feed-rollup";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 
 /** The last look, kept between Home's openings. */
@@ -104,19 +107,28 @@ export function HomeFeedAway({ away, now, onOpen, pos, rowKey }: { away: Away; n
       </p>
       <div ref={box} className="flex flex-col gap-2 rounded-xl bg-surface px-4 py-3" data-testid="feed-digest">
         <p className="text-[0.84375rem] text-ink" data-testid="feed-digest-words">{digestWords(away.kinds)}.</p>
-        <ul className="flex flex-col gap-1">
-          {things.map((thing) => {
-            const item = stateOf(thing);
-            return (
-              <li key={thing.key} className="flex items-baseline gap-3 text-meta text-ink-2">
-                <button type="button" onClick={() => void onOpen(item)} className="min-w-0 rounded text-left outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-digest-item" data-feed-ids={thing.items.map((one) => one.id).join(" ")}>
-                  {said(sentence(item))}
-                </button>
-                <time className="ml-auto shrink-0 text-label text-muted" title={exactWhen(item.at_ms)}>{feedWhen(item.at_ms, now)}</time>
-              </li>
-            );
-          })}
-        </ul>
+        {awayGroups(things).map((group) => (
+          <div key={group.label ?? "all"} className="flex flex-col gap-1" data-testid="feed-digest-group">
+            {group.label && (
+              <p aria-hidden="true" className="section-label pt-0.5" data-testid="feed-digest-group-label">
+                {group.label}
+              </p>
+            )}
+            <ul aria-label={group.label ?? undefined} className="flex flex-col gap-1">
+              {group.things.map((thing) => {
+                const item = stateOf(thing);
+                return (
+                  <li key={thing.key} className="flex items-baseline gap-3 text-meta text-ink-2">
+                    <button type="button" onClick={() => void onOpen(item)} className="min-w-0 rounded text-left outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-digest-item" data-feed-ids={thing.items.map((one) => one.id).join(" ")}>
+                      {said(foldedSentence(item))}
+                    </button>
+                    <time className="ml-auto shrink-0 text-label text-muted" title={exactWhen(item.at_ms)}>{feedWhen(item.at_ms, now)}</time>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
         <div className="flex items-center gap-1">
           {away.all.length > away.top.length && (
             <button type="button" aria-expanded={all} onClick={() => setAll((was) => !was)} className="btn-ghost rounded-md px-2 py-0.5 text-meta font-medium outline-none focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-digest-all">

@@ -269,7 +269,7 @@ describe("every state of the mock-up", () => {
     seed("full");
     render(<BotPage onBack={() => undefined} />);
     fireEvent.click(await screen.findByRole("radio", { name: /What Bot remembers/ }));
-    const rows = () => within(screen.getByTestId("bot-memories")).queryAllByRole("listitem").length;
+    const rows = () => within(screen.getByTestId("bot-memories")).queryAllByTestId("bot-memory-row").length;
     const count = () => Number(/(\d+)$/.exec(screen.getByRole("radio", { name: /What Bot remembers/ }).textContent ?? "")?.[1] ?? 0);
     await waitFor(() => expect(rows()).toBeGreaterThan(0));
     expect(count()).toBe(rows());
@@ -380,8 +380,8 @@ describe("clearing and forgetting ask first", () => {
       </>,
     );
     fireEvent.click(screen.getByRole("radio", { name: /What Bot remembers/ }));
-    const forget = await screen.findAllByTestId("bot-memory-forget");
-    fireEvent.click(forget[0]!);
+    const web = (await screen.findAllByTestId("bot-memory-row")).find((r) => r.textContent?.includes("the api agent"))!;
+    fireEvent.click(within(web).getByTestId("bot-memory-forget"));
     await waitFor(() => expect((screen.getAllByTestId("bot-forget-backups")[0])?.textContent ?? '').toContain(FORGET_AND_BACKUPS));
     expect((screen.getAllByTestId("bot-forget")[0])?.textContent ?? '').toContain("Forget that you call “web” the api agent?");
     expect(window.__AIJ_BOT__?.calls?.some(([c]) => c === "bot_forget")).toBeFalsy();

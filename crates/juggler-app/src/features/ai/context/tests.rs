@@ -124,3 +124,60 @@ fn droppable_sections_fill_by_share_one_fact_one_slot() {
     assert_eq!(out.section("earlier_results"), Some("older"));
     assert!(out.tokens <= 4096 - 250 - 246);
 }
+
+/// 0.5.10 (rows 66-69 on Apple's model): a line of facts too long for the
+/// room left keeps its leading facts, cut at a "; ", instead of being
+/// skipped while shorter lines after it go in; one whose first fact
+/// doesn't fit is still left out.
+#[test]
+fn a_long_line_keeps_its_leading_facts() {
+    let row = row_for(&BOT_STEP, 4096).unwrap();
+    let share = row.share("world").unwrap().tokens as usize;
+    let filler = "x".repeat(share * 4 - 400);
+    let node =
+        "Bot reports: 3 a day, at 9:00 AM, 1:00 PM and 6:00 PM; you change them by telling me; "
+            .to_owned()
+            + &"more facts ".repeat(200);
+    let out = assemble(row, &[piece("world", &[&filler, &node, "short"])]).unwrap();
+    let world = out.section("world").unwrap();
+    assert!(
+        world.contains("Bot reports: 3 a day, at 9:00 AM, 1:00 PM and 6:00 PM"),
+        "{}",
+        &world[world.len().saturating_sub(300)..]
+    );
+    assert!(!world.contains("more facts more facts"));
+    let first_too_long = "y".repeat(share * 4) + "; the rest";
+    let out = assemble(row, &[piece("world", &[&filler, &first_too_long, "short"])]).unwrap();
+    assert!(!out.section("world").unwrap().contains("yyyy"));
+}
+
+/// 0.5.10 (run 9, case 84: "all read" with 2 unread; the line counting
+/// them was cut for room): a listing's head, which counts the states its
+/// names carry, stays whole with the names that fit; a room too small
+/// for the whole head leaves the line out, never "complete: 9." alone.
+#[test]
+fn a_listings_head_with_its_counts_survives_a_tight_fit() {
+    let row = row_for(&BOT_STEP, 4096).unwrap();
+    let share = row.share("world").unwrap().tokens as usize;
+    let listing = "Every one of your notifications (read by code, complete: 9; 2 unread): \u{201c}team-a is almost out of room \u{b7} unread\u{201d}; "
+        .to_owned()
+        + &"\u{201c}a notification\u{201d}, ".repeat(300)
+        + "; no other notifications";
+    let filler = "x".repeat(share * 4 - 400);
+    let out = assemble(row, &[piece("world", &[&filler, &listing])]).unwrap();
+    let world = out.section("world").unwrap();
+    assert!(
+        world.contains("(read by code, complete: 9; 2 unread): \u{201c}team-a"),
+        "{}",
+        &world[world.len().saturating_sub(300)..]
+    );
+    assert!(!world.contains("no other notifications"));
+    // Room for "… complete: 9" and no more: nothing of the line goes in.
+    let head_ends = listing.find("): ").unwrap();
+    assert_eq!(
+        super::leading_facts(&listing, |part| part.len() < head_ends),
+        None
+    );
+    let kept = super::leading_facts(&listing, |part| part.len() < head_ends + 80).unwrap();
+    assert!(kept.contains("complete: 9; 2 unread): "), "{kept}");
+}

@@ -12,18 +12,47 @@
 //!   ([`juggler_core::storage::memory::MemoryStore::write_world`]) with
 //!   this module's own writer, taken once at start.
 //! - **Entity nodes are pointers**; what they point at is read live
-//!   ([`resolve`]).
+//!   ([`resolve`]). Each keeps its name snapshot, and is keyed once
+//!   through its strong key ([`identity`], [`sync`], [`lifecycle`],
+//!   [`migrate`]: Bot memory v2 §5, §12).
 
+pub mod ablation;
 pub mod assemble;
+pub mod dreaming;
+pub mod event;
+pub mod gate;
+pub mod identity;
+pub mod lifecycle;
 pub mod link;
 pub mod maintain;
+pub mod memories;
+pub mod migrate;
 pub mod outcome_reason;
 pub mod outcomes;
 pub mod pack;
+pub mod pattern;
 pub mod questions;
 pub mod rate;
+pub mod reflect;
+pub mod relations;
 pub mod resolve;
+pub mod stated;
+pub mod sync;
 
+#[cfg(test)]
+mod budget_tests;
+#[cfg(test)]
+mod consumers_tests;
+#[cfg(test)]
+mod dreaming_tests;
+#[cfg(test)]
+mod gate_tests;
+#[cfg(test)]
+mod links_tests;
+#[cfg(test)]
+mod stated_tests;
+#[cfg(test)]
+pub(crate) mod test_support;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -59,6 +88,13 @@ pub struct WorldModel {
     /// after a launch each record's vector is checked once
     /// ([`crate::features::bot::graph_meaning`]).
     embedded_as: std::sync::Mutex<std::collections::HashMap<gyrus::NodeId, u64>>,
+    /// 0.5.10 (AJ-E3886): the fingerprint of the records the last whole
+    /// sync wrote ([`link::fingerprint`]), so a turn whose records didn't
+    /// change skips the sync ([`maintain::sync_if_changed`]).
+    synced: std::sync::Mutex<Option<u64>>,
+    /// 0.5.10 (Bot memory v2 §10a): the last context's question and the
+    /// nodes it couldn't read, for "What Bot looked at".
+    skipped: std::sync::Mutex<(String, Vec<String>)>,
 }
 
 impl std::fmt::Debug for WorldModel {
@@ -85,7 +121,42 @@ impl WorldModel {
             warming: AtomicBool::new(false),
             unembeddable: std::sync::Mutex::default(),
             embedded_as: std::sync::Mutex::default(),
+            synced: std::sync::Mutex::default(),
+            skipped: std::sync::Mutex::default(),
         }
+    }
+
+    /// The fingerprint of the records the last whole sync wrote.
+    #[must_use]
+    pub fn synced(&self) -> Option<u64> {
+        self.synced.lock().ok().and_then(|s| *s)
+    }
+
+    /// Notes that the records with `fingerprint` are all in the index.
+    pub fn mark_synced(&self, fingerprint: u64) {
+        if let Ok(mut s) = self.synced.lock() {
+            *s = Some(fingerprint);
+        }
+    }
+
+    /// Notes what the context for `question` couldn't read (see
+    /// [`assemble::WorldContext::skipped`]).
+    pub fn note_skipped(&self, question: &str, skipped: &[String]) {
+        if let Ok(mut last) = self.skipped.lock() {
+            *last = (question.to_owned(), skipped.to_vec());
+        }
+    }
+
+    /// What the last context for `question` couldn't read (none when the
+    /// last context was another question's).
+    #[must_use]
+    pub fn skipped_for(&self, question: &str) -> Vec<String> {
+        self.skipped
+            .lock()
+            .ok()
+            .filter(|last| last.0 == question)
+            .map(|last| last.1.clone())
+            .unwrap_or_default()
     }
 
     /// The words each node's vector was embedded from this launch (their
@@ -193,6 +264,9 @@ impl WorldModel {
         if batch.is_empty() {
             return Ok(false);
         }
+        // Bot memory v2 §5: a key an alias holds lands on its entity's.
+        let canonical = identity::canonical_for(storage, batch);
+        let batch = canonical.as_ref().unwrap_or(batch);
         storage
             .memory()
             .write_world(writer, &RedactionSecrets, graph, batch, now_ms)
@@ -216,6 +290,8 @@ impl WorldModel {
         if batch.is_empty() {
             return (0, 0);
         }
+        let canonical = identity::canonical_for(storage, batch);
+        let batch = canonical.as_ref().unwrap_or(batch);
         match storage
             .memory()
             .write_world(writer, &RedactionSecrets, graph, batch, now_ms)

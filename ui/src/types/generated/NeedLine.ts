@@ -28,4 +28,10 @@ why?: string | null,
 /**
  * The still-working rollup's count.
  */
-count?: number | null, };
+count?: number | null, 
+/**
+ * AJ-E3878 (0.5.10): of the still working, the sessions whose
+ * progress notes come in the next report (working now, never
+ * interrupted; asked once idle).
+ */
+notes_next?: number | null, };

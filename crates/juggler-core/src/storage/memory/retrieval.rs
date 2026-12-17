@@ -2,6 +2,18 @@
 //! BM25 × priority × a recency half-life, no embeddings. Recall never
 //! writes: a caller that includes or shows a record touches it afterwards
 //! (`MemoryStore::touch`).
+//!
+//! **`memory_entities` is derived, the world model's links are the truth**
+//! (Bot memory v2 §10a, 0.5.10). The table is written once with its
+//! record (frozen, gone with it) and is what the world model's one-time
+//! linking pass turns into `about` links; it also lets a database without
+//! the world model's tables (before V56) recall by entity. Once a record
+//! has its `memory` node, recall by entity reads the node's `about` links
+//! only: an entity is one canonical key there (a record naming a sign-in
+//! folder reaches the folder's Account, §5), and a link the world model
+//! closed or moved stops counting. Dropping the table outright would lose
+//! the source of the linking pass and the cloud backup's "a preference
+//! naming an entity" test, which are both about the record as written.
 
 use std::collections::HashMap;
 
@@ -195,15 +207,42 @@ impl Retriever for KeywordRetriever {
                 );
             }
         }
-        // 2b. Same entity.
+        // 2b. Same entity. Bot memory v2 (§10a, 0.5.10): through the world
+        // model's `about` links once its tables are here (one entity, one
+        // canonical key: a folder's record reaches its Account), and
+        // through `memory_entities` only for a record the world model
+        // doesn't hold yet (the one-time linking pass links it from there).
+        let world = super::world::installed(conn)?;
+        let linked = world.then(|| {
+            conn.prepare_cached(&format!(
+                "SELECT {} FROM gyrus_links l
+                 JOIN gyrus_nodes d ON d.id = l.dst JOIN gyrus_nodes s ON s.id = l.src
+                 JOIN memory_records r ON s.key = 'memory:' || r.subject_id
+                 WHERE l.kind = 'about' AND d.key = ?1 AND r.superseded_by IS NULL
+                   AND r.untrusted = 0",
+                record_columns("r")
+            ))
+        });
+        let unlinked = if world {
+            " AND NOT EXISTS (SELECT 1 FROM gyrus_nodes n WHERE n.key = 'memory:' || r.subject_id)"
+        } else {
+            ""
+        };
         let mut stmt = conn.prepare_cached(&format!(
             "SELECT {} FROM memory_entities e
              JOIN memory_records r ON r.id = e.record_id
              WHERE e.entity_kind = ?1 AND e.entity_id = ?2 AND r.superseded_by IS NULL
-               AND r.untrusted = 0",
+               AND r.untrusted = 0{unlinked}",
             record_columns("r")
         ))?;
+        let mut linked = linked.transpose()?;
         for entity in q.entities {
+            if let Some(linked) = linked.as_mut() {
+                let key = super::world::entity_key(entity.kind.as_str(), &entity.id);
+                for record in linked.query_map([key], record_row)? {
+                    offer(record?, SAME_ENTITY_FLOOR, RecallReason::SameEntity);
+                }
+            }
             for record in stmt.query_map(params![entity.kind.as_str(), entity.id], record_row)? {
                 offer(record?, SAME_ENTITY_FLOOR, RecallReason::SameEntity);
             }

@@ -205,9 +205,9 @@ mod home_tests {
             None
         );
         // The same folder spelt through a link is the same home.
-        let link = lab.path().join("me");
         #[cfg(unix)]
         {
+            let link = lab.path().join("me");
             std::os::unix::fs::symlink(record.path(), &link).unwrap();
             assert_eq!(other_home_of(Some(&link), Some(record.path())), None);
         }

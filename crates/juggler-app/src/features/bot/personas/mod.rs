@@ -24,15 +24,24 @@
 )]
 
 #[cfg(test)]
+mod ablation_tests;
+#[cfg(test)]
 mod answers_tests;
 #[cfg(test)]
 mod audit;
 pub(crate) mod bank;
 mod devon;
 #[cfg(test)]
+mod first_minutes_tests;
+#[cfg(test)]
 mod guide_cases;
 mod harness;
+/// What the window sends from a screen (AJ-E3888: the real-model memory
+/// rows ask from their screens too).
+pub(crate) use harness::here_of;
+pub(crate) mod maintainer;
 mod maya;
+pub(crate) mod memory_rows;
 #[cfg(test)]
 mod near_calibration;
 mod priya;
@@ -61,6 +70,21 @@ pub(crate) const MIN: i64 = 60_000;
 pub(crate) const HOUR: i64 = 60 * MIN;
 /// One day, in ms.
 pub(crate) const DAY: i64 = 24 * HOUR;
+
+/// Noon, local, on the day `at` (epoch ms) falls on: where hits meant to
+/// share a day go, so a run just before midnight can't split them over
+/// two (0.5.10: a run at 23:42 counted Work's burst on 6 days, not 5).
+pub(crate) fn midday_of(at: i64) -> i64 {
+    jiff::Timestamp::from_millisecond(at)
+        .ok()
+        .and_then(|t| {
+            t.to_zoned(crate::features::schedule::zone::local())
+                .start_of_day()
+                .ok()
+        })
+        .map_or(at - at.rem_euclid(DAY), |z| z.timestamp().as_millisecond())
+        + 12 * HOUR
+}
 
 /// A persona's seeded world.
 pub(crate) struct Fixture {
@@ -93,6 +117,9 @@ pub(crate) fn fixture(persona: &str) -> Option<Fixture> {
         "priya" => priya::build(),
         "rosa" => rosa::build(),
         "sam" => sam::build(),
+        // 0.5.10 (AJ-E3888): the maintainer-shaped fixture of Bot memory
+        // v2's gates, beside the five personas (never one of them).
+        "maintainer" => maintainer::build(),
         _ => return None,
     })
 }
