@@ -5478,6 +5478,10 @@ for (const theme of THEMES) {
     { name: "1024x680", width: 1024, height: 680 },
   ] as const) {
     test(`56 history — search, archived, replay, delete, retention — ${vp.name} — ${theme}`, gate("56-history"), async ({ page }) => {
+      // Six captures, each scanned by axe, take about 21 s of the default 30 s:
+      // a loaded Mac ran out (0.5.10's full preflight). A minute, as the
+      // other many-state captures have.
+      test.setTimeout(60_000);
       await page.addInitScript(
         ({ fixture, t, t0, seeds }) => {
           const w = window as unknown as Record<string, unknown>;
