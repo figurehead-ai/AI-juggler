@@ -5,20 +5,27 @@
 //! Automatic, and laziness.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
-use serde_json::json;
-
-use super::{Probe, Service, answer_for};
-use crate::features::ai::dto::{AiJob, AiJobInfo, AiJobState, AiJobWhy};
-use crate::features::ai::engines::Registry;
-use crate::features::ai::engines::apple::Apple;
-use crate::features::ai::engines::local::Local;
-use crate::features::ai::jobs;
-use crate::features::ai::models::recommend::{AppleAi, HostChip, MacFacts};
-use crate::features::ai::models::{Chip, Job, builtin};
+use super::{Probe, Service};
+use crate::features::ai::dto::{AiJob, AiJobInfo, AiJobState};
+use crate::features::ai::engines::{Registry, apple::Apple, local::Local};
+use crate::features::ai::models::Job;
 use crate::features::remote_config::Snapshot;
-use crate::features::remote_config::snapshot_fixtures::{facts, file, registry};
+
+// The query tests run over a fake Apple helper, a shell script: Unix
+// only, with every helper and import only they use (the build-windows
+// job, 0.5.10).
+#[cfg(unix)]
+use {
+    super::answer_for,
+    crate::features::ai::dto::AiJobWhy,
+    crate::features::ai::jobs,
+    crate::features::ai::models::recommend::{AppleAi, HostChip, MacFacts},
+    crate::features::ai::models::{Chip, builtin},
+    crate::features::remote_config::snapshot_fixtures::{facts, file, registry},
+    serde_json::json,
+    std::path::Path,
+};
 
 #[cfg(unix)]
 fn helper(dir: &Path, available: &str) -> std::path::PathBuf {
@@ -39,16 +46,19 @@ fn apple_only(dir: &Path) -> Registry {
     )
 }
 
+#[cfg(unix)]
 fn state_of(jobs: &[AiJobInfo], job: AiJob) -> (AiJobState, bool, Option<AiJobWhy>) {
     let info = jobs.iter().find(|info| info.job == job).unwrap();
     (info.state, info.beta, info.why)
 }
 
+#[cfg(unix)]
 fn beta_for(on: &'static [Job]) -> impl Fn(Job) -> bool {
     move |job| on.contains(&job)
 }
 
 /// Each job's switch as a user who never touched one has it (D-157).
+#[cfg(unix)]
 fn defaults(job: Job) -> bool {
     jobs::switch_on(jobs::of(job).unwrap(), None)
 }

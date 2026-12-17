@@ -8,8 +8,10 @@ use std::collections::HashSet;
 #[cfg(unix)]
 use std::os::unix::process::CommandExt as _;
 
+use juggler_supervisor::ProcessRow;
 use juggler_supervisor::supervisor::observed_sums;
-use juggler_supervisor::{LiveStatsCollector, ObservedRoot, ProcessRow, Supervisor};
+#[cfg(unix)]
+use juggler_supervisor::{LiveStatsCollector, ObservedRoot, Supervisor};
 
 // The shared reaper (the rest of the kit serves other suites).
 #[allow(dead_code)]

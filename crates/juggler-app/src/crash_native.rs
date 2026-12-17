@@ -439,6 +439,10 @@ mod tests {
         super::start_from(&crashes, T0);
         let elsewhere = dir.path().join("elsewhere.ips");
         report_at(dir.path(), "elsewhere.ips", &ips(OURS, "309"), T0 + 1_000);
+        assert!(
+            elsewhere.is_file(),
+            "the report outside the folder is there"
+        );
         #[cfg(unix)]
         std::os::unix::fs::symlink(&elsewhere, reports.join("AI Juggler-link.ips")).unwrap();
         let mut big = ips(OURS, "309");
