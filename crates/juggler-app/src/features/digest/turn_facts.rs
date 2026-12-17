@@ -25,7 +25,14 @@ use crate::features::observe::TurnOutcome;
 
 /// The time one digest spends reading transcripts it hasn't read
 /// (ADR-0036's budget: the engine's latency plus 500 ms of assembly).
+#[cfg(not(test))]
 pub const READ_BUDGET: Duration = Duration::from_millis(500);
+/// The unit tests' reads get a minute, as the feed's tests give theirs: a
+/// loaded machine spent 500 ms before the first transcript and the digest
+/// tests read no turn (0.5.10's full preflight). No test asserts that the
+/// budget runs out.
+#[cfg(test)]
+pub const READ_BUDGET: Duration = Duration::from_secs(60);
 
 /// One turn's facts as the rollup's [`Turn`]; `ended`: it is the
 /// transcript's last turn and it ended (its outcome is then known).
