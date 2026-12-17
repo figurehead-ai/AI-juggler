@@ -9,23 +9,29 @@
     reason = "a test: a failed step fails the test"
 )]
 
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use super::{AiCount, AiFailure, note_usage, today};
+use crate::features::ai::engine::{EngineError, Reason};
+use crate::features::ai::models::Engine as ModelEngine;
 
-use super::{AiCount, AiEngineState, AiFailure, Generated, note_usage, start_on, status_on, today};
-use crate::features::ai::dto::AiJob;
-use crate::features::ai::engine::{EngineError, Reason, Request, Stop};
-use crate::features::ai::engines::Registry;
-use crate::features::ai::engines::apple::Apple;
-// The Apple engine's fake helper is a shell script: unix only (the
-// build-windows job, PR #257).
+// The engine-start tests run over the Apple engine's fake helper, a shell
+// script: Unix only, with every helper and import only they use (the
+// build-windows job: PR #257, and again in 0.5.10).
 #[cfg(unix)]
-use crate::features::ai::engines::apple::tests::{fake, hello, request, soon};
-use crate::features::ai::engines::local::Local;
-use crate::features::ai::models::{Engine as ModelEngine, Job};
-use crate::features::ai::service::Service;
-use crate::state::AppState;
+use {
+    super::{AiEngineState, Generated, start_on, status_on},
+    crate::features::ai::dto::AiJob,
+    crate::features::ai::engine::{Request, Stop},
+    crate::features::ai::engines::Registry,
+    crate::features::ai::engines::apple::Apple,
+    crate::features::ai::engines::apple::tests::{fake, hello, request, soon},
+    crate::features::ai::engines::local::Local,
+    crate::features::ai::models::Job,
+    crate::features::ai::service::Service,
+    crate::state::AppState,
+    std::path::{Path, PathBuf},
+    std::sync::Arc,
+    std::time::{Duration, Instant},
+};
 
 /// A fake Apple helper (the Apple engine's own test helper): says hello
 /// with `available`, then answers each request with `reply`.
@@ -34,9 +40,11 @@ fn fake_helper(dir: &Path, name: &str, available: &str, reply: &str, pause: u32)
     fake(dir, name, &hello(available), reply, pause)
 }
 
+#[cfg(unix)]
 const OK: &str =
     r#"{"id":ID,"text":"fine","finish":"stop","error":null,"tokens_in":120,"tokens_out":7}"#;
 
+#[cfg(unix)]
 fn bot_on(dir: &Path) -> Arc<AppState> {
     let state = crate::test_support::bare_state(dir.join("data"));
     state
@@ -51,6 +59,7 @@ fn bot_on(dir: &Path) -> Arc<AppState> {
 
 /// One generation of Bot's job through `service`'s broker (ADR-0041: the
 /// one path to an engine), as Bot asks it.
+#[cfg(unix)]
 fn generate_on(
     service: &Service,
     state: &Arc<AppState>,
@@ -61,6 +70,7 @@ fn generate_on(
     crate::features::bot::model::Live::new(service, state).generate(request, stop)
 }
 
+#[cfg(unix)]
 fn engine_service(program: PathBuf, idle: Duration) -> Service {
     Service::new(Registry::with(
         Apple::with_idle(Some(program), idle),
@@ -93,6 +103,7 @@ fn process_alive(pid: u32) -> bool {
     crate::features::conversations::procs::some(&[pid]).contains_key(&pid)
 }
 
+#[cfg(unix)]
 fn logged(state: &AppState, what: &str) -> Vec<serde_json::Value> {
     let storage = state.storage.lock().unwrap();
     storage
@@ -167,6 +178,7 @@ fn the_engine_starts_lazily_stops_when_idle_and_starts_again() {
     service.release();
 }
 
+#[cfg(unix)]
 fn apple_of(service: &Service) -> &Apple {
     service.engines().apple()
 }

@@ -323,10 +323,14 @@ mod tests {
         write(root, "src-tauri/icons/icon.png", &big);
         write(root, "logo.png", b"this is not an image\n");
         let outside = tempfile::tempdir().unwrap();
-        let target = write(outside.path(), "secret.png", PNG);
+        write(outside.path(), "secret.png", PNG);
         std::fs::create_dir_all(root.join("public")).unwrap();
         #[cfg(unix)]
-        std::os::unix::fs::symlink(&target, root.join("public/favicon.png")).unwrap();
+        std::os::unix::fs::symlink(
+            outside.path().join("secret.png"),
+            root.join("public/favicon.png"),
+        )
+        .unwrap();
         assert_eq!(find_icon(root), None);
         let fallback = write(root, ".github/logo.png", PNG);
         assert_eq!(find_icon(root).unwrap().path, fallback);

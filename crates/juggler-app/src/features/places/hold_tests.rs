@@ -9,8 +9,13 @@ use juggler_adapter::moving::{MovePlan, MoveRequest, MoveSide, NotesChoice};
 use juggler_handover::moving::{FORMAT, Manifest, VERSION};
 
 use super::*;
+// The start paths' recorders run on Unix only (std names a parent pid
+// there), like the tests that use them.
+#[cfg(unix)]
 use crate::features::places::fakes::{FakeDesktop, Recorder};
-use crate::features::places::{self as places, MoveHold, QuitWait, RestartOf};
+use crate::features::places::{self as places, MoveHold};
+#[cfg(unix)]
+use crate::features::places::{QuitWait, RestartOf};
 use crate::state::AppState;
 
 fn lab() -> (tempfile::TempDir, Arc<AppState>, String) {

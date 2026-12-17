@@ -320,7 +320,8 @@ fn quiet_hours_hold_an_alert_unless_its_watch_breaks_through() {
 /// hands the alert to the notification path, so one flush right after the
 /// notice shows can run before the hand-over and find nothing (0.5.7: the
 /// stand-in finish failed so on a loaded Mac); flushing again counts the
-/// work, not the wall clock.
+/// work, not the wall clock. Only the stand-in test (Unix) uses it.
+#[cfg(unix)]
 fn flush_until_sent(
     state: &Arc<AppState>,
     list: &std::sync::Mutex<Vec<crate::features::notifications::Outgoing>>,

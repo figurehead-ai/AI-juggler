@@ -2,13 +2,17 @@
 //! the helper protocol against fake helpers, the Swift source's rules
 //! (ADR-0033 §4.1), and one live check on a Mac with the helper built.
 
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use juggler_platform::ai::SystemModel;
 
 use super::{Apple, Availability, Seen};
-use crate::features::ai::engine::{AiEngine, EngineError, Readiness, Reason, Request, Stop};
+#[cfg(unix)]
+use crate::features::ai::engine::EngineError;
+use crate::features::ai::engine::{AiEngine, Readiness, Reason, Request, Stop};
 use crate::features::ai::models::builtin;
 use crate::features::ai::models::recommend::AppleAi;
 
@@ -146,12 +150,15 @@ pub(crate) fn fake(dir: &Path, name: &str, hello: &str, reply: &str, pause: u32)
     crate::test_support::script(&path, &script)
 }
 
+#[cfg(unix)]
 pub(crate) fn hello(available: &str) -> String {
     format!(r#"{{"hello":true,"protocol":2,"available":"{available}","context_size":8192}}"#)
 }
 
+#[cfg(unix)]
 const OK: &str = r#"{"id":ID,"text":"fine","finish":"stop","error":null}"#;
 
+#[cfg(unix)]
 pub(crate) fn request() -> Request {
     Request {
         instructions: "i".to_owned(),
@@ -163,6 +170,7 @@ pub(crate) fn request() -> Request {
     }
 }
 
+#[cfg(unix)]
 pub(crate) fn soon() -> Stop {
     Stop::at(Instant::now() + Duration::from_secs(10))
 }
