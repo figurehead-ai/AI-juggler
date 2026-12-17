@@ -23,12 +23,12 @@ mod opencode_fixture;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+#[cfg(unix)]
+use juggler_adapter::VerificationStatus;
 use juggler_adapter::environment::LoginProbe;
 use juggler_adapter::launch::ENV_UNSET;
 use juggler_adapter::live::TailTurn;
-use juggler_adapter::{
-    DiscoveryReport, InstallStatus, LaunchMode, SessionEvent, VerificationStatus,
-};
+use juggler_adapter::{DiscoveryReport, InstallStatus, LaunchMode, SessionEvent};
 use juggler_adapters::opencode::{Line as OpenCodeLine, line_of, parse_version};
 use juggler_adapters::opencode_store::{self, session_of_ref, session_ref};
 use juggler_adapters::{LoginState, OPENCODE_ID, OpenCodeAdapter};
