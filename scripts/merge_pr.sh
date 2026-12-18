@@ -29,7 +29,8 @@ for arg in "$@"; do
 done
 cd "$(git rev-parse --show-toplevel)"
 STAMPS="$(git rev-parse --git-common-dir)/aij-preflight"
-read -r head base < <(gh pr view "$pr" --json headRefOid,baseRefName --jq '"\(.headRefOid) \(.baseRefName)"')
+head="" base=""
+read -r head base < <(gh pr view "$pr" --json headRefOid,baseRefName --jq '"\(.headRefOid) \(.baseRefName)"') || true
 [ -n "${head:-}" ] || { echo "merge: couldn't read PR $pr's head" >&2; exit 1; }
 [ "$base" = main ] || { echo "merge: PR $pr goes into $base; only pull requests into main merge here." >&2; exit 1; }
 repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
