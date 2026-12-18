@@ -49,6 +49,7 @@ function MacStrip({ catalog }: { catalog: ModelsCatalog | null }): JSX.Element {
   const mac = catalog?.mac;
   const offline = catalog !== null && !catalog.listed && !navigator.onLine;
   const dot = <span aria-hidden="true" className="size-[3px] rounded-full bg-faint" />;
+  const factsLate = useLoadDeadline(!mac, "this computer's facts").timedOut;
   return (
     <p className="inline-flex shrink-0 flex-wrap items-center gap-2.5 rounded-full bg-surface py-1.5 pr-3 pl-2 text-label whitespace-nowrap text-ink-2" data-testid="models-mac">
       <IconChip width={14} height={14} aria-hidden="true" />
@@ -61,6 +62,12 @@ function MacStrip({ catalog }: { catalog: ModelsCatalog | null }): JSX.Element {
           {PAGE.memory(memoryWords(mac.memory_bytes, mac.memory_gb))}
           {dot}
           {PAGE.free(mac.free_disk_bytes)}
+        </>
+      ) : factsLate ? (
+        // AJ-E1552: past the deadline, never a skeleton for ever.
+        <>
+          {dot}
+          {PAGE.unread}
         </>
       ) : (
         // The Mac's facts as they land: its chip, memory and free disk.

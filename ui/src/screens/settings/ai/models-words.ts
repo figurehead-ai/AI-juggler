@@ -89,6 +89,7 @@ export const PAGE = {
   memory: (words: string) => `${words} memory`,
   offline: "Offline",
   loading: `Reading ${THIS_MACHINE_IN_TEXT}…`,
+  unread: "Its facts couldn't be read",
 };
 
 /** H42: the one action that sets up Bot's AI helper and checks what this
