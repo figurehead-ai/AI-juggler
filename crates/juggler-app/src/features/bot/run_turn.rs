@@ -315,6 +315,26 @@ fn reads_in_topic(
         .in_topic(turns.first().map(|t| t.topic.as_str()), &given)
 }
 
+/// A run's outcome with its failure named. 0.5.11 (D-200; the
+/// five-angle review: the recorded-request harness read a window of 0 on
+/// this Mac and every request failed "too long"): a run with no row
+/// because the engine gave no window at all (its route can't serve: the
+/// helper didn't start, the model is off) fails with the engine's own
+/// reason, never as a prompt too long; any other run with no row, or a
+/// core that overflowed, is too long.
+fn failed_why(outcome: Outcome, model: &dyn BotModel) -> Outcome {
+    if outcome == Outcome::NoRow && model.status().context_tokens.is_none() {
+        return Outcome::Failed(model.status().failure.unwrap_or(AiFailure::Off));
+    }
+    if matches!(
+        outcome,
+        Outcome::NoRow | Outcome::Unchecked("core_overflow")
+    ) {
+        return Outcome::Failed(AiFailure::TooLong);
+    }
+    outcome
+}
+
 /// Answers `ask` through the loop (0.5.6: Bot's only path): the turn as
 /// the window shows it. An engine whose window holds no `BotStep` row
 /// can't run Bot's steps: the turn says so (too long), nothing else
@@ -389,23 +409,7 @@ pub fn answer(
         Some((ask_id, topic)) => run(&cx, &goal, model, &mut AskSink { ask: ask_id, topic }),
         None => run(&cx, &goal, model, &mut NoSink),
     };
-    // 0.5.11 (D-200; the five-angle review: the recorded-request harness
-    // read a window of 0 on this Mac and every request failed "too long"):
-    // a run with no row because the engine gave no window at all (its
-    // route can't serve: the helper didn't start, the model is off) fails
-    // with the engine's own reason, never as a prompt too long.
-    if end.outcome == Outcome::NoRow {
-        let status = model.status();
-        if status.context_tokens.is_none() {
-            end.outcome = Outcome::Failed(status.failure.unwrap_or(AiFailure::Off));
-        }
-    }
-    if matches!(
-        end.outcome,
-        Outcome::NoRow | Outcome::Unchecked("core_overflow")
-    ) {
-        end.outcome = Outcome::Failed(crate::features::ai::run::AiFailure::TooLong);
-    }
+    end.outcome = failed_why(end.outcome, model);
     if end.outcome == Outcome::Stopped || stop.stopped() {
         let info = super::commands::stopped_turn(state, ask.world, ask.question, ask.scope)?;
         keep(state, &info.id, &goal, &end);
@@ -739,14 +743,21 @@ mod tests {
     /// other path answers.
     #[test]
     fn a_small_window_fails_as_too_long() {
+        fails_unasked(
+            Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]).with_window(2048),
+            AiFailure::TooLong,
+        );
+    }
+
+    /// The turn fails with `failure` before `fake` is asked anything.
+    fn fails_unasked(fake: Fake, failure: AiFailure) {
         let (_dir, state) = crate::features::bot::tests::state();
-        let fake = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]).with_window(2048);
         let turn =
             crate::features::bot::commands::bot_ask_with(&state, &input("what is 3+5"), &fake)
                 .unwrap();
         assert_eq!(turn.outcome, BotOutcome::Failed, "{turn:?}");
+        assert_eq!(turn.failure, Some(failure), "{turn:?}");
         assert_eq!(fake.calls.get(), 0);
-        assert_eq!(turn.failure, Some(AiFailure::TooLong));
     }
 
     /// 0.5.11 (D-200; the five-angle review: the recorded-request
@@ -755,14 +766,10 @@ mod tests {
     /// the turn fails with its own reason, not as too long.
     #[test]
     fn an_engine_that_cannot_serve_fails_with_its_own_reason() {
-        let (_dir, state) = crate::features::bot::tests::state();
-        let fake = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)])
-            .unrouted(AiFailure::HelperDidntStart);
-        let turn =
-            crate::features::bot::commands::bot_ask_with(&state, &input("what is 3+5"), &fake)
-                .unwrap();
-        assert_eq!(turn.outcome, BotOutcome::Failed, "{turn:?}");
-        assert_eq!(turn.failure, Some(AiFailure::HelperDidntStart), "{turn:?}");
-        assert_eq!(fake.calls.get(), 0);
+        fails_unasked(
+            Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)])
+                .unrouted(AiFailure::HelperDidntStart),
+            AiFailure::HelperDidntStart,
+        );
     }
 }

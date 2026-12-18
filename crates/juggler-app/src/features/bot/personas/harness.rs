@@ -706,7 +706,8 @@ fn the_banks_stored_rows_are_judged_by_the_store() {
     use crate::features::bot::fake::{Fake, ScriptStep};
     let rows: Vec<Case> = super::bank::all()
         .into_iter()
-        .filter(|c| c.set == "must" && c.stored.is_some())
+        // On their personas; the long-running fixture's copies are the gate's (D-200).
+        .filter(|c| c.set == "must" && c.stored.is_some() && c.persona != "longrun")
         .collect();
     assert_eq!(
         rows.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),

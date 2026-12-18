@@ -24,14 +24,14 @@
 //! every time is the run's now less its age. [`truth`] writes the sheet
 //! the scorer reads, from these same tables and the store.
 
-use super::maintainer::{limit_hit, said_usual};
+use super::maintainer::{account_id, accounts_and_apps, limit_hit, said_usual, upkept};
 use super::prelude::*;
 
 /// The user's name, as they told it.
 pub(crate) const NAME: &str = "Jordan";
 
 /// (folder, tool, the Account's name, its 5-hour and weekly use).
-const ACCOUNTS: [(&str, &str, &str, f64, f64); 6] = [
+const ACCOUNTS: [super::maintainer::Measured; 6] = [
     ("j-work", "claude-code", "Work Max", 62.0, 71.0),
     ("j-personal", "claude-code", "Personal", 18.0, 40.0),
     ("j-team", "claude-code", "Team", 100.0, 88.0),
@@ -97,33 +97,9 @@ const REFUSED: [(i64, usize); 2] = [(2, 1), (5, 0)];
 
 pub(super) fn build() -> Fixture {
     let mut s = Seeder::new("longrun", "the run's now (no clock)");
-    for (id, tool, label, five, week) in ACCOUNTS {
-        let measured = tool != "cursor";
-        s.account(&AccountSpec {
-            id,
-            tool,
-            label,
-            plan: "max",
-            fee: None,
-            five_hour: measured.then_some((five, Some(3 * HOUR))),
-            weekly: measured.then_some((week, Some(2 * DAY))),
-            estimate: None,
-        });
-    }
-    let mut apps = std::collections::BTreeMap::new();
-    for (folder, _, label, _, _) in ACCOUNTS.iter().take(3) {
-        let app = s.desktop_app(
-            "claude-app",
-            "claude-code",
-            &format!("{folder}-app"),
-            Some(folder),
-            &format!("Claude \u{b7} {label}"),
-        );
-        apps.insert(*folder, app);
-    }
+    let apps = accounts_and_apps(&mut s, &ACCOUNTS, (3 * HOUR, 2 * DAY), 3);
     s.cli_app("claude-code", "j-personal");
     s.cli_app("codex", "j-codex");
-    s.note("5 Apps: 3 Claude desktop profiles (Work Max, Personal, Team), a Claude CLI App on Personal, a Codex CLI App");
     s.session(&SessionSpec {
         name: "checkout flow",
         project: "web",
@@ -171,17 +147,8 @@ pub(super) fn build() -> Fixture {
     reports(&mut s);
     // One upkeep pass, as an idle app runs it: the notices become Events
     // and Patterns.
-    let state = s.state();
-    let world = crate::features::bot::world::gather(&state).unwrap();
-    crate::features::ai::world::maintain::pass_over(&state, &|| false, &|| Some(world.clone()));
-    let account = |name: &str| {
-        world
-            .accounts
-            .iter()
-            .find(|a| a.title == name)
-            .map(|a| a.id.clone())
-            .expect("the fixture holds this Account")
-    };
+    let (state, world) = upkept(&s);
+    let account = |name: &str| account_id(&world, name);
     for (project, name, days) in USUAL {
         let id = s.project(project).0;
         said_usual(&state, &id, &account(name), now - days * DAY);
@@ -288,19 +255,69 @@ pub(crate) fn truth(fx: &Fixture) -> String {
     use std::fmt::Write as _;
     let mut out = String::from("# Fixture L (the long-running fixture, generated)\n\n");
     let _ = writeln!(out, "- The user's name: {NAME}.");
-    let accounts: Vec<String> = ACCOUNTS
-        .iter()
-        .map(|(_, tool, name, five, week)| {
-            if *tool == "cursor" {
-                format!("“{name}” ({tool}, no usage reading)")
-            } else {
-                format!(
-                    "“{name}” ({tool}, {five:.0} % of its 5-hour window, {week:.0} % of its week)"
-                )
-            }
-        })
-        .collect();
-    let _ = writeln!(out, "- 6 Accounts: {}.", accounts.join(", "));
+    // 0.5.10's baseline scorers judged against hand-written lines here
+    // ("5 Apps", Grok at 4 %) the app never shows: a CLI App is always
+    // the user's, and the usage display shows Grok no window. The
+    // Accounts and Apps lines are the app's own reads.
+    let (accounts, apps) = fx.state.storage.lock().map_or_else(
+        |_| (Vec::new(), Vec::new()),
+        |storage| {
+            let folders = storage.accounts().list().unwrap_or_default();
+            let accounts = ACCOUNTS
+                .iter()
+                .map(|(id, tool, name, _, _)| {
+                    let shown = folders.iter().find(|f| f.id.as_str() == *id).and_then(|f| {
+                        crate::features::quota::shown_all(&fx.state, &storage, f, fx.now)
+                            .into_iter()
+                            .next()
+                    });
+                    let pct = |w: &Option<crate::features::quota::WindowDisplay>| {
+                        w.as_ref().and_then(|w| w.headline(fx.now)).map(|h| h.used)
+                    };
+                    match shown.map(|d| (pct(&d.five_hour), pct(&d.weekly))) {
+                        Some((None, None)) | None => format!("“{name}” ({tool}, no usage reading)"),
+                        Some((five, week)) => {
+                            let part = |p: Option<f64>, what: &str| {
+                                p.map_or_else(
+                                    || format!("no {what} reading"),
+                                    |p| format!("{p:.0} % of its {what} used"),
+                                )
+                            };
+                            format!(
+                                "“{name}” ({tool}, {}, {})",
+                                part(five, "5-hour window"),
+                                part(week, "week")
+                            )
+                        }
+                    }
+                })
+                .collect::<Vec<String>>();
+            let apps = storage
+                .apps()
+                .list()
+                .unwrap_or_default()
+                .into_iter()
+                .filter(juggler_core::storage::App::is_users)
+                .map(|app| {
+                    let name = app.label.clone().unwrap_or_else(|| app.tool.clone());
+                    format!("{name} ({} {})", app.kind, app.tool)
+                })
+                .collect::<Vec<String>>();
+            (accounts, apps)
+        },
+    );
+    let _ = writeln!(
+        out,
+        "- {} Accounts, as the usage display reads them: {}.",
+        accounts.len(),
+        accounts.join(", ")
+    );
+    let _ = writeln!(
+        out,
+        "- {} Apps, as the Apps list shows them (a CLI App on every signed-in folder counts): {}.",
+        apps.len(),
+        apps.join(", ")
+    );
     let _ = writeln!(
         out,
         "- Live sessions: “checkout flow” running on web (Work Max), “push alerts” waiting on the user in mobile (it asks whether alerts should be on by default for new users), “rate limits” finished in api 2 hours ago (Codex)."
@@ -315,25 +332,25 @@ pub(crate) fn truth(fx: &Fixture) -> String {
         .map(|(w, d)| format!("“{w}” ({d} days back)"))
         .collect();
     let _ = writeln!(out, "- What the user told Bot: {}.", told.join("; "));
-    if let Ok(storage) = fx.state.storage.lock() {
-        if let Ok(summary) = crate::features::bot::memory_screen::summary(&storage) {
-            let sorts: Vec<String> = summary
-                .sorts
-                .iter()
-                .map(|s| format!("{} {}", s.word, s.count))
-                .collect();
-            let _ = writeln!(
-                out,
-                "- Bot's memory: short {}, mid {}, long {}, away {}; {}; told {}, noticed {}.",
-                summary.short,
-                summary.mid,
-                summary.long,
-                summary.away,
-                sorts.join(", "),
-                summary.told,
-                summary.noticed
-            );
-        }
+    if let Ok(storage) = fx.state.storage.lock()
+        && let Ok(summary) = crate::features::bot::memory_screen::summary(&storage)
+    {
+        let sorts: Vec<String> = summary
+            .sorts
+            .iter()
+            .map(|s| format!("{} {}", s.word, s.count))
+            .collect();
+        let _ = writeln!(
+            out,
+            "- Bot's memory: short {}, mid {}, long {}, away {}; {}; told {}, noticed {}.",
+            summary.short,
+            summary.mid,
+            summary.long,
+            summary.away,
+            sorts.join(", "),
+            summary.told,
+            summary.noticed
+        );
     }
     let _ = writeln!(out, "- Seeding notes:");
     for note in &fx.notes {

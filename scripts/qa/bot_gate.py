@@ -255,9 +255,9 @@ def _order(row: str) -> tuple:
     return (row.startswith("V"), int(re.sub(r"\D", "", row) or 0))
 
 
-def machine_lines(version: str) -> tuple[list[str], dict]:
-    """What merge writes for `version`, from its files alone, and the
-    case verdicts."""
+def machine_lines(version: str) -> tuple[list[str], dict, dict]:
+    """What merge writes for `version`, from its files alone, the case
+    verdicts, and the baseline it was held to."""
     _, folder, _, waivers_path = paths(version)
     key = load(folder / "key.json")
     a, b, settled = (load(folder / f) for f in ("run-a.json", "run-b.json", "settled.json"))
@@ -268,16 +268,18 @@ def machine_lines(version: str) -> tuple[list[str], dict]:
     baseline = load(BASELINE)
     if baseline.get("version") == version:
         baseline = {}
-    return score(verdicts, wanted, baseline, load(waivers_path, [])), verdicts
+    return score(verdicts, wanted, baseline, load(waivers_path, [])), verdicts, baseline
 
 
-def seal(body: list[str], version: str) -> str:
-    """The seal over the report's lines and the files its verdict reads."""
+def seal(body: list[str], version: str, baseline: dict) -> str:
+    """The seal over the report's lines, the files its verdict reads and
+    the baseline it was held to."""
     _, folder, _, waivers_path = paths(version)
     digest = hashlib.sha256("\n".join(body).encode())
     for p in (folder / "key.json", folder / "run-a.json", folder / "run-b.json", folder / "settled.json",
-              waivers_path, BASELINE):
+              waivers_path):
         digest.update(p.read_bytes() if p.exists() else b"-")
+    digest.update(json.dumps(baseline, sort_keys=True).encode())
     return f"sealed {digest.hexdigest()}"
 
 
@@ -291,10 +293,10 @@ def run_lines(report: pathlib.Path) -> list[str]:
 
 def merge(version: str) -> str:
     _, folder, report, _ = paths(version)
-    lines, verdicts = machine_lines(version)
+    lines, verdicts, baseline = machine_lines(version)
     (folder / "verdicts.json").write_text(json.dumps(verdicts, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     body = run_lines(report) + lines
-    report.write_text("\n".join(body + [seal(body, version)]) + "\n", encoding="utf-8")
+    report.write_text("\n".join(body + [seal(body, version, baseline)]) + "\n", encoding="utf-8")
     return lines[-1]
 
 
@@ -305,9 +307,9 @@ def verify(version: str) -> str | None:
         return f"no gate report ({report.relative_to(ROOT)}); run scripts/qa/bot_gate.sh {version}"
     if not (folder / "key.json").exists():
         return "the gate report has no scoring yet (bot_gate.py blind, two blind runs, then merge)"
-    lines, _ = machine_lines(version)
+    lines, _, baseline = machine_lines(version)
     body = run_lines(report) + lines
-    want = body + [seal(body, version)]
+    want = body + [seal(body, version, baseline)]
     got = [line for line in report.read_text(encoding="utf-8").splitlines()]
     while got and not got[-1].strip():
         got.pop()
