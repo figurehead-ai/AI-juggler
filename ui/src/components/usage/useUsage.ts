@@ -94,7 +94,7 @@ const AGE_SHOWN_MS = 60_000;
 
 /** How old the shown figures are, in words, when they're over a minute
  * old ("Figures from 12 min ago, refreshing…"); null when they're fresh. */
-export function keptAge(data: UsageHistoryInfo | null, refreshing: boolean, now: number): string | null {
+function keptAge(data: UsageHistoryInfo | null, refreshing: boolean, now: number): string | null {
   const at = data?.read_ms;
   if (at == null || now - at <= AGE_SHOWN_MS) return null;
   const minutes = Math.round((now - at) / 60_000);
