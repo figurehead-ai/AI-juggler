@@ -136,11 +136,16 @@ fn cleanup_facts(state: &Arc<AppState>, _now_ms: i64) -> Vec<String> {
             (!on.is_empty()).then(|| format!("\u{201c}{}\u{201d}: {}", app.label, on.join(" and ")))
         })
         .collect();
-    let mut out = vec![if rules.is_empty() {
-        "No app has an automatic cleanup rule on (each is off until you turn it on), so nothing is stopped by itself".to_owned()
+    // Bot v3 (principle 2): each app's rules a fact of its own, never
+    // "; "-joined.
+    let mut out = if rules.is_empty() {
+        vec!["No app has an automatic cleanup rule on (each is off until you turn it on), so nothing is stopped by itself".to_owned()]
     } else {
-        format!("Automatic cleanup rules on: {}", rules.join("; "))
-    }];
+        rules
+            .iter()
+            .map(|rule| format!("Automatic cleanup rule on for {rule}"))
+            .collect()
+    };
     out.extend(bare(super::status::lines(state, "cleanup", 0)));
     out
 }

@@ -233,7 +233,7 @@ pub(crate) fn pools_beside(world: &crate::features::bot::world::World) -> Option
         let mut parts = vec![format!("{made} made by the user{named}")];
         if kept > 0 {
             parts.push(format!(
-                "{kept} project pool{} made automatically, on Pools",
+                "{kept} project pool{} made automatically and shown on Pools",
                 if kept == 1 { "" } else { "s" }
             ));
         }
@@ -243,7 +243,8 @@ pub(crate) fn pools_beside(world: &crate::features::bot::world::World) -> Option
                 if empty == 1 { "" } else { "s" }
             ));
         }
-        format!(" ({})", parts.join("; "))
+        // Bot v3 (principle 2): never "; "-joined.
+        format!(" ({})", parts.join(", "))
     })
 }
 

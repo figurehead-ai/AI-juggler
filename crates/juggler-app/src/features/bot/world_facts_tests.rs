@@ -190,7 +190,20 @@ fn what_changed_lately_comes_in_for_a_recent_change_question() {
         None,
         "api began waiting on you.",
     );
-    let line = line_with(&prompt, "What changed lately, newest first");
+    // Bot v3: the head, then one record a line under it.
+    let at = prompt
+        .find("What changed lately, newest first")
+        .unwrap_or_else(|| panic!("{prompt}"));
+    let line = prompt[at..]
+        .split("\n- ")
+        .next()
+        .unwrap_or_default()
+        .split("\n\n")
+        .next()
+        .unwrap_or_default();
+    let facts = line.split_once(":\n  - ").map_or("", |(_, f)| f);
+    assert!(!facts.is_empty(), "one record a line: {line}");
+    assert!(!facts.contains("; "), "{line}");
     assert!(line.contains("session \u{201c}api"), "{line}");
     assert!(line.contains("task \u{201c}"), "each kind's newest: {line}");
     assert!(line.contains("[r"), "handled: {line}");

@@ -438,11 +438,12 @@ fn this_macs_load_is_given_when_the_question_is_about_it() {
     assert!(
         // D-52's seam: "Mac" on macOS, "computer" elsewhere.
         prompt.contains(&format!(
-            "This {}'s load now (read by code): memory pressure normal",
+            "This {}'s load now (read by code; why: ",
             juggler_platform::system::computer_noun().0
         )),
         "{prompt}"
     );
+    assert!(prompt.contains("\n  - memory pressure normal"), "{prompt}");
     let fake = Fake::new();
     ask(&goal("how many pools"), &fake);
     assert!(!first_prompt(&fake).contains("This Mac's load"));

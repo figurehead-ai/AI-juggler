@@ -416,12 +416,15 @@ impl Run<'_, '_> {
                 )
             })
             .collect();
+        // Bot v3 (principle 2): one record a line under the head, never
+        // "; "-joined.
         self.world.insert(
             0,
             format!(
-                "What changed lately, newest first (read by code; why: {}): {}",
+                "What changed lately, newest first (read by code; why: {}):{}{}",
                 why.said(),
-                said.join("; ")
+                crate::features::bot::features::NODE_FACT,
+                said.join(crate::features::bot::features::NODE_FACT)
             ),
         );
         self.seeded_step(sink, "seeded_status", RECENT.key, &handles);

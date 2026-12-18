@@ -287,9 +287,10 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
                 cut += 1;
                 // 0.5.10 (AJ-E3888, rows 66-69 on Apple's model: the Bot
                 // reports node, the one the question was about, was skipped
-                // whole while two shorter, weaker nodes after it fitted): a
-                // line of facts joined by "; ", most important first, that
-                // doesn't fit whole keeps its leading facts that do.
+                // whole while two shorter, weaker nodes after it fitted): an
+                // item of facts, most important first, that doesn't fit
+                // whole keeps its leading facts that do, cut at a line's end
+                // (Bot v3: facts come one a line).
                 let fits = |part: &str| {
                     let joined = if text.is_empty() {
                         part.to_owned()
@@ -347,9 +348,12 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
     Ok(out)
 }
 
-/// The longest lead of `item`'s facts that `fits`: its head and the fact
-/// lines under it (a feature node's, one per line), or its facts joined
-/// by "; " ended with a full stop; none when not even its first fact does.
+/// The longest lead of `item`'s facts that `fits`, cut at a line's end:
+/// its head and the fact lines under it (Bot v3: every section's facts
+/// come one a line). A single-line listing ("Every one of your tasks
+/// (read by code, complete: 3): …; no other tasks; …"), whose "; " clauses
+/// code parses back, is cut between them, ended with a full stop; none
+/// when not even its first fact fits.
 fn leading_facts(item: &str, fits: impl Fn(&str) -> bool) -> Option<String> {
     if item.contains('\n') {
         // The head alone says nothing: at least its first fact line.

@@ -376,8 +376,10 @@ impl Environment {
         if let Some(room) = &self.machine.room {
             now.push(format!("AI Juggler's summary: {room}"));
         }
-        if !now.is_empty() {
-            let _ = writeln!(out, "- Right now: {}", now.join("; "));
+        // Bot v3 (principle 2): one fact a line, never "; "-joined (each a
+        // fact of its own for the machine tool too).
+        for fact in &now {
+            let _ = writeln!(out, "- Right now: {fact}");
         }
         let disks: Vec<String> = self
             .machine
@@ -392,8 +394,8 @@ impl Environment {
                 )
             })
             .collect();
-        if !disks.is_empty() {
-            let _ = writeln!(out, "- Disks: {}", disks.join("; "));
+        for disk in &disks {
+            let _ = writeln!(out, "- Disk: {disk}");
         }
         out
     }

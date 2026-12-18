@@ -631,19 +631,19 @@ fn the_card_names_the_users_own_pools() {
     assert_eq!(
         pools_beside(&world).as_deref(),
         Some(
-            " (1 made by the user: \u{201c}Release 3.2\u{201d}; 1 project pool made automatically, on Pools)"
+            " (1 made by the user: \u{201c}Release 3.2\u{201d}, 1 project pool made automatically and shown on Pools)"
         )
     );
     world.pools.push(row(BotRowKind::Pool, "Hotfix", None));
     assert_eq!(
         pools_beside(&world).as_deref(),
         Some(
-            " (2 made by the user: \u{201c}Release 3.2\u{201d} and \u{201c}Hotfix\u{201d}; 1 project pool made automatically, on Pools)"
+            " (2 made by the user: \u{201c}Release 3.2\u{201d} and \u{201c}Hotfix\u{201d}, 1 project pool made automatically and shown on Pools)"
         )
     );
     world.pools[2].name_hidden = true;
     assert_eq!(
         pools_beside(&world).as_deref(),
-        Some(" (2 made by the user; 1 project pool made automatically, on Pools)")
+        Some(" (2 made by the user, 1 project pool made automatically and shown on Pools)")
     );
 }
