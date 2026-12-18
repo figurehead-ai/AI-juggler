@@ -82,6 +82,9 @@ JOBS = {
     "rust-build": "tests",
     "rust-test": "tests",
     "dev-bridge": "rust",
+    "rust-build-linux": "tests",
+    "rust-test-linux": "tests",
+    "dev-bridge-linux": "rust",
     "coverage": "rust",
     "floor-gallery": "floor",
     "ui": "ui",
@@ -217,7 +220,7 @@ def selftest() -> None:
     # A UI-only change: the UI gates, the release candidate, and the tests
     # of the package that reads ui/ (juggler-app); no Rust build or lint.
     ui = scope(["ui/src/App.tsx"], packages)
-    assert jobs(ui) == ["rust-build", "rust-test", "ui", "visual-shard", "a11y-shard", "rc-dev-app", "rc-v49", "rc-first-open"], jobs(ui)
+    assert jobs(ui) == ["rust-build", "rust-test", "rust-build-linux", "rust-test-linux", "ui", "visual-shard", "a11y-shard", "rc-dev-app", "rc-v49", "rc-first-open"], jobs(ui)
     assert filterset(ui) == "package(=juggler-app)", filterset(ui)
     # A Rust-only change: the Rust jobs, its package's tests and its
     # dependents'; no UI gate, no Floor gallery unless the Floor depends on it.

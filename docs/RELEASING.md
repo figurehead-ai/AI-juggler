@@ -335,8 +335,9 @@ low-load check before a push. A release goes like this:
    |---|---|
    | `plan` | which UI gates apply; on a push to main, whether its tree was already tested |
    | `static` | release notes, the project lints, fmt, clippy ×3, rustdoc, cargo-deny |
-   | `tests (build)`, `tests (1/6)`…`(6/6)` | the test binaries built once (nextest archive); every test in six partitions, no retries |
-   | `doctests, dev-bridge`, `coverage` | the doctests, the read-only test bridge's tests and its never-ships check; the coverage artifact (never gating) |
+   | `tests (build)`, `tests (1/4)`…`(4/4)` | on macOS, what ships: the test binaries built once (nextest archive); every test in four partitions, no retries |
+   | `doctests, dev-bridge`, `coverage` | on macOS: the doctests, the read-only test bridge's tests and its never-ships check; the coverage artifact (Linux, never gating) |
+   | `tests (build, Linux)`, `tests (1/6, Linux)`…, `doctests, dev-bridge (Linux)` | the same on Linux, run and reported but advisory until Linux's first release (D-52): they never fail `verify` or hold a Nightly or Beta |
    | **`verify`** | passes only when all of the above passed |
    | **`ui`** | vitest and the UI build |
    | `visual (1/4)`…`(4/4)`, **`visual`** | the visual gate in the pinned x64 container, split by test; `visual` checks the baseline notes and merges the reports |

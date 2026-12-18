@@ -52,6 +52,7 @@ RUNNER_ONLY = (
     # selftest runs in release-selftest.
     "./scripts/ci/test_archive.sh ",
     'sha="$(sha256sum "$RUNNER_TEMP/nextest.tar.zst"',
+    'sha="$(shasum -a 256 "$RUNNER_TEMP/nextest.tar.zst"',
     "df -h",
     "free=",
     "sudo ",
