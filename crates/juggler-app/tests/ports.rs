@@ -152,9 +152,22 @@ fn port_inventory_classifies_orphan_and_unmanaged_listeners() {
             false
         }
     });
+    // 0.5.10 (CI's macOS runner: the probe saw nothing on the helper's
+    // port, twice): what the system says of the port, so a failure tells
+    // a helper that never listened from a probe that can't see it.
+    let system = || {
+        let lsof = std::process::Command::new("/usr/sbin/lsof")
+            .args(["-nP", &format!("-iTCP:{helper_port}"), "-sTCP:LISTEN"])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .unwrap_or_else(|e| format!("lsof: {e}"));
+        let connects = std::net::TcpStream::connect(("127.0.0.1", helper_port)).is_ok();
+        format!("lsof: {lsof:?}; connects: {connects}")
+    };
     assert!(
         joined,
-        "the tick join never stored the helper's listens_on (port {helper_port}); the probe now: {:?}",
+        "the tick join never stored the helper's listens_on (port {helper_port}); {}; the probe now: {:?}",
+        system(),
         {
             use juggler_supervisor::PortProbe as _;
             juggler_supervisor::NetstatProbe.listeners().map(|all| {

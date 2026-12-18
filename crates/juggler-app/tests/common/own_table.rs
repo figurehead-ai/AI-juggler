@@ -148,11 +148,28 @@ impl Idle {
             .current_dir(cwd)
             .output()
             .unwrap();
-        let pid = String::from_utf8(out.stdout)
+        let pid: u32 = String::from_utf8(out.stdout)
             .unwrap()
             .trim()
             .parse()
             .unwrap();
+        // 0.5.10 (CI's macOS runner: the tick's table held it as "bash",
+        // one of macOS's own programs, which AI Juggler never counts): `$!`
+        // is the shell's forked child until it execs this binary, so wait
+        // until it no longer runs as the shell.
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while std::time::Instant::now() < until {
+            let comm = std::process::Command::new("/bin/ps")
+                .args(["-o", "comm=", "-p", &pid.to_string()])
+                .output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+                .unwrap_or_default();
+            let name = comm.rsplit('/').next().unwrap_or("");
+            if !name.is_empty() && !matches!(name, "sh" | "bash" | "dash" | "zsh") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
         Self(pid)
     }
 }
