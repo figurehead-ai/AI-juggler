@@ -117,7 +117,13 @@ fn port_inventory_classifies_orphan_and_unmanaged_listeners() {
         .spawn(
             &session,
             &sh_spec(
-                &format!("{} & wait", fixtures::http_server(helper_port)),
+                // The helper's errors and exit go to a file, for a
+                // failure to name (0.5.10: CI's macOS runner never saw
+                // it listen).
+                &format!(
+                    "{} 2>helper.log & wait $!; echo \"exit $?\" >>helper.log; wait",
+                    fixtures::http_server(helper_port)
+                ),
                 dir.path(),
             ),
             &ctx(&state),
@@ -162,7 +168,8 @@ fn port_inventory_classifies_orphan_and_unmanaged_listeners() {
             .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
             .unwrap_or_else(|e| format!("lsof: {e}"));
         let connects = std::net::TcpStream::connect(("127.0.0.1", helper_port)).is_ok();
-        format!("lsof: {lsof:?}; connects: {connects}")
+        let log = std::fs::read_to_string(dir.path().join("helper.log")).unwrap_or_default();
+        format!("lsof: {lsof:?}; connects: {connects}; the helper's log: {log:?}")
     };
     assert!(
         joined,
