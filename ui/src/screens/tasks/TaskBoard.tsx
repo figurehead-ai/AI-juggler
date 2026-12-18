@@ -16,6 +16,7 @@ import { TaskTree } from "../../pages/tasks/TaskTree";
 import { STATUS_WORDS } from "../../pages/tasks/words";
 import { TaskCard, type CardNeed } from "./TaskCard";
 import { useTaskNeeds } from "../../lib/ipc/tasks";
+import { Pill, TextBone } from "../../components/skeleton";
 
 export const BOARD_COLUMNS = ["ready", "in_progress", "in_review", "blocked"] as const;
 /** The columns one click away (the board's "Show:"): not yet ready, and
@@ -70,7 +71,14 @@ function Skeleton({ rows }: { rows: number }): JSX.Element {
   return (
     <>
       {Array.from({ length: rows }, (_, n) => (
-        <li key={n} aria-hidden="true" className="h-[4.5rem] rounded-lg bg-skeleton motion-safe:animate-pulse" />
+        // A task card's shape: its title, its project and app line, its chip.
+        <li key={n} aria-hidden="true" className="flex h-[4.5rem] flex-col justify-center gap-0.5 rounded-lg bg-surface px-3">
+          <TextBone size="body" width={n % 2 === 0 ? "w-3/4" : "w-3/5"} />
+          <span className="flex items-center gap-2">
+            <Pill width="w-14" height="h-4" />
+            <TextBone size="meta" width={n % 2 === 0 ? "w-2/5" : "w-1/3"} />
+          </span>
+        </li>
       ))}
     </>
   );
@@ -97,7 +105,11 @@ function Column({ status, count, needs, ...shared }: Shared & { status: string; 
           <ul className="flex flex-col gap-2" aria-label={STATUS_WORDS[status]} aria-busy="true" data-testid={`tasks-skeleton-${status}`}>
             {/* As many cards as the count says (0.3.4: two everywhere was
                 taller than most columns); an empty column, its note's height. */}
-            {count === 0 ? <li aria-hidden="true" className="h-[2.875rem] rounded-lg bg-skeleton motion-safe:animate-pulse" /> : <Skeleton rows={count === null ? 2 : Math.min(count, COLUMN_PAGE)} />}
+            {count === 0 ? (
+              <li aria-hidden="true" className="flex h-[2.875rem] items-center px-1">
+                <TextBone size="meta" width="w-2/3" />
+              </li>
+            ) : <Skeleton rows={count === null ? 2 : Math.min(count, COLUMN_PAGE)} />}
           </ul>
         }
         empty={

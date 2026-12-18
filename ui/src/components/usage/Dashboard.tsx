@@ -14,7 +14,9 @@ import { ChartBody, Legend, Section, TableToggle } from "../charts/ChartCard";
 import { Donut } from "../charts/Donut";
 import { StatTile } from "../charts/StatTile";
 import { TimeChart, timeTable } from "../charts/TimeChart";
-import { READING_SHORT, readingLine } from "../../lib/history-reading";
+import { readingLine } from "../../lib/history-reading";
+import { useLoadDeadline } from "../../lib/loading";
+import { BusyLine, ChartSkeleton, DonutSkeleton, LegendSkeleton, SlowNote } from "../skeleton";
 import { API_PRICE, short, type Unit } from "../charts/scale";
 import { newTokens } from "../../lib/usage/tokens";
 import { NewTokensNote } from "./NewTokensNote";
@@ -62,6 +64,17 @@ export const SPAN = {
   table: "@min-[700px]:col-span-2 @min-[1150px]:col-span-3 @min-[1400px]:col-span-2",
   full: "col-span-full",
 } as const;
+
+/** A usage read with no answer after this long has failed, ms. */
+const USAGE_DEADLINE_MS = 60_000;
+
+/** What a slow first read is doing, with what we know of it: how many
+ * apps' session files are being read. */
+function slowWords(kind: DashboardKind, apps: number): string {
+  if (kind === "project") return "Reading this project's sessions in every app…";
+  if (kind === "profile") return "Reading this app's session files…";
+  return apps === 1 ? "Reading 1 app's session files…" : `Reading ${apps} apps' session files…`;
+}
 
 export function UsageDashboard({
   kind,
@@ -128,13 +141,23 @@ export function UsageDashboard({
     }
   };
   // The 0.2 walk (F6): while the first read of the history runs, a zero
-  // is only "not read yet": the tiles say so, and a line says how far.
+  // is only "not read yet": a line over the page says how far, and the
+  // figures stay skeletons until they come.
   const reading = data?.reading ?? null;
   const pending = reading !== null && (io ?? 0) === 0;
-  const emptyWords = data === null ? "Reading usage…" : reading !== null ? READING_SHORT : "No usage in this range yet";
+  // The standing loading rule (2026-12-18): until the first figures
+  // come, every tile, chart and list is its skeleton, shaped like what
+  // lands; a slow read says what it is doing, once, inside the chart.
+  // Nothing loads for ever (AJ-E1552): past a minute with no answer, the
+  // read has failed and says so (a usage read can take seconds, not this).
+  const { slow, timedOut } = useLoadDeadline(data === null && view.error === null, "usage", { timeoutMs: USAGE_DEADLINE_MS });
+  const failed = data === null && (view.error !== null || timedOut);
+  const loading = (data === null && !failed) || pending;
+  const emptyWords = failed ? "Couldn't read usage. Open Usage again to retry." : "No usage in this range yet";
 
   return (
-    <div className="@container flex flex-col gap-grid" data-testid={testId} aria-busy={view.loading || reading !== null || undefined}>
+    <div className="@container flex flex-col gap-grid" data-testid={testId} aria-busy={view.loading || reading !== null || undefined} data-loading={loading || undefined}>
+      {data === null && !failed && <BusyLine label="Loading usage" />}
       {reading !== null && (
         <p role="status" className="text-body text-ink-2" data-testid="usage-reading">
           {readingLine(reading)}
@@ -145,14 +168,13 @@ export function UsageDashboard({
           label="New tokens"
           icon={<IconTokens width={15} height={15} />}
           value={pending ? null : io}
-          words={pending ? READING_SHORT : undefined}
           unit="tokens"
           before={data ? newTokens(data.previous.tokens) : null}
           period={before}
           trend={tokensTrend}
           // The definition, under the figure; cache reads apart.
           note={data && !pending ? <NewTokensNote cacheRead={data.totals.tokens.cache_read} /> : undefined}
-          holdSpace={data === null}
+          loading={loading}
           testId="tile-tokens"
         />
         <StatTile
@@ -160,7 +182,7 @@ export function UsageDashboard({
           icon={<IconMoney width={15} height={15} />}
           // §4.11: an estimate that can't be made says so — never "$0".
           value={pending ? null : (data?.totals.usd ?? null)}
-          words={pending ? READING_SHORT : data && data.totals.usd == null ? (io ? "No list price" : "No usage yet") : undefined}
+          words={data && data.totals.usd == null ? (io ? "No list price" : "No usage yet") : undefined}
           atLeast={!!data?.totals.unpriced && data.totals.usd != null}
           estimate
           unit="usd"
@@ -171,7 +193,7 @@ export function UsageDashboard({
           // §4.11: every cost says it is the API's price, not the bill.
           // Before the first figures, the line it usually says holds its place.
           note={data?.totals.unpriced ? (data.totals.usd == null ? "None of these models has a list price" : `${API_PRICE}. Some models have no list price, so they aren't counted`) : data?.totals.usd != null || data === null ? (priceNote ? `${API_PRICE} · ${priceNote}` : API_PRICE) : undefined}
-          holdSpace={data === null}
+          loading={loading}
           testId="tile-cost"
         />
         <StatTile
@@ -182,16 +204,15 @@ export function UsageDashboard({
           // period before counts only measured ones: no change against it
           // while some here have no counts.
           value={pending ? null : data ? data.totals.sessions + data.unmeasured_sessions : null}
-          words={pending ? READING_SHORT : undefined}
           unit="count"
           before={data && data.unmeasured_sessions > 0 ? null : (data?.previous.sessions ?? null)}
           period={before}
           trend={data?.sessions_per_bucket}
           note={data && data.unmeasured_sessions > 0 ? `${data.unmeasured_sessions} with no token counts` : undefined}
-          holdSpace={data === null}
+          loading={loading}
           testId="tile-sessions"
         />
-        <StatTile label="Active hours" icon={<IconClock width={15} height={15} />} value={pending ? null : (data?.totals.active_hours ?? null)} words={pending ? READING_SHORT : undefined} unit="count" suffix="h" before={data?.previous.active_hours ?? null} period={before} trend={hoursTrend} holdSpace={data === null} testId="tile-hours" />
+        <StatTile label="Active hours" icon={<IconClock width={15} height={15} />} value={pending ? null : (data?.totals.active_hours ?? null)} unit="count" suffix="h" before={data?.previous.active_hours ?? null} period={before} trend={hoursTrend} loading={loading} testId="tile-hours" />
       </div>
       <div className={GRID}>
         <Section
@@ -200,6 +221,7 @@ export function UsageDashboard({
           sub={`${metric === "usd" ? "estimated cost" : "new tokens"}, ${perWords(view.cut.step)}`}
           className={SPAN.wide}
           busy={busy}
+          loading={loading}
           testId="usage-over-time"
           actions={
             <>
@@ -218,8 +240,22 @@ export function UsageDashboard({
             </>
           }
         >
-          <Legend label="Series" items={series.map((entry) => ({ key: entry.key, label: entry.label, color: entry.color, value: short(entry.values.reduce((a, b) => a + b, 0), unit) }))} />
-          <ChartBody empty={data === null || empty || series.length === 0} emptyWords={emptyWords} height={280} table={timeTable(edges, series, unit, words)} showTable={table} caption="Usage over time">
+          {loading ? <LegendSkeleton /> : <Legend label="Series" items={series.map((entry) => ({ key: entry.key, label: entry.label, color: entry.color, value: short(entry.values.reduce((a, b) => a + b, 0), unit) }))} />}
+          <ChartBody
+            empty={data === null || empty || series.length === 0}
+            emptyWords={emptyWords}
+            height={280}
+            table={timeTable(edges, series, unit, words)}
+            showTable={table}
+            caption="Usage over time"
+            loading={loading}
+            skeleton={
+              <div className="relative">
+                <ChartSkeleton height={280} buckets={n} mode={n > 60 ? "area" : "bars"} />
+                {slow && <SlowNote>{slowWords(kind, accounts.length)}</SlowNote>}
+              </div>
+            }
+          >
             <TimeChart
               edges={edges}
               series={series}
@@ -233,21 +269,21 @@ export function UsageDashboard({
             />
           </ChartBody>
         </Section>
-        <Section title={whoBy === "project" ? "By project" : whoBy === "account" ? "By account" : "Who did the work"} icon={<IconDonut />} busy={busy} testId="usage-by-who">
-          <ChartBody empty={data === null || empty} emptyWords={emptyWords} height={176} table={{ columns: [], rows: [] }} showTable={false} caption="">
+        <Section title={whoBy === "project" ? "By project" : whoBy === "account" ? "By account" : "Who did the work"} icon={<IconDonut />} busy={busy} loading={loading} testId="usage-by-who">
+          <ChartBody empty={data === null || empty} emptyWords={emptyWords} height={176} table={{ columns: [], rows: [] }} showTable={false} caption="" loading={loading} skeleton={<DonutSkeleton />}>
             <Donut items={whoItems} unit="tokens" label={`New tokens by ${splitWord(whoBy)}`} centre={{ value: short(io ?? 0, "tokens"), words: "new tokens" }} onPick={whoBy === "account" ? undefined : openWho} />
           </ChartBody>
         </Section>
         {runway}
-        <ActiveHours data={data} busy={busy} emptyWords={emptyWords} className={SPAN.half} />
-        <Section title="By model" icon={<IconDonut />} busy={busy} testId="usage-by-model">
-          <ChartBody empty={data === null || empty} emptyWords={emptyWords} height={176} table={{ columns: [], rows: [] }} showTable={false} caption="">
-            <Donut items={models} unit="tokens" label="New tokens by model" centre={{ value: models[0] && io ? `${Math.round((models[0].value / io) * 100)}%` : "—", words: models[0]?.label ?? "" }} />
+        <ActiveHours data={data} busy={busy} loading={loading} emptyWords={emptyWords} className={SPAN.half} />
+        <Section title="By model" icon={<IconDonut />} busy={busy} loading={loading} testId="usage-by-model">
+          <ChartBody empty={data === null || empty} emptyWords={emptyWords} height={176} table={{ columns: [], rows: [] }} showTable={false} caption="" loading={loading} skeleton={<DonutSkeleton rows={3} />}>
+            <Donut items={models} unit="tokens" label="New tokens by model" centre={{ value: models[0] && io ? `${Math.round((models[0].value / io) * 100)}%` : "", words: models[0]?.label ?? "" }} />
           </ChartBody>
         </Section>
-        <SessionsPerBucket data={data} cut={view.cut} busy={busy} emptyWords={emptyWords} className={SPAN.narrowLate} />
-        {kind !== "project" && kind !== "profile" && <TopProjects data={data} busy={busy} className={SPAN.half} />}
-        <TopSessions data={data} busy={busy} range={range} scope={scope} className={kind === "all" ? SPAN.table : "@min-[700px]:col-span-2 @min-[1400px]:col-span-4"} />
+        <SessionsPerBucket data={data} cut={view.cut} busy={busy} loading={loading} emptyWords={emptyWords} className={SPAN.narrowLate} />
+        {kind !== "project" && kind !== "profile" && <TopProjects data={data} busy={busy} loading={loading} className={SPAN.half} />}
+        <TopSessions data={data} busy={busy} loading={loading} range={range} scope={scope} className={kind === "all" ? SPAN.table : "@min-[700px]:col-span-2 @min-[1400px]:col-span-4"} />
       </div>
     </div>
   );

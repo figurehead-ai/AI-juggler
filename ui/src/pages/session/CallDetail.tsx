@@ -14,6 +14,7 @@ import { useFeedRef } from "./feed-ref";
 import { Markdown } from "./Markdown";
 import { LoadingState } from "../../components/LoadingState";
 import { runsByLine, WindowedLines } from "./WindowedLines";
+import { TextLines } from "../../components/skeleton";
 
 /** Lines shown at each end of a long output before Show all. */
 const OUTPUT_ENDS = 40;
@@ -87,7 +88,13 @@ function DetailView({ call }: { call: TurnCallInfo }): JSX.Element {
     // Drawn through LoadingState (AJ-E1552): the skeleton only while the
     // detail is read.
     return (
-      <LoadingState state="loading" what="this step's detail" skeleton={<output className={box + " h-16 rounded-lg bg-skeleton motion-safe:animate-pulse"} data-testid="step-detail" data-state="loading" aria-label="Loading" />} empty={null} onRetry={() => setRound((n) => n + 1)}>
+      <LoadingState state="loading" what="this step's detail" skeleton={
+          // The step's detail as it lands: a few lines of its output.
+          <output className={box + " flex flex-col rounded-lg bg-surface-2 px-3 py-2"} aria-busy="true" data-testid="step-detail" data-state="loading" aria-label="Loading this step's detail">
+            <span className="sr-only">Loading this step's detail</span>
+            <TextLines lines={3} size="meta" />
+          </output>
+        } empty={null} onRetry={() => setRound((n) => n + 1)}>
         {null}
       </LoadingState>
     );

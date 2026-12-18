@@ -42,6 +42,8 @@ import { JobsTable } from "./ModelsJobs";
 import { OthersSection } from "./ModelsOthers";
 import { AppleTip, NothingCard, RecommendedCard, RecommendedSection } from "./ModelsRecommended";
 import { PAGE, chipWords, memoryWords } from "./models-words";
+import { ListSkeleton } from "../../../components/ListSkeleton";
+import { Bone } from "../../../components/skeleton";
 
 function MacStrip({ catalog }: { catalog: ModelsCatalog | null }): JSX.Element {
   const mac = catalog?.mac;
@@ -61,7 +63,16 @@ function MacStrip({ catalog }: { catalog: ModelsCatalog | null }): JSX.Element {
           {PAGE.free(mac.free_disk_bytes)}
         </>
       ) : (
-        <span className="text-muted">{PAGE.loading}</span>
+        // The Mac's facts as they land: its chip, memory and free disk.
+        <span className="inline-flex items-center gap-2.5" aria-busy="true">
+          <span className="sr-only">{PAGE.loading}</span>
+          {dot}
+          <Bone className="h-2 w-16 rounded" />
+          {dot}
+          <Bone className="h-2 w-20 rounded" />
+          {dot}
+          <Bone className="h-2 w-16 rounded" />
+        </span>
       )}
       {offline && (
         <>
@@ -95,7 +106,9 @@ function Head({ catalog }: { catalog: ModelsCatalog | null }): JSX.Element {
 }
 
 function Skeleton(): JSX.Element {
-  return <output aria-label="Loading the AI models" className="block h-56 animate-pulse rounded-2xl bg-skeleton/60" data-testid="models-skeleton" />;
+  // The models' cards as they land: each its mark, its name over its
+  // line, and its action.
+  return <ListSkeleton label="Loading the AI models" rows={3} testId="models-skeleton" />;
 }
 
 /** The Recommended group: the pick, or why there's none; Apple's tip;

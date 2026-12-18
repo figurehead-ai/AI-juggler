@@ -10,6 +10,7 @@
 import { useMemo, type JSX } from "react";
 import { ChartBody, Section } from "../../components/charts/ChartCard";
 import { Donut } from "../../components/charts/Donut";
+import { DonutSkeleton } from "../../components/skeleton";
 import { StatTile } from "../../components/charts/StatTile";
 import { short } from "../../components/charts/scale";
 import { IconDonut, IconTokens } from "../../components/usage/controls";
@@ -30,7 +31,7 @@ export function ranWithin(rows: readonly Ran[], now: number, days: number): numb
   return rows.filter((row) => row.last >= now - days * DAY).length;
 }
 
-export function WhoDidTheWork({ project, data, rows }: { project: Pick<ProjectInfo, "id" | "name">; data: History; rows: readonly Ran[] }): JSX.Element {
+export function WhoDidTheWork({ project, data, loading = data === null, rows }: { project: Pick<ProjectInfo, "id" | "name">; data: History; loading?: boolean; rows: readonly Ran[] }): JSX.Element {
   const local = useMemo(() => rows.map((row) => ({ accountId: row.accountId })), [rows]);
   const sessions = useSessionsByAccount(project.id, local);
   const empty = data !== null && data.totals.messages === 0;
@@ -47,8 +48,8 @@ export function WhoDidTheWork({ project, data, rows }: { project: Pick<ProjectIn
     );
   }
   return (
-    <Section title="Who did the work" icon={<IconDonut />} sub="last 30 days" testId="project-who">
-      <ChartBody empty={data === null || empty} emptyWords={data === null ? "Reading usage…" : "No usage yet"} height={168} table={{ columns: [], rows: [] }} showTable={false} caption="">
+    <Section title="Who did the work" icon={<IconDonut />} sub="last 30 days" loading={loading} testId="project-who">
+      <ChartBody empty={data === null || empty} emptyWords={data === null ? "Couldn't read this project's usage." : "No usage yet"} height={168} table={{ columns: [], rows: [] }} showTable={false} caption="" loading={loading} skeleton={<DonutSkeleton rows={3} />}>
         <Donut items={data ? shareItems(data.by_profile, "profile") : []} unit="tokens" label={`Tokens on ${project.name} by app`} centre={{ value: short(io, "tokens"), words: "tokens" }} />
       </ChartBody>
     </Section>
@@ -81,7 +82,7 @@ export function WeekTokensTile({ week, trend, rows, now }: { week: History; tren
       before={week ? newTokens(week.previous.tokens) : null}
       period="last week"
       trend={trend}
-      holdSpace={week === null}
+      loading={week === null}
       testId="tile-week-tokens"
     />
   );

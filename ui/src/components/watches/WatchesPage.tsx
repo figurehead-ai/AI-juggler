@@ -35,6 +35,7 @@ import { RemindersSection } from "./RemindersSection";
 import { stateFrom, stateFromPrefill } from "./watch-form-state";
 import { draftOf, nextMidnight, pickerLists, quietHours, seenSessions, targetBook, type TargetOption, type TargetSources } from "./watches-view";
 import { PAGE, TOAST } from "./watches-words";
+import { ListSkeleton } from "../ListSkeleton";
 
 type View = { kind: "list" } | { kind: "form"; mode: "new" | "edit"; draft: WatchDraftInfo | null; editing: WatchInfo | null; prefill?: WatchPrefill };
 type Only = { target: WatchTarget; name: string } | null;
@@ -196,11 +197,7 @@ function FormView({ view, book, quiet, count, limit, now, onClose, onSaved, remo
 /** The watch rows' skeleton, drawn only while the first page is read. */
 function WatchesSkeleton(): JSX.Element {
   return (
-    <output aria-label={PAGE.loading} className="flex flex-col gap-2" data-testid="watches-skeleton">
-      {[0, 1, 2, 3].map((i) => (
-        <span key={i} className="block h-[66px] animate-pulse rounded-xl bg-skeleton/60" />
-      ))}
-    </output>
+    <ListSkeleton label={PAGE.loading} rows={4} height="h-[66px]" testId="watches-skeleton" />
   );
 }
 

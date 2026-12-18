@@ -29,6 +29,7 @@ import { MemberRole } from "./MemberRole";
 import { MemberLevel } from "./MemberLevel";
 import type { MemberNode } from "./useCanvas";
 import { edgeKey } from "./useCanvas";
+import { ListSkeleton } from "../../components/ListSkeleton";
 
 const TASKS_SHOWN = 5;
 
@@ -170,7 +171,7 @@ export function InspectNode({
           state={tasks.state}
           slow={tasks.slow}
           what="its tasks"
-          skeleton={<output className="h-10 rounded-lg bg-skeleton motion-safe:animate-pulse" aria-label="Reading its tasks" data-testid="inspect-node-tasks-skeleton" />}
+          skeleton={<ListSkeleton label="Reading its tasks" rows={2} height="h-10" flat lines={1} testId="inspect-node-tasks-skeleton" />}
           empty={
             <p className="text-label text-muted" data-testid="inspect-node-tasks-empty">
               It hasn't held or worked a task here.

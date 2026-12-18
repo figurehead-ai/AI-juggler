@@ -6,6 +6,7 @@
  * chart live here too, so every chart reads the same way.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from "react";
+import { ChartSkeleton } from "../skeleton";
 
 /** One line of a tooltip: a key stroke in the series' colour, the name,
  * the value (strong: the reader has the series and wants the number). */
@@ -198,6 +199,7 @@ export function Section({
   className = "",
   testId,
   busy = false,
+  loading = false,
 }: {
   title: string;
   icon?: ReactNode;
@@ -206,13 +208,16 @@ export function Section({
   children: ReactNode;
   className?: string;
   testId?: string;
+  /** Re-reading: dimmed, the last figures kept. */
   busy?: boolean;
+  /** First read: its body is a skeleton; busy for assistive tech. */
+  loading?: boolean;
 }): JSX.Element {
   const id = useId();
   return (
     <section
       aria-labelledby={id}
-      aria-busy={busy || undefined}
+      aria-busy={busy || loading || undefined}
       className={"flex min-w-0 flex-col gap-3.5 rounded-card border border-frame bg-surface p-card transition-opacity " + (busy ? "opacity-70 " : "") + className}
       data-testid={testId}
     >
@@ -229,7 +234,9 @@ export function Section({
   );
 }
 
-/** A chart's body: the chart, or its table, or its empty state. */
+/** A chart's body: its skeleton while its figures are read (the
+ * standing loading rule: shaped like the chart, never words alone), the
+ * chart, or its table, or its empty state. */
 export function ChartBody({
   empty,
   emptyWords,
@@ -237,6 +244,8 @@ export function ChartBody({
   table,
   showTable,
   caption,
+  loading = false,
+  skeleton,
   children,
 }: {
   empty: boolean;
@@ -245,8 +254,13 @@ export function ChartBody({
   table: ChartTable;
   showTable: boolean;
   caption: string;
+  /** Its figures are still being read: draw `skeleton` (a time chart's
+   * frame and ghost bars at `height` when none is given). */
+  loading?: boolean;
+  skeleton?: ReactNode;
   children: ReactNode;
 }): JSX.Element {
+  if (loading) return <>{skeleton ?? <ChartSkeleton height={height} />}</>;
   if (showTable && !empty) return <TableView table={table} caption={caption} />;
   if (empty) return <EmptyPlot height={height} words={emptyWords} />;
   return <>{children}</>;

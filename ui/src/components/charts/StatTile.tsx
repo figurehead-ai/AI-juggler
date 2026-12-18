@@ -7,6 +7,7 @@
 import type { JSX, ReactNode } from "react";
 import { useLoadDeadline, type LoadState } from "../../lib/loading";
 import { LoadingState } from "../LoadingState";
+import { Bar, NumberBone, SparkSkeleton, TextBone } from "../skeleton";
 import { change, exact, short, type Unit } from "./scale";
 
 /** A tiny trend line: an area wash, a 2 px line, the newest point marked. */
@@ -74,6 +75,7 @@ export function StatTile({
   atLeast = false,
   estimate = false,
   holdSpace = false,
+  loading,
   onRetry,
   testId,
 }: {
@@ -106,36 +108,48 @@ export function StatTile({
    * sparkline keep their space meanwhile (0.3.4: the tiles grew a read
    * later, pushing the page down). */
   holdSpace?: boolean;
+  /** Its owner's read is under way: the tile is its skeleton until the
+   * read ends (its answer, or its error), with no deadline of its own
+   * (the read has one). Overrides `holdSpace`. */
+  loading?: boolean;
   /** AJ-E1552: reads its figures again; with it, figures past their
    * deadline are an error with Retry, without it the held space ends. */
   onRetry?: () => void;
   testId?: string;
 }): JSX.Element {
-  // AJ-E1552: the held space is a skeleton only while the figures come.
-  const waiting = holdSpace && value === null;
-  const { slow, timedOut } = useLoadDeadline(waiting, label);
+  // AJ-E1552: the held space is a skeleton only while the figures come:
+  // the owner's `loading` while its read runs, else `holdSpace` until its
+  // deadline (then an error with Retry, or words: never a bare "—").
+  const waiting = (loading ?? holdSpace) && value === null;
+  const { slow, timedOut } = useLoadDeadline(waiting && loading === undefined, label);
   const hold: LoadState = !waiting ? "ready" : !timedOut ? "loading" : onRetry ? "error" : "empty";
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-card border border-frame bg-surface px-5 pb-3.5 pt-4" data-testid={testId ?? "stat-tile"}>
-      <span className="flex items-center gap-1.5 text-meta text-muted">
-        {icon && <span aria-hidden="true">{icon}</span>}
-        {label}
-      </span>
-      <span className={words !== undefined && value === null ? "text-section font-semibold text-ink" : "text-stat text-ink"} title={value === null ? undefined : exact(value, unit)} data-testid="stat-value">
-        {atLeast && value !== null && <span className="text-section font-medium text-muted">at least </span>}
-        {estimate && value !== null ? "~" : ""}
-        {value === null ? (words ?? "—") : full ? exact(value, unit) : short(value, unit)}
-        {suffix && value !== null && <span className="ml-1 text-section font-medium text-muted">{suffix}</span>}
-      </span>
-      {before != null && period && value !== null && <Delta now={value} before={before} better={better} period={period} />}
-      {waiting && (
+  const frame = "flex min-w-0 flex-col gap-1.5 rounded-card border border-frame bg-surface px-5 pb-3.5 pt-4";
+  const labelRow = (
+    <span className="flex items-center gap-1.5 text-meta text-muted">
+      {icon && <span aria-hidden="true">{icon}</span>}
+      {label}
+    </span>
+  );
+  if (hold === "loading" || hold === "error") {
+    // The standing loading rule (2026-12-18): the tile as it will land,
+    // its label real, its figure, change chip and trend as the kit's
+    // bones, so nothing moves when the figures come.
+    return (
+      <div className={frame} aria-busy={hold === "loading" || undefined} data-testid={testId ?? "stat-tile"} data-state={hold}>
+        {labelRow}
         <LoadingState
           state={hold}
           slow={slow}
+          slowPlace="below"
           what={label.toLowerCase()}
           skeleton={
-            <span aria-hidden="true" className="w-16 rounded-md bg-skeleton px-1.5 py-0.5 text-label motion-safe:animate-pulse" data-testid="stat-hold">
-              &nbsp;
+            <span className="flex flex-col gap-1.5" data-testid="stat-hold">
+              <span className="sr-only">Loading {label.toLowerCase()}</span>
+              <NumberBone width={WIDTHS[label.length % WIDTHS.length]} />
+              <span className="flex items-center gap-2">
+                <Bar className="h-[21px] w-14 rounded-md" />
+                <TextBone size="label" width="w-24" />
+              </span>
             </span>
           }
           empty={null}
@@ -143,20 +157,40 @@ export function StatTile({
         >
           {null}
         </LoadingState>
-      )}
+        {note && <span className="text-label text-muted">{note}</span>}
+        <div className="mt-auto pt-1">
+          <SparkSkeleton seed={label.length} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className={frame} data-testid={testId ?? "stat-tile"}>
+      {labelRow}
+      <span className={value === null ? "text-section font-semibold text-ink" : "text-stat text-ink"} title={value === null ? undefined : exact(value, unit)} data-testid="stat-value">
+        {atLeast && value !== null && <span className="text-section font-medium text-muted">at least </span>}
+        {estimate && value !== null ? "~" : ""}
+        {value === null ? (words ?? NOT_MEASURED) : full ? exact(value, unit) : short(value, unit)}
+        {suffix && value !== null && <span className="ml-1 text-section font-medium text-muted">{suffix}</span>}
+      </span>
+      {before != null && period && value !== null && <Delta now={value} before={before} better={better} period={period} />}
       {note && <span className="text-label text-muted">{note}</span>}
       {trend && trend.length > 1 ? (
         <div className="mt-auto pt-1">
           <Sparkline values={trend} label={`${label}, over the range`} />
         </div>
-      ) : hold === "loading" ? (
-        <div className="mt-auto pt-1" aria-hidden="true">
-          <Sparkline values={[]} label={label} />
-        </div>
       ) : null}
     </div>
   );
 }
+
+/** A figure with no value and no words of its own (EMP-6: unknown is
+ * said, never drawn as "—" or 0). */
+const NOT_MEASURED = "Not measured yet";
+
+/** The figure's bone width, varied a little by tile so a row of them
+ * doesn't read as a barcode. */
+const WIDTHS = ["w-24", "w-20", "w-28", "w-16"];
 
 /** One part of a share bar. */
 export type SharePart = { key: string; label: string; value: number; color: string };

@@ -13,15 +13,12 @@ import { PageHeader } from "../pages/PageHeader";
 import { IconStateHandover } from "./icons";
 import { Card } from "./primitives";
 import { LoadingState } from "./LoadingState";
+import { Bar } from "./skeleton";
 
 /** How long it looks like loading before it says so plainly. */
 const SLOW = 20_000;
 /** When it says "Still loading…" (lib/loading's 3 s). */
 const STILL = 3_000;
-
-function Bar({ className }: { className: string }): JSX.Element {
-  return <span className={`block rounded bg-skeleton ${className}`} />;
-}
 
 export function ArrivingSession({ arrival, now }: { arrival: Arrival; now: number }): JSX.Element {
   const slow = now - arrival.at > SLOW;
@@ -47,7 +44,7 @@ export function ArrivingSession({ arrival, now }: { arrival: Arrival; now: numbe
           </p>
         }
         skeleton={
-          <output aria-label={`Loading the session on ${arrival.target}`} aria-busy="true" data-testid="arriving-skeleton" className="flex flex-col motion-safe:animate-pulse">
+          <output aria-label={`Loading the session on ${arrival.target}`} aria-busy="true" data-testid="arriving-skeleton" className="flex flex-col">
             <Card aria-hidden="true" className="flex flex-col gap-3 p-4">
               <span className="flex items-center gap-2">
                 <Bar className="h-3 w-1/4" />

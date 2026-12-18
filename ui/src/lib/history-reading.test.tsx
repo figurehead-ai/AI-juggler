@@ -45,14 +45,16 @@ describe("the first read of the history", () => {
     expect(gauge.container.textContent).not.toContain("Not measured yet");
   });
 
-  it("Usage's tiles say it in place of a zero, under a line that says how far", async () => {
+  it("Usage's tiles hold their skeletons in place of a zero, under a line that says how far", async () => {
     reading.value = 640;
     const { UsageDashboard } = await import("../components/usage/Dashboard");
     const view = render(<UsageDashboard kind="all" scope={{}} range="7d" accounts={[]} />);
     await waitFor(() => expect(view.getByTestId("usage-reading").textContent).toContain("640 conversations so far"));
+    // The standing loading rule (2026-12-18): a figure still coming is
+    // its skeleton, never a zero or a "Reading…" in its place.
     for (const tile of ["tile-tokens", "tile-cost", "tile-sessions", "tile-hours"]) {
-      const value = view.getByTestId(tile).querySelector("[data-testid=stat-value]")!.textContent;
-      expect(value, tile).toBe(READING_SHORT);
+      expect(view.getByTestId(tile).querySelector("[data-testid=stat-value]"), tile).toBeNull();
+      expect(view.getByTestId(tile).querySelector("[data-testid=stat-hold]"), tile).toBeTruthy();
     }
   });
 });

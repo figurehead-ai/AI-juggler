@@ -95,7 +95,7 @@ describe("LoadingState", () => {
     }
     draw("loading", true);
     expect(screen.getByTestId("skeleton")).toBeTruthy();
-    expect(screen.getByTestId("loading-slow").textContent).toBe("Still loading…");
+    expect(screen.getByTestId("loading-slow").textContent).toBe("Still loading the apps…");
   });
 
   it("an error in plain words with Retry; empty its own words", () => {

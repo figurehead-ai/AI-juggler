@@ -49,6 +49,7 @@ function homeFilter(tab: string, state: string | null): string | null {
 /** The stream as data: its live region's ref is drawn apart (AJ-E3707 R4). */
 type FeedData = Omit<FeedStream, "live">;
 import type { FeedFiltersInfo, FeedItemInfo } from "../lib/ipc/feed";
+import { Bone } from "./skeleton";
 
 /** Cards a stacked Home shows before Show more. */
 const STACKED_CARDS = 12;
@@ -61,10 +62,10 @@ function Skeleton(): JSX.Element {
     <div aria-hidden="true" className="flex flex-col gap-1" data-testid="feed-skeleton">
       {Array.from({ length: 6 }, (_, at) => (
         <div key={at} className="flex gap-3 px-3 py-2.5">
-          <span className="size-5 shrink-0 rounded-md bg-skeleton motion-safe:animate-pulse" />
+          <Bone className="size-5 shrink-0 rounded-md" />
           <span className="flex flex-1 flex-col gap-1.5">
-            <span className="h-3 w-40 rounded bg-skeleton motion-safe:animate-pulse" />
-            <span className="h-3.5 w-4/5 rounded bg-skeleton motion-safe:animate-pulse" />
+            <Bone className="h-3 w-40 rounded" />
+            <Bone className="h-3.5 w-4/5 rounded" />
           </span>
         </div>
       ))}

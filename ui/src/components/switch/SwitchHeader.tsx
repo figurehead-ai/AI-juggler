@@ -14,6 +14,7 @@ import { toolSpec } from "../../lib/tools";
 import { destinationsOf, type Destination } from "./WhereChoice";
 import { LoadingState } from "../LoadingState";
 import { useLoadDeadline, type LoadState } from "../../lib/loading";
+import { Bone } from "../skeleton";
 
 type Icon = (props: SVGProps<SVGSVGElement>) => JSX.Element;
 
@@ -181,12 +182,14 @@ export function Checking({ target, state = "loading", failed, onRetry = () => {}
       onRetry={onRetry}
       skeleton={
         <div className="flex flex-col gap-4" aria-busy="true" data-testid="switch-checking">
-          <p className="text-body text-ink-2" data-testid="switch-preflighting">
+          {/* The switch the user just asked for, said at once: an action's
+              own progress (data-progress), beside the check's skeleton. */}
+          <p className="text-body text-ink-2" data-testid="switch-preflighting" data-progress="">
             Checking the switch to {target}…
           </p>
           <div aria-hidden="true" className="flex flex-col gap-3 rounded-card bg-accent-soft px-4 py-4">
             {[72, 88, 64].map((width) => (
-              <span key={width} className="h-3 rounded-full bg-skeleton" style={{ width: `${width}%` }} />
+              <Bone key={width} className="h-3 rounded-full" style={{ width: `${width}%` }} />
             ))}
           </div>
         </div>

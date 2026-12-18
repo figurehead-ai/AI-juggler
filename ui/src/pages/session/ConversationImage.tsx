@@ -173,7 +173,7 @@ function Thumb({ image, feed }: { image: TurnImageInfo; feed: FeedRef | null }):
     );
   }
   if (!loaded) {
-    return <output ref={setNode} style={box} className={frame + " motion-safe:animate-pulse"} data-testid="conversation-image" data-state="waiting" aria-label="A picture, loading" />;
+    return <output ref={setNode} style={box} className={frame + " skeleton-bone"} data-bone="" aria-busy="true" data-testid="conversation-image" data-state="waiting" aria-label="A picture, loading" />;
   }
   return (
     <>

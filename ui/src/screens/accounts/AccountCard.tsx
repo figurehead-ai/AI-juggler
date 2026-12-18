@@ -40,6 +40,7 @@ import { OutLine, type OutTarget } from "./OutFilter";
 import { accountMark } from "../../lib/room-mark";
 import { OWN_APP_ID } from "../../components/AppIcon";
 import { appOfSession, type AppRef } from "../../lib/app-of";
+import { Bone } from "../../components/skeleton";
 
 const LIVE = ["starting", "running", "waiting_user", "stuck", "quota_blocked"];
 
@@ -228,7 +229,7 @@ export function AccountCard(props: AccountCardProps): JSX.Element {
           {/* D-62 (AJ-E3202 req. 4): its Apps said different things; chosen once on its Settings. */}
           <ChooseChip sub={sub} onOpen={() => openAccount(sub.account_id!, "settings")} />
           {/* Every App listed below: its folders and the desktop Apps on them (walk A2). */}
-          {appCount === null && appsState === "loading" && !signedOut && <span aria-hidden="true" className="h-3 w-36 animate-pulse rounded bg-skeleton" data-testid="account-profiles-count-pending" />}
+          {appCount === null && appsState === "loading" && !signedOut && <Bone className="h-3 w-36 rounded" testId="account-profiles-count-pending" />}
           {appCount !== null && appCount > 1 && !signedOut && (
             <span className="text-meta text-muted" data-testid="account-profiles-count">
               {appCount} apps share this account

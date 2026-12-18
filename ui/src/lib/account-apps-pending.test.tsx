@@ -102,7 +102,7 @@ describe("an Account's Apps row: loading, empty, error (AJ-E1552)", () => {
     expect(screen.getByTestId("account-apps-pending")).toBeTruthy();
     expect(screen.queryByTestId("loading-slow")).toBeNull();
     act(() => void vi.advanceTimersByTime(3_000));
-    expect(screen.getByTestId("loading-slow").textContent).toBe("Still loading…");
+    expect(screen.getByTestId("loading-slow").textContent).toBe("Still loading this account's apps…");
     act(() => void vi.advanceTimersByTime(9_000));
     expect(screen.queryByTestId("account-apps-pending")).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain("Couldn't load this account's apps.");

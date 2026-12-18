@@ -4,7 +4,7 @@
  * one keyboard stop that reads its marks aloud, the empty state keeps the
  * frame, "Show as table" shows the numbers, and colour follows the entity.
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ChartBody, Legend, TableView } from "./ChartCard";
 import { Donut } from "./Donut";
@@ -177,23 +177,23 @@ describe("charts", () => {
     expect(screen.getByTestId("stat-delta").textContent).toContain("down 20% on the 30 days before");
   });
 
-  it("a stat tile whose first figures are on their way keeps its change line's and sparkline's space, hidden from readers (0.3.4)", () => {
+  it("a stat tile whose first figures are on their way is its skeleton: its label real, its figure, change and trend as bones, hidden from readers (0.3.4, the standing loading rule)", () => {
     const view = render(<StatTile label="Tokens" value={null} unit="tokens" holdSpace testId="waiting" />);
     const tile = view.getByTestId("waiting");
-    // The value's row, a held change line and a held sparkline.
-    expect(tile.children).toHaveLength(4);
-    // AJ-E1552: the held change line is LoadingState's skeleton (hidden
-    // from readers; only a "Still loading…" would be read).
-    const [held, sparkline] = [...tile.children].slice(2);
-    expect(held?.querySelector("[data-testid='stat-hold']")?.getAttribute("aria-hidden")).toBe("true");
-    expect(held?.textContent?.trim()).toBe("");
-    expect(sparkline?.getAttribute("aria-hidden")).toBe("true");
+    expect(tile.getAttribute("aria-busy")).toBe("true");
+    expect(tile.textContent).toContain("Tokens");
+    // The figure, its change line and its trend hold their places as the
+    // kit's bones; nothing reads "—".
+    expect(within(tile).getByTestId("stat-hold")).toBeTruthy();
+    expect(within(tile).getByTestId("spark-skeleton").getAttribute("aria-hidden")).toBe("true");
+    expect(tile.querySelectorAll("[data-bone]").length).toBeGreaterThanOrEqual(3);
+    expect(tile.textContent).not.toContain("—");
     expect(screen.queryByTestId("stat-delta")).toBeNull();
     // With its figures, the real ones take those places.
     view.rerender(<StatTile label="Tokens" value={10} unit="tokens" before={5} period="last week" trend={[1, 2, 3]} holdSpace testId="waiting" />);
     expect(screen.getByTestId("stat-delta")).toBeTruthy();
     expect(screen.getByTestId("sparkline")).toBeTruthy();
-    expect(tile.querySelectorAll("[aria-hidden='true'].bg-skeleton")).toHaveLength(0);
+    expect(view.getByTestId("waiting").querySelectorAll("[data-bone]")).toHaveLength(0);
   });
 
   it("a share bar is the item against the biggest, its percentage of the total", () => {

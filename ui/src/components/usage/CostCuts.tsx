@@ -14,6 +14,7 @@ import { useCached } from "../../lib/usage/cached";
 import { cutRange, type RangeId } from "../../lib/usage/range";
 import { useMinute } from "./useUsage";
 import { Section } from "../charts/ChartCard";
+import { TableSkeleton } from "../skeleton";
 import { StatTile } from "../charts/StatTile";
 import { exact, short, usdWords } from "../charts/scale";
 import { IconMoney, IconTokens } from "./controls";
@@ -47,7 +48,7 @@ export function perTask(cut: UsageCutInfo): number | null {
 }
 
 /** The two tiles: per finished task, and crashed or stuck. */
-export function CostCutTiles({ data, input, projects, labels }: { data: UsageCostCutsInfo | null; input: UsageQueryInput; projects?: Map<string, string>; labels?: Map<string, string> }): JSX.Element {
+export function CostCutTiles({ data, loading = data === null, input, projects, labels }: { data: UsageCostCutsInfo | null; loading?: boolean; input: UsageQueryInput; projects?: Map<string, string>; labels?: Map<string, string> }): JSX.Element {
   const [wasted, setWasted] = useState(false);
   const finished = data?.finished;
   const per = finished ? perTask(finished) : null;
@@ -67,7 +68,7 @@ export function CostCutTiles({ data, input, projects, labels }: { data: UsageCos
             ? `${short(tokens ?? 0, "tokens")} tokens a task · ${finished.count} finished${data && data.unknown_endings > 0 ? ` · not counting ${data.unknown_endings} ${data.unknown_endings === 1 ? "session" : "sessions"} with no known ending` : ""}`
             : "A session that ended on its own as finished"
         }
-        holdSpace={data === null}
+        loading={loading}
         testId="tile-per-task"
       />
       <StatTile
@@ -84,7 +85,7 @@ export function CostCutTiles({ data, input, projects, labels }: { data: UsageCos
             </button>
           ) : undefined
         }
-        holdSpace={data === null}
+        loading={loading}
         testId="tile-wasted"
       />
       {wasted && data && <WastedSheet input={input} count={data.wasted.count} projects={projects} labels={labels} onClose={() => setWasted(false)} />}
@@ -103,7 +104,7 @@ function priceWords(row: UsageAccountCostInfo): string {
 const LIST_PRICE = "list price";
 
 /** Each Account: tokens, ~cost, its top project, how sure the price is. */
-export function CostByAccount({ data, busy, className = "" }: { data: UsageCostCutsInfo | null; busy: boolean; className?: string }): JSX.Element {
+export function CostByAccount({ data, busy, loading = data === null, className = "" }: { data: UsageCostCutsInfo | null; busy: boolean; loading?: boolean; className?: string }): JSX.Element {
   const host = useActionHost();
   const [sort, setSort] = useState<SortBy>("cost");
   const rows = useMemo(() => {
@@ -123,9 +124,11 @@ export function CostByAccount({ data, busy, className = "" }: { data: UsageCostC
     </th>
   );
   return (
-    <Section title="Cost by account" icon={<IconMoney />} sub={data ? priceListWords(data.prices) : "at list prices"} className={className} busy={busy} testId="cost-by-account">
-      {rows.length === 0 ? (
-        <p className="py-6 text-center text-meta text-ink-2">{data ? "No usage in this range yet." : "Reading usage…"}</p>
+    <Section title="Cost by account" icon={<IconMoney />} sub={data ? priceListWords(data.prices) : "at list prices"} className={className} busy={busy} loading={loading} testId="cost-by-account">
+      {loading ? (
+        <TableSkeleton columns={[{}, { width: "w-24", numeric: true }, { width: "w-24", numeric: true }, { width: "w-[14rem]" }]} rows={3} py="py-2.5" testId="cost-by-account-skeleton" />
+      ) : rows.length === 0 ? (
+        <p className="py-6 text-center text-meta text-ink-2">{data ? "No usage in this range yet." : "Couldn't read the cost cuts."}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-body">

@@ -43,6 +43,7 @@ import {
 } from "../../lib/ipc/messages";
 import { Compose, type Member } from "./Compose";
 import { KIND_WORDS, THREAD_WORDS, heldChoices, hopWords, recipientWords, when, type HeldAnswer } from "./words";
+import { Bone } from "../../components/skeleton";
 
 type Answer = HeldAnswer;
 
@@ -206,8 +207,8 @@ export function ThreadView({ threadId, poolId, members, now }: { threadId: strin
         what="this thread"
         skeleton={
           <output className="flex flex-col gap-3 p-4" aria-label="Loading the thread" data-testid="thread-skeleton">
-            <span className="h-12 w-2/3 rounded-2xl bg-skeleton motion-safe:animate-pulse" />
-            <span className="ml-auto h-10 w-1/2 rounded-2xl bg-skeleton motion-safe:animate-pulse" />
+            <Bone className="h-12 w-2/3 rounded-2xl" />
+            <Bone className="ml-auto h-10 w-1/2 rounded-2xl" />
           </output>
         }
         empty={null}

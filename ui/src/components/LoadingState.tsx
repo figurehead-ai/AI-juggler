@@ -1,6 +1,9 @@
 /**
  * AJ-E1552 — what a read shows in each of its states (lib/loading): its
- * skeleton only while it loads, with "Still loading…" once it is slow;
+ * skeleton only while it loads (built from the skeleton kit,
+ * components/skeleton), with a quiet line laid inside it once it is slow
+ * ("Still loading the sessions…", or the site's own words with real
+ * context), so nothing moves;
  * an error in plain words with Retry; its own empty state; else what it
  * read. The one place a skeleton is drawn for a read, so none is drawn
  * because a list is empty or a value is null.
@@ -8,10 +11,13 @@
 import type { JSX, ReactNode } from "react";
 import type { LoadState } from "../lib/loading";
 import { Button } from "./primitives";
+import { SlowNote } from "./skeleton";
 
 export function LoadingState({
   state,
   slow = false,
+  slowWords,
+  slowPlace = "over",
   what,
   skeleton,
   empty,
@@ -22,6 +28,13 @@ export function LoadingState({
   state: LoadState;
   /** Still loading after 3 s. */
   slow?: boolean;
+  /** What is happening, said once it is slow, with real context where
+   * the site has some ("Reading 13 apps' session files…"); default
+   * "Still loading <what>…". */
+  slowWords?: string;
+  /** "over": laid over the skeleton's foot (no shift); "below": under a
+   * skeleton too small to hold it (a chip's bar). */
+  slowPlace?: "over" | "below";
   /** What is read, in words ("this account's apps"). */
   what: string;
   /** Drawn only while it loads. */
@@ -37,13 +50,9 @@ export function LoadingState({
 }): JSX.Element {
   if (state === "loading") {
     return (
-      <div className="flex flex-col gap-1" data-testid="loading-state" data-state="loading">
+      <div className="relative flex flex-col" aria-busy="true" data-testid="loading-state" data-state="loading">
         {skeleton}
-        {slow && (
-          <output className="block px-2 text-label text-muted" data-testid="loading-slow">
-            Still loading…
-          </output>
-        )}
+        {slow && <SlowNote place={slowPlace}>{slowWords ?? `Still loading ${what}…`}</SlowNote>}
       </div>
     );
   }

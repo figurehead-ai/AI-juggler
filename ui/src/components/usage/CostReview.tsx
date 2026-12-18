@@ -17,7 +17,7 @@ import { useCached } from "../../lib/usage/cached";
 import { newTokens } from "../../lib/usage/tokens";
 import { firstDayOfWeek, lastFullWeek, weekWords } from "../../lib/usage/week";
 import { CostByAccount, CostCutTiles } from "./CostCuts";
-import { SessionRow, SessionsHeader } from "./TopLists";
+import { SessionRow, SessionRowsSkeleton, SessionsHeader } from "./TopLists";
 import { useFolderAppName } from "../../lib/apps";
 
 export function CostReview({ onClose, now = Date.now(), firstDay = firstDayOfWeek() }: { onClose: () => void; now?: number; firstDay?: number }): JSX.Element {
@@ -54,7 +54,7 @@ export function CostReview({ onClose, now = Date.now(), firstDay = firstDayOfWee
                 before={data?.previous.usd ?? null}
                 better="down"
                 period="the week before"
-                holdSpace={data === null}
+                loading={data === null}
                 testId="review-cost"
               />
               <StatTile
@@ -64,7 +64,7 @@ export function CostReview({ onClose, now = Date.now(), firstDay = firstDayOfWee
                 unit="tokens"
                 before={data ? newTokens(data.previous.tokens) : null}
                 period="the week before"
-                holdSpace={data === null}
+                loading={data === null}
                 testId="review-tokens"
               />
             </div>
@@ -75,6 +75,7 @@ export function CostReview({ onClose, now = Date.now(), firstDay = firstDayOfWee
                 The five costliest sessions
               </h3>
               <SessionsHeader />
+              {data === null && <SessionRowsSkeleton />}
               <ul>
                 {costliest.map((row) => (
                   <li key={`${row.profile}:${row.id}`}>

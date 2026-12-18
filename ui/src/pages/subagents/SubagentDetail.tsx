@@ -19,6 +19,8 @@ import { Box, Kv, ProcessesBox, ResultBox, StopBox, TaskBox, UsageBox } from "./
 import { FOLLOW_MS } from "./useSubagentRows";
 import { agoWords } from "../../lib/time-words";
 import { kindWords, modelWords, statusOf, timeWords, titleOf, tokenWords } from "./words";
+import { Bone } from "../../components/skeleton";
+import { TextBone, TextLines } from "../../components/skeleton";
 
 /** Files listed before "Show all". */
 const FILES_SHOWN = 5;
@@ -106,7 +108,7 @@ export function SubagentDetail({
         ))}
         <span aria-hidden="true">›</span>
         <span className="min-w-0 truncate font-medium text-ink" aria-current="page">
-          {agent ? titleOf(agent) : "…"}
+          {agent ? titleOf(agent) : <Bone className="inline-block h-2.5 w-32 rounded align-middle" />}
         </span>
         <span className="ml-auto hidden shrink-0 sm:inline">Esc to go back</span>
       </nav>
@@ -117,8 +119,15 @@ export function SubagentDetail({
           what="this subagent"
           skeleton={
             <output className="flex flex-col gap-3" aria-label="Loading the subagent" data-testid="subagent-detail-skeleton">
-              <span className="h-8 w-2/3 rounded-lg bg-skeleton motion-safe:animate-pulse" />
-              <span className="h-40 rounded-card bg-skeleton motion-safe:animate-pulse" />
+              {/* Its page as it lands: its title and line, then its turns. */}
+              <span className="flex flex-col gap-1">
+                <TextBone size="title" width="w-2/3" />
+                <TextBone size="meta" width="w-1/3" />
+              </span>
+              <span className="flex flex-col gap-3 rounded-card bg-surface p-card">
+                <TextLines lines={3} />
+                <TextLines lines={2} last="w-2/5" />
+              </span>
             </output>
           }
           empty={

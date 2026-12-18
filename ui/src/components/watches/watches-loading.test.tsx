@@ -57,7 +57,7 @@ describe("the watch list", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SLOW_MS);
     });
-    expect(screen.getByTestId("loading-slow").textContent).toBe("Still loading…");
+    expect(screen.getByTestId("loading-slow").textContent).toBe("Still loading the watches…");
   });
 
   it("empty: its starters, no skeleton", async () => {

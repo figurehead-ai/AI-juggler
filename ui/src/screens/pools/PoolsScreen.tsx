@@ -37,6 +37,7 @@ import { poolMembers } from "../../lib/ipc/pools";
 import { useMemberLabel } from "../../pages/pool/pool-page-reads";
 import { DeletePool, PoolCard, RenamePool } from "./PoolCard";
 import { useVisitOrder } from "./visit-order";
+import { Bone } from "../../components/skeleton";
 
 /** X2: how many of the first cards' pools are read ahead, and when. */
 const WARM_FIRST = 4;
@@ -93,9 +94,9 @@ function SkeletonCards(): JSX.Element {
     <PageGrid min={280} testId="pools-loading">
       {Array.from({ length: 3 }, (_, n) => (
         <output key={n} className="flex flex-col gap-3 rounded-card border border-hairline bg-surface p-3" aria-label="Reading the pools">
-          <span className="h-[92px] rounded-lg bg-skeleton motion-safe:animate-pulse" />
-          <span className="h-4 w-2/3 rounded bg-skeleton motion-safe:animate-pulse" />
-          <span className="h-3 w-1/2 rounded bg-skeleton motion-safe:animate-pulse" />
+          <Bone className="h-[92px] rounded-lg" />
+          <Bone className="h-4 w-2/3 rounded" />
+          <Bone className="h-3 w-1/2 rounded" />
         </output>
       ))}
     </PageGrid>
