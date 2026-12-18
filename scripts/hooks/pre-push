@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# What a push needs (the maintainer, 2026-12-14: a push to a branch saves
-# work; the gate is the merge to main, and CI runs on main after it):
+# What a push needs (the maintainer, 2026-12-14 and D-199: a push to a
+# branch saves work and starts CI on its pull request; the gate is the
+# merge to main):
 # - To main: a commit `scripts/preflight.sh --full` passed (its stamp says
-#   `mode=full`). Release PRs reach main through scripts/release_merge.sh,
-#   which asks the same of the PR's head.
+#   `mode=full`). Nothing goes to main this way in the normal flow: pull
+#   requests reach main through scripts/merge_pr.sh (`just merge`), which
+#   asks for GitHub's CI on the head and this hook's static stamp.
 # - To any other branch: a commit some preflight passed (any mode), or
 #   else this hook runs `scripts/preflight.sh --static` on it here: the
 #   release notes, fmt, the lints, the dead- and copied-code check, and

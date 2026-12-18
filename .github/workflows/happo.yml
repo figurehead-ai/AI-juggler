@@ -14,8 +14,11 @@ name: Happo
 # it doesn't run here. Never run `happo` locally.
 
 on:
-  # Every commit on main gets a report. No pull request runs it: CI runs
-  # after a merge to main only (ci.yml's `on:` says why).
+  # Every pull request into main gets a report against main, and every
+  # commit on main one for the next to compare with (D-199: features merge
+  # into main on a green pull request).
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
 

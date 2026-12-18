@@ -88,9 +88,10 @@ the fidelity register's routes whose tool moved to a new major on this Mac,
 and the shape checks AI Juggler found failing, each to be re-checked in the
 lab before the release. It reports and never changes the exit code.
 
-CI reports it on a release pull request, the nightly before it builds a
-new minor (x.y.0), and promote.yml before beta; preflight prints its first
-line on release/* branches. promote.yml's Beta and Stable runs fail on it.
+The nightly reports it for the version it cuts (D-199: features merge
+into main one by one, and each night's version is held to the roadmap
+up to it), promote.yml fails Beta and Stable on it, and preflight prints
+its first line when a change touches the roadmap or the tasks.
 (The cause, 2026-11-06: 0.4.0 shipped to beta with all of E20 and part of
 E33 not built, because nothing compared the roadmap with the task
 statuses. D-83 then failed every release pull request on it; D-99 moved
@@ -679,8 +680,6 @@ def run(args: list[str]) -> int:
         print(__doc__)
         return 2
     mode, version = args
-    # A rebuilt release branch (release/X.Y.Z-<word>, D-101) is X.Y.Z.
-    version = re.sub(r"^(\d+\.\d+\.\d+)-[a-z0-9-]+$", r"\1", version)
     minor = ".".join(version.split(".")[:2])
     parts = version.split(".")
     # A patch is held to the patches up to it; a minor alone, or a

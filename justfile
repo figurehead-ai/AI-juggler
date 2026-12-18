@@ -146,15 +146,16 @@ test-packages +packages:
 # ADR-0025: release notes, the static checks (stops at a failure), the
 # tests of the packages the change can affect, vitest and the UI build,
 # at low priority on a snapshot of the commit; GitHub runs every gate.
-# Stamps the commit for scripts/hooks/pre-push.
-# The fast local check of HEAD before a push to main or release/*.
+# Stamps the commit for scripts/hooks/pre-push and `just merge`.
 preflight base="origin/main":
     ./scripts/preflight.sh --base {{base}}
 
 # `just verify`, the UI job, the world model's budgets, and the visual and
-# a11y gates when ui/ changed. Heavy: for when GitHub can't be used.
-# The old whole-of-CI run on this Mac, stamped like `preflight`. The gate
-# of a push to main and of a release's merge (`just release-merge PR`).
+# a11y gates when ui/ changed. Heavy (hours), opt-in: the old whole-of-CI
+# run on this Mac, stamped like `preflight`, for when GitHub can't be
+# used. A merge never needs it (D-199): GitHub's CI on the pull request
+# and `preflight-static` are the merge's gate.
+# The whole of CI on this Mac (hours; opt-in, never needed for a merge).
 preflight-full base="origin/main":
     ./scripts/preflight.sh --full --base {{base}}
 
@@ -166,13 +167,20 @@ linux-clippy:
 
 # What the pre-push hook runs on a push to any branch but main: the notes,
 # the static checks, the UI's lint and the copied-code check; no tests.
+# The local half of the merge's gate (`just merge`).
 preflight-static base="origin/main":
     ./scripts/preflight.sh --static --base {{base}}
 
-# A release's merge: ready, then a merge commit pinned to its head, only
-# when preflight-full passed that head (docs/RELEASING.md).
-release-merge pr *args:
-    ./scripts/release_merge.sh {{pr}} {{args}}
+# Ready, then a merge commit pinned to its head, only when GitHub's CI
+# passed that head (verify; Happo's review when it posted one) and a
+# local preflight (`preflight-static` at least) did. `--rerun-failed`
+# re-runs only the failed jobs; `--dry-run` says what it would do.
+# Nightly cuts the next version from main each night (nightly.yml).
+# Merge a feature or fix's pull request into main (D-199; docs/RELEASING.md).
+merge pr *args:
+    ./scripts/merge_pr.sh {{pr}} {{args}}
+
+alias release-merge := merge
 
 # The light check (2026-11-11: CI is the heavy gate and builds the
 # release candidate): static, the changed packages' tests, vitest for the
@@ -181,8 +189,8 @@ release-merge pr *args:
 preflight-light *args:
     ./scripts/preflight.sh --light {{args}}
 
-# The pre-push hook: the static checks on a push to any branch, and
-# preflight-full on a push to main.
+# The pre-push hook: the static checks on a push to any branch; a direct
+# push to main (never the way in: `just merge`) needs preflight-full.
 hooks:
     git config core.hooksPath scripts/hooks
 

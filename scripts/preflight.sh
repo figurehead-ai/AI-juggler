@@ -60,8 +60,9 @@
 #   ($(git rev-parse --git-common-dir)/aij-preflight/<sha>, `mode=…`):
 #   scripts/hooks/pre-push lets a commit through to main only with
 #   `mode=full`, and to any other branch with any mode;
-#   scripts/release_merge.sh merges a release PR only when its head has
-#   `mode=full`.
+#   scripts/merge_pr.sh (`just merge`) merges a pull request whose head
+#   has any mode's stamp (every mode runs the static checks) and passed
+#   GitHub's CI (D-199: the full preflight is opt-in).
 #
 # Usage: scripts/preflight.sh [--base REF] [--commit SHA] [--static | --light | --full] [--linux]   (default base: origin/main)
 set -uo pipefail
@@ -190,9 +191,9 @@ finish() {
   printf 'result: passed in %ss\n' "$total" >> "$SUMMARY"
   printf '%s %s mode=%s tests=%s ui=%s base=%s\n' "$SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$MODE" "$TESTS" "$UI" "$BASE" > "$STAMPS/$SHA"
   if [ "$MODE" = full ]; then
-    echo "preflight: all passed in ${total}s; ${SHA:0:12} may be pushed to main and merged (scripts/release_merge.sh); CI runs every gate on main after the merge."
+    echo "preflight: all passed in ${total}s; ${SHA:0:12} may be pushed and merged (\`just merge PR\` once its pull request's CI passed)."
   else
-    echo "preflight: all passed in ${total}s ($MODE); ${SHA:0:12} may be pushed to any branch but main. Main and the merge need \`--full\` on this commit."
+    echo "preflight: all passed in ${total}s ($MODE); ${SHA:0:12} may be pushed to any branch but main, and merged once its pull request's CI passed (\`just merge PR\`)."
   fi
   exit 0
 }
@@ -206,11 +207,13 @@ if ! git rev-parse -q --verify "$BASE" >/dev/null \
 fi
 
 step "release notes (as the nightly checks)" ./scripts/release_notes_changed.sh "$BASE"
-# On a release branch, say what of its roadmap scope is still open (report
-# only; the Stable promotion alone fails on it, D-99).
-BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-if [[ "$BRANCH" == release/* ]]; then
-  python3 scripts/release_scope.py report "${BRANCH#release/}" | head -1 | sed 's/^/  /'
+# When the change touches the roadmap or the tasks, say what of the next
+# version's roadmap scope is still open (report only; the promotions fail
+# on it, D-99, D-155). The next version is the one the next Nightly cuts
+# from main (D-199).
+if [ -n "$(git diff --name-only "$BASE" HEAD -- docs/plan/ROADMAP.md docs/tasks 2>/dev/null)" ]; then
+  NEXT="$(git tag -l 'v*' | python3 scripts/release_version.py next 2>/dev/null || true)"
+  [ -n "$NEXT" ] && python3 scripts/release_scope.py report "$NEXT" | head -1 | sed 's/^/  /'
 fi
 # verify-static fails where ui/node_modules is missing (this snapshot)
 # unless told the UI typecheck and the dead- and copied-code check run

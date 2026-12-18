@@ -86,16 +86,18 @@ pnpm --dir ui build                      # typecheck + production bundle
 pnpm --dir ui exec playwright test       # visual states + a11y (for UI changes)
 ```
 
-CI runs every one of them after a merge to `main`, split across GitHub's
-runners ([ADR-0025](docs/adr/0025-heavy-gates-on-github-runners.md)); it
-doesn't run on pull requests, so the local checks are the gate before a
-merge, and Nightly builds only a commit CI passed.
-No workflow runs on a pull request; a change to `.github/` or
-`config/remote/` gets actionlint, zizmor and the configuration's dry run
-in the local checks instead. The pre-push hook runs only the static
-checks on a push to any branch but `main` (minutes; never skipped); a push to `main`, and a release's merge,
-need `just preflight-full` on that exact commit. To run the tests before a
-push, use the fast local check:
+CI runs them on every pull request into `main` and again, in full, after
+the merge, split across GitHub's runners
+([ADR-0025](docs/adr/0025-heavy-gates-on-github-runners.md)); Nightly
+builds only a commit CI passed. Each feature or fix is its own branch and
+merges into `main` as soon as its pull request is green (D-199). A change
+to `.github/` or `config/remote/` also gets actionlint, zizmor and the
+configuration's dry run in the local checks. The pre-push hook runs the
+static checks on a push to any branch but `main` (minutes; never
+skipped), and the merge (`just merge <PR>`) needs that local stamp plus
+GitHub's CI green on the pull request's head; the full local preflight
+(`just preflight-full`, hours) is opt-in. To run the tests before a push,
+use the fast local check:
 
 ```bash
 just hooks       # once: the pre-push hook (static checks; main needs preflight-full)
@@ -175,11 +177,13 @@ a PR.
   scoped with the epic and task, e.g. `feat(e3/AJ-E309): …`.
 - **PRs:** small and focused, described by the user-facing change. Link
   the issue or task. Fill in the PR template's Definition of Done.
-- **Merging:** squash-merge after review and a passed full preflight
-  (`just preflight-full`); CI runs on `main` after the merge, and anything
-  red there is fixed at once. `main` must always build. Release PRs
-  (`release/*` into `main`) are merged as merge commits
-  (docs/RELEASING.md).
+- **Merging:** one branch per feature or fix, merged into `main` as soon
+  as it's done, with `just merge <PR>`: a merge commit pinned to the head
+  GitHub's CI passed and the local static checks stamped
+  (docs/RELEASING.md). A failed CI job reruns alone (`just merge <PR>
+  --rerun-failed`). CI runs on `main` again after the merge, and anything
+  red there is fixed at once. `main` must always build. There are no
+  release branches: Nightly cuts the next version from `main` each night.
 - **AI-assisted contributions** are welcome. You are responsible for
   every line you submit: review it, test it, and make sure it follows
   these rules (especially the no-personal-data rule).

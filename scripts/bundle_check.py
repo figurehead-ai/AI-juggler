@@ -76,17 +76,20 @@ def accepted_versions(local: bool) -> list[str]:
 
 
 def expected_version() -> str | None:
-    """The version the build must show: AIJ_EXPECT_VERSION; else, on a
-    release/X.Y.Z[-word] checkout, X.Y.Z (what CI stamps, scripts/ci/rc_version.sh:
-    fetch_rc checks a fetched RC here); else the workspace's Cargo version."""
+    """The version the build must show: AIJ_EXPECT_VERSION; else the next
+    release after this checkout's tags (what CI stamps, scripts/ci/rc_version.sh,
+    the version the next Nightly cuts from main, D-199: fetch_rc checks a
+    fetched RC here); else the workspace's Cargo version."""
     wanted = os.environ.get("AIJ_EXPECT_VERSION")
     if wanted:
         return wanted
     import subprocess
-    branch = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--abbrev-ref", "HEAD"],
-                            capture_output=True, text=True, check=False).stdout.strip()
-    if m := re.fullmatch(r"release/(\d+\.\d+\.\d+)(?:-[a-z0-9-]+)?", branch):
-        return m.group(1)
+    tags = subprocess.run(["git", "-C", str(ROOT), "tag", "-l", "v*"],
+                          capture_output=True, text=True, check=False).stdout
+    nxt = subprocess.run([sys.executable, str(ROOT / "scripts" / "release_version.py"), "next"],
+                         input=tags, capture_output=True, text=True, check=False)
+    if nxt.returncode == 0 and re.fullmatch(r"\d+\.\d+\.\d+", nxt.stdout.strip()):
+        return nxt.stdout.strip()
     return workspace_version()
 
 

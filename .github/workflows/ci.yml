@@ -22,19 +22,20 @@ name: CI
 # skipped by its `if:` reports success to the ruleset, so a docs-only
 # change passes every required check with only the lints run.
 
-# CI runs after a merge to main, never on a pull request (the maintainer,
-# 2026-12-14): a release branch takes many pushes while its work lands,
-# and a run on each one spent GitHub's runners on commits nobody merges.
-# The gate before a merge is local: the pre-push hook's preflight on every
-# push to release/*, and the full preflight on a still tree before the
-# merge (docs/RELEASING.md). What only GitHub's runners prove (Linux,
-# Windows, the release candidate's build) is proven here after the merge;
-# anything red is fixed on the release branch and merged again, and
-# Nightly builds only a commit this workflow passed (nightly.yml's
-# ci-green job). The pull-request branches below (`pull_request` events,
-# a PR's base) stay for a run started by hand on one and are otherwise
-# idle.
+# Every pull request into main runs here before it may merge, and main
+# runs again after the merge (the maintainer's release model, 2026-12-18,
+# D-199): each feature or fix is its own branch and merges into main as
+# soon as its pull request is green, and Nightly cuts a version from main
+# (nightly.yml). A pull request runs what its change needs (`plan`, D-99
+# point 2), on GitHub's free runners for a public repository, macOS for
+# what ships; `just merge` (scripts/merge_pr.sh) merges only a head
+# whose `verify` passed here and whose `--static` passed locally. A push
+# to main is a full run, so Nightly builds only a commit every gate
+# passed (nightly.yml's ci-green job). A pull request from a fork runs
+# with a read-only token and no secret (nothing here uses one).
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   # Every night every job runs on main whatever the push skipped (below),
@@ -63,13 +64,11 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: short
   # A full run: every gate must run and pass, none may be skipped as
-  # unaffected. Every push and weekly run, every pull request into a
-  # release/* branch, and every release/* pull request (a release is
-  # proved whole). Other pull requests, into main included, run what
-  # their change needs (D-99 point 2). Worked out from the event itself,
-  # not from `plan`, so the jobs that judge the run (verify, visual, a11y,
-  # full-run) don't trust the job they judge.
-  FULL: ${{ github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/') || startsWith(github.head_ref, 'release/') }}
+  # unaffected. Every push to main and every nightly run; a pull request
+  # runs what its change needs (D-99 point 2). Worked out from the event
+  # itself, not from `plan`, so the jobs that judge the run (verify,
+  # visual, a11y, full-run) don't trust the job they judge.
+  FULL: ${{ github.event_name != 'pull_request' }}
 
 # The token reads only (CodeQL actions/missing-workflow-permissions): the
 # visual job reads the PR's body; a job needing more says so itself.
@@ -318,14 +317,6 @@ jobs:
         run: |
           python3 scripts/visual_specs_check.py --selftest
           python3 scripts/visual_specs_check.py
-      # Report only (D-99): a release's scope is open while it is built and
-      # tried on nightly and beta; only the Stable promotion fails on it
-      # (promote.yml).
-      - name: What of the release's roadmap scope is still open (release_scope.py, report only)
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/') }}
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: python3 scripts/release_scope.py report "${HEAD_REF#release/}"
 
   # The Rust static checks, when the change builds (plan): fmt, clippy
   # (three variants), rustdoc, the generated stats types, cargo-deny,
@@ -1524,8 +1515,6 @@ jobs:
           key: ${{ runner.os }}-rc-release-cargo-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: ${{ runner.os }}-rc-release-cargo-
       - name: The version it ships as (stamped; bundle_check holds the app to it)
-        env:
-          HEAD_REF: ${{ github.head_ref || github.ref_name }}
         run: ./scripts/ci/rc_version.sh
       # D-131: the local-model helper's own workspace builds offline
       # (scripts/build_local_ai_helper.sh), from crates fetched here.

@@ -3,12 +3,18 @@
 # `beta` and `stable` GitHub environments require it). Nothing is
 # rebuilt: the channel's feed is pointed at the same build.
 #
-# Beta needs: the build exists, its user-facing notes
+# Beta takes the newest nightly that has had a few days of use (D-199,
+# the maintainer's release model, 2026-12-18): run it with no version and
+# it picks the newest build with 3+ days on nightly that is newer than
+# what Beta serves (scripts/promotion_rules.py pick); a version named is
+# held to the same days. Stable is promoted by hand only.
+#
+# Beta needs: the build exists, 3+ days on nightly, its user-facing notes
 # (docs/releases/X.Y.Z.md on main) pass the notes check, the
 # accessibility gate passed on the exact commit it was built from (a scan
 # CI already ran on that tree counts; otherwise it runs here), and
 # the D-24 requirements as D-99 amends them hold: no `blocker` issue is
-# open (beta promotes the tested nightly; its days of use are on beta).
+# open.
 # Stable also needs: the accessibility gate run here again, on the
 # commit, whatever CI ran; 7+ days on beta (D-114; a blocker fix on a
 # soaked base (D-138): 3+ days on its own beta tag, with the Stable candidate it
@@ -28,9 +34,10 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to promote (X.Y.Z, an existing build)"
+        description: "Version to promote (X.Y.Z, an existing build). Beta: leave empty for the newest nightly with 3+ days of use"
         type: string
-        required: true
+        required: false
+        default: ""
       channel:
         description: "Channel to move to it"
         type: choice
@@ -84,6 +91,8 @@ jobs:
       checks: read
       pull-requests: read
     outputs:
+      # The version promoted: the one asked for, or Beta's pick.
+      version: ${{ steps.check.outputs.version }}
       ref: ${{ steps.check.outputs.ref }}
       scanned: ${{ steps.scanned.outputs.on }}
       # The main commit the scope was checked on (the sign-off record's links).
@@ -103,6 +112,19 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # D-199: Beta with no version asked for takes the newest nightly
+          # with its days of use, newer than what Beta serves now.
+          if [ -z "$VERSION" ]; then
+            [ "$CHANNEL" = beta ] || { echo "::error::a stable promotion names its version"; exit 1; }
+            gh release list --repo "$REPO" --limit 100 --json tagName,publishedAt,isDraft > "$RUNNER_TEMP/releases.json"
+            serving="$(git tag -l 'beta/v*' | sed 's|^beta/v||' | sort -V | tail -1)"
+            VERSION="$(python3 scripts/promotion_rules.py pick "$RUNNER_TEMP/releases.json" \
+              "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$serving")" \
+              || { echo "::error::no nightly newer than Beta's ${serving:-(none)} has had 3+ days of use yet"; exit 1; }
+            echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+            echo "Beta's pick: $VERSION, the newest nightly with 3+ days of use (Beta serves ${serving:-nothing yet})." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$VERSION is not X.Y.Z"; exit 1; }
           ref="$(gh release view "v$VERSION" --repo "$REPO" --json targetCommitish --jq .targetCommitish)" \
             || { echo "::error::no build v$VERSION — nightly.yml makes builds"; exit 1; }
@@ -327,6 +349,8 @@ jobs:
       contents: write
     # The approval: the environment requires the maintainer.
     environment: ${{ inputs.channel }}
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -391,6 +415,8 @@ jobs:
     name: sign-off record
     needs: [check, promote]
     if: ${{ !cancelled() && inputs.channel == 'stable' && needs.promote.result == 'success' }}
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
