@@ -328,6 +328,11 @@ mod tests {
     /// The review's global-cap finding: a Busy answer (every keyless line
     /// together at its cap) is tried again after the least pause, never
     /// backed off; any other refusal is.
+    ///
+    /// Three waits or more in the second tell the least pause (100 ms) from
+    /// the back-off (600 ms or more, so at most two): a loaded Mac (load
+    /// 27, 0.5.10's full preflight) spent about 200 ms a round trip and
+    /// fitted five, under the old floor of six.
     #[cfg(unix)]
     #[test]
     fn busy_is_tried_again_after_the_least_pause_and_other_refusals_back_off() {
@@ -352,7 +357,7 @@ mod tests {
             Duration::ZERO,
         );
         assert!(
-            (6..=11).contains(&busy),
+            (3..=11).contains(&busy),
             "{busy} waits in a second when busy"
         );
         let limited = asked_in_a_second(
@@ -369,7 +374,7 @@ mod tests {
         let unattested = b"{\"refused\":\"unattested\",\"reason\":\"not yet\"}\n";
         let racing = asked_in_a_second(unattested, Duration::from_secs(60));
         assert!(
-            (6..=11).contains(&racing),
+            (3..=11).contains(&racing),
             "{racing} waits in a second in the start race"
         );
         let after = asked_in_a_second(unattested, Duration::ZERO);
