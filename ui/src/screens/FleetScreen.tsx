@@ -375,11 +375,11 @@ export function FleetScreen({
 
       <div className="flex min-w-0 flex-col gap-grid">
       {self === null ? (
-        // This Mac's card as it lands: its heading, its name with Rename,
+        // This computer's card as it lands: its heading, its name with Rename,
         // its line, and its facts (the standing loading rule).
-        <output className="block" aria-label="Loading this Mac" aria-busy="true" data-testid="fleet-this-mac-loading">
+        <output className="block" aria-label={`Loading ${THIS_MACHINE_IN_TEXT}`} aria-busy="true" data-testid="fleet-this-mac-loading">
         <Card className="flex flex-col gap-4 p-card">
-          <span className="sr-only">Loading this Mac</span>
+          <span className="sr-only">Loading {THIS_MACHINE_IN_TEXT}</span>
           <span aria-hidden="true" className="flex flex-col">
             <TextBone size="section" width="w-24" />
             <span className="mt-0.5 flex items-center gap-2">
