@@ -486,7 +486,7 @@ jobs:
       # sets it (scripts/ensure_swift_runtime.sh). The same flags in every
       # macOS test job, so nothing builds twice.
       - name: The Swift runtime on the rpath (as the local build)
-        run: echo "$(./scripts/ensure_swift_runtime.sh)" >> "$GITHUB_ENV"
+        run: ./scripts/ensure_swift_runtime.sh >> "$GITHUB_ENV"
       - name: Build every test binary once
         run: cargo nextest archive --workspace --archive-file "$RUNNER_TEMP/nextest.tar.zst"
       - name: The generated TypeScript types match the Rust (AJ-E2011)
@@ -598,7 +598,7 @@ jobs:
       # sets it (scripts/ensure_swift_runtime.sh). The same flags in every
       # macOS test job, so nothing builds twice.
       - name: The Swift runtime on the rpath (as the local build)
-        run: echo "$(./scripts/ensure_swift_runtime.sh)" >> "$GITHUB_ENV"
+        run: ./scripts/ensure_swift_runtime.sh >> "$GITHUB_ENV"
       # The archive unpacks into target/ here, where the build had it.
       # --no-fail-fast: every failing test in one run (#198 took four runs
       # to show four problems). Outside a full run, only the tests of the
@@ -656,7 +656,7 @@ jobs:
       # sets it (scripts/ensure_swift_runtime.sh). The same flags in every
       # macOS test job, so nothing builds twice.
       - name: The Swift runtime on the rpath (as the local build)
-        run: echo "$(./scripts/ensure_swift_runtime.sh)" >> "$GITHUB_ENV"
+        run: ./scripts/ensure_swift_runtime.sh >> "$GITHUB_ENV"
       - name: Doctests
         run: cargo test --workspace --doc
       - name: Test bridge's tests, read-only and with the lab write mode (Dev builds only)
