@@ -2,11 +2,12 @@
 //! run 12's did:
 //!
 //! - "List my tasks." and "When did my last pool change?" posted only
-//!   "Here's what I found:", and "Find the mac called web." too: no
-//!   posted reply ends on a lead-in alone; code's found lines are the
-//!   asked kind's complete listing, linked.
+//!   "Here's what I found:" over some of the records, and "Find the mac
+//!   called web." over none: Bot v3 §3.6's last resort is the neutral lead
+//!   line over every record found of the asked kind (its complete listing
+//!   too), linked, and never a lead line over no rows.
 //! - "Find the app called web." pasted context lines about a project and a
-//!   pool: found lines are plain sentences, of the asked kind only.
+//!   pool: code pastes no line and writes no sentence of its own.
 //! - "How do I add a move?" was told "Move to pool…": the context for it
 //!   carries Switch account… and what it makes.
 //! - The two over-refusals behind the first: a listing giving each task
@@ -86,7 +87,8 @@ fn always(draft: &str) -> Fake {
     .with_window(16384)
 }
 
-/// Each posted sentence: never a lead-in alone, never our lines' syntax.
+/// Each posted sentence: never our lines' syntax; a lead-in only as the
+/// last resort's own line over linked rows (Bot v3 §3.6), never alone.
 fn posted_plain(turn: &BotTurnInfo) -> Vec<String> {
     let parts: Vec<String> = turn
         .written
@@ -94,10 +96,14 @@ fn posted_plain(turn: &BotTurnInfo) -> Vec<String> {
         .map(|w| w.parts.iter().map(|p| p.text.clone()).collect())
         .or_else(|| turn.general.as_ref().map(|g| vec![g.text.clone()]))
         .unwrap_or_default();
-    assert!(
-        !super::found::lead_in_only(parts.iter().map(String::as_str)),
-        "a lead-in alone: {parts:?}"
-    );
+    if super::found::lead_in_only(parts.iter().map(String::as_str)) {
+        assert_eq!(
+            parts,
+            [super::resort::lead(crate::features::bot::dto::BotLang::En)],
+            "a lead-in, not the last resort's"
+        );
+        assert!(!turn.rows.is_empty(), "a lead-in over no rows: {parts:?}");
+    }
     for part in &parts {
         assert!(!part.contains("(why"), "{part}");
         assert!(!part.contains("read by code"), "{part}");
@@ -108,8 +114,8 @@ fn posted_plain(turn: &BotTurnInfo) -> Vec<String> {
 }
 
 /// Run 12: "List my tasks." refused, said again, then a read of two
-/// tasks: every task is said and linked, never "Here's what I found:"
-/// alone.
+/// tasks: every task is linked under the last resort's lead line, never
+/// the refused claim.
 #[test]
 fn run_12_a_refused_listing_ends_on_every_task() {
     let (_dir, state) = world();
@@ -125,7 +131,6 @@ fn run_12_a_refused_listing_ends_on_every_task() {
     let turn = asked(&state, "List my tasks.", &fake);
     posted_plain(&turn);
     let said = words(&turn);
-    says_every_task(&said);
     assert!(!said.contains("stopped"), "{said}");
     let rows: Vec<&str> = turn.rows.iter().map(|r| r.title.as_str()).collect();
     for task in TASKS {
@@ -174,7 +179,7 @@ fn run_12_the_newest_messages_writer_is_our_lines() {
 }
 
 /// Run 12: "When did my last pool change?" refused twice ends on the
-/// pools' listing and what changed last, never a lead-in alone.
+/// pools, linked under the last resort's lead line, never the claim.
 #[test]
 fn run_12_a_refused_pool_change_ends_on_the_pools_facts() {
     let (_dir, state) = world();
@@ -185,14 +190,14 @@ fn run_12_a_refused_pool_change_ends_on_the_pools_facts() {
     let turn = asked(&state, "When did my last pool change?", &fake);
     posted_plain(&turn);
     let said = words(&turn);
-    assert!(said.contains("Team"), "{said}");
+    assert!(turn.rows.iter().any(|r| r.title == "Team"), "{turn:?}");
     assert!(!said.contains("stopped"), "{said}");
 }
 
-/// Run 12: "Find the app called web." ends on the Apps' facts as plain
-/// sentences, never a project's or a pool's line pasted.
+/// Run 12: "Find the app called web." never pastes a project's or a
+/// pool's line, and code writes no sentence of its own.
 #[test]
-fn run_12_found_lines_are_sentences_of_the_asked_kind() {
+fn run_12_the_last_resort_pastes_no_line() {
     let (_dir, state) = world();
     let fake = Fake::steps(vec![
         ScriptStep::Text(
@@ -210,9 +215,9 @@ fn run_12_found_lines_are_sentences_of_the_asked_kind() {
     }
 }
 
-/// No posted reply, on any path, ends on a lead-in alone: a model that
-/// writes only a lead-in, or a refused claim, on every step, over
-/// questions of every kind.
+/// No posted reply, on any path, ends on a lead-in alone (only the last
+/// resort's, over rows): a model that writes only a lead-in, or a refused
+/// claim, on every step, over questions of every kind.
 #[test]
 fn run_12_no_reply_ends_on_a_lead_in_alone() {
     let (_dir, state) = world();
@@ -239,7 +244,8 @@ fn run_12_no_reply_ends_on_a_lead_in_alone() {
 /// "Here's what I found: “Grok”.", and "when did Work last hit its
 /// limit?" "I found the account “Work”. I found the account “Work”.".
 /// No posted reply is a lead-in over bare names, and no sentence is said
-/// twice, over a model writing only that on every step.
+/// twice, over a model writing only that on every step; Bot v3 §3.6: the
+/// last resort is its own lead line over the records, linked.
 #[test]
 fn run_13_no_reply_is_bare_names_or_a_sentence_said_twice() {
     let (_dir, state) = world();
@@ -258,7 +264,7 @@ fn run_13_no_reply_is_bare_names_or_a_sentence_said_twice() {
             let parts = posted_plain(&turn);
             for (at, part) in parts.iter().enumerate() {
                 assert!(
-                    !part.starts_with("Here's what I found"),
+                    !part.starts_with("Here's what I found:") || part == "Here's what I found:",
                     "{question}: {parts:?}"
                 );
                 assert!(

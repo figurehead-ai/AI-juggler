@@ -124,10 +124,11 @@ fn must_5_the_human_answer_with_unknown_refs_is_shown() {
 /// empty project pool Pools doesn't list), the rewrite failed too, and
 /// the run ended on "I couldn't find anything on that." 0.5.9 (the
 /// coordinator's ruling: a total is never refused for what it leaves
-/// unlisted): the right total stands, at once; a wrong one that fails
-/// twice ends on code's own count of pools.
+/// unlisted): the right total stands, at once. Bot v3 §3.6: a wrong one
+/// that fails twice never shows, and ends on the last resort, never on a
+/// count code wrote.
 #[test]
-fn must_4_a_failed_pools_count_ends_on_codes_own_count() {
+fn must_4_a_failed_pools_count_ends_on_the_last_resort() {
     let fx = super::fixture("sam").unwrap();
     let model = Fake::steps(vec![
         ScriptStep::answer(&[("You have 3 pools.", &[])], true),
@@ -143,10 +144,22 @@ fn must_4_a_failed_pools_count_ends_on_codes_own_count() {
         ScriptStep::answer(&[("You have 4321 pools.", &[])], true),
     ]);
     let turn = asked(&fx, "Bot", "How many pools?", &model);
-    let said = shown(&turn);
-    assert!(!said.contains("couldn't find"), "{said}");
-    assert!(said.contains("You haven't made any pools."), "{said}");
-    assert!(said.contains("automatically"), "{said}");
+    the_last_resort(&turn);
+}
+
+/// Bot v3 §3.6: the turn ended on the last resort: the neutral lead line
+/// over linked rows, or the one line that Bot couldn't answer; never a
+/// miscount nor a sentence code wrote.
+fn the_last_resort(turn: &BotTurnInfo) {
+    use crate::features::bot::agent::resort;
+    use crate::features::bot::dto::BotLang;
+    let said = shown(turn);
+    assert!(!said.contains("4321"), "{said}");
+    if turn.rows.is_empty() {
+        assert_eq!(said, resort::unanswered(BotLang::En), "{turn:?}");
+    } else {
+        assert_eq!(said, resort::lead(BotLang::En), "{turn:?}");
+    }
 }
 
 /// Must 32 (Rosa, Accounts, "how much room on my claude"; Apple's plain
@@ -181,10 +194,10 @@ fn must_32_a_plain_reply_saying_it_cant_read_is_sent_back() {
 /// reply, control case 25): "You have 6 pools." where 1 is Devon's own
 /// and 5 AI Juggler made, one of them empty. The plain reply is the
 /// answer. 0.5.9 (the coordinator's ruling): a right total is no fault
-/// and stands at once; a total nothing gave that fails twice ends on
-/// code's count, in Pools' own words.
+/// and stands at once. Bot v3 §3.6: a total nothing gave that fails twice
+/// ends on the last resort, never on a count code wrote.
 #[test]
-fn must_8_a_plain_pools_total_ends_on_who_made_them() {
+fn must_8_a_plain_pools_total_stands_and_a_wrong_one_never_shows() {
     let fx = super::fixture("devon").unwrap();
     let model = Fake::steps(vec![ScriptStep::Text("You have 6 pools.".to_owned())]);
     let turn = asked(&fx, "Bot", "How many pools are there?", &model);
@@ -196,13 +209,7 @@ fn must_8_a_plain_pools_total_ends_on_who_made_them() {
         ScriptStep::Text("You have 4321 pools.".to_owned()),
     ]);
     let turn = asked(&fx, "Bot", "How many pools are there?", &model);
-    let said = shown(&turn);
-    assert!(
-        said.contains("automatically"),
-        "{said} {:?}",
-        steps(&fx, &turn)
-    );
-    assert!(!said.contains("4321"), "{said}");
+    the_last_resort(&turn);
 }
 
 /// Class E's word classes: a denial of reach is caught, an answer that

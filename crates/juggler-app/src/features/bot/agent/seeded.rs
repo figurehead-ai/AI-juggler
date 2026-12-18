@@ -1224,14 +1224,13 @@ impl Run<'_, '_> {
 
     /// 0.5.7: what the smart context brought in about Bot itself (its
     /// memory, its reports, its model) is a step, so What Bot looked at
-    /// shows it and the answer links its screen; its lines are what Bot
-    /// read about itself, said when nothing else checks.
+    /// shows it and the answer links its screen.
     pub(super) fn give_about(&mut self, sink: &mut dyn RunSink) {
         let mut topics: Vec<String> = Vec::new();
         for line in &self.world {
             // "You told Bot (memory): …", "About you, Bot (reports), in your
             // own words: …".
-            let Some((topic, said)) = crate::features::bot::about::LABELS
+            let Some((topic, _)) = crate::features::bot::about::LABELS
                 .iter()
                 .find_map(|label| line.strip_prefix(label)?.strip_prefix(" ("))
                 .and_then(|r| {
@@ -1241,7 +1240,6 @@ impl Run<'_, '_> {
             else {
                 continue;
             };
-            self.about_facts.push(said.trim().to_owned());
             if !topics.iter().any(|t| t == topic) {
                 topics.push(topic.to_owned());
             }

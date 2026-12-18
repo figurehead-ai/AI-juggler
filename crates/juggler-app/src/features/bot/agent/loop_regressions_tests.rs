@@ -649,7 +649,8 @@ fn a_refused_claim_said_again_never_posts() {
         let said = words(&turn);
         assert!(!said.contains(mark), "{question}: {said}");
     }
-    // A right redraft after the send-back still posts.
+    // After the send-back the denial never posts; the accounts show, in
+    // the model's words or as the last resort's linked rows (Bot v3 §3.6).
     let fake = Fake::steps(vec![
         ScriptStep::Text("I can't read your accounts.".to_owned()),
         ScriptStep::Text(
@@ -659,9 +660,11 @@ fn a_refused_claim_said_again_never_posts() {
     ]);
     let turn = asked(&state, "list my accounts", &fake);
     let said = words(&turn);
+    assert!(!said.contains("can't read"), "{said}");
     assert!(
-        said.contains("team-a") && !said.contains("can't read"),
-        "{said}"
+        said.contains("team-a") || turn.rows.iter().any(|r| r.title == "team-a"),
+        "{said} {:?}",
+        turn.rows
     );
 }
 

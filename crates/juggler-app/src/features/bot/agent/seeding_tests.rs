@@ -44,8 +44,8 @@ fn an_asked_kind_comes_in_by_name_and_the_loop_still_answers() {
 /// 0.5.8 (the gate: "what is 3+5" drafted "You have 4 accounts." off the
 /// card, and the failed run ended on "You have 1 account."): a turn whose
 /// meaning is aside keeps only the card's model line, and its failed run
-/// never ends on a record count. A work turn's still does (class C), and
-/// the loop runs either way.
+/// never ends on a record count. Bot v3 §3.6: nor does a work turn's: no
+/// turn ends on a count code wrote, and the loop runs either way.
 #[test]
 fn an_aside_turn_never_becomes_a_record_count() {
     let miscounts = || {
@@ -76,7 +76,10 @@ fn an_aside_turn_never_becomes_a_record_count() {
     let work = miscounts();
     let end = ask(&goal(STUFF), &work, RunKind::Turn);
     assert!(work.requests.borrow()[0].prompt.contains("pools 0"));
-    assert_eq!(ended_on(&end), "You have no pools.");
+    assert_eq!(
+        ended_on(&end),
+        super::resort::unanswered(crate::features::bot::dto::BotLang::En)
+    );
 }
 
 /// 0.5.8 (the gate: "what is 3+5", its card cut to the model line, was
@@ -246,45 +249,35 @@ fn a_count_said_to_small_talk_goes_back_once() {
 
 /// 0.5.9 (the real model: "thx" was refused twice for its counts, then the
 /// first draft shipped, the user card read back): a draft the check
-/// refused never ships. An aside turn with nothing to show makes one plain
-/// call with nothing read; if that's refused too, code's own line, which
-/// states nothing.
+/// refused for a claim never ships. Bot v3 §3.6: no blind second call and
+/// no fixed reply picked by the question's words; an aside turn with
+/// nothing to show ends on the model's own draft when it passes the hard
+/// checks, else on the one line that Bot couldn't answer.
 #[test]
 fn a_refused_draft_never_ships() {
     let counts = "You have 4321 sessions and 4321 tasks.";
-    let ends = |third: &str| {
-        let fake = Fake::steps(vec![
-            ScriptStep::Text(counts.to_owned()),
-            ScriptStep::Text(counts.to_owned()),
-            ScriptStep::Text(third.to_owned()),
-        ])
-        .with_embedder(Box::new(aside_or_work));
-        let end = ask(&goal(ASIDES[0]), &fake, RunKind::Turn);
-        let code = end
-            .steps
-            .last()
-            .map(|s| s.outcome.clone())
-            .unwrap_or_default();
-        let plain = fake.requests.borrow().get(2).map(|r| r.prompt.clone());
-        (ended_on(&end), code, plain)
-    };
-    // (A text apart from every anchor in the fake's embedding.)
-    let (said, code, plain) = ends("Any time, glad to help.");
+    let fake = Fake::steps(vec![
+        ScriptStep::Text(counts.to_owned()),
+        ScriptStep::Text(counts.to_owned()),
+        ScriptStep::Text("Any time, glad to help.".to_owned()),
+    ])
+    .with_embedder(Box::new(aside_or_work));
+    let end = ask(&goal(ASIDES[0]), &fake, RunKind::Turn);
+    let said = ended_on(&end);
     assert_eq!(
-        (said.as_str(), code.as_str()),
-        ("Any time, glad to help.", "answer_plain")
+        said,
+        super::resort::unanswered(crate::features::bot::dto::BotLang::En)
     );
-    let plain = plain.unwrap_or_default();
-    assert!(
-        plain.contains("thx") && !plain.contains("4321"),
-        "nothing read: {plain}"
-    );
-    let (said, code, _) = ends(counts);
     assert_eq!(
-        (said.as_str(), code.as_str()),
-        ("You're welcome.", "answer_quiet")
+        end.steps.last().map(|s| s.outcome.as_str()),
+        Some("answer_none")
     );
     assert!(!said.contains("4321"));
+    assert_eq!(
+        fake.calls.get(),
+        2,
+        "the draft and its redraft, no third call"
+    );
 }
 
 /// 0.5.9 (the real model: "tell me a joke" read a blocked task the smart

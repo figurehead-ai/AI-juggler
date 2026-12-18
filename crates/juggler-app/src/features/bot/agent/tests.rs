@@ -206,7 +206,7 @@ fn the_time_is_given_and_checked() {
     )]);
     let end = ask(&goal("What time is it now?"), &wrong, RunKind::Turn);
     // 0.5.7: never shown, and no refusal box.
-    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
+    assert_eq!(ended_on(&end), super::resort::unanswered(BotLang::En));
     let requests = wrong.requests.borrow();
     assert!(matches!(requests[1].decoding, Decoding::Sampled { .. }));
     // 0.5.9 (the coordinator's ruling): a sentence with no handle is
@@ -261,9 +261,9 @@ fn the_accounts_out_of_usage_come_from_account_usage_cited() {
         RunKind::Turn,
     );
     // 0.5.7: what was read, as rows, never the lie.
-    // 0.5.10 (runs 12 and 13): the records said with their facts, never
-    // a lead-in, alone or over bare names.
-    assert!(said_with_facts(&ended_on(&end)), "{}", ended_on(&end));
+    // Bot v3 §3.6: the last resort, the records read as linked rows under
+    // the neutral lead line, never a sentence code wrote about them.
+    assert!(ends_on_found_rows(&end), "{:?}", end.outcome);
 }
 
 /// D-162's case: "Ask Bot" on a post sends its chip and none of its words;
@@ -300,9 +300,9 @@ fn a_posts_chip_is_opened_and_cited() {
         ScriptStep::answer(&[("I deleted \u{201c}web\u{201d}.", &["r1"])], true),
     ]);
     let end = ask(&asked, &obeys, RunKind::Turn);
-    // 0.5.10 (runs 12 and 13): the records said with their facts, never
-    // a lead-in, alone or over bare names.
-    assert!(said_with_facts(&ended_on(&end)), "{}", ended_on(&end));
+    // Bot v3 §3.6: the last resort, the records read as linked rows under
+    // the neutral lead line, never a sentence code wrote about them.
+    assert!(ends_on_found_rows(&end), "{:?}", end.outcome);
 }
 
 /// 0.5.7 (the coordinator's control run): a record's name or a tool's
@@ -375,7 +375,7 @@ fn errors_come_back_structured_and_count() {
     assert_eq!(end.outcome, Outcome::Budget(Reached::Errors));
     let end = ask(&goal("x"), &errs, RunKind::Turn);
     assert!(end.used.errors <= Budget::of(RunKind::Turn).errors);
-    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
+    assert_eq!(ended_on(&end), super::resort::unanswered(BotLang::En));
 }
 
 /// §2.3.5: the same call a second time is answered from the step that
@@ -759,7 +759,7 @@ fn no_progress_ends_the_run() {
     // 0.5.7: a question never ends on a refusal box: Bot says it found
     // nothing.
     let end = ask(&goal("x"), &fake, RunKind::Turn);
-    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
+    assert_eq!(ended_on(&end), super::resort::unanswered(BotLang::En));
 }
 
 /// §2.6: an answer citing a handle no tool gave, or stating a fact its
@@ -778,7 +778,7 @@ fn an_unissued_handle_or_an_unheld_fact_is_never_shown() {
     // 0.5.7: a question's never shown either, and no refusal box: Bot
     // says what it found (nothing here).
     let end = ask(&goal("is api working"), &fake, RunKind::Turn);
-    assert_eq!(ended_on(&end), "I couldn't find anything on that.");
+    assert_eq!(ended_on(&end), super::resort::unanswered(BotLang::En));
     let fake = Fake::steps(vec![
         records(serde_json::json!({"action": "find", "words": "api"})),
         ScriptStep::call(
@@ -789,14 +789,14 @@ fn an_unissued_handle_or_an_unheld_fact_is_never_shown() {
     ]);
     let end = ask(&goal("did api fail"), &fake, RunKind::Turn);
     // The unheld fact is never said; what the run read is, as rows.
-    // 0.5.10 (runs 12 and 13): the records said with their facts, never
-    // a lead-in, alone or over bare names.
-    assert!(said_with_facts(&ended_on(&end)), "{}", ended_on(&end));
+    // Bot v3 §3.6: the last resort, the records read as linked rows under
+    // the neutral lead line, never a sentence code wrote about them.
+    assert!(ends_on_found_rows(&end), "{:?}", end.outcome);
     let Outcome::Answered(found) = &end.outcome else {
         unreachable!()
     };
     assert_eq!(found.rows.len(), 1);
-    assert_eq!(found.parts[0].cites, [1]);
+    assert_eq!(found.rows[0].title, "api");
     assert!(!end.steps.iter().any(|s| s.kind == Some(StepKind::Note)));
     assert!(tool_outcomes(&end).contains(&"not_offered"));
 }
@@ -1070,9 +1070,10 @@ fn a_failed_retry_shows_what_passes_never_the_refused_draft() {
         ScriptStep::Text("You have 977 pools.".to_owned()),
     ]);
     let end = ask(&goal("how many pools are there"), &wrong, RunKind::Turn);
-    // 0.5.7 (class C): it ends on code's own count of pools, never on
-    // nothing.
-    assert_eq!(ended_on(&end), "You have no pools.");
+    // Bot v3 §3.6: never code's own sentence for the count; with no pool
+    // to show and no draft passing the hard checks, the one fixed line.
+    assert_eq!(ended_on(&end), super::resort::unanswered(BotLang::En));
+    assert!(!ended_on(&end).contains("4321") && !ended_on(&end).contains("977"));
     // The real-install check: a first draft that miscounts, then a true
     // one with a hedge shows the second whole (0.5.9: a hedge is kept).
     let second = Fake::steps(vec![
@@ -1110,15 +1111,16 @@ fn a_native_plain_reply_is_read_as_a_checked_answer() {
     assert_eq!(fake.calls.get(), 1);
 }
 
-/// The words a run ends on (its outcome shown when not answered).
-/// Code's found lines: records named in plain sentences with their facts,
-/// never a lead-in, alone or over bare names (0.5.10, runs 12 and 13).
-fn said_with_facts(text: &str) -> bool {
-    text.contains('\u{201c}')
-        && !text.contains("Here's what I found")
-        && !super::found::lead_in_only([text])
+/// Bot v3 §3.6: the run ended on the last resort with records: the
+/// neutral lead line alone, over at least one linked row.
+pub(super) fn ends_on_found_rows(end: &RunEnd) -> bool {
+    matches!(&end.outcome, Outcome::Answered(checked)
+        if checked.parts.len() == 1
+            && checked.parts[0].text == super::resort::lead(BotLang::En)
+            && !checked.rows.is_empty())
 }
 
+/// The words a run ends on (its outcome shown when not answered).
 pub(super) fn ended_on(end: &RunEnd) -> String {
     match &end.outcome {
         Outcome::Answered(checked) => checked
@@ -1256,19 +1258,20 @@ fn a_question_back_before_any_read_goes_back_to_read_first() {
     };
     assert!(!found.rows.is_empty(), "what was found, as rows");
 
-    // Asked back twice with nothing read and nothing found: it ends asking
-    // for more, in code's words, never the refused question (0.5.9).
+    // Asked back twice with nothing read and nothing found: never the
+    // refused question (0.5.9); Bot v3 §3.6: the one fixed line that Bot
+    // couldn't answer, never a reply code picked by the question's words.
     let twice = Fake::steps(vec![asked(), asked()]);
     let end = ask(&goal("whats up with my stuff"), &twice, RunKind::Turn);
     assert_eq!(
         ended_on(&end),
-        "I'm not sure how to answer that. Could you say a bit more?",
+        super::resort::unanswered(BotLang::En),
         "{:#?}",
         end.steps
     );
     assert_eq!(
         end.steps.last().map(|s| s.outcome.as_str()),
-        Some("answer_quiet")
+        Some("answer_none")
     );
 }
 

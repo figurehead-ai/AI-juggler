@@ -162,37 +162,30 @@ pub(super) fn shown(end: &RunEnd, model_name: String) -> Shown {
         // says so), with what was read so far.
         Outcome::OfferJob => out.rows = checked_rows(),
         // 0.5.7: no refusal box. A question's loop ends on what checks or
-        // on what it found (`agent::ending`); a background job's result
-        // that didn't check says what it found the same way.
+        // on the last resort (`agent::ending`); a background job's result
+        // that didn't check ends on the last resort too, in the turn's
+        // language (Bot v3 §3.6): the records it read as linked rows under
+        // one neutral line, else the line that Bot couldn't answer. Code
+        // writes no sentence about the records.
         Outcome::Unchecked(_) | Outcome::Budget(_) => {
-            let rows = checked_rows();
+            let rows: Vec<BotRowInfo> = checked_rows()
+                .into_iter()
+                .filter(|row| !row.title.trim().is_empty())
+                .collect();
             if rows.is_empty() {
                 out.outcome = BotOutcome::General;
                 out.general = Some(BotGeneral {
-                    text: "I couldn't find anything on that.".to_owned(),
+                    text: super::agent::resort::unanswered(end.lang).to_owned(),
                     model_name,
                     off_topic: false,
                 });
             } else {
                 out.outcome = BotOutcome::Answered;
                 out.written = Some(BotWritten {
-                    // 0.5.10 (runs 12 and 13): each record one plain
-                    // sentence of its kind and its facts, citing it;
-                    // never a lead-in, alone or over bare names.
-                    parts: rows
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, row)| !row.title.trim().is_empty())
-                        .map(|(at, row)| super::dto::BotWrittenPart {
-                            text: super::agent::found::row_said(
-                                row,
-                                end.now_ms,
-                                end.offset_hours,
-                                super::dto::BotLang::En,
-                            ),
-                            cites: u32::try_from(at + 1).into_iter().collect(),
-                        })
-                        .collect(),
+                    parts: vec![super::dto::BotWrittenPart {
+                        text: super::agent::resort::lead(end.lang).to_owned(),
+                        cites: Vec::new(),
+                    }],
                     model_name,
                     on_this_mac: true,
                 });
@@ -703,7 +696,8 @@ mod tests {
 
     /// The ladder (§2.3, 0.5.7): an answer that cites a record the run
     /// never issued fails its check, once more, and is never shown; nor
-    /// is a refusal box: Bot says what it found (here, nothing).
+    /// is a refusal box: Bot v3 §3.6's last resort (here, nothing found:
+    /// the one line that Bot couldn't answer).
     #[test]
     fn an_answer_it_cant_check_is_never_shown() {
         let (_dir, state) = crate::features::bot::tests::state();
@@ -719,7 +713,9 @@ mod tests {
         assert!(turn.written.is_none());
         assert_eq!(
             turn.general.as_ref().map(|g| g.text.as_str()),
-            Some("I couldn't find anything on that.")
+            Some(super::super::agent::resort::unanswered(
+                super::super::dto::BotLang::En
+            ))
         );
         assert_eq!(fake.calls.get(), 2, "the answer and its one retry");
     }
@@ -736,5 +732,56 @@ mod tests {
                 .unwrap();
         assert_eq!(turn.outcome, BotOutcome::Failed, "{turn:?}");
         assert_eq!(fake.calls.get(), 0);
+    }
+
+    /// Bot v3 §3.6: a background job's result that didn't check ends on
+    /// the last resort in the turn's own language: the records it read as
+    /// linked rows under the neutral lead line (run_turn once said them in
+    /// English sentences whatever the turn's language), else the one line
+    /// that it couldn't answer.
+    #[test]
+    fn a_result_that_didnt_check_ends_on_the_last_resort_in_its_language() {
+        use crate::features::bot::agent::{Outcome, RunEnd, resort};
+        use crate::features::bot::dto::{BotLang, BotRowKind};
+        let end = |lang: BotLang, rows: &[&str]| {
+            let mut refs = crate::features::ai::tools::RefTable::default();
+            for title in rows {
+                refs.issue(&crate::features::bot::world::tests_support::row(
+                    BotRowKind::Session,
+                    title,
+                    None,
+                ));
+            }
+            RunEnd {
+                outcome: Outcome::Unchecked("ungrounded"),
+                steps: Vec::new(),
+                used: crate::features::bot::agent::budget::Used::default(),
+                records_checked: 0,
+                refs,
+                model_name: None,
+                draft: None,
+                notes: Vec::new(),
+                now_ms: 0,
+                offset_hours: 0,
+                lang,
+            }
+        };
+        let found = super::shown(&end(BotLang::De, &["api", "web"]), String::new());
+        assert_eq!(found.outcome, BotOutcome::Answered);
+        let parts: Vec<String> = found
+            .written
+            .unwrap()
+            .parts
+            .into_iter()
+            .map(|p| p.text)
+            .collect();
+        assert_eq!(parts, [resort::lead(BotLang::De)]);
+        assert_eq!(found.rows.len(), 2);
+        let none = super::shown(&end(BotLang::De, &[]), String::new());
+        assert_eq!(none.outcome, BotOutcome::General);
+        assert_eq!(
+            none.general.map(|g| g.text),
+            Some(resort::unanswered(BotLang::De).to_owned())
+        );
     }
 }

@@ -340,8 +340,14 @@ fn a_count_is_answered_through_the_model_with_code_s_number() {
     )
     .unwrap();
     let words = turn.written.as_ref().unwrap().parts[0].text.clone();
-    // 0.5.7 (class C): code's own count, never the model's 8.
-    assert!(words.starts_with("You have 10 accounts"), "{turn:?}");
+    // Bot v3 §3.6: never the model's 8, and never a count code wrote: the
+    // records counted, as linked rows under the neutral lead line.
+    assert_eq!(
+        words,
+        crate::features::bot::agent::resort::lead(crate::features::bot::dto::BotLang::En),
+        "{turn:?}"
+    );
+    assert!(!words.contains('8'), "{turn:?}");
     assert!(!turn.rows.is_empty());
 }
 

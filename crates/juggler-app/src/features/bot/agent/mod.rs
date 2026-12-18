@@ -37,6 +37,7 @@ mod partial;
 pub mod prompt;
 pub mod protocol;
 mod read_back;
+pub(crate) mod resort;
 mod room;
 pub mod run_on;
 mod seeded;
@@ -291,6 +292,8 @@ pub struct RunEnd {
     pub now_ms: i64,
     /// See [`Self::now_ms`].
     pub offset_hours: i64,
+    /// The turn's language: the last resort's lead line is in it.
+    pub lang: BotLang,
 }
 
 /// A note in the scratchpad (§2.5): working memory, never evidence.
@@ -435,17 +438,12 @@ struct Run<'a, 'm> {
     fallback: Option<Checked>,
     /// A draft was refused this run (the next refusal ends it).
     answer_failed: bool,
-    /// 0.5.7 (P1): a draft was refused for asking back.
-    asked_back: bool,
     /// 0.5.7: the draft sent back needs only rewording, so the next step
     /// is its one redraft, no more reads.
     redraft_only: bool,
     /// 0.5.7: the first draft sent back, whose passing sentences a
     /// question may still show.
     first_draft: Option<serde_json::Value>,
-    /// 0.5.7: what Bot read about itself (`about_bot`, or its smart
-    /// context), said when nothing else checks.
-    about_facts: Vec<String>,
     called_tools: bool,
     model_name: Option<String>,
     draft: Option<ConfirmDraft>,
@@ -486,7 +484,7 @@ pub fn run_from(
 ) -> RunEnd {
     let window = model.status().context_tokens.unwrap_or(0);
     let Ok(row) = context::row_for(&BOT_STEP, window) else {
-        return RunEnd::without_row(carried, cx.now_ms);
+        return RunEnd::without_row(carried, cx.now_ms, goal.lang);
     };
     let mut run = Run {
         cx,
@@ -533,10 +531,8 @@ pub fn run_from(
         retry: None,
         fallback: None,
         answer_failed: false,
-        asked_back: false,
         redraft_only: false,
         first_draft: None,
-        about_facts: Vec::new(),
         you: Vec::new(),
         called_tools: false,
         model_name: None,
@@ -572,6 +568,7 @@ pub fn run_from(
     RunEnd {
         now_ms: cx.now_ms,
         offset_hours,
+        lang: goal.lang,
         records_checked: run.records_checked(),
         outcome,
         steps: run.steps,
@@ -1321,13 +1318,6 @@ impl Run<'_, '_> {
                 && call.arguments.get("action").and_then(|a| a.as_str()) == Some("spend"))
         {
             self.spend_read = true;
-        }
-        if call.name == "about_bot" {
-            self.about_facts = out
-                .facts
-                .iter()
-                .map(|f| f.trim_start_matches("- ").to_owned())
-                .collect();
         }
         // A count's or a usage reading's verdict is a fact too.
         let verdict = out.verdict.as_ref().map(ToString::to_string);
