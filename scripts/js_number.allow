@@ -370,6 +370,7 @@ UsageAccountCostInfo.io                            # tokens, < 2^53 is 9e15 toke
 UsageCutInfo.io                                    # tokens, < 2^53 is 9e15 tokens
 UsageHistoryInfo.active_hours                      # ms epoch, < 2^53 until year 287396
 UsageHistoryInfo.edges_ms                          # ms epoch, < 2^53 until year 287396
+UsageHistoryInfo.read_ms                           # ms epoch, < 2^53 until year 287396
 UsageHistoryInfo.reading                           # tokens, < 2^53 is 9e15 tokens
 UsagePartInfo.io                                   # tokens, < 2^53 is 9e15 tokens
 UsageQueryInput.edges_ms                           # ms epoch, < 2^53 until year 287396

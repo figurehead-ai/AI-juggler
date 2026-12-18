@@ -24,7 +24,6 @@ mod detail;
 pub use detail::RepriceCursor;
 mod hits;
 use detail::{Details, EVENT_COLUMNS, event_row};
-pub(crate) use hits::HITS_DERIVED;
 pub use hits::{HitHolders, HitMove, HitRow, UnlinkedHit};
 mod owners;
 use owners::{Owners, Rows, SessionKey};
@@ -1247,6 +1246,17 @@ BEGIN
     UPDATE usage_derived SET dirty = 1 WHERE id = 1;
 END;
 ";
+
+/// Makes the usage store's derived set ([`DERIVED`]) and the limit hits'
+/// indexes ([`hits::HITS_DERIVED`]), on every open.
+///
+/// # Errors
+///
+/// SQLite failures.
+pub(crate) fn make_derived(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(DERIVED)?;
+    conn.execute_batch(hits::HITS_DERIVED)
+}
 
 /// V62 (0.5.7): the cost table's session days in order
 /// ([`UsageRepo::cost_days_page`]), each event's UTC day (negated: newest
