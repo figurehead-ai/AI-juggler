@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Did CI pass on this commit? Nightly's gate (nightly.yml's ci-green job)
-and the merge's (scripts/merge_pr.sh, `--pr`).
+and the merge's (`just merge`, `--pr`).
 
 Main's commit: Nightly must not build a commit CI hasn't passed, or a red
 main would ship. CI passed it when the newest check run of each required
