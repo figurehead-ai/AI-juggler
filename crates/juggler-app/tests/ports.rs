@@ -47,10 +47,20 @@ fn ctx(state: &Arc<AppState>) -> SpawnContext {
 }
 
 fn sh_spec(script: &str, cwd: &Path) -> LaunchSpec {
+    // The test's own PATH and HOME, as a real launch inherits them (0.5.10:
+    // CI's macOS runner never saw the helper's python listen).
+    let env = ["PATH", "HOME"]
+        .into_iter()
+        .filter_map(|key| {
+            std::env::var(key)
+                .ok()
+                .map(|value| (key.to_string(), value))
+        })
+        .collect();
     LaunchSpec {
         program: "/bin/sh".into(),
         args: vec!["-c".into(), script.into()],
-        env: Default::default(),
+        env,
         cwd: cwd.to_path_buf(),
         needs_pty: false,
     }
@@ -121,7 +131,7 @@ fn port_inventory_classifies_orphan_and_unmanaged_listeners() {
                 // failure to name (0.5.10: CI's macOS runner never saw
                 // it listen).
                 &format!(
-                    "{} 2>helper.log & wait $!; echo \"exit $?\" >>helper.log; wait",
+                    "echo started >>helper.log; {} 2>>helper.log & wait $!; echo \"exit $?\" >>helper.log; wait",
                     fixtures::http_server(helper_port)
                 ),
                 dir.path(),
@@ -168,8 +178,49 @@ fn port_inventory_classifies_orphan_and_unmanaged_listeners() {
             .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
             .unwrap_or_else(|e| format!("lsof: {e}"));
         let connects = std::net::TcpStream::connect(("127.0.0.1", helper_port)).is_ok();
-        let log = std::fs::read_to_string(dir.path().join("helper.log")).unwrap_or_default();
-        format!("lsof: {lsof:?}; connects: {connects}; the helper's log: {log:?}")
+        let log = std::fs::read_to_string(dir.path().join("helper.log"))
+            .unwrap_or_else(|e| format!("unread: {e}"));
+        let stranger_connects = std::net::TcpStream::connect(("127.0.0.1", stranger_port)).is_ok();
+        // Every process of the root's group and the stranger, with its
+        // state and age, and where a python in the group is stuck: tells
+        // a helper that never started from one stopped or blocked.
+        let ps = std::process::Command::new("/bin/ps")
+            .args(["-A", "-o", "pid=,ppid=,pgid=,stat=,etime=,command="])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            .unwrap_or_default();
+        let ours: Vec<&str> = ps
+            .lines()
+            .filter(|line| {
+                let cols: Vec<&str> = line.split_whitespace().collect();
+                cols.get(2) == Some(&spawned.pid.to_string().as_str())
+                    || cols.first() == Some(&stranger.id().to_string().as_str())
+            })
+            .collect();
+        let stacks: Vec<String> = ours
+            .iter()
+            .filter(|line| {
+                line.split_whitespace()
+                    .nth(5)
+                    .is_some_and(|program| program.to_ascii_lowercase().contains("python"))
+            })
+            .filter_map(|line| line.split_whitespace().next())
+            .map(|pid| {
+                std::process::Command::new("/usr/bin/sample")
+                    .args([pid, "1"])
+                    .output()
+                    .map(|o| {
+                        let text = String::from_utf8_lossy(&o.stdout).into_owned();
+                        let graph = text.split("Call graph:").nth(1).unwrap_or(&text);
+                        graph.lines().take(40).collect::<Vec<_>>().join("\n")
+                    })
+                    .unwrap_or_else(|e| format!("sample: {e}"))
+            })
+            .collect();
+        format!(
+            "lsof: {lsof:?}; connects: {connects}; the helper's log: {log:?}; \
+             the stranger connects: {stranger_connects}; processes: {ours:#?}; stacks: {stacks:#?}"
+        )
     };
     assert!(
         joined,
