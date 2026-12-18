@@ -93,7 +93,10 @@ describe("a limit hit", () => {
     const day = new Date(saturday).toLocaleDateString([], { weekday: "short" });
     const clock = new Date(saturday).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     expect(old.words).toBe(`Hit its limit ${day} ${clock} · resets at ${new Date(resets).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} tomorrow`);
-    const today = windowView(weekly(100, NOW - 10 * MIN, { state: "exhausted", source: "api_retry", resets_at_ms: resets }));
+    // Ten minutes ago, but never before today's midnight (just after
+    // midnight, ten minutes ago is yesterday).
+    const hitToday = Math.max(NOW - 10 * MIN, new Date(NOW).setHours(0, 0, 0, 0));
+    const today = windowView(weekly(100, hitToday, { state: "exhausted", source: "api_retry", resets_at_ms: resets }));
     expect(today.words).toMatch(/^Hit its limit at \d/);
   });
 });
