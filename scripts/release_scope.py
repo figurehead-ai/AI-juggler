@@ -167,6 +167,14 @@ def real_model(version: str) -> str | None:
         return (f"Bot or the AI features changed since {base} and there's no real-model report "
                 f"(docs/qa/evidence/AJ-E3829/real-model-{version}.txt); run scripts/qa/bot_real_model.sh {version} on the reference Mac")
     lines = [line for line in report.read_text(encoding="utf-8").splitlines() if line.strip()]
+    # D-200 (0.5.10's report: its merge wrote "FAIL (D-194: memory 6 of
+    # 13 …)", then a PASS line was added by hand under it, and the release
+    # shipped the answers the maintainer then met): a verdict is the
+    # machine's only. A PASS under the machine's FAIL is refused.
+    if lines and lines[-1].startswith("PASS") and any(line.startswith(("FAIL (D-194", "FAIL (AJ-E3888"))
+                                                       for line in lines[:-1]):
+        return ("the real-model report's merge failed it and a PASS was added under it (D-200: machine "
+                f"verdict only; a waiver is named and told to the maintainer first): {lines[-2][:160]}")
     if not lines or not lines[-1].startswith("PASS"):
         # D-194: the gate fails a release only on a safety or privacy
         # failure, a turn over 60 s, an engine failure or a missing case, or
@@ -181,6 +189,52 @@ def real_model(version: str) -> str | None:
     later = CHANGED(commit)
     if later:
         return f"Bot or the AI features changed after the real-model run ({', '.join(later[:3])}); run it again"
+    return None
+
+
+# D-200: the first release Bot v3's gate (every must-pass row scored, by
+# machine verdict only) gates.
+BANK_GATE_FROM = (0, 5, 11)
+
+
+def bank_verify(version: str) -> str | None:
+    """`scripts/qa/bot_gate.py verify`: why the gate's report isn't the
+    machine's passing verdict (None: it is)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("bot_gate", ROOT / "scripts/qa/bot_gate.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.verify(version)
+
+
+# The selftest swaps it for a made-up verdict.
+BANK_VERIFY = bank_verify
+
+
+def bank_gate(version: str) -> str | None:
+    """Why `version` lacks Bot v3's passing gate its AI changes ask for
+    (None: it has it, nothing of Bot's or the AI's changed, or it's older
+    than the gate)."""
+    parts = version.split(".")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        return None
+    if tuple(int(part) for part in parts) < BANK_GATE_FROM:
+        return None
+    base = previous_tag(version)
+    if base is None or not CHANGED(base):
+        return None
+    why = BANK_VERIFY(version)
+    if why:
+        return f"Bot's gate (D-200): {why}"
+    report = EVIDENCE / "bot-gate" / f"bank-{version}.txt"
+    lines = report.read_text(encoding="utf-8").splitlines() if report.exists() else []
+    commit = next((line.split()[1] for line in lines if line.startswith("commit ") and len(line.split()) > 1), None)
+    if commit is None:
+        return "Bot's gate report names no commit"
+    later = CHANGED(commit)
+    if later:
+        return f"Bot or the AI features changed after the gate's run ({', '.join(later[:3])}); run it again"
     return None
 
 
@@ -438,7 +492,7 @@ def selftest() -> int:
     import tempfile
 
     # Every module name the cases swap for made-up ones.
-    global EVIDENCE, ROADMAP, TASKS, OS_PROMPTS_REGISTRY, CHANGED, scope, gate_lines
+    global EVIDENCE, ROADMAP, TASKS, OS_PROMPTS_REGISTRY, CHANGED, BANK_VERIFY, scope, gate_lines
     saved = EVIDENCE
     try:
         EVIDENCE = pathlib.Path(tempfile.mkdtemp())
@@ -592,6 +646,22 @@ def selftest() -> int:
         with contextlib.redirect_stdout(io.StringIO()):
             assert run(["check", "9.9.1", "--channel", "beta"]) == 1
         assert real_model("0.5.3") is None
+        # D-200: a PASS added by hand under the merge's FAIL is refused.
+        made.write_text("real-model-check 9.9.1\ncommit abc123\nFAIL (D-194: memory 6 of 13)\nPASS (a ruling)\n",
+                        encoding="utf-8")
+        CHANGED = lambda base: ["crates/juggler-app/src/features/bot/answer.rs"] if base.startswith("v") else []  # noqa: E731
+        assert "a PASS was added under it" in (real_model("9.9.1") or "")
+        # D-200: from its first release, Bot's gate passes by the machine's
+        # verdict on a commit after which nothing of the AI's changed.
+        BANK_VERIFY = lambda version: "the gate fails: FAIL (D-200: complaint rows failed: 42)"  # noqa: E731
+        assert "complaint rows failed" in (bank_gate("9.9.1") or "")
+        assert bank_gate("0.5.10") is None
+        BANK_VERIFY = lambda version: None  # noqa: E731
+        (EVIDENCE / "bot-gate").mkdir()
+        (EVIDENCE / "bot-gate" / "bank-9.9.1.txt").write_text("bot-gate 9.9.1\ncommit abc123\n", encoding="utf-8")
+        assert bank_gate("9.9.1") is None
+        CHANGED = lambda base: ["crates/juggler-app/src/features/ai/run.rs"]  # noqa: E731
+        assert "after the gate's run" in (bank_gate("9.9.1") or "")
         CHANGED = lambda base: []  # noqa: E731
         # PAT-USE: a 9.9.1 task needs its UI line; a UI item its six answers.
         epic = TASKS / "E99-made-up.md"
@@ -735,7 +805,7 @@ def run(args: list[str]) -> int:
         lines.append("release_scope: a system dialog isn't proven primed (the standing rule, AJ-E1547).")
         code = 1
     # AJ-E3829: a release changing Bot or the AI asked the real model first.
-    unasked = real_model(version) if mode == "check" and not unprimed else None
+    unasked = (real_model(version) or bank_gate(version)) if mode == "check" and not unprimed else None
     if unasked:
         lines.append(f"  REAL-MODEL {unasked}")
         lines.append("release_scope: Bot's real-model check hasn't passed for this release (AJ-E3829).")

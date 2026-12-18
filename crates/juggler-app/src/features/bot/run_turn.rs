@@ -389,6 +389,17 @@ pub fn answer(
         Some((ask_id, topic)) => run(&cx, &goal, model, &mut AskSink { ask: ask_id, topic }),
         None => run(&cx, &goal, model, &mut NoSink),
     };
+    // 0.5.11 (D-200; the five-angle review: the recorded-request harness
+    // read a window of 0 on this Mac and every request failed "too long"):
+    // a run with no row because the engine gave no window at all (its
+    // route can't serve: the helper didn't start, the model is off) fails
+    // with the engine's own reason, never as a prompt too long.
+    if end.outcome == Outcome::NoRow {
+        let status = model.status();
+        if status.context_tokens.is_none() {
+            end.outcome = Outcome::Failed(status.failure.unwrap_or(AiFailure::Off));
+        }
+    }
     if matches!(
         end.outcome,
         Outcome::NoRow | Outcome::Unchecked("core_overflow")
@@ -631,6 +642,7 @@ fn keep(state: &Arc<AppState>, turn_id: &str, goal: &Goal, end: &RunEnd) {
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
 
+    use crate::features::ai::run::AiFailure;
     use crate::features::bot::dto::{BotAskInput, BotOutcome};
     use crate::features::bot::fake::{Fake, ScriptStep};
 
@@ -733,6 +745,24 @@ mod tests {
             crate::features::bot::commands::bot_ask_with(&state, &input("what is 3+5"), &fake)
                 .unwrap();
         assert_eq!(turn.outcome, BotOutcome::Failed, "{turn:?}");
+        assert_eq!(fake.calls.get(), 0);
+        assert_eq!(turn.failure, Some(AiFailure::TooLong));
+    }
+
+    /// 0.5.11 (D-200; the five-angle review: the recorded-request
+    /// harness read a window of 0 on this Mac and every request failed as
+    /// too long): an engine whose route can't serve gives no window, and
+    /// the turn fails with its own reason, not as too long.
+    #[test]
+    fn an_engine_that_cannot_serve_fails_with_its_own_reason() {
+        let (_dir, state) = crate::features::bot::tests::state();
+        let fake = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)])
+            .unrouted(AiFailure::HelperDidntStart);
+        let turn =
+            crate::features::bot::commands::bot_ask_with(&state, &input("what is 3+5"), &fake)
+                .unwrap();
+        assert_eq!(turn.outcome, BotOutcome::Failed, "{turn:?}");
+        assert_eq!(turn.failure, Some(AiFailure::HelperDidntStart), "{turn:?}");
         assert_eq!(fake.calls.get(), 0);
     }
 }

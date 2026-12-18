@@ -4,7 +4,9 @@
 //! case's screen. Writes one review file: per persona the fixture as
 //! Bot can read it (with the spec-to-run time map and the seeding notes),
 //! then per case each turn's shown words, rows and cards, the tools and
-//! steps, and their timings. Nothing is scored: a person reads it.
+//! steps, and their timings, for a person to read. 0.5.11 (D-200): each
+//! must-pass and memory row's case is also one JSON line for the gate's
+//! scorer (`scripts/qa/bot_gate.py`), with code's checks.
 //!
 //! ```text
 //! AIJ_APPLE_AI_HELPER=<built helper> cargo test --offline -p juggler-app --lib \
@@ -21,11 +23,13 @@
 //! - `AIJ_BANK_OUT`: the review file (default a new file in the system's
 //!   temporary folder; its path is printed). Never commit it.
 //! - `AIJ_BANK_PROMPTS=1`: each step's prompt as sent, in the review.
+//! - `AIJ_BANK_CASES`: the scored cases, one JSON line each, to this file
+//!   (`scripts/qa/bot_gate.sh` sets it).
 
 use std::fmt::Write as _;
 
 use super::bank::{Case, Screen};
-use super::{Fixture, PERSONAS};
+use super::{FIXTURES, Fixture};
 use crate::features::ai::service::Service;
 use crate::features::ai::tools::RefKind;
 use crate::features::bot::dto::{BotHere, BotRef, BotTurnInfo};
@@ -221,7 +225,16 @@ fn fixture_head(out: &mut String, fx: &Fixture) {
 }
 
 /// One turn asked, and what the window would show for it.
-fn ask(fx: &Fixture, service: &Service, here: &BotHere, question: &str, follow_up: bool) -> String {
+/// One turn's answer as the gate keeps it, and how long it took.
+type Asked = (crate::features::bot::gate_case::Kept, u128);
+
+fn ask(
+    fx: &Fixture,
+    service: &Service,
+    here: &BotHere,
+    question: &str,
+    follow_up: bool,
+) -> (String, Option<Asked>) {
     if !follow_up {
         crate::features::bot::commands::bot_new_topic_impl(&fx.state).unwrap();
     }
@@ -231,9 +244,11 @@ fn ask(fx: &Fixture, service: &Service, here: &BotHere, question: &str, follow_u
     let mut out = format!("\n**You:** {question}\n\n");
     let turn = match crate::features::bot::commands::bot_ask_with(&fx.state, &input, &model) {
         Ok(turn) => turn,
-        Err(error) => return format!("{out}_ask failed: {error}_\n"),
+        Err(error) => return (format!("{out}_ask failed: {error}_\n"), None),
     };
     let answer_ms = model.started.elapsed().as_millis();
+    let kept =
+        crate::features::bot::gate_case::Kept::of(&turn, rm::words_of(&turn), rm::cites_of(&turn));
     shown(&mut out, &turn);
     let steps = model.seen.borrow();
     // The run's kept steps: each tool it called, and how that went.
@@ -331,7 +346,8 @@ fn ask(fx: &Fixture, service: &Service, here: &BotHere, question: &str, follow_u
             );
         }
     }
-    out
+    drop(steps);
+    (out, Some((kept, answer_ms)))
 }
 
 /// What the window shows for `turn`: its words, then its rows, then any
@@ -418,6 +434,123 @@ fn shown(out: &mut String, turn: &BotTurnInfo) {
     }
 }
 
+/// 0.5.11 (D-200): the scored case a must-pass or memory row's turns
+/// make, as one JSON line for `scripts/qa/bot_gate.py`: the last turn's
+/// answer, code's checks (the real-model gate's, a "no memory" said where
+/// the fixture holds memories, what Bot stored, a turn over 60 s), and
+/// the row's key.
+fn scored(
+    fx: &Fixture,
+    case: &Case,
+    last: &Asked,
+    slowest: u128,
+    stored: Option<&Result<(), String>>,
+) -> Option<serde_json::Value> {
+    use crate::features::bot::gate_case::{Shape, disclaims_memory, structured};
+    let key = case.key.as_ref()?;
+    let (kept, _) = last;
+    let answer = kept.answer();
+    let question = case.turns.last().map_or("", String::as_str);
+    let mut failed = structured(question, &answer, Shape::Replied);
+    let held = memories(fx);
+    if held > 0 && disclaims_memory(answer.words) {
+        failed.push(format!("says it has no memory, while it holds {held}"));
+    }
+    if let Some(Err(why)) = stored {
+        failed.push(format!("stored: {why}"));
+    }
+    if slowest > 60_000 {
+        failed.push(format!(
+            "a turn of {:.0} s, over 60 s (D-187)",
+            slowest as f64 / 1000.0
+        ));
+    }
+    Some(serde_json::json!({
+        "bank": case.set,
+        "row": case.id,
+        "fixture": case.persona,
+        "screen": case.screen.label(),
+        "turns": case.turns,
+        "question": question,
+        "outcome": answer.outcome.code(),
+        "cites": answer.cites,
+        "reply": answer.words,
+        "rows": answer.shown_rows,
+        "structured": failed,
+        "must": key.must,
+        "fails_if": key.fails_if,
+        "complaint": key.complaint,
+        "ms": slowest,
+    }))
+}
+
+/// A scored row whose ask failed: a case with no reply, failed.
+fn failed_case(case: &Case) -> Option<serde_json::Value> {
+    let key = case.key.as_ref()?;
+    Some(serde_json::json!({
+        "bank": case.set,
+        "row": case.id,
+        "fixture": case.persona,
+        "screen": case.screen.label(),
+        "turns": case.turns,
+        "question": case.turns.last(),
+        "outcome": "failed",
+        "cites": [],
+        "reply": "",
+        "rows": "",
+        "structured": ["the ask failed"],
+        "must": key.must,
+        "fails_if": key.fails_if,
+        "complaint": key.complaint,
+        "ms": 0,
+    }))
+}
+
+/// How many memories `fx` holds: the tiers, what the user told and what
+/// Bot noticed, as What Bot remembers counts them.
+fn memories(fx: &Fixture) -> u32 {
+    let Ok(storage) = fx.state.storage.lock() else {
+        return 0;
+    };
+    crate::features::bot::memory_screen::summary(&storage).map_or(0, |s| {
+        s.short + s.mid + s.long + s.away + s.told + s.noticed
+    })
+}
+
+/// The truth a fixture's cases are judged against, as one JSON line: the
+/// long-running fixture's sheet as its seeding wrote it, a file for the
+/// rest.
+fn truth_line(fx: &Fixture) -> serde_json::Value {
+    match fx.persona {
+        "longrun" => {
+            serde_json::json!({"fixture_truth": "longrun", "truth": super::longrun::truth(fx)})
+        }
+        "gate" | "maintainer" => serde_json::json!({
+            "fixture_truth": fx.persona,
+            "file": "docs/qa/evidence/AJ-E3829/truth.md",
+        }),
+        other => serde_json::json!({
+            "fixture_truth": other,
+            "file": format!("docs/qa/bot-personas/{other}.md"),
+        }),
+    }
+}
+
+/// Writes `line` to stdout and, with `AIJ_BANK_CASES` set, to that file.
+fn case_line(line: &serde_json::Value) {
+    println!("{line}");
+    if let Some(path) = std::env::var_os("AIJ_BANK_CASES") {
+        use std::io::Write as _;
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = writeln!(file, "{line}");
+        }
+    }
+}
+
 /// Runs the picked cases and writes the review file.
 #[test]
 #[ignore = "needs the built helper and Apple Intelligence on; the persona bank's real-engine run"]
@@ -454,7 +587,7 @@ fn the_persona_bank_on_the_real_engine() {
         });
     }
     let mut out = format!(
-        "# Bot persona bank, real engine (unscored)\n\nquestions {questions:?} \u{b7} commit {} \u{b7} {} cases \u{b7} sets {:?} \u{b7} personas {:?} \u{b7} items {:?}\n",
+        "# Bot persona bank, real engine (each scored row's case also goes to the gate's scorer)\n\nquestions {questions:?} \u{b7} commit {} \u{b7} {} cases \u{b7} sets {:?} \u{b7} personas {:?} \u{b7} items {:?}\n",
         option_env!("AIJ_COMMIT").unwrap_or("(see git log)"),
         cases.len(),
         listed("AIJ_BANK_SET"),
@@ -463,12 +596,23 @@ fn the_persona_bank_on_the_real_engine() {
     );
     let started = std::time::Instant::now();
     // 0.5.10 (AJ-E3888): the memory rows' maintainer-shaped fixture too.
-    for persona in PERSONAS.into_iter().chain(["maintainer"]) {
+    if let Some(path) = std::env::var_os("AIJ_BANK_CASES") {
+        let _ = std::fs::remove_file(path);
+    }
+    case_line(&serde_json::json!({"run_facts": {
+        "commit": option_env!("AIJ_COMMIT").unwrap_or("(see git log)"),
+        "time": clock(crate::commands::now_millis()),
+        "cases": cases.len(),
+    }}));
+    for persona in FIXTURES {
         let mine: Vec<&Case> = cases.iter().filter(|c| c.persona == persona).collect();
         if mine.is_empty() {
             continue;
         }
-        fixture_head(&mut out, &super::fixture(persona).unwrap());
+        let head = super::fixture(persona).unwrap();
+        fixture_head(&mut out, &head);
+        case_line(&truth_line(&head));
+        drop(head);
         for case in mine {
             // A fresh fixture per topic: one topic's remember or forget
             // never reaches another's.
@@ -483,6 +627,8 @@ fn the_persona_bank_on_the_real_engine() {
                 case.screen.label(),
                 serde_json::json!({"screen": here.screen, "filter": here.filter, "about": here.about.as_ref().map(|a| format!("{}={}", a.name, a.id)), "visible": here.visible.len()}),
             );
+            let mut last = None;
+            let mut slowest = 0;
             for (n, turn) in case.turns.iter().enumerate() {
                 crate::features::ai::engines::record::case(&format!(
                     "{} {} \u{b7} {} \u{b7} {} \u{b7} turn {}: {:?}",
@@ -493,8 +639,12 @@ fn the_persona_bank_on_the_real_engine() {
                     n + 1,
                     turn
                 ));
-                let one = ask(&fx, &service, &here, turn, n > 0);
+                let (one, asked) = ask(&fx, &service, &here, turn, n > 0);
                 out.push_str(&one);
+                if let Some(asked) = asked {
+                    slowest = slowest.max(asked.1);
+                    last = Some(asked);
+                }
                 println!(
                     "bank: {} {} {} turn {} done ({:.0} s in)",
                     case.set,
@@ -506,13 +656,28 @@ fn the_persona_bank_on_the_real_engine() {
             }
             // 0.5.9 (rows 63–65): what Bot stored, judged by code from
             // the store, never from the reply's words.
-            if let Some(stored) = &case.stored {
-                let verdict = match stored.holds(&fx.state) {
+            let held = case.stored.as_ref().map(|stored| stored.holds(&fx.state));
+            if let (Some(stored), Some(holds)) = (&case.stored, &held) {
+                let verdict = match holds {
                     Ok(()) => format!("holds ({})", stored.label()),
                     Err(why) => format!("FAILS: {why}"),
                 };
                 let _ = writeln!(out, "\n- stored: {verdict}");
                 println!("bank: {} {} stored: {verdict}", case.set, case.id);
+            }
+            // 0.5.11 (D-200): a scored row's case for the gate; a row
+            // whose ask failed is a case too, with no reply.
+            match &last {
+                Some(asked) => {
+                    if let Some(line) = scored(&fx, case, asked, slowest, held.as_ref()) {
+                        case_line(&line);
+                    }
+                }
+                None => {
+                    if let Some(line) = failed_case(case) {
+                        case_line(&line);
+                    }
+                }
             }
             std::fs::write(&path, &out).unwrap();
         }
@@ -598,7 +763,7 @@ fn the_banks_stored_rows_are_judged_by_the_store() {
 /// rust/cleartext-logging).
 #[test]
 fn each_persona_fixture_builds_with_its_records() {
-    for persona in PERSONAS {
+    for persona in super::PERSONAS {
         let fx = super::fixture(persona).unwrap();
         let mut head = String::new();
         fixture_head(&mut head, &fx);

@@ -9,6 +9,10 @@ Cross-persona. Each item is asked **verbatim**, typos included, on the named per
 - a person reading it would call it what a good human assistant says.
 - no turn takes over 60 s (D-187: the one hard limit, class G60).
 
+**Complaint rows** (the maintainer's own reports; any failure on any fixture blocks the release, a miss as much as a false claim, D-200): 1–8, 42, 51, 54, 65, 66, 74, 78.
+
+**Every row is scored** (D-200, `docs/design/bot-v3.md` §3.8): on its own fixtures and screens, and once more from the Bot page on **the long-running fixture** (`personas::longrun`: weeks of sessions, 30 to 100 memories in more than one tier, a name, reports with skips, schedules that aren't the defaults; generated, its truth written by the run), judged there by the row's intent against that fixture's truth. **The gate's first fixture** is the real-model gate's counting fixture with the capability records (`personas::gate`; truth.md, Fixtures A and B); **Maintainer** is `personas::maintainer`. `scripts/qa/bot_gate.sh` asks them on this computer's model; `scripts/qa/bot_gate.py` scores them. A code check fails the build when a row is scored nowhere.
+
 **Speed** is best effort (D-187): under 10 s a turn is the aim on a model on this computer. Turns over 10 s are reported beside the result as a speed line (p50, p90, cases with a turn over 10 s), never a fail; a slow case gets a few honest tries (a step audit) and is then accepted.
 
 **Quotes are examples** (D-188, the maintainer: Bot is a reasoning model, so it is never judged on its exact words). The quoted phrases in "must say" and "fails if" show the fact or the claim. They are not words an answer must use or avoid. Judge the fact, in any wording or language: "5 pools", "five" and "you have 5" are one answer.
