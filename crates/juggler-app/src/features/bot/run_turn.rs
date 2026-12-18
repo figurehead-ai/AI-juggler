@@ -132,12 +132,14 @@ pub(super) fn shown(end: &RunEnd, model_name: String) -> Shown {
         Outcome::Answered(checked) if checked.general => {
             out.outcome = BotOutcome::General;
             out.general = Some(BotGeneral {
+                // 0.5.11: one sentence per line, so the window shows the
+                // answer first and lists what follows it.
                 text: checked
                     .parts
                     .iter()
                     .map(|p| p.text.as_str())
                     .collect::<Vec<_>>()
-                    .join(" "),
+                    .join("\n"),
                 model_name,
                 off_topic: false,
             });

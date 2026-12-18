@@ -19,7 +19,7 @@ import { focusRailSearch } from "../../lib/rail-view";
 import { keysOf } from "../../lib/shortcuts";
 import { WORDS } from "../../lib/bot-words";
 import { useBotNav } from "./bot-nav";
-import { BotPlaceText } from "./BotPlaceText";
+import { BotAnswerLines, answerLines } from "./BotAnswerLines";
 import { IconSearch } from "./bot-icons";
 import { GENERAL_LABEL, SCOPE_LINE, countWords, failureWords, modelName, secondsWords } from "../../lib/bot-engine-words";
 import { useBotEngine } from "../../lib/bot-engine";
@@ -31,10 +31,9 @@ export function BotGeneralAnswer({ turn }: { turn: BotTurnInfo }): JSX.Element |
   return (
     <section className="flex flex-col gap-1.5" aria-label={GENERAL_LABEL} data-testid="bot-general">
       <span className="text-label text-muted" data-testid="bot-general-label">{GENERAL_LABEL}</span>
-      {/* AJ-E3872 R4: the places it names, as links. */}
-      <p className="text-body leading-normal text-ink">
-        <BotPlaceText text={general.text} />
-      </p>
+      {/* AJ-E3872 R4: the places it names, as links; 0.5.11: the answer
+          first, what follows it listed. */}
+      <BotAnswerLines parts={answerLines(general.text)} className="text-body leading-normal text-ink" />
       {general.off_topic && <p className="text-meta text-muted" data-testid="bot-scope-line">{SCOPE_LINE}</p>}
     </section>
   );

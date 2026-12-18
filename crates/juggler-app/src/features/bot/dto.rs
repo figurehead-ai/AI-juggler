@@ -576,7 +576,8 @@ pub struct BotWrittenPart {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct BotGeneral {
-    /// The model's words.
+    /// The model's words, one sentence per line (0.5.11: the window shows
+    /// the first as the answer and lists what follows it).
     pub text: String,
     /// The model's display name.
     pub model_name: String,

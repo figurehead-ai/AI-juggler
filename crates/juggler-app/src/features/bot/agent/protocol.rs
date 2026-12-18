@@ -50,7 +50,7 @@ pub fn answer_shape_for(acts: &[&str]) -> Value {
     let fields = [
         (
             "sentences",
-            "One to three short sentences, each with the handles of the records it rests on.",
+            "The answer to what was asked in one short sentence, then at most three more short sentences, one fact each (never facts joined by \u{201c};\u{201d}), each with the handles of the records it rests on.",
             shape::list(
                 shape::object(
                     "Sentence",

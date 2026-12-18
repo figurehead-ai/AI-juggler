@@ -344,6 +344,15 @@ fn shown(out: &mut String, turn: &BotTurnInfo) {
         for line in words.lines() {
             let _ = writeln!(out, "> {line}");
         }
+        // 0.5.11 (the maintainer: a ~130-word paragraph of facts joined
+        // by "; "): the reviewer reads readability beside the facts.
+        let sentences: Vec<&str> = turn.written.as_ref().map_or_else(
+            || words.lines().collect(),
+            |w| w.parts.iter().map(|p| p.text.as_str()).collect(),
+        );
+        if let Some(why) = crate::features::bot::agent::answer::run_on(sentences) {
+            let _ = writeln!(out, "\n- readability: hard to read ({why})");
+        }
     }
     if let Some(unknown) = &turn.unknown {
         let _ = writeln!(

@@ -174,6 +174,33 @@ export const STATES: Record<string, BotPreviewState> = {
     open: "panel",
     width: 1280,
   },
+  // 0.5.11 (the maintainer: "How often do you create bot reports?" came
+  // back as one ~130-word paragraph of facts joined by "; "): the answer
+  // first, in one short sentence, and a few short points under it.
+  shape: {
+    name: "shape",
+    bot: {
+      turns: newest(
+        turn("t12", "How often do you create bot reports?", at(10, 59), {
+          outcome: "general",
+          general: {
+            text: [
+              "Three times a day: 9 AM, 1 PM and 6 PM.",
+              "Each one is written only when something new happened since the last one.",
+              "You can change the times by telling me, for example “only at 6 PM”.",
+              "They’re listed in Settings › Advanced › Scheduled work.",
+            ].join("\n"),
+            off_topic: false,
+            model_name: SYSTEM_MODEL,
+          },
+        }),
+      ),
+      count: COUNT,
+    },
+    jobs: BETA_ON,
+    open: "panel",
+    width: 1280,
+  },
   // D-144: with no AI ready, only "Set up Bot" (AJ-E3823's guide).
   nomodel: { name: "nomodel", bot: { turns: [] }, jobs: NO_ENGINE, catalog: MODEL_STATES.noapple?.catalog, open: "panel", width: 1280 },
   setupready: { name: "setupready", bot: { turns: [] }, jobs: BETA_OFF, catalog: MODEL_STATES.models?.catalog, open: "panel", width: 1280 },

@@ -347,9 +347,19 @@ pub fn assemble(row: &BudgetRow, pieces: &[Piece]) -> Result<Assembled, CoreOver
     Ok(out)
 }
 
-/// The longest lead of `item`'s facts (joined by "; ") that `fits`, ended
-/// with a full stop; none when not even its first fact does.
+/// The longest lead of `item`'s facts that `fits`: its head and the fact
+/// lines under it (a feature node's, one per line), or its facts joined
+/// by "; " ended with a full stop; none when not even its first fact does.
 fn leading_facts(item: &str, fits: impl Fn(&str) -> bool) -> Option<String> {
+    if item.contains('\n') {
+        // The head alone says nothing: at least its first fact line.
+        let ends: Vec<usize> = item.match_indices('\n').map(|(at, _)| at).skip(1).collect();
+        return ends
+            .into_iter()
+            .rev()
+            .map(|at| item[..at].to_owned())
+            .find(|part| fits(part));
+    }
     item.match_indices("; ")
         // Never inside a bracket: a listing's head ("(read by code,
         // complete: 9; 2 unread)") is one fact, kept whole or not at all.

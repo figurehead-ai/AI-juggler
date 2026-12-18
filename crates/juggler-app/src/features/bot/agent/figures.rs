@@ -320,11 +320,28 @@ fn head_of(line: &str) -> Vec<String> {
         .collect()
 }
 
+/// `given`'s lines with a feature node's fact lines (indented under its
+/// head, [`crate::features::bot::features::NODE_FACT`]) joined back to
+/// their head by "; ", so each node reads as one line here.
+fn with_fact_lines(given: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for raw in given.lines() {
+        match (raw.strip_prefix("  - "), out.last_mut()) {
+            (Some(fact), Some(head)) => {
+                head.push_str(if head.ends_with(':') { " " } else { "; " });
+                head.push_str(fact.trim());
+            }
+            _ => out.push(raw.to_owned()),
+        }
+    }
+    out
+}
+
 /// Every figure our read-by-code lines give, with its label.
 fn ours(given: &str) -> Vec<Key> {
     let nouns = card_nouns(given);
     let mut keys = Vec::new();
-    for line in given.lines().map(str::trim) {
+    for line in with_fact_lines(given).iter().map(|l| l.trim()) {
         let Some(line) = line.strip_prefix("- ") else {
             continue;
         };

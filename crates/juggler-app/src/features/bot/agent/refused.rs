@@ -186,6 +186,22 @@ impl super::Run<'_, '_> {
         }));
         found.rows.extend(kept.rows);
         found.general = found.rows.is_empty();
+        // 0.5.11 (the persona bank's real run: "can you report less
+        // often" ended on 7 lines, 148 words, one said twice): a sentence
+        // an earlier one already says goes, and what a general answer
+        // shows is held to a plain reply's most (PLAIN_MAX).
+        let mut said: Vec<String> = Vec::new();
+        found.parts.retain(|part| {
+            let key = part.text.trim().trim_end_matches('.').to_lowercase();
+            let again = said.iter().any(|s| s.contains(&key));
+            if !again {
+                said.push(key);
+            }
+            !again
+        });
+        if found.general {
+            found.parts.truncate(super::super::given::PLAIN_MAX);
+        }
         found
     }
 }

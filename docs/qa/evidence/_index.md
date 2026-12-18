@@ -529,6 +529,7 @@
 | AJ-E908 | (no claims yet) | — | [manifest](AJ-E908/manifest.md) |
 | AJ-E909 | (no claims yet) | 2026-10-13 | [manifest](AJ-E909/manifest.md) |
 | AJ-E910 | (directory without manifest — add one) | — | — |
+| bot-answer-shape | PASS4 | 2026-12-18 | [manifest](bot-answer-shape/manifest.md) |
 | design-system | (directory without manifest — add one) | — | — |
 | fixes-0.0.12 | PASS45 | 2026-10-21 | [manifest](fixes-0.0.12/manifest.md) |
 | fixes-0.0.13 | PASS33 | 2026-10-22 | [manifest](fixes-0.0.13/manifest.md) |

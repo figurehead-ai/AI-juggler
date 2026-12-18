@@ -121,9 +121,11 @@ you, after you confirm each step, comes in a later version.
 
 An answer has at most three rows:
 
-1. **The answer.** Each session, task, pool or account it names is a link
-   to its page. Names are spelled as AI Juggler has them and never
-   translated, whatever language you ask in.
+1. **The answer.** Its first sentence answers what you asked; anything
+   more is a few short points under it, and you can ask for more. Each
+   session, task, pool or account it names is a link to its page, and so
+   is a Settings page it names. Names are spelled as AI Juggler has
+   them and never translated, whatever language you ask in.
 2. **One status line,** small, such as "✓ checked · looked at 4 pools ·
    1.8 s". Click it for the details: which model wrote the answer, the
    records it checked, the steps Bot took, and **This is wrong**. While

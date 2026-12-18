@@ -80,6 +80,20 @@ impl Run<'_, '_> {
                     self.record_answer(sink, args, refusal.code(), &[]);
                     return Next::Done(self.settled_unmended(sink, refusal, checked));
                 }
+                // 0.5.11 (the maintainer: one ~130-word paragraph of facts
+                // joined by "; "): a chat answer that runs on goes back
+                // once to be reshaped, its facts already checked; the
+                // redraft ships as it is (never a fixed line), and a
+                // redraft that fails a check settles on this one.
+                if !self.answer_failed && self.cx.kind == RunKind::Turn && answer::runs_on(&checked)
+                {
+                    self.record_answer(sink, args, Refusal::RunOn.code(), &[]);
+                    self.answer_failed = true;
+                    self.redraft_only = false;
+                    self.retry = Some(self.told(args, Refusal::RunOn));
+                    self.first_draft = Some(args.clone());
+                    return Next::Again;
+                }
                 let refs = self.checked_refs(&checked);
                 self.record_answer(sink, args, "answer", &refs);
                 Next::Done(Outcome::Answered(checked))

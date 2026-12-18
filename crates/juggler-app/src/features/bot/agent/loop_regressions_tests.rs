@@ -664,3 +664,89 @@ fn a_refused_claim_said_again_never_posts() {
         "{said}"
     );
 }
+
+/// 0.5.11 (the maintainer: "How often do you create bot reports?" came
+/// back as one ~130-word paragraph, its facts right but joined by "; "):
+/// a run-on answer goes back once to be reshaped, its facts already
+/// checked, and the reshaped one is shown, the answer first; a redraft
+/// that still runs on is shown as it is, never a fixed line in its
+/// place. The model is told the shape in its instructions, too.
+#[test]
+fn a_run_on_answer_is_sent_back_once_to_be_reshaped() {
+    let (_dir, state) = crate::features::bot::tests::state();
+    let question = "How often do you create Bot reports?";
+    let run_on = "I create Bot reports at set times, 9:00 AM, 1:00 PM and 6:00 PM every day; \
+        each one is written only when something new happened since the last one; \
+        you can change the times by telling me, for example \u{201c}only at 6 PM\u{201d}; \
+        I show a card, and nothing changes until you press Save; \
+        the times are listed in Settings \u{203a} Advanced \u{203a} Scheduled work.";
+    let reshaped = "Three times a day: 9:00 AM, 1:00 PM and 6:00 PM.\n\
+        - Each one is written only when something new happened.\n\
+        - You can change the times by telling me, for example \u{201c}only at 6 PM\u{201d}.";
+    let fake = Fake::steps(vec![
+        ScriptStep::call("about_bot", serde_json::json!({"topic": "reports"})),
+        ScriptStep::Text(run_on.to_owned()),
+        ScriptStep::Text(reshaped.to_owned()),
+    ]);
+    let turn = asked(&state, question, &fake);
+    let prompts = sent(&fake);
+    assert!(
+        prompts[0].contains("first, in one short sentence, then at most 3 short facts"),
+        "the instructions ask for the shape: {}",
+        prompts[0]
+    );
+    assert_eq!(fake.calls.get(), 3, "{turn:?}");
+    assert!(
+        prompts[2].contains("hard to read"),
+        "the send-back says what to reshape: {}",
+        prompts[2]
+    );
+    let general = turn.general.as_ref().expect("Bot's own answer");
+    let lines: Vec<&str> = general.text.lines().collect();
+    assert!(lines[0].starts_with("Three times a day"), "{lines:?}");
+    assert!(lines.len() >= 2, "one sentence a line: {lines:?}");
+    assert!(!general.text.contains("; "), "{lines:?}");
+    assert!(
+        crate::features::bot::agent::answer::run_on(lines.iter().copied()).is_none(),
+        "{lines:?}"
+    );
+
+    // A redraft that still runs on is shown as the model wrote it.
+    let fake = Fake::steps(vec![
+        ScriptStep::call("about_bot", serde_json::json!({"topic": "reports"})),
+        ScriptStep::Text(run_on.to_owned()),
+        ScriptStep::Text(run_on.to_owned()),
+    ]);
+    let turn = asked(&state, question, &fake);
+    assert_eq!(fake.calls.get(), 3, "sent back once only: {turn:?}");
+    assert!(words(&turn).contains("9:00 AM"), "{}", words(&turn));
+}
+
+/// 0.5.11: a feature node reaches the model as its head and one short
+/// fact a line, never one line of facts joined by "; ".
+#[test]
+fn a_feature_node_is_one_fact_a_line() {
+    let (_dir, state) = crate::features::bot::tests::state();
+    let fake = Fake::steps(vec![ScriptStep::Text("Three times a day.".to_owned())]);
+    let _ = asked(&state, "How often do you create Bot reports?", &fake);
+    let prompt = &fake.requests.borrow()[0].prompt;
+    let head = prompt
+        .lines()
+        .position(|l| l.contains("Bot reports, a feature of AI Juggler"))
+        .unwrap_or_else(|| panic!("the reports node comes in: {prompt}"));
+    let facts: Vec<&str> = prompt
+        .lines()
+        .skip(head + 1)
+        .take_while(|l| l.starts_with("  - "))
+        .collect();
+    assert!(facts.len() >= 3, "{prompt}");
+    for fact in &facts {
+        assert!(fact.matches("; ").count() < 2, "{fact}");
+    }
+    assert!(
+        facts
+            .iter()
+            .any(|f| f.contains("nothing changes until you press Save")),
+        "{facts:#?}"
+    );
+}

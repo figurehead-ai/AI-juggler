@@ -170,6 +170,10 @@ pub enum Refusal {
     NothingTold,
     /// 0.5.10 (run 11): it pushed a setup walk the user paused or skipped.
     WalkPushed,
+    /// 0.5.11 (the maintainer: a ~130-word paragraph of facts joined by
+    /// "; "): an answer that cites no record runs on ([`runs_on`]). Sent
+    /// back once to be reshaped; the redraft ships as it is.
+    RunOn,
 }
 
 impl Refusal {
@@ -190,6 +194,7 @@ impl Refusal {
             Self::Unasked => "unasked",
             Self::NothingTold => "nothing_told",
             Self::WalkPushed => "walk_pushed",
+            Self::RunOn => "run_on",
             Self::NotCalled => "not_called",
             Self::NoReading => "no_reading",
             Self::HasReading => "has_reading",
@@ -214,6 +219,9 @@ impl Refusal {
         match self {
             Self::Shape => {
                 "Your answer wasn't in the answer's shape: one to three sentences, each with its handles."
+            }
+            Self::RunOn => {
+                "Your answer was hard to read: a long sentence, or facts strung together with \u{201c};\u{201d}. Write the same facts again: the answer to the question first, in one short sentence, then at most three short sentences, one fact each."
             }
             Self::UnknownRef => {
                 "Your answer cited a handle no tool gave in this conversation. Cite only handles from the results."
@@ -383,6 +391,17 @@ pub struct CheckCx<'a> {
     pub told: Option<u64>,
 }
 
+/// `text` without a list mark before it ("- ", "* ", "• "): 0.5.11 (the
+/// persona bank's real run: a fact line copied from the context kept its
+/// "- ", and the window, which lists the sentences after the first,
+/// showed two marks). The window lays the sentences out itself.
+fn unmarked(text: &str) -> &str {
+    ["- ", "* ", "\u{2022} "]
+        .iter()
+        .find_map(|mark| text.strip_prefix(mark))
+        .map_or(text, str::trim_start)
+}
+
 fn cleaned(text: &str) -> String {
     // Handles first: the JSON tail's strip would take a closing "]".
     // 0.5.10 (run 11: "“Team” [0 tasks]" went back): so would words in
@@ -396,6 +415,7 @@ fn cleaned(text: &str) -> String {
         .and_then(|t| t.strip_suffix('"'))
         .unwrap_or(text)
         .trim();
+    let text = unmarked(text);
     // The control run, must 6: a sentence cut from a line at its ";"
     // ("1 of my last 2 went out;") ends as a sentence does.
     match text.strip_suffix([';', ',']) {
@@ -573,7 +593,11 @@ fn drafted(args: &AnswerArgs, cx: &CheckCx<'_>) -> Result<Drafted, Refusal> {
     if args.plain {
         let text: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
         let text = super::given::tidy(&text.join("\n"));
-        let mut split = super::given::sentences(&text);
+        let mut split: Vec<String> = super::given::sentences(&text)
+            .into_iter()
+            .map(|s| unmarked(&s).to_owned())
+            .filter(|s| !s.is_empty())
+            .collect();
         super::counted::keep_a_total(&mut split, super::given::PLAIN_MAX);
         split.truncate(super::given::PLAIN_MAX);
         let text = split.join(" ");
@@ -1122,6 +1146,8 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         general,
     })
 }
+
+pub use super::run_on::{run_on, runs_on};
 
 /// Bot's own words saying it kept or forgot something ("I kept …", "I'll
 /// remember …", "I've forgotten …"): first person only, so "a forgotten

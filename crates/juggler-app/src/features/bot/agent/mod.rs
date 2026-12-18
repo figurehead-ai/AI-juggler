@@ -38,6 +38,7 @@ pub mod prompt;
 pub mod protocol;
 mod read_back;
 mod room;
+pub mod run_on;
 mod seeded;
 pub mod sense;
 mod skipped;

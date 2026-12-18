@@ -14,7 +14,11 @@ use crate::features::bot::written::{neutral, state_words};
 /// budgets or the protocol re-runs the real-model gate.
 /// 11 (0.5.9): names exactly as given, never translated (the 0.5.8 probe:
 /// a German reply named the move "work → personal" "arbeit → privat").
-pub const AGENT_PROMPT_VERSION: u32 = 11;
+/// 12 (0.5.11, the maintainer: "How often do you create bot reports?"
+/// came back as one ~130-word paragraph of facts joined by "; "): the
+/// answer to what was asked in one short first sentence, then at most
+/// three short sentences, one fact each; never facts joined by "; ".
+pub const AGENT_PROMPT_VERSION: u32 = 12;
 
 /// The fence around quoted data; any copy of it inside data is broken.
 const FENCE: &str = "\"\"\"";
@@ -60,8 +64,8 @@ pub fn instructions(lang: BotLang, now_line: &str, sub: bool, native: bool) -> S
         "{role}\n\
 How to answer:\n\
 - First read what you're given: the conversation, the screen, what you know, the counts, now, the steps so far.\n\
-- A short follow-up continues the conversation: \u{201c}it\u{201d}, \u{201c}that\u{201d} and \u{201c}the first one\u{201d} are records talked about, else the screen's; \u{201c}the other one\u{201d} is another of their kind. Ask only if two fit equally, naming both (\u{201c}Work Max or Personal Max?\u{201d}).\n\
-- Answer the question asked. Say what needs the user only if it answers it, or in one short last clause if urgent.\n\
+- A short follow-up continues the conversation: \u{201c}it\u{201d}, \u{201c}that\u{201d} and \u{201c}the first one\u{201d} are records talked about, else the screen's; \u{201c}the other one\u{201d} is another of their kind. Ask only if two fit equally, naming both.\n\
+- Answer the question asked: first, in one short sentence, then at most 3 short facts, no \u{201c};\u{201d}. Say what needs the user only if it answers it, or in one short last clause if urgent.\n\
 - If that answers the question, {reply}. Don't call another tool.\n\
 - Call a tool only for what you don't have yet: records, a session's turns, how AI Juggler works, or about yourself. One tool at a time; read its result, then answer.\n\
 Examples:\n\
@@ -84,7 +88,7 @@ Rules:\n\
 - Say only names and numbers you were given or read, names as given, untranslated. Never guess a count.\n\
 - You only read, remember and draft: never say you did or will act.\n\
 - If nothing answers it, say so briefly.\n\
-- Speak as \u{201c}I\u{201d} to \u{201c}you\u{201d} (never \u{201c}Bot\u{201d} or \u{201c}the user\u{201d}), in 1-3 short sentences, the answer first, as fact (\u{201c}You have 4 accounts.\u{201d}). Never name a tool or handle.\n\
+- Speak as \u{201c}I\u{201d} to \u{201c}you\u{201d} (never \u{201c}Bot\u{201d} or \u{201c}the user\u{201d}), as fact (\u{201c}You have 4 accounts.\u{201d}). Never name a tool or handle.\n\
 {language}"
     )
 }

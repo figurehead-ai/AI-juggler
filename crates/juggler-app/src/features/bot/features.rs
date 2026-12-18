@@ -299,7 +299,20 @@ pub fn facts(state: &Arc<AppState>, key: &str, now_ms: i64) -> Vec<String> {
         // model gave the times and dropped this from the line's end): how
         // it is changed comes right after its first fact, the setting
         // itself.
-        out.insert(1.min(out.len()), changed);
+        //
+        // 0.5.11 (the maintainer: "How often do you create bot reports?"
+        // came back as one ~130-word paragraph of facts joined by "; "):
+        // each clause of how it is changed is its own fact, so the model
+        // is handed short separate lines, never one joined line to copy.
+        let at = 1.min(out.len());
+        for (i, clause) in changed
+            .split("; ")
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+            .enumerate()
+        {
+            out.insert(at + i, clause.to_owned());
+        }
         // How it opens leads, so "how do I open it" never reads the
         // settings' place as the way in.
         if let Some(opened) = feature.opened_by {
@@ -323,19 +336,35 @@ pub fn is_node_line(line: &str) -> bool {
 const NODE_MARK: &str = ", a feature of AI Juggler, now (read by code;";
 
 /// A feature node's line for the model: its name, that it is AI
-/// Juggler's own feature read just now, why it came in, then its facts.
+/// Juggler's own feature read just now, why it came in, then its facts,
+/// one per indented line (0.5.11, the maintainer's complaint: one line
+/// of facts joined by "; " came back as one run-on paragraph; the
+/// context's own world list puts "- " before the head).
 #[must_use]
 pub fn node_line(feature: &Feature, why: &str, facts: &[String]) -> String {
-    format!(
-        "{}{NODE_MARK} why: {why}): {}.",
-        feature.name,
-        facts
-            .iter()
-            .map(|f| f.trim().trim_end_matches('.'))
-            .collect::<Vec<_>>()
-            .join("; ")
-    )
+    let mut line = format!("{}{NODE_MARK} why: {why}):", feature.name);
+    for fact in facts {
+        let fact = fact.trim().trim_end_matches(['.', ';']);
+        if fact.is_empty() {
+            continue;
+        }
+        line.push_str(NODE_FACT);
+        // 0.5.11: each fact a sentence of its own, capitalised (the
+        // persona bank's real run copied "you change them by telling me"
+        // as it stood).
+        let mut chars = fact.chars();
+        if let Some(first) = chars.next() {
+            line.extend(first.to_uppercase());
+            line.push_str(chars.as_str());
+        }
+        line.push('.');
+    }
+    line
 }
+
+/// What starts each fact of a [`node_line`]: a line of its own, indented
+/// under the node's head in the context's world list.
+pub const NODE_FACT: &str = "\n  - ";
 
 /// "9:00 AM", "6:30 PM".
 pub(super) fn clock(hour: u8, minute: u8) -> String {
@@ -710,10 +739,17 @@ mod tests {
         let said = super::report_facts(&state, 1_700_000_000_000, true).join("\n");
         assert!(said.contains("2 a day, at 9:00 AM and 6:00 PM"), "{said}");
         let all = super::facts(&state, "reports", 1_700_000_000_000);
+        // 0.5.11: each clause of how it is changed is its own fact, in
+        // order, right after the times.
         assert!(
-            all[1].contains("Scheduled work"),
+            all[3].contains("Scheduled work"),
             "where it is changed comes right after the times: {all:?}"
         );
+        assert_eq!(
+            all[2],
+            "I show a card, and nothing changes until you press Save"
+        );
+        assert!(all.iter().all(|f| f.matches("; ").count() < 2), "{all:?}");
         // Run 8, case 138 ("Only web-app in my reports, and no reports
         // before 9" was answered "I can't filter reports"): what telling
         // Bot changes, beyond the times.
