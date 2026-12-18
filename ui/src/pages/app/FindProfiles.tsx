@@ -43,7 +43,7 @@ export function FindProfiles({ app }: { app: AppModel }): JSX.Element | null {
             <span className="text-body font-medium text-ink" aria-busy={found.offers === null || undefined}>
               {found.offers === null ? (
                 <>
-                  <span className="sr-only">Looking for other profiles</span>
+                  <span className="sr-only">Looking for this app's other profiles</span>
                   <TextBone size="body" width="w-48" />
                 </>
               ) : offers.length === 0 ? "No other profiles there." : `Found ${offers.length === 1 ? "1 more profile" : `${offers.length} more profiles`}`}
