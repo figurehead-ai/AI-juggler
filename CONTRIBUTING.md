@@ -108,8 +108,9 @@ priority and one at a time. The static checks run first and stop it at a
 failure; after them every step runs and the summary names each failure
 (`target/preflight/<commit>/summary.txt`). When it passes it stamps the
 commit, and the pre-push hook lets that commit through. The visual and
-accessibility gates and Linux clippy run in CI; `just preflight-full` runs
-them here too. `scripts/ci_parity.py` keeps `just verify` in step with
+accessibility gates run in CI; `just preflight-full` runs them here too.
+Linux clippy runs in CI and, opt-in, with `just linux-clippy`: Linux
+checks are advisory until Linux's first release (D-52). `scripts/ci_parity.py` keeps `just verify` in step with
 CI's verify jobs.
 
 - **Tests are deterministic.** A test never waits on a timer for

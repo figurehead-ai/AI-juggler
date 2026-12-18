@@ -4,10 +4,13 @@ name: CI
 # (free for a public repository; larger runners are billed, so none is
 # used). The required checks keep their names: `verify` and `visual` (and
 # `a11y`) are jobs that need their parts and fail unless every part passed,
-# so the ruleset's required checks (verify, ui, visual, build-macos,
-# build-linux) apply unchanged. build-windows runs and reports, but is
-# advisory until 0.6, the first Windows release (D-52); then it gates
-# again. `verify` also needs every
+# so the ruleset's required checks (verify, ui, visual, build-macos)
+# apply unchanged. build-windows runs and reports, but is advisory until
+# 0.6, the first Windows release (D-52); then it gates again. build-linux
+# and static (Rust)'s three clippy steps (Linux runners) run and report,
+# but are advisory until Linux's first release (D-52): every release so
+# far is Mac-only, and the macOS clippy (the local `just verify-static`,
+# all three variants, and build-macos's) still gates. `verify` also needs every
 # other gate (a11y included), so a short run (a job skipped, cancelled or
 # never started) can't leave it green. No job retries a test.
 #
@@ -147,9 +150,10 @@ jobs:
             --jq '.check_runs[] | {name, status, conclusion, completed_at, app: .app.slug}' > "$RUNNER_TEMP/runs.jsonl"
           # `full run` too: a pull request whose change skipped jobs proved
           # only its part, so main runs every job on it. build-windows is
-          # advisory until 0.6 (D-52), so its result doesn't decide this.
+          # advisory until 0.6 (D-52), and build-linux advisory until
+          # Linux's first release (D-52), so their results don't decide this.
           if python3 scripts/gate_passed.py checks "$RUNNER_TEMP/runs.jsonl" \
-            verify ui visual a11y build-macos build-linux "full run"; then
+            verify ui visual a11y build-macos "full run"; then
             echo "tested=$head" >> "$GITHUB_OUTPUT"
             echo "Same tree as #$number's head ($head), which passed a full run: nothing runs again." >> "$GITHUB_STEP_SUMMARY"
           else
@@ -325,7 +329,10 @@ jobs:
 
   # The Rust static checks, when the change builds (plan): fmt, clippy
   # (three variants), rustdoc, the generated stats types, cargo-deny,
-  # cargo-machete and cargo-vet.
+  # cargo-machete and cargo-vet. The clippy steps run on Linux and are
+  # advisory until Linux's first release (D-52): each reports a failure
+  # and the job goes on (the local `just verify-static` runs the same three
+  # on macOS, and gates).
   static-rust:
     name: static (Rust)
     needs: plan
@@ -375,11 +382,14 @@ jobs:
           tar -xzf "${deny}.tar.gz"
           mv "${deny}/cargo-deny" "$HOME/.local/bin/"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Clippy
+      - name: Clippy (Linux; advisory until Linux's first release, D-52)
+        continue-on-error: true
         run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: Clippy (no default features)
+      - name: Clippy, no default features (Linux; advisory until Linux's first release, D-52)
+        continue-on-error: true
         run: cargo clippy --workspace --all-targets --no-default-features -- -D warnings
-      - name: Clippy (the test bridge with its lab write mode; docs/qa/DEV-BRIDGE.md, ADR-0027)
+      - name: Clippy, the test bridge with its lab write mode (Linux; advisory until Linux's first release, D-52; docs/qa/DEV-BRIDGE.md, ADR-0027)
+        continue-on-error: true
         run: cargo clippy -p juggler-app --all-targets --features lab-bridge -- -D warnings
       - name: Docs
         env:
@@ -746,9 +756,10 @@ jobs:
           may_skip="$(jq -c --arg full "$FULL" --argjson run "${JOBS:?plan listed no jobs}" '
             if $full == "true" then [] else
               keys - ["plan", "static", "visual", "a11y"] - $run end' <<<"$NEEDS")"
-          # Advisory until 0.6, the first Windows release (D-52); then it
-          # gates again: its result is reported here, never a failure.
-          advisory='["build-windows"]'
+          # Advisory, reported here and never a failure: build-windows
+          # until 0.6, the first Windows release (D-52), and build-linux
+          # until Linux's first release (D-52); then each gates again.
+          advisory='["build-windows", "build-linux"]'
           echo "verify: advisory, not gating: $(jq -r --argjson adv "$advisory" '[to_entries[] | select(.key as $k | $adv | index($k)) | "\(.key): \(.value.result)"] | join(", ")' <<<"$NEEDS")." >> "$GITHUB_STEP_SUMMARY"
           failed="$(jq -r --argjson skip "$may_skip" --argjson adv "$advisory" 'to_entries
             | map(select(.key as $k | $adv | index($k) | not))
@@ -1437,6 +1448,9 @@ jobs:
     if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'build-linux')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Advisory until Linux's first release (D-52); then it gates again. A
+    # red run here never fails `verify` or holds a Nightly or Beta.
+    continue-on-error: true
     env:
       # As the test build, whose cache this job reads.
       CARGO_PROFILE_DEV_DEBUG: "0"

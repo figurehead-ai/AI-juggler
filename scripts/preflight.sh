@@ -27,8 +27,8 @@
 #      build as a whole changed), the dev-bridge tests when the app is one,
 #      and no fixture left running;
 #   4. vitest and the UI build.
-#   Every step of 3–4 runs, failed or not. No visual, a11y or Linux-clippy
-#   container runs here: CI runs them.
+#   Every step of 3–4 runs, failed or not. No visual or a11y container
+#   runs here: CI runs them.
 # - `--light` (2026-11-11: CI is the heavy gate, and builds the release
 #   candidate, rc-dev-app): the static checks (`just verify-static`), the
 #   tests of only the packages the change touches itself
@@ -40,8 +40,12 @@
 # - `--full`: the old whole-of-CI run on this Mac: `just verify` (every
 #   test), vitest, the UI build, the world model's exact budgets
 #   (`just gyrus-budgets`, ADR-0038 §3: CI gates them at a runner factor),
-#   Linux clippy in a container, and the visual and a11y gates when ui/
-#   changed against the base.
+#   and the visual and a11y gates when ui/ changed against the base.
+# - `--linux` (any mode) adds CI's three clippy variants on Linux, in a
+#   container (scripts/linux_clippy.sh, also `just linux-clippy`). Off by
+#   default: Linux checks are advisory until Linux's first release (D-52;
+#   every release so far is Mac-only), and the macOS clippy in the static
+#   checks still gates.
 # - `--static` (2026-12-14, the maintainer: a push to a branch saves work;
 #   the gate is the merge to main): the release notes, the static checks
 #   (`just verify-static`), the UI's lint, tsc and the dead- and
@@ -59,7 +63,7 @@
 #   scripts/release_merge.sh merges a release PR only when its head has
 #   `mode=full`.
 #
-# Usage: scripts/preflight.sh [--base REF] [--commit SHA] [--static | --light | --full]   (default base: origin/main)
+# Usage: scripts/preflight.sh [--base REF] [--commit SHA] [--static | --light | --full] [--linux]   (default base: origin/main)
 set -uo pipefail
 # It runs from a private copy of itself: bash reads a script as it goes,
 # and another session's commit to this file mid-run (2026-11-11) made a
@@ -79,6 +83,7 @@ python3 "$ROOT/scripts/disk_guard.py" "preflight" || exit 2
 BASE=""
 MODE=fast
 COMMIT=HEAD
+LINUX=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --base) BASE="$2"; shift 2 ;;
@@ -86,6 +91,7 @@ while [ $# -gt 0 ]; do
     --full) MODE=full; shift ;;
     --light) MODE=light; shift ;;
     --static) MODE=static; shift ;;
+    --linux) LINUX=true; shift ;;
     *) echo "preflight: unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -330,7 +336,6 @@ if [ "$MODE" = full ]; then
   # ADR-0038 §3: the world model's exact budgets, here on the reference Mac
   # (CI gates them at a runner factor): every release checks them.
   step "the world model's budgets (just gyrus-budgets)" just gyrus-budgets
-  step "Linux clippy (3 variants)" ./scripts/linux_clippy.sh
   if [ "$UI" = true ]; then
     step "visual gate (pinned container)" ./scripts/visual_gate.sh --reporter=line
     # In the pinned container, as CI runs it (2026-12-16: the Mac lacked
@@ -340,7 +345,12 @@ if [ "$MODE" = full ]; then
     skip "visual and a11y gates" "no UI change against $BASE (as CI decides)"
   fi
 else
-  skip "visual, a11y, Linux clippy" "CI runs them on GitHub (--full runs them here)"
+  skip "visual, a11y" "CI runs them on GitHub (--full runs them here)"
   [ "$MODE" = light ] && skip "UI build, dependents' tests, doctests, release app" "CI runs them (rc-dev-app builds the release candidate)"
+fi
+if [ "$LINUX" = true ]; then
+  step "Linux clippy (3 variants)" ./scripts/linux_clippy.sh
+else
+  skip "Linux clippy" "advisory until Linux's first release (D-52): --linux or \`just linux-clippy\` runs it"
 fi
 finish
