@@ -706,10 +706,10 @@ fn a_regeneration_that_cannot_end_in_time_is_not_asked_for() {
         attempts.last().unwrap().refused.as_deref(),
         Some(lines::NO_TIME)
     );
-    assert!(attempts[0].took >= Duration::from_millis(120));
+    assert!(attempts[0].took >= Duration::from_millis(500));
     assert!(
-        began.elapsed() < Duration::from_millis(300),
-        "inside the budget"
+        began.elapsed() < Duration::from_millis(1300),
+        "inside the budget: it ends before the stop"
     );
 }
 
