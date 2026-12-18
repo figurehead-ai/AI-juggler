@@ -255,7 +255,7 @@ if [ "$MODE" = static ]; then
     step "ui: tsc" bash -c "cd ui && pnpm exec tsc -b --noEmit"
     step "ui: dead and copied code" python3 scripts/debt_baseline.py
   fi
-  skip "tests, UI build, visual, a11y" "a push saves work; the full preflight before the merge runs them (--full)"
+  skip "tests, UI build, visual, a11y" "GitHub's CI on the pull request runs them before the merge (D-199); --full runs them here"
   finish
 fi
 
