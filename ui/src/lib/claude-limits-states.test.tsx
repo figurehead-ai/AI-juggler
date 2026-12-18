@@ -79,8 +79,11 @@ describe("Claude limits from its own records", () => {
 
   it("a limit hit says when, and when it resets", () => {
     const resets = NOW + 3 * HOUR;
+    // An hour ago, but never before today's midnight: run just after
+    // midnight, an hour ago is yesterday and rightly reads "yesterday".
+    const hit = Math.max(NOW - HOUR, new Date(NOW).setHours(0, 0, 0, 0));
     const view = windowView(
-      win({ state: "exhausted", percentage: 100, source: "api_retry", measured_at_ms: NOW - HOUR, resets_at_ms: resets, reset_basis: "measured" }),
+      win({ state: "exhausted", percentage: 100, source: "api_retry", measured_at_ms: hit, resets_at_ms: resets, reset_basis: "measured" }),
     );
     expect(view.left).toBe(0);
     expect(view.tone).toBe("out");

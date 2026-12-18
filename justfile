@@ -50,6 +50,7 @@ verify-static:
     python3 -I scripts/guide_staleness.py --selftest
     python3 -I scripts/guide_staleness.py
     python3 scripts/portable_paths.py --selftest
+    python3 scripts/gate_flaky.py --selftest
     python3 scripts/portable_paths.py
     python3 scripts/spawn_lint.py --selftest
     python3 scripts/spawn_lint.py
@@ -150,12 +151,18 @@ test-packages +packages:
 preflight base="origin/main":
     ./scripts/preflight.sh --base {{base}}
 
-# `just verify`, the UI job, Linux clippy in a container, and the visual
-# and a11y gates when ui/ changed. Heavy: for when GitHub can't be used.
+# `just verify`, the UI job, the world model's budgets, and the visual and
+# a11y gates when ui/ changed. Heavy: for when GitHub can't be used.
 # The old whole-of-CI run on this Mac, stamped like `preflight`. The gate
 # of a push to main and of a release's merge (`just release-merge PR`).
 preflight-full base="origin/main":
     ./scripts/preflight.sh --full --base {{base}}
+
+# CI's three clippy variants on Linux, in a container. Opt-in (also
+# `scripts/preflight.sh --linux`): Linux checks are advisory until Linux's
+# first release (D-52); the macOS clippy in `verify-static` gates.
+linux-clippy:
+    ./scripts/linux_clippy.sh
 
 # What the pre-push hook runs on a push to any branch but main: the notes,
 # the static checks, the UI's lint and the copied-code check; no tests.

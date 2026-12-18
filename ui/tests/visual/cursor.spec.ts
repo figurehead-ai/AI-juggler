@@ -88,9 +88,15 @@ test("every clickable control shows the hand — menus and the legend", async ({
   await openUserMenu(page);
   await expectHands(page, "your menu");
   await page.keyboard.press("Escape");
+  // The centre is lazy-loaded: on a cold page it mounted after the test's
+  // Escape and the legend's click, and made the open legend inert under it
+  // (0.5.10's full preflight, the first run of each worker). So it is
+  // shown before it's checked, and gone before the legend opens.
   await page.getByTestId("notification-bell").click();
+  await expect(page.getByTestId("notification-centre")).toBeVisible();
   await expectHands(page, "notification centre");
   await page.keyboard.press("Escape");
+  await expect(page.getByTestId("notification-centre")).toHaveCount(0);
   await page.getByTestId("rail").getByRole("button", { name: "Indicator legend" }).click();
   // The legend's one control is the guide's colours link (AJ-E3617) and
   // the page under it is inert (AJ-E3011 round 4): focus is on the legend,

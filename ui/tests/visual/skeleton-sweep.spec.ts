@@ -8,6 +8,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { allStatuses } from "./fixtures";
+import { gateTime } from "./gate-time";
 
 const T0 = 1_728_800_000_000;
 /** The longest a skeleton may stay on screen. */
@@ -79,7 +80,7 @@ const screen = (page: Page, id: string, filter?: string) =>
   page.evaluate(({ id, filter }) => window.dispatchEvent(new CustomEvent("aij:open-screen", { detail: filter ? { id, filter } : { id } })), { id, filter });
 
 test.describe("AJ-E1552: no skeleton stays", () => {
-  test.setTimeout(10 * 60_000);
+  test.setTimeout(gateTime(10 * 60_000));
 
   test("every screen, filter and Settings pane settles within 15 s", async ({ page }) => {
     await open(page);

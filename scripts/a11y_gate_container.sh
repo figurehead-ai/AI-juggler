@@ -16,6 +16,13 @@
 # time (scripts/docker_quiet.sh), removed when this script ends or is
 # stopped; at most 4 of Docker's VM CPUs.
 #
+# AIJ_GATE_LOCAL=1 (ui/tests/visual/gate-time.ts): CI's amd64 image runs
+# emulated here on a shared Mac, where a busy hour timed scans out at
+# random (0.5.10), so every time limit is 3x and a failed test is tried
+# once more; the end of the log names any that passed only then
+# (scripts/gate_flaky.py), and one failing twice still fails. CI runs
+# scripts/a11y_gate.sh itself, without the flag: its limits stay.
+#
 # Usage: scripts/a11y_gate_container.sh [Playwright arguments…]
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -34,7 +41,11 @@ docker run --rm --name "$NAME" --label aij.step=a11y-gate --cpus 4 --pull never 
   -v aij-visual-node-modules-amd64:/work/node_modules \
   -v aij-visual-node-modules-amd64:/repo/ui/node_modules \
   -v aij-visual-corepack-amd64:/corepack:ro \
-  -e CI=1 -e A11Y_SKIP_SUMMARY \
-  "$IMAGE" bash -lc 'scripts/ci/container_pnpm.sh /work/package.json && (cd /work && pnpm install --frozen-lockfile --offline >/dev/null) && ./scripts/a11y_gate.sh "$@"' gate "$@" &
+  -e CI=1 -e A11Y_SKIP_SUMMARY -e AIJ_GATE_LOCAL=1 \
+  "$IMAGE" bash -lc 'scripts/ci/container_pnpm.sh /work/package.json && (cd /work && pnpm install --frozen-lockfile --offline >/dev/null) && mkdir -p target/a11y-gate && { ./scripts/a11y_gate.sh "$@" 2>&1 | tee target/a11y-gate/container.log; exit "${PIPESTATUS[0]}"; }' gate "$@" &
 pid=$!
 wait "$pid"
+rc=$?
+pid=""
+python3 scripts/gate_flaky.py "a11y gate" target/a11y-gate/container.log
+exit "$rc"

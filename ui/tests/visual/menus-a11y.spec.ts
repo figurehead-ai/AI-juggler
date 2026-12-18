@@ -59,6 +59,13 @@ async function auditScreen(page: Page, screen: string, within: Locator, nested =
     const inertBefore = await page.locator("[inert]").count();
     const panelsBefore = await page.locator(PANELS).count();
     await opener.click();
+    // A lazily loaded panel (the bell's centre) is here only once its code
+    // is: on a cold page the count below ran first, the Escape closed
+    // nothing, and the centre then opened over the next opener, inert
+    // (0.5.10's full preflight, the cursor spec's same race). One frame for
+    // the click's own render, then every part's code (lib/lazy).
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+    await page.locator("html:not([data-loading-parts])").waitFor({ state: "attached" });
     const newest = page.locator(PANELS).last();
     if ((await page.locator(PANELS).count()) <= panelsBefore || !(await newest.isVisible())) {
       // It opened something else (a page, a sheet), or nothing: back out.

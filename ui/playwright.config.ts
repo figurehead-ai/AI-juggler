@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { GATE_LOCAL, gateTime } from "./tests/visual/gate-time";
 
 // Several checkouts on one Mac can run the suite at once. Two previews on
 // one port can both start (one on IPv4, one on IPv6) and a run then tests
@@ -11,8 +12,11 @@ export default defineConfig({
   testDir: "./tests/visual",
   // AJ-E803's regression gate runs in its pinned container only.
   testIgnore: /regression\.spec\.ts/,
-  timeout: 30_000,
-  retries: 0,
+  // The local container gate (AIJ_GATE_LOCAL, tests/visual/gate-time.ts):
+  // 3× every limit and one retry; CI: as written, no retry.
+  timeout: gateTime(30_000),
+  expect: { timeout: gateTime(5_000) },
+  retries: GATE_LOCAL ? 1 : 0,
   use: {
     baseURL: `http://localhost:${PORT}`,
     // 0.3.2: no WebGL, so the terminal keeps its DOM renderer (its
@@ -26,7 +30,7 @@ export default defineConfig({
     command: `pnpm build && pnpm exec vite preview --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
-    timeout: 120_000,
+    timeout: gateTime(120_000),
   },
   reporter: [["list"]],
 });

@@ -27,6 +27,7 @@ import { type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "./axe-gallery";
+import { gateTime } from "./gate-time";
 
 const T0 = new Date(2026, 10, 6, 15, 0, 0).getTime();
 const H = 3_600_000;
@@ -114,7 +115,7 @@ for (const r of ROWS) {
     continue;
   }
   test(name, async ({ page }) => {
-    test.setTimeout(r.size > 100 ? 120_000 : 60_000);
+    test.setTimeout(gateTime(r.size > 100 ? 120_000 : 60_000));
     const fixture = { accounts: ACCOUNTS, projects: PROJECTS, sessions: [], conversations: talks(r.size, r.state_mix, r.page === "project") };
     await page.addInitScript(
       ({ fixture, theme, t0, memory, tab }) => {

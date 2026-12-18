@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # CI's three clippy variants on Linux, from a Mac, in a container (CI's
 # build-linux and verify jobs are Linux; macOS-only code paths hide
-# Linux warnings). The source is mounted read-only and copied in (the
+# Linux warnings). Opt-in (`just linux-clippy`, `scripts/preflight.sh
+# --linux`): Linux checks are advisory until Linux's first release (D-52). The source is mounted read-only and copied in (the
 # Tauri build script writes into it); the target and the registry live
 # in named volumes, so a second run is incremental. The container is
 # removed when this script ends or is stopped (2026-12-15: a killed

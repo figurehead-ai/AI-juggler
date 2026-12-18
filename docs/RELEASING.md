@@ -284,8 +284,10 @@ low-load check before a push. A release goes like this:
 
    It writes each step's log and `summary.txt` under
    `target/preflight/<commit>/` and stamps the commit; the pre-push hook lets
-   a stamped commit through to `main` and `release/*`. The visual, a11y and
-   Linux-clippy containers don't run here. `just preflight-full` is the old
+   a stamped commit through to `main` and `release/*`. The visual and a11y
+   containers don't run here, and Linux clippy runs only with `--linux` (or
+   `just linux-clippy`): Linux checks are advisory until Linux's first
+   release (D-52). `just preflight-full` is the old
    whole-of-CI run, for when GitHub can't be used.
 
    **`just preflight-light`** (2026-11-11: CI is the heavy gate) is lighter
@@ -339,7 +341,7 @@ low-load check before a push. A release goes like this:
    | **`ui`** | vitest and the UI build |
    | `visual (1/4)`…`(4/4)`, **`visual`** | the visual gate in the pinned x64 container, split by test; `visual` checks the baseline notes and merges the reports |
    | `a11y (1/6)`…`(6/6)`, `a11y` | the accessibility gate, split by test |
-   | **`build-macos`**, **`build-linux`**, **`build-windows`** | the cross-platform builds |
+   | **`build-macos`**, `build-linux`, `build-windows` | the cross-platform builds; `build-linux` (and `static`'s three Linux clippy steps) and `build-windows` run and report but are advisory until each OS's first release (D-52: Windows in 0.6), so a red one never fails `verify` or holds a Nightly or Beta |
    | `rc-dev-app`, `rc-v49`, `rc-first-open` | the release candidate: AI Juggler Dev, release profile, arm64, unsigned, built by `scripts/build_dev_app.sh` (as `just app`) with its bundle checked (`rc-dev-app`); beside it, the synthetic v49 database and the headless measure of its first open (`rc-v49`, its own release test build); then the first open after an update in a real window on both (`rc-first-open`), which uploads the app as `rc-dev-app-<commit>`. Side by side since AJ-E2020 R5 (one job, the two builds took ~40 min). `verify` needs all three |
 
    `verify` is the aggregate: it passes only when every gate it needs

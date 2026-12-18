@@ -22,6 +22,7 @@ import { STATES } from "../../src/preview/bot";
 import { manyFeed } from "./fixtures/home-feed";
 import { longConversation } from "./fixtures/long-conversation";
 import { bigMac, bigThread, botTurns, manyTasks, threadMessages } from "./fixtures/stress-lists";
+import { gateTime } from "./gate-time";
 
 const RUN = process.env.AJ_STRESS === "1";
 const GATE = process.env.AJ_LOAD_GATE === "1";
@@ -237,7 +238,7 @@ async function fps(page: Page) {
 test.describe.configure({ mode: "serial" });
 for (const c of CASES) {
   test(`J20 stress: ${c.name} (${c.rows} rows)${RUN ? ` — ${SCROLLS} scrolls, heap${GATE ? ", fps" : ""}` : ""}`, async ({ page }) => {
-    test.setTimeout(RUN ? Number(process.env.AJ_STRESS_TIMEOUT_M ?? 60) * 60_000 : 5 * 60_000);
+    test.setTimeout(gateTime(RUN ? Number(process.env.AJ_STRESS_TIMEOUT_M ?? 60) * 60_000 : 5 * 60_000));
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(String(e.stack ?? e).slice(0, 600)));
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 600)); });

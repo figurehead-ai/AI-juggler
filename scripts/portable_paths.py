@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Every tracked path checks out on every OS the app ships to (D-52).
+"""Every tracked path checks out on macOS, and is reported when Windows
+would refuse it (D-52).
 
 Windows refuses a path with any of < > : " | ? * or a backslash, a
 control character, a name ending in a dot or a space, or a reserved
@@ -8,7 +9,11 @@ extension); and Windows and macOS fold case, so two paths that differ
 only in case collide. build-windows' checkout failed on six evidence
 files named `...attention:facts_given.json` (0.5's release PR, 2026-11-20).
 
-    portable_paths.py              # check `git ls-files`; exit 1 on any
+A case collision fails (macOS folds case too). What only Windows refuses
+is a warning, advisory until 0.6, the first Windows release (D-52); then
+it fails again.
+
+    portable_paths.py              # check `git ls-files`; exit 1 on a case collision
     portable_paths.py --selftest
 """
 from __future__ import annotations
@@ -57,9 +62,11 @@ def main() -> int:
         ["git", "ls-files", "-z"], check=True, capture_output=True
     ).stdout.decode().split("\0")
     found = problems([p for p in paths if p])
+    failing = [line for line in found if "differs only in case" in line]
     for line in found:
-        print(f"portable-paths: {line}")
-    if found:
+        kind = "" if line in failing else "warning (advisory until 0.6, D-52): "
+        print(f"portable-paths: {kind}{line}")
+    if failing:
         return 1
     print(f"portable-paths: OK ({len(paths) - 1} tracked paths)")
     return 0

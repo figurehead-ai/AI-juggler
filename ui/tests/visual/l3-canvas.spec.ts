@@ -24,6 +24,7 @@ import { type Locator, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "./axe-gallery";
+import { gateTime } from "./gate-time";
 
 const T0 = new Date(2026, 10, 7, 15, 0, 0).getTime();
 const ROWS = readFileSync(resolve(process.cwd(), "../docs/qa/pairwise/canvas.csv"), "utf8")
@@ -99,7 +100,7 @@ test.afterAll(() => {
 
 for (const r of ROWS) {
   test(`L3 canvas row ${r.row}: ${r.member}, ${r.members} members, ${r.edge}, ${r.talk}, sealed ${r.sealed}, in ${r.pools} pool(s), ${r.input}, ${r.theme} ${r.width}`, async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(gateTime(90_000));
     // Keyboard-only: focus and a key, never the pointer.
     const keys = r.input === "keyboard-only";
     const act = async (target: Locator, key = "Enter") => {

@@ -32,6 +32,7 @@ import { openHistory, openMacs, openProcesses, openThisMac } from "./fixtures/ca
 // AJ-E3604 (Projects and a project's page).
 import { openProjectPage, openProjects } from "./fixtures/calm-screens";
 import { NARROW, openAccountPage, openAccounts, openAppPage, openSession, openSettingsPane, openTasks, openUsage, SETTINGS_PANES, WIDE, type Size, type Theme } from "./fixtures/calm-screens";
+import { gateTime } from "./gate-time";
 
 const STAGE = process.env.AIJ_CALM_CAPTURE;
 const ONLY = process.env.AIJ_CALM_TASK;
@@ -516,7 +517,7 @@ test.describe("calm captures", () => {
     for (const size of scene.sizes) {
       for (const theme of ["dark", "light"] as const) {
         test(`${scene.task} ${scene.name} ${size.width} — ${theme}`, async ({ page }) => {
-          test.setTimeout(60_000);
+          test.setTimeout(gateTime(60_000));
           const dir = resolve(process.cwd(), `../docs/qa/evidence/${scene.task}/captures`);
           mkdirSync(dir, { recursive: true });
           await scene.open(page, theme, size);
