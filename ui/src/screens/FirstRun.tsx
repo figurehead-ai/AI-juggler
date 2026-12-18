@@ -44,7 +44,7 @@ import { FoundPreviewSlots, MoreWays } from "./FirstRunFoundPreview";
 import { FirstRunFrame } from "./FirstRunFrame";
 import { funnelEvent, funnelStep } from "../lib/funnel";
 import { foundWords, useSetupScan } from "./firstRunScan";
-import { DesktopRow, FoundRow } from "./FirstRunFoundRow";
+import { DesktopRow, FoundRow, ScanningHint } from "./FirstRunFoundRow";
 import { outcomeWords, plainImportError } from "./firstRunScan";
 import { usePlaceOffers } from "../components/PlaceOffers";
 import { FolderStep } from "./FirstRunFolderStep";
@@ -61,7 +61,6 @@ import { providersCapabilities, providersDiscover, type ProviderInstallData, typ
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { DiscoveredInfo } from "../types/generated/DiscoveredInfo";
 import type { OsAccessInfo } from "../types/generated/OsAccessInfo";
-import { IconBone, TextBone } from "../components/skeleton";
 
 // The sign-in card shows in the step itself (0.4.1: the terminal opened
 // behind this full-window flow); xterm loads only when its terminal shows.
@@ -364,23 +363,10 @@ function FoundStep({
   if (report === null || inPlace === null) {
     return (
       <div className="flex flex-col gap-3" role="status" aria-busy="true" data-testid="first-run-scanning">
-        {/* The scan is this step: said at once as its progress
-            (data-progress), over the found apps' rows as they land. */}
         <h1 className="text-stat font-semibold tracking-tight" data-progress="">
           {tools.length > 1 ? "Looking for your apps on this computer…" : `Looking for ${toolName} on this computer…`}
         </h1>
-        <p className="text-sm text-ink-2">{toolSpec(provider).scan_hint}</p>
-        <span aria-hidden="true" className="flex flex-col gap-2 pt-2">
-          {[0, 1, 2].map((row) => (
-            <span key={row} className="flex items-center gap-3 rounded-card bg-surface px-4 py-3">
-              <IconBone size="size-8" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <TextBone size="body" width={row % 2 === 0 ? "w-1/3" : "w-2/5"} />
-                <TextBone size="meta" width={row % 2 === 0 ? "w-1/2" : "w-3/5"} />
-              </span>
-            </span>
-          ))}
-        </span>
+        <ScanningHint hint={toolSpec(provider).scan_hint} />
       </div>
     );
   }

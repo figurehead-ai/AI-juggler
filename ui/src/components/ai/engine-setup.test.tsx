@@ -7,8 +7,10 @@
  * preview's data with the backend mocked: nothing is ever downloaded
  * before the Download click.
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { expectDesignedSkeleton } from "../../test/loading-kit";
+import { DEADLINE_MS, SLOW_MS } from "../../lib/loading";
 import { forgetSharedReads } from "../../lib/shared-read";
 import { primariesIn } from "../primitives";
 import { STATES, catalog, jobs, seedModels, type ModelsState } from "../../preview/ai-models";
@@ -17,6 +19,7 @@ import { EngineSetup } from "./EngineSetup";
 import { setupView, showsSetup } from "./engine-setup-view";
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   forgetSharedReads();
   for (const key of ["__AIJ_AI_CATALOG__", "__AIJ_AI_MODELS__", "__AIJ_AI_JOBS__", "__AIJ_AI_START__", "__AIJ_OPENED__", "__AIJ_OS_PROMPTS__"]) Reflect.deleteProperty(window, key);
@@ -254,3 +257,23 @@ describe("AJ-E3823 the guide on screen", () => {
     expect(within(qwen).getByRole("button", { name: "Use Qwen3 1.7B" })).toBeTruthy();
   });
 });
+
+describe("the standing loading rule: the check as it runs", () => {
+  it("the choices' skeleton, the check's words after 3 s, and a plain line with Check again past the deadline", async () => {
+    vi.useFakeTimers();
+    // No answer about this computer: the check never lands.
+    render(<EngineSetup place="bot" />);
+    expect(screen.getByTestId("setup-checking")).toBeTruthy();
+    expectDesignedSkeleton(screen.getByTestId("engine-setup"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SLOW_MS);
+    });
+    expect(screen.getByTestId("loading-slow").textContent).toMatch(/^Checking what .+ can do…$/);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DEADLINE_MS);
+    });
+    expect(screen.queryByTestId("setup-checking")).toBeNull();
+    expect(screen.getByTestId("setup-check-failed").textContent).toMatch(/^Couldn't check what .+ can do\.Check again$/);
+  });
+});
+

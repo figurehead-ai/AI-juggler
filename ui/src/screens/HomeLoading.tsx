@@ -12,12 +12,12 @@
  * answering" banner, with its Retry, takes over, so this skeleton never
  * stays. With no account, the welcome is Home's empty state.
  */
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import { LoadingState } from "../components/LoadingState";
 import { Bar, Line } from "../components/Placeholder";
 import { useLoadDeadline } from "../lib/loading";
 import { COLUMNS, useHomeLayout } from "../lib/home-layout";
-import { Bone } from "../components/skeleton";
+import { Bone, TextBone } from "../components/skeleton";
 
 /** A section's head (HomeSection's `min-h-7` row, its label's width). */
 function Head({ width }: { width: string }): JSX.Element {
@@ -156,3 +156,24 @@ export function HomeLoading() {
     </LoadingState>
   );
 }
+
+/** Home's heading (D-117: the title in ink; the pinned zone's count
+ * carries the colour). Until the needs are known it is its bone (the
+ * standing loading rule; never "All clear" before, D-103.6), its words
+ * said to readers. */
+export function HomeHeadline({ words, checking, children }: { words: string; checking: boolean; children?: ReactNode }): JSX.Element {
+  return (
+    <h1 className="text-title text-ink" data-testid="home-heading" aria-busy={checking || undefined}>
+      {checking ? (
+        <>
+          <span className="sr-only">{words}</span>
+          <TextBone size="title" width="w-56" />
+        </>
+      ) : (
+        words
+      )}
+      {children}
+    </h1>
+  );
+}
+

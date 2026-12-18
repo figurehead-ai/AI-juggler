@@ -14,6 +14,7 @@ import { Check } from "../components/StepCheck";
 import type { DesktopProfile, Paired } from "./FirstRunToolGroup";
 import { chooseAppFolder } from "../lib/choose-app-folder";
 import { fieldRows, mayHaveExpired, rowConfidence, sourceWords } from "./first-run-confidence";
+import { IconBone, TextBone } from "../components/skeleton";
 
 export type RowProgress = { state: "pending" | "working" | "done" | "already" | "failed"; error?: string } | undefined;
 
@@ -305,5 +306,27 @@ export function FreshRow({
         <Checkbox id={id} checked={checked} disabled={disabled} onChange={(event) => onCheck(event.target.checked)} className="shrink-0" />
       </label>
     </div>
+  );
+}
+
+/** The scan step's hint, over the found apps' rows as they land (the
+ * standing loading rule): the scan is the step itself, so its heading
+ * says it at once (data-progress) and the rows are bones. */
+export function ScanningHint({ hint }: { hint: string }): JSX.Element {
+  return (
+    <>
+      <p className="text-sm text-ink-2">{hint}</p>
+      <span aria-hidden="true" className="flex flex-col gap-2 pt-2">
+        {[0, 1, 2].map((row) => (
+          <span key={row} className="flex items-center gap-3 rounded-card bg-surface px-4 py-3">
+            <IconBone size="size-8" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <TextBone size="body" width={row % 2 === 0 ? "w-1/3" : "w-2/5"} />
+              <TextBone size="meta" width={row % 2 === 0 ? "w-1/2" : "w-3/5"} />
+            </span>
+          </span>
+        ))}
+      </span>
+    </>
   );
 }

@@ -26,7 +26,7 @@ import { runwayMark, runwayOf } from "../components/AccountRunway";
 import { useMachineLevel, type ThisMacInfo } from "../lib/machine";
 import { LegendPopover } from "../components/LegendPopover";
 import { sessionLabel } from "../lib/stop";
-import { HomeLoading } from "./HomeLoading";
+import { HomeHeadline, HomeLoading } from "./HomeLoading";
 import { Welcome } from "../components/Welcome";
 import { useKnownPlaces } from "../lib/places";
 import { HomeFeed } from "../components/HomeFeed";
@@ -65,7 +65,6 @@ import { useQuotaDisplays } from "../lib/kept-reads";
 import { accountNameOf, useSubscriptions, type SubscriptionInfo } from "../lib/subscriptions";
 import { HomeCards, type HomeCardContext } from "./home-cards";
 import { placeOf } from "../lib/project-words";
-import { TextBone } from "../components/skeleton";
 
 const NEEDS = ["waiting_user", "stuck", "quota_blocked", "failed"] as const;
 type Need = (typeof NEEDS)[number];
@@ -336,7 +335,6 @@ export function HomeScreen({
     anything: sessions.length + conversations.length > 0, known: needsNow.known,
   });
   const headline = flood ? `${calmHeadline}: ${flood}` : calmHeadline;
-  const checking = needCount === 0 && !needsNow.known;
   // The heading's parts, said with it (its visible words are one count;
   // in a flood its kinds are visible, so nothing more is said).
   const parts = needCount > 0 && !flood ? needsParts(allNeeds, { caps: capNeeds.caps.map(capTitle), messages: messageNeeds.length, tasks: taskNeeds.length }) : [];
@@ -387,19 +385,9 @@ export function HomeScreen({
         <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
           {/* D-117: the title in ink; the pinned zone's count carries the colour. */}
-          <h1 className="text-title text-ink" data-testid="home-heading" aria-busy={checking || undefined}>
-            {/* The standing loading rule: before the needs are known the
-                heading is its bone; its words are said to readers. */}
-            {checking ? (
-              <>
-                <span className="sr-only">{headline}</span>
-                <TextBone size="title" width="w-56" />
-              </>
-            ) : (
-              headline
-            )}
+          <HomeHeadline words={headline} checking={needCount === 0 && !needsNow.known}>
             {parts.length > 0 && <span className="sr-only" data-testid="home-heading-parts">: {parts.join(", ")}</span>}
-          </h1>
+          </HomeHeadline>
           {counts.length > 0 && (
             <p className="flex flex-wrap items-center gap-x-1.5 text-body text-ink-2" data-testid="home-counts">
               {counts.map((part, index) => (
