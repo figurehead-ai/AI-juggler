@@ -12,7 +12,7 @@
  * narrow for it beside the conversation, it folds to the edge and floats
  * over the conversation when asked, never hidden without a trace.
  */
-import { useEffect, useState, type JSX } from "react";
+import { useEffect, useState, type JSX, type ReactNode } from "react";
 import { IconChevronRight } from "../icons-controls";
 import { IconMore } from "../icons-canvas";
 import { Segmented } from "../controls";
@@ -46,10 +46,12 @@ type Tab = "conversation" | "reports" | "memory";
 const SIDE_FROM = 880;
 const SIDE_LABEL = "Memory and watches";
 
-function SideCard({ title, link, onLink, children }: { title: string; link?: string; onLink?: () => void; children: JSX.Element | JSX.Element[] | null }): JSX.Element {
+/** `lead`: before the title (the column's toggle, on its first card). */
+function SideCard({ title, link, onLink, lead, children }: { title: string; link?: string; onLink?: () => void; lead?: ReactNode; children: JSX.Element | JSX.Element[] | null }): JSX.Element {
   return (
     <section className="flex flex-col gap-2.5 rounded-[14px] bg-surface p-3.5 inset-ring-1 inset-ring-hairline/75" aria-label={title}>
-      <div className="flex items-center">
+      <div className="flex items-center gap-2">
+        {lead}
         <h3 className="grow text-section font-semibold text-ink">{title}</h3>
         {link && onLink && (
           <button type="button" className="inline-flex items-center gap-1 rounded-md text-meta font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60" onClick={onLink}>
@@ -71,8 +73,10 @@ function Side({ onMemories, id }: { onMemories: () => void; id?: string }): JSX.
   }, []);
   const items = info?.items ?? [];
   return (
-    <aside id={id} className="flex min-h-0 flex-col gap-3.5" aria-label="Beside the conversation" data-testid="bot-page-side">
-      <SideCard title={WORDS.whatBotRemembers} link={items.length > 0 ? WORDS.all(items.length) : undefined} onLink={onMemories}>
+    <aside id={id} className="flex min-h-0 flex-col gap-3.5" aria-label="Beside the conversation" data-side-panel={id ? "bot" : undefined} data-testid="bot-page-side">
+      {/* The column's own toggle starts its first card's head (0.5.10:
+          inside the column, never in the page's header). */}
+      <SideCard title={WORDS.whatBotRemembers} link={items.length > 0 ? WORDS.all(items.length) : undefined} onLink={onMemories} lead={<SidePanelToggle page="bot" />}>
         {items.length === 0 ? (
           <span className="text-meta text-muted">Nothing yet. Say “Remember: …” to keep a name or a note.</span>
         ) : (
@@ -220,12 +224,6 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
         <button type="button" className="grid size-[30px] place-items-center rounded-lg text-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60" aria-label={WORDS.moreLabel} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
           <IconMore width={16} height={16} aria-hidden="true" />
         </button>
-        {/* The side column's toggle, after ⋯ as on every page: the
-            conversation's column, the map's chosen node, or what the
-            memory list's memories are about. */}
-        <SidePanelToggle page="bot" />
-        <SidePanelToggle page="bot-map" />
-        <SidePanelToggle page="bot-memory" />
         {menu && <BotMenu job={job} at="right-0 top-12" onClose={() => setMenu(false)} onClear={() => setClearing(true)} onMemories={() => setTab("memory")} setup={!ready} />}
       </div>
       {tab === "memory" ? (

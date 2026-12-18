@@ -1,12 +1,13 @@
 /**
  * AJ-E2114 on a session page: the page's own width decides (H17: Bot
- * docked never stacks the column under the conversation); hidden by the
- * header's toggle it leaves a slim edge with the column's loudest mark;
+ * docked never stacks the column under the conversation); hidden by its
+ * own toggle (0.5.10: inside the column, starting its top row beside
+ * Switch account…) it leaves a slim edge with the column's loudest mark;
  * too narrow, the edge floats the column, which Esc, a press outside and
  * its × dismiss. One toggle per state (the coordinator's review): the
- * header's while the column is beside the content, the edge's while it's
- * folded; one state, aria-expanded alike, and focus goes to the toggle on
- * screen after a press.
+ * column's while it is beside the content, the edge's while it's folded;
+ * one state, aria-expanded alike, and focus goes to the toggle on screen
+ * after a press.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -24,13 +25,8 @@ function wide(px: number): void {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(px);
 }
 
-function page(mark: "danger" | "warning" | null = null) {
-  return render(
-    <>
-      <SidePanelToggle page="session" />
-      <SessionColumns main={<p>its conversation</p>} side={<p>Where it runs</p>} lead={<button type="button">Switch account…</button>} mark={mark} />
-    </>,
-  );
+function page(mark: "danger" | "warning" | null = null, lead = true) {
+  return render(<SessionColumns main={<p>its conversation</p>} side={<p>Where it runs</p>} lead={lead ? <button type="button">Switch account…</button> : undefined} mark={mark} />);
 }
 
 describe("AJ-E2114 a session page's side column", () => {
@@ -39,6 +35,11 @@ describe("AJ-E2114 a session page's side column", () => {
     page();
     const toggle = await screen.findByTestId("side-toggle");
     expect(screen.getByTestId("session-side").textContent).toContain("Where it runs");
+    // Inside the column, the first thing in its top row, before Switch account….
+    const column = screen.getByTestId("session-column");
+    expect(toggle.closest("[data-side-panel='session']")).toBe(column);
+    expect(screen.getByTestId("session-lead").firstElementChild).toBe(toggle);
+    expect(toggle.compareDocumentPosition(screen.getByRole("button", { name: "Switch account…" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(toggle.getAttribute("aria-label")).toBe("Hide the side panel (⌥⌘B)");
     expect(document.getElementById(toggle.getAttribute("aria-controls")!)).toBe(screen.getByTestId("session-side"));
@@ -53,9 +54,11 @@ describe("AJ-E2114 a session page's side column", () => {
     expect(screen.queryByTestId("side-toggle")).toBeNull();
     const edge = screen.getByTestId("side-edge-toggle");
     expect(edge.getAttribute("aria-expanded")).toBe("false");
+    // At the top of the edge left in the column's place.
+    expect(screen.getByTestId("side-edge").firstElementChild).toBe(edge);
     await waitFor(() => expect(document.activeElement).toBe(edge));
     expect(localStorage.getItem("aij.side.session")).toBe("hidden");
-    // The edge brings it back, the same state, and the header's toggle takes focus.
+    // The edge brings it back, the same state, and the column's toggle takes focus.
     fireEvent.click(edge);
     expect(screen.getByTestId("session-side").textContent).toContain("Where it runs");
     expect(screen.queryByTestId("side-edge")).toBeNull();
@@ -103,6 +106,14 @@ describe("AJ-E2114 a session page's side column", () => {
     const mark = await screen.findByTestId("side-edge-mark");
     expect(mark.dataset.mark).toBe("danger");
     expect(screen.getByTestId("side-edge-toggle").getAttribute("aria-label")).toBe("Show the side panel (⌥⌘B): About this session, something here needs you");
+  });
+
+  it("with no Switch account… (another Mac's session), the column's top row holds its toggle alone", async () => {
+    wide(1100);
+    page(null, false);
+    const toggle = await screen.findByTestId("side-toggle");
+    expect(toggle.closest("[data-side-panel='session']")).toBe(screen.getByTestId("session-column"));
+    expect(screen.getByTestId("session-lead").children).toHaveLength(1);
   });
 
   it("a page with no side column has no toggle", () => {

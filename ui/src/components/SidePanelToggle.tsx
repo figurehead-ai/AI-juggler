@@ -1,11 +1,11 @@
 /**
- * AJ-E2114 R3 — the pieces every page with a side column shares: the page
- * header's quiet toggle, the slim edge a collapsed column leaves (the same
- * toggle, the column's name, its loudest mark so a need is never hidden
- * silently, D-117, and anything the page keeps there), the floated column
- * over a narrow page, and the hook that measures the page's own width.
- * One state per page type (lib/side-panel): the header's toggle, the edge
- * and ⌥⌘B say and do the same.
+ * AJ-E2114 R3 — the pieces every page with a side column shares: the quiet
+ * toggle inside the column, the slim edge a collapsed column leaves (the
+ * same toggle at its top, the column's name, its loudest mark so a need is
+ * never hidden silently, D-117, and anything the page keeps there), the
+ * floated column over a narrow page, and the hook that measures the page's
+ * own width. One state per page type (lib/side-panel): the column's
+ * toggle, the edge and ⌥⌘B say and do the same.
  *
  * 0.5.8 (the maintainer: "any side panel anywhere should be made
  * collapsable", and Home's toggle went unnoticed): every toggle says what
@@ -13,8 +13,19 @@
  * tip drawn on hover and on keyboard focus (ICN-3: never a `title`, which
  * the web view shows late and never on focus), and the edge shows "Show"
  * on hover and keyboard focus.
+ *
+ * 0.5.10 (the maintainer, a repeat complaint: "You can't put an icon that
+ * will collapse the panel outside of it"): the control that hides a column
+ * is always inside it, never in the page's header. Shown, it sits in the
+ * column's own top header row, at the corner nearest the main content
+ * (left: every column is on the right), centred on that row's first
+ * heading, inside the column's edge and padding; it adds no band of its
+ * own. Collapsed, the edge left in its place carries it at its top. A
+ * column marks itself with `data-side-panel` and gives its first heading
+ * row the toggle, directly (`page`) or through `SidePanelScope` when that
+ * row is drawn by a shared part (Home's Your apps, the memory subjects).
  */
-import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type JSX, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type JSX, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { keysOf } from "../lib/shortcuts";
 import { dismissSide, setSideNarrow, sidePresent, toggleSide, useSide, type SideNow, type SidePage } from "../lib/side-panel";
@@ -44,9 +55,14 @@ export function sideToggleWords(shown: boolean): string {
 /** The keys for assistive tech (aria-keyshortcuts), from the same binding. */
 const KEYS_ARIA = "Alt+Meta+B";
 
+/** In a column's header row: its 6 px of room around the icon reach into
+ * the row's margins, so the row keeps its height and the icon lines up
+ * with the column's text. */
+const IN_ROW = "-my-1.5 -ml-1.5 shrink-0 ";
+
 const TOGGLE = "rounded-lg p-1.5 outline-none transition-colors hover:bg-surface-2 hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60 ";
 
-/** After a press that swapped one toggle for the other (the header's for
+/** After a press that swapped one toggle for the other (the column's for
  * the edge's, or back), focus goes to the one on screen now (R6). */
 function focusToggleLater(page: SidePage): void {
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-side-toggle='${page}']`)?.focus());
@@ -54,10 +70,8 @@ function focusToggleLater(page: SidePage): void {
 
 /** Where a toggle's tip is anchored: `left` is its right edge's x. */
 type Anchor = { left: number; top: number };
-/** The header's toggle sits at the header's end: its tip goes under it,
- * ending where it ends. */
-const underEnd = (box: DOMRect): Anchor => ({ left: box.right, top: box.bottom + 6 });
-/** The edge sits at the page's right: its tip goes to its left. */
+/** Both toggles sit at their column's left, beside the main content: the
+ * tip goes to their left, over the content, never over the column. */
 const toTheLeft = (box: DOMRect): Anchor => ({ left: box.left - 8, top: box.top + box.height / 2 });
 
 /** A toggle's tip, drawn on hover and on keyboard focus (the name tip's
@@ -65,7 +79,7 @@ const toTheLeft = (box: DOMRect): Anchor => ({ left: box.left - 8, top: box.top 
  * toggle's name, so assistive tech skips it. */
 function useToggleTip(words: ReactNode, testId: string, place: (box: DOMRect) => Anchor) {
   const { ref, at, show, hide } = useTipSpot<HTMLButtonElement>(place);
-  const style: CSSProperties | undefined = at ? { right: window.innerWidth - at.left, top: at.top, transform: place === toTheLeft ? "translateY(-50%)" : undefined } : undefined;
+  const style: CSSProperties | undefined = at ? { right: window.innerWidth - at.left, top: at.top, transform: "translateY(-50%)" } : undefined;
   const tip =
     at &&
     createPortal(
@@ -85,17 +99,41 @@ function useToggleTip(words: ReactNode, testId: string, place: (box: DOMRect) =>
   return { ref, on, hide, tip };
 }
 
+/** The column a part is drawn in, for a toggle placed by a shared part
+ * (Home's Your apps, the memory subjects, a pool's checklist): outside a
+ * column (the float, another screen) there is none. */
+const ScopeOf = createContext<SidePage | null>(null);
+
+/** A side column's contents: a `SidePanelToggle` with no `page` in them
+ * hides or shows this column. */
+export function SidePanelScope({ page, children }: { page: SidePage; children: ReactNode }): JSX.Element {
+  return <ScopeOf.Provider value={page}>{children}</ScopeOf.Provider>;
+}
+
 /**
- * The header's toggle, shown while the column is beside the content. One
- * toggle per state (the coordinator's review): folded, the edge's toggle is
- * the control and this one is gone; nothing either on a page whose column
- * isn't drawn (a tab with none, a page type with none). Every page puts it
- * at the same place: the end of its header's first line, after ⋯.
+ * The column's own toggle, shown while the column is beside the content:
+ * the first thing in the column's top header row, at its left (the corner
+ * nearest the main content). One toggle per state (the coordinator's
+ * review): folded, the edge's toggle is the control and this one is gone;
+ * floated over a narrow page, the float's × closes it; nothing either on a
+ * page whose column isn't drawn (a tab with none, a page type with none).
+ * `page` names the column; without it, the enclosing `SidePanelScope`'s.
+ * It takes no height in its row and its icon starts at the column's text
+ * edge (IN_ROW), so a row centred on its heading (`items-center`) keeps
+ * its height and the icon's centre is the heading's; a row aligned to its
+ * top wraps it in a box one heading line tall (`flex h-[1lh] items-center`
+ * with the heading's type).
  */
-export function SidePanelToggle({ page, testId = "side-toggle" }: { page: SidePage; testId?: string }): JSX.Element | null {
+export function SidePanelToggle({ page, testId = "side-toggle" }: { page?: SidePage; testId?: string }): JSX.Element | null {
+  const scope = useContext(ScopeOf);
+  const target = page ?? scope;
+  return target ? <ColumnToggle page={target} testId={testId} /> : null;
+}
+
+function ColumnToggle({ page, testId }: { page: SidePage; testId: string }): JSX.Element | null {
   const side = useSide(page);
   const words = sideToggleWords(side.shown);
-  const { ref, on, hide, tip } = useToggleTip(words, `${testId}-tip`, underEnd);
+  const { ref, on, hide, tip } = useToggleTip(words, `${testId}-tip`, toTheLeft);
   if (side.present === 0 || side.collapsed) return null;
   return (
     <>
@@ -114,7 +152,7 @@ export function SidePanelToggle({ page, testId = "side-toggle" }: { page: SidePa
         aria-label={words}
         aria-keyshortcuts={KEYS_ARIA}
         data-testid={testId}
-        className={TOGGLE + (side.shown ? "text-ink-2" : "text-muted")}
+        className={TOGGLE + IN_ROW + (side.shown ? "text-ink-2" : "text-muted")}
       >
         <IconSidePanel open={side.shown} />
       </button>
@@ -153,8 +191,8 @@ export function SideEdge({ page, label, mark = null, children }: { page: SidePag
         {...on}
         onClick={() => {
           hide();
-          // Wide, a press shows the column again and the header's toggle
-          // takes over; narrow, it floats the column, which takes focus.
+          // Wide, a press shows the column again and its own toggle takes
+          // over; narrow, it floats the column, which takes focus.
           const swaps = !side.narrow;
           toggleSide(page);
           if (swaps) focusToggleLater(page);
@@ -246,6 +284,7 @@ export function SideFloat({ page, label, children, className = "", bare = false 
         className
       }
       data-testid="side-float"
+      data-side-panel={page}
       data-page={page}
     >
       <div className={"flex shrink-0 items-center justify-between " + (bare ? "px-4 pt-2 pb-1" : "px-2 pt-1")}>

@@ -22,7 +22,6 @@ import { SETUP } from "./setup-words";
 import { CrumbButton } from "../PageHeader";
 import { SELECTED } from "../../components/controls/selected";
 import { PoolHeaderMenu } from "../../screens/pools/PoolCard";
-import { SidePanelToggle } from "../../components/SidePanelToggle";
 
 export type Panel = "tasks" | "messages" | null;
 export type Mode = "canvas" | "list";
@@ -265,8 +264,6 @@ export function PoolHeader({
             <PoolHeaderMenu pool={pool} onDeleted={onDeleted} />
           </span>
         )}
-        {/* AJ-E2114 R3: the inspector, hidden or shown (⌥⌘B). */}
-        <SidePanelToggle page="pool" />
       </span>
       {error && (
         <p className="w-full text-label text-danger" role="alert">

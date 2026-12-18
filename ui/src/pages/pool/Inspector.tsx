@@ -12,6 +12,7 @@
 import { forwardRef, useState, type ForwardedRef, type JSX, type ReactNode } from "react";
 
 import { AppIcon } from "../../components/AppIcon";
+import { SidePanelToggle } from "../../components/SidePanelToggle";
 import { appOfSession } from "../../lib/app-of";
 import { appName } from "../../lib/app-name";
 import { sessionState } from "../../lib/rail-items";
@@ -208,6 +209,14 @@ function StatusPill({ pill }: { pill: NonNullable<InspectorHead["pill"]> }): JSX
 function HeadOfInspector({ head, member, kind, quiet, linked, heading, onBack }: { head: InspectorHead; member: MemberNode | undefined; kind: Selection["kind"]; quiet: boolean; linked: boolean; heading: ForwardedRef<HTMLHeadingElement>; onBack: () => void }): JSX.Element {
   return (
     <div className={(quiet ? "sr-only " : "flex shrink-0 items-start gap-2.5 px-4 pb-3 pt-4 ") + (linked ? SELECTED_EDGE : "")} data-testid="inspector-head">
+      {/* The inspector's own toggle (0.5.10: inside it, never in the
+          page's header), centred on the title's first line. Setting up,
+          the checklist's head has it instead. */}
+      {!quiet && (
+        <span className="flex h-[1lh] shrink-0 items-center text-section leading-snug empty:hidden">
+          <SidePanelToggle />
+        </span>
+      )}
       {member && <AppIcon {...appOfSession(member.session)} size={32} />}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h3 id="pool-inspector-title" ref={heading} tabIndex={-1} className="text-section font-semibold leading-snug text-ink outline-none [overflow-wrap:anywhere]" data-testid="inspector-title">

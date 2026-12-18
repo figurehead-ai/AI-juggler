@@ -409,15 +409,15 @@ describe("a pool's page: its canvas", () => {
     const header = view.getByTestId("pool-header");
     const door = view.getByTestId("pool-header-menu");
     expect(door.title).toBe("Rename or delete");
-    // The title row's right end holds it, and after it only the inspector's
-    // toggle (AJ-E2114: a page's side column, as a session page has it).
+    // The title row's right end holds it, the header's last control (the
+    // inspector's toggle is inside the inspector, 0.5.10).
     const end = door.parentElement!;
     expect(end.parentElement).toBe(header);
     expect(end.className).toContain("ml-auto");
     const button = within(door).getByRole("button", { name: "Actions for Team" });
     const last = [...header.querySelectorAll("button")];
-    expect(last.at(-1)).toBe(view.getByTestId("side-toggle"));
-    expect(last.at(-2)).toBe(button);
+    expect(last.at(-1)).toBe(button);
+    expect(within(header).queryByTestId("side-toggle")).toBeNull();
     // AJ-E1548 #27: while setup is open the checklist owns the agents' choice.
     expect(view.queryByTestId("pool-header-level")).toBeNull();
     expect(door.querySelector('[aria-hidden="true"].w-px')).not.toBeNull();
@@ -868,16 +868,24 @@ describe("AJ-E2114: the pool's inspector is its side column", () => {
     room.mockRestore();
   });
 
-  it("wide: the header's toggle hides it for every pool, remembered, and brings it back", async () => {
+  it("wide: its own toggle, inside it, hides it for every pool, remembered, and brings it back", async () => {
     seedTeam();
     const view = await openPage();
     await waitFor(() => expect(view.getByTestId("pool-inspector")).toBeTruthy());
-    fireEvent.click(view.getByTestId("side-toggle"));
+    // 0.5.10: inside the inspector, never in the page's header.
+    const toggle = view.getByTestId("side-toggle");
+    expect(view.getByTestId("pool-inspector").contains(toggle)).toBe(true);
+    expect(toggle.closest("[data-side-panel='pool']")).toBe(view.getByTestId("pool-inspector-slot"));
+    expect(view.getAllByTestId("side-toggle")).toHaveLength(1);
+    fireEvent.click(toggle);
     expect(view.queryByTestId("pool-inspector")).toBeNull();
     expect(view.getByTestId("pool-side-edge")).toBeTruthy();
     expect(localStorage.getItem("aij.side.pool")).toBe("hidden");
     expect(view.queryByTestId("side-toggle")).toBeNull();
-    fireEvent.click(view.getByTestId("side-edge-toggle"));
+    // Folded, the edge left in its place carries the toggle at its top.
+    const edge = view.getByTestId("side-edge-toggle");
+    expect(view.getByTestId("side-edge").firstElementChild).toBe(edge);
+    fireEvent.click(edge);
     expect(view.getByTestId("pool-inspector")).toBeTruthy();
     localStorage.removeItem("aij.side.pool");
   });

@@ -19,6 +19,7 @@ export function HomeSection({
   level = 0,
   broken = [],
   extra,
+  lead,
   initial = true,
   className = "",
   region = false,
@@ -34,6 +35,8 @@ export function HomeSection({
   broken?: readonly string[];
   /** Beside the head, before the chevron. */
   extra?: ReactNode;
+  /** Before the head, at the row's start (a side column's toggle). */
+  lead?: ReactNode;
   initial?: boolean;
   className?: string;
   /** A landmark of its own (the pinned zone: "Needs you now"). */
@@ -50,6 +53,7 @@ export function HomeSection({
   return (
     <Tag aria-labelledby={region ? `${id}-h` : undefined} className={"flex min-w-0 flex-col gap-2 " + className} data-testid={`${id}-section`} data-open={open}>
       <div className="flex min-h-7 items-center gap-2">
+        {lead}
         <h2 id={`${id}-h`} className="section-label flex min-w-0 flex-1">
           <button type="button" aria-expanded={open} aria-controls={`${id}-body`} aria-label={name} onClick={toggle} className="group/fold flex min-h-6 w-full items-center gap-1.5 rounded-md outline-none hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60" data-testid={`${id}-fold`}>
             {label}

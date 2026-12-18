@@ -8,6 +8,7 @@
 import type { JSX } from "react";
 import { AppIcon } from "./AppIcon";
 import { HomeSection } from "./HomeSection";
+import { SidePanelToggle } from "./SidePanelToggle";
 import { Bar } from "./Placeholder";
 import { openAccounts } from "../lib/accounts-filter";
 import { showToast } from "./Toast";
@@ -97,7 +98,7 @@ export function Strip({ places, runningKept, down, cli, pageOf, column = false }
  * keeps every Account, an App or not). */
 export function NoApps({ reading }: { reading: boolean }): JSX.Element {
   return (
-    <HomeSection id="home-apps" label="Your apps" className="min-w-0">
+    <HomeSection id="home-apps" label="Your apps" lead={<SidePanelToggle />} className="min-w-0">
       {reading ? (
         <div aria-hidden="true" className="flex flex-col gap-1 rounded-xl bg-surface p-2 motion-safe:animate-pulse" data-testid="home-apps-pending">
           {[0, 1].map((index) => (

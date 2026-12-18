@@ -6,8 +6,6 @@
 import { useLayoutEffect, useRef, type JSX, type ReactNode, type RefObject } from "react";
 import { useKeys } from "../lib/use-keys";
 import { PAGE_LABELS, type PageKind } from "./registry";
-import { SidePanelToggle } from "../components/SidePanelToggle";
-import type { SidePage } from "../lib/side-panel";
 
 /** Marks `row` (`data-actions-below`) while its last child, the actions,
  * sits a line below its first, the names (D-100: they went down rather
@@ -56,7 +54,6 @@ export function PageHeader({
   chips,
   facts,
   actions,
-  side,
   folded = false,
   onToggleFold,
   layout = "item",
@@ -72,8 +69,6 @@ export function PageHeader({
   facts?: ReactNode;
   /** Primary buttons, then the item's ⋯ menu. */
   actions?: ReactNode;
-  /** AJ-E2114: the page type whose side column the header's toggle hides or shows. */
-  side?: SidePage;
   folded?: boolean;
   onToggleFold?: () => void;
   /** AJ-E2108: a session's page: a large mark, a larger name, and its
@@ -101,8 +96,8 @@ export function PageHeader({
   const actionsBox = (
     <div className="ml-auto flex shrink-0 items-center gap-2 group-data-[actions-below]/names:has-data-hint:pb-9">
       {actions}
-      {/* AJ-E2114 R3: a page with a side column hides or shows it. */}
-      {side && <SidePanelToggle page={side} />}
+      {/* AJ-E2114 R3 (0.5.10): a side column's toggle is inside the
+          column (SidePanelToggle), never here. */}
       {onToggleFold && (
         <button
           type="button"

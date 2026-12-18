@@ -15,7 +15,6 @@ import { memoryWorld } from "../../../preview/bot-memory";
 import { botState, resetBot } from "../../../lib/bot-store";
 import { BotMemories } from "../BotMemories";
 import { BotNavContext, type BotNav } from "../bot-nav";
-import { SidePanelToggle } from "../../SidePanelToggle";
 import type { BotRowInfo } from "../../../types/generated/BotRowInfo";
 
 const told = () => STATES.full!.bot.memories!.items.length;
@@ -92,12 +91,7 @@ describe("the memory screen", () => {
   });
 
   it("the subjects' column filters the list, and hides to its edge and back, remembered", async () => {
-    render(
-      <>
-        <SidePanelToggle page="bot-memory" />
-        <BotMemories />
-      </>,
-    );
+    render(<BotMemories />);
     const side = await screen.findByTestId("bot-memory-side");
     const subjects = await within(side).findAllByTestId("bot-memory-subject");
     expect(subjects[0]!.textContent).toMatch(/^YouYou?\d+$|^You\d+$/);
@@ -108,7 +102,9 @@ describe("the memory screen", () => {
     await waitFor(() => expect(rows()).toHaveLength(2));
     fireEvent.click(within(side).getByRole("button", { name: "Everything" }));
     await waitFor(() => expect(rows()).toHaveLength(KEPT()));
+    // 0.5.10: its toggle is inside the column, at its heading's left.
     const toggle = await screen.findByTestId("side-toggle");
+    expect(toggle.closest("[data-side-panel='bot-memory']")).toBe(side);
     fireEvent.click(toggle);
     expect(screen.queryByTestId("bot-memory-side")).toBeNull();
     expect(list().dataset.side).toBe("collapsed");
@@ -181,16 +177,13 @@ describe("the memory screen", () => {
   });
 
   it("0.5.8: the chosen node's column hides to its edge and back, remembered for the map", async () => {
-    render(
-      <>
-        <SidePanelToggle page="bot-map" />
-        <BotMemories />
-      </>,
-    );
+    render(<BotMemories />);
     fireEvent.click(within(screen.getByTestId("bot-memory-view")).getByRole("radio", { name: "Map" }));
     const drawn = await screen.findByTestId("bot-memory-map");
-    const toggle = await screen.findByTestId("side-toggle");
+    const toggle = await within(drawn).findByTestId("side-toggle");
     expect(toggle.getAttribute("aria-label")).toBe("Hide the side panel (⌥⌘B)");
+    // 0.5.10: inside the column it hides, never in the page's header.
+    expect(toggle.closest("[data-side-panel='bot-map']")).toBe(within(drawn).getByTestId("bot-map-side"));
     fireEvent.click(toggle);
     expect(within(drawn).queryByRole("complementary", { name: "The chosen node" })).toBeNull();
     expect(screen.getByTestId("bot-map-columns").dataset.side).toBe("collapsed");
