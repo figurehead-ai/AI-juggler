@@ -39,6 +39,7 @@ from __future__ import annotations
 import hashlib
 import html
 import re
+import os
 import subprocess
 import sys
 import tempfile
@@ -249,7 +250,18 @@ def to_html(markdown: str) -> str:
     return "\n".join(out)
 
 
+def scratch_git_env(base: dict[str, str] | None = None) -> dict[str, str]:
+    """`base` (the environment) without git's repo-local variables, so git in a scratch folder never acts on the repo a hook runs for."""
+    local = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True).stdout.split()
+    drop = {*local, "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"}
+    return {k: v for k, v in (os.environ if base is None else base).items() if k not in drop}
+
+
 def selftest() -> int:
+    # Every git call below (and `tracked`'s) works on the scratch repo only.
+    clean = scratch_git_env()
+    os.environ.clear()
+    os.environ.update(clean)
     failures = 0
 
     def expect(name: str, cond: bool) -> None:

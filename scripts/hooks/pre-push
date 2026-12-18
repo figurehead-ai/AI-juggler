@@ -21,6 +21,14 @@
 set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 STAMPS="$(git rev-parse --git-common-dir)/aij-preflight"
+# A hook runs with git's repo-local variables (GIT_DIR and the rest) set
+# for this repo, and a script that runs git in a scratch folder would act
+# on this repo instead (0.5.10: a selftest's `git init`, run by preflight
+# from this hook, made the shared repo bare). Drop them: everything below
+# finds the repo from its working tree.
+cd "$ROOT" || exit 1
+# shellcheck disable=SC2046 # one name a word, by design
+unset $(git rev-parse --local-env-vars)
 ZERO=0000000000000000000000000000000000000000
 status=0
 REFS="$(cat)"

@@ -297,6 +297,8 @@ evidence:
     ./scripts/evidence_check.sh
     python3 scripts/critique_check.py --selftest
     python3 scripts/critique_check.py
+    # 0.5.10: no selftest's git acts on the repo a hook runs for (one made the shared repo bare).
+    python3 scripts/scratch_git_check.py
 
 # Terminology gate (AJ-E108): legacy user-facing nouns cannot creep back;
 # AJ-E1535: nor can developer words on screen (its allowlist only shrinks);
