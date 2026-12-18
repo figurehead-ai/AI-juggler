@@ -28,6 +28,7 @@ import { SettingSwitch } from "./SettingSwitch";
 import { IconProjects } from "./icons";
 import { IconTools } from "./icons-settings";
 import { ToolMark } from "./ToolMark";
+import { Bone, IconBone, TextBone, TextLines } from "./skeleton";
 
 /** Settings › Agent access: the question until it's answered, then the
  * switches. */
@@ -36,8 +37,18 @@ export function AgentToolsSettings(): JSX.Element {
   const { error, busy, run } = useToolsSave();
   if (info === null) {
     return (
-      <Card className="p-5 text-xs text-muted" data-testid="settings-agent-tools">
-        Loading…
+      // The card as it lands: its switch row (icon, name over its hint,
+      // the switch).
+      <Card className="flex flex-col gap-3 p-5" aria-busy="true" data-testid="settings-agent-tools">
+        <span className="sr-only">Loading agent tools</span>
+        <span aria-hidden="true" className="flex items-start gap-3">
+          <IconBone />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <TextBone size="body" width="w-28" />
+            <TextLines lines={2} size="meta" last="w-2/3" />
+          </span>
+          <Bone className="h-5 w-9 shrink-0 rounded-full" />
+        </span>
       </Card>
     );
   }
@@ -106,7 +117,19 @@ function OffWhere({ info, busy, run }: { info: AgentBridgeInfo; busy: boolean; r
           {error}
         </p>
       )}
-      {rows === null && !error && <p className="mt-2 text-xs text-ink-2">Loading…</p>}
+      {rows === null && !error && (
+        // Its groups' switch rows as they land.
+        <div className="mt-2.5 flex flex-col gap-2" aria-busy="true" data-testid="agent-tools-where-loading">
+          <span className="sr-only">Loading where agent tools are off</span>
+          {[0, 1, 2].map((row) => (
+            <span key={row} aria-hidden="true" className="flex items-center gap-3 py-1">
+              <IconBone />
+              <TextBone size="body" width={row % 2 === 0 ? "w-2/5" : "w-1/3"} className="flex-1" />
+              <Bone className="h-5 w-9 shrink-0 rounded-full" />
+            </span>
+          ))}
+        </div>
+      )}
       {rows !== null && (
         <div className="mt-2.5 flex flex-col gap-3">
           <ProjectSwitches info={info} busy={busy} toggle={toggle} />

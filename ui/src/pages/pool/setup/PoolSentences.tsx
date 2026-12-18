@@ -9,6 +9,7 @@ import { everyoneLines, leadLine, ownLine, sealLine, talkSentence, whoSentence, 
 import type { TeamTools } from "../../../lib/team-tools";
 import { TeamToolsFix } from "./TeamTools";
 import { STEP_WORDS } from "../../../lib/pool-words";
+import { Bone } from "../../../components/skeleton";
 
 export type SentenceRow = "who" | "lead" | "everyone" | "talk" | "own" | "sealed" | "tools";
 
@@ -73,7 +74,15 @@ export function PoolSentences({
         return sealLine(shape);
       default:
         // Round 4: never "can't message" without its Turn on beside it.
-        return tools ? <TeamToolsFix state={tools} testId={`${testId}-tools`} /> : "Reading…";
+        return tools ? (
+          <TeamToolsFix state={tools} testId={`${testId}-tools`} />
+        ) : (
+          // Its words as they land: one line's bone.
+          <span aria-busy="true">
+            <span className="sr-only">Loading whether its agents can message</span>
+            <Bone className="inline-block h-2.5 w-48 rounded align-middle" />
+          </span>
+        );
     }
   };
   return (

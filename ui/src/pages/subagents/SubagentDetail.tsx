@@ -19,8 +19,7 @@ import { Box, Kv, ProcessesBox, ResultBox, StopBox, TaskBox, UsageBox } from "./
 import { FOLLOW_MS } from "./useSubagentRows";
 import { agoWords } from "../../lib/time-words";
 import { kindWords, modelWords, statusOf, timeWords, titleOf, tokenWords } from "./words";
-import { Bone } from "../../components/skeleton";
-import { TextBone, TextLines } from "../../components/skeleton";
+import { Bone, TextBone, TextLines } from "../../components/skeleton";
 
 /** Files listed before "Show all". */
 const FILES_SHOWN = 5;

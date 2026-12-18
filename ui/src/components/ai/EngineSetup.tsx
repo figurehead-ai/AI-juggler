@@ -29,6 +29,7 @@ import { memoryWords } from "../../screens/settings/ai/models-words";
 import { setupView, type SetupView } from "./engine-setup-view";
 import { APPLE, DOWNLOADED, NO_AI, SETUP, originOf } from "./engine-setup-words";
 import { AppleAction, Choice, Consequence, DownloadAction, Recommendation, What } from "./EngineSetupParts";
+import { ButtonBone, IconBone, TextBone } from "../skeleton";
 
 /** The job the guide sets up: Bot's answers. */
 const BOT: readonly AiJob[] = ["chat"];
@@ -52,12 +53,23 @@ export interface EngineSetupProps {
 }
 
 
-/** Nothing read yet. */
+/** Nothing read yet: the choices as they land (their heading, then a
+ * card per AI: its mark, its name over its line, its action). */
 function Checking(): JSX.Element {
   return (
-    <output className="flex items-center gap-2.5 text-body text-ink-2" data-testid="setup-checking">
-      <span aria-hidden="true" className="dot-live size-2.5 shrink-0 rounded-full bg-accent" data-testid="checking-mark" />
-      {SETUP.checking}
+    <output className="flex flex-col gap-3" aria-busy="true" data-testid="setup-checking">
+      <span className="sr-only">{SETUP.checking}</span>
+      <TextBone size="section" width="w-64" />
+      {[0, 1].map((card) => (
+        <span key={card} aria-hidden="true" className="flex items-center gap-3 rounded-card bg-surface-2 p-4">
+          <IconBone size="size-8" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <TextBone size="body" width={card === 0 ? "w-2/5" : "w-1/3"} />
+            <TextBone size="meta" width="w-3/4" />
+          </span>
+          <ButtonBone width="w-20" />
+        </span>
+      ))}
     </output>
   );
 }

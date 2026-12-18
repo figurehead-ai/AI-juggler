@@ -57,7 +57,7 @@ export function ProjectOverviewView({
   onOpenSession: (id: string) => void;
   onAllSessions: () => void;
 }): JSX.Element {
-  const [split, setSplit] = useState<"profile" | "tool" | "model">("profile");
+  const [split, setSplit] = useState<Split>("profile");
   const month = useUsageHistory("30d", split, { project: project.id }, 0);
   const week = useUsageHistory("7d", "profile", { project: project.id }, 0);
   const data = month.data;
@@ -70,8 +70,6 @@ export function ProjectOverviewView({
   const last = lastWorked(project) || rows[0]?.last || 0;
   const apps = open?.apps ?? 0;
   const daily = data ? data.edges_ms.slice(1).map((_, i) => data.series.reduce((sum, entry) => sum + (entry.io[i] ?? 0), 0)) : [];
-  const empty = data !== null && data.totals.messages === 0;
-  const words = bucketWords(cut.step);
   // The standing loading rule: until the month's figures come, the
   // charts are their skeletons, shaped like what lands.
   const loading = data === null && month.error === null;
@@ -84,7 +82,7 @@ export function ProjectOverviewView({
           icon={<IconPlay width={15} height={15} />}
           value={open?.open ?? live.length}
           unit="count"
-          note={(open?.open ?? live.length) === 0 ? `Nothing running here${last > 0 ? ` · last worked ${agoWords(last, now)}` : ""}` : [apps > 0 && `${apps} ${apps === 1 ? "app" : "apps"}`, needs > 0 && `${needs} ${needs === 1 ? "needs" : "need"} you`, open && open.working > 0 && `${open.working} working`].filter(Boolean).join(" · ")}
+          note={openNote(open?.open ?? live.length, { apps, needs, working: open?.working ?? 0, last, now })}
           testId="tile-open"
         />
         <StatTile
@@ -107,33 +105,7 @@ export function ProjectOverviewView({
         />
       </div>
       <div className={GRID}>
-        <Section
-          title="Activity"
-          icon={<IconChart />}
-          sub={`new tokens on ${project.name}, per day`}
-          className={SPAN.wide}
-          busy={month.loading && data !== null}
-          loading={loading}
-          testId="project-activity"
-          actions={
-            <Segmented
-              label="Split by"
-              size="sm"
-              segments={[
-                { value: "profile", label: "App" },
-                { value: "tool", label: "Tool" },
-                { value: "model", label: "Model" },
-              ]}
-              value={split}
-              onChange={setSplit}
-            />
-          }
-        >
-          {loading ? <LegendSkeleton items={2} /> : <Legend label="Series" items={series.map((entry) => ({ key: entry.key, label: entry.label, color: entry.color, value: short(entry.values.reduce((a, b) => a + b, 0), "tokens") }))} />}
-          <ChartBody empty={data === null || empty} emptyWords={activityEmpty(data, ranWithin(rows, now, 30))} height={240} table={{ columns: [], rows: [] }} showTable={false} caption="" loading={loading} skeleton={<ChartSkeleton height={240} buckets={cut.edges.length - 1} />}>
-            <TimeChart edges={cut.edges} series={series} unit="tokens" height={240} label={`Tokens per day on ${project.name}`} bucketWords={words} tickWords={tickWords(cut.step)} shade={weekend(cut.step)} />
-          </ChartBody>
-        </Section>
+        <ProjectActivity project={project} split={split} onSplit={setSplit} month={month} series={series} loading={loading} rows={rows} now={now} />
         <WhoDidTheWork project={project} data={data} loading={loading} rows={rows} />
         <OpenSessions projectId={project.id} rows={rows} onAll={onAllSessions} onOpenSession={onOpenSession} className="@min-[1400px]:col-span-2" />
         <CheckoutCallout project={project} sharedBy={sharedBy} />
@@ -143,6 +115,50 @@ export function ProjectOverviewView({
       </div>
     </div>
   );
+}
+
+type Split = "profile" | "tool" | "model";
+
+/** The Activity card: new tokens per day, split by App, tool or model;
+ * its legend and chart are skeletons until the month's figures come. */
+function ProjectActivity({ project, split, onSplit, month, series, loading, rows, now }: { project: ProjectInfo; split: Split; onSplit: (split: Split) => void; month: ReturnType<typeof useUsageHistory>; series: ReturnType<typeof chartSeries>; loading: boolean; rows: Row[]; now: number }): JSX.Element {
+  const cut = month.cut;
+  return (
+    <Section
+      title="Activity"
+      icon={<IconChart />}
+      sub={`new tokens on ${project.name}, per day`}
+      className={SPAN.wide}
+      busy={month.loading && month.data !== null}
+      loading={loading}
+      testId="project-activity"
+      actions={
+        <Segmented
+          label="Split by"
+          size="sm"
+          segments={[
+            { value: "profile", label: "App" },
+            { value: "tool", label: "Tool" },
+            { value: "model", label: "Model" },
+          ]}
+          value={split}
+          onChange={onSplit}
+        />
+      }
+    >
+      {loading ? <LegendSkeleton items={2} /> : <Legend label="Series" items={series.map((entry) => ({ key: entry.key, label: entry.label, color: entry.color, value: short(entry.values.reduce((a, b) => a + b, 0), "tokens") }))} />}
+      <ChartBody empty={month.data === null || month.data.totals.messages === 0} emptyWords={activityEmpty(month.data, ranWithin(rows, now, 30))} height={240} table={{ columns: [], rows: [] }} showTable={false} caption="" loading={loading} skeleton={<ChartSkeleton height={240} buckets={cut.edges.length - 1} />}>
+        <TimeChart edges={cut.edges} series={series} unit="tokens" height={240} label={`Tokens per day on ${project.name}`} bucketWords={bucketWords(cut.step)} tickWords={tickWords(cut.step)} shade={weekend(cut.step)} />
+      </ChartBody>
+    </Section>
+  );
+}
+
+/** The Open sessions tile's line: nothing running and when it last
+ * worked, or its apps, who needs you and what works. */
+function openNote(count: number, { apps, needs, working, last, now }: { apps: number; needs: number; working: number; last: number; now: number }): string {
+  if (count === 0) return `Nothing running here${last > 0 ? ` · last worked ${agoWords(last, now)}` : ""}`;
+  return [apps > 0 && `${apps} ${apps === 1 ? "app" : "apps"}`, needs > 0 && `${needs} ${needs === 1 ? "needs" : "need"} you`, working > 0 && `${working} working`].filter(Boolean).join(" · ");
 }
 
 /** The activity chart with nothing on it: never "no usage" beside

@@ -37,6 +37,7 @@ import { TeamToolsFix, useTeamTools } from "../../pages/pool/setup/TeamTools";
 import { SetupBlockers } from "../../pages/pool/setup/SetupBlockers";
 import { ROW_WORDS, type PoolRow } from "./rows";
 import { StepHead } from "./StepHead";
+import { Bone } from "../../components/skeleton";
 
 type Icon = (props: SVGProps<SVGSVGElement>) => JSX.Element;
 
@@ -94,7 +95,15 @@ function words(row: Row, shape: PoolShape, where: string, name: string, tools: T
       return sealLine(shape);
     default:
       // Round 4: never "can't message" without its Turn on beside it.
-      return tools ? <TeamToolsFix state={tools} testId="new-pool-review-tools" /> : "Reading…";
+      // The team tools' line as it lands, while they're read.
+      return tools ? (
+        <TeamToolsFix state={tools} testId="new-pool-review-tools" />
+      ) : (
+        <span className="inline-flex items-center align-middle" aria-busy="true">
+          <span className="sr-only">Reading the team tools</span>
+          <Bone className="inline-block h-3 w-40 rounded" />
+        </span>
+      );
   }
 }
 

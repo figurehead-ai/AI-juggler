@@ -364,10 +364,9 @@ export function TerminalView({
             1024×680: 22 rows of 14 px in 303 px). */}
         <div className="relative min-h-0 flex-1 px-3 pt-2">
           <div ref={hostRef} className="h-full w-full" data-terminal-host={id} />
-          {/* SK-23: what it printed is on its way: its rows say so. */}
+          {/* SK-23: what it printed is on its way: its rows say so (bones in the terminal's own dark tone, in both themes). */}
           {reading && (
             <output aria-label="Reading what it printed" aria-busy="true" className="pointer-events-none absolute inset-x-3 top-2 flex flex-col gap-2 pt-1" data-testid="terminal-replaying">
-              {/* The terminal is dark in both themes: its bones are its own tone. */}
               {["w-1/3", "w-2/3", "w-1/2"].map((width) => (
                 <Bone key={width} className={`h-3 rounded ${width}`} style={{ backgroundColor: "#2f3645" }} />
               ))}

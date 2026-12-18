@@ -220,7 +220,7 @@ function ListStates<T>({ list, label, empty, pinned, skeletonRows, rowHeight, fr
             </li>
           ))}
           <li className="sr-only">
-            <output>Loading…</output>
+            <output>Loading {label}</output>
           </li>
         </ul>
       }

@@ -32,6 +32,7 @@ import { serviceAccountAdd, servicesList, type ServiceInfo } from "../../lib/ipc
 import { freeLabel } from "../FreshAccountStep";
 import { Picker } from "../../components/controls";
 import { IconConnect } from "../../components/icons-menu";
+import { Bone, IconBone, TextBone } from "../../components/skeleton";
 
 /** A tool's row: on or off, its model and its name (`null`: the default). */
 type Pick = { on: boolean; model: string | null; label: string | null };
@@ -97,7 +98,30 @@ export function ServiceAccountSheet({
   if (!service) {
     return (
       <Modal icon={IconConnect} title="Through another service" onClose={onClose} testId="service-account-sheet">
-        <p className="text-xs text-ink-2" role="status">Loading…</p>
+        {/* The sheet as it lands: the service's squircle and words, the
+            key's field, the tools to use it with (the standing loading rule). */}
+        <div role="status" aria-label="Loading the service" aria-busy="true" className="flex flex-col gap-5" data-testid="service-account-loading">
+          <span className="sr-only">Loading the service</span>
+          <span className="flex items-center gap-3">
+            <IconBone size="size-10" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <TextBone size="section" width="w-1/3" />
+              <TextBone size="meta" width="w-1/2" />
+            </span>
+          </span>
+          <span className="flex flex-col gap-1.5">
+            <TextBone size="meta" width="w-20" />
+            <Bone className="h-9 w-full rounded-lg" />
+          </span>
+          <span className="grid grid-cols-2 gap-2.5">
+            {[0, 1].map((card) => (
+              <span key={card} className="flex items-center gap-2.5 rounded-card bg-surface-2 p-3">
+                <IconBone size="size-8" />
+                <TextBone size="body" width="w-1/2" />
+              </span>
+            ))}
+          </span>
+        </div>
       </Modal>
     );
   }

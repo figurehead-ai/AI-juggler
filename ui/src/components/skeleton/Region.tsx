@@ -27,9 +27,9 @@ export function SlowNote({ children, place = "over" }: { children: ReactNode; pl
  * bodies are skeletons (a dashboard): put it in the busy area. */
 export function BusyLine({ label }: { label: string }): JSX.Element {
   return (
-    <span role="status" className="sr-only" data-testid="busy-line">
+    <output className="sr-only" data-testid="busy-line">
       {label}
-    </span>
+    </output>
   );
 }
 
@@ -56,12 +56,12 @@ export function SkeletonRegion({
   const clock = useLoadDeadline(slow === undefined, label, { timeoutMs: Number.POSITIVE_INFINITY });
   const late = slow ?? clock.slow;
   return (
-    <div role="status" aria-label={label} aria-busy="true" className={`relative ${className}`} data-testid={testId} data-skeleton="">
+    <output aria-label={label} aria-busy="true" className={`relative block ${className}`} data-testid={testId} data-skeleton="">
       <span className="sr-only">{label}</span>
       <div aria-hidden="true" className="contents">
         {children}
       </div>
       {late && <SlowNote>{slowWords ?? "Still loading…"}</SlowNote>}
-    </div>
+    </output>
   );
 }

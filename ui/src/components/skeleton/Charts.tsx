@@ -138,7 +138,7 @@ export function HeatmapSkeleton({ height, columns = 24 }: { height: number; colu
             <span className="flex w-[37px] shrink-0">
               <Bar className="h-2 w-6 opacity-80" />
             </span>
-            {Array.from({ length: columns }, (_, col) => (
+            {Array.from({ length: columns }, (_cell, col) => (
               <Bone key={col} className="h-full flex-1 rounded-[3px]" style={{ opacity: 0.35 + shades[row * columns + col]! * 0.55 }} />
             ))}
           </span>

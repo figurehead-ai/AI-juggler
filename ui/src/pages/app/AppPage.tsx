@@ -56,6 +56,7 @@ import { useSeen } from "../../lib/seen";
 import { useShownConversations } from "../../lib/shown-apps";
 import { askQuit, askRestart, restartCounts } from "../../components/RestartApp";
 import { showGoTo } from "../../lib/go-to";
+import { PageSkeleton } from "../PageSkeleton";
 
 /** The not-found state's words (D-84: it comes back only as an offer). */
 const GONE_WORDS = "AI Juggler doesn't know this app now: its folder was removed, or it was forgotten. If it runs again, AI Juggler offers it to you to add; it isn't added back by itself.";
@@ -86,9 +87,7 @@ export function AppPage({
   const app = apps?.find((one) => one.id === id) ?? null;
   if (apps === null) {
     return (
-      <p className="p-6 text-meta text-ink-2" data-testid="app-page-loading">
-        Reading its sessions…
-      </p>
+      <PageSkeleton label="Loading this app" testId="app-page-loading" />
     );
   }
   if (!app) {

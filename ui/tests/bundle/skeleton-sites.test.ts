@@ -27,6 +27,10 @@ const BY_DESIGN: Record<string, string> = {
   "components/skeleton/Charts.tsx": "the skeleton kit's chart shapes themselves",
   "components/skeleton/Region.tsx": "the skeleton kit's region itself",
   "components/skeleton/index.ts": "the skeleton kit's index",
+  "pages/PageSkeleton.tsx": "an object page's frame, a pool's page and Continue on's apps while they are read: the shapes themselves (drawn by AppPage, SubscriptionPage, PoolPage, ContinueOn)",
+  "pages/PoolPage.tsx": "the pool page's frame while the pool is read (the shell's read; the page's own reads have their states)",
+  "screens/Home.tsx": "Home's heading is its bone until the needs are known (never \"All clear\" before; D-103.6), beside the needs' own placeholder",
+  "screens/settings/parts.tsx": "a setting row's line and switch bones, the shapes themselves",
   "components/charts/ChartCard.tsx": "ChartBody's skeleton, drawn only while its owner says its read loads (Usage's dashboard keeps the clock)",
   "components/usage/Activity.tsx": "When you work's and Sessions' skeletons, drawn only while Usage's read loads (the dashboard keeps its clock)",
   "components/usage/TopLists.tsx": "the top lists' row skeletons, drawn only while Usage's read loads (the dashboard keeps its clock)",
@@ -40,7 +44,6 @@ const BY_DESIGN: Record<string, string> = {
   "components/TerminalView.tsx": "the terminal's replay rows while what it printed is read back (SK-23)",
   "components/RailFolded.tsx": "the folded rail's icons while the sessions' first read loads (the shell's read has the deadline, as the rail's)",
   "pages/session/ConversationImage.tsx": "a picture's box at its own size while the picture is read; a failed read says so with Try again",
-  "pages/PoolPage.tsx": "the pool page's frame while the pool is read (the shell's read; the page's own reads have their states)",
   "components/Placeholder.tsx": "the row placeholders themselves",
   "components/ScreenBoundary.tsx": "AreaSkeleton, drawn only as a lazy part's Suspense fallback (AJ-E1549)",
   "shell/screens.tsx": "the Privacy redirect's one frame (AJ-E1549)",
@@ -52,8 +55,47 @@ const BY_DESIGN: Record<string, string> = {
 };
 
 /** Before the primitive (AJ-E1552): the skeletons each draws today. Only
- * falls; a file moved onto LoadingState leaves this list. */
-const LEGACY: Record<string, number> = {};
+ * falls; a file moved onto LoadingState leaves this list. The standing
+ * loading rule (2026-12-18) put these on the skeleton kit where each
+ * said "Loading…" or "Reading…" in words before; their reads keep no
+ * deadline of their own yet, so each still owes a move onto
+ * LoadingState (with its Retry), and may only shrink meanwhile. */
+const LEGACY: Record<string, number> = {
+  "components/AccountRunway.tsx": 1,
+  "components/AgentTools.tsx": 7,
+  "components/BetaMatrix.tsx": 3,
+  "components/EnvOverlayEditor.tsx": 2,
+  "components/ExpertSetup.tsx": 4,
+  "components/FigureheadCloudCard.tsx": 2,
+  "components/PortMap.tsx": 1,
+  "components/ProjectSyncSheet.tsx": 1,
+  "components/RecipeOptions.tsx": 2,
+  "components/SwitchBackFlow.tsx": 4,
+  "components/SwitchGraph.tsx": 1,
+  "components/ai/EngineSetup.tsx": 5,
+  "components/bot/BotReports.tsx": 3,
+  "components/bot/BotStatus.tsx": 1,
+  "pages/AccountPage.tsx": 5,
+  "pages/app/AppLaunchSettings.tsx": 6,
+  "pages/app/AppPage.tsx": 1,
+  "pages/app/FindProfiles.tsx": 1,
+  "pages/floor/FloorList.tsx": 1,
+  "pages/pool/setup/PoolSentences.tsx": 1,
+  "pages/session/ContinueFold.tsx": 1,
+  "pages/session/ContinueOn.tsx": 1,
+  "pages/subscription/SubscriptionPage.tsx": 1,
+  "screens/AddProviderSheet.tsx": 3,
+  "screens/FirstRun.tsx": 3,
+  "screens/FleetScreen.tsx": 5,
+  "screens/FreshAppParts.tsx": 1,
+  "screens/accounts/AppsSection.tsx": 4,
+  "screens/accounts/ServiceAccountSheet.tsx": 7,
+  "screens/new-session/StatedChoice.tsx": 1,
+  "screens/pools/NewPoolReview.tsx": 1,
+  "screens/settings/AgentAccessPane.tsx": 2,
+  "screens/settings/MovingSection.tsx": 1,
+  "shell/pages.tsx": 3,
+};
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

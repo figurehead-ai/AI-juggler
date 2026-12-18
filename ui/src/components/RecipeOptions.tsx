@@ -10,6 +10,7 @@ import { errorText } from "../lib/bridge";
 import { expertSetupInfo } from "../lib/ipc/expert";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import { sessionsRestartChoiceSet } from "../lib/ipc/sessions";
+import { Bone } from "./skeleton";
 
 type Choice = "settings" | "restart" | "stay";
 
@@ -77,7 +78,17 @@ function RecipeEnvEditor({ provider, accountId, recipeId }: { provider: string; 
     };
   }, [provider, accountId]);
   if (protectedKeys === null) {
-    return <p className="text-label text-muted">Loading…</p>;
+    return (
+      <div className="flex flex-col gap-2" aria-busy="true" data-testid="recipe-env-loading">
+        <span className="sr-only">Loading environment overrides</span>
+        {[0, 1].map((row) => (
+          <span key={row} aria-hidden="true" className="flex items-center gap-2">
+            <Bone className="h-8 w-40 shrink-0 rounded-lg" />
+            <Bone className="h-8 flex-1 rounded-lg" />
+          </span>
+        ))}
+      </div>
+    );
   }
   return <EnvOverlayEditor recipeId={recipeId} protectedKeys={protectedKeys} />;
 }

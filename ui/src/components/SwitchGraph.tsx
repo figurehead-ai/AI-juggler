@@ -28,6 +28,7 @@ import { SavedHandover, SwitchHandover } from "./HandoverView";
 import { GraphEdge, GraphNode } from "./switch/GraphParts";
 import { WindowedRows } from "./WindowedRows";
 import { useWindowedPages, type PageRequest } from "../lib/paged";
+import { ListSkeleton } from "./ListSkeleton";
 
 /** Works a page holds. */
 const WORKS_PAGE = 20;
@@ -110,9 +111,8 @@ export function SwitchGraph({
 
   if (works.length === 0 && list.loading) {
     return (
-      <p className="text-xs text-ink-2" data-testid="switch-graph-loading">
-        Loading the switch graph…
-      </p>
+      // Its moves as they land: one row each (from, arrow, to, when).
+      <ListSkeleton label="Loading the switch graph" rows={2} height="h-11" flat lines={1} testId="switch-graph-loading" />
     );
   }
   if (works.length === 0) {

@@ -8,7 +8,7 @@
  */
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AccountInfo } from "../../types/generated/AccountInfo";
+import { account } from "../../test/fixtures";
 import { SLOW_MS } from "../../lib/loading";
 import { expectDesignedSkeleton, shownWords } from "../../test/loading-kit";
 
@@ -26,10 +26,7 @@ vi.mock("../../lib/ipc/usageHistory", async (original) => {
   };
 });
 
-const ACCOUNTS = [
-  { id: "claude-work", provider: "claude-code", label: "Work", plan: null, login_state: "logged_in", cleanup_opt_in: false, renewal_date: null, preview_opt_in: false, in_place: false },
-  { id: "codex-home", provider: "codex", label: "Home", plan: null, login_state: "logged_in", cleanup_opt_in: false, renewal_date: null, preview_opt_in: false, in_place: false },
-] as unknown as AccountInfo[];
+const ACCOUNTS = [account({ id: "claude-work", provider: "claude-code", label: "Work" }), account({ id: "codex-home", provider: "codex", label: "Home" })];
 
 beforeEach(() => {
   hang.on = true;

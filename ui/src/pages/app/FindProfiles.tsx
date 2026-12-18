@@ -13,6 +13,7 @@ import type { AppModel } from "../../lib/apps";
 import { askFolder, findNow, useFindProfiles } from "../../lib/find-profiles";
 import { OfferRow, usePlaceOffers } from "../../components/PlaceOffers";
 import { PathText } from "../../components/PathText";
+import { TextBone } from "../../components/skeleton";
 
 export function FindProfiles({ app }: { app: AppModel }): JSX.Element | null {
   const { info, answer } = useFindProfiles();
@@ -39,8 +40,13 @@ export function FindProfiles({ app }: { app: AppModel }): JSX.Element | null {
       <Card className="flex flex-col gap-2 p-4" data-testid="app-find-profiles-done">
         <span className="flex flex-wrap items-start justify-between gap-3">
           <output className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-body font-medium text-ink">
-              {found.offers === null ? "Looking…" : offers.length === 0 ? "No other profiles there." : `Found ${offers.length === 1 ? "1 more profile" : `${offers.length} more profiles`}`}
+            <span className="text-body font-medium text-ink" aria-busy={found.offers === null || undefined}>
+              {found.offers === null ? (
+                <>
+                  <span className="sr-only">Looking for other profiles</span>
+                  <TextBone size="body" width="w-48" />
+                </>
+              ) : offers.length === 0 ? "No other profiles there." : `Found ${offers.length === 1 ? "1 more profile" : `${offers.length} more profiles`}`}
             </span>
             {offers.length > 0 && <span className="text-meta text-ink-2">Add the ones you use. Not now stops offering one; nothing is added by itself.</span>}
           </output>

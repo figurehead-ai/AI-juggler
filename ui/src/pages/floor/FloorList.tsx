@@ -20,6 +20,7 @@ import { useKeys } from "../../lib/use-keys";
 import { anyBroken, floorRows, groups, summary, waitingCount } from "./floor-list-model";
 import { FloorSection } from "./FloorRows";
 import { SELECTED_CARD } from "../../components/controls/selected";
+import { Bone } from "../../components/skeleton";
 
 export { GLYPH, groups, summary, waitingFirst, floorColumns, floorRows, type FloorGroup } from "./floor-list-model";
 
@@ -105,8 +106,15 @@ export function FloorList(): JSX.Element {
           <h2 id="floor-list-title" className="text-title text-ink">
             The Floor
           </h2>
-          <p className="mt-1 text-meta text-ink-2" data-testid="floor-list-summary">
-            {snapshot ? summary(list, needsCount ?? snapshot.needs) : "Reading the office…"}
+          <p className="mt-1 text-meta text-ink-2" data-testid="floor-list-summary" aria-busy={!snapshot || undefined}>
+            {snapshot ? (
+              summary(list, needsCount ?? snapshot.needs)
+            ) : (
+              <>
+                <span className="sr-only">Loading the office</span>
+                <Bone className="inline-block h-2.5 w-64 rounded align-middle" />
+              </>
+            )}
           </p>
         </div>
         <Button size="sm" variant="secondary" aria-keyshortcuts={keys.aria} onClick={() => void floorOpen().catch((cause: unknown) => showToast({ id: "floor-unavailable", tone: "warning", message: errorText(cause) }))}>

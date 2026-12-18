@@ -29,6 +29,7 @@ import { IconPage } from "../../components/icons-actions";
 import { PaneSection, RowNote, SettingRow } from "./parts";
 import { IconDone } from "../../components/icons-menu";
 import { IconGitBranch } from "../../components/icons";
+import { TextLines } from "../../components/skeleton";
 
 /** "Claude app 18.35363.2 · moves ready" (D-179: what a move relies on,
  * checked on disk now, on whatever version runs). */
@@ -84,7 +85,17 @@ type SheetIcon = typeof IconPage;
  * (read live, F90), what else to know (`children`), and the confirm. */
 function Sheet({ icon, title, subtitle, apps, ids, busy, onCancel, onConfirm, children }: { icon: SheetIcon; title: string; subtitle: string; apps: RepairAppInfo[]; ids: string; busy: boolean; onCancel: () => void; onConfirm: () => void; children: ReactNode }): JSX.Element {
   const running = useRunningNow({ apps });
-  const quits = running === null ? "Looking at which Apps are open…" : quitsWords(running);
+  // While the open Apps are read, the line as it lands (the standing
+  // loading rule): two lines of a sentence as bones.
+  const quits =
+    running === null ? (
+      <span className="flex flex-col" aria-busy="true">
+        <span className="sr-only">Looking at which Apps are open</span>
+        <TextLines lines={2} size="body" last="w-2/5" />
+      </span>
+    ) : (
+      quitsWords(running)
+    );
   return (
     <Modal icon={icon}
       title={title}

@@ -84,7 +84,8 @@ export function BuiltInAiCard({ place, onAnswered }: { place: "home" | "wizard";
         </>
       )}
       {phase.at === "checking" && (
-        <output className="flex items-center gap-2.5 text-body text-ink-2" data-testid="built-in-ai-checking">
+        // The check the user just started (Turn on): an action's own progress.
+        <output className="flex items-center gap-2.5 text-body text-ink-2" data-testid="built-in-ai-checking" data-progress="">
           <span aria-hidden="true" className="dot-live size-2.5 shrink-0 rounded-full bg-accent" data-testid="checking-mark" />
           {FIRST_CHECK.checking}
         </output>

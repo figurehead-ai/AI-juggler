@@ -31,6 +31,7 @@ import { Disclosure, Radio, SwitchBox } from "../components/controls";
 import { SELECTED_CARD } from "../components/controls/selected";
 import { DialogFrame, DialogOverlay } from "../components/DialogFrame";
 import { ConfirmSheet } from "../components/ConfirmSheet";
+import { ButtonBone, TextBone, TextLines } from "../components/skeleton";
 
 /**
  * Fleet (beta) — AJ-E702: this Mac's machine identity and the machines
@@ -374,7 +375,24 @@ export function FleetScreen({
 
       <div className="flex min-w-0 flex-col gap-grid">
       {self === null ? (
-        <Card className="p-card text-body text-muted">Loading…</Card>
+        // This Mac's card as it lands: its heading, its name with Rename,
+        // its line, and its facts (the standing loading rule).
+        <output className="block" aria-label="Loading this Mac" aria-busy="true" data-testid="fleet-this-mac-loading">
+        <Card className="flex flex-col gap-4 p-card">
+          <span className="sr-only">Loading this Mac</span>
+          <span aria-hidden="true" className="flex flex-col">
+            <TextBone size="section" width="w-24" />
+            <span className="mt-0.5 flex items-center gap-2">
+              <TextBone size="body" width="w-40" />
+              <ButtonBone width="w-16" />
+            </span>
+            <TextBone size="meta" width="w-3/5" className="mt-0.5" />
+          </span>
+          <span aria-hidden="true" className="flex flex-col gap-2">
+            <TextLines lines={2} size="meta" />
+          </span>
+        </Card>
+        </output>
       ) : (
         <ThisMacCard
           self={self}

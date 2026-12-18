@@ -13,6 +13,7 @@ import { Card } from "./primitives";
 import { providerDisplayName } from "../lib/providers";
 import { useTools } from "../lib/tools";
 import { validationMatrix, type ValidationCellData } from "../lib/ipc/validation";
+import { TableSkeleton, TextBone, TextLines } from "./skeleton";
 
 /** One side of a switch: its tool, or (AJ-E1601) its tool through another
  * service. */
@@ -42,8 +43,14 @@ export function BetaMatrix(): JSX.Element {
 
   if (rows === null) {
     return (
-      <Card className="p-4 text-xs text-muted" data-testid="beta-matrix-loading">
-        Loading the switches…
+      // The card as it lands: its title and summary, then the table.
+      <Card className="flex flex-col gap-3 p-4" aria-busy="true" data-testid="beta-matrix-loading">
+        <span className="sr-only">Loading the switches</span>
+        <span aria-hidden="true" className="flex flex-col gap-1">
+          <TextBone size="section" width="w-48" />
+          <TextLines lines={2} size="label" last="w-1/2" />
+        </span>
+        <TableSkeleton columns={[{ width: "w-1/3" }, {}, { width: "w-20" }]} rows={4} py="py-1.5" />
       </Card>
     );
   }

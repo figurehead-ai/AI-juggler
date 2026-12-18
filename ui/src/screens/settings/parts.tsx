@@ -17,6 +17,7 @@ export type { RowIcon };
 import { IconWarn } from "../../components/icons-menu";
 import { IconInfo } from "../../components/icons-actions";
 import { matchedRow, splitAnchor } from "./settings-index";
+import { Bone, TextBone } from "../../components/skeleton";
 
 /** What the user does that ends a pane's landing: from then on the
  * scroll is theirs. */
@@ -354,4 +355,20 @@ export function PaneTile({ current = false, children }: { current?: boolean; chi
       {children}
     </span>
   );
+}
+
+/** A setting row's line while its value is read (the standing loading
+ * rule): a line of meta text as a bone, its `label` for readers. */
+export function SettingLineBone({ label }: { label: string }): JSX.Element {
+  return (
+    <span className="flex" aria-busy="true">
+      <span className="sr-only">{label}</span>
+      <TextBone size="meta" width="w-3/5" />
+    </span>
+  );
+}
+
+/** A switch's place while its value is read (the switch's 20 × 34 px). */
+export function SwitchBone(): JSX.Element {
+  return <Bone className="h-5 w-[34px] shrink-0 rounded-full" />;
 }

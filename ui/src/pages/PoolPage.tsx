@@ -58,7 +58,7 @@ import { useSetupPhase, useSetupProgress } from "./pool/setup-progress";
 export { poolCountWords } from "./pool/pool-count";
 import { canvasHintWords, heldByWords, heldCountWords, heldOf, heldOnly, poolCount, poolCountWords } from "./pool/pool-count";
 import { sessionNames } from "../lib/session-titles";
-import { IconBone, Pill, SkeletonRegion, TextBone } from "../components/skeleton";
+import { PoolPageSkeleton } from "./PageSkeleton";
 
 /** Where a link in asked the page to open (read once, on arrival). */
 function arrival(): { panel: Panel; settings: boolean } {
@@ -78,32 +78,7 @@ export function PoolPage({ poolId, sessions, projects, accounts, now }: { poolId
     );
   }
   if (!pool) {
-    // The pool's page as it lands: its name and line, its tabs, and the
-    // canvas with its members' nodes.
-    return (
-      <SkeletonRegion label="Reading the pool" testId="pool-page-loading" className="flex h-full flex-col gap-4">
-        <span className="flex flex-col gap-1">
-          <TextBone size="title" width="w-56" />
-          <TextBone size="meta" width="w-80" />
-        </span>
-        <span className="flex gap-2">
-          <Pill width="w-20" height="h-7" />
-          <Pill width="w-16" height="h-7" />
-          <Pill width="w-24" height="h-7" />
-        </span>
-        <span className="flex flex-1 items-center justify-center gap-10 rounded-card bg-surface p-8">
-          {[0, 1, 2].map((node) => (
-            <span key={node} className="flex w-44 flex-col gap-2 rounded-xl bg-surface-2 p-3">
-              <span className="flex items-center gap-2">
-                <IconBone />
-                <TextBone size="body" width="w-3/5" />
-              </span>
-              <TextBone size="meta" width="w-4/5" />
-            </span>
-          ))}
-        </span>
-      </SkeletonRegion>
-    );
+    return <PoolPageSkeleton />;
   }
   return <PoolGate key={pool.id} poolId={pool.id} sessions={sessions} projects={projects} accounts={accounts} now={now} />;
 }
