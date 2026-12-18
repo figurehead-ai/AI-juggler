@@ -1443,10 +1443,8 @@ fn saying_nothing_was_spent_without_a_spend_read_goes_back_unread() {
     }
 }
 
-/// P4 (must 4, Sam: "How many pools?"): a total nothing gave is sent
-/// back; the retry that says code's own count, the pools' names taken
-/// from that count, stands whole, never cut to one sentence. (0.5.9: a
-/// right total alone is no fault, never sent back.)
+/// P4 (Sam: "How many pools?"): a total nothing gave goes back; the retry
+/// saying code's count and the pools' names stands whole, never cut.
 #[test]
 fn a_retry_said_as_code_counted_it_stands_whole() {
     use crate::features::bot::world::{EMPTY_PROJECT_POOL, empty_row};

@@ -90,7 +90,7 @@ fn first_prompt(fake: &Fake) -> String {
 /// the droppable sections.
 #[test]
 fn the_instructions_fit_their_share_in_every_row() {
-    let now = "Now: Wednesday, 30 September 2026, 12:59 PM; Time zone: America/Argentina/ComodRivadavia, UTC-03:00";
+    let now = "Now: Wednesday, 30 September 2026, 12:59 PM\nTime zone: America/Argentina/ComodRivadavia, UTC-03:00";
     for row in &BOT_STEP {
         let share = row.share("instructions").unwrap().tokens;
         for lang in [BotLang::En, BotLang::De] {
@@ -99,6 +99,8 @@ fn the_instructions_fit_their_share_in_every_row() {
                     let text = super::prompt::instructions(lang, now, sub, native);
                     let tokens = crate::features::ai::run::estimate(&text);
                     assert!(tokens <= share, "{tokens} > {share} at {}", row.window);
+                    // Bot v3 §3.1: at most 450 on every row.
+                    assert!(tokens <= 450, "{tokens} > 450");
                 }
             }
         }
@@ -127,7 +129,7 @@ fn a_follow_up_is_given_its_thread_above_the_screen() {
     ask(&g, &fake);
     let prompt = first_prompt(&fake);
     let thread_at = prompt.find("This conversation so far").unwrap();
-    let here_at = prompt.find("Where the user is asking from").unwrap();
+    let here_at = prompt.find("<screen>").unwrap();
     assert!(thread_at < here_at, "the thread ranks above the screen");
     assert!(prompt.contains(
         "The user asked: \u{201c}how much room on work\u{201d} \u{b7} I said: \u{201c}work is out: 100% of its window used.\u{201d}"
@@ -186,7 +188,7 @@ fn needs_rank_on_the_whole_question() {
         ask(&on_home(asked), &fake);
         let prompt = first_prompt(&fake);
         let world_at = prompt
-            .find("What AI Juggler connects to this question")
+            .find("<context>")
             .unwrap_or_else(|| panic!("{asked}: {prompt}"));
         let needs_at = prompt
             .find(whole)
@@ -438,7 +440,7 @@ fn this_macs_load_is_given_when_the_question_is_about_it() {
     assert!(
         // D-52's seam: "Mac" on macOS, "computer" elsewhere.
         prompt.contains(&format!(
-            "This {}'s load now (read by code; why: ",
+            "This {}'s load now (read by code, why: ",
             juggler_platform::system::computer_noun().0
         )),
         "{prompt}"
@@ -617,18 +619,26 @@ fn the_last_three_exchanges_go_with_a_follow_up() {
     }
 }
 
-/// Item 5: examples, not rules: small talk, a general question and an
-/// order each have one.
+/// Bot v3 §3.1: six rules and six short examples, among them "what do
+/// you know about me" (summarise `<user>`, told and noticed apart) and
+/// the answer's shape (one short sentence first, then at most three short
+/// points); an order is said where the user does it.
 #[test]
-fn the_instructions_show_small_talk_a_general_question_and_an_order() {
+fn the_instructions_hold_six_rules_and_six_examples() {
     let text = super::prompt::instructions(BotLang::En, "Now: Monday", false, true);
     for example in [
-        "\u{201c}thx\u{201d} \u{2192} reply in plain words: \u{201c}Anytime.\u{201d}",
-        "\u{201c}whats a webhook\u{201d} \u{2192} one plain sentence, no tool.",
-        // 0.5.7 (P3): one rule for every act, where from the app's menus.
-        "asked to act (\u{201c}stop api\u{201d}) \u{2192} you can't yet, and where they do it (\u{201c}What the user can do\u{201d}): \u{201c}I can't stop sessions yet: Stop this session, in its menu.\u{201d}",
-        "records(action usage, ref its handle)",
+        "\u{201c}what do you know about me\u{201d} \u{2192} summarise <user>: what you told me apart from what I noticed.",
+        "\u{201c}how are things\u{201d} \u{2192} answer first in one short sentence, then at most 3 short points.",
+        "\u{201c}stop api\u{201d} \u{2192} \u{201c}I can't stop sessions yet: Stop this session, in its menu.\u{201d}",
+        "records(action usage)",
+        super::prompt::SHAPE_RULE,
     ] {
         assert!(text.contains(example), "{example}: {text}");
     }
+    let rules = text
+        .lines()
+        .filter(|l| l.starts_with(|c: char| c.is_ascii_digit()))
+        .count();
+    let examples = text.lines().filter(|l| l.starts_with("- ")).count();
+    assert_eq!((rules, examples), (6, 6), "{text}");
 }

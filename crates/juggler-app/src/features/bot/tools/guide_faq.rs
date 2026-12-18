@@ -218,7 +218,7 @@ pub fn line(
         return None;
     }
     let mut out = format!(
-        "{FAQ_LEAD} \u{201c}{}\u{201d} is answered in {} (general; why: {})",
+        "{FAQ_LEAD} \u{201c}{}\u{201d} is answered in {} (general, why: {})",
         entry.question,
         super::place(chunk),
         by.said()

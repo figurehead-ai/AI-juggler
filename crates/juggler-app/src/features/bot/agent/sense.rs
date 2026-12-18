@@ -180,8 +180,9 @@ pub const SPEND_ANSWER: Anchors = Anchors {
 /// A turn that isn't about the user's work: thanks, a greeting, small
 /// talk, general knowledge (the coordinator's ruling on must 43: the
 /// screen floor is skipped for these, by meaning, never a word list).
-/// 0.5.9 (AJ-E3873): and what the user says of themselves (the last two
-/// lines; the maintainer's "My name is …" was answered with a count).
+/// Bot v3 §3.4: what the user says of themselves is no aside (0.5.9 put
+/// "I'm Dana …" here, and an aside lost what Bot knows of the user); it
+/// is [`USER`]'s.
 pub const ASIDE: Anchors = Anchors {
     key: "aside",
     lines: &[
@@ -201,10 +202,57 @@ pub const ASIDE: Anchors = Anchors {
         "What's the difference between TCP and UDP?",
         "How do I write a regular expression?",
         "Nice, thanks a lot.",
+    ],
+};
+
+/// Bot v3 §3.4: a turn about the user themselves (who they are, what
+/// they told Bot, how they work, what Bot noticed of them), held against
+/// [`ASIDE`] and [`WORK`]. Written for it, none from the bank.
+pub const USER: Anchors = Anchors {
+    key: "user",
+    lines: &[
+        "Tell me what you've learned about me.",
+        "What have I told you about myself?",
+        "Do you remember my name?",
+        "What are my habits?",
+        "How do I usually work?",
+        "What have you noticed about how I work?",
+        "Describe me as you see me.",
+        "What are my preferences?",
         "I'm Dana, nice to meet you.",
         "I like my answers short.",
     ],
 };
+
+/// The turn's meaning against [`USER`], [`ASIDE`] and [`WORK`].
+const ABOUT: [Anchors; 3] = [USER, ASIDE, WORK];
+
+/// Whether a turn's whole meaning is about the user themselves: nearer
+/// [`USER`] than both [`ASIDE`] and [`WORK`], by the engine's embeddings.
+/// False when the engine has none now, or in another language. It only
+/// decides how strongly the user's own node seeds the smart context
+/// (Bot v3 §3.4); the `<user>` block is there on every turn.
+#[must_use]
+pub fn about_user(model: &dyn BotModel, turn: &str, lang: BotLang) -> bool {
+    let Some(near) = meaning::nearness(
+        model,
+        &ABOUT,
+        &[turn.to_owned()],
+        lang,
+        "about the user: no embeddings on this engine; the user's node seeds lightly",
+    ) else {
+        return false;
+    };
+    let Some(near) = near.of.into_iter().next() else {
+        return false;
+    };
+    let (Some(user), Some(aside), Some(work)) =
+        (near.get("user"), near.get("aside"), near.get("work"))
+    else {
+        return false;
+    };
+    *user > aside.max(*work)
+}
 
 /// A turn about the user's own work, however vague, held against
 /// [`ASIDE`].

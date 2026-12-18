@@ -555,7 +555,7 @@ fn chosen(text: &str) -> Option<&str> {
 
 const REMEMBER: ToolSpec = ToolSpec::draft(
     "remember",
-    "The user tells you something about themselves to keep (their name, how they like answers, how they work), or asks you to remember, note or keep something in mind. Call this first with their exact words, then say warmly what you kept. kind is name only when text is the name they want to be called, else none. reply_language is none unless the user said which language you should answer or write reports in. A name and a language are two calls.",
+    "The user says something about themselves (name, how they like answers or work) or asks you to remember something: call it first with their exact words, then say what you kept. kind=name only for their name. reply_language only if they named the answers' language. Name and language: two calls.",
     || {
         shape::object(
             "Remember",
@@ -834,7 +834,7 @@ pub struct Forget;
 
 const FORGET: ToolSpec = ToolSpec::draft(
     "forget",
-    "The user asks you to forget something they told you (forget, remove, stop remembering). Pass their words about it, or its handle if a result gave one; say which memory you forgot. \"Don't forget\" is remember, never this.",
+    "The user asks you to forget something they told you: pass their words or its handle, then say what you forgot. \"Don't forget\" is remember.",
     || {
         shape::object(
             "Forget",

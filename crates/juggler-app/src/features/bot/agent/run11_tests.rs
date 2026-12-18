@@ -68,11 +68,11 @@ fn run_11_memory_after_a_read_denied_never_posts_the_denial() {
     let (_dir, state) = crate::features::bot::real_model_tests::count_state();
     let fake = Fake::steps(vec![
         ScriptStep::Text(
-            "I have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 0 watches, 0 reminders, 2 moves. I don't have memory details for the machine."
+            "I have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 2 moves. I don't have memory details for the machine."
                 .to_owned(),
         ),
         ScriptStep::Text(
-            "I have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 0 watches, 0 reminders, 2 moves."
+            "I have 4 accounts, 4 apps, 2 projects, 2 sessions (2 open), 3 tasks (2 blocked), 2 moves."
                 .to_owned(),
         ),
     ]);
@@ -148,9 +148,9 @@ fn run_11_131_the_pools_line_carries_the_newest_messages_writer() {
         .collect();
     let listing = prompts
         .iter()
-        .flat_map(|p| p.lines())
+        .map(|p| crate::features::bot::agent::read_back::listing::flat(p))
+        .flat_map(|p| p.lines().map(str::to_owned).collect::<Vec<_>>())
         .find(|l| l.contains("Every one of your pools"))
-        .map(str::to_owned)
         .unwrap_or_default();
     assert!(
         listing.contains("\u{201c}Team\u{201d}: newest message from \u{201c}"),

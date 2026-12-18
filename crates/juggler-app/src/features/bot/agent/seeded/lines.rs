@@ -3,6 +3,7 @@
 //! none of a kind has, and the records changed last.
 
 use super::LISTED_MAX;
+use crate::features::bot::abilities::ITEM;
 
 /// A record's name as a listing says it: neutral, in quotation marks.
 pub(super) fn quoted(name: &str) -> String {
@@ -35,19 +36,22 @@ pub(super) fn listed_listing(
     if listed.stuck > 0 {
         let _ = write!(
             beside,
-            "; {} to clean up: {} left behind, {} didn't stop",
+            "{ITEM}{} to clean up: {} left behind, {} didn't stop",
             listed.stuck, listed.left_behind, listed.didnt_stop
         );
     }
     match &listed.newest {
         Some((name, _)) => {
-            let _ = write!(beside, "; the newest is {}", quoted(name));
+            let _ = write!(beside, "{ITEM}the newest is {}", quoted(name));
         }
         // 0.5.10 (run 8, cases 10 and 12: "Which app changed most
         // recently?" named a pool and an Account): an App keeps no time
         // of its own, said as the record kinds' listings say it.
         None if kind == crate::features::ai::kinds::Kind::App => {
-            let _ = write!(beside, "; AI Juggler keeps no time of change for {noun}");
+            let _ = write!(
+                beside,
+                "{ITEM}AI Juggler keeps no time of change for {noun}"
+            );
         }
         None => {}
     }
@@ -131,21 +135,31 @@ pub(super) fn not_called(resolved: &[(&'static str, String)], names: &[String]) 
             juggler_core::words::and_list(&kinds)
         ));
     }
-    (!said.is_empty()).then(|| said.join("; "))
+    // Each a line of its own (Bot v3, never "; "-joined).
+    (!said.is_empty()).then(|| said.join(ITEM))
 }
 
-/// `line` (a [`listing`]) with `note` inside its head's brackets, so it
-/// leads: "Every one of your accounts (read by code, complete: 4; none is
-/// called “web”, …): …".
+/// `line` (a [`listing`]) with `note` as a fact before its names, after
+/// any noted before it, so it leads: "Every one of your accounts (read
+/// by code, complete: 4):" then "none is called “web”, …".
 pub(super) fn with_note(line: &str, note: &str) -> String {
-    match line.split_once("): ") {
-        Some((head, rest)) => format!("{head}; {note}): {rest}"),
-        None => format!("{line}; {note}"),
-    }
+    use crate::features::bot::agent::read_back::listing::is_name_item;
+    let item = ITEM.trim_start_matches('\n');
+    let mut lines: Vec<&str> = line.split('\n').collect();
+    let at = lines
+        .iter()
+        .skip(1)
+        .position(|l| l.strip_prefix(item).is_none_or(is_name_item))
+        .map_or(lines.len(), |i| i + 1);
+    let noted = format!("{item}{note}");
+    lines.insert(at, &noted);
+    lines.join("\n")
 }
 
-/// A listing section's line: `total` `noun`, the names `said`, any not
-/// said (past the cap, or hidden), then `beside`.
+/// A listing section's block: its head with `total` `noun`, then a line
+/// for each name `said`, one for those not said (past the cap, or
+/// hidden), then `beside`'s lines (each starts with [`ITEM`]). Bot v3:
+/// one item a line, never joined by "; ".
 pub(super) fn listing(
     noun: &str,
     total: usize,
@@ -153,26 +167,32 @@ pub(super) fn listing(
     hidden: usize,
     beside: &str,
 ) -> String {
+    let head = format!("Every one of your {noun} (read by code, complete: {total}):");
     if said.is_empty() && total > 0 {
         // A kind that keeps only its number.
-        return format!(
-            "Every one of your {noun} (read by code, complete: {total}): their names aren't kept{beside}"
-        );
+        return format!("{head}{ITEM}their names aren't kept{beside}");
     }
     let unsaid = total.saturating_sub(said.len());
     let rest = if unsaid == 0 {
-        format!("; no other {noun}")
+        format!("no other {noun}")
     } else if hidden > 0 && hidden == unsaid {
-        format!("; and {unsaid} whose names are hidden")
+        format!("and {unsaid} whose names are hidden")
     } else {
-        format!("; and {unsaid} more")
+        format!("and {unsaid} more")
     };
-    let names = if said.is_empty() {
-        "none".to_owned()
-    } else {
-        said.join(", ")
-    };
-    format!("Every one of your {noun} (read by code, complete: {total}): {names}{rest}{beside}")
+    let mut out = head;
+    if said.is_empty() {
+        out.push_str(ITEM);
+        out.push_str("none");
+    }
+    for name in said {
+        out.push_str(ITEM);
+        out.push_str(name);
+    }
+    out.push_str(ITEM);
+    out.push_str(&rest);
+    out.push_str(beside);
+    out
 }
 
 /// The records changed last, every one of them on a tie, in their order

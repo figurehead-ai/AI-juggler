@@ -241,6 +241,15 @@ pub struct Ask<'a> {
     /// words), so the lines and the facts it is about lead; empty: the
     /// walk's rank alone.
     pub facets: FacetScores<'a>,
+    /// Bot v3 §3.4: the whole prompt's meaning is about the user
+    /// themselves (by the engine's embeddings, never a word list): their
+    /// own node seeds the walk at full weight, with its memories.
+    pub about_user: bool,
+    /// Bot v3 §3.1: the room the request leaves the smart context, in
+    /// estimated tokens (`BudgetRow::elastic_room`); 0 or less than
+    /// [`SHARE_TOKENS`] keeps that share. On this computer the most nodes
+    /// grow with it from [`TOP_ON_DEVICE`], each still past the bar.
+    pub room: u32,
 }
 
 fn row_key(row: &BotRowInfo) -> String {
@@ -485,9 +494,9 @@ fn kind_patterns(
 /// limit?" was answered "no usage reading", as nothing said Bot had
 /// seen none): for a record named in the question, each kind of event
 /// Bot keeps Patterns of for others of its kind in the last weeks and
-/// none of for it, said as none on record ("; it hit its usage limit:
+/// none of for it, said as none on record (", and it hit its usage limit:
 /// never, as far as AI Juggler has seen (none on record)"). From the
-/// pack's own event sentences.
+/// pack's own event sentences (Bot v3: joined by ", and", never "; ").
 fn none_on_record(
     reader: &juggler_core::storage::memory::world::WorldReader<'_>,
     key: &str,
@@ -529,7 +538,7 @@ fn none_on_record(
         // Run 5: "nothing on record that it hit…" was read as "I can't
         // confirm": "never" says it, with where that comes from.
         .fold(String::new(), |mut out, said| {
-            out.push_str("; ");
+            out.push_str(", and ");
             out.push_str(&said);
             out.push_str(": never, as far as AI Juggler has seen (none on record)");
             out
@@ -591,8 +600,10 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         }
     }
     // 0.5.7: the user's own node, lightly, so what Bot learned of how they
-    // work (their preferences and rules) can join any question.
-    if observed {
+    // work can join any question; Bot v3 §3.4: fully when it is about them.
+    if ask.about_user {
+        given.push((super::link::USER_KEY.to_owned(), 1.0));
+    } else if observed {
         given.push((super::link::USER_KEY.to_owned(), 0.3));
     }
     // 0.5.10 (Bot memory v2 §10a): what Bot remembers about the records
@@ -603,16 +614,18 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     // said as brought in for its record ("about you", "talked about").
     let reader = storage.world();
     let mut memory_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    // Not the user's own node (given lightly, its own walk reaches what
-    // Bot learned of how they work; seeding all of it crowded the records
-    // asked about), and no single Event: the Pattern says how often.
+    // The user's own node too when the question is about them (Bot v3
+    // §3.4: it was always left out, so "what do you know about me" never
+    // seeded what Bot keeps of them; given lightly, seeding all of it
+    // crowded the records asked about); no single Event: the Pattern says
+    // how often.
     let event_kind = super::pack::Sort::Event.node_kind();
     let records: Vec<(String, f32)> = given
         .iter()
-        .filter(|(key, _)| key != super::link::USER_KEY)
+        .filter(|(key, _)| ask.about_user || key != super::link::USER_KEY)
         .cloned()
         .collect();
-    let named_none = records.is_empty();
+    let named_none = records.iter().all(|(key, _)| key == super::link::USER_KEY);
     for (key, weight) in records {
         for row in super::memories::about(&reader, &key, MEMORIES_PER_SEED) {
             if Some(row.kind.as_str()) != event_kind
@@ -752,15 +765,18 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     let mut names: std::collections::HashMap<NodeId, String> = std::collections::HashMap::new();
     // 0.5.7: ranked like every block, and the tail dropped. `observed`
     // asks for an engine on this computer (`Ask::observed`): there, at
-    // most [`TOP_ON_DEVICE`], from half the best score, and nothing the
-    // walk reached only from the user's own node (their preferences join
-    // when the question's own seeds reach them).
+    // most [`TOP_ON_DEVICE`], from half the best score.
     let on_device = ask.observed;
     let best = top.first().map_or(0.0, |r| r.score);
+    let share = ask.room.max(SHARE_TOKENS);
+    let grown = |most: usize| {
+        let times = usize::try_from(share / SHARE_TOKENS).unwrap_or(1).max(1);
+        (most * times).min(TOP_K * 2)
+    };
     let (most, bar) = if on_device {
-        (TOP_ON_DEVICE, best * TAIL_ON_DEVICE)
+        (grown(TOP_ON_DEVICE), best * TAIL_ON_DEVICE)
     } else {
-        (TOP_K, best * TAIL)
+        (grown(TOP_K), best * TAIL)
     };
     // 0.5.9 (AJ-E3872, the misses audit: "what branch is web on" had the
     // project's line before the session's): every node read now, then the
@@ -803,10 +819,15 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             }
         }
     }
-    // The screen's record stays on top (north star §1).
+    // The screen's record stays on top (north star §1), then the records
+    // the question names (Bot v3: Patterns and Events, labelled now, are
+    // found by phrase and outranked "Has Grok ever hit its limit?"'s Grok).
     let lead = |(why_it, resolved): &(&ops::Why, Resolved)| {
         if screen_key.as_deref() == Some(why_it.key.as_str()) {
             return f32::MAX;
+        }
+        if in_question.contains(&why_it.key) {
+            return f32::MAX / 2.0;
         }
         let score = resolved.score(ask.facets);
         if score >= LEADS { score } else { 0.0 }
@@ -825,7 +846,8 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             .find(|r| r.node == why_it.node)
             .map_or(0.0, |r| r.score);
         let is_screen = screen_key.as_deref() == Some(why_it.key.as_str());
-        if !is_screen && (score < bar || (on_device && why_it.seed == super::link::USER_KEY)) {
+        // Bot v3 §3.4: what the user's node reaches ranks like any node.
+        if !is_screen && !in_question.contains(&why_it.key) && score < bar {
             continue;
         }
         // What Bot noticed goes to an on-device engine only (§7.5), the
@@ -854,7 +876,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
             continue;
         }
         let cost = estimate(&resolved.line) + 2;
-        if spent + cost > SHARE_TOKENS {
+        if spent + cost > share {
             break;
         }
         spent += cost;

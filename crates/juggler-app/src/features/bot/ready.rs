@@ -153,7 +153,7 @@ fn spend_lines(facts: &[String], head: &str, why: &str) -> Option<String> {
         .map(|fact| format!("  - {}", fact.trim_start_matches("- ")))
         .collect();
     Some(format!(
-        "{head} (read by code; why: {why}):\n{}",
+        "{head} (read by code, why: {why}):\n{}",
         said.join("\n")
     ))
 }
@@ -383,7 +383,7 @@ pub fn load_line(machine: &MachineStatus, why: &str) -> Option<String> {
     // "; "-joined.
     let fact = super::features::NODE_FACT;
     Some(format!(
-        "This {}'s load now (read by code; why: {why}):{fact}{}",
+        "This {}'s load now (read by code, why: {why}):{fact}{}",
         juggler_platform::system::computer_noun().0,
         now.join(fact)
     ))
@@ -565,7 +565,7 @@ mod tests {
             load_line(&machine, "asked from This Mac").as_deref(),
             // D-52's seam: "Mac" on macOS, "computer" elsewhere.
             Some(format!(
-                "This {}'s load now (read by code; why: asked from This Mac):\n  - CPU 87% of all cores\n  - memory pressure warning\n  - heat serious\n  - using the most: \u{201c}node\u{201d} 182% of one core, \u{201c}cargo\u{201d} 96% of one core",
+                "This {}'s load now (read by code, why: asked from This Mac):\n  - CPU 87% of all cores\n  - memory pressure warning\n  - heat serious\n  - using the most: \u{201c}node\u{201d} 182% of one core, \u{201c}cargo\u{201d} 96% of one core",
                 juggler_platform::system::computer_noun().0
             ))
             .as_deref()
@@ -580,7 +580,7 @@ mod tests {
         assert_eq!(
             load_line(&left, "x").as_deref(),
             Some(format!(
-                "This {}'s load now (read by code; why: x):\n  - left behind after their session closed: 3 processes of \u{201c}snapshot-fix\u{201d} (3.6 GB)",
+                "This {}'s load now (read by code, why: x):\n  - left behind after their session closed: 3 processes of \u{201c}snapshot-fix\u{201d} (3.6 GB)",
                 juggler_platform::system::computer_noun().0
             ))
             .as_deref()
@@ -595,7 +595,7 @@ mod tests {
         assert_eq!(
             spend_line_for(&facts, "Birch · Claude", "the question says “cost”").as_deref(),
             Some(
-                "What “Birch · Claude”, the account talked about, costs this month (read by code; why: the question says “cost”):\n  - What you pay for “Birch · Claude”, a month: $100.00."
+                "What “Birch · Claude”, the account talked about, costs this month (read by code, why: the question says “cost”):\n  - What you pay for “Birch · Claude”, a month: $100.00."
             )
         );
         assert_eq!(spend_line_for(&[], "Birch · Claude", "x"), None);

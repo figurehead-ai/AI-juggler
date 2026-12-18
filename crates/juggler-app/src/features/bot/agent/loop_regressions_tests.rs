@@ -694,7 +694,7 @@ fn a_run_on_answer_is_sent_back_once_to_be_reshaped() {
     let turn = asked(&state, question, &fake);
     let prompts = sent(&fake);
     assert!(
-        prompts[0].contains("first, in one short sentence, then at most 3 short facts"),
+        prompts[0].contains(crate::features::bot::agent::prompt::SHAPE_RULE),
         "the instructions ask for the shape: {}",
         prompts[0]
     );

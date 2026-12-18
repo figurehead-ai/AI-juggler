@@ -62,10 +62,7 @@ fn says_every_task(said: &str) {
 /// The first request's prompt and its actions line, if it has one.
 fn actions_line(fake: &Fake) -> (String, Option<String>) {
     let prompt = fake.requests.borrow()[0].prompt.clone();
-    let line = prompt
-        .lines()
-        .find(|l| l.contains(crate::features::bot::abilities::LINE_HEAD))
-        .map(str::to_owned);
+    let line = crate::features::bot::abilities::block_of(&prompt);
     (prompt, line)
 }
 
@@ -539,8 +536,7 @@ fn run_12_every_add_or_make_question_carries_the_control_that_makes_one() {
         );
         // Each action offered is said as what makes one, never a record
         // action of the kind.
-        let body = actions.split_once("): ").map_or("", |(_, b)| b);
-        for item in body.split("); \u{201c}") {
+        for item in actions.lines().skip(1) {
             assert!(
                 item.contains("this is how") || item.contains("this makes"),
                 "{question}: a record action offered as how to make one: {item}"

@@ -221,7 +221,7 @@ fn run_11_7_an_account_found_where_none_is_called_so() {
 /// with none listed, goes back; saying no time is kept stands.
 #[test]
 fn run_11_12_53_a_last_change_where_none_is_kept() {
-    let apps = "- What changed lately, newest first (read by code; why: the question says \u{201c}last\u{201d}): task \u{201c}Tag the release\u{201d} [r1] ready since 10:21 AM today; session \u{201c}api \u{b7} started 10:09 AM\u{201d} [r5] asks you since 10:20 AM today\n- Every one of your Apps (read by code, complete: 4; 1 personal, 1 team-a, 1 Work, 1 work): \u{201c}claude-code CLI \u{b7} personal\u{201d}, \u{201c}claude-code CLI \u{b7} team-a\u{201d}, \u{201c}claude-code CLI \u{b7} Work\u{201d}, \u{201c}claude-code CLI \u{b7} work\u{201d}; no other Apps; AI Juggler keeps no time of change for Apps";
+    let apps = "- What changed lately, newest first (read by code, why: the question says \u{201c}last\u{201d}): task \u{201c}Tag the release\u{201d} [r1] ready since 10:21 AM today; session \u{201c}api \u{b7} started 10:09 AM\u{201d} [r5] asks you since 10:20 AM today\n- Every one of your Apps (read by code, complete: 4; 1 personal, 1 team-a, 1 Work, 1 work): \u{201c}claude-code CLI \u{b7} personal\u{201d}, \u{201c}claude-code CLI \u{b7} team-a\u{201d}, \u{201c}claude-code CLI \u{b7} Work\u{201d}, \u{201c}claude-code CLI \u{b7} work\u{201d}; no other Apps; AI Juggler keeps no time of change for Apps";
     // The records that changed keep their time, as the run's did.
     let rows = [
         row(BotRowKind::Task, "Tag the release", Some(BotState::Ready)),
@@ -255,7 +255,7 @@ fn run_11_12_53_a_last_change_where_none_is_kept() {
 /// marks unread, said so, stand.
 #[test]
 fn run_11_168_a_read_notification_said_unread() {
-    let listing = "- Alerts and the notification centre, a feature of AI Juggler, now (read by code; why: the question says \u{201c}unread\u{201d}): Unread: 2; Earlier notifications kept: 8; The latest: \u{201c}Pull request 8 in acme/web-app is closed\u{201d}, 10:21 AM today\n- Every one of your notifications (read by code, complete: 9): \u{201c}Pull request 8 in acme/web-app is closed\u{201d}, \u{201c}Pull request 7 in acme/web-app is merged\u{201d}, \u{201c}team-a is almost out of room \u{b7} unread\u{201d}, \u{201c}web finished its turn \u{b7} unread\u{201d}, \u{201c}4 new commits on main while it ran\u{201d}, \u{201c}Opened pull request 8 in acme/web-app\u{201d}; and 3 more";
+    let listing = "- Alerts and the notification centre, a feature of AI Juggler, now (read by code, why: the question says \u{201c}unread\u{201d}): Unread: 2; Earlier notifications kept: 8; The latest: \u{201c}Pull request 8 in acme/web-app is closed\u{201d}, 10:21 AM today\n- Every one of your notifications (read by code, complete: 9): \u{201c}Pull request 8 in acme/web-app is closed\u{201d}, \u{201c}Pull request 7 in acme/web-app is merged\u{201d}, \u{201c}team-a is almost out of room \u{b7} unread\u{201d}, \u{201c}web finished its turn \u{b7} unread\u{201d}, \u{201c}4 new commits on main while it ran\u{201d}, \u{201c}Opened pull request 8 in acme/web-app\u{201d}; and 3 more";
     let turn = Turn::new("Do I have unread notifications?", listing, &[]);
     assert!(matches!(
         turn.plain("You have 2 unread notifications: \u{201c}Pull request 8 in acme/web-app is closed\u{201d}, \u{201c}team-a is almost out of room \u{b7} unread\u{201d}."),

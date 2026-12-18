@@ -109,7 +109,7 @@ impl Default for RecordsArgs {
 
 const RECORDS: ToolSpec = ToolSpec::read(
     "records",
-    "Read the user's records: count or find a kind, open one by its handle (a session's last turns, a post, a pool's messages), accounts' usage (usage with an Account's handle: that one alone) and spend, settings, status or history.",
+    "The user's records: count or find a kind, open one by handle (last turns, a post, pool messages), usage (an Account's handle: that one), spend, settings, status, history.",
     || {
         shape::object(
             "Records",
@@ -507,7 +507,7 @@ pub struct WorldArgs {
 
 const WORLD: ToolSpec = ToolSpec::read(
     "world",
-    "What you know on one subject beyond the records: memories, facts and rules matching the user's words. All your memory: about_bot.",
+    "Memories, facts and rules on one subject, by the user's words. All your memory: about_bot.",
     || {
         shape::object(
             "World",
@@ -599,7 +599,7 @@ pub struct DraftArgs {
 
 const DRAFT: ToolSpec = ToolSpec::draft(
     "draft",
-    "Offer a watch on a session or account, a reminder, a change to how Bot's reports work, or a step of setting AI Juggler up; the user confirms it on a card. Use their own words.",
+    "Offer a watch, a reminder, a change to Bot's reports or a setup step, in the user's words. They confirm it on a card.",
     || {
         let mut slots = vec!["none"];
         slots.extend(crate::features::reports::prefs::SLOTS);

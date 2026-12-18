@@ -312,6 +312,32 @@ pub(crate) fn next_words(
     }
 }
 
+/// Bot v3 §3.1: the `<now>` block's facts besides the clock, a line
+/// each: quiet hours (and whether now is inside them) and the next
+/// report, as [`next_words`] says it.
+#[must_use]
+pub fn now_facts(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Ok(n) = crate::settings_policy::notification_prefs_get_impl(state)
+        && n.quiet_start != n.quiet_end
+    {
+        let clock = |h: u32| super::features::clock(u8::try_from(h).unwrap_or(0), 0);
+        let inside = if crate::features::reports::next::next(state, now_ms).state == "quiet" {
+            " (now inside them)"
+        } else {
+            ""
+        };
+        out.push(format!(
+            "Quiet hours: {} to {}{inside}",
+            clock(n.quiet_start),
+            clock(n.quiet_end)
+        ));
+    }
+    let time = |at: i64| super::environment::time_words(at, now_ms);
+    out.push(format!("Next report: {}", next_words(state, now_ms, &time)));
+    out
+}
+
 /// Where this answer runs, and what Bot reads, keeps and sends, one
 /// short line of fields each (D-184, sam 21 in every bank3 variant: from
 /// one long clause chain Apple's model took only "uses none of your …

@@ -170,9 +170,75 @@ impl Listing {
     }
 }
 
+/// Whether a listing's item is one of its names (or says it has none).
+pub(crate) fn is_name_item(item: &str) -> bool {
+    item.starts_with('\u{201c}') || item == "none" || item.starts_with("their names aren't kept")
+}
+
+/// Whether a listing's item says what it left out, right after its names.
+fn is_rest(item: &str) -> bool {
+    item.starts_with("no other ")
+        || (item.starts_with("and ")
+            && (item.ends_with(" more") || item.ends_with(" whose names are hidden")))
+}
+
+/// Bot v3 (one item a line): `given` with each listing block, its head
+/// ("Every one of your tasks (read by code, complete: 3):") and the items
+/// indented under it, read back as the one line the checks parse: the
+/// facts before its names inside the head's brackets, the names joined
+/// by ", ", the facts after them by "; ". Every other line as it is.
+#[must_use]
+pub(crate) fn flat(given: &str) -> String {
+    const ITEM: &str = "  - ";
+    let mut out: Vec<String> = Vec::new();
+    let mut lines = given.lines().peekable();
+    while let Some(line) = lines.next() {
+        let Some(head) = line
+            .strip_suffix("):")
+            .filter(|h| h.contains("Every one of your ") && h.contains(" (read by code"))
+        else {
+            out.push(line.to_owned());
+            continue;
+        };
+        let mut items: Vec<&str> = Vec::new();
+        while let Some(item) = lines.peek().and_then(|l| l.strip_prefix(ITEM)) {
+            items.push(item);
+            lines.next();
+        }
+        let first = items
+            .iter()
+            .position(|i| is_name_item(i))
+            .unwrap_or(items.len());
+        let (notes, rest) = items.split_at(first);
+        // The names end where the listing says what it left out ("no
+        // other tasks", "and 3 more"), which always follows them; in a
+        // listing cut for room, with the last quoted name.
+        let names_end = rest.iter().position(|i| is_rest(i)).unwrap_or_else(|| {
+            rest.iter()
+                .take_while(|i| i.starts_with('\u{201c}'))
+                .count()
+                .max(rest.len().min(1))
+        });
+        let (names, clauses) = rest.split_at(names_end);
+        let mut flat = head.to_owned();
+        for note in notes {
+            flat.push_str("; ");
+            flat.push_str(note);
+        }
+        flat.push_str("): ");
+        flat.push_str(&names.join(", "));
+        for clause in clauses {
+            flat.push_str("; ");
+            flat.push_str(clause);
+        }
+        out.push(flat);
+    }
+    out.join("\n")
+}
+
 /// Our complete listings in `given`.
 fn listings(given: &str) -> Vec<Listing> {
-    given
+    flat(given)
         .lines()
         .filter_map(|line| {
             let line = line.trim().trim_start_matches("- ");

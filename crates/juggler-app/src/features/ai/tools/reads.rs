@@ -40,6 +40,12 @@ pub struct SmartAsk<'a> {
     pub on_device: bool,
     /// The question's meaning, when the engine has embeddings.
     pub meaning: Option<&'a crate::features::bot::meaning::Meaning>,
+    /// Bot v3 §3.4: the question's meaning is about the user themselves
+    /// (`agent::sense::about_user`): their own node seeds at full weight.
+    pub about_user: bool,
+    /// Bot v3 §3.1: the room the request leaves the smart context
+    /// (`BudgetRow::elastic_room`); 0 keeps the world model's own share.
+    pub room: u32,
 }
 
 impl<'a> SmartAsk<'a> {
@@ -56,6 +62,8 @@ impl<'a> SmartAsk<'a> {
             talked: &[],
             on_device,
             meaning,
+            about_user: false,
+            room: 0,
         }
     }
 }
@@ -386,10 +394,19 @@ pub trait Reads: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// Bot v3 §3.1: the `<now>` block's facts besides the clock, each a
+    /// line: quiet hours and the next report. None by default.
+    fn now_facts(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// 0.5.9 (AJ-E3873): the user's card, a core section of every step
-    /// (`bot::user_card`): their name, what they told Bot to keep, the
-    /// Accounts they use and the projects they work in. None by default.
-    fn user_card(&self) -> Vec<String> {
+    /// (`bot::user_card`): their name, what they told Bot to keep, what
+    /// Bot noticed (what it learned from what they do, `on_device` only),
+    /// the Accounts they use and the projects they work in. None by
+    /// default.
+    fn user_card(&self, on_device: bool) -> Vec<String> {
+        let _ = on_device;
         Vec::new()
     }
 

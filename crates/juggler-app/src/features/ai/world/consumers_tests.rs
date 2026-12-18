@@ -171,6 +171,8 @@ fn context(
             recent: &[],
             observed: false,
             facets: &[],
+            about_user: false,
+            room: 0,
         },
     )
     .lines

@@ -8,14 +8,36 @@
 //! answered "I don't have a memory of you…" while Bot held 13 Accounts and
 //! their projects, and "My name is …" was answered with a count of
 //! sessions. The card is always there, so neither can happen again.
+//!
+//! Bot v3 §3.1 (the `<user>` block, about 250 tokens, always there and
+//! never stripped, only shortened): one fact a line, as data. What the
+//! user told Bot is quoted and marked as theirs (2026-12-18: "how are
+//! things" opened with "I'm away next Friday, my dog is called Biscuit",
+//! the user's own words said as Bot's), what Bot noticed is named with
+//! its counts and dates, then the Accounts by tool, this week's projects
+//! and the last notable events.
 
 use super::world::World;
 
-/// The heading the card is given under.
-pub const HEADING: &str = "About you, the person Bot talks to:";
+/// The heading the card is given under (Bot v3 §3.1's `<user>` block).
+pub const HEADING: &str = "<user>";
+/// The line that closes it.
+pub const CLOSING: &str = "</user>";
+/// A told thing's line starts with this.
+pub const TOLD_LEAD: &str = "- told (the user's own words): ";
+/// A thing Bot noticed starts with this.
+pub const NOTICED_LEAD: &str = "- noticed (by Bot, from what happened): ";
+/// The name's line starts with this.
+pub const NAME_LEAD: &str = "- name=";
+/// The reply language's line starts with this.
+pub const LANG_LEAD: &str = "- language=";
 
 /// The most told things the card quotes (the newest first).
 pub const TOLD_MAX: usize = 3;
+/// The most things Bot noticed the card names (the strongest first).
+pub const NOTICED_MAX: usize = 3;
+/// The most notable events the card names (the latest first).
+pub const HAPPENED_MAX: usize = 3;
 /// The most characters of one told thing.
 const TOLD_CHARS: usize = 90;
 /// The most projects the card names.
@@ -33,8 +55,20 @@ pub struct Told {
     /// 0.5.9: the language they asked Bot to answer and report in, a
     /// BCP-47 tag (its one key, `lang:user`).
     pub lang: Option<String>,
-    /// The newest other things kept, newest first.
-    pub facts: Vec<String>,
+    /// The newest other things kept, newest first, each with when it
+    /// was said (epoch ms).
+    pub facts: Vec<(String, i64)>,
+}
+
+/// What Bot noticed, for the card: the strongest Patterns and what it
+/// learned from what the user does, each a sentence with its counts and
+/// dates; and the latest notable events.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Noticed {
+    /// The strongest first.
+    pub items: Vec<String>,
+    /// The latest first.
+    pub happened: Vec<String>,
 }
 
 /// The most memories about the user read for the card.
@@ -47,7 +81,7 @@ const ABOUT_READ: usize = 20;
 /// told Bot to keep.
 #[must_use]
 pub fn told(storage: &juggler_core::storage::Storage, facts_max: usize) -> Told {
-    use super::memory::{LANG_KEY, LANGUAGE_IS, NAME_IS, NAME_KEY, info_of, lang_of_state};
+    use super::memory::{LANG_KEY, LANGUAGE_IS, NAME_IS, NAME_KEY, lang_of_state};
     use crate::features::ai::world::{link::USER_KEY, memories, pack::Sort};
     use juggler_core::storage::memory::Kind;
     let mut out = Told::default();
@@ -89,7 +123,8 @@ pub fn told(storage: &juggler_core::storage::Storage, facts_max: usize) -> Told 
         } else if record.subject_key == super::setup::KEY {
             // AJ-E3871: the setup walk's own line, never a told thing.
         } else if out.facts.len() < facts_max {
-            out.facts.push(info_of(record, 0).text);
+            out.facts
+                .push((super::about::told_words(record), record.as_of_ms));
         }
     }
     out
@@ -147,7 +182,8 @@ fn active_projects(world: &World) -> Vec<String> {
         .collect()
 }
 
-/// A told thing cut to the card's length at a word.
+/// A told thing cut to the card's length at a word, its quotation mark
+/// closed.
 fn short(fact: &str) -> String {
     let fact = fact.trim().trim_end_matches('.');
     if fact.chars().count() <= TOLD_CHARS {
@@ -155,46 +191,156 @@ fn short(fact: &str) -> String {
     }
     let cut: String = fact.chars().take(TOLD_CHARS).collect();
     let at = cut.rfind(' ').unwrap_or(cut.len());
-    format!("{}\u{2026}", cut[..at].trim_end())
+    let mut out = format!("{}\u{2026}", cut[..at].trim_end());
+    if out.matches('\u{201c}').count() > out.matches('\u{201d}').count() {
+        out.push('\u{201d}');
+    }
+    out
 }
 
-/// The card's lines: the name, what was told, what they use, what they
-/// work on. Never empty while there is anything to say; a line per fact.
+/// What Bot noticed (Bot memory v2 §9): the things learned from what the
+/// user does (`on_device` only), then the strongest Patterns, each said
+/// with how often and since when; the latest Events. Counted and named by
+/// code.
 #[must_use]
-pub fn lines(told: &Told, world: &World) -> Vec<String> {
+pub fn noticed(
+    storage: &juggler_core::storage::Storage,
+    world: &World,
+    on_device: bool,
+) -> Noticed {
+    use crate::features::ai::world::{memories, pack::Sort, pattern};
+    use juggler_core::storage::memory::Kind;
+    /// The Patterns read to pick the strongest from.
+    const PATTERNS_READ: usize = 30;
+    /// The things learned from what the user does read.
+    const OBSERVED_READ: u32 = 3;
+    let mut out = Noticed::default();
+    let now = world.now_ms;
+    // What Bot learned from what the user does goes to an engine on this
+    // computer only (ADR-0042 §7.5).
+    let mut learned: Vec<String> = Vec::new();
+    if on_device
+        && crate::features::learning::enabled(storage)
+        && let Ok(records) = storage
+            .memory()
+            .current_of_kind(Kind::Observed, None, OBSERVED_READ)
+    {
+        learned.extend(records.into_iter().map(|r| {
+            format!(
+                "\u{201c}{}\u{201d} ({})",
+                super::written::neutral(&r.text),
+                crate::features::ai::world::resolve::age_words(now, r.as_of_ms)
+            )
+        }));
+    }
+    // The newest thing learned leads, the strongest Patterns follow, the
+    // rest of what was learned after them.
+    let mut learned = learned.into_iter();
+    out.items.extend(learned.next());
+    let reader = storage.world();
+    if !reader.installed() {
+        out.items.extend(learned);
+        return out;
+    }
+    let zone = crate::features::schedule::zone::local();
+    let name_of = |key: &str| memories::name_of(storage, world, key);
+    let said = |row: &gyrus::NodeRow| {
+        memories::said(row, &name_of, now, &zone).map(|said| memories::line(&said, now))
+    };
+    if let Some(kind) = Sort::Pattern.node_kind() {
+        let mut rows = reader
+            .between(kind, (0, now), PATTERNS_READ)
+            .unwrap_or_default();
+        rows.sort_by(|a, b| pattern::by_strength(b, a, now));
+        for row in &rows {
+            if out.items.len() >= NOTICED_MAX {
+                break;
+            }
+            out.items.extend(said(row));
+        }
+    }
+    out.items.extend(learned);
+    out.happened = memories::happened(&reader, (0, now), HAPPENED_MAX)
+        .iter()
+        .filter_map(said)
+        .collect();
+    out
+}
+
+/// The card's lines (Bot v3 §3.1's `<user>` block): the name and
+/// language, what was told (quoted, marked as the user's own words), what
+/// Bot noticed, the Accounts by tool, this week's projects and the last
+/// notable events. One fact a line, never joined by "; "; never empty
+/// while there is anything to say.
+#[must_use]
+pub fn block(told: &Told, noticed: &Noticed, world: &World) -> Vec<String> {
     let mut out = Vec::new();
     if let Some(name) = told.name.as_deref().filter(|n| !n.trim().is_empty()) {
-        out.push(format!(
-            "- Your name is {} (you asked me to call you that).",
-            name.trim()
-        ));
+        out.push(format!("{NAME_LEAD}{} (the user told Bot)", name.trim()));
     }
     if let Some(tag) = told.lang.as_deref().filter(|t| !t.trim().is_empty()) {
         out.push(format!(
-            "- You want my answers and reports in {} (you asked me to).",
+            "{LANG_LEAD}{} (the user asked for answers and reports in it)",
             super::memory::lang_name(tag.trim())
         ));
     }
-    let facts: Vec<String> = told
-        .facts
-        .iter()
-        .take(TOLD_MAX)
-        .map(|f| format!("\u{201c}{}\u{201d}", short(f)))
-        .collect();
-    if !facts.is_empty() {
-        out.push(format!("- You told me to keep: {}.", facts.join("; ")));
+    for (fact, at) in told.facts.iter().take(TOLD_MAX) {
+        out.push(format!(
+            "{TOLD_LEAD}{} ({})",
+            short(fact),
+            crate::features::ai::world::resolve::age_words(world.now_ms, *at)
+        ));
+    }
+    for item in noticed.items.iter().take(NOTICED_MAX) {
+        out.push(format!("{NOTICED_LEAD}{item}"));
     }
     if let Some(tools) = by_tool(world) {
-        let n = world.accounts.len();
-        let noun = if n == 1 { "Account" } else { "Accounts" };
-        out.push(format!("- You use {n} {noun}: {tools}."));
+        out.push(format!("- accounts={}: {tools}", world.accounts.len()));
     }
     let projects = active_projects(world);
     if !projects.is_empty() {
         out.push(format!(
-            "- This week you worked in {}.",
+            "- projects_this_week={}",
             super::cost::joined(&projects)
         ));
+    }
+    for event in noticed.happened.iter().take(HAPPENED_MAX) {
+        out.push(format!("- happened: {event}"));
+    }
+    out
+}
+
+/// [`block`] with nothing noticed (a test's card, or Bot's memory off).
+#[must_use]
+pub fn lines(told: &Told, world: &World) -> Vec<String> {
+    block(told, &Noticed::default(), world)
+}
+
+/// The card's lines within `share` tokens with its heading and closing
+/// line: never stripped, only shortened. The lines give way from the
+/// least needed (the events, then the projects, Accounts, what Bot
+/// noticed and what was told, each from its last), never the name, the
+/// language or the setup walk's line.
+#[must_use]
+pub fn fitted(card: &[String], share: u32) -> Vec<String> {
+    use crate::features::ai::run::estimate;
+    let tokens =
+        |lines: &[String]| estimate(&format!("{HEADING}\n{}\n{CLOSING}", lines.join("\n")));
+    let mut out = card.to_vec();
+    let order = [
+        "- happened: ",
+        "- projects_this_week=",
+        "- accounts=",
+        NOTICED_LEAD,
+        TOLD_LEAD,
+    ];
+    for lead in order {
+        while tokens(&out) > share {
+            let Some(at) = out.iter().rposition(|l| l.starts_with(lead)) else {
+                break;
+            };
+            out.remove(at);
+        }
     }
     out
 }

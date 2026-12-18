@@ -129,6 +129,23 @@ pub fn event_line(
     now_ms: i64,
     zone: &TimeZone,
 ) -> Option<String> {
+    let what = what_words(props, name_of)?;
+    let today = date_of(now_ms, zone)?;
+    let when = when_words(date_of(int(props, "last"), zone)?, today);
+    let count = u64::try_from(int(props, "count")).ok()?;
+    Some(if count > 1 {
+        format!("{what} {} {when}", pack::times_words(count))
+    } else {
+        format!("{what} {when}")
+    })
+}
+
+/// What an Event says happened, with no when ("Account “Work” hit its
+/// limit"): its kind's sentence, every role, field and quality filled;
+/// `None` when it can't be said whole. Bot v3 §3.3: an Event's and its
+/// Pattern's label, so phrase search finds them.
+#[must_use]
+pub fn what_words(props: &Value, name_of: &dyn Fn(&str) -> Option<String>) -> Option<String> {
     let row = pack::event(text(props, "event")?)?;
     let subject = text(props, "subject")?;
     let fill = |p: &str| {
@@ -142,15 +159,7 @@ pub fn event_line(
             .and_then(Value::as_str)
             .and_then(|v| said(v, name_of))
     };
-    let what = pack::render(row.sentence, fill)?;
-    let today = date_of(now_ms, zone)?;
-    let when = when_words(date_of(int(props, "last"), zone)?, today);
-    let count = u64::try_from(int(props, "count")).ok()?;
-    Some(if count > 1 {
-        format!("{what} {} {when}", pack::times_words(count))
-    } else {
-        format!("{what} {when}")
-    })
+    pack::render(row.sentence, fill)
 }
 
 /// An entity key in the user's words, read now from its module

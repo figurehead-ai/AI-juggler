@@ -147,11 +147,13 @@ impl TypedTool for CountTool {
 /// find. Counts only, no names (but the user's own pools, up to three,
 /// and none hidden). A count that couldn't be read says so,
 /// never 0. Each count is also returned, so an answer saying it is checked
-/// against it as a `count` result is.
+/// against it as a `count` result is. Bot v3 §3.1: a kind with none is
+/// left out of the card unless `asked` names it.
 #[must_use]
 pub fn card(
     reads: &dyn crate::features::ai::tools::reads::Reads,
     lang: crate::features::bot::dto::BotLang,
+    asked: &[crate::features::ai::kinds::Kind],
 ) -> (Vec<String>, Vec<Count>) {
     use crate::features::ai::kinds::KINDS;
     let world = reads.world().ok().map(|w| (*w).clone());
@@ -178,6 +180,13 @@ pub fn card(
             said.push(format!("{} couldn't read", spec.key));
             continue;
         };
+        // Bot v3 §3.1 (the gate: "how are things" ended on "0 ports, 0
+        // signins, 0 caps, 0 prs"): a kind with none, not asked about,
+        // never reaches the model. Its count stays the run's, so an
+        // answer that says one is still checked.
+        if total == 0 && !asked.contains(&spec.kind) {
+            continue;
+        }
         let beside = match of {
             Of::Sessions => counted(of, Said::Open, &world).map(|n| format!(" ({n} open)")),
             Of::Tasks => counted(of, Said::Blocked, &world).map(|n| format!(" ({n} blocked)")),

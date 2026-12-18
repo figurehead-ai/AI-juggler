@@ -375,7 +375,8 @@ impl Run<'_, '_> {
         handles.retain(|h| self.refs.row(h).is_some_and(of_asked));
         handles.truncate(FOUND_MAX);
         for line in &self.world {
-            for handle in super::found::listing(line, &asked).unwrap_or_default() {
+            let line = super::read_back::listing::flat(line);
+            for handle in super::found::listing(&line, &asked).unwrap_or_default() {
                 if !handles.contains(&handle) {
                     handles.push(handle);
                 }
@@ -599,7 +600,9 @@ impl Run<'_, '_> {
             .as_deref()
             .and_then(|told| told.split_once(super::counted::SAY_AS_COUNTED))
             .map_or("", |(_, said)| said);
-        format!("{}\n{}\n{counted}", self.sent(), self.now_line())
+        // Bot v3: the listings, given one item a line, read as the one
+        // line each check parses.
+        super::read_back::listing::flat(&format!("{}\n{}\n{counted}", self.sent(), self.now_line()))
     }
 
     /// The prompt as last sent, the send-back left out: it quotes the

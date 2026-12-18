@@ -599,7 +599,7 @@ pub struct Guide;
 
 const GUIDE: ToolSpec = ToolSpec::read(
     "guide",
-    "How to do something in AI Juggler: the user guide's sections for it.",
+    "How to do something in AI Juggler, from the user guide.",
     || {
         shape::object(
             "Guide",

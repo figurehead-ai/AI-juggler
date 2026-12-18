@@ -21,7 +21,7 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
     // (its time is the run's clock's: `reports::next` holds it to the rows).
     (
         "67",
-        &["Next report: ", "only when something new happened"],
+        &["next_report=", "written_only_when=something new happened"],
         &["every hour"],
     ),
     // can you report less often: the times now, and how they change.

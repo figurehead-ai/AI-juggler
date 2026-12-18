@@ -221,10 +221,15 @@ synced, never sent.
 ## What Bot knows about you
 
 Before every answer, Bot has a short card about you in mind: the name you
-gave it, the newest things you told it to keep, how many Accounts you have
-of each tool, and the projects you worked in this week. Ask "What do you
-know about me?" and Bot answers from that card. It is made from AI
-Juggler's own records each time you ask, on this Mac.
+gave it, the newest things you told it to keep (quoted as your own words),
+what it noticed (for example an Account that keeps hitting its limit, with
+how often and when), how many Accounts you have of each tool, the projects
+you worked in this week and the last few things that happened. Ask "What
+do you know about me?" and Bot answers from that card, keeping what you
+told it apart from what it noticed. The card is there for every question,
+small talk included, and is made from AI Juggler's own records each time
+you ask, on this Mac. What Bot learned from what you do reaches the card
+only when Bot runs on this Mac's own AI.
 
 ## Forget something
 

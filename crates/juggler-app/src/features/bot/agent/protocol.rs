@@ -216,7 +216,7 @@ pub fn offer(registry: &ToolRegistry, holds: Holds, out: &[String]) -> Vec<Offer
     }
     offered.push(Offered {
         name: ANSWER,
-        summary: "Give the final answer, citing the handles of the records each sentence rests on.",
+        summary: "The final answer, each sentence citing its records' handles.",
         args: answer_shape_for(&super::did::acts(registry)),
     });
     offered

@@ -40,7 +40,7 @@ pub fn card_piece(card: &[String], aside: bool) -> Piece {
     let heading = if aside {
         "About Bot itself:"
     } else {
-        "What AI Juggler holds now (counted by code; say these numbers as they are):"
+        "What AI Juggler holds now, counted by code (say these numbers as they are):"
     };
     Piece {
         section: "card",

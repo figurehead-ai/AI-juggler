@@ -143,6 +143,31 @@ impl Source {
     }
 }
 
+/// Bot v3 §3.4 (the five-angle review: the memory topic said only
+/// counts, "patterns=26", while "what do you know about me" needed what
+/// they are): the strongest things Bot noticed and the latest that
+/// happened, each named, with how often and when. What it learned from
+/// what the user does is said apart (`memory_lines`).
+fn noticed_lines(storage: &juggler_core::storage::Storage, out: &mut Vec<(Source, String)>) {
+    let world = super::world::World {
+        now_ms: crate::commands::now_millis(),
+        ..super::world::World::default()
+    };
+    let noticed = super::user_card::noticed(storage, &world, false);
+    out.extend(
+        noticed
+            .items
+            .iter()
+            .map(|item| (Source::Noticed, format!("- noticed: {item}"))),
+    );
+    out.extend(
+        noticed
+            .happened
+            .iter()
+            .map(|event| (Source::Noticed, format!("- happened: {event}"))),
+    );
+}
+
 /// 0.5.7 (the maintainer: "Whats in your memory?" got a generic line):
 /// what Bot actually keeps, by where it came from, as fields. Bot v3 (the
 /// maintainer's "I have no memory of what you've done", 2026-12-18: "My
@@ -201,6 +226,9 @@ fn memory_lines(
         let _ = write!(counts, " watches_and_report_wishes={standing}");
     }
     out.push((Source::Bot, counts));
+    if installed {
+        noticed_lines(&storage, out);
+    }
     // Each thing told, newest first, a line of its own.
     out.extend(
         newest
@@ -300,7 +328,7 @@ const TRY_SAYING: &str =
 /// One thing the user told Bot, as a field when it names something: a
 /// name they gave a record (`name “the stripe one” for “checkout-tests”`),
 /// what matters most (`focus=“web”`), else the note quoted.
-fn told_words(record: &juggler_core::storage::memory::Record) -> String {
+pub(crate) fn told_words(record: &juggler_core::storage::memory::Record) -> String {
     let info = super::memory::info_of(record, 0);
     match (info.slot.as_str(), info.about.as_deref()) {
         ("alias", Some(about)) => format!(
@@ -320,7 +348,7 @@ fn report_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) {
     out.extend(
         super::features::report_facts(state, now_ms, false)
             .into_iter()
-            .map(|fact| format!("- {fact}.")),
+            .map(|fact| format!("- {fact}")),
     );
     out.push(
         "- report_built_from=what changed since the last report, a short line per project, each checked against what AI Juggler knows before it posts"

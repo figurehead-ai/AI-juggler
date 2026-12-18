@@ -128,6 +128,8 @@ fn the_bank_context_audit() {
                                 recent: &[],
                                 observed: true,
                                 facets: &[],
+                                about_user: false,
+                                room: 0,
                             },
                         )
                     })

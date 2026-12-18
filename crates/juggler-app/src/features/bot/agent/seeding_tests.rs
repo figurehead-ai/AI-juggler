@@ -59,7 +59,7 @@ fn an_aside_turn_never_becomes_a_record_count() {
     let end = ask(&goal(ASIDES[1]), &aside, RunKind::Turn);
     let told = aside.requests.borrow()[0].prompt.clone();
     assert!(
-        !told.contains("pools 0"),
+        !told.contains("counted by code"),
         "no counts beside an aside turn: {told}"
     );
     assert!(
@@ -75,7 +75,9 @@ fn an_aside_turn_never_becomes_a_record_count() {
     }
     let work = miscounts();
     let end = ask(&goal(STUFF), &work, RunKind::Turn);
-    assert!(work.requests.borrow()[0].prompt.contains("pools 0"));
+    // A work turn has the counts (Bot v3 §3.1: a kind with none only
+    // when asked about).
+    assert!(work.requests.borrow()[0].prompt.contains("counted by code"));
     assert_eq!(
         ended_on(&end),
         super::resort::unanswered(crate::features::bot::dto::BotLang::En)
@@ -323,7 +325,7 @@ fn a_run_given_its_facts_reads_nothing_else() {
         "What needs you now",
         "The Floor, a feature of AI Juggler",
         "What the user can do",
-        "About you",
+        "<user>",
     ] {
         assert!(!prompt.contains(chat), "{chat}: {prompt}");
     }

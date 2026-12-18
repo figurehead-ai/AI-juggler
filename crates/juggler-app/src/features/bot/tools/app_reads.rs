@@ -48,7 +48,7 @@ impl AppReads {
             Option<&crate::features::ai::tools::Row>,
         ),
         vector: Option<&[f32]>,
-        observed: bool,
+        (observed, about_user, room): (bool, bool, u32),
         facets: crate::features::ai::world::resolve::FacetScores<'_>,
     ) -> Result<crate::features::ai::world::assemble::WorldContext, ToolError> {
         let world = self.world()?;
@@ -67,6 +67,8 @@ impl AppReads {
                     .map_or(&[][..], |(_, recent)| recent.as_slice()),
                 observed,
                 facets,
+                about_user,
+                room,
             },
         ))
     }
@@ -539,7 +541,7 @@ impl Reads for AppReads {
             question,
             (ask.talked, ask.screen),
             meaning.and_then(crate::features::bot::meaning::Meaning::vector),
-            on_device,
+            (on_device, ask.about_user, ask.room),
             &facets,
         )?;
         let mut out: Vec<(String, Vec<BotRowInfo>)> = context
@@ -588,18 +590,29 @@ impl Reads for AppReads {
         Ok(out)
     }
 
-    fn user_card(&self) -> Vec<String> {
-        use crate::features::bot::user_card::{TOLD_MAX, lines, told};
+    fn now_facts(&self) -> Vec<String> {
+        crate::features::bot::about_reports::now_facts(&self.state, self.now_ms)
+    }
+
+    fn user_card(&self, on_device: bool) -> Vec<String> {
+        use crate::features::bot::user_card::{
+            LANG_LEAD, NAME_LEAD, TOLD_MAX, block, noticed, told,
+        };
         let Ok(world) = self.world() else {
             return Vec::new();
         };
-        let told = self
+        let (told, noticed) = self
             .state
             .storage
             .lock()
-            .map(|storage| told(&storage, TOLD_MAX))
+            .map(|storage| {
+                (
+                    told(&storage, TOLD_MAX),
+                    noticed(&storage, &world, on_device),
+                )
+            })
             .unwrap_or_default();
-        let mut card = lines(&told, &world);
+        let mut card = block(&told, &noticed, &world);
         // AJ-E3871 (§4.1): the setup walk's state, a core line on every
         // call, after who the user is, so a small model keeps its place.
         let (walk, name_known) = crate::features::bot::setup_commands::read(&self.state);
@@ -612,9 +625,7 @@ impl Reads for AppReads {
         if let Some(line) = line {
             let at = card
                 .iter()
-                .take_while(|l| {
-                    l.starts_with("- Your name is ") || l.starts_with("- You want my answers")
-                })
+                .take_while(|l| l.starts_with(NAME_LEAD) || l.starts_with(LANG_LEAD))
                 .count();
             let rest = card.split_off(at);
             card.push(line);
@@ -662,7 +673,7 @@ impl Reads for AppReads {
         about: &[crate::features::ai::tools::Row],
     ) -> Result<Vec<(String, Vec<crate::features::ai::tools::Row>)>, ToolError> {
         let facets = crate::features::bot::features::facet_scores(query, None);
-        let context = self.assembled(query, (about, None), None, false, &facets)?;
+        let context = self.assembled(query, (about, None), None, (false, false, 0), &facets)?;
         let mut out: Vec<(String, Vec<crate::features::ai::tools::Row>)> = context
             .lines
             .into_iter()

@@ -3,6 +3,7 @@
 //! brought in like every section ([`crate::features::bot::seed`]).
 
 use crate::features::ai::tools::{Issued, StepLine};
+use crate::features::bot::abilities::ITEM;
 
 use super::budget::RunKind;
 
@@ -63,7 +64,8 @@ const LISTING_LEAD: &str = "Every one of your ";
 const RECENT_MAX: usize = 5;
 
 impl Run<'_, '_> {
-    /// The line of now: the clock's date, time and zone lines.
+    /// The lines of now: the clock's date and time, then its zone, one a
+    /// line (Bot v3: never joined by "; ").
     pub(super) fn now_line(&self) -> String {
         let env = self.environment();
         env.clock_lines(self.goal.lang)
@@ -71,7 +73,7 @@ impl Run<'_, '_> {
             .filter(|l| l.starts_with("- Now") || l.starts_with("- Time zone"))
             .map(|l| l.trim_start_matches("- ").to_owned())
             .collect::<Vec<_>>()
-            .join("; ")
+            .join("\n")
     }
 
     /// 0.5.8 (the gate: "how much memory does this Mac have" had no figure
@@ -219,30 +221,19 @@ impl Run<'_, '_> {
     /// 0.5.9 (AJ-E3873): who Bot talks to, the user's card, read once a
     /// run (a sub-agent's task is Bot's, not the user's).
     ///
-    /// 0.5.9 (the complaints audit, 30, 65; devon 49: the card fed every
-    /// unwanted recap): an aside turn (thanks, a joke, small talk) keeps
-    /// only who the user is (their name, the language they asked for), not
-    /// what they told Bot to keep or their Accounts and projects.
+    /// Bot v3 §3.4: the aside check never removes it (0.5.9 stripped an
+    /// aside turn's card to the name and language; on the gate that took
+    /// what Bot knows of the user away from "what do you know about me"
+    /// whenever the meaning read it as small talk). The instructions keep
+    /// a thanks or a joke short; the block stays.
     pub(super) fn give_you(&mut self, sink: &mut dyn RunSink) {
         self.take_setup(sink);
         self.you = if self.cx.kind == RunKind::Sub {
             Vec::new()
         } else {
-            self.cx.reads.user_card()
+            self.cx.reads.user_card(self.cx.on_device)
         };
         self.read_walk(sink);
-        // AJ-E3888: a setup step taken keeps who the user is whole (run 5:
-        // "Next setup step", read as aside, lost "You use 3 Accounts", so
-        // "say which apps you already see" had none to say).
-        if self.aside && self.draft.is_none() {
-            self.you.retain(|line| {
-                line.starts_with("- Your name is ")
-                    || line.starts_with("- You want my answers")
-                    // AJ-E3871: "skip" or "later" in the setup walk may
-                    // read as an aside; the walk's line stays.
-                    || line.starts_with(crate::features::bot::setup::LINE_LEAD)
-            });
-        }
         if self.draft.is_some() {
             // The step clicked or chosen is taken: the walk's line saying
             // how to take one would only ask for it again.
@@ -421,7 +412,7 @@ impl Run<'_, '_> {
         self.world.insert(
             0,
             format!(
-                "What changed lately, newest first (read by code; why: {}):{}{}",
+                "What changed lately, newest first (read by code, why: {}):{}{}",
                 why.said(),
                 crate::features::bot::features::NODE_FACT,
                 said.join(crate::features::bot::features::NODE_FACT)
@@ -601,7 +592,7 @@ impl Run<'_, '_> {
                 // Asked what finished, "nothing" is the answer.
                 None if direct => self.world.insert(
                     0,
-                    format!("Nothing finished in the last day (read by code; why: {why})."),
+                    format!("Nothing finished in the last day (read by code, why: {why})."),
                 ),
                 None => {}
             }
@@ -930,9 +921,9 @@ impl Run<'_, '_> {
                     .collect();
                 let beside = match newest.as_slice() {
                     [] => String::new(),
-                    [one] => format!("; the newest is {one}"),
+                    [one] => format!("{ITEM}the newest is {one}"),
                     tied => format!(
-                        "; {} changed at the same time",
+                        "{ITEM}{} changed at the same time",
                         juggler_core::words::and_list(tied)
                     ),
                 };
@@ -971,7 +962,7 @@ impl Run<'_, '_> {
             if let Some((_, sender, _, _)) = newest.first() {
                 let _ = write!(
                     out,
-                    "; {}: newest message from {}",
+                    "{ITEM}{}: newest message from {}",
                     quoted(&row.title),
                     quoted(&crate::features::bot::guard::guard_name(sender).cleaned),
                 );
@@ -1045,7 +1036,7 @@ impl Run<'_, '_> {
             by_state = Some(format!("by state: {}", each.join(", ")));
             let stuck = crate::features::bot::dto::BotState::Stuck.code();
             if !states.iter().any(|(c, _)| *c == stuck) {
-                let _ = write!(beside, "; none of these {noun} is stuck");
+                let _ = write!(beside, "{ITEM}none of these {noun} is stuck");
             }
         }
         // 213: the start order, first to last, when starts are kept.
@@ -1063,7 +1054,7 @@ impl Run<'_, '_> {
                 .collect();
             let _ = write!(
                 beside,
-                "; {} started first; in the order they started: {}",
+                "{ITEM}{} started first{ITEM}in the order they started: {}",
                 order.first().cloned().unwrap_or_default(),
                 order.join(", then ")
             );
@@ -1071,16 +1062,19 @@ impl Run<'_, '_> {
         beside.push_str(&self.pools_writers(rows));
         match newest_rows(rows).as_slice() {
             [] => {
-                let _ = write!(beside, "; AI Juggler keeps no time of change for {noun}");
+                let _ = write!(
+                    beside,
+                    "{ITEM}AI Juggler keeps no time of change for {noun}"
+                );
             }
             [(_, r)] => {
-                let _ = write!(beside, "; the newest is {}", quoted(&r.title));
+                let _ = write!(beside, "{ITEM}the newest is {}", quoted(&r.title));
             }
             tied @ [(at, _), ..] => {
                 let names: Vec<String> = tied.iter().map(|(_, r)| quoted(&r.title)).collect();
                 let _ = write!(
                     beside,
-                    "; {} {} changed at {}",
+                    "{ITEM}{} {} changed at {}",
                     juggler_core::words::and_list(&names),
                     if tied.len() == 2 { "both" } else { "all" },
                     crate::features::bot::environment::time_words(*at, world.now_ms)
@@ -1349,7 +1343,7 @@ fn record_words(world: &crate::features::bot::world::World) -> Vec<String> {
 pub(super) fn smart_context(
     cx: &super::RunCx<'_>,
     goal: &super::Goal,
-    meaning: Option<&crate::features::bot::meaning::Meaning>,
+    (meaning, about_user, room): (Option<&crate::features::bot::meaning::Meaning>, bool, u32),
     refs: &mut crate::features::ai::tools::refs::RefTable,
 ) -> Vec<String> {
     let screen = goal.place.about.as_ref().map(|about| {
@@ -1367,6 +1361,8 @@ pub(super) fn smart_context(
             talked,
             on_device: cx.on_device,
             meaning,
+            about_user,
+            room,
         })
         .unwrap_or_default()
         .into_iter()
@@ -1477,7 +1473,15 @@ mod cited_tests {
         );
         assert!(
             line.starts_with(
-                "Every one of your notifications (read by code, complete: 4; 2 unread): "
+                "Every one of your notifications (read by code, complete: 4):\n  - 2 unread\n  - \u{201c}Pull request 8"
+            ),
+            "{line}"
+        );
+        // The checks read it as the one line it was (Bot v3: given one
+        // item a line).
+        assert!(
+            crate::features::bot::agent::read_back::listing::flat(&line).starts_with(
+                "Every one of your notifications (read by code, complete: 4; 2 unread): \u{201c}Pull request 8"
             ),
             "{line}"
         );
@@ -1492,12 +1496,17 @@ mod cited_tests {
             note,
             "none is called \u{201c}web\u{201d}, a project's and a pool's name"
         );
+        let listing = super::with_note(
+            &super::listing("accounts", 1, &[super::quoted("Work")], 0, ""),
+            &note,
+        );
         assert_eq!(
-            super::with_note(
-                "Every one of your accounts (read by code, complete: 2): \u{201c}Work\u{201d}; no other accounts",
-                &note
-            ),
-            "Every one of your accounts (read by code, complete: 2; none is called \u{201c}web\u{201d}, a project's and a pool's name): \u{201c}Work\u{201d}; no other accounts"
+            listing,
+            "Every one of your accounts (read by code, complete: 1):\n  - none is called \u{201c}web\u{201d}, a project's and a pool's name\n  - \u{201c}Work\u{201d}\n  - no other accounts"
+        );
+        assert_eq!(
+            crate::features::bot::agent::read_back::listing::flat(&listing),
+            "Every one of your accounts (read by code, complete: 1; none is called \u{201c}web\u{201d}, a project's and a pool's name): \u{201c}Work\u{201d}; no other accounts"
         );
         // A record of the kind called that: nothing to say.
         let pools = ["web \u{b7} all sessions".to_owned()];

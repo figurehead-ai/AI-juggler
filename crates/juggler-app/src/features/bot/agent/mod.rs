@@ -36,7 +36,7 @@ pub(crate) mod own_schedule;
 mod partial;
 pub mod prompt;
 pub mod protocol;
-mod read_back;
+pub(crate) mod read_back;
 pub(crate) mod resort;
 mod room;
 pub mod run_on;
@@ -46,6 +46,8 @@ mod skipped;
 mod subs;
 pub use seeded::Place;
 
+#[cfg(test)]
+mod request_shape_tests;
 #[cfg(test)]
 pub(crate) mod run12_tests;
 #[cfg(test)]
@@ -415,6 +417,8 @@ struct Run<'a, 'm> {
     listed: Vec<String>,
     world: Vec<String>,
     you: Vec<String>,
+    /// Bot v3 §3.1: `<now>`'s facts besides the clock, read once a run.
+    now_facts: Vec<String>,
     shown: String,
     /// 0.5.10: the send-back note as the last request placed it (its quoted
     /// draft perhaps shortened), so what was sent leaves exactly it out.
@@ -534,6 +538,7 @@ pub fn run_from(
         redraft_only: false,
         first_draft: None,
         you: Vec::new(),
+        now_facts: Vec::new(),
         called_tools: false,
         model_name: None,
         draft: None,
@@ -547,7 +552,11 @@ pub fn run_from(
     };
     // 0.5.5 J22 §2.2: the capability card, counted once by code at the
     // start; its counts are checked as `count`'s are.
-    let (card, counted) = crate::features::bot::tools::count::card(cx.reads, goal.lang);
+    let (card, counted) = crate::features::bot::tools::count::card(
+        cx.reads,
+        goal.lang,
+        &asked::kinds_of(&goal.question),
+    );
     run.card = card;
     run.counts.extend(counted);
     run.card_counts = run.counts.len();
@@ -611,8 +620,20 @@ impl Run<'_, '_> {
         }
         self.card_aside();
         self.give_you(sink);
+        if cx.kind != RunKind::Sub {
+            self.now_facts = cx.reads.now_facts();
+        }
         self.world = if goal.context.is_empty() {
-            let lines = seeded::smart_context(cx, goal, self.meaning.as_ref(), &mut self.refs);
+            // Bot v3 §3.4: a question whose meaning (embeddings, never a word
+            // list) is about the user seeds their own node at full weight.
+            let about_user =
+                cx.kind != RunKind::Sub && sense::about_user(self.model, &goal.question, goal.lang);
+            let lines = seeded::smart_context(
+                cx,
+                goal,
+                (self.meaning.as_ref(), about_user, self.row.elastic_room()),
+                &mut self.refs,
+            );
             self.give_skipped(sink);
             lines
         } else {
@@ -776,10 +797,8 @@ impl Run<'_, '_> {
         let sub = self.cx.kind == RunKind::Sub;
         let mut goal = prompt::goal(&self.goal.question, &self.refs, sub, &self.goal.here);
         goal.extend(asked::line(&self.goal.question));
-        // Now beside every question (the coordinator's call: a word list
-        // misses "is it Friday?", "how long until my 6pm reset" and every
-        // other language; about 15 tokens).
-        let now = self.now_line();
+        // Bot v3 §3.1: `<now>` (time, quiet hours, next report) is its own
+        // block beside every question; a word list would miss "is it Friday?".
         let this = self.this_computer_line();
         if let Some(told) = &self.retry {
             // 0.5.10 (the coordinator's decision: on the report loop the
@@ -793,12 +812,11 @@ impl Run<'_, '_> {
             // context's droppable room. By budget rank, never by words.
             let share = self.row.share("goal").map_or(0, |s| s.tokens);
             let note = format!("Note from AI Juggler: {told}");
-            let (lines, fitted) = given::goal_with_note(&goal, &now, this.as_deref(), &note, share);
+            let (lines, fitted) = given::goal_with_note(&goal, this.as_deref(), &note, share);
             goal = lines;
             goal.push(fitted.clone());
             *self.note_sent.borrow_mut() = Some(fitted);
         } else {
-            goal.push(now);
             goal.extend(this);
         }
         let mut notes: Vec<String> = self
@@ -823,7 +841,8 @@ impl Run<'_, '_> {
                 &self.goal.here,
                 self.row.share("here").map_or(0, |s| s.tokens),
             ),
-            given::you_piece(&self.you),
+            given::you_piece(&self.you, self.row.share("you").map_or(0, |s| s.tokens)),
+            given::now_piece(&self.now_line(), &self.now_facts),
             given::world_piece(&self.world),
             Piece {
                 section: "instructions",
@@ -839,6 +858,13 @@ impl Run<'_, '_> {
                 section: "tools",
                 heading: Some("Tools you may call this step:".to_owned()),
                 items: protocol::tool_lines(offered, self.protocol),
+                // A native engine's framework sends the tools' shapes
+                // beside an empty section: their room stays theirs.
+                reserve: if self.protocol == ToolProtocol::Native {
+                    self.row.share("tools").map_or(0, |s| s.tokens)
+                } else {
+                    0
+                },
                 ..Piece::default()
             },
             Piece {
@@ -889,8 +915,9 @@ impl Run<'_, '_> {
         );
         let mut prompt = assembled.text(&[
             "thread",
-            "here",
             "you",
+            "here",
+            "now",
             "goal",
             "card",
             "world",

@@ -46,10 +46,13 @@ fn told(state: &Arc<AppState>, question: &str, here: Option<BotHere>, answer: &s
 }
 
 /// The one line of `prompt` holding `needle`.
-fn line_with<'a>(prompt: &'a str, needle: &str) -> &'a str {
-    prompt
-        .lines()
+/// The line holding `needle`, a listing given one item a line (Bot v3)
+/// read back as the one line the checks parse.
+fn line_with(prompt: &str, needle: &str) -> String {
+    let flat = super::agent::read_back::listing::flat(prompt);
+    flat.lines()
         .find(|l| l.contains(needle))
+        .map(str::to_owned)
         .unwrap_or_else(|| panic!("no line with {needle:?} in:\n{prompt}"))
 }
 
@@ -236,7 +239,7 @@ fn how_often_bot_reports_come_is_in_the_context() {
             "{persona} {screen:?}: {prompt}"
         );
         assert!(
-            prompt.contains("only when something new happened"),
+            prompt.contains("written_only_when=something new happened"),
             "{persona}: {prompt}"
         );
         assert!(
