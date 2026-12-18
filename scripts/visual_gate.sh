@@ -64,10 +64,19 @@ docker run --rm --name "$NAME" --label aij.step=visual-gate --cpus 4 --pull neve
   -v "$PWD":/work -w /work \
   -v aij-visual-node-modules-amd64:/work/node_modules \
   -v aij-visual-corepack-amd64:/corepack:ro -v "$(cd .. && pwd)/scripts/ci":/gate-ci:ro \
-  -e CI=1 -e AIJ_VISUAL_SELFTEST="$ENV_SELFTEST" \
+  -e CI=1 -e AIJ_VISUAL_SELFTEST="$ENV_SELFTEST" -e AIJ_GATE_LOCAL=1 \
   "$IMAGE" bash -lc '/gate-ci/container_pnpm.sh /work/package.json && pnpm install --frozen-lockfile --offline >/dev/null && pnpm exec playwright test -c playwright.regression.config.ts "$@"' gate ${ARGS[@]+"${ARGS[@]}"} 2>&1 | tee "$LOG"
 RC=${PIPESTATUS[0]}
 set -e
+# AIJ_GATE_LOCAL=1 above (ui/tests/visual/gate-time.ts): emulated on a
+# shared Mac, every time limit is 3x and a failed test is tried once more
+# (0.5.10: a busy hour timed scans out at random). Any that passed only on
+# that retry are named here; failing twice still fails. CI runs Playwright
+# itself, without the flag: its limits and no-retry rule stay.
+case " $* " in
+  *" --list "*) ;;
+  *) python3 ../scripts/gate_flaky.py "visual gate" "$LOG" ;;
+esac
 case " $* " in
   *" --list "*) ;;
   *) python3 ../scripts/visual_gate_matched.py --log "$LOG" --report test-results/visual-gate.json --since "$((START - 5))" --what="$*" || exit 1 ;;

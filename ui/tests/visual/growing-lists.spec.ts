@@ -17,6 +17,7 @@ import { resolve } from "node:path";
 import { allStatuses } from "./fixtures";
 import { longConversation } from "./fixtures/long-conversation";
 import { manyFeed } from "./fixtures/home-feed";
+import { gateTime } from "./gate-time";
 
 const PROOF = process.env.AJ_LIST_PROOF === "1";
 const LABEL = process.env.AJ_LIST_PROOF_LABEL ?? "after";
@@ -125,7 +126,7 @@ async function heapAfterGc(page: Page): Promise<number> {
 }
 
 test(`J20: a ${TURNS}-turn conversation scrolled end to end mounts under 200 turns${PROOF ? " (10 scrolls, heap)" : ""}`, async ({ page }) => {
-  test.setTimeout(PROOF ? 30 * 60_000 : 5 * 60_000);
+  test.setTimeout(gateTime(PROOF ? 30 * 60_000 : 5 * 60_000));
   await open(page);
   const runs: { most: number; top: boolean; bottom: boolean }[] = [];
   const heap: number[] = [];
@@ -152,7 +153,7 @@ test(`J20: a ${TURNS}-turn conversation scrolled end to end mounts under 200 tur
  * stalled past ~100 posts before (the reader's page let go and read
  * again, the page just read let go, and so on). */
 test("J29: a 5,000-post Home feed reads to its oldest post and back, at most 300 posts kept, never an error", async ({ page }) => {
-  test.setTimeout(5 * 60_000);
+  test.setTimeout(gateTime(5 * 60_000));
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {

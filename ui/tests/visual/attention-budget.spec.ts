@@ -184,6 +184,7 @@ import { PROJECTS_BUSY, PROJECTS_TYPICAL, type ProjectsDay } from "./fixtures/pr
 import { FIRST_RUN_SCENES } from "./fixtures/first-run-calm";
 // AJ-E3605 (xxii): Pools.
 import { POOL_SCENES } from "./fixtures/pools-calm";
+import { gateTime } from "./gate-time";
 
 const T0 = new Date(2026, 9, 24, 15, 0, 0).getTime();
 const ACCOUNTS = [
@@ -1525,7 +1526,7 @@ for (const theme of ["dark", "light"] as const) {
   for (const scene of FIRST_RUN_SCENES) {
     for (const size of scene.sizes) {
       test(`(xxi) first run's ${scene.name} is calm — ${size.width}, ${theme}`, async ({ page }) => {
-        test.setTimeout(60_000);
+        test.setTimeout(gateTime(60_000));
         await scene.open(page, theme, size);
         // Motion allowed: the reduced-motion rule would hide what loops.
         await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: theme });
@@ -1613,7 +1614,7 @@ for (const theme of ["dark", "light"] as const) {
   for (const scene of POOL_SCENES) {
     for (const size of scene.sizes) {
       test(`(xxii) Pools: ${scene.name} is calm — ${size.width}, ${theme}`, async ({ page }) => {
-        test.setTimeout(60_000);
+        test.setTimeout(gateTime(60_000));
         await scene.open(page, theme, size);
         // Motion allowed: the reduced-motion rule would hide what loops.
         await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: theme });

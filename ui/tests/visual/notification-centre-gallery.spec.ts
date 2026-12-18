@@ -18,6 +18,7 @@ import { resolve } from "node:path";
 import { allStatuses } from "./fixtures";
 // AJ-E3615: the menu drawn by the shared renderer (the review page's too).
 import { trayPage, type TrayMenu } from "./fixtures/tray-menu";
+import { gateTime } from "./gate-time";
 
 const OUT = resolve(process.cwd(), "../docs/qa/evidence/_gallery/96-notification-centre");
 const TRAY = resolve(process.cwd(), "tests/visual/fixtures/tray-menu.json");
@@ -99,7 +100,7 @@ async function shoot(page: Page, name: string, theme: string, clip?: { x: number
 }
 
 test("notifications and your menu — every state, both themes", gate("96-notification-centre"), async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(gateTime(240_000));
   await page.setViewportSize({ width: 1280, height: 800 });
   await prepare(page);
   for (const theme of ["dark", "light"] as const) {

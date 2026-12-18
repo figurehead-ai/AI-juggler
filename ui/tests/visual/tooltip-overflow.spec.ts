@@ -23,6 +23,7 @@ import { resolve } from "node:path";
 import { BOT_NOW, STATES } from "../../src/preview/bot";
 import type { FixtureSet } from "../../src/preview/fixtures";
 import { allStatuses, goTo, projectLens, railViewAs } from "./fixtures";
+import { gateTime } from "./gate-time";
 
 const OUT = resolve(process.cwd(), "../docs/qa/evidence/AJ-E1556");
 /** Per state: the controls hovered, the tips opened (by test id), and what was wrong. */
@@ -175,7 +176,7 @@ async function sweep(page: Page, state: string, scopes: string[], extra?: (check
 const findingsOf = (state: string) => results[state]?.findings ?? [];
 
 // A sweep hovers a few hundred controls, measuring after each.
-test.describe.configure({ timeout: 240_000 });
+test.describe.configure({ timeout: gateTime(240_000) });
 
 test("Home and the rail (App lens), 1280×800 dark: every tip whole, nothing over it", async ({ page }) => {
   await open(page, { theme: "dark", size: { width: 1280, height: 800 } });

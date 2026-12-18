@@ -24,6 +24,7 @@ import { resolve } from "node:path";
 import { expect, gate, GATE_NOW, test } from "./axe-gallery";
 import { goTo } from "./fixtures";
 import { canvasSeed } from "./fixtures/pool-canvas";
+import { gateTime } from "./gate-time";
 
 const SETUP = resolve(process.cwd(), "../docs/qa/evidence/_gallery/98-pool-setup");
 const SELECTION = resolve(process.cwd(), "../docs/qa/evidence/_gallery/99-pool-selection");
@@ -190,7 +191,7 @@ for (const theme of ["dark", "light"] as const) {
     // fails softly, so a run after a design change (D-126 changed all ten)
     // passed 30 s and timed out in whatever page.evaluate came next, never
     // writing the rest. Room for every capture's actual (l3-canvas's too).
-    test.setTimeout(120_000);
+    test.setTimeout(gateTime(120_000));
     await open(page, theme, selectionSeed(GATE_NOW));
     await goTo(page, "Pools");
     await page.getByTestId("pool-card-tile").filter({ hasText: "Checkout team" }).click();

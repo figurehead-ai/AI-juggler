@@ -21,6 +21,7 @@ import { EXAMPLE_MOVE_OFFER } from "../../src/preview/switch-move";
 import { previewMac } from "../../src/preview/processes-fixture";
 import { allStatuses, honestEmpty, openRailGroup, readyHome, goTo, groupBy, openFilters, openSwitch, expectRail, openRailList, settingsPane, onlyMac, projectBoardByDefault, terminalDrawn, NARROW_RAIL_PX, switchRows, openRailSession, showSessionSide } from "./fixtures";
 import { away, digestFeed } from "./fixtures/home-feed";
+import { gateTime } from "./gate-time";
 
 // AJ-E2104: these galleries read the project board, every status drawn.
 projectBoardByDefault(test);
@@ -5481,7 +5482,7 @@ for (const theme of THEMES) {
       // Six captures, each scanned by axe, take about 21 s of the default 30 s:
       // a loaded Mac ran out (0.5.10's full preflight). A minute, as the
       // other many-state captures have.
-      test.setTimeout(60_000);
+      test.setTimeout(gateTime(60_000));
       await page.addInitScript(
         ({ fixture, t, t0, seeds }) => {
           const w = window as unknown as Record<string, unknown>;

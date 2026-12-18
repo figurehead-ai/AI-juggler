@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { GATE_LOCAL, gateTime } from "./tests/visual/gate-time";
 
 // Another checkout's suite may hold 4173 (see playwright.config.ts).
 const PORT = Number(process.env.AIJ_PW_PORT ?? 4173);
@@ -57,7 +58,7 @@ export default defineConfig({
     // frame painted mostly white (AJ-E1549); no skeleton left 15 s after
     // a screen opens (AJ-E1552, a long walk); a 2,000-turn conversation
     // scrolled end to end mounts under 200 turns (0.5.5 J20, counts only).
-    { name: "assertions", testMatch: /(no-white-flash|skeleton-sweep|growing-lists)\.spec\.ts/, timeout: 600_000 },
+    { name: "assertions", testMatch: /(no-white-flash|skeleton-sweep|growing-lists)\.spec\.ts/, timeout: gateTime(600_000) },
     // AJ-E1522: one state per evidence-gallery family (tagged with
     // `gate()` in its spec), compared like the screens above.
     {
@@ -65,12 +66,16 @@ export default defineConfig({
       testMatch: new RegExp(`(^|/)(${GALLERY_SPECS.join("|")})\\.spec\\.ts$`),
       grep: /@gate/,
       // A family's flow is longer than one screen's open (axe included).
-      timeout: 120_000,
+      timeout: gateTime(120_000),
     },
   ],
   snapshotPathTemplate: "{testDir}/__baselines__/{platform}/{arg}{ext}",
-  timeout: 30_000,
-  retries: 0,
+  // The local container gate (AIJ_GATE_LOCAL, tests/visual/gate-time.ts):
+  // 3× every limit and one retry; CI: as written, no retry. Four workers
+  // either way, so a test that passes takes no longer.
+  timeout: gateTime(30_000),
+  expect: { timeout: gateTime(5_000) },
+  retries: GATE_LOCAL ? 1 : 0,
   workers: 4,
   // Tests, not files, go to workers and CI's shards (ADR-0024): on one
   // worker regression.spec.ts alone took 16 minutes. Each test sets up

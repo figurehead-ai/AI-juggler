@@ -50,6 +50,7 @@ verify-static:
     python3 -I scripts/guide_staleness.py --selftest
     python3 -I scripts/guide_staleness.py
     python3 scripts/portable_paths.py --selftest
+    python3 scripts/gate_flaky.py --selftest
     python3 scripts/portable_paths.py
     python3 scripts/spawn_lint.py --selftest
     python3 scripts/spawn_lint.py

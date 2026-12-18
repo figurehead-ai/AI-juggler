@@ -20,6 +20,7 @@ import { resolve } from "node:path";
 import { settle } from "./axe-gallery";
 import { openSettingsPane, WIDE } from "./fixtures/calm-screens";
 import { trayPage, type TrayMenu } from "./fixtures/tray-menu";
+import { gateTime } from "./gate-time";
 
 const STAGE = process.env.AIJ_CALM_CAPTURE;
 const DIR = resolve(process.cwd(), "../docs/qa/evidence/AJ-E3615/captures");
@@ -39,7 +40,7 @@ test.describe("AJ-E3615 calm captures", () => {
       });
     }
     test(`Settings › Notifications — ${theme}`, async ({ page }) => {
-      test.setTimeout(60_000);
+      test.setTimeout(gateTime(60_000));
       await openSettingsPane(page, theme, WIDE, "Notifications");
       const crash = page.getByTestId("pref-notify-crash");
       await expect(crash).toBeAttached();
