@@ -24,6 +24,7 @@ mod detail;
 pub use detail::RepriceCursor;
 mod hits;
 use detail::{Details, EVENT_COLUMNS, event_row};
+pub(crate) use hits::HITS_DERIVED;
 pub use hits::{HitHolders, HitMove, HitRow, UnlinkedHit};
 mod owners;
 use owners::{Owners, Rows, SessionKey};

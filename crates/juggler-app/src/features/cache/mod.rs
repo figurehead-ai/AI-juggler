@@ -654,6 +654,10 @@ pub fn register_defaults(state: &Arc<AppState>) {
     state
         .cache
         .register(crate::features::feed::usage_days::local_cache(state));
+    // Usage's last figures, shown the moment it opens.
+    state
+        .cache
+        .register(crate::features::usage_history::kept::local_cache(state));
     // AJ-E3401: the pictures a session's conversation showed.
     state
         .cache

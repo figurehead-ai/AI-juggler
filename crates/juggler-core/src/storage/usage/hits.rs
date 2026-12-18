@@ -11,6 +11,21 @@ use crate::error::CoreError;
 use crate::quota::{QuotaSample, UsageSource, WindowKind};
 use crate::storage::write_transaction;
 
+/// The indexes [`UsageRepo::unlinked_limit_hits`] reads by, made on every
+/// open (`IF NOT EXISTS`, so no migration of their own): the hits linked
+/// to no Account, newest first, and every reading of one window at one
+/// instant. Without them the page read every reading once per hit linked
+/// to no Account, under the storage lock: on a Mac with 340,000 readings
+/// and 1,600 such hits, 20 to 40 s, and every screen waited on it (Usage
+/// opened after 15 s and more). About a second to build on that store,
+/// once.
+pub(crate) const HITS_DERIVED: &str = "
+CREATE INDEX IF NOT EXISTS idx_quota_samples_unlinked
+    ON quota_samples(ts) WHERE unlinked_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_quota_samples_window_ts
+    ON quota_samples(window, ts);
+";
+
 /// One limit hit to give back: the Account holding it wrongly, the one it
 /// happened on (`None`: that one was removed, so it is no one's), and the
 /// hit as its transcript records it.
@@ -579,6 +594,105 @@ mod tests {
         assert_eq!(usage.limit_hit_holders(five, &hit(1_000)).unwrap(), ["b"]);
         assert!(usage.unlinked_limit_hits(None, 10).unwrap().is_empty());
         assert_eq!(count(storage.raw_conn()), before);
+    }
+
+    /// The Usage page's 30 s stall: the hits linked to no Account are
+    /// read by their indexes (never every reading once per hit), and the
+    /// page lists exactly what it listed without them.
+    #[test]
+    fn hits_linked_to_no_account_are_read_by_index_with_the_same_answer() {
+        let storage = Storage::open_in_memory().unwrap();
+        let usage = storage.usage();
+        let five = WindowKind::FiveHour;
+        let week = WindowKind::Weekly { anchor_ms: None };
+        let mut readings = Vec::new();
+        let mut hits = Vec::new();
+        for i in 0..400_i64 {
+            let ts = 1_000_000 + i * 60_000;
+            readings.push((
+                format!("f{}", i % 5),
+                five,
+                hit(ts),
+                UsageSource::Statusline,
+            ));
+            readings.push((
+                format!("f{}", i % 5),
+                week,
+                hit(ts),
+                UsageSource::Statusline,
+            ));
+            if i % 7 == 0 {
+                // A hit two folders hold, unlinked (and one also read
+                // linked elsewhere: not listed).
+                let at = ts + 17;
+                for folder in ["h1", "h2"] {
+                    readings.push((folder.to_owned(), five, hit(at), UsageSource::ApiRetry));
+                    hits.push((folder.to_owned(), five, hit(at)));
+                }
+                if i % 21 == 0 {
+                    readings.push(("seen".to_owned(), five, hit(at), UsageSource::Statusline));
+                }
+            }
+        }
+        usage.insert_sourced_samples(&readings).unwrap();
+        assert!(usage.unlink_limit_hits(&hits, 42).unwrap() > 0);
+        let conn = storage.raw_conn();
+        let plan: Vec<String> = conn
+            .prepare(
+                "EXPLAIN QUERY PLAN SELECT DISTINCT q.window, q.ts, q.resets_at FROM quota_samples q
+                 JOIN quota_sample_sources s
+                   ON s.account = q.account AND s.window = q.window AND s.ts = q.ts
+                 WHERE q.unlinked_at IS NOT NULL AND s.source = 'api_retry' AND q.ts < 9
+                   AND NOT EXISTS (SELECT 1 FROM quota_samples o
+                     WHERE o.window = q.window AND o.ts = q.ts AND o.resets_at IS q.resets_at
+                       AND o.unlinked_at IS NULL)
+                 ORDER BY q.ts DESC, q.window LIMIT 21",
+            )
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(3))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("idx_quota_samples_unlinked")),
+            "{plan:?}"
+        );
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("idx_quota_samples_window_ts")),
+            "{plan:?}"
+        );
+        assert!(
+            !plan.iter().any(|step| step.starts_with("SCAN")),
+            "{plan:?}"
+        );
+        let pages = |usage: &UsageRepo<'_>| {
+            let mut all = Vec::new();
+            let mut before = None;
+            loop {
+                let page = usage.unlinked_limit_hits(before, 10).unwrap();
+                let Some(last) = page.last() else { break };
+                before = Some(last.ts);
+                all.extend(page);
+            }
+            all
+        };
+        let indexed = pages(&usage);
+        assert_eq!(
+            indexed.len(),
+            58 - 20,
+            "each hit once; those read linked too left out"
+        );
+        conn.execute_batch(
+            "DROP INDEX idx_quota_samples_unlinked; DROP INDEX idx_quota_samples_window_ts;",
+        )
+        .unwrap();
+        assert_eq!(
+            pages(&usage),
+            indexed,
+            "the same answer as before the indexes"
+        );
     }
 
     /// J26 (H51): V61 only adds a column, safe to run again over itself.

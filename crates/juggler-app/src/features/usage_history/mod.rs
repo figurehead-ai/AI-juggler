@@ -13,6 +13,7 @@ pub mod commands;
 pub mod cuts;
 pub mod dto;
 pub mod fold;
+pub mod kept;
 mod limits;
 mod settled;
 
@@ -342,7 +343,20 @@ pub fn history_impl(state: &Arc<AppState>, input: &UsageQueryInput) -> AppResult
         .unwrap_or(u32::MAX),
         truncated,
         reading: state.usage_reading.so_far(),
+        read_ms: Some(juggler_core::model::Timestamp::now().millis()),
     })
+}
+
+/// [`history_impl`], kept as its question's last answer ([`kept`]): what
+/// the screen's read does, so the next open shows these figures at once.
+///
+/// # Errors
+///
+/// As [`history_impl`].
+pub fn summary_impl(state: &Arc<AppState>, input: &UsageQueryInput) -> AppResult<UsageHistoryInfo> {
+    let info = history_impl(state, input)?;
+    kept::keep(state, input, &info);
+    Ok(info)
 }
 
 /// A page of the range's sessions, the biggest first (the shared keyset

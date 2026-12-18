@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useCached } from "../../lib/usage/cached";
 import { READING_POLL_MS } from "../../lib/history-reading";
 import { cutRange, RANGES, type Cut, type RangeId } from "../../lib/usage/range";
-import { usageHistory, usageHistoryFirst, type UsageHistoryInfo, type UsageShareInfo } from "../../lib/ipc/usageHistory";
+import { usageHistory, usageHistoryFirst, usageHistoryKept, type UsageHistoryInfo, type UsageShareInfo } from "../../lib/ipc/usageHistory";
 import { toolSpec } from "../../lib/tools";
 import { modelName, seriesColor, type GroupBy } from "../charts/colors";
 import type { Series } from "../charts/scale";
@@ -55,6 +55,9 @@ export type UsageView = {
   current: boolean;
   loading: boolean;
   error: string | null;
+  /** The shown figures' age in words when over a minute old (the last
+   * figures, kept, while the fresh ones are read). */
+  age: string | null;
 };
 
 /** A range's summary for a scope, split by `groupBy`. */
@@ -70,7 +73,10 @@ export function useUsageHistory(range: RangeId, groupBy: GroupBy, scope: Scope, 
   const cut = useMemo(() => cutRange(range, now, firstMs), [range, hour, firstMs]);
   const ready = range !== "all" || !first.loading;
   const key = ready ? JSON.stringify({ e: [cut.edges[0], cut.edges[cut.edges.length - 1], cut.edges.length], groupBy, profile, profiles, project, top }) : null;
-  const result = useCached<UsageHistoryInfo>(key, () => usageHistory({ edges_ms: cut.edges, group_by: groupBy, profile, profiles, project, top }));
+  const input = { edges_ms: cut.edges, group_by: groupBy, profile, profiles, project, top };
+  // The last figures at once (kept by the backend across starts), the
+  // fresh ones swapped in when they're read.
+  const result = useCached<UsageHistoryInfo>(key, () => usageHistory(input), 15_000, () => usageHistoryKept(input));
   // The 0.2 walk (F6): while the first read of the history runs, read
   // again every few seconds, so its figures show as soon as they're in.
   const reading = result.data?.reading != null;
@@ -80,7 +86,20 @@ export function useUsageHistory(range: RangeId, groupBy: GroupBy, scope: Scope, 
     const timer = window.setInterval(refresh, READING_POLL_MS);
     return () => window.clearInterval(timer);
   }, [reading, refresh]);
-  return { cut, data: result.data, current: result.current, loading: result.loading || !ready, error: result.error };
+  return { cut, data: result.data, current: result.current, loading: result.loading || !ready, error: result.error, age: keptAge(result.data, result.loading, now) };
+}
+
+/** Shown figures older than this say how old they are. */
+const AGE_SHOWN_MS = 60_000;
+
+/** How old the shown figures are, in words, when they're over a minute
+ * old ("Figures from 12 min ago, refreshing…"); null when they're fresh. */
+export function keptAge(data: UsageHistoryInfo | null, refreshing: boolean, now: number): string | null {
+  const at = data?.read_ms;
+  if (at == null || now - at <= AGE_SHOWN_MS) return null;
+  const minutes = Math.round((now - at) / 60_000);
+  const when = minutes < 60 ? `${minutes} min ago` : minutes < 48 * 60 ? `${Math.round(minutes / 60)} h ago` : `${Math.round(minutes / 1440)} days ago`;
+  return `Figures from ${when}${refreshing ? ", refreshing…" : ""}`;
 }
 
 /** A group's name on screen: a tool's and a model's as people say them. */
