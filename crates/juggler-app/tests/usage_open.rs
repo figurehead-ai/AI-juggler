@@ -13,7 +13,8 @@
     clippy::expect_used,
     clippy::panic,
     clippy::pedantic,
-    reason = "a test and a measurement: test crates are pragmatic by policy (QUALITY.md §2)"
+    clippy::print_stderr,
+    reason = "a test and a measurement (it prints its timings): test crates are pragmatic by policy (QUALITY.md §2)"
 )]
 
 use std::fmt::Write as _;
