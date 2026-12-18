@@ -95,7 +95,8 @@ to `.github/` or `config/remote/` also gets actionlint, zizmor and the
 configuration's dry run in the local checks. The pre-push hook runs the
 static checks on a push to any branch but `main` (minutes; never
 skipped), and the merge (`just merge <PR>`) needs that local stamp plus
-GitHub's CI green on the pull request's head; the full local preflight
+GitHub's CI green on the pull request's head (main's ruleset itself
+requires the `verify` check before any merge); the full local preflight
 (`just preflight-full`, hours) is opt-in. To run the tests before a push,
 use the fast local check:
 

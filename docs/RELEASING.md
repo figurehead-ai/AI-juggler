@@ -328,6 +328,11 @@ checks before a push. A change goes like this:
    `just merge <PR> --rerun-failed` re-runs only the failed jobs
    (`gh run rerun --failed`), then run it again once they pass. The full
    preflight (`just preflight-full`, hours) is opt-in and never asked for.
+   GitHub enforces the CI half itself: main's ruleset ("main protection")
+   requires the `verify` check, from GitHub Actions, to pass before any
+   pull request merges (it doesn't require the branch to be up to date
+   with `main`). `just merge` adds what the ruleset can't see: the local
+   static stamp and Happo's review.
 5. **Main's CI runs again on the merge, in full.** A push to `main` runs
    every gate (a full run), so Nightly builds only a commit every gate
    passed; a merge whose tree is exactly a full run's pull-request head
