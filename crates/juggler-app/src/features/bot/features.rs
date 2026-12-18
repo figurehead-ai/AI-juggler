@@ -585,23 +585,37 @@ pub fn report_facts(state: &Arc<AppState>, now_ms: i64, next: bool) -> Vec<Strin
     }
     if next {
         let time = |at: i64| super::environment::time_words(at, now_ms);
-        out.push(super::about_reports::next_words(state, now_ms, &time));
+        out.push(format!(
+            "Next report: {}",
+            super::about_reports::next_words(state, now_ms, &time)
+        ));
     }
     out.push(progress_note_fact(state));
     out
 }
 
 /// 0.5.10 (must 69): what posts a report besides its set times, as the
-/// reports' preferences say now, in Bot's own words; none when nothing
-/// else does.
-pub(super) fn besides_set_times(state: &Arc<AppState>) -> Option<String> {
+/// reports' preferences say now, a field's value ("when something
+/// important happens"); none when nothing else does.
+pub(super) fn besides_set_times_what(state: &Arc<AppState>) -> Option<&'static str> {
     let prefs = state
         .storage
         .lock()
         .ok()
         .and_then(|storage| crate::features::reports::prefs::read(&storage).ok())
         .unwrap_or_default();
-    other_triggers(&prefs.triggers, true)
+    triggers_what(&prefs.triggers)
+}
+
+/// What else posts a report, as the preferences say: `None` when nothing
+/// does.
+const fn triggers_what(t: &crate::features::digest::scheduler::Prefs) -> Option<&'static str> {
+    match (t.important, t.progress) {
+        (true, true) => Some("when something important happens or enough progress adds up"),
+        (true, false) => Some("when something important happens"),
+        (false, true) => Some("when enough progress adds up"),
+        (false, false) => None,
+    }
 }
 
 /// What posts a report besides its set times (`besides`: said right
@@ -612,12 +626,7 @@ fn other_triggers(t: &crate::features::digest::scheduler::Prefs, besides: bool) 
     } else {
         "I"
     };
-    let what = match (t.important, t.progress) {
-        (true, true) => "when something important happens or enough progress adds up",
-        (true, false) => "when something important happens",
-        (false, true) => "when enough progress adds up",
-        (false, false) => return None,
-    };
+    let what = triggers_what(t)?;
     Some(format!("{lead} also post one {what}"))
 }
 

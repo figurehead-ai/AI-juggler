@@ -220,8 +220,9 @@ fn run_9_157_a_share_of_usage_of_an_account_with_no_reading() {
     }
 }
 
-/// 227: run 9's memory lines, as the request had them.
-const MEMORY_227: &str = "- How Bot works (memory): You have told Bot nothing to remember yet, and Bot has noticed nothing from what you do yet. My memory is empty so far.\n- How Bot works (memory): To have me keep something, try saying: \u{201c}remember that I review pull requests in the morning\u{201d}.";
+/// 227: run 9's memory lines, as fields (Bot v3: no line says the memory
+/// is empty).
+const MEMORY_227: &str = "- How Bot works (memory): told=0 noticed=0\n- How Bot works (memory): to_keep_something=say \u{201c}remember that I review pull requests in the morning\u{201d}";
 
 /// 227 (a repeat): the context line reached the request (and was Bot's
 /// own); no check read the claim. Now "you asked to remember something"

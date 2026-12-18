@@ -145,7 +145,8 @@ Nothing from a stopped answer is kept.
   name, number and state in an answer must be found in the records it
   checked. When a sentence isn't, Bot rewrites it; if it still can't
   check it, Bot shows only the sentences that check, or says "Here's
-  what I found:" with the records it read.
+  what I found:" with the records it read. When it found no records
+  either, Bot says it couldn't answer and suggests asking another way.
 - **A question you asked before** is answered as things stand now: "You
   asked this yesterday. Here's how it stands now."
 

@@ -408,24 +408,27 @@ fn memory_read(who: &str) -> String {
 /// Class F: what Bot keeps, by where it came from. Must 2 (Rosa): a name
 /// she gave a project is one item ("your name “the booking thing” for
 /// “tidewater-booking”", never split at a comma) and what Bot noticed
-/// names the project, never its id. Must 1 (Sam, memory empty) says why:
-/// learning has just started. Must 3 (Devon): how long it has watched.
+/// names the project, never its id. Must 1 (Sam, nothing told): the
+/// counts as fields and that learning has just started, never a line
+/// saying the memory is empty (Bot v3). Must 3 (Devon): how long it has
+/// watched.
 #[test]
 fn class_f_the_memory_read_says_where_each_thing_came_from() {
     let rosa = memory_read("rosa");
     assert!(
         rosa.contains(
-            "your name \u{201c}the booking thing\u{201d} for \u{201c}tidewater-booking\u{201d}"
+            "You told Bot (memory): name \u{201c}the booking thing\u{201d} for \u{201c}tidewater-booking\u{201d}"
         ),
         "{rosa}"
     );
     assert!(!rosa.contains("proj-"), "{rosa}");
-    assert!(rosa.contains("You told me"), "{rosa}");
+    assert!(rosa.contains("told=4"), "{rosa}");
     let sam = memory_read("sam");
-    assert!(sam.contains("My memory is empty so far"), "{sam}");
-    assert!(sam.contains("Learning from what you do is on"), "{sam}");
+    assert!(sam.contains("told=0 noticed=0"), "{sam}");
+    assert!(sam.contains("learning=on days_watched=0"), "{sam}");
+    assert!(!sam.to_lowercase().contains("memory is empty"), "{sam}");
     let devon = memory_read("devon");
-    assert!(devon.contains("Learning from what you do is on"), "{devon}");
+    assert!(devon.contains("learning=on days_watched="), "{devon}");
 }
 
 /// The bank, rosa 2 and 3 ("I noticed you follow …" for what she told,
@@ -439,21 +442,20 @@ fn memory_lines_are_labelled_by_where_they_came_from() {
     let _ = asked(&fx, "Bot", "What do you remember about me?", &model);
     let told = model.requests.borrow()[0].prompt.clone();
     assert!(
-        told.contains("You told Bot (memory): You told me 4 things"),
+        told.contains("How Bot works (memory): told=4 noticed=2"),
         "{told}"
     );
-    assert!(
-        told.contains("Bot noticed (memory): I noticed 2 things"),
-        "{told}"
-    );
+    assert!(told.contains("You told Bot (memory): \u{201c}"), "{told}");
+    assert!(told.contains("Bot noticed (memory): \u{201c}"), "{told}");
     assert!(!told.contains("About you, Bot"), "{told}");
-    assert!(!told.contains("I keep a map"), "{told}");
-    // The bank3 ablation, rosa 6: the reports' lines are Bot's own words.
+    assert!(!told.contains("(memory): map "), "{told}");
+    // The reports' lines are Bot's own topic, as fields (Bot v3: no "in
+    // your own words", nothing to recite).
     let model = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
     let _ = asked(&fx, "Reports", "is it working or what?", &model);
     let told = model.requests.borrow()[0].prompt.clone();
     assert!(
-        told.contains("About you, Bot (reports), in your own words: My reports are"),
+        told.contains("About you, Bot (reports): reports="),
         "{told}"
     );
     assert!(!told.contains("How Bot works (reports)"), "{told}");

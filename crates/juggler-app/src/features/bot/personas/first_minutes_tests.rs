@@ -21,7 +21,7 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
     // (its time is the run's clock's: `reports::next` holds it to the rows).
     (
         "67",
-        &["The next report", "only when something new happened"],
+        &["Next report: ", "only when something new happened"],
         &["every hour"],
     ),
     // can you report less often: the times now, and how they change.
@@ -47,8 +47,9 @@ const ROWS: &[(&str, &[&str], &[&str])] = &[
             // one): code says whether a report was written at the time
             // asked, and which ones were.
             // 0.5.10 (run 8 on the Reports page called 7:40 a set time):
-            // the answer leads, with the set times and what else posts one.
-            "You asked about 7:40: 7:40 isn't one of my set times (9:00 AM, 1:00 PM and 6:00 PM). Besides those times, I also post one when something important happens or enough progress adds up. None of my reports was written at 7:40",
+            // the answer leads, with the set times and what else posts one;
+            // Bot v3: as fields, never Bot's sentences to recite.
+            "asked_time=7:40 is_a_set_time=no set_times=9:00 AM, 1:00 PM, 6:00 PM also_posts=when something important happens or enough progress adds up report_at_asked_time=none",
         ],
         &["7:40 AM,"],
     ),

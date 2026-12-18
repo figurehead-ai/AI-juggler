@@ -395,11 +395,12 @@ fn about_counts_each_sort() {
     let said = crate::features::bot::about::lines(&state, "memory", false, now_ms, &[]);
     let line = said
         .iter()
-        .find(|l| l.contains("From what happened"))
+        .find(|l| l.starts_with("- told="))
         .unwrap_or_else(|| panic!("{said:#?}"));
-    // Work's and Personal's limit hits: 2 patterns, and their event days.
-    assert!(line.contains("2 patterns"), "{line}");
-    assert!(line.contains("events"), "{line}");
+    // Work's and Personal's limit hits: 2 patterns, and their event days,
+    // as fields (Bot v3).
+    assert!(line.contains(" patterns=2"), "{line}");
+    assert!(line.contains(" events="), "{line}");
 }
 
 /// The persona bank (§11): each persona's first Account, hit 3 times on 2

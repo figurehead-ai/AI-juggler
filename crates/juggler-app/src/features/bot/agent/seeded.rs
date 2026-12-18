@@ -1228,15 +1228,11 @@ impl Run<'_, '_> {
     pub(super) fn give_about(&mut self, sink: &mut dyn RunSink) {
         let mut topics: Vec<String> = Vec::new();
         for line in &self.world {
-            // "You told Bot (memory): …", "About you, Bot (reports), in your
-            // own words: …".
+            // "You told Bot (memory): …", "About you, Bot (reports): …".
             let Some((topic, _)) = crate::features::bot::about::LABELS
                 .iter()
                 .find_map(|label| line.strip_prefix(label)?.strip_prefix(" ("))
-                .and_then(|r| {
-                    let own = format!("){}: ", crate::features::bot::about::OWN_WORDS);
-                    r.split_once(own.as_str()).or_else(|| r.split_once("): "))
-                })
+                .and_then(|r| r.split_once("): "))
             else {
                 continue;
             };

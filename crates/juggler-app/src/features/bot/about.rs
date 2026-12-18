@@ -1,14 +1,18 @@
-//! 0.5.6: what Bot itself is, as code-written lines read from the app
+//! 0.5.6: what Bot itself is, as facts read from the app
 //! (the `about_bot` tool's reads, through `tools::app_reads`, and the
 //! smart context's about-Bot retrieval): Bot's memory tiers and counts,
 //! its reports (times, triggers, quiet hours, preferences, how one is
 //! built, and 0.5.7: the last reports and the next), what Bot reads and
 //! sends (privacy) and the model each Bot job runs on. Reads only.
+//!
+//! Bot v3 (principle 2: context is data, not sentences): every line is
+//! facts as fields (`told=0 noticed=3 patterns=8`), never a finished answer
+//! sentence for the model to recite, and never one saying Bot's memory is
+//! empty: the model writes the answer from the fields.
 
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use super::cost::joined;
 use crate::state::AppState;
 
 /// The newest stated memories quoted.
@@ -51,36 +55,28 @@ pub fn lines(
     out
 }
 
-fn plural(n: u64, one: &str, many: &str) -> String {
-    if n == 1 {
-        format!("1 {one}")
-    } else {
-        format!("{n} {many}")
-    }
-}
-
-/// "8 of your 13 accounts and your 5 sessions": what the world model
-/// holds of the user's records, each said against what they have now.
-/// 0.5.7 (D-184): never "linked to what we talked about": the map holds
-/// every record the upkeep synced, talked about or not.
+/// `map accounts=8 of 13 sessions=5`: what the world model holds of the
+/// user's records, each against what they have now. 0.5.7 (D-184): never
+/// "linked to what we talked about": the map holds every record the
+/// upkeep synced, talked about or not.
 fn map_line(held: &[(String, u64)], totals: &Totals) -> Option<String> {
-    const KINDS: [(&str, &str, &str); 6] = [
-        ("account", "account", "accounts"),
-        ("session", "session", "sessions"),
-        ("project", "project", "projects"),
-        ("task", "task", "tasks"),
-        ("pool", "pool", "pools"),
-        ("app", "App", "Apps"),
+    const KINDS: [(&str, &str); 6] = [
+        ("account", "accounts"),
+        ("session", "sessions"),
+        ("project", "projects"),
+        ("task", "tasks"),
+        ("pool", "pools"),
+        ("app", "apps"),
     ];
     let parts: Vec<String> = KINDS
         .iter()
-        .filter_map(|(kind, one, many)| {
+        .filter_map(|(kind, many)| {
             let nodes = held.iter().find(|(k, _)| k == kind).map(|(_, n)| *n)?;
             // Pools are said by whose they are, never as "your 7 pools"
             // (the bank, rosa 2: that counted the automatic ones as hers,
             // and the answer repeating it went back for who made them).
             if *kind == "pool" {
-                return (nodes > 0).then(|| "the pools you and AI Juggler made".to_owned());
+                return (nodes > 0).then(|| format!("{many}=made by the user and AI Juggler"));
             }
             let total = totals
                 .iter()
@@ -88,18 +84,13 @@ fn map_line(held: &[(String, u64)], totals: &Totals) -> Option<String> {
                 .map(|(_, n)| u64::try_from(*n).unwrap_or(u64::MAX));
             match total {
                 Some(0) => None,
-                Some(total) if nodes < total => Some(format!("{nodes} of your {total} {many}")),
-                Some(total) => Some(format!("your {}", plural(total, one, many))),
-                None => Some(plural(nodes, one, many)),
+                Some(total) if nodes < total => Some(format!("{many}={nodes} of {total}")),
+                Some(total) => Some(format!("{many}={total}")),
+                None => Some(format!("{many}={nodes}")),
             }
         })
         .collect();
-    (!parts.is_empty()).then(|| {
-        format!(
-            "- I keep a map of {} and how they connect, to bring the right ones into an answer.",
-            joined(&parts)
-        )
-    })
+    (!parts.is_empty()).then(|| format!("- map {}", parts.join(" ")))
 }
 
 /// Where a line of Bot's own facts came from, as the smart context labels
@@ -131,15 +122,12 @@ pub const LABELS: [&str; 4] = [
     "About you, Bot",
 ];
 
-/// What a [`Source::Topic`] line's label ends with: the model says it as
-/// its own (the bank3 ablation: without it, it summarised the lines).
-pub const OWN_WORDS: &str = ", in your own words";
-
-/// How a line of Bot's own `topic` starts ("About you, Bot (reports), in
-/// your own words:").
+/// How a line of Bot's own `topic` starts ("About you, Bot (reports):").
+/// Bot v3: no "in your own words": the lines are fields, nothing to
+/// recite.
 #[must_use]
 pub fn topic_lead(topic: &str) -> String {
-    format!("{} ({topic}){OWN_WORDS}:", LABELS[3])
+    format!("{} ({topic}):", LABELS[3])
 }
 
 impl Source {
@@ -156,11 +144,13 @@ impl Source {
 }
 
 /// 0.5.7 (the maintainer: "Whats in your memory?" got a generic line):
-/// what Bot actually keeps, by where it came from, in Bot's own words
-/// ("I" to "you"), most useful first, no zero recited: what the user told
-/// it (kept until they change or forget it, the newest quoted), what it
-/// noticed, the questions it keeps as short summaries, the facts it
-/// learned, its map of the user's work, then this conversation.
+/// what Bot actually keeps, by where it came from, as fields. Bot v3 (the
+/// maintainer's "I have no memory of what you've done", 2026-12-18: "My
+/// memory is empty so far." stood in the context whenever nothing was
+/// told, while the graph held patterns and events): every count is a
+/// field (`told=0 noticed=0 patterns=4 events=9`), each thing told or
+/// noticed a line of its own under its source's label, and no line says
+/// the memory is empty.
 fn memory_lines(
     state: &Arc<AppState>,
     on_device: bool,
@@ -169,10 +159,7 @@ fn memory_lines(
 ) {
     use juggler_core::storage::memory::Kind;
     let Ok(storage) = state.storage.lock() else {
-        out.push((
-            Source::Bot,
-            "- My memory couldn't be read just now.".to_owned(),
-        ));
+        out.push((Source::Bot, "- memory=couldn't be read just now".to_owned()));
         return;
     };
     let store = storage.memory();
@@ -188,58 +175,75 @@ fn memory_lines(
     newest.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
     let learning = crate::features::learning::enabled(&storage);
     let observed = if learning { count(Kind::Observed) } else { 0 };
-    // 0.5.7 (class F, must-pass 1): what Bot keeps, grouped by where it
-    // came from, said to "you": what you told me, then what I noticed from
-    // what you do; an empty memory says why, with one thing to try.
-    // 0.5.10 (run 8, case 227: "You told Bot (memory): My memory is
-    // empty" read as something told): when nothing was told, the line is
-    // Bot's own, not under "You told Bot".
-    let source = if told == 0 { Source::Bot } else { Source::Told };
-    out.push((source, told_line(told, observed, learning, newest)));
-    // 0.5.9 (complaints audit, 42: the example, the tail of a long line,
-    // was dropped by a small model): what to try is a line of its own.
+    let installed = storage.world().installed();
+    // What Bot keeps, every sort counted (0.5.7, class F: grouped by where
+    // it came from; v3: as fields, the zeros too, under Bot's own label:
+    // run 8, case 227 read a line under "You told Bot" as something told).
+    let mut counts = format!("- told={told} noticed={observed}");
+    if installed {
+        for (field, n) in sorts_counts(&storage.world()) {
+            let _ = write!(counts, " {field}={n}");
+        }
+    }
+    let (asked, facts) = if installed {
+        super::memory_screen::kept_counts(&storage)
+    } else {
+        (0, 0)
+    };
+    if asked > 0 {
+        let _ = write!(counts, " question_summaries={asked}");
+    }
+    if facts > 0 {
+        let _ = write!(counts, " learned_facts={facts}");
+    }
+    let standing = count(Kind::StandingRequest);
+    if standing > 0 {
+        let _ = write!(counts, " watches_and_report_wishes={standing}");
+    }
+    out.push((Source::Bot, counts));
+    // Each thing told, newest first, a line of its own.
+    out.extend(
+        newest
+            .into_iter()
+            .take(NEWEST as usize)
+            .map(|(_, text)| (Source::Told, format!("- {text}"))),
+    );
+    if told > 0 {
+        out.push((
+            Source::Bot,
+            "- told_kept=until the user changes or forgets it".to_owned(),
+        ));
+    }
+    // 0.5.9 (complaints audit, 42): how to have Bot keep something, a
+    // line of its own.
     if told == 0 && observed == 0 {
         out.push((Source::Bot, TRY_SAYING.to_owned()));
     }
-    if learning {
-        // 0.5.7 (class F, must 1 and 3: an empty memory without why, "what
-        // have you learned" without how long): how long learning has run.
-        out.push((
-            Source::Noticed,
-            learning_line(&storage, crate::commands::now_millis()),
-        ));
-    } else {
-        out.push((
-            Source::Noticed,
-            "- I noticed: nothing, because learning from what you do is off.".to_owned(),
-        ));
-    }
+    // 0.5.7 (class F, must 1 and 3): how long learning has run.
+    out.push((
+        Source::Noticed,
+        if learning {
+            learning_line(&storage, crate::commands::now_millis())
+        } else {
+            "- learning=off".to_owned()
+        },
+    ));
     if learning && observed > 0 {
-        let mut line = format!(
-            "- I noticed {} from what you do",
-            plural(observed, "thing", "things")
-        );
         if on_device && let Ok(records) = store.current_of_kind(Kind::Observed, None, 3) {
-            let noticed: Vec<String> = records
-                .into_iter()
-                .map(|r| format!("\u{201c}{}\u{201d}", r.text))
-                .collect();
-            let _ = write!(line, ": {}", joined(&noticed));
+            out.extend(
+                records
+                    .into_iter()
+                    .map(|r| (Source::Noticed, format!("- \u{201c}{}\u{201d}", r.text))),
+            );
         }
-        line.push_str(". What you tell me always wins over what I notice.");
-        out.push((Source::Noticed, line));
+        out.push((Source::Bot, "- told_wins_over_noticed=yes".to_owned()));
     }
-    // The final bank, must 1: a reply of four sentences cut the pointer
-    // when it came last; it follows what was told and noticed.
+    // The final bank, must 1: the pointer follows what was told and
+    // noticed.
     out.push((
         Source::Bot,
-        "- You can see, change or forget all of it on What Bot remembers.".to_owned(),
+        "- see_change_or_forget_on=What Bot remembers".to_owned(),
     ));
-    let installed = storage.world().installed();
-    kept_lines(&storage, installed, out);
-    if installed {
-        out.extend(sorts_line(&storage.world()).map(|line| (Source::Bot, line)));
-    }
     let held = if installed {
         let entities: Vec<&str> = crate::features::ai::world::pack::entity_kinds().collect();
         storage
@@ -250,83 +254,31 @@ fn memory_lines(
         Vec::new()
     };
     out.extend(map_line(&held, totals).map(|line| (Source::Map, line)));
-    let standing = count(Kind::StandingRequest);
-    if standing > 0 {
-        out.push((
-            Source::Bot,
-            format!(
-                "- I also keep {} you gave me.",
-                plural(
-                    standing,
-                    "watch or report wish",
-                    "watches and report wishes"
-                )
-            ),
-        ));
-    }
     out.push((
         Source::Bot,
-        "- I also remember this conversation while it lasts.".to_owned(),
+        "- this_conversation=kept while it lasts".to_owned(),
     ));
-}
-
-/// What Bot keeps of the memory screen: short summaries of earlier
-/// questions and the facts it learned.
-fn kept_lines(
-    storage: &juggler_core::storage::Storage,
-    installed: bool,
-    out: &mut Vec<(Source, String)>,
-) {
-    let (asked, facts) = if installed {
-        super::memory_screen::kept_counts(storage)
-    } else {
-        (0, 0)
-    };
-    if asked > 0 {
-        out.push((
-            Source::Bot,
-            if asked == 1 {
-                "- I keep a short summary of 1 earlier question of yours.".to_owned()
-            } else {
-                format!("- I keep short summaries of {asked} of your earlier questions.")
-            },
-        ));
-    }
-    if facts > 0 {
-        out.push((
-            Source::Bot,
-            format!(
-                "- I keep {} I learned about your work.",
-                plural(facts, "fact", "facts and rules")
-            ),
-        ));
-    }
 }
 
 /// 0.5.10 (Bot memory v2 §10a, §13.9): what Bot keeps of what happened
 /// and what holds, per memory sort, each counted by SQLite (`COUNT(*)`,
-/// never loaded): "I keep 4 patterns, 9 events and 2 facts from what
-/// happened in your work." None when it keeps none.
-fn sorts_line(reader: &juggler_core::storage::memory::world::WorldReader<'_>) -> Option<String> {
+/// never loaded), as fields (`patterns`, 4): only the sorts it keeps.
+fn sorts_counts(
+    reader: &juggler_core::storage::memory::world::WorldReader<'_>,
+) -> Vec<(String, u64)> {
     use crate::features::ai::world::{memories, pack};
-    let said: Vec<String> = memories::MEMORY_SORTS
+    memories::MEMORY_SORTS
         .iter()
         .filter_map(|sort| {
             let kind = pack::kind(sort.node_kind()?)?;
             let n = reader.count(kind.name).ok().filter(|n| *n > 0)?;
-            Some(plural(n, &kind.word.to_lowercase(), kind.plural))
+            Some((kind.plural.to_lowercase().replace(' ', "_"), n))
         })
-        .collect();
-    (!said.is_empty()).then(|| {
-        format!(
-            "- From what happened and what you set, I keep {}.",
-            joined(&said)
-        )
-    })
+        .collect()
 }
 
-/// How long learning from what the user does has run: since the first act
-/// it kept, in days; none kept yet, so.
+/// How long learning from what the user does has run, as fields: since
+/// the first act it kept, in days (0: none kept yet).
 fn learning_line(storage: &juggler_core::storage::Storage, now_ms: i64) -> String {
     const DAY_MS: i64 = 86_400_000;
     let first = storage
@@ -334,65 +286,28 @@ fn learning_line(storage: &juggler_core::storage::Storage, now_ms: i64) -> Strin
         .since(0, 1)
         .ok()
         .and_then(|seen| seen.first().map(|o| o.at_ms));
-    match first {
-        None => "- Learning from what you do is on; it has just started, so there is nothing to notice yet.".to_owned(),
-        Some(at) => {
-            let days = u64::try_from((now_ms - at).max(0) / DAY_MS + 1).unwrap_or(1);
-            format!(
-                "- Learning from what you do is on: I've watched for {} so far.",
-                plural(days, "day", "days")
-            )
-        }
-    }
+    let days = first.map_or(0, |at| {
+        u64::try_from((now_ms - at).max(0) / DAY_MS + 1).unwrap_or(1)
+    });
+    format!("- learning=on days_watched={days}")
 }
 
-/// One thing to try with an empty memory (0.5.7, class F, must-pass 1).
-const TRY_SAYING: &str = "- To have me keep something, try saying: \u{201c}remember that I review pull requests in the morning\u{201d}.";
+/// How to have Bot keep something (0.5.7, class F, must-pass 1), as a
+/// field.
+const TRY_SAYING: &str =
+    "- to_keep_something=say \u{201c}remember that I review pull requests in the morning\u{201d}";
 
-/// What the user told Bot, newest first; an empty memory says why
-/// ([`TRY_SAYING`] follows it).
-fn told_line(told: u64, observed: u64, learning: bool, newest: Vec<(i64, String)>) -> String {
-    if told == 0 && observed == 0 {
-        return format!(
-            "- You have told Bot nothing to remember yet{}. My memory is empty so far.",
-            if learning {
-                ", and Bot has noticed nothing from what you do yet"
-            } else {
-                ""
-            }
-        );
-    }
-    if told == 0 {
-        return "- You have told Bot nothing to remember yet. Say \u{201c}remember \u{2026}\u{201d} and I'll keep it."
-            .to_owned();
-    }
-    let said: Vec<String> = newest
-        .into_iter()
-        .take(NEWEST as usize)
-        .map(|(_, text)| text)
-        .collect();
-    format!(
-        "- You told me {}, and I keep {} until you change or forget {}: {}.",
-        plural(told, "thing", "things"),
-        if told == 1 { "it" } else { "them" },
-        if told == 1 { "it" } else { "them" },
-        joined(&said)
-    )
-}
-
-/// One thing the user told Bot, as Bot says it back: a name they gave a
-/// record says what it names ("your name “the stripe one” for
-/// “checkout-tests”": no comma inside, so a list of them reads as one
-/// item each; class F, must 2 split one in two), what matters most says
-/// so, a note is quoted.
+/// One thing the user told Bot, as a field when it names something: a
+/// name they gave a record (`name “the stripe one” for “checkout-tests”`),
+/// what matters most (`focus=“web”`), else the note quoted.
 fn told_words(record: &juggler_core::storage::memory::Record) -> String {
     let info = super::memory::info_of(record, 0);
     match (info.slot.as_str(), info.about.as_deref()) {
         ("alias", Some(about)) => format!(
-            "your name \u{201c}{}\u{201d} for \u{201c}{about}\u{201d}",
+            "name \u{201c}{}\u{201d} for \u{201c}{about}\u{201d}",
             info.text
         ),
-        ("focus", Some(about)) => format!("\u{201c}{about}\u{201d} matters most"),
+        ("focus", Some(about)) => format!("focus=\u{201c}{about}\u{201d}"),
         _ => format!("\u{201c}{}\u{201d}", info.text),
     }
 }
@@ -400,7 +315,7 @@ fn told_words(record: &juggler_core::storage::memory::Record) -> String {
 /// The reports' schedule as their feature node reads it now
 /// ([`super::features::report_facts`]: the scheduler's own rows, the
 /// window each covers, only when something new happened, the progress
-/// note), then how one is built and the user's report choices.
+/// note), then how one is built and the user's report choices, as fields.
 fn report_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) {
     out.extend(
         super::features::report_facts(state, now_ms, false)
@@ -408,7 +323,7 @@ fn report_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) {
             .map(|fact| format!("- {fact}.")),
     );
     out.push(
-        "- To build one, I read what changed since my last report and write a short line per project, each checked against what AI Juggler knows before it posts."
+        "- report_built_from=what changed since the last report, a short line per project, each checked against what AI Juggler knows before it posts"
             .to_owned(),
     );
     let prefs = state
@@ -418,25 +333,25 @@ fn report_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) {
         .and_then(|storage| crate::features::reports::prefs::read(&storage).ok())
         .unwrap_or_default();
     for (_, label) in &prefs.rows {
-        out.push(format!("- The user asked: {label}"));
+        out.push(format!("- report_wish={label}"));
     }
 }
 
 fn model_lines(state: &Arc<AppState>, out: &mut Vec<String>) {
     use crate::features::ai::dto::{AiJob, AiJobState};
     let Ok((jobs, _)) = crate::features::ai::service::jobs_now(state) else {
-        out.push("- The models couldn't be read just now.".to_owned());
+        out.push("- models=couldn't be read just now".to_owned());
         return;
     };
     // The model this answer runs on is the step's given line; the
-    // reports' own model is said apart, in Bot's words.
+    // reports' own model is a field apart.
     for info in jobs.into_iter().filter(|info| info.job == AiJob::Report) {
         out.push(match (info.state, info.model_name) {
             (AiJobState::Ready | AiJobState::Waiting, Some(model)) => {
-                format!("- I write my reports on {model}.")
+                format!("- reports_model={model}")
             }
-            (AiJobState::NoEngine, _) => "- My reports have no AI set up.".to_owned(),
-            _ => "- My reports are off.".to_owned(),
+            (AiJobState::NoEngine, _) => "- reports_model=no AI set up".to_owned(),
+            _ => "- reports_model=off".to_owned(),
         });
     }
 }
@@ -564,7 +479,7 @@ mod tests {
         let line = super::map_line(&held, &[("account", 5), ("pool", 7)]).unwrap();
         assert_eq!(
             line,
-            "- I keep a map of your 5 accounts and the pools you and AI Juggler made and how they connect, to bring the right ones into an answer."
+            "- map accounts=5 pools=made by the user and AI Juggler"
         );
     }
 
@@ -599,50 +514,50 @@ mod tests {
         assert!(topics_matched("what time is it").is_empty());
     }
 
-    /// 0.5.7 (the maintainer's bar): Bot's memory said to "you", what was
-    /// told first, nothing recited as zero, the conversation last.
+    /// Bot v3 (the maintainer's "I have no memory of what you've done",
+    /// 2026-12-18): Bot's memory reaches the model as fields, the counts
+    /// first, each thing told a line of its own, the conversation last;
+    /// never a line saying the memory is empty, nor a first-person
+    /// sentence to recite.
     #[test]
-    fn its_memory_is_said_to_you_with_what_it_holds() {
+    fn its_memory_is_fields_never_an_empty_memory_line() {
         #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
         let (_dir, state) = crate::features::bot::tests::state();
         let totals = [("account", 3), ("session", 2)];
         let said = super::lines(&state, "memory", true, 0, &totals);
-        // 0.5.7 (class F, must-pass 1, Sam): an empty memory says why,
-        // with one thing to try, and where all of it is.
-        assert_eq!(
-            said.first().map(String::as_str),
-            Some(
-                "- You have told Bot nothing to remember yet, and Bot has noticed nothing from what you do yet. My memory is empty so far."
-            )
-        );
+        // Nothing told or noticed: the counts say so, with how to have
+        // Bot keep something, and where all of it is.
+        assert!(said[0].starts_with("- told=0 noticed=0"), "{said:?}");
         assert_eq!(said.get(1).map(String::as_str), Some(super::TRY_SAYING));
-        assert!(said.contains(&"- I also remember this conversation while it lasts.".to_owned()));
-        // Why it is empty: learning has just started.
         assert!(
-            said.iter().any(|l| l.contains("it has just started")),
+            said.contains(&"- learning=on days_watched=0".to_owned()),
             "{said:?}"
         );
-        // The pointer follows what was told and noticed, before the rest.
+        assert_eq!(
+            said.last().map(String::as_str),
+            Some("- this_conversation=kept while it lasts")
+        );
         let pointer = said
             .iter()
             .position(|l| l.contains("What Bot remembers"))
             .unwrap();
-        let rest = said
-            .iter()
-            .position(|l| l.contains("this conversation"))
-            .unwrap();
-        assert!(pointer < rest, "{said:?}");
-        assert!(
-            said.iter()
-                .all(|l| !l.contains(" 0 ") && !l.contains("the user")),
-            "{said:?}"
-        );
+        assert!(pointer < said.len() - 1, "{said:?}");
+        for line in said.iter().filter(|l| l.as_str() != super::TRY_SAYING) {
+            assert!(!line.to_lowercase().contains("empty"), "{line}");
+            assert!(
+                !line.contains(" I ") && !line.contains(" my ") && !line.contains("I'"),
+                "{line}"
+            );
+        }
         tell_one(&state);
         let said = super::lines(&state, "memory", true, 0, &totals);
+        assert!(said[0].starts_with("- told=1 noticed=0"), "{said:?}");
         assert!(
-            said[0].starts_with(
-                "- You told me 1 thing, and I keep it until you change or forget it: \u{201c}"
-            ) && said[0].contains("short answers"),
+            said[1].starts_with("- \u{201c}") && said[1].contains("short answers"),
+            "{said:?}"
+        );
+        assert!(
+            said.contains(&"- told_kept=until the user changes or forgets it".to_owned()),
             "{said:?}"
         );
     }
@@ -658,7 +573,8 @@ mod tests {
 
     /// Run 8, case 227 ("what did I ask you to remember?" answered "You
     /// asked to remember something"): an empty memory was labelled "You
-    /// told Bot (memory)". Nothing told, nothing under that label.
+    /// told Bot (memory)". Nothing told, nothing under that label: the
+    /// counts are Bot's own; each thing told is under it.
     #[test]
     fn an_empty_memory_is_not_labelled_as_told() {
         #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
@@ -671,15 +587,11 @@ mod tests {
                 .all(|(source, _)| *source != super::Source::Told),
             "{tagged:?}"
         );
-        assert!(
-            tagged[0]
-                .1
-                .starts_with("- You have told Bot nothing to remember yet"),
-            "{tagged:?}"
-        );
+        assert!(tagged[0].1.starts_with("- told=0"), "{tagged:?}");
         tell_one(&state);
         let mut tagged = Vec::new();
         super::memory_lines(&state, true, &[], &mut tagged);
-        assert_eq!(tagged[0].0, super::Source::Told, "{tagged:?}");
+        assert_eq!(tagged[0].0, super::Source::Bot, "{tagged:?}");
+        assert_eq!(tagged[1].0, super::Source::Told, "{tagged:?}");
     }
 }

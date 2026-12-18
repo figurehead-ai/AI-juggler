@@ -3,7 +3,8 @@
 //! in your last report" with a session's state, and "do you send my stuff
 //! anywhere?" / "does talking to you use up my claude" with "I couldn't
 //! find anything on that"): two more of `about_bot`'s code-written line
-//! sets ([`super::about`]), read-only:
+//! sets ([`super::about`]), read-only, each line facts as fields (Bot v3,
+//! principle 2), never a sentence for the model to recite:
 //!
 //! - the reports' **history**: the last ones, posted or not (and why not),
 //!   what the newest posted one said, and when the next can come;
@@ -44,69 +45,53 @@ struct Sent {
     why: &'static str,
 }
 
-/// Whether reports are working, by code, in one line with the newest's
-/// time, why it didn't post, and when the next can come (`next`): the
-/// control run, must 6 ("is it working or what?" was answered "I'm unsure
-/// if it's working", then "the newest hasn't been sent yet… a delay"
-/// when the line left the reason out).
-fn verdict(sent: &[Sent], next: &str) -> String {
+/// Whether reports are working, by code, in one line of fields with the
+/// newest's time and why it didn't post: the control run, must 6 ("is it
+/// working or what?" was answered "I'm unsure if it's working", then "the
+/// newest hasn't been sent yet… a delay" when the line left the reason
+/// out). When the next can come is a line of its own.
+fn verdict(sent: &[Sent]) -> String {
     let (went, all) = (sent.iter().filter(|s| s.posted).count(), sent.len());
     let Some(newest) = sent.first() else {
         return String::new();
     };
-    let newest_said = if newest.posted {
-        format!("the newest ({}) went out", newest.at)
-    } else {
-        format!("the newest ({}) didn't go out: {}", newest.at, newest.why)
-    };
-    let head = if all == 1 {
-        if newest.posted {
-            format!(
-                "My reports are working: my last report ({}) went out",
-                newest.at
-            )
-        } else {
-            format!(
-                "My reports aren't going out: my last report ({}) didn't go out: {}",
-                newest.at, newest.why
-            )
-        }
-    } else if went == all {
-        format!("My reports are working: my last {all} went out; {newest_said}")
+    let state = if went == all {
+        "working"
     } else if went == 0 {
-        format!("My reports aren't going out: none of my last {all} went out; {newest_said}")
+        "not going out"
     } else {
-        format!("My reports are mostly working: {went} of my last {all} went out; {newest_said}")
+        "mostly working"
     };
-    format!("- {head}. {next}")
+    let mut line = format!(
+        "- reports={state} went_out={went} of the last {all} newest={} newest_went_out={}",
+        newest.at,
+        if newest.posted { "yes" } else { "no" }
+    );
+    if !newest.posted {
+        let _ = write!(line, " newest_why_not={}", newest.why);
+    }
+    line
 }
 
 #[cfg(test)]
 #[test]
-fn the_verdict_says_whether_reports_work_why_and_when_next() {
+fn the_verdict_says_whether_reports_work_and_why() {
     let sent = |posted: bool, at: &str| Sent {
         posted,
         at: at.to_owned(),
         why: why_not(Some("check")),
     };
-    let next = "The next report can come at 9:00 AM on 9 Dec.";
     assert_eq!(
-        verdict(
-            &[sent(false, "1:59 PM today"), sent(true, "9:36 AM today")],
-            next
-        ),
-        "- My reports are mostly working: 1 of my last 2 went out; the newest (1:59 PM today) didn't go out: one of its facts didn't match what AI Juggler knows. The next report can come at 9:00 AM on 9 Dec."
+        verdict(&[sent(false, "1:59 PM today"), sent(true, "9:36 AM today")]),
+        "- reports=mostly working went_out=1 of the last 2 newest=1:59 PM today newest_went_out=no newest_why_not=one of its facts didn't match what AI Juggler knows"
     );
     assert_eq!(
-        verdict(&[sent(true, "9:36 AM today")], next),
-        "- My reports are working: my last report (9:36 AM today) went out. The next report can come at 9:00 AM on 9 Dec."
+        verdict(&[sent(true, "9:36 AM today")]),
+        "- reports=working went_out=1 of the last 1 newest=9:36 AM today newest_went_out=yes"
     );
     assert_eq!(
-        verdict(
-            &[sent(false, "9:36 AM today"), sent(false, "7:00 AM today")],
-            next
-        ),
-        "- My reports aren't going out: none of my last 2 went out; the newest (9:36 AM today) didn't go out: one of its facts didn't match what AI Juggler knows. The next report can come at 9:00 AM on 9 Dec."
+        verdict(&[sent(false, "9:36 AM today"), sent(false, "7:00 AM today")]),
+        "- reports=not going out went_out=0 of the last 2 newest=9:36 AM today newest_went_out=no newest_why_not=one of its facts didn't match what AI Juggler knows"
     );
 }
 
@@ -115,7 +100,7 @@ pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) 
     let time = |at: i64| super::environment::time_words(at, now_ms);
     let rows = latest(state, now_ms, LAST);
     if rows.is_empty() {
-        out.push("- I haven't posted a report yet.".to_owned());
+        out.push("- reports_posted=none yet".to_owned());
     } else {
         let sent: Vec<Sent> = rows
             .iter()
@@ -125,42 +110,42 @@ pub fn history_lines(state: &Arc<AppState>, now_ms: i64, out: &mut Vec<String>) 
                 why: why_not(r.refusal.as_deref()),
             })
             .collect();
-        out.push(verdict(&sent, &next_words(state, now_ms, &time)));
-        // Oldest first, as the day went; one line each (the control run,
-        // must 6: "7:21 AM: posted; 11:21 AM: not posted" read back as
-        // one report that "didn't go out").
-        for r in rows.iter().rev() {
-            let at = time(r.posted_ms.unwrap_or(r.created_ms));
-            out.push(if r.state == "posted" {
-                format!("- My report at {at} went out.")
-            } else {
-                format!(
-                    "- My report at {at} didn't go out: {}.",
-                    why_not(r.refusal.as_deref())
-                )
-            });
-        }
-        if let Some(newest) = rows.iter().find(|r| r.state == "posted") {
-            let sentences: Vec<String> =
-                serde_json::from_str::<Vec<serde_json::Value>>(&newest.sentences)
-                    .unwrap_or_default()
-                    .iter()
-                    .filter_map(|s| s.get("text").and_then(serde_json::Value::as_str))
-                    .take(QUOTED)
-                    .map(|t| format!("\u{201c}{}\u{201d}", super::written::neutral(t)))
-                    .collect();
-            if !sentences.is_empty() {
-                out.push(format!(
-                    "- My last posted report ({}) said: {}",
-                    time(newest.posted_ms.unwrap_or(newest.created_ms)),
-                    sentences.join(" ")
-                ));
-            }
-        }
+        out.push(verdict(&sent));
     }
-    // With reports, the verdict says when the next comes.
-    if rows.is_empty() {
-        out.push(format!("- {}", next_words(state, now_ms, &time)));
+    out.push(format!(
+        "- next_report={}",
+        next_words(state, now_ms, &time)
+    ));
+    // Oldest first, as the day went; one line each (the control run,
+    // must 6: "7:21 AM: posted; 11:21 AM: not posted" read back as one
+    // report that "didn't go out").
+    for r in rows.iter().rev() {
+        let at = time(r.posted_ms.unwrap_or(r.created_ms));
+        out.push(if r.state == "posted" {
+            format!("- report={at} went_out=yes")
+        } else {
+            format!(
+                "- report={at} went_out=no why_not={}",
+                why_not(r.refusal.as_deref())
+            )
+        });
+    }
+    if let Some(newest) = rows.iter().find(|r| r.state == "posted") {
+        let sentences: Vec<String> =
+            serde_json::from_str::<Vec<serde_json::Value>>(&newest.sentences)
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|s| s.get("text").and_then(serde_json::Value::as_str))
+                .take(QUOTED)
+                .map(|t| format!("\u{201c}{}\u{201d}", super::written::neutral(t)))
+                .collect();
+        if !sentences.is_empty() {
+            out.push(format!(
+                "- last_posted_report={} said={}",
+                time(newest.posted_ms.unwrap_or(newest.created_ms)),
+                sentences.join(" ")
+            ));
+        }
     }
 }
 
@@ -216,8 +201,9 @@ pub fn written(
 /// at 7:40" was answered with a cause made from the report that didn't
 /// go out, and that one said as posted): when `question` names a clock
 /// time, whether Bot wrote a report then, read from its reports, so the
-/// model needn't guess: the one at that time, gone out or not, else that
-/// none was and which were; and whether the time is one of the set times.
+/// model needn't guess, as fields: whether the time is one of the set
+/// times (with them, and what else posts a report), the report at that
+/// time, gone out or not, else that none was and the latest ones.
 #[must_use]
 pub fn asked_time_line(state: &Arc<AppState>, question: &str, now_ms: i64) -> Option<String> {
     let asked = crate::features::bot::agent::own_schedule::said_times(question)
@@ -232,72 +218,58 @@ pub fn asked_time_line(state: &Arc<AppState>, question: &str, now_ms: i64) -> Op
         format!("{}:{:02}", asked.time.0, asked.time.1)
     };
     // Whether it went out, said so a small model can't mistake one held
-    // back for one she got; the asked one with why (the rest are said
-    // short: the history line says theirs, and room is tight).
-    let went = |r: &ReportRow, why: bool| {
+    // back for one she got.
+    let went = |r: &ReportRow| {
         if r.state == "posted" {
             "went out".to_owned()
-        } else if why {
+        } else {
             format!(
-                "didn't go out ({}), so it never reached you",
+                "didn't go out ({}), never reached the user",
                 why_not(r.refusal.as_deref())
             )
-        } else {
-            "didn't go out, so it never reached you".to_owned()
         }
     };
-    let then: Vec<String> = rows
-        .iter()
-        .filter(|r| clock_of(written_ms(r)).is_some_and(|at| asked.is(at)))
-        .map(|r| format!("my report at {} {}", time(written_ms(r)), went(r, true)))
-        .collect();
-    // 0.5.10 (AJ-E3888, must 69, run 8 on the Reports page: "You got a
-    // report at 7:40 because it was posted at one of your set times—9:00
-    // AM, 1:00 PM, or 6:00 PM"): the answer first, in plain words: whether
-    // the time is a set one, the set times beside it, and what else posts
-    // a report; then what Bot's records hold for that time.
-    let mut line = format!("You asked about {said}: ");
+    let mut line = format!("- asked_time={said}");
     if let Some(schedule) = super::features::report_schedule(state) {
         let times: Vec<String> = schedule
             .times
             .iter()
             .map(|(h, m)| super::features::clock(*h, *m))
             .collect();
-        if schedule.times.iter().any(|t| asked.is(*t)) {
-            let _ = write!(line, "{said} is one of my set times. ");
-        } else {
-            let _ = write!(
-                line,
-                "{said} isn't one of my set times ({}). ",
-                super::cost::joined(&times)
-            );
-            if let Some(besides) = super::features::besides_set_times(state) {
-                let _ = write!(line, "{besides}. ");
-            }
+        let set = schedule.times.iter().any(|t| asked.is(*t));
+        let _ = write!(
+            line,
+            " is_a_set_time={} set_times={}",
+            if set { "yes" } else { "no" },
+            times.join(", ")
+        );
+        if !set && let Some(besides) = super::features::besides_set_times_what(state) {
+            let _ = write!(line, " also_posts={besides}");
         }
     }
+    let then: Vec<String> = rows
+        .iter()
+        .filter(|r| clock_of(written_ms(r)).is_some_and(|at| asked.is(at)))
+        .map(|r| format!("{}, {}", time(written_ms(r)), went(r)))
+        .collect();
     if then.is_empty() {
         let latest: Vec<String> = rows
             .iter()
             .take(LAST)
-            .map(|r| format!("{}, which {}", time(written_ms(r)), went(r, false)))
+            .map(|r| format!("{}, {}", time(written_ms(r)), went(r)))
             .collect();
-        let _ = write!(line, "None of my reports was written at {said}");
+        let _ = write!(line, " report_at_asked_time=none");
         if !latest.is_empty() {
-            let _ = write!(line, " (my latest: {})", latest.join("; "));
+            let _ = write!(line, " latest_reports={}", latest.join(" | "));
         }
     } else {
-        let mut first = then.join("; ");
-        if let Some(c) = first.get(..1) {
-            first = format!("{}{}", c.to_uppercase(), &first[1..]);
-        }
-        line.push_str(&first);
+        let _ = write!(line, " report_at_asked_time={}", then.join(" | "));
     }
-    line.push('.');
-    Some(format!("- {line}"))
+    Some(line)
 }
 
-/// When the next report can come, in one sentence.
+/// When the next report can come, as a field's value ("9:00 AM on 9
+/// Dec, if something changes by then"), never a sentence of Bot's.
 pub(crate) fn next_words(
     state: &Arc<AppState>,
     now_ms: i64,
@@ -306,12 +278,10 @@ pub(crate) fn next_words(
     let next = crate::features::reports::next::next(state, now_ms);
     let at = next.next_ms.map(time).unwrap_or_default();
     match (next.state.as_str(), next.waits.as_str()) {
-        ("off", _) => {
-            "My reports are switched off, so no report comes until you turn them on.".to_owned()
-        }
-        ("battery", _) => "The next report waits: the battery is low.".to_owned(),
+        ("off", _) => "none, reports are switched off until the user turns them on".to_owned(),
+        ("battery", _) => "waits, the battery is low".to_owned(),
         ("away", _) => format!(
-            "The next report comes when you're back at the {}, covering what you missed.",
+            "when the user is back at the {}, covering what they missed",
             juggler_platform::system::computer_noun().0
         ),
         // 0.5.10 (AJ-E3888, must 67 on the real model after midnight: "The
@@ -319,9 +289,7 @@ pub(crate) fn next_words(
         // every report answer, when nothing was due and the next set time
         // was 9:00 AM): quiet hours' end is when one due waits for; with
         // none due, the next set time after it is the next report's, said
-        // as any next set time is (the quiet hours are a fact of their
-        // own, and a longer line here pushed the reports' node out of a
-        // small model's context).
+        // as any next set time is.
         ("quiet", waits) if !at.is_empty() => {
             let due = state.digests.due_at().is_some();
             let set = next
@@ -329,68 +297,62 @@ pub(crate) fn next_words(
                 .filter(|_| !due)
                 .and_then(|end| super::features::next_set_time(state, end - 1));
             match (set, waits) {
-                (Some(set), "slot") => format!("The next report comes at {}.", time(set)),
-                (Some(set), _) => format!(
-                    "The next report can come at {}, if something changes by then.",
-                    time(set)
-                ),
-                (None, _) => format!("The next report comes after quiet hours end ({at})."),
+                (Some(set), "slot") => time(set),
+                (Some(set), _) => format!("{}, if something changes by then", time(set)),
+                (None, _) => format!("after quiet hours end ({at})"),
             }
         }
-        (_, "change") if !at.is_empty() => {
-            format!("The next report can come at {at}, if something changes by then.")
-        }
-        (_, _) if !at.is_empty() => format!("The next report comes at {at}."),
+        (_, "change") if !at.is_empty() => format!("{at}, if something changes by then"),
+        (_, _) if !at.is_empty() => at,
         // AJ-E3888: no row made yet, the set times the schedule says.
-        ("on", _) if let Some(set) = super::features::next_set_time(state, now_ms) => format!(
-            "The next report can come at {}, if something changes by then.",
-            time(set)
-        ),
-        _ => "The next report comes when something breaks or a lot gets done.".to_owned(),
+        ("on", _) if let Some(set) = super::features::next_set_time(state, now_ms) => {
+            format!("{}, if something changes by then", time(set))
+        }
+        _ => "when something breaks or a lot gets done".to_owned(),
     }
 }
 
-/// Where this answer runs, and what Bot reads, keeps and sends, one short
-/// line each (D-184, sam 21 in every bank3 variant: from one long clause
-/// chain Apple's model took only "uses none of your … plans" and dropped
-/// that Bot runs on this Mac's own AI).
+/// Where this answer runs, and what Bot reads, keeps and sends, one
+/// short line of fields each (D-184, sam 21 in every bank3 variant: from
+/// one long clause chain Apple's model took only "uses none of your …
+/// plans" and dropped that Bot runs on this Mac's own AI).
 pub fn privacy_lines(state: &Arc<AppState>, on_device: bool, out: &mut Vec<String>) {
     // The vendor's noun for this computer ("Mac" on macOS; D-52's seam).
     let here = juggler_platform::system::computer_noun().0;
     if on_device {
         out.push(format!(
-            "- Talking to me uses this {here}'s own AI, none of your Claude, ChatGPT or other plans."
+            "- bot_runs_on=this {here}'s own AI uses_plans=none of the user's Claude, ChatGPT or other plans"
         ));
-        out.push("- What you ask me and what I read are never sent anywhere.".to_owned());
+        out.push("- sent_anywhere=nothing the user asks or Bot reads".to_owned());
     } else {
         out.push(format!(
-            "- I run on the AI service set in Settings, not on this {here}."
+            "- bot_runs_on=the AI service set in Settings, not this {here}"
         ));
         out.push(
-            "- What I read to answer is sent to it, and it counts toward that service's plan or bill."
+            "- sent_to_that_service=what Bot reads to answer, counted toward its plan or bill"
                 .to_owned(),
         );
     }
     let last_messages = crate::features::conversations::last_messages::enabled(state);
     out.push(if last_messages {
-        "- I read your sessions' records (names, states, times, their questions) and their last messages, because Last messages is on in Settings.".to_owned()
+        "- bot_reads=sessions' records (names, states, times, their questions) and their last messages last_messages=on in Settings".to_owned()
     } else {
-        "- I read your sessions' records (names, states, times, their questions), not their messages: Last messages is off in Settings.".to_owned()
+        "- bot_reads=sessions' records (names, states, times, their questions), not their messages last_messages=off in Settings".to_owned()
     });
     let learning = state
         .storage
         .lock()
         .is_ok_and(|storage| crate::features::learning::enabled(&storage));
     out.push(format!(
-        "- I keep only what you tell me to remember{}, on this {here}.",
+        "- bot_keeps=only what the user tells it to remember{}, on this {here}",
         if learning {
-            " and what I notice from what you do"
+            " and what it notices from what they do"
         } else {
             ""
         }
     ));
-    out.push("- I never keep anything that looks like a password or key.".to_owned());
-    out.push("- You can see or forget all of it on What Bot remembers.".to_owned());
+    out.push("- never_kept=anything that looks like a password or key".to_owned());
+    out.push("- see_or_forget_on=What Bot remembers".to_owned());
 }
 
 #[cfg(test)]
@@ -404,17 +366,24 @@ mod tests {
         let (_dir, state) = crate::features::bot::tests::state();
         let mut out = Vec::new();
         history_lines(&state, 1_700_000_000_000, &mut out);
-        assert_eq!(out[0], "- I haven't posted a report yet.");
-        assert!(out[1].starts_with("- "), "{out:?}");
+        assert_eq!(out[0], "- reports_posted=none yet");
+        assert!(out[1].starts_with("- next_report="), "{out:?}");
         let mut out = Vec::new();
         privacy_lines(&state, true, &mut out);
-        assert!(out[0].contains("own AI, none of your Claude"), "{out:?}");
-        assert!(out[1].contains("never sent anywhere"), "{out:?}");
-        assert!(out[2].contains("Last messages"), "{out:?}");
         assert!(
-            out[4].contains("never keep anything that looks like a password"),
+            out[0].contains("own AI uses_plans=none of the user's Claude"),
             "{out:?}"
         );
+        assert!(out[1].starts_with("- sent_anywhere=nothing"), "{out:?}");
+        assert!(out[2].contains("last_messages="), "{out:?}");
+        assert!(
+            out[4].contains("never_kept=anything that looks like a password"),
+            "{out:?}"
+        );
+        // Bot v3: fields, never Bot's own sentences to recite.
+        for line in &out {
+            assert!(!line.contains(" I ") && !line.contains(" me "), "{line}");
+        }
     }
 
     /// 0.5.10 (must 67 after midnight): in quiet hours with nothing due,
@@ -448,10 +417,7 @@ mod tests {
         let set = crate::features::bot::features::next_set_time(&state, end - 1).unwrap();
         let time = |ms: i64| format!("<{ms}>");
         let words = super::next_words(&state, now, &time);
-        assert_eq!(
-            words,
-            format!("The next report can come at <{set}>, if something changes by then.")
-        );
+        assert_eq!(words, format!("<{set}>, if something changes by then"));
         assert!(set >= end, "the set time is after quiet hours: {words}");
     }
 }
