@@ -59,7 +59,7 @@ fn an_aside_turn_never_becomes_a_record_count() {
     let end = ask(&goal(ASIDES[1]), &aside, RunKind::Turn);
     let told = aside.requests.borrow()[0].prompt.clone();
     assert!(
-        !told.contains("counted by code"),
+        !told.contains("<counts>"),
         "no counts beside an aside turn: {told}"
     );
     assert!(
@@ -75,13 +75,22 @@ fn an_aside_turn_never_becomes_a_record_count() {
     }
     let work = miscounts();
     let end = ask(&goal(STUFF), &work, RunKind::Turn);
-    // A work turn has the counts (Bot v3 §3.1: a kind with none only
-    // when asked about).
-    assert!(work.requests.borrow()[0].prompt.contains("counted by code"));
+    // The gate on slices 2-4 (the counts read out for "What needs me?"):
+    // a work turn not asking how many has no counts, by its meaning.
+    assert!(!work.requests.borrow()[0].prompt.contains("<counts>"));
     assert_eq!(
         ended_on(&end),
         super::resort::unanswered(crate::features::bot::dto::BotLang::En)
     );
+    // A turn asking how many has them, as data (its meaning beside the
+    // counting lines').
+    let how_many = super::sense::COUNTS.lines[0];
+    let counting = Fake::steps(vec![ScriptStep::Text("You have 4321 pools.".to_owned())])
+        .with_embedder(Box::new(crate::features::bot::fake_embeddings::by_words));
+    let _ = ask(&goal(how_many), &counting, RunKind::Turn);
+    let told = counting.requests.borrow()[0].prompt.clone();
+    assert!(told.contains(super::asked::COUNTS), "{told}");
+    assert!(told.contains(super::asked::COUNTS_END), "{told}");
 }
 
 /// 0.5.8 (the gate: "what is 3+5", its card cut to the model line, was
@@ -115,11 +124,8 @@ fn read_back_corrects_only_a_count_the_card_gave() {
     }
     let work = says_eight();
     let end = ask(&goal(STUFF), &work, RunKind::Turn);
-    assert!(
-        work.requests.borrow()[0]
-            .prompt
-            .contains("say these numbers")
-    );
+    // Not asking how many: no counts given (the gate on slices 2-4).
+    assert!(!work.requests.borrow()[0].prompt.contains("<counts>"));
     assert!(
         !ended_on(&end).contains("8 accounts"),
         "a work turn's total is read back: {}",
@@ -321,7 +327,7 @@ fn a_run_given_its_facts_reads_nothing_else() {
     let prompt = fake.requests.borrow()[0].prompt.clone();
     assert!(prompt.contains("as it stands"), "{prompt}");
     for chat in [
-        "What AI Juggler holds now",
+        "<counts>",
         "What needs you now",
         "The Floor, a feature of AI Juggler",
         "What the user can do",

@@ -848,7 +848,6 @@ impl Run<'_, '_> {
                 section: "instructions",
                 items: vec![prompt::instructions(
                     self.goal.lang,
-                    &self.now_line(),
                     sub,
                     self.protocol == ToolProtocol::Native,
                 )],

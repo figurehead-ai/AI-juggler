@@ -180,12 +180,8 @@ fn the_time_is_given_and_checked() {
             .prompt
             .contains(&format!(", {time}"))
     );
-    // The time example says the time now, never a fixed one (run 27).
-    assert!(
-        fake.requests.borrow()[0]
-            .instructions
-            .contains(&format!("\u{201c}It's {time}.\u{201d}"))
-    );
+    // The time is <now>'s alone: no example holds a reply (the gate).
+    assert!(!fake.requests.borrow()[0].instructions.contains(&time));
     assert_eq!(fake.lanes.borrow().as_slice(), [None]);
     // A facts tool that didn't run is unknown.
     let unread = Fake::steps(vec![ScriptStep::answer(

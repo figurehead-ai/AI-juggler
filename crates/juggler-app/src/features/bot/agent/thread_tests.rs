@@ -85,18 +85,17 @@ fn first_prompt(fake: &Fake) -> String {
 
 /// The instructions (now with the conversation's and the small talk's
 /// lines) fit their core share in every row, in each language, for a
-/// question and a sub-agent, on either tool protocol, with the longest
-/// line of now: within its share, an ordinary step borrows nothing from
-/// the droppable sections.
+/// question and a sub-agent, on either tool protocol: within its share,
+/// an ordinary step borrows nothing from the droppable sections. (The
+/// time is `<now>`'s, never the instructions'.)
 #[test]
 fn the_instructions_fit_their_share_in_every_row() {
-    let now = "Now: Wednesday, 30 September 2026, 12:59 PM\nTime zone: America/Argentina/ComodRivadavia, UTC-03:00";
     for row in &BOT_STEP {
         let share = row.share("instructions").unwrap().tokens;
         for lang in [BotLang::En, BotLang::De] {
             for sub in [false, true] {
                 for native in [false, true] {
-                    let text = super::prompt::instructions(lang, now, sub, native);
+                    let text = super::prompt::instructions(lang, sub, native);
                     let tokens = crate::features::ai::run::estimate(&text);
                     assert!(tokens <= share, "{tokens} > {share} at {}", row.window);
                     // Bot v3 §3.1: at most 450 on every row.
@@ -619,17 +618,18 @@ fn the_last_three_exchanges_go_with_a_follow_up() {
     }
 }
 
-/// Bot v3 §3.1: six rules and six short examples, among them "what do
-/// you know about me" (summarise `<user>`, told and noticed apart) and
-/// the answer's shape (one short sentence first, then at most three short
-/// points); an order is said where the user does it.
+/// Bot v3 §3.1: six rules and six short examples, each its condition
+/// in words (the gate on slices 2-4: a quoted reply was copied into
+/// unrelated answers): a question about the user summarises `<user>`,
+/// told and noticed apart; a count comes from `<counts>` only when asked
+/// how many; an order is said where the user does it.
 #[test]
 fn the_instructions_hold_six_rules_and_six_examples() {
-    let text = super::prompt::instructions(BotLang::En, "Now: Monday", false, true);
+    let text = super::prompt::instructions(BotLang::En, false, true);
     for example in [
-        "\u{201c}what do you know about me\u{201d} \u{2192} summarise <user>: what you told me apart from what I noticed.",
-        "\u{201c}how are things\u{201d} \u{2192} answer first in one short sentence, then at most 3 short points.",
-        "\u{201c}stop api\u{201d} \u{2192} \u{201c}I can't stop sessions yet: Stop this session, in its menu.\u{201d}",
+        "asked about themselves \u{2192} summarise <user>: what they told you apart from what you noticed.",
+        "asked how many of a kind \u{2192} that count from <counts>",
+        "Only when asked to act on something, say you can't yet and where the user does it",
         "records(action usage)",
         super::prompt::SHAPE_RULE,
     ] {

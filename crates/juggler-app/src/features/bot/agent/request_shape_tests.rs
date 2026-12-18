@@ -23,8 +23,6 @@ use crate::features::bot::user_card::{NOTICED_LEAD, TOLD_LEAD};
 
 /// The tools' heading, where the request's instructions part ends.
 const TOOLS_HEAD: &str = "\n\nTools you may call this step:";
-/// The counts card's heading.
-const CARD_HEAD: &str = "What AI Juggler holds now, counted by code";
 
 /// The text between `open` and `close` in `prompt` (tags left out).
 fn block<'p>(prompt: &'p str, open: &str, close: &str) -> Option<&'p str> {
@@ -141,8 +139,9 @@ fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
         assert!(user.contains(TOLD_LEAD), "{}", at(user));
         assert!(user.contains(NOTICED_LEAD), "{}", at(user));
         // No count of 0 that wasn't asked about.
-        let card = block(prompt, CARD_HEAD, "\n\n").unwrap_or_default();
-        for part in card.lines().skip(1).flat_map(|l| l.split(" \u{b7} ")) {
+        let card =
+            block(prompt, super::asked::COUNTS, super::asked::COUNTS_END).unwrap_or_default();
+        for part in card.lines().flat_map(|l| l.split(" \u{b7} ")) {
             let mut words = part.split_whitespace();
             let (Some(_), Some(n)) = (words.next(), words.next()) else {
                 continue;
@@ -152,6 +151,59 @@ fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
         // No fact line joined by "; " (a record's quoted name aside).
         for line in prompt.lines() {
             assert!(!unquoted(line).contains("; "), "{}", at(line));
+        }
+    }
+}
+
+/// The quoted spans of `text` (between \u{201c} and \u{201d}, or between
+/// plain double quotes).
+fn quotes(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for (open, close) in [
+        ('\u{201c}', '\u{201d}'),
+        ('"', '"'),
+        ('\u{201e}', '\u{201c}'),
+    ] {
+        let mut rest = text;
+        while let Some(at) = rest.find(open) {
+            let after = &rest[at + open.len_utf8()..];
+            let Some(end) = after.find(close) else {
+                break;
+            };
+            out.push(after[..end].to_owned());
+            rest = &after[end + close.len_utf8()..];
+        }
+    }
+    out
+}
+
+/// The gate on slices 2-4: an example's quoted reply ("I can't stop
+/// sessions yet: …") was copied into 38 unrelated answers. No instruction
+/// example, in any language, for a question or a sub-agent, on either
+/// protocol, quotes what to reply: what follows its arrow quotes nothing,
+/// and no quoted span anywhere in the instructions is a sentence.
+#[test]
+fn no_instruction_example_carries_a_quoted_reply() {
+    use crate::features::bot::dto::BotLang;
+    for lang in [BotLang::En, BotLang::De] {
+        for sub in [false, true] {
+            for native in [false, true] {
+                let text = super::prompt::instructions(lang, sub, native);
+                let examples = text
+                    .split_once("Examples:")
+                    .map_or("", |(_, rest)| rest)
+                    .lines()
+                    .filter(|l| l.starts_with("- "));
+                for line in examples {
+                    let replies = line.split('\u{2192}').skip(1).flat_map(quotes);
+                    assert_eq!(replies.count(), 0, "a quoted reply in: {line}");
+                }
+                for quoted in quotes(&text) {
+                    let words = quoted.split_whitespace().count();
+                    let sentence = quoted.trim_end().ends_with(['.', '!', '?', ':']);
+                    assert!(!(sentence || words > 4), "a quoted sentence: {quoted}");
+                }
+            }
         }
     }
 }

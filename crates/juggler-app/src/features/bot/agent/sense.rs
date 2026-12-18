@@ -309,6 +309,52 @@ pub fn about_work(model: &dyn BotModel, turn: &str, lang: BotLang) -> Option<(bo
     Some((margin <= ASIDE_BY, margin))
 }
 
+/// The gate on slices 2-4 (75 of 253 replies read the counts card out,
+/// "Accounts: 3, Apps: 6, …", for "Whats in your memory?" and "What needs
+/// me?"): a turn asking how many, held against [`USER`], [`ASIDE`] and
+/// [`WORK`]. Written for it, none from the bank.
+pub const COUNTS: Anchors = Anchors {
+    key: "counts",
+    lines: &[
+        "How many sessions do I have?",
+        "How many are running right now?",
+        "Count my tasks.",
+        "What's the total number of my accounts?",
+        "How many projects are there?",
+        "How many apps do I use?",
+        "How many of them are open?",
+        "How many watches did I set?",
+        "Give me a count of everything.",
+        "How many failed today?",
+    ],
+};
+
+/// The turn's meaning against [`COUNTS`] and the other turns' anchors.
+const AMOUNTS: [Anchors; 4] = [COUNTS, USER, ASIDE, WORK];
+
+/// Whether a turn's whole meaning asks how many: nearer [`COUNTS`] than
+/// to any other anchors, by the engine's embeddings; `None` when the
+/// engine has none now, or in another language. It only decides whether
+/// the counts are in the request as data (a turn that isn't about amounts
+/// can still count with a tool); the turn always runs the model's loop.
+#[must_use]
+pub fn about_counts(model: &dyn BotModel, turn: &str, lang: BotLang) -> Option<bool> {
+    let near = meaning::nearness(
+        model,
+        &AMOUNTS,
+        &[turn.to_owned()],
+        lang,
+        "counts: no embeddings on this engine; the counts stay in the request",
+    )?;
+    let near = near.of.into_iter().next()?;
+    let counts = *near.get("counts")?;
+    let others = ["user", "aside", "work"]
+        .iter()
+        .filter_map(|key| near.get(key).copied())
+        .fold(f32::MIN, f32::max);
+    Some(counts > others)
+}
+
 /// Spending claims against answers, in their own embedding.
 const SPENDING: [Anchors; 2] = [SPENT_NONE, SPEND_ANSWER];
 

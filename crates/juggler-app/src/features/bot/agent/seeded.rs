@@ -120,6 +120,13 @@ impl Run<'_, '_> {
     /// user's world, and stripping the context left nothing to answer from.
     pub(super) fn card_aside(&mut self) {
         self.join_meaning();
+        // The gate on slices 2-4: the counts only for a turn asking how
+        // many, by its meaning (they stay the run's, for the checks).
+        if super::sense::about_counts(self.model, &self.goal.question, self.goal.lang)
+            == Some(false)
+        {
+            self.card.retain(|line| line.starts_with("Bot runs on"));
+        }
         if self.cx.kind == RunKind::Sub
             || !super::asked::kinds_of(&self.goal.question).is_empty()
             || !self.goal.thread.talked.is_empty()
