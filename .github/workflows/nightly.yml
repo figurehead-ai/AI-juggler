@@ -183,8 +183,8 @@ jobs:
           version="$(git tag -l 'v*' | python3 scripts/release_version.py next)"
           # What of the roadmap scope up to this version is still open
           # (D-199: each night's version is where the merged features
-          # stand). Report only (D-99): the Beta and Stable promotions fail
-          # on it (D-155).
+          # stand). Report only: only a minor's first Stable promotion
+          # fails on it (D-199).
           if [ "$skip" != "true" ]; then
             python3 scripts/release_scope.py report "$version" > "$RUNNER_TEMP/scope.txt" || true
             cat "$RUNNER_TEMP/scope.txt"

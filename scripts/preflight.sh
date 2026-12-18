@@ -208,9 +208,9 @@ fi
 
 step "release notes (as the nightly checks)" ./scripts/release_notes_changed.sh "$BASE"
 # When the change touches the roadmap or the tasks, say what of the next
-# version's roadmap scope is still open (report only; the promotions fail
-# on it, D-99, D-155). The next version is the one the next Nightly cuts
-# from main (D-199).
+# version's roadmap scope is still open (report only; only a minor's first
+# Stable fails on it, D-199). The next version is the one the next Nightly
+# cuts from main.
 if [ -n "$(git diff --name-only "$BASE" HEAD -- docs/plan/ROADMAP.md docs/tasks 2>/dev/null)" ]; then
   NEXT="$(git tag -l 'v*' | python3 scripts/release_version.py next 2>/dev/null || true)"
   [ -n "$NEXT" ] && python3 scripts/release_scope.py report "$NEXT" | head -1 | sed 's/^/  /'

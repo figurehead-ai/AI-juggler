@@ -19,8 +19,11 @@
 # commit, whatever CI ran; 7+ days on beta (D-114; a blocker fix on a
 # soaked base (D-138): 3+ days on its own beta tag, with the Stable candidate it
 # fixes 7+ on beta, named by the `blocker_fix` and `candidate` inputs),
-# no open `blocker`, a CHANGELOG section, and the minor's whole roadmap
-# scope done or deferred (release_scope.py; Beta too, D-155). A D-24 requirement can
+# no open `blocker`, a CHANGELOG section, and, for a minor's first
+# Stable, its whole roadmap scope done or deferred (release_scope.py,
+# D-199; Beta and a later Stable report it, never held by it; its quality
+# checks, presence, usability, primed dialogs and the real-model check,
+# fail Beta too). A D-24 requirement can
 # be overridden only with a written reason, which is kept in the channel
 # tag.
 # The approval of `stable` is the release's sign-off (D-109, AJ-E807): the
@@ -138,9 +141,11 @@ jobs:
           # database change since then needs a downgrade note.
           serving="$(git tag -l "$CHANNEL/v*" | sed "s|^$CHANNEL/||" | sort -V | tail -1)"
           ./scripts/release_notes_check.sh "$VERSION" ${serving:+"$serving"}
-          # The roadmap scope (D-155, amending D-99): Beta and Stable both
-          # fail unless the whole minor, its later patches' rows included,
-          # is done or deferred by a decision (D-85).
+          # The roadmap scope (D-199, amending D-155): a minor's first
+          # Stable fails unless the whole minor, its later patches' rows
+          # included, is done or deferred by a decision (D-85); Beta and a
+          # later Stable report it. The quality checks in it (presence,
+          # usability, primed dialogs, the real-model check) fail either.
           python3 scripts/release_scope.py check "$VERSION" --channel "$CHANNEL" --json "$RUNNER_TEMP/scope.json"
           echo "scope_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           # D-24: the channel's requirements, decided by promotion_rules.py.
