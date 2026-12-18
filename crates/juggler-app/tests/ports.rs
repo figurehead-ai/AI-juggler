@@ -152,7 +152,18 @@ fn port_inventory_classifies_orphan_and_unmanaged_listeners() {
             false
         }
     });
-    assert!(joined, "the tick join never stored the helper's listens_on");
+    assert!(
+        joined,
+        "the tick join never stored the helper's listens_on (port {helper_port}); the probe now: {:?}",
+        {
+            use juggler_supervisor::PortProbe as _;
+            juggler_supervisor::NetstatProbe.listeners().map(|all| {
+                all.into_iter()
+                    .filter(|l| l.port == helper_port)
+                    .collect::<Vec<_>>()
+            })
+        }
+    );
 
     let live = every_port(&state);
     println!("[live] {}", serde_json::to_string_pretty(&live).unwrap());

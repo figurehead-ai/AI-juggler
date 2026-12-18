@@ -76,8 +76,14 @@ impl PortProbe for NetstatProbe {
         )
         .map_err(|e| PortProbeError::Probe(e.to_string()))?;
         let mut out = Vec::new();
-        for socket in sockets {
-            let socket = socket.map_err(|e| PortProbeError::Probe(e.to_string()))?;
+        // 0.5.10 (the first CI run on macOS runners: the port inventory
+        // test never saw its helper's port): a socket that can't be read
+        // (one closed between the listing and its query, which a busy
+        // machine always has somewhere) is skipped, as netstat2 itself
+        // skips a process it can't read; only a failed listing fails.
+        // One such socket used to fail the whole probe, so every tick's
+        // join kept nothing.
+        for socket in sockets.flatten() {
             let netstat2::ProtocolSocketInfo::Tcp(tcp) = socket.protocol_socket_info else {
                 continue;
             };

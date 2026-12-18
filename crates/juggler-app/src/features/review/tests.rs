@@ -692,10 +692,13 @@ fn a_regeneration_that_cannot_end_in_time_is_not_asked_for() {
         inner: Scripted::new(&[
             r#"{"notes":[{"path":"export/quoting.py","says":"changed the CSV quoting"}],"risk_reason":"none","risk":"medium"}"#,
         ]),
-        each: Duration::from_millis(120),
+        // 0.5.10 (the first CI run on macOS runners: a 120 ms sleep
+        // overshot past 180 ms, so the second wasn't asked): two calls fit
+        // with 150 ms of slack each, a third can't.
+        each: Duration::from_millis(500),
     };
     let began = Instant::now();
-    let stop = Stop::at(began + Duration::from_millis(300));
+    let stop = Stop::at(began + Duration::from_millis(1300));
     let (written, attempts) = write(&model, &base(), REPLY, &[], false, &stop);
     assert!(written.is_none(), "a refused draft never shows");
     assert_eq!(model.inner.calls(), 2, "the third would end past the stop");
