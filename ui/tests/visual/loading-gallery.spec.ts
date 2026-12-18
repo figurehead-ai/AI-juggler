@@ -44,7 +44,8 @@ for (const theme of THEMES) {
   test(`Home and Accounts while their lists load — ${theme}`, gate(`99-loading-home-${theme}`), async ({ page }) => {
     await open(page, theme, SIZE, { __AIJ_LOAD_HANG__: true });
     await expect(page.getByTestId("home-loading")).toBeVisible();
-    await expect(page.getByTestId("loading-slow").first()).toHaveText("Still loading Home…");
+    // Past 3 s: each area's own slow line (the rail's sessions say theirs).
+    await expect(page.getByTestId("loading-state").filter({ has: page.getByTestId("home-loading") }).getByTestId("loading-slow")).toHaveText("Still loading Home…");
     await shot(page, OUT, `home-${theme}`);
     await goTo(page, "Accounts");
     await expect(page.getByTestId("profiles-loading")).toBeVisible();

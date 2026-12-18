@@ -320,6 +320,16 @@ linux/gallery/99-kit/kit-1024x680-dark.png
 linux/gallery/99-kit/kit-1024x680-light.png
 linux/gallery/99-kit/kit-1440x900-dark.png
 linux/gallery/99-kit/kit-1440x900-light.png
+linux/gallery/99-loading/accounts-dark.png
+linux/gallery/99-loading/accounts-light.png
+linux/gallery/99-loading/home-dark.png
+linux/gallery/99-loading/home-light.png
+linux/gallery/99-loading/project-overview-dark.png
+linux/gallery/99-loading/project-overview-light.png
+linux/gallery/99-loading/usage-cuts-dark.png
+linux/gallery/99-loading/usage-cuts-light.png
+linux/gallery/99-loading/usage-dark.png
+linux/gallery/99-loading/usage-light.png
 linux/gallery/99-palette/empty-1280x800-dark.png
 linux/gallery/99-palette/no-matches-1280x800-dark.png
 linux/gallery/99-palette/preview-1280x800-dark.png

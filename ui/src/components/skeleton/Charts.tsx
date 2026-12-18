@@ -14,7 +14,7 @@ export function ghostValues(count: number, seed = 0): number[] {
   return Array.from({ length: count }, (_, i) => {
     const t = i + seed * 3.7;
     const wave = 0.5 + 0.32 * Math.sin(t * 0.55) + 0.14 * Math.sin(t * 1.9 + 1.3);
-    return Math.min(0.85, Math.max(0.2, wave));
+    return Math.min(0.7, Math.max(0.15, wave * 0.8));
   });
 }
 
@@ -45,11 +45,11 @@ export function ChartSkeleton({ height, buckets = 24, mode = "bars", seed = 0 }:
         {mode === "bars" ? (
           values.map((value, i) => (
             <span key={i} className="flex h-full flex-1 items-end justify-center">
-              <Bone className="w-[66%] max-w-6 rounded-t-[3px] opacity-80" style={{ height: `${value * 100}%` }} />
+              <Bone className="w-[66%] max-w-6 rounded-t-[3px] opacity-55" style={{ height: `${value * 100}%` }} />
             </span>
           ))
         ) : (
-          <Bone className="h-full w-full opacity-70" style={area} />
+          <Bone className="h-full w-full opacity-50" style={area} />
         )}
       </div>
       <div className="absolute flex justify-between" style={{ left: AXIS_W, right: 6, bottom: 8 }}>
@@ -81,7 +81,7 @@ export function SparkSkeleton({ height = 36, seed = 0 }: { height?: number; seed
   const clip = `polygon(0% 100%, ${values.map((v, i) => `${((i / (values.length - 1)) * 100).toFixed(2)}% ${((1 - v) * 100).toFixed(2)}%`).join(", ")}, 100% 100%)`;
   return (
     <div aria-hidden="true" className="w-full" style={{ height }} data-testid="spark-skeleton">
-      <Bone className="h-full w-full opacity-60" style={{ clipPath: clip }} />
+      <Bone className="h-full w-full opacity-50" style={{ clipPath: clip }} />
     </div>
   );
 }
