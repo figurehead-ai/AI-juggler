@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # CLT-only macOS dev machines: the screencapturekit v11 Swift bridge
 # (AJ-E415) references `@rpath/libswift_Concurrency.dylib`, which ships
-# with FULL Xcode toolchains only. CI is unaffected (Linux verify never
-# links it; build-macos compiles but never runs the binary). This
+# with FULL Xcode toolchains only. CI's macOS test jobs run with full
+# Xcode and take the same flags (D-199); build-macos compiles but never
+# runs the binary. This
 # script makes local `cargo test/run` work without Xcode by (a) linking
 # the CLT static compat lib and (b) providing a link-time stub for the
 # dylib load command — at RUNTIME the OS's shared-cache copy under
@@ -17,7 +18,10 @@ set -euo pipefail
 if [ "$(uname)" != "Darwin" ]; then
     exit 0
 fi
-if xcode-select -p 2>/dev/null | grep -q "Xcode.app"; then
+# Any full Xcode: /Applications/Xcode.app here, a versioned
+# /Applications/Xcode_16.4.app on GitHub's macOS runners (D-199: CI's
+# macOS test jobs take these flags too).
+if xcode-select -p 2>/dev/null | grep -qE '/Xcode[^/]*\.app(/|$)'; then
     # Xcode links the bridge itself; at run time the OS's copy in the
     # dyld shared cache answers through this rpath.
     echo "RUSTFLAGS=-C link-arg=-Wl,-rpath,/usr/lib/swift"

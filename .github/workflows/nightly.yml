@@ -1,5 +1,14 @@
 # D-20: the nightly channel — built from main every day, no approval.
 # Its feed carries AI Juggler Nightly, installed next to AI Juggler (D-23).
+# Nightly cuts the version (D-199, the maintainer's release model,
+# 2026-12-18): features and fixes merge into main one by one as soon as
+# their pull request is green, and at 03:00, when main changed since the
+# last nightly and main's CI passed it, the next patch version is worked
+# out, stamped into the build (never committed: no push to main), tagged
+# by the release and published. A run started by hand does the same at
+# once, for an urgent fix (`force` rebuilds the very commit of the last
+# nightly). A new minor comes only when the maintainer asks for it (the
+# workspace version in Cargo.toml says MAJOR.MINOR).
 # The scheduled run skips a day when nothing that ships changed since the
 # newest release tag (scripts/release_ships.py), so a docs- or tests-only
 # day takes no version number. A run started by hand builds whatever
@@ -35,9 +44,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # CI runs after a merge to main only (ci.yml's `on:` says why), so a
-  # red main must never ship: the nightly builds a commit only when CI
-  # passed it (verify and a full run, scripts/ci_green.py). A scheduled run
+  # Main runs a full CI run after every merge (ci.yml's `on:` says why),
+  # and a red main must never ship: the nightly builds a commit only when
+  # CI passed it (verify and a full run, scripts/ci_green.py). A scheduled run
   # on a commit CI hasn't passed (not run yet, still running, or red)
   # builds nothing and says why; a run started by hand fails.
   ci-green:
@@ -172,10 +181,14 @@ jobs:
           fi
           # The checkout above has every tag (fetch-depth: 0).
           version="$(git tag -l 'v*' | python3 scripts/release_version.py next)"
-          # A new minor (x.y.0): what of its roadmap scope is still open.
-          # Report only (D-99): only the Stable promotion fails on it.
-          if [ "$skip" != "true" ] && [[ "$version" == *.0 ]]; then
-            python3 scripts/release_scope.py report "$version"
+          # What of the roadmap scope up to this version is still open
+          # (D-199: each night's version is where the merged features
+          # stand). Report only: only a minor's first Stable promotion
+          # fails on it (D-199).
+          if [ "$skip" != "true" ]; then
+            python3 scripts/release_scope.py report "$version" > "$RUNNER_TEMP/scope.txt" || true
+            cat "$RUNNER_TEMP/scope.txt"
+            head -1 "$RUNNER_TEMP/scope.txt" >> "$GITHUB_STEP_SUMMARY"
           fi
           {
             echo "skip=$skip"

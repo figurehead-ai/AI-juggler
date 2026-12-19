@@ -4,7 +4,8 @@ name: CI
 # (free for a public repository; larger runners are billed, so none is
 # used). The required checks keep their names: `verify` and `visual` (and
 # `a11y`) are jobs that need their parts and fail unless every part passed,
-# so the ruleset's required checks (verify, ui, visual, build-macos)
+# so main's ruleset, which requires `verify` before any pull request
+# merges (D-199), and the checks named here
 # apply unchanged. build-windows runs and reports, but is advisory until
 # 0.6, the first Windows release (D-52); then it gates again. build-linux
 # and static (Rust)'s three clippy steps (Linux runners) run and report,
@@ -22,19 +23,20 @@ name: CI
 # skipped by its `if:` reports success to the ruleset, so a docs-only
 # change passes every required check with only the lints run.
 
-# CI runs after a merge to main, never on a pull request (the maintainer,
-# 2026-12-14): a release branch takes many pushes while its work lands,
-# and a run on each one spent GitHub's runners on commits nobody merges.
-# The gate before a merge is local: the pre-push hook's preflight on every
-# push to release/*, and the full preflight on a still tree before the
-# merge (docs/RELEASING.md). What only GitHub's runners prove (Linux,
-# Windows, the release candidate's build) is proven here after the merge;
-# anything red is fixed on the release branch and merged again, and
-# Nightly builds only a commit this workflow passed (nightly.yml's
-# ci-green job). The pull-request branches below (`pull_request` events,
-# a PR's base) stay for a run started by hand on one and are otherwise
-# idle.
+# Every pull request into main runs here before it may merge, and main
+# runs again after the merge (the maintainer's release model, 2026-12-18,
+# D-199): each feature or fix is its own branch and merges into main as
+# soon as its pull request is green, and Nightly cuts a version from main
+# (nightly.yml). A pull request runs what its change needs (`plan`, D-99
+# point 2), on GitHub's free runners for a public repository, macOS for
+# what ships; `just merge` (scripts/merge_pr.sh) merges only a head
+# whose `verify` passed here and whose `--static` passed locally. A push
+# to main is a full run, so Nightly builds only a commit every gate
+# passed (nightly.yml's ci-green job). A pull request from a fork runs
+# with a read-only token and no secret (nothing here uses one).
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   # Every night every job runs on main whatever the push skipped (below),
@@ -63,13 +65,11 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: short
   # A full run: every gate must run and pass, none may be skipped as
-  # unaffected. Every push and weekly run, every pull request into a
-  # release/* branch, and every release/* pull request (a release is
-  # proved whole). Other pull requests, into main included, run what
-  # their change needs (D-99 point 2). Worked out from the event itself,
-  # not from `plan`, so the jobs that judge the run (verify, visual, a11y,
-  # full-run) don't trust the job they judge.
-  FULL: ${{ github.event_name != 'pull_request' || startsWith(github.base_ref, 'release/') || startsWith(github.head_ref, 'release/') }}
+  # unaffected. Every push to main and every nightly run; a pull request
+  # runs what its change needs (D-99 point 2). Worked out from the event
+  # itself, not from `plan`, so the jobs that judge the run (verify,
+  # visual, a11y, full-run) don't trust the job they judge.
+  FULL: ${{ github.event_name != 'pull_request' }}
 
 # The token reads only (CodeQL actions/missing-workflow-permissions): the
 # visual job reads the PR's body; a job needing more says so itself.
@@ -318,14 +318,6 @@ jobs:
         run: |
           python3 scripts/visual_specs_check.py --selftest
           python3 scripts/visual_specs_check.py
-      # Report only (D-99): a release's scope is open while it is built and
-      # tried on nightly and beta; only the Stable promotion fails on it
-      # (promote.yml).
-      - name: What of the release's roadmap scope is still open (release_scope.py, report only)
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/') }}
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: python3 scripts/release_scope.py report "${HEAD_REF#release/}"
 
   # The Rust static checks, when the change builds (plan): fmt, clippy
   # (three variants), rustdoc, the generated stats types, cargo-deny,
@@ -435,14 +427,262 @@ jobs:
             target
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
 
+  # CI's tests gate on macOS, what ships (D-52, 2026-12-17: every release
+  # so far is Mac-only); the same tests run on Linux below, advisory.
+  # AIJ_NO_KEYCHAIN: no test build touches a keychain on the runner (its
+  # login keychain would prompt; crates/juggler-platform/src/keychain.rs).
+  #
   # The test binaries, built once (cargo-nextest's archive) for the
   # partitions below, which wait for this whole job: nothing else runs here.
   rust-build:
     name: tests (build)
     needs: plan
     if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'rust-build')
+    runs-on: macos-latest
+    timeout-minutes: 75
+    # The archive's sha256, which every test shard checks its copy against
+    # before nextest reads it (AJ-E826).
+    outputs:
+      archive_sha256: ${{ steps.archive-digest.outputs.sha256 }}
+    env:
+      # No debug info: a failing test still names its file and line (the
+      # panic carries them), and the archive every partition downloads is
+      # a fraction of the size (#198).
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      AIJ_NO_KEYCHAIN: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # The dependencies of the test build ("-d0": no debug info, above).
+      # Only theirs: the workspace's own crates rebuild on every checkout
+      # anyway (new files), so they are left out before saving.
+      - name: Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-tests-cargo-d0-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: ${{ runner.os }}-tests-cargo-d0-
+      - name: Install cargo-nextest (release binary, checked)
+        env:
+          NEXTEST: cargo-nextest-0.9.146-universal-apple-darwin.tar.gz
+          NEXTEST_SHA256: 39785160b3c2f6ed9a765049cf4fa79f3b39aa02eb7598a5a0e2a1a0b9ffb9a8
+          NEXTEST_URL: https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.146
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl --proto '=https' --tlsv1.2 -fsSLo "$RUNNER_TEMP/$NEXTEST" "$NEXTEST_URL/$NEXTEST"
+          echo "$NEXTEST_SHA256  $RUNNER_TEMP/$NEXTEST" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/$NEXTEST" -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # The Swift bridge's binaries load @rpath/libswift_Concurrency.dylib.
+      # The runner has full Xcode, so the OS's copy (the dyld shared cache)
+      # answers through /usr/lib/swift on the rpath, as every local build
+      # sets it (scripts/ensure_swift_runtime.sh). The same flags in every
+      # macOS test job, so nothing builds twice.
+      - name: The Swift runtime on the rpath (as the local build)
+        run: ./scripts/ensure_swift_runtime.sh >> "$GITHUB_ENV"
+      - name: Build every test binary once
+        run: cargo nextest archive --workspace --archive-file "$RUNNER_TEMP/nextest.tar.zst"
+      - name: The generated TypeScript types match the Rust (AJ-E2011)
+        run: |
+          cargo nextest run --archive-file "$RUNNER_TEMP/nextest.tar.zst" --workspace-remap . -E 'test(/export_bindings/)' --no-tests=warn
+          ./scripts/ts_types_fresh.sh
+      - name: The archive's digest, for the shards' check (AJ-E826)
+        id: archive-digest
+        run: |
+          set -euo pipefail
+          sha="$(shasum -a 256 "$RUNNER_TEMP/nextest.tar.zst" | cut -d' ' -f1)"
+          echo "test archive: $(wc -c <"$RUNNER_TEMP/nextest.tar.zst") bytes, sha256 $sha"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nextest-archive
+          path: ${{ runner.temp }}/nextest.tar.zst
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      # The dependencies only, from main only (scripts/ci/cache_keep_deps.sh;
+      # AJ-E2020 R5). dev-bridge reads this cache too.
+      - name: Keep the dependencies only
+        if: steps.cargo-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        run: ./scripts/ci/cache_keep_deps.sh target/debug
+      - name: Save the Cargo cache (the dependencies, main only)
+        if: steps.cargo-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+      - name: Room left on the runner
+        shell: bash
+        run: |
+          free=$(df -g / | awk 'NR==2 {print $4}')
+          echo "Free after the test build: ${free} GB"
+          if [ "$free" -lt 10 ]; then
+            echo "::warning::Only ${free} GB free after the test build (#198 ran out)."
+          fi
+
+  # Every test, in four slices of the one build (nextest's `slice`: the
+  # tests dealt out in turn, so a serial group spreads over all four;
+  # `hash` left one partition with twice the others' work). Four, not six:
+  # a public repository runs at most five macOS jobs at once, and
+  # build-macos and the release candidate's want theirs. A process per
+  # test; .config/nextest.toml keeps the ones that share a resource or time
+  # the clock apart, and never retries.
+  rust-test:
+    name: tests (${{ matrix.partition }}/4)
+    needs: [plan, rust-build]
+    if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'rust-test')
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      AIJ_NO_KEYCHAIN: "1"
+    # actions: read lets the archive check fetch this run's artifact again.
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2, 3, 4]
+    steps:
+      # The same path as the build's checkout: the tests reach their
+      # fixtures through the paths they were compiled with.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install cargo-nextest (release binary, checked)
+        env:
+          NEXTEST: cargo-nextest-0.9.146-universal-apple-darwin.tar.gz
+          NEXTEST_SHA256: 39785160b3c2f6ed9a765049cf4fa79f3b39aa02eb7598a5a0e2a1a0b9ffb9a8
+          NEXTEST_URL: https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.146
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          curl --proto '=https' --tlsv1.2 -fsSLo "$RUNNER_TEMP/$NEXTEST" "$NEXTEST_URL/$NEXTEST"
+          echo "$NEXTEST_SHA256  $RUNNER_TEMP/$NEXTEST" | shasum -a 256 -c -
+          tar -xzf "$RUNNER_TEMP/$NEXTEST" -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # Some tests read the dependency graph (`cargo metadata --offline`,
+      # trust.rs): the crates, as locked, without building them. The
+      # local-model helper's own workspace too: trust.rs holds it to the
+      # same network list through its own lock (D-131), and offline it
+      # can't resolve a crate the cache doesn't hold.
+      - name: Crates, exactly as locked
+        run: |
+          cargo fetch --locked
+          cargo fetch --locked --manifest-path crates/juggler-local-ai/Cargo.toml
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: nextest-archive
+          path: ${{ runner.temp }}
+      # AJ-E826: the copy is checked against the build's digest and fetched
+      # again, up to 3 tries in all, before nextest reads it.
+      - name: The test archive arrived whole
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE_SHA256: ${{ needs.rust-build.outputs.archive_sha256 }}
+        run: ./scripts/ci/test_archive.sh "$RUNNER_TEMP/nextest.tar.zst" "$ARCHIVE_SHA256"
+      # The Swift bridge's binaries load @rpath/libswift_Concurrency.dylib.
+      # The runner has full Xcode, so the OS's copy (the dyld shared cache)
+      # answers through /usr/lib/swift on the rpath, as every local build
+      # sets it (scripts/ensure_swift_runtime.sh). The same flags in every
+      # macOS test job, so nothing builds twice.
+      - name: The Swift runtime on the rpath (as the local build)
+        run: ./scripts/ensure_swift_runtime.sh >> "$GITHUB_ENV"
+      # The archive unpacks into target/ here, where the build had it.
+      # --no-fail-fast: every failing test in one run (#198 took four runs
+      # to show four problems). Outside a full run, only the tests of the
+      # packages the change can affect (plan's filter; a slice may then
+      # have none).
+      - name: Tests, partition ${{ matrix.partition }} of 4 (no retries)
+        env:
+          PARTITION: ${{ matrix.partition }}
+          TESTS: ${{ needs.plan.outputs.tests }}
+        run: |
+          mkdir -p target/tmp
+          filter=()
+          if [ -n "$TESTS" ]; then filter=(-E "$TESTS" --no-tests=pass); echo "Only: $TESTS"; fi
+          cargo-nextest nextest run --archive-file "$RUNNER_TEMP/nextest.tar.zst" --workspace-remap . --extract-to . --extract-overwrite --partition "slice:$PARTITION/4" --profile ci --no-fail-fast "${filter[@]}"
+          ./scripts/leaked_fixtures.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: junit-tests-${{ matrix.partition }}
+          path: target/nextest/ci/junit.xml
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The doctests (nextest doesn't run them), the read-only test bridge's
+  # tests, and the proof it never ships (docs/qa/DEV-BRIDGE.md): beside
+  # the test build, so the partitions don't wait for them.
+  dev-bridge:
+    name: doctests, dev-bridge
+    needs: plan
+    if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'dev-bridge')
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      # As the test build, whose cache this job reads.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      AIJ_NO_KEYCHAIN: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # The test build's cache (its dependencies are this build's), read only.
+      - name: Cargo cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-tests-cargo-d0-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: ${{ runner.os }}-tests-cargo-d0-
+      # The Swift bridge's binaries load @rpath/libswift_Concurrency.dylib.
+      # The runner has full Xcode, so the OS's copy (the dyld shared cache)
+      # answers through /usr/lib/swift on the rpath, as every local build
+      # sets it (scripts/ensure_swift_runtime.sh). The same flags in every
+      # macOS test job, so nothing builds twice.
+      - name: The Swift runtime on the rpath (as the local build)
+        run: ./scripts/ensure_swift_runtime.sh >> "$GITHUB_ENV"
+      - name: Doctests
+        run: cargo test --workspace --doc
+      - name: Test bridge's tests, read-only and with the lab write mode (Dev builds only)
+        run: |
+          cargo test -p juggler-app --features dev-bridge --lib dev_bridge
+          cargo test -p juggler-app --features lab-bridge --lib dev_bridge
+      - name: The bridge never ships
+        run: ./scripts/dev_bridge_check.sh
+      - name: The Floor's harness and test input (AJ-E3514), tested and never shipped
+        run: |
+          cargo test -p juggler-app --features floor-harness --lib floor::drive
+          ./scripts/floor_harness_check.sh
+
+  # The same tests on Linux, advisory until Linux's first release (D-52):
+  # every release so far is Mac-only, so a test that fails only on Linux
+  # never fails `verify` or holds a Nightly or Beta; the macOS jobs above
+  # gate. Each reports, with `continue-on-error: true`; then they gate
+  # again. The test binaries, built once for the six Linux partitions.
+  rust-build-linux:
+    name: tests (build, Linux)
+    needs: plan
+    if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'rust-build-linux')
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Advisory until Linux's first release (D-52); then it gates again.
+    continue-on-error: true
     # The archive's sha256, which every test shard checks its copy against
     # before nextest reads it (AJ-E826).
     outputs:
@@ -502,13 +742,13 @@ jobs:
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: nextest-archive
+          name: nextest-archive-linux
           path: ${{ runner.temp }}/nextest.tar.zst
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
       # The dependencies only, from main only (scripts/ci/cache_keep_deps.sh;
-      # AJ-E2020 R5). dev-bridge and build-linux read this cache too.
+      # AJ-E2020 R5). dev-bridge-linux and build-linux read this cache too.
       - name: Keep the dependencies only
         if: steps.cargo-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
         run: ./scripts/ci/cache_keep_deps.sh target/debug
@@ -531,17 +771,15 @@ jobs:
             echo "::warning::Only ${free} GB free after the test build (#198 ran out)."
           fi
 
-  # Every test, in six slices of the one build (nextest's `slice`: the
-  # tests dealt out in turn, so a serial group spreads over all six; `hash`
-  # left one partition with twice the others' work). A process per test;
-  # .config/nextest.toml keeps the ones that share a resource or time the
-  # clock apart, and never retries.
-  rust-test:
-    name: tests (${{ matrix.partition }}/6)
-    needs: [plan, rust-build]
-    if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'rust-test')
+  # Every test on Linux, in six slices of the one build (as the macOS ones).
+  rust-test-linux:
+    name: tests (${{ matrix.partition }}/6, Linux)
+    needs: [plan, rust-build-linux]
+    if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'rust-test-linux')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Advisory until Linux's first release (D-52); then it gates again.
+    continue-on-error: true
     # actions: read lets the archive check fetch this run's artifact again.
     permissions:
       contents: read
@@ -582,7 +820,7 @@ jobs:
           cargo fetch --locked --manifest-path crates/juggler-local-ai/Cargo.toml
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: nextest-archive
+          name: nextest-archive-linux
           path: ${{ runner.temp }}
       # AJ-E826: run 49150131866's shards 3, 5 and 6 got a cut-short copy
       # ("incomplete frame") while the download step said success. The
@@ -591,7 +829,8 @@ jobs:
       - name: The test archive arrived whole
         env:
           GH_TOKEN: ${{ github.token }}
-          ARCHIVE_SHA256: ${{ needs.rust-build.outputs.archive_sha256 }}
+          ARCHIVE_SHA256: ${{ needs.rust-build-linux.outputs.archive_sha256 }}
+          AIJ_TEST_ARCHIVE_NAME: nextest-archive-linux
         run: ./scripts/ci/test_archive.sh "$RUNNER_TEMP/nextest.tar.zst" "$ARCHIVE_SHA256"
       # The archive unpacks into target/ here, where the build had it.
       # --no-fail-fast: every failing test in one run (#198 took four runs
@@ -611,20 +850,20 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: junit-tests-${{ matrix.partition }}
+          name: junit-tests-linux-${{ matrix.partition }}
           path: target/nextest/ci/junit.xml
           retention-days: 14
           if-no-files-found: ignore
 
-  # The doctests (nextest doesn't run them), the read-only test bridge's
-  # tests, and the proof it never ships (docs/qa/DEV-BRIDGE.md): beside
-  # the test build, so the partitions don't wait for them.
-  dev-bridge:
-    name: doctests, dev-bridge
+  # The doctests, the test bridge's tests and its never-ships check, on Linux.
+  dev-bridge-linux:
+    name: doctests, dev-bridge (Linux)
     needs: plan
-    if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'dev-bridge')
+    if: needs.plan.outputs.tested == '' && contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'dev-bridge-linux')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Advisory until Linux's first release (D-52); then it gates again.
+    continue-on-error: true
     env:
       # As the test build, whose cache this job reads.
       CARGO_PROFILE_DEV_DEBUG: "0"
@@ -733,7 +972,7 @@ jobs:
   # required check missing, which blocks the merge.
   verify:
     name: verify
-    needs: [plan, static, static-rust, rust-build, rust-test, dev-bridge, floor-gallery, ui, visual-shard, visual, a11y-shard, a11y, build-macos, rc-dev-app, rc-v49, rc-first-open, build-linux, build-windows]
+    needs: [plan, static, static-rust, rust-build, rust-test, dev-bridge, floor-gallery, ui, visual-shard, visual, a11y-shard, a11y, build-macos, rc-dev-app, rc-v49, rc-first-open, build-linux, build-windows, rust-build-linux, rust-test-linux, dev-bridge-linux]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -757,9 +996,10 @@ jobs:
             if $full == "true" then [] else
               keys - ["plan", "static", "visual", "a11y"] - $run end' <<<"$NEEDS")"
           # Advisory, reported here and never a failure: build-windows
-          # until 0.6, the first Windows release (D-52), and build-linux
-          # until Linux's first release (D-52); then each gates again.
-          advisory='["build-windows", "build-linux"]'
+          # until 0.6, the first Windows release (D-52), and the Linux build
+          # and tests until Linux's first release (D-52); then each gates
+          # again.
+          advisory='["build-windows", "build-linux", "rust-build-linux", "rust-test-linux", "dev-bridge-linux"]'
           echo "verify: advisory, not gating: $(jq -r --argjson adv "$advisory" '[to_entries[] | select(.key as $k | $adv | index($k)) | "\(.key): \(.value.result)"] | join(", ")' <<<"$NEEDS")." >> "$GITHUB_STEP_SUMMARY"
           failed="$(jq -r --argjson skip "$may_skip" --argjson adv "$advisory" 'to_entries
             | map(select(.key as $k | $adv | index($k) | not))
@@ -1273,8 +1513,6 @@ jobs:
           key: ${{ runner.os }}-rc-release-cargo-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: ${{ runner.os }}-rc-release-cargo-
       - name: The version it ships as (stamped; bundle_check holds the app to it)
-        env:
-          HEAD_REF: ${{ github.head_ref || github.ref_name }}
         run: ./scripts/ci/rc_version.sh
       # D-131: the local-model helper's own workspace builds offline
       # (scripts/build_local_ai_helper.sh), from crates fetched here.

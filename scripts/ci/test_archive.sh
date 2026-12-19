@@ -8,7 +8,8 @@
 # sha256 against the digest the build job reported for the file it
 # uploaded (rust-build's `archive_sha256` output), or, with no digest
 # given, `zstd -t` over the whole file. A failed check fetches the
-# artifact again (`gh run download`, this run's own `nextest-archive`),
+# artifact again (`gh run download`, this run's own `nextest-archive`, or
+# AIJ_TEST_ARCHIVE_NAME's: the advisory Linux run's `nextest-archive-linux`),
 # up to 3 tries in all counting the download step's; each try prints its
 # size and digest. The last failure stops with "the test archive arrived
 # incomplete" and both digests, never a nextest extraction error.
@@ -20,7 +21,7 @@
 # archive still fails the shard at once: this script runs before it.
 set -euo pipefail
 
-archive_name="nextest-archive"
+archive_name="${AIJ_TEST_ARCHIVE_NAME:-nextest-archive}"
 archive_tries=3
 
 digest_of() {

@@ -35,14 +35,16 @@ Work added for a later patch goes under its own sub-section of the
 minor's section (`### 0.4.2 — …`). `check 0.4.1` then needs the section's
 own rows and the sub-sections up to 0.4.1, not 0.4.2's; `check 0.4.2`
 needs all of them up to 0.4.2. A promotion (`--channel beta` or
-`--channel stable`) needs the whole section, every sub-section included:
-a line goes to Beta or Stable only with its planned scope complete (D-155,
-which extends D-85 to Beta).
+`--channel stable`) is measured against the whole section, every
+sub-section included.
 
-Only promotions are gated (D-155, amending D-99's Stable-only gate): a
-build's own check is reported, never enforced, because patch releases
-(x.y.1, x.y.2…) keep shipping to nightly for bugs and design changes
-while the minor's planned tasks are finished.
+Only a minor's first Stable is gated on completeness (D-199, amending
+D-155): a line's first Stable needs its planned scope complete (D-85).
+Nightly and Beta report it and are never held by it: features merge
+into main one by one and each night's version is where they stand, and
+Beta's bar is real use (3+ days on nightly) and the quality checks below,
+which still fail Beta. A later Stable on a minor that already has one
+(a `stable/vX.Y.*` tag) reports it too.
 
 Presence (ADR-0032, D-100) is the exception, on every channel from 0.4.2:
 `check x.y.z` fails unless docs/qa/evidence/presence/x.y.z.txt ends in a
@@ -88,9 +90,11 @@ the fidelity register's routes whose tool moved to a new major on this Mac,
 and the shape checks AI Juggler found failing, each to be re-checked in the
 lab before the release. It reports and never changes the exit code.
 
-CI reports it on a release pull request, the nightly before it builds a
-new minor (x.y.0), and promote.yml before beta; preflight prints its first
-line on release/* branches. promote.yml's Beta and Stable runs fail on it.
+The nightly reports it for the version it cuts (D-199: features merge
+into main one by one, and each night's version is held to the roadmap
+up to it), promote.yml's Beta reports it and only a minor's first Stable
+fails on it (D-199), and preflight prints
+its first line when a change touches the roadmap or the tasks.
 (The cause, 2026-11-06: 0.4.0 shipped to beta with all of E20 and part of
 E33 not built, because nothing compared the roadmap with the task
 statuses. D-83 then failed every release pull request on it; D-99 moved
@@ -557,7 +561,8 @@ def selftest() -> int:
         assert notes["AJ-E9901"] == ("superseded", "D-1") and "names nothing" in weak["AJ-E9902"], (notes, weak)
         assert notes["AJ-E9903"] == notes["AJ-E9904"] == ("later", "D-156"), notes
         got, text = check("beta")
-        assert got == 1 and "UNPROVEN  AJ-E9902" in text and "superseded AJ-E9901 (by D-1)" in text, text
+        assert got == 0 and "UNPROVEN  AJ-E9902" in text and "superseded AJ-E9901 (by D-1)" in text, text
+        assert "report only" in text, "Beta reports the scope, never held by it (D-199)"
         assert "at-stable AJ-E9904 (D-156)" in text and "OPEN" not in text, text
         # Stable takes them: rehearsed is done (AT-STABLE), unrehearsed open.
         _, wanted, open_, _, _, _, _, notes = scope("9.9", None, stable=True)
@@ -580,7 +585,7 @@ def selftest() -> int:
     finally:
         ROADMAP, TASKS, EVIDENCE, gate_lines = saved_roadmap, saved_tasks, saved, real_gate
 
-    # D-155: open scope fails a promotion, Beta or Stable.
+    # D-199: open scope fails only a minor's first Stable.
 
     real = scope
     real_gate = gate_lines
@@ -681,7 +686,7 @@ def selftest() -> int:
         for argv, want in [
             (["report", "9.9"], 0),
             (["check", "9.9.1"], 0),
-            (["check", "9.9.1", "--channel", "beta"], 1),
+            (["check", "9.9.1", "--channel", "beta"], 0),
             (["check", "9.9.1", "--channel", "stable"], 1),
         ]:
             out = io.StringIO()
@@ -699,6 +704,15 @@ def selftest() -> int:
         assert got["exit"] == 1 and got["channel"] == "stable", got
         assert got["tasks"] == [{"id": "AJ-E9", "title": "made up", "status": "TODO", "state": "open"}], got
         assert got["output"][0].startswith("release scope 9.9.1"), got
+        # A later Stable on a minor that already has one reports (D-199).
+        global first_stable
+        real_first = first_stable
+        first_stable = lambda minor: False  # noqa: E731
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                assert run(["check", "9.9.1", "--channel", "stable"]) == 0
+        finally:
+            first_stable = real_first
     finally:
         scope = real
         gate_lines = real_gate
@@ -730,8 +744,18 @@ def main() -> int:
     return run(args)
 
 
-# The channels a line is promoted to; each needs the minor complete (D-155).
+# The channels a line is promoted to; each is measured against the whole
+# minor, and only a minor's first Stable needs it complete (D-199).
 PROMOTIONS = ("beta", "stable")
+
+
+def first_stable(minor: str) -> bool:
+    """Whether a Stable of `minor` would be its first: no `stable/vX.Y.*`
+    tag yet (promote.yml checks out every tag)."""
+    import subprocess
+    tags = subprocess.run(["git", "-C", str(ROOT), "tag", "-l", f"stable/v{minor}.*"],
+                          capture_output=True, text=True, check=False).stdout
+    return not tags.strip()
 
 
 def run(args: list[str]) -> int:
@@ -749,8 +773,6 @@ def run(args: list[str]) -> int:
         print(__doc__)
         return 2
     mode, version = args
-    # A rebuilt release branch (release/X.Y.Z-<word>, D-101) is X.Y.Z.
-    version = re.sub(r"^(\d+\.\d+\.\d+)-[a-z0-9-]+$", r"\1", version)
     minor = ".".join(version.split(".")[:2])
     parts = version.split(".")
     # A patch is held to the patches up to it; a minor alone, or a
@@ -811,10 +833,11 @@ def run(args: list[str]) -> int:
         lines.append("release_scope: Bot's real-model check hasn't passed for this release (AJ-E3829).")
         code = 1
     if not (unprimed or unasked) and mode == "check" and (open_ or missing or unchecked or weak):
-        if not promotion:
-            # D-155: only a promotion is gated; a build's own check reports.
+        if not (channel == "stable" and first_stable(minor)):
+            # D-199: only a minor's first Stable is gated; Nightly, Beta
+            # and a later Stable report.
             lines.append(f"release_scope: {minor} is not complete yet; report only "
-                         "(a Beta or Stable promotion fails on it, D-155).")
+                         f"(only {minor}'s first Stable promotion fails on it, D-199).")
         else:
             lines.append(f"release_scope: {minor} is not complete. Finish the open tasks, or "
                          "list them under '**Deferred (D-NN):**' with the maintainer's decision.")

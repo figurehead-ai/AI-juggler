@@ -3,15 +3,20 @@
 a version may be promoted.
 
   promotion_rules.py check beta|stable FACTS.json   exit 0 = may promote
+  promotion_rules.py pick RELEASES.json NOW [SERVING] the Beta candidate
   promotion_rules.py --selftest
 
 promote.yml gathers the facts from GitHub and this decides, so the rules
 live in one tested place:
 
-- **Beta**: the build exists and no issue labelled `blocker` is open.
-  Beta is a promotion of the tested nightly, with no rebuild (D-99, from
-  0.4.1): the days of real use D-24 asked for before beta happen on the
-  beta build itself, and the full hand-walk comes before Stable.
+- **Beta**: the build exists, has been on Nightly at least BETA_MIN_DAYS
+  (3: D-199, the maintainer's release model, 2026-12-18: after a few days
+  of use the latest Nightly is promoted to Beta), and no issue labelled
+  `blocker` is open. Beta is a promotion of the used nightly, with no
+  rebuild (D-99, from 0.4.1); the full hand-walk comes before Stable.
+  `pick` names the candidate: the newest nightly that has had those days
+  and is newer than the version Beta serves now (promote.yml's Beta run
+  with no version asked for).
 - **Stable**: the version has been on beta for at least STABLE_MIN_DAYS
   (7, D-114; D-24 said 14), and no `blocker` issue is open. (Stable is
   also a deliberate act: the maintainer runs and approves it, and the
@@ -46,6 +51,7 @@ from pathlib import Path
 
 STABLE_MIN_DAYS = 7
 BLOCKER_FIX_MIN_DAYS = 3
+BETA_MIN_DAYS = 3
 
 
 def _when(raw: str | None) -> dt.datetime | None:
@@ -67,6 +73,8 @@ def failures(channel: str, facts: dict) -> list[str]:
         built = _when(facts.get("built_at"))
         if built is None:
             problems.append("no build date — is this an existing build?")
+        elif (age := _days(built, now)) < BETA_MIN_DAYS:
+            problems.append(f"on nightly for {age:.1f} days; beta needs {BETA_MIN_DAYS}+ days of use (D-199)")
     elif channel == "stable":
         problems += _stable(facts, now)
     else:
@@ -103,6 +111,34 @@ def _stable(facts: dict, now: dt.datetime) -> list[str]:
     return problems
 
 
+def _version(tag: str) -> tuple[int, int, int] | None:
+    parts = tag.removeprefix("v").split(".")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts) or not tag.startswith("v"):
+        return None
+    return int(parts[0]), int(parts[1]), int(parts[2])
+
+
+def pick(releases: list[dict], now: str, serving: str = "") -> str | None:
+    """The Beta candidate (D-199, D-138): the newest published vX.Y.Z build
+    with BETA_MIN_DAYS on nightly, newer than the version Beta serves now.
+    `releases` as `gh release list --json tagName,publishedAt,isDraft` gives
+    them."""
+    at = _when(now)
+    assert at is not None
+    floor = _version(f"v{serving.removeprefix('v')}") if serving else None
+    best: tuple[int, int, int] | None = None
+    for release in releases:
+        version = _version(release.get("tagName", ""))
+        published = _when(release.get("publishedAt"))
+        if version is None or published is None or release.get("isDraft"):
+            continue
+        if _days(published, at) < BETA_MIN_DAYS or (floor and version <= floor):
+            continue
+        if best is None or version > best:
+            best = version
+    return ".".join(map(str, best)) if best else None
+
+
 def check(channel: str, facts: dict) -> tuple[bool, str]:
     """(may promote, the report to print)."""
     problems = failures(channel, facts)
@@ -121,8 +157,25 @@ def selftest() -> int:
     now = "2026-10-30T12:00:00Z"
     ok, _ = check("beta", {"now": now, "built_at": "2026-10-26T12:00:00Z", "blockers": []})
     assert ok, "4 days old, no blocker"
-    ok, _ = check("beta", {"now": now, "built_at": "2026-10-30T11:00:00Z", "blockers": []})
-    assert ok, "an hour-old nightly may go to beta (D-99)"
+    ok, report = check("beta", {"now": now, "built_at": "2026-10-30T11:00:00Z", "blockers": []})
+    assert not ok and "0.0 days" in report and "3+" in report, "an hour-old nightly waits for its days of use (D-199)"
+    ok, report = check("beta", {"now": now, "built_at": "2026-10-28T12:00:00Z", "blockers": []})
+    assert not ok and "2.0 days" in report, report
+    ok, report = check("beta", {"now": now, "built_at": "2026-10-30T11:00:00Z", "blockers": [], "override": "security fix"})
+    assert ok and "OVERRIDDEN" in report, report
+    releases = [
+        {"tagName": "v0.5.12", "publishedAt": "2026-10-29T03:30:00Z"},
+        {"tagName": "v0.5.11", "publishedAt": "2026-10-27T03:30:00Z"},
+        {"tagName": "v0.5.10", "publishedAt": "2026-10-26T03:30:00Z"},
+        {"tagName": "v0.5.9", "publishedAt": "2026-10-20T03:30:00Z"},
+        {"tagName": "v0.5.13", "publishedAt": "2026-10-20T03:30:00Z", "isDraft": True},
+        {"tagName": "nightly-channel", "publishedAt": "2026-10-01T00:00:00Z"},
+    ]
+    assert pick(releases, now) == "0.5.11", "the newest with 3+ days, not the newest"
+    assert pick(releases, now, "0.5.9") == "0.5.11"
+    assert pick(releases, now, "0.5.11") is None, "nothing newer than what Beta serves"
+    assert pick(releases, now, "v0.5.10") == "0.5.11"
+    assert pick([], now) is None
     ok, report = check("beta", {"now": now, "built_at": None, "blockers": []})
     assert not ok and "existing build" in report, report
     ok, report = check(
@@ -168,6 +221,13 @@ def selftest() -> int:
 def main(args: list[str]) -> int:
     if args == ["--selftest"]:
         return selftest()
+    if len(args) in (3, 4) and args[0] == "pick":
+        chosen = pick(json.loads(Path(args[1]).read_text()), args[2], args[3] if len(args) == 4 else "")
+        if chosen is None:
+            print(f"no nightly newer than Beta's has had {BETA_MIN_DAYS}+ days of use", file=sys.stderr)
+            return 1
+        print(chosen)
+        return 0
     if len(args) == 3 and args[0] == "check":
         ok, report = check(args[1], json.loads(Path(args[2]).read_text()))
         print(report)

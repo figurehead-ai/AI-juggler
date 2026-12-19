@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# What a push needs (the maintainer, 2026-12-14: a push to a branch saves
-# work; the gate is the merge to main, and CI runs on main after it):
+# What a push needs (the maintainer, 2026-12-14 and D-199: a push to a
+# branch saves work and starts CI on its pull request; the gate is the
+# merge to main):
 # - To main: a commit `scripts/preflight.sh --full` passed (its stamp says
-#   `mode=full`). Release PRs reach main through scripts/release_merge.sh,
-#   which asks the same of the PR's head.
+#   `mode=full`). Nothing goes to main this way in the normal flow: pull
+#   requests reach main through scripts/merge_pr.sh (`just merge`), which
+#   asks for GitHub's CI on the head and this hook's static stamp.
 # - To any other branch: a commit some preflight passed (any mode), or
 #   else this hook runs `scripts/preflight.sh --static` on it here: the
 #   release notes, fmt, the lints, the dead- and copied-code check, and
@@ -19,6 +21,14 @@
 set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 STAMPS="$(git rev-parse --git-common-dir)/aij-preflight"
+# A hook runs with git's repo-local variables (GIT_DIR and the rest) set
+# for this repo, and a script that runs git in a scratch folder would act
+# on this repo instead (0.5.10: a selftest's `git init`, run by preflight
+# from this hook, made the shared repo bare). Drop them: everything below
+# finds the repo from its working tree.
+cd "$ROOT" || exit 1
+# shellcheck disable=SC2046 # one name a word, by design
+unset $(git rev-parse --local-env-vars)
 ZERO=0000000000000000000000000000000000000000
 status=0
 REFS="$(cat)"
