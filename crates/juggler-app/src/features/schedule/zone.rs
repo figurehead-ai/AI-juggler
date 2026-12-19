@@ -14,7 +14,7 @@ pub fn named_by_link(target: &str) -> Option<&str> {
 }
 
 /// The user's local time zone now (0.5.11: the zone a test pinned for its
-/// thread, [`juggler_core::clock::pin`], when it pinned one).
+/// thread, `juggler_core::clock::pin`, when it pinned one).
 #[must_use]
 pub fn local() -> TimeZone {
     if let Some(zone) = juggler_core::clock::pinned_zone().and_then(|n| TimeZone::get(&n).ok()) {

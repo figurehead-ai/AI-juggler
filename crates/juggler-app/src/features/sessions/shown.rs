@@ -59,7 +59,7 @@ pub fn session_unlisted<S: std::hash::BuildHasher>(
 /// Why the rail and Home don't list a conversation-index session (`None`:
 /// they do): the app it is open in (its first place) is turned off in
 /// Settings › Desktop apps (`hidden_apps`,
-/// [`crate::features::notifications::needs::hidden_apps`]).
+/// `crate::features::notifications::needs::hidden_apps`).
 #[must_use]
 pub fn conversation_unlisted<S: std::hash::BuildHasher>(
     row: &ConversationInfo,

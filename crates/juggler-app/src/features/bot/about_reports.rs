@@ -328,7 +328,7 @@ fn next_words(state: &Arc<AppState>, now_ms: i64, time: &dyn Fn(i64) -> String) 
 
 /// Bot v3 §3.1: the `<now>` block's facts besides the clock, a line
 /// each: quiet hours (and whether now is inside them) and the next
-/// report, as [`next_words`] says it.
+/// report, as `next_words` says it.
 #[must_use]
 pub fn now_facts(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
     let mut out = Vec::new();

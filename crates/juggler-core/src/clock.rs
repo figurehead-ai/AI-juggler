@@ -7,7 +7,7 @@
 //! 5:33 AM", "resets at 3:31 AM", quiet hours and the next report all
 //! moved with the hour the run started; and records written in the same
 //! millisecond took their order from random ids. A test pins, for its
-//! own thread only ([`pin`]):
+//! own thread only (`pin`):
 //! - **the time**: the first read gives the pinned instant and each read
 //!   after it one millisecond more, so the run's reads come out the same
 //!   every run and two writes never share a time unless one read is used

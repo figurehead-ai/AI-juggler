@@ -173,7 +173,7 @@ fn on_screen(storage: &Storage, counted: &Members) -> AppResult<Vec<OnScreen>> {
         .collect())
 }
 
-/// Every pool as the Pools screen reads it ([`on_screen`]): what a look-up
+/// Every pool as the Pools screen reads it (`on_screen`): what a look-up
 /// by name reads (a pool the screen doesn't list is found only by its
 /// name, never listed or counted).
 ///
@@ -185,7 +185,7 @@ pub fn pools_on_screen(storage: &Storage) -> AppResult<Vec<OnScreen>> {
 }
 
 /// 0.5.6 (finding 4a): the pools the Pools screen lists, the one rule
-/// Bot and the screen share ([`on_screen`]): the user's own pools, and a
+/// Bot and the screen share (`on_screen`): the user's own pools, and a
 /// project's pool only while it holds a session (archived ones aside) or
 /// a watched session. Each project's "· all sessions" pool exists from
 /// the start, so a Mac with 82 projects has 82 of them, empty; the
