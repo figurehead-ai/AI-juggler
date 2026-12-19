@@ -23,6 +23,7 @@ export function LoadingState({
   empty,
   onRetry,
   failed,
+  className = "",
   children,
 }: {
   state: LoadState;
@@ -46,11 +47,14 @@ export function LoadingState({
   /** The error's own sentence, when the read knows why it failed
    * (default "Couldn't load <what>."). */
   failed?: string;
+  /** The loading area's own size, so its skeleton takes the place its
+   * content will ("h-full" for a screen that fills the window). */
+  className?: string;
   children: ReactNode;
 }): JSX.Element {
   if (state === "loading") {
     return (
-      <div className="relative flex flex-col" aria-busy="true" data-testid="loading-state" data-state="loading">
+      <div className={`relative flex flex-col ${className}`} aria-busy="true" data-testid="loading-state" data-state="loading">
         {skeleton}
         {slow && <SlowNote place={slowPlace}>{slowWords ?? `Still loading ${what}…`}</SlowNote>}
       </div>

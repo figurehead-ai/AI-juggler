@@ -120,6 +120,9 @@ export function HomeLoading() {
       state="loading"
       slow={slow}
       what="Home"
+      // The loaded Home fills the window: its reading column runs to the
+      // bottom, so the skeleton's does too (no shift when Home lands).
+      className="h-full min-h-0"
       skeleton={
         <output
           ref={measure}
