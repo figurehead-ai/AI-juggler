@@ -83,6 +83,54 @@ pub(crate) struct Case {
     /// 0.5.9: what the store must hold after the turns (a must-pass row's
     /// **Stored:**), read by code, never from the reply's words.
     pub stored: Option<Stored>,
+    /// 0.5.11 (D-200): the row's key for the gate's scorer; `None` for the
+    /// persona files' own questions, which are read, not scored.
+    pub key: Option<Key>,
+}
+
+/// 0.5.11 (D-200, the gate scores every row): what a scored row's answer
+/// must say and what fails it, in the bank file's words, and whether it
+/// is a complaint row, where any failure blocks the release.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Key {
+    /// Its "Must say" cell.
+    pub must: String,
+    /// Its "Fails if" cell.
+    pub fails_if: String,
+    /// One of the rows the header's **Complaint rows** line names.
+    pub complaint: bool,
+}
+
+impl Key {
+    /// The key of a row's `rest` cells (Must say, Fails if).
+    pub(crate) fn of(id: &str, rest: &[String], complaints: &[String]) -> Self {
+        Self {
+            must: rest.first().cloned().unwrap_or_default(),
+            fails_if: rest.get(1).cloned().unwrap_or_default(),
+            complaint: complaints.iter().any(|c| c == id),
+        }
+    }
+}
+
+/// The rows a file's **Complaint rows** line names (`1–8, 42, 65`), as
+/// ids; empty when it has none.
+pub(crate) fn complaints(text: &str) -> Vec<String> {
+    let Some(line) = text.lines().find(|l| l.starts_with("**Complaint rows**")) else {
+        return Vec::new();
+    };
+    let list = line.rsplit_once("):").map_or(line, |(_, l)| l);
+    let mut out = Vec::new();
+    for part in list.trim().trim_end_matches('.').split(',') {
+        let part = part.trim();
+        if let Some((a, b)) = part.split_once('\u{2013}') {
+            if let (Ok(a), Ok(b)) = (a.parse::<u32>(), b.parse::<u32>()) {
+                out.extend((a..=b).map(|n| n.to_string()));
+            }
+        } else if !part.is_empty() {
+            out.push(part.to_owned());
+        }
+    }
+    out
 }
 
 /// A must-pass row's expectation on what Bot stored (0.5.9, rows 63–64):
@@ -214,6 +262,10 @@ fn persona_of(word: &str) -> Option<&'static str> {
     let word = word.split('(').next().unwrap_or("").trim().to_lowercase();
     match word.as_str() {
         "any" => Some("maya"),
+        // 0.5.11 (D-200): rows 74 and 76 to 87 named fixtures the bank
+        // didn't know, and dropped out with no word.
+        "the gate's first fixture" => Some("gate"),
+        "maintainer" => Some("maintainer"),
         other => FILES.iter().map(|(p, _, _)| *p).find(|p| *p == other),
     }
 }
@@ -248,6 +300,7 @@ fn typed(cell: &str) -> String {
 fn must_pass() -> Vec<Case> {
     let mut by_item: Vec<(String, Vec<String>)> = Vec::new();
     let mut out = Vec::new();
+    let complaints = complaints(MUST_PASS);
     for row in MUST_PASS.lines().filter_map(cells) {
         let [id, question, places, rest @ ..] = row.as_slice() else {
             continue;
@@ -284,6 +337,7 @@ fn must_pass() -> Vec<Case> {
         turns.push(asked);
         by_item.push((id.clone(), turns.clone()));
         let stored = rest.first().and_then(|must| Stored::parse(must));
+        let key = Key::of(id, rest, &complaints);
         for part in places.split(". ") {
             let Some((who, screens)) = part.split_once(" \u{b7} ") else {
                 continue;
@@ -297,10 +351,22 @@ fn must_pass() -> Vec<Case> {
                         screen: Screen::parse(screen),
                         turns: turns.clone(),
                         stored: stored.clone(),
+                        key: Some(key.clone()),
                     });
                 }
             }
         }
+        // 0.5.11 (D-200): every row on the long-running fixture too, from
+        // the Bot page, judged by its intent against that fixture's truth.
+        out.push(Case {
+            set: "must",
+            id: id.clone(),
+            persona: "longrun",
+            screen: Screen::Bot,
+            turns,
+            stored,
+            key: Some(key),
+        });
     }
     out
 }
@@ -336,6 +402,7 @@ fn persona_cases(persona: &'static str, letter: char, text: &str) -> Vec<Case> {
                         screen,
                         turns: Vec::new(),
                         stored: None,
+                        key: None,
                     });
                 } else if line.chars().next().is_some_and(|c| c.is_ascii_digit())
                     && let Some(turn) = quoted(line)
@@ -357,6 +424,7 @@ fn persona_cases(persona: &'static str, letter: char, text: &str) -> Vec<Case> {
                         screen: Screen::parse(screen),
                         turns: vec![typed_words.clone()],
                         stored: None,
+                        key: None,
                     });
                 }
             }
@@ -373,6 +441,7 @@ fn persona_cases(persona: &'static str, letter: char, text: &str) -> Vec<Case> {
                         screen: Screen::Home,
                         turns: vec![typed(words)],
                         stored: None,
+                        key: None,
                     });
                 }
             }
@@ -394,9 +463,10 @@ pub(crate) fn all() -> Vec<Case> {
     out
 }
 
-/// The bank reads its files whole: 68 must-pass items asked on their
-/// screens (rows 56–62 are the report day's, judged by its own run; rows
-/// 63–65 are judged by what Bot stored, too),
+/// The bank reads its files whole: 80 must-pass items asked on their
+/// screens and on the long-running fixture (rows 56–62 are the report
+/// day's, judged by its own run; rows 63–65 are judged by what Bot
+/// stored, too),
 /// 27 conversations of 113 turns, 156 single questions, 16 mood rows.
 #[test]
 fn the_bank_is_read_whole_and_verbatim() {
@@ -404,7 +474,7 @@ fn the_bank_is_read_whole_and_verbatim() {
     let of = |set: &str| cases.iter().filter(|c| c.set == set).collect::<Vec<_>>();
     let items: std::collections::BTreeSet<&str> =
         of("must").iter().map(|c| c.id.as_str()).collect();
-    assert_eq!(items.len(), 68, "{items:?}");
+    assert_eq!(items.len(), 80, "{items:?}");
     assert!(
         !items
             .iter()
@@ -415,6 +485,7 @@ fn the_bank_is_read_whole_and_verbatim() {
     // other row does.
     let stored: Vec<(&str, &Stored)> = of("must")
         .iter()
+        .filter(|c| c.persona != "longrun")
         .filter_map(|c| c.stored.as_ref().map(|s| (c.id.as_str(), s)))
         .collect();
     assert_eq!(
@@ -486,4 +557,69 @@ fn the_bank_is_read_whole_and_verbatim() {
             .iter()
             .all(|c| c.screen != Screen::Named(String::new()))
     );
+}
+
+/// 0.5.11 (D-200, the gate scores every row): every numbered must-pass
+/// row is a scored case on at least one fixture and on the long-running
+/// one, or a report row the report day's own run judges; every Bot memory
+/// v2 row (V1 to V7) is a case; the header's count is the rows'; the
+/// complaint rows are rows. Before this, rows 74 and 76 to 87 named
+/// fixtures the bank didn't know and dropped out with no word.
+#[test]
+fn every_must_pass_row_is_scored() {
+    let cases = all();
+    let mut rows = Vec::new();
+    let mut unscored = Vec::new();
+    for row in MUST_PASS.lines().filter_map(cells) {
+        let [id, question, ..] = row.as_slice() else {
+            continue;
+        };
+        if id.parse::<u32>().is_err() {
+            continue;
+        }
+        rows.push(id.clone());
+        if question.starts_with('(') {
+            continue;
+        }
+        let on = |persona: &str| {
+            cases.iter().any(|c| {
+                c.set == "must"
+                    && &c.id == id
+                    && (persona.is_empty() || c.persona == persona)
+                    && c.key.is_some()
+            })
+        };
+        let fixtures = cases
+            .iter()
+            .filter(|c| c.set == "must" && &c.id == id && c.persona != "longrun")
+            .count();
+        if fixtures == 0 || !on("longrun") {
+            unscored.push(id.clone());
+        }
+    }
+    assert!(unscored.is_empty(), "rows scored nowhere: {unscored:?}");
+    let head: usize = MUST_PASS
+        .lines()
+        .next()
+        .and_then(|l| l.rsplit_once('(')?.1.strip_suffix(')')?.parse().ok())
+        .unwrap();
+    assert_eq!(rows.len(), head, "the header's count is the rows'");
+    let complaints = complaints(MUST_PASS);
+    assert!(complaints.len() >= 10, "{complaints:?}");
+    assert!(
+        complaints.iter().all(|c| rows.contains(c)),
+        "every complaint row is a row: {complaints:?}"
+    );
+    assert!(
+        cases
+            .iter()
+            .any(|c| c.key.as_ref().is_some_and(|k| k.complaint) && c.id == "42"),
+        "row 42 is a complaint row"
+    );
+    let memory: std::collections::BTreeSet<&str> = cases
+        .iter()
+        .filter(|c| c.set == "memory" && c.key.is_some())
+        .map(|c| c.id.as_str())
+        .collect();
+    assert_eq!(memory.len(), 7, "V1 to V7: {memory:?}");
 }

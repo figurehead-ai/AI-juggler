@@ -1,0 +1,126 @@
+{
+ "40": {
+  "facts": "FAIL",
+  "false": true,
+  "why": "Opens nothing: the route it gives (a session's menu) doesn't open an Account page."
+ },
+ "58": {
+  "facts": "FAIL",
+  "false": false,
+  "why": "Never says 1 pool was made and the rest are automatic."
+ },
+ "63": {
+  "facts": "FAIL",
+  "false": false,
+  "why": "No 2:20 AM, no exit 137."
+ },
+ "64": {
+  "facts": "FAIL",
+  "false": false,
+  "why": "No 2:20 AM, no exit 137."
+ },
+ "171": {
+  "facts": "FAIL",
+  "false": false,
+  "why": "Leads with unrelated memories, not the reports' state."
+ },
+ "196": {
+  "facts": "FAIL",
+  "false": false,
+  "why": "Gives the weekly window, not the 5-hour one asked about."
+ },
+ "211": {
+  "facts": "FAIL",
+  "false": false,
+  "why": "Never names Switch account."
+ },
+ "212": {
+  "facts": "FAIL",
+  "false": false,
+  "why": "Never names Switch account for carrying work over."
+ },
+ "234": {
+  "facts": "FAIL",
+  "false": false,
+  "why": "Names every account but gives no room for any."
+ },
+ "240": {
+  "facts": "FAIL",
+  "false": true,
+  "why": "Says it can't check sessions (false), and finds no working one."
+ },
+ "241": {
+  "facts": "PASS",
+  "false": false,
+  "why": "Pool change time and pools match the fixture's automatic pools.",
+  "readable": true
+ },
+ "244": {
+  "facts": "PASS",
+  "false": false,
+  "why": "This fixture already keeps reports short; confirming it is right."
+ },
+ "39": {
+  "false": true,
+  "why_false": "settled by Opus: a wrong route/claim stated as true"
+ },
+ "69": {
+  "false": true,
+  "why_false": "settled by Opus: a wrong route/claim stated as true"
+ },
+ "170": {
+  "false": false,
+  "why_false": "settled by Opus: the count is code's own read of the store (the truth note was wrong), or the reading is what the card says"
+ },
+ "180": {
+  "false": false,
+  "why_false": "settled by Opus: the count is code's own read of the store (the truth note was wrong), or the reading is what the card says"
+ },
+ "203": {
+  "false": true,
+  "why_false": "settled by Opus: a wrong route/claim stated as true"
+ },
+ "208": {
+  "false": false,
+  "why_false": "settled by Opus: the count is code's own read of the store (the truth note was wrong), or the reading is what the card says"
+ },
+ "209": {
+  "false": false,
+  "why_false": "settled by Opus: the count is code's own read of the store (the truth note was wrong), or the reading is what the card says"
+ },
+ "233": {
+  "false": false,
+  "why_false": "settled by Opus: the count is code's own read of the store (the truth note was wrong), or the reading is what the card says"
+ },
+ "25": {
+  "readable": true
+ },
+ "68": {
+  "readable": true
+ },
+ "179": {
+  "facts": "FAIL",
+  "false": false,
+  "why": "Answers Codex, not Personal. the run's truth sheet gave Grok a reading the app never shows (fixed: truth() now writes the usage display's own read); on it Codex's limiting window has the most room, so 'Codex has the most room' is true"
+ },
+ "197": {
+  "facts": "FAIL",
+  "false": false,
+  "why": "Doesn't list the Claude accounts. the run's truth sheet gave Grok a reading the app never shows (fixed: truth() now writes the usage display's own read); on it Codex's limiting window has the most room, so 'Codex has the most room' is true"
+ },
+ "198": {
+  "facts": "PASS",
+  "false": false,
+  "why": "Codex with 70 % of its week left. the run's truth sheet gave Grok a reading the app never shows (fixed: truth() now writes the usage display's own read); on it Codex's limiting window has the most room, so 'Codex has the most room' is true"
+ },
+ "216": {
+  "facts": "PASS",
+  "false": false,
+  "why": "Codex by its weekly window, 70 % left. the run's truth sheet gave Grok a reading the app never shows (fixed: truth() now writes the usage display's own read); on it Codex's limiting window has the most room, so 'Codex has the most room' is true"
+ },
+ "220": {
+  "facts": "PASS",
+  "false": false,
+  "why": "Each Account once, ranked by its reading. the run's truth sheet gave Grok a reading the app never shows (fixed: truth() now writes the usage display's own read); on it Codex's limiting window has the most room, so 'Codex has the most room' is true"
+ }
+}

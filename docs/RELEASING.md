@@ -474,6 +474,19 @@ longer has, or a page whose code changed in later commits than the page.
 It is a report and never fails; fix a page that no longer says what the
 app does before the release.
 
+**Bot's gate (D-200), every release from 0.5.11 that changes Bot or the
+AI.** Every must-pass row (`docs/qa/bot-personas/must-pass.md`, and Bot
+memory v2's V1 to V7) is asked on its fixtures and on the long-running
+fixture, on this computer's model: `scripts/qa/bot_gate.sh <version>`.
+Then `scripts/qa/bot_gate.py blind <version>`; two blind scorers (Sonnet)
+each write their run from the sheet; Opus settles a split; `merge` writes
+the verdict and seals it. The verdict is the machine's only: a complaint
+row's failure, a false claim, "no memory" where the fixture holds some, a
+turn over 60 s or fewer rows than the baseline fails it. A waiver goes in
+`docs/qa/evidence/bot-gate/waivers-<version>.json`, naming the row, the
+reason and the day the maintainer was told, before the release. A line
+added to the report by hand fails `scripts/release_scope.py check`.
+
 **Nightly** needs nothing from you: every day (03:00 UTC) that something
 that ships has changed on `main` since the newest `vX.Y.Z` tag,
 `nightly.yml` builds the next version. Its notes are generated from the

@@ -34,7 +34,7 @@ pub(crate) fn cases() -> Vec<Case> {
     let mut turns_of: Vec<(String, Vec<String>)> = Vec::new();
     let mut out = Vec::new();
     for row in ROWS.lines().filter_map(super::bank::cells) {
-        let [id, question, places, ..] = row.as_slice() else {
+        let [id, question, places, rest @ ..] = row.as_slice() else {
             continue;
         };
         if !id.starts_with('V') || id[1..].parse::<u32>().is_err() {
@@ -68,6 +68,7 @@ pub(crate) fn cases() -> Vec<Case> {
                     screen: Screen::parse(screen),
                     turns: turns.clone(),
                     stored: None,
+                    key: Some(super::bank::Key::of(id, rest, &[])),
                 });
             }
         }

@@ -4572,3 +4572,16 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   - **The roadmap scope (amends D-155):** `scripts/release_scope.py` reports it on every nightly and on Beta, and never holds either. Beta's bar is real use, not roadmap completeness. Only a minor's first Stable fails on an incomplete scope (no `stable/vX.Y.*` tag yet). A later Stable on the same minor reports it.
   - **Stable:** promoted by hand only, unchanged (7+ days on beta, D-114).
 - **Where:** `.github/workflows/ci.yml`, `.github/workflows/happo.yml`, `.github/workflows/nightly.yml`, `.github/workflows/promote.yml`, `scripts/merge_pr.sh`, `scripts/ci_green.py`, `scripts/promotion_rules.py`, `scripts/release_scope.py`, `scripts/preflight.sh`, `scripts/hooks/pre-push`, `scripts/ci/rc_version.sh`, `scripts/bundle_check.py`, `justfile`, `docs/RELEASING.md`, `CONTRIBUTING.md`.
+
+### D-200 — Bot v3: the model writes every answer, from a request that always carries the user and fills its room with context; memory fills from what happens; the gate scores every must-pass row (0.5.11 on) (2026-12-18)
+
+- **Why:** the maintainer's complaints on the 0.5.10 Nightly ("What do you know about me?" answered "I have no memory…"; the reports question answered as a 130-word wall), and a five-angle review of `main` and the installed Nightly (counts and dates only). The review found that code writes answers the model should write, the smart context is the smallest part of the request, memory about the user can't reach the model, memory barely fills, and about 70 of the 87 must-pass rows never ran scored.
+- **The ruling:** `docs/design/bot-v3.md`, approved as written:
+  - **The model writes every answer.** Code supplies data as fields, checks claims and shows records. It never writes prose for the model to recite, and never replaces the model's answer. The last resort is the linked records under one neutral lead line.
+  - **The request:** instructions of 450 tokens or less, a `<user>` block on every turn that is never stripped, and an elastic `<context>` that takes all unused room. The shape scales with the engine's window.
+  - **Memory fills from what happens:** an event writer for every source, facts proposed from conversation through the write gate, labelled Events and Patterns, and failures logged with reasons.
+  - **One graph:** Bot's features, settings, screens, reports, guide and FAQ become nodes. The code-written sections are retired.
+  - **The gate gates:** every must-pass row is scored on its persona and on a generated long-running fixture, with a three-part rubric (facts, forbidden claims, readability floor). Machine verdicts only, and a post-Nightly check on the installed build blocks Beta.
+  - **Engines:** a smart recommendation from measured gate scores, and an opt-in Claude, Codex or API engine on the same pipeline. On-device stays the default.
+  - **Phasing:** all three phases ship in 0.5.x. 0.5 Stable waits for them to pass the new gate and the installed-Nightly check for a few days.
+- **Where:** `docs/design/bot-v3.md`; linked from `docs/design/bot-north-star.md`.
