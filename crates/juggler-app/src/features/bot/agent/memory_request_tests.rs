@@ -27,8 +27,6 @@ use crate::features::ai::engine::Embedding;
 use crate::features::ai::run::estimate;
 use crate::features::bot::about::LABELS;
 use crate::features::bot::agent::sense::{ASIDE, USER, WORK};
-use crate::features::bot::commands::bot_ask_with;
-use crate::features::bot::dto::BotAskInput;
 use crate::features::bot::fake::Fake;
 use crate::features::bot::personas::Fixture;
 use crate::features::bot::personas::bank::Screen;
@@ -87,12 +85,7 @@ fn first_request(
     } else {
         Fake::new()
     };
-    let input = BotAskInput {
-        here: Some(crate::features::bot::personas::here_of(fx, screen)),
-        ..BotAskInput::asking(question)
-    };
-    let _ = bot_ask_with(&fx.state, &input, &fake).unwrap();
-    fake.requests.borrow()[0].clone()
+    fake.first_request_on(fx, screen, question)
 }
 
 /// The lines of Bot's memory topic in `context`.

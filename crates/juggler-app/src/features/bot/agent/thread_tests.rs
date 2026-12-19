@@ -92,14 +92,9 @@ fn first_prompt(fake: &Fake) -> String {
 fn the_instructions_fit_their_share_in_every_row() {
     for row in &BOT_STEP {
         let share = row.share("instructions").unwrap().tokens;
-        for lang in [BotLang::En, BotLang::De] {
-            for sub in [false, true] {
-                for native in [false, true] {
-                    let text = super::prompt::instructions(lang, sub, native);
-                    let tokens = crate::features::ai::run::estimate(&text);
-                    assert!(tokens <= share, "{tokens} > {share} at {}", row.window);
-                }
-            }
+        for text in super::prompt::every_instructions() {
+            let tokens = crate::features::ai::run::estimate(&text);
+            assert!(tokens <= share, "{tokens} > {share} at {}", row.window);
         }
     }
 }

@@ -67,6 +67,22 @@ pub fn default_rule(_request: &Request) -> Result<String, AiFailure> {
 }
 
 impl Fake {
+    /// The first request this fake got for `question`, asked from
+    /// `screen` on `fx`'s fixture (the request-shape tests' one ask).
+    pub fn first_request_on(
+        &self,
+        fx: &super::personas::Fixture,
+        screen: &super::personas::bank::Screen,
+        question: &str,
+    ) -> Request {
+        let input = super::dto::BotAskInput {
+            here: Some(super::personas::here_of(fx, screen)),
+            ..super::dto::BotAskInput::asking(question)
+        };
+        let _ = super::commands::bot_ask_with(&fx.state, &input, self).unwrap();
+        self.requests.borrow()[0].clone()
+    }
+
     /// The fake in step mode, every step the default rule's answer.
     #[must_use]
     pub fn new() -> Self {

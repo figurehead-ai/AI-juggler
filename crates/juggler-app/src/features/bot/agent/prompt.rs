@@ -550,6 +550,21 @@ pub fn goal(question: &str, refs: &RefTable, sub: bool, here: &[String]) -> Vec<
     lines
 }
 
+/// The instructions in every row a test holds them in: each language,
+/// for a question and a sub-agent, on either tool protocol.
+#[cfg(test)]
+pub(crate) fn every_instructions() -> Vec<String> {
+    let mut out = Vec::new();
+    for lang in [BotLang::En, BotLang::De] {
+        for sub in [false, true] {
+            for native in [false, true] {
+                out.push(instructions(lang, sub, native));
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod german_names_tests {
     use super::instructions;
@@ -570,30 +585,25 @@ mod german_names_tests {
     /// own words", no "can't yet".
     #[test]
     fn the_instructions_name_the_blocks_and_hold_no_removed_words() {
-        for lang in [BotLang::En, BotLang::De] {
-            for sub in [false, true] {
-                for native in [false, true] {
-                    let text = instructions(lang, sub, native);
-                    for block in ["<screen>", "<user>", "<context>", "<counts>", "<now>"] {
-                        assert!(text.contains(block), "{block}: {text}");
-                    }
-                    for gone in [
-                        "What needs you now",
-                        "Accounts' room",
-                        "About you, Bot",
-                        "from Now",
-                        "own words",
-                        "can't yet",
-                        "can\u{2019}t yet",
-                    ] {
-                        assert!(!text.contains(gone), "{gone}: {text}");
-                    }
-                    assert!(
-                        text.contains("How to answer:") && text.contains("Rules:"),
-                        "{text}"
-                    );
-                }
+        for text in super::every_instructions() {
+            for block in ["<screen>", "<user>", "<context>", "<counts>", "<now>"] {
+                assert!(text.contains(block), "{block}: {text}");
             }
+            for gone in [
+                "What needs you now",
+                "Accounts' room",
+                "About you, Bot",
+                "from Now",
+                "own words",
+                "can't yet",
+                "can\u{2019}t yet",
+            ] {
+                assert!(!text.contains(gone), "{gone}: {text}");
+            }
+            assert!(
+                text.contains("How to answer:") && text.contains("Rules:"),
+                "{text}"
+            );
         }
     }
 }

@@ -122,6 +122,16 @@ fn project_id(fx: &Fixture, name: &str) -> juggler_core::model::ProjectId {
         .id
 }
 
+/// Project `id` worked in a minute from now (after any forgetting), as
+/// its history records work.
+fn worked_in_now(storage: &juggler_core::storage::Storage, id: &juggler_core::model::ProjectId) {
+    let history = juggler_core::model::ProjectHistory {
+        last_used_ms: Some(crate::commands::now_millis() + 60_000),
+        ..Default::default()
+    };
+    storage.projects().merge_history(id, &history).unwrap();
+}
+
 /// One project forgotten (off the screen) and one forgotten and worked in
 /// since (back on it, by `manage::is_forgotten`): Bot counts what the
 /// Projects screen lists.
@@ -135,11 +145,7 @@ fn bots_projects_are_the_projects_screens() {
         let storage = fx.state.storage.lock().unwrap();
         storage.projects().set_forgotten(&gone, true).unwrap();
         storage.projects().set_forgotten(&back, true).unwrap();
-        let history = juggler_core::model::ProjectHistory {
-            last_used_ms: Some(crate::commands::now_millis() + 60_000),
-            ..Default::default()
-        };
-        storage.projects().merge_history(&back, &history).unwrap();
+        worked_in_now(&storage, &back);
     }
     let screen = projects_screen(&fx);
     assert_eq!(screen, before - 1, "one off the screen, one back on it");
@@ -547,13 +553,6 @@ fn needs_you_leaves_a_forgotten_project_out_until_it_is_worked_in() {
         storage.projects().set_forgotten(&infra, true).unwrap();
     }
     assert_eq!(needs_of_project(&fx, &id), 0, "forgotten: out of Needs you");
-    {
-        let storage = fx.state.storage.lock().unwrap();
-        let history = juggler_core::model::ProjectHistory {
-            last_used_ms: Some(crate::commands::now_millis() + 60_000),
-            ..Default::default()
-        };
-        storage.projects().merge_history(&infra, &history).unwrap();
-    }
+    worked_in_now(&fx.state.storage.lock().unwrap(), &infra);
     assert_eq!(needs_of_project(&fx, &id), before, "worked in since: back");
 }

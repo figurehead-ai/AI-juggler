@@ -17,8 +17,6 @@
 )]
 
 use crate::features::ai::run::estimate;
-use crate::features::bot::commands::bot_ask_with;
-use crate::features::bot::dto::BotAskInput;
 use crate::features::bot::fake::Fake;
 use crate::features::bot::personas::bank::Screen;
 use crate::features::bot::user_card::{ACTS_LEAD, IN_CONTEXT, NOTICED_LEAD, TOLD_LEAD};
@@ -65,12 +63,7 @@ fn first_request(
     }
     let fake = Fake::new();
     assert_eq!(fake.window, 4096);
-    let input = BotAskInput {
-        here: Some(crate::features::bot::personas::here_of(&fx, &Screen::Home)),
-        ..BotAskInput::asking(question)
-    };
-    let _ = bot_ask_with(&fx.state, &input, &fake).unwrap();
-    fake.requests.borrow()[0].clone()
+    fake.first_request_on(&fx, &Screen::Home, question)
 }
 
 /// The most the `<now>` block holds at its longest ([`longest_now`]):
@@ -305,13 +298,9 @@ fn every_told_item_reaches_a_question_about_the_user() {
                 .unwrap()
                 .unwrap();
         }
-        let fake = Fake::new();
-        let input = BotAskInput {
-            here: Some(crate::features::bot::personas::here_of(&fx, &Screen::Home)),
-            ..BotAskInput::asking(question)
-        };
-        let _ = bot_ask_with(&fx.state, &input, &fake).unwrap();
-        let prompt = fake.requests.borrow()[0].prompt.clone();
+        let prompt = Fake::new()
+            .first_request_on(&fx, &Screen::Home, question)
+            .prompt;
         let context = block(&prompt, "<context>", "</context>").unwrap_or_default();
         eprintln!(
             "\u{201c}{question}\u{201d}: context {} (prompt {})",
@@ -361,23 +350,17 @@ fn every_told_item_reaches_a_question_about_the_user() {
 /// The quoted spans of `text` (between \u{201c} and \u{201d}, or between
 /// plain double quotes).
 fn quotes(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    for (open, close) in [
-        ('\u{201c}', '\u{201d}'),
-        ('"', '"'),
-        ('\u{201e}', '\u{201c}'),
-    ] {
-        let mut rest = text;
-        while let Some(at) = rest.find(open) {
-            let after = &rest[at + open.len_utf8()..];
-            let Some(end) = after.find(close) else {
-                break;
-            };
-            out.push(after[..end].to_owned());
-            rest = &after[end + close.len_utf8()..];
-        }
-    }
-    out
+    crate::features::ai::world::reflect::spans_between(
+        text,
+        &[
+            ('\u{201c}', '\u{201d}'),
+            ('"', '"'),
+            ('\u{201e}', '\u{201c}'),
+        ],
+    )
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
 }
 
 /// The gate on slices 2-4: an example's quoted reply ("I can't stop
@@ -388,29 +371,23 @@ fn quotes(text: &str) -> Vec<String> {
 /// span outside an example's asked words is a sentence.
 #[test]
 fn no_instruction_example_carries_a_quoted_reply() {
-    use crate::features::bot::dto::BotLang;
-    for lang in [BotLang::En, BotLang::De] {
-        for sub in [false, true] {
-            for native in [false, true] {
-                let text = super::prompt::instructions(lang, sub, native);
-                let mut in_examples = false;
-                for line in text.lines() {
-                    if line.ends_with(':') && !line.starts_with("- ") {
-                        in_examples = line == "Examples:";
-                        continue;
-                    }
-                    if in_examples && line.starts_with("- ") {
-                        // The asked words come before the first arrow.
-                        let replies = line.split('\u{2192}').skip(1).flat_map(quotes);
-                        assert_eq!(replies.count(), 0, "a quoted reply in: {line}");
-                        continue;
-                    }
-                    for quoted in quotes(line) {
-                        let words = quoted.split_whitespace().count();
-                        let sentence = quoted.trim_end().ends_with(['.', '!', '?', ':']);
-                        assert!(!(sentence || words > 4), "a quoted sentence: {quoted}");
-                    }
-                }
+    for text in super::prompt::every_instructions() {
+        let mut in_examples = false;
+        for line in text.lines() {
+            if line.ends_with(':') && !line.starts_with("- ") {
+                in_examples = line == "Examples:";
+                continue;
+            }
+            if in_examples && line.starts_with("- ") {
+                // The asked words come before the first arrow.
+                let replies = line.split('\u{2192}').skip(1).flat_map(quotes);
+                assert_eq!(replies.count(), 0, "a quoted reply in: {line}");
+                continue;
+            }
+            for quoted in quotes(line) {
+                let words = quoted.split_whitespace().count();
+                let sentence = quoted.trim_end().ends_with(['.', '!', '?', ':']);
+                assert!(!(sentence || words > 4), "a quoted sentence: {quoted}");
             }
         }
     }
