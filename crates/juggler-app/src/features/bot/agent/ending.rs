@@ -257,18 +257,7 @@ impl Run<'_, '_> {
                 answer::count_spoken(&answer::draft_words(d), &self.counts)
                     .filter(|counted| !counted.rows.is_empty())
             })
-            .map(|counted| {
-                counted
-                    .rows
-                    .iter()
-                    .filter_map(|row| {
-                        self.refs.handle_of(
-                            crate::features::ai::tools::RefKind::of_row(row.kind),
-                            &row.id,
-                        )
-                    })
-                    .collect()
-            })
+            .map(|counted| self.handles_of(&counted.rows))
             .unwrap_or_default()
     }
 
@@ -427,9 +416,13 @@ impl Run<'_, '_> {
 
     /// The handles an answer cites, for its step row.
     fn checked_refs(&self, checked: &Checked) -> Vec<String> {
-        checked
-            .rows
-            .iter()
+        self.handles_of(&checked.rows)
+    }
+
+    /// The handles of `rows` this run issued (a row it never issued has
+    /// none).
+    fn handles_of(&self, rows: &[crate::features::ai::tools::Row]) -> Vec<String> {
+        rows.iter()
             .filter_map(|row| {
                 self.refs.handle_of(
                     crate::features::ai::tools::RefKind::of_row(row.kind),
