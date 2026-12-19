@@ -98,8 +98,6 @@ fn the_instructions_fit_their_share_in_every_row() {
                     let text = super::prompt::instructions(lang, sub, native);
                     let tokens = crate::features::ai::run::estimate(&text);
                     assert!(tokens <= share, "{tokens} > {share} at {}", row.window);
-                    // Bot v3 §3.1: at most 450 on every row.
-                    assert!(tokens <= 450, "{tokens} > 450");
                 }
             }
         }
@@ -618,30 +616,24 @@ fn the_last_three_exchanges_go_with_a_follow_up() {
     }
 }
 
-/// Bot v3 §3.1: six rules and six short examples, each its condition
-/// in words (the gate on slices 2-4: a quoted reply was copied into
-/// unrelated answers): a question about the user summarises `<user>`,
-/// told and noticed apart; a count comes from `<counts>` only when asked
-/// how many; an order is said where the user does it.
+/// The 0.5.10 instructions (the maintainer's ruling after the gate),
+/// each example its condition in words (the gate on slices 2-4: a quoted
+/// reply was copied into unrelated answers): an order is said where the
+/// user does it, never "can't yet"; the memory question reads `<user>`
+/// and `<context>`; the answer's shape is said.
 #[test]
-fn the_instructions_hold_six_rules_and_six_examples() {
+fn the_instructions_are_0_5_10s_with_no_reply_to_copy() {
     let text = super::prompt::instructions(BotLang::En, false, true);
     for example in [
-        "asked about themselves \u{2192} summarise <user>: what they told you apart from what you noticed.",
-        "asked how many of a kind \u{2192} that count from <counts>",
-        "Asked to act on something, say where in AI Juggler the user does it",
-        "records(action usage)",
+        "asked to act (\u{201c}stop api\u{201d}) \u{2192} where in AI Juggler they do it, from <context>.",
+        "reply from <user> and <context> lines about Bot",
+        "records(action usage, ref its handle)",
+        "You only read, remember and draft: never say you did or will act.",
         super::prompt::SHAPE_RULE,
     ] {
         assert!(text.contains(example), "{example}: {text}");
     }
-    let rules = text
-        .lines()
-        .filter(|l| l.starts_with(|c: char| c.is_ascii_digit()))
-        .count();
-    let examples = text.lines().filter(|l| l.starts_with("- ")).count();
-    assert_eq!((rules, examples), (6, 6), "{text}");
-    // The gate on 0.5.14: rule 6's "can't yet" was copied into answers
-    // with made-up reasons; the instructions never say it.
-    assert!(!text.contains("can't yet"), "{text}");
+    for gone in ["8.\u{201d}", "Anytime", "I can't", "can't yet", "own words"] {
+        assert!(!text.contains(gone), "{gone}: {text}");
+    }
 }

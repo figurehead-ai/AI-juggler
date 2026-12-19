@@ -125,12 +125,16 @@ const fn elastic(section: &'static str, drop: u8, tokens: u32) -> Share {
 ///
 /// Bot v3 §3.1 (the five-angle review: on the 4K row the smart context
 /// got 380 tokens and was dropped first, while the instructions took 790
-/// to 915 and about 1.3K sat unused on step 1): the instructions at most
-/// 450 and the tools 350; the user (`you`, never stripped, only
-/// shortened) 250; the screen (`here`) 120; `now` (the time, quiet hours
-/// and the next report) 40; the smart context (`world`) elastic, taking
+/// to 915 and about 1.3K sat unused on step 1): the tools 350; the user
+/// (`you`, never stripped, only shortened) 250; the screen (`here`) 120;
+/// `now` (the time, quiet hours and the next report) 40; the smart context (`world`) elastic, taking
 /// every token the other sections leave. The thread is core but empty on
 /// a first question, so its room flows to the smart context too.
+/// 0.5.11 (the gate, the maintainer's ruling): the instructions are
+/// 0.5.10's again, 770 (they measured 84 of 253 on the gate against 51
+/// for slice 3's 450-token text); their room comes from the smart
+/// context's least share (on a first step it still takes every token
+/// the others leave).
 pub const BOT_STEP: [BudgetRow; 2] = [
     BudgetRow {
         name: "bot_step",
@@ -140,12 +144,12 @@ pub const BOT_STEP: [BudgetRow; 2] = [
             core("you", 250),
             core("here", 120),
             core("now", 40),
-            core("instructions", 450),
+            core("instructions", 770),
             core("tools", 350),
             core("card", 200),
             core("goal", 200),
             core("scratchpad", 60),
-            elastic("world", 4, 650),
+            elastic("world", 4, 330),
             droppable("last_result", 5, 720),
             droppable("ledger", 3, 130),
             droppable("earlier_results", 2, 100),
@@ -162,12 +166,12 @@ pub const BOT_STEP: [BudgetRow; 2] = [
             core("you", 400),
             core("here", 300),
             core("now", 60),
-            core("instructions", 500),
+            core("instructions", 770),
             core("tools", 650),
             core("card", 350),
             core("goal", 300),
             core("scratchpad", 200),
-            elastic("world", 4, 900),
+            elastic("world", 4, 630),
             droppable("last_result", 5, 2290),
             droppable("ledger", 3, 400),
             droppable("earlier_results", 2, 500),

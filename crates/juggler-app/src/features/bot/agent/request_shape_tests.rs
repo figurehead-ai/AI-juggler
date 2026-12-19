@@ -1,6 +1,7 @@
 //! Bot v3 §3.1 and §3.4 (slices 3 and 4), measured: the first step's
 //! request on the 4K Apple row, for persona fixtures asked from Home. The
-//! instructions at most 450 tokens and the tools 350; the `<user>` block
+//! instructions (0.5.10's, the cap lifted by the maintainer's ruling) at
+//! most 770 tokens and the tools 350; the `<user>` block
 //! always there, about 250, with what the user told Bot (marked as theirs)
 //! and what Bot noticed; `<screen>` about 120 and `<now>` about 50 (at most 60); the
 //! smart context (`<context>`) taking the room the others leave; no count
@@ -108,7 +109,7 @@ fn the_first_request_has_bot_v3s_shape_on_the_4k_row() {
         let screen = block(prompt, "<screen>", "</screen>").unwrap_or_default();
         let context = block(prompt, "<context>", "</context>").unwrap_or_default();
         let sizes = [
-            ("instructions", estimate(instructions), 450),
+            ("instructions", estimate(instructions), 770),
             ("tools", estimate(tools), 350),
             ("user", estimate(user), 250),
             ("screen", estimate(screen), 120),
@@ -183,8 +184,9 @@ fn quotes(text: &str) -> Vec<String> {
 /// The gate on slices 2-4: an example's quoted reply ("I can't stop
 /// sessions yet: …") was copied into 38 unrelated answers. No instruction
 /// example, in any language, for a question or a sub-agent, on either
-/// protocol, quotes what to reply: what follows its arrow quotes nothing,
-/// and no quoted span anywhere in the instructions is a sentence.
+/// protocol, quotes what to reply: what follows its arrow quotes nothing
+/// (what comes before it may quote the user's own words), and no quoted
+/// span outside an example's asked words is a sentence.
 #[test]
 fn no_instruction_example_carries_a_quoted_reply() {
     use crate::features::bot::dto::BotLang;
@@ -192,19 +194,23 @@ fn no_instruction_example_carries_a_quoted_reply() {
         for sub in [false, true] {
             for native in [false, true] {
                 let text = super::prompt::instructions(lang, sub, native);
-                let examples = text
-                    .split_once("Examples:")
-                    .map_or("", |(_, rest)| rest)
-                    .lines()
-                    .filter(|l| l.starts_with("- "));
-                for line in examples {
-                    let replies = line.split('\u{2192}').skip(1).flat_map(quotes);
-                    assert_eq!(replies.count(), 0, "a quoted reply in: {line}");
-                }
-                for quoted in quotes(&text) {
-                    let words = quoted.split_whitespace().count();
-                    let sentence = quoted.trim_end().ends_with(['.', '!', '?', ':']);
-                    assert!(!(sentence || words > 4), "a quoted sentence: {quoted}");
+                let mut in_examples = false;
+                for line in text.lines() {
+                    if line.ends_with(':') && !line.starts_with("- ") {
+                        in_examples = line == "Examples:";
+                        continue;
+                    }
+                    if in_examples && line.starts_with("- ") {
+                        // The asked words come before the first arrow.
+                        let replies = line.split('\u{2192}').skip(1).flat_map(quotes);
+                        assert_eq!(replies.count(), 0, "a quoted reply in: {line}");
+                        continue;
+                    }
+                    for quoted in quotes(line) {
+                        let words = quoted.split_whitespace().count();
+                        let sentence = quoted.trim_end().ends_with(['.', '!', '?', ':']);
+                        assert!(!(sentence || words > 4), "a quoted sentence: {quoted}");
+                    }
                 }
             }
         }
