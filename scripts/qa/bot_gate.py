@@ -148,10 +148,14 @@ def blind(version: str) -> pathlib.Path:
         "",
     ]
     for name, truth in sorted(truths.items()):
+        lines += [f"### {name}", ""]
+        # 0.5.11 (D-200): each fixture runs on its own pinned clock.
+        if truth.get("now"):
+            lines += [f"Now, on this fixture's clock: {truth['now']}.", ""]
         if truth.get("truth"):
-            lines += [f"### {name}", "", truth["truth"].strip(), ""]
+            lines += [truth["truth"].strip(), ""]
         else:
-            lines += [f"### {name}", "", f"Read `{truth.get('file')}`.", ""]
+            lines += [f"Read `{truth.get('file')}`.", ""]
     key = {}
     for n, case in enumerate(cases, 1):
         key[str(n)] = {k: case.get(k) for k in ("bank", "row", "fixture", "screen", "question", "outcome",

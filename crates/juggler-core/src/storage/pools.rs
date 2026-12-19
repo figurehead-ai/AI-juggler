@@ -197,6 +197,27 @@ CREATE TABLE IF NOT EXISTS pool_lead_next (
 CREATE INDEX IF NOT EXISTS idx_pool_lead_next_app ON pool_lead_next(app_id);
 ";
 
+/// 0.5.11 (D-200): a store opened on a test's pinned clock
+/// ([`crate::clock::pin`]) makes a new project's default pool at the
+/// project's own time, as the app's clock wrote it, in place of SQLite's
+/// clock (`strftime('%s', 'now')`, the real time in whole seconds: two
+/// runs of the Bot gate told "all changed at 4:53 AM" in one and "the
+/// newest is infra" in the other). The trigger as the migrations leave
+/// it, `NEW.created_at` for the time.
+#[cfg(any(test, feature = "pinned-clock"))]
+pub(crate) const PINNED_DEFAULT_POOL: &str = "
+DROP TRIGGER IF EXISTS pools_default_for_new_project;
+CREATE TRIGGER pools_default_for_new_project AFTER INSERT ON projects
+BEGIN
+    INSERT OR IGNORE INTO pools (id, name, kind, project, created_at, skip_held)
+        VALUES ('pool-default:' || NEW.id, NEW.name, 'default', NEW.id, NEW.created_at, 1);
+    INSERT OR IGNORE INTO pool_scope (pool_id, project)
+        VALUES ('pool-default:' || NEW.id, NEW.id);
+    INSERT OR IGNORE INTO pool_members (pool_id, member_ref, role, joined_at)
+        VALUES ('pool-default:' || NEW.id, 'all', 'member', NEW.created_at);
+END;
+";
+
 /// The default pool of the sessions that have no project.
 pub const NO_PROJECT_POOL_ID: &str = "pool-default:none";
 

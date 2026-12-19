@@ -496,7 +496,7 @@ pub fn run_from(
         cx,
         model,
         goal,
-        budget: cx.budget.unwrap_or_else(|| Budget::of(cx.kind)),
+        budget: cx.budget.unwrap_or_else(|| Budget::of(cx.kind)).held(),
         window,
         row,
         refs: carried.refs,
@@ -1190,7 +1190,11 @@ impl Run<'_, '_> {
         let ms = elapsed_ms(started);
         self.used.tools = self.used.tools.saturating_add(spec.cost.weight());
         self.used.ms = self.used.ms.saturating_add(ms);
-        let result = if started.elapsed() > spec.timeout.saturating_mul(TIMEOUT_GRACE) {
+        // 0.5.11 (D-200): on a test's pinned clock the time-out waits
+        // [`juggler_core::clock::patient`], so a loaded machine never
+        // drops a tool the gate's turn called.
+        let late = juggler_core::clock::patient(spec.timeout.saturating_mul(TIMEOUT_GRACE));
+        let result = if started.elapsed() > late {
             if !self.out.contains(&call.name) {
                 self.out.push(call.name.clone());
             }

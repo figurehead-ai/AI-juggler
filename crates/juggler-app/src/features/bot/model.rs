@@ -202,7 +202,9 @@ impl BotModel for Live<'_> {
             AiJob::Bot.job(),
             texts,
             language,
-            &Stop::at(std::time::Instant::now() + EMBED_WAIT),
+            // 0.5.11 (D-200): patient on a test's pinned clock, so the
+            // gate's turn never ranks by words because the machine was slow.
+            &Stop::at(std::time::Instant::now() + juggler_core::clock::patient(EMBED_WAIT)),
         )
         .map_err(|(why, engine)| format!("{why:?} on {engine:?}"))
     }
@@ -217,7 +219,7 @@ impl BotModel for Live<'_> {
             self.state,
             AiJob::Bot.job(),
             texts,
-            &Stop::at(std::time::Instant::now() + EMBED_WAIT),
+            &Stop::at(std::time::Instant::now() + juggler_core::clock::patient(EMBED_WAIT)),
         )
         .map_err(|(why, engine)| format!("{why:?} on {engine:?}"))
     }

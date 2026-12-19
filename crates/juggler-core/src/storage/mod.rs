@@ -1098,6 +1098,12 @@ impl Storage {
         storage.conn.execute_batch(usage_history::HISTORY_DERIVED)?;
         storage.conn.execute_batch(usage_history::ROLLUP_DERIVED)?;
         storage.conn.execute_batch(feed::FEED_DERIVED)?;
+        // 0.5.11 (D-200): on a test's pinned clock, SQLite's own clock
+        // never stamps a row the app reads back.
+        #[cfg(any(test, feature = "pinned-clock"))]
+        if crate::clock::is_pinned() {
+            storage.conn.execute_batch(pools::PINNED_DEFAULT_POOL)?;
+        }
         if path.is_some() {
             open_steps::tidy(&storage.conn, room, watch);
         }

@@ -8,11 +8,15 @@
 //! Bot reports, memory, watches, reminders, settings). Generic names only;
 //! everything lives in a temporary data folder.
 //!
-//! Time: the app reads the real clock and this Mac's zone, so a persona's
-//! "Now" is the run's now and every time in the spec is placed the same
-//! distance from it. Each fixture keeps an anchor per spec time
-//! ([`Fixture::anchors`]): the review file prints the map from the spec's
-//! clock to the clock this run shows.
+//! Time: 0.5.11 (D-200, the gate made reproducible): each fixture pins its
+//! thread's clock and zone to its persona's "Now" ([`pin_clock`]): the
+//! weekday, time and zone the persona file gives, in one fixed week
+//! ([`WEEK_OF`]); the fixtures with no clock in their spec (the gate's,
+//! the maintainer-shaped and the long-running ones) to [`RUN_CLOCK`].
+//! Every time in the spec is placed the same distance from it, and the app
+//! reads that clock, so two runs give the model the same requests. Each
+//! fixture keeps an anchor per spec time ([`Fixture::anchors`]): the review
+//! file prints the map from the spec's clock to the clock the run shows.
 //!
 //! What a store can't hold (or the app can't read) is not faked: it goes
 //! into [`Fixture::notes`], which the review file prints with the persona.
@@ -30,6 +34,8 @@ mod answers_tests;
 #[cfg(test)]
 mod audit;
 pub(crate) mod bank;
+#[cfg(test)]
+mod clock_tests;
 mod devon;
 #[cfg(test)]
 mod first_minutes_tests;
@@ -90,6 +96,75 @@ pub(crate) fn midday_of(at: i64) -> i64 {
         + 12 * HOUR
 }
 
+/// 0.5.11 (D-200): the Monday of the week every fixture's clock is pinned
+/// in (a persona's "Tuesday 1:05 PM" is that week's Tuesday).
+pub(crate) const WEEK_OF: (i16, i8, i8) = (2026, 12, 7);
+
+/// 0.5.11 (D-200): the now of the fixtures whose spec names no clock (the
+/// gate's first fixture, the maintainer-shaped and the long-running ones):
+/// a weekday afternoon, outside quiet hours. The run facts give it (the
+/// gate fixture's truth judges the time and the day by them).
+pub(crate) const RUN_CLOCK: &str = "Wednesday 2:30 PM, Europe/London";
+
+/// The instant `spec_now` names in [`WEEK_OF`] ("Tuesday 1:05 PM,
+/// Europe/Lisbon": that Tuesday, 13:05 in Lisbon), epoch ms, and its zone;
+/// [`RUN_CLOCK`]'s for a spec with no weekday, clock or zone.
+pub(crate) fn pinned_now(spec_now: &str) -> (i64, String) {
+    const DAYS: [&str; 7] = [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+    ];
+    let named = |spec: &str| -> Option<(i64, String)> {
+        let lower = spec.to_ascii_lowercase();
+        let day = DAYS
+            .iter()
+            .position(|d| lower.split_whitespace().any(|w| w == *d))?;
+        let clock = seed::spec_clock(spec)?;
+        let zone = spec.rsplit_once(',')?.1.trim().to_owned();
+        let (y, m, d) = WEEK_OF;
+        let date = jiff::civil::date(y, m, d)
+            .checked_add(jiff::Span::new().days(i64::try_from(day).ok()?))
+            .ok()?;
+        let at = date
+            .at(
+                i8::try_from(clock / HOUR).ok()?,
+                i8::try_from(clock % HOUR / MIN).ok()?,
+                0,
+                0,
+            )
+            .in_tz(&zone)
+            .ok()?;
+        Some((at.timestamp().as_millisecond(), zone))
+    };
+    named(spec_now)
+        .or_else(|| named(RUN_CLOCK))
+        .expect("the run's clock names a weekday, a time and a zone")
+}
+
+/// The pinned now of `spec_now` as the run facts and truth lines give it
+/// ("Wed 9 Dec 2026 2:30 PM, Europe/London").
+pub(crate) fn clock_words(spec_now: &str) -> String {
+    let (at, zone) = pinned_now(spec_now);
+    jiff::Timestamp::from_millisecond(at)
+        .ok()
+        .and_then(|t| t.in_tz(&zone).ok())
+        .map(|z| format!("{}, {zone}", z.strftime("%a %-d %b %Y %-I:%M %p")))
+        .unwrap_or_default()
+}
+
+/// Pins this thread's clock and zone to `spec_now` ([`pinned_now`]) while
+/// the guard lives: what a fixture is built and asked under. With the
+/// pinned instant: the fixture's now, every spec time placed from it.
+pub(crate) fn pin_clock(spec_now: &str) -> (juggler_core::clock::Pinned, i64) {
+    let (at, zone) = pinned_now(spec_now);
+    (juggler_core::clock::pin(at, Some(&zone)), at)
+}
+
 /// A persona's seeded world.
 pub(crate) struct Fixture {
     /// The persona's file name (`maya`, …).
@@ -110,6 +185,9 @@ pub(crate) struct Fixture {
     pub pools: BTreeMap<String, String>,
     /// How each record was seeded, and what couldn't be.
     pub notes: Vec<String>,
+    /// 0.5.11 (D-200): the clock pinned while the fixture lives
+    /// ([`pin_clock`]).
+    pub _clock: juggler_core::clock::Pinned,
 }
 
 /// A fresh fixture for `persona` (`maya`, `devon`, `priya`, `rosa`,

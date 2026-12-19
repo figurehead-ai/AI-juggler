@@ -325,6 +325,12 @@ fn linked_keys(key: &str) -> Vec<String> {
 }
 
 pub(super) fn new_id(conn: &Connection, now_ms: i64) -> rusqlite::Result<String> {
+    // 0.5.11 (D-200): under a test's pinned clock, a count in place of the
+    // random bits, so records written in one millisecond keep the order
+    // they were written in, every run (never in a build).
+    if let Some(n) = crate::clock::pinned_serial() {
+        return Ok(format!("{:012x}{n:020x}", now_ms.max(0)));
+    }
     conn.query_row(
         "SELECT printf('%012x', ?1) || lower(hex(randomblob(10)))",
         [now_ms.max(0)],

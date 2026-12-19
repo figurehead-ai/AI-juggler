@@ -524,6 +524,12 @@ fn memories(fx: &Fixture) -> u32 {
 /// long-running fixture's sheet as its seeding wrote it, a file for the
 /// rest.
 fn truth_line(fx: &Fixture) -> serde_json::Value {
+    let mut line = truth_of(fx);
+    line["now"] = serde_json::json!(super::clock_words(fx.spec_now));
+    line
+}
+
+fn truth_of(fx: &Fixture) -> serde_json::Value {
     match fx.persona {
         "longrun" => {
             serde_json::json!({"fixture_truth": "longrun", "truth": super::longrun::truth(fx)})
@@ -602,9 +608,12 @@ fn the_persona_bank_on_the_real_engine() {
     if let Some(path) = std::env::var_os("AIJ_BANK_CASES") {
         let _ = std::fs::remove_file(path);
     }
+    // 0.5.11 (D-200): every fixture runs on its own pinned clock; the
+    // fixtures with no clock in their spec on the run's (`time`), and each
+    // fixture's truth line names its own (`now`).
     case_line(&serde_json::json!({"run_facts": {
         "commit": option_env!("AIJ_COMMIT").unwrap_or("(see git log)"),
-        "time": clock(crate::commands::now_millis()),
+        "time": super::clock_words(super::RUN_CLOCK),
         "cases": cases.len(),
     }}));
     for persona in FIXTURES {

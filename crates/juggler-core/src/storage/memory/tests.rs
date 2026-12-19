@@ -722,3 +722,25 @@ fn what_the_user_stated_only_the_user_changes_or_forgets() {
     assert_eq!((gone.subjects, gone.kept_stated), (1, 0));
     assert!(memory.current("note:fridays").unwrap().is_none());
 }
+
+/// 0.5.11 (D-200): records written in one millisecond come back in a
+/// random order (their ids end in random bits); on a test's pinned clock
+/// they come back in the order they were written, every run.
+#[test]
+fn records_of_one_millisecond_keep_their_write_order_on_a_pinned_clock() {
+    let _pinned = crate::clock::pin(NOW, None);
+    let storage = installed_storage();
+    let names = ["first", "second", "third", "fourth", "fifth"];
+    for name in names {
+        remember(&storage, &record(&format!("note:{name}"), Kind::Note, name));
+    }
+    let listed: Vec<String> = storage
+        .memory()
+        .current_of_kind(Kind::Note, None, 10)
+        .unwrap()
+        .into_iter()
+        .map(|r| r.subject_key)
+        .collect();
+    let written: Vec<String> = names.iter().map(|n| format!("note:{n}")).collect();
+    assert_eq!(listed, written);
+}

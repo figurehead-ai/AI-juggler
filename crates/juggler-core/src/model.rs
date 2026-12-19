@@ -8,7 +8,6 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 macro_rules! id_newtype {
     ($(#[$doc:meta])* $name:ident) => {
@@ -127,15 +126,12 @@ id_newtype! {
 pub struct Timestamp(i64);
 
 impl Timestamp {
-    /// Current wall-clock time; falls back to the epoch if the system clock
-    /// is before 1970, and saturates if it is absurdly far in the future.
+    /// Current wall-clock time ([`crate::clock::now_ms`]: the epoch if the
+    /// system clock is before 1970, saturated if absurdly far ahead; a
+    /// test's pinned clock on its thread).
     #[must_use]
     pub fn now() -> Self {
-        let millis = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
-            .unwrap_or_default();
-        Self(millis)
+        Self(crate::clock::now_ms())
     }
 
     /// Creates a timestamp from explicit epoch milliseconds.

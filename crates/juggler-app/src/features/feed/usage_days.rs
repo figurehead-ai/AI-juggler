@@ -377,7 +377,8 @@ impl FeedSource for UsageDays {
             ask,
             limit,
             crate::commands::now_millis(),
-            &TimeZone::system(),
+            // The one zone read (ADR-0039 §10, D-151; 0.5.11: a test's pin).
+            &crate::features::schedule::zone::local(),
         )
     }
 }
