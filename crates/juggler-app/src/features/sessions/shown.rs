@@ -325,6 +325,51 @@ mod tests {
         }
     }
 
+    /// The visual gate on 0.5.11 (the replica's idle CLI sessions left
+    /// Open now in the preview): an idle session in a running app is
+    /// open, whatever kind of app it is in, and with no activity at all.
+    #[test]
+    fn an_idle_session_in_a_running_app_is_open() {
+        let place = |app: &str, kind: &str| crate::features::conversations::dto::PlaceInfo {
+            app: app.to_owned(),
+            shown: app.to_owned(),
+            app_id: Some(app.to_lowercase()),
+            profile: None,
+            instance: None,
+            pid: 7,
+            kind: Some(kind.to_owned()),
+            app_pid: Some(6),
+            label: app.to_owned(),
+        };
+        for (app, kind) in [("Claude", "desktop"), ("Terminal", "terminal")] {
+            let idle = ConversationInfo {
+                live: true,
+                background: false,
+                state: Some("idle".to_owned()),
+                pid: Some(7),
+                places: vec![place(app, kind)],
+                last_activity_ms: None,
+                started_ms: None,
+                ..conversation()
+            };
+            assert!(conversation_open(&idle), "an idle {kind} app's session");
+        }
+        for status in [
+            "starting",
+            "running",
+            "waiting_user",
+            "stuck",
+            "quota_blocked",
+        ] {
+            let mut r = row(status);
+            r.runtime = Some(crate::features::runtime::dto::RuntimeInfo {
+                state: Some("idle".to_owned()),
+                ..crate::features::runtime::dto::RuntimeInfo::default()
+            });
+            assert!(session_open(&r), "an idle stored session, {status}");
+        }
+    }
+
     #[test]
     fn an_archived_session_or_a_forgotten_projects_is_unlisted() {
         let forgotten: HashSet<String> = ["p-gone".to_owned()].into();

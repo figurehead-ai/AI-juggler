@@ -9,6 +9,8 @@ import { splitHidden } from "./shown-apps";
 import { conversationItem, openNow, sessionItem } from "./rail-items";
 import type { ConversationInfo, PlaceInfo } from "./ipc/conversations";
 import { instance, served } from "../test/fixtures";
+import { conversationsList } from "./ipc/conversations";
+import replica from "../../tests/visual/fixtures/replica.json";
 
 const OFF = "its app's sessions are turned off in Settings";
 const TERMINAL: PlaceInfo = { app: "Terminal", shown: "Terminal", app_id: "terminal", profile: null, instance: null, pid: 7, kind: "terminal", app_pid: 6, label: "Terminal" };
@@ -58,5 +60,31 @@ describe("open is what the backend serves", () => {
     expect(instance({ status: "running", runtime: { kind: "terminal", label: null, beta: false, state: "ended", asks: [], can_steer: false, fell_back: null, error: null, limits: [], cut_off: null } }).open).toBe(false);
     expect(talk("bg", TERMINAL, { background: true }).open).toBe(false);
     expect(talk("closed", TERMINAL, { live: false }).open).toBe(false);
+  });
+});
+
+/** The outside gallery's replica (tests/visual/fixtures/replica.json,
+ * saved by the backend's own readers before `background` existed): its
+ * live CLI sessions, idle, are open and listed, as Home and the rail
+ * showed them ("Open now 8"). A row whose facts the table doesn't hold
+ * throws, never drops out quietly. */
+describe("the replica's idle CLI sessions", () => {
+  it("are served open and listed by the preview, and sit in Open now", async () => {
+    Reflect.set(window, "__AIJ_FIXTURE__", replica);
+    try {
+      const rows = await conversationsList();
+      const live = rows.filter((c) => c.live);
+      expect(live).toHaveLength(8);
+      for (const c of live) expect([c.id, c.open, c.unlisted]).toEqual([c.id, true, undefined]);
+      expect(rows.filter((c) => c.open)).toHaveLength(8);
+      expect(live.every((c) => openNow(conversationItem(c, () => null, null)))).toBe(true);
+      expect(splitHidden(rows).shown).toHaveLength(rows.length);
+    } finally {
+      Reflect.deleteProperty(window, "__AIJ_FIXTURE__");
+    }
+  });
+
+  it("a row whose facts the table doesn't hold fails, never drops out", () => {
+    expect(() => instance({ status: "exited" })).toThrow(/sessions-shown.json holds 0 cases/);
   });
 });

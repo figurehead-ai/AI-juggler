@@ -15,22 +15,34 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 const REASONS = new Map<string, string>(Object.entries(table.reasons));
 const said = (key: string | null | undefined): string | undefined => (key ? REASONS.get(key) : undefined);
 
+/** The table's one case for `facts`. A row whose facts it doesn't hold
+ * is a fault (a status the backend has no word for, a fixture missing a
+ * field it always sends): it throws, so a test fails, and never drops
+ * out of the rail quietly. */
+function only<T extends object>(cases: readonly T[], facts: Partial<T>): T {
+  const found = cases.filter((c) => Object.entries(facts).every(([key, value]) => Reflect.get(c, key) === value));
+  if (found.length !== 1) throw new Error(`sessions-shown.json holds ${found.length} cases for ${JSON.stringify(facts)}, not one`);
+  return found[0]!;
+}
+
+/** A conversation's headless flag as the backend sends it: always there
+ * (`ConversationInfo::background`); a row saved before it existed (the
+ * replica's) wasn't one. */
+const headless = (row: Pick<ConversationInfo, "background">): boolean => Object.hasOwn(row, "background") && row.background;
+
 /** The `open` the backend serves for a row. A stored session: its
  * status, whether it is parked, whether its tool says it ended. A
  * conversation-index session: live, and headless. */
 export function servedOpen(row: Pick<InstanceInfo, "status" | "parked" | "runtime"> | Pick<ConversationInfo, "live" | "background">): boolean {
-  if ("live" in row) return table.open.conversations.find((c) => c.live === row.live && c.background === row.background)?.open ?? false;
-  const parked = row.parked != null;
-  const ended = row.runtime?.state === "ended";
-  return table.open.sessions.find((c) => c.status === row.status && c.parked === parked && c.ended === ended)?.open ?? false;
+  if ("live" in row) return only(table.open.conversations, { live: row.live, background: headless(row) }).open;
+  return only(table.open.sessions, { status: row.status, parked: row.parked != null, ended: row.runtime?.state === "ended" }).open;
 }
 
 /** Why the backend doesn't list a stored session (undefined: it does):
  * archived, or its project (by id) among the `forgotten`. */
 export function servedSessionUnlisted(row: Pick<InstanceInfo, "lifecycle" | "project_id">, forgotten: ReadonlySet<string>): string | undefined {
-  const archived = row.lifecycle === "archived";
   const projectForgotten = row.project_id != null && forgotten.has(row.project_id);
-  return said(table.unlisted.sessions.find((c) => c.archived === archived && c.project_forgotten === projectForgotten)?.unlisted);
+  return said(only(table.unlisted.sessions, { archived: row.lifecycle === "archived", project_forgotten: projectForgotten }).unlisted);
 }
 
 /** Why the backend doesn't list a conversation-index session (undefined:
@@ -38,6 +50,5 @@ export function servedSessionUnlisted(row: Pick<InstanceInfo, "lifecycle" | "pro
  * `turnedOff`. */
 export function servedConversationUnlisted(row: Pick<ConversationInfo, "places">, turnedOff: (appId: string) => boolean): string | undefined {
   const appId = (row.places ?? [])[0]?.app_id;
-  const off = appId != null && turnedOff(appId);
-  return said(table.unlisted.conversations.find((c) => c.app_turned_off === off)?.unlisted);
+  return said(only(table.unlisted.conversations, { app_turned_off: appId != null && turnedOff(appId) }).unlisted);
 }

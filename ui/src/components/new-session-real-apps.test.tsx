@@ -65,7 +65,8 @@ vi.mock("../lib/apps", async (original) => {
 
 const WEB = project({ id: "proj-web", root: "/tmp/lab/repos/web", name: "web", last_activity_ms: NOW - 2 * 60_000, accounts_used: ["work", "Work Max"], history_sessions: 2, instance_count: 2 });
 const session = (id: string, folder: string, label: string, kind: string, ago: number) =>
-  instance({ id, account_id: folder, account_label: label, kind, status: "idle", project_id: WEB.id, cwd: WEB.root, started_at_ms: NOW - ago });
+  // "idle" is no status the backend has: it serves such a row as not open.
+  instance({ id, account_id: folder, account_label: label, kind, status: "idle", open: false, project_id: WEB.id, cwd: WEB.root, started_at_ms: NOW - ago });
 // The Claude app profile's session in web is the newest.
 const SESSIONS = [session("w1", "cc-work", "work", "terminal", 10 * 60_000), session("a1", "app-work", "Work Max", "desktop", 2 * 60_000)];
 

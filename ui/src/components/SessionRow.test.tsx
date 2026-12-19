@@ -118,7 +118,8 @@ describe("AJ-E402 honesty copy — absence is exact, never fabricated", () => {
 
   it("unknown wire status renders `Unknown`, never a neutral dot", () => {
     const text = rowText(
-      mk({ status: "solar-flare", needs_attention: null }),
+      // A status the backend has no word for: it serves it as not open.
+      mk({ status: "solar-flare", needs_attention: null, open: false }),
       "row",
     );
     expect(text).toContain("Unknown");
