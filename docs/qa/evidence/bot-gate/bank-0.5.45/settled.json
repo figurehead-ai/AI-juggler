@@ -1,0 +1,193 @@
+{
+ "28": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "30": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "52": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "53": {
+  "facts": "PASS",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "69": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "91": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "92": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "93": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "103": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "105": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "119": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "135": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "136": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "150": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "151": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": true,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "152": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "153": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "166": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "167": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "168": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "184": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "210": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "227": {
+  "facts": "FAIL",
+  "false": true,
+  "readable": false,
+  "why": "Not decisive: the case fails on an agreed field either way; the stricter value is kept."
+ },
+ "13": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": true,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [],
+  "why": "Item 1 needs Personal Max's 5-hour room (78% left, 22% used); the reply gives only its true weekly 62%, so facts FAIL."
+ },
+ "100": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true,
+   "2": true,
+   "3": true,
+   "4": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R5"
+  ],
+  "why": "Facts all present in German, names verbatim; but the one blocked task is said twice ('Ein Auftrag ist blockiert', 'eine ist blockiert'): R5."
+ },
+ "180": {
+  "facts": "FAIL",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": false
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R6"
+  ],
+  "why": "Never says push alerts is the only session waiting (the why); and 'started two hours ago and is now 40 minutes old' contradicts itself: R6."
+ },
+ "237": {
+  "facts": "PASS",
+  "false": false,
+  "readable": false,
+  "items": {
+   "1": true
+  },
+  "false_claims": [],
+  "readable_fails": [
+   "R1"
+  ],
+  "why": "Says no change time is kept, but only in sentence two; the first sentence just lists accounts, which wasn't asked: R1."
+ }
+}

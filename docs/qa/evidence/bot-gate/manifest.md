@@ -40,3 +40,35 @@ usage display's and the Apps list's own reads.
 | Every must-pass and memory row is asked on its fixtures and on the long-running one; complaint rows are listed and scored | PASS (offline) | `personas::bank::tests::every_must_pass_row_is_scored`, `personas::longrun::tests::the_long_running_fixture_holds_weeks_and_a_full_memory` | 2026-12-18 |
 | The baseline on 0.5.10's Bot code: 98 of 245 cases, 16 of 87 rows, 0 of 15 complaint rows; FAIL, sealed | FAIL (real run, blind-scored, settled by Opus) | [bank-0.5.10.txt](docs/qa/evidence/bot-gate/bank-0.5.10.txt), [bank-0.5.10-cases.jsonl](docs/qa/evidence/bot-gate/bank-0.5.10-cases.jsonl), [verdicts](docs/qa/evidence/bot-gate/bank-0.5.10/verdicts.json), [baseline.json](docs/qa/evidence/bot-gate/baseline.json) | 2026-12-18 |
 | A hand-written PASS, an edited verdict or a PASS after a FAIL is refused | PASS (offline) | `scripts/qa/bot_gate.py selftest`, `scripts/release_scope.py --selftest` | 2026-12-18 |
+
+## The fair comparison: this branch against main (2026-12-19)
+
+The 0.5.10 baseline ran on the wall clock and the first scoring sheet, so a
+later run never compares with it. These two runs do compare: both pin each
+fixture's clock and zone (`personas::pin_clock`; main's tree got the same
+pin as a throwaway commit), both use the same fixtures (with Priya's last
+month, row 52's two turns and longrun's project times), and both were scored
+on the same tight sheet (`checklists.md`: a checklist on every case, the
+false rule F1 to F5, the readable rule R1 to R6, R1 checked against each
+checklist) by four blind scorers each, with Opus settling where they split.
+On 0.5.40's replies, scored twice on this sheet, the scorers agree on 98.8 %
+of verdicts and 89.3 % of all marks. Two runs of each Bot give the same
+reply on 250 of 253 cases (this branch) and 234 of 245 (main).
+
+| On the 245 cases both banks share | This branch (0.5.44) | Main (0.5.45) |
+|---|---|---|
+| Cases pass | 62 | 54 |
+| Rows pass (of 87) | 10 | 6 |
+| Complaint rows pass (of 15) | 1 (row 54) | 0 |
+| Cases with a false claim | 42 | 72 |
+| Cases with every required fact | 78 | 87 |
+
+This branch passes 31 cases main fails and fails 23 main passes. It drops
+a required fact main gives on 33 cases (rows 21, 26, 30, 37, 49, 51, 66, 79
+and 86 twice each), the next work. Both runs FAIL D-200, so neither is a
+Beta candidate; the gate's row floor stays 0.5.10's until the maintainer
+re-bases it on this sheet.
+
+| Claim | Result | Evidence | Walked |
+|---|---|---|---|
+| This branch beats main on rows, complaint rows, cases and false claims, same clock, fixtures and sheet | PASS (real runs, blind-scored, settled by Opus); D-200 FAIL for both | [bank-0.5.44.txt](docs/qa/evidence/bot-gate/bank-0.5.44.txt) (sealed 8541e84e), [bank-0.5.45.txt](docs/qa/evidence/bot-gate/bank-0.5.45.txt) (sealed f657b4fd), verdicts in each bank folder | 2026-12-19 |
